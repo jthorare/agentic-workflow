@@ -28,6 +28,26 @@ public static class WorktreeNames
         return bad is null ? null : SindriErrors.WorktreeInvalid.With(bad);
     }
 
+    /// <summary>
+    /// Checks the base a create names ('--base'; a commit sha, a branch, 'origin/&lt;branch&gt;', a tag) without git: 1 to 200 characters, no leading '-' (git would read it as an option), no spaces or
+    /// control characters, and none of '..', '@{' and ':' (a range, a reflog entry or a path in a tree is not one commit to start from). git resolves it afterwards.
+    /// </summary>
+    /// <param name="reference">The base as the caller wrote it.</param>
+    /// <returns>SND-WT-001 naming the problem, or null.</returns>
+    public static Error? CheckBase(string reference)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        var bad = reference switch
+        {
+            { Length: 0 } or { Length: > MaxBranch } => "a base is 1 to 200 characters",
+            _ when reference.StartsWith('-') => "a base may not start with '-'",
+            _ when reference.Any(static c => char.IsWhiteSpace(c) || char.IsControl(c)) => "a base may not hold spaces or control characters",
+            _ when reference.Contains("..", StringComparison.Ordinal) || reference.Contains("@{", StringComparison.Ordinal) || reference.Contains(':', StringComparison.Ordinal) => "a base names one commit: it may not hold '..', '@{' or ':'",
+            _ => null,
+        };
+        return bad is null ? null : SindriErrors.WorktreeInvalid.With(bad);
+    }
+
     private static string? ShapeProblem(string branch) => branch switch
     {
         { Length: 0 } or { Length: > MaxBranch } => "a branch name is 1 to 200 characters",

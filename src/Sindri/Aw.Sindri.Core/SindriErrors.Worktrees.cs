@@ -28,4 +28,7 @@ public static partial class SindriErrors
 
     /// <summary>SND-WT-007: a process still works in the worktree, so it is not removed.</summary>
     public static readonly ErrorDefinition WorktreeInUse = new("SND-WT-007", ErrorKind.Conflict, "A process still works in the worktree");
+
+    /// <summary>SND-WT-008: the base a worktree create names ('--base', MCP 'base') is not a commit of the repo as it is now; nothing is fetched and nothing is made.</summary>
+    public static readonly ErrorDefinition WorktreeBaseUnknown = new("SND-WT-008", ErrorKind.NotFound, "The base is not a commit of the repo");
 }

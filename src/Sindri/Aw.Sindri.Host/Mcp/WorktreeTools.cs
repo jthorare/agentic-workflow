@@ -12,7 +12,7 @@ using ModelContextProtocol.Protocol;
 namespace Aw.Sindri.Host.Mcp;
 
 /// <summary>
-/// The worktree_* tools of the worktree manager (D13): worktree_create, worktree_list and worktree_release. Each is one call to the service its HTTP route calls, scoped to the session's repo (X-Sindri-Repo). A session
+/// The worktree_* tools of the worktree manager (D13): worktree_create (with an optional base), worktree_list and worktree_release. Each is one call to the service its HTTP route calls, scoped to the session's repo (X-Sindri-Repo). A session
 /// holds at most 3 worktrees and releases only its own, by the tracked worktreeId: a path is refused. A scoping Step's session (the call carries an instance address) is refused with SND-AUTH-002.
 /// </summary>
 internal static class WorktreeTools
@@ -29,12 +29,13 @@ internal static class WorktreeTools
     private static Tool CreateTool { get; } = new()
     {
         Name = Create,
-        Description = "Make a tracked git worktree of this repo for a branch, in the repo's one worktree root (never anywhere else). The branch is made at the main branch when it is new. A session holds at most 3. Answers the worktreeId and path.",
+        Description = "Make a tracked git worktree of this repo for a branch, in the repo's one worktree root (never anywhere else). The branch is made at the main branch when it is new, or at base when given. A branch that exists is checked out as it is when base is its own tip (a PR branch: base 'origin/<branch>' or the branch itself). Nothing is fetched. A session holds at most 3. Answers the worktreeId and path.",
         InputSchema = ContextTools.Schema(
             new JsonObject
             {
                 ["branch"] = ContextTools.Property("string", "The branch to check out, a valid git branch name that does not start with '-'"),
                 ["issue"] = ContextTools.Property("string", "An issue key that prefixes the folder name"),
+                ["base"] = ContextTools.Property("string", "Where the branch starts: a commit sha, a branch, 'origin/<branch>' or a tag the repo already has; it does not start with '-'. Default: the repo's main branch. SND-WT-008 when the repo has no such commit"),
             },
             required: ["branch"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
@@ -82,15 +83,16 @@ internal static class WorktreeTools
 
     private static async ValueTask<CallToolResult> CallCreate(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var refused = McpArguments.Only(Create, arguments, "branch", "issue");
+        var refused = McpArguments.Only(Create, arguments, "branch", "issue", "base");
         var branch = McpArguments.RequiredString(Create, arguments, "branch", "feat/login");
         var issue = McpArguments.OptionalString(Create, arguments, "issue");
-        if ((refused ?? (branch.IsError ? branch.Error : null) ?? (issue.IsError ? issue.Error : null)) is { } error)
+        var start = McpArguments.OptionalString(Create, arguments, "base");
+        if ((refused ?? (branch.IsError ? branch.Error : null) ?? (issue.IsError ? issue.Error : null) ?? (start.IsError ? start.Error : null)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
 
-        var answer = await services.GetRequiredService<IService<CreateWorktreeRequest, WorktreeView>>().Handle(new CreateWorktreeRequest(branch.Value, Repo: null, issue.Value), ct).ConfigureAwait(false);
+        var answer = await services.GetRequiredService<IService<CreateWorktreeRequest, WorktreeView>>().Handle(new CreateWorktreeRequest(branch.Value, Repo: null, issue.Value, start.Value), ct).ConfigureAwait(false);
         return McpResults.From(services, answer, static w => $"{w.WorktreeId?.Value} at {w.Path}");
     }
 

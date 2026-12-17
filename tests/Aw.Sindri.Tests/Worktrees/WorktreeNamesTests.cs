@@ -50,6 +50,33 @@ public sealed class WorktreeNamesTests
     public void A_plain_branch_passes(string branch) => Assert.Null(WorktreeNames.CheckBranch(branch));
 
     [Theory]
+    [InlineData("-b")]
+    [InlineData("--detach")]
+    [InlineData("--orphan=x")]
+    [InlineData("")]
+    [InlineData("a b")]
+    [InlineData("main\n--force")]
+    [InlineData("main..feat")]
+    [InlineData("main@{1}")]
+    [InlineData("HEAD:README.md")]
+    public void A_base_that_could_be_an_option_or_is_not_one_commit_is_refused(string reference) =>
+        Assert.Equal(SindriErrors.WorktreeInvalid.Code, WorktreeNames.CheckBase(reference)?.Code);
+
+    [Fact]
+    public void A_base_over_200_characters_is_refused() => Assert.Equal(SindriErrors.WorktreeInvalid.Code, WorktreeNames.CheckBase(new string('a', 201))?.Code);
+
+    [Theory]
+    [InlineData("0123456789abcdef0123456789abcdef01234567")]
+    [InlineData("0123abc")]
+    [InlineData("main")]
+    [InlineData("feat/login")]
+    [InlineData("origin/feat/login")]
+    [InlineData("refs/remotes/origin/main")]
+    [InlineData("v1.2.0")]
+    [InlineData("HEAD~2")]
+    public void A_commit_a_branch_a_remote_branch_and_a_tag_pass_as_a_base(string reference) => Assert.Null(WorktreeNames.CheckBase(reference));
+
+    [Theory]
     [InlineData("feat/Login Page", null, "feat-login-page")]
     [InlineData("a/b", "ENG-12", "eng-12-a-b")]
     [InlineData("---", null, "worktree")]

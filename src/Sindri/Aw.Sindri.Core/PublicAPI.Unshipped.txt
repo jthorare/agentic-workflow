@@ -26687,11 +26687,13 @@ static Aw.Sindri.Core.Worktrees.ManagedWorktree.operator !=(Aw.Sindri.Core.Workt
 static Aw.Sindri.Core.Worktrees.ManagedWorktree.operator ==(Aw.Sindri.Core.Worktrees.ManagedWorktree? left, Aw.Sindri.Core.Worktrees.ManagedWorktree? right) -> bool
 static Aw.Sindri.Core.Worktrees.UntrackedWorktree.operator !=(Aw.Sindri.Core.Worktrees.UntrackedWorktree? left, Aw.Sindri.Core.Worktrees.UntrackedWorktree? right) -> bool
 static Aw.Sindri.Core.Worktrees.UntrackedWorktree.operator ==(Aw.Sindri.Core.Worktrees.UntrackedWorktree? left, Aw.Sindri.Core.Worktrees.UntrackedWorktree? right) -> bool
+static Aw.Sindri.Core.Worktrees.WorktreeNames.CheckBase(string! reference) -> Aw.Kernel.Error?
 static Aw.Sindri.Core.Worktrees.WorktreeNames.CheckBranch(string! branch) -> Aw.Kernel.Error?
 static Aw.Sindri.Core.Worktrees.WorktreeNames.LooksLikePath(string! idOrPath) -> bool
 static Aw.Sindri.Core.Worktrees.WorktreeNames.Slug(string! branch, string? issue = null) -> string!
 static Aw.Sindri.Core.Worktrees.WorktreeState.operator !=(Aw.Sindri.Core.Worktrees.WorktreeState? left, Aw.Sindri.Core.Worktrees.WorktreeState? right) -> bool
 static Aw.Sindri.Core.Worktrees.WorktreeState.operator ==(Aw.Sindri.Core.Worktrees.WorktreeState? left, Aw.Sindri.Core.Worktrees.WorktreeState? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.WorktreeBaseUnknown -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.WorktreeInUse -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.WorktreeQuota -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.WorktreeUnknown -> Aw.Kernel.ErrorDefinition!

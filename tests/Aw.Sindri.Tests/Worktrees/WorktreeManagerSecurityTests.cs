@@ -32,6 +32,44 @@ public sealed class WorktreeManagerSecurityTests
         Assert.Empty((await rig.List(WorktreeRig.Human())).Value.Worktrees);
     }
 
+    [Theory]
+    [InlineData("-b")]
+    [InlineData("--detach")]
+    [InlineData("--force")]
+    [InlineData("-")]
+    [InlineData("main --force")]
+    [InlineData("main..HEAD")]
+    [InlineData("HEAD:x")]
+    [InlineData("")]
+    public async Task A_base_that_looks_like_an_option_or_is_not_one_commit_is_SND_WT_001_and_nothing_is_made(string from)
+    {
+        using var rig = await WorktreeRig.Create();
+
+        var made = await rig.Create(WorktreeRig.Session(), "feat/x", from: from);
+
+        Assert.Equal(SindriErrors.WorktreeInvalid.Code, made.Error.Code);
+        Assert.False(Directory.Exists(rig.Root));
+        Assert.Empty((await rig.List(WorktreeRig.Human())).Value.Worktrees);
+        Assert.Equal("main", await rig.Repo.Git("branch", "--format=%(refname:short)"));
+    }
+
+    [Fact]
+    public async Task A_base_does_not_lift_the_quota_or_let_a_session_reach_another_repo()
+    {
+        using var rig = await WorktreeRig.Create();
+        var head = await rig.Repo.Git("rev-parse", "HEAD");
+        foreach (var branch in new[] { "s/1", "s/2", "s/3" })
+        {
+            Assert.True((await rig.Create(WorktreeRig.Session(), branch, from: head)).IsSuccess);
+        }
+
+        var fourth = await rig.Create(WorktreeRig.Session(), "s/4", from: head);
+        var elsewhere = await rig.Create(WorktreeRig.Session(WorktreeRig.Launch2), "s/5", repo: "other", from: "main");
+
+        Assert.Equal(SindriErrors.WorktreeQuota.Code, fourth.Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, elsewhere.Error.Code);
+    }
+
     [Fact]
     public async Task The_base_is_the_remote_main_even_when_a_local_branch_is_named_origin_main()
     {
