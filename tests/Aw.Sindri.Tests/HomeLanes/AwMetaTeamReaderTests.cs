@@ -87,6 +87,32 @@ public sealed class AwMetaTeamReaderTests : MetaTeamReaderContract
     }
 
     [Fact]
+    public async Task A_board_read_that_names_no_team_reads_the_team_aw_meta_selected_and_says_which()
+    {
+        var teams = Script(Team);
+        var runner = new FakeToolRunner((file, args) => args[0] == "owner" ? new ToolRun(ToolOutcome.Exited, 0, """{"questions":[]}""") : teams(file, args));
+
+        var board = await new AwMetaTeamReader(runner, static _ => null).ReadBoard(team: null, Token);
+
+        Assert.Equal((MetaReadOutcome.Cli, "sindri-v3"), (board.Outcome, board.Team));
+        Assert.Equal(["team-list --json", "owner --json --team sindri-v3 --all"], [.. runner.Calls.Select(static c => string.Join(' ', c.Arguments))]);
+    }
+
+    // why: the one team on the box is not the one AW_META_TEAM asks for, so its name must not stand in for the team that was read
+    [Theory]
+    [InlineData("""{"teams":[{"name":"aa","selected":false}]}""")]
+    [InlineData("""{"teams":[{"name":"(unnamed)","selected":true}]}""")]
+    [InlineData("""{"teams":["aa"]}""")]
+    [InlineData("not json")]
+    public async Task A_board_read_names_no_team_when_aw_meta_does_not_say_which_is_selected(string teamList)
+    {
+        var board = await Reader((_, args) => new ToolRun(ToolOutcome.Exited, 0, args[0] == "owner" ? """{"questions":[]}""" : teamList)).ReadBoard(team: null, Token);
+
+        Assert.Equal(MetaReadOutcome.Cli, board.Outcome);
+        Assert.Null(board.Team);
+    }
+
+    [Fact]
     public async Task A_gate_read_takes_the_pull_request_from_the_merge_queue()
     {
         var gate = await Reader(Script(Team)).ReadPrGate(team: null, 3101, Token);

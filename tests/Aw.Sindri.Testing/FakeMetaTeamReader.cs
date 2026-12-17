@@ -12,7 +12,7 @@ public sealed class FakeMetaTeamReader(MetaTeamRead team) : IMetaTeamReader
     /// <summary>Gets how many reads were made.</summary>
     public int Reads { get; private set; }
 
-    /// <summary>Gets or sets what a board read answers, for any valid team (the answer's Team is the one asked for).</summary>
+    /// <summary>Gets or sets what a board read answers, for any valid team. The answer's Team is the one asked for; a read that names none answers with the Team set here, as aw-meta's own pick.</summary>
     public MetaBoardRead Board { get; set; } = MetaBoardRead.Empty(team: null, MetaReadOutcome.Unavailable, "no aw-meta");
 
     /// <summary>Gets the gates a pull request gate read answers, by number; a number not in it reads as no gate.</summary>
@@ -37,7 +37,7 @@ public sealed class FakeMetaTeamReader(MetaTeamRead team) : IMetaTeamReader
         }
 
         BoardReads++;
-        return ValueTask.FromResult(Board with { Team = team });
+        return ValueTask.FromResult(Board with { Team = team ?? Board.Team });
     }
 
     /// <inheritdoc />
