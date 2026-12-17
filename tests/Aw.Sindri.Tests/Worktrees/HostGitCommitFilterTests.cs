@@ -113,11 +113,21 @@ public sealed class HostGitCommitFilterTests : IAsyncLifetime
             await made.WaitForExitAsync(Token);
         }
 
-        Assert.SkipUnless(Directory.Exists(Path.Combine(_repo.Path, "assets")) && Directory.EnumerateFileSystemEntries(Path.Combine(_repo.Path, "assets")).Any(), "this file system takes no name that is not UTF-8");
+        try
+        {
+            Assert.SkipUnless(Directory.Exists(Path.Combine(_repo.Path, "assets")) && Directory.EnumerateFileSystemEntries(Path.Combine(_repo.Path, "assets")).Any(), "this file system takes no name that is not UTF-8");
 
-        var commit = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "feat: assets", ["assets"]), Token);
+            var commit = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "feat: assets", ["assets"]), Token);
 
-        await AssertRefused(commit, path: null);
+            await AssertRefused(commit, path: null);
+        }
+        finally
+        {
+            // .NET can't name the file to delete it, so the temp repo's cleanup would fail: the shell removes it by its bytes.
+            var remove = ExecutableScript.Write(Path.Combine(_temp.Path, "remove-name"), "rm -r -- \"$1/assets\"\n");
+            using var removed = ExecutableScript.StartWhenNotBusy(new System.Diagnostics.ProcessStartInfo(remove, [_repo.Path]));
+            await removed.WaitForExitAsync(Token);
+        }
     }
 
     [Fact]
