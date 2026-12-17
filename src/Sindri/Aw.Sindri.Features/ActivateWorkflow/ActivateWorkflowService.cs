@@ -52,7 +52,7 @@ internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflo
             return revision.Error;
         }
 
-        if (grant is not null && (record.WasActivated || record.LatestRevision != revision.Value.Revision || !string.Equals(grant, revision.Value.SpecHash, StringComparison.Ordinal)))
+        if (grant is not null && (!record.CanActivateFirst(revision.Value.Revision) || !string.Equals(grant, revision.Value.SpecHash, StringComparison.Ordinal)))
         {
             return Refused();
         }

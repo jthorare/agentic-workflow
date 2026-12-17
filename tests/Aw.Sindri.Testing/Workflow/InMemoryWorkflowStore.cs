@@ -125,7 +125,7 @@ public sealed class InMemoryWorkflowStore(TimeProvider clock) : IWorkflowStore
                 return Done<WorkflowRecord>(Archived(id));
             }
 
-            if (firstOnly && (entry.WasActivated || entry.Revisions.Count != revision))
+            if (firstOnly && !entry.Record(id).CanActivateFirst(revision))
             {
                 return Done<WorkflowRecord>(SindriErrors.AuthRefused.With("The workflow was already activated or edited"));
             }

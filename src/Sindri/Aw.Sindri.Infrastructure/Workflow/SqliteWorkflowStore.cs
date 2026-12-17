@@ -107,7 +107,7 @@ internal sealed class SqliteWorkflowStore(LedgerDatabase database, TimeProvider 
                 return record.IsError ? record.Error : SindriErrors.GraphArchived.With($"'{id.Value}' is archived; create a new workflow from its spec under another slug (an archived slug stays reserved) to run it again");
             }
 
-            if (firstOnly && (record.Value.WasActivated || record.Value.LatestRevision != revision))
+            if (firstOnly && !record.Value.CanActivateFirst(revision))
             {
                 return SindriErrors.AuthRefused.With("The workflow was already activated or edited");
             }
