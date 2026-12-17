@@ -107,6 +107,38 @@ public sealed class FencedReadinessTests
         _ = Assert.Single(decisions.Records);
     }
 
+    // Review of #5390: an unchanged re-read is "already recorded", not a failed record
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_unchanged_fenced_reread_keeps_the_decision_and_adds_no_unrecorded_hold()
+    {
+        var (service, decisions, slots, before) = await Build();
+        var first = await service.Handle(new GetReviewReadinessRequest(Link, Guard(before)), TestContext.Current.CancellationToken);
+        var idle = (await slots.Read(_key, CancellationToken.None)).Value;
+        var offered = RecheckFencing.Offer(idle, new RecheckDelivery(_key, RecheckDeliveryId.From("dlv-2"), RecheckSource.Schedule, CardVersion: null));
+        slots.Seed(RecheckFencing.Begin(offered.Slot, offered.Next!).Slot);
+
+        var second = await service.Handle(new GetReviewReadinessRequest(Link, new RecheckGuard(offered.Next!, before, Card: null)), TestContext.Current.CancellationToken);
+
+        Assert.False(second.Value.Recorded);
+        Assert.Equal(first.Value.Decision.Ready, second.Value.Decision.Ready);
+        Assert.Equal(first.Value.Decision.Holds, second.Value.Decision.Holds);
+        Assert.DoesNotContain(second.Value.Decision.Holds, h => h.Code == "DECISION-UNRECORDED");
+        _ = Assert.Single(decisions.Records);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_fenced_append_that_fails_holds_with_the_record_errors_code()
+    {
+        var (service, decisions, _, before) = await Build();
+        decisions.Broken = true;
+
+        var result = await service.Handle(new GetReviewReadinessRequest(Link, Guard(before)), TestContext.Current.CancellationToken);
+
+        Assert.False(result.Value.Recorded);
+        var hold = Assert.Single(result.Value.Decision.Holds, h => h.Code == "DECISION-UNRECORDED");
+        Assert.Contains(SindriErrors.ReadyRecordFailed.Code, hold.Detail, StringComparison.Ordinal);
+    }
+
     private sealed class Policy : IReadinessPolicySource
     {
         public ValueTask<Result<ReadinessPolicy>> Read(CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(new ReadinessPolicy(1, [900], ["^clean$"])));
