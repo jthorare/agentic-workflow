@@ -168,7 +168,7 @@ SH
 cat >> "$G/gawk-v/awk" <<'SH'
 args=() value=0
 for a in "$@"; do
-  case "$value$a" in 1* | 0-v?*) a="$(printf '%s' "$a" | sed 's/\\\././g')" ;; esac
+  case "$value$a" in 1* | 0-v?*) a="$(printf '%s' "$a" | sed -e 's/\\\\/@BS@/g' -e 's/\\\([^"abfnrtvxu0-7]\)/\1/g' -e 's/@BS@/\\\\/g')" ;; esac
   value=0; [ "$a" = -v ] && value=1
   args+=("$a")
 done
