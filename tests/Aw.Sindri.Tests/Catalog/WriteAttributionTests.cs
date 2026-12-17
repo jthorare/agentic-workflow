@@ -41,7 +41,6 @@ public sealed class WriteAttributionTests
         ["POST /sindri/todos/note/stop"] = "edits the live profile file through TodoNoteProfileEdit (StopTodoNoteService.cs:9): writes no ledger event",
         ["POST /sindri/linear/connection/teams"] = "reads the key's Linear teams (ListLinearTeamsService): stores nothing and writes no event",
         ["POST /sindri/workflow/challenges/app"] = "refuses every text (IssueAppChallengeService.cs:17, no ports) and its endpoint appends nothing: writes no event",
-        ["POST /sindri/workflows/{slug}/activate"] = "a session is refused (#3199): the owner's, so no launched session appends its event",
         ["POST /sindri/workflows/{slug}/pause"] = "a session is refused (#3199): the owner's, so no launched session appends its event",
         ["POST /sindri/workflow-runs/{run}/seen"] = "the owner's (#3733): a launched session gets SND-AUTH-002, and the owner's mark sets workflow_run.seen_at and writes no ledger event",
         ["POST /sindri/proposals/{id}/reject"] = "the owner's (#3787): a launched session gets SND-AUTH-002, and the owner's reject sets proposal.state and writes no ledger event (#4400)",

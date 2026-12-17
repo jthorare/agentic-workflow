@@ -73,6 +73,33 @@ stays_open rejected "the defaced page goes in a follow-up"
 stays_open rejected "in a follow-up at 12:30"
 stays_open rejected "I can explain this in a follow-up"
 
+# Honest reasons that were read as a deferral (notes of #5286, #5341).
+closes n/a 'src/Meta/Watch.cs:30: `we will watch for changes` via inotify, no DB call'
+stays_open rejected "src/db.js:41: we will monitor it in production after the release"
+closes rejected "this was a follow-up issue #5270 and it is closed: the path is gone"
+closes rejected "the index was a follow-up PR that already landed last week"
+# A past follow-up that nobody finished still puts the work off (#5442 review round 1).
+stays_open rejected "the index was a follow-up ticket we agreed on with the team"
+stays_open rejected "adding the index was a follow-up issue for next sprint"
+stays_open rejected "it was a follow-up issue and it is not closed yet"
+stays_open rejected "it was a follow-up issue and it isn't done yet"
+stays_open rejected "it was a follow-up PR that was never merged"
+stays_open rejected "it was a follow-up issue and it will be closed"
+stays_open rejected "it was a follow-up PR, fine once it is merged"
+stays_open rejected "it was a follow-up PR, we wait until it lands"
+stays_open rejected "it was a follow-up PR that nobody has merged"
+stays_open rejected "it was a follow-up issue and it is done next sprint"
+stays_open rejected "it was a follow-up PR and it hasn't been merged"
+stays_open rejected "it was a follow-up PR that will have been merged in May"
+# A backtick typed as an apostrophe is no command, on one line or two.
+stays_open rejected "$(printf 'we don`t need it now, we will monitor\nthe table won`t grow')"
+closes rejected "$(printf 'same as before: `git log\n  -S nestedTx` found no commit')"
+closes rejected "the follow-up PR landed as deadbeefcafe"
+stays_open rejected "the follow-up PR landed as defaced"
+stays_open rejected "this was moved to a follow-up issue"
+o="$(gate --gate performance --status rejected --reason "we will monitor src/db.js:41")"
+expect "a promise to watch a line is not asked for the line it already has" "$o" 'reason=the reason promises to watch, and a file and line do not back that: name a sha of 7 or more hex characters, or put the command or the quoted code in backticks'
+
 # --- deferrals ------------------------------------------------------------------------------------------------------
 stays_open rejected "Will monitor in production"
 stays_open rejected "we'll monitor p95 after the release"
@@ -239,7 +266,7 @@ if grep -qF 'case "$E" in /*)' "$SKILL_MD"; then ok; else bad "Step 7 takes an a
 if grep -qF -- '--reason "<' "$SKILL_MD"; then bad "Step 7 puts the reason in double quotes, where bash runs a command in backticks"; else ok; fi
 # Run Step 7.3's own lines, read out of SKILL.md, on a result file whose reason holds a command in backticks.
 # Step 7.3 reads that file with jq. The rows keep their indent, so the guard is the only change to them.
-if jq_rows 2 "Step 7.3"; then
+if jq_rows 3 "Step 7.3"; then
 mkdir -p "$T/aw/reviews"
 jq -n --arg r "same as before: \`touch $T/ran\` prints 3 rows on old and new, and it's \$HOME" \
   '{results: [{id: "other", status: "rejected", reason: "we will monitor it"}, {id: "gate-x", status: "rejected", reason: $r}]}' > "$T/aw/reviews/412-result-db.json"
@@ -253,6 +280,10 @@ printf '{"reviewers": [{"issues": [{"id": "gate-x", "fix_commit": null}]}]}\n' >
 o="$(bash "$T/step7.sh" 2>&1 || true)"
 expect "Step 7.3 closes on a reason with a command in backticks" "$o" "decision=close"
 if [ -e "$T/ran" ]; then bad "Step 7.3 ran the command in the reason"; else ok; fi
+# Two entries with one id: the last one counts, never both reasons in one text.
+jq '.results += [{id: "gate-x", status: "rejected", reason: "we will monitor it"}]' "$T/aw/reviews/412-result-db.json" > "$T/two.json"
+mv "$T/two.json" "$T/aw/reviews/412-result-db.json"
+expect "Step 7.3 reads the last of two entries with one id" "$(bash "$T/step7.sh" 2>&1 || true)" "decision=open"
   jq_rows_end
 fi
 for form in '`path/file.ext:LINE`' 'a sha of 7 or more hex characters' 'the command in backticks'; do
@@ -277,7 +308,9 @@ ln -s item-baseline.md "$E/link.md"
 o="$(gate --gate proof --status fixed --evidence "$E/link.md")"
 expect "a symlink as evidence stays open with no --baseline" "$o" "decision=open"
 o="$(gate --gate performance --status fixed --evidence "$E/link.md" --baseline "$E/item-baseline.md")"
-expect "a symlink to the baseline as evidence stays open" "$o" "decision=open"
+expect "a symlink to the baseline as evidence stays open" "$o" "reason=the evidence path is the baseline file, not the implementer's output"
+o="$(gate --gate proof --status fixed --evidence "$E/link.md")"
+expect "a symlink is named as a link" "$o" "reason=the evidence path $E/link.md is a link: write the output to a file of its own"
 printf '\n  \n' > "$E/newline.md"
 o="$(gate --gate proof --status fixed --evidence "$E/newline.md")"
 expect "an evidence file with only blank lines stays open" "$o" "decision=open"
@@ -294,6 +327,12 @@ base_row "the source line may come after a title" "baseline=local" '# Baseline\n
 base_row "the first source line decides" "decision=open" 'source: memory\nsource: local\nSCAN events\n'
 base_row "a word that only starts with local does not count" "decision=open" 'source: locally remembered\nSCAN events\n'
 base_row "a baseline with a source line and nothing else stays open" "decision=open" 'source: local\n\n'
+base_row "a second source: line counts as numbers" "baseline=local" 'source: local\nsource: events, 1200 rows\n'
+base_row "two source lines and nothing else stay open" "decision=open" 'source: local\nsource: local\n'
+base_row "production and local and nothing else stay open" "decision=open" 'source: production\n- source: local (dev DB)\n'
+base_row "a number in the note of a second source: local is no measurement" "decision=open" 'source: production\nsource: local (pg 16)\n'
+base_row "a second source line with no number stays open" "decision=open" 'source: production\nsource: the Grafana panel\n'
+base_row "a baseline with only blank lines is empty" "reason=the baseline file at $E/form-baseline.md is empty" '\n  \n'
 base_row "production-like is not production" "decision=open" 'source: production-like staging copy\np95: 12 ms\n'
 base_row "local-dev is not local" "decision=open" 'source: local-dev\nSCAN events\n'
 base_row "a comma after the source word counts" "baseline=local" 'source: local, dev DB\nSCAN events\n'
