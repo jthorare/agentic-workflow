@@ -17,8 +17,8 @@ internal sealed partial class ShellViewModel
     /// <summary>True when the sheet's subject is a Linear issue.</summary>
     public bool IsIssueSheet => SheetLink?.Kind == DeepLinkKind.Issue;
 
-    /// <summary>Home's line ("3 new on your Linear issues"); null when none are new. It opens Work on the Linear view.</summary>
-    public string? LinearNewLine => Linear.NewCount > 0 ? Labels.LinearNewLine(Linear.NewCount) : null;
+    /// <summary>Home's cached activity count; null when none are new. It opens Work on the Linear view.</summary>
+    public string? LinearNewLine => Linear.NewCount > 0 ? Labels.LinearCachedChanges(Linear.NewCount) : null;
 
     /// <summary>True when Home draws the Linear line.</summary>
     public bool HasLinearNewLine => LinearNewLine is not null;
