@@ -96,14 +96,25 @@ public sealed class HomeLinearLayoutTests : FrameHost
         var setup = UpperHalf(window, "SetupHomeContinue");
         var queued = UpperHalf(window, "QueuedRows");
         Assert.Equal(1, Named<ItemsControl>(window, "QueuedRows").ItemCount);
-        Assert.InRange(UpperHalf(window, "NeedsYouPanel").Height, 1, 70);
-        Assert.InRange(UpperHalf(window, "RunningPanel").Height, 1, 70);
+        CheckCompactGroup(window, "NeedsYou");
+        CheckCompactGroup(window, "Running");
+        Assert.InRange(UpperHalf(window, "QueuedPanel").Top, 1, 360);
+        Assert.InRange(queued.Bottom, 1, 425);
         Assert.InRange(UpperHalf(window, "TodoPanelFrame").Height, 1, 104);
         Assert.All(controls, control =>
         {
             Assert.True(setup.Bottom <= control.Top);
             Assert.True(control.Bottom <= queued.Top);
         });
+    }
+
+    private static void CheckCompactGroup(Window window, string group)
+    {
+        var heading = UpperHalf(window, group + "Heading");
+        var status = UpperHalf(window, group + "Empty");
+        Assert.InRange(UpperHalf(window, group + "Panel").Height, 1, 44);
+        Assert.InRange(Math.Abs(heading.Center.Y - status.Center.Y), 0, 2);
+        Assert.True(heading.Right < status.Left);
     }
 
     private static Rect UpperHalf(Window window, string name)
