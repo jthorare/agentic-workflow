@@ -19,8 +19,9 @@
 #     the entry's own line. The entry's `line` is a line at the file's `commit_sha` (/review Step 8), so the hunks are
 #     those of `git diff -U0 <commit_sha> <head>`. When that can't be told, the finding keeps its new id: a finding
 #     raised twice costs one more close, and a live one behind a closed id is lost. So it does when the line was deleted
-#     or not changed, with `line_gone`, with no line, with no `commit_sha` in this clone, and when a hunk holds more new
-#     findings than closed entries.
+#     or not changed, with `line_gone`, with no line, with no `commit_sha` in this clone, when a hunk holds more new
+#     findings than closed entries, and when an open entry of the same path, gate and lens id that no finding of the call
+#     has sits in that hunk: the finding can be that one, still live (#5412).
 #   - On `reopen` the finding is live either way. What is left over takes the next such entry, whatever its line.
 # One id per line, in the order given.
 #
@@ -175,6 +176,16 @@ while IFS=$'\t' read -r id gate outcome path evidence closed_head fix line; do
 done <<< "$closed"
 
 [ "$mode" = ids ] || exit 0
+# The open entries a new finding can be, with their spot. Only a closed entry that keeps and sits in a hunk needs them.
+if grep -q ' keep hunk ' "$tmp/spots"; then
+  while IFS=$'\t' read -r id line; do
+    [ -n "$id" ] || continue
+    locate "$3" "$line"
+    printf '%s open %s\n' "$id" "$spot" >> "$tmp/spots"
+  done <<< "$(jq -r --arg p "$3" --arg g "$4" --arg s "$5" '.reviewers[]?.issues[]?
+    | select(.path == $p and .addressed != true and .gate == $g and .lens_id == $s)
+    | [.id, (if .line_gone == true then "gone" else (.line // "-") end)] | @tsv' "$file")"
+fi
 # First the closed entries that keep, each to a new finding in its own hunk, then the reopened ones to what is left.
 {
   printf '%s\n' "$known" | sed 's/^/known /'
@@ -182,6 +193,7 @@ done <<< "$closed"
   printf 'find %s\n' "${@:6}"
 } | awk '
   $1 == "known" { known[$2] = 1; next }
+  $1 == "entry" && $3 == "open" { if ($4 == "hunk") { no++; live[no] = $2; spot[no] = $5 " " $6 }; next }
   $1 == "entry" { if (!($2 in row)) { row[$2] = 1; ne++; id[ne] = $2; keep[ne] = $3 == "keep"; hunk[ne] = $4 == "hunk" ? $5 " " $6 : "" }; next }
   { nf++; at = $2; sub(/.*@/, "", at); sub(/@[^@]*$/, "", $2); out[nf] = $2; line[nf] = at; used[$2] = 1 }
   END {
@@ -191,6 +203,7 @@ done <<< "$closed"
       seen[hunk[e]] = 1; split(hunk[e], h, " "); nw = 0; free = 0
       for (f = 1; f <= nf; f++) if (fresh[f] && line[f] != "" && line[f] + 0 >= h[1] + 0 && line[f] + 0 <= h[2] + 0) new[++nw] = f
       for (k = e; k <= ne; k++) if (keep[k] && hunk[k] == hunk[e] && !(id[k] in used)) entry[++free] = id[k]
+      for (k = 1; k <= no; k++) if (spot[k] == hunk[e] && !(live[k] in used)) free = 0
       if (nw > free) continue
       for (k = 1; k <= nw; k++) { out[new[k]] = entry[k]; fresh[new[k]] = 0; used[entry[k]] = 1 }
     }
