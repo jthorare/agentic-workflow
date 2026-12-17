@@ -6,7 +6,8 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 T="$(mktemp -d "${TMPDIR:-/tmp}/aw-review-scripts.XXXXXX")"
-trap 'rm -r -f -- "$T"' EXIT
+# set -e can end the suite at a script that dies inside $(...). Then no row says so, and this line does.
+trap 'rc=$?; [ -n "${done_:-}" ] || echo "FAIL: the suite ended early, exit $rc"; rm -r -f -- "$T"' EXIT
 export GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 
 fails=0 passes=0
@@ -168,7 +169,7 @@ SH
 cat >> "$G/gawk-v/awk" <<'SH'
 args=() value=0
 for a in "$@"; do
-  case "$value$a" in 1* | 0-v?*) a="$(printf '%s' "$a" | sed 's/\\\././g')" ;; esac
+  case "$value$a" in 1* | 0-v?*) a="$(printf '%s' "$a" | sed -e 's/\\\\/@BS@/g' -e 's/\\\([^"abfnrtvxu0-7]\)/\1/g' -e 's/@BS@/\\\\/g')" ;; esac
   value=0; [ "$a" = -v ] && value=1
   args+=("$a")
 done
@@ -176,6 +177,9 @@ exec "$REAL_AWK" "${args[@]}"
 SH
 chmod +x "$G/gawk-v/awk"
 if [ "$(PATH="$G/gawk-v:$PATH" awk -v re='a\.b' 'BEGIN { print re }')" = "a.b" ]; then ok; else bad "the gawk stand-in keeps the backslash of a -v value"; fi
+# Every escape gawk doesn't know, not only `\.` (#5393). A `\\` stays an escaped backslash, and so does what follows it.
+got="$(PATH="$G/gawk-v:$PATH" awk -v re='\(\w\$\-\[\/\y|\\.|\\\.' 'BEGIN { print re }')"
+if [ "$got" = '(w$-[/y|\.|\.' ]; then ok; else bad "the gawk stand-in drops the backslash of every unknown escape, got: $got"; fi
 while IFS='|' read -r path want; do
   printf '1\t0\t%s\n' "$path" > "$G/esc.stat"
   printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -0,0 +1 @@\n+password = read()\n' "$path" "$path" "$path" "$path" > "$G/esc.patch"
@@ -246,7 +250,7 @@ expect "upper-case paths give the auth and money reasons" "$g9" "risky_reasons=a
 # source_lines=1.
 printf '1\t0\tsrc/Payments/a.cs\n1\t0\tsrc/TESTS/b.cs\n1\t0\tREADME.MD\n' > "$G/nc.stat"
 { hunk src/Payments/a.cs 1; hunk src/TESTS/b.cs 1; hunk README.MD 1; } > "$G/nc.patch"
-g10="$(bash "$HERE/size-gate.sh" --diffstat "$G/nc.stat" --patch "$G/nc.patch")"
+g10="$(bash "$HERE/size-gate.sh" --diffstat "$G/nc.stat" --patch "$G/nc.patch" || true)"  # no output is a FAIL below, not the end of the suite
 expect "the test and doc path rules stay case-sensitive after a risky path" "$g10" "source_lines=3"
 
 # --- collect-rules: base ref wins over the PR's edit, nested and glob rules, ranking, cap -----------------------------
@@ -971,5 +975,6 @@ GATES_DOC="$HERE/../../_shared/review-proof-gates.md"
 missing="$(gs list | cut -f2 | while read -r s; do grep -qF -- "\`$s\`" "$GATES_DOC" || echo "$s"; done)"
 if [ -z "$missing" ]; then ok; else bad "slugs missing from review-proof-gates.md: $(printf '%s' "$missing" | tr '\n' ' ')"; fi
 
+done_=1
 echo "review-scripts: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
