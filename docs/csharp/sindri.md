@@ -725,6 +725,7 @@ A cancel that fails doesn't stop the others. The card stays hands-off, the verb 
 - **Reverts.** A merged revert reopens its card, but not while the card is hands-off. The sweep reopens it after `--off`.
 - **Restart.** The lock is process memory, so a restart frees it. The flag is a ledger event, so a hands-off card still refuses after a restart.
 - **Called runs.** `run_workflow` writes the calling run's card as `cardId` beside `parentRun` in the new run's trigger. So hands-off refuses and cancels called runs too, at any depth. A card in the call's own payload wins. When Sindri can't read the calling run, the step fails and starts nothing.
+- **Runs an agent session starts.** A session of a card-bound run can start or re-run a workflow itself. The new run then takes the session's card, as `launchCard` in its trigger. A card in the payload wins, and a re-run keeps its source run's card. When Sindri can't tell which run launched the session, nothing starts. A run the owner starts takes no card.
 
 ## Scheduler
 
