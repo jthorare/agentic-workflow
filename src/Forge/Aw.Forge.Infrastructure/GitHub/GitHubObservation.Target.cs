@@ -90,7 +90,16 @@ internal sealed partial class GitHubObservation
 
     private void Moved(string what, string before, string? after)
     {
-        if (after is not null && !string.Equals(after, before, StringComparison.Ordinal))
+        if (_stopped)
+        {
+            return;
+        }
+
+        if (string.IsNullOrEmpty(after))
+        {
+            Add(ObservationGapKind.TargetMoved, "target", $"the {what} could not be read again, so the reading can't show it held still");
+        }
+        else if (!string.Equals(after, before, StringComparison.Ordinal))
         {
             Add(ObservationGapKind.TargetMoved, "target", $"the {what} moved from {before} to {after} during the reading");
         }

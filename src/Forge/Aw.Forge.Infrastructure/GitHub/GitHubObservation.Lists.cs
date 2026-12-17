@@ -28,7 +28,7 @@ internal sealed partial class GitHubObservation
     // Reads one page into the walk; returns the next page's URL, or null when the list ended or a gap stopped it.
     private Uri? Step(PageWalk walk, int page, Uri current, Result<GitHubReply> sent)
     {
-        if (!Usable(walk.Source, sent, walk.MissingIsEmpty, out var reply) || reply is null)
+        if (!Usable(walk.Source, sent, walk.MissingIsEmptyOn(page), out var reply) || reply is null)
         {
             walk.Finished = reply is null && !_gaps.Exists(g => g.Source == walk.Source);
             return null;
@@ -52,7 +52,7 @@ internal sealed partial class GitHubObservation
         {
             { BadNext: true } => (ObservationGapKind.MalformedList, "named a next page that is not a link"),
             { Next: null } => (null, string.Empty),
-            { Next: { } n } when !GitHubApi.SameOrigin(n, current) => (ObservationGapKind.ForeignContinuation, "pointed the next page at another host; it was not followed"),
+            { Next: { } n } when !GitHubApi.SameOrigin(n, current) || !string.Equals(n.AbsolutePath, current.AbsolutePath, StringComparison.Ordinal) => (ObservationGapKind.ForeignContinuation, "pointed the next page at another host or list; it was not followed"),
             { Next: { } n } when !walk.Seen.Add(n.AbsoluteUri) => (ObservationGapKind.RepeatedCursor, "repeated a next page already read"),
             _ when page >= PageLimit => (ObservationGapKind.PageLimit, Inv.S($"reached the {PageLimit}-page limit with pages left")),
             _ => (null, string.Empty),
@@ -160,7 +160,8 @@ internal sealed partial class GitHubObservation
 
         internal string? ArrayProperty { get; } = arrayProperty;
 
-        internal bool MissingIsEmpty { get; } = missingIsEmpty;
+        // why: a 404 means "none" (statuses) only as the first answer; after a page with a next link it means the list broke mid-read
+        internal bool MissingIsEmptyOn(int page) => missingIsEmpty && page == 1;
 
         internal Uri? Url { get; set; } = first;
 

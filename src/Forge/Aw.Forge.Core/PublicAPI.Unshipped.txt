@@ -863,7 +863,6 @@ Aw.Forge.Core.Pulls.RequiredChecks.Equals(Aw.Forge.Core.Pulls.RequiredChecks? ot
 Aw.Forge.Core.Pulls.RequiredChecks.Known.get -> bool
 Aw.Forge.Core.Pulls.RequiredChecks.Known.init -> void
 Aw.Forge.Core.Pulls.RequiredChecks.RequiredChecks(bool Known, System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.RequiredContext!>! Contexts) -> void
-Aw.Forge.Core.Pulls.RequiredChecks.Unmatched(System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedCheck!>! checks) -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.RequiredContext!>!
 Aw.Forge.Core.Pulls.RequiredContext
 Aw.Forge.Core.Pulls.RequiredContext.<Clone>$() -> Aw.Forge.Core.Pulls.RequiredContext!
 Aw.Forge.Core.Pulls.RequiredContext.AppId.get -> long?

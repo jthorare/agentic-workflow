@@ -14,7 +14,7 @@ public sealed record RequiredChecks(bool Known, IReadOnlyList<RequiredContext> C
     /// </summary>
     /// <param name="checks">The checks on the head.</param>
     /// <returns>The unmatched contexts, in policy order.</returns>
-    public IReadOnlyList<RequiredContext> Unmatched(IReadOnlyList<ObservedCheck> checks)
+    internal IReadOnlyList<RequiredContext> Unmatched(IReadOnlyList<ObservedCheck> checks)
     {
         ArgumentNullException.ThrowIfNull(checks);
         return [.. Contexts.Where(required => !checks.Any(check =>
