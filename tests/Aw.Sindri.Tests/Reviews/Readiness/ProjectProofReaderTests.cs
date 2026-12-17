@@ -100,6 +100,18 @@ public sealed class ProjectProofReaderTests
     }
 
     [Fact]
+    public void Any_failing_proof_at_this_head_holds_even_when_another_passed()
+    {
+        var rerun = Rows(ProjectCoverage.Compute(_request, Brief(), [Here("REQ-1"), Here("REQ-1", passed: false)]))["REQ-1"];
+        var siblingFailed = Rows(ProjectCoverage.Compute(_request, Brief(), [Here("REQ-2"), Sibling("REQ-2", ProofOrigin.MergedSibling) with { Passed = false }]))["REQ-2"];
+        var staleFailure = Rows(ProjectCoverage.Compute(_request, Brief(), [Here("REQ-1"), Here("REQ-1", head: new string('0', 40), passed: false)]))["REQ-1"];
+
+        Assert.Equal((RequirementState.Missing, "PROOF-FAILED"), (rerun.State, rerun.ReasonCode));
+        Assert.Equal((RequirementState.Missing, "PROOF-FAILED"), (siblingFailed.State, siblingFailed.ReasonCode));
+        Assert.Equal(RequirementState.Verified, staleFailure.State);
+    }
+
+    [Fact]
     public void With_several_proofs_and_none_verified_the_most_severe_reason_is_reported()
     {
         var entries = new[] { Here("REQ-1", artifacts: []), Here("REQ-1", readable: false), Here("REQ-1", head: new string('0', 40)), Here("REQ-1", passed: false) };
