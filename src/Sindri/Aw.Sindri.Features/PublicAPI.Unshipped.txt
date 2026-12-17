@@ -6371,3 +6371,29 @@ Aw.Sindri.Features.ListHome.ListHomeResponse.Sources.get -> System.Collections.G
 Aw.Sindri.Features.ListHome.ListHomeResponse.Sources.init -> void
 Aw.Sindri.Features.GetStatus.GetStatusResponse.SelfHeal.get -> Aw.Sindri.Core.Health.SelfHealDraftsStatus?
 Aw.Sindri.Features.GetStatus.GetStatusResponse.SelfHeal.init -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.<Clone>$() -> Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest!
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Deconstruct(out string! Link) -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Equals(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? other) -> bool
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.GetReviewReadinessRequest(string! Link) -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Link.get -> string!
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Link.init -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.<Clone>$() -> Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse!
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Decision.get -> Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision!
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Decision.init -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Deconstruct(out Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision! Decision, out bool Recorded) -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Equals(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? other) -> bool
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.GetReviewReadinessResponse(Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision! Decision, bool Recorded) -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Recorded.get -> bool
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Recorded.init -> void
+override Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.GetHashCode() -> int
+override Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.ToString() -> string!
+override Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.GetHashCode() -> int
+override Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.ToString() -> string!
+static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.operator !=(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? right) -> bool
+static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.operator ==(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? right) -> bool
+static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.operator !=(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? right) -> bool
+static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.operator ==(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? right) -> bool

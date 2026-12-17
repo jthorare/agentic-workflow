@@ -536,6 +536,26 @@ on the four carve-out routes with `issue` rows; queries are GET or QUERY, a comm
 `ILedgerStore`, `ILease` or `IApprovals`, also through a handler's own Features helpers, followed one level; `GetStatusService` and `StreamEventsService` are allowlisted until P2's
 `ILedgerReader`; the read-only approvals port is `IApprovedProfile`, which the context query handlers already take) and `ARCH-CQRS-003` (every command and issue has its row; a classified command has variant rows).
 
+## Review readiness
+
+`sindri review readiness <link> [--json]` gives the one readiness decision for a pull request (issue 5222). It runs in
+the CLI's own process and never starts serve. It has no catalog row, route or MCP tool yet. Nothing acts on the decision:
+drafts stay drafts until enforcement turns on.
+
+The command does these steps:
+
+1. Read the forge strictly (`IPullRequests.Observe`) and read the changed files. A reading that fails is an error.
+2. Read the policy file `$AW_SINDRI_HOME/reviews/readiness-policy.json`. A missing file is revision 0 with no bot configured.
+3. Read the newest review receipt and the project proof. Until their stores ship, each one is a hold.
+4. Decide (`ReviewReadiness.Decide`). Ready means no hold.
+5. Append the decision to `$AW_SINDRI_HOME/reviews/readiness/decisions.jsonl` (mode 0600), once per input digest.
+
+Text output prints `ready:` or `held:`, then one line per hold: the code, who acts next, what they do and what Sindri saw.
+The last line is `recorded: new` or `recorded: already`. The decision drops control and format characters from a
+check name the forge sent and keeps at most 60 characters of it. `--json` prints `{decision, recorded}`.
+
+Exit codes: 0 ready, 1 held, 2 a forge error or bad arguments.
+
 ## Transcripts
 
 `sindri transcripts list` and `sindri transcripts show <ref>` read the local agent transcripts through `Aw.Transcripts`
