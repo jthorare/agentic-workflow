@@ -31,14 +31,15 @@ native_skip() { echo "SKIP: $1 (native on this box; bash-tests.sh runs the suite
 # word outside quotes, so `x=1  # declare -A m` is no hit. With -v quoted=1 the text inside single and double quotes
 # on that line stops matching too: a space becomes `_`, and inside single quotes so does `$`. Code inside "$( ... )"
 # and an expansion inside double quotes ("${v,,}") stay as they are, because bash runs them.
-# The state starts new on each line. A string or a heredoc body that spans lines is read as code, as before: a
-# heredoc often holds a script that the runner executes, so its lines must keep hitting. A line that ends inside an open
-# quote gets only its comment cut: on the line that closes a multi-line string, the closing quote looks like an opening one.
+# The quote state goes on from line to line. A line that starts or ends inside an open quote gets only its comment cut:
+# bash may run code there (`' "${v,,}"; awk '`, or SQL in a multi-line "..." string). So text inside a multi-line string is
+# read as code and can be a false hit. A heredoc body is read as code too, for it often holds a script the runner executes.
+# An apostrophe in one leaves the state wrong until the next quote, and then less is masked, never more.
 # -v fill=C masks with C instead of `_`. -v join=1 reads a line that ends in `\` or `||` together with the next one,
 # under the first one's number.
 MASK_AWK='
-function mask(s,    out, i, c, n, sp, top, prev, nx) {
-  n = length(s); sp = 0; out = ""; prev = " "
+function mask(s, carry,    out, i, c, n, sp, top, prev, nx, st, dep) {
+  n = length(s); sp = 0; if (carry) { sp = csp; for (i = 1; i <= sp; i++) { st[i] = cst[i]; dep[i] = cdep[i] } } out = ""; prev = " "
   for (i = 1; i <= n; i++) {
     c = substr(s, i, 1); nx = substr(s, i + 1, 1); top = (sp > 0) ? st[sp] : "code"
     if (top == "sq") {
@@ -63,14 +64,15 @@ function mask(s,    out, i, c, n, sp, top, prev, nx) {
     else if (top == "cmd" && c == ")") { if (dep[sp] == 0) sp--; else dep[sp]-- }
     out = out c; prev = c
   }
+  if (carry) { csp = sp; for (i = 1; i <= sp; i++) { cst[i] = st[i]; cdep[i] = dep[i] }; return out }
   if (sp > 0 && quoted) { quoted = 0; out = mask(s); quoted = 1 }
   return out
 }
 BEGIN { if (fill == "") fill = "_" }
-FNR == 1 { buf = "" }
+FNR == 1 { buf = ""; csp = 0 }
 {
   if (buf == "") at = FNR
-  line = buf $0; m = mask(line)
+  line = buf $0; was = csp; mask($0, 1); q = quoted; if (was) quoted = 0; m = mask(line); quoted = q
   if (join && m ~ /\\$/) { buf = substr(line, 1, length(line) - 1) " "; next }
   if (join && m ~ /\|\|[ \t]*$/) { buf = m " "; next }
   buf = ""
