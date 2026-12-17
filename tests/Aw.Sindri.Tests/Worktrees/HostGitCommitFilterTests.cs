@@ -115,9 +115,19 @@ public sealed class HostGitCommitFilterTests : IAsyncLifetime
 
         Assert.SkipUnless(Directory.Exists(Path.Combine(_repo.Path, "assets")) && Directory.EnumerateFileSystemEntries(Path.Combine(_repo.Path, "assets")).Any(), "this file system takes no name that is not UTF-8");
 
-        var commit = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "feat: assets", ["assets"]), Token);
+        try
+        {
+            var commit = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "feat: assets", ["assets"]), Token);
 
-        await AssertRefused(commit, path: null);
+            await AssertRefused(commit, path: null);
+        }
+        finally
+        {
+            // Directory.Delete can't open a name that is not UTF-8, so the shell removes what the shell made.
+            var remove = ExecutableScript.Write(Path.Combine(_temp.Path, "remove-name"), "rm -rf \"$1/assets\"\n");
+            using var removed = ExecutableScript.StartWhenNotBusy(new System.Diagnostics.ProcessStartInfo(remove, [_repo.Path]));
+            await removed.WaitForExitAsync(Token);
+        }
     }
 
     [Fact]
