@@ -27,11 +27,11 @@ public sealed class ProjectProofReaderTests
         approved ?? _scope,
         [new("REQ-1", "src/notes/save.cs"), new("REQ-2", "src/notes/conflict.cs", deferral), new("REQ-3", "src/notes/empty.cs")]);
 
-    private static ProofEntry Here(string requirement, string? head = null, string? mergeBase = null, string? scope = null, bool readable = true, string[]? artifacts = null) =>
-        new(requirement, ProofOrigin.ThisPull, "example/notes#12", head ?? _head, mergeBase ?? _base, scope ?? _scope, artifacts ?? ["sha256:" + new string('e', 64)], readable);
+    private static ProofEntry Here(string requirement, string? head = null, string? mergeBase = null, string? scope = null, bool readable = true, string[]? artifacts = null, bool passed = true) =>
+        new(requirement, ProofOrigin.ThisPull, "example/notes#12", head ?? _head, mergeBase ?? _base, scope ?? _scope, artifacts ?? ["sha256:" + new string('e', 64)], readable, passed);
 
     private static ProofEntry Sibling(string requirement, ProofOrigin origin) =>
-        new(requirement, origin, "example/notes#13", new string('f', 40), new string('9', 40), _scope, origin == ProofOrigin.MergedSibling ? ["sha256:" + new string('8', 64)] : [], Readable: true);
+        new(requirement, origin, "example/notes#13", new string('f', 40), new string('9', 40), _scope, origin == ProofOrigin.MergedSibling ? ["sha256:" + new string('8', 64)] : [], Readable: true, Passed: origin == ProofOrigin.MergedSibling);
 
     private static Dictionary<string, RequirementProof> Rows(ProjectProof proof) => proof.Requirements.ToDictionary(static r => r.Requirement, StringComparer.Ordinal);
 
@@ -86,6 +86,29 @@ public sealed class ProjectProofReaderTests
 
         Assert.Equal((RequirementState.Missing, "PROOF-UNREADABLE"), (unreadable.State, unreadable.ReasonCode));
         Assert.Equal((RequirementState.Missing, "PROOF-MISSING"), (empty.State, empty.ReasonCode));
+    }
+
+    [Fact]
+    public void A_proof_that_ran_and_failed_at_this_head_is_missing_not_verified()
+    {
+        var failed = Rows(ProjectCoverage.Compute(_request, Brief(), [Here("REQ-1", passed: false)]))["REQ-1"];
+        var siblingFailed = Rows(ProjectCoverage.Compute(_request, Brief(), [Sibling("REQ-2", ProofOrigin.MergedSibling) with { Passed = false }]))["REQ-2"];
+
+        Assert.Equal((RequirementState.Missing, "PROOF-FAILED"), (failed.State, failed.ReasonCode));
+        Assert.Empty(failed.ArtifactDigests);
+        Assert.Equal((RequirementState.Missing, "PROOF-FAILED"), (siblingFailed.State, siblingFailed.ReasonCode));
+    }
+
+    [Fact]
+    public void With_several_proofs_and_none_verified_the_most_severe_reason_is_reported()
+    {
+        var entries = new[] { Here("REQ-1", artifacts: []), Here("REQ-1", readable: false), Here("REQ-1", head: new string('0', 40)), Here("REQ-1", passed: false) };
+
+        var row = Rows(ProjectCoverage.Compute(_request, Brief(), entries))["REQ-1"];
+        var withoutFailure = Rows(ProjectCoverage.Compute(_request, Brief(), entries[..3]))["REQ-1"];
+
+        Assert.Equal("PROOF-FAILED", row.ReasonCode);
+        Assert.Equal("PROOF-STALE-HEAD", withoutFailure.ReasonCode);
     }
 
     [Fact]

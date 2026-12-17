@@ -28252,7 +28252,7 @@ Aw.Sindri.Core.Reviews.Readiness.ProofEntry
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.<Clone>$() -> Aw.Sindri.Core.Reviews.Readiness.ProofEntry!
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.ArtifactDigests.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.ArtifactDigests.init -> void
-Aw.Sindri.Core.Reviews.Readiness.ProofEntry.Deconstruct(out string! Requirement, out Aw.Sindri.Core.Reviews.Readiness.ProofOrigin Origin, out string? PullLink, out string! Head, out string! MergeBase, out string! ScopeDigest, out System.Collections.Generic.IReadOnlyList<string!>! ArtifactDigests, out bool Readable) -> void
+Aw.Sindri.Core.Reviews.Readiness.ProofEntry.Deconstruct(out string! Requirement, out Aw.Sindri.Core.Reviews.Readiness.ProofOrigin Origin, out string? PullLink, out string! Head, out string! MergeBase, out string! ScopeDigest, out System.Collections.Generic.IReadOnlyList<string!>! ArtifactDigests, out bool Readable, out bool Passed) -> void
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.Equals(Aw.Sindri.Core.Reviews.Readiness.ProofEntry? other) -> bool
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.Head.get -> string!
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.Head.init -> void
@@ -28260,7 +28260,7 @@ Aw.Sindri.Core.Reviews.Readiness.ProofEntry.MergeBase.get -> string!
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.MergeBase.init -> void
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.Origin.get -> Aw.Sindri.Core.Reviews.Readiness.ProofOrigin
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.Origin.init -> void
-Aw.Sindri.Core.Reviews.Readiness.ProofEntry.ProofEntry(string! Requirement, Aw.Sindri.Core.Reviews.Readiness.ProofOrigin Origin, string? PullLink, string! Head, string! MergeBase, string! ScopeDigest, System.Collections.Generic.IReadOnlyList<string!>! ArtifactDigests, bool Readable) -> void
+Aw.Sindri.Core.Reviews.Readiness.ProofEntry.ProofEntry(string! Requirement, Aw.Sindri.Core.Reviews.Readiness.ProofOrigin Origin, string? PullLink, string! Head, string! MergeBase, string! ScopeDigest, System.Collections.Generic.IReadOnlyList<string!>! ArtifactDigests, bool Readable, bool Passed) -> void
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.PullLink.get -> string?
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.PullLink.init -> void
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.Readable.get -> bool
@@ -28294,3 +28294,5 @@ static Aw.Sindri.Core.Reviews.Readiness.ProjectBrief.operator ==(Aw.Sindri.Core.
 static Aw.Sindri.Core.Reviews.Readiness.ProjectCoverage.Compute(Aw.Sindri.Core.Reviews.Readiness.ProjectProofRequest! request, Aw.Sindri.Core.Reviews.Readiness.ProjectBrief! brief, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ProofEntry!>! entries) -> Aw.Sindri.Core.Reviews.Readiness.ProjectProof!
 static Aw.Sindri.Core.Reviews.Readiness.ProofEntry.operator !=(Aw.Sindri.Core.Reviews.Readiness.ProofEntry? left, Aw.Sindri.Core.Reviews.Readiness.ProofEntry? right) -> bool
 static Aw.Sindri.Core.Reviews.Readiness.ProofEntry.operator ==(Aw.Sindri.Core.Reviews.Readiness.ProofEntry? left, Aw.Sindri.Core.Reviews.Readiness.ProofEntry? right) -> bool
+Aw.Sindri.Core.Reviews.Readiness.ProofEntry.Passed.get -> bool
+Aw.Sindri.Core.Reviews.Readiness.ProofEntry.Passed.init -> void
