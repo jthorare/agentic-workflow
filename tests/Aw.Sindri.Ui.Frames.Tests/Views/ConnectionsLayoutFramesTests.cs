@@ -36,7 +36,7 @@ public sealed class ConnectionsLayoutFramesTests : FrameHost
         shell.GoTo(PageId.Connections);
         await Until(window, () => shell.Connections.Drawn > 0 && shell.Connections.Rows.Count == (multiple ? 3 : 2));
         var variant = multiple ? "multiple" : "mixed";
-        Frame(window, FormattableString.Invariant($"{variant}-{width}"), "connections-layout-");
+        Frame(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{variant}-{width}"), "connections-layout-");
 
         var tiles = Named<ItemsControl>(window, "ConnectionTiles").GetVisualDescendants().OfType<Border>().Where(b => b.Name == "ServiceTileFrame").ToArray();
         Assert.Equal(5, tiles.Length);
@@ -77,7 +77,7 @@ public sealed class ConnectionsLayoutFramesTests : FrameHost
             Assert.True(bounds.Width > 0 && bounds.Height > 0 && frame.Contains(bounds), button.Name);
         }
 
-        var action = Assert.Single(buttons, button => button.Name is "ServiceTileReplaceToken" or "ServiceTilePrimary");
+        var action = Assert.Single(buttons, button => string.Equals(button.Name, "ServiceTileReplaceToken", StringComparison.Ordinal) || string.Equals(button.Name, "ServiceTilePrimary", StringComparison.Ordinal));
         var area = InWindow(action, window);
         Assert.False(area.Intersects(InWindow(Named<TextBlock>(tile, "ServiceTileSubtitle"), window)));
         return area.Center.Y;
