@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Health;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 
