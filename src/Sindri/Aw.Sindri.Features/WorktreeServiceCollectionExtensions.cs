@@ -16,7 +16,7 @@ internal static class WorktreeServiceCollectionExtensions
     /// <param name="services">The collection.</param>
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddWorktreeServices(this IServiceCollection services) => services
-        .AddScoped<WorktreeAccess>()
+        .AddScoped<WorktreeAccess>().AddScoped<TrackedWorktreeRemoval>()
         .AddScoped<IValidator<CreateWorktreeRequest>, AcceptAllValidator<CreateWorktreeRequest>>().AddCommand<CreateWorktreeRequest, WorktreeView, CreateWorktreeService>()
         .AddScoped<IValidator<ListWorktreesRequest>, AcceptAllValidator<ListWorktreesRequest>>().AddQuery<ListWorktreesRequest, ListWorktreesResponse, ListWorktreesService>()
         .AddScoped<IValidator<RemoveWorktreeRequest>, AcceptAllValidator<RemoveWorktreeRequest>>().AddCommand<RemoveWorktreeRequest, RemovedManagedWorktree, RemoveWorktreeService>()
