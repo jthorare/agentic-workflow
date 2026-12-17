@@ -45,6 +45,7 @@ public sealed class WorkflowQuestionRowsTests
         Assert.Contains("yes", row.Row.Reason, StringComparison.Ordinal);
         Assert.Contains("sindri answer <run>/<node>", row.Row.Cli, StringComparison.Ordinal);
         Assert.Contains("nightly@3:12/ask", row.Row.Reason, StringComparison.Ordinal);
+        Assert.Equal("Answer the question", row.Row.Open?.Label);
         Assert.Equal(asked.Sequence, row.Sequence);
     }
 
