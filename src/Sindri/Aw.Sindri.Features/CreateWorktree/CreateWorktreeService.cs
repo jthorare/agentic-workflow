@@ -17,7 +17,8 @@ namespace Aw.Sindri.Features.CreateWorktree;
 /// <param name="registry">Tracks it.</param>
 /// <param name="inspector">The git ref check, the containment check and the state of a tree asked for again.</param>
 /// <param name="clock">The time of the record.</param>
-internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock)
+/// <param name="tracking">Tells the boards; it never fails the call.</param>
+internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock, IWorktreeTracking tracking)
     : IService<CreateWorktreeRequest, WorktreeView>
 {
     private static readonly string[] _bases = ["refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master", "HEAD"];   // why: full refs, so a local branch named 'origin/main' never stands in for the remote one
@@ -121,6 +122,7 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
         var record = who.Held ?? new ManagedWorktree(spot.Ref, spot.Repo, spot.RepoRoot, request.Branch, spot.Path, who.Caller.Actor, baseCommit.Value,
             await worktrees.Strategy(cancellationToken).ConfigureAwait(false), clock.GetUtcNow());
         await registry.Add(record, cancellationToken).ConfigureAwait(false);
+        await tracking.Track(record, cancellationToken).ConfigureAwait(false);
         return WorktreeAccess.View(record, new WorktreeState(Exists: true, Dirty: false, Merged: false));
     }
 
