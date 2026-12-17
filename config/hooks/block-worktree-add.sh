@@ -22,8 +22,8 @@ failopen() {
 # - A Sindri-profiled repo (its root, or a folder inside it, is a top-level `repos[].path` of the live Sindri profile):
 #   deny `git worktree add`, a direct `clove new`, and (Claude Code only) the EnterWorktree tool and Agent calls with
 #   `isolation: "worktree"`. The reason points to `sindri worktree create <branch> --json` (MCP `worktree_create`).
-#   A `git worktree add` that names a start commit is allowed there (sindri can't branch from one), also when clove
-#   manages the repo.
+#   An add that names a start point (a baseline commit, a PR head) is denied like any other: `sindri worktree create
+#   <branch> --base <ref> --json` makes that tree (#5154).
 # - A clove repo that is not profiled (https://clove.fast/): deny `git worktree add`; `clove new` stays allowed.
 # - Any other repo: allow.
 # The profile is read in process (AW_SINDRI_PROFILE, else ${AW_SINDRI_HOME:-$AW_STATE_DIR/sindri-app}/profile/profile.yaml,
@@ -124,7 +124,7 @@ resolve_dir() {
 
 sindri_deny() {
   echo "BLOCKED: $1 in a Sindri-profiled repo ($2)." >&2
-  echo "Suggestion: Use \`sindri worktree create <branch> --json\` (or the MCP tool \`worktree_create\`) instead; it makes a tracked worktree in the repo's one worktree root." >&2
+  echo "Suggestion: Use \`sindri worktree create <branch> --json\` (or the MCP tool \`worktree_create\`) instead; it makes a tracked worktree in the repo's one worktree root. To start from a commit, a branch or a PR head, add \`--base <ref>\` (MCP \`base\`)." >&2
   exit 2
 }
 
@@ -151,7 +151,7 @@ fi
 
 # Judge only real `git ... worktree add` and `clove ... new` invocations (same heredoc/quote/wrapper sanitizer as
 # block-push-main.sh). Tracks `cd <dir>` across chained commands and `git -C <dir>` / `clove -C <dir>` global options,
-# emitting "<git|clove><TAB><effective target dir>[<TAB>base]" per match ("base": the add names a start point).
+# emitting "<git|clove><TAB><effective target dir>" per match.
 FLAT=$(printf '%s\n' "$COMMAND" | awk '
 BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; acc = "" }
 {
@@ -270,22 +270,7 @@ function join_path(base, next_p) {
       break
     }
     if (idx + 1 <= nt && T[idx] == "worktree" && T[idx + 1] == "add") {
-      # Count the positional words after `add`: <path> [<commit-ish>]. -b, -B and --reason take the next word as
-      # their value unless it is stuck on (-bname, --reason=x); everything after `--` is positional.
-      npos = 0; endopts = 0
-      for (a = idx + 2; a <= nt; a++) {
-        tok = T[a]
-        # The split leaves an empty word before `&&`, `|` and `;`; a redirection (`>f`, `2>f`, `>>f`, `<f`; `&>` and
-        # `N>&M` were rewritten above) is no argument, and a bare one takes the next word as its file.
-        if (tok == "") continue
-        if (tok ~ /^[0-9]*(>>?|<)$/) { a++; continue }
-        if (tok ~ /^[0-9]*(>>?|<)/) continue
-        if (!endopts && tok == "--") { endopts = 1; continue }
-        if (!endopts && (tok == "-b" || tok == "-B" || tok == "--reason")) { a++; continue }
-        if (!endopts && tok ~ /^-/) continue
-        npos++
-      }
-      print "git\t" dir "\t" (npos >= 2 ? "base" : "")
+      print "git\t" dir
     }
   }
 }')
@@ -295,21 +280,14 @@ function join_path(base, next_p) {
 HAVE_CLOVE=0
 command -v clove >/dev/null 2>&1 && HAVE_CLOVE=1
 
-# Known limit: `sindri worktree create` takes no start point and always branches from origin/main, so a profiled
-# `git worktree add <path> <commit-ish>` (with or without -b/-B/--detach) is let through: bugFixOrchestrator's attempt
-# trees need their baseline commit. Only an add sindri can replace (no start point) is denied. A `--base <ref>` on
-# `sindri worktree create` lifts this; then deny these too.
-while IFS=$'\t' read -r kind target base; do
+# In a profiled repo every raw add is denied, with or without a start point, -b, -B or --detach: `sindri worktree
+# create --base <ref>` covers a baseline commit and a PR head too (#5154).
+while IFS=$'\t' read -r kind target; do
   [ -n "$target" ] || continue
   dir="$(resolve_dir "$target")" || continue
   if profiled "$dir"; then
-    if [ "$base" != base ]; then
-      if [ "$kind" = clove ]; then sindri_deny "do not run \`clove new\` directly" "$dir"; fi
-      sindri_deny "do not run \`git worktree add\`" "$dir"
-    fi
-    # A start-point add in a profiled repo is allowed, also when clove manages the repo: `clove new` is denied here,
-    # so the clove rule would leave no way to make the tree (#5160).
-    continue
+    if [ "$kind" = clove ]; then sindri_deny "do not run \`clove new\` directly" "$dir"; fi
+    sindri_deny "do not run \`git worktree add\`" "$dir"
   fi
   # A non-profiled clove repo: `clove new` is the right tool; only raw `git worktree add` is denied.
   [ "$kind" = git ] || continue
