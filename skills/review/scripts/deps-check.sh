@@ -74,10 +74,18 @@ printf '%s' "$entry" | jq -e 'any(.run.argv[]; contains("{head}"))' >/dev/null |
   answer error no-head-root "check-deps doesn't take the PR's tree: its argv has no {head}" "$argv" null ""
 
 # A head symlink that points outside its tree would hand the checker a file from this box.
-escape="$(git -C "$repo" ls-files -s 2>/dev/null | awk '$1 == "120000" { sub(/^[^\t]*\t/, ""); print }' | while IFS= read -r l; do
-  t="$(readlink "$repo/$l" 2>/dev/null || true)"
-  case "/$t/" in //* | */../*) echo "$l"; break ;; esac
-done)"
+# A function, not an inline loop: bash 3.2 can't parse a case pattern inside $( ).
+escaping_link() {
+  local l t
+  while IFS= read -r l; do
+    t="$(readlink "$repo/$l" 2>/dev/null || true)"
+    case "/$t/" in
+      //* | */../*) printf '%s\n' "$l"; return 0 ;;
+    esac
+  done < <(git -C "$repo" ls-files -s 2>/dev/null | awk '$1 == "120000" { sub(/^[^\t]*\t/, ""); print }')
+  return 0
+}
+escape="$(escaping_link)"
 [ -z "$escape" ] || answer error head-symlink "the PR's $escape is a symlink out of the tree" "$argv" null ""
 
 head_root="$(cd "$repo" && pwd -P)"
