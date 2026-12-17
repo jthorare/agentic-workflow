@@ -7,15 +7,24 @@ using Aw.Context.Core.Sync;
 namespace Aw.Context.Features.SyncSources;
 
 /// <summary>
-/// The steps the index tick adds to a feed beyond the decision pass: <see cref="LinearViewerRun"/> for the Linear projects feed, and <see cref="LinearLookupsRun"/> for the Linear issue feed. A host that registers no viewer, identity store,
-/// lookups or lookup store gets none of them. A feed with more than one step runs them in order on the same row.
+/// The steps the index tick adds to a feed beyond the decision pass: <see cref="LinearViewerRun"/> for the Linear projects feed, then <see cref="LinearProjectUpdatesRun"/>, for the Linear projects feed, and <see cref="LinearLookupsRun"/> for the Linear issue feed.
+/// A host that registers no viewer, identity store, lookups, lookup store, project updates reader or project update store gets none of them. A feed with more than one step runs them in order on the same row.
 /// </summary>
 /// <param name="clock">The clock.</param>
 /// <param name="viewers">The viewer of each source that has one; null: none.</param>
 /// <param name="identities">The identity store; null: none.</param>
 /// <param name="lookups">Reads the pickers' lists from Linear; null: none.</param>
 /// <param name="lookupStore">Keeps the pickers' lists; null: none.</param>
-internal sealed class TickSteps(TimeProvider clock, ISourceViewers? viewers = null, ISourceIdentityStore? identities = null, ILinearLookups? lookups = null, ILinearLookupStore? lookupStore = null)
+/// <param name="projectUpdates">Reads the project updates from Linear; null: none.</param>
+/// <param name="projectUpdateStore">Keeps the project updates; null: none.</param>
+internal sealed class TickSteps(
+    TimeProvider clock,
+    ISourceViewers? viewers = null,
+    ISourceIdentityStore? identities = null,
+    ILinearLookups? lookups = null,
+    ILinearLookupStore? lookupStore = null,
+    ILinearProjectUpdates? projectUpdates = null,
+    ILinearProjectUpdateStore? projectUpdateStore = null)
 {
     /// <summary>The step for <paramref name="feed"/>, or null for none. With several, one that runs them in order.</summary>
     /// <param name="feed">The feed that ticked.</param>
@@ -48,10 +57,9 @@ internal sealed class TickSteps(TimeProvider clock, ISourceViewers? viewers = nu
     private List<Func<SourceSync, ValueTask<SourceSync>>> Steps(RecordFeed feed, ContextSettings settings, CancellationToken cancellationToken)
     {
         List<Func<SourceSync, ValueTask<SourceSync>>> steps = [];
-        if (identities is not null && feed.Source == LinearSourceIds.Projects && viewers?.ForLinear(settings) is { } viewer)
+        if (feed.Source == LinearSourceIds.Projects)
         {
-            var run = new LinearViewerRun(viewer, identities, clock);
-            steps.Add(row => run.Execute(row, cancellationToken));
+            AddProjectSteps(steps, settings, cancellationToken);
         }
 
         if (lookups is not null && lookupStore is not null && feed.Source == LinearSourceIds.Issues && settings.Linear is { } linear)
@@ -61,5 +69,20 @@ internal sealed class TickSteps(TimeProvider clock, ISourceViewers? viewers = nu
         }
 
         return steps;
+    }
+
+    private void AddProjectSteps(List<Func<SourceSync, ValueTask<SourceSync>>> steps, ContextSettings settings, CancellationToken cancellationToken)
+    {
+        if (identities is not null && viewers?.ForLinear(settings) is { } viewer)
+        {
+            var run = new LinearViewerRun(viewer, identities, clock);
+            steps.Add(row => run.Execute(row, cancellationToken));
+        }
+
+        if (projectUpdates is not null && projectUpdateStore is not null && settings.Linear is { } linear)
+        {
+            var run = new LinearProjectUpdatesRun(projectUpdates, projectUpdateStore, linear);
+            steps.Add(row => run.Execute(row, cancellationToken));
+        }
     }
 }

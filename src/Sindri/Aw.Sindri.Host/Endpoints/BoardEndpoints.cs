@@ -1,0 +1,38 @@
+using Aw.Kernel.Services;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Features.Boards;
+
+namespace Aw.Sindri.Host.Endpoints;
+
+/// <summary>
+/// The board routes (boards spec D14): GET /sindri/boards (the list and the session links) and GET /sindri/boards/{board} (one board with its cards and the open-PR radar). Each binds, calls one service and maps the result.
+/// A session caller's answer, and any caller's that sends fence=1, has the names, PR titles and authors inside the untrusted fence.
+/// </summary>
+internal static class BoardEndpoints
+{
+    internal static RouteGroupBuilder MapBoardReads(this RouteGroupBuilder group)
+    {
+        _ = group.MapGet("/boards", static async Task<IResult> (string? fence, IService<GetBoardsRequest, GetBoardsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var read = await service.Handle(new GetBoardsRequest(), ct).ConfigureAwait(false);
+            return !read.IsError && Fenced(callers, fence) ? fencing.Boards(read.Value) : read.ToHttpResult();
+        });
+        _ = group.MapGet("/boards/{board}", static async Task<IResult> (string board, string? fence, IService<GetBoardsRequest, GetBoardsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var read = await service.Handle(new GetBoardsRequest(board), ct).ConfigureAwait(false);
+            return !read.IsError && Fenced(callers, fence) ? fencing.Boards(read.Value) : read.ToHttpResult();
+        });
+        return group;
+    }
+
+    /// <summary>POST /sindri/boards (issue 5044): makes a board. It binds, calls one service and maps the result.</summary>
+    internal static RouteGroupBuilder MapBoardWrites(this RouteGroupBuilder group)
+    {
+        _ = group.MapPost("/boards", static async (CreateBoardRequest request, IService<CreateBoardRequest, CreateBoardResponse> service, CancellationToken ct)
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+        return group;
+    }
+
+    // Called from the route lambdas, with ToHttpResult, so Endpoints never names the host namespace's HttpResults from a method of its own (ARCH-CYCLE-001).
+    private static bool Fenced(ICallerContextAccessor callers, string? fence) => callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence);
+}

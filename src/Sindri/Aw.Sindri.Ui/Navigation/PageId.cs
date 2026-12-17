@@ -39,6 +39,9 @@ internal enum PageId
     /// <summary>What each owner holds on disk (kind, name, size against its limit) with a Purge per owner (PR 18b). Not a tab: G R, the palette and System's Resources link open it.</summary>
     Resources,
 
+    /// <summary>Every tracked worktree and the ones nobody tracks, with a Sweep and a Remove per row (boards PR 4, D13). Not a tab: the palette and System's Worktrees link open it.</summary>
+    Worktrees,
+
     /// <summary>Local preferences only (⌘,).</summary>
     Settings,
 }

@@ -53,7 +53,7 @@ RG_DIR="${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/retry-guard"
 FEED_DIR="${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/problem-feed"
 # bounded_sync <outfile> <aw-meta args...>: runs aw-meta under the budget with stdout in <outfile>; returns its exit code (124 timeout, 137 killed).
 bounded_sync() {
-  local out="$1" ms="${AW_META_PROBLEM_SYNC_BUDGET_MS:-10000}" secs child wd rc=0 f d
+  local out="$1" ms="${AW_META_PROBLEM_SYNC_BUDGET_MS:-10000}" secs child wd rc=0 f d fired=""
   shift
   case "$ms" in '' | *[!0-9]*) ms=10000 ;; esac
   ms=$((10#$ms))   # 08 and 0800 are decimal, not a bad octal number
@@ -70,11 +70,17 @@ bounded_sync() {
   type _aw_kill_tree > /dev/null 2>&1 || _aw_kill_tree() { local _c _k; kill -STOP "$1" 2> /dev/null; _k="$(pgrep -P "$1" 2> /dev/null)"; kill -9 "$1" 2> /dev/null; for _c in $_k; do _aw_kill_tree "$_c"; done; return 0; }
   AW_LOG_LEVEL=none "$META" "$@" > "$out" 2> /dev/null < /dev/null &
   child=$!
-  ( sleep "$secs" 2> /dev/null && _aw_kill_tree "$child" ) > /dev/null 2>&1 < /dev/null &
+  # The watchdog leaves <outfile>.fired before it kills: aw-meta dies before its children, so the hook must not end it in between.
+  [ "$out" = /dev/null ] || fired="$out.fired"
+  ( sleep "$secs" 2> /dev/null && { [ -z "$fired" ] || : > "$fired"; _aw_kill_tree "$child"; } ) > /dev/null 2>&1 < /dev/null &
   wd=$!
   { wait "$child"; } 2> /dev/null || rc=$?
-  pkill -P "$wd" 2> /dev/null
-  kill "$wd" 2> /dev/null
+  # Reaped here with stderr closed: the hook goes on after this, and bash 3.2 (macOS) prints the ended job's notice
+  # ("Terminated: 15 ( sleep ... )") on the hook's stderr wherever it reaps it later (#5193). The kill is a KILL, for the subshell
+  # and its sleep: when the host starts the hook with TERM ignored, both ignore TERM too, and `wait` would last the whole budget.
+  # A watchdog that fired is waited for instead: it ends once the tree under aw-meta is killed (#5356).
+  if [ -n "$fired" ] && [ -e "$fired" ]; then { wait "$wd"; } 2> /dev/null; rm -f "$fired" 2> /dev/null
+  else { _aw_kill_tree "$wd"; wait "$wd"; } 2> /dev/null; fi
   return "$rc"
 }
 # Issue 4664: a session that has a problem feed file (problem-feed/<producer>/<session>.json) counts as one that has a guard file.

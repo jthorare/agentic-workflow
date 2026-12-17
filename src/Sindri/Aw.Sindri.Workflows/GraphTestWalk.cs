@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Runs;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
 
@@ -43,6 +44,31 @@ internal static class GraphTestWalk
         {
             GraphTestRecorder.End();
         }
+    }
+
+    // Both kinds of session run outside the normal block fence. Only a literal true opts a test into launching either one.
+    internal static bool StubAgent(WorkflowRun row) =>
+        string.Equals(row.Mode, WorkflowRunMode.Test, StringComparison.Ordinal)
+        && !(row.TestOptions is { } options && JsonNode.Parse(options) is JsonObject parsed && parsed["withAgents"] is JsonValue value && value.TryGetValue<bool>(out var on) && on);
+
+    internal static string AgentOutput(RunAgentConfig config, string branch)
+    {
+        var declared = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+        foreach (var (name, type) in config.Outputs)
+        {
+            declared[name] = type.TrimEnd('?') switch
+            {
+                "boolean" => false,
+                "number" => 0,
+                "object" => new JsonObject(),
+                "array" => new JsonArray(),
+                _ => $"(test) {name}",
+            };
+        }
+
+        var result = RunAgentOutput.Compose(declared, new AgentNodeEnd(branch, string.Empty, AgentSession: null, Tokens: 0, EmptyDiff: true));
+        var output = new JsonObject(result.Outputs) { ["would"] = new JsonArray($"would have: run agent in {config.Repo}") };
+        return output.ToJsonString(Readable);
     }
 
     private static BlockResult Apply(string type, JsonObject config, BlockResult result, IList<string> recorded)

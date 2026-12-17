@@ -451,6 +451,8 @@ public sealed class ContextLinearWritesTests
 
         public ValueTask<Result<LinearIssueView>> CreateComment(LinearSettings settings, ExternalId issueId, string body, LinearClientId clientId, CancellationToken cancellationToken) => Record("CreateComment:" + issueId.Value);
 
+        public ValueTask<Result<LinearIssueView>> ReplyComment(LinearSettings settings, ExternalId issueId, LinearReplyDraft reply, CancellationToken cancellationToken) => Record("ReplyComment:" + issueId.Value);
+
         public ValueTask<Result<LinearIssueView>> UpdateComment(LinearSettings settings, ExternalId commentId, string body, CancellationToken cancellationToken) => Record("UpdateComment:" + commentId.Value);
 
         public ValueTask<Result<LinearIssueView>> LinkUrl(LinearSettings settings, ExternalId issueId, Uri url, string title, CancellationToken cancellationToken) => Record("LinkUrl:" + issueId.Value);
