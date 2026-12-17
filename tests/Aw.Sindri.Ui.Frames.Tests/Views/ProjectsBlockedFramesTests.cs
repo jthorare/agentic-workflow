@@ -32,7 +32,7 @@ public sealed class ProjectsBlockedFramesTests : FrameHost
         for (var i = 0; i < 12; i++)
         {
             var card = template.DeepClone();
-            card["id"] = string.Create(CultureInfo.InvariantCulture, $"linear:project/00000000-0000-4000-8000-{i + 1:D12}");
+            card["id"] = string.Create(CultureInfo.InvariantCulture, $"linear:project/00000000-0000-4000-8000-{i + 101:D12}");
             card["name"] = i switch
             {
                 0 => First,
@@ -66,6 +66,7 @@ public sealed class ProjectsBlockedFramesTests : FrameHost
                 ["number"] = number,
                 ["title"] = "Update region settings",
                 ["state"] = i switch { 0 when project == 0 => "ciRed", 1 => "waiting", 2 or 3 => "unknown", _ => "ready" },
+                ["decidedAt"] = project == 0 && i == 0 ? "2025-12-31T00:00:00.0000000Z" : null,
                 ["waitingOn"] = i == 1 ? "Mira" : null,
             });
         }
