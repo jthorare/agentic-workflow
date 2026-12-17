@@ -26,7 +26,7 @@ public sealed class SandboxPushHookInsideTests
         using var box = SandboxBox.Create(BubblewrapBox.FixtureParent, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         var remote = Path.Combine(box.RunDirectory, "remote.git");   // under the run directory, so a push reaches it and only the hook can stop it
         Assert.Equal(0, SandboxBox.Run("git", ["init", "-q", "--bare", remote]).Exit);
-        ExecutableScript.Write(Path.Combine(box.Worktree, "open-hook"), "exit 0\n");
+        _ = ExecutableScript.Write(Path.Combine(box.Worktree, "open-hook"), "exit 0\n");
 
         var ran = await RunInside(box, Script(box, remote));
 
