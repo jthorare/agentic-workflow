@@ -120,6 +120,14 @@ public sealed class ApprovedPushRulesTests
         Assert.False(Listed(Skill(pushApproved: true), command), "an allow rule matches: " + command);
 
     [Fact]
+    public void An_approved_push_lists_the_rtk_form_only_of_the_commands_the_hook_rewrites()
+    {
+        string[] rewritten = [.. Bash(Skill(pushApproved: true), "allow").Where(static p => p.StartsWith("rtk ", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
+
+        Assert.Equal(["rtk git diff:*", "rtk git push origin:*", "rtk git status:*"], rewritten);
+    }
+
+    [Fact]
     public void Text_that_only_mentions_a_denied_command_is_not_denied() =>
         Assert.False(Denied(Skill(pushApproved: true), "git commit -m 'fix: a high issue in the gh api client, seen after git push'"));
 

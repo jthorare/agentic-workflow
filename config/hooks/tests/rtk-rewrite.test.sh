@@ -3,6 +3,7 @@
 # Claude Code reads stdout as ONE JSON document, and the rewrite applies to the command's start only:
 # a heredoc script followed by a `git diff` line gets no rewrite; a rewritable first line with more lines after it gives one document.
 set -uo pipefail
+unset AW_SINDRI_LAUNCH   # the rows below it are a plain session's; the strict rows set it themselves
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOK="$(cd "$DIR/.." && pwd)/rtk-rewrite.sh"
 fail=0
@@ -63,6 +64,37 @@ run 'ls -la'
 check "unrelated command: no output" "$out" ""
 run 'echo "git status"'
 check "quoted mention: no output" "$out" ""
+
+# #5402: the hook's 'allow' covers the whole command line, so inside a Sindri launch it would pass a command the Step doesn't list.
+run 'git status && touch marker'
+check "plain session: the output is what it was" "$out" '{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "allow",
+    "updatedInput": {
+      "command": "rtk git status && touch marker"
+    }
+  }
+}'
+decision() { jq -r '.hookSpecificOutput.permissionDecision // "none"' <<< "$out" 2> /dev/null; }
+AW_SINDRI_LAUNCH="" run 'git status'
+check "an empty AW_SINDRI_LAUNCH is a plain session" "$(decision)" "allow"
+export AW_SINDRI_LAUNCH=LCH-00000000000000000000000000000001
+for c in 'git status' 'git status && touch marker' 'git log | sh' 'git push origin HEAD' 'npm test' 'npx tsc' 'cargo build'; do
+  run "$c"
+  check "Sindri launch: '$c' gets no permission decision" "$(decision)" "none"
+  check "Sindri launch: '$c' is still rewritten, as one document" "$(docs):$(rewritten | cut -c1-4)" "1:rtk "
+done
+run 'npm run test -- --x'
+check "Sindri launch: the rewrite is the same one" "$(rewritten)" "rtk npm test -- --x"
+# 'rtk lint <name>' runs any program of that name, so a Step never lists it: its eslint stays as typed.
+for c in 'eslint' 'eslint src' 'npx eslint --fix a.js'; do
+  run "$c"
+  check "Sindri launch: '$c' is left alone" "$rc:$out" "0:"
+done
+run 'ls -la'
+check "Sindri launch: unrelated command: no output" "$out" ""
+unset AW_SINDRI_LAUNCH
 
 # #4308: a command over 128 KiB is still rewritten. As one jq argv string the encoder failed exec and printed nothing.
 head -c 204800 /dev/zero | tr '\0' x > "$WORK/big.txt"

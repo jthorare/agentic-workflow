@@ -29,12 +29,12 @@ public sealed class SandboxPlanPatternAndPathTests
 
     [Fact, Trait("Lane", "unit")]
     public void Read_only_step_keeps_a_narrower_bash_pattern() =>
-        Assert.Equal(["git status:*"], Bash(ReadOnlyWith("Bash(git status:*)")));
+        Assert.Equal(["git status:*", "rtk git status:*"], Bash(ReadOnlyWith("Bash(git status:*)")));
 
     [Fact, Trait("Lane", "unit")]
     public void Read_only_step_keeps_a_narrower_still_pattern_and_drops_what_is_not_read_only()
     {
-        Assert.Equal(["git log --oneline:*"], Bash(ReadOnlyWith("Bash(git log --oneline:*)", "Bash(rm:*)", "Bash(git push:*)")));
+        Assert.Equal(["git log --oneline:*", "rtk git log --oneline:*"], Bash(ReadOnlyWith("Bash(git log --oneline:*)", "Bash(rm:*)", "Bash(git push:*)")));
         Assert.Empty(Bash(ReadOnlyWith("Bash(rm:*)")));
     }
 
@@ -43,7 +43,7 @@ public sealed class SandboxPlanPatternAndPathTests
     [InlineData("Bash(git status *)")]
     [InlineData("Bash(git log --oneline *)")]
     public void Read_only_step_keeps_the_exact_and_the_star_forms_of_a_read_only_command(string tool) =>
-        Assert.Equal([tool[5..^1]], Bash(ReadOnlyWith(tool)));
+        Assert.Equal([tool[5..^1], "rtk " + tool[5..^1]], Bash(ReadOnlyWith(tool)));
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("Bash(git push)")]
@@ -54,7 +54,9 @@ public sealed class SandboxPlanPatternAndPathTests
 
     [Fact, Trait("Lane", "unit")]
     public void Read_only_step_maps_a_bare_bash_to_the_whole_read_only_set() =>
-        Assert.Equal(["git status:*", "git diff:*", "git log:*", "git show:*", "sindri:*"], Bash(ReadOnlyWith("Bash")));
+        Assert.Equal(
+            ["git status:*", "rtk git status:*", "git diff:*", "rtk git diff:*", "git log:*", "rtk git log:*", "git show:*", "rtk git show:*", "sindri:*"],
+            Bash(ReadOnlyWith("Bash")));
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("ANTHROPIC_API_KEY")]

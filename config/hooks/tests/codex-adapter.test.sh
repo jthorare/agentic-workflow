@@ -78,6 +78,13 @@ check "external-write-guard: exit 0" "$RC" "0"
 check "external-write-guard: an ordinary call carries no bare allow" "$(decision)" "none"
 run "$FIX/pretooluse-bash-git-status.json" "$HOOKS/rtk-rewrite.sh"
 check "rtk: allow with its rewrite still reaches Codex" "$(decision)" "allow"
+# Inside a Sindri launch the hook gives no decision (#5402). Codex refuses a rewrite without one ("PreToolUse hook returned
+# updatedInput without permissionDecision:allow"), so the adapter adds it.
+AW_SINDRI_LAUNCH=LCH-1 run "$FIX/pretooluse-bash-git-status.json" "$HOOKS/rtk-rewrite.sh"
+check "rtk in a Sindri launch: the rewrite reaches Codex with its allow" \
+  "$(decision):$(printf '%s' "$OUT" | jq -r '.hookSpecificOutput.updatedInput.command')" "allow:rtk git status --short"
+AW_SINDRI_LAUNCH=LCH-1 run "$FIX/pretooluse-exec-git-status.json" "$HOOKS/rtk-rewrite.sh"
+check "rtk in a Sindri launch: no bare allow once the rewrite is dropped" "$(decision)" "none"
 
 # --- normalization seen by the canonical script ---
 export CAPTURE_FILE="$WORK/capture.json"
