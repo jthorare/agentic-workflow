@@ -419,4 +419,8 @@ blocked_in "--rep fork origin (value skip)" "$MAIN_TREE" "git push --rep fork or
 blocked_in "--repo fork origin (value skip)" "$MAIN_TREE" "git push --repo fork origin"
 blocked_in "--recurse-submodules on-demand origin (value skip)" "$MAIN_TREE" "git push --recurse-submodules on-demand origin"
 
+# A bundled short flag that ends in `o` takes the next word; an attached value (`-ofoo`) takes none (review of #5185).
+blocked_in "-qo ci.skip origin (bundled o takes the next word)" "$MAIN_TREE" "git push -qo ci.skip origin"
+blocked_in "-ofoo origin HEAD:main (attached value, no next word)" "$WT" "git push -ofoo origin HEAD:main"
+
 [ "$fail" = 0 ] && echo "all passed" || exit 1
