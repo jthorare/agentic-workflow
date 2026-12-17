@@ -321,6 +321,7 @@ has_text "the move leaves resolve_only items out" 'Never pass a `resolve_only` i
 # An n/a the orchestrator wrote on an earlier run is gone before this run writes its own (#5341). Runs SKILL.md's line.
 clear_line="$(sed -n 's/^ *\(rm -f -- .*result-orchestrator\.json"\).*/\1/p' "$SKILL_MD" | sed -n 1p)"
 if [ -n "$clear_line" ]; then ok; else bad "SKILL.md clears an old {N}-result-orchestrator.json"; fi
+mkdir -p "$T/aw/reviews"; touch "$T/aw/reviews/412-result-db.json"   # the jq block above didn't run on a box without jq
 printf '{"results": []}\n' > "$T/aw/reviews/412-result-orchestrator.json"
 (AW_DIR="$T/aw"; eval "$(printf '%s' "$clear_line" | sed 's/{N}/412/g')")
 if [ ! -e "$T/aw/reviews/412-result-orchestrator.json" ] && [ -e "$T/aw/reviews/412-result-db.json" ]; then ok; else bad "the clear takes the orchestrator's file and no other"; fi
