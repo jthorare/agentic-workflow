@@ -1,13 +1,14 @@
 using Aw.Kernel;
 using Aw.Meta.Core.Config;
 using Aw.Meta.Core.Ids;
+using Aw.Meta.Core.Lanes;
 using Aw.Meta.Core.Ports;
 
 namespace Aw.Meta.Core.Usage;
 
 /// <summary>Looks at each lane's pane and transcript, and the meta's, for a usage-limit stop.</summary>
 /// <param name="files">The lane records.</param>
-/// <param name="sessions">The session each Claude lane runs now.</param>
+/// <param name="sessions">The session each Claude lane runs now, and whether it is in a turn.</param>
 /// <param name="transcripts">Claude Code's transcripts.</param>
 /// <param name="pane">The lanes' tmux sessions.</param>
 /// <param name="messages">The registered meta session.</param>
@@ -20,8 +21,8 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
     /// <summary>The source of an ok reading whose transcript still ends in a stop that has passed its reset.</summary>
     internal const string ResetPassed = "transcript, reset passed";
 
-    // Live: the session id came from the live lookup, so the transcript is the session the pane runs now.
-    private sealed record Look(bool Readable, UsageStop? Stop, string? Why, bool Live = false);
+    // Live: the session id came from the live lookup, so the transcript is the session the pane runs now. Turn: what that lookup says the lane is doing.
+    private sealed record Look(bool Readable, UsageStop? Stop, string? Why, bool Live = false, LaneTurnState Turn = LaneTurnState.Unsaid);
 
     private sealed record PaneLook(bool Readable, PaneUsage? Usage, string? Why, bool AtPrompt = false);
 
@@ -73,8 +74,14 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
     // The live id first (a /clear changes it), else the recorded one.
     private async ValueTask<Look> LaneTranscript(string tmuxSession, SessionId? recorded, CancellationToken cancellationToken)
     {
-        var live = await sessions.Current(tmuxSession, cancellationToken).ConfigureAwait(false);
-        var id = (live.IsSuccess ? live.Value : null) ?? recorded;
+        var claude = await sessions.Read(tmuxSession, cancellationToken).ConfigureAwait(false);
+        var live = claude.IsSuccess ? claude.Value?.Session : null;
+        var look = await Transcript(live ?? recorded, cancellationToken).ConfigureAwait(false);
+        return look with { Live = live is not null, Turn = LaneClaude.Turn(claude) };
+    }
+
+    private async ValueTask<Look> Transcript(SessionId? id, CancellationToken cancellationToken)
+    {
         if (id is not { } session)
         {
             return new Look(Readable: false, Stop: null, "no session id found");
@@ -91,10 +98,10 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
             return new Look(Readable: false, Stop: null, "no transcript found for the session");
         }
 
-        return new Look(Readable: true, UsageTranscript.Read(read.Lines, read.ModifiedAt, clock.LocalTimeZone), Why: null, Live: live.IsSuccess && live.Value is not null);
+        return new Look(Readable: true, UsageTranscript.Read(read.Lines, read.ModifiedAt, clock.LocalTimeZone), Why: null);
     }
 
-    private async ValueTask<PaneLook> Pane(string tmuxSession, DateTimeOffset reference, CancellationToken cancellationToken)
+    private async ValueTask<PaneLook> Pane(string tmuxSession, DateTimeOffset reference, LaneTurnState turn, CancellationToken cancellationToken)
     {
         var probe = await pane.Probe(tmuxSession, cancellationToken).ConfigureAwait(false);
         if (probe.IsError || probe.Value is null)
@@ -105,13 +112,13 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
         var capture = await pane.Capture(tmuxSession, cancellationToken).ConfigureAwait(false);
         return capture.IsError
             ? new PaneLook(Readable: false, Usage: null, "the pane can't be read: " + capture.Error.Message.ReplaceLineEndings(" "))
-            : new PaneLook(Readable: true, UsagePane.Read(capture.Value, reference, clock.LocalTimeZone), Why: null, UsagePane.AtEmptyPrompt(capture.Value));
+            : new PaneLook(Readable: true, UsagePane.Read(capture.Value, reference, clock.LocalTimeZone, turn), Why: null, UsagePane.AtEmptyPrompt(capture.Value, turn));
     }
 
     private async ValueTask<UsageReading> Combine(string subject, string tmuxSession, Look transcript, UsageConfig usage, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        var screen = await Pane(tmuxSession, now, cancellationToken).ConfigureAwait(false);
+        var screen = await Pane(tmuxSession, now, transcript.Turn, cancellationToken).ConfigureAwait(false);
         if (!transcript.Readable && !screen.Readable)
         {
             return new UsageReading(subject, UsageState.Unknown, Stop: null, Idle: false, string.Join("; ", new[] { screen.Why, transcript.Why }.Where(static w => w is not null)));

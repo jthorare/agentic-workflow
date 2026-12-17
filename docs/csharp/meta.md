@@ -439,7 +439,7 @@ When a Claude usage limit hits ("You've hit your session limit · resets 2:50am 
 - `USAGE LIMITED <lane|meta> <session|weekly|other> resets <UTC time|unknown>`, once per stop (a stop is its kind and reset time; a different one is announced again), with a `NOTE` in the running log.
 - `USAGE OK <lane|meta>` when `now >= resets + usage.resumeMarginSeconds`; when the reset is unknown, every `usage.probeMinutes` after the stop was first seen (and again that often while the stop is still the lane's last output, if the resume did not take).
 - Also `USAGE OK <lane>` when a limited lane stops reading as limited by itself.
-- With `usage.autoResume` (default true), a lane that is **idle** types the resume line: the lane's pane shows the stop as its last output (no `⏺` output or echoed prompt after it), an empty `❯` prompt (or Claude's `Try "..."` placeholder) and no `to interrupt` spinner. The line is `continue — the usage window has reset; resume where you stopped, including paused builders`; it goes in the way `lane-recycle` types: literally, Enter as a separate key press after 1.5 s, the pane read back, Enter pressed again while the line is still in the input box (up to 3 more times). A busy lane, a lane with a draft in its input box, a non-Claude lane whose pane is not at the stop, and a lane limited only in its transcript are never typed into; a lane found busy at `USAGE OK` is resumed at the first poll it is idle. A resume that cannot be verified prints `USAGE RESUME FAILED <lane>: <reason>` and is not retried before the next probe interval. Each resume is a `NOTE` in the running log.
+- With `usage.autoResume` (default true), a lane that is **idle** types the resume line: the lane's pane shows the stop as its last output (no `⏺` output or echoed prompt after it), an empty `❯` prompt (or Claude's `Try "..."` placeholder), and no turn runs (see "Whether a turn runs" under "Idle lanes"). The line is `continue — the usage window has reset; resume where you stopped, including paused builders`; it goes in the way `lane-recycle` types: literally, Enter as a separate key press after 1.5 s, the pane read back, Enter pressed again while the line is still in the input box (up to 3 more times). A busy lane, a lane with a draft in its input box, a non-Claude lane whose pane is not at the stop, and a lane limited only in its transcript are never typed into; a lane found busy at `USAGE OK` is resumed at the first poll it is idle. A resume that cannot be verified prints `USAGE RESUME FAILED <lane>: <reason>` and is not retried before the next probe interval. Each resume is a `NOTE` in the running log.
 - The meta is never typed into. When its own window is back the watch prints `USAGE OK meta` and `USAGE OK meta: resume your subagents (SendMessage them) and re-arm the watch`; the meta runs `aw-meta watch` in the background and is re-invoked by its output. Because the meta's watch is a process the meta started and the meta may itself be limited, the meta can also run `aw-meta usage-wait` in the background: its exit is the wake.
 
 Team config `usage` (`{resumeMarginSeconds?, probeMinutes?, autoResume?}`, defaults 120, 15 and true; a margin below 0 or a probe below 1 is AW-META-003 at load).
@@ -450,12 +450,21 @@ A lane can sit idle for hours and nothing notices: it parks a question on the ow
 
 | Lane | Idle when | Activity (restarts the clock) |
 |------|-----------|-------------------------------|
-| Claude Code, on this box | its pane shows an empty `❯` prompt (or Claude's `Try "..."` placeholder) and no `to interrupt` spinner. A draft in the input box or a running turn reads busy | the last write to its transcript (the live session's, found by the session name `<team>-<lane>`; else the recorded one) |
+| Claude Code, on this box | its pane shows an empty `❯` prompt (or Claude's `Try "..."` placeholder) and no turn runs. A draft in the input box, an open dialog or a running turn reads busy | the last write to its transcript (the live session's, found by the session name `<team>-<lane>`; else the recorded one) |
 | Another CLI, on this box | its last hook beat is the stop | its last hook beat |
 | Remote (`idle.remote`) | the session listing (`AW_CLAUDE_SESSIONS_DIR`) holds `<team>-<lane>` with status `idle`; any other status reads busy | none |
 | Remote, not in the listing | its state can't be read: the clock runs from its last message to the meta | its last message |
 
-A lane whose pane or hook beat can't be read is left as it was. The clock starts at the first idle poll, or at the last activity when that is known and earlier. Each poll:
+**Whether a turn runs** comes from the `status` in the lane's `~/.claude/sessions/<pid>.json`, the record `lane-recycle` reads too. The screen alone can't say: Claude Code 2.1.351 doesn't always print `to interrupt` while a turn runs (#5409).
+
+| The record | Means |
+|------------|-------|
+| `busy`, or `waiting` (an open dialog) | a turn runs |
+| `idle`, or `shell` (a background shell runs) | no turn runs, whatever the screen says |
+| no record, no status (an older Claude Code) or another word | the screen decides: `to interrupt` in the last 15 lines is a running turn |
+| can't be read at the moment | neither busy nor idle: `LANE IDLE` keeps its clock, and the usage watch types nothing. The next poll looks again |
+
+A lane whose pane, sessions record or hook beat can't be read is left as it was. The clock starts at the first idle poll, or at the last activity when that is known and earlier. Each poll:
 
 1. Any activity since the last poll restarts the clock. A lane already reported keeps its count, since a short turn between polls (the answer to a nudge, say) is not work. The watch drops its nudge.
 2. Once the lane has been idle for its limit and two polls agree, the watch prints `LANE IDLE <lane> <N>m` (N counts from the start of the stretch), opens the `nudge` obligation and appends a `NOTE`. The next report comes a whole limit after this one.
