@@ -13,6 +13,13 @@ Group: Outputs. Type: `notify`. Sends the owner a notification: it writes a row 
 
 Nothing. Later nodes cannot read from a notify node.
 
+## How long a note stays
+
+- The row stays on the Needs-you page after its run finishes, until you open the run or press **Dismiss** on the row (`sindri wf seen <run>`). Both clear every note of that run.
+- Only you can clear a note: an agent session gets `SND-AUTH-002`.
+- A cancelled run takes its notes with it.
+- A workflow that runs every day adds one row a day, so rows you never open pile up.
+
 ## Notes
 
 - A notify node that fails (an empty title, or the row could not be written) fails the run unless the node has `"onFailure": "continue"`.

@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Api;
 namespace Aw.Sindri.Ui.ViewModels.NeedsYou;
 
 /// <summary>
-/// Runs a ready action of a Home Needs-you row that is not a decision or approve-all: a service pause, resume or run.
+/// Runs a ready action of a Home Needs-you row that is not a decision or approve-all: a service pause, resume or run, or the dismiss of a workflow's note.
 /// One send per action, once per press, never retried; an action it has no send for says so (<see cref="DispatchOutcome.Unhandled"/>).
 /// </summary>
 internal sealed class NeedsYouDispatcher
@@ -13,10 +13,15 @@ internal sealed class NeedsYouDispatcher
     private const string PauseAction = "PauseService";
     private const string ResumeServiceAction = "ResumeService";
     private const string RunAction = "RunService";
+    private const string RunRoute = "workflow-run/";
+
+    /// <summary>The catalog action that marks a workflow run seen; on a note it is Dismiss.</summary>
+    internal const string SeenAction = "MarkWorkflowRunSeen";
 
     private readonly ISindriApi _api;
     private readonly Func<Uri?> _apiUrl;
     private readonly HashSet<string> _services = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _runs = new(StringComparer.Ordinal);
 
     internal NeedsYouDispatcher(ISindriApi api, Func<Uri?> apiUrl)
     {
@@ -39,11 +44,37 @@ internal sealed class NeedsYouDispatcher
             return Service(id, service);
         }
 
+        if (string.Equals(id, SeenAction, StringComparison.Ordinal) && RunOf(entry) is { } run)
+        {
+            return Seen(run, action.Cli);
+        }
+
         return Task.FromResult(new NeedsYouDispatch(DispatchOutcome.Unhandled, Labels.RowNotAvailable(action.Cli)));
     }
 
     private static string? SubjectOf(NeedsYouEntry entry, string kind) =>
         entry.Subject is { } subject && string.Equals(subject.Kind, kind, StringComparison.Ordinal) && subject.Id.Length > 0 ? subject.Id : null;
+
+    // The run's own id, from the row's open target: its subject spells the '@' of a run id as '.', which no route takes.
+    private static string? RunOf(NeedsYouEntry entry) =>
+        entry.Open?.Route is { } route && route.StartsWith(RunRoute, StringComparison.Ordinal) && route.Length > RunRoute.Length ? route[RunRoute.Length..] : null;
+
+    private async Task<NeedsYouDispatch> Seen(string run, string cli)
+    {
+        if (_apiUrl() is not { } url || !_runs.Add(run))
+        {
+            return Busy();
+        }
+
+        try
+        {
+            return Reply(await _api.MarkWorkflowRunSeen(url, run, CancellationToken.None).ConfigureAwait(true), cli: cli);
+        }
+        finally
+        {
+            _ = _runs.Remove(run);
+        }
+    }
 
     private async Task<NeedsYouDispatch> Service(string action, string name)
     {

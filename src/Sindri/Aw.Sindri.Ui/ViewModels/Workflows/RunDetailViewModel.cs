@@ -111,7 +111,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
     /// <summary>The sentence for a failed read.</summary>
     public string FailedText { get; private set => Set(ref field, value); } = string.Empty;
 
-    /// <summary>Opens the run page on one run: reads it, and marks a failed run seen once for this open so its Home row clears.</summary>
+    /// <summary>Opens the run page on one run: reads it, and marks an ended run seen once for this open, so a failed run leaves Home and a run's notes leave Needs you.</summary>
     /// <param name="url">The API's base URL.</param>
     /// <param name="runId">The run.</param>
     /// <param name="cancellationToken">Cancels the read and the mark.</param>
@@ -195,8 +195,8 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         Changed();
     }
 
-    // Once per open: the first read that shows the run failed sends the mark; a run that ended another way has nothing to mark.
-    // The read does not say whether the run is a test run, so the mark goes anyway and Sindri answers Marked=false for one.
+    // Once per open: the first read that shows the run ended sends the mark. The read says neither whether the run has notes on Needs you (#5368)
+    // nor whether it is a test run, so the mark goes for every ended run and Sindri answers Marked=false when there was nothing to clear.
     private async Task MarkSeen(Uri url, WorkflowRunView run, CancellationToken cancellationToken)
     {
         if (!string.Equals(_toMarkSeen, run.Id, StringComparison.Ordinal) || RunStatus.IsLive(run.Status))
@@ -205,10 +205,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         }
 
         _toMarkSeen = null;
-        if (string.Equals(run.Status, "failed", StringComparison.Ordinal))
-        {
-            _ = await api.MarkWorkflowRunSeen(url, run.Id, cancellationToken).ConfigureAwait(true);   // best effort: a failed mark leaves the Home row, the page shows the run as read
-        }
+        _ = await api.MarkWorkflowRunSeen(url, run.Id, cancellationToken).ConfigureAwait(true);   // best effort: a failed mark leaves the Home row and the notes, the page shows the run as read
     }
 
     private void Show(WorkflowRunView run)
