@@ -12,6 +12,8 @@ public static class LinearWriteLimits
     /// <summary>The longest description or comment.</summary>
     public const int TextMax = 65_536;
 
+    private static readonly string[] _projectHealths = ["onTrack", "atRisk", "offTrack"];
+
     /// <summary>Checks an issue title.</summary>
     /// <param name="title">The title.</param>
     /// <returns>SND-LINEAR-015 when it is empty, only whitespace or over <see cref="TitleMax"/>, else null.</returns>
@@ -87,7 +89,7 @@ public static class LinearWriteLimits
     public static Error? ProjectUpdate(LinearProjectUpdateDraft update)
     {
         ArgumentNullException.ThrowIfNull(update);
-        return update.Health is "onTrack" or "atRisk" or "offTrack"
+        return _projectHealths.Contains(update.Health, StringComparer.Ordinal)
             ? Text("project update", update.Body, required: true)
             : Refused("a project update's health is onTrack, atRisk or offTrack");
     }

@@ -20,6 +20,8 @@ internal static class LinearProjectArguments
         ["update"] = ["--health", "--client-id"],
     };
 
+    private static readonly string[] _everywhere = ["--json", "--no-start"];
+
     private static readonly string[] _clears = ["--clear-lead", "--clear-start", "--clear-target"];
 
     /// <summary>Reads the arguments after 'linear project'.</summary>
@@ -87,7 +89,7 @@ internal static class LinearProjectArguments
             {
                 words.Add(arg);
             }
-            else if (arg is "--json" or "--no-start" || clears.Contains(arg, StringComparer.Ordinal))
+            else if (_everywhere.Contains(arg, StringComparer.Ordinal) || clears.Contains(arg, StringComparer.Ordinal))
             {
                 _ = switches.Add(arg);
             }
