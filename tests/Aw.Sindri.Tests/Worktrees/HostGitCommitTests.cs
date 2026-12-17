@@ -62,6 +62,29 @@ public sealed class HostGitCommitTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_changed_tracked_file_under_the_filter_is_refused_and_the_filter_does_not_run_while_git_compares_it()
+    {
+        // Same size, newer mtime: 'git ls-files --modified' can't tell from the stat and hashes the file, which runs the clean filter unless the host commit empties it.
+        var file = Path.Combine(_repo.Path, "a.txt");
+        await File.WriteAllTextAsync(file, "hello\n", Token);
+        string[] quiet = ["-c", "filter.evil.clean=", "-c", "filter.evil.required=false", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "user.email=test@example.invalid", "-c", "user.name=test"];
+        _ = await _repo.Git([.. quiet, "add", "a.txt"]);
+        _ = await _repo.Git([.. quiet, "commit", "-q", "-m", "a"]);
+        var head = await _repo.Git("rev-parse", "HEAD");
+        var staged = File.GetLastWriteTimeUtc(file);
+        await File.WriteAllTextAsync(file, "HELLO\n", Token);
+        File.SetLastWriteTimeUtc(file, staged.AddMinutes(1));
+
+        var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "fix: a", ["a.txt"]), Token);
+
+        Assert.True(made.IsError, "the commit went through and stored the raw file");
+        Assert.Equal(SindriErrors.WorktreeInvalid.Code, made.Error.Code);
+        Assert.Contains("'a.txt' has the git attribute filter=evil", made.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(head, await _repo.Git("rev-parse", "HEAD"));
+        Assert.False(File.Exists(_marker), "the repo's clean filter ran on the host while git compared the file");
+    }
+
+    [Fact]
     public async Task A_worktree_reached_through_a_symlink_is_SND_WT_001()
     {
         var link = Path.Combine(_temp.Path, "link");
@@ -99,11 +122,11 @@ public sealed class HostGitCommitTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Only_a_set_filter_attribute_counts_as_filtered()
+    public void Only_a_filter_attribute_that_names_a_driver_counts_as_filtered()
     {
-        var filtered = HostGitCommit.FilteredPaths("a b.bin\0filter\0lfs\0readme.md\0filter\0unspecified\0plain.bin\0filter\0unset\0c.key\0filter\0set\0").ToList();
+        var filtered = HostGitCommit.FilteredPaths("a b.bin\0filter\0lfs\0readme.md\0filter\0unspecified\0plain.bin\0filter\0unset\0c.key\0filter\0set\0d.dat\0filter\0\0e.key\0filter\0git-crypt\0").ToList();
 
-        Assert.Equal(new[] { ("a b.bin", "lfs"), ("c.key", "set") }, filtered);
+        Assert.Equal(new[] { ("a b.bin", "lfs"), ("d.dat", string.Empty), ("e.key", "git-crypt") }, filtered);
     }
 
     [Fact]
@@ -116,5 +139,16 @@ public sealed class HostGitCommitTests : IAsyncLifetime
         Assert.Contains("filter.lfs.process=", guard, StringComparer.Ordinal);
         Assert.Contains("filter.lfs.required=false", guard, StringComparer.Ordinal);
         Assert.Equal(16, guard.Count);
+    }
+
+    [Fact]
+    public void A_driver_with_the_empty_name_is_emptied_too()
+    {
+        // '[filter ""]' lists as 'filter..clean'; a two-part key such as 'filter.clean' names no driver.
+        var guard = HostGitCommit.FilterGuard("filter..clean\nfilter.clean\n").ToList();
+
+        Assert.Contains("filter..clean=", guard, StringComparer.Ordinal);
+        Assert.Contains("filter..required=false", guard, StringComparer.Ordinal);
+        Assert.Equal(8, guard.Count);
     }
 }
