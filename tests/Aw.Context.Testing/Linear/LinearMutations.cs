@@ -19,18 +19,19 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
         "attachmentLinkURL" => AttachmentLink(field),
         "issueArchive" => IssueArchive(field),
         "issueLabelCreate" => LabelCreate(field),
+        "projectCreate" or "projectUpdate" or "projectUpdateCreate" => new LinearProjectMutations(store, switches).Run(field),
         _ => throw FakeRequestException.Invalid($"Cannot query field \"{field.Name}\" on type \"Mutation\". The fake Linear answers only: {string.Join(", ", LinearSchema.Mutations)}."),
     };
 
-    private static JsonObject Payload(string name, JsonNode? entity) =>
+    internal static JsonObject Payload(string name, JsonNode? entity) =>
         new() { ["success"] = true, ["lastSyncId"] = 1, [name] = entity };
 
-    private static string? Str(JsonObject input, string key) =>
+    internal static string? Str(JsonObject input, string key) =>
         input.TryGetPropertyValue(key, out var v) && v is not null
             ? v is JsonValue s && s.GetValueKind() == JsonValueKind.String ? s.GetValue<string>() : throw FakeRequestException.Invalid($"Field \"{key}\" takes a String.")
             : null;
 
-    private static string Required(JsonObject input, string key) =>
+    internal static string Required(JsonObject input, string key) =>
         Str(input, key) ?? throw FakeRequestException.Invalid($"Field \"{key}\" of the input is required.");
 
     private static int? Int(JsonObject input, string key) =>
@@ -38,7 +39,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
             ? v is JsonValue n && n.TryGetValue<int>(out var number) ? number : throw FakeRequestException.Invalid($"Field \"{key}\" takes an Int.")
             : null;
 
-    private static JsonObject Input(GraphQlField field, string type, string argument = "input")
+    internal static JsonObject Input(GraphQlField field, string type, string argument = "input")
     {
         var input = field.Arguments.GetValueOrDefault(argument) as JsonObject
             ?? throw FakeRequestException.Invalid($"Field \"{field.Name}\" needs an object '{argument}' argument ({type}).");
@@ -58,7 +59,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
         return input;
     }
 
-    private static string Id(GraphQlField field) =>
+    internal static string Id(GraphQlField field) =>
         LinearResolver.Text(field, "id") ?? throw FakeRequestException.Invalid($"Field \"{field.Name}\" needs a string 'id' argument.");
 
     private string? ClientId(JsonObject input, string kind, Func<string, bool> exists)
@@ -165,7 +166,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
         return issue;
     }
 
-    private static string? NameOf(List<LinearRow> rows, string? id, string kind) =>
+    internal static string? NameOf(List<LinearRow> rows, string? id, string kind) =>
         id is null ? null : rows.Find(r => r.Id == id)?.Name ?? throw LinearErrors.NotFound(kind, id);
 
     // why: same id, a fresh identifier in the target team; the old identifier keeps resolving, as in Linear (Ph0 checks)
