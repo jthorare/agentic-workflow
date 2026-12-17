@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Meta.Core;
 using Aw.Meta.Core.Commands;
+using Aw.Meta.Core.Coordination;
 using Aw.Meta.Core.Lanes;
 using Aw.Meta.Core.Ports;
 
@@ -115,10 +116,10 @@ internal sealed class TmuxLanePane(ICommandRunner runner, string tmux, string? s
             return name.Error;
         }
 
-        var shown = await Run(name.Value, ["capture-pane", "-p", "-t", Target(session)], cancellationToken).ConfigureAwait(false);
+        var shown = await Run(name.Value, ["capture-pane", "-e", "-p", "-t", Target(session)], cancellationToken).ConfigureAwait(false);
         return shown.IsError
             ? shown.Error
-            : shown.Value.ExitCode == 0 ? shown.Value.Stdout : MetaErrors.CommandFailed.With("tmux capture-pane exited " + shown.Value.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + shown.Value.Stderr.Trim());
+            : shown.Value.ExitCode == 0 ? StyledCapture.Plain(shown.Value.Stdout) : MetaErrors.CommandFailed.With("tmux capture-pane exited " + shown.Value.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + shown.Value.Stderr.Trim());
     }
 
     private async ValueTask<Result<Unit>> Keys(string session, string[] arguments, CancellationToken cancellationToken)

@@ -5,7 +5,7 @@ using Aw.Meta.Core.Ports;
 
 namespace Aw.Meta.Testing;
 
-/// <summary>The in-memory ILanePane: sessions are scripted per test and the wake lines are kept.</summary>
+/// <summary>The in-memory ILanePane: sessions are scripted per test and the wake lines are kept. A scripted screen is what the port gives: plain text, without a prompt Claude only suggests.</summary>
 public sealed class InMemoryLanePane : ILanePane
 {
     private readonly Dictionary<string, PaneState> _panes = new(StringComparer.Ordinal);

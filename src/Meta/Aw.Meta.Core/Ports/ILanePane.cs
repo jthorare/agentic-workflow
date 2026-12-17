@@ -54,7 +54,7 @@ public interface ILanePane
     /// <returns>Success, or the failure to run tmux.</returns>
     public ValueTask<Result<Unit>> ClearInput(string session, CancellationToken cancellationToken);
 
-    /// <summary>Reads what the session's pane shows now (tmux capture-pane -p).</summary>
+    /// <summary>Reads what the session's pane shows now, as plain text: no styles and no escape sequences. Text Claude only suggests in an empty input box (dim: a suggested prompt, the placeholder) is left out, so a box nobody typed in reads empty (#5440).</summary>
     /// <param name="session">The session name.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The visible text, or the failure to run tmux.</returns>
