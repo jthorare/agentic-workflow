@@ -43,7 +43,8 @@ internal sealed partial class ProjectSheetViewModel
         var keepPick = _one?.Project is { } drawn && string.Equals(drawn.Id, card.Id, StringComparison.Ordinal)
             && string.Equals(drawn.State, card.State, StringComparison.Ordinal);
         _one = one;
-        Heading = card.Name;
+        // The name, the description and the lead are Linear's text for a Linear project: drawn plain, with escape sequences, control characters and bidirectional marks dropped.
+        Heading = UntrustedText.Line(card.Name);
         OriginChip = Labels.ProjectOriginChip(card.Origin);
         StateText = Labels.ProjectStateWord(card.State) + (card.StateSetByOwner ? " · " + Labels.ProjectSetByYou : string.Empty);
         HealthWord = Labels.ProjectHealthWord(card.Health);
@@ -54,7 +55,7 @@ internal sealed partial class ProjectSheetViewModel
             _ => ChipTone.Fail,
         };
         DrawFacts(card);
-        Description = string.IsNullOrWhiteSpace(card.Description) ? null : card.Description;
+        Description = Plain(card.Description);
         Notes = string.IsNullOrWhiteSpace(card.Notes) ? null : card.Notes;
         Links = [.. card.Links.Select(Link)];
         Sources = ProjectSourceText.Chips(card.Branches, card.Items);
@@ -68,9 +69,11 @@ internal sealed partial class ProjectSheetViewModel
         Phase = FramePhase.Shown;
     }
 
+    private static string? Plain(string? text) => text is not null && UntrustedText.Block(text).Trim() is { Length: > 0 } plain ? plain : null;
+
     private void DrawFacts(ProjectCardView card)
     {
-        LeadText = card.Lead is { } lead ? Labels.ProjectLead(lead.You, lead.Name) : null;
+        LeadText = card.Lead is { } lead ? Labels.ProjectLead(lead.You, lead.Name is { } name ? UntrustedText.Line(name) : null) : null;
         TargetText = card.Target is { } target ? Labels.ProjectTarget(target) : null;
         IssuesText = card.Counting ? Labels.ProjectIssuesCounting : card.OpenIssues is { } issues ? Labels.ProjectOpenIssues(issues) : null;
         PrsText = card.OpenPrs is { } prs ? Labels.ProjectOpenPrs(prs) + (card.PrScope is { Length: > 0 } scope ? " " + scope : string.Empty) : null;

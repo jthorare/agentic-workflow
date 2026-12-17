@@ -5,4 +5,8 @@ namespace Aw.Sindri.Ui.Terminal;
 /// <param name="Rows">A frame's ANSI lines; empty for the others.</param>
 /// <param name="Status">A frame's cursor, size and pane state; unknown for the others.</param>
 /// <param name="Seq">A frame's sequence number.</param>
-internal sealed record TerminalServerMessage(TerminalServerKind Kind, IReadOnlyList<string> Rows, TerminalStatus Status, int Seq);
+internal sealed record TerminalServerMessage(TerminalServerKind Kind, IReadOnlyList<string> Rows, TerminalStatus Status, int Seq)
+{
+    /// <summary>True for a `ready` that names a read-only preview (a Rex block Sindri may not type into); false for every other message.</summary>
+    public bool ReadOnly { get; init; }
+}

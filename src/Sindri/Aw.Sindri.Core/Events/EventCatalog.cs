@@ -163,9 +163,9 @@ public static class EventCatalog
         new(EventTypes.BoardPrClosed, Public: true, typeof(BoardEventPublic), "board.pr.closed:<owner/name#number>:<slot>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.SessionLinked, Public: true, typeof(BoardEventPublic), "session.linked:<session>:<ulid>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.SessionUnlinked, Public: true, typeof(BoardEventPublic), "session.unlinked:<session>:<ulid>") { Invalidates = [ApiViews.Boards] },
-        new(EventTypes.WorktreeTracked, Public: true, typeof(BoardEventPublic), "worktree.tracked:<worktree>") { Invalidates = [ApiViews.Boards] },
-        new(EventTypes.WorktreePrBound, Public: true, typeof(BoardEventPublic), "worktree.pr.bound:<worktree>:<ulid>") { Invalidates = [ApiViews.Boards] },
-        new(EventTypes.WorktreeReleased, Public: true, typeof(BoardEventPublic), "worktree.released:<worktree>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.WorktreeTracked, Public: true, typeof(BoardEventPublic), "worktree.tracked:<worktree>:<madeAtTicks>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.WorktreePrBound, Public: true, typeof(BoardEventPublic), "worktree.pr.bound:<worktree>:<slotTicks>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.WorktreeReleased, Public: true, typeof(BoardEventPublic), "worktree.released:<worktree>:<trackedAtTicks>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.RexFocusAttempted, Public: false, PublicPayload: null, "rex.focus.attempted:<commandId>"),
     ];
 }

@@ -122,6 +122,18 @@
 #                                  <home>/ui/preferences.json (linearSince): restart the app after a run, it keeps preferences in memory.
 #                                  Idempotent: a repeat replaces the fxc rows and puts a renamed table back; 'projects' leaves them alone
 #
+#   sindri-ui-fixture.sh linear-thread [empty|typical|read-only]
+#                                  the issue sheet's comment threads (boards spec D5, #4916; run after 'linear-catchup'; needs migration
+#                                  0038). typical (default) adds five comments (ids fxt-N) to SPL-208, which already holds Dana's mention:
+#                                  two replies under the mention (the second answers the first, so it joins the same thread), a comment by
+#                                  Sindri with a web link and a picture, a reply under that one, and a reply whose parent was not read (the
+#                                  "Replies to an earlier comment" thread). It also names a write key on the profile's Linear line
+#                                  (writeToken: "env:FIXTURE_LINEAR_WRITE_KEY"; an env pointer is allowed because the url is loopback), so
+#                                  start sindri with FIXTURE_LINEAR_WRITE_KEY set to any word and the Reply buttons show; the url is a dead
+#                                  port, so a posted reply is refused and its text stays (the error state). read-only keeps the comments
+#                                  and takes the write key off: the threads show with no Reply button. empty removes the fxt rows; SPL-203
+#                                  is an issue with no comments. Restart sindri after a change to the write key. Idempotent
+#
 #   sindri-ui-fixture.sh projects  (run after 'context up')
 #                                  the Projects page's data (projects page spec 4.1, 5, 12 Ph5, 13.1): seeds six Linear projects into
 #                                  <home>/context/context.db (source_record, record_link; source 'linear-projects', audience linear:SPL, a
@@ -1031,6 +1043,65 @@ UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
     "$(sql_on "$db" "SELECT COUNT(*) FROM linear_issue WHERE key LIKE 'linear:issue/fxc-%'")" "$db"
 }
 
+# --- linear-thread: the issue sheet's comment threads (boards spec D5; #4916) ---
+# The sheet builds its threads from linear_comment.parent_id (migration 0038). The rows go on SPL-208 (fxc-8), the issue 'linear-catchup'
+# gives one top-level comment (fxc-c-8, Dana's mention), so the sheet shows a thread with replies, a second thread by Sindri and a thread
+# whose first comment was not read. No body has an '@', so the "Since you last looked" strip keeps its 37 rows.
+LT_ISSUE="linear:issue/fxc-8"
+LT_WRITE_KEY='writeToken: "env:FIXTURE_LINEAR_WRITE_KEY"'
+
+# Names or removes the write key on the profile's Linear line ($1: on or off). The line is the one lc_connect wrote.
+lt_write_key() {
+  local profile
+  profile="$(profile_path)"
+  if [ "$1" = on ]; then
+    grep -qF "$LT_WRITE_KEY" "$profile" && return 0
+    sed "s|url: \"http://127.0.0.1:9/graphql\" }|url: \"http://127.0.0.1:9/graphql\", $LT_WRITE_KEY }|" "$profile" > "$profile.new" && mv "$profile.new" "$profile" \
+      || die "linear-thread: can't add the write key pointer to $profile"
+    grep -qF "$LT_WRITE_KEY" "$profile" || die "linear-thread: the profile's Linear line isn't the one 'linear-catchup' writes; run 'linear-catchup' first"
+  else
+    grep -qF "$LT_WRITE_KEY" "$profile" || return 0
+    sed "s|, $LT_WRITE_KEY }| }|" "$profile" > "$profile.new" && mv "$profile.new" "$profile" || die "linear-thread: can't take the write key pointer out of $profile"
+  fi
+}
+
+# One comment on the issue. $1 id suffix, $2 author id, $3 hours ago, $4 sindri (0 or 1), $5 parent id or NULL, $6 body (no single quote).
+lt_comment() {
+  local parent="NULL"
+  [ "$5" = NULL ] || parent="'$5'"
+  printf "INSERT INTO linear_comment (id, issue_key, author_id, created_at, body, sindri, parent_id) VALUES ('fxt-%s', '%s', '%s', %s, '%s', %s, %s);\n" \
+    "$1" "$LT_ISSUE" "$2" "$(projects_ts "-$3 hours")" "$6" "$4" "$parent"
+}
+
+linear_thread() {
+  local mode="${1:-typical}" db sql
+  need_sql
+  db="$(context_db)"
+  [ -f "$db" ] || die "no context store at $db: run 'context up' first"
+  sql_on "$db" "SELECT parent_id FROM linear_comment LIMIT 1" >/dev/null 2>&1 || die "the context store at $db has no linear_comment.parent_id (migration 0038): rebuild sindri and run 'context up' first"
+  [ "$(sql_on "$db" "SELECT COUNT(*) FROM linear_issue WHERE key = '$LT_ISSUE'")" = 1 ] || die "linear-thread: $db has no issue SPL-208: run 'linear-catchup' first"
+  sql="DELETE FROM linear_comment WHERE id LIKE 'fxt-%';
+"
+  if [ "$mode" != empty ]; then
+    sql+="$(lt_comment 1 "$PROJECTS_VIEWER" 9 0 fxc-c-8 'Yes. I can take the signing change, the retry policy needs a second pair of eyes.')
+$(lt_comment 2 fx-dana 8 0 fxt-1 'Thanks. Thursday still works for the cutover.')
+$(lt_comment 3 "$PROJECTS_VIEWER" 30 1 NULL 'Opened the migration branch. Runbook: https://example.com/runbooks/webhooks and the flow ![delivery flow](https://example.com/flow.png)')
+$(lt_comment 4 fx-dana 29 0 fxt-3 'Does the branch cover the retry headers too?')
+$(lt_comment 5 fx-dana 60 0 fxt-not-read 'Following up on the question above: the old endpoint goes away on the 14th.')
+UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
+"
+  fi
+  sql_on "$db" "$sql" >/dev/null || die "linear-thread: can't write the comments to $db"
+  case "$mode" in
+    typical) lt_write_key on ;;
+    read-only) lt_write_key off ;;
+    empty) ;;
+  esac
+  printf 'linear-thread %s: %s comment(s) on SPL-208 in %s (%s). Open Work > Linear and the issue; SPL-203 has no comments. Restart sindri after a write key change.\n' "$mode" \
+    "$(sql_on "$db" "SELECT COUNT(*) FROM linear_comment WHERE issue_key = '$LT_ISSUE'")" "$db" \
+    "$(grep -qF "$LT_WRITE_KEY" "$(profile_path)" && echo 'write key named: start sindri with FIXTURE_LINEAR_WRITE_KEY set' || echo 'no write key: no Reply buttons')"
+}
+
 # --- reviews: a review page on a fixture PR (PR review page spec 8.2) ---
 REVIEWS_SLUG="acme/api"
 REVIEWS_HEAD_SHA="1f2e3d4c5b6a79880011223344556677889900aa"
@@ -1562,6 +1633,7 @@ case "$verb" in
   close) [ "$#" -eq 2 ] || { [ "$#" -eq 3 ] && [ "$3" = "--cancelled" ]; } || die "usage: close <item> [--cancelled]" ;;
   projects) [ "$#" -eq 1 ] || die "'projects' takes no arguments" ;;
   linear-catchup) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | many | error | read-error) true ;; *) false ;; esac; }; } || die "usage: linear-catchup [empty|typical|many|error|read-error]" ;;
+  linear-thread) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | read-only) true ;; *) false ;; esac; }; } || die "usage: linear-thread [empty|typical|read-only]" ;;
   todos) [ "$#" -eq 1 ] || die "'todos' takes no arguments" ;;
   home) [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = clear ]; } || die "usage: home [clear]" ;;
   resources) [ "$#" -eq 1 ] || die "'resources' takes no arguments" ;;

@@ -25,8 +25,9 @@ public sealed class TmuxAllowlistTests
         Args("send-keys", "-t", "%3", "F12"),
         Args("send-keys", "-t", "%3", "C-c"),
         Args("send-keys", "-t", "%3", "M-x"),
-        Args("load-buffer", "-b", "sindri-paste", "-"),
-        Args("paste-buffer", "-p", "-d", "-b", "sindri-paste", "-t", "%3"),
+        Args("load-buffer", "-b", "sindri-paste-0123456789ab", "-"),
+        Args("paste-buffer", "-p", "-d", "-b", "sindri-paste-0123456789ab", "-t", "%3"),
+        Args("delete-buffer", "-b", "sindri-paste-0123456789ab"),
         Args("display-message", "-p", "-t", "%3", "#{pane_dead}"),
         Args("list-clients", "-t", "main"),
         Args("list-panes", "-t", "main", "-s", "-F", "#{pane_id}"),
@@ -67,6 +68,14 @@ public sealed class TmuxAllowlistTests
         Args("capture-pane", "-p", "-t", ""),
         Args("paste-buffer", "-b", "other-buffer", "-t", "%3"),
         Args("load-buffer", "-b", "other-buffer", "-"),
+        Args("load-buffer", "-b", "sindri-paste", "-"),   // the old shared buffer: every paste has its own now
+        Args("paste-buffer", "-p", "-d", "-b", "sindri-paste", "-t", "%3"),
+        Args("load-buffer", "-b", "sindri-paste-0123456789AB", "-"),
+        Args("delete-buffer"),   // with no name tmux deletes the newest buffer, which can be the owner's
+        Args("delete-buffer", "-b", "other-buffer"),
+        Args("delete-buffer", "-b", "sindri-paste"),
+        Args("delete-buffer", "-b", "sindri-paste-0123456789ab", "-a"),
+        Args("paste-buffer", "-b", "sindri-paste-0123456789abc", "-t", "%3"),
         Args(),
     ];
 

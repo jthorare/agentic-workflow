@@ -116,7 +116,7 @@ internal static class LinearIssueScenarios
         return facts;
     }
 
-    // 'full' and 'session' are ENG-12 with its description and two comments; 'removed' is ENG-9, moved out of the profile's teams; the session reads only ENG; ENG-99 is never stored
+    // 'full' and 'session' are ENG-12 with its description and two comments, and 'session' has a reply to Sam's comment too (the one golden that holds a parentId); 'removed' is ENG-9, moved out of the profile's teams; the session reads only ENG; ENG-99 is never stored
     private static FakeLinearIssueFacts OneFacts(string scenario)
     {
         var facts = new FakeLinearIssueFacts().WithSource(new LinearSourceFacts(Connected: true, _joi, new LinearFeedView("ok", _synced, Code: null, Reread: null)));
@@ -125,6 +125,11 @@ internal static class LinearIssueScenarios
             new("00000000-0000-4000-8000-0000000000f2", _sam, At(31, 23, 30), "@Joi Example the budget should reset at midnight UTC, not on restart.", Sindri: false),
             new("00000000-0000-4000-8000-0000000000f1", _joi, At(31, 21, 0), "Started a run on this (ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a301).", Sindri: true),
         };
+        if (scenario == "session")
+        {
+            comments = [new("00000000-0000-4000-8000-0000000000f4", _joi, At(31, 23, 45), "Agreed, midnight UTC.", Sindri: false, ParentId: "00000000-0000-4000-8000-0000000000f2"), .. comments];
+        }
+
         var removed = Retry() with { Key = "ENG-9", Record = Record(9), Url = "https://linear.app/acme/issue/ENG-9", Title = "Old onboarding checklist", Project = null, Cycle = null, Labels = [] };
         _ = facts.VisibleTeams("ENG");
         return scenario.StartsWith("session", StringComparison.Ordinal)

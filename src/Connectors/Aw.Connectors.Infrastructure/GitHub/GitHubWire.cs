@@ -63,8 +63,12 @@ internal static partial class GitHubWire
     {
         var head = e.TryGetProperty("head", out var h) && h.ValueKind == JsonValueKind.Object ? h : (JsonElement?)null;
         var entry = ReadIssue(e) is { } issue ? issue with { IsPullRequest = true } : null;
-        return new(Flag(e, "merged"), Flag(e, "draft"), Date(e, "merged_at"), paths, RequestedLogins(e), head is { } sha ? Text(sha, "sha") : null, NullableFlag(e, "mergeable"), head is { } branch ? Text(branch, "ref") : null, entry);
+        return new(Flag(e, "merged"), Flag(e, "draft"), Date(e, "merged_at"), paths, RequestedLogins(e), head is { } sha ? Text(sha, "sha") : null, NullableFlag(e, "mergeable"), head is { } branch ? Text(branch, "ref") : null, entry, HeadRepo(head));
     }
+
+    // 'head.repo' is null when the fork was deleted: the repo is then unknown, never the pull request's own
+    private static string? HeadRepo(JsonElement? head)
+        => head is { } h && h.TryGetProperty("repo", out var repo) && repo.ValueKind == JsonValueKind.Object ? Text(repo, "full_name") : null;
 
     /// <summary>Reduces a pull request's review list to each login's latest review: the one with the newest 'submitted_at' (the later entry on a tie), pending and dismissed reviews (GitHub voided the latter) and ones without a login or commit skipped. The commit is the newest review's whatever its state (spec §5.6). The state follows GitHub GraphQL's 'latestReviews': it comes from the login's newest APPROVED, CHANGES_REQUESTED or DISMISSED review (by the same newest rule), so a later COMMENTED review doesn't clear a change request, and a dismissed newest one leaves no verdict (null): the verdict before it does not come back (#4528). It is COMMENTED only when the login gave no verdict and had none dismissed. Ordered by login.</summary>
     public static IReadOnlyList<(string Login, string Commit, string? State)> LatestReviewStates(IEnumerable<JsonElement> reviews)

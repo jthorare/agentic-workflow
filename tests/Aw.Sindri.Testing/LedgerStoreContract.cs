@@ -70,6 +70,20 @@ public abstract class LedgerStoreContract
         _ = Expect.Only((await ledger.ReadAfter(0, 10, Token)).Value);
     }
 
+    /// <summary>ByKey finds the event recorded under exactly that key, and nothing for a key nobody recorded.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task ByKey_finds_the_event_of_that_key_only()
+    {
+        var (lease, ledger) = await Create(Clock, Probe);
+        var grant = (await lease.Acquire(Probe.Self(), Token)).Value;
+        _ = (await ledger.Append(Entry("service.heartbeat", "k1"), grant, Token)).Value;
+        var second = (await ledger.Append(Entry("service.heartbeat", "k2"), grant, Token)).Value;
+
+        Expect.Equal(second.Sequence, (await ledger.ByKey("k2", Token)).Value?.Sequence);
+        Expect.True((await ledger.ByKey("k", Token)).Value is null);
+    }
+
     /// <summary>An append whose token is already cancelled throws and writes nothing (CancelJob appends with no token for this reason; the real ledger passes the token to its connection).</summary>
     /// <returns>The test.</returns>
     [Fact]

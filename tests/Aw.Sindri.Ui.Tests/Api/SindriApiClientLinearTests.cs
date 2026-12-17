@@ -293,6 +293,39 @@ public sealed class SindriApiClientLinearTests
     }
 
     [Fact]
+    public async Task LinearReply_posts_to_the_comment_route_with_the_parent_and_reads_the_comment()
+    {
+        var canned = Served("linear-comment", "applied");
+
+        var posted = Assert.IsType<LinearCommentPosted>((await Client(canned).LinearReply(_api, "ENG-12", new LinearCommentBody("c-1", "hi", "parent-1"), Token)).Value);
+
+        Assert.Equal(HttpMethod.Post, canned.Methods[0]);
+        Assert.Equal("/sindri/linear/issues/ENG-12/comments", canned.Seen[0].AbsolutePath);
+        Assert.Equal("""{"clientId":"c-1","body":"hi","parentId":"parent-1"}""", canned.Bodies[0], StringComparer.Ordinal);
+        Assert.Equal("00000000-0000-4000-8000-0000000000f3", posted.Comment.Id);
+    }
+
+    [Fact]
+    public async Task LinearIssue_reads_a_replys_parent_id_and_none_for_a_top_level_comment()
+    {
+        var body = JsonNode.Parse(GoldenFiles.Api("linear-issue", "full"))!;
+        body["comments"]![0]!["parentId"] = "00000000-0000-4000-8000-0000000000f1";
+
+        var issue = (await Client(new Canned(HttpStatusCode.OK, body.ToJsonString())).LinearIssue(_api, "ENG-12", Token)).Value;
+
+        Assert.Equal(("00000000-0000-4000-8000-0000000000f1", null), (issue.Comments[0].ParentId, issue.Comments[1].ParentId));
+    }
+
+    // The served body itself, not a name typed here: renaming the field on the server must turn this red.
+    [Fact]
+    public async Task LinearIssue_reads_the_parent_id_the_route_serves_for_a_reply()
+    {
+        var issue = (await Client(Ok("linear-issue", "session")).LinearIssue(_api, "ENG-12", Token)).Value;
+
+        Assert.Equal("00000000-0000-4000-8000-0000000000f2", Assert.Single(issue.Comments, c => c.ParentId is not null).ParentId);
+    }
+
+    [Fact]
     public async Task LinearComment_reads_an_unknown_outcome_with_its_client_id_and_hands_a_session_refusal_back()
     {
         var unknown = await Client(Served("linear-comment", "unknown")).LinearComment(_api, "ENG-12", "c-1", "hi", Token);
