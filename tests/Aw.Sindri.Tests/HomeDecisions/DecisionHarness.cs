@@ -21,7 +21,6 @@ namespace Aw.Sindri.Tests.HomeDecisions;
 internal sealed class DecisionHarness
 {
     private static readonly BoardCardId _card = BoardCardId.From("crd-1");
-    private readonly DecisionAsks _asks = new();
     private long _projected;
 
     internal DecisionHarness() => Runs = new InMemoryWorkflowRunStore(Views.Slice.Clock);
@@ -42,7 +41,7 @@ internal sealed class DecisionHarness
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    internal DecisionAsks Asks() => _asks;
+    internal DecisionAsks Asks() => new(Views.Views, Slice.Store, Runs, Slice.Events, new PassThroughScrubber(), Slice.Clock);
 
     internal QuestionDelivery Delivery() => new(Runs, new QuestionAsks(Views.Views, Slice.Store, Slice.Events), Answerer, Slice.Store, Slice.Held, Slice.Events, new PassThroughScrubber());
 

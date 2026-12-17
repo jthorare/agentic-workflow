@@ -1,0 +1,62 @@
+using System.Globalization;
+using Aw.Sindri.Core.HomeReads;
+
+namespace Aw.Sindri.Features.HomeDecisions;
+
+/// <summary>Says what each action on a decision would do and to what (issue 5251): the preview a person reads before the act, and the words its answer repeats.</summary>
+internal static class AskEffects
+{
+    internal const string Accept = "accept";
+    internal const string Choose = "choose";
+    internal const string Clarify = "clarify";
+    internal const string Defer = "defer";
+
+    /// <summary>The effects of the actions that apply to <paramref name="ask"/> now.</summary>
+    /// <param name="ask">The ask, its target filled in.</param>
+    /// <param name="open">Whether the decision still takes an act.</param>
+    /// <returns>One per action, and for 'choose' one per option; none on a closed decision.</returns>
+    internal static IReadOnlyList<HomeAskEffect> Of(HomeAsk ask, bool open)
+    {
+        if (!open)
+        {
+            return [];
+        }
+
+        var where = Where(ask.Target);
+        var effects = new List<HomeAskEffect>();
+        if (ask.CannotAnswer is null)
+        {
+            if (ask.Recommended is { } recommended)
+            {
+                effects.Add(new HomeAskEffect(Accept, recommended, Sends(recommended, where)));
+            }
+
+            effects.AddRange(ask.Options.Select(o => new HomeAskEffect(Choose, o, Sends(o, where))));
+            if (ask.TakesText)
+            {
+                effects.Add(new HomeAskEffect(Choose, Option: null, $"Sends your text as the answer to {where}. The run goes on with it."));
+            }
+        }
+
+        effects.Add(new HomeAskEffect(Clarify, Option: null, $"Keeps what you ask with this decision. Nothing is sent to {where}, and the question stays open."));
+        effects.Add(new HomeAskEffect(Defer, Option: null, $"Takes this decision off Home until the time you pick. Nothing is sent to {where}.{Deadline(ask)}"));
+        return effects;
+    }
+
+    private static string Sends(string answer, string where) => $"Answers \"{answer}\" to {where}. The run goes on with it.";
+
+    // why: a snooze does not stop the question's own clock, so the person has to see that it may be answered without them
+    private static string Deadline(HomeAsk ask) => ask.ExpiresAt is { } until
+        ? string.Create(CultureInfo.InvariantCulture, $" It stops waiting at {until:u} and then answers {(ask.Default is { } fallback ? $"\"{fallback}\"" : "with nothing")}.")
+        : string.Empty;
+
+    private static string Where(HomeAskTarget target)
+    {
+        var question = target.Run is null
+            ? $"question {target.Ref} of {target.Source}"
+            : $"'{target.Node}'{(target.LoopItem is { } at ? string.Create(CultureInfo.InvariantCulture, $" (loop item {at})") : string.Empty)} of run {target.Run}";
+        var about = new[] { ("item", target.WorkItem), ("branch", target.Branch), ("card", target.Card) }
+            .Where(static a => a.Item2 is not null).Select(static a => $"{a.Item1} {a.Item2}").ToList();
+        return about.Count == 0 ? question : $"{question} ({string.Join(", ", about)})";
+    }
+}

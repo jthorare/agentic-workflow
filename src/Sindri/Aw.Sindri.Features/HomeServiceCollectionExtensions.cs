@@ -1,5 +1,6 @@
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Home;
+using Aw.Sindri.Core.HomeReads;
 using Aw.Sindri.Core.HomeWrites;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.Commands;
@@ -29,6 +30,7 @@ internal static class HomeServiceCollectionExtensions
             .AddScoped<IValidator<ListHomeDoneRequest>, AcceptAllValidator<ListHomeDoneRequest>>().AddQuery<ListHomeDoneRequest, ListHomeDoneResponse, ListHomeDoneService>()
             .AddScoped<IValidator<GetHomeRankRequest>, AcceptAllValidator<GetHomeRankRequest>>().AddQuery<GetHomeRankRequest, GetHomeRankResponse, GetHomeRankService>()
             .AddScoped<HomeRowWriter>()
+            .AddScoped<DecisionAsks>().AddScoped<IHomeAskReader>(static sp => sp.GetRequiredService<DecisionAsks>()).AddScoped<DecisionMarks>()
             .AddScoped<IScheduledService, HomeRunsService>().AddSingleton(HomeRunsService.BuiltIn)   // 'home-runs' (E1): failed runs the owner has not seen
             .AddScoped<IScheduledService, HomeLanesService>().AddSingleton(HomeLanesService.BuiltIn)   // 'home-lanes' (E1): lanes, limits and the merge queue from aw-meta
             .AddSingleton(static sp => SourceBoard(sp.GetRequiredService<TimeProvider>()))

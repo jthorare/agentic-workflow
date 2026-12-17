@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Text;
@@ -36,10 +37,17 @@ internal static class HomeEndpoints
             var request = new ListHomeRequest(which.Value, string.Equals(snoozed, "1", StringComparison.Ordinal) || string.Equals(snoozed, "true", StringComparison.Ordinal), string.IsNullOrEmpty(after) ? null : after, limit ?? 0, filter.Value);
             return (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult();
         });
-        _ = group.MapGet("/home/rows/{id}", static async Task<IResult> (string id, IService<GetHomeRowRequest, GetHomeRowResponse> service, CancellationToken ct) =>
+        _ = group.MapGet("/home/rows/{id}", static async Task<IResult> (string id, string? fence, IService<GetHomeRowRequest, GetHomeRowResponse> service, ICallerContextAccessor callers, IHomeFencing fencing, CancellationToken ct) =>
         {
             var rowId = RowId(id);
-            return rowId.IsError ? rowId.ToHttpResult() : (await service.Handle(new GetHomeRowRequest(rowId.Value), ct).ConfigureAwait(false)).ToHttpResult();
+            if (rowId.IsError)
+            {
+                return rowId.ToHttpResult();
+            }
+
+            var read = await service.Handle(new GetHomeRowRequest(rowId.Value), ct).ConfigureAwait(false);
+            var fenced = !read.IsError && read.Value.Ask is not null && (callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence));
+            return fenced ? fencing.Decision(read.Value) : read.ToHttpResult();
         });
         _ = group.MapGet("/home/done", static async Task<IResult> (IService<ListHomeDoneRequest, ListHomeDoneResponse> service, CancellationToken ct) =>
             (await service.Handle(new ListHomeDoneRequest(), ct).ConfigureAwait(false)).ToHttpResult());

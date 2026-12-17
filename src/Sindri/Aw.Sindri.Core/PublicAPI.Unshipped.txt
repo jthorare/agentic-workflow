@@ -27269,6 +27269,26 @@ override Aw.Sindri.Core.HomeReads.HomeClarification.GetHashCode() -> int
 override Aw.Sindri.Core.HomeReads.HomeClarification.ToString() -> string!
 static Aw.Sindri.Core.HomeReads.HomeClarification.operator !=(Aw.Sindri.Core.HomeReads.HomeClarification? left, Aw.Sindri.Core.HomeReads.HomeClarification? right) -> bool
 static Aw.Sindri.Core.HomeReads.HomeClarification.operator ==(Aw.Sindri.Core.HomeReads.HomeClarification? left, Aw.Sindri.Core.HomeReads.HomeClarification? right) -> bool
+Aw.Sindri.Core.Events.HomeDecisionClarified
+Aw.Sindri.Core.Events.HomeDecisionClarified.<Clone>$() -> Aw.Sindri.Core.Events.HomeDecisionClarified!
+Aw.Sindri.Core.Events.HomeDecisionClarified.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out string! Ask, out string! Text, out string! By, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Events.HomeDecisionClarified.Equals(Aw.Sindri.Core.Events.HomeDecisionClarified? other) -> bool
+Aw.Sindri.Core.Events.HomeDecisionClarified.Id.get -> Aw.Sindri.Core.Ids.HomeRowId
+Aw.Sindri.Core.Events.HomeDecisionClarified.Id.init -> void
+Aw.Sindri.Core.Events.HomeDecisionClarified.Ask.get -> string!
+Aw.Sindri.Core.Events.HomeDecisionClarified.Ask.init -> void
+Aw.Sindri.Core.Events.HomeDecisionClarified.Text.get -> string!
+Aw.Sindri.Core.Events.HomeDecisionClarified.Text.init -> void
+Aw.Sindri.Core.Events.HomeDecisionClarified.By.get -> string!
+Aw.Sindri.Core.Events.HomeDecisionClarified.By.init -> void
+Aw.Sindri.Core.Events.HomeDecisionClarified.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Events.HomeDecisionClarified.At.init -> void
+Aw.Sindri.Core.Events.HomeDecisionClarified.HomeDecisionClarified(Aw.Sindri.Core.Ids.HomeRowId Id, string! Ask, string! Text, string! By, System.DateTimeOffset At) -> void
+override Aw.Sindri.Core.Events.HomeDecisionClarified.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.HomeDecisionClarified.GetHashCode() -> int
+override Aw.Sindri.Core.Events.HomeDecisionClarified.ToString() -> string!
+static Aw.Sindri.Core.Events.HomeDecisionClarified.operator !=(Aw.Sindri.Core.Events.HomeDecisionClarified? left, Aw.Sindri.Core.Events.HomeDecisionClarified? right) -> bool
+static Aw.Sindri.Core.Events.HomeDecisionClarified.operator ==(Aw.Sindri.Core.Events.HomeDecisionClarified? left, Aw.Sindri.Core.Events.HomeDecisionClarified? right) -> bool
 Aw.Sindri.Core.HomeReads.IHomeAskReader
 Aw.Sindri.Core.HomeReads.IHomeAskReader.Read(Aw.Sindri.Core.Home.HomeRow! row, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.HomeReads.HomeAsk?>!>
 Aw.Sindri.Core.Answers.QuestionAsks
@@ -27279,6 +27299,7 @@ static Aw.Sindri.Core.Answers.QuestionAsks.Key(string! type, Aw.Sindri.Core.Grap
 Aw.Sindri.Core.Answers.QuestionDelivery
 Aw.Sindri.Core.Answers.QuestionDelivery.QuestionDelivery(Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, Aw.Sindri.Core.Answers.QuestionAsks! asks, Aw.Sindri.Core.Graph.Runs.IGraphRunAnswerer! answerer, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Lease.HeldLease! held, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> void
 Aw.Sindri.Core.Answers.QuestionDelivery.Deliver(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, long? expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+const Aw.Sindri.Core.Events.EventTypes.HomeDecisionClarified = "home.decision.clarified" -> string!
 Aw.Sindri.Core.Home.HomePlan.Woke.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSettle!>!
 Aw.Sindri.Core.Home.HomePlan.Woke.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Decisions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.HomeRowId>?

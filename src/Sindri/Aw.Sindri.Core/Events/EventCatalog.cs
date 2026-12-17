@@ -84,6 +84,7 @@ public static class EventCatalog
         new(EventTypes.HomeRowDone, Public: true, typeof(HomeEventPublic), "home.row.done:<rowId>:v<version>:<slot>") { Invalidates = [ApiViews.Home] },
         new(EventTypes.HomeRowRevived, Public: true, typeof(HomeEventPublic), "home.row.revived:<rowId>:v<version>:<slot>") { Invalidates = [ApiViews.Home] },
         new(EventTypes.HomeRowMuted, Public: true, typeof(HomeEventPublic), "home.row.muted:<rowId>:v<version>") { Invalidates = [ApiViews.Home] },
+        new(EventTypes.HomeDecisionClarified, Public: true, typeof(HomeEventPublic), "home.decision.clarified:<rowId>:<at>") { Invalidates = [ApiViews.Home] },
         new(EventTypes.HomeActSent, Public: true, typeof(HomeEventPublic), "home.act.sent:<actId>") { Invalidates = [ApiViews.Home] },
         new(EventTypes.HomeActLanded, Public: true, typeof(HomeEventPublic), "home.act.landed:<actId>") { Invalidates = [ApiViews.Home] },
         new(EventTypes.HomeActFailed, Public: true, typeof(HomeEventPublic), "home.act.failed:<actId>") { Invalidates = [ApiViews.Home] },

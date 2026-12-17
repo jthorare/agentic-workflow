@@ -138,6 +138,13 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"), new("sessions[].issueKey"), new("sessions[].primaryPr"),
     ]);
 
+    /// <summary>GET /sindri/home/rows/{id} of a decision for a fenced caller: the title and every text the asker or a person wrote (issue 5251).</summary>
+    internal static FencePlan HomeDecision { get; } = new("sindri:decision",
+    [
+        new("row.title"), new("ask.decision"), new("ask.observed"), new("ask.options[]"), new("ask.recommended"), new("ask.tradeoff"), new("ask.proof[]"), new("ask.default"),
+        new("ask.target.cardTitle"), new("ask.effects[].option"), new("ask.effects[].effect"), new("ask.clarification.text"),
+    ]);
+
     /// <summary>GET /sindri/todos for a fenced caller: each todo's text (by its last writer) and the two texts of an open conflict.</summary>
     internal static FencePlan Todos { get; } = new("sindri:todo", [new("todos[].text", "lastBy"), new("todos[].conflict.sindri.text"), new("todos[].conflict.obsidian.text")]);
 
