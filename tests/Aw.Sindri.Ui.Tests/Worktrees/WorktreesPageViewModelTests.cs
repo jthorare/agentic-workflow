@@ -122,6 +122,17 @@ public sealed class WorktreesPageViewModelTests
     }
 
     [Fact]
+    public async Task A_tracked_worktree_whose_folder_is_gone_does_not_count_against_the_cap()
+    {
+        _server.WorktreeCap = 12;
+        _server.SeedWorktrees([.. Enumerable.Range(0, 12).Select(static i => (char)('a' + i)).Select(static c => Wt.Tracked("wt_" + c, "feat/" + c) with { Missing = c == 'a' })]);
+
+        var page = await Shown();
+
+        Assert.Equal((true, false, "Active worktrees: aw 11/12"), (page.HasCap, page.IsAtCap, page.CapText));   // 'worktree create' counts 11 too and still makes a tree
+    }
+
+    [Fact]
     public async Task Open_in_Rex_is_off_without_a_bound_session_and_opens_the_bound_one()
     {
         _server.SeedWorktrees(Wt.Tracked("wt_a", "free"), Wt.Tracked("wt_b", "held") with { Session = "claude-code/s1" });
