@@ -53,7 +53,7 @@ internal static partial class Labels
     /// <param name="areas">How many areas.</param>
     /// <param name="items">How many items they hold in all.</param>
     /// <returns>"57 areas · 12171 items".</returns>
-    internal static string ContextWholeTilesHead(int areas, int items) => string.Create(CultureInfo.InvariantCulture, $"{areas} {(areas == 1 ? "area" : "areas")} · {items} {(items == 1 ? "item" : "items")}");
+    internal static string ContextWholeTilesHead(int areas, int items) => string.Create(CultureInfo.InvariantCulture, $"{areas} {(areas == 1 ? "area" : "areas")} · {ItemCount(items)}");
 
     /// <summary>The accessible name of the overview's tiles.</summary>
     internal const string ContextWholeTilesName = "Areas of the repo, largest first";
@@ -134,7 +134,7 @@ internal static partial class Labels
     /// <summary>A tile's count.</summary>
     /// <param name="members">How many items.</param>
     /// <returns>"34 items".</returns>
-    internal static string ContextWholeMembers(int members) => string.Create(CultureInfo.InvariantCulture, $"{members} {(members == 1 ? "item" : "items")}");
+    internal static string ContextWholeMembers(int members) => ItemCount(members);
 
     /// <summary>A tile's accessible name.</summary>
     /// <param name="label">The feature's label.</param>
