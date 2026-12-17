@@ -970,6 +970,10 @@ Open work after PR 5294:
 
 ### Ph8 Packets and Sindri: proof per requirement
 
+**The packet half is being built in draft PR 5301** (branch `proof5222/08-proof-per-requirement`, read at `a12e81732d`, stacked on PR 5294). Nobody else starts it. It adds the check `PKT-PRF-009`: an evidence ref whose path starts `app-run/` or `evidence/` must name a file of the pack, and the file's bytes must hash to the ref's `sha256`. It agrees with this spec. The packet half needs Ph7 only. It does not wait for Ph2. The Sindri half (`ProjectProofReader` and what follows) does.
+
+**The rule PR 5301 leaves to Sindri.** `PKT-PRF-009` passes a ref that points outside the pack and only counts it. So `ProjectProofReader` resolves every such ref itself and compares the hash of what it finds with the ref's `sha256`. A ref it can't resolve, or whose hash differs, is `proof.inaccessible`. It is never `verified`.
+
 - Changes: the evidence fields of §3.4, shared validate-and-freeze checks, `ProjectProofReader`, `CheckProvenanceService` stops a database fixture of unknown provenance, `ui-evidence` checks viewer access.
 - What PR 5293 and PR 5294 force on this phase:
   1. `ProjectProofReader` computes the scope digest with `ScopingChecks.ScopeDigest`. It writes no second digest.
@@ -979,8 +983,8 @@ Open work after PR 5294:
   5. The optional `original.sources` list, and the first-seen `original.digest` per project.
   6. One evidence shape. The proof bundle's evidence entry takes PR 5293's `preconditions` and `regression` fields as they are. Ph8 does not define a second set of names.
   7. The mapping from `evidence-select.sh check` reasons to `proof.missing`, `proof.stale` and `proof.inaccessible`.
-- Tests: MissingSiblingCoverage, EvidencePreconditions, FreezeMatchesValidation, the empty-fixture screenshot rejection. Add: `elsewhere` with no approval event is `missing`. A second freeze with another `original.digest` holds with `scope.changed`.
-- Needs: Ph2, Ph6, Ph7.
+- Tests: MissingSiblingCoverage, EvidencePreconditions, FreezeMatchesValidation, the empty-fixture screenshot rejection. Add: `elsewhere` with no approval event is `missing`. A second freeze with another `original.digest` holds with `scope.changed`. A proof packet that passes `PKT-PRF-009` with one ref outside the pack, where that ref's target is gone: the requirement is `proof.inaccessible`.
+- Needs: the packet half needs Ph7. The Sindri half needs Ph2, Ph6 and Ph7.
 - Rollback: the old schema stays readable. Proof of an unsupported version holds.
 
 ### Ph9 Sindri: group confirmed corrections
@@ -1056,13 +1060,15 @@ Exercise push races, partial reads, lost responses, paused cards, rollback, repl
 
 ## 8. Parallel plan
 
-**Hold: nobody on this team starts any position until the owner answers open decision 18.** An outside session is building the issue's positions in order, as draft PRs: 05 (PR 5288), 06 (PR 5293, stacked on it) and 07 (PR 5294). The plan below is the order and the dependencies for whoever builds each phase. It assigns nothing.
+**Hold: nobody on this team starts any position until the owner answers open decision 18.** An outside session is building the issue's positions in order, as draft PRs: 05 (PR 5288), 06 (PR 5293, stacked on it), 07 (PR 5294) and the packet half of 08 (PR 5301, stacked on PR 5294). The plan below is the order and the dependencies for whoever builds each phase. It assigns nothing.
 
 | Phase | State on 2026-12-17 |
 |---|---|
 | Ph5 | being built in draft PR 5288 |
 | Ph6 | being built in draft PR 5293, stacked on PR 5288 |
 | Ph7 | being built in draft PR 5294 |
+| Ph8, the packet half | being built in draft PR 5301, stacked on PR 5294 |
+| Ph8, the Sindri half | not started, held for open decision 18 |
 | every other phase | not started, held for open decision 18 |
 
 Five tracks. A track's phases are serial. Tracks run side by side.
@@ -1111,7 +1117,7 @@ What can build at the same time, once the hold lifts:
 | 1 | Ph0's baseline script, Ph1a, Ph5 (draft PR 5288), Ph7 (draft PR 5294), Ph16 | nothing. Ph0's Bugbot check waits for a repository with Bugbot (open decision 11) |
 | 2 | Ph1b, Ph6 (draft PR 5293), Ph3 | Ph1a, Ph5, the session-id table |
 | 3 | Ph2 | Ph1b |
-| 4 | Ph2b, Ph8 | Ph2. Ph8 also waits for Ph6 and Ph7 |
+| 4 | Ph2b, Ph8 | Ph2. Ph8's Sindri half also waits for Ph6 and Ph7. Its packet half (draft PR 5301) waits for Ph7 only and can land from wave 2 |
 | 5 | Ph4a | Ph2b, Ph3 |
 | | **The v1 line. The pilot starts here.** | |
 | 6 | Ph9, Ph13 | Ph4a. Ph13 waits for Ph8 |
@@ -1151,6 +1157,7 @@ Files two phases both touch, and the order: `skills/prChampion/SKILL.md` (Ph4a t
 | TP-8 | A receipt whose reviewer session is in the author record: `review.self`. No session id: `review.unverified` | REQ-4, Ph3 |
 | TP-9 | A lockfile-only push and a re-indent each change `diffDigest`, and the receipt is `review.stale` | REQ-3, REQ-4, Ph3 |
 | TP-10 | Every hold in every fixture has a code, a source, an owner, an `action` and a next sentence from the table | REQ-6, Ph2 |
+| TP-29 | A proof packet passes `PKT-PRF-009` with one ref outside the pack, and that ref's target is gone or hashes differently: the requirement is `proof.inaccessible`, not `verified` | REQ-7, Ph8 |
 | TP-11 | Three requirements: one proven, one on a sibling, one omitted. The project is incomplete | REQ-7, Ph8 |
 | TP-12 | Two deliveries and a manual recheck during one collection: one decision per slot, and at most one reread | REQ-8, Ph2 |
 | TP-13 | Worker 1 takes slot 1 with `requested` and collects. Worker 2 takes slot 2 with its own `requested`. Worker 1's `decided` at slot 2 is refused. Worker 2's `decided` lands at slot 3 | REQ-8, Ph2 |
@@ -1211,7 +1218,7 @@ Work proceeds on the written default of every decision below, with one exception
 15. **Which regression suites does a PR need?** (default, owner to confirm) Draft PR 5293 requires every catalog entry with `regression` in its `terms`, for every PR. The failing case: a one-line docs PR in a repository with three such suites holds three times with `suite-missing`. Default: as this spec has it. The base branch's `readiness.regression[]` names each suite with the paths it guards and a time budget, and a PR needs only the suites whose paths it touches. The other option takes PR 5293's rule.
 16. **What does a pack with no preconditions do?** (default, owner to confirm) In draft PR 5293 a pack without `preconditions` is a blocking finding and a missing pack is nothing. The failing case: an iOS PR with a passing `verify-ios` pack is blocked, and deleting the pack clears it. Default: both are treated alike. Where the policy needs proof, a missing pack and an incomplete one both hold. Elsewhere both are a note. A producer may write "none" with a reason for services and fixtures, so a command-line repository can pass. The other option takes PR 5293's rule.
 17. **Does an approval written in a packet count?** (default, owner to confirm) Draft PR 5294 accepts `approval {by, at}` with any text. The failing case: an agent drops REQ-3 in an amendment and writes `"by": "owner"` itself, and the brief's lineage passes. Default: the field stays as the record of who and when. It counts only when the ledger holds an approval from a person for that digest (§3.4). The other option trusts the field.
-18. **Who builds which positions?** (default, owner to confirm) Default: the outside session keeps 05, 06 and 07 and any position it opens next. This team builds a position only after the owner assigns it, and starts with the ones that have no draft: Ph1a, Ph1b, Ph2. The other option hands every position to one side.
+18. **Who builds which positions?** (default, owner to confirm) Default: the outside session keeps 05, 06, 07 and the packet half of 08 (draft PRs 5288, 5293, 5294 and 5301) and any position it opens next. This team builds a position only after the owner assigns it, and starts with the ones that have no draft: Ph1a, Ph1b, Ph2. The other option hands every position to one side.
 
 ## 13. Where each number and rule comes from
 
