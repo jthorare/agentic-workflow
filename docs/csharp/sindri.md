@@ -710,7 +710,7 @@ One piece of work is one card. Its id comes from the board and the work (the Lin
 
 ### Hands-off
 
-While a card is hands-off, Sindri starts no run bound to it and moves it nowhere on its own. Both are refused with `SND-BOARD-003`. A run is bound to the card its trigger names in `payload.cardId`.
+While a card is hands-off, Sindri starts no run bound to it and moves it nowhere on its own. Both are refused with `SND-BOARD-003`. A run is bound to the card its trigger names in `payload.cardId`. A run started by a `run_workflow` step takes the card of the run that called it.
 
 `hands-off --on` works in this order:
 
@@ -724,7 +724,7 @@ A cancel that fails doesn't stop the others. The card stays hands-off, the verb 
 - **Starts.** Every trigger goes through `GraphRunStarter.Start`: `wf run`, a re-run, a test, a schedule, a poll and a workflow call. For a bound run it checks the flag, records the run and launches it with the lock held. A queued run is checked again when its turn comes, and a refused one ends cancelled.
 - **Reverts.** A merged revert reopens its card, but not while the card is hands-off. The sweep reopens it after `--off`.
 - **Restart.** The lock is process memory, so a restart frees it. The flag is a ledger event, so a hands-off card still refuses after a restart.
-- **Limit.** A run started by a workflow call is bound only when the call's payload names the card too. Hands-off doesn't find it otherwise.
+- **Called runs.** `run_workflow` writes the calling run's card as `cardId` beside `parentRun` in the new run's trigger. So hands-off refuses and cancels called runs too, at any depth. A card in the call's own payload wins. When Sindri can't read the calling run, the step fails and starts nothing.
 
 ## Scheduler
 
