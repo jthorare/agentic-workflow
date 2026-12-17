@@ -14,7 +14,7 @@ Status: draft, revision 6 (skills lane, 2026-12-17). Serves issue 5222, the owne
 
 Code facts were read at `origin/main` `adcbcb8c71` and rechecked for revision 5 at `3a45869f45`. Two changes matter that the issue could not see. PR 5179 merged after the issue's author wrote it and added the review proof gates. PR 5209 (the board pipeline templates) merged on 2026-12-17, through PR 5272. Its templates, the `board_card` block and `skills/_shared/review-prevention.md` are on main.
 
-Reviews before ready: three `/autoplan` rounds, then meta's UX pass on §6. No owner read (owner decision, 2026-11-11, spec PRs). Revisions 2, 3 and 4 answer the three rounds in order. Revision 5 answers the first review of this PR, with its nits and meta's UX points. Revision 6 answers the second review. It also compares the spec with the outside session's six draft PRs and its branch for position 02, at their heads of 2026-12-17 (§7, §8).
+Reviews before ready: three `/autoplan` rounds, then meta's UX pass on §6. No owner read (owner decision, 2026-11-11, spec PRs). Revisions 2, 3 and 4 answer the three rounds in order. Revision 5 answers the first review of this PR, with its nits and meta's UX points. Revision 6 answers the second review. It also compares the spec with the outside session's seven draft PRs and its branch for position 02, at their heads of 2026-12-17 (§7, §8).
 
 ## 0. The one question
 
@@ -1162,6 +1162,8 @@ Open work after PR 5322. Nothing calls the pass yet: it has no reader of outcome
 
 ### Ph13 Board: connect intake and delivery
 
+**Being built in draft PR 5335** (branch `proof5222/13-board-brief`, plan position 13, read at `71849bf258`, stacked on PR 5301, from outside the team). Nobody else starts Ph13. The project and plan templates there need the effective brief digest. A later project stage stops when the digest changed. A plan run stops when the card already has a PR. It creates no draft, so open decision 5 stays open. The rules below stay as they are.
+
 - Changes: the three board templates on main carry the effective brief digest where they carry `trigger.payload.revision` today. A changed digest pauses the run. Draft creation depends on open decision 5.
 - Tests: resume after draft creation, where a repeated card event finds the existing draft. A new scope hash pauses the run.
 - Needs: Ph7, Ph8.
@@ -1205,7 +1207,7 @@ Exercise push races, partial reads, lost responses, paused cards, rollback, repl
 
 ## 8. Parallel plan
 
-**Hold: nobody on this team starts any position until the owner answers open decision 18.** An outside session is building the issue's positions as draft PRs: 01 (PR 5321), 05 (PR 5288), 06 (PR 5293, stacked on PR 5288), 07 (PR 5294), the packet half of 08 (PR 5301, stacked on PR 5294) and 09 (PR 5322). It has also started 02, with a branch and no PR yet. So the first phases with no draft and no branch are Ph1a, Ph2b and Ph3. The plan below is the order and the dependencies for whoever builds each phase. It assigns nothing.
+**Hold: nobody on this team starts any position until the owner answers open decision 18.** An outside session is building the issue's positions as draft PRs: 01 (PR 5321), 05 (PR 5288), 06 (PR 5293, stacked on PR 5288), 07 (PR 5294), the packet half of 08 (PR 5301, stacked on PR 5294), 09 (PR 5322) and 13 (PR 5335, stacked on PR 5301). It has also started 02, with a branch and no PR yet. So the first phases with no draft and no branch are Ph1a, Ph2b and Ph3. The plan below is the order and the dependencies for whoever builds each phase. It assigns nothing.
 
 | Phase | State on 2026-12-17 |
 |---|---|
@@ -1218,6 +1220,7 @@ Exercise push races, partial reads, lost responses, paused cards, rollback, repl
 | Ph8, the packet half | being built in draft PR 5301, stacked on PR 5294 |
 | Ph8, the Sindri half | its port is on the branch of position 02. The rest is not started, held for open decision 18 |
 | Ph9 | being built in draft PR 5322. Its open work (§7) has no draft |
+| Ph13 | being built in draft PR 5335, stacked on PR 5301 |
 | every other phase | not started, held for open decision 18 |
 
 Five tracks run side by side. A track lists its phases in merge order. Two phases of one track can build together when neither needs the other: Ph0 and Ph16, Ph1a and Ph2, Ph6 and Ph3, Ph11 and Ph10.
@@ -1226,7 +1229,7 @@ Five tracks run side by side. A track lists its phases in merge order. Two phase
 |---|---|---|
 | A | `src/Forge`, `src/Sindri` | Ph1b (draft PR 5321), Ph1a, Ph2, Ph2b, Ph14, Ph15 |
 | B | `skills/` | Ph5 (draft PR 5288), Ph6 (draft PR 5293), Ph3, Ph4a, Ph4b |
-| C | `src/Packets` | Ph7 (draft PR 5294), Ph8, Ph13 |
+| C | `src/Packets` | Ph7 (draft PR 5294), Ph8, Ph13 (draft PR 5335) |
 | D | learning | Ph9 (draft PR 5322), Ph11, Ph10, Ph12 |
 | E | pilot, production, sweeps | Ph0, Ph16, Ph17, Ph18, Ph19 |
 
@@ -1271,7 +1274,7 @@ What can build at the same time, once the hold lifts:
 | 4 | Ph2b, Ph8 | Ph2. Ph8's Sindri half also waits for Ph6 and Ph7. Its packet half (draft PR 5301) waits for Ph7 only and can land from wave 2 |
 | 5 | Ph4a | Ph2b, Ph3 |
 | | **The v1 line. The pilot starts here.** | |
-| 6 | Ph9 (draft PR 5322), Ph13 | Ph9's open work waits for Ph3 and Ph4a. PR 5322 itself can land earlier, since nothing calls it. Ph13 waits for Ph8 |
+| 6 | Ph9 (draft PR 5322), Ph13 (draft PR 5335) | Ph9's open work waits for Ph3 and Ph4a. PR 5322 itself can land earlier, since nothing calls it. Ph13 waits for Ph8 |
 | 7 | Ph11, Ph10 (adapters, no paid run), Ph14, Ph4b | Ph9. Ph14 waits for Ph13 and the two boards PRs. Ph4b: the pilot's exit (§9). The owner's answer to open decision 1. For a repository that names a bot: Ph0's Bugbot check on that repository. For a repository whose `brief` is not `optional`: Ph8 and the second pass of §9 item 4. |
 | 8 | Ph12, Ph15 | Ph10's matrix (open decision 7), Ph11, Ph14 |
 | 9 | Ph17 | Ph15, Ph16 |
@@ -1375,7 +1378,7 @@ Work proceeds on the written default of every decision below, with one exception
 15. **Which regression suites does a PR need?** (default, owner to confirm) Draft PR 5293 requires every catalog entry with `regression` in its `terms`, for every PR. The failing case: a one-line docs PR in a repository with three such suites holds three times with `suite-missing`. Default: as this spec has it. The base branch's `readiness.regression[]` names each suite with the paths it guards and a time budget, and a PR needs only the suites whose paths it touches. The same holds for the eight kinds that PR 5293 requires by type of diff. The failing case: a diff that writes to a store, in a repository with no such tests, holds with `kind-missing-persisted-save`. Default: `/review` lists a missing kind as a non-blocking finding, and only the suites of the block hold. The other option takes PR 5293's rule.
 16. **What does a pack with no preconditions do?** (default, owner to confirm) In draft PR 5293 a pack without `preconditions` is a blocking finding and a missing pack is nothing. The failing case: an iOS PR with a passing `verify-ios` pack is blocked, and deleting the pack clears it. Default: both are treated alike. Where the policy needs proof, a missing pack and an incomplete one both hold. Elsewhere both are a note, with one exception: a regression suite the policy requires holds with `regression.missing` when no pack holds its row (§3.3 rule 10). A producer may write "none" with a reason for services and fixtures, so a command-line repository can pass. The other option takes PR 5293's rule.
 17. **Does an approval written in a packet count?** (default, owner to confirm) Draft PR 5294 accepts `approval {by, at}` with any text. The failing case: an agent drops REQ-3 in an amendment and writes `"by": "owner"` itself, and the brief's lineage passes. Default: the field stays as the record of who and when. It counts only when the ledger holds an approval from a person for that digest (§3.4). The other option trusts the field.
-18. **Who builds which positions?** (default, owner to confirm) Default: the outside session keeps 01, 02, 05, 06, 07, the packet half of 08 and 09 (draft PRs 5321, 5288, 5293, 5294, 5301 and 5322, and the branch of 02), the open work of each, and any position it opens next. This team builds a position only after the owner assigns it, and starts with the ones that have no draft and no branch: Ph1a, Ph2b, Ph3. The other option hands every position to one side.
+18. **Who builds which positions?** (default, owner to confirm) Default: the outside session keeps 01, 02, 05, 06, 07, the packet half of 08, 09 and 13 (draft PRs 5321, 5288, 5293, 5294, 5301, 5322 and 5335, and the branch of 02), the open work of each, and any position it opens next. This team builds a position only after the owner assigns it, and starts with the ones that have no draft and no branch: Ph1a, Ph2b, Ph3. The other option hands every position to one side.
 19. **Does the reading notice a change made while it runs, and an edited review?** (default, owner to confirm) Draft PR 5321 looks twice at the head and the base tip only, and its review record has no edit time. Two failing cases. A reviewer opens a thread after the collector read the threads, and the answer is "complete, 0 open threads". Somebody edits a Bugbot review into the clean text, and it reads as clean. Default: yes to both. The second look also compares the threads, the reviews, the comments, the checks and `mergeable` (§3.1 rule 1). An edited review is never clean (§3.2). The cost is one more poll digest per reading, 4 requests. The other option takes PR 5321's rule and leaves the gap open until the next poll. Work proceeds on the default, and Ph2 is the phase that acts on the reading.
 
 ## 13. Where each number and rule comes from
