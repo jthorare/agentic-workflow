@@ -49,7 +49,7 @@ closes rejected "the follow-up PR already landed: src/Cli/Program.cs:12 runs onc
 closes rejected 'the follow-up PR merged it: `explain analyze select 1` on the dev db shows Index Scan'
 stays_open rejected "we will monitor it"
 stays_open rejected "in a follow-up PR"
-stays_open rejected 'in a follow-up PR, nothing in `` or ` `'
+stays_open rejected 'in a follow-up PR, nothing ran: ` `'
 o="$(gate --gate proof --status rejected --reason "in a follow-up PR")"
 expect "the printed reason names the exact forms" "$o" 'reason=the reason defers the work: name a `path/file.ext:LINE`, a sha of 7 or more hex characters, or the command in backticks'
 
@@ -111,7 +111,19 @@ PROMPT_MD="$HERE/../implementer-prompt.md"
 if grep -qF -- '--evidence "$AW_DIR/<the result' "$SKILL_MD"; then bad "Step 7 puts \$AW_DIR in front of an absolute evidence path"; else ok; fi
 if grep -qF 'case "$E" in /*)' "$SKILL_MD"; then ok; else bad "Step 7 takes an absolute and a relative evidence path"; fi
 if grep -qF -- '--reason "<' "$SKILL_MD"; then bad "Step 7 puts the reason in double quotes, where bash runs a command in backticks"; else ok; fi
-if grep -qF "read -r R <<'REASON'" "$SKILL_MD" && grep -qF -- '--reason "$R"' "$SKILL_MD"; then ok; else bad "Step 7 reads the reason from a quoted heredoc"; fi
+# Run Step 7.3's own lines, read out of SKILL.md, on a result file whose reason holds a command in backticks.
+mkdir -p "$T/aw/reviews"
+jq -n --arg r "same as before: \`touch $T/ran\` prints 3 rows on old and new, and it's \$HOME" \
+  '{results: [{id: "other", reason: "wrong one"}, {id: "gate-x", status: "rejected", reason: $r}]}' > "$T/aw/reviews/412-result-db.json"
+{
+  echo "set -eu; AW_DIR='$T/aw'"
+  sed -n -e '/^   F="\$AW_DIR/p' -e '/^   [RE]="\$(jq /p' -e '/^   bash .*gate-close\.sh" --gate/,/-baseline\.md"$/p' "$SKILL_MD" |
+    sed -e 's/{N}/412/g' -e 's/<module-slug>/db/' -e 's/<id>/gate-x/g' -e 's/<proof|[a-z|]*>/performance/' -e 's/<fixed|[a-z|/]*>/rejected/' \
+      -e "s#\\\$A/scripts#$HERE#"
+} > "$T/step7.sh"
+o="$(bash "$T/step7.sh" 2>&1 || true)"
+expect "Step 7.3 closes on a reason with a command in backticks" "$o" "decision=close"
+if [ -e "$T/ran" ]; then bad "Step 7.3 ran the command in the reason"; else ok; fi
 for form in '`path/file.ext:LINE`' 'a sha of 7 or more hex characters' 'the command in backticks'; do
   if grep -qF -- "$form" "$PROMPT_MD"; then ok; else bad "the prompt names the form: $form"; fi
 done

@@ -57,8 +57,9 @@ it, and never name it as your `evidence`. If it is missing, report the item `unr
 path next to that baseline: the same query plan command, or the same timed run.
 
 Never report a gate item `answered`, and never `rejected` with "will monitor" or "follow-up". When the finding is
-wrong, report `rejected` with a reason a reader can check: a file and line, or the search you ran and what it found
-(`git log -S nestedTx -- src/db found no commit`). That needs no evidence file. When the gate does not apply (the path
+wrong, report `rejected` with a reason a reader can check. Name one of these in exactly this form: a
+`path/file.ext:LINE`, a sha of 7 or more hex characters, or the command in backticks with what it found
+(``` `git log -S nestedTx -- src/db` found no commit ```). That needs no evidence file. When the gate does not apply (the path
 is no query, no loop over IO, no cron and no hot path), report `n/a` with a `reason` that names the `file:line`. No
 access to production is not `n/a`: measure on a local DB or time the old and the new path.
 
