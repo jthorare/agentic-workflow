@@ -517,6 +517,22 @@ SH
   wpid=$!
   wait_end
   check "no flock, TERM as the lock is let go: exit 143, the tree is free, nothing is left" "$rc|$(lock_of "$WT")|$(left)" "143|-|"
+  # a full disk: the empty q.<pid> can be made, the number can't be written. BASH_ENV gives the wrapper an echo that fails on a
+  # bare number, after the redirection emptied the file, and notes that state. The run has no place in the queue, and waits.
+  reset
+  cat > "$WORK/full.sh" <<'SH'
+echo() {
+  case "$*" in *[!0-9]* | "") builtin echo "$@"; return ;; esac
+  if [ -f "${kd:-}/q.$$" ] && [ ! -s "$kd/q.$$" ]; then builtin echo "empty q file, number not written" >> "$HOOK_FULL"; fi
+  return 1
+}
+SH
+  HOOK_FULL="$WORK/out.full" BASH_ENV="$WORK/full.sh" wait_start "full"
+  check "no flock, a full disk: the number was not written" "$(head -1 "$WORK/out.full" 2> /dev/null)" "empty q file, number not written"
+  check "no flock, a full disk and a live owner: the wrapper waits, with no file of its own" "$(waits)|$(cat "$WORK/out.1")|$(calls)|$(left)" "waits|||q.$owner "
+  lock_gone; wait_end
+  check "no flock, a full disk, the owner unlocks: the keep is made and released" "$rc|$(cat "$WORK/out.1")|$(calls)" "0|RAN|worktree-keep $WT --reason full|worktree-keep $WT --release|"
+  end_owner
   if [ "$(id -u)" != 0 ]; then
     reset
     RO=1 wait_start "ro"
