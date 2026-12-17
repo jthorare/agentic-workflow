@@ -137,7 +137,7 @@ public abstract class ProposalStoreContract
         var parked = (await store.Find(id, Token)).Value!;
 
         var refused = await store.Stage(id, parked, new StageOutcome(ProposalState.Staged, 4), heldBy: null, Token);
-        var missing = await store.Stage(ProposalId.From("prp_" + new string('0', 32)), parked, new StageOutcome(ProposalState.Staged, 1), heldBy: null, Token);
+        var missing = await store.Stage(ProposalId.From("prp_" + new string('0', 32)), parked with { State = ProposalState.Proposed, Attempts = 0 }, new StageOutcome(ProposalState.Staged, 1), heldBy: null, Token);
 
         Expect.Equal(SindriErrors.InvalidInput.Code, refused.Error.Code);
         Expect.Equal(SindriErrors.ProposalNotFound.Code, missing.Error.Code);

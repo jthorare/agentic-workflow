@@ -79,10 +79,48 @@ public sealed class FakeProposalStore(TimeProvider clock) : IProposalStore
     }
 
     /// <inheritdoc/>
-    public ValueTask<Result<StoredProposal>> Release(ProposalId id, string actor, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public ValueTask<Result<StoredProposal>> Release(ProposalId id, string actor, CancellationToken cancellationToken)
+    {
+        if (_rows.Find(p => p.Id == id) is not { } row)
+        {
+            return Failed<StoredProposal>(SindriErrors.ProposalNotFound.With(id.Value));
+        }
+
+        if (row.State != ProposalState.Held)
+        {
+            return Failed<StoredProposal>(SindriErrors.ProposalNotReleasable.With($"{id.Value} is {row.State}"));
+        }
+
+        var now = clock.GetUtcNow();
+        var released = row with { State = ProposalState.Proposed, Attempts = 0, HeldBy = null, ReleasedBy = actor, ReleasedAt = now, UpdatedAt = now };
+        Replace(released);
+        return Done(released);
+    }
 
     /// <inheritdoc/>
-    public ValueTask<Result<StageResult>> Stage(ProposalId id, StoredProposal readAs, StageOutcome outcome, LeakLayer? heldBy, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public ValueTask<Result<StageResult>> Stage(ProposalId id, StoredProposal readAs, StageOutcome outcome, LeakLayer? heldBy, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(readAs);
+        ArgumentNullException.ThrowIfNull(outcome);
+        if (!ProposalStates.CanStage(readAs.State, readAs.Attempts) || outcome.State is not (ProposalState.Staged or ProposalState.Held))
+        {
+            return Failed<StageResult>(SindriErrors.InvalidInput.With($"proposal {id.Value} can't be staged"));
+        }
+
+        if (_rows.Find(p => p.Id == id) is not { } row)
+        {
+            return Failed<StageResult>(SindriErrors.ProposalNotFound.With(id.Value));
+        }
+
+        if (row.State != readAs.State || row.Attempts != readAs.Attempts || row.UpdatedAt != readAs.UpdatedAt)
+        {
+            return Done(new StageResult(Applied: false, row));
+        }
+
+        var staged = row with { State = outcome.State, Attempts = outcome.Attempts, HeldBy = heldBy, UpdatedAt = clock.GetUtcNow() };
+        Replace(staged);
+        return Done(new StageResult(Applied: true, staged));
+    }
 
     private static ValueTask<Result<T>> Done<T>(T value) => ValueTask.FromResult<Result<T>>(value);
 

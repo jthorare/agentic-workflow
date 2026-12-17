@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Evolve;
 
@@ -10,9 +11,15 @@ namespace Aw.Sindri.Features.ReleaseProposal;
 /// <param name="callers">The current caller.</param>
 internal sealed class ReleaseProposalService(IProposalStore store, ICallerContextAccessor callers) : IService<ReleaseProposalRequest, ReleaseProposalResponse>
 {
-    public ValueTask<Result<ReleaseProposalResponse>> Handle(ReleaseProposalRequest request, CancellationToken cancellationToken)
+    public async ValueTask<Result<ReleaseProposalResponse>> Handle(ReleaseProposalRequest request, CancellationToken cancellationToken)
     {
-        _ = (store, callers);   // red: the service is written in the next commit
-        throw new NotSupportedException();
+        ArgumentNullException.ThrowIfNull(request);
+        if (callers.Current is not { Class: CallerClass.Human or CallerClass.Service } caller)
+        {
+            return SindriErrors.AuthRefused.With("Releasing a proposal is the owner's to do; a session can't (fix: ask the owner to run 'sindri proposal release')");
+        }
+
+        var released = await store.Release(request.Id, caller.Actor, cancellationToken).ConfigureAwait(false);
+        return released.IsError ? released.Error : new ReleaseProposalResponse(ProposalSummary.From(released.Value));
     }
 }

@@ -28207,3 +28207,6 @@ override Aw.Sindri.Core.Evolve.StageOutcome.ToString() -> string!
 static Aw.Sindri.Core.Evolve.StageOutcome.operator !=(Aw.Sindri.Core.Evolve.StageOutcome? left, Aw.Sindri.Core.Evolve.StageOutcome? right) -> bool
 static Aw.Sindri.Core.Evolve.StageOutcome.operator ==(Aw.Sindri.Core.Evolve.StageOutcome? left, Aw.Sindri.Core.Evolve.StageOutcome? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.ProposalNotReleasable -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Evolve.ProposalStates
+const Aw.Sindri.Core.Evolve.ProposalStates.MaxAttempts = 3 -> int
+static Aw.Sindri.Core.Evolve.ProposalStates.CanStage(Aw.Sindri.Core.Evolve.ProposalState state, int attempts) -> bool
