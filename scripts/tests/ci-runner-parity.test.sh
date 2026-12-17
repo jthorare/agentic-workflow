@@ -420,6 +420,10 @@ fi
 rm -f "$SHIM/check-case-in-cmdsub.py"
 # Part 5 (#2757): more forms that passed on Linux and failed on the runner, scanned over every tracked .sh but this one.
 FILES="$(cd "$ROOT" && git ls-files '*.sh' | grep -v '^scripts/tests/ci-runner-parity.test.sh$' | tr '\n' ' ')"
+#    Extensionless bash scripts too (evals/stubs/bin/*, scripts/serena-docker): a tracked file with no dot in its name
+#    whose #! line names bash, the same pick as 4a's python.
+FILES="$FILES$(cd "$ROOT" && git ls-files | awk -F/ '$NF !~ /[.[:space:]]/' | while IFS= read -r f; do
+  [ -f "$f" ] && [[ "$(head -n 1 "$f" 2> /dev/null | tr -d '\0')" == '#!'*bash* ]] && printf '%s ' "$f"; done)"
 # 5b. touch -d in any suite, unless the line falls back to touch -t (meta-start-lock-guard.test.sh:109: the "old" guard
 #     stayed young, so the takeover kept it). The Part 1 scan covers only its own suite list.
 hits="$(cd "$ROOT" && for f in $FILES; do grep -nE -- 'touch[[:space:]]+-d[[:space:]]' "$f" 2> /dev/null | grep -vE '^[0-9]+:[[:space:]]*#' | grep -v 'touch -t' | sed "s|^|$f:|"; done)"
@@ -429,8 +433,11 @@ else ok "BSD touch has no -d 'N minutes ago' in any suite (add a touch -t fallba
 scan "BSD wc pads counts: compare \$(wc ...) as a string only after tr -d ' '" 'wc -[lcw][^|)]*\)" *(!=|=) '
 # 5f (#5193). bash 3.2 has no associative arrays (size-gate.sh:40 on the runner: "declare: -A: invalid option", so
 #     review-scripts.test.sh exited 2) and no case-changing expansions (${var,,} / ${var^^}: "bad substitution").
-scan "bash 3.2 has no associative arrays (declare -A / local -A)" '(^|[;&|[:space:]])(declare|local|typeset)[[:space:]]+-[A-Za-z]*A[A-Za-z]*[[:space:]]+[A-Za-z_]'
-scan "bash 3.2 has no \${var,,} or \${var^^} (lowercase through tr instead)" '\$\{[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?(,,?|\^\^?)\}'
+#     The -A flag may sit among other flags (declare -A -g m, local -gA m) and after any non-word byte ($(declare -A m));
+#     a name must follow, so a grep pattern like meta-launch.test.sh's 'declare -A|' is no hit.
+scan "bash 3.2 has no associative arrays (declare -A / local -A)" '(^|[^A-Za-z0-9_-])(declare|local|typeset)([[:space:]]+-[A-Za-z]+)*[[:space:]]+-[A-Za-z]*A[A-Za-z]*([[:space:]]+-[A-Za-z]+)*[[:space:]]+[A-Za-z_]'
+#     Any , or ^ right after the name: ${v,,}, ${v,,pattern}, ${v^^[a-z]}, ${1,,}, ${@^^}, ${!ref,,}, ${a[i],}.
+scan "bash 3.2 has no \${var,,} or \${var^^} (shopt -s nocasematch, or tr)" '\$\{!?([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*])(\[[^]]*\])?(,|\^)'
 # 5d. macOS /tmp is a symlink to /private/tmp, and the stub claude runs under env -i, so its $PWD is the physical path:
 #     skill-evals' /tmp roots must be taken through pwd -P ("claude cwd"). 4b moves only TMPDIR, which they ignore.
 hits="$(cd "$ROOT" && grep -nE 'mktemp -d /tmp/' scripts/tests/skill-evals.test.sh | grep -v 'pwd -P')"
@@ -504,7 +511,7 @@ if darwin; then
 elif command -v docker > /dev/null 2>&1 && docker image inspect bash:3.2 > /dev/null 2>&1; then
   if out="$(docker run --rm -v "$ROOT:/w:ro" bash:3.2 sh -c 'apk add --no-cache jq perl > /dev/null 2>&1 || { echo NOAPK; exit 3; }; cd /w && bash config/hooks/tests/hook-costs.test.sh' 2>&1)"; then
     ok "config/hooks/tests/hook-costs.test.sh passes on bash 3.2"
-  elif printf '%s\n' "$out" | grep -q '^NOAPK$'; then
+  elif grep -q '^NOAPK$' <<< "$out"; then
     echo "SKIP: hook-costs on bash 3.2 (apk could not fetch jq and perl)"
   else
     bad "config/hooks/tests/hook-costs.test.sh fails on bash 3.2"
