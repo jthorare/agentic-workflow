@@ -398,7 +398,7 @@ $1
       ents="$(printf '%s' "$lensed" | while IFS= read -r entry; do
         [ -n "$entry" ] || continue
         rest="${entry#*=}" at="${rest##*@}"
-        case "$at" in "" | *[!0-9]*) continue ;; esac
+        case "$at" in ("" | *[!0-9]*) continue ;; esac
         if [ "$(slug "${rest%@*}")" = "$lens" ]; then printf '%s %s\n' "$at" "${entry%%=*}"; fi
       done | sort -n -k1,1)"
       # With --from: each entry's line moved through the diff from the saved run's commit to this head. An entry on a

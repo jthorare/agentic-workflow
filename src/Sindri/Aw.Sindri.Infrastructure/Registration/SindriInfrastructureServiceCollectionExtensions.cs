@@ -204,7 +204,8 @@ public static class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IOsNotifier, OsascriptNotifier>()          // engine P6 unit (c): the only OS notifier (README X5, X50)
             .AddSingleton<IDeskNotices, FileDeskNotices>()           // engine P6 unit (c): notifications.jsonl
             .AddSingleton<ITextScrubber>(new RedactingScrubber(Redactor.Default))
-            .AddSingleton<ISecretFinder>(new RedactingSecretFinder(Redactor.Default));
+            .AddSingleton<ISecretFinder>(new RedactingSecretFinder(Redactor.Default))
+            .AddSingleton<Core.Health.ISelfHealDrafts>(static sp => new Health.FileSelfHealDrafts(Path.Combine(sp.GetRequiredService<SindriSettings>().StateDirectory, "self-heal", "drafts")));   // Boards PR 9: Tier-2 self-heal drafts
     }
 
     /// <summary>The doctor's adapter-backed check sets.</summary>
