@@ -18,10 +18,10 @@ internal sealed partial class ShellViewModel
     public bool IsIssueSheet => SheetLink?.Kind == DeepLinkKind.Issue;
 
     /// <summary>Home's cached activity count; null when none are new. It opens Work on the Linear view.</summary>
-    public string? LinearNewLine => Linear.NewCount > 0 ? Labels.LinearCachedChanges(Linear.NewCount) : null;
+    public string? LinearCachedChangesLine => Linear.NewCount > 0 ? Labels.LinearCachedChanges(Linear.NewCount) : null;
 
     /// <summary>True when Home draws the Linear line.</summary>
-    public bool HasLinearNewLine => LinearNewLine is not null;
+    public bool HasLinearCachedChangesLine => LinearCachedChangesLine is not null;
 
     /// <summary>Home's Linear line: Work, on the Linear view.</summary>
     internal void OpenLinear()
@@ -54,7 +54,7 @@ internal sealed partial class ShellViewModel
         {
             if (string.Equals(e.PropertyName, nameof(LinearWorkViewModel.NewCount), StringComparison.Ordinal))
             {
-                Changed(nameof(LinearNewLine), nameof(HasLinearNewLine));
+                Changed(nameof(LinearCachedChangesLine), nameof(HasLinearCachedChangesLine));
                 Reattend();   // the tray's tooltip carries the count
             }
         };

@@ -197,8 +197,8 @@
           <tv:FromElsewhereLine x:Name="TodoElsewhere" VerticalAlignment="Center" DataContext="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Elsewhere}" />
           <Button x:Name="LinearNewLink" Classes="copy" VerticalAlignment="Center" Click="OnOpenLinear"
                   DataContext="{Binding $parent[Window].((shell:ShellViewModel)DataContext)}" x:DataType="shell:ShellViewModel"
-                  IsVisible="{Binding HasLinearNewLine}" AutomationProperties.Name="{Binding LinearNewLine}">
-            <TextBlock Classes="caption" Text="{Binding LinearNewLine}" />
+                  IsVisible="{Binding HasLinearCachedChangesLine}" AutomationProperties.Name="{Binding LinearCachedChangesLine}">
+            <TextBlock Classes="caption" Text="{Binding LinearCachedChangesLine}" />
           </Button>
         </WrapPanel>
       </Border>

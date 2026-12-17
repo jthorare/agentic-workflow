@@ -158,9 +158,9 @@
 
         <!-- The Decisions filter hides Todo and its activity link. Keep the shortcut available here in that filter. -->
         <Panel IsVisible="{Binding !IsTodoShown}">
-          <Button Classes="copy" HorizontalAlignment="Left" Click="OnOpenLinear" IsVisible="{Binding HasLinearNewLine}"
-                  AutomationProperties.Name="{Binding LinearNewLine}">
-            <TextBlock Classes="caption" Text="{Binding LinearNewLine}" />
+          <Button x:Name="DecisionsLinearNewLink" Classes="copy" HorizontalAlignment="Left" Click="OnOpenLinear" IsVisible="{Binding HasLinearCachedChangesLine}"
+                  AutomationProperties.Name="{Binding LinearCachedChangesLine}">
+            <TextBlock Classes="caption" Text="{Binding LinearCachedChangesLine}" />
           </Button>
         </Panel>
 
