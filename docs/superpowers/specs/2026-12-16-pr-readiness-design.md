@@ -213,7 +213,7 @@ No caller knows the key. A caller sends host, owner, repository and number. The 
 - A stored `ready` that is not current is never returned as ready. The answer is a hold with `observation.moved`, `current: false` and exit 1. In the example the other values are cut with `…` to fit the page. A real answer and a fixture carry every value in full (§3.1 rule 7).
 - Reasons sort by `code`, then by `source`. The `passed` words are `checks.required`, `threads`, `mergeable`, `bot`, `review`, `proof`, `scope`.
 - A skill branches on `code`, `kind`, `owner` and `action` only. `next` is a sentence built from a fixed template per code. A slot in it takes a number, a sha, a time, or an id that matches `[A-Za-z0-9._-]{1,64}`. `source` holds the same four kinds only. A branch name, a key path and an id that fails the pattern go in `detail`.
-- Any string GitHub or Linear wrote (a check name, a login, a path, a title) sits in a `detail` field. For a session caller the endpoint fences `detail` through `IReviewFencing`, as the other review reads do. Ph2 has a fixture whose check name is an instruction.
+- Any string GitHub or Linear wrote (a check name, a login, a path, a title) sits in a `detail` field. For a `proof.*` or `scope.*` reason, `detail` also holds the requirement's own words from the brief, and `next` keeps the id only. For a session caller the endpoint fences `detail` through `IReviewFencing`, as the other review reads do. Ph2 has a fixture whose check name is an instruction.
 
 **The reason table.** One row per code. This is the one copy: the JSON, the CLI text and the app all read it.
 
@@ -243,7 +243,7 @@ No caller knows the key. A caller sends host, owner, repository and number. The 
 | `review.open` | `failed` | `agent` | `skill: addressReview` | `<n>` blocking findings are open | Fix each finding and rerun its failing case |
 | `review.recurring` | `failed` | `owner` | `ask` | A finding came back after two fixes | Decide: fix by hand, accept, or drop the finding |
 | `duplicates.unknown` | `unknown` | `owner` | `ask` | The duplicate scan could not run: the repository has no code index | Run `sindri repo onboard <path>`, or set `duplicates.notIndexed: pass` on the base branch |
-| `duplicates.stale` | `unknown` | `owner` | `ask` | The duplicate scan read a code index older than this PR's merge base | Refresh the repository's code index, then run `/review` again |
+| `duplicates.stale` | `unknown` | `owner` | `ask` | The duplicate scan read a code index older than this PR's merge base | Run `sindri code-index status --repo <path>` to see the commit the index is at. Main has no command that starts an index build by hand: naming or adding one is open work in Ph5. Then run `/review` again |
 | `duplicates.uncovered` | `unknown` | `owner` | `ask` | The duplicate scan checked 0 symbols while source lines changed | Check that the code index covers the changed files, then run `/review` again |
 | `duplicates.failed` | `unknown` | `agent` | `skill: review` | The duplicate scan failed, timed out or did not run | Run `/review` again |
 | `boundary.failed` | `failed` | `agent` | `skill: prChampion` | The dependency check failed | Fix the edges the check names |
@@ -252,11 +252,11 @@ No caller knows the key. A caller sends host, owner, repository and number. The 
 | `proof.stale` | `failed` | `agent` | `skill: specToProvenPR` | Proof for `<item>` ran on an older diff | Re-run the evidence for `<item>` |
 | `proof.inaccessible` | `failed` | `agent` | `skill: ui-evidence` | A reviewer can't open the evidence for `<item>` | Publish the artifact where the reviewer can read it |
 | `proof.unsupported` | `unknown` | `owner` | `ask` | The proof packet is a version this build can't read | Reinstall Sindri (`scripts/install-cs.sh`) |
-| `scope.missing` | `failed` | `owner` | `ask` | The policy needs a frozen brief and none exists | Freeze the brief, or set `brief: optional` on the base branch |
+| `scope.missing` | `failed` | `owner` | `ask` | The policy needs a frozen brief and none exists | Freeze the brief with `aw-packets freeze --kind scoping <packet-dir>`, or set `brief: optional` on the base branch |
 | `scope.changed` | `failed` | `owner` | `ask` | The source changed after the freeze: `<n>` items | Ask the owner to approve an amendment or keep the original |
 | `policy.unknown` | `unknown` | `owner` | `ask` | The `readiness` block has a key or value this build can't read | Fix the block on the base branch. The key path is in `detail` |
 | `policy.changed` | `failed` | `owner` | `ask` | This PR edits the `readiness` block | Ask the owner to approve the change in Sindri |
-| `card.paused` | `failed` | `owner` | `ask` | You paused the card | Take the card off hands-off |
+| `card.paused` | `failed` | `owner` | `ask` | You paused the card | Turn Hands-off off on the card. Main has no such switch yet: it comes with the boards PR that writes `board.card.flags.set`, which Ph14 waits for |
 | `card.unknown` | `unknown` | `sindri` | `wait` | Couldn't read the card: the views are behind | Sindri is checking again |
 | `tool.error` | `unknown` | `owner` | `ask` | The command failed | See the `SND` code of the answer in `docs/sindri/errors.md` |
 
@@ -568,7 +568,7 @@ Then two actions by hand, per repository, once:
 1. In the repository's checkout, run `sindri review policy <owner/name> --write`. It writes a starter `readiness` block into `.agentic-workflow/repo.json` on the current branch and checks the file as it writes. The starter has `mode: observe` and `brief: optional`. Its `bot` is `"none"` in every repository until Ph0 ships a clean format: a `bot` object with no shipped format would fail the command's own check. When `reviewBots` names accounts, the command prints each login with its resolved account id in its output, for the owner to add after Ph0. It writes none of that into the file, since JSON holds no comments. It prints each key as written, or `policy.unknown` with the key path.
 2. Ship that change like any other and merge its PR.
 
-Nothing else is a step. Sindri's next discovery read (§3.5) finds the block at the base tip and turns the repository on: within 15 min, or at once when the Reviews page opens. The poll makes the first decision for each open PR, and the Reviews list shows the cell. Until the PR merges, its page says "Readiness checks are off for this repository. The block in this PR takes effect after it merges."
+Nothing else is a step. Sindri's next discovery read (§3.5) finds the block at the base tip and turns the repository on: within 15 min, or at once when the Reviews page opens. The poll makes the first decision for each open PR, and the Reviews list shows the cell. Until the PR merges, its page says "Readiness checks are off for this repository. The block in this PR takes effect after it merges." The same command is on the Off panel of every PR of a profile repository, with a Copy command button (§6.2), so nobody has to know it by heart.
 
 `sindri doctor` is the place to look when something is off, not a step. Its `readiness` row lists each profile repository with its mode from the mode record: `off`, `observe` or `enforce`. It reads no open PR. `sindri review policy <owner/name>` reads the open PRs of the one repository the owner names and adds `off (PR 5301 sets observe)`. `sindri review policy <owner/name> --file <repo.json>` checks a block somebody wrote by hand.
 
@@ -581,7 +581,7 @@ These hold in every phase:
 1. No automatic merge, deployment, rule installation or provider rotation (issue 5222).
 2. Observation first. Through Ph4a the app shows the decision and the skills log it. No skill changes what it does because of it: Ph4a adds a log line and nothing else.
 3. Unknown means hold (issue 5222).
-4. Sindri itself never marks a PR ready on its own. A person may: with the GitHub button, with the Reviews page's "Ready for review" action, or by typing `--ready` on their own command line. In Ph4b a skill runs `gh pr ready` only for a `--ready` the person typed and a recheck that returned `ready` for the expected head. Ph4b removes the `--ready` that `shipRelease` passes by itself today.
+4. Sindri itself never marks a PR ready on its own. A person may: with the GitHub button, with the Reviews page's "Ready for review" action once that ships, or by typing `--ready` on their own command line. In Ph4b a skill runs `gh pr ready` only for a `--ready` the person typed and a recheck that returned `ready` for the expected head. Ph4b removes the `--ready` that `shipRelease` passes by itself today.
 5. Private things stay local: transcripts, source comments, credentials, personal identifiers, evaluation cases. Only reviewed synthetic fixtures and totals leave the box.
 6. A learning proposal can't change the live policy. The owner promotes it through a normal PR, which passes this same gate.
 7. Participation is per repository (§3.6). Removing the block on the base branch is the rollback for every skill phase.
@@ -618,9 +618,9 @@ The product already has four phrases near "ready". This spec adds one and does n
 |---|---|---|---|
 | **Can go to review** | this spec's decision is `ready` for the live revision | Reviews list, PR page, card | this spec |
 | **Held** | this spec's decision is `hold` | the same three | this spec |
-| **Ready** | the decision is `ready` and the PR is no longer a draft, so it has nothing to go to | the same three | this spec |
-| **In review: …** | the decision is `hold` and the PR is no longer a draft. The words after the colon say who acts first | the same three | this spec |
-| Ready for review | GitHub's draft toggle: a person's action | the `.` menu of the Reviews spec | Reviews spec (2026-11-12) |
+| **Nothing held** | the decision is `ready` and the PR is no longer a draft, so it has nothing to go to. Not "Ready": beside CI and REQUIRED CHECKS that word reads as ready to merge | the same three | this spec |
+| **In review, held** | the decision is `hold` and the PR is no longer a draft | the panel header, the tooltip and the accessible name. Not the list cell or the card chip: the row's Draft chip already says whether it is a draft | this spec |
+| Ready for review | GitHub's draft toggle: a person's action | the `.` menu of the Reviews spec. Planned: main has no such action yet | Reviews spec (2026-11-12) |
 | review requested | GitHub asked a reviewer | the waiting chip | Reviews page |
 | Review waiting | a review is requested and no verdict is in (`BoardReview.Waiting`) | the card | boards |
 | Ready to merge, Can merge | checks, approval and no conflict | the Reviews spec's section and ready line, `BoardRadar.ReadyMerge` | Reviews spec, boards |
@@ -635,23 +635,27 @@ One state set for every place. A place that can't show a state says so here. The
 
 | State | When | List cell | Panel header | Card chip | Glyph | Chip tone |
 |---|---|---|---|---|---|---|
-| Off | no block at the base tip | blank | "Readiness checks are off for this repository." | none | none | none |
+| Off | no block at the base tip | blank | "Readiness checks are off for this repository." For a repository in the profile, also the turn-on line below | none | none | none |
 | Not checked | no decision | Not checked | "Not checked yet. Recheck reads GitHub and your local review and proof records." | none | `None` | `neutral` |
 | Checking | a `requested` with no `decided` | Checking | "Checking… 40 s, reading threads" with the old reasons below, dimmed | Checking | `Running` | `neutral` |
 | Can go to review | `ready`, `current`, and the PR is a draft | Can go to review | "Can go to review at `b7c8d9e`" | Can go to review | `Ok` | `ok` |
-| Ready | `ready`, `current`, and the PR is not a draft | Ready | "Ready at `b7c8d9e`" | Ready | `Ok` | `ok` |
-| Held, on a person or an agent | `hold`, and a reason's owner is `owner` or `agent` | who acts first (§6.3) | "Held at `b7c8d9e`" | the same words as the cell | `Held` | `error` for `owner`, `attention` for `agent` |
+| Nothing held | `ready`, `current`, and the PR is not a draft | Nothing held | "Nothing held at `b7c8d9e`" | Nothing held | `Ok` | `ok` |
+| Held, on a person or an agent | `hold`, and a reason's owner is `owner` or `agent` | who acts first (§6.3) | "Held at `b7c8d9e`" | the same words as the cell | `Held` | `attention` for `owner`, `neutral` for `agent` |
 | Held, waiting | `hold`, and every reason is a wait | the wait's words (§6.3) | "Held at `b7c8d9e`" | the same words as the cell | `Running` | `waiting` |
-| In review, held | either Held state, and the PR is not a draft | "In review: " and the same lead (§6.3): "In review: Needs you: 1", "In review: Waiting on CI" | "In review, held at `b7c8d9e`" | the same words as the cell | as the Held row it comes from | as the Held row it comes from |
+| In review, held | either Held state, and the PR is not a draft | the same lead as a draft's (§6.3): "Needs you: 1 +1", "Waiting on CI" | "In review, held at `b7c8d9e`" | the same words as the cell | as the Held row it comes from | as the Held row it comes from |
 | Out of date, main moved | `current: false` and only `baseTip` differs | Rechecking | "`main` moved. Checking again." | Checking | `Running` | `neutral` |
 | Out of date, pushed | `current: false` otherwise, or a stalled projector | Out of date | "Checked at `91aa0c2`. The head is now `4e5f6a7`." | Out of date | `Stale` | `waiting` |
 | Couldn't check | every reason is `unknown`, and none is owned by `owner` or `agent` | Couldn't check | "Couldn't check: GitHub didn't answer. Trying again at 23:47." | Couldn't check | `Down` | `error` |
 | Paused | `card.paused` | Paused | "You paused the card. No check runs." | Paused by you | `Warning` | `waiting` |
 | Error | the row can't be read, or serve is down | blank, and the list's existing error line | "Couldn't load readiness. Sindri isn't running." | none | `Down` | `error` |
 
-Two Held rows for an agent and for a person share the `Held` glyph. They differ in tone and in their words ("Needs you", "Needs an agent"). The marks in the mocks below (`✓`, `!`, `…`, `↻`) stand for `Ok`, `Held`, `Running` and `Stale`.
+Two Held rows for an agent and for a person share the `Held` glyph. They differ in tone and in their words ("Needs you", "Needs an agent"). `error` is for a failure only: Couldn't check and Error. A hold on a person is a normal to-do and takes `attention`.
 
-**Observing** is a modifier, not a state. In `observe` mode every cell, panel header and chip carries a quiet "observing" mark after its words, and its tooltip adds "Skills don't act on this yet."
+**Off, with a way on.** For a repository in the profile the Off panel has a second line, "To turn them on, run this in the repository's checkout and merge the change", then the command `sindri review policy <owner/name> --write` and a Copy command button. A repository outside the profile shows the first sentence only.
+
+**Non-drafts.** A PR that is no longer a draft uses the same cell and chip words as a draft. "In review: Needs an agent: 2 +1" would be 31 characters in a 24-character cell, and the cell cuts from the right, which is the part that says who acts. The row's Draft chip (`ReviewsPage.axaml`, `IsDraft`) already tells the two apart. The marks in the mocks below (`✓`, `!`, `…`, `↻`) stand for `Ok`, `Held`, `Running` and `Stale`.
+
+**Observing** is a modifier, not a state. Every repository starts in `observe`, so a mark in each cell would be on every row and would not fit 150 px. The list shows no mark per cell. The repository's section heading on the Reviews list, the row with its name, shows "readiness: observing" once. The card chip shows no mark either. The panel header, the tooltip and the accessible name keep the mark, and the tooltip adds "Skills don't act on this yet."
 
 An out-of-date row never shows "Can go to review". That is the issue's rule: nobody upgrades a cached count to a pass.
 
@@ -702,7 +706,7 @@ When the page is narrower than the row needs, columns leave in this order, one a
 
 Below 422 px the page scrolls sideways. A column that left keeps its text in the row's accessible name and in the row's tooltip. Ph2b ships frames that check the sum: a 1000 window, 1280 with the 520 sheet (three columns gone, the title gets 340 px), 1280 with the 760 sheet (five gone), and text scale 1.3.
 
-**Which rows.** A row gets a cell when its repository takes part and the PR is in the "Yours" group. A "Waiting on you" row gets none: the question belongs to the author. A PR that is no longer a draft still gets a cell, with the words of §6.2: "Ready" when the decision is ready, and "In review: " with the lead of §6.3 for a hold, with the tooltip "Marked ready on GitHub while held: `<first reason>`".
+**Which rows.** A row gets a cell when its repository takes part and the PR is in the "Yours" group. A "Waiting on you" row gets none: the question belongs to the author. A PR that is no longer a draft still gets a cell, with the words of §6.2: "Nothing held" when the decision is ready, and the same lead as a draft's for a hold, with the tooltip "In review, held. Marked ready on GitHub while held: `<first reason>`".
 
 **When the Reviews spec's sections land.** That spec (2026-11-12, §5.1) replaces the columns with sections and one reason chip, and folds Drafts. The cell's words then become the reason chip of a row in Drafts. A draft that needs the owner unfolds the section. That change belongs to the PR that builds the sections, not to a phase here.
 
@@ -718,6 +722,7 @@ Held at b7c8d9e · checked 5 min ago
   ! The independent review is for an older diff          [ Copy command ]
       Run /review on b7c8d9e in a fresh session
   ! Proof for REQ-2 ran on an older diff                 [ Copy command ]
+      "Remind the borrower two days before the due date"
       Re-run the evidence for REQ-2
  Waiting
   … Bugbot's last clean review is on an older commit
@@ -727,7 +732,7 @@ Read and good: GitHub-required checks 6 of 6 · 0 open threads of 14 (all pages 
 ```
 
 - **Header.** The head and the age. The base tip and the policy revision are in the header's tooltip, not on the line.
-- **Groups.** Reasons group by who acts, in the order of §6.3. Each reason is two lines: its title, then its next step. Both come from the table in §3.2.
+- **Groups.** Reasons group by who acts, in the order of §6.3. Each reason is two lines: its title, then its next step. Both come from the table in §3.2. A reason about a requirement has one more line between them: the requirement's own words from the brief, taken from `detail`. An id alone doesn't tell the person what is missing.
 - **One control per reason, and only ones a phase builds.** "Copy command" copies the skill call or the CLI line (Ph2b). For `threads.open`, `bot.adverse` and `review.open` the control is the existing "Send as fix task", which opens the fix sheet the page has today (Ph2b). A wait has no control.
 - **Approve.** A reason whose way out is a person's approval has an **Approve** action (Ph2b): `policy.changed`, an amendment or a deferral behind `scope.changed`, and an unrecorded author behind `review.unverified`. The row shows what is approved first: the old and the new block, or the items the amendment changes. For an unrecorded author it shows the reviewer's session and worktree from the receipt, beside the authors of the branch's commits. The app records `review.approval.recorded` and Sindri checks again. The approve command is never offered to copy.
 - **Is anyone on it: later work.** The panel does not say whether a session works on a reason. The table it would read (`view_session_links`) exists, and nothing on main writes `session.linked`. A wrong "nobody" would start a second agent. The line comes back when a phase adds the writer.
@@ -735,9 +740,9 @@ Read and good: GitHub-required checks 6 of 6 · 0 open threads of 14 (all pages 
 - **"Read and good"** lists what Sindri read and found good, with counts. "0 open threads of 14 (all pages read)" is the difference between verified empty and unknown.
 - **Recheck.** It answers within 2 s (issue 5222, performance sweep) with the Checking state. The button stays enabled and focusable while a check runs: a disabled control can't keep focus in Avalonia. It ignores the press, and its accessible name and tooltip read "Recheck, a check is running". When the budget is spent it reads "Recheck at 23:00". A failed POST shows "Couldn't start the check" under the header and re-enables the button.
 - **Loading and error.** The panel uses the four states the page's panels have (`ReviewPanelState`): a one-line placeholder while it loads, rows, the empty words of "Not checked", and the error line of §6.2.
-- **Ready.** For a draft: "Can go to review at `b7c8d9e`", the "Read and good" line, and one sentence: "Mark it ready from the `.` menu, on GitHub, or by running prChampion with --ready." The panel has no button of its own for that.
+- **Ready.** For a draft: "Can go to review at `b7c8d9e`", the "Read and good" line, and one sentence: "Mark it ready on GitHub, or by running prChampion with --ready." The panel has no button of its own for that. The sentence names no menu, since main has no "Ready for review" action in the app. The PR that ships that action adds the menu to the sentence. For a PR that is not a draft: "Nothing held at `b7c8d9e`" and the "Read and good" line.
 
-**The `.` menu's "Ready for review".** The Reviews spec ships that action (its §4.1 row 12). It is a person's own click and stays enabled. While the decision is not "can go to review" for the live revision, the menu row shows the first hold title beside it: "Ready for review · held: the independent review is for an older diff". The next poll records what the person did. This revision adds the same sentence to the Reviews spec.
+**The `.` menu's "Ready for review".** The Reviews spec plans that action (its §4.1 row 12). Main does not have it yet, and no phase here builds it. When it ships it is a person's own click and stays enabled. While the decision is not "can go to review" for the live revision, the menu row shows the first hold title beside it: "Ready for review · held: the independent review is for an older diff". The next poll records what the person did. The Reviews spec holds the same sentence.
 
 ### 6.6 Needs-you
 
@@ -763,7 +768,7 @@ Needs you
    2 items differ from the frozen brief. Approve an amendment or keep the original.          [ Open the PR ]
 
  No frozen brief for "Loan reminders"                          toolshed/loan-desk#14 · 1d
-   The policy needs one. Freeze the brief, or set brief: optional on main.                   [ Open the PR ]
+   The policy needs one. Run aw-packets freeze --kind scoping <packet-dir>, or set brief: optional on main.   [ Open the PR ]
 
  This PR edits the readiness policy                            toolshed/loan-desk#21 · 20m
    Open the PR to read the old and the new block, then approve or leave it held.             [ Open the PR ]
@@ -816,7 +821,7 @@ The project card in Ph15 adds one line with every state of §3.4 that is not zer
 These follow the app's existing rules.
 
 - **Keys.** Recheck is `g k` on a focused Reviews row and on the PR page (agent default). It is not a form of R: the Reviews spec binds `R` to re-rank on the same list, and its key grammar allows no key that differs from another only by case. `g` then a letter is that spec's form for a second action, and `g k` is free in both specs. Its palette entry is "Recheck readiness", action id `review.readiness.recheck`. This revision adds the row to the keys table of the Reviews spec, the one place the app's keys are listed. "Copy command" and "Send as fix task" are buttons in tab order after their reason. Enter on the list cell or the card chip opens the panel.
-- **Names.** Every control has an `AutomationProperties.Name`. On the list the grid is `AccessibilityView=Raw`, so the row's own name is the only one read: Ph2b adds the readiness sentence to `ReviewRowViewModel.AutomationName`. The row's and the chip's name hold the full sentence: "Readiness: held at b7c8d9e. Needs an agent: 2 reasons. The independent review is for an older diff. Proof for REQ-2 ran on an older diff." The observing mark reads "observing only".
+- **Names.** Every control has an `AutomationProperties.Name`. On the list the grid is `AccessibilityView=Raw`, so the row's own name is the only one read: Ph2b adds the readiness sentence to `ReviewRowViewModel.AutomationName`. The row's and the chip's name hold the full sentence: "Readiness: held at b7c8d9e. Needs an agent: 2 reasons. The independent review is for an older diff. Proof for REQ-2 ran on an older diff." The observing mark reads "observing only", and a non-draft's name starts "Readiness: in review, held".
 - **Shape and word, never color alone.** Each state has a glyph from `StateGlyph` and a `status-chip` tone (§6.2) beside its words.
 - **Announcements.** When a check ends, the panel's live region announces once, politely: "Readiness check finished: held, 2 reasons" or "can go to review". A screen reader may speak no live announcement, so the panel header is focusable text that holds the same result.
 - **Contrast.** The dimmed old reasons of the Checking state keep 4.5:1 against the panel.
@@ -876,8 +881,8 @@ Makes existing reads fail loudly when GitHub cuts them. No port change.
 
 ### Ph2b Sindri: the Reviews cell, the panel and the poll
 
-- Changes: the READINESS column, the Readiness panel with Recheck, "Copy command" and "Send as fix task", the state set of §6.2, the accessibility rules of §6.8, the poll with its tiers and budget, the base-only refresh. The one sentence in the Reviews spec about the `.` menu. The two new `StateGlyph` members, `Running` and `Held`. The Approve action. The readiness sentence in `ReviewRowViewModel.AutomationName`. The column rules for narrow windows. The `g k` row in the Reviews spec's keys table. The live-head read. The discovery read's third trigger: opening the Reviews page.
-- Tests: MissingProofStaysVisible. Add: every state of §6.2 on the list and the panel as frames, a moved `main` shows "Rechecking" and costs 3 requests, a spent budget shows "Recheck at", the announcement fires once. The three budgets of §6.9. Frames at a 1000 window, at 1280 with the 520 sheet and with the 760 sheet, and at text scale 1.3, each checked against the sum of §6.4. Three `moved` collections in a row raise no Needs-you row. A push to a PR that shows "Can go to review" turns the row to "Out of date" within one 60 s tick.
+- Changes: the READINESS column, the Readiness panel with Recheck, "Copy command" and "Send as fix task", the state set of §6.2, the accessibility rules of §6.8, the poll with its tiers and budget, the base-only refresh. The one sentence in the Reviews spec about the `.` menu. The two new `StateGlyph` members, `Running` and `Held`. The Approve action. The readiness sentence in `ReviewRowViewModel.AutomationName`. The column rules for narrow windows. The `g k` row in the Reviews spec's keys table. The live-head read. The discovery read's third trigger: opening the Reviews page. The Off panel's turn-on line with its Copy command. The "readiness: observing" words on a repository's section heading. The requirement's own words on a reason's second line.
+- Tests: MissingProofStaysVisible. Add: every state of §6.2 on the list and the panel as frames, a moved `main` shows "Rechecking" and costs 3 requests, a spent budget shows "Recheck at", the announcement fires once. The three budgets of §6.9. Frames at a 1000 window, at 1280 with the 520 sheet and with the 760 sheet, and at text scale 1.3, each checked against the sum of §6.4. Three `moved` collections in a row raise no Needs-you row. A push to a PR that shows "Can go to review" turns the row to "Out of date" within one 60 s tick. The longest cell text, "Needs an agent: 12 +1", fits 24 characters on a draft and on a non-draft row. No cell carries an observing mark and the section heading does. The Off panel shows the command only for a profile repository.
 - Needs: Ph2. UI PRs carry before-and-after shots and pass the adversarial design review.
 - Rollback: hide the column and the panel. The poll stops.
 
@@ -1244,6 +1249,7 @@ Work proceeds on the written default of every decision below, with one exception
 | §3.2 | Approval is a person's act. Serve down answers off only from the mode record | agent default (round 2 calls 1 and 2) |
 | §3.7 | Two actions by hand | agent default (round 2 call 3) |
 | §3.6 | `regression[].budgetSeconds` defaults to 600 | agent default |
+| §6.2 | Tones: `attention` for a hold on the person, `neutral` for an agent, `error` only for a failure. "Nothing held" for a non-draft. No observing mark per cell | agent default (meta's UX pass) |
 | §6.4 | Column width 150. Cell at most 24 characters. PULL REQUEST column at least 240 px. Columns leave in the order DESIGN DOC, AUTHOR, REQUIRED CHECKS, AGE, CI. Sideways scroll below 422 px. Cell on "Yours" rows only | agent default |
 | §6.6 | Which reasons raise a Needs-you row | agent default (owner `owner` in §3.2, with the four exceptions of §6.6) |
 | §6.8 | `g k` for Recheck | agent default (round 3) |
