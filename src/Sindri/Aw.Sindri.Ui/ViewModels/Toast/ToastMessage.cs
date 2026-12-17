@@ -11,6 +11,6 @@ namespace Aw.Sindri.Ui.ViewModels.Toast;
 /// <param name="UndoAllowed">Asked each time Undo is pressed and each second: false turns the button and the key off for now (a workflow's Undo while an Activate is on the way); null means always on.</param>
 internal sealed record ToastMessage(string Text, Func<Task<string?>>? Undo = null, ToastKind Kind = ToastKind.Normal, int? CountdownSeconds = null, Func<bool>? UndoAllowed = null)
 {
-    /// <summary>True for a toast nobody asked for (a background notice): it waits behind a toast that has Undo, so it never takes an Undo away.</summary>
+    /// <summary>True for a toast nobody asked for (a background notice): it waits behind a toast that has Undo and behind every other waiting toast, so it never takes an Undo away.</summary>
     public bool WaitsForUndo { get; init; }
 }
