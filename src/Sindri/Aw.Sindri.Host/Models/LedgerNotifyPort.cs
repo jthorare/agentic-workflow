@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Digests;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
@@ -10,7 +11,7 @@ using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Host.Models;
 
-/// <summary>Posts a 'notify' node's note as a 'workflow.notify' event, which the needs-you view shows until the run ends. The key is the run and node, so posting the same note again adds nothing.</summary>
+/// <summary>Posts a 'notify' node's note as a 'workflow.notify' event, which the needs-you view shows until the run ends. The key is the run and node, so posting the same note again adds nothing. A note the owner opted in to quiet is recorded as such and raises no row (issue 5255).</summary>
 /// <param name="ledger">Appends the event.</param>
 /// <param name="held">The lease this process holds.</param>
 /// <param name="events">Builds the entry.</param>
@@ -21,15 +22,21 @@ internal sealed class LedgerNotifyPort(ILedgerStore ledger, HeldLease held, Even
     public async ValueTask<Result<Unit>> Post(WorkflowRunId runId, NodeId node, string title, string? body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(title);
-        ArgumentNullException.ThrowIfNull(profiles);
         if (held.Current is not { } grant)
         {
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
         var by = callers.Current?.Actor ?? "service:workflow";
-        var entry = events.Entry(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(runId, node, title, body, by), $"{EventTypes.WorkflowNotify}:{runId.Value}:{node.Value}");
+        var entry = events.Entry(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(runId, node, title, body, by, await IsQuiet(runId, node, cancellationToken).ConfigureAwait(false)), $"{EventTypes.WorkflowNotify}:{runId.Value}:{node.Value}");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
+    }
+
+    // why: a profile that can't be read shows the note; only a profile that says so makes one quiet
+    private async ValueTask<bool> IsQuiet(WorkflowRunId runId, NodeId node, CancellationToken cancellationToken)
+    {
+        var live = await profiles.Latest(cancellationToken).ConfigureAwait(false);
+        return live.IsSuccess && live.Value?.Profile.Digest is { } digest && DigestSettings.IsOn(digest) && QuietNotices.Holds(digest.Quiet, runId, node);
     }
 }
