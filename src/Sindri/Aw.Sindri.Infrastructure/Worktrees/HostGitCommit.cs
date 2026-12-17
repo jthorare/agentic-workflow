@@ -59,7 +59,7 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
 
         var (name, email) = await Identity(cancellationToken).ConfigureAwait(false);
         var filters = await Run(worktree, ["config", "--name-only", "--get-regexp", "^filter\\."], input: null, [], cancellationToken).ConfigureAwait(false);
-        string[] guard = [.. _guard, "-c", "user.name=" + name, "-c", "user.email=" + email, .. FilterGuard(filters.Output)];
+        string[] guard = [.. _guard, "-c", "user.name=" + name, "-c", "user.email=" + email, .. HostGitFilters.FilterGuard(filters.Output)];
         if ((Unguarded(worktree, filters) ?? await Filtered(worktree, request.Paths, guard, cancellationToken).ConfigureAwait(false)) is { } filtered)
         {
             return filtered;
@@ -179,7 +179,7 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         }
 
         var gone = deleted.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
-        return FilteredPaths(attributes.Output).FirstOrDefault(f => !gone.Contains(f.Path) && !IsLink(worktree, f.Path)) is { Path: not null } hit
+        return HostGitFilters.FilteredPaths(attributes.Output).FirstOrDefault(f => !gone.Contains(f.Path) && !IsLink(worktree, f.Path)) is { Path: not null } hit
             ? SindriErrors.WorktreeInvalid.With($"'{Text(hit.Path)}' has the git attribute filter={Text(hit.Filter)}; the host commit runs no filter, so it would store the raw file. Leave it out, or commit it with a git that runs the '{Text(hit.Filter)}' filter")
             : null;
     }
@@ -189,42 +189,6 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
     {
         var text = Text(raw);
         return !text.Contains('\uFFFD', StringComparison.Ordinal) && new FileInfo(worktree + "/" + text).LinkTarget is not null;
-    }
-
-    /// <summary>
-    /// The paths of 'git check-attr -z filter' output (path, attribute and value, each ended by NUL) whose filter attribute names a driver. 'unspecified', 'unset' and 'set' (a bare 'filter')
-    /// name none, and git runs no filter for them. '' ('filter=') counts: git runs a driver of the empty name ('[filter ""]') for it.
-    /// </summary>
-    internal static IEnumerable<(string Path, string Filter)> FilteredPaths(string attributes)
-    {
-        var fields = attributes.Split('\0');
-        for (var i = 0; i + 2 < fields.Length; i += 3)
-        {
-            if (fields[i + 2] is not ("unspecified" or "unset" or "set"))
-            {
-                yield return (fields[i], fields[i + 2]);
-            }
-        }
-    }
-
-    /// <summary>
-    /// '-c filter.&lt;name&gt;.clean=' and the rest for every filter driver the repo's config names, so none of its commands runs (an empty command is no filter). The empty name counts:
-    /// '[filter ""]' lists as 'filter..clean' and is emptied as '-c filter..clean='.
-    /// </summary>
-    internal static IEnumerable<string> FilterGuard(string names)
-    {
-        var drivers = names.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(static n => n.StartsWith("filter.", StringComparison.Ordinal) && n.LastIndexOf('.') is var dot and >= 7 ? n[7..dot] : null)
-            .OfType<string>()
-            .Distinct(StringComparer.Ordinal);
-        foreach (var driver in drivers)
-        {
-            foreach (var key in new[] { "clean=", "smudge=", "process=", "required=false" })
-            {
-                yield return "-c";
-                yield return $"filter.{driver}.{key}";
-            }
-        }
     }
 
     // A name read with 'raw' holds one char per byte; this is the text to show for it.
