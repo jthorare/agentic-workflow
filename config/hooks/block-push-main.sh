@@ -355,7 +355,7 @@ push_judge() {
         # long options that take a value as the next word are matched by any prefix of two or more characters.
         # `--e` is `--exec`, the only long option that starts with e, so one letter is enough for it.
         for opt in repo push-option receive-pack exec recurse-submodules; do
-          [[ $opt == "$name"* ]] || continue
+          [ -n "$name" ] && [[ $opt == "$name"* ]] || continue
           if [ "${#name}" -ge 2 ] || [ "$opt" = exec ]; then skip=1; fi
         done
         # --all, --branches and --mirror push every branch, main included, from any dir: block (#5183).
