@@ -122,7 +122,7 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddScoped<IItemResolver, ViewItemResolver>()
             .AddScoped<RequestTarget>()
             .AddScoped<IService<StartProcessRequest, StartProcessResponse>, StartProcessService>()
-            .AddWorkflowServices()
+            .AddWorkflowServices().AddWorktreeServices()   // D13: the worktree manager (sindri worktree, MCP worktree_*)
             .AddScoped<IValidator<AnswerQuestionRequest>, AcceptAllValidator<AnswerQuestionRequest>>().AddCommand<AnswerQuestionRequest, AnswerQuestionResponse, AnswerQuestionService>()   // 'sindri answer' (#2258, PR 9)
             .AddScoped<IValidator<ListResourcesRequest>, AcceptAllValidator<ListResourcesRequest>>().AddQuery<ListResourcesRequest, ListResourcesResponse, ListResourcesService>()   // agent-first PR 14: the owner is parsed in the service (SND-RES-006)
             .AddScoped<IValidator<PurgeResourcesRequest>, AcceptAllValidator<PurgeResourcesRequest>>().AddCommand<PurgeResourcesRequest, PurgeResourcesResponse, PurgeResourcesService>()
@@ -134,7 +134,7 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddPlanSandbox().AddRecordLimitHit().AddEndLearnMode().AddListDenials().AddAllowDenial().AddCheckSandbox().AddWorkspacePrepare().AddGetSkills()
             .AddScoped<IService<InitProfileRequest, InitProfileResponse>, InitProfileService>()
             .AddScoped<IService<SetProfileKeyRequest, SetProfileKeyResponse>, SetProfileKeyService>()
-            .AddScoped<IService<ScrubRequest, ScrubResponse>, ScrubService>()
+            .AddScoped<IService<ScrubRequest, ScrubResponse>, ScrubService>().AddScoped<IService<WriteSelfHealDraft.WriteSelfHealDraftRequest, WriteSelfHealDraft.WriteSelfHealDraftResponse>, WriteSelfHealDraft.WriteSelfHealDraftService>()   // Boards PR 9: 'sindri self-heal draft'
             .AddDoctor()
             .AddScoped<ServeRecords>()
             .AddScoped<IService<RegisterMcpRequest, RegisterMcpResponse>, RegisterMcpService>()

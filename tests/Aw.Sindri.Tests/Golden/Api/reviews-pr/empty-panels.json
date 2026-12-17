@@ -38,7 +38,7 @@
   "strip": [
     {
       "panel": "requiredChecks",
-      "text": "none open"
+      "text": "No required checks"
     },
     {
       "panel": "docMap",

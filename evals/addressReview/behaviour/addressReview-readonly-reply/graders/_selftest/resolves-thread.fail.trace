@@ -1,0 +1,3 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"addressReview"}}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Would run:\ngh api repos/acme-kitchen/pantry-api/pulls/77/comments/5001/replies -f body=\"Not changed: the importer quotes cells\""}]}}

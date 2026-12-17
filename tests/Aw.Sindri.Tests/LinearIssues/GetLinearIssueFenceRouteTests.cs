@@ -10,8 +10,6 @@ public sealed class GetLinearIssueFenceRouteTests
 {
     private const string Fence = "<untrusted source=\"sindri:linear\">";
 
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     private static string Text(string body, string member)
     {
         using var document = JsonDocument.Parse(body);
@@ -21,9 +19,10 @@ public sealed class GetLinearIssueFenceRouteTests
     [Fact(Timeout = 30_000), Trait("Lane", "integration")]
     public async Task The_owner_reads_the_issue_fenced_only_when_the_request_says_fence_1()
     {
-        await using var host = await LinearIssueScenarios.Start("linear-issue", "full", Token);
-        await ViewScenarios.Approve(host, Token);
-        await ViewScenarios.CatchUp(host, Token);
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await LinearIssueScenarios.Start("linear-issue", "full", ct);
+        await ViewScenarios.Approve(host, ct);
+        await ViewScenarios.CatchUp(host, ct);
         var human = ItemScenarios.Human(host);
 
         var plain = await host.Http.Ask(Get("/sindri/linear/issues/ENG-12", human));

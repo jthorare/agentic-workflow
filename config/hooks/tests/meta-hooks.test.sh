@@ -235,7 +235,7 @@ ago 2 "$RG/s-old.json"; ago 2 "$RG/s-old.synced"; ago 8 "$RG/s-ancient.synced"
 printf '{"session_id":"s-x","prompt":"hi"}' > "$WORK/in"
 bash "$HOOKS/turn-origin.sh" < "$WORK/in" > /dev/null 2>&1
 check "turn-origin sweep: a 2-day-old guard file goes, its marker stays, an 8-day-old marker goes, a fresh one stays" \
-  "$(cd "$RG" && ls s-old.json s-old.synced s-ancient.synced s-new.synced 2> /dev/null | paste -sd' ')" "s-new.synced s-old.synced"
+  "$(cd "$RG" && ls s-old.json s-old.synced s-ancient.synced s-new.synced 2> /dev/null | paste -sd' ' -)" "s-new.synced s-old.synced"
 rm -f "$RG"/s-*.synced
 
 STUB_RC=2 stop "$P"; RC=$?

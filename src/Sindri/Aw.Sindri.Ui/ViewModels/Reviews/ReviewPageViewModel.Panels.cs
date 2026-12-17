@@ -9,8 +9,14 @@ internal sealed partial class ReviewPageViewModel
     {
         var strip = page.Strip.ToDictionary(s => s.Panel, s => s.Text, StringComparer.Ordinal);
         Patch(Panels, [.. page.Panels.Select(p => Panel(p, strip.GetValueOrDefault(p.Id, string.Empty)))]);
-        Patch(Strip, [.. page.Strip.Select(s => new ReviewStripSegmentViewModel(s.Panel, s.Text, StripGlyph(page.Panels.FirstOrDefault(p => string.Equals(p.Id, s.Panel, StringComparison.Ordinal))), isLoading: false))]);
+        Patch(Strip, [.. page.Strip.Select(s => Segment(s, page.Panels.FirstOrDefault(p => string.Equals(p.Id, s.Panel, StringComparison.Ordinal))))]);
     }
+
+    // An empty panel says something is absent: grey and no pass glyph (#2791 item 5).
+    private static ReviewStripSegmentViewModel Segment(ReviewStripPartView part, ReviewPanelView? panel) =>
+        panel is not null && string.Equals(panel.State, "empty", StringComparison.Ordinal)
+            ? new ReviewStripSegmentViewModel(part.Panel, part.Text, StateGlyph.None, isLoading: false, isMuted: true)
+            : new ReviewStripSegmentViewModel(part.Panel, part.Text, StripGlyph(panel), isLoading: false);
 
     private ReviewPanelViewModel Panel(ReviewPanelView served, string summary)
     {

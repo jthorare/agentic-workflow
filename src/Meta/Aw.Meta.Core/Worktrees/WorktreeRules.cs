@@ -180,12 +180,12 @@ internal static class WorktreeRules
         }
     }
 
-    // Only the owning lane's --done (or a finished bugfix run naming it, #2753) frees a detached tree (the unpushed-commits reason in Judge checks its HEAD). --done also waives rule 7, like --discarded (#2544, #2560); a finished bugfix run does not, so rule 7 still guards its tree.
+    // Only the owning lane's --done (or a finished bugfix run naming it, #2753) frees a detached tree, so the keep reason names that command with the tree's path (#5031) (the unpushed-commits reason in Judge checks its HEAD). --done also waives rule 7, like --discarded (#2544, #2560); a finished bugfix run does not, so rule 7 still guards its tree.
     private static void DetachedReasons(WorktreeFacts facts, List<string> reasons)
     {
         if (!facts.Done && facts.FinishedBugfix is null)
         {
-            reasons.Add("detached, not a gate tree");
+            reasons.Add($"detached, not a gate tree: the owning lane runs worktree-sweep --path {facts.Path} --done");
         }
     }
 

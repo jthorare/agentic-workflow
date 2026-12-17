@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests for the review skill's deterministic helpers: prepare-diff.sh, size-gate.sh, collect-rules.sh and dup-index.sh.
+# Tests for the review skill's deterministic helpers: prepare-diff.sh, size-gate.sh, collect-rules.sh, dup-index.sh
+# and finding-id.sh.
 # Builds throwaway git repos under one temp dir and removes it on exit. No network, no gh.
 set -euo pipefail
 
@@ -112,6 +113,58 @@ g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/time.stat" --patch "$G/time.patch
 expect "tiny but risky stays tiny" "$g4" "tier=tiny"
 expect "dates are risky" "$g4" "risky_reasons=time"
 
+# Fallback shape (#5125): `gh pr diff` path-only list, counts must come from the patch.
+printf 'src/auth/login.py\n' > "$G/fb.stat"
+{
+  echo 'diff --git a/src/auth/login.py b/src/auth/login.py'
+  echo '+++ b/src/auth/login.py'
+  for i in $(seq 1 900); do echo "+x$i = $i"; done
+} > "$G/fb.patch"
+g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/fb.stat" --patch "$G/fb.patch")"
+expect "path-only diffstat counts its file" "$g5" "files=1"
+expect "path-only diffstat counts patch lines" "$g5" "changed_lines=900"
+expect "path-only diffstat is normal" "$g5" "tier=normal"
+expect "path-only diffstat sees auth and size" "$g5" "risky_reasons=auth,size"
+
+# Patch parsing (#5128): paths with spaces, quoted paths, content lines that look like headers, per-file counts.
+hunk() { # path add_count [del_count]: one file section with a real @@ header
+  printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1,%s +1,%s @@\n' "$1" "$1" "$1" "$1" "${3:-0}" "$2"
+  for i in $(seq 1 "${3:-0}"); do echo "-old$i"; done
+  for i in $(seq 1 "$2"); do echo "+new$i"; done
+}
+printf 'My App/auth/a.py\nMy App/auth/b.py\nMy App/auth/c.py\n' > "$G/sp.stat"
+{ hunk "My App/auth/a.py" 300; hunk "My App/auth/b.py" 300; hunk "My App/auth/c.py" 300; } > "$G/sp.patch"
+g6="$(bash "$HERE/size-gate.sh" --diffstat "$G/sp.stat" --patch "$G/sp.patch")"
+expect "spaced paths count their lines" "$g6" "changed_lines=900"
+expect "spaced paths are normal" "$g6" "tier=normal"
+
+printf 'src/auth/a.py\nsrc/auth/b.py\n' > "$G/pp.stat"
+# a.py's body holds a content line "++ x" shown as "+++ x"
+{
+  printf 'diff --git a/src/auth/a.py b/src/auth/a.py\n--- a/src/auth/a.py\n+++ b/src/auth/a.py\n@@ -1,2 +1,4 @@\n-gone\n-- sql comment\n+new1\n+++ x\n+new3\n+new4\n'
+  hunk src/auth/b.py 5 2
+} > "$G/pp.patch"
+g7="$(bash "$HERE/size-gate.sh" --diffstat "$G/pp.stat" --patch "$G/pp.patch")"
+expect "two files: each file's own counts add up (a: 4+2, b: 5+2)" "$g7" "changed_lines=13"
+expect "two files: not the whole patch for each" "$g7" "source_lines=13"
+
+printf 'src/auth/a.py\n' > "$G/ha.stat"
+bash "$HERE/size-gate.sh" --diffstat "$G/ha.stat" --patch "$G/pp.patch" > "$G/ha.out"
+expect_in_file "content line ++ x does not start a file; -- line counts" "$G/ha.out" "changed_lines=6"
+
+printf '"src/auth/caf\\303\\251.py"\n' > "$G/q.stat"
+{ printf 'diff --git "a/src/auth/caf\\303\\251.py" "b/src/auth/caf\\303\\251.py"\n--- "a/src/auth/caf\\303\\251.py"\n+++ "b/src/auth/caf\\303\\251.py"\n@@ -0,0 +1,900 @@\n'; for i in $(seq 1 900); do echo "+l$i"; done; } > "$G/q.patch"
+g8="$(bash "$HERE/size-gate.sh" --diffstat "$G/q.stat" --patch "$G/q.patch")"
+expect "quoted path counts its lines" "$g8" "changed_lines=900"
+
+# Case-blind path risk (#5193): bash 3.2 has no ${path,,}, so size-gate matches paths under nocasematch.
+# Only the paths say auth and money here; no added line holds a risk word.
+printf '3\t0\tsrc/Billing/Invoice.cs\n3\t0\tSRC/AUTH/Login.CS\n' > "$G/uc.stat"
+{ hunk src/Billing/Invoice.cs 3; hunk SRC/AUTH/Login.CS 3; } > "$G/uc.patch"
+g9="$(bash "$HERE/size-gate.sh" --diffstat "$G/uc.stat" --patch "$G/uc.patch")"
+expect "upper-case billing and auth paths are risky" "$g9" "risky=true"
+expect "upper-case paths give the auth and money reasons" "$g9" "risky_reasons=auth,money"
+
 # --- collect-rules: base ref wins over the PR's edit, nested and glob rules, ranking, cap -----------------------------
 new_repo cr
 mkdir -p src/pay .agents/rules docs
@@ -202,6 +255,451 @@ expect "absent: reason" "$o" "reason=sindri is not on PATH"
 if [ "$(jq -r .state "$D/absent.json")" = unavailable ]; then ok; else bad "absent: file should say unavailable"; fi
 rc=0; bash "$HERE/dup-index.sh" --repo "$T/pd" --out "$D/x.json" 2>/dev/null || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "missing arguments: exit $rc, want 2"; fi
+
+# --- finding-id: the file part of a finding id comes from the path, one way only (#4994) --------------------------
+fid() { bash "$HERE/finding-id.sh" "$@" 2>/dev/null || echo "exit=$?"; }
+for c in "a.test.sh:a-test" "a.g.cs:a-g" ".env.example:env-example" "Foo_Bar.cs:foo-bar" "dir/x.y.z.md:x-y-z" \
+  "skills/review/scripts/skills-py39.test.sh:skills-py39-test" "Makefile:makefile" ".gitignore:gitignore" \
+  "src/My  File (1).TSX:my-file-1" "a/b/:b" "__init__.py:init"; do
+  p="${c%%:*}" want="${c#*:}"
+  got="$(fid file-slug "$p")"
+  if [ "$got" = "$want" ]; then ok; else bad "file-slug '$p': got '$got', want '$want'"; fi
+done
+# One id whatever reading of "file name without extension" the lens took, and the problem part kept as written.
+for lens in skills-py39-test-sh-mapfile-bash32 skills-py39-test-mapfile-bash32 skills-py39-mapfile-bash32 \
+  mapfile-bash32 Skills_Py39.Test-Mapfile--Bash32; do
+  got="$(fid id tests/skills-py39.test.sh "$lens")"
+  if [ "$got" = skills-py39-test-mapfile-bash32 ]; then ok; else bad "id from '$lens': got '$got'"; fi
+done
+# An id saved by an earlier run wins when it names the same file and the same problem, so old state files still match.
+got="$(fid id tests/skills-py39.test.sh skills-py39-test-mapfile-bash32 other-file-x skills-py39-test-sh-mapfile-bash32)"
+if [ "$got" = skills-py39-test-sh-mapfile-bash32 ]; then ok; else bad "saved id with the same problem is kept: got '$got'"; fi
+got="$(fid id tests/skills-py39.test.sh skills-py39-mapfile-bash32 skills-py39-test-sh-unquoted-var reminders-mapfile-bash32)"
+if [ "$got" = skills-py39-test-mapfile-bash32 ]; then ok; else bad "saved ids of another problem or file are not reused: got '$got'"; fi
+# A dotfile with an extension: the lens may also name it without that extension (eslintrc, env). Still one id.
+for lens in eslintrc-unknown-rule eslintrc-json-unknown-rule unknown-rule; do
+  got="$(fid id .eslintrc.json "$lens")"
+  if [ "$got" = eslintrc-json-unknown-rule ]; then ok; else bad "dotfile id from '$lens': got '$got'"; fi
+done
+got="$(fid id .env.example env-secret-committed)"
+if [ "$got" = env-example-secret-committed ]; then ok; else bad "dotfile id from 'env-secret-committed': got '$got'"; fi
+got="$(fid id .env.example env-example-secret-committed env-secret-committed)"
+if [ "$got" = env-secret-committed ]; then ok; else bad "dotfile saved id without the extension is kept: got '$got'"; fi
+# A problem that starts with the dotfile's short name has two readings (`env` + `var-missing`, or all problem). The
+# second lens gets the first one's id as a seen id on the same line, and the finding keeps one id in either order.
+first="$(fid id .env.example env-var-missing --line 3)"
+got="$(fid id .env.example env-example-env-var-missing --line 3 --seen "$first@3")"
+if [ "$got" = "$first" ]; then ok; else bad "dotfile short name in the problem: got '$got', want '$first'"; fi
+first="$(fid id .env.example env-example-env-var-missing --line 3)"
+got="$(fid id .env.example env-var-missing --line 3 --seen "$first@3")"
+if [ "$got" = "$first" ]; then ok; else bad "dotfile short name in the problem, reverse order: got '$got', want '$first'"; fi
+got="$(fid id a.test.sh a-test-sh-test-missing-quote --line 7 --seen "$(fid id a.test.sh a-test-missing-quote --line 7)@7")"
+if [ "$got" = a-test-missing-quote ]; then ok; else bad "extension word in the problem: got '$got'"; fi
+# In one run, a shared reading is one finding only on the same line: `env-var-missing` and `var-missing` are two
+# problems on lines 3 and 9, one on line 3. Both orders give two ids.
+first="$(fid id .env.example env-var-missing --line 3)"
+got="$(fid id .env.example var-missing --line 9 --seen "$first@3")"
+if [ "$first" = env-example-var-missing ] && [ "$got" = env-example-var-missing-2 ]; then ok; else bad "same run, other line: got '$first' and '$got'"; fi
+got="$(fid id .env.example var-missing --line 3 --seen "$first@3")"
+if [ "$got" = "$first" ]; then ok; else bad "same run, same line: got '$got', want '$first'"; fi
+first="$(fid id .env.example var-missing --line 9)"
+got="$(fid id .env.example env-var-missing --line 3 --seen "$first@9")"
+if [ "$first" = env-example-var-missing ] && [ "$got" = env-example-env-var-missing ]; then ok; else bad "same run, other line, reverse: got '$first' and '$got'"; fi
+# A saved id matches on the shared reading alone, whatever the line. A saved id a seen finding took is not given twice.
+got="$(fid id .env.example env-var-missing --line 41 env-example-var-missing)"
+if [ "$got" = env-example-var-missing ]; then ok; else bad "saved id on any line: got '$got'"; fi
+got="$(fid id .env.example env-var-missing --line 9 env-example-var-missing env-example-env-var-missing --seen env-example-var-missing@3)"
+if [ "$got" = env-example-env-var-missing ]; then ok; else bad "saved id already taken this run: got '$got'"; fi
+rc=0; bash "$HERE/finding-id.sh" id a.sh a-x --line >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "--line with no value: exit $rc, want 2"; fi
+# Two problems on one file stay two ids.
+got="$(fid id .env.example env-example-secret-committed env-example-var-missing)"
+if [ "$got" = env-example-secret-committed ]; then ok; else bad "another problem on the same dotfile: got '$got'"; fi
+got="$(fid id .env.example env-secret-committed env-example-var-missing env-example-env-var-missing)"
+if [ "$got" = env-example-secret-committed ]; then ok; else bad "another problem, short file part: got '$got'"; fi
+got="$(fid id .gitignore gitignore-stale-entry)"
+if [ "$got" = gitignore-stale-entry ]; then ok; else bad "dotfile with no extension: got '$got'"; fi
+# Two files with one base name: the second one's id gets its folder in front, so the two findings stay two (#5020).
+a="$(fid id src/a/index.ts index-missing-null-check --line 4)"
+b="$(fid id src/b/index.ts index-missing-null-check --line 4 --other "$a")"
+if [ "$a" = index-missing-null-check ] && [ "$b" = b-index-missing-null-check ]; then ok; else bad "same base name, two folders: got '$a' and '$b'"; fi
+got="$(fid id src/b/index.ts missing-null-check --line 4 --other "$a" other-file-x)"
+if [ "$got" = b-index-missing-null-check ]; then ok; else bad "same base name, lens wrote no file part: got '$got'"; fi
+got="$(fid id src/b/index.ts index-unused-import --line 4 --other "$a")"
+if [ "$got" = index-unused-import ]; then ok; else bad "another path's other problem changes nothing: got '$got'"; fi
+# The same holds for a.sh and a.py, and for a file with no folder: that one has only the number left.
+got="$(fid id bin/a.py a-x --other a-x)"
+if [ "$got" = bin-a-x ]; then ok; else bad "a.sh and a.py: got '$got'"; fi
+got="$(fid id a.py a-x --other a-x)"
+if [ "$got" = a-x-2 ]; then ok; else bad "no folder to add: got '$got'"; fi
+got="$(fid id ../a.py a-x --other a-x a-x-2)"
+if [ "$got" = a-x-3 ]; then ok; else bad "a folder with an empty slug, -2 taken: got '$got'"; fi
+# Three deep: the folder's id is taken too, then the folder above it, then the number.
+c="$(fid id lib/b/index.ts index-missing-null-check --other "$a" "$b")"
+if [ "$c" = lib-b-index-missing-null-check ]; then ok; else bad "two folders up: got '$c'"; fi
+d="$(fid id pkg/lib/b/index.ts index-missing-null-check --other "$a" "$b" "$c")"
+if [ "$d" = index-missing-null-check-2 ]; then ok; else bad "both folders taken: got '$d'"; fi
+got="$(fid id web/lib/b/index.ts index-missing-null-check --other "$a" "$b" "$c" "$d")"
+if [ "$got" = index-missing-null-check-3 ]; then ok; else bad "both folders and -2 taken: got '$got'"; fi
+# A saved id of this path is kept as it is, whatever another path holds: with the folder in front, without it (a
+# state file from before this rule), and when the other path's finding is gone.
+got="$(fid id src/b/index.ts missing-null-check --line 9 "$b" --other "$a")"
+if [ "$got" = "$b" ]; then ok; else bad "saved id with the folder in front is kept: got '$got'"; fi
+got="$(fid id src/b/index.ts index-missing-null-check --line 9 "$b")"
+if [ "$got" = "$b" ]; then ok; else bad "saved id with the folder, other path gone: got '$got'"; fi
+got="$(fid id lib/b/index.ts index-ts-missing-null-check "$c" --other "$a" "$b")"
+if [ "$got" = "$c" ]; then ok; else bad "saved id with two folders in front is kept: got '$got'"; fi
+got="$(fid id lib/b/index.ts index-ts-missing-null-check "$c")"
+if [ "$got" = "$c" ]; then ok; else bad "saved id with two folders, other paths gone: got '$got'"; fi
+got="$(fid id src/b/index.ts missing-null-check --line 30 "$b" "src-$b" --seen "$b@4")"
+if [ "$got" = "src-$b" ]; then ok; else bad "second line's saved id, other path gone: got '$got'"; fi
+got="$(fid id src/b/index.ts index-missing-null-check index-missing-null-check --other index-missing-null-check)"
+if [ "$got" = index-missing-null-check ]; then ok; else bad "saved id another path also holds is never renamed: got '$got'"; fi
+got="$(fid id src/a/index.ts index-missing-null-check --other "$b")"
+if [ "$got" = index-missing-null-check ]; then ok; else bad "another path's folder id is not this path's: got '$got'"; fi
+# Two lenses, one finding on one line of the second file: the second lens gets the first one's id back.
+got="$(fid id src/b/index.ts index-ts-missing-null-check --line 4 --seen "$b@4" --other "$a")"
+if [ "$got" = "$b" ]; then ok; else bad "seen id with the folder in front, same line: got '$got'"; fi
+# Another line of the second file is another finding: the folder id is taken this run, so the next folder up.
+got="$(fid id src/b/index.ts index-missing-null-check --line 30 --seen "$b@4" --other "$a")"
+if [ "$got" = src-b-index-missing-null-check ]; then ok; else bad "second file, second line: got '$got'"; fi
+got="$(fid id src/b/index.ts index-missing-null-check --line 4 --other "$a" --seen "$b@4")"
+if [ "$got" = "$b" ]; then ok; else bad "--other before --seen: got '$got'"; fi
+# A saved id that ends in a number (rule 3's or rule 4c's) is read back when no saved id shares a reading: the other
+# path's finding is gone, or the file's first two findings of this problem took the folder ids. Not a new id, which
+# would post the finding a second time.
+got="$(fid id a.py a-x --line 7 a-x-2 --seen --other)"
+if [ "$got" = a-x-2 ]; then ok; else bad "saved numbered id, other path gone: got '$got'"; fi
+got="$(fid id src/b/index.ts index-x --line 50 b-index-x src-b-index-x index-x-2 --seen b-index-x@4 src-b-index-x@30 --other)"
+if [ "$got" = index-x-2 ]; then ok; else bad "third finding's saved numbered id: got '$got'"; fi
+got="$(fid id a.py a-py-x --line 7 a-x-2 --seen a-x-2@7)"
+if [ "$got" = a-x-2 ]; then ok; else bad "second lens on the line of a numbered id: got '$got'"; fi
+got="$(fid id a.py a-x --line 9 a-x-2 --seen a-x-2@7)"
+if [ "$got" = a-x ]; then ok; else bad "numbered id taken on another line: got '$got'"; fi
+got="$(fid id a.py a-x --line 7 a-x-2 a-x)"
+if [ "$got" = a-x ]; then ok; else bad "a saved id that shares a reading comes before a numbered one: got '$got'"; fi
+got="$(fid id a.py a-x --line 7 a-x-2b a-xy-2)"
+if [ "$got" = a-x ]; then ok; else bad "saved ids that only look numbered are not reused: got '$got'"; fi
+# A problem slug that ends in `-<digits>` is written without that dash in a new id, so a saved `a-missing-http2` is
+# never read as `missing-http` numbered. Run 1 found only `missing-http-2` on line 9; run 2 finds `missing-http` on
+# line 3 first, then `missing-http-2` again: each keeps its own id.
+got="$(fid id a.py missing-http-2 --line 9 --seen --other)"
+if [ "$got" = a-missing-http2 ]; then ok; else bad "problem ending in digits, new form: got '$got'"; fi
+got="$(fid id a.py x-v-10)"
+if [ "$got" = a-x-v10 ]; then ok; else bad "problem ending in two digits, new form: got '$got'"; fi
+got="$(fid id a.py missing-tls-1-2 --line 9 --seen --other)"
+if [ "$got" = a-missing-tls12 ]; then ok; else bad "problem ending in two number groups, new form: got '$got'"; fi
+got="$(fid id a.py a-missing-tls --line 3 a-missing-tls12 --seen --other)"
+if [ "$got" = a-missing-tls ]; then ok; else bad "a problem never takes a two-group saved id: got '$got'"; fi
+got="$(fid id a.py missing-tls-1-2 --line 9 a-missing-tls12 --seen a-missing-tls@3 --other)"
+if [ "$got" = a-missing-tls12 ]; then ok; else bad "two-group problem keeps its saved new-form id: got '$got'"; fi
+got="$(fid id a.py a-missing-http --line 3 a-missing-http2 --seen --other)"
+if [ "$got" = a-missing-http ]; then ok; else bad "shorter problem does not take the new-form id: got '$got'"; fi
+got="$(fid id a.py a-missing-http-2 --line 9 a-missing-http2 --seen a-missing-http@3 --other)"
+if [ "$got" = a-missing-http2 ]; then ok; else bad "problem ending in digits keeps its saved new-form id: got '$got'"; fi
+got="$(fid id a.py a-missing-http --line 9 a-missing-http2 --seen a-missing-http2@9)"
+if [ "$got" = a-missing-http ]; then ok; else bad "two problems on one line stay apart: got '$got'"; fi
+got="$(fid id a.py missing-http-2 a-missing-http-2)"
+if [ "$got" = a-missing-http-2 ]; then ok; else bad "old-form saved id is kept as it is: got '$got'"; fi
+# #5134: match on saved (path, line, lens id)
+# fid_run PATH "LINE:LENS ..." [SAVED...]: one review run, the findings called in the order given, each with the ids
+# printed before it as --seen. Prints "LINE:ID ..." sorted by line, so two runs compare whatever their call order.
+fid_run() {
+  local p="$1" calls="$2" c id seen="" out=""; shift 2
+  for c in $calls; do
+    # shellcheck disable=SC2086 # seen is a list of words
+    id="$(fid id "$p" "${c#*:}" --line "${c%%:*}" "$@" --seen $seen)"
+    seen="$seen $id@${c%%:*}" out="$out ${c%%:*}:$id"
+  done
+  printf '%s\n' $out | sort -t: -k1,1n | tr '\n' ' '
+}
+# fid_triples "LINE:LENS ..." "LINE:ID ...": the ID=LENS@LINE entries the review file saves after run 1.
+fid_triples() {
+  local c l
+  for c in $1; do
+    for l in $2; do [ "${l%%:*}" = "${c%%:*}" ] && printf '%s=%s@%s\n' "${l#*:}" "${c#*:}" "${c%%:*}"; done
+  done
+}
+# Run 2 gives each finding its run 1 id in every call order and either state file order. The text rules swapped
+# the two `x` findings on run 2 of #5074: both lens ids read the same, so the call order picked which got which id.
+for c in "x.sh|1:x 5:x 9:x-sh" "src/index.ts|1:index 5:index 9:index-ts" ".env.example|1:example 5:example 9:env" \
+  "a.ts|10:a-missing-null-check 50:a-missing-null-check"; do
+  p="${c%%|*}" calls="${c#*|}"
+  run1="$(fid_run "$p" "$calls")"
+  fwd="$(fid_triples "$calls" "$run1")" rev="$(fid_triples "$calls" "$run1" | sed -n '1!G;h;$p')" wrong=""
+    # The calls as given, last to first, and the first one moved to the end.
+  for order in "$calls" "$(printf '%s\n' $calls | sed -n '1!G;h;$p' | tr '\n' ' ')" \
+    "$(printf '%s\n' $calls | sed -n '1h;2,$p;${x;p;}' | tr '\n' ' ')"; do
+    for s in "$fwd" "$rev"; do
+      # shellcheck disable=SC2086 # s is a list of words
+      got="$(fid_run "$p" "$order" $s)"
+      [ "$got" = "$run1" ] || wrong="$wrong [calls $order, saved $(echo $s)]: $got;"
+    done
+  done
+  if [ -z "$wrong" ]; then ok; else bad "saved lens ids on $p: run 1 gave '$run1', run 2 gave$wrong"; fi
+done
+# The lines moved by 3 between the runs: the nearest saved line still picks the id.
+run1="$(fid_run x.sh "1:x 5:x 9:x-sh")"
+# shellcheck disable=SC2046 # one entry per line
+got="$(fid_run x.sh "8:x 4:x 12:x-sh" $(fid_triples "1:x 5:x 9:x-sh" "$run1"))"
+if [ "$got" = "4:x-x 8:x-x-2 12:x-sh " ]; then ok; else bad "saved lens ids, lines moved: got '$got'"; fi
+# fid_runall PATH "LINE:LENS ..." [SAVED...]: fid_run with --run naming every finding of the run, as SKILL.md passes it.
+fid_runall() {
+  local p="$1" calls="$2" c id seen="" out="" all=""; shift 2
+  for c in $calls; do all="$all ${c#*:}@${c%%:*}"; done
+  for c in $calls; do
+    # shellcheck disable=SC2086 # seen and all are lists of words
+    id="$(fid id "$p" "${c#*:}" --line "${c%%:*}" "$@" --seen $seen --run $all)"
+    seen="$seen $id@${c%%:*}" out="$out ${c%%:*}:$id"
+  done
+  # shellcheck disable=SC2086 # out is a list of words
+  printf '%s\n' $out | sort -t: -k1,1n | tr '\n' ' '
+}
+# With --run, the findings of one lens id and its saved entries pair by line rank: a uniform shift keeps every id,
+# also when the shift is past half the gap (16 is nearer 20 than 10). Both call orders.
+for c in "10:x 20:x|16:x 26:x|16:x-x 26:x-x-2 " "10:x 20:x|26:x 16:x|16:x-x 26:x-x-2 " \
+  "10:x 20:x 30:x|17:x 27:x 37:x|17:x-x 27:x-x-2 37:x-x-3 " "10:x 20:x 30:x|37:x 17:x 27:x|17:x-x 27:x-x-2 37:x-x-3 "; do
+  calls1="${c%%|*}" rest="${c#*|}" calls2="${rest%%|*}" want="${rest#*|}"
+  run1="$(fid_runall x.sh "$calls1")"
+  # shellcheck disable=SC2046 # one entry per line
+  got="$(fid_runall x.sh "$calls2" $(fid_triples "$calls1" "$run1"))"
+  if [ "$got" = "$want" ]; then ok; else bad "saved lens ids, shift $calls1 -> $calls2: got '$got', want '$want'"; fi
+done
+# A finding added between two saved ones gets a new id; the two saved ones keep theirs.
+run1="$(fid_runall x.sh "10:x 20:x")"
+# shellcheck disable=SC2046 # one entry per line
+got="$(fid_runall x.sh "15:x 10:x 20:x" $(fid_triples "10:x 20:x" "$run1"))"
+if [ "$got" = "10:x-x 15:x-x-3 20:x-x-2 " ]; then ok; else bad "saved lens ids, one added between: got '$got'"; fi
+# A shift with one new finding at either edge: the shift most findings share wins, the edge one gets a new id.
+# Saved at 10 and 20, 6 lines added above them. Least summed distance would give 5 the id of 10 (#5134).
+for c in "5 16 26|5:a-x 16:s10 26:s20" "16 26 40|16:s10 26:s20 40:a-x"; do
+  lines="${c%%|*}" want="${c#*|}" runs="" got=""
+  for l in $lines; do runs="$runs x@$l"; done
+  for l in $lines; do
+    # shellcheck disable=SC2086 # runs is a list of words
+    got="$got $l:$(fid id a.sh x --line "$l" s10=x@10 s20=x@20 --run $runs)"
+  done
+  if [ "$got" = " $want" ]; then ok; else bad "saved lens ids, shift + new at the edge, run $lines: got '$got', want ' $want'"; fi
+done
+# A tie on the count goes to the smaller shift, then to the negative one: 14 is 4 past 10, 15 is 5 from both.
+got="$(fid id a.sh x --line 14 s10=x@10 s20=x@20 --run x@14)"
+if [ "$got" = s10 ]; then ok; else bad "saved lens ids, tie goes to the smaller shift: got '$got', want s10"; fi
+got="$(fid id a.sh x --line 15 s10=x@10 s20=x@20 --run x@15)"
+if [ "$got" = s20 ]; then ok; else bad "saved lens ids, tie on the shift size goes to the negative one: got '$got', want s20"; fi
+# A finding with no line is in --run as `x@`. It pairs with a saved entry with no line, and the finding with a line
+# keeps its own entry, in both call orders. Saved e0 at 10 and e1 with no line; this run has x at 12 and x with no line.
+for order in lined nolined; do
+  if [ "$order" = lined ]; then
+    a="$(fid id a.sh x --line 12 e0=x@10 e1=x@ --run x@12 x@)"
+    b="$(fid id a.sh x e0=x@10 e1=x@ --seen "$a@12" --run x@12 x@)"
+  else
+    b="$(fid id a.sh x e0=x@10 e1=x@ --run x@12 x@)"
+    a="$(fid id a.sh x --line 12 e0=x@10 e1=x@ --seen "$b@" --run x@12 x@)"
+  fi
+  if [ "$a" = e0 ] && [ "$b" = e1 ]; then ok; else bad "no-line finding, $order call first: got line 12 '$a' and no line '$b', want e0 and e1"; fi
+done
+# A finding with no line and no saved entry with no line gets a new id, never the id of an entry with a line.
+got="$(fid id a.sh x e0=x@10 --run x@12 x@)"
+if [ "$got" = a-x ]; then ok; else bad "no-line finding with no saved no-line entry: got '$got', want a-x"; fi
+got="$(fid id a.sh x e0=x@10 --run x@)"
+if [ "$got" = a-x ]; then ok; else bad "no-line finding beside an unpaired lined entry: got '$got', want a-x"; fi
+# A --run list that doesn't name this finding is a usage error.
+rc=0; bash "$HERE/finding-id.sh" id a.sh x e0=x@10 --run x@12 >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "no-line call, --run without x@: exit $rc, want 2"; fi
+rc=0; bash "$HERE/finding-id.sh" id a.sh x --line 3 e0=x@10 --run x@12 x@ >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "lined call, --run without x@3: exit $rc, want 2"; fi
+# --from and --to: each saved line moves through the real diff between the saved run's commit and this head, and
+# the findings pair with the moved lines at shift 0. Round 3 of #5134: a line-shift vote gave a finding another's id.
+# map_repo NAME LINES AWK: a repo whose a.sh holds LINES lines `l1`.. (commit A), then the AWK program's output
+# (commit B), a line per line of the old file. Prints "A B".
+map_repo() {
+  local d="$T/$1" a
+  mkdir -p "$d"
+  git -C "$d" init -q -b main . && git -C "$d" config commit.gpgsign false
+  seq 1 "$2" | sed 's/^/l/' >"$d/a.sh"
+  git -C "$d" add -A && git -C "$d" commit -q -m A
+  a="$(git -C "$d" rev-parse HEAD)"
+  awk "$3" "$d/a.sh" >"$d/a.new" && mv "$d/a.new" "$d/a.sh"
+  git -C "$d" add -A && git -C "$d" commit -q -m B
+  printf '%s %s\n' "$a" "$(git -C "$d" rev-parse HEAD)"
+}
+# fid_map REPO FROM TO "SAVED..." "LINE..." : every finding of lens x on a.sh, a call per line, as "LINE:ID ...".
+fid_map() {
+  local d="$T/$1" from="$2" to="$3" saved="$4" lines="$5" runs="" got="" l
+  for l in $lines; do runs="$runs x@$l"; done
+  for l in $lines; do
+    # shellcheck disable=SC2086 # saved and runs are lists of words
+    got="$got $l:$(fid id a.sh x --line "$l" $saved ${from:+--from "$from"} --to "$to" --repo "$d" --run $runs)"
+  done
+  printf '%s' "${got# }"
+}
+# Case 1: the fix edits line 32 alone and moves nothing. Saved 32 is in the changed range, so it maps to nothing:
+# 34 keeps s34, and a finding still on 32 gets a new id.
+read -r A B <<<"$(map_repo map1 40 'NR == 32 { print "l32 fixed"; next } { print }')"
+got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "34")"
+if [ "$got" = "34:s34" ]; then ok; else bad "diff map, fix on 32, run 34: got '$got', want '34:s34'"; fi
+got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "32 34")"
+if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map, fix on 32, run 32 34: got '$got', want '32:a-x 34:s34'"; fi
+# Shift 0 takes the most pairs, then the least summed distance (round 6 of #5142). Saved 12 and 14, no change, and the
+# lens reports 10 and 13, a 1-2 line drift. The nearest pair alone (13 with 12) left 10 with no entry and handed 13
+# the 12 finding's id. The most pairs give 10 -> 12 and 13 -> 14, as the vote and main do.
+got="$(fid_map map1 "$B" "$B" "a-x=x@12 a-x-2=x@14" "10 13")"
+if [ "$got" = "10:a-x 13:a-x-2" ]; then ok; else bad "diff map, shift 0 most pairs, run 10 13: got '$got', want '10:a-x 13:a-x-2'"; fi
+# Shift 0 pins a finding on a saved line to that entry before it counts pairs (#5173). Saved s20 and s23, no change:
+# s23 was fixed somewhere else, so its line stays. The lens reports a new finding at 19 and s20's at 20. The most
+# pairs gave 20 -> s23 and 19 -> s20. The pin gives 20 -> s20, and 19 gets a new id.
+got="$(fid_map map1 "$B" "$B" "s20=x@20 s23=x@23" "19 20")"
+if [ "$got" = "19:a-x 20:s20" ]; then ok; else bad "diff map, shift 0 exact line pins first, run 19 20: got '$got', want '19:a-x 20:s20'"; fi
+# The same shape from the chain fuzzer (#5173, seed 100008). Run 1 saves s31, s67 and s68. s67 is fixed somewhere
+# else and the file doesn't change. Run 2 reports s31 and s68 on their lines and a new finding at 69.
+read -r A B <<<"$(map_repo keep80 80 'NR == 2 { print "l2 changed"; next } { print }')"
+got="$(fid_map keep80 "$B" "$B" "s31=x@31 s67=x@67 s68=x@68" "31 68 69")"
+if [ "$got" = "31:s31 68:s68 69:a-x" ]; then ok; else bad "diff map, kept fixed line in run 2, run 31 68 69: got '$got', want '31:s31 68:s68 69:a-x'"; fi
+# Case 2a: 6 lines added after line 3 and 14 after line 15. Saved 10 moves to 16 and 20 to 40.
+read -r A B <<<"$(map_repo map2a 30 '{ print } NR == 3 { for (i = 1; i <= 6; i++) print "a" i } NR == 15 { for (i = 1; i <= 14; i++) print "b" i }')"
+got="$(fid_map map2a "$A" "$B" "s10=x@10 s20=x@20" "16 40")"
+if [ "$got" = "16:s10 40:s20" ]; then ok; else bad "diff map, two inserts, run 16 40: got '$got', want '16:s10 40:s20'"; fi
+# The fallback: --from names a commit the repo doesn't have, so the answer is the vote's, as without --from.
+nofrom="$(fid_map map2a "" "$B" "s10=x@10 s20=x@20" "16 40")"
+got="$(fid_map map2a 0123456789abcdef0123456789abcdef01234567 "$B" "s10=x@10 s20=x@20" "16 40")"
+if [ "$got" = "$nofrom" ]; then ok; else bad "diff map, unknown --from: got '$got', want the vote's '$nofrom'"; fi
+# Case 2b: line 12 changed and 15 lines added after line 5. Saved 4 stays, 10 moves to 25 and 25 to 40.
+read -r A B <<<"$(map_repo map2b 30 'NR == 12 { print "l12 changed"; next } { print } NR == 5 { for (i = 1; i <= 15; i++) print "a" i }')"
+got="$(fid_map map2b "$A" "$B" "s4=x@4 s10=x@10 s25=x@25" "4 25 40")"
+if [ "$got" = "4:s4 25:s10 40:s25" ]; then ok; else bad "diff map, insert + change, run 4 25 40: got '$got', want '4:s4 25:s10 40:s25'"; fi
+# Case 3: the fix edits line 23, and 2 lines added after line 50 hold a new finding at 52. Saved 38 doesn't move.
+read -r A B <<<"$(map_repo map3 55 'NR == 23 { print "l23 fixed"; next } { print } NR == 50 { print "a1"; print "a2" }')"
+got="$(fid_map map3 "$A" "$B" "s23=x@23 s38=x@38" "38 52")"
+if [ "$got" = "38:s38 52:a-x" ]; then ok; else bad "diff map, fix 23 + new at 52, run 38 52: got '$got', want '38:s38 52:a-x'"; fi
+# map (round 4 of #5134): a saved line moved to a later head by the same diff rule. 8 lines deleted (5..12), line 20
+# changed. 30 is below both: 22. 20 (changed) and 8 (deleted) print an empty line: their code is gone. 3 is above
+# both. An unknown --from, or none, prints the line as it is.
+read -r A B <<<"$(map_repo mapcmd 40 'NR >= 5 && NR <= 12 { next } NR == 20 { print "l20 changed"; next } { print }')"
+got="$(for l in 30 20 8 3; do fid map a.sh "$l" --from "$A" --to "$B" --repo "$T/mapcmd"; done | tr '\n' ' ')"
+if [ "$got" = "22   3 " ]; then ok; else bad "map 30 20 8 3 through delete + change: got '$got', want '22   3 '"; fi
+got="$(fid map a.sh 30 --from 0123456789abcdef0123456789abcdef01234567 --to "$B" --repo "$T/mapcmd") $(fid map a.sh 30 --repo "$T/mapcmd")"
+if [ "$got" = "30 30" ]; then ok; else bad "map with an unknown or no --from: got '$got', want '30 30'"; fi
+# A carried line stays at the saved head. Run 1 at A saves s30 at 30. Commit B deletes lines 5..12 and run 2 at B
+# doesn't report it: Step 8 carries it and maps it to 22. Commit C deletes line 2 and run 3 reports it at 21.
+d="$T/carry"
+read -r A B <<<"$(map_repo carry 40 'NR >= 5 && NR <= 12 { next } { print }')"
+awk 'NR != 2' "$d/a.sh" >"$d/a.new" && mv "$d/a.new" "$d/a.sh" && git -C "$d" commit -q -a -m C
+C="$(git -C "$d" rev-parse HEAD)"
+carried="$(fid map a.sh 30 --from "$A" --to "$B" --repo "$d")"
+got="$(fid id a.sh x --line 21 "s30=x@$carried" --run x@21 --from "$B" --to "$C" --repo "$d")"
+if [ "$carried" = 22 ] && [ "$got" = s30 ]; then ok; else bad "carried line over 3 commits: map '$carried', id '$got', want 22 and s30"; fi
+# A carried line the fix deleted is saved with no line, so it can't land on a live neighbor's line. Run 1 at A saves
+# s20 at 20 and a-x at 21. B deletes line 21 (the fix for a-x), and run 2 reports s20 at 20. a-x is carried: map
+# prints nothing, so it is saved gone (`ID=LENS@-`). C adds 2 lines at the top, and run 3's s20 finding at 22 keeps s20.
+# Had a-x been saved at the line above the delete, 20, the two entries tie on 22 and a-x wins on text.
+d="$T/gone"
+read -r A B <<<"$(map_repo gone 40 'NR != 21')"
+awk 'NR == 1 { print "t1"; print "t2" } { print }' "$d/a.sh" >"$d/a.new" && mv "$d/a.new" "$d/a.sh" && git -C "$d" commit -q -a -m C
+C="$(git -C "$d" rev-parse HEAD)"
+gone="$(fid map a.sh 21 --from "$A" --to "$B" --repo "$d")"
+got="$(fid id a.sh x --line 22 s20=x@20 "a-x=x@${gone:--}" --run x@22 --from "$B" --to "$C" --repo "$d")"
+if [ -z "$gone" ] && [ "$got" = s20 ]; then ok; else bad "carried deleted line: map '$gone', id '$got', want '' and s20"; fi
+# A carried line the fix removed is saved gone (`line_gone: true`), and Step 7 passes it as `ID=LENS@-`. Its id is
+# taken but never pairs, so a later finding of its lens can't inherit its thread (round 5 of #5142). Run 1 at A saves
+# s10 at 10 and s30 at 30. B deletes line 10: run 2 gives s30 at 29, and s10 maps to nothing. C rewrites line 29 and
+# the lens flags it again, plus a new finding at 5. Run 3 reads the saved ids with SKILL.md's own Step 7 query.
+d="$T/gone3"
+read -r A B <<<"$(map_repo gone3 40 'NR != 10')"
+run2="$(fid id a.sh x --line 29 s10=x@10 s30=x@30 --run x@29 --from "$A" --to "$B" --repo "$d")"
+gone="$(fid map a.sh 10 --from "$A" --to "$B" --repo "$d")"
+awk 'NR == 29 { print "l30 partial fix"; next } { print }' "$d/a.sh" >"$d/a.new" && mv "$d/a.new" "$d/a.sh" && git -C "$d" commit -q -a -m C
+C="$(git -C "$d" rev-parse HEAD)"
+printf '%s\n' '{"reviewers":[{"issues":[{"path":"a.sh","id":"s10","lens_id":"x","line":null,"line_gone":true},{"path":"a.sh","id":"s30","lens_id":"x","line":29},{"path":"a.sh","id":"n0","lens_id":"y","line":null}]}]}' >"$d/state.json"
+q="$(awk 'index($0, "saved=\"$(jq -r --arg p \"<path>\" \x27") { on = 1 } on { print } on && index($0, "\x27 \"$R/") { exit }' "$HERE/../SKILL.md")"
+q="${q#*\'}" q="${q%%\'*}"
+saved="$(jq -r --arg p a.sh "$q" "$d/state.json")"
+if [ "$run2" = s30 ] && [ -z "$gone" ] && [ "$saved" = "$(printf 's10=x@-\ns30=x@29\nn0=y@')" ]; then ok; else
+  bad "gone line saved: run 2 '$run2' map '$gone' saved '$(printf '%s' "$saved" | tr '\n' ' ')', want s30, '' and s10=x@- s30=x@29 n0=y@"; fi
+# Both call orders, and the new finding at 5 alone with line 29 unchanged (C = B, so s30 pairs at 29).
+run3() { # first second: the ids of the findings at those lines, called in that order
+  local a b
+  # shellcheck disable=SC2086 # saved is a list of words
+  a="$(fid id a.sh x --line "$1" $saved --run x@5 x@29 --from "$B" --to "$C" --repo "$d")"
+  # shellcheck disable=SC2086
+  b="$(fid id a.sh x --line "$2" $saved --seen "$a@$1" --run x@5 x@29 --from "$B" --to "$C" --repo "$d")"
+  printf '%s %s' "$a" "$b"
+}
+read -r g29 g5 <<<"$(run3 29 5)" && read -r h5 h29 <<<"$(run3 5 29)"
+# shellcheck disable=SC2086
+k5="$(fid id a.sh x --line 5 $saved --run x@5 x@29 --from "$B" --to "$B" --repo "$d")"
+for p in "29 then 5:$g29:$g5" "5 then 29:$h29:$h5" "5 with 29 unchanged:s30:$k5"; do
+  IFS=: read -r name i29 i5 <<<"$p"
+  if [ "$i29" != s10 ] && [ "$i5" != s10 ] && [ "$i5" != s30 ] && [ "$i29" != "$i5" ]; then ok; else
+    bad "run 3 after a gone line, $name: 29 got '$i29', 5 got '$i5', want s30 or a new id at 29, a new id at 5, never s10"; fi
+done
+# shellcheck disable=SC2016 # the literal SKILL.md text
+expect_in_file "SKILL.md Step 8 saves a gone line with line_gone" "$HERE/../SKILL.md" '`line: null` and `line_gone: true`'
+# A gone finding a new finding takes back by id has a live line again: the merge drops `line_gone` (round 6 of #5142).
+# Kept, Step 7 passes it as `ID=LENS@-` next run, and the same live finding posts again under a new id.
+for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md"; do
+  # shellcheck disable=SC2016 # the literal doc text
+  expect_in_file "the merge drops line_gone when a new finding takes the id" "$f" 'and drops `line_gone`'
+done
+# A gone entry's id is never printed: not for a no-line finding (with or without --run), not by the nearest-line
+# rule, and not by rule 3, which would print it as text.
+got="$(fid id a.sh x s10=x@- --run x@) $(fid id a.sh x s10=x@-) $(fid id a.sh x --line 5 s10=x@-) $(fid id a.sh x a-x=x@-) $(fid id a.sh x --line 5 a-x=x@- --run x@5)"
+if [ "$got" = "a-x a-x a-x a-x-2 a-x-2" ]; then ok; else bad "a LENS@- entry is taken and never pairs: got '$got', want 'a-x a-x a-x a-x-2 a-x-2'"; fi
+# The path is read literally: an edit to app/i/page.tsx is not an edit to app/[id]/page.tsx, which git reads as a glob.
+d="$T/literal"
+mkdir -p "$d/app/[id]" "$d/app/i"
+git -C "$d" init -q -b main . && git -C "$d" config commit.gpgsign false
+seq 1 30 | sed 's/^/l/' >"$d/app/[id]/page.tsx" && cp "$d/app/[id]/page.tsx" "$d/app/i/page.tsx"
+git -C "$d" add -A && git -C "$d" commit -q -m A && A="$(git -C "$d" rev-parse HEAD)"
+awk 'NR == 3 { for (i = 1; i <= 6; i++) print "a" i } { print }' "$d/app/i/page.tsx" >"$d/x" && mv "$d/x" "$d/app/i/page.tsx"
+git -C "$d" commit -q -a -m B && B="$(git -C "$d" rev-parse HEAD)"
+got="$(fid id 'app/[id]/page.tsx' x --line 20 s20=x@20 --run x@20 --from "$A" --to "$B" --repo "$d") $(fid map 'app/[id]/page.tsx' 20 --from "$A" --to "$B" --repo "$d")"
+if [ "$got" = "s20 20" ]; then ok; else bad "app/[id]/page.tsx beside an edited app/i/page.tsx: got '$got', want 's20 20'"; fi
+# A finding with no line passes no --line: SKILL.md's template writes it only when set, and the call works.
+# shellcheck disable=SC2016 # the literal template text
+expect_in_file "SKILL.md template skips --line with no line" "$HERE/../SKILL.md" '${line:+--line "$line"}'
+line=""
+got="$(fid id a.sh x ${line:+--line "$line"} s0=x@ --run x@)"
+if [ "$got" = s0 ]; then ok; else bad "no-line call with no --line: got '$got', want s0"; fi
+# No --run: the nearest saved line still picks the id.
+got="$(fid id x.sh x --line 16 x-x=x@10 x-x-2=x@20)"
+if [ "$got" = x-x-2 ]; then ok; else bad "saved lens id with no --run takes the nearest line: got '$got'"; fi
+# An entry whose line was null comes after an entry with a known line.
+got="$(fid id x.sh x --line 5 x-x=x@ x-x-2=x@5)"
+if [ "$got" = x-x-2 ]; then ok; else bad "saved lens id with no line comes last: got '$got'"; fi
+# An entry with another lens id is never matched by text, and a new id never takes it: it belongs to the finding of
+# its own lens id, which may come later in the run.
+got="$(fid id .env.example env-var-missing --line 3 env-example-var-missing=var-missing@9)"
+if [ "$got" = env-example-env-var-missing ]; then ok; else bad "saved id of another lens id is not reused: got '$got'"; fi
+# With --run too, an entry of another lens id that is still in the run stays its own.
+got="$(fid id .env.example env-var-missing --line 3 env-example-var-missing=var-missing@9 --run env-var-missing@3 var-missing@9)"
+if [ "$got" = env-example-env-var-missing ]; then ok; else bad "saved id of a lens id still in the run is not reused: got '$got'"; fi
+# A review file written before #5134 has bare ids: the text rule still matches them, also next to new entries.
+# Rule 3 alone would print env-example-var-missing, so only the text rule gives this saved id back.
+got="$(fid id .env.example env-var-missing --line 41 env-example-secret-committed=secret-committed@2 env-example-env-var-missing)"
+if [ "$got" = env-example-env-var-missing ]; then ok; else bad "bare saved id beside a lens id entry: got '$got'"; fi
+rc=0; bash "$HERE/finding-id.sh" id x.sh x --line 5 x-x=x >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "saved entry with a lens id and no @: exit $rc, want 2"; fi
+# The nits of #5023 that main needs no matcher change for.
+got="$(fid id x.sh x x-x)"
+if [ "$got" = x-x ]; then ok; else bad "a doubled id saved by an older run is kept: got '$got'"; fi
+got="$(fid id a.ts x --line 4 --seen a-x@3)"
+if [ "$got" = a-x-2 ]; then ok; else bad "--seen on another line gives -2: got '$got'"; fi
+# SKILL.md's saved-id query drops a finding with no id, so the word `null` is never a saved id.
+expect_in_file "SKILL.md saved ids skip a missing id" "$HERE/../SKILL.md" "else .id // empty end'"
+printf '%s\n' '{"reviewers":[{"issues":[{"path":"a.ts","id":"a-x"},{"path":"a.ts"},{"path":"a.ts","id":null},{"path":"b.ts","id":"b-y"}]}]}' >"$T/state.json"
+got="$(jq -r --arg p a.ts '.reviewers[].issues[] | select(.path == $p) | .id // empty' "$T/state.json")"
+if [ "$got" = a-x ]; then ok; else bad "saved ids with a missing id: got '$got'"; fi
+# Saved ids are kept on run 2: run 1 printed index-index and index-index-2.
+first="$(fid id src/index.ts index --line 10 index-index index-index-2)"
+got="$(fid id src/index.ts index --line 50 index-index index-index-2 --seen "$first@10")"
+if [ "$first" = index-index ] && [ "$got" = index-index-2 ]; then ok; else bad "saved -2 id kept on run 2: got '$first' and '$got'"; fi
+# A number group with a word behind it keeps its dashes, and the trailing-number loop ends (#5090).
+rc=0; got="$(timeout 5 bash "$HERE/finding-id.sh" id a.py retry-3-times)" || rc=$?
+if [ "$rc" -eq 0 ] && [ "$got" = a-retry-3-times ]; then ok; else bad "retry-3-times: exit $rc, got '$got'"; fi
+rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "file-slug with no path: exit $rc, want 2"; fi
+rc=0; bash "$HERE/finding-id.sh" nope x >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "unknown subcommand: exit $rc, want 2"; fi
 
 echo "review-scripts: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
