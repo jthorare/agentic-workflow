@@ -14,7 +14,7 @@ internal sealed class BoardColumnViewModel : ObservableObject
     internal BoardColumnViewModel(string name)
     {
         Key = name;
-        Name = BoardText.Clean(name) is { Length: > 0 } clean ? clean : name;
+        Name = BoardText.Clean(name) is { Length: > 0 } clean ? clean : Labels.BoardColumnUnnamed;
     }
 
     /// <summary>The column's name as served: what a card's column is matched against.</summary>

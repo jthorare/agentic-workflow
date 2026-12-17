@@ -27,6 +27,9 @@ internal static partial class Labels
     /// <summary>A column with no card.</summary>
     internal const string BoardColumnEmpty = "No cards";
 
+    /// <summary>A column whose name has nothing visible in it.</summary>
+    internal const string BoardColumnUnnamed = "Unnamed column";
+
     /// <summary>The radar filter with nothing to show.</summary>
     internal const string BoardRadarEmpty = "No PRs left behind. Every open PR is moving.";
 

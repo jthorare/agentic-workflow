@@ -1,20 +1,25 @@
+using System.Globalization;
 using System.Text;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
 /// <summary>
 /// What the board does to text and links it did not write (boards spec D14): a PR's title and author come from GitHub, so a title is drawn without
-/// terminal escape sequences, control characters or direction overrides (which could reorder what the owner reads), and a link is opened only when it is https.
+/// terminal escape sequences, control characters, direction overrides (which could reorder what the owner reads) or other invisible characters, and a link is opened only when it is https.
 /// </summary>
 internal static class BoardText
 {
     private const char Escape = '\u001b';
     private const char Bell = '\u0007';
     private const char Csi = '\u009b';
+    private const int Joiner = 0x200D;
 
-    /// <summary>The text without ANSI escape sequences, control characters and Unicode direction controls; runs of white space become one space.</summary>
+    /// <summary>
+    /// The text without ANSI escape sequences, control characters and Unicode format characters (direction controls, zero-width characters, tag characters); runs of white space
+    /// become one space. The zero-width joiner stays, because a joined emoji needs it.
+    /// </summary>
     /// <param name="text">The text as served.</param>
-    /// <returns>The text to draw; empty for null.</returns>
+    /// <returns>The text to draw; empty for null and for text with nothing visible in it.</returns>
     internal static string Clean(string? text)
     {
         if (string.IsNullOrEmpty(text))
@@ -23,37 +28,34 @@ internal static class BoardText
         }
 
         var kept = new StringBuilder(text.Length);
-        var space = false;
+        var (space, visible) = (false, false);
         for (var i = 0; i < text.Length; i++)
         {
-            var c = text[i];
-            if (c is Escape or Csi)
+            if (text[i] is Escape or Csi)
             {
                 i = SkipSequence(text, i);
                 continue;
             }
 
-            if (char.IsWhiteSpace(c))
+            _ = Rune.DecodeFromUtf16(text.AsSpan(i), out var rune, out var length);   // half a surrogate pair reads as U+FFFD
+            i += length - 1;
+            if (Rune.IsWhiteSpace(rune))
             {
                 space = kept.Length > 0;
                 continue;
             }
 
-            if (char.IsControl(c) || IsDirection(c))
+            if (IsHidden(rune))
             {
                 continue;
             }
 
-            if (space)
-            {
-                _ = kept.Append(' ');
-                space = false;
-            }
-
-            _ = kept.Append(c);
+            _ = kept.Append(space ? " " : string.Empty).Append(rune.ToString());
+            visible |= rune.Value != Joiner;
+            space = false;
         }
 
-        return kept.ToString();
+        return visible ? kept.ToString() : string.Empty;
     }
 
     /// <summary>The link as one the app may open: absolute and https.</summary>
@@ -114,6 +116,6 @@ internal static class BoardText
         return text.Length - 1;
     }
 
-    // The direction controls: the Arabic letter mark, the left-to-right and right-to-left marks, the embeddings and overrides, and the isolates.
-    private static bool IsDirection(char c) => c is '؜' or '‎' or '‏' or (>= '‪' and <= '‮') or (>= '⁦' and <= '⁩');
+    // A control character, or a format character (category Cf) other than the joiner: none of them draws anything, and some reorder or hide what is drawn.
+    private static bool IsHidden(Rune rune) => Rune.IsControl(rune) || (rune.Value != Joiner && Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format);
 }
