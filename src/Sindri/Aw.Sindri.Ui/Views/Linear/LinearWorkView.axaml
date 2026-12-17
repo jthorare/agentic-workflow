@@ -4,8 +4,10 @@
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              x:Class="Aw.Sindri.Ui.Views.Linear.LinearWorkView"
              x:DataType="lvm:LinearWorkViewModel">
-  <!-- The Work page's Linear view (Linear hub spec §3): the since-you-looked strip as a band above the filter bar (owner's pick), the filter bar, the feed's
-       states (updating, failing, unreachable), then the rows in two groups with Show more. The Connect Linear card replaces it all while no Linear source is set up. -->
+  <!-- The Work page's Linear view (Linear hub spec §3; #5256): the filter row first, pinned under the Sindri / Linear tabs, then one scroller with the
+       since-you-looked card (it folds to its header), the feed's states (updating, failing, unreachable) and the rows in two groups with Show more.
+       The Connect Linear card replaces it all while no Linear source is set up. The shell's page scroller stands still on this view (ShellViewModel.IsFixedPage),
+       so the view gets the window's room: changing a filter never needs a scroll past the updates. -->
   <UserControl.Styles>
     <Style Selector="Border.avatar">
       <Setter Property="Width" Value="24" />
@@ -22,13 +24,56 @@
     <Style Selector="Border.badge.urgent TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
     </Style>
+    <!-- The card folded to its header: the count and Mark all seen stay, the rows hide. A failed read's reason and Retry are never folded away. -->
+    <Style Selector="Border#LinearStrip.collapsed ItemsControl#LinearStripGroups">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ToggleButton.strip-fold">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ToggleButton.strip-fold:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
   </UserControl.Styles>
-  <StackPanel Spacing="{StaticResource Size.PanelGap}">
-    <Border x:Name="LinearStrip" Classes="panel" IsVisible="{Binding ShowsStrip}" AutomationProperties.Name="{Binding StripName}"
+  <Grid x:Name="LinearRoot" RowDefinitions="Auto,*">
+    <!-- The filter row (#5256): outside the scroller, so it stays put. The drop-downs wrap onto more lines when the row is narrow (a picked value is never clipped);
+         Clear filters keeps its place at the right. Column 0 is kept for My work and its scope picker (#5258), which come first and never wrap away. -->
+    <Grid x:Name="LinearFilterBar" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,16" IsVisible="{Binding !ShowsConnect}" AutomationProperties.Name="{Binding FilterBarName}"
+          AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+      <ItemsControl x:Name="LinearFilters" Grid.Column="1" ItemsSource="{Binding Filters}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="lvm:LinearFilterViewModel">
+            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected, Mode=TwoWay}" MinWidth="110" Height="28" AutomationProperties.Name="{Binding Label}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="lvm:LinearFilterChoice"><TextBlock Text="{Binding Text}" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Button x:Name="LinearClearFilters" Grid.Column="2" Margin="8,0,0,0" Height="28" Content="{Binding ClearFiltersText}" IsVisible="{Binding HasFilters}" Click="OnClearFilters" VerticalAlignment="Top" AutomationProperties.Name="{Binding ClearFiltersText}" />
+    </Grid>
+
+    <ScrollViewer x:Name="LinearScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel x:Name="LinearContent" Spacing="{StaticResource Size.PanelGap}">
+    <Border x:Name="LinearStrip" Classes="panel" Classes.collapsed="{Binding IsStripCollapsed}" IsVisible="{Binding ShowsStrip}" AutomationProperties.Name="{Binding StripName}"
             AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
       <StackPanel>
         <Grid ColumnDefinitions="*,Auto" Margin="24,12" IsVisible="{Binding HasNew}">
-          <TextBlock x:Name="LinearStripHeading" Classes="body-strong" Text="{Binding StripName}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+          <ToggleButton x:Name="LinearStripToggle" Classes="strip-fold" IsChecked="{Binding IsStripExpanded, Mode=OneWay}" Click="OnToggleStrip" ToolTip.Tip="{Binding StripFoldTip}"
+                        AutomationProperties.Name="{Binding StripName}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="caption subtle" Text="{Binding StripFoldGlyph}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+              <TextBlock x:Name="LinearStripHeading" Classes="body-strong" Text="{Binding StripName}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+            </StackPanel>
+          </ToggleButton>
           <Button x:Name="LinearStripMarkAllSeen" Grid.Column="1" Content="{Binding MarkAllSeenText}" Click="OnMarkAllSeen" AutomationProperties.Name="{Binding MarkAllSeenText}" />
         </Grid>
 
@@ -111,24 +156,6 @@
       </StackPanel>
     </Border>
 
-    <StackPanel x:Name="LinearFilterBar" Orientation="Horizontal" Spacing="8" IsVisible="{Binding !ShowsConnect}" AutomationProperties.Name="{Binding FilterBarName}">
-      <ItemsControl ItemsSource="{Binding Filters}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="lvm:LinearFilterViewModel">
-            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected, Mode=TwoWay}" MinWidth="110" Height="28" AutomationProperties.Name="{Binding Label}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="lvm:LinearFilterChoice"><TextBlock Text="{Binding Text}" /></DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      <Button x:Name="LinearClearFilters" Content="{Binding ClearFiltersText}" IsVisible="{Binding HasFilters}" Click="OnClearFilters" VerticalAlignment="Center" AutomationProperties.Name="{Binding ClearFiltersText}" />
-    </StackPanel>
-
     <TextBlock x:Name="LinearUpdating" Classes="caption subtle" Text="{Binding UpdatingText}" IsVisible="{Binding UpdatingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                AutomationProperties.Name="{Binding UpdatingText}" />
     <StackPanel x:Name="LinearFeedFailing" Orientation="Horizontal" Spacing="6" IsVisible="{Binding FeedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -203,5 +230,7 @@
       </StackPanel>
     </Border>
     <Button x:Name="LinearShowMore" Content="{Binding ShowMoreText}" IsVisible="{Binding HasMore}" HorizontalAlignment="Left" Click="OnShowMore" AutomationProperties.Name="{Binding ShowMoreText}" />
-  </StackPanel>
+    </StackPanel>
+    </ScrollViewer>
+  </Grid>
 </UserControl>

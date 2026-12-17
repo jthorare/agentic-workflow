@@ -192,6 +192,7 @@ public sealed class GoldenContractTests
         "handoff",   // POST /sindri/handoff (#2258 PR 12): a local app or script's call; the CLI's `handoff send`, never the app's
         "ledger",   // API P5: the audit read is the CLI's; the app follows the stream and re-queries
         "services-name-run", "services-name-pause", "services-name-resume",   // API P6: the services calls are U4's (Services); the job calls are read below
+        "agents-bind",   // POST /sindri/agents/bind (boards spec D6): a session's own call (MCP agent_bind, `sindri session bind`), never the app's
         "sessions-id-heartbeat", "sessions-id-exit", "sessions-start", "sessions-worktree", "sessions-last-start", "sessions-id-id-terminal", "launch-targets", "launch-targets-probe",   // API P10a (U8): U10's session wrap's own calls and the launch-target reads, never the app's
         "workflow-instance-scoping",   // API2 (SC-K2): the scoping stop view; the app reads it in SC-U (U2)
         "workflow-instance-line",   // LN-API1 (LN-L): the line board of a workflow.line instance; the app reads it in LN-U (LN-UI1)
@@ -203,6 +204,7 @@ public sealed class GoldenContractTests
         "home-rank-id",   // GET /sindri/home/rank/{id}: the explain data is the CLI's `home rank --explain` and the home_rank MCP tool; the row's why chip reads the rank inside the row
         "library-doc",   // PR review page Ph5b: GET /sindri/library/{doc} is the CLI's `library show` for now; the app reads it when its doc sheet lands (UI lane)
         "links-resolve",   // QUERY /sindri/links/resolve (messages spec §9.3, M1g): the conversation's link rows read it with their view (M1l)
+        "boards",   // POST /sindri/boards (issue 5044): the CLI's `board create`; the app has no make-a-board control yet
         "proposals", "proposals-id", "proposals-id-reject",   // issue 3787: the app has no proposals page yet; the CLI's `proposals` and `proposal show|reject` call these
         "messages-lists-id", "messages-status", "messages-conversations", "messages-conversations-id-messages", "messages-threads-id-id", "messages-search",   // messages spec §8.2 (M1s): M1f records these goldens; M1k and M1l move the ones the page reads to _read with their views
     };

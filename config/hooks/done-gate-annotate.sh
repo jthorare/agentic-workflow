@@ -9,6 +9,7 @@ set -uo pipefail
 
 INPUT="$(cat 2>/dev/null || true)"
 [ -n "$INPUT" ] || exit 0
+command -v jq > /dev/null 2>&1 || exit 0
 
 TOOL_USE_ID="$(printf '%s' "$INPUT" | jq -r '.tool_use_id // empty')"
 [ -n "$TOOL_USE_ID" ] || exit 0

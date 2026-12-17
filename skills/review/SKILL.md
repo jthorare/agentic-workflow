@@ -91,7 +91,7 @@ to disk. Run this as one block:
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
-bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh finding-id.sh || exit 3
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh finding-id.sh gate-slug.sh gate-reopen.sh near-pairs.sh || exit 3
 R="$AW_DIR/reviews"; mkdir -p "$R"
 PREV_SHA=""; PREV_ID=""
 if [ -f "$R/{number}.json" ]; then
@@ -126,6 +126,8 @@ R="$AW_DIR/reviews"
 bash "$S/collect-rules.sh" --base "{base_sha}" --diffstat "$R/{number}-diffstat.txt" --out "$R/{number}-rules.md"
 : > "$R/{number}-learnings.txt"
 [ -f "$R/learnings.md" ] && tail -n 30 "$R/learnings.md" > "$R/{number}-learnings.txt"
+# This PR's closed gate findings, each with its evidence file and `keep:` or `reopen:`, whatever learnings.md still holds.
+[ -f "$R/{number}.json" ] && bash "$S/gate-reopen.sh" --lines "$R/{number}.json" "{head_sha}" >> "$R/{number}-learnings.txt"
 E="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/scripts"
 bash "$E/evidence-select.sh" pick --root "$AW_DIR/verification" --pr {number} --branch "{headRefName}" --head "{head_sha}"   # this PR's pack.json dir
 bash "$E/evidence-select.sh" pick --root "$AW_DIR/design/verify" --pr {number} --branch "{headRefName}" --head "{head_sha}"  # this PR's comparison-report.json dir
@@ -205,6 +207,8 @@ that file. Any other name becomes a reviewer whose focus is that name, with the 
 
 ## Step 5: Run the lenses
 
+Give every reviewer the absolute path of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md` as `{prevention}`. Include the approved requirement references available in the PR or stage brief. Keep the assigned lens and diff scope.
+
 **Code index duplicate check.** Only when the lenses to run (with any `--lens` names) hold
 `duplication-and-simplification`. Run this once, before the dispatch:
 
@@ -231,6 +235,7 @@ reviewer, when assigned, runs in the same batch at the `default` tier. Each brie
 | `{number}`, `{title}` | From Step 2 |
 | `{lens}`, `{focus}` | The lens name and its file's "Focus" line. For a `--lens` name with no file, that name twice |
 | `{lens_files}` | The absolute path of `lenses/<lens>.md`. For `reviewer`: the paths of `logic-and-invariants.md`, `fault-handling.md`, `repo-standards.md`, `proof-and-performance.md` and `duplication-and-simplification.md` (the Look for and Proof sections only, no code index), plus `product-experience.md` when UI files changed |
+| `{prevention}` | The absolute path of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md`, the same for every lens |
 | `{patch}`, `{diffstat}`, `{diff_index}` | The absolute paths from Step 3 |
 | `{rules}`, `{learnings}` | `$AW_DIR/reviews/{number}-rules.md` and `{number}-learnings.txt` |
 | `{evidence}` | The evidence paths from Step 3, or `none` |
@@ -267,7 +272,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
 1. Apply the verifier's `verdicts`: drop each finding with `keep: false`, and set the severity it gives. Add its
    `issues`.
 2. Merge duplicates. Two findings on the same `path` about the same problem become one. Keep the higher severity, the
-   clearer body and the first lens's `id`. Add the other lens's reasoning in one sentence. A finding with
+   clearer body and the first lens's `id`. Add the other lens's reasoning in one sentence. A gate finding (it has a
+   `gate` field) merges only with a finding of the same `gate`, never with a defect finding, and keeps its `gate`. A finding with
    `"from_index": true` came from the code index. When another lens reports the same `path:line`, keep the index
    finding's `id`, location and existing-symbol pointer. Add the other lens's reasoning to it.
 3. Set each `id` with `finding-id.sh`. An id is `<file-slug>-<problem-slug>`, and the script owns the file part: a
@@ -280,9 +286,11 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    R="$AW_DIR/reviews"
    saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p)
      | if .lens_id then "\(.id)=\(.lens_id)@\(if .line_gone then "-" else .line // "" end)" else .id // empty end' "$R/{number}.json" 2>/dev/null || true)"
+   addressed="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p and (.addressed == true or .stale == true)) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    from="$(jq -r '.commit_sha // empty' "$R/{number}.json" 2>/dev/null || true)"
-   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" ${line:+--line "$line"} $saved --seen <id@line ...> --other $other <id ...> \
+   gate_ids="$(bash "$S/gate-slug.sh" ids)"
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" ${line:+--line "$line"} $saved --addressed $addressed --seen <id@line ...> --other $other $gate_ids <id ...> \
      --run <lens id@line ...> ${from:+--from "$from" --to "{head_sha}"}
    ```
 
@@ -294,6 +302,15 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      never gives that id to any finding, so a fixed finding that comes back gets a new id. Findings of one lens id pair with its saved entries at the lines the diff since the
      saved run moved them to. So a fix commit that moves lines keeps each id, also with a new finding beside them. A finding from an older file has no `lens_id` and goes in as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
      both cases the script keeps the old id and never renames it, and Step 8 matches it.
+   - `--addressed` lists the saved ids of that `path` with `addressed: true`. Keep the word in the call when the list
+     is empty. The list holds every outcome: `fixed`, `rejected`, `answered` and `n/a`. The line of such a finding often
+     stays as it was, because the fix changed other lines or nothing changed. The script gives such an id only to a
+     finding on that exact line. A live or new finding 1 to 3 lines away gets its own id, and `postReview` posts it.
+     So `postReview` posts a rejected finding a second time when a lens flags it 1 line away. That is the choice: the old
+     id could hide a live finding behind its `addressed` flag.
+   - `--addressed` also lists the ids with `stale: true`. Step 8 sets that flag on an open finding that a `full` run did
+     not find again. Most of them were fixed by hand. Such an id goes back only to a finding on its exact line. It then
+     keeps its thread, and a new finding next to it gets its own id.
    - Store the lens's id you passed to the script as the finding's `lens_id`. A merged finding keeps the `lens_id` of
      the lens whose `id` it kept.
    - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
@@ -309,11 +326,64 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      script printed earlier in this run for another `path`. Two files with one base name (`src/a/index.ts`,
      `src/b/index.ts`) have one file slug. The second file's finding then gets its folder in front
      (`b-index-missing-null-check`), so the review file keeps both findings and Step 8 never writes one over the other.
+   - `$gate_ids` holds every id a gate finding with no `path` can get (`perf-no-baseline`). Pass it after `--other`
+     on every call, also when this run has no such finding. A finding on `src/bench/perf.cs` then gets
+     `bench-perf-no-baseline`, never the id and the evidence file of the path-less `perf-no-baseline`.
    - First drop a line number or a sha from the problem part of the lens's id.
    - A finding with `path: null` has no file part: keep the lens's id, in kebab-case.
+   - A gate finding (it has a `gate` field) takes its problem part from the gate's fixed list, so a reworded claim
+     keeps its id: `bash "$S/gate-slug.sh" check <gate> <the lens's problem part>`. Exit 1 prints the gate's slugs:
+     pick the one that names the finding and use it as the lens's id. With a `path`, pass that slug to
+     `finding-id.sh` like any lens id. With `path: null`, the id is the line `bash "$S/gate-slug.sh" id <gate> <slug>`
+     prints (`proof-no-real-run`, `perf-no-baseline`): the gate prefix keeps two path-less gate findings apart, so
+     they never share an evidence file. A `from_index` finding is the exception below.
+   - When `{number}.json` exists, check the near pairs once the calls for every finding on a `path` are done. The
+     author can have fixed a saved finding by hand, in another file. Its entry is still open, so a new finding up to 3
+     lines away gets its id. Pass the ids the script printed for that `path`, each with the line of its finding
+     (`<id>@` for none):
+     ```bash
+     bash "$S/near-pairs.sh" "$R/{number}.json" "{head_sha}" "<path>" <id@line ...>
+     ```
+     It prints one JSON line per open saved finding whose id went to a finding on another line, with the saved
+     `summary` and `body`. No output: go on. Otherwise compare each saved text with the new finding's title and body:
+     - **The same problem:** keep the id. When in doubt, it is the same problem if the saved text names the same symbol
+       or statement as the new one, and a different problem if not.
+     - **A different problem:** the finding needs another id. Compare every pair first. Then run `finding-id.sh`
+       once more for that finding only. Every other id of the first pass stays, because a second run of the whole
+       `path` can move an id that was right. It is the call above with two changes:
+       1. Take each saved id that you called a different problem out of the pairing. It goes in as `<id>=<lens_id>@-`,
+          so no finding gets it. Run these lines after `saved=`. Keep each `(`: bash 3.2 on macOS
+          needs it there:
+          ```bash
+          fixed=" <the saved ids of the different problems> "
+          saved="$(for e in $saved; do case "$fixed" in (*" ${e%%=*} "*) echo "${e%@*}@-" ;; (*) echo "$e" ;; esac; done)"
+          ```
+       2. After `--seen`, pass each id that stays and each new id, as `<id>@<line>`. So two different findings get two
+          new ids.
+
+       When the new answer is an id that is already in `--seen`, stop: the two findings sit on one line, so merge them
+       by item 2. Don't run `near-pairs.sh` on that answer, because the same call prints it every time.
+
+       Any other answer: run `near-pairs.sh` on it alone. No output, or the same problem: done. If that saved id is
+       a different problem too, add it to `fixed` and make the call again. Each repeat takes one more saved id out, so
+       the calls end.
+
+     On exit 2, keep the ids you have and quote the line it printed in the report.
+   - A gate finding with a `path` then gets its closed id back. A fix often edits the flagged line, and `finding-id.sh`
+     gives the finding a new id then, so Step 8 rule 4 would find no closed entry for it. When `{number}.json` exists,
+     first finish the calls above for every finding on that `path`. Then run this once per gate and slug, with those
+     findings' ids in line order, each with its line (`<id>@` for none), and store the ids it prints, in the same order:
+     ```bash
+     bash "$S/gate-reopen.sh" --ids "$R/{number}.json" "{head_sha}" "<path>" <gate> <slug> <id@line ...>
+     ```
+     An id the file already holds stays. While the closed entry says `keep`, only a finding inside the lines that
+     replaced the entry's own line gets the closed id. A finding anywhere else in the file keeps its new id and stays
+     live, and so does one the script can't place. On `reopen` a new finding takes the closed entry of the same path,
+     gate and slug on any line, because it is live either way. On exit 2 keep the ids you passed.
    - A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it. Don't
      run the script on it.
-4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`) and keep the first **8**. Count the rest as `cut` for the
+4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`), and at one severity put a defect finding before a
+   gate finding (one with a `gate` field). Keep the first **8**, so the cap cuts gate findings before defects. Count the rest as `cut` for the
    report.
 5. Set `source: "review"`, `addressed: false`, `posted_comment_id: null` and `thread_id: null` on each new finding.
 6. Keep a rule conflict as its own finding. A `suggestion` whose `summary` starts with `[rule-conflict]` keeps that tag
@@ -393,18 +463,43 @@ total finding count. Then carry old findings over:
 
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
 2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity, `line` and
-   `lens_id`, and drops `line_gone`: it has a live line again. It keeps `addressed`, `posted_comment_id`,
-   `thread_id`, `fix_commit`, `evidence`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
+   `lens_id`, and drops `line_gone` and `stale`: it has a live line again. It takes the new finding's `gate`. It keeps `addressed`, `posted_comment_id`,
+   `thread_id`, `fix_commit`, `closed_head_sha`, `evidence`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
 3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
    Matching ids merge as in 2.
+4. A closed gate finding raised again is the one exception to "keeps `addressed`" in 2 and 3
+   (`_shared/review-proof-gates.md`, "Closed gate findings"). It is a new finding with a `gate` field whose old entry
+   has `addressed: true`, with any `outcome`: `fixed`, `rejected` or `n/a`. A script decides, the same way in every
+   mode. Run it on the old file, before you write the new one:
+   ```bash
+   S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+   bash "$S/gate-reopen.sh" "$AW_DIR/reviews/{number}.json" "{head_sha}"   # <id><TAB>keep|reopen<TAB><reason>
+   ```
+   - `keep`: the code is the same since the close. The finding keeps its close.
+   - `reopen`: the code changed since the close, or the script could not compare it. Set `addressed: false` and drop
+     `outcome`, `rejected_reason`, `reply_body`, `replied_at`, `evidence`, `closed_head_sha`, `addressed_at` and
+     `addressed_by`, so `/addressReview` takes it up again. Keep `fix_commit`: it names the commit of the fix when the
+     new run changes no code. With none, `/addressReview` closes the finding on its new evidence alone. Print the reason in the report.
+   - Exit 2 is no decision. Treat each closed gate finding raised again as `reopen`, and quote the line the script
+     printed in the report.
+
+   An ordinary finding never reopens this way: a fixed one that comes back gets a new id in Step 7.
 
 Carried findings go under a reviewer entry with `agent: "earlier-runs"`, unless a new finding with the same `id`
 replaced them.
 
+In `full` mode the lenses read every line again. So a carried finding with a `path` and `addressed: false` whose `id`
+no finding of this run has after Step 7 gets `stale: true`. An `id` that went to a finding the cap of 8 cut is not stale.
+The entry stays open, and `/addressReview` still lists it. A `source: github` entry never gets the flag.
+
+Set no flag on this run when a lens may have raised the finding and did not read the code this time. That is so when a
+lens output is missing, or when a lens in the old file's `lenses` did not run now, such as a `--lens` name. `verifier`
+doesn't count. `incremental` and `unchanged` never set the flag, and they keep one that is there.
+
 Before you save, move the `line` of each old finding that no new finding replaced to the new head, in all three
 modes. Skip a finding with no `path` or no line. An empty answer means the fix removed or changed that line: save
 `line: null` and `line_gone: true`. Keep `line_gone` on later runs until a new finding takes its id. Step 7 then never gives its id to another
-finding. A real no-line finding has `line: null` and no `line_gone`. Then every saved line is a line at the saved `commit_sha`, and the next run's diff moves it right:
+finding. Only a closed gate finding raised again takes it back, and only when `gate-reopen.sh` says `reopen`. A real no-line finding has `line: null` and no `line_gone`. Then every saved line is a line at the saved `commit_sha`, and the next run's diff moves it right:
 
 ```bash
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
