@@ -66,7 +66,7 @@ internal sealed partial class LinearWorkView : UserControl
     private void OnUpdateInView(object? sender, RequestBringIntoViewEventArgs e)
     {
         if (e.Source is not Button { DataContext: LinearSinceRowViewModel } row ||
-            row.FindAncestorOfType<ScrollViewer>()?.Parent is not StackPanel group ||
+            row.FindAncestorOfType<ScrollViewer>()?.Parent is not Grid group ||
             group.TranslatePoint(default, LinearStrip) is not { } origin)
         {
             return;

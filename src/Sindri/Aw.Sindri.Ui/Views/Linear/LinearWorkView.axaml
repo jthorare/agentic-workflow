@@ -102,7 +102,8 @@
         <ItemsControl x:Name="LinearStripGroups" Grid.IsSharedSizeScope="True" ItemsSource="{Binding StripGroups}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="lvm:LinearSinceGroupViewModel">
-              <StackPanel>
+              <!-- The page must be able to reveal the whole group when a row takes focus. -->
+              <Grid RowDefinitions="Auto,*" MaxHeight="{Binding $parent[ScrollViewer].Viewport.Height}">
                 <Border x:Name="LinearSinceGroupHeader" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="24,4" MinHeight="{StaticResource Row.Height.Default}">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -113,7 +114,7 @@
                   </Grid>
                 </Border>
                 <!-- Keep the group heading and card action outside the long list's viewport. -->
-                <ScrollViewer MaxHeight="432" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer Grid.Row="1" MaxHeight="432" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                   <ItemsControl ItemsSource="{Binding ShownRows}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="lvm:LinearSinceRowViewModel">
@@ -161,7 +162,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </ScrollViewer>
-              </StackPanel>
+              </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

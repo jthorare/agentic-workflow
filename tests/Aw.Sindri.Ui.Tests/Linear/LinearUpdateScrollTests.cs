@@ -13,6 +13,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels.Shell;
 
 namespace Aw.Sindri.Ui.Tests.Linear;
 
@@ -25,14 +26,7 @@ public sealed class LinearUpdateScrollTests : FrameHost
     [InlineData(1728)]
     public Task The_group_scrolls_from_first_to_last_and_mark_all_clears_both_groups(int width) => OnUi(async () =>
     {
-        Server.LinearSinceAnswer = new RouteAnswer(HttpStatusCode.OK, Updates());
-        var (window, shell) = await Connected(width: width, height: 960);
-        window.RequestedThemeVariant = ThemeVariant.Dark;
-        shell.GoTo(PageId.Work);
-        shell.Linear.Choose(linear: true);
-        await Until(window, () => Visible(window, "LinearSinceGroupToggle"));
-        Named<Button>(window, "LinearSinceGroupToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Settle(window);
+        var (window, shell) = await Expanded(width, height: 960, count: 361);
 
         var group = Named<Border>(window, "LinearSinceGroupHeader");
         var mark = Named<Button>(window, "LinearStripMarkAllSeen");
@@ -56,6 +50,38 @@ public sealed class LinearUpdateScrollTests : FrameHost
         await Until(window, () => shell.Linear.NewCount == 0);
         Assert.Empty(shell.Linear.StripGroups);
     });
+
+    [Fact]
+    public Task Keyboard_focus_stays_inside_both_viewports_at_minimum_window_height() => OnUi(async () =>
+    {
+        var (window, _) = await Expanded(width: 1000, height: 600, count: 20);
+        var page = Named<ScrollViewer>(window, "LinearScroll");
+        var group = Named<Border>(window, "LinearSinceGroupHeader");
+        var rows = page.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "LinearSinceRowOpen").ToList();
+        var scroll = rows[0].FindAncestorOfType<ScrollViewer>() ?? throw new InvalidOperationException("No updates viewport");
+        Assert.Equal(20, rows.Count);
+        foreach (var row in new[] { rows[0], rows[^1], rows[0] })
+        {
+            Assert.True(row.Focus(NavigationMethod.Tab));
+            Settle(window);
+            AssertVisible(group, page);
+            AssertVisible(row, scroll);
+            AssertVisible(row, page);
+        }
+    });
+
+    private async Task<(Window Window, ShellViewModel Shell)> Expanded(int width, int height, int count)
+    {
+        Server.LinearSinceAnswer = new RouteAnswer(HttpStatusCode.OK, Updates(count));
+        var (window, shell) = await Connected(width: width, height: height);
+        window.RequestedThemeVariant = ThemeVariant.Dark;
+        shell.GoTo(PageId.Work);
+        shell.Linear.Choose(linear: true);
+        await Until(window, () => Visible(window, "LinearSinceGroupToggle"));
+        Named<Button>(window, "LinearSinceGroupToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        return (window, shell);
+    }
 
     private static void CheckTitleAndFrame(Window window, TextBlock title, TextBlock shortTitle, int width)
     {
@@ -118,10 +144,10 @@ public sealed class LinearUpdateScrollTests : FrameHost
         Assert.True(control.IsEffectivelyVisible && top.Y >= 0 && top.Y + control.Bounds.Height <= viewport.Bounds.Height + 1, control.Name);
     }
 
-    private static string Updates()
+    private static string Updates(int count)
     {
         var items = new JsonArray();
-        for (var i = 1; i <= 361; i++)
+        for (var i = 1; i <= count; i++)
         {
             items.Add(new JsonObject
             {
