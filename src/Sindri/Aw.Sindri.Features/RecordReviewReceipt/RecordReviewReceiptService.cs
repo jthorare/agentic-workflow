@@ -38,12 +38,12 @@ internal sealed class RecordReviewReceiptService(ICallerContextAccessor callers,
             return SindriErrors.ReadyReceiptKeysUnreadable.With(target.MergeBase is null ? "the merge base is unreadable" : "the diff is unreadable");
         }
 
-        var receipt = ReviewReceipts.Seal(target, mergeBase, diff, new ReceiptReviewer(reviewer.Value, "unknown"), request.Findings ?? []);
+        var receipt = ReviewReceipts.Seal(target, mergeBase, diff, reviewer.Value, request.Findings ?? []);
         var appended = await receipts.Append(receipt, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : new RecordReviewReceiptResponse(receipt, appended.Value);
     }
 
-    private async ValueTask<Result<string>> Reviewer(CancellationToken cancellationToken)
+    private async ValueTask<Result<ReceiptReviewer>> Reviewer(CancellationToken cancellationToken)
     {
         if (callers.Current is not { Class: CallerClass.Session, Launch: { } launch })
         {
@@ -56,8 +56,8 @@ internal sealed class RecordReviewReceiptService(ICallerContextAccessor callers,
             return row.Error;
         }
 
-        return row.Value?.ReportedSessionId is { } reported
-            ? reported.Value
+        return row.Value is { ReportedSessionId: { } reported } launched
+            ? new ReceiptReviewer(reported.Value, launched.Target.Value)
             : SindriErrors.ReadyReceiptRefused.With("the launch has no session id reported by its host");
     }
 }

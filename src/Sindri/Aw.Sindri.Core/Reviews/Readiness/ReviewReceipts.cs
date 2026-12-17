@@ -12,15 +12,16 @@ public static class ReviewReceipts
     /// <param name="mergeBase">The merge base (the target's, known not null).</param>
     /// <param name="diffDigest">The diff digest.</param>
     /// <param name="reviewer">The reviewer's host-reported session and its launch's provider.</param>
-    /// <param name="findings">The findings the reviewer raised (stub: not yet sealed).</param>
+    /// <param name="findings">The findings the reviewer raised, sealed in order.</param>
     /// <returns>The sealed receipt.</returns>
     public static ReviewReceipt Seal(ObservedPullTarget target, string mergeBase, string diffDigest, ReceiptReviewer reviewer, IReadOnlyList<ReceiptFinding> findings)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(reviewer);
         ArgumentNullException.ThrowIfNull(findings);
-        var text = string.Join('\n', target.RepoId.ToString(CultureInfo.InvariantCulture), target.Number.ToString(CultureInfo.InvariantCulture), target.BaseTip, mergeBase, target.Head, diffDigest, reviewer.Session, "authors-unverified");
-        var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-        return new ReviewReceipt(target.RepoId, target.Number, target.BaseTip, mergeBase, target.Head, diffDigest, reviewer.Session, digest, AuthorsVerified: false);
+        var lines = new List<string> { target.RepoId.ToString(CultureInfo.InvariantCulture), target.Number.ToString(CultureInfo.InvariantCulture), target.BaseTip, mergeBase, target.Head, diffDigest, reviewer.Session, reviewer.Provider, "authors-unverified" };
+        lines.AddRange(findings.Select(f => string.Join('\u001f', f.FindingId.Value, f.LineageKey, f.Target, f.Title)));
+        var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines))));
+        return new ReviewReceipt(target.RepoId, target.Number, target.BaseTip, mergeBase, target.Head, diffDigest, reviewer.Session, digest, AuthorsVerified: false, reviewer.Provider, [.. findings]);
     }
 }

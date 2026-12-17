@@ -30,7 +30,7 @@ public sealed class FileReviewReceiptsTests : IDisposable
         Assert.True((await store.Append(second, ct)).Value);
         var newest = await store.Newest(4242, 7, ct);
 
-        Assert.Equal(second, newest.Value);
+        Assert.Equal(second.Digest, newest.Value?.Digest, StringComparer.Ordinal);
         Assert.Equal(2, (await File.ReadAllLinesAsync(FileOf(4242, 7), ct)).Length);
         if (!OperatingSystem.IsWindows())
         {

@@ -8,4 +8,4 @@ namespace Aw.Sindri.Features.RecordReviewReceipt;
 /// </summary>
 /// <param name="Link">The pull request's link.</param>
 /// <param name="Findings">The findings the reviewer raised (position 03b): stored on the receipt as the reviewer stated them; null for none.</param>
-public sealed record RecordReviewReceiptRequest(string Link, IReadOnlyList<Core.Reviews.Readiness.ReceiptFinding>? Findings = null) : ICommand<RecordReviewReceiptResponse>;
+public sealed record RecordReviewReceiptRequest(string Link, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Reviews.Readiness.ReceiptFinding>? Findings = null) : ICommand<RecordReviewReceiptResponse>;
