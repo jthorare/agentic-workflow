@@ -74,14 +74,15 @@ stays_open rejected "in a follow-up at 12:30"
 stays_open rejected "I can explain this in a follow-up"
 
 # Honest reasons that were read as a deferral (notes of #5286, #5341).
-closes n/a "src/Meta/Watch.cs:30: we will watch for changes via inotify, no DB call"
+closes n/a 'src/Meta/Watch.cs:30: `we will watch for changes` via inotify, no DB call'
+stays_open rejected "src/db.js:41: we will monitor it in production after the release"
 closes rejected "this was a follow-up issue #5270 and it is closed: the path is gone"
 closes rejected "$(printf 'same as before: `git log\n  -S nestedTx` found no commit')"
 closes rejected "the follow-up PR landed as deadbeefcafe"
 stays_open rejected "the follow-up PR landed as defaced"
 stays_open rejected "this was moved to a follow-up issue"
 o="$(gate --gate performance --status rejected --reason "we will monitor src/db.js:41")"
-expect "a promise to watch a line is not asked for the line it already has" "$o" 'reason=the reason promises to watch, and a file and line do not back that: name a sha of 7 or more hex characters, or the command in backticks'
+expect "a promise to watch a line is not asked for the line it already has" "$o" 'reason=the reason promises to watch, and a file and line do not back that: name a sha of 7 or more hex characters, or put the command or the quoted code in backticks'
 
 # --- deferrals ------------------------------------------------------------------------------------------------------
 stays_open rejected "Will monitor in production"
