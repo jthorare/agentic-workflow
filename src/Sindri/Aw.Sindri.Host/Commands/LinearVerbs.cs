@@ -11,7 +11,7 @@ namespace Aw.Sindri.Host.Commands;
 /// 'sindri linear show|comment|edit' (Linear hub spec §3, boards spec D5): clients of the Linear issue routes. 'show &lt;key&gt;' reads one stored issue, its Linear text fenced (fence=1) whenever stdout isn't a terminal unless --no-fence
 /// says the pipe is the owner's own; 'comment &lt;key&gt; &lt;text&gt;' posts a comment with a fresh client id (so a retry by hand
 /// never doubles it); 'edit &lt;key&gt; [--title T] [--description D]' sends only the fields given, with the values it just read as the opened ones, so a field that changed on Linear since is a conflict and not an overwrite: the route's
-/// 409 SND-LINEAR-409, which ends the verb with exit 1 and the code on stderr (nothing on stdout, also under --json).
+/// 409 SND-LINEAR-409 (a session reads those values fenced and sends them back so; the route compares the text inside), which ends the verb with exit 1 and the code on stderr (nothing on stdout, also under --json).
 /// The owner-only checks are the routes' (a session that Linear writes aren't open to gets the route's refusal). 'sindri project edit' is a different verb and stays as it was.
 /// </summary>
 /// <param name="client">The API client.</param>
