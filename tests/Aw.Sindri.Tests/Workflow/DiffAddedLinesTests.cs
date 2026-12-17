@@ -218,6 +218,25 @@ public sealed class DiffAddedLinesTests
         Assert.DoesNotContain("MADEUP", added.Error.Message, StringComparison.Ordinal);
     }
 
+    // A count or a line number past int, one that isn't a number, or a side that is missing: never read as 0.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("@@ -0,0 +1,4294967296 @@ MADEUP")]
+    [InlineData("@@ -1,4294967296 +1 @@ MADEUP")]
+    [InlineData("@@ -0,0 +4294967296 @@ MADEUP")]
+    [InlineData("@@ -0,0 +1,x @@ MADEUP")]
+    [InlineData("@@ -0,0 @@ MADEUP")]
+    public void A_hunk_header_whose_numbers_do_not_parse_fails_the_parse(string hunk)
+    {
+        var diff = string.Join('\n', "diff --git a/f.txt b/f.txt", "index 111..222 100644", "--- a/f.txt", "+++ b/f.txt", hunk, "+one");
+
+        var added = DiffAddedLines.Parse(diff, _unplaced);
+
+        Assert.True(added.IsError, "the parse read a hunk header it can't count");
+        Assert.Equal(_unplaced.Code, added.Error.Code);
+        Assert.StartsWith("diff line 5 is a hunk header", added.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("MADEUP", added.Error.Message, StringComparison.Ordinal);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void A_deleted_file_with_no_added_line_still_parses() =>
         Assert.Empty(Parse(string.Join("\n", "diff --git a/g b/g", "deleted file mode 100644", "--- a/g", "+++ /dev/null", "@@ -1 +0,0 @@", "-bye")));
