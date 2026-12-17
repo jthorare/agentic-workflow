@@ -357,7 +357,7 @@ true || GREP -q x file
 true ||
   GREP -q x file
 SH
-  # The forms of #5384: lines 3 to 15 are hits, the lines after them are safe. RG stands for rg.
+  # The forms of #5384: lines 3 to 15 are hits, and so are the last three statements; the lines between are safe. RG stands for rg.
   sed 's/GREP/grep/; s/RG/rg/' > "$d/t/b.test.sh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -385,6 +385,13 @@ echo "$out" | GREP x > f && GREP x f -q
 echo "$out" | while read -r w; do GREP -q "$w" f; done
 [ "$(echo "$out" | GREP -c x)" -eq 1 ]
 [ `echo "$out" | GREP -c x` -eq 1 ]
+echo "a | # b"
+GREP -q x f
+echo "| # | x |" | GREP -q x
+some_command | # a note
+  GREP -q x
+some_command 'a | # b' | # a note | # and another
+  GREP -q x
 SH
   printf '#!/usr/bin/env bash\ncd x && set -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-and.test.sh"
   printf '#!/usr/bin/env bash\nset -e \\\n  -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-continued.test.sh"
@@ -395,7 +402,7 @@ SH
   git -C "$d" add -A
   hits="$(pipes_into_grep_q "$d")"
   want="$(for n in 3 4 5 6 7 8 9 10 11 12 13 14 16 18; do echo "t/a.test.sh:$n"; done
-    for n in 3 4 5 6 7 8 9 10 11 12 13 14 15; do echo "t/b.test.sh:$n"; done
+    for n in 3 4 5 6 7 8 9 10 11 12 13 14 15 29 30 32; do echo "t/b.test.sh:$n"; done
     echo "t/pf-and.test.sh:3"; echo "t/pf-continued.test.sh:4"; echo "t/pf-semicolon.test.sh:3")"
   [ "$hits" = "$want" ] || fail "the grep -q scan on the planted suite (< want, > got):
 $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$hits") || true)"
