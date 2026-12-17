@@ -13,7 +13,13 @@ internal sealed partial class BoardHubViewModel
     internal async Task Refresh(Uri url, CancellationToken cancellationToken)
     {
         _url = url;
+        var read = ++_reads;
         var listed = await _api.ListBoards(url, cancellationToken).ConfigureAwait(true);
+        if (read != _reads)
+        {
+            return;   // a newer read was asked for since: its answer is the one to show
+        }
+
         if (listed.IsError)
         {
             Failed(listed.Error);
@@ -28,20 +34,30 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        var read = await _api.GetBoard(url, board.Id, cancellationToken).ConfigureAwait(true);
-        if (read.IsError)
+        await ReadOne(url, board.Id, read, cancellationToken).ConfigureAwait(true);
+    }
+
+    private async Task ReadOne(Uri url, string board, int read, CancellationToken cancellationToken)
+    {
+        var one = await _api.GetBoard(url, board, cancellationToken).ConfigureAwait(true);
+        if (read != _reads)
         {
-            Failed(read.Error);
             return;
         }
 
-        if (read.Value.Board is not { } composed)
+        if (one.IsError)
+        {
+            Failed(one.Error);
+            return;
+        }
+
+        if (one.Value.Board is not { } composed)
         {
             ShowNone();   // the board went between the two reads
             return;
         }
 
-        _board = board.Id;
+        _board = board;
         Show(composed);
     }
 

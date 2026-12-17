@@ -21,6 +21,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject
     private string? _board;
     private string? _shown;   // the signature of the board last drawn: an event that changed nothing on it redraws nothing, so an open popover and the focus stay
     private bool _picked;
+    private int _reads;   // counts the reads asked for, so a slow older answer is dropped
 
     /// <summary>The board over its ports.</summary>
     /// <param name="api">The API.</param>
