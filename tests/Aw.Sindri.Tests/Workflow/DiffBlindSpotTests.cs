@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Tests.Workflow.Effects;
@@ -140,6 +141,25 @@ public sealed class DiffBlindSpotTests
 
         Assert.False(changes.IsError);
         Assert.Equal(_relativeLines, changes.Value.AddedLines.Select(static l => (l.Path, l.Line, l.Text)));
+        Assert.Equal([new ChangedFile("sub/s.txt", ChangeKind.Added), new ChangedFile("top.txt", ChangeKind.Added)], changes.Value.Files);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_deleted_paths_read_from_a_subfolder_cover_the_whole_repo_under_diff_relative()
+    {
+        using var repo = await TempGitRepo.Create();
+        await Commit(repo, "sub/keep.txt", "keep\n");
+        await WriteRelativeFiles(repo);
+        await CommitStaged(repo);
+        var baseSha = await repo.Git("rev-parse", "HEAD");
+        _ = await repo.Git("rm", "-q", "sub/s.txt", "top.txt");
+        await CommitStaged(repo);
+        _ = await repo.Git("config", "diff.relative", "true");
+
+        var deleted = await new GitDiffContent().DeletedPaths(Path.Combine(repo.Path, "sub"), baseSha, Token);
+
+        Assert.False(deleted.IsError);
+        Assert.Equal(["sub/s.txt", "top.txt"], deleted.Value);
     }
 
     [Fact, Trait("Lane", "integration")]

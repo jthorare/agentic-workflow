@@ -161,6 +161,22 @@ public sealed class DiffAddedLinesTests
         Assert.Equal(_unplaced.Code, added.Error.Code);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("\"b/a\\qb\"")]   // an escape git doesn't write
+    [InlineData("\"b/abc")]         // the quote never closes
+    [InlineData("\"b/abc\\")]       // the line ends inside an escape
+    [InlineData("\"abc\"")]         // a quoted name without 'b/'
+    public void An_added_line_under_a_quoted_header_the_parser_does_not_read_fails_the_parse(string name)
+    {
+        var diff = string.Join('\n', "diff --git a/w b/w", "--- a/w", $"+++ {name}", "@@ -0,0 +1 @@", "+x");
+
+        var added = DiffAddedLines.Parse(diff, _unplaced);
+
+        Assert.True(added.IsError);
+        Assert.Equal(_unplaced.Code, added.Error.Code);
+        Assert.Contains($"+++ {name}", added.Error.Message, StringComparison.Ordinal);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void An_added_line_in_a_file_with_no_new_file_header_fails_the_parse()
     {

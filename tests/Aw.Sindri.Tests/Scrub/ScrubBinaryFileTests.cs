@@ -36,6 +36,20 @@ public sealed class ScrubBinaryFileTests
         Assert.False(done.IsError, done.IsError ? done.Error.Message : null);
     }
 
+    // Under diff.relative the list of binary files would leave out the font at the repo root, and the scan would refuse its noise.
+    [Fact, Trait("Lane", "integration")]
+    public async Task Staged_run_from_a_subfolder_passes_a_binary_file_at_the_repo_root_under_diff_relative()
+    {
+        using var repo = await TempGitRepo.Create();
+        var sub = Directory.CreateDirectory(Path.Combine(repo.Path, "sub"));
+        await Stage(repo, "font.ttf", FontLike());
+        _ = await repo.Git("config", "diff.relative", "true");
+
+        var done = await ScrubRig.Service().Handle(new ScrubRequest(ScrubMode.Staged, Repo: sub.FullName), Token);
+
+        Assert.False(done.IsError, done.IsError ? done.Error.Message : null);
+    }
+
     // Git looks for a NUL byte in a file's first 8000 bytes only, so it calls these files text, and one stray NUL must not take the other rules off them (PR 5235 review, round 2).
     [Theory, Trait("Lane", "integration")]
     [InlineData(false, false)]
