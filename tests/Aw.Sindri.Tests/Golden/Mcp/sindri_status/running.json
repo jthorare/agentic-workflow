@@ -156,13 +156,13 @@
       "more": false,
       "lists": {
         "services": {
-          "total": 21,
+          "total": 22,
           "more": false
         }
       }
     }
   },
   "content": [
-    "sindri <build>, port <port>: running, health healthy, views fresh, 21 services"
+    "sindri <build>, port <port>: running, health healthy, views fresh, 22 services"
   ]
 }
