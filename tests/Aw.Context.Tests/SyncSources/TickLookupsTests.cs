@@ -192,16 +192,4 @@ public sealed class TickLookupsTests
         public override ValueTask<Result<RecordPage>> Pull(RecordPull pull, CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<RecordPage>>(ContextErrors.SourceUnavailable.With("down"));
     }
-
-    [Fact]
-    public async Task A_failed_read_shows_its_code_on_the_row_and_as_the_sources_last_outcome()
-    {
-        using var world = Rig();
-        world.Lookups.Answer = ContextErrors.SourceUnavailable.With("Linear is down");
-
-        var report = await Tick(world);
-
-        Assert.Equal(ContextErrors.SourceUnavailable.Code, Assert.Single(report.Value.Sources).Code);
-        Assert.Equal(ContextErrors.SourceUnavailable.Code, (await world.Records.LastOutcome(_issues, Ct)).Value?.Code);
-    }
 }

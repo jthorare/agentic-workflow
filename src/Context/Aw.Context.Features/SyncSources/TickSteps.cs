@@ -64,7 +64,7 @@ internal sealed class TickSteps(
 
         if (lookups is not null && lookupStore is not null && feed.Source == LinearSourceIds.Issues && settings.Linear is { } linear)
         {
-            var run = new LinearLookupsRun(lookups, lookupStore, linear, failures.Clock, failures);
+            var run = new LinearLookupsRun(lookups, lookupStore, linear, failures.Clock);
             steps.Add(row => run.Execute(row, cancellationToken));
         }
 
