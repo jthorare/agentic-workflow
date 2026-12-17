@@ -93,7 +93,23 @@ internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, IS
                 : [.. own.Where(l => places.Contains((l.Path, l.Line)))];
         }
 
-        return Results.Success(own ?? []);
+        return own is null
+            ? Results.Success<IReadOnlyList<AddedLine>>([])
+            : await MarkBinary(folder, against[0], commit.Sha, own, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Marks the lines of the files git calls binary against the first parent, as the staged scan does: SecretScan runs only the fixed-prefix rules on such a file when it also holds a NUL byte.
+    private async ValueTask<Result<IReadOnlyList<AddedLine>>> MarkBinary(string folder, string parent, string sha, IReadOnlyList<AddedLine> lines, CancellationToken cancellationToken)
+    {
+        if (!lines.Any(static l => l.Text.Contains('\0', StringComparison.Ordinal)))
+        {
+            return Results.Success(lines);
+        }
+
+        var binary = await diff.BinaryPaths(folder, parent, sha, cancellationToken).ConfigureAwait(false);
+        return binary.IsError
+            ? binary.Error
+            : Results.Success<IReadOnlyList<AddedLine>>([.. lines.Select(l => binary.Value.Contains(l.Path) ? l with { InBinaryFile = true } : l)]);
     }
 
     private static string Short(OutgoingCommit commit) => commit.Sha[..12];

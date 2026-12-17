@@ -4,18 +4,24 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Projects;
 using Aw.Sindri.Core.Projects.Cards;
+using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.GetProject;
 
-/// <summary>One project (projects page spec §6.2): the page built as ListProjects builds it (with every finished one), then the card the id names; SND-PROJECT-404 when none does.</summary>
+/// <summary>
+/// One project (projects page spec §6.2): the page built as ListProjects builds it (with every finished one), then the card the id names; SND-PROJECT-404 when none does.
+/// A Linear project that isn't hidden also carries its stored project updates, newest first (issue 5041).
+/// </summary>
 /// <param name="pages">Reads the views and the facts and builds the page.</param>
 /// <param name="views">The 'project-attached' view, to map a typed Linear key to the attached project that holds it.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
-internal sealed class GetProjectService(IProjectPages pages, IViewReader views, IProjectorStatus status, ICallerContextAccessor callers) : IService<GetProjectRequest, GetProjectResponse>
+/// <param name="facts">The stored project updates.</param>
+internal sealed class GetProjectService(IProjectPages pages, IViewReader views, IProjectorStatus status, ICallerContextAccessor callers, IProjectFacts facts) : IService<GetProjectRequest, GetProjectResponse>
 {
     private const string LinearLabel = "Linear";
+    private const string LinearKeyPrefix = "linear:project/";
 
     public async ValueTask<Result<GetProjectResponse>> Handle(GetProjectRequest request, CancellationToken cancellationToken)
     {
@@ -48,9 +54,31 @@ internal sealed class GetProjectService(IProjectPages pages, IViewReader views, 
             hidden = card is not null;
         }
 
-        return card is null
-            ? SindriErrors.ProjectNotFound.With($"No project {typed}. `sindri projects` lists them.")
-            : new GetProjectResponse(status.Current.AsOf, page.Viewer, page.Freshness, card, hidden);
+        if (card is null)
+        {
+            return SindriErrors.ProjectNotFound.With($"No project {typed}. `sindri projects` lists them.");
+        }
+
+        var updates = await Updates(hidden ? null : LinearKeyOf(card, attached.Value), cancellationToken).ConfigureAwait(false);   // why: a hidden project lists no updates
+        return new GetProjectResponse(status.Current.AsOf, page.Viewer, page.Freshness, card, hidden, updates);
+    }
+
+    // why: a led card's key is its Linear key; an attached card answers to its prj_ id, so its Linear key is the attached row's; a hand-made one has none
+    private static string? LinearKeyOf(ProjectCard card, IReadOnlyList<ProjectAttachedRow> attached) =>
+        card.Key.StartsWith(LinearKeyPrefix, StringComparison.Ordinal)
+            ? card.Key
+            : attached.FirstOrDefault(r => string.Equals(r.Id.Value, card.Key, StringComparison.Ordinal))?.Linear;
+
+    // why: the card reads fine without its updates, so a failed updates read (Context down) shows none rather than failing the project
+    private async ValueTask<IReadOnlyList<ProjectUpdate>> Updates(string? linearKey, CancellationToken cancellationToken)
+    {
+        if (linearKey is null)
+        {
+            return [];
+        }
+
+        var read = await facts.Updates(linearKey, cancellationToken).ConfigureAwait(false);
+        return read.IsError ? [] : [.. read.Value.OrderByDescending(static u => u.CreatedAt).ThenBy(static u => u.Key, StringComparer.Ordinal)];
     }
 
     // why: an attached project's card answers to its prj_ id, so a Linear key the owner typed is mapped through the attached row that holds it
