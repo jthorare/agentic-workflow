@@ -130,9 +130,13 @@ public static class SindriInfrastructureServiceCollectionExtensions
         services.AddSingleton<IJudgeChoice>(sp => new JudgeCliChoice(new ProcessToolRunner(), environment, Path.Combine(sp.GetRequiredService<SindriSettings>().Home, "judge")))
             .AddSingleton<IModelPickJudge>(sp => new JudgeCliModelPick(new ProcessToolRunner(), environment, Path.Combine(sp.GetRequiredService<SindriSettings>().Home, "judge")));
 
-    /// <summary>The read of the box's aw-meta team: the home-lanes collector's program reads (home spec §3.3; deps.yaml Sindri to Meta, kind cli), with Boards' reads of meta.db opened read-only in front (D12; kind db), the program as their fallback.</summary>
+    /// <summary>
+    /// The read of the box's aw-meta team: the home-lanes collector's program reads (home spec §3.3; deps.yaml Sindri to Meta, kind cli), with Boards' reads of meta.db opened read-only in front (D12; kind db), the program as their fallback.
+    /// Also the aw-meta gate bridge of the 'meta_gate_run' block (D12): merge-check, gate-run and merge-run through the same program.
+    /// </summary>
     private static IServiceCollection AddHomeReaders(this IServiceCollection services, Func<string, string?> environment) =>
-        services.AddSingleton<IMetaTeamReader>(_ => new Meta.MetaDbReader(SettingsFromEnvironment.StateRoot(environment), new Home.AwMetaTeamReader(new ProcessToolRunner(), environment)));
+        services.AddSingleton<IMetaTeamReader>(_ => new Meta.MetaDbReader(SettingsFromEnvironment.StateRoot(environment), new Home.AwMetaTeamReader(new ProcessToolRunner(), environment)))
+            .AddSingleton<IMetaGatePort>(sp => new Meta.AwMetaGateRunner(new ProcessToolRunner(), sp.GetRequiredService<IApprovedProfile>(), environment));
 
     private static IServiceCollection AddScopingInfrastructure(this IServiceCollection services) =>
         services.AddSingleton<IForgeRepos>(sp => new GitForgeRepos(new ProcessToolRunner(), sp.GetRequiredService<IApprovedProfile>()))

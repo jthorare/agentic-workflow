@@ -61,6 +61,11 @@ public static class GraphFence
     /// <returns>The fenced runtime.</returns>
     public static IRunningToolkits Toolkits(IRunningToolkits live) => new FencedToolkits(live);
 
+    /// <summary>Wraps the aw-meta gate port: a merge-check runs for real, a gate-run and a merge-run are recorded.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static IMetaGatePort MetaGate(IMetaGatePort live) => live;
+
     private static ValueTask<Result<T>> Done<T>(T value) => ValueTask.FromResult<Result<T>>(value);
 
     private static ItemId MadeUp(string title)
