@@ -1,13 +1,14 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Reopens a card when the revert of its fix merges (issue 5247), as part of the 'board-pr-sweep' tick. Two steps. An open PR whose head branch is <c>revert-&lt;N&gt;-...</c> is
+/// Reopens a card when the revert of its fix merges (issue 5247), as part of the 'board-pr-sweep' tick. Two steps. An open PR whose head branch is <c lang="text">revert-&lt;N&gt;-...</c> is
 /// linked to every card that holds #N, with "revert of #N" as where the link came from. A linked revert PR that Context's stored record says Merged reopens those cards, once: a
 /// second tick finds the reopen in the card's history. A revert PR that closed without merging, one with no stored record, and a source that can't be trusted do nothing. A revert of
 /// the revert that reopened a card reopens nothing (the writer checks that).
@@ -83,11 +84,7 @@ internal sealed class BoardRevertWatch(IReviewFacts facts, IOpenPrIndex index, I
             return all.Error;
         }
 
-        // why: the filter keeps only links that have both a target and a source, and the compiler does not carry that into the Select
-        var pairs = all.Value.Where(static l => l.Change == BoardCardChange.Linked && l.Target is not null && l.From?.StartsWith(FromPrefix, StringComparison.Ordinal) == true)
-            .Select(static l => (Revert: BoardCardTarget.Reference(l.Target!), Reverted: l.From![FromPrefix.Length..]))
-            .Where(static p => BoardPr.TryParse(p.Reverted, out _, out _))   // why: a person may type 'revert of #101' as a link's note, and that names no PR
-            .Distinct().ToList();
+        var pairs = Pairs(all.Value);
         if (pairs.Count == 0)
         {
             return 0;
@@ -116,4 +113,11 @@ internal sealed class BoardRevertWatch(IReviewFacts facts, IOpenPrIndex index, I
 
         return reopened;
     }
+
+    // every revert PR the history links, with the PR it reverts
+    private static List<(string Revert, string Reverted)> Pairs(IReadOnlyList<BoardCardHistoryRow> lines) =>
+        [.. lines.Where(static l => l.Change == BoardCardChange.Linked && l.Target is not null && l.From?.StartsWith(FromPrefix, StringComparison.Ordinal) == true)
+            .Select(static l => (Revert: BoardCardTarget.Reference(l.Target!), Reverted: l.From![FromPrefix.Length..]))   // why: the filter keeps only links that have both, and the compiler does not carry that into the Select
+            .Where(static p => BoardPr.TryParse(p.Reverted, out _, out _))   // why: a person may type 'revert of #101' as a link's note, and that names no PR
+            .Distinct()];
 }
