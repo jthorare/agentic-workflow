@@ -1,5 +1,6 @@
 using System.Net;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -61,8 +62,10 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
         var agents = Named<Border>(overview, "AgentsCard");
         agents.BringIntoView();
         Frame(window, name + "-sessions", prefix: "");
-        Assert.Contains("orchard-build", Words(agents), StringComparison.Ordinal);
-        Assert.Contains("orchard-review", Words(agents), StringComparison.Ordinal);
+        var sentence = Assert.Single(Named<ItemsControl>(agents, "AgentsProblems").GetVisualDescendants().OfType<TextBlock>());
+        var names = string.Concat(sentence.Inlines!.OfType<Run>().Select(run => run.Text));
+        Assert.Contains("orchard-build", names, StringComparison.Ordinal);
+        Assert.Contains("orchard-review", names, StringComparison.Ordinal);
         var scroll = overview.FindAncestorOfType<ScrollViewer>();
         Assert.NotNull(scroll);
         scroll.Offset = default;
@@ -83,14 +86,15 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
     [InlineData(1280)]
     public Task Only_the_service_with_a_recorded_run_has_a_tick(int width) => OnUi(async () =>
     {
+        Server.IndexStatusAnswer = CleanIndex(typical: true);
         Server.ServiceView = RouteAnswer.Api("services", "ran-ok");
         var (window, shell) = await Connected(width: width);
         shell.GoTo(PageId.System);
         Settle(window);
         var list = Named<ItemsControl>(window, "ServicesList");
         var tick = Assert.Single(list.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("run-tick") && b.IsEffectivelyVisible);
-        Assert.Contains("heartbeat", Words(Assert.IsType<Panel>(tick.Parent)), StringComparison.Ordinal);
-        Assert.IsType<Panel>(tick.Parent).BringIntoView();
+        Assert.Contains("heartbeat", Words(Assert.IsType<Grid>(tick.Parent)), StringComparison.Ordinal);
+        Assert.IsType<Grid>(tick.Parent).BringIntoView();
         Frame(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-service-run-{width}"), prefix: "");
         CheckScreenshot(window, pixels => pixels.CheckTick(tick, 2, 10, lit: true));
     });
