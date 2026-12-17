@@ -182,19 +182,25 @@ Choose the mode, then `bugfix-state start-attempt --state "$STATE" --mode <A|B|C
 Create each worktree from the **baseline commit** (`bugfix-state status --state "$STATE"` shows
 `baseline.commit`), never from a failed attempt:
 
-The branch is `bugfix/<ticket-slug>-a<attempt>` in modes A and C, and `bugfix/<ticket-slug>-a<attempt>-h<hypothesis#>` in mode B. Ask Sindri for the tree first. In a Sindri-profiled repo the worktree hook denies every `git worktree add`, and `sindri worktree create --base` makes the tree at the baseline commit:
+The branch is `bugfix/<ticket-slug>-a<attempt>` in modes A and C, and `bugfix/<ticket-slug>-a<attempt>-h<hypothesis#>` in mode B. Ask Sindri for the tree first, in a Bash call of its own:
 
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-WT=$("$SHARED_DIR/sindri-worktree.sh" create <branch> <baseline-commit>); rc=$?
-if [ "$rc" = 3 ]; then   # not a Sindri-profiled repo: the shared path helper and git
-  WT=$("$SHARED_DIR/worktree-path.sh" <branch with each / as ->) && git worktree add -b <branch> "$WT" <baseline-commit>; rc=$?
-fi
+"$SHARED_DIR/sindri-worktree.sh" create <branch> <baseline-commit>; echo "exit $?"
 ```
 
-- `rc` 0: `$WT` is the worktree, at the baseline commit.
-- Any other `rc`: stop and show the message. Sindri names its reason by code: `SND-WT-008` means the repo lacks the baseline commit, `SND-WT-005` means the session already holds 3 trees.
-- Outside a profiled repo, `worktree-path.sh` keeps every skill's worktrees under one root per repo (`AW_WORKTREE_ROOT`, or `.agentic-workflow/worktrees.json`, or `~/repos/aw-wt/<repo>`).
+- `exit 0`: the printed path is the worktree. A new one is at the baseline commit. Asking again for the same attempt returns its tree with the commits it already has.
+- `exit 3`: the repo is not Sindri-profiled and nothing was made. Run the second block.
+- Any other exit: stop and show the message. Sindri names its reason by code. `SND-WT-008` means the repo lacks the baseline commit. `SND-WT-005` means a quota is full. An agent session holds at most 3 trees, and one repo holds at most 12 from everyone together. A CLI that can read the human token is no agent session, so it meets only the 12.
+
+Only after `exit 3`, run the git fallback as a **separate** Bash call. Never join the two blocks: the worktree hook reads the whole text of a Bash call before it runs. In a profiled repo it denies a call that holds a `git worktree add` anywhere, so the helper would never start. Shell variables don't survive between calls, so this block sets its own:
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+WT=$("$SHARED_DIR/worktree-path.sh" <branch with each / as ->) && git worktree add -b <branch> "$WT" <baseline-commit> && echo "$WT"
+```
+
+It prints the worktree's path. `worktree-path.sh` keeps every skill's worktrees under one root per repo (`AW_WORKTREE_ROOT`, or `.agentic-workflow/worktrees.json`, or `~/repos/aw-wt/<repo>`).
 
 A fresh worktree has no installed dependencies. If the implementer needs them to run the check,
 install once per worktree under `locked`.

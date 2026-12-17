@@ -307,7 +307,50 @@ run_tool "$PROFILED" "$(jq -nc '{tool_name:"Agent",tool_input:{prompt:"x",isolat
 check "Agent isolation, no payload cwd: the hook cwd decides (denied)" "$RC" "2"
 check "tool payloads never log a fail-open" "$(grep -c '"hook":"block-worktree-add"' "$AW_STATE_DIR/logs/failopen.log" 2>/dev/null || echo 0)" "1"
 
-# 20. The whole hook stays under its 500 ms budget (config/policy/hook-budgets.json) with a profile to read.
+# 20. The worktree blocks of the skills, as an agent runs them (#5154). The hook judges the whole text of a Bash call, so
+# a block that asks Sindri first and falls back to git in the same call is denied before Sindri is ever asked.
+SKILLS="$(cd "$DIR/../../.." && pwd)/skills"
+# Prints the ```bash block of a Markdown file that holds <needle>; fails unless there is exactly one.
+skill_block() { # skill_block <file> <needle>
+  awk -v needle="$2" '
+    /^[ \t]*```bash[ \t]*$/ { inb = 1; block = ""; next }
+    inb && /^[ \t]*```[ \t]*$/ { inb = 0; if (index(block, needle)) { found++; out = block }; next }
+    inb { block = block $0 "\n" }
+    END { if (found != 1) exit 1; printf "%s", out }' "$1"
+}
+# Real values for the <placeholders> the skills use.
+fill() {
+  sed -e 's|<branch with each / as ->|bugfix-x-a1|g' -e 's|<branch>|bugfix/x-a1|g' -e 's|<baseline-commit>|1a2b3c4|g' \
+    -e 's|<head>|feat/pr|g' -e 's|<n>|12|g'
+}
+# Drops comments, so an apostrophe or a quote in one can never hide a command from the hook.
+uncomment() { sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]][[:space:]]*#.*$//'; }
+for skill in bugFixOrchestrator prChampion; do
+  md="$SKILLS/$skill/SKILL.md"
+  helper="$(skill_block "$md" 'sindri-worktree.sh" create')" || helper=""
+  gitadd="$(skill_block "$md" 'worktree-path.sh"')" || gitadd=""
+  check "$skill: one block asks Sindri and one runs git" "$([ -n "$helper" ] && [ -n "$gitadd" ] && echo found || echo missing)" "found"
+  [ -n "$helper" ] && [ -n "$gitadd" ] || continue
+  helper="$(printf '%s\n' "$helper" | fill)"; gitadd="$(printf '%s\n' "$gitadd" | fill)"
+  check "$skill: no placeholder is left in the blocks" "$(printf '%s\n%s\n' "$helper" "$gitadd" | grep -cE '<[A-Za-z]')" "0"
+  check "$skill: the git block is the one with git worktree add" "$(printf '%s\n' "$gitadd" | uncomment | grep -c 'git worktree add')" "1"
+  for form in "as written" "without comments"; do
+    h="$helper"; g="$gitadd"
+    if [ "$form" = "without comments" ]; then h="$(printf '%s\n' "$helper" | uncomment)"; g="$(printf '%s\n' "$gitadd" | uncomment)"; fi
+    run_in "$PROFILED" "$h"
+    check "$skill, $form: the Sindri block passes in a profiled repo" "$RC" "0"
+    run_in "$PROFILED" "$g"
+    check "$skill, $form: the git block is denied in a profiled repo" "$RC,$(printf '%s' "$ERR" | grep -c 'sindri worktree create')" "2,1"
+    run_in "$UNMANAGED" "$h"
+    check "$skill, $form: the Sindri block passes in a plain repo" "$RC" "0"
+    run_in "$UNMANAGED" "$g"
+    check "$skill, $form: the git block passes in a plain repo" "$RC" "0"
+    run_in "$MANAGED" "$g"
+    check "$skill, $form: the git block is denied in a clove repo that isn't profiled" "$RC,$(printf '%s' "$ERR" | grep -c 'clove new')" "2,1"
+  done
+done
+
+# 21. The whole hook stays under its 500 ms budget (config/policy/hook-budgets.json) with a profile to read.
 BUDGET_MS="$(jq -r '.hooks["block-worktree-add"].durationMs // empty' "$DIR/../../policy/hook-budgets.json" 2>/dev/null)"
 [ -n "$BUDGET_MS" ] || BUDGET_MS=500
 worst=0
