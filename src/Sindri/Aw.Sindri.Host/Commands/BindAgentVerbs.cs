@@ -5,7 +5,7 @@ using Aw.Sindri.Features.BindAgent;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri session bind [--issue &lt;key&gt;] [--pr &lt;owner/name#n&gt;] [--card &lt;id&gt;] [--rex-block &lt;id&gt;] [--json] [--no-start]' (boards spec D6): a client of POST /sindri/agents/bind. It binds the calling session and no other (there is no --session flag).
+/// 'sindri session bind [--issue &lt;key&gt;] [--pr &lt;pr&gt;] [--card &lt;id&gt;] [--rex-block &lt;id&gt;] [--json] [--no-start]' (boards spec D6): a client of POST /sindri/agents/bind. It binds the calling session and no other (there is no --session flag).
 /// The shapes are checked by the service; this verb only splits the flags. Exit 0 bound, 1 refused or not found, 2 usage.
 /// </summary>
 /// <param name="client">The API client.</param>
@@ -13,7 +13,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 internal sealed class BindAgentVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
-    private const string Usage = "session bind [--issue <key>] [--pr <owner/name#n>] [--card <id>] [--rex-block <id>] [--json] [--no-start]";
+    private const string Usage = "session bind [--issue <key>] [--pr <pr>] [--card <id>] [--rex-block <id>] [--json] [--no-start]";
 
     private static readonly HashSet<string> _valued = new(["--issue", "--pr", "--card", "--rex-block"], StringComparer.Ordinal);
 

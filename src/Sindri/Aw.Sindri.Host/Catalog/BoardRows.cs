@@ -15,6 +15,6 @@ internal static class BoardRows
             "POST", "/sindri/rex/focus", ShellRows.Form("sindri session focus-rex <block> [--json] [--no-start]"), "ready"),
         new(ActionId.From("BindAgent"), typeof(BindAgentRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/agents/bind", ShellRows.Form("sindri session bind [--issue <key>] [--pr <owner/name#n>] [--card <id>] [--rex-block <id>] [--json] [--no-start]"), "ready", SessionOk: true),
+            "POST", "/sindri/agents/bind", ShellRows.Form("sindri session bind [--issue <key>] [--pr <pr>] [--card <id>] [--rex-block <id>] [--json] [--no-start]"), "ready", SessionOk: true),
     ];
 }
