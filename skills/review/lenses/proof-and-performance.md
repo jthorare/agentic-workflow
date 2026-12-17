@@ -14,16 +14,25 @@ Runs when any non-test source changes. Rules, evidence and severity: `skills/_sh
    null case)? Report each unexplained difference.
 3. **Performance.** The diff changes a query shape, an index use, a transaction boundary, a loop that calls the
    database, a cron or a hot path. Find the production baseline (latency, transaction duration, query plan, row counts)
-   in the PR body or evidence, and the expected delta. Name the observability source the repo has (metrics, traces,
-   `EXPLAIN` read-only) in the finding when it is missing, so the fixer knows where to look.
+   in the PR body or evidence, and the expected delta. A baseline labeled `source: local` counts for a repo with no
+   production metrics (`review-proof-gates.md`, "Baseline"). Name the observability source the repo has (metrics,
+   traces, `EXPLAIN` read-only) in the finding when it is missing, so the fixer knows where to look. With none, name
+   the local measurement that would do. Call a path hot only when it fits "Hot path" in `review-proof-gates.md`.
 
 ## Do not flag
 
 - A gate with nothing to measure: no query, no loop over IO, no new rule. Say "n/a: <reason>" in the summary.
+- A gate finding this PR already closed, as `fixed`, `rejected` or `outcome: n/a`: it shows as a `CLOSED_GATE` line
+  with its id, its place (`path:line`) and evidence file in the recent review outcomes. Raise it again only when its line says `reopen:`,
+  and then under the same id (`review-proof-gates.md`, "Closed gate findings"). Read the evidence file first: raise
+  the finding only when that file does not show the artifact for the code at this head. A line that says `keep:` stays
+  closed, also when this diff holds the fix itself. The same problem on another line of that file is not closed: raise
+  it as a new finding.
 - Wording or layout of the evidence. Report only what is absent or contradicted.
 
 ## Proof
 
-Each finding names the changed `path:line`, the gate (proof, regression or performance) and the artifact that is missing
+Each finding sets `gate` to `proof`, `regression` or `performance`, and takes the problem part of its `id` from that
+gate's list in `review-proof-gates.md`, "Problem slugs". It names the changed `path:line` and the artifact that is missing
 or the difference found. Severity per the table in `review-proof-gates.md`. Quote the PR body line you read when it
 claims evidence you could not open.
