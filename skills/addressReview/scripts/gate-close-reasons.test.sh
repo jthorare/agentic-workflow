@@ -1,0 +1,217 @@
+#!/usr/bin/env bash
+# More rows for skills/addressReview/scripts/gate-close.sh, beside gate-close.test.sh: which reasons count as a
+# deferral, that an answer never closes a gate item, and the edges of the evidence and baseline checks.
+# A reason wrongly read as a deferral keeps the item open on every run (#5269), so the honest ones are pinned here.
+# Files live under one temp dir, removed on exit. No network, no git, no gh.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+G="$HERE/gate-close.sh"
+T="$(mktemp -d "${TMPDIR:-/tmp}/aw-gate-close-reasons.XXXXXX")"
+trap 'rm -r -f -- "$T"' EXIT
+
+fails=0 passes=0
+ok() { passes=$((passes + 1)); }
+bad() { echo "FAIL: $*"; fails=$((fails + 1)); }
+expect() { # name, output, wanted line
+  if grep -qx -- "$3" <<< "$2"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
+}
+gate() { bash "$G" "$@" 2>&1 || true; }
+closes() { # status, reason
+  expect "$1 closes on: $2" "$(gate --gate performance --status "$1" --reason "$2")" "decision=close"
+}
+stays_open() { # status, reason
+  expect "$1 stays open on: $2" "$(gate --gate performance --status "$1" --reason "$2")" "decision=open"
+}
+
+# --- honest reasons that hold a deferral word ----------------------------------------------------------------------
+closes rejected "no follow-up needed: the query is gone (src/db/tx.js:41 deleted)"
+closes rejected "No follow-up issue is needed, src/Cli/Program.cs:12 runs once per start"
+closes rejected "needs no follow up: git grep -n nestedTx found no caller"
+closes n/a "nothing to monitor: the diff renames a log field at src/log.js:9"
+closes n/a "the monitor command at src/Cli/Monitor.cs:30 is run by hand, not a hot path"
+closes rejected "the plan is the same as before the change: EXPLAIN QUERY PLAN prints SEARCH events USING INDEX for both"
+closes rejected "src/watch/follow.js:12 follows up to 3 redirects, no query runs there"
+
+# --- deferral words beside something a reader can check (#5281 review round 1) --------------------------------------
+closes rejected "the follow-up PR #5179 already merged the index; EXPLAIN QUERY PLAN shows SEARCH"
+closes rejected "fixed in the follow-up commit abc1234, see the diff"
+closes rejected "the cron at src/cron.js:4 will monitor disk once a day, it is not this path"
+closes rejected "scripts/heavy:12 will watch the file descriptor; no query"
+closes rejected "Same as before: EXPLAIN QUERY PLAN prints SEARCH for both old and new"
+closes n/a "same as before the diff: src/x.js:3 is a rename only"
+closes rejected "there is no need for a follow-up: git log -S foo found no commit"
+closes rejected "the reviewer asked for a follow-up; none is needed, src/a.js:3 runs at start"
+
+# The exact forms the printed reason asks for: path/file.ext:LINE, a sha, the command in backticks (round 2).
+closes rejected 'same as before: `dotnet test --filter-class LedgerTests` passes 12 of 12 on old and new'
+closes rejected "the follow-up PR already landed: src/Cli/Program.cs:12 runs once per start"
+closes rejected 'the follow-up PR merged it: `explain analyze select 1` on the dev db shows Index Scan'
+stays_open rejected "we will monitor it"
+stays_open rejected "in a follow-up PR"
+stays_open rejected 'in a follow-up PR, nothing ran: ` `'
+o="$(gate --gate proof --status rejected --reason "in a follow-up PR")"
+expect "the printed reason names the exact forms" "$o" 'reason=the reason defers the work: name a `path/file.ext:LINE`, a sha of 7 or more hex characters, or the command in backticks'
+
+# A file and line alone does not back a promise to watch it, and neither does a PR number or a word in hex letters.
+stays_open rejected "we will monitor src/db.js:41 after the release"
+stays_open rejected "Will watch src/db.js:41 in production"
+stays_open rejected "tracked in the follow-up issue #5300"
+stays_open rejected "the defaced page goes in a follow-up"
+stays_open rejected "in a follow-up at 12:30"
+stays_open rejected "I can explain this in a follow-up"
+
+# --- deferrals ------------------------------------------------------------------------------------------------------
+stays_open rejected "Will monitor in production"
+stays_open rejected "we'll monitor p95 after the release"
+stays_open rejected "we will watch the dashboard"
+stays_open rejected "to be done in a follow-up"
+stays_open rejected "left for a later follow up"
+stays_open rejected "tracked as a Follow-Up PR"
+stays_open rejected "follow-up issue filed"
+stays_open n/a "follow-up"
+stays_open rejected "Same as before."
+stays_open rejected "same as before, no change in behaviour"
+stays_open n/a "we will monitor"
+
+# --- an answer never closes a gate item ----------------------------------------------------------------------------
+E="$T/412-evidence"
+mkdir -p "$E"
+printf '$ sqlite3 ledger.db "EXPLAIN QUERY PLAN SELECT ..."\nSEARCH events USING INDEX ix_events_item\n' > "$E/item.md"
+printf 'Source: Local\ncommand: sqlite3 ledger.db "EXPLAIN QUERY PLAN SELECT ..."\nSCAN events\n' > "$E/item-baseline.md"
+o="$(gate --gate proof --status answered --reason "the detector ran, see the PR body" --evidence "$E/item.md")"
+expect "answered with an evidence file stays open" "$o" "decision=open"
+o="$(gate --gate sprawl --status answered)"
+expect "answered with nothing stays open" "$o" "decision=open"
+
+# --- evidence and baseline edges -----------------------------------------------------------------------------------
+o="$(gate --gate performance --status fixed --evidence "$E/item.md" --baseline "$E/item-baseline.md")"
+expect "a source line in another letter case counts" "$o" "baseline=local"
+expect "a closed fix names its outcome" "$o" "outcome=fixed"
+o="$(gate --gate proof --status fixed --evidence "$E/item-baseline.md")"
+expect "a -baseline.md evidence path stays open with no --baseline given" "$o" "decision=open"
+o="$(gate --gate proof --status fixed --evidence "$E")"
+expect "a directory as evidence stays open" "$o" "decision=open"
+o="$(gate --gate proof --status fixed --evidence "$E/item.md")"
+expect "a proof fix needs no baseline" "$o" "decision=close"
+if grep -q '^baseline=' <<< "$o"; then bad "a proof fix prints no baseline line"; else ok; fi
+: > "$E/empty-baseline.md"
+o="$(gate --gate performance --status fixed --evidence "$E/item.md" --baseline "$E/empty-baseline.md")"
+expect "an empty baseline file stays open" "$o" "decision=open"
+o="$(gate --gate regression --status rejected --reason "old and new print the same 3 rows: diff out-old.txt out-new.txt is empty" --evidence "$E/never-written.md")"
+expect "a rejection closes even when it names a missing evidence file" "$o" "decision=close"
+rc=0; bash "$G" --gate proof > /dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "a missing --status is exit 2, got $rc"; fi
+rc=0; bash "$G" --gate proof --status > /dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "a flag with no value is exit 2, got $rc"; fi
+
+# --- gate-items.sh: a gate item is a finding with a `gate` field, never a keyword (#5180) --------------------------
+if command -v jq > /dev/null 2>&1; then
+  cat > "$T/new.json" <<'JSON'
+{"reviewers": [
+  {"agent": "logic-and-invariants", "issues": [
+    {"id": "parse-regression-drops-default", "summary": "Regression: parse() drops the 30s default",
+     "body": "**[issue] Regression: parse() drops the 30s default** the performance of the proof is a baseline"}]},
+  {"agent": "proof-and-performance", "issues": [
+    {"id": "rule-no-real-run", "gate": "proof", "summary": "no run over the real bad code", "body": "x"},
+    {"id": "perf-no-baseline", "gate": "performance", "summary": "no baseline", "body": "x", "addressed": true}]},
+  {"agent": "duplication-and-simplification", "issues": [
+    {"id": "tracker-repeats-existing-helper", "gate": "sprawl", "summary": "repeats createX", "body": "x"},
+    {"id": "tracker-dead-branch", "summary": "dead branch after return", "body": "x"}]}
+]}
+JSON
+  items="$(bash "$HERE/gate-items.sh" "$T/new.json")"
+  tab="$(printf '\t')"
+  expect "a finding with gate: proof is a gate item" "$items" "rule-no-real-run${tab}proof"
+  expect "an addressed gate finding is still listed" "$items" "perf-no-baseline${tab}performance"
+  expect "a sprawl finding of the duplication lens is a gate item" "$items" "tracker-repeats-existing-helper${tab}sprawl"
+  if grep -q 'parse-regression-drops-default' <<< "$items"; then bad "an ordinary finding titled Regression is not a gate item"; else ok; fi
+  if grep -q 'tracker-dead-branch' <<< "$items"; then bad "a duplication finding with no gate field is not a gate item"; else ok; fi
+  if [ "$(printf '%s\n' "$items" | grep -c .)" = 3 ]; then ok; else bad "the new file has 3 gate items, got: $items"; fi
+
+  # An older file has no gate field: the proof-and-performance lens's findings still count.
+  cat > "$T/old.json" <<'JSON'
+{"reviewers": [
+  {"agent": "logic-and-invariants", "issues": [
+    {"id": "parse-regression-drops-default", "summary": "Regression: parse() drops the 30s default", "body": "x"}]},
+  {"agent": "proof-and-performance", "issues": [
+    {"id": "rule-no-real-artifact-run", "summary": "no run of the rule over the real bad code", "body": "proof gate"},
+    {"id": "ledger-query-baseline-missing", "summary": "the production baseline is missing", "body": "x"},
+    {"id": "parse-old-new-diff-missing", "summary": "no old vs new result", "body": "regression gate"}]}
+]}
+JSON
+  items="$(bash "$HERE/gate-items.sh" "$T/old.json")"
+  expect "old file: a proof-and-performance finding is a gate item" "$items" "rule-no-real-artifact-run${tab}proof"
+  expect "old file: a baseline finding is a performance item" "$items" "ledger-query-baseline-missing${tab}performance"
+  expect "old file: a regression gate finding is a regression item" "$items" "parse-old-new-diff-missing${tab}regression"
+  if grep -q 'parse-regression-drops-default' <<< "$items"; then bad "old file: another lens's finding titled Regression is not a gate item"; else ok; fi
+  # An older file, reviewed again: /review carried the old findings under `earlier-runs`, so the lens name is gone, and
+  # a code-index duplicate sits under the duplication lens (#5296 review round 1). Neither has a gate field.
+  cat > "$T/carried.json" <<'JSON'
+{"reviewers": [
+  {"agent": "logic-and-invariants", "issues": []},
+  {"agent": "duplication-and-simplification", "issues": [
+    {"id": "dup-parsey-matches-createy", "from_index": true, "path": "src/q.js", "line": 9, "summary": "repeats createY", "body": "x"},
+    {"id": "tracker-dead-branch", "summary": "dead branch after return", "body": "x"}]},
+  {"agent": "earlier-runs", "issues": [
+    {"id": "ledger-query-baseline-missing", "path": "src/ledger.cs", "line": 40, "summary": "the production baseline is missing",
+     "body": "**[issue] performance gate: no baseline for the changed query**", "addressed": false, "posted_comment_id": 9001},
+    {"id": "dup-parsex-matches-createx", "from_index": true, "path": "src/p.js", "line": 3, "summary": "repeats createX",
+     "body": "repeats `createX` at shared/x.js:12", "addressed": false, "posted_comment_id": 9002},
+    {"id": "parse-old-new-diff-missing", "summary": "no old vs new result", "body": "regression gate"},
+    {"id": "rule-no-real-artifact-run", "summary": "no run of the rule over the real bad code", "body": "proof gate"},
+    {"id": "cache-null-key", "path": "src/cache.cs", "line": 7, "summary": "a null key throws in Get", "body": "**[issue] a null key throws in Get**"}]}
+]}
+JSON
+  items="$(bash "$HERE/gate-items.sh" "$T/carried.json")"
+  expect "old file: a from_index finding is a sprawl item under its lens" "$items" "dup-parsey-matches-createy${tab}sprawl"
+  expect "old file: a carried from_index finding is a sprawl item" "$items" "dup-parsex-matches-createx${tab}sprawl"
+  expect "old file: a carried performance gate finding is a performance item" "$items" "ledger-query-baseline-missing${tab}performance"
+  expect "old file: a carried regression gate finding is a regression item" "$items" "parse-old-new-diff-missing${tab}regression"
+  expect "old file: a carried proof gate finding is a proof item" "$items" "rule-no-real-artifact-run${tab}proof"
+  if grep -q 'cache-null-key' <<< "$items"; then bad "old file: an ordinary carried finding is not a gate item, got: $items"; else ok; fi
+  if grep -q 'tracker-dead-branch' <<< "$items"; then bad "old file: a duplication finding that is not from the index is not a gate item"; else ok; fi
+  if [ "$(printf '%s\n' "$items" | grep -c .)" = 5 ]; then ok; else bad "the carried file has 5 gate items, got: $items"; fi
+  printf '{"reviewers": []}\n' > "$T/none.json"
+  rc=0; items="$(bash "$HERE/gate-items.sh" "$T/none.json")" || rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$items" ]; then ok; else bad "a file with no finding: exit $rc, printed '$items'"; fi
+  printf 'not json\n' > "$T/bad.json"
+  rc=0; bash "$HERE/gate-items.sh" "$T/bad.json" > /dev/null 2>&1 || rc=$?
+  if [ "$rc" -eq 2 ]; then ok; else bad "a file that is not JSON: exit $rc, want 2"; fi
+  rc=0; bash "$HERE/gate-items.sh" "$T/never-written.json" > /dev/null 2>&1 || rc=$?
+  if [ "$rc" -eq 2 ]; then ok; else bad "a missing file: exit $rc, want 2"; fi
+else
+  echo "SKIP: gate-items.sh rows (no jq on PATH)"
+fi
+
+# --- the prompts hand the script what it reads (#5281 review round 1) ------------------------------------------------
+SKILL_MD="$HERE/../SKILL.md"
+PROMPT_MD="$HERE/../implementer-prompt.md"
+if grep -qF -- '--evidence "$AW_DIR/<the result' "$SKILL_MD"; then bad "Step 7 puts \$AW_DIR in front of an absolute evidence path"; else ok; fi
+if grep -qF 'case "$E" in /*)' "$SKILL_MD"; then ok; else bad "Step 7 takes an absolute and a relative evidence path"; fi
+if grep -qF -- '--reason "<' "$SKILL_MD"; then bad "Step 7 puts the reason in double quotes, where bash runs a command in backticks"; else ok; fi
+# Run Step 7.3's own lines, read out of SKILL.md, on a result file whose reason holds a command in backticks.
+# Step 7.3 reads that file with jq. The rows keep their indent, so the guard is the only change to them.
+if command -v jq > /dev/null 2>&1; then
+mkdir -p "$T/aw/reviews"
+jq -n --arg r "same as before: \`touch $T/ran\` prints 3 rows on old and new, and it's \$HOME" \
+  '{results: [{id: "other", reason: "wrong one"}, {id: "gate-x", status: "rejected", reason: $r}]}' > "$T/aw/reviews/412-result-db.json"
+{
+  echo "set -eu; AW_DIR='$T/aw'"
+  sed -n -e '/^   F="\$AW_DIR/p' -e '/^   [RE]="\$(jq /p' -e '/^   bash .*gate-close\.sh" --gate/,/-baseline\.md"$/p' "$SKILL_MD" |
+    sed -e 's/{N}/412/g' -e 's/<module-slug>/db/' -e 's/<id>/gate-x/g' -e 's/<proof|[a-z|]*>/performance/' -e 's/<fixed|[a-z|/]*>/rejected/' \
+      -e "s#\\\$A/scripts#$HERE#"
+} > "$T/step7.sh"
+o="$(bash "$T/step7.sh" 2>&1 || true)"
+expect "Step 7.3 closes on a reason with a command in backticks" "$o" "decision=close"
+if [ -e "$T/ran" ]; then bad "Step 7.3 ran the command in the reason"; else ok; fi
+else
+  echo "SKIP: Step 7.3 rows (no jq on PATH)"
+fi
+for form in '`path/file.ext:LINE`' 'a sha of 7 or more hex characters' 'the command in backticks'; do
+  if grep -qF -- "$form" "$PROMPT_MD"; then ok; else bad "the prompt names the form: $form"; fi
+done
+if grep -qF '`reason` is required for `rejected` and `n/a`' "$PROMPT_MD"; then ok; else bad "the prompt requires a reason for rejected and n/a"; fi
+
+echo "gate-close-reasons: $passes passed, $fails failed"
+[ "$fails" -eq 0 ]
