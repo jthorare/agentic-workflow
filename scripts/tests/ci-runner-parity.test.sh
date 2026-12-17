@@ -33,6 +33,8 @@ native_skip() { echo "SKIP: $1 (native on this box; bash-tests.sh runs the suite
 # and an expansion inside double quotes ("${v,,}") stay as they are, because bash runs them.
 # The state starts new on each line. A string or a heredoc body that spans lines is read as code, as before: a
 # heredoc often holds a script that the runner executes, so its lines must keep hitting.
+# -v fill=C masks with C instead of `_`. -v join=1 reads a line that ends in `\` or `||` together with the next one,
+# under the first one's number.
 MASK_AWK='
 function mask(s,    out, i, c, n, sp, top, prev, nx) {
   n = length(s); sp = 0; out = ""; prev = " "
@@ -40,7 +42,7 @@ function mask(s,    out, i, c, n, sp, top, prev, nx) {
     c = substr(s, i, 1); nx = substr(s, i + 1, 1); top = (sp > 0) ? st[sp] : "code"
     if (top == "sq") {
       if (c == "\047") sp--
-      else if (quoted && (c == " " || c == "\t" || c == "$")) c = "_"
+      else if (quoted && (c == " " || c == "\t" || c == "$")) c = fill
       out = out c; prev = "x"; continue
     }
     if (c == "\\" && i < n) { out = out c nx; i++; prev = "x"; continue }
@@ -48,7 +50,7 @@ function mask(s,    out, i, c, n, sp, top, prev, nx) {
       if (c == "\"") sp--
       else if (c == "$" && nx == "(") { st[++sp] = "cmd"; dep[sp] = 0; out = out "$("; i++; prev = "("; continue }
       else if (c == "`") st[++sp] = "bq"
-      else if (quoted && (c == " " || c == "\t")) c = "_"
+      else if (quoted && (c == " " || c == "\t")) c = fill
       out = out c; prev = "x"; continue
     }
     if (c == "#" && (prev == " " || prev == "\t")) break
@@ -62,7 +64,16 @@ function mask(s,    out, i, c, n, sp, top, prev, nx) {
   }
   return out
 }
-{ m = mask($0); if (m ~ /[^ \t]/) print FILENAME ":" FNR ":" m }'
+BEGIN { if (fill == "") fill = "_" }
+FNR == 1 { buf = "" }
+{
+  if (buf == "") at = FNR
+  line = buf $0; m = mask(line)
+  if (join && m ~ /\\$/) { buf = substr(line, 1, length(line) - 1) " "; next }
+  if (join && m ~ /\|\|[ \t]*$/) { buf = m " "; next }
+  buf = ""
+  if (m ~ /[^ \t]/) print FILENAME ":" at ":" m
+}'
 # scan_hits ERE QUOTED FILE...: the `FILE:LINE:code` lines whose code matches ERE (QUOTED: 1 also masks quoted text)
 scan_hits() {
   local re="$1" quoted="$2"
@@ -468,8 +479,8 @@ FILES="$(cd "$ROOT" && git ls-files '*.sh' | grep -v '^scripts/tests/ci-runner-p
 #    whose #! line names bash, the same pick as 4a's python.
 FILES="$FILES$(cd "$ROOT" && git ls-files | awk -F/ '$NF !~ /[.[:space:]]/' | while IFS= read -r f; do
   [ -f "$f" ] && head -n 1 "$f" 2> /dev/null | grep -q '^#!.*bash' && printf '%s ' "$f"; done)"
-# 5b. touch -d in any suite, unless the line falls back to touch -t (meta-start-lock-guard.test.sh:109: the "old" guard
-#     stayed young, so the takeover kept it). The Part 1 scan covers only its own suite list.
+# 5b. touch -d in any suite, unless the line falls back to touch -t: the file keeps today's time, so
+#     an "old" lock or guard stays young. The Part 1 scan covers only its own suite list.
 hits="$(cd "$ROOT" && for f in $FILES; do grep -nE -- 'touch[[:space:]]+-d[[:space:]]' "$f" 2> /dev/null | grep -vE '^[0-9]+:[[:space:]]*#' | grep -v 'touch -t' | sed "s|^|$f:|"; done)"
 if [ -n "$hits" ]; then bad "BSD touch has no -d 'N minutes ago' in any suite (add a touch -t fallback)"; printf '%s\n' "$hits" | sed 's/^/      | /'
 else ok "BSD touch has no -d 'N minutes ago' in any suite (add a touch -t fallback)"; fi
@@ -529,7 +540,95 @@ sample "the 5f scans skip quoted text on one line (echo \"use declare -A here\",
 sample "the case-change scan hits \${v@U}, \${v@L} and \${v@u}" at.sh 3
 sample "the 5f scans still hit every planted bad form" bad.sh 10
 sample "a declare -A after a quoted string on the same line still hits" after-quote.sh 1
+# Each scan alone on the forms that its first, narrower regex missed (#5343), so narrowing it again turns a row red.
+cat > "$SAMPLES/wide-assoc.sh" <<'SAMPLE'
+declare -A -g m
+declare -g -A m
+x="$(declare -A m)"
+(typeset -A m)
+SAMPLE
+cat > "$SAMPLES/wide-case.sh" <<'SAMPLE'
+a=${v,,pattern}
+a=${v^^[a-z]}
+a=${1,,}
+a=${@^^}
+a=${*,}
+a=${!ref,,}
+SAMPLE
+cat > "$SAMPLES/near.sh" <<'SAMPLE'
+declare -a list; local -r A=1; declare -g m
+my-declare -A m
+grep -E declare\ -A\|local f
+a=${v:-,}${v%,}${v#^}${v/,/^}${a[1,2]}
+SAMPLE
+# sample_re LABEL ERE FILE WANT: one scan alone hits WANT lines of FILE
+sample_re() {
+  local got
+  got="$(scan_hits "$2" 1 "$SAMPLES/$3" | grep -c . || true)"
+  if [ "$got" = "$4" ]; then ok "$1"; else bad "$1 (hit $got lines of $3, want $4)"; fi
+}
+sample_re "the associative-array scan hits -A among other flags and after a (" "$ASSOC_RE" wide-assoc.sh 4
+sample_re "the case-change scan hits a pattern, \${1,,}, \${@^^}, \${*,} and \${!ref,,}" "$CASE_RE" wide-case.sh 6
+sample "the 5f scans pass declare -a, my-declare -A and \${v%,}" near.sh 0
+# 5g (#5300, #5291). A relative `date -d '5 minutes ago'` is GNU only: BSD date refuses it. A deliberate fallback passes:
+#     the GNU form and a BSD one (date -v, or date -r N) joined by `||`, in either order, also over a line ending in `\`
+#     or `||`. Inside touch -t "$(...)" a fallback is a hit too: busybox date (the bash:3.2 image) refuses both forms, so
+#     touch gets '' and the file silently keeps today's time. Write touch_ago (scripts/lib/test-portable.sh) or
+#     touch -t 202001010000 there. `date -d "@N"` is not relative. Not seen: a relative date held in a variable.
+SQ="'"
+DATE_WORD='(ago|yesterday|tomorrow|last|next|(sec|second|min|minute|hour|day|week|fortnight|month|year)s?)'
+DATE_ARG="(\"([^\"]*[^\"A-Za-z_\${])?|$SQ([^$SQ]*[^${SQ}A-Za-z_\${])?|([^][:space:]\"$SQ;|&()]*[^][:space:]\"$SQ;|&()A-Za-z_\${])?)$DATE_WORD([^A-Za-z_]|\$)"
+DATE_REL="date([[:space:]][^;|&()]*)?[[:space:]](-[A-Za-z]*d|--date)[=[:space:]]*$DATE_ARG"
+DATE_BSD='date([[:space:]][^;|&()]*)?[[:space:]]-[A-Za-z]*[rv]'
+DATE_B='(^|[^A-Za-z0-9_-])'
+TOUCH_REL="${DATE_B}touch[^;|&()]*[[:space:]]-[A-Za-z]*t[[:space:]]*\"?(\\\$\\(|\`)(([^;()]|\\(([^()]|\\([^()]*\\))*\\))*[^A-Za-z0-9_-])?$DATE_REL"
+# date_hits FILE...: the `FILE:LINE:code` statements with a relative date that has no fallback, or one inside touch -t
+date_hits() {
+  [ "$#" -gt 0 ] || return 0
+  awk -v quoted=1 -v fill='~' -v join=1 "$MASK_AWK" "$@" 2> /dev/null | sed -nE -e "/$TOUCH_REL/{p;d;}" -e h \
+    -e "s/$DATE_B$DATE_REL[^;|]*\|\|[^;|]*$DATE_B$DATE_BSD/ /g" -e "s/$DATE_B$DATE_BSD[^;|]*\|\|[^;|]*$DATE_B$DATE_REL/ /g" \
+    -e "/$DATE_B$DATE_REL/{g;p;}"
+}
+cat > "$SAMPLES/date-bad.sh" <<'SAMPLE'
+a="$(date -d '5 minutes ago' +%s)"
+a=$(date -u -d "$n days ago" +%F)
+a=$(date +%F --date="-${n} weeks")
+a=$(date -d yesterday +%F)
+a=$(date -d '1 day ago' +%F || echo none)
+a=$(date -d '1 day ago'); b=$(date -v-1d || date -d '1 day ago')
+touch -t "$(date -d '5 minutes ago' +%Y%m%d%H%M)" "$f"
+SAMPLE
+cat > "$SAMPLES/date-touch.sh" <<'SAMPLE'
+touch -t "$(date -v-5M +%Y%m%d%H%M 2> /dev/null || date -d '5 minutes ago' +%Y%m%d%H%M)" "$f"
+ago() { touch -t "$(date -d "$1 days ago" +%Y%m%d%H%M 2> /dev/null || date -v-"$1"d +%Y%m%d%H%M)" "$2"; }
+SAMPLE
+cat > "$SAMPLES/date-ok.sh" <<'SAMPLE'
+a=$(date -v-"$1"d +%F 2> /dev/null || date -d "$1 days ago" +%F)
+a=$(date -u -d '7 days ago' +%F 2> /dev/null || date -u -v-7d +%F 2> /dev/null) || return 0
+a=$(date -d '1 hour ago' +%F 2> /dev/null || date -r "$(($(date +%s) - 3600))" +%F)
+date -u -d "$d days ago $t" +%F 2> /dev/null \
+  || date -u -v-"${d}"d +%F
+date -d '1 day ago' +%F 2> /dev/null ||
+  date -v-1d +%F
+a=$(date -d "@$epoch" +%F) b=$(date -d "$day" +%F) c=$(date -d "$last_day" +%F)
+touch_ago "$f" '5 minutes ago'; touch -t 202001010000 "$f" && a=$(date -d '1 day ago' || date -v-1d)
+echo "write date -d '5 minutes ago'"  # date -d '5 minutes ago'
+git commit --date='2 days ago' -m x; update -d '2 days ago'
+SAMPLE
+# sample_date LABEL FILE WANT: date_hits hits WANT statements of FILE
+sample_date() {
+  local got
+  got="$(date_hits "$SAMPLES/$2" | grep -c . || true)"
+  if [ "$got" = "$3" ]; then ok "$1"; else bad "$1 (hit $got statements of $2, want $3)"; fi
+}
+sample_date "the date scan hits every relative date -d with no BSD fallback" date-bad.sh 7
+sample_date "the date scan hits touch -t \"\$(date -d ...)\" even with a date -v fallback" date-touch.sh 2
+sample_date "the date scan passes a date -d || date -v fallback, date -d @N, touch_ago, quoted text and comments" date-ok.sh 0
 command rm -f "$SAMPLES"/*.sh; rmdir "$SAMPLES"
+# shellcheck disable=SC2086  # FILES is a space-separated list of tracked paths
+hits="$(cd "$ROOT" && date_hits $FILES)"
+DATE_LABEL="BSD date has no -d 'N minutes ago' (add a || date -v fallback; in touch -t use touch_ago or a fixed date)"
+if [ -n "$hits" ]; then bad "$DATE_LABEL"; printf '%s\n' "$hits" | sed 's/^/      | /'; else ok "$DATE_LABEL"; fi
 scan "bash 3.2 has no associative arrays (declare -A / local -A)" "$ASSOC_RE" 1
 scan "bash 3.2 has no \${var,,}, \${var^^} or \${var@U} (shopt -s nocasematch, or tr)" "$CASE_RE" 1
 # 5d. macOS /tmp is a symlink to /private/tmp, and the stub claude runs under env -i, so its $PWD is the physical path:
@@ -605,7 +704,7 @@ if darwin; then
 elif command -v docker > /dev/null 2>&1 && docker image inspect bash:3.2 > /dev/null 2>&1; then
   if out="$(docker run --rm -v "$ROOT:/w:ro" bash:3.2 sh -c 'apk add --no-cache jq perl > /dev/null 2>&1 || { echo NOAPK; exit 3; }; cd /w && bash config/hooks/tests/hook-costs.test.sh' 2>&1)"; then
     ok "config/hooks/tests/hook-costs.test.sh passes on bash 3.2"
-  elif printf '%s\n' "$out" | grep -q '^NOAPK$'; then
+  elif grep -q '^NOAPK$' <<< "$out"; then
     echo "SKIP: hook-costs on bash 3.2 (apk could not fetch jq and perl)"
   else
     bad "config/hooks/tests/hook-costs.test.sh fails on bash 3.2"
