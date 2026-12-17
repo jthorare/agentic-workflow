@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The 'board-pr-sweep' service (D14): every five minutes it looks for tracked worktrees bound to a PR that closed, and records 'board.pr.closed' naming them, so they turn
 /// reclaimable and the worktree sweep may remove the clean ones (never forced). A PR counts as closed only when Context holds a stored record of it in state Closed or Merged, and
 /// the GitHub source is usable, has finished a full read and did not fail its last pull. A PR with no stored record (just opened, older than the index window, or of a repo the
-/// source doesn't store) is not known and keeps its worktree; a source that is down closes nothing. Only bound worktrees are released here: a stored PR record doesn't say whether
+/// source doesn't store) is not known and keeps its worktree; a source that is down closes nothing. Only bound worktrees are released here, and a PR is bound only from its own repo, never when
 /// its head is a fork, so the same-repo rule (<see cref="BoardPrCloseRules"/>) has nothing to act on in this pass.
 /// </summary>
 /// <param name="views">The tracked worktrees.</param>
@@ -22,7 +22,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="ledger">Records the events.</param>
 /// <param name="events">Builds the entries.</param>
 /// <param name="reverts">Links the open revert PRs of a card's fix and reopens the card when one merges (issue 5247); runs first on every tick.</param>
-internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index, ILedgerStore ledger, EventFactory events, BoardRevertWatch reverts) : IScheduledService
+/// <param name="worktrees">Tracks the registered worktrees, binds them to their open PRs and drops the removed ones (issue 5328).</param>
+internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index, ILedgerStore ledger, EventFactory events, BoardRevertWatch reverts, BoardWorktreeWatch worktrees) : IScheduledService
 {
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
     public const string Description = "Marks the tracked worktrees of a closed PR reclaimable, so the clean worktree sweep can remove them.";
@@ -40,12 +41,24 @@ internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index,
         // why: every part runs whatever another part met, and the first error is the pass's: a failing watch must not keep the worktrees of closed PRs
         var reopened = await reverts.Run(cancellationToken).ConfigureAwait(false);
         var released = await Release(run, cancellationToken).ConfigureAwait(false);
+        // why: after the closes. When a worktree's PR closed and its branch already has another open one, the binding is the later event, so the worktree ends up live
+        var changed = await worktrees.Run(run, cancellationToken).ConfigureAwait(false);
         if (reopened.IsError)
         {
             return reopened.Error;
         }
 
-        return released.IsError || reopened.Value == 0 || !released.Value.Idle ? released : new ScheduledResult(Idle: false, string.Create(CultureInfo.InvariantCulture, $"ok: {reopened.Value} card(s) reopened by a merged revert"));
+        return released.IsError ? released.Error
+            : changed.IsError ? changed.Error
+            : Summed(released.Value, changed.Value.Words(), reopened.Value);
+    }
+
+    // one line for the tick: the closes first, then what the other parts changed
+    private static ScheduledResult Summed(ScheduledResult released, string? worktrees, int reopened)
+    {
+        var cards = reopened == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{reopened} card(s) reopened by a merged revert");
+        string[] more = [.. new[] { worktrees, cards }.OfType<string>()];
+        return more.Length == 0 ? released : new ScheduledResult(Idle: false, (released.Idle ? "ok: " : released.Summary + ", ") + string.Join(", ", more));
     }
 
     private async ValueTask<Result<ScheduledResult>> Release(ScheduledRun run, CancellationToken cancellationToken)

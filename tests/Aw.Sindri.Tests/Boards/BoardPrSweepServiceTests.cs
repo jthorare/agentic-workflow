@@ -27,13 +27,8 @@ public sealed class BoardPrSweepServiceTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private BoardPrSweepService Service() => Service(BoardSweepParts.NoReverts(_index, _v.Views));
-
-    private BoardPrSweepService Service(BoardRevertWatch reverts) => new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, reverts);
-
-    private BoardRevertWatch FailingReverts(Error error) =>
-        // why: the read of the open PRs fails and there is no card history, so the watch never gets to a card writer
-        new(new FakeReviewFacts().Failing(error), _index, null!, _v.Views);
+    private BoardPrSweepService Service(BoardRevertWatch? reverts = null) =>
+        new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, reverts ?? BoardSweepParts.NoReverts(_index, _v.Views), _v.Watch());
 
     private Task Track(string id, string? pr, string repo = BoardPulls.Repo) =>
         _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(A.Worktree(id), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
@@ -105,7 +100,7 @@ public sealed class BoardPrSweepServiceTests
         await Track("a", Pr);
         _index.Answer((Pr, Merged: true));
 
-        var result = await Service(FailingReverts(Core.SindriErrors.InvalidInput.With("boom"))).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
+        var result = await Service(BoardSweepParts.FailingReverts(Core.SindriErrors.InvalidInput.With("boom"), _index, _v.Views)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
 
         Assert.Equal([Pr], (await Closed()).Select(static c => c.Pr), StringComparer.Ordinal);
         Assert.True(result.IsError);
@@ -119,7 +114,7 @@ public sealed class BoardPrSweepServiceTests
     {
         var error = invalid ? Core.SindriErrors.ProfileInvalid.With("bad") : Core.SindriErrors.ProfileMissing.With("none");
 
-        var result = await Service(FailingReverts(error)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
+        var result = await Service(BoardSweepParts.FailingReverts(error, _index, _v.Views)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
         Assert.True(result.Value.Idle);
