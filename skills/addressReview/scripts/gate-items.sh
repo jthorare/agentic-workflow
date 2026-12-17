@@ -23,7 +23,8 @@
 # a finding /review carried under `earlier-runs` whose text names its gate: "performance gate", "regression gate" or
 # "proof gate". One loose word is not enough (#5302): a carried defect titled "Regression: ..." is no gate item.
 # Exit: 0 ok (also with no gate item), 2 usage, the file is not a review file (no JSON, or no `reviewers` list), or an
-# entry has a `gate` that is not one of the four. stderr then names the entry. Needs jq.
+# entry it would list has a `gate` that is not one of the four (with --closed: a closed entry). stderr then names the
+# entry. Needs jq.
 set -u
 
 closed=false
@@ -36,8 +37,8 @@ if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
 fi
 
 # `input`, not a plain filter: jq prints nothing and exits 0 on an empty file.
-odd="$(jq -rn 'input | if (.reviewers | type) != "array" then error("no reviewers list") else . end
-  | [.reviewers[].issues[]? | select((.gate // "") != "" and (.gate | IN("proof", "regression", "sprawl", "performance") | not))
+odd="$(jq -rn --argjson closed "$closed" 'input | if (.reviewers | type) != "array" then error("no reviewers list") else . end
+  | [.reviewers[].issues[]? | select(($closed | not) or .addressed == true) | select((.gate // "") != "" and (.gate | IN("proof", "regression", "sprawl", "performance") | not))
       | "\(.id // "a finding with no id") (gate: \(.gate))"] | join(", ")' "$1" 2> /dev/null)" || { echo "gate-items: $1 is not a review file" >&2; exit 2; }
 if [ -n "$odd" ]; then
   echo "gate-items: a gate is proof, regression, sprawl or performance, and $1 has: $odd" >&2
