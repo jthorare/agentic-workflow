@@ -3,6 +3,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -230,6 +232,25 @@ public sealed class RealFontTextFitTests : IDisposable
             var texts = row.Children.OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Take(2).ToList();
             Assert.Equal(Baseline(texts[0], window), Baseline(texts[1], window), 1.0);
         }
+    });
+
+    // The headline's line box holds Inter's whole line, so the tail of the y in "Healthy" is drawn (#5430). Half a pixel of the descent is empty.
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.3)]
+    public Task System_headline_is_not_cut_off_below_its_baseline(double scale) => OnUi(async () =>
+    {
+        _records.Write(A.Record());
+        var (window, shell) = await Show(900, s => s.State == ShellState.Normal);
+        shell.GoTo(PageId.System);
+        Scaled(scale, () =>
+        {
+            Settle(window);
+            var word = Named<TextBlock>(window, "HeadlineWord");
+            Assert.True(word.IsEffectivelyVisible, "the headline is hidden");
+            using var natural = new TextLayout(word.Text, new Typeface(word.FontFamily, word.FontStyle, word.FontWeight), word.FontSize, Brushes.White);
+            Assert.True(word.Bounds.Height >= natural.Height - 0.5, string.Create(CultureInfo.InvariantCulture, $"the headline is {word.Bounds.Height} px high, its font needs {natural.Height}"));
+        });
     });
 
     // The chord hint's text is not clipped, and the hint stays in the window and the bar, at 900 px and scale 1.3.
