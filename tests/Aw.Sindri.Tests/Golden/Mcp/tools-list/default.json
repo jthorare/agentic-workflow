@@ -1617,6 +1617,38 @@
     }
   },
   {
+    "name": "agent_bind",
+    "description": "Tie this session to what it works on, so its card on the board shows it: a tracker issue, a PR or a board card (give at least one; one left out keeps the old link). It binds only the calling session. In a session Sindri did not start, pass rexBlock: the REX_BLOCK of your own environment.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issue": {
+          "type": "string",
+          "description": "A tracker issue key, e.g. AW-4916"
+        },
+        "pr": {
+          "type": "string",
+          "description": "A PR as owner/name#number, e.g. jthorare/agentic-workflow#4916"
+        },
+        "card": {
+          "type": "string",
+          "description": "A board card id"
+        },
+        "rexBlock": {
+          "type": "string",
+          "description": "The REX_BLOCK of your own environment; needed only when Sindri did not start this session"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "resources_list",
     "description": "List the databases and disks Sindri provisioned for workflows, nodes and toolkits: owner, kind, name, size in bytes and path. Give owner to list one owner's.",
     "inputSchema": {
