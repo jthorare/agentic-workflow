@@ -150,7 +150,7 @@ Every GitHub function the owner uses in a PR review, with its v3 answer. "Ship" 
 | 9 | Linked issues | Linear chips exist. | Exists; `closes #N` chips later: Linear is the owner's tracker |
 | 10 | Labels, assignees | Read labels exist (`PullSnapshot.Labels`). Writes through `.` menu. | Ship R2b, R3b2 |
 | 11 | Milestone | The forge member ships with labels. No Sindri surface reads it. | Member R2b; UI later: nothing reads it |
-| 12 | Draft toggle | "Ready for review" and "Convert to draft" in `.`. Needs GraphQL `markPullRequestReadyForReview` and `convertPullRequestToDraft`. "Ready for review" is a person's own click and stays enabled. While the readiness decision holds, the menu row shows the first hold title beside it (`2026-12-16-pr-readiness-design.md` §6.5). | Ship R2b, R3b2 |
+| 12 | Draft toggle | "Ready for review" and "Convert to draft" in `.`. Needs GraphQL `markPullRequestReadyForReview` and `convertPullRequestToDraft`. "Ready for review" is a person's own click and stays enabled. While the readiness decision is `hold`, the menu row shows the first reason's title beside it. With readiness off it shows none (`2026-12-16-pr-readiness-design.md` §6.5). | Ship R2b, R3b2 |
 | 13 | Conflicts state | `PullSnapshot.Mergeable` exists. The header shows "conflicts with <base>". The fix is "Start babysitter" (§3.9), not an in-app merge editor. | State R10a1; editor later: needs a checkout and a merge tool |
 | 14 | Update branch | `.` menu, REST `update-branch`. | Ship R2b, R3b2 |
 | 15 | CODEOWNERS | A file-header chip "owner: @x" read with `FileText` at the base. | Later: the owner knows the owners |
@@ -510,7 +510,7 @@ Grammar keys are Home's: `j/k`, arrows, `Home`/`End`, `/`, `Space`, `Enter`, `Es
 | `c` | diff line | composer under the cursor line; `Shift+Down` or `Shift+Up` first extends the range |
 | `s` | diff line | composer with a suggestion block of the selected lines (Release 1: the cursor line only) |
 | `r` | thread | reply (Home's reply key); the text goes to the draft, not to GitHub |
-| `g k` | list row, PR page | recheck readiness (palette "Recheck readiness", `review.readiness.recheck`; `2026-12-16-pr-readiness-design.md` §6.8) |
+| `g k` | queue row, review | recheck readiness (palette "Recheck readiness", `review.readiness.recheck`; `2026-12-16-pr-readiness-design.md` §6.8) |
 | `v` | file | toggle viewed, local |
 | `y` / `e` / `d` | finding | accept, edit, drop (local) |
 | `Ctrl+Z` | queue, review | undo the last `e`, `h`, `v`, `y`, `d` within 5 s, or reopen a resolved thread; in a text field, text undo |
