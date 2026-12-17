@@ -175,6 +175,19 @@ public sealed class ReviewReadinessTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_check_name_reaches_the_detail_without_control_characters_and_capped()
+    {
+        var name = "lint\u001b[2J\nfake: ready\u202e" + new string('x', 200);
+
+        var decision = ReviewReadiness.Decide(Inputs(Pull(checks: [new("build", IsStatus: false, 15368, "success"), new(name, IsStatus: true, AppId: null, "failure")])));
+
+        var detail = Assert.Single(decision.Holds, h => h.Code == "CHECK-FAILING").Detail;
+        Assert.DoesNotContain(detail, c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format);
+        Assert.StartsWith("'lint[2Jfake: ready", detail, StringComparison.Ordinal);
+        Assert.True(detail.Length <= 100, detail);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void Conflicts_unknown_mergeability_and_an_unreadable_diff_hold()
     {
         Assert.Contains("PR-CONFLICTS", Codes(ReviewReadiness.Decide(Inputs(Pull(mergeable: false)))), StringComparer.Ordinal);
