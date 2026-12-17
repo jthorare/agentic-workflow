@@ -229,34 +229,34 @@ No caller knows the key. A caller sends host, owner, repository and number. The 
 | `diff.unknown` | `unknown` | `owner` | `ask` | Couldn't fetch the PR's commits into the checkout | Check the repository's checkout in Settings |
 | `checks.red` | `failed` | `agent` | `skill: prChampion` | `<n>` checks failed | Fix the failing checks |
 | `checks.pending` | `failed` | `ci` | `wait` | `<n>` checks still run | Wait for CI |
-| `checks.required.missing` | `failed` | `ci` | `wait` | A GitHub-required check has no run on this commit | Wait for the run, or rerun it |
+| `checks.required.missing` | `failed` | `ci` | `wait` | A GitHub-required check has no run on this commit | Wait for the run, or rerun it. When no workflow reports it any more, ask the owner to drop it from the branch rules or from `requiredContexts` |
 | `checks.required.unknown` | `unknown` | `owner` | `ask` | Couldn't read which checks GitHub requires | Give the GitHub connection read access to the branch rules |
 | `conflict` | `failed` | `agent` | `skill: prChampion` | Conflicts with the base branch | Merge the base branch into the branch |
 | `mergeable.unknown` | `unknown` | `sindri` | `wait` | GitHub is still working out whether it merges | Sindri is checking again |
 | `threads.open` | `failed` | `agent` | `skill: addressReview` | `<n>` review threads are open | Answer or fix each thread |
 | `bot.missing` | `failed` | `bot` | `wait` | Bugbot hasn't reviewed this commit | Wait for Bugbot |
 | `bot.stale` | `failed` | `bot` | `wait` | Bugbot's last clean review is on an older commit | Wait for Bugbot on `<head>` |
-| `bot.adverse` | `failed` | `agent` | `skill: addressReview` | Bugbot found something on this commit | Fix or answer Bugbot's findings |
-| `bot.unverified` | `failed` | `owner` | `ask` | A clean Bugbot review didn't come from the account in the policy, or someone edited it | Open the review on GitHub and check its author |
+| `bot.adverse` | `failed` | `agent` | `skill: addressReview` | Bugbot found something on this commit | Fix Bugbot's findings and push. A reply alone does not clear it. When every finding is wrong, reply on each and ask the owner to request a new Bugbot review |
+| `bot.unverified` | `failed` | `owner` | `ask` | A clean Bugbot review didn't come from the account in the policy, or someone edited it | Check the review's author on GitHub. A wrong account in the policy: fix the block on the base branch. An edited review or another account: ask Bugbot for a new review |
 | `review.missing` | `failed` | `agent` | `skill: review` | No independent review of this diff | Run `/review` in a fresh session |
 | `review.stale` | `failed` | `agent` | `skill: review` | The independent review is for an older diff | Run `/review` on `<head>` in a fresh session |
 | `review.self` | `failed` | `agent` | `skill: review` | The review came from a session that wrote the code | Run `/review` in a different session and worktree |
 | `review.unverified` | `unknown` | `agent` | `skill: review` | Can't tell who reviewed: the receipt holds no session id | Run `/review` again in a session that reports its id |
 | `review.author.unknown` | `unknown` | `owner` | `ask` | Can't tell who wrote the code: the branch has no author record | Ask the owner to confirm the author. Another `/review` can't make the record |
-| `review.open` | `failed` | `agent` | `skill: addressReview` | `<n>` blocking findings are open | Fix each finding and rerun its failing case |
-| `review.recurring` | `failed` | `owner` | `ask` | A finding came back after two fixes | Decide: fix by hand, accept, or drop the finding |
-| `duplicates.unknown` | `unknown` | `owner` | `ask` | The duplicate scan could not run: the repository has no code index | Run `sindri repo onboard <path>`, or set `duplicates.notIndexed: pass` on the base branch |
+| `review.open` | `failed` | `agent` | `skill: addressReview` | `<n>` blocking findings are open | Fix each finding and rerun its failing case, or reject it with a reason. Then run `/review` again |
+| `review.recurring` | `failed` | `owner` | `ask` | A finding came back after two fixes | Fix it by hand, or have an agent reject it with your reason. Then run `/review` again |
+| `duplicates.unknown` | `unknown` | `owner` | `ask` | The duplicate scan could not run: the repository has no code index | Run `sindri repo onboard <path>`, then run `/review` again. Or set `duplicates.notIndexed: pass` on the base branch |
 | `duplicates.stale` | `unknown` | `owner` | `ask` | The duplicate scan read a code index older than this PR's merge base | Pull the default branch in the repository's checkout, then run `sindri services run code-index-main-move` (the service also runs by itself every minute). When `sindri code-index status` shows the new commit, run `/review` again |
-| `duplicates.uncovered` | `unknown` | `owner` | `ask` | The duplicate scan checked 0 symbols while source lines changed | Check that the code index covers the changed files, then run `/review` again |
+| `duplicates.uncovered` | `unknown` | `agent` | `skill: review` | The duplicate scan checked 0 symbols while source lines changed | Run `/review` again. Its duplication lens searches for an existing owner by hand and records the search |
 | `duplicates.failed` | `unknown` | `agent` | `skill: review` | The duplicate scan failed, timed out or did not run | Run `/review` again |
 | `boundary.failed` | `failed` | `agent` | `skill: prChampion` | The dependency check failed | Fix the edges the check names |
-| `boundary.unknown` | `unknown` | `owner` | `ask` | The dependency check could not run | Run the repository's `boundaryCommand` by hand and fix what stops it |
+| `boundary.unknown` | `unknown` | `owner` | `ask` | The dependency check could not run | Run the repository's `boundaryCommand` by hand and fix what stops it. Then run `/review` again |
 | `regression.failed` | `failed` | `agent` | `skill: prChampion` | Regression suite `<suite>` failed | Fix what `<suite>` found and run it on `<head>`. Then run `/review` again |
 | `regression.missing` | `failed` | `agent` | `skill: prChampion` | Regression suite `<suite>` has not run on this commit | Run `<suite>` on `<head>`. Then run `/review` again |
-| `regression.unknown` | `unknown` | `agent` | `skill: review` | Couldn't read the result of regression suite `<suite>` | Run `/review` again |
+| `regression.unknown` | `unknown` | `agent` | `skill: prChampion` | Couldn't read the result of regression suite `<suite>` | Run `<suite>` on `<head>`. Then run `/review` again |
 | `proof.missing` | `failed` | `agent` | `skill: specToProvenPR` | No proof for `<item>` | Produce the evidence for `<item>` |
 | `proof.stale` | `failed` | `agent` | `skill: specToProvenPR` | Proof for `<item>` ran on an older diff | Re-run the evidence for `<item>` |
-| `proof.inaccessible` | `failed` | `agent` | `skill: ui-evidence` | A reviewer can't open the evidence for `<item>` | Publish the artifact where the reviewer can read it |
+| `proof.inaccessible` | `failed` | `agent` | `skill: ui-evidence` | A reviewer can't open the evidence for `<item>` | Publish the artifact where the reviewer can read it. Then freeze the proof again |
 | `proof.unsupported` | `unknown` | `owner` | `ask` | The proof packet is a version this build can't read | Reinstall Sindri (`scripts/install-cs.sh`) |
 | `scope.missing` | `failed` | `owner` | `ask` | The policy needs a frozen brief and none exists | Freeze the brief with `aw-packets freeze --kind scoping <packet-dir>`, or set `brief: optional` on the base branch |
 | `scope.changed` | `failed` | `owner` | `ask` | The source changed after the freeze: `<n>` items | Ask the owner to keep the frozen brief or to ask for an amendment |
@@ -268,6 +268,8 @@ No caller knows the key. A caller sends host, owner, repository and number. The 
 | `tool.error` | `unknown` | `owner` | `ask` | The command failed | See the `SND` code of the answer in `docs/sindri/errors.md` |
 
 Dotted codes are decision reasons. `SND-REVIEW-0NN` codes are tool errors. Main ships 001 to 009, 404 and 503 (`SindriErrors.Review.cs`). Two specs reserve 010 to 024: the PR review page spec (2026-11-04, §9) has 010 to 014, and the Reviews page spec (2026-11-12, §9) has 015 to 024. So the next free number is 025. This spec numbers no new code: a new one takes the next free number when its PR is built. Two reserved codes already say what this spec needs, and it uses them as they are. `SND-REVIEW-020` is a bad PR link. `SND-REVIEW-023` is a CLI that can't reach Sindri. Ph2 lists both kinds in `docs/sindri/errors.md`.
+
+**Every action can clear its code.** An action changes the fact the code reads, or it waits for something that does. A code that reads the receipt clears only with a new receipt, so its next step ends with `/review`, unless the fix changes the diff and the receipt goes stale by itself.
 
 **Two texts for an approval.** Four reasons end with a person's approval. Their `next` in the table is written for an agent. An answer to a person has one more field on them, `nextOwner`:
 
@@ -318,8 +320,25 @@ exit 0 ready and current · 1 hold, off or not running · 2 a tool error
 - **The approve route** is behind both ways: the app's Approve action and `sindri review approve` call `POST /sindri/reviews/approvals`. It refuses every caller but the person with `SND-AUTH-002`, through `OwnerCaller.Refusal`, as `RestartProcessService` does. The route sees only the token, so the harness probe runs in the CLI before the call. It refuses a digest that no current reason names, with a new code.
 - **The policy route** answers `sindri review policy` and the old and new block that the app shows beside Approve. An agent session may call it. `--file` checks a file inside the CLI and calls no route. `--write` calls the route for the account ids only.
 - `sindri review policy --diff <digest>` prints the old and the new block, so nobody approves a bare hash.
-- `sindri review policy <owner/name> --json` answers the mode before a PR exists. With serve down it follows the two serve-down rows of the table below.
+- `sindri review policy <owner/name> --json` answers the mode before a PR exists. With serve down it follows the two serve-down rows of the table below. With serve up it always tries to give a mode, as the next table says.
 - `--write` creates `.agentic-workflow/repo.json` when the file is missing. It refuses when the file already holds a `readiness` block, names the block's path and points to `--file`. It warns when the current branch is the base branch. It runs with serve down: it resolves no account then and says so.
+
+What the policy query answers about the mode with serve up (agent default):
+
+| Case | Answer |
+|---|---|
+| Sindri doesn't sync the repository | `off`, exit 1. The owner never turned it on here, or took it out of Sindri. Not `SND-REVIEW-004` |
+| Sindri syncs it and can read the base tip | the mode of the block at the base tip, or `off` with no block |
+| No GitHub connection, or one that needs sign-in again. The mode record says `observe` or `enforce` | `SND-REVIEW-008` or `-009`, exit 2. A skill treats it as an error and opens a draft |
+| The same, and the record says `off` or has no row | `off`, exit 1 |
+| The same, and the record can't be read, or it has no row while the views hold a decision for the repository | `SND-REVIEW-008` or `-009`, exit 2. A lost row never hides a repository that was on |
+| GitHub is connected, and the read of the base tip fails | the mode of the record's row. With no row: hold, `observation.pending` |
+
+Only this answer changes. `--diff` and an account lookup still need the sync and the connection, and the readiness and recheck routes keep 004, 008 and 009.
+
+No row means `off` here and a hold with serve down, for one reason. A running Sindri knows that it never read the repository. A CLI alone knows only that a file has no line.
+
+One limit stays. A repository that somebody turned on from another box reads as `off` on a box whose Sindri never had a connection. No decision can exist on that box either.
 
 When it can't give a decision:
 
@@ -335,12 +354,12 @@ When it can't give a decision:
 | The live head can't be read: a rate-limit wait, a spent budget or a GitHub error | 1 | hold, `observation.pending`, `current: false`, `retryAfter` from the `poll_cursor` row | `couldn't read the PR's head from GitHub. Try again at <time>` |
 | Bad PR reference | 2 | hold, `tool.error`, `SND-REVIEW-020` | `Write the link as owner/repo#N` |
 | Bad usage: an unknown flag or a bad value | 2 | hold, `tool.error`, `SND-CLI-003` | the usage line |
-| Sindri doesn't sync the repository | 2 | hold, `tool.error`, `SND-REVIEW-004` | `Sindri doesn't sync <repo>. Add it to context.sources.github.repos` |
-| No GitHub connection | 2 | hold, `tool.error`, `SND-REVIEW-008` | `Connect GitHub` |
-| The GitHub connection needs sign-in again | 2 | hold, `tool.error`, `SND-REVIEW-009` | `Sign in to GitHub again` |
+| Sindri doesn't sync the repository: readiness and recheck only. The policy query answers `off` | 2 | hold, `tool.error`, `SND-REVIEW-004` | `Sindri doesn't sync <repo>. Add it to context.sources.github.repos` |
+| No GitHub connection. The policy query: only as its table says | 2 | hold, `tool.error`, `SND-REVIEW-008` | `Connect GitHub` |
+| The GitHub connection needs sign-in again. The policy query: only as its table says | 2 | hold, `tool.error`, `SND-REVIEW-009` | `Sign in to GitHub again` |
 | GitHub has no such PR | 2 | hold, `tool.error`, `SND-REVIEW-404` | `PR not found` |
 
-**Who raises each code.** No guard sits on the prefix `/sindri/reviews/{owner}/{repo}/`: `EndpointTable.cs` has one group for queries and one for commands, and nothing per prefix. So the readiness service checks for itself, before it sends any request to GitHub for the PR. The recheck and the policy query run the same check.
+**Who raises each code.** No guard sits on the prefix `/sindri/reviews/{owner}/{repo}/`: `EndpointTable.cs` has one group for queries and one for commands, and nothing per prefix. So the readiness service checks for itself, before it sends any request to GitHub for the PR. The recheck runs the same check. The policy query does not refuse an unsynced repository, and it answers 008 and 009 only in the cases of its table.
 
 | Code | Raised when | What it reuses |
 |---|---|---|
@@ -370,7 +389,7 @@ reviewer       provider, sessionId, sessionIdSource, worktree, startedAt, finish
 authors        the session ids and worktrees recorded for this branch
 lenses         each lens run, and each skipped with its reason
 duplicates     ok(n findings) | stale | uncovered | notIndexed | toolError | timedOut | notRun,
-               with the index commit and the count of symbols checked
+               with the index commit, the count of symbols checked and the lens's own search
 boundary       ok | failed | error | notConfigured
 findings       id, severity, disposition (value, reason, setBy, agreedBy), failingCase, fixCommit, rerun,
                threadId, remoteState, fixAttempts
@@ -382,10 +401,10 @@ Rules:
 1. `reviewer.sessionId` in `authors` holds with `review.self`. So does a reviewer worktree that is an authoring worktree.
 2. An empty `sessionId` holds with `review.unverified`. An empty `authors` list or a missing authors file holds with `review.author.unknown`. Absence never passes.
 3. The receipt is valid for one `diffDigest`. A fix, a re-indent, a rebase that changes the diff, or a lockfile change makes it `review.stale`. A base move that leaves the whole diff identical keeps it (open decision 3).
-4. A blocking finding with no `fixCommit` and `rerun`, or whose remote thread is unresolved, holds with `review.open`. A local fix does not close a remote thread.
+4. A blocking finding with no `fixCommit` and `rerun`, or whose remote thread is unresolved, holds with `review.open`. A local fix does not close a remote thread. A finding that is wrong has no fix commit. It closes when the author side rejects it with a reason and `agreedBy` names a reviewer session that is not in `authors`. That is the rule 9 has for `intentional`.
 5. A finding with `fixAttempts` of 2 that is open again holds with `review.recurring` (issue 5222, PR 3: escalate after two correction attempts).
 6. When the freeze fails, `/review` reports a blocker and the decision stays `review.missing`.
-7. Only `duplicates: ok` is a clean scan. `stale` means the index commit is older than the merge base, or is not in the checkout. `uncovered` means the scan checked 0 symbols while source lines changed. Each of the other six values holds (§3.2), with one exception: `notIndexed` passes when the policy says `duplicates.notIndexed: pass` (§3.6). An empty finding list under any of them proves nothing.
+7. Only `duplicates: ok` is a clean scan. `stale` means the index commit is older than the merge base, or is not in the checkout. `uncovered` means the scan checked 0 symbols while source lines changed. A language the index does not read gives it every time. So `uncovered` holds only while the receipt has no `search`: what the duplication lens looked for by hand, and what it found. Each of the other six values holds (§3.2), with one more exception: `notIndexed` passes when the policy says `duplicates.notIndexed: pass` (§3.6). An empty finding list under any of them proves nothing.
 8. `boundary: error` means the dependency check could not run or ended with an exit it does not document. It holds. `failed` holds too. `notConfigured` does not.
 9. A blocking duplicate finding stays open until it has a disposition. The author session may set `reuse`: the code now calls the existing owner. `intentional` needs a reason, and it counts only when `agreedBy` names a reviewer session that is not in `authors`. Until then the finding is open and holds with `review.open`. Any other value is no disposition (default, owner to confirm: open decision 13).
 10. The `regression` rows carry the suite results to the decision, with or without a brief. `/review` gets the policy's suites from `sindri review policy` and keeps each one whose `when` globs match a changed path. It reads that suite's row in the evidence pack, as draft PR 5293 writes it (`pack.json`, `regression`). A row for this head that did not pass is `failed`. No pack, no row, or a row for another head is `missing`. A row with no head, or one it can't parse, is `unknown`. Each value holds with the code of the same name, and the suite files no blocking finding beside it, so one failure gives one reason.
@@ -581,7 +600,7 @@ The defaults. Absence holds unless the base branch's policy opts out:
 | `bot.cleanFormats` | list of format ids | none | `policy.unknown`. An id this build does not ship is `policy.unknown` too. The shipped list is empty until Ph0 saves a real clean review with the date it was seen. Test formats live in the test project only. So a repository that names a bot holds until a real clean review was recorded for that bot |
 | `brief` | `required` or `optional` | `required` | A PR with no frozen brief holds with `scope.missing` |
 | `requiredContexts` | list of `{name, appId}` | empty | A floor. Each entry is required on top of GitHub's own set, matched by name and app id. It never makes GitHub's set known: while that set is unread the decision holds with `checks.required.unknown`, whatever the list says |
-| `duplicates.notIndexed` | `hold` or `pass` | `hold` | A receipt with `notIndexed` holds with `duplicates.unknown`. `pass` covers `notIndexed` only. `stale`, `uncovered`, a tool error, a timeout and a scan that did not run always hold, and no key turns one into a pass |
+| `duplicates.notIndexed` | `hold` or `pass` | `hold` | A receipt with `notIndexed` holds with `duplicates.unknown`. `pass` covers `notIndexed` only. `stale`, a tool error, a timeout and a scan that did not run always hold, and no key turns one into a pass. `uncovered` holds until the receipt has the lens's own search (§3.3 rule 7) |
 | `boundaryCommand` | catalog id or null | null | `/review` runs none. The receipt says `notConfigured`. No hold. With a command named, `failed` and `error` both hold |
 | `regression` | list | empty | No regression gate. The decision carries the note `regression.none`. With a list, a suite that failed, did not run or can't be read holds with `regression.*`, brief or no brief (§3.3 rule 10) |
 | `regression[].when` | list of path globs | none | `policy.unknown`. An empty list too |
@@ -822,13 +841,13 @@ Needs you
    readiness.bot.accountId is missing. Fix the block on main.                                [ Open the repository ]
 
  A clean Bugbot review didn't come from the account in the policy, or someone edited it   toolshed/loan-desk#14 · 8m
-   Open review 2291 on GitHub and check its author.                                          [ Open the PR ]
+   Check who wrote review 2291. Fix the account in the block, or ask Bugbot for a new review. [ Open the PR ]
 
  A finding came back after two fixes                           toolshed/loan-desk#14 · 40m
-   "Stale tab overwrites the due date". Decide: fix by hand, accept, or drop it.             [ Open the PR ]
+   "Stale tab overwrites the due date". Fix it by hand, or have an agent reject it with your reason. [ Open the PR ]
 
  The duplicate scan could not run                              toolshed/loan-desk#14 · 1h
-   The repository has no code index. Run: sindri repo onboard ~/repos/loan-desk              [ Open the PR ]
+   The repository has no code index. Run sindri repo onboard ~/repos/loan-desk, then /review.  [ Open the PR ]
 
  Couldn't fetch this PR's commits                              toolshed/loan-desk#14 · 25m
    Sindri can't fetch into the repository's checkout. Check its path in Settings.            [ Open the PR ]
@@ -840,7 +859,7 @@ Needs you
    Stopped after 3 tries: the comment list is longer than 30 pages. Recheck to try again.    [ Open the PR ]
 ```
 
-The other `owner` reasons use the same shape with their title and next step from §3.2, `nextOwner` where it exists: `duplicates.stale`, `duplicates.uncovered`, `boundary.unknown`, `review.author.unknown` and `scope.unapproved`.
+The other `owner` reasons use the same shape with their title and next step from §3.2, `nextOwner` where it exists: `duplicates.stale`, `boundary.unknown`, `review.author.unknown` and `scope.unapproved`.
 
 An approval never waives missing proof: it schedules a recheck. An answer from a session, or a timeout default, changes nothing. The empty state and the stale-source state belong to issue 5250.
 
@@ -939,7 +958,7 @@ Open work after PR 5321. Each line is a difference from this spec:
 
 - Changes: `Core/Reviews/ReviewReadiness.cs`, `BugbotVerdict.cs`, the reason table as one Core type, the policy reader and `readiness.schema.json`, `Features/GetReviewReadiness/` with the coordinator and the slot chain, the fetch, the three verbs, the four routes of §3.2 (readiness, recheck, policy, approve), the checks for 004, 008, 009 and 404, the MCP tool, the three ledger events, `view_review_readiness`, the fencing, the `sindri doctor` row. `ReviewSummaryReader` is not changed: its `Newest` fallback stays for display and is never an input. The mode record. The harness check on `sindri review approve`. The discovery read (§3.5). The `poll_cursor` row and the gate every readiness request passes: Ph2 already sends requests, through the coordinator, the restart reruns and the recheck verb, so the gate ships with them.
 - Docs: `docs/csharp/sindri.md` (routes, verbs), `docs/sindri/errors.md`, the AGENTS.md Commands line, `Usage.cs`, `src/Sindri/aot-smoke/expected.txt`, the event catalog, the API goldens of all four routes.
-- Tests: ExplicitBotClean, BotCounterexamples, SameHeadChangedInputs, DuplicateDeliveryOneWriter, PushBetweenPages, RestartAfterAppend. Add: an older worker's `decided` is refused after a newer `requested`. A comment posted during a collection gives one decision and one reread. A check named like an instruction reaches a session fenced. `repo.json` is read at `baseTip`. Each row of the "can't give a decision" table. The four approval reasons carry `nextOwner` for a person, and neither a session caller nor a CLI under an agent harness gets it. `next` is the same for both. The third failed try in a row records `observation.stopped`, also when a restart finds the third `requested`. A policy that names a clean format the build doesn't ship holds with `policy.unknown`, and the shipped list is empty. Test formats live in the test project. A lane session that can read the token runs `sindri review approve`: it is refused and the item stays `missing`. With serve down and no mode record the answer is `sindri.unavailable`, never off. GitHub's required set is unread and `requiredContexts` names `build`: the decision holds. A restart inside a `Retry-After` wait sends no request before the time in the `poll_cursor` row: no rerun, no one-PR read, no Recheck. A 429 in the middle of a collection on three PRs raises no Needs-you row. A block merged into a repository that was off turns it on at the next discovery read, with nobody pressing anything. A mode record older than 24 h answers `sindri.unavailable`. The live head can't be read and the stored decision is `ready`: the answer is a hold with `observation.pending`. `POST /sindri/reviews/approvals` from an agent session answers `SND-AUTH-002` and writes no event. An unsynced repository, a missing connection, a connection that needs sign-in and an unknown PR each answer their own code from the readiness service.
+- Tests: ExplicitBotClean, BotCounterexamples, SameHeadChangedInputs, DuplicateDeliveryOneWriter, PushBetweenPages, RestartAfterAppend. Add: an older worker's `decided` is refused after a newer `requested`. A comment posted during a collection gives one decision and one reread. A check named like an instruction reaches a session fenced. `repo.json` is read at `baseTip`. Each row of the "can't give a decision" table. The four approval reasons carry `nextOwner` for a person, and neither a session caller nor a CLI under an agent harness gets it. `next` is the same for both. The third failed try in a row records `observation.stopped`, also when a restart finds the third `requested`. A policy that names a clean format the build doesn't ship holds with `policy.unknown`, and the shipped list is empty. Test formats live in the test project. A lane session that can read the token runs `sindri review approve`: it is refused and the item stays `missing`. With serve down and no mode record the answer is `sindri.unavailable`, never off. GitHub's required set is unread and `requiredContexts` names `build`: the decision holds. A restart inside a `Retry-After` wait sends no request before the time in the `poll_cursor` row: no rerun, no one-PR read, no Recheck. A 429 in the middle of a collection on three PRs raises no Needs-you row. A block merged into a repository that was off turns it on at the next discovery read, with nobody pressing anything. A mode record older than 24 h answers `sindri.unavailable`. The live head can't be read and the stored decision is `ready`: the answer is a hold with `observation.pending`. `POST /sindri/reviews/approvals` from an agent session answers `SND-AUTH-002` and writes no event. An unsynced repository, a missing connection, a connection that needs sign-in and an unknown PR each answer their own code from the readiness and recheck routes. The policy query gives each row of its table: an unsynced repository is `off`, and so is one with no row on a box with no GitHub connection. A record that says `enforce` gives 008 there, never `off`. So does a missing row when the views hold a decision.
 - Needs: Ph1b, its open work 1, 2 and 6 included. Until Ph3 merges, the receipt reads `review.missing`.
 - Rollback: first set `mode: observe` in each repository that enforces, as Ph4b's rollback does. Once Ph4b has merged, revert Ph4b too: without the verbs `shipRelease` can't read the mode and opens drafts. Then turn the verbs off. Before Ph4b no skill acts on the answer.
 
@@ -970,10 +989,10 @@ Open work after PR 5321. Each line is a difference from this spec:
 ### Ph4b Skills: enforce
 
 - Changes: every change here applies only where the mode is `enforce`. With `off` or `observe` the three skills do what they do today. `shipRelease` opens the PR as a draft and stops passing `--ready` by itself. It prints "opened as a draft: readiness is on for this repository". `specToProvenPR` step 9 stops passing `--ready` by itself too. `prChampion` no longer runs `gh pr ready` before Step 3. The shared decision replaces the four gates, the `reviewThreads(first:100)` query and the `|| echo '[]'`. For a typed `--ready` the skill rechecks with `--expect-head`, runs `gh pr ready`, reads the PR back and reports a race. It never moves an existing public PR back to draft without the owner.
-- How a skill learns the mode: before a PR exists, `shipRelease` asks `sindri review policy <owner/name> --json`. Four answers open a draft: `enforce`, `sindri.unavailable`, an error, and output it can't parse. The last three do because the skill can't rule out `enforce`. `prChampion` asks the same way, and on those three it runs no `gh pr ready` and reports the hold.
-- Tests: DraftWithoutProof, ReadyRace. Serve is down on an `enforce` repository and `shipRelease` gets `sindri.unavailable`: it opens a draft. In an `observe` repository and in an `off` one `shipRelease` opens a ready PR and passes `--ready`, as before Ph4b. An `enforce` repository set back to `observe` does the same.
+- How a skill learns the mode: before a PR exists, `shipRelease` asks `sindri review policy <owner/name> --json`. Four answers open a draft: `enforce`, a hold such as `sindri.unavailable`, an error, and output it can't parse. The last three do because the skill can't rule out `enforce`. A repository that never opted in gives none of them while Sindri runs: the query answers `off` for a repository Sindri doesn't sync and on a box with no GitHub connection (§3.2). `prChampion` asks the same way, and on those three it runs no `gh pr ready` and reports the hold.
+- Tests: DraftWithoutProof, ReadyRace. Serve is down on an `enforce` repository and `shipRelease` gets `sindri.unavailable`: it opens a draft. In an `observe` repository and in an `off` one `shipRelease` opens a ready PR and passes `--ready`, as before Ph4b. An `enforce` repository set back to `observe` does the same. An unsynced repository, and a repository with no block on a box with no GitHub connection, both behave as before Ph4b: `shipRelease` opens a ready PR, and `prChampion` runs `gh pr ready` for a typed `--ready`. With a mode record that says `enforce` and no connection, `shipRelease` opens a draft.
 - Needs: the pilot's exit (§9). The owner's answer to open decision 1. For a repository that names a bot: Ph0's Bugbot check on that repository. For a repository whose `brief` is not `optional`: Ph8 and the second pass of §9 item 4.
-- Rollback: set `mode: observe`. The next PR opens ready again, as it does today. Drafts and decision history stay. One thing stays too: while Sindri is down a skill can't read the mode, so a new PR opens as a draft.
+- Rollback: set `mode: observe`. The next PR opens ready again, as it does today. Drafts and decision history stay. One thing stays too: while Sindri is down a skill can't read the mode, so a new PR opens as a draft. That holds in every repository with no fresh `off` row in the mode record, one that Sindri doesn't sync included.
 
 ### Ph5 Skills: find the existing owner
 
@@ -1282,6 +1301,7 @@ Files two phases both touch, and the order: `skills/prChampion/SKILL.md` (Ph4a t
 | TP-30 | No brief, and a suite named for `src/api/**`. A PR touches `src/api` and the suite failed, never ran or left a row nobody can read: the decision holds with `regression.failed`, `regression.missing` or `regression.unknown` | REQ-2, REQ-6, Ph3 |
 | TP-31 | An agent writes an amendment that drops REQ-3 and nobody approved it: the decision holds with `scope.unapproved`, owner `owner`. From Ph14 the person has one Needs-you row | REQ-6, REQ-7, Ph8 |
 | TP-32 | `shipRelease` in an `observe` repository opens a ready PR, before and after a rollback from `enforce` | REQ-12, Ph4b |
+| TP-36 | Serve is up. A repository Sindri doesn't sync, and one with no row on a box with no GitHub connection: the policy query answers `off`, and `shipRelease` and a typed `--ready` work as before Ph4b. With a record that says `enforce` and no connection: an error and a draft | REQ-12, Ph2, Ph4b |
 | TP-33 | Each reason code alone, and each pair of one wait and one `unknown`, matches one state of §6.2 | REQ-6, Ph2b |
 | TP-35 | A PR past the page limit fails three times: the decision holds with `observation.stopped`, the panel says "Stopped after 3 tries" with the cause and no retry time, and the same reason raises one Needs-you row. A person's Recheck starts again at 0 tries | REQ-2, REQ-6, Ph2, Ph2b, Ph14 |
 
@@ -1320,7 +1340,7 @@ Work proceeds on the written default of every decision below, with one exception
     - **The pilot.** Facts: this repository has no `.agentic-workflow/repo.json` and no `reviewBots`, and its last 60 PRs have owner comments only. So no bot reviews here. Default: this repository, with `mode: observe`, `bot: "none"` and `brief: optional`. It opens many PRs a day, so 20 PRs take days, and it exercises checks, threads, conflicts, the receipt, the fence and the poll. The other pick is a repository where Bugbot already runs.
     - **One repository where Bugbot runs, for Ph0 only.** The check takes about a day and changes no mode there. It runs the day the owner names the repository. Until then the Bugbot rule (§3.2) stays untested outside synthetic fixtures, and every repository that names a bot holds with `policy.unknown`. That includes the owner's work repositories.
 12. **Stop at the v1 line?** (`agent default`) Recommended: build to the line in §8, run the pilot, then decide the second milestone with the pilot's table in hand.
-13. **Who may set a duplicate finding's disposition?** (default, owner to confirm) Default: the author sets `reuse`. `intentional` needs a reason and counts only after a reviewer who is not the author agrees (§3.3 rule 9). The other option lets the author set both alone, which makes "intentional" a way past the gate.
+13. **Who may set a duplicate finding's disposition?** (default, owner to confirm) Default: the author sets `reuse`. `intentional` needs a reason and counts only after a reviewer who is not the author agrees (§3.3 rule 9). The other option lets the author set both alone, which makes "intentional" a way past the gate. The answer also covers a finding the author rejects as wrong (§3.3 rule 4).
 14. **Does the duplicate and dependency gate block as soon as its PR merges?** (default, owner to confirm) Draft PR 5288 blocks in every repository from its merge. This needs the owner's answer before PR 5288 merges: after the merge the default is no longer what runs. Default: as this spec has it. The scan runs and reports everywhere. It holds a PR only where the base branch's `readiness` block is in `enforce` mode. The other option takes PR 5288's behavior and accepts a hold in repositories that never opted in.
 15. **Which regression suites does a PR need?** (default, owner to confirm) Draft PR 5293 requires every catalog entry with `regression` in its `terms`, for every PR. The failing case: a one-line docs PR in a repository with three such suites holds three times with `suite-missing`. Default: as this spec has it. The base branch's `readiness.regression[]` names each suite with the paths it guards and a time budget, and a PR needs only the suites whose paths it touches. The same holds for the eight kinds that PR 5293 requires by type of diff. The failing case: a diff that writes to a store, in a repository with no such tests, holds with `kind-missing-persisted-save`. Default: `/review` lists a missing kind as a non-blocking finding, and only the suites of the block hold. The other option takes PR 5293's rule.
 16. **What does a pack with no preconditions do?** (default, owner to confirm) In draft PR 5293 a pack without `preconditions` is a blocking finding and a missing pack is nothing. The failing case: an iOS PR with a passing `verify-ios` pack is blocked, and deleting the pack clears it. Default: both are treated alike. Where the policy needs proof, a missing pack and an incomplete one both hold. Elsewhere both are a note, with one exception: a regression suite the policy requires holds with `regression.missing` when no pack holds its row (§3.3 rule 10). A producer may write "none" with a reason for services and fixtures, so a command-line repository can pass. The other option takes PR 5293's rule.
@@ -1357,6 +1377,8 @@ Work proceeds on the written default of every decision below, with one exception
 | §3.5 | GitHub allows 5,000 requests an hour | GitHub's documented limit for a user token |
 | §3.6 | No block means off. `brief` defaults to `required`. `bot` is mandatory | agent default (round 1 calls 1 to 3) |
 | §3.2 | Approval is a person's act. Serve down answers off only from the mode record | agent default (round 2 calls 1 and 2) |
+| §3.2 | The policy query answers `off` for an unsynced repository. With no connection it answers from the mode record | agent default (PR review round 2) |
+| §3.2, §3.3 | A rejected finding needs a reviewer's agreement. The lens's own search clears `uncovered` | agent default (PR review round 2, the walk over the reason table) |
 | §3.7 | Two actions by hand | agent default (round 2 call 3) |
 | §3.6 | `regression[].budgetSeconds` defaults to 600 | agent default |
 | §6.2 | Tones: `attention` for a hold on the person, `neutral` for an agent, `error` only for a failure. "Nothing held" for a non-draft. No observing mark per cell | agent default (meta's UX pass) |
