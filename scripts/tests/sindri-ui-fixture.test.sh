@@ -669,6 +669,13 @@ check "read-error: the changes table is gone for the strip's read" "$(sqlq "$LCD
 check "read-error: the marker is cleared" "$(jq -r '.linearSince // "none"' "$LC/ui/preferences.json")" "none"
 lcatch typical >/dev/null 2>&1; check "typical after error exits 0" "$?" "0"
 check "typical after error has put the table back with its rows" "$(sqlq "$LCDB" "$LCN")" "37"
+lcatch many >/dev/null 2>&1; check "linear-catchup many exits 0 (#5228)" "$?" "0"
+check "many: 361 issues with news, 320 of them assigned to the viewer" "$(sqlq "$LCDB" "SELECT (SELECT COUNT(*) FROM linear_issue WHERE key LIKE 'linear:issue/fxc-%') || ' ' || (SELECT COUNT(DISTINCT issue_key) FROM linear_issue_change WHERE field = 'assignee')")" "361 320"
+check "many: the assigned issues have rows with and without a state move" "$(sqlq "$LCDB" "SELECT COUNT(DISTINCT issue_key) > 50 FROM linear_issue_change WHERE field = 'state' AND issue_key IN (SELECT issue_key FROM linear_issue_change WHERE field = 'assignee')")" "1"
+check "many: short and long titles" "$(sqlq "$LCDB" "SELECT MIN(length(title)) < 20, MAX(length(title)) > 80 FROM source_record WHERE key LIKE 'linear:issue/fxc-%'")" "1|1"
+check "many: no marker is stored" "$(jq -r '.linearSince // "none"' "$LC/ui/preferences.json")" "none"
+lcatch typical >/dev/null 2>&1; check "typical after many exits 0" "$?" "0"
+check "typical after many is back to 25 issues" "$(sqlq "$LCDB" "SELECT COUNT(*) FROM linear_issue")" "25"
 
 # --- context sources: the node panel's source links (#1702) ---
 contains "the usage lists context sources" "$(bash "$FIXTURE" --help 2>&1)" "sindri-ui-fixture.sh context sources"
