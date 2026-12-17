@@ -56,6 +56,9 @@ internal sealed partial class BoardHubViewModel : ObservableObject
     /// <summary>The board's name; empty before the first board is read.</summary>
     public string BoardName { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>True when there are two boards or more to pick from.</summary>
+    public bool ShowsPicker { get; }
+
     /// <summary>True until the first answer.</summary>
     public bool IsReading { get; private set => Set(ref field, value); } = true;
 
@@ -202,6 +205,16 @@ internal sealed partial class BoardHubViewModel : ObservableObject
         {
             CatchUp = Refresh(url, CancellationToken.None);
         }
+    }
+
+    /// <summary>Shows another board.</summary>
+    /// <param name="board">The board's id.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that ends when the board is shown.</returns>
+    internal Task Pick(string board, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(board);
+        return CatchUp.WaitAsync(cancellationToken);   // the picker comes with the fix
     }
 
     /// <summary>Reads again after a failed read.</summary>

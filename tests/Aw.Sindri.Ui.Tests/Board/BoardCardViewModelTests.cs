@@ -59,6 +59,17 @@ public sealed class BoardCardViewModelTests
     public void A_title_that_is_only_control_characters_falls_back_to_the_PR_name() =>
         Assert.Equal("acme/app#42", new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42, "\u001b[0m‮")), Ports).Title);
 
+    [Theory]
+    [InlineData("\u200b")]               // zero-width space
+    [InlineData("\u2060\ufeff\u00ad")]   // word joiner, byte order mark, soft hyphen
+    [InlineData("\u200d")]               // a joiner with nothing to join
+    public void A_title_with_nothing_visible_falls_back_to_the_PR_name(string title) =>
+        Assert.Equal("acme/app#42", new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42, title)), Ports).Title);
+
+    [Fact]
+    public void A_column_whose_name_has_nothing_visible_gets_a_name_that_can_be_read() =>
+        Assert.DoesNotContain("\u200b", new BoardColumnViewModel("\u200b").Name, StringComparison.Ordinal);
+
     [Fact]
     public async Task The_popover_opens_an_https_link_in_the_browser()
     {
@@ -148,6 +159,54 @@ public sealed class BoardCardViewModelTests
 
         Assert.StartsWith("Couldn't open it in Rex. ", card.NoteText, StringComparison.Ordinal);
         Assert.Contains("SND-BOARD-005", card.NoteText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_second_Open_in_Rex_before_the_first_is_answered_does_nothing()
+    {
+        var answer = new TaskCompletionSource<Error?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42), "blk_42"), Ports with
+        {
+            FocusRex = (_, _) =>
+            {
+                calls++;
+                return answer.Task;
+            },
+        });
+
+        var first = card.OpenInRex(Token);
+        var second = card.OpenInRex(Token);
+        answer.SetResult(null);
+        await Task.WhenAll(first, second);
+        var doubled = calls;
+        await card.OpenInRex(Token);
+
+        Assert.Equal((1, 2), (doubled, calls));   // once answered, it can be pressed again
+    }
+
+    [Fact]
+    public async Task A_second_Open_on_GitHub_before_the_first_is_answered_does_nothing()
+    {
+        var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42)), Ports with
+        {
+            OpenLink = (_, _) =>
+            {
+                calls++;
+                return answer.Task;
+            },
+        });
+
+        var first = card.OpenLink(Token);
+        var second = card.OpenLink(Token);
+        answer.SetResult(true);
+        _ = await Task.WhenAll(first, second);
+        var doubled = calls;
+        _ = await card.OpenLink(Token);
+
+        Assert.Equal((1, 2), (doubled, calls));
     }
 
     [Fact]
