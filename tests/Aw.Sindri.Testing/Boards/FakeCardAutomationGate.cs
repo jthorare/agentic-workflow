@@ -12,6 +12,9 @@ public sealed class FakeCardAutomationGate : ICardAutomationGate
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, BoardCardRow> _cards = new(StringComparer.Ordinal);
 
+    /// <summary>Gets or sets an error <see cref="Automated"/> answers with before it reads a card (the views are behind); null reads the card.</summary>
+    public Error? Fault { get; set; }
+
     /// <summary>Adds a card, or replaces the one with its id: what the next check reads.</summary>
     /// <param name="card">The card.</param>
     public void Put(BoardCardRow card)
@@ -28,6 +31,11 @@ public sealed class FakeCardAutomationGate : ICardAutomationGate
         await held.WaitAsync(cancellationToken);
         try
         {
+            if (Fault is { } fault)
+            {
+                return fault;
+            }
+
             if (!_cards.TryGetValue(card.Value, out var row))
             {
                 return SindriErrors.CardNotFound.With($"No card {card.Value}");

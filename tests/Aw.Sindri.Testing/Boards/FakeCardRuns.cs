@@ -53,7 +53,7 @@ public sealed class FakeCardRuns : ICardRuns
         lock (_gate)
         {
             return ValueTask.FromResult<Result<IReadOnlyList<WorkflowRun>>>(
-                (IReadOnlyList<WorkflowRun>)[.. _runs.Where(r => InFlight(r) && CardBoundRun.CardOf(r.Trigger) is { } bound && bound == card)]);
+                _runs.Where(r => InFlight(r) && CardBoundRun.CardOf(r.Trigger) is { } bound && bound == card).ToList());
         }
     }
 

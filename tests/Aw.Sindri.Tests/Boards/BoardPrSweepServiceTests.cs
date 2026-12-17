@@ -2,11 +2,14 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -23,18 +26,13 @@ public sealed class BoardPrSweepServiceTests
 
     private readonly ViewsHarness _v = new();
     private readonly Index _index = new();
+    private readonly FakeCardRuns _runs = new();
     private LeaseGrant? _grant;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    // why: with no open revert PR and no card history the watch reads nothing it needs a card writer for
-    private BoardPrSweepService Service() => new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, new BoardRevertWatch(new NoOpenPulls(), _index, null!, _v.Views));
-
-    private sealed class NoOpenPulls : Aw.Sindri.Core.Reviews.IReviewFacts
-    {
-        public ValueTask<Result<Aw.Sindri.Core.Reviews.ReviewFactsSnapshot>> Read(CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<Aw.Sindri.Core.Reviews.ReviewFactsSnapshot>>(new Aw.Sindri.Core.Reviews.ReviewFactsSnapshot([], Github: null, new Aw.Sindri.Core.Reviews.ReviewLibraryFacts(Reading: false, 0, 0, [])));
-    }
+    private BoardPrSweepService Service() => new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, BoardSweepParts.NoReverts(_index, _v.Views),
+        new BoardHandsOffSweep(_v.Views, new FakeCardAutomationGate(), new BoardCardRunStop(_runs)));
 
     private Task Track(string id, string? pr, string repo = BoardPulls.Repo) =>
         _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(A.Worktree(id), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
@@ -88,6 +86,29 @@ public sealed class BoardPrSweepServiceTests
         Assert.True(quiet.Idle);
         Assert.Empty(await Closed());
     }
+
+    /// <summary>The tick finishes what hands-off on could not (boards spec REQ-9): the runs still in flight on a hands-off card are cancelled, another card's are not.</summary>
+    [Fact]
+    public async Task A_tick_cancels_the_runs_left_on_hands_off_cards_and_says_so()
+    {
+        var off = BoardCardId.From("crd_off");
+        var on = BoardCardId.From("crd_on");
+        await _v.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(off, BoardId.From("brd_1"), "To Do", "Off", IssueKey: null, PrimaryPr: null));
+        await _v.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(on, BoardId.From("brd_1"), "To Do", "On", IssueKey: null, PrimaryPr: null));
+        await _v.Fold(EventTypes.BoardCardFlagsSet, new BoardCardFlagsSet(off, HandsOff: true, Version: 2));
+        _runs.Add(RunOf(off, 1));
+        _runs.Add(RunOf(on, 2));
+
+        var first = await Tick();
+        var second = await Tick();
+
+        Assert.Equal((CardGateRig.Run(1), "service:board-pr-sweep"), Assert.Single(_runs.Cancelled));
+        Assert.Equal((false, true), (first.Idle, second.Idle));
+        Assert.Contains("1 run(s) of hands-off cards cancelled", first.Summary, StringComparison.Ordinal);
+    }
+
+    private static WorkflowRun RunOf(BoardCardId card, int occurrence) =>
+        new(CardGateRig.Run(occurrence), CardGateRig.Workflow, 1, CardGateRig.Trigger(card), WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, KnownInstants.Epoch, EndedAt: null);
 
     [Fact]
     public async Task A_failed_read_is_the_passes_error()

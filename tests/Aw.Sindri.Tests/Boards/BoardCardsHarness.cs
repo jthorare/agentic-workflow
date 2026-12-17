@@ -48,6 +48,9 @@ internal sealed class BoardCardsHarness
     /// <summary>A writer whose first <paramref name="waits"/> waits leave the views where they were: what a second writer sees while the first one's event is not folded yet.</summary>
     internal BoardCards Lagging(int waits) => new(Boards.Views.Views, Boards.Slice.Store, Boards.Slice.Held, Boards.Slice.Events, new Folding(this, waits), new PassThroughScrubber());
 
+    /// <summary>The per-card lock of one process, over the same views and ledger; its check folds the ledger into the views like the writer's wait.</summary>
+    internal CardAutomationGate Gate() => new(Boards.Views.Views, Boards.Slice.Store, new Folding(this, lag: 0));
+
     /// <summary>Appends an event another writer recorded (a move, a hands-off flag), without folding it.</summary>
     internal async Task Record<TPayload>(string type, TPayload payload, string key)
     {

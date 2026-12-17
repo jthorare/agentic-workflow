@@ -203,7 +203,7 @@ public sealed class ContextOpenPrIndexTests
         _grant ??= await _v.Slice.HoldLease();
         _v.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
         var before = (await Closed()).Count;
-        var result = await new BoardPrSweepService(_v.Views, Index(), _v.Slice.Store, _v.Slice.Events).Run(new ScheduledRun(_grant, _v.Slice.Clock.GetUtcNow()), Ct);
+        var result = await new BoardPrSweepService(_v.Views, Index(), _v.Slice.Store, _v.Slice.Events, BoardSweepParts.NoReverts(Index(), _v.Views), BoardSweepParts.NoHandsOff(_v.Views)).Run(new ScheduledRun(_grant, _v.Slice.Clock.GetUtcNow()), Ct);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
         foreach (var closed in (await Closed()).Skip(before))
         {
