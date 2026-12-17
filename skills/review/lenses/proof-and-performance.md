@@ -29,6 +29,7 @@ Runs when any non-test source changes. Rules, evidence and severity: `skills/_sh
 
 ## Proof
 
-Each finding names the changed `path:line`, the gate (proof, regression or performance) and the artifact that is missing
+Each finding sets `gate` to `proof`, `regression` or `performance`, and takes the problem part of its `id` from that
+gate's list in `review-proof-gates.md`, "Problem slugs". It names the changed `path:line` and the artifact that is missing
 or the difference found. Severity per the table in `review-proof-gates.md`. Quote the PR body line you read when it
 claims evidence you could not open.
