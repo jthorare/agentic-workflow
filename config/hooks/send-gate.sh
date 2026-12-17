@@ -86,6 +86,7 @@ deny() {
 
 input="$(cat 2>/dev/null || true)"
 [ -n "$input" ] || { failopen empty-input; allow; }
+command -v jq > /dev/null 2>&1 || { failopen jq-missing; allow; }
 
 SESSION_ID="$(printf '%s' "$input" | jq -r '.session_id // "unknown"')"
 AGENT_TYPE="$(printf '%s' "$input" | jq -r '.agent_type // empty')"
