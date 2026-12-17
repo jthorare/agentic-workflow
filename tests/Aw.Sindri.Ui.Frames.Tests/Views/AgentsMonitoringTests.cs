@@ -107,8 +107,8 @@ public sealed class AgentsMonitoringTests : FrameHost
         var chip = Named<Border>(row, "SessionRowChip");
         Assert.Contains("web", Words(repo), StringComparer.Ordinal);
         var left = agent.TranslatePoint(default, row)!.Value.X; // why: mounted row
-        var column = repo.TranslatePoint(default, row)!.Value.X;
-        Assert.InRange(left - chip.TranslatePoint(default, row)!.Value.X, 1, 240);
+        var column = repo.TranslatePoint(default, row)!.Value.X; // why: the repo is mounted in this row
+        Assert.InRange(left - chip.TranslatePoint(default, row)!.Value.X, 1, 240); // why: the chip is mounted in this row
         Assert.InRange(column - left, 1, 360);
         Assert.InRange(column + repo.Bounds.Width, 1, row.Bounds.Width + 1);
     }
