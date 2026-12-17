@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
 /// Posts a status update on a Linear project as the owner (boards spec D5, #4980), in this order: the owner check (SND-AUTH-002 for a session); the client id and the project (SND-CLI-003); a url's id is read as the project's own id
-/// (SND-LINEAR-005); then Context posts it with the client id and stores the row Linear answered with. A write Linear never confirmed is SND-LINEAR-011 with the client id to retry with.
+/// (SND-LINEAR-005); then Context posts it with the client id and stores the row Linear answered with. An update Linear took is 'applied' even when its ledger event failed: the answer then carries that error's code as its warning. A write Linear never confirmed is SND-LINEAR-011 with the client id to retry with.
 /// </summary>
 /// <param name="callers">The current caller.</param>
 /// <param name="scopes">The owner's scope.</param>
@@ -49,7 +49,7 @@ internal sealed class PostLinearProjectUpdateService(ICallerContextAccessor call
 
         var draft = new LinearProjectUpdateDraft(request.Health, request.Body, client.Value);
         var sent = await engine.PostProjectUpdate(project.Value, draft, scope.Value, cancellationToken).ConfigureAwait(false);
-        return sent.IsError ? LinearWriteFailures.Of(sent.Error) : await Outcome(sent.Value, client.Value, cancellationToken).ConfigureAwait(false);
+        return sent.IsError ? LinearWriteFailures.Of(sent.Error) : await Outcome(sent.Value, client.Value).ConfigureAwait(false);
     }
 
     // why: Context reads the project itself before it posts, so only the id at the end of a url costs a read here
@@ -69,7 +69,7 @@ internal sealed class PostLinearProjectUpdateService(ICallerContextAccessor call
         return live.IsError ? live.Error : live.Value.Id;
     }
 
-    private async ValueTask<Result<PostLinearProjectUpdateResponse>> Outcome(LinearProjectWriteOutcome outcome, LinearClientId client, CancellationToken cancellationToken)
+    private async ValueTask<Result<PostLinearProjectUpdateResponse>> Outcome(LinearProjectWriteOutcome outcome, LinearClientId client)
     {
         if (outcome is not LinearProjectUpdatePosted posted)
         {
@@ -78,10 +78,10 @@ internal sealed class PostLinearProjectUpdateService(ICallerContextAccessor call
 
         var row = posted.Update;
         var key = LinearProjectWriteView.KeyPrefix + row.ProjectId.Value;
-        return await recorder.RecordProject(new LinearProjectWrite(EventTypes.LinearProjectUpdatePosted, key, client.Value, Fields: null), cancellationToken).ConfigureAwait(false) is { } failed
-            ? failed
-            : new PostLinearProjectUpdateResponse(
-                "applied", client.Value, key, new LinearProjectUpdateView(row.Id.Value, row.Health, row.Body, row.AuthorId.Value, row.CreatedAt), posted.FoundOnReread,
-                posted.Stored ? null : LinearHubErrors.NotStored.Code);
+        // why: Linear has the write, so an error here would have the caller send it again; and a caller that hangs up must not cancel the record of it
+        var failed = await recorder.RecordProject(new LinearProjectWrite(EventTypes.LinearProjectUpdatePosted, key, client.Value, Fields: null), CancellationToken.None).ConfigureAwait(false);
+        return new PostLinearProjectUpdateResponse(
+            "applied", client.Value, key, new LinearProjectUpdateView(row.Id.Value, row.Health, row.Body, row.AuthorId.Value, row.CreatedAt), posted.FoundOnReread,
+            posted.Stored ? failed?.Code : LinearHubErrors.NotStored.Code);
     }
 }

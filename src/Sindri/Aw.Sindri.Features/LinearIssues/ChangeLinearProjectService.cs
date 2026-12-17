@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
 /// Edits a Linear project as the owner (boards spec D5, #4980), in this order: the owner check (SND-AUTH-002 for a session); the fields (SND-CLI-003); Linear's live read (SND-LINEAR-005); the lead among the project's teams' members
-/// (SND-LINEAR-006); a change Linear already holds is applied with nothing sent; an opened value Linear has changed since is a conflict with nothing sent; then Context's change.
+/// (SND-LINEAR-006); a change Linear already holds is applied with nothing sent; an opened value Linear has changed since is a conflict with nothing sent (an opened lead may be the name Sindri stores, see <see cref="LinearProjectLeads.Opened"/>); then Context's change. An edit Linear took is 'applied' even when its ledger event failed: the answer then carries that error's code as its warning.
 /// </summary>
 /// <param name="callers">The current caller.</param>
 /// <param name="scopes">The owner's scope.</param>
@@ -65,9 +65,9 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
 
         var project = LinearProjectWriteView.Of(applied.Project);
         var fields = string.Join(',', edit.Set.Select(static f => f.Key));
-        return await recorder.RecordProject(new LinearProjectWrite(EventTypes.LinearProjectChanged, project.Project, ClientId: null, fields), cancellationToken).ConfigureAwait(false) is { } failed
-            ? failed
-            : new LinearProjectChangeResult(new LinearProjectChangeApplied("applied", AlreadyApplied: false, project, applied.FoundOnReread), Conflict: null);
+        // why: Linear has the write, so an error here would have the caller send it again; and a caller that hangs up must not cancel the record of it
+        var failed = await recorder.RecordProject(new LinearProjectWrite(EventTypes.LinearProjectChanged, project.Project, ClientId: null, fields), CancellationToken.None).ConfigureAwait(false);
+        return new LinearProjectChangeResult(new LinearProjectChangeApplied("applied", AlreadyApplied: false, project, applied.FoundOnReread, failed?.Code), Conflict: null);
     }
 
     private async ValueTask<Result<Edit>> Prepare(ChangeLinearProjectRequest request, CancellationToken cancellationToken)
@@ -91,8 +91,11 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
             return LinearWriteFailures.Of(live.Error);
         }
 
-        var resolved = await Resolved(set, live.Value, cancellationToken).ConfigureAwait(false);
-        return resolved.IsError ? resolved.Error : new Edit(live.Value, resolved.Value, opened, scope.Value);
+        var lookups = LeadOf(set) is null && LeadOf(opened) is null ? ([], null) : await Lookups(live.Value, cancellationToken).ConfigureAwait(false);
+        var resolved = Resolved(set, lookups);
+        return resolved.IsError
+            ? resolved.Error
+            : new Edit(live.Value, resolved.Value, WithLead(opened, lead => LinearProjectLeads.Opened(lead, live.Value.LeadId?.Value, lookups.Teams)), scope.Value);
     }
 
     private static Result<(ExternalId Project, IReadOnlyList<KeyValuePair<string, string?>> Set, IReadOnlyList<KeyValuePair<string, string?>> Opened)> Fields(ChangeLinearProjectRequest request)
@@ -110,14 +113,14 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
             : (project, set.Value, opened.Value);
     }
 
-    // why: the owner may type the lead's name, and Linear takes only an id: the name is looked up among the members of the project's own teams
-    private async ValueTask<Result<IReadOnlyList<KeyValuePair<string, string?>>>> Resolved(IReadOnlyList<KeyValuePair<string, string?>> set, LinearProjectView live, CancellationToken cancellationToken)
-    {
-        if (set.FirstOrDefault(static f => f.Key == LinearProjectFields.Lead).Value is not { } lead)
-        {
-            return Results.Success(set);
-        }
+    private static string? LeadOf(IReadOnlyList<KeyValuePair<string, string?>> fields) => fields.FirstOrDefault(static f => f.Key == LinearProjectFields.Lead).Value;
 
+    private static IReadOnlyList<KeyValuePair<string, string?>> WithLead(IReadOnlyList<KeyValuePair<string, string?>> fields, Func<string, string?> lead) =>
+        [.. fields.Select(f => f.Key == LinearProjectFields.Lead && f.Value is { } text ? new KeyValuePair<string, string?>(f.Key, lead(text)) : f)];
+
+    // the lookups of the project's teams that could be read, and the first error of those that couldn't
+    private async ValueTask<(List<LinearLookupsResponse> Teams, Error? Missing)> Lookups(LinearProjectView live, CancellationToken cancellationToken)
+    {
         var lookups = new List<LinearLookupsResponse>();
         Error? missing = null;
         foreach (var key in live.TeamKeys)
@@ -132,15 +135,24 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
             lookups.Add(team.Value);
         }
 
-        if (lookups.Count == 0)
+        return (lookups, missing);
+    }
+
+    // why: the owner may type the lead's name, and Linear takes only an id: the name is looked up among the members of the project's own teams
+    private static Result<IReadOnlyList<KeyValuePair<string, string?>>> Resolved(IReadOnlyList<KeyValuePair<string, string?>> set, (List<LinearLookupsResponse> Teams, Error? Missing) lookups)
+    {
+        if (LeadOf(set) is not { } lead)
         {
-            return missing ?? SindriErrors.LinearBadValue.With("the project has no team, so Sindri can't look the lead up (fix: set the lead in Linear)");
+            return Results.Success(set);
         }
 
-        var found = LinearProjectLeads.Find(lead, lookups);
-        return found.IsError
-            ? found.Error
-            : Results.Success<IReadOnlyList<KeyValuePair<string, string?>>>([.. set.Select(f => f.Key == LinearProjectFields.Lead ? new KeyValuePair<string, string?>(f.Key, found.Value.Value) : f)]);
+        if (lookups.Teams.Count == 0)
+        {
+            return lookups.Missing ?? SindriErrors.LinearBadValue.With("the project has no team, so Sindri can't look the lead up (fix: set the lead in Linear)");
+        }
+
+        var found = LinearProjectLeads.Find(lead, lookups.Teams);
+        return found.IsError ? found.Error : Results.Success(WithLead(set, _ => found.Value.Value));
     }
 
     private static bool Holds(LinearProjectView live, KeyValuePair<string, string?> field) => string.Equals(LinearProjectFields.Live(live, field.Key), field.Value, StringComparison.Ordinal);

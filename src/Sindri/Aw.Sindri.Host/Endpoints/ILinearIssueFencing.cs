@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -22,6 +23,11 @@ internal interface ILinearIssueFencing
     /// <param name="change">The edit, with the re-read issue.</param>
     /// <returns>The JSON answer with the issue fenced as <see cref="One"/> fences it.</returns>
     public IResult Changed(LinearChangeApplied change);
+
+    /// <summary>The Linear parts of a conflict as a session reads them.</summary>
+    /// <param name="conflict">The conflict: the differing fields and Linear's issue.</param>
+    /// <returns>The two members of the 409: each field with Linear's title or description fenced (an id is no text and stays plain), and the issue fenced as <see cref="One"/> fences it.</returns>
+    public (JsonElement Fields, JsonElement Issue) Conflict(LinearChangeConflict conflict);
 
     /// <summary>A posted comment as a session reads it.</summary>
     /// <param name="comment">The comment's answer.</param>

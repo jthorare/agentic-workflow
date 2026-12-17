@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
 /// Creates a Linear project as the owner (boards spec D5, #4980), in this order: the owner check (SND-AUTH-002 for a session); the client id and the team list (SND-CLI-003); each team must be a picked one (SND-LINEAR-003) and the lead one of
-/// their members (SND-LINEAR-006); then Context creates it with the client id, so a retry never creates twice. A write Linear never confirmed is SND-LINEAR-011 with the client id to retry with.
+/// their members (SND-LINEAR-006); then Context creates it with the client id, so a retry never creates twice. A project Linear made is 'applied' even when its ledger event failed: the answer then carries that error's code as its warning. A write Linear never confirmed is SND-LINEAR-011 with the client id to retry with.
 /// </summary>
 /// <param name="callers">The current caller.</param>
 /// <param name="scopes">The owner's scope.</param>
@@ -49,10 +49,10 @@ internal sealed class CreateLinearProjectService(ICallerContextAccessor callers,
         }
 
         var sent = await engine.CreateProject(draft.Value, client.Value, scope.Value, cancellationToken).ConfigureAwait(false);
-        return sent.IsError ? LinearWriteFailures.Of(sent.Error) : await Outcome(sent.Value, client.Value, cancellationToken).ConfigureAwait(false);
+        return sent.IsError ? LinearWriteFailures.Of(sent.Error) : await Outcome(sent.Value, client.Value).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<CreateLinearProjectResponse>> Outcome(LinearProjectWriteOutcome outcome, LinearClientId client, CancellationToken cancellationToken)
+    private async ValueTask<Result<CreateLinearProjectResponse>> Outcome(LinearProjectWriteOutcome outcome, LinearClientId client)
     {
         if (outcome is not LinearProjectWriteApplied applied)
         {
@@ -60,9 +60,9 @@ internal sealed class CreateLinearProjectService(ICallerContextAccessor callers,
         }
 
         var project = LinearProjectWriteView.Of(applied.Project);
-        return await recorder.RecordProject(new LinearProjectWrite(EventTypes.LinearProjectCreated, project.Project, client.Value, Fields: null), cancellationToken).ConfigureAwait(false) is { } failed
-            ? failed
-            : new CreateLinearProjectResponse("applied", client.Value, project, applied.FoundOnReread);
+        // why: Linear has the write, so an error here would have the caller send it again; and a caller that hangs up must not cancel the record of it
+        var failed = await recorder.RecordProject(new LinearProjectWrite(EventTypes.LinearProjectCreated, project.Project, client.Value, Fields: null), CancellationToken.None).ConfigureAwait(false);
+        return new CreateLinearProjectResponse("applied", client.Value, project, applied.FoundOnReread, failed?.Code);
     }
 
     private async ValueTask<Result<LinearProjectDraft>> Draft(CreateLinearProjectRequest request, CancellationToken cancellationToken)

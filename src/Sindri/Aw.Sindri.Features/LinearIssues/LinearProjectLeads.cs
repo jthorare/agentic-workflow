@@ -33,4 +33,25 @@ internal static class LinearProjectLeads
             _ => SindriErrors.LinearBadValue.With($"lead names {found.Count} members of {keys} (fix: use the member's Linear id)"),
         };
     }
+
+    /// <summary>Reads an opened lead, which may be the stored name, as the id to compare with Linear's lead.</summary>
+    /// <param name="opened">A Linear id, or the lead's name as Sindri stores it.</param>
+    /// <param name="live">The id of the lead Linear has now, or null for none.</param>
+    /// <param name="teams">The stored lookups of the project's teams.</param>
+    /// <returns><paramref name="live"/> when <paramref name="opened"/> names that person, or when the lookups know neither of them (a lead who left the team can't be told apart, and must not refuse every edit); else <paramref name="opened"/>.</returns>
+    internal static string? Opened(string opened, string? live, IReadOnlyList<LinearLookupsResponse> teams)
+    {
+        ArgumentNullException.ThrowIfNull(opened);
+        ArgumentNullException.ThrowIfNull(teams);
+        var asked = opened.Trim();
+        if (live is null || Guid.TryParseExact(asked, "D", out _))
+        {
+            return asked;
+        }
+
+        var members = teams.SelectMany(static t => t.Members).ToList();
+        var named = members.Where(m => string.Equals(m.Name, asked, StringComparison.OrdinalIgnoreCase)).ToList();
+        var known = named.Count > 0 || members.Exists(m => string.Equals(m.Uuid, live, StringComparison.Ordinal));
+        return !known || named.Exists(m => string.Equals(m.Uuid, live, StringComparison.Ordinal)) ? live : asked;
+    }
 }

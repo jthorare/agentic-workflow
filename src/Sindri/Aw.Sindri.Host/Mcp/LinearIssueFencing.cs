@@ -10,19 +10,35 @@ namespace Aw.Sindri.Host.Mcp;
 /// <param name="json">The host's JSON options.</param>
 internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIssueFencing
 {
+    // the edit's fields that hold text somebody typed in Linear; the others are ids and numbers
+    private static readonly string[] _text = [LinearChangeFields.Title, LinearChangeFields.Description];
+
     public IResult List(ListLinearIssuesResponse list) => Fenced(list, FencePlan.LinearIssues);
 
     public IResult One(GetLinearIssueResponse issue) => Fenced(issue, FencePlan.LinearIssue);
 
     public IResult Changed(LinearChangeApplied change) => Fenced(change, FencePlan.LinearIssueChanged);
 
+    public (JsonElement Fields, JsonElement Issue) Conflict(LinearChangeConflict conflict)
+    {
+        ArgumentNullException.ThrowIfNull(conflict);
+        var fields = conflict.Fields.Select(f => _text.Contains(f.Field, StringComparer.Ordinal) ? Apply(f, FencePlan.LinearConflictField) : Plain(f));
+        using var list = JsonDocument.Parse("[" + string.Join(',', fields.Select(static f => f.GetRawText())) + "]");
+        return (list.RootElement.Clone(), Apply(conflict.Issue, FencePlan.LinearIssue));
+    }
+
     public IResult Commented(CommentLinearIssueResponse comment) => Fenced(comment, FencePlan.LinearCommentWritten);
 
     public IResult Created(CreateLinearIssueResponse created) => Fenced(created, FencePlan.LinearIssueCreated, StatusCodes.Status201Created);
 
-    private ContentHttpResult Fenced<T>(T answer, FencePlan plan, int status = StatusCodes.Status200OK)
+    private ContentHttpResult Fenced<T>(T answer, FencePlan plan, int status = StatusCodes.Status200OK) =>
+        TypedResults.Text(Apply(answer, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8, status);
+
+    private JsonElement Apply<T>(T answer, FencePlan plan) => McpFencing.Apply(Plain(answer), plan);
+
+    private JsonElement Plain<T>(T answer)
     {
         using var document = JsonDocument.Parse(AwJson.Serialize(answer, json));
-        return TypedResults.Text(McpFencing.Apply(document.RootElement, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8, status);
+        return document.RootElement.Clone();
     }
 }

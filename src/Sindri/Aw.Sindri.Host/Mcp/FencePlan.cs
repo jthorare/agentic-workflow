@@ -122,6 +122,9 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>POST /sindri/linear/issues/{key}/change for a session: the re-read issue, fenced as GET serves it.</summary>
     internal static FencePlan LinearIssueChanged { get; } = new("sindri:linear", [.. LinearIssue.Fields.Select(static f => f with { Path = "issue." + f.Path })]);
 
+    /// <summary>One differing title or description of the change route's 409 for a session: Linear's value (the opened one is the session's own text).</summary>
+    internal static FencePlan LinearConflictField { get; } = new("sindri:linear", [new("linear")]);
+
     /// <summary>POST /sindri/linear/issues for a session: the new issue's row, fenced as the list serves it.</summary>
     internal static FencePlan LinearIssueCreated { get; } = new("sindri:linear",
     [
