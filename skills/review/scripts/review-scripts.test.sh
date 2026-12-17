@@ -96,7 +96,7 @@ printf '400\t20\tsrc/api/orders.py\n120\t0\tweb/components/Cart.tsx\n' > "$G/big
 } > "$G/big.patch"
 g2="$(bash "$HERE/size-gate.sh" --diffstat "$G/big.stat" --patch "$G/big.patch")"
 expect "big diff is normal" "$g2" "tier=normal"
-expect "big diff lenses" "$g2" "lenses=logic-and-invariants,fault-handling,repo-standards,duplication-and-simplification,product-experience"
+expect "big diff lenses" "$g2" "lenses=logic-and-invariants,fault-handling,repo-standards,proof-and-performance,duplication-and-simplification,product-experience"
 expect "money is risky" "$g2" "risky=true"
 expect "money reason" "$g2" "risky_reasons=money"
 
@@ -106,6 +106,14 @@ printf 'A\tsrc/core/Cargo.toml\nM\tsrc/core/engine.rs\n' > "$G/huge.files"
 g3="$(bash "$HERE/size-gate.sh" --diffstat "$G/huge.stat" --patch "$G/huge.patch" --files "$G/huge.files")"
 expect "over 800 source lines is risky" "$g3" "risky_reasons=size"
 if printf '%s\n' "$g3" | grep -q '^lenses=.*architecture'; then ok; else bad "new manifest should add the architecture lens: $g3"; fi
+
+# A small diff that adds a source file: the duplication lens runs, even under 40 added lines.
+printf '30\t0\tsrc/a.py\n30\t0\tsrc/b.py\n30\t0\tsrc/c.py\n30\t0\tsrc/d.py\n30\t0\tsrc/e.py\n30\t0\tsrc/f.py\n30\t0\tsrc/g.py\n' > "$G/newfile.stat"
+printf 'diff --git a/src/g.py b/src/g.py\n+++ b/src/g.py\n+x = 1\n' > "$G/newfile.patch"
+printf 'M\tsrc/a.py\nA\tsrc/g.py\n' > "$G/newfile.files"
+g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/newfile.stat" --patch "$G/newfile.patch" --files "$G/newfile.files")"
+if printf '%s\n' "$g4" | grep -q '^lenses=.*proof-and-performance'; then ok; else bad "source change should add the proof lens: $g4"; fi
+if printf '%s\n' "$g4" | grep -q '^lenses=.*duplication-and-simplification'; then ok; else bad "new source file should add the duplication lens: $g4"; fi
 
 printf '3\t0\tsrc/reminders.py\n' > "$G/time.stat"
 printf 'diff --git a/src/reminders.py b/src/reminders.py\n+++ b/src/reminders.py\n+from datetime import timedelta\n' > "$G/time.patch"
@@ -156,6 +164,14 @@ printf '"src/auth/caf\\303\\251.py"\n' > "$G/q.stat"
 { printf 'diff --git "a/src/auth/caf\\303\\251.py" "b/src/auth/caf\\303\\251.py"\n--- "a/src/auth/caf\\303\\251.py"\n+++ "b/src/auth/caf\\303\\251.py"\n@@ -0,0 +1,900 @@\n'; for i in $(seq 1 900); do echo "+l$i"; done; } > "$G/q.patch"
 g8="$(bash "$HERE/size-gate.sh" --diffstat "$G/q.stat" --patch "$G/q.patch")"
 expect "quoted path counts its lines" "$g8" "changed_lines=900"
+
+# Case-blind path risk (#5193): bash 3.2 has no ${path,,}, so size-gate matches paths under nocasematch.
+# Only the paths say auth and money here; no added line holds a risk word.
+printf '3\t0\tsrc/Billing/Invoice.cs\n3\t0\tSRC/AUTH/Login.CS\n' > "$G/uc.stat"
+{ hunk src/Billing/Invoice.cs 3; hunk SRC/AUTH/Login.CS 3; } > "$G/uc.patch"
+g9="$(bash "$HERE/size-gate.sh" --diffstat "$G/uc.stat" --patch "$G/uc.patch")"
+expect "upper-case billing and auth paths are risky" "$g9" "risky=true"
+expect "upper-case paths give the auth and money reasons" "$g9" "risky_reasons=auth,money"
 
 # --- collect-rules: base ref wins over the PR's edit, nested and glob rules, ranking, cap -----------------------------
 new_repo cr

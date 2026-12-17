@@ -8,4 +8,8 @@ namespace Aw.Context.Core.Linear;
 /// <param name="CreatedAt">When it was written.</param>
 /// <param name="Body">Its text, as Linear has it.</param>
 /// <param name="Sindri">True when the body carries Sindri's marker line and the author is the write key's user.</param>
-public sealed record LinearCommentRow(ExternalId Id, ExternalId? AuthorId, DateTimeOffset CreatedAt, string Body, bool Sindri);
+public sealed record LinearCommentRow(ExternalId Id, ExternalId? AuthorId, DateTimeOffset CreatedAt, string Body, bool Sindri)
+{
+    /// <summary>The comment this one answers (migration 0038); null for a top-level comment.</summary>
+    public ExternalId? ParentId { get; init; }
+}

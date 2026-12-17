@@ -53,7 +53,7 @@ public sealed class ReviewSummaryReaderTests : IDisposable
     [Fact]
     public async Task A_head_with_a_stored_summary_costs_no_forge_call()
     {
-        var stored = new ReviewSummary(Head, ReviewCi.Pass, 0, KnownInstants.Epoch);
+        var stored = new ReviewSummary(Head, ReviewCi.Pass, 0, KnownInstants.Epoch, Known: RequiredChecksKnown.Decided);
         _ = await _cache.Write(new ReviewPullRef("acme", "api", 1), stored, Token);
 
         var read = await _reader.Read([Pull(number: 1, url: "https://github.com/acme/api/pull/1")], Strict(), Token);
@@ -113,7 +113,7 @@ public sealed class ReviewSummaryReaderTests : IDisposable
     public async Task A_summary_stored_under_the_forges_head_is_found_without_reading_the_files()
     {
         var pull = Seed(1, Old, new PullCheckRun("ui-tests", "github-actions", "success", Old));
-        var stored = new ReviewSummary(Old, ReviewCi.Pass, 0, KnownInstants.Epoch);
+        var stored = new ReviewSummary(Old, ReviewCi.Pass, 0, KnownInstants.Epoch, Known: RequiredChecksKnown.Decided);
         _ = await _cache.Write(new ReviewPullRef("acme", "api", 1), stored, Token);
 
         var read = await _reader.Read([Pull(number: 1, head: Head, url: pull.Link)], Strict(), Token);
@@ -123,7 +123,7 @@ public sealed class ReviewSummaryReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task The_open_count_leaves_out_body_and_manual_checks()
+    public async Task A_body_or_manual_check_that_applies_leaves_the_count_undecided()   // the page decides those from the PR body and ticks; the list has neither (#5067)
     {
         var settings = new PrReviewSettings(
             Settings: new Dictionary<string, PrReviewSettingsEntry>(StringComparer.Ordinal)
@@ -135,7 +135,9 @@ public sealed class ReviewSummaryReaderTests : IDisposable
 
         var read = await _reader.Read([Pull(number: 1, url: pull.Link)], settings, Token);
 
-        Assert.Equal(1, read[("acme/api", 1)].RequiredOpen);
+        var summary = read[("acme/api", 1)];
+        Assert.Null(summary.RequiredOpen);
+        Assert.Equal(RequiredChecksKnown.Undecided, summary.Known);
     }
 
     [Fact]
@@ -144,12 +146,55 @@ public sealed class ReviewSummaryReaderTests : IDisposable
         var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "success", Head));
         pull.Files = [new PullFile("src/A.cs", PreviousPath: null, PullFileStatus.Modified, 1, 0, Patch: null)];
 
+        var read = await _reader.Read([Pull(number: 1, url: pull.Link)], Only(new PrReviewCheck("ui", "UI tests ran", Need: new PrReviewNeed(Ci: "ui-tests"))), Token);
+
+        var summary = read[("acme/api", 1)];
+        Assert.Equal((Head, ReviewCi.Pass, 0, (RequiredChecksKnown?)RequiredChecksKnown.Decided), (summary.Sha, summary.Ci, summary.RequiredOpen, summary.Known));   // ui passed: decided, none open
+        var stored = await _cache.Read(new ReviewPullRef("acme", "api", 1), Head, Token);
+        Assert.Equal(summary, stored.Value);
+    }
+
+    [Fact]
+    public async Task A_running_head_the_list_cannot_decide_keeps_the_count_the_page_stored()   // the page counted the manual check open; the list's re-read of the still-running head must not wipe it (#5067)
+    {
+        var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "pending", Head));
+        _ = await _cache.Write(new ReviewPullRef("acme", "api", 1), new ReviewSummary(Head, ReviewCi.Running, 2, KnownInstants.Epoch.AddMinutes(-1), Known: RequiredChecksKnown.Decided), Token);
+
+        var read = await _reader.Read([Pull(number: 1, url: pull.Link)], Strict(), Token);
+
+        Assert.Equal((ReviewCi.Running, 2), (read[("acme/api", 1)].Ci, read[("acme/api", 1)].RequiredOpen));
+        var stored = await _cache.Read(new ReviewPullRef("acme", "api", 1), Head, Token);
+        Assert.Equal(2, stored.Value?.RequiredOpen);
+    }
+
+    [Fact]
+    public async Task Once_CI_passes_the_list_drops_the_count_the_page_stored_while_it_ran()   // review of #5187: the page stored "2 open" (ui-tests running + the unticked manual check); ui-tests passes, the page would say "1 open", so the row must not keep "2 open"
+    {
+        var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "success", Head));
+        _ = await _cache.Write(new ReviewPullRef("acme", "api", 1), new ReviewSummary(Head, ReviewCi.Running, 2, KnownInstants.Epoch.AddMinutes(-1), Known: RequiredChecksKnown.Decided), Token);
+
         var read = await _reader.Read([Pull(number: 1, url: pull.Link)], Strict(), Token);
 
         var summary = read[("acme/api", 1)];
-        Assert.Equal((Head, ReviewCi.Pass, 0), (summary.Sha, summary.Ci, summary.RequiredOpen));   // ui passed; the manual check is the page's, not counted
+        Assert.Equal((ReviewCi.Pass, null, (RequiredChecksKnown?)RequiredChecksKnown.Undecided), (summary.Ci, summary.RequiredOpen, summary.Known));
         var stored = await _cache.Read(new ReviewPullRef("acme", "api", 1), Head, Token);
-        Assert.Equal(summary, stored.Value);
+        Assert.Equal((ReviewCi.Pass, null), (stored.Value?.Ci, stored.Value?.RequiredOpen));
+    }
+
+    [Fact]
+    public async Task A_settled_summary_stored_before_the_known_state_is_decided_once_more()   // review of #5187: an old summary.json has no "known" and a null count, which reads "No required checks" for a manual check
+    {
+        var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "success", Head));
+        pull.Files = [new PullFile("src/A.cs", PreviousPath: null, PullFileStatus.Modified, 1, 0, Patch: null)];
+        var file = Path.Combine(_home.Path, "reviews", "cache", "acme", "api", "1", Head);
+        _ = Directory.CreateDirectory(file);
+        await File.WriteAllTextAsync(Path.Combine(file, "summary.json"), """{"sha":"__HEAD__","ci":"pass","requiredOpen":null,"at":"2026-11-01T10:00:00+00:00"}""".Replace("__HEAD__", Head, StringComparison.Ordinal), Token);
+
+        var read = await _reader.Read([Pull(number: 1, url: pull.Link)], Only(new PrReviewCheck("qa", "QA pass", Need: new PrReviewNeed(Manual: true))), Token);
+
+        Assert.Contains(_forge.Calls, static c => string.Equals(c, "Get", StringComparison.Ordinal));
+        Assert.Equal(RequiredChecksKnown.Undecided, read[("acme/api", 1)].Known);
+        Assert.Equal(RequiredChecksKnown.Undecided, (await _cache.Read(new ReviewPullRef("acme", "api", 1), Head, Token)).Value?.Known);
     }
 
     [Fact]
@@ -285,5 +330,70 @@ public sealed class ReviewSummaryReaderTests : IDisposable
 
         Assert.Empty(read);
         Assert.InRange(_forge.Calls.Count(static c => c == "Get"), 1, ReviewSummaryReader.MaxHeadsAtOnce);
+    }
+
+    private static PrReviewSettings Only(params PrReviewCheck[] checks) => new(
+        Settings: new Dictionary<string, PrReviewSettingsEntry>(StringComparer.Ordinal) { ["s"] = new(Checks: checks) },
+        Projects: [new PrReviewProject("prj_1", ["acme/api"], Settings: "s")]);
+
+    // why: the stored summary has only RequiredOpen, so the row's state word is where "can't decide" and "names no checks" part (#5067)
+    private async Task<(int? Stored, ReviewRow Row)> ReadSrcOnlyPr(PrReviewSettings settings)
+    {
+        var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "success", Head));
+        pull.Files = [new PullFile("src/A.cs", PreviousPath: null, PullFileStatus.Modified, 1, 0, Patch: null)];
+        var record = Pull(number: 1, url: pull.Link);
+
+        var read = await _reader.Read([record], settings, Token);
+
+        var stored = await _cache.Read(new ReviewPullRef("acme", "api", 1), Head, Token);
+        Assert.NotNull(stored.Value);
+        var parts = ReviewListBuilder.Build(record.Author, [record], p => read.TryGetValue((p.Repo, p.Number), out var s) ? s : null, static _ => null);
+        var row = Assert.Single(parts.Groups.SelectMany(static g => g.Sections).SelectMany(static s => s.Rows));
+        return (stored.Value.RequiredOpen, row);
+    }
+
+    public static TheoryData<string> PageOnlyChecks => ["manual", "body"];
+
+    [Theory]
+    [MemberData(nameof(PageOnlyChecks))]
+    public async Task A_page_only_check_alone_leaves_the_list_undecided_not_no_required_checks(string kind)   // the page counts the unticked manual check, or the unmatched body check, as 1 open (#5067)
+    {
+        var check = kind == "manual" ? new PrReviewCheck("qa", "QA pass", Need: new PrReviewNeed(Manual: true)) : new PrReviewCheck("tested", "Says how it was tested", Need: new PrReviewNeed(Body: "tested"));
+
+        var (stored, row) = await ReadSrcOnlyPr(Only(check));
+
+        Assert.Equal((null, null), (stored, row.RequiredOpen));
+        Assert.NotEqual(ReviewRequiredState.NoneNamed, row.RequiredState, StringComparer.Ordinal);
+        Assert.NotEqual(ReviewRequiredState.Counted, row.RequiredState, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_open_manual_check_beside_a_check_its_when_globs_drop_is_neither_no_required_checks_nor_none_open()   // the #5131 review's row: main stored 0, #5131 null + noneNamed, the page "1 open"
+    {
+        var settings = Only(new PrReviewCheck("qa", "QA pass", Need: new PrReviewNeed(Manual: true)), new PrReviewCheck("docs", "Docs built", When: ["docs/**"], Need: new PrReviewNeed(Ci: "docs-build")));
+
+        var (stored, row) = await ReadSrcOnlyPr(settings);
+
+        Assert.NotEqual(0, stored);
+        Assert.NotEqual(ReviewRequiredState.NoneNamed, row.RequiredState, StringComparer.Ordinal);
+        Assert.NotEqual("none open", row.RequiredText, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_CI_check_its_when_globs_drop_with_no_page_only_check_is_no_required_checks()   // control: green before and after the #5067 fix
+    {
+        var (stored, row) = await ReadSrcOnlyPr(Only(new PrReviewCheck("docs", "Docs built", When: ["docs/**"], Need: new PrReviewNeed(Ci: "docs-build"))));
+
+        Assert.Null(stored);
+        Assert.Equal(ReviewRequiredState.NoneNamed, row.RequiredState);
+    }
+
+    [Fact]
+    public async Task A_manual_check_its_when_globs_drop_does_not_count_as_undecided()   // control: the page drops it by the same globs and says "No required checks"
+    {
+        var (stored, row) = await ReadSrcOnlyPr(Only(new PrReviewCheck("qa", "QA pass", When: ["docs/**"], Need: new PrReviewNeed(Manual: true))));
+
+        Assert.Null(stored);
+        Assert.Equal(ReviewRequiredState.NoneNamed, row.RequiredState);
     }
 }

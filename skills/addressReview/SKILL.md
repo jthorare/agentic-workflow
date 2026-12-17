@@ -195,6 +195,17 @@ Group the items so one implementer owns each module: a package, a folder or a si
 
 The triage output is a JSON array of groups: `module`, `files`, `focus`, `rules`, `exemplars` and `items`. `rules` lists the nearest `AGENTS.md` and each rule file that governs the files. `exemplars` lists files that show the house pattern. Each item carries its id, severity and `action: fix | question`.
 
+## Proof gate items
+
+A finding from the proof, regression, sprawl or performance gate (`$SHARED_DIR/review-proof-gates.md`; the review lens
+`proof-and-performance`, or a duplicate of an existing helper) is closed by evidence, not by a reply. Run this before Step 6 dispatch:
+
+1. **Performance.** Read the baseline from the repo's observability, read-only: metrics, traces, query plans (`EXPLAIN`, never `ANALYZE` on a write), production latency and transaction duration. Use the observability tools the repo and host name. Write numbers, the query or panel used and the expected delta to `$AW_DIR/reviews/{N}-evidence/<id>.md`. With no access, say what is missing and **Ask the user** (under Sindri, `waiting`). Never write a baseline from memory.
+2. **Proof and regression.** The implementer runs the rule, detector or changed path over the real artifact the finding names, plus negative controls, and old vs new for a regression. Output goes to the same evidence folder. A miss is a bug in the change: fix the change, then rerun.
+3. **Sprawl.** The implementer replaces the copy with the existing helper (the finding names its `file:line`), or extends that helper when it falls short. It never keeps a second version.
+4. **No deferral.** A blocking performance or duplication finding is never `answered` with "will monitor", "follow-up" or "same as before". It is `fixed` with an evidence path, or `unresolved` with the reason evidence could not be gathered, and the run reports it under WARNING.
+5. **Record.** Put the evidence path in the reply ("Fixed in `<sha>`. Evidence: `<path>`") and in the state-file entry's `evidence` field.
+
 ## Step 6: Check out and dispatch implementers
 
 **Under `--plan`, stop here.** Print the plan from [Plan mode](#plan-mode---plan) and go to the [Result block](#result-block). Run nothing from Steps 6 to 11.
@@ -217,6 +228,7 @@ Then **Dispatch in parallel** one implementer per group (per `_shared/parallel-d
 - `{module}`, `{focus}`, `{files}`, `{rules}`, `{exemplars}` and `{item_ids}` from the group.
 - `{worklist}`: the absolute path of `$AW_DIR/reviews/{N}-worklist.json`.
 - `{result_file}`: `$AW_DIR/reviews/{N}-result-<module-slug>.json`.
+- `{evidence_dir}`: `$AW_DIR/reviews/{N}-evidence`.
 - `{number}` and `{branch}`.
 - `{dirty_files}`: the dirty files of a put-back group, or `none`.
 
@@ -253,6 +265,8 @@ When every implementer returns, check that every result file exists and isn't em
    - For fixes to routes, UI components or styles: **Invoke skill `verify-app`** with `--yes` and a journey over each changed flow. A desktop UI fix goes the same way (it dispatches to `verify-desktop`).
    - Write the full output to `$AW_DIR/reviews/{N}-verify.md` and answer in the `thin-orchestrator.md` shape: `verdict: pass | fail`, the artifact path, up to 5 lines naming the failing tests or flows.
 
+A gate item (see Proof gate items) with no evidence file at its path stays open, whatever the implementer reported.
+
 A `fail` verdict keeps the items of the groups it names open. When you can't tie the failure to a group, every item stays open. Never mark an item addressed without a passing verdict.
 
 ## Step 8: Push once
@@ -267,7 +281,7 @@ For each item, by its result:
 
 | Result | Reply | Resolve the thread |
 |--------|-------|--------------------|
-| `fixed` | ``Fixed in `<sha>`: <what changed>`` | yes, after the reply |
+| `fixed` | ``Fixed in `<sha>`: <what changed>`` (a gate item adds ``Evidence: `<path>` ``) | yes, after the reply |
 | `answered` (a question) | the answer | yes, after the reply |
 | `rejected` | `Not changed: <the technical reason a reader can check>` | yes, after the reply |
 | `unresolved` | none | no: it stays open for the next run |
@@ -295,7 +309,7 @@ Run the reply only when `posted_comment_id` is non-null, and the resolve only wh
 
 Edit `$AW_DIR/reviews/{N}.json` in place. If it didn't exist, create it with `pr`, `reviewed_at: null`, `posted: false` and `reviewers: []`.
 
-1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. For `answered` and `rejected`, also set `reply_body` to the reply text. Set `replied_at` to now only when the reply call ran and succeeded on GitHub: never in `readonly`, never for an item with `posted_comment_id: null`. A `reply_pending` item whose reply went out gets `replied_at` too. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false`, gets `unresolved_reason` and gets `fix_commit: null`, so a later run never cites an old sha for it. Outside `readonly`, a `fixed` item that Step 9 left open also keeps `addressed: false`. Its `unresolved_reason` names what happened on this run. It is `"verify failed: <the failing tests>"` when Step 7.2 failed for its group. It is `"the push failed: <git's error line>"` when it has a commit and the push failed, and `"no fix was committed for this item"` when it has no commit. A failed verify or push keeps the `fix_commit` that Step 7 saved, so the next run pushes it. A `resolve_only` item has no result: it keeps its `fix_commit`, `addressed_at`, `addressed_by`, `outcome`, `reply_body` and `replied_at`.
+1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer), `evidence` (a proof gate item's evidence path, from the result file) and `outcome`. For `answered` and `rejected`, also set `reply_body` to the reply text. Set `replied_at` to now only when the reply call ran and succeeded on GitHub: never in `readonly`, never for an item with `posted_comment_id: null`. A `reply_pending` item whose reply went out gets `replied_at` too. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false`, gets `unresolved_reason` and gets `fix_commit: null`, so a later run never cites an old sha for it. Outside `readonly`, a `fixed` item that Step 9 left open also keeps `addressed: false`. Its `unresolved_reason` names what happened on this run. It is `"verify failed: <the failing tests>"` when Step 7.2 failed for its group. It is `"the push failed: <git's error line>"` when it has a commit and the push failed, and `"no fix was committed for this item"` when it has no commit. A failed verify or push keeps the `fix_commit` that Step 7 saved, so the next run pushes it. A `resolve_only` item has no result: it keeps its `fix_commit`, `addressed_at`, `addressed_by`, `outcome`, `reply_body` and `replied_at`.
    An item whose reply call failed in Step 9 gets no `replied_at`, and its thread stays open. Set its `unresolved_reason` to `"the reply failed: <gh's error line>"`. The next run sees the open thread: Step 4.3 posts the stored reply then, and resolves the thread after it.
 2. **GitHub items.** Store them under a reviewer entry `{"agent": "github", "focus": "PR threads and comments", "issues": [...]}` with `source: github`, `author`, `posted_comment_id` and `thread_id`. A local finding that matched a thread keeps its place and gains `thread_id` and `posted_comment_id`.
 3. **Top level.** Set `human_comments_fetched_at` to the time of the Step 2 read, and `last_addressed_at` to now.
