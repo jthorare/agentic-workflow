@@ -462,7 +462,7 @@ $1
       # finding flagged again in a file that didn't move). At any other d it counts only when d puts every finding
       # exactly on an entry (the whole file moved by d). Otherwise the open entries alone are counted there.
       vote() { # d -> "count distance", and pair[finding index] = entry index for that d
-        local d=$1 i=0 j=0 n=0 dist=0 ex=0 g x hit # ex: the addressed pairs at a d other than 0
+        local d=$1 i=0 j=0 n=0 dist=0 ex=0 g x hit left # ex: the addressed pairs at a d other than 0
         pair=()
         while [ "$i" -lt "$np" ] && [ "$j" -lt "$ne" ]; do
           g=$((pl[i] - el[j] - d))
@@ -492,6 +492,21 @@ $1
               x=$((x + 1))
             done
             if [ -n "$hit" ]; then j=$((j + 1)); continue; fi
+            # An open entry on a line it shares with an addressed one is for a finding on that line (#5331). A finding
+            # above it is skipped, unless the line has more open entries left than findings.
+            if [ "$g" -lt 0 ]; then
+              hit="" x=$j left=0
+              while [ "$x" -lt "$ne" ] && [ "${el[x]}" -eq "${el[j]}" ]; do
+                if [ "${ea[x]}" = 1 ]; then hit=1; else left=$((left + 1)); fi
+                x=$((x + 1))
+              done
+              x=$((i + 1))
+              while [ -n "$hit" ] && [ "$x" -lt "$np" ] && [ $((pl[x] - el[j] - d)) -le 0 ]; do
+                if [ $((pl[x] - el[j] - d)) -eq 0 ]; then left=$((left - 1)); fi
+                x=$((x + 1))
+              done
+              if [ -n "$hit" ] && [ "$left" -le 0 ]; then i=$((i + 1)); continue; fi
+            fi
             pair[i]=$j n=$((n + 1)) dist=$((dist + (g < 0 ? -g : g))) i=$((i + 1)) j=$((j + 1))
           elif [ "$g" -lt 0 ]; then i=$((i + 1))
           else j=$((j + 1))
