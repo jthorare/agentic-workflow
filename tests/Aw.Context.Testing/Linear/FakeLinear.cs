@@ -107,6 +107,11 @@ public sealed class FakeLinear : IAsyncDisposable
     /// <returns>Its id.</returns>
     public string ProjectId(string name) => Id(r => r.Projects, p => p.Name == name, name);
 
+    /// <summary>The id of an initiative.</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>Its id.</returns>
+    public string InitiativeId(string name) => Id(r => r.Initiatives, i => i.Name == name, name);
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _server.DisposeAsync();
 

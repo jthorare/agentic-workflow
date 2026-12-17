@@ -139,10 +139,23 @@ internal static class LinearRender
         ["completedAt"] = null,
         ["canceledAt"] = null,
         ["status"] = new JsonObject { ["name"] = "In Progress", ["type"] = "started" },
-        ["lead"] = null,
-        ["teams"] = Nodes(s.Teams.Select(t => (JsonNode)Ref(t, key: true))),
+        ["lead"] = Named(s.Members, p.Lead),
+        ["teams"] = Nodes(s.Teams.Where(t => p.Links is null || p.Links.Contains(t.Key, StringComparer.Ordinal)).Select(t => (JsonNode)Ref(t, key: true))),
         ["lastUpdate"] = null,
     };
+
+    /// <summary>An initiative with its own projects, as Linear lists them under 'includeSubInitiatives: false'.</summary>
+    public static JsonObject Initiative(LinearStore s, LinearRow i) => new()
+    {
+        ["id"] = i.Id,
+        ["name"] = i.Name,
+        ["status"] = i.Type,
+        ["owner"] = Named(s.Members, i.Lead),
+        ["parentInitiative"] = Named(s.Initiatives, i.Parent),
+        ["projects"] = Nodes(s.Projects.Where(p => i.Links?.Contains(p.Name, StringComparer.Ordinal) == true).Select(p => (JsonNode)Ref(p))),
+    };
+
+    private static JsonObject? Named(List<LinearRow> rows, string? name) => LinearStore.FindRow(rows, name) is { } row ? Ref(row) : null;
 
     public static JsonObject Ref(LinearRow row, bool key = false)
     {

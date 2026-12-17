@@ -287,6 +287,23 @@ public sealed class FakeLinearTests
         Assert.Equal(id, (string?)byOld["data"]!["issue"]!["id"]);
     }
 
+    [Fact]
+    public async Task A_nested_list_pages_by_its_cursor_and_an_unknown_cursor_is_refused()
+    {
+        await using var linear = await FakeLinear.Start(seed => seed.Team("ENG").Project("One").Project("Two").Project("Three").Initiative("Growth", ["One", "Two", "Three"]));
+        const string Next = "query Q($id: String!, $after: String) { initiative(id: $id) { projects(first: 2, after: $after, includeSubInitiatives: false) { nodes { name } pageInfo { hasNextPage endCursor } } } }";
+        var id = linear.InitiativeId("Growth");
+
+        var first = (await Gql(linear, Next, new JsonObject { ["id"] = id }))["data"]!["initiative"]!["projects"]!;
+        var second = (await Gql(linear, Next, new JsonObject { ["id"] = id, ["after"] = (string?)first["pageInfo"]!["endCursor"] }))["data"]!["initiative"]!["projects"]!;
+        var (status, _) = await Http.Post(linear.Url, linear.Token, new JsonObject { ["query"] = Next, ["variables"] = new JsonObject { ["id"] = id, ["after"] = "nope" } }.ToJsonString());
+
+        Assert.Equal(["One", "Two"], first["nodes"]!.AsArray().Select(static n => (string)n!["name"]!));
+        Assert.Equal(["Three"], second["nodes"]!.AsArray().Select(static n => (string)n!["name"]!));
+        Assert.False((bool)second["pageInfo"]!["hasNextPage"]!);
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+    }
+
     private static JsonObject NewIssue(FakeLinear linear, string title, string? clientId = null)
     {
         var input = new JsonObject { ["teamId"] = linear.TeamId("ENG"), ["title"] = title };
