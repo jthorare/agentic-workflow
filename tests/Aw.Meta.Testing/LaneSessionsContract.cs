@@ -57,4 +57,37 @@ public abstract class LaneSessionsContract
             Expect.That(found.IsSuccess && found.Value is null, session + " answers null");
         }
     }
+
+    /// <summary>The record's status is what the Claude is doing, read at any depth under the pane (#5400).</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task The_status_of_a_claude_under_the_pane_is_read_at_any_depth()
+    {
+        var (sessions, start) = Create();
+        start("t1-api", 0, "{\"sessionId\":\"s-top\",\"status\":\"busy\"}");
+        start("t1-ui", 2, "{\"sessionId\":\"s-grandchild\",\"status\":\"idle\"}");
+
+        var api = await sessions.Status("t1-api", _none);
+        var ui = await sessions.Status("t1-ui", _none);
+
+        Expect.That(api.IsSuccess && api.Value == "busy", "the pane's own process is busy");
+        Expect.That(ui.IsSuccess && ui.Value == "idle", "a grandchild is idle");
+    }
+
+    /// <summary>No session, or a record without a usable status, answers null, not an error.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_missing_session_or_a_record_with_no_status_has_no_status()
+    {
+        var (sessions, start) = Create();
+        start("t1-a", 1, "{\"sessionId\":\"s-a\"}");
+        start("t1-b", 1, "{\"sessionId\":\"s-b\",\"status\":7}");
+        start("t1-c", 1, "{ not json");
+
+        foreach (var session in new[] { "t1-none", "t1-a", "t1-b", "t1-c" })
+        {
+            var found = await sessions.Status(session, _none);
+            Expect.That(found.IsSuccess && found.Value is null, session + " answers null");
+        }
+    }
 }

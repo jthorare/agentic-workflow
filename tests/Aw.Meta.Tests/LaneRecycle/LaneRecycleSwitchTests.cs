@@ -69,6 +69,35 @@ public sealed class LaneRecycleSwitchTests
         Assert.Contains("switched lane api from claude-code to codex", note, StringComparison.Ordinal);
     }
 
+    // #5400: keys typed into a running turn are queued, so the switch waits for the turn's end too.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_busy_lane_gets_no_exit_until_its_turn_ends()
+    {
+        await Ready();
+        _world.LaneSessions.SetStatus("t1-api", "busy");
+        var polls = 0;
+        var typedInTheTurn = 0;
+
+        var result = await Service(() =>
+        {
+            if (++polls < 100)
+            {
+                typedInTheTurn = _world.Panes.Woken.Count;
+                return;
+            }
+
+            _world.LaneSessions.SetStatus("t1-api", "idle");
+            if (_world.Panes.Woken.Count > 0)
+            {
+                ClaudeIsGone();
+            }
+        }).Handle(new LaneRecycleRequest("api", Digest, DryRun: false), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal(0, typedInTheTurn);
+        Assert.Equal([("t1-api", "/exit")], _world.Panes.Woken);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_narrow_pane_gets_no_keys_on_the_switch_path_and_no_launch()
     {

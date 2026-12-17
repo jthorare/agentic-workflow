@@ -52,6 +52,9 @@ internal sealed class PaneLaneSessions(ILanePane pane, IProcessTable processes, 
         return Results.Success<SessionId?>(value: null);
     }
 
+    public ValueTask<Result<string?>> Status(string session, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Results.Success<string?>(value: null));
+
     private async ValueTask<SessionId?> Read(int pid, CancellationToken cancellationToken)
     {
         try
