@@ -53,9 +53,11 @@
 #                            a row whose "status" is not PASS, a row with no "head", or a row whose "head" is not --head
 #         no-artifacts       no evidence file at all: "artifacts" and every cross_checks[].raw_output_file are empty
 #         kind-missing-<k>, kind-failed-<k>, kind-stale-<k>, kind-helper-only-<k>   a --require-kind <k> has no
-#                            "regression" row whose "kinds" holds it, only rows that didn't PASS, only rows from another
-#                            head, or only rows whose "entry" isn't "route" (a test through a helper, not the shipped path)
-#         query-count-grows  with --require-kind query-count: its row's "counts" lack "1" or "100", or differ
+#                            "regression" row whose "kinds" holds it; only rows that didn't PASS, or any row at this head
+#                            that didn't PASS; only rows from another head; or only rows whose "entry" isn't "route" (a
+#                            test through a helper, not the shipped path)
+#         query-count-grows  with --require-kind query-count: its row's "counts" at "1" and "100" aren't both numbers,
+#                            or differ
 #       The kinds are the application's regression tests (issue 5222, card 06): persisted-save (two clients, both save
 #       orders, read back through the API), partial-write (the second of three writes fails), flag-off,
 #       compat-new-client-old-server, compat-old-client-new-server, cancel (mid-flight), query-count (1 and 100 rows),
@@ -289,13 +291,14 @@ case "$cmd" in
           (($kinds | lines)[] as $k
            | [(.regression // [])[] | select(type == "object" and ((.kinds // []) | index($k)) != null)] as $rows
            | [$rows[] | select(.status == "PASS")] as $passed
-           | [$passed[] | select((.head | lc) == $h)] as $current
+           | [$rows[] | select((.head | lc) == $h)] as $at_head
+           | [$at_head[] | select(.status == "PASS")] as $current
            | if ($rows | length) == 0 then "kind-missing-\($k)"
-             elif ($passed | length) == 0 then "kind-failed-\($k)"
+             elif ($passed | length) == 0 or any($at_head[]; .status != "PASS") then "kind-failed-\($k)"
              elif ($current | length) == 0 then "kind-stale-\($k)"
              elif ([$current[] | select(.entry == "route")] | length) == 0 then "kind-helper-only-\($k)"
              elif $k == "query-count"
-               and ([$current[] | select(.entry == "route") | .counts? // {} | select(has("1") and has("100") and .["1"] == .["100"])] | length) == 0
+               and ([$current[] | select(.entry == "route") | .counts? // {} | select((.["1"] | type) == "number" and (.["100"] | type) == "number" and .["1"] == .["100"])] | length) == 0
                then "query-count-grows"
              else empty end)
         ]
