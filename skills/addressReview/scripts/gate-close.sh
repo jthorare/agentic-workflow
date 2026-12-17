@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Decides whether a proof gate item of /addressReview may close (skills/_shared/review-proof-gates.md).
+# One item per call: the gate, what the implementer reported and the two file paths.
+#
+#   gate-close.sh --gate proof|regression|sprawl|performance --status fixed|answered|rejected|unresolved|n/a
+#                 [--reason TEXT] [--evidence PATH] [--baseline PATH]
+#
+#   --reason     the result's `reason` (a rejection or an n/a), one line
+#   --evidence   the result's `evidence` path: the file the implementer wrote, <evidence dir>/<id>.md
+#   --baseline   the performance baseline the orchestrator wrote, <evidence dir>/<id>-baseline.md
+#
+# The rule (issues #5268, #5269, #5270):
+#   unresolved, answered   stay open: a gate item is closed by evidence or by a reason, never by a reply alone.
+#   rejected, n/a          close on a reason that is not blank and is not a deferral. No file is needed.
+#   fixed                  closes on the implementer's own evidence file: it exists, is not empty and is not the
+#                          baseline file. On the performance gate the baseline file must also exist, not be empty
+#                          and hold a `source: production` or `source: local` line.
+#
+# A deferral is a reason that puts the work off ("will monitor", "in a follow-up", "follow-up PR", "same as before")
+# and names nothing a reader can check: a `path/file.ext:LINE`, a commit sha, or a command. Any text in backticks is
+# a command; `git log`, `rg`, `EXPLAIN QUERY PLAN` and the like also count without them.
+# "the follow-up PR #5179 already merged the index; EXPLAIN QUERY PLAN shows SEARCH" is a reason.
+# A promise to watch ("we will monitor src/db.js:41") needs a sha or a command: the file alone doesn't back it.
+# A reason wrongly refused keeps the item open on every run, so a doubtful one closes: "fix src/db.js:41 in a
+# follow-up" closes here, and the reply on the PR shows it.
+#
+# Prints `decision=close` or `decision=open`; on a close `outcome=fixed|rejected|n/a`, and for a performance fix
+# `baseline=production|local`; then `reason=<one line>`.
+# Exit: 0 a decision was printed, 2 usage. Bash 3.2 safe; reads the two files, writes nothing.
+set -u
+
+usage() {
+  echo "usage: gate-close.sh --gate proof|regression|sprawl|performance --status fixed|answered|rejected|unresolved|n/a [--reason TEXT] [--evidence PATH] [--baseline PATH]" >&2
+  exit 2
+}
+
+gate="" status="" reason="" evidence="" baseline=""
+while [ "$#" -gt 0 ]; do
+  [ "$#" -ge 2 ] || usage
+  case "$1" in
+    --gate) gate="$2" ;;
+    --status) status="$2" ;;
+    --reason) reason="$2" ;;
+    --evidence) evidence="$2" ;;
+    --baseline) baseline="$2" ;;
+    *) usage ;;
+  esac
+  shift 2
+done
+
+case "$gate" in
+  proof | regression | sprawl | performance) ;;
+  *) usage ;;
+esac
+case "$status" in
+  fixed | answered | rejected | unresolved | n/a) ;;
+  *) usage ;;
+esac
+
+stay_open() { # reason
+  printf 'decision=open\nreason=%s\n' "$1"
+  exit 0
+}
+close() { # outcome, reason, [baseline source]
+  printf 'decision=close\noutcome=%s\n' "$1"
+  [ -n "${3:-}" ] && printf 'baseline=%s\n' "$3"
+  printf 'reason=%s\n' "$2"
+  exit 0
+}
+
+# 0 when the reason puts the work off. A negated mention ("no follow-up needed") is taken out first.
+defers() {
+  local text
+  text="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr '\n\t' '  ' |
+    sed -E 's/(^|[^a-z])(no|not a|without a|without any|needs no|need no) follow[- ]?ups?/\1/g')"
+  printf '%s\n' "$text" | grep -Eq \
+    -e "(^|[^a-z])(will|we'll|we will|i'll|i will) (monitor|watch)([^a-z]|\$)" \
+    -e '(^|[^a-z])(in|as|for|to) (a|the|another|some) (later |separate )?follow[- ]?up([^a-z]|$)' \
+    -e '(^|[^a-z])follow[- ]?up (pr|issue|ticket|change|commit|later)([^a-z]|$)' \
+    -e '^ *(follow[- ]?up|same as before)[ .!]*$' \
+    -e '^ *same as before([^a-z]|$)'
+}
+
+# 0 when the reason names a command (any text in backticks, or one of a few known ones) or a commit sha
+# (7 to 40 hex characters with a digit, so "defaced" is a word).
+names_proof() {
+  printf '%s\n' "$1" | grep -Eq '`[^`]*[^`[:space:]][^`]*`' && return 0
+  printf '%s\n' "$1" | grep -Eiq '(^|[^a-z])(git (log|grep|blame|show|diff)|explain query plan|rg|grep) ' && return 0
+  printf '%s\n' "$1" | grep -Eq '(^|[^A-Za-z])EXPLAIN ' && return 0   # upper case only: "will explain in a follow-up" is prose
+  printf '%s\n' "$1" | tr -c '0-9a-zA-Z#\n' '\n' | grep -Eix '[0-9a-f]{7,40}' | grep -q '[0-9]'
+}
+# 0 when the reason names a file and line. The name holds a dot or a slash, so "at 12:30" is not one.
+names_line() { printf '%s\n' "$1" | grep -Eiq '[a-z0-9_-][./][a-z0-9_./-]+:[0-9]+'; }
+# 0 when the author promises to watch the path instead of proving it.
+promises() {
+  printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]' |
+    grep -Eq "(^ *|(^|[^a-z])(we|i) |(^|[^a-z])(we|i)')(will|ll) (monitor|watch)([^a-z]|\$)"
+}
+backed() {
+  if names_proof "$1"; then return 0; fi
+  if promises "$1"; then return 1; fi
+  names_line "$1"
+}
+
+blank() { [ -z "$(printf '%s' "$1" | tr -d '[:space:]')" ]; }
+
+if [ "$status" = unresolved ]; then stay_open "the implementer reported the item unresolved"; fi
+if [ "$status" = answered ]; then stay_open "a gate item is not closed by an answer: it needs evidence, a rejection with a reason or n/a with a reason"; fi
+
+if [ "$status" = rejected ] || [ "$status" = n/a ]; then
+  if blank "$reason"; then stay_open "$status needs a reason a reader can check"; fi
+  if defers "$reason" && ! backed "$reason"; then
+    stay_open 'the reason defers the work: name a `path/file.ext:LINE`, a sha of 7 or more hex characters, or the command in backticks'
+  fi
+  close "$status" "$status with a reason"
+fi
+
+# fixed
+if [ -z "$evidence" ]; then stay_open "fixed without an evidence path"; fi
+is_baseline=0
+if [ -n "$baseline" ]; then
+  if [ "$evidence" = "$baseline" ]; then is_baseline=1; fi
+  if [ -e "$evidence" ] && [ -e "$baseline" ] && [ "$evidence" -ef "$baseline" ]; then is_baseline=1; fi
+fi
+case "$evidence" in
+  *-baseline.md) is_baseline=1 ;;
+esac
+if [ "$is_baseline" -eq 1 ]; then stay_open "the evidence path is the baseline file, not the implementer's output"; fi
+if [ ! -f "$evidence" ]; then stay_open "no evidence file at $evidence"; fi
+if [ ! -s "$evidence" ]; then stay_open "the evidence file at $evidence is empty"; fi
+
+if [ "$gate" != performance ]; then close fixed "evidence at $evidence"; fi
+
+if [ -z "$baseline" ] || [ ! -f "$baseline" ]; then stay_open "performance fixed without a baseline file"; fi
+if [ ! -s "$baseline" ]; then stay_open "the baseline file at $baseline is empty"; fi
+src="$(sed -n 's/^[Ss]ource:[[:space:]]*//p' "$baseline" | sed -n 1p | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+if [ "$src" = production ] || [ "$src" = local ]; then
+  close fixed "evidence at $evidence, $src baseline at $baseline" "$src"
+fi
+if [ -z "$src" ]; then stay_open "the baseline names no source: its first lines need 'source: production' or 'source: local'"; fi
+stay_open "a baseline with source '$src' does not count: only production or local"
