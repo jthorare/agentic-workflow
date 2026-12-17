@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:lvm="using:Aw.Sindri.Ui.ViewModels.Linear"
-             xmlns:lv="using:Aw.Sindri.Ui.Views.Linear"
+             xmlns:views="using:Aw.Sindri.Ui.Views.Linear"
              x:Class="Aw.Sindri.Ui.Views.Linear.LinearIssueSheetView"
              x:DataType="lvm:LinearIssueSheetViewModel">
   <!-- A Linear issue's sheet (Linear hub spec §3, owner's pick A): the key and title, a two-column field grid (State, Priority, Assignee, Cycle, Labels, Project), the description,
@@ -118,7 +118,10 @@
               <ItemsControl Name="IssueFieldTicks" IsVisible="{Binding IsTicks}" IsEnabled="{Binding IsEnabled}" ItemsSource="{Binding Options}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="lvm:LinearChoiceViewModel">
-                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsTicked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}" />
+                    <!-- A TextBlock, not string content: a CheckBox reads the underscore of "needs_review" as an access key and drops it. -->
+                    <CheckBox IsChecked="{Binding IsTicked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}">
+                      <TextBlock Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw" />
+                    </CheckBox>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -164,17 +167,19 @@
         <TextBlock x:Name="IssueNoDescription" Classes="body muted" Text="{Binding NoDescriptionText}" IsVisible="{Binding ShowsNoDescription}" />
         <ItemsControl x:Name="IssueDescription" ItemsSource="{Binding Description}" IsVisible="{Binding !CanEdit}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="lvm:LinearTextLine"><lv:LinearLineView Line="{Binding}" /></DataTemplate>
+            <DataTemplate x:DataType="lvm:LinearTextLine"><views:LinearLineView Line="{Binding}" /></DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </StackPanel>
 
-      <StackPanel Spacing="8">
+      <StackPanel x:Name="IssueCommentEdit" Spacing="8">
         <TextBox x:Name="IssueCommentBox" Text="{Binding CommentText}" IsEnabled="{Binding CanComment}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" PlaceholderText="{Binding CommentPlaceholder}" AutomationProperties.Name="{Binding CommentName}" />
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button x:Name="IssueCommentPost" Content="{Binding PostText}" IsEnabled="{Binding CanPost}" Click="OnPostComment" AutomationProperties.Name="{Binding PostText}" />
           <Button x:Name="IssueCommentRetry" Content="{Binding RetryText}" IsVisible="{Binding CanRetryComment}" Click="OnRetryComment" AutomationProperties.Name="{Binding RetryText}" />
+          <Button x:Name="IssueCommentDiscard" Content="{Binding DiscardCommentText}" IsVisible="{Binding CanRetryComment}" Click="OnDiscardComment" AutomationProperties.Name="{Binding DiscardCommentText}" AutomationProperties.HelpText="{Binding DiscardCommentNote}" />
         </StackPanel>
+        <TextBlock x:Name="IssueCommentDiscardNote" Classes="caption" Text="{Binding DiscardCommentNote}" IsVisible="{Binding CanRetryComment}" TextWrapping="Wrap" AutomationProperties.Name="{Binding DiscardCommentNote}" />
         <TextBlock x:Name="IssueCommentStatus" Classes="caption" Text="{Binding CommentStatus}" TextWrapping="Wrap" AutomationProperties.Name="{Binding CommentStatus}" AutomationProperties.LiveSetting="Polite" />
         <Border x:Name="IssueCommentError" Classes="card" IsVisible="{Binding HasCommentError}" AutomationProperties.Name="{Binding CommentError}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.LiveSetting="Polite">
           <TextBlock Classes="body" Foreground="{DynamicResource Brush.Attention}" Text="{Binding CommentError}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
@@ -182,32 +187,8 @@
         <TextBlock x:Name="IssueCommentNote" Classes="caption" Text="{Binding CommentNote}" IsVisible="{Binding HasCommentNote}" TextWrapping="Wrap" AutomationProperties.Name="{Binding CommentNote}" />
       </StackPanel>
 
-      <StackPanel Spacing="8" IsVisible="{Binding HasComments}">
-        <TextBlock Classes="eyebrow" Text="{Binding CommentsHeading}" AutomationProperties.AccessibilityView="Raw" />
-        <ItemsControl x:Name="IssueComments" ItemsSource="{Binding Comments}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="lvm:LinearCommentViewModel">
-              <Border Name="IssueComment" Classes="card" Margin="0,0,0,8">
-                <StackPanel Spacing="4">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Border AutomationProperties.Name="{Binding Heading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                      <TextBlock Classes="caption subtle" Text="{Binding Heading}" AutomationProperties.AccessibilityView="Raw" />
-                    </Border>
-                    <Border BorderThickness="1" BorderBrush="{DynamicResource Brush.HairlineStrong}" CornerRadius="{StaticResource Radius.XS}" Padding="6,1" IsVisible="{Binding FromSindri}">
-                      <TextBlock Classes="caption subtle" Text="Sindri" />
-                    </Border>
-                  </StackPanel>
-                  <ItemsControl ItemsSource="{Binding Lines}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="lvm:LinearTextLine"><lv:LinearLineView Line="{Binding}" /></DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
+      <!-- Boards spec D5: the comments as threads, each first comment with its replies and a reply box (Views/Linear/ThreadedCommentPanel). -->
+      <views:ThreadedCommentPanel x:Name="IssueComments" DataContext="{Binding Threads}" />
 
       <SelectableTextBlock x:Name="IssueLinkLaunchFailed" Classes="caption error" Text="{Binding LinkLaunch.FailedText}" IsVisible="{Binding LinkLaunch.Failed}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LinkLaunch.FailedText}" />
     </StackPanel>

@@ -26676,6 +26676,7 @@ Aw.Sindri.Core.Worktrees.IWorktreeInspector.Unpushed(Aw.Sindri.Core.Worktrees.Ma
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.Untracked(string! repoRoot, System.Collections.Generic.IReadOnlySet<string!>! tracked, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.UntrackedWorktree!>!>
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry.Add(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Worktrees.IWorktreeRegistry.Known(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.ManagedWorktree!>?>
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry.List(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.ManagedWorktree!>!>
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Worktrees.ManagedWorktree
@@ -27157,3 +27158,28 @@ Aw.Sindri.Core.Worktrees.IWorktreeSizes.Read(string! path) -> long?
 Aw.Sindri.Core.Worktrees.IWorktreeSizes.MeasureNext(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Worktrees.IWorktreePulls
 Aw.Sindri.Core.Worktrees.IWorktreePulls.States(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.WorktreeView!>! worktrees, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
+Aw.Sindri.Core.Boards.OpenPrHead
+Aw.Sindri.Core.Boards.OpenPrHead.<Clone>$() -> Aw.Sindri.Core.Boards.OpenPrHead!
+Aw.Sindri.Core.Boards.OpenPrHead.Deconstruct(out string! Repo, out int Number, out string? HeadRepo, out string? HeadRef) -> void
+Aw.Sindri.Core.Boards.OpenPrHead.Equals(Aw.Sindri.Core.Boards.OpenPrHead? other) -> bool
+Aw.Sindri.Core.Boards.OpenPrHead.HeadRef.get -> string?
+Aw.Sindri.Core.Boards.OpenPrHead.HeadRef.init -> void
+Aw.Sindri.Core.Boards.OpenPrHead.HeadRepo.get -> string?
+Aw.Sindri.Core.Boards.OpenPrHead.HeadRepo.init -> void
+Aw.Sindri.Core.Boards.OpenPrHead.Number.get -> int
+Aw.Sindri.Core.Boards.OpenPrHead.Number.init -> void
+Aw.Sindri.Core.Boards.OpenPrHead.OpenPrHead(string! Repo, int Number, string? HeadRepo, string? HeadRef) -> void
+Aw.Sindri.Core.Boards.OpenPrHead.Repo.get -> string!
+Aw.Sindri.Core.Boards.OpenPrHead.Repo.init -> void
+override Aw.Sindri.Core.Boards.OpenPrHead.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.OpenPrHead.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.OpenPrHead.ToString() -> string!
+static Aw.Sindri.Core.Boards.OpenPrHead.operator !=(Aw.Sindri.Core.Boards.OpenPrHead? left, Aw.Sindri.Core.Boards.OpenPrHead? right) -> bool
+static Aw.Sindri.Core.Boards.OpenPrHead.operator ==(Aw.Sindri.Core.Boards.OpenPrHead? left, Aw.Sindri.Core.Boards.OpenPrHead? right) -> bool
+Aw.Sindri.Core.Boards.WorktreeTrackingRules
+static Aw.Sindri.Core.Boards.WorktreeTrackingRules.Gone(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.WorktreeRow!>! rows, System.Collections.Generic.IReadOnlySet<string!>? registered) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.WorktreeRow!>!
+static Aw.Sindri.Core.Boards.WorktreeTrackingRules.NeedsTracking(System.DateTimeOffset madeAt, Aw.Sindri.Core.Boards.WorktreeRow? row) -> bool
+static Aw.Sindri.Core.Boards.WorktreeTrackingRules.PrFor(Aw.Sindri.Core.Boards.WorktreeRow! row, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.OpenPrHead!>! open) -> string?
+Aw.Sindri.Core.Worktrees.IWorktreeTracking
+Aw.Sindri.Core.Worktrees.IWorktreeTracking.Release(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Worktrees.IWorktreeTracking.Track(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask

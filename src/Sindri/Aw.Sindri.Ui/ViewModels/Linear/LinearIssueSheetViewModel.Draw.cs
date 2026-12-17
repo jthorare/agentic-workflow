@@ -24,14 +24,15 @@ internal sealed partial class LinearIssueSheetViewModel
         CycleField.Load(issue.Cycle is { } c ? JsonValue.Create(c.Id) : null, keepEdits);
         LabelsField.Load(new JsonArray([.. issue.Labels.Select(l => (JsonNode?)JsonValue.Create(l.Id))]), keepEdits);
         DescriptionField.Load(JsonValue.Create(issue.Description), keepEdits);
-        ProjectField.ShowFixed(issue.Project?.Name ?? Labels.LinearFieldNone);
+        ProjectField.ShowFixed(issue.Project is { } project ? UntrustedText.Line(project.Name) : Labels.LinearFieldNone);
         ApplyOptions();
         OnChanged(nameof(HasChanges));
         OnChanged(nameof(DirtyLine));
         OnChanged(nameof(CanSave));
     }
 
-    // The pickers' entries from the team's lookups, with the issue's own current values always present so a field never shows a blank.
+    // The pickers' entries from the team's lookups, with the issue's own current values always present so a field never shows a blank. Every name is Linear's text and is
+    // drawn plain (Choice); only the title and description boxes hold Linear's text as it is, because Save sends it back.
     private void ApplyOptions()
     {
         if (_issue is not { } issue)
@@ -45,9 +46,9 @@ internal sealed partial class LinearIssueSheetViewModel
 
         PriorityField.SetOptions([.. Enumerable.Range(0, 5).Select(p => new LinearChoiceViewModel(JsonValue.Create(p), Labels.LinearPriority(p)))]);
 
-        StateField.SetOptions(With(lookups?.States.OrderBy(s => s.Position).Select(s => new LinearChoiceViewModel(JsonValue.Create(s.Id), s.Name)), first: [], current: (issue.State.Id, issue.State.Name)));
-        AssigneeField.SetOptions(With(lookups?.Members.Where(m => m.Active).Select(m => new LinearChoiceViewModel(JsonValue.Create(m.Id), m.Name)), first: [new LinearChoiceViewModel(value: null, name: Labels.LinearUnassigned)], current: issue.Assignee is { } a ? (a.Id, a.Name) : null));
-        CycleField.SetOptions(With(lookups?.Cycles.Select(c => new LinearChoiceViewModel(JsonValue.Create(c.Id), c.Name)), first: [new LinearChoiceViewModel(value: null, name: Labels.LinearNoCycle)], current: issue.Cycle is { } c0 ? (c0.Id, c0.Name) : null));
+        StateField.SetOptions(With(lookups?.States.OrderBy(s => s.Position).Select(s => Choice(s.Id, s.Name)), first: [], current: (issue.State.Id, issue.State.Name)));
+        AssigneeField.SetOptions(With(lookups?.Members.Where(m => m.Active).Select(m => Choice(m.Id, m.Name)), first: [new LinearChoiceViewModel(value: null, name: Labels.LinearUnassigned)], current: issue.Assignee is { } a ? (a.Id, a.Name) : null));
+        CycleField.SetOptions(With(lookups?.Cycles.Select(c => Choice(c.Id, c.Name)), first: [new LinearChoiceViewModel(value: null, name: Labels.LinearNoCycle)], current: issue.Cycle is { } c0 ? (c0.Id, c0.Name) : null));
         LabelsField.SetOptions(WithLabels(lookups?.Labels, issue.Labels));
 
         var (state, members, cycles, labels) = (Reason(team, "states"), Reason(team, "members"), Reason(team, "cycles"), Reason(team, "labels"));
@@ -61,12 +62,14 @@ internal sealed partial class LinearIssueSheetViewModel
     private string Reason(string team, string what) =>
         _lookups is { SyncedAt: not null } ? string.Empty : _lookupsFailed ? Labels.LinearLookupFailed(team, what) : Labels.LinearLookupNotSynced(team, what);
 
+    private static LinearChoiceViewModel Choice(string id, string name) => new(JsonValue.Create(id), UntrustedText.Line(name));
+
     private static List<LinearChoiceViewModel> With(IEnumerable<LinearChoiceViewModel>? offered, List<LinearChoiceViewModel> first, (string Id, string Name)? current)
     {
         var all = first.Concat(offered ?? []).ToList();
         if (current is { } known && !all.Exists(o => o.Value is JsonValue v && v.TryGetValue<string>(out var id) && string.Equals(id, known.Id, StringComparison.Ordinal)))
         {
-            all.Add(new LinearChoiceViewModel(JsonValue.Create(known.Id), known.Name));
+            all.Add(Choice(known.Id, known.Name));
         }
 
         return all;
@@ -75,7 +78,7 @@ internal sealed partial class LinearIssueSheetViewModel
     private static List<LinearChoiceViewModel> WithLabels(IReadOnlyList<LinearLabel>? offered, IReadOnlyList<LinearLabel> current)
     {
         var all = (offered ?? []).Concat(current.Where(c => offered is null || !offered.Any(o => string.Equals(o.Id, c.Id, StringComparison.Ordinal)))).ToList();
-        return [.. all.Select(l => new LinearChoiceViewModel(JsonValue.Create(l.Id), l.Name))];
+        return [.. all.Select(l => Choice(l.Id, l.Name))];
     }
 
     // The team's choices are read once per opened issue (not again on a refresh); a failed read is tried again on the next read.
