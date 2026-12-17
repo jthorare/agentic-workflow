@@ -7,25 +7,34 @@ namespace Aw.Meta.Infrastructure.Files;
 
 /// <summary>
 /// ILaneSessions from the pane's process tree: the pane's pid and its descendants are looked up in Claude Code's sessions directory
-/// (&lt;pid&gt;.json holds the current "sessionId"). Best effort: anything that can't be read answers null.
+/// (&lt;pid&gt;.json holds the current "sessionId" and the "status"). Best effort: anything that can't be read answers null.
 /// </summary>
 /// <param name="pane">The lanes' tmux sessions.</param>
 /// <param name="processes">The process table.</param>
 /// <param name="directory">Claude Code's sessions directory.</param>
 internal sealed class PaneLaneSessions(ILanePane pane, IProcessTable processes, string directory) : ILaneSessions
 {
-    public async ValueTask<Result<SessionId?>> Current(string session, CancellationToken cancellationToken)
+    public async ValueTask<Result<SessionId?>> Current(string session, CancellationToken cancellationToken) =>
+        Results.Success((await Find(session, cancellationToken).ConfigureAwait(false))?.Session);
+
+    public async ValueTask<Result<string?>> Status(string session, CancellationToken cancellationToken) =>
+        Results.Success((await Find(session, cancellationToken).ConfigureAwait(false))?.Status);
+
+    private sealed record Claude(SessionId Session, string? Status);
+
+    // The nearest Claude under the pane with a readable record; null when there is none.
+    private async ValueTask<Claude?> Find(string session, CancellationToken cancellationToken)
     {
         var root = await pane.PanePid(session, cancellationToken).ConfigureAwait(false);
         if (root.IsError || root.Value is not { } start)
         {
-            return Results.Success<SessionId?>(value: null);
+            return null;
         }
 
         var table = await processes.Snapshot(cancellationToken).ConfigureAwait(false);
         if (table.IsError)
         {
-            return Results.Success<SessionId?>(value: null);
+            return null;
         }
 
         var queue = new Queue<int>([start]);
@@ -38,9 +47,9 @@ internal sealed class PaneLaneSessions(ILanePane pane, IProcessTable processes, 
                 continue;
             }
 
-            if (await Read(pid, cancellationToken).ConfigureAwait(false) is { } id)
+            if (await Read(pid, cancellationToken).ConfigureAwait(false) is { } claude)
             {
-                return Results.Success<SessionId?>(id);
+                return claude;
             }
 
             foreach (var child in table.Value.Processes.Where(p => p.Ppid == pid))
@@ -49,13 +58,10 @@ internal sealed class PaneLaneSessions(ILanePane pane, IProcessTable processes, 
             }
         }
 
-        return Results.Success<SessionId?>(value: null);
+        return null;
     }
 
-    public ValueTask<Result<string?>> Status(string session, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(Results.Success<string?>(value: null));
-
-    private async ValueTask<SessionId?> Read(int pid, CancellationToken cancellationToken)
+    private async ValueTask<Claude?> Read(int pid, CancellationToken cancellationToken)
     {
         try
         {
@@ -66,8 +72,8 @@ internal sealed class PaneLaneSessions(ILanePane pane, IProcessTable processes, 
             }
 
             using var document = JsonDocument.Parse(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false));
-            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("sessionId", out var id) && id.ValueKind == JsonValueKind.String && id.GetString() is { Length: > 0 } text
-                ? SessionId.From(text)
+            return document.RootElement.ValueKind == JsonValueKind.Object && Text(document.RootElement, "sessionId") is { } id
+                ? new Claude(SessionId.From(id), Text(document.RootElement, "status"))
                 : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
@@ -75,4 +81,7 @@ internal sealed class PaneLaneSessions(ILanePane pane, IProcessTable processes, 
             return null;
         }
     }
+
+    private static string? Text(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text ? text : null;
 }

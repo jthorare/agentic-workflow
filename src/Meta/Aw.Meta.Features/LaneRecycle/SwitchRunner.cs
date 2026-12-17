@@ -8,7 +8,7 @@ using Aw.Meta.Core.Ports;
 namespace Aw.Meta.Features.LaneRecycle;
 
 /// <summary>
-/// Moves a lane to the agent routing.lanes assigns it: types /exit into its Claude, waits for the Claude to be gone, then runs aw-meta-launch
+/// Moves a lane to the agent routing.lanes assigns it: waits for a running turn to end, types /exit into its Claude, waits for the Claude to be gone, then runs aw-meta-launch
 /// for that lane, which restarts the exited pane on the routed agent and model. The new agent starts from the kickoff prompt, not the digest.
 /// </summary>
 /// <param name="pane">Types into the lane's tmux session and checks the line was submitted.</param>
@@ -30,6 +30,7 @@ internal sealed class SwitchRunner(PaneSubmitter pane, ILaneSessions sessions, I
     internal static IReadOnlyList<string> Steps(RecyclePlan plan) =>
     [
         $"check tmux session {plan.Session} is at least {PaneSubmitter.MinPaneWidth} columns wide",
+        RecycleRunner.TurnStep,
         $"type {ExitLine} + Enter into tmux session {plan.Session}: routing.lanes assigns the lane to {plan.SwitchTo}, so it is not cleared",
         $"wait up to {WaitSeconds} s for the lane's Claude to be gone",
         $"run {string.Join(' ', Launch(plan))} (restarts the exited pane on {plan.SwitchTo}{(plan.SwitchModel is { } m ? $" with model {m}" : string.Empty)})",
@@ -42,6 +43,12 @@ internal sealed class SwitchRunner(PaneSubmitter pane, ILaneSessions sessions, I
         if (narrow.IsError)
         {
             return narrow.Error;
+        }
+
+        var turn = await LaneTurn.End(plan, sessions, delay, clock, cancellationToken).ConfigureAwait(false);
+        if (turn.IsError)
+        {
+            return turn.Error;
         }
 
         var typed = await pane.Submit(plan.Session, ExitLine, cancellationToken).ConfigureAwait(false);

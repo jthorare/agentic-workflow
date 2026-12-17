@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Meta.Core;
 using Aw.Meta.Core.Config;
 using Aw.Meta.Core.Coordination;
+using Aw.Meta.Core.Ids;
 using Aw.Meta.Core.Lanes;
 using Aw.Meta.Core.Ports;
 
@@ -55,8 +56,20 @@ internal sealed class RecycleGuard(ILaneFiles files, ILaneSessions sessions, IDi
 
         var before = await context.ReadLane(team.Team, name, team.Context.RecycleAt, cancellationToken).ConfigureAwait(false);
         var (to, model) = Routed(team, name, record.Value);
-        return new RecyclePlan(team.Team, name, session, before.IsSuccess ? before.Value.Tokens : null, Path.GetFullPath(request.Digest), to, model) { DigestWrittenAt = digest.Value, SessionSince = since };
+        var tokens = before.IsSuccess ? before.Value.Tokens : null;
+        var dead = tokens is null ? Replaced(record.Value, session) : null;
+        return new RecyclePlan(team.Team, name, dead ?? session, tokens, Path.GetFullPath(request.Digest), to, model)
+        {
+            DigestWrittenAt = digest.Value,
+            SessionSince = since,
+            AlreadyCleared = dead is not null,
+            IsMeta = string.Equals(name, team.MetaLane, StringComparison.OrdinalIgnoreCase),
+        };
     }
+
+    // The id lane-sessions holds when the lane runs another one. With no API call in the live session, a /clear landed after a recycle gave up on it (#5400).
+    private static SessionId? Replaced(LaneRecord? record, SessionId live) =>
+        record?.Session is { } recorded && !string.Equals(recorded.Value, live.Value, StringComparison.Ordinal) ? recorded : null;
 
     // The lane as the team config spells it. The meta runs this command from inside its own turn: a direct /clear would cut that turn off, so it recycles only through the detached waiter.
     private static Result<string> LaneNamed(TeamConfig team, LaneRecycleRequest request)

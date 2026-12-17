@@ -9,6 +9,15 @@ internal sealed record RecyclePlan(string Team, string Lane, SessionId OldSessio
 
     internal string ContinueLine => "Read and continue from " + Digest;
 
+    // A /clear already went through after lane-sessions was last written: OldSession is that dead id, and nothing has run in the live session yet.
+    // The recycle then records the live id and continues, with no second /clear (#5400).
+    internal bool AlreadyCleared { get; init; }
+
+    internal bool IsMeta { get; init; }
+
+    // The command that finishes or repeats this recycle; every give-up names it.
+    internal string Command => $"aw-meta lane-recycle {Lane} --digest '{Digest}'{(IsMeta ? " --detach" : string.Empty)}";
+
     // When the digest was last written and when the lane's current session id was recorded (null when the record has no time), for --dry-run (#2661).
     internal DateTimeOffset? DigestWrittenAt { get; init; }
 
