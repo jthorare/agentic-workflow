@@ -146,7 +146,7 @@ public sealed class ApprovedPushRulesTests
 
         foreach (var request in others)
         {
-            Assert.Equal(_everyBashDeny, Bash(request, "deny").Where(static p => !p.Contains("cat ", StringComparison.Ordinal)));
+            Assert.Equal(_everyBashDeny, Bash(request, "deny").Where(static p => !p.Contains("cat ", StringComparison.Ordinal)), StringComparer.Ordinal);
             Assert.DoesNotContain(Bash(request, "allow"), static p => p.Contains("push", StringComparison.Ordinal) || p.Contains("gh ", StringComparison.Ordinal));
         }
     }
