@@ -404,6 +404,38 @@ public sealed class ToastHostTests
     }
 
     [Fact]
+    public void A_plain_toast_that_shows_at_once_drops_the_older_plain_one_that_waits()
+    {
+        var host = Host();
+        host.Show(Pick("Kept A."));
+        host.Show(Pick("Kept B.", 10));
+        Wait(5);
+        host.Show(Plain("Done: todo X."));
+        Wait(5);
+        Assert.Equal(("Kept B.", false, 1), (host.Text, host.HasUndo, host.PendingCount));   // its window ended while it waited, so it is a plain toast now
+        Wait(2);
+
+        host.Show(Plain("Done: todo Y."));
+
+        Assert.Equal(("Done: todo Y.", true, 0), (host.Text, host.CanUndo, host.PendingCount));
+        Wait(10);
+        Assert.False(host.IsShown);   // X's Undo does not come back after Y's
+    }
+
+    [Fact]
+    public void A_pick_that_waited_until_its_last_second_says_one_second()
+    {
+        var host = Host();
+        host.Show(Pick("Kept A."));
+        Wait(1);
+        host.Show(Pick("Kept B."));
+
+        Wait(9);
+
+        Assert.Equal("Kept B. Undo with Control Z within 1 second", host.Announcement);
+    }
+
+    [Fact]
     public async Task While_an_Undo_runs_a_waiting_pick_whose_window_ended_stays_behind_it()
     {
         var host = Host();
