@@ -141,21 +141,26 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
 
         // A record whose folder is gone is made again where it started, unless the request names its own base.
         var start = request.Base is null ? who.Held?.BaseCommit ?? baseCommit.Value : baseCommit.Value;
-        var gone = who.Held is { } before && !inspector.FolderExists(before.Path);
+        var gone = !inspector.FolderExists(spot.Path);
         var made = await worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, start, request.Branch, spot.Path), cancellationToken).ConfigureAwait(false);
         if (made.IsError)
         {
             return made.Error;
         }
 
-        // A tree made again in place of a gone one is a new tree: its own branch and time, so the boards don't keep the old one's PR (issue 5328). With the folder still there it is the same tree.
         var record = who.Held is { } held
-            ? held with { BaseCommit = start, Branch = gone ? request.Branch : held.Branch, CreatedAt = gone ? clock.GetUtcNow() : held.CreatedAt }
+            ? Renewed(held with { BaseCommit = start }, request.Branch, gone)
             : new ManagedWorktree(spot.Ref, spot.Repo, spot.RepoRoot, request.Branch, spot.Path, who.Caller.Actor, start, await worktrees.Strategy(cancellationToken).ConfigureAwait(false), clock.GetUtcNow());
         await registry.Add(record, cancellationToken).ConfigureAwait(false);
         await tracking.Track(record, cancellationToken).ConfigureAwait(false);
         return WorktreeAccess.View(record, new WorktreeState(Exists: true, Dirty: false, Merged: false));
     }
+
+    /// <summary>
+    /// The record of a tree that had one already. Made again in place of a gone one it is a new tree: it gets its own time and the branch of the request, so the boards don't keep the old tree's PR
+    /// (issue 5328). With its folder still there it is the same tree, and a new time would track it twice.
+    /// </summary>
+    private ManagedWorktree Renewed(ManagedWorktree held, string branch, bool gone) => gone ? held with { Branch = branch, CreatedAt = clock.GetUtcNow() } : held;
 
     private async ValueTask<Result<string>> BaseOf(string repoRoot, CancellationToken cancellationToken)
     {
