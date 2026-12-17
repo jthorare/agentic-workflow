@@ -12736,3 +12736,161 @@ override Aw.Context.Core.Linear.LinearReplyDraft.GetHashCode() -> int
 override Aw.Context.Core.Linear.LinearReplyDraft.ToString() -> string!
 static Aw.Context.Core.Linear.LinearReplyDraft.operator !=(Aw.Context.Core.Linear.LinearReplyDraft? left, Aw.Context.Core.Linear.LinearReplyDraft? right) -> bool
 static Aw.Context.Core.Linear.LinearReplyDraft.operator ==(Aw.Context.Core.Linear.LinearReplyDraft? left, Aw.Context.Core.Linear.LinearReplyDraft? right) -> bool
+Aw.Context.Core.Facade.IContextLinearProjectWrites
+Aw.Context.Core.Facade.IContextLinearProjectWrites.ChangeProject(Aw.Context.Core.Sources.ExternalId projectId, Aw.Context.Core.Linear.LinearProjectChange! change, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectWriteOutcome!>!>
+Aw.Context.Core.Facade.IContextLinearProjectWrites.CreateProject(Aw.Context.Core.Linear.LinearProjectDraft! draft, Aw.Context.Core.Linear.LinearClientId! clientId, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectWriteOutcome!>!>
+Aw.Context.Core.Facade.IContextLinearProjectWrites.LiveProject(Aw.Context.Core.Sources.ExternalId projectId, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectView!>!>
+Aw.Context.Core.Facade.IContextLinearProjectWrites.PostProjectUpdate(Aw.Context.Core.Sources.ExternalId projectId, Aw.Context.Core.Linear.LinearProjectUpdateDraft! update, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectWriteOutcome!>!>
+Aw.Context.Core.Linear.ILinearProjectLiveReads
+Aw.Context.Core.Linear.ILinearProjectLiveReads.Project(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Sources.ExternalId projectId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectView?>!>
+Aw.Context.Core.Linear.ILinearProjectLiveReads.ProjectUpdate(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Sources.ExternalId updateId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectUpdateRow?>!>
+Aw.Context.Core.Linear.ILinearProjectWrites
+Aw.Context.Core.Linear.ILinearProjectWrites.CreateProject(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Linear.LinearProjectDraft! draft, Aw.Context.Core.Linear.LinearClientId! clientId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectView!>!>
+Aw.Context.Core.Linear.ILinearProjectWrites.CreateProjectUpdate(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Sources.ExternalId projectId, Aw.Context.Core.Linear.LinearProjectUpdateDraft! update, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectUpdateRow!>!>
+Aw.Context.Core.Linear.ILinearProjectWrites.UpdateProject(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Sources.ExternalId projectId, Aw.Context.Core.Linear.LinearProjectChange! change, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearProjectView!>!>
+Aw.Context.Core.Linear.LinearProjectChange
+Aw.Context.Core.Linear.LinearProjectChange.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectChange!
+Aw.Context.Core.Linear.LinearProjectChange.Deconstruct(out Aw.Context.Core.Linear.LinearFieldChange<string!> Name, out Aw.Context.Core.Linear.LinearFieldChange<string?> Description, out Aw.Context.Core.Linear.LinearFieldChange<Aw.Context.Core.Sources.ExternalId?> LeadId, out Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?> StartDate, out Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?> TargetDate) -> void
+Aw.Context.Core.Linear.LinearProjectChange.Name.get -> Aw.Context.Core.Linear.LinearFieldChange<string!>
+Aw.Context.Core.Linear.LinearProjectChange.Name.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.Description.get -> Aw.Context.Core.Linear.LinearFieldChange<string?>
+Aw.Context.Core.Linear.LinearProjectChange.Description.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.LeadId.get -> Aw.Context.Core.Linear.LinearFieldChange<Aw.Context.Core.Sources.ExternalId?>
+Aw.Context.Core.Linear.LinearProjectChange.LeadId.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.StartDate.get -> Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?>
+Aw.Context.Core.Linear.LinearProjectChange.StartDate.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.TargetDate.get -> Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?>
+Aw.Context.Core.Linear.LinearProjectChange.TargetDate.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.Equals(Aw.Context.Core.Linear.LinearProjectChange? other) -> bool
+Aw.Context.Core.Linear.LinearProjectChange.LinearProjectChange(Aw.Context.Core.Linear.LinearFieldChange<string!> Name = default(Aw.Context.Core.Linear.LinearFieldChange<string!>), Aw.Context.Core.Linear.LinearFieldChange<string?> Description = default(Aw.Context.Core.Linear.LinearFieldChange<string?>), Aw.Context.Core.Linear.LinearFieldChange<Aw.Context.Core.Sources.ExternalId?> LeadId = default(Aw.Context.Core.Linear.LinearFieldChange<Aw.Context.Core.Sources.ExternalId?>), Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?> StartDate = default(Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?>), Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?> TargetDate = default(Aw.Context.Core.Linear.LinearFieldChange<System.DateOnly?>)) -> void
+override Aw.Context.Core.Linear.LinearProjectChange.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectChange.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectChange.ToString() -> string!
+static Aw.Context.Core.Linear.LinearProjectChange.operator !=(Aw.Context.Core.Linear.LinearProjectChange? left, Aw.Context.Core.Linear.LinearProjectChange? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectChange.operator ==(Aw.Context.Core.Linear.LinearProjectChange? left, Aw.Context.Core.Linear.LinearProjectChange? right) -> bool
+Aw.Context.Core.Linear.LinearProjectChange.IsEmpty.get -> bool
+Aw.Context.Core.Linear.LinearProjectDraft
+Aw.Context.Core.Linear.LinearProjectDraft.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectDraft!
+Aw.Context.Core.Linear.LinearProjectDraft.Deconstruct(out string! Name, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>! TeamIds, out string? Description, out Aw.Context.Core.Sources.ExternalId? LeadId, out System.DateOnly? StartDate, out System.DateOnly? TargetDate) -> void
+Aw.Context.Core.Linear.LinearProjectDraft.Name.get -> string!
+Aw.Context.Core.Linear.LinearProjectDraft.Name.init -> void
+Aw.Context.Core.Linear.LinearProjectDraft.TeamIds.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>!
+Aw.Context.Core.Linear.LinearProjectDraft.TeamIds.init -> void
+Aw.Context.Core.Linear.LinearProjectDraft.Description.get -> string?
+Aw.Context.Core.Linear.LinearProjectDraft.Description.init -> void
+Aw.Context.Core.Linear.LinearProjectDraft.LeadId.get -> Aw.Context.Core.Sources.ExternalId?
+Aw.Context.Core.Linear.LinearProjectDraft.LeadId.init -> void
+Aw.Context.Core.Linear.LinearProjectDraft.StartDate.get -> System.DateOnly?
+Aw.Context.Core.Linear.LinearProjectDraft.StartDate.init -> void
+Aw.Context.Core.Linear.LinearProjectDraft.TargetDate.get -> System.DateOnly?
+Aw.Context.Core.Linear.LinearProjectDraft.TargetDate.init -> void
+Aw.Context.Core.Linear.LinearProjectDraft.Equals(Aw.Context.Core.Linear.LinearProjectDraft? other) -> bool
+Aw.Context.Core.Linear.LinearProjectDraft.LinearProjectDraft(string! Name, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>! TeamIds, string? Description = null, Aw.Context.Core.Sources.ExternalId? LeadId = null, System.DateOnly? StartDate = null, System.DateOnly? TargetDate = null) -> void
+override Aw.Context.Core.Linear.LinearProjectDraft.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectDraft.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectDraft.ToString() -> string!
+static Aw.Context.Core.Linear.LinearProjectDraft.operator !=(Aw.Context.Core.Linear.LinearProjectDraft? left, Aw.Context.Core.Linear.LinearProjectDraft? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectDraft.operator ==(Aw.Context.Core.Linear.LinearProjectDraft? left, Aw.Context.Core.Linear.LinearProjectDraft? right) -> bool
+Aw.Context.Core.Linear.LinearProjectUpdateDraft
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectUpdateDraft!
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.Deconstruct(out string! Health, out string! Body, out Aw.Context.Core.Linear.LinearClientId! ClientId) -> void
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.Health.get -> string!
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.Health.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.Body.get -> string!
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.Body.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.ClientId.get -> Aw.Context.Core.Linear.LinearClientId!
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.ClientId.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.Equals(Aw.Context.Core.Linear.LinearProjectUpdateDraft? other) -> bool
+Aw.Context.Core.Linear.LinearProjectUpdateDraft.LinearProjectUpdateDraft(string! Health, string! Body, Aw.Context.Core.Linear.LinearClientId! ClientId) -> void
+override Aw.Context.Core.Linear.LinearProjectUpdateDraft.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectUpdateDraft.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectUpdateDraft.ToString() -> string!
+static Aw.Context.Core.Linear.LinearProjectUpdateDraft.operator !=(Aw.Context.Core.Linear.LinearProjectUpdateDraft? left, Aw.Context.Core.Linear.LinearProjectUpdateDraft? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectUpdateDraft.operator ==(Aw.Context.Core.Linear.LinearProjectUpdateDraft? left, Aw.Context.Core.Linear.LinearProjectUpdateDraft? right) -> bool
+Aw.Context.Core.Linear.LinearProjectUpdatePosted
+override Aw.Context.Core.Linear.LinearProjectUpdatePosted.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectUpdatePosted!
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.Deconstruct(out Aw.Context.Core.Linear.LinearProjectUpdateRow! Update, out bool Stored) -> void
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.Update.get -> Aw.Context.Core.Linear.LinearProjectUpdateRow!
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.Update.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.Stored.get -> bool
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.Stored.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.FoundOnReread.get -> bool
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.FoundOnReread.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.Equals(Aw.Context.Core.Linear.LinearProjectUpdatePosted? other) -> bool
+Aw.Context.Core.Linear.LinearProjectUpdatePosted.LinearProjectUpdatePosted(Aw.Context.Core.Linear.LinearProjectUpdateRow! Update, bool Stored) -> void
+override Aw.Context.Core.Linear.LinearProjectUpdatePosted.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectUpdatePosted.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectUpdatePosted.ToString() -> string!
+override sealed Aw.Context.Core.Linear.LinearProjectUpdatePosted.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
+static Aw.Context.Core.Linear.LinearProjectUpdatePosted.operator !=(Aw.Context.Core.Linear.LinearProjectUpdatePosted? left, Aw.Context.Core.Linear.LinearProjectUpdatePosted? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectUpdatePosted.operator ==(Aw.Context.Core.Linear.LinearProjectUpdatePosted? left, Aw.Context.Core.Linear.LinearProjectUpdatePosted? right) -> bool
+Aw.Context.Core.Linear.LinearProjectView
+Aw.Context.Core.Linear.LinearProjectView.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectView!
+Aw.Context.Core.Linear.LinearProjectView.Deconstruct(out Aw.Context.Core.Sources.ExternalId Id, out string! Name, out string? Description, out string? Url, out string? State, out Aw.Context.Core.Sources.ExternalId? LeadId, out System.DateOnly? StartDate, out System.DateOnly? TargetDate, out System.Collections.Generic.IReadOnlyList<string!>! TeamKeys, out System.DateTimeOffset UpdatedAt) -> void
+Aw.Context.Core.Linear.LinearProjectView.Id.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearProjectView.Id.init -> void
+Aw.Context.Core.Linear.LinearProjectView.Name.get -> string!
+Aw.Context.Core.Linear.LinearProjectView.Name.init -> void
+Aw.Context.Core.Linear.LinearProjectView.Description.get -> string?
+Aw.Context.Core.Linear.LinearProjectView.Description.init -> void
+Aw.Context.Core.Linear.LinearProjectView.Url.get -> string?
+Aw.Context.Core.Linear.LinearProjectView.Url.init -> void
+Aw.Context.Core.Linear.LinearProjectView.State.get -> string?
+Aw.Context.Core.Linear.LinearProjectView.State.init -> void
+Aw.Context.Core.Linear.LinearProjectView.LeadId.get -> Aw.Context.Core.Sources.ExternalId?
+Aw.Context.Core.Linear.LinearProjectView.LeadId.init -> void
+Aw.Context.Core.Linear.LinearProjectView.StartDate.get -> System.DateOnly?
+Aw.Context.Core.Linear.LinearProjectView.StartDate.init -> void
+Aw.Context.Core.Linear.LinearProjectView.TargetDate.get -> System.DateOnly?
+Aw.Context.Core.Linear.LinearProjectView.TargetDate.init -> void
+Aw.Context.Core.Linear.LinearProjectView.TeamKeys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Context.Core.Linear.LinearProjectView.TeamKeys.init -> void
+Aw.Context.Core.Linear.LinearProjectView.UpdatedAt.get -> System.DateTimeOffset
+Aw.Context.Core.Linear.LinearProjectView.UpdatedAt.init -> void
+Aw.Context.Core.Linear.LinearProjectView.Equals(Aw.Context.Core.Linear.LinearProjectView? other) -> bool
+Aw.Context.Core.Linear.LinearProjectView.LinearProjectView(Aw.Context.Core.Sources.ExternalId Id, string! Name, string? Description, string? Url, string? State, Aw.Context.Core.Sources.ExternalId? LeadId, System.DateOnly? StartDate, System.DateOnly? TargetDate, System.Collections.Generic.IReadOnlyList<string!>! TeamKeys, System.DateTimeOffset UpdatedAt) -> void
+override Aw.Context.Core.Linear.LinearProjectView.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectView.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectView.ToString() -> string!
+static Aw.Context.Core.Linear.LinearProjectView.operator !=(Aw.Context.Core.Linear.LinearProjectView? left, Aw.Context.Core.Linear.LinearProjectView? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectView.operator ==(Aw.Context.Core.Linear.LinearProjectView? left, Aw.Context.Core.Linear.LinearProjectView? right) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteApplied
+override Aw.Context.Core.Linear.LinearProjectWriteApplied.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectWriteApplied!
+Aw.Context.Core.Linear.LinearProjectWriteApplied.Deconstruct(out Aw.Context.Core.Linear.LinearProjectView! Project) -> void
+Aw.Context.Core.Linear.LinearProjectWriteApplied.Project.get -> Aw.Context.Core.Linear.LinearProjectView!
+Aw.Context.Core.Linear.LinearProjectWriteApplied.Project.init -> void
+Aw.Context.Core.Linear.LinearProjectWriteApplied.FoundOnReread.get -> bool
+Aw.Context.Core.Linear.LinearProjectWriteApplied.FoundOnReread.init -> void
+Aw.Context.Core.Linear.LinearProjectWriteApplied.Equals(Aw.Context.Core.Linear.LinearProjectWriteApplied? other) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteApplied.LinearProjectWriteApplied(Aw.Context.Core.Linear.LinearProjectView! Project) -> void
+override Aw.Context.Core.Linear.LinearProjectWriteApplied.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectWriteApplied.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectWriteApplied.ToString() -> string!
+override sealed Aw.Context.Core.Linear.LinearProjectWriteApplied.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteApplied.operator !=(Aw.Context.Core.Linear.LinearProjectWriteApplied? left, Aw.Context.Core.Linear.LinearProjectWriteApplied? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteApplied.operator ==(Aw.Context.Core.Linear.LinearProjectWriteApplied? left, Aw.Context.Core.Linear.LinearProjectWriteApplied? right) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteUnknown
+override Aw.Context.Core.Linear.LinearProjectWriteUnknown.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectWriteUnknown!
+Aw.Context.Core.Linear.LinearProjectWriteUnknown.Equals(Aw.Context.Core.Linear.LinearProjectWriteUnknown? other) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteUnknown.LinearProjectWriteUnknown() -> void
+override Aw.Context.Core.Linear.LinearProjectWriteUnknown.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectWriteUnknown.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectWriteUnknown.ToString() -> string!
+override sealed Aw.Context.Core.Linear.LinearProjectWriteUnknown.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteUnknown.operator !=(Aw.Context.Core.Linear.LinearProjectWriteUnknown? left, Aw.Context.Core.Linear.LinearProjectWriteUnknown? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteUnknown.operator ==(Aw.Context.Core.Linear.LinearProjectWriteUnknown? left, Aw.Context.Core.Linear.LinearProjectWriteUnknown? right) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteOutcome
+Aw.Context.Core.Linear.LinearProjectWriteOutcome.LinearProjectWriteOutcome(Aw.Context.Core.Linear.LinearProjectWriteOutcome! original) -> void
+abstract Aw.Context.Core.Linear.LinearProjectWriteOutcome.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectWriteOutcome!
+override Aw.Context.Core.Linear.LinearProjectWriteOutcome.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectWriteOutcome.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectWriteOutcome.ToString() -> string!
+static Aw.Context.Core.Linear.LinearProjectWriteOutcome.operator !=(Aw.Context.Core.Linear.LinearProjectWriteOutcome? left, Aw.Context.Core.Linear.LinearProjectWriteOutcome? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteOutcome.operator ==(Aw.Context.Core.Linear.LinearProjectWriteOutcome? left, Aw.Context.Core.Linear.LinearProjectWriteOutcome? right) -> bool
+virtual Aw.Context.Core.Linear.LinearProjectWriteOutcome.EqualityContract.get -> System.Type!
+virtual Aw.Context.Core.Linear.LinearProjectWriteOutcome.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
+virtual Aw.Context.Core.Linear.LinearProjectWriteOutcome.PrintMembers(System.Text.StringBuilder! builder) -> bool
+static Aw.Context.Core.Linear.LinearWriteLimits.ProjectName(string? name) -> Aw.Kernel.Error?
+static Aw.Context.Core.Linear.LinearWriteLimits.ProjectDraft(Aw.Context.Core.Linear.LinearProjectDraft! draft) -> Aw.Kernel.Error?
+static Aw.Context.Core.Linear.LinearWriteLimits.ProjectChange(Aw.Context.Core.Linear.LinearProjectChange! change) -> Aw.Kernel.Error?
+static Aw.Context.Core.Linear.LinearWriteLimits.ProjectUpdate(Aw.Context.Core.Linear.LinearProjectUpdateDraft! update) -> Aw.Kernel.Error?

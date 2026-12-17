@@ -1,0 +1,6 @@
+mutation ProjectUpdateCreate($input: ProjectUpdateCreateInput!) {
+  projectUpdateCreate(input: $input) {
+    success
+    projectUpdate { id health url body createdAt updatedAt user { id name } project { id name } }
+  }
+}

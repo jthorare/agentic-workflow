@@ -55,5 +55,42 @@ public static class LinearWriteLimits
         return allowed ? Title(title) : Refused("an attachment's link is an https url or sindri://item/...");
     }
 
+    /// <summary>Checks a project name.</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>SND-LINEAR-015 when it is empty, only whitespace or over <see cref="TitleMax"/>, else null.</returns>
+    public static Error? ProjectName(string? name) =>
+        name is { Length: > 0 and <= TitleMax } && !string.IsNullOrWhiteSpace(name) ? null : Refused(string.Create(CultureInfo.InvariantCulture, $"a project name is 1 to {TitleMax} characters (this one has {name?.Length ?? 0})"));
+
+    /// <summary>Checks a new project before it is sent.</summary>
+    /// <param name="draft">The project.</param>
+    /// <returns>SND-LINEAR-015 when it names no team, or its name or description breaks a limit, else null.</returns>
+    public static Error? ProjectDraft(LinearProjectDraft draft)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        return ProjectName(draft.Name) ?? Text("description", draft.Description, required: false) ?? (draft.TeamIds.Count == 0 ? Refused("a project needs at least one team") : null);
+    }
+
+    /// <summary>Checks a project change before it is sent.</summary>
+    /// <param name="change">The change.</param>
+    /// <returns>SND-LINEAR-015 when it sets no field, or its name or description breaks a limit, else null.</returns>
+    public static Error? ProjectChange(LinearProjectChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return change.IsEmpty
+            ? Refused("the change sets no field")
+            : (change.Name.IsSet ? ProjectName(change.Name.Value) : null) ?? (change.Description.IsSet ? Text("description", change.Description.Value, required: false) : null);
+    }
+
+    /// <summary>Checks a status update before it is sent.</summary>
+    /// <param name="update">The update.</param>
+    /// <returns>SND-LINEAR-015 when its health is not 'onTrack', 'atRisk' or 'offTrack', or its text is empty or over <see cref="TextMax"/>, else null.</returns>
+    public static Error? ProjectUpdate(LinearProjectUpdateDraft update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        return update.Health is "onTrack" or "atRisk" or "offTrack"
+            ? Text("project update", update.Body, required: true)
+            : Refused("a project update's health is onTrack, atRisk or offTrack");
+    }
+
     private static Error Refused(string detail) => LinearHubErrors.Rejected.With($"Not sent: {detail}. Nothing was changed.");
 }
