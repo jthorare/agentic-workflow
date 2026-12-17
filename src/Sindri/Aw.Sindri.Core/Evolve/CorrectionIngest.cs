@@ -36,7 +36,7 @@ internal sealed class CorrectionIngest(IProposalStore store, ICorrectionCursor c
 
         if (window.Value is not { } read)
         {
-            return new CorrectionIngested(0, 0, 0, 0, start.Value);
+            return new CorrectionIngested(0, 0, 0, 0, 0, start.Value);
         }
 
         var candidates = CorrectionGroups.Group(read.Outcomes);
@@ -50,7 +50,7 @@ internal sealed class CorrectionIngest(IProposalStore store, ICorrectionCursor c
         var (nominated, merged, rejected) = saved.Value;
         return moved.IsError
             ? moved.Error
-            : new CorrectionIngested(nominated, merged, candidates.Count(static c => c.Route == CorrectionRoute.Inspect), rejected, read.Next);
+            : new CorrectionIngested(nominated, merged, candidates.Count(static c => c.Route == CorrectionRoute.Inspect), 0, rejected, read.Next);
     }
 
     // why: support counts across passes, so a fix on Monday and another on Thursday nominate on Thursday; null when nothing is new

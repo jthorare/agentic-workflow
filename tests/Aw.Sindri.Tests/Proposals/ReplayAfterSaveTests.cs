@@ -103,8 +103,39 @@ public sealed class ReplayAfterSaveTests : IDisposable
 
         var again = await new CorrectionIngest(_store, cursor, _log).Run(Token);
 
-        Assert.Equal(new CorrectionIngested(0, 0, 0, 0, 2), again.Value);
+        Assert.Equal(new CorrectionIngested(0, 0, 0, 0, 0, 2), again.Value);
         Assert.Equal(before.UpdatedAt, Assert.Single((await _store.List(state: null, Token)).Value).UpdatedAt);
+    }
+
+    [Fact]
+    public async Task A_contradiction_after_nomination_parks_the_live_proposal_so_it_can_never_be_staged()
+    {
+        var cursor = new CrashingCursor(crashes: 0);
+        _ = await new CorrectionIngest(_store, cursor, _log).Run(Token);
+        _log.Rows.Add(Corrections.Of(3, CorrectionDisposition.FalsePositive, "cc03"));
+
+        var contested = await new CorrectionIngest(_store, cursor, _log).Run(Token);
+        var parked = Assert.Single((await _store.List(state: null, Token)).Value);
+
+        Assert.Equal(1, contested.Value.Contested);
+        Assert.Equal(ProposalState.Held, parked.State);
+        Assert.False(ProposalStates.CanStage(parked.State, parked.Attempts));
+        Assert.True(parked.Rejectable);   // the owner still decides
+    }
+
+    [Fact]
+    public async Task Hold_leaves_a_rejected_proposal_alone_and_finds_nothing_for_an_unknown_title()
+    {
+        _ = await new CorrectionIngest(_store, new CrashingCursor(crashes: 0), _log).Run(Token);
+        var saved = Assert.Single((await _store.List(state: null, Token)).Value);
+        _ = await _store.Reject(saved.Id, Token);
+
+        var rejected = await _store.Hold(Corrections.Target, "run the tests, before saying DONE!", Token);
+        var unknown = await _store.Hold(Corrections.Target, "Some other correction", Token);
+
+        Assert.Null(rejected.Value);
+        Assert.Null(unknown.Value);
+        Assert.Equal(ProposalState.Rejected, Assert.Single((await _store.List(state: null, Token)).Value).State);
     }
 
     [Fact]

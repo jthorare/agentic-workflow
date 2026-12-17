@@ -69,6 +69,9 @@ internal sealed partial class SqliteProposalStore(LedgerDatabase database, IIdGe
         }
     }
 
+    public ValueTask<Result<StoredProposal?>> Hold(string target, string title, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("red: park the live proposal as held with its attempts used up");
+
     private static SqlStatement ById(ProposalId id) => new(ProposalSql.Select + " WHERE p.id = $id", c => c.Bind("$id", id.Value));
 
     private async ValueTask<Result<SqliteUnitOfWork>> Begin(CancellationToken cancellationToken)

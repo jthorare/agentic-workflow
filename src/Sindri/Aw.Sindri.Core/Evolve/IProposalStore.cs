@@ -28,4 +28,14 @@ public interface IProposalStore
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The proposal as rejected; SND-PROP-001 when there is none, SND-PROP-002 when it is published, merged or rejected already.</returns>
     public ValueTask<Result<StoredProposal>> Reject(ProposalId id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Parks the live proposal with this target and <see cref="ProposalTitles.Normalized"/> title when new evidence contradicts it: held with its
+    /// attempts used up, so the stage gate never picks it again (<see cref="ProposalStates.MaxAttempts"/>), and still rejectable by the owner.
+    /// </summary>
+    /// <param name="target">Its target.</param>
+    /// <param name="title">Its title, in any case and punctuation.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The proposal as held, or null when no proposed, staged or held one has that target and title.</returns>
+    public ValueTask<Result<StoredProposal?>> Hold(string target, string title, CancellationToken cancellationToken);
 }
