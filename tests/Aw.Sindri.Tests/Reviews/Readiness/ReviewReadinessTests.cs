@@ -187,6 +187,17 @@ public sealed class ReviewReadinessTests
         Assert.True(detail.Length <= 100, detail);
     }
 
+    // found in the 02 hand test: the forge's observation digest covers what was read, not what couldn't be
+    [Fact, Trait("Lane", "unit")]
+    public void A_gap_changes_the_input_digest_even_when_the_observation_digest_is_the_same()
+    {
+        var complete = ReviewReadiness.Decide(Inputs(Pull(digest: "obs-1")));
+        var moved = ReviewReadiness.Decide(Inputs(Pull(gaps: [new ObservedPullGap("TargetMoved", "target", "the head moved")], digest: "obs-1")));
+        var paged = ReviewReadiness.Decide(Inputs(Pull(gaps: [new ObservedPullGap("PageLimit", "reviews", "30 pages")], digest: "obs-1")));
+
+        Assert.Equal(3, new[] { complete, moved, paged }.Select(d => d.InputDigest).Distinct(StringComparer.Ordinal).Count());
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void Conflicts_unknown_mergeability_and_an_unreadable_diff_hold()
     {
