@@ -55,6 +55,11 @@ clove_line="$(grep -n '<!-- clove:begin -->' "$HOME/.gemini/GEMINI.md" | cut -d:
 mem_line="$(grep -n '<!-- aw:memory:start -->' "$HOME/.gemini/GEMINI.md" | cut -d: -f1)"
 check "live run: clove block placed before aw:memory:start" "$([ "$clove_line" -lt "$mem_line" ] && echo yes || echo no)" "yes"
 
+# The clove block defers to the one worktree rule (#4919): clove new only outside the Sindri profile.
+check "live run: clove block keeps clove new for repos that aren't profiled" "$(grep -c 'that are not in the Sindri profile, make worktrees with `clove new <branch> --json`' "$HOME/.gemini/GEMINI.md")" "1"
+check "live run: clove block names sindri worktree create for profiled repos" "$(grep -c 'Sindri-profiled repo.*`sindri worktree create <branch> --json`, not `clove new`' "$HOME/.gemini/GEMINI.md")" "1"
+check "live run: clove block names AW_SINDRI_DISABLE=1" "$(grep -c 'AW_SINDRI_DISABLE=1' "$HOME/.gemini/GEMINI.md")" "1"
+
 # 3. Second run is idempotent on GEMINI.md.
 snap="$(cat "$HOME/.gemini/GEMINI.md")"
 PATH="$BIN:$PATH" bash "$SCRIPT" >/dev/null 2>&1

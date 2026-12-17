@@ -273,9 +273,9 @@ public static partial class SindriErrors
         LaunchNotFound, LaunchViewerFailed, LaunchNoViewer, LaunchAgentMissing, LaunchRepoMissing, LaunchNoSession, LaunchInterrupted, LaunchInProgress, LaunchTimedOut, LaunchBudgetReached,
         LauncherInvalid, LaunchNotApproved, LaunchFormUnsupported, LaunchPrePushForeign, LaunchPushRefused, LaunchTrustUnavailable, LaunchFactFileTracked, LaunchT3Unavailable, LaunchT3NoProject, LaunchT3NoProvider,
         LaunchSandboxUnavailable, LaunchUnconfinable, LaunchSelfCheckFailed, LaunchLoginUnavailable, LaunchGitHubTokenFailed, LaunchLimitHit, LaunchSessionWait, LaunchPrepareFailed, SandboxAllowRefused, LaunchSessionIdTimedOut, LaunchNoUsableAgent, ModelNoneAllowed, ModelListUnavailable, AuthLaunchSecret, SessionSourceFailed, SessionsUnavailable, SessionsTestOverride, SessionNotFound, SessionConflict,
-        WorktreeInvalid, WorktreeConflict, WorktreeGitFailed, WorktreeDirty, SetupFolderInvalid, SetupRepoExists, SetupConfirmationRefused, SetupRepoNotInProfile, SetupScanRootInvalid, SetupRestartRunsOpen, SetupNoRepoToAdd, SetupInstallUnfinished, SetupServeDidNotStart, SetupOauthBlocked, SetupNoClientId, SetupPassTimedOut, SetupPassFailed,
+        WorktreeInvalid, WorktreeConflict, WorktreeGitFailed, WorktreeDirty, WorktreeQuota, WorktreeUnknown, WorktreeInUse, SetupFolderInvalid, SetupRepoExists, SetupConfirmationRefused, SetupRepoNotInProfile, SetupScanRootInvalid, SetupRestartRunsOpen, SetupNoRepoToAdd, SetupInstallUnfinished, SetupServeDidNotStart, SetupOauthBlocked, SetupNoClientId, SetupPassTimedOut, SetupPassFailed,
         NoForge, ForgeRefused, ForgeNotFound, ForgeUnavailable, ForgeRepoRefused, EngineUnavailable, EngineNotFound, InvalidQuery, RouteRemoved, HandoffTooLarge, HandoffRateLimited,
-        ScrubStagedSecrets, ScrubForeignHook, ScrubNotARepo, ScrubGitFailed,
+        ScrubStagedSecrets, ScrubForeignHook, ScrubNotARepo, ScrubGitFailed, SelfHealDraftUnwritable,
         ProjectAlreadyOnPage, ProjectFactsUnavailable, ProjectNotSynced, ProjectInvalid, ProjectNotFound, ProjectConflict,
         GraphInvalid, GraphFindings, GraphUnknownBlock, GraphBadReference, GraphBadExpression, GraphBadCron, GraphStaleRevision, GraphNotFound, GraphSlugTaken, GraphIdTaken, GraphArchived, GraphRunIdTaken, GraphRunNotFound, GraphBlockFailed, GraphPromptAnswer, GraphPromptFieldEmpty, GraphPromptCouldNotAnswer, GraphOverBudget, GraphRunControlsPending, GraphNotActive, GraphBadPayload, GraphRunEnded, GraphOutputTruncated, GraphOpInvalid, GraphRunLoop, GraphResultUnavailable, GraphNodeNotWaiting, GraphNodeNotTakenOver, GraphDeleteActive, GraphDeleteRunInFlight, GraphNotWaiting, GraphSetupRunRefused, GraphReferenceToContinuedFailure, GraphRerunNotEnded, GraphRerunUpstreamNotDone, GraphRerunBranchNotTaken, GraphRunsFilterInvalid,
         SkillResultUnreadable, SkillResultWrongSkill, SkillVerdictUnmapped, SkillOutputInvalid, SkillRequirementMissing, SkillPrInputInvalid, SkillAgentCopyDiffers, SkillPrFetchFailed,
@@ -293,6 +293,6 @@ public static partial class SindriErrors
         .. EveryTodo(),
         .. EveryHome(),
         .. EveryMessages(),
-        .. EveryAgentStart(),
+        .. EveryAgentStart(), .. EveryBoards(),
     ];
 }

@@ -1,12 +1,14 @@
 ---
-description: MCP servers registered globally with every provider — available in every session
+description: MCP servers and where each one comes from (setup registers serena with every provider; the rest are a plugin, opt-in or by hand)
 globs: []
 alwaysApply: true
 ---
 
 # MCP Servers
 
-All servers are registered globally with every installed provider by `setup.sh`:
+`setup.sh` registers one server with every installed provider: `serena`. Under `--with-ios` on macOS it also registers
+`xcodebuildmcp`. The other servers in the table below are not registered by setup; "How each server is installed" says
+where each one comes from. A server that setup registers lands here:
 
 | Provider | Registration |
 |----------|--------------|
@@ -22,13 +24,31 @@ Skill text refers to MCP tools as `mcp: <server>/<tool>`; map that to your host'
 | `serena` | LSP symbol navigation — find definitions, usages, call hierarchy | File search + read for code structure questions |
 | `context7` | Up-to-date library/framework documentation | Guessing API shapes from training data |
 | `playwright` | Browser automation — click, fill, screenshot, DOM inspection | Manual browser testing |
-| `github` | GitHub API — PRs, issues, releases, comments | `gh` CLI for read operations |
+| `github` | GitHub API — PRs, issues, releases, comments. Opt-in: `setup.sh` does not register it with any provider. On Claude Code it came from the `github` plugin, which setup no longer installs (`./setup.sh --prune-plugins` removes it). No skill needs it: skills call the `gh` CLI | `gh` CLI for read operations, where you registered it yourself |
 | `design-comparison` | Visual diff between implementation and design reference | Manual screenshot comparison |
-| `xcodebuildmcp` | iOS Simulator control — build, launch, snapshot_ui, screenshot, tap, swipe | Manual iOS testing |
+| `xcodebuildmcp` | iOS Simulator control — build, launch, snapshot_ui, screenshot, tap, swipe. Opt-in: `./setup.sh --with-ios` registers it on macOS, and a run without the flag removes it | Manual iOS testing |
+
+### How each server is installed
+
+Check a box with `./setup.sh --providers claude,codex,cursor,antigravity --dry-run`. It writes nothing and prints
+a line that starts `MCP registered:` and names only `serena` on a default run.
+
+| Server | Installed by | Where that is decided |
+|--------|--------------|-----------------------|
+| `serena` | Setup, on every provider | `aw_set_mcp_catalog` in `providers/lib.sh` builds `AW_MCP_SERVERS`, and `setup.sh` calls it before the provider installers run |
+| `xcodebuildmcp` | Opt-in: `./setup.sh --with-ios` or `--with-all`, on macOS only, then on every provider. A run without the flag removes it | The same function adds it when the `ios` pack is on and `uname` prints `Darwin`. With the pack off it puts the name in `AW_MCP_RETIRED`. The pinned version is `XCODEBUILDMCP_VERSION` in `setup.sh` (`config/mcp.json` holds the same pin) |
+| `playwright` | Claude plugin that setup installs, on Claude Code only. On Codex, Cursor and Antigravity: by hand | `AW_CLAUDE_PLUGINS` in `providers/claude/install.sh` names `playwright@claude-plugins-official`. No other provider installer names it |
+| `context7` | By hand, on every provider | Nothing in `setup.sh` or `providers/` names it |
+| `design-comparison` | By hand, on every provider | Nothing in `setup.sh` or `providers/` names it |
+
+`github` is not registered by setup on any provider. Install it by hand if you want it.
+
+A skill names the servers it can't run without in the `mcp:` list of its `requires.yaml`. A server the skill uses only
+when it is there goes in a comment of that file, not in the list.
 
 ### headroom is a proxy, not an MCP server
 
-`headroom` is not registered anywhere (it stays in `AW_MCP_RETIRED` in `setup.sh`, so a leftover `headroom mcp serve` entry is
+`headroom` is not registered anywhere (it stays in `AW_MCP_RETIRED` in `aw_set_mcp_catalog`, `providers/lib.sh`, so a leftover `headroom mcp serve` entry is
 removed). It comes back only as the `aw-headroom claude|codex` launcher (`scripts/install-headroom.sh`), a loopback proxy chained in
 front of the tool's own upstream.
 

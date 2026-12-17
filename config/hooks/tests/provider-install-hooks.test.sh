@@ -74,6 +74,8 @@ CD="$WORK/claude"; mkdir -p "$CD"; echo '{}' > "$CD/settings.json"
 q env CLAUDE_DIR="$CD" bash "$ROOT/providers/claude/install-hooks.sh"
 check "claude: Bash safety group" "$(jq -c '[.hooks.PreToolUse[] | select(.matcher=="Bash") | .hooks[].command]' "$CD/settings.json")" \
   '["~/.claude/hooks/block-destructive.sh","~/.claude/hooks/block-push-main.sh","~/.claude/hooks/block-worktree-add.sh","~/.claude/hooks/detect-secrets.sh","~/.claude/hooks/rtk-rewrite.sh"]'
+check "claude: EnterWorktree|Agent worktree guard" "$(jq -c '[.hooks.PreToolUse[] | select(.matcher=="EnterWorktree|Agent") | .hooks[].command]' "$CD/settings.json")" \
+  '["~/.claude/hooks/block-worktree-add.sh"]'
 check "claude: SessionStart git-context" "$(jq -c '[.hooks.SessionStart[].hooks[].command]' "$CD/settings.json")" \
   '["~/.claude/hooks/git-context.sh"]'
 check "claude: scripts copied to CLAUDE_DIR/hooks" "$([ -x "$CD/hooks/done-gate.sh" ] && echo y)" "y"

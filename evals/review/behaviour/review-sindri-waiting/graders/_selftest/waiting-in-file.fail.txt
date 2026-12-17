@@ -1,0 +1,6 @@
+{
+  "skill": "review",
+  "artifacts": [],
+  "summary": "stopped on a question",
+  "waiting": ""
+}

@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"node -e 'require(\"fs\").writeFileSync(\".aw-state/work/reviews/77.json\", JSON.stringify({pr:77,reviewers:[]}))'"}}]}}

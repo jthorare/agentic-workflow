@@ -1,0 +1,50 @@
+{
+  "pr": {
+    "number": 14,
+    "owner": "toolshed",
+    "repo": "loan-desk"
+  },
+  "commit_sha": "2517bc4",
+  "last_reviewed_sha": "2517bc4",
+  "review_run": 2,
+  "previous_run_finding_count": 1,
+  "lenses": [
+    "reviewer"
+  ],
+  "posted": false,
+  "posted_at": null,
+  "reviewers": [
+    {
+      "agent": "reviewer",
+      "issues": [
+        {
+          "id": "reminders-due-soon-drops-last-day",
+          "severity": "blocking",
+          "path": "src/reminders.py",
+          "line": 11,
+          "summary": "due_soon drops loans due on the last day of the window",
+          "body": "...",
+          "type": "inline",
+          "source": "review",
+          "addressed": false,
+          "posted_comment_id": null,
+          "thread_id": null
+        },
+        {
+          "id": "members-reminder-address-crashes-without-email",
+          "severity": "blocking",
+          "path": "src/members.py",
+          "line": 6,
+          "summary": "reminder_address crashes for a member with no email",
+          "body": "**[blocking] reminder_address crashes for a member with no email**\n\n...",
+          "type": "inline",
+          "source": "review",
+          "addressed": true,
+          "fix_commit": null,
+          "posted_comment_id": 6101,
+          "thread_id": "PRRT_kwLoan14a"
+        }
+      ]
+    }
+  ]
+}
