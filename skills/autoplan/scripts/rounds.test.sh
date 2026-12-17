@@ -12,10 +12,11 @@ SCRIPT="$(cd "$(dirname "$0")" && pwd)/rounds.sh"
 FAILURES=0
 fail() { echo "FAIL: $1"; FAILURES=$((FAILURES + 1)); }
 
-# AW_TEST_BUSYBOX_DIFF=1: put a diff first on PATH that drops the "diff -ruN" header line, the way busybox diff prints (#5203).
+# AW_TEST_BUSYBOX_DIFF=1: put a diff first on PATH that prints the way busybox diff does: no "diff -ruN" header line (#5203),
+# and "/dev/null" as the missing side of an added or deleted file, where GNU diff prints the path with an epoch timestamp (#5219).
 if [ "${AW_TEST_BUSYBOX_DIFF:-}" = 1 ]; then
   __shim="$(mktemp -d)"; __real_diff="$(command -v diff)"
-  printf '#!/bin/sh\nout="$(%s "$@")"; rc=$?\n[ -z "$out" ] || printf "%%s\\n" "$out" | grep -v "^diff -ruN "\nexit $rc\n' "$__real_diff" >"$__shim/diff"
+  printf '#!/bin/sh\nout="$(%s "$@")"; rc=$?\n[ -z "$out" ] || printf "%%s\\n" "$out" | grep -v "^diff -ruN " | sed -e "s|^+++ .*\t19[67][09]-.*|+++ /dev/null|" -e "s|^--- .*\t19[67][09]-.*|--- /dev/null|"\nexit $rc\n' "$__real_diff" >"$__shim/diff"
   chmod +x "$__shim/diff"; export PATH="$__shim:$PATH"
 fi
 
@@ -291,12 +292,11 @@ packet_surfaces() {
 }
 
 # A changed binary file has no ---/+++ lines; GNU diff prints "Binary files X and Y differ" (#5208).
-__bin_before() { printf '# Doc\n\nOne page.\n' >"$K/doc.md"; printf 'card\n' >"$K/prs/pr-01.md"; }
-__bin_after() { printf '# Doc\n\nOne page.\nShow the button.\n' >"$K/doc.md"; printf 'card\0\1\2\n' >"$K/prs/pr-01.md"; }
 test_a_changed_binary_file_still_has_its_surface() {
   setup
   # Both sides binary: the first card is binary from round 1, the second round changes its bytes.
   __bin_before() { printf '# Doc\n\nOne page.\n' >"$K/doc.md"; printf 'card\0\1\n' >"$K/prs/pr-01.md"; }
+  __bin_after() { printf '# Doc\n\nOne page.\nShow the button.\n' >"$K/doc.md"; printf 'card\0\1\2\n' >"$K/prs/pr-01.md"; }
   packet_surfaces binary "arch design" __bin_before __bin_after
 }
 
@@ -304,19 +304,31 @@ test_a_changed_binary_file_still_has_its_surface() {
 test_a_quoted_header_path_keeps_its_surface() {
   setup
   local shim="$T/qshim" real; mkdir -p "$shim"; real="$(command -v diff)"
-  # The shim quotes the path of every ---/+++ header that carries a tab-and-timestamp suffix, the way GNU diff 3.10 does.
-  cat >"$shim/diff" <<SHIM
-#!/bin/sh
-out="\$($real "\$@")"; rc=\$?
-printf '%s\n' "\$out" | awk -F'\t' '/^(---|\+\+\+) / { h = substr(\$1, 1, 4); print h "\"" substr(\$1, 5) "\"" (NF > 1 ? "\t" \$2 : ""); next } { print }'
-exit \$rc
-SHIM
+  # The shim quotes the path of every ---/+++ file header, the way GNU diff 3.10 does for a path with a space. It counts each
+  # hunk's lines from its @@ line, so a removed "-- x" line (printed "--- x") stays as it is.
+  cat >"$shim/quote.awk" <<'AWK'
+left > 0 || right > 0 {
+  c = substr($0, 1, 1)
+  if (c == " " || c == "") { left--; right-- } else if (c == "-") left--; else if (c == "+") right--
+  print; next
+}
+/^@@ / {
+  left = 1; right = 1
+  if (match($0, / -[0-9]+(,[0-9]+)?/)) { t = substr($0, RSTART + 2, RLENGTH - 2); left = (index(t, ",") ? substr(t, index(t, ",") + 1) : 1) + 0 }
+  if (match($0, / \+[0-9]+(,[0-9]+)?/)) { t = substr($0, RSTART + 2, RLENGTH - 2); right = (index(t, ",") ? substr(t, index(t, ",") + 1) : 1) + 0 }
+  print; next
+}
+/^(---|\+\+\+) / { k = index($0, "\t"); p = (k > 0) ? substr($0, 5, k - 5) : substr($0, 5); print substr($0, 1, 4) "\"" p "\"" ((k > 0) ? substr($0, k) : ""); next }
+{ print }
+AWK
+  printf '#!/bin/sh\nout="$(%s "$@")"; rc=$?\nprintf "%%s\\n" "$out" | awk -f "%s"\nexit $rc\n' "$real" "$shim/quote.awk" >"$shim/diff"
   chmod +x "$shim/diff"
-  printf '# Engineering\n\nOne process.\n' >"$P/engineering.md"
+  printf '# Engineering\n\n-- old note\nOne process.\n' >"$P/engineering.md"
   rounds start "$P" >/dev/null || fail "quoted: start r1"
-  printf 'More words here.\n' >>"$P/engineering.md"
+  printf '# Engineering\n\nOne process.\nMore words here.\n' >"$P/engineering.md"
   PATH="$shim:$PATH" rounds start "$P" >/dev/null || fail "quoted: start r2"
   grep -q '^+++ "' "$R/r2/plan.diff" || fail "quoted: the shim quoted the header"
+  grep -q '^--- old note$' "$R/r2/plan.diff" || fail "quoted: the shim left the removed \"-- old note\" line alone"
   [ "$(tr '\n' ' ' <"$R/r2/surfaces.txt")" = "arch " ] || fail "quoted: surfaces are \"$(tr '\n' ' ' <"$R/r2/surfaces.txt")\", want \"arch \""
 }
 
@@ -328,12 +340,14 @@ test_a_deleted_file_keeps_its_surface() {
   packet_surfaces deleted arch __del_before __del_after
 }
 
-# "\ No newline at end of file" sits inside a hunk without counting as a line.
-test_no_newline_marker_does_not_break_the_next_file() {
+# "\ No newline at end of file" sits inside a hunk without counting as a line. The marker here is mid-hunk, after the removed
+# line, so a count that takes it for a line ends the hunk before the added keyword line and loses "design".
+test_no_newline_marker_is_not_a_hunk_line() {
   setup
-  __nn_before() { printf '<p>a</p>' >"$K/tdd.html"; printf '# Doc\n\nOne page.\n' >"$K/doc.md"; }
-  __nn_after() { printf '<p>b</p>' >"$K/tdd.html"; printf '# Doc\n\nOne page.\nShow the dialog.\n' >"$K/doc.md"; }
+  __nn_before() { printf '<p>a</p>' >"$K/tdd.html"; }
+  __nn_after() { printf '<p>a</p>\n<p>the dialog</p>\n' >"$K/tdd.html"; }
   packet_surfaces nonewline "arch design" __nn_before __nn_after
+  grep -q '^\\' "$K/reviews/r2/plan.diff" || fail "nonewline: the diff holds the marker"
 }
 
 # A removed content line "-- x" prints as "--- x" inside a hunk; it is a line, not a file header.
@@ -366,6 +380,6 @@ if [ "$FAILURES" -gt 0 ]; then
 fi
 # The same rows again with a busybox-style diff (#5203); the inner run prints its own verdict.
 if [ "${AW_TEST_BUSYBOX_DIFF:-}" != 1 ]; then
-  inner="$(AW_TEST_BUSYBOX_DIFF=1 bash "$0" 2>&1)" || { printf '%s\n' "$inner" | grep '^FAIL' ; echo "FAIL: the suite fails with a busybox-style diff (header line missing)"; exit 1; }
+  inner="$(AW_TEST_BUSYBOX_DIFF=1 bash "$0" 2>&1)" || { printf '%s\n' "$inner" | grep '^FAIL' ; echo "FAIL: the suite fails with a busybox-style diff"; exit 1; }
 fi
 echo "rounds.test.sh: all passed"

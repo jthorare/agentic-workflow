@@ -96,7 +96,7 @@ printf '400\t20\tsrc/api/orders.py\n120\t0\tweb/components/Cart.tsx\n' > "$G/big
 } > "$G/big.patch"
 g2="$(bash "$HERE/size-gate.sh" --diffstat "$G/big.stat" --patch "$G/big.patch")"
 expect "big diff is normal" "$g2" "tier=normal"
-expect "big diff lenses" "$g2" "lenses=logic-and-invariants,fault-handling,repo-standards,duplication-and-simplification,product-experience"
+expect "big diff lenses" "$g2" "lenses=logic-and-invariants,fault-handling,repo-standards,proof-and-performance,duplication-and-simplification,product-experience"
 expect "money is risky" "$g2" "risky=true"
 expect "money reason" "$g2" "risky_reasons=money"
 
@@ -106,6 +106,14 @@ printf 'A\tsrc/core/Cargo.toml\nM\tsrc/core/engine.rs\n' > "$G/huge.files"
 g3="$(bash "$HERE/size-gate.sh" --diffstat "$G/huge.stat" --patch "$G/huge.patch" --files "$G/huge.files")"
 expect "over 800 source lines is risky" "$g3" "risky_reasons=size"
 if printf '%s\n' "$g3" | grep -q '^lenses=.*architecture'; then ok; else bad "new manifest should add the architecture lens: $g3"; fi
+
+# A small diff that adds a source file: the duplication lens runs, even under 40 added lines.
+printf '30\t0\tsrc/a.py\n30\t0\tsrc/b.py\n30\t0\tsrc/c.py\n30\t0\tsrc/d.py\n30\t0\tsrc/e.py\n30\t0\tsrc/f.py\n30\t0\tsrc/g.py\n' > "$G/newfile.stat"
+printf 'diff --git a/src/g.py b/src/g.py\n+++ b/src/g.py\n+x = 1\n' > "$G/newfile.patch"
+printf 'M\tsrc/a.py\nA\tsrc/g.py\n' > "$G/newfile.files"
+g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/newfile.stat" --patch "$G/newfile.patch" --files "$G/newfile.files")"
+if printf '%s\n' "$g4" | grep -q '^lenses=.*proof-and-performance'; then ok; else bad "source change should add the proof lens: $g4"; fi
+if printf '%s\n' "$g4" | grep -q '^lenses=.*duplication-and-simplification'; then ok; else bad "new source file should add the duplication lens: $g4"; fi
 
 printf '3\t0\tsrc/reminders.py\n' > "$G/time.stat"
 printf 'diff --git a/src/reminders.py b/src/reminders.py\n+++ b/src/reminders.py\n+from datetime import timedelta\n' > "$G/time.patch"
