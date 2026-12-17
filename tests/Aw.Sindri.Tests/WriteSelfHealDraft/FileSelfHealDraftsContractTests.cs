@@ -48,13 +48,10 @@ public sealed class FileSelfHealDraftsContractTests : SelfHealDraftsContract, ID
     }
 
     [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task A_folder_that_cannot_be_listed_is_unreadable_not_an_error()
     {
-        if (OperatingSystem.IsWindows() || string.Equals(Environment.UserName, "root", StringComparison.Ordinal))   // Unix modes only, and root lists any folder
-        {
-            return;
-        }
-
+        Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "needs folder permissions and a user they apply to");
         _ = await Drafts.Save(DraftA, "one\n", Ct);
         File.SetUnixFileMode(Folder, UnixFileMode.None);
         try

@@ -17,6 +17,6 @@ internal sealed partial class ShellViewModel
     private void InitToast()
     {
         Toast = new ToastHostViewModel(_clock);
-        Health.SelfHealDraftWritten += (_, written) => ShowToast(new ToastMessage(Labels.SelfHealToast(written.Folder)));   // #5152: once per draft written while the app is open
+        Health.SelfHealDraftWritten += (_, _) => ShowToast(new ToastMessage(Labels.SelfHealToast));   // #5152: once per draft written while the app is open
     }
 }

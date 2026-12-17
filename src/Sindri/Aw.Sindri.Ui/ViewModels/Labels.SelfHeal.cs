@@ -22,8 +22,6 @@ internal static partial class Labels
     /// <returns>The words, then the folder.</returns>
     internal static string SelfHealUnreadable(string folder) => "Sindri can't read the self-heal drafts folder · " + folder;
 
-    /// <summary>The toast when a draft is written while the app is open.</summary>
-    /// <param name="folder">The drafts folder.</param>
-    /// <returns>The words, then the folder.</returns>
-    internal static string SelfHealToast(string folder) => "Self-heal couldn't fix Sindri and wrote a draft · " + folder;
+    /// <summary>The toast when a draft is written while the app is open. It names the page, not the folder: a toast is one line that doesn't wrap, and a path has no length limit.</summary>
+    internal const string SelfHealToast = "Self-heal couldn't fix Sindri and wrote a draft. The System page shows where.";
 }

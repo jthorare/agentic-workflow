@@ -66,11 +66,11 @@ public sealed class SelfHealNoticeFramesTests : FrameHost
     {
         var (window, shell) = await Shown(drafts: null);
 
-        Server.Current = A.Status() with { SelfHeal = new SelfHealView(1, _newest, Folder) };
+        Server.Current = A.Status() with { SelfHeal = new SelfHealView(1, Clock.GetUtcNow().AddMinutes(1), Folder) };
         await shell.Health.Refresh(Token);
         await Until(window, () => Visible(window, "SelfHealBox") && shell.Toast.IsShown, "the new draft drew no line or no toast");
         FrameFile.Save(window, "self-heal-new-draft-toast-1280");
 
-        Assert.Equal(Labels.SelfHealToast(Folder), shell.Toast.Text);
+        Assert.Equal(Labels.SelfHealToast, shell.Toast.Text);
     });
 }

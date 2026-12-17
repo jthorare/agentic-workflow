@@ -17,7 +17,9 @@ public sealed class SelfHealNoticeTests
 {
     private const string Folder = "/state/self-heal/drafts";
 
-    private static readonly DateTimeOffset _first = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+    // The app opens at A.Noon (the harness clock): one draft from before that, one from after.
+    private static readonly DateTimeOffset _before = A.Noon.AddHours(-1);
+    private static readonly DateTimeOffset _after = A.Noon.AddMinutes(3);
 
     private static readonly Uri _api = A.Record().Url;
 
@@ -27,11 +29,12 @@ public sealed class SelfHealNoticeTests
 
     private static StatusView Unreadable() => A.Status() with { SelfHeal = new SelfHealView(0, NewestAt: null, Folder, Unreadable: true) };
 
-    private static List<string> Toasts(HealthViewModel vm)
+    // How many times the view model said a draft was written.
+    private static Func<int> Signals(HealthViewModel vm)
     {
-        List<string> folders = [];
-        vm.SelfHealDraftWritten += (_, written) => folders.Add(written.Folder);
-        return folders;
+        var count = 0;
+        vm.SelfHealDraftWritten += (_, _) => count++;
+        return () => count;
     }
 
     [Fact]
@@ -49,9 +52,9 @@ public sealed class SelfHealNoticeTests
     {
         var system = new SystemTestHarness();
 
-        await system.Show(With(1, _first));
+        await system.Show(With(1, _before));
 
-        Assert.Equal(Labels.SelfHealDrafts(1, _first, Folder), system.Vm.SelfHealLine);
+        Assert.Equal(Labels.SelfHealDrafts(1, _before, Folder), system.Vm.SelfHealLine);
         Assert.StartsWith("Self-heal left 1 draft · newest ", system.Vm.SelfHealLine, StringComparison.Ordinal);
         Assert.EndsWith(" · " + Folder, system.Vm.SelfHealLine, StringComparison.Ordinal);
         Assert.True(system.Vm.ShowSelfHealLine);
@@ -62,7 +65,7 @@ public sealed class SelfHealNoticeTests
     {
         var system = new SystemTestHarness();
 
-        await system.Show(With(3, _first));
+        await system.Show(With(3, _before));
 
         Assert.StartsWith("Self-heal left 3 drafts · newest ", system.Vm.SelfHealLine, StringComparison.Ordinal);
     }
@@ -71,7 +74,7 @@ public sealed class SelfHealNoticeTests
     public async Task The_line_goes_when_the_drafts_are_gone()
     {
         var system = new SystemTestHarness();
-        await system.Show(With(2, _first));
+        await system.Show(With(2, _before));
 
         system.Vm.Show(_api, A.Status());
 
@@ -82,21 +85,21 @@ public sealed class SelfHealNoticeTests
     public async Task A_folder_sindri_cannot_read_says_so_and_is_no_news()
     {
         var system = new SystemTestHarness();
-        var toasts = Toasts(system.Vm);
+        var signals = Signals(system.Vm);
 
         await system.Show(Unreadable());
         system.Vm.Show(_api, Unreadable());
 
         Assert.Equal(Labels.SelfHealUnreadable(Folder), system.Vm.SelfHealLine);
         Assert.True(system.Vm.ShowSelfHealLine);
-        Assert.Empty(toasts);
+        Assert.Equal(0, signals());
     }
 
     [Fact]
     public async Task The_line_hides_with_the_cards_when_sindri_is_not_running()
     {
         var system = new SystemTestHarness();
-        await system.Show(With(1, _first));
+        await system.Show(With(1, _before));
 
         _ = system.Vm.NotRunning(Labels.NoLease);
 
@@ -107,65 +110,77 @@ public sealed class SelfHealNoticeTests
     public async Task Drafts_that_were_there_when_the_app_opened_raise_no_toast()
     {
         var system = new SystemTestHarness();
-        var toasts = Toasts(system.Vm);
+        var signals = Signals(system.Vm);
 
-        await system.Show(With(2, _first));
+        await system.Show(With(2, _before));
 
         Assert.True(system.Vm.ShowSelfHealLine);
-        Assert.Empty(toasts);
+        Assert.Equal(0, signals());
     }
 
     [Fact]
     public async Task A_draft_written_while_the_app_is_open_raises_one_toast_however_often_it_is_read()
     {
         var system = new SystemTestHarness();
-        var toasts = Toasts(system.Vm);
+        var signals = Signals(system.Vm);
         await system.Show(A.Status());
 
-        system.Vm.Show(_api, With(1, _first));
-        system.Vm.Show(_api, With(1, _first));
-        system.Vm.Show(_api, With(1, _first));
+        system.Vm.Show(_api, With(1, _after));
+        system.Vm.Show(_api, With(1, _after));
+        system.Vm.Show(_api, With(1, _after));
 
-        Assert.Equal([Folder], toasts);
+        Assert.Equal(1, signals());
+    }
+
+    [Fact]
+    public async Task A_draft_written_while_sindri_was_down_raises_the_toast_on_the_first_status()
+    {
+        var system = new SystemTestHarness();
+        var signals = Signals(system.Vm);
+        _ = system.Vm.NotRunning(Labels.NothingAnswered);
+
+        await system.Show(With(1, _after));
+
+        Assert.Equal(1, signals());
     }
 
     [Fact]
     public async Task A_newer_draft_beside_older_ones_raises_one_more_toast()
     {
         var system = new SystemTestHarness();
-        var toasts = Toasts(system.Vm);
-        await system.Show(With(2, _first));
+        var signals = Signals(system.Vm);
+        await system.Show(With(2, _before));
 
-        system.Vm.Show(_api, With(3, _first.AddMinutes(6)));
-        system.Vm.Show(_api, With(3, _first.AddMinutes(6)));
+        system.Vm.Show(_api, With(3, _after));
+        system.Vm.Show(_api, With(3, _after));
 
-        Assert.Equal([Folder], toasts);
+        Assert.Equal(1, signals());
     }
 
     [Fact]
     public async Task Deleting_the_newest_draft_makes_no_older_one_news()
     {
         var system = new SystemTestHarness();
-        var toasts = Toasts(system.Vm);
-        await system.Show(With(2, _first));
+        var signals = Signals(system.Vm);
+        await system.Show(With(2, _before));
 
-        system.Vm.Show(_api, With(1, _first.AddHours(-1)));
+        system.Vm.Show(_api, With(1, _before.AddHours(-1)));
         system.Vm.Show(_api, A.Status());
-        system.Vm.Show(_api, With(1, _first.AddHours(-1)));
+        system.Vm.Show(_api, With(1, _before.AddHours(-1)));
 
-        Assert.Empty(toasts);
+        Assert.Equal(0, signals());
     }
 
     [Fact]
     public async Task A_folder_that_becomes_readable_shows_its_old_drafts_without_a_toast()
     {
         var system = new SystemTestHarness();
-        var toasts = Toasts(system.Vm);
+        var signals = Signals(system.Vm);
         await system.Show(Unreadable());
 
-        system.Vm.Show(_api, With(2, _first));
+        system.Vm.Show(_api, With(2, _before));
 
-        Assert.Empty(toasts);
+        Assert.Equal(0, signals());
         Assert.StartsWith("Self-heal left 2 drafts", system.Vm.SelfHealLine, StringComparison.Ordinal);
     }
 
@@ -177,10 +192,10 @@ public sealed class SelfHealNoticeTests
         shell.Health.Show(_api, A.Status());
         Assert.False(shell.Toast.IsShown);
 
-        shell.Health.Show(_api, With(1, _first));
+        shell.Health.Show(_api, With(1, _after));
 
         Assert.True(shell.Toast.IsShown);
-        Assert.Equal(Labels.SelfHealToast(Folder), shell.Toast.Text);
+        Assert.Equal(Labels.SelfHealToast, shell.Toast.Text);
         Assert.False(shell.Toast.HasUndo);
     }, Token);
 
@@ -190,8 +205,8 @@ public sealed class SelfHealNoticeTests
         var shell = new ShellViewModel(new InMemoryEndpointRecords(), new FakeSindriApi(), new FakeTimeProvider(A.Noon), new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
         await shell.Restore(Token);
 
-        shell.Health.Show(_api, With(1, _first));
-        shell.Health.Show(_api, With(1, _first));
+        shell.Health.Show(_api, With(1, _before));
+        shell.Health.Show(_api, With(1, _before));
 
         Assert.False(shell.Toast.IsShown);
     }, Token);
