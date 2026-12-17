@@ -15,7 +15,7 @@ internal sealed class GitBranchChanges : IBranchChanges
         ArgumentNullException.ThrowIfNull(baseSha);
         ArgumentNullException.ThrowIfNull(head);
         var names = await Git(worktree, "diff --name-status", ["diff", "--name-status", "-z", "--no-renames", "--no-relative", "--no-color", baseSha, head], cancellationToken).ConfigureAwait(false);
-        var patch = await Git(worktree, "diff", DiffAddedLines.GitArgs(baseSha, head), cancellationToken).ConfigureAwait(false);
+        var patch = await Git(worktree, "diff --unified=0", DiffAddedLines.GitArgs(baseSha, head), cancellationToken).ConfigureAwait(false);
         var log = await Git(worktree, "log", ["-c", "core.quotepath=false", "log", "--reverse", $"--format=%H{FieldSeparator}%P{FieldSeparator}%s", $"{baseSha}..{head}"], cancellationToken).ConfigureAwait(false);
         if (names.IsError || patch.IsError || log.IsError)
         {
