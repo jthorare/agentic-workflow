@@ -70,7 +70,7 @@ internal sealed class JudgeCandidateService(IStateStore store, IRunLedger ledger
         var summary = check.Kind == CheckKind.Test
             ? $"the regression test {check.Path}, run as `{string.Join(' ', check.Command ?? [])}`"
             : $"the ui-evidence script {check.Path}";
-        return JudgeDiff(state.Ticket, candidate, baseline.Commit).Map(diff => new ResolutionCheckInput(
+        return JudgeDiff(state.Ticket, candidate, baseline).Map(diff => new ResolutionCheckInput(
             state.Ticket.Brief, state.Ticket.Expected, state.Ticket.Actual, state.Investigation?.RootCause ?? string.Empty, check.Kind, summary,
             BeforePassed: false, AfterPassed: true, diff.Stat, Capped(diff.Full), CheckSource(candidate, check, baseline.Commit), BaselineFailure(baseline.Evidence)));
     }
@@ -150,19 +150,19 @@ internal sealed class JudgeCandidateService(IStateStore store, IRunLedger ledger
 
     private static readonly string[] _failureWords = ["fail", "error", "exception", "assert", "expected", "not ok", "panic"];
 
-    // The red commit's own change (what the baseline holds past main: the check and its wiring) comes first, then, for a
+    // The red's own change (the check and its wiring, from the red base or from main) comes first, then, for a
     // GitHub ticket, the changes of the main commits that name the issue ("Part of #N" / "Fixes #N" in the message), then the
     // candidate's own change from the net base, so a main merge's unrelated changes stay out.
-    private Result<CommitDiff> JudgeDiff(Ticket ticket, Candidate candidate, string baseline)
+    private Result<CommitDiff> JudgeDiff(Ticket ticket, Candidate candidate, Baseline baseline)
     {
-        var own = git.Diff(candidate.Worktree, git.NetBase(candidate.Worktree, baseline, candidate.Commit), candidate.Commit);
+        var own = git.Diff(candidate.Worktree, git.NetBase(candidate.Worktree, baseline.Commit, candidate.Commit), candidate.Commit);
         if (own.IsError)
         {
             return own;
         }
 
         var diffs = new List<CommitDiff>();
-        var branch = git.BranchChange(candidate.Worktree, baseline, null);
+        var branch = git.BranchChange(candidate.Worktree, baseline.Commit, baseline.RedBase);
         if (branch.IsError)
         {
             return branch.Error;
@@ -175,7 +175,7 @@ internal sealed class JudgeCandidateService(IStateStore store, IRunLedger ledger
 
         if (GithubIssue.Number(ticket) is { } issue)
         {
-            var already = git.MainCommits(candidate.Worktree, baseline, candidate.Commit);
+            var already = git.MainCommits(candidate.Worktree, baseline.Commit, candidate.Commit);
             var named = already.IsSuccess ? already.Value.Where(commit => GithubIssue.Names(commit.Message, issue)).ToList() : [];
             foreach (var commit in named)
             {
