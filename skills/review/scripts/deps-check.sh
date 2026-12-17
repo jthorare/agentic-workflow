@@ -75,6 +75,8 @@ printf '%s' "$entry" | jq -e 'any(.run.argv[]; contains("{head}"))' >/dev/null |
 
 # A head symlink whose real path leaves the tree, or reaches into .git, would hand the checker a file from this box
 # (.git/config can hold a token). Each tracked link is followed to its real path: chains, links to folders and "..".
+# `cd -P` resolves each folder link before the ".." after it, as the kernel does; a logical cd would drop "d1/.." as
+# text and miss sub/d1 -> ../a with sub/x -> d1/../.. (the folder above the checkout).
 # A function, not an inline loop: bash 3.2 can't parse a case pattern inside $( ).
 real_root="$(cd "$repo" && pwd -P)"
 resolves_inside() { # repo-relative link path -> 0 when its real path stays in the tree and outside .git
@@ -85,9 +87,9 @@ resolves_inside() { # repo-relative link path -> 0 when its real path stays in t
     case "$t" in /*) p="$t" ;; *) p="$(dirname "$p")/$t" ;; esac
   done
   if [ -d "$p" ]; then
-    p="$(cd "$p" 2>/dev/null && pwd -P)" || return 1
+    p="$(cd -P "$p" 2>/dev/null && pwd -P)" || return 1
   else
-    d="$(cd "$(dirname "$p")" 2>/dev/null && pwd -P)" || return 1
+    d="$(cd -P "$(dirname "$p")" 2>/dev/null && pwd -P)" || return 1
     p="$d/$(basename "$p")"
   fi
   case "$p" in "$real_root" | "$real_root"/*) ;; *) return 1 ;; esac
