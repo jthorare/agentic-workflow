@@ -26264,7 +26264,7 @@ const Aw.Sindri.Core.Views.ViewNames.BoardCards = "board-cards" -> string!
 const Aw.Sindri.Core.Views.ViewNames.Boards = "boards" -> string!
 const Aw.Sindri.Core.Views.ViewNames.SessionLinks = "session-links" -> string!
 const Aw.Sindri.Core.Views.ViewNames.Worktrees = "worktrees" -> string!
-const Aw.Sindri.Core.Views.ViewSchema.Version = 43 -> int
+const Aw.Sindri.Core.Views.ViewSchema.Version = 44 -> int
 override Aw.Sindri.Core.Boards.BoardCardRow.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Boards.BoardCardRow.GetHashCode() -> int
 override Aw.Sindri.Core.Boards.BoardCardRow.ToString() -> string!
