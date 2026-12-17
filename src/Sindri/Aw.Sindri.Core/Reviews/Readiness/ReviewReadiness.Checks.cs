@@ -20,6 +20,17 @@ public static partial class ReviewReadiness
             yield return ReadinessHolds.For("FORGE-INCOMPLETE", "the reading says it is incomplete");
         }
 
+        // why: core never relies on an adapter remembering to add a gap for these
+        if (!pull.Required.Known)
+        {
+            yield return ReadinessHolds.For("CHECK-POLICY-UNKNOWN", "the base branch's required checks weren't read");
+        }
+
+        if (pull.Target.MergeBase is null)
+        {
+            yield return ReadinessHolds.For("MERGE-BASE-UNREADABLE", "the merge base wasn't read");
+        }
+
         if (!pull.Target.Open)
         {
             yield return ReadinessHolds.For("PR-NOT-OPEN", "the pull request is closed or merged");
@@ -91,7 +102,7 @@ public static partial class ReviewReadiness
     {
         if (proof.IsError)
         {
-            yield return ReadinessHolds.For("PROOF-READER-UNAVAILABLE", proof.Error.Code);
+            yield return ReadinessHolds.For(proof.Error.Code == SindriErrors.ReadyProofNotRead.Code ? "PROOF-NOT-READ" : "PROOF-READER-UNAVAILABLE", proof.Error.Code);
             yield break;
         }
 
