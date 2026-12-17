@@ -12,7 +12,7 @@ namespace Aw.Sindri.Ui.Views.Linear;
 #pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>
 /// A Linear issue's sheet inside the shell's sheet: its buttons call the view model, ⌘S (Ctrl+S elsewhere) saves, ⌘Enter in the comment box posts, and the focus the view model asks for lands on the title,
-/// the conflict banner or Keep editing.
+/// the conflict banner or Keep editing. An answer (a posted comment, an applied save) moves focus only when the owner isn't somewhere else by then (<see cref="LinearFocus"/>).
 /// </summary>
 internal sealed partial class LinearIssueSheetView : UserControl
 {
@@ -65,9 +65,14 @@ internal sealed partial class LinearIssueSheetView : UserControl
 
     private void Focus(LinearIssueFocus where)
     {
+        if (!MayMove(where))
+        {
+            return;
+        }
+
         InputElement? target = where switch
         {
-            LinearIssueFocus.Title => this.FindControl<TextBox>("IssueTitleBox"),
+            LinearIssueFocus.Title or LinearIssueFocus.Form => this.FindControl<TextBox>("IssueTitleBox"),
             LinearIssueFocus.Banner => this.FindControl<Border>("IssueConflict"),
             LinearIssueFocus.KeepEditing => this.FindControl<Button>("IssueKeepEditing"),
             LinearIssueFocus.CommentBox => this.FindControl<TextBox>("IssueCommentBox"),
@@ -75,6 +80,17 @@ internal sealed partial class LinearIssueSheetView : UserControl
         };
         _ = target?.Focus();
     }
+
+    // Only the two answers wait for their turn: the other places are asked for by the owner's own key or click, or by a conflict that needs an answer.
+    private bool MayMove(LinearIssueFocus where) => where switch
+    {
+        LinearIssueFocus.Title => LinearFocus.MayMove(this, Part("IssueTitleEdit"), Part("IssueEditFields"), Part("IssueDescriptionBox"), Part("IssueConflict"), Part("IssueFooter")),
+        LinearIssueFocus.CommentBox => LinearFocus.MayMove(this, Part("IssueCommentEdit")),
+        LinearIssueFocus.Form or LinearIssueFocus.Banner or LinearIssueFocus.KeepEditing => true,
+        _ => true,
+    };
+
+    private Control? Part(string name) => this.FindControl<Control>(name);
 
     private void OnOpenInLinear(object? sender, RoutedEventArgs e) => _ = Sheet?.OpenInLinear(CancellationToken.None);
 
@@ -87,6 +103,8 @@ internal sealed partial class LinearIssueSheetView : UserControl
     private void OnPostComment(object? sender, RoutedEventArgs e) => _ = Sheet?.Post(CancellationToken.None);
 
     private void OnRetryComment(object? sender, RoutedEventArgs e) => _ = Sheet?.RetryComment(CancellationToken.None);
+
+    private void OnDiscardComment(object? sender, RoutedEventArgs e) => Sheet?.DiscardComment();
 
     private void OnConnect(object? sender, RoutedEventArgs e) => Sheet?.Connect();
 

@@ -94,7 +94,7 @@ public sealed class ContextReviewFactsTests
         using var caller = _h.Callers.EnterService("reviews-test");
         var server = new FakeGitHubServer()
             .Add("acme/api", A.GitHubIssue(1007).UpdatedAt(_at.AddHours(-1)).AsPullRequest())
-            .AddPull("acme/api", 1007, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, [], HeadSha: "abc123", Mergeable: false, HeadRef: "feat/x"));
+            .AddPull("acme/api", 1007, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, [], HeadSha: "abc123", Mergeable: false, HeadRef: "feat/x", HeadRepo: "someone/api"));
         var reader = new GitHubClient(new HttpClient(server), new GitHubClientSettings(), new PublicHost(), TimeProvider.System);
         var provider = new ServiceCollection().AddSingleton<TimeProvider>(new FakeNow(_at)).AddSingleton<IGitHubReader>(reader).AddConnectorsFeatures().BuildServiceProvider();
         var settings = GitHubSettings.Create(["acme/api"], token: null, host: null, allowPrivateHost: false, commentCap: null).Value;
@@ -102,6 +102,7 @@ public sealed class ContextReviewFactsTests
         var feed = new ConnectorFeed(SourceId.From("github"), connector, new ProfileRepoMap(["acme/api"], [ContextRepoName.From("api")]).Place);
 
         var item = Assert.Single((await feed.Pull(new RecordPull(After: null, Limit: 50, NotBefore: null), Ct)).Value.Items);
+        Assert.Equal("someone/api", item.Pull?.HeadRepo);   // #5328: what tells a fork's PR from one of the same repo
         _context.Pulls = [Pull(item.Key.Value, RecordState.Open, item.Pull)];
         var snapshot = (await Facts().Read(Ct)).Value;
 

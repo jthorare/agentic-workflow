@@ -19,24 +19,63 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 /// <param name="approvals">The profile: the repos and the context settings.</param>
 /// <param name="engine">Context's facade: the settings check, the GitHub source's state and the stored PR records.</param>
-internal sealed class ContextOpenPrIndex(IApprovedProfile approvals, IContextEngine engine) : IOpenPrIndex
+internal sealed class ContextOpenPrIndex(IApprovedProfile approvals, IContextEngine engine) : IOpenPrIndex, IOpenPrHeads
 {
     private const string GithubSource = "github";
     private const string PullKeyPrefix = "github:pr/";
 
     public async ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
     {
+        var source = await Trusted(cancellationToken).ConfigureAwait(false);
+        if (source.IsError || source.Value is not { } github)
+        {
+            return source.IsError ? source.Error : Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
+        }
+
+        return await Stored(github, Keys(prs, github.Repos), cancellationToken).ConfigureAwait(false);
+    }
+
+    public async ValueTask<Result<IReadOnlyList<OpenPrHead>?>> Open(CancellationToken cancellationToken)
+    {
+        var source = await Trusted(cancellationToken).ConfigureAwait(false);
+        if (source.IsError || source.Value is not { } github)
+        {
+            return source.IsError ? source.Error : Results.Success<IReadOnlyList<OpenPrHead>?>(value: null);
+        }
+
+        var records = await engine.OpenPulls(github.Audience, cancellationToken).ConfigureAwait(false);
+        if (records.IsError)
+        {
+            return records.Error;
+        }
+
+        var listed = github.Repos.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var open = new List<OpenPrHead>();
+        foreach (var record in records.Value)
+        {
+            if (BoardPr.TryParse(Name(record.Key.Value), out var repo, out var number) && listed.Contains(repo))
+            {
+                open.Add(new OpenPrHead(repo, number, record.Pull?.HeadRepo, record.Pull?.HeadRef));
+            }
+        }
+
+        return open;
+    }
+
+    // the GitHub source when it can be trusted, else null: the settings' repos and the human's audiences (what the PR review page reads with)
+    private async ValueTask<Result<GitHubRead?>> Trusted(CancellationToken cancellationToken)
+    {
         var approved = await approvals.ForRead(cancellationToken).ConfigureAwait(false);
         if (approved.IsError || approved.Value is not { } loaded)
         {
-            return approved.IsError ? approved.Error : Unknown();
+            return approved.IsError ? approved.Error : Untrusted();
         }
 
         ProfileRepoEntry[] entries = [.. (loaded.Profile.Repos ?? []).Select(static r => new ProfileRepoEntry(r.Name, r.Path))];
         var settings = engine.CheckSettings(loaded.Profile.Context, entries);
         if (settings.IsError || settings.Value.GitHub is not { Repos: { Count: > 0 } repos })
         {
-            return Unknown();   // why: a context section that doesn't check is the profile's problem, shown by doctor; the sweep only waits
+            return Untrusted();   // why: a context section that doesn't check is the profile's problem, shown by doctor; the sweep only waits
         }
 
         var scope = new ContextScope(loaded.Profile.Context, ScopeRules.Usable(entries), new ContextCaller(ContextCallerKind.Service, Repo: null, ContextClient.Service));
@@ -46,13 +85,19 @@ internal sealed class ContextOpenPrIndex(IApprovedProfile approvals, IContextEng
             return progress.Error;
         }
 
-        return Trusted(progress.Value) ? await Stored(settings.Value, scope, Keys(prs, repos), cancellationToken).ConfigureAwait(false) : Unknown();
+        return Working(progress.Value) ? await Audience(settings.Value, scope, repos, cancellationToken).ConfigureAwait(false) : Untrusted();
     }
 
-    private static Result<IReadOnlyDictionary<string, bool>?> Unknown() => Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
+    private static async ValueTask<Result<GitHubRead?>> Audience(ContextSettings settings, ContextScope scope, IReadOnlyList<string> repos, CancellationToken cancellationToken)
+    {
+        var allowed = await RecordMask.Allowed(settings, scope.Repos, ContextCallerKind.Human, cancellationToken).ConfigureAwait(false);
+        return allowed.IsError ? allowed.Error : new GitHubRead(repos, new AudienceScope(allowed.Value));
+    }
+
+    private static Result<GitHubRead?> Untrusted() => Results.Success<GitHubRead?>(value: null);
 
     // why: a failed pull commits nothing, so the phase (Usable, Complete) stays where the last good pull left it; only the failure count and the last error say the source is down
-    private static bool Trusted(IReadOnlyList<SourceProgress> sources) =>
+    private static bool Working(IReadOnlyList<SourceProgress> sources) =>
         sources.FirstOrDefault(static p => p.Source.Value == GithubSource) is { Usable: true, Complete: true, LastError: null } github && github.Failures is not > 0;
 
     // The record keys of the PRs whose repo the GitHub source lists, spelled as the profile lists the repo (the stored key's spelling).
@@ -76,16 +121,9 @@ internal sealed class ContextOpenPrIndex(IApprovedProfile approvals, IContextEng
         return keys;
     }
 
-    // the human's audiences (what the PR review page reads with) over the stored PR records of the keys
-    private async ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Stored(ContextSettings settings, ContextScope scope, List<RecordKey> keys, CancellationToken cancellationToken)
+    private async ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Stored(GitHubRead github, List<RecordKey> keys, CancellationToken cancellationToken)
     {
-        var allowed = await RecordMask.Allowed(settings, scope.Repos, ContextCallerKind.Human, cancellationToken).ConfigureAwait(false);
-        if (allowed.IsError)
-        {
-            return allowed.Error;
-        }
-
-        var records = await engine.StoredPulls(keys, new AudienceScope(allowed.Value), cancellationToken).ConfigureAwait(false);
+        var records = await engine.StoredPulls(keys, github.Audience, cancellationToken).ConfigureAwait(false);
         if (records.IsError)
         {
             return records.Error;
@@ -109,4 +147,6 @@ internal sealed class ContextOpenPrIndex(IApprovedProfile approvals, IContextEng
             && int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0
             ? BoardPr.Format(owner + "/" + name, n)
             : null;
+
+    private sealed record GitHubRead(IReadOnlyList<string> Repos, AudienceScope Audience);
 }

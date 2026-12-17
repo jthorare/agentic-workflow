@@ -1532,6 +1532,7 @@ Aw.Sindri.Core.Ledger.ILedgerSignal.Pulse(long sequence) -> void
 Aw.Sindri.Core.Ledger.ILedgerSignal.WaitAfter(long sequence, System.TimeSpan limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long>
 Aw.Sindri.Core.Ledger.ILedgerStore
 Aw.Sindri.Core.Ledger.ILedgerStore.Append(Aw.Sindri.Core.Ledger.LedgerEntry! entry, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerAppend!>!>
+Aw.Sindri.Core.Ledger.ILedgerStore.ByKey(string! idempotencyKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerEvent?>!>
 Aw.Sindri.Core.Ledger.ILedgerStore.Head(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long>!>
 Aw.Sindri.Core.Ledger.ILedgerStore.Latest(string! type, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerEvent?>!>
 Aw.Sindri.Core.Ledger.ILedgerStore.ReadAfter(long sequence, int max, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ledger.LedgerEvent!>!>!>
@@ -2072,6 +2073,7 @@ Aw.Sindri.Core.Views.IViewReader.Where<TRow>(string! view, Aw.Sindri.Core.Views.
 Aw.Sindri.Core.Views.IViewRows
 Aw.Sindri.Core.Views.IViewRows.Delete(string! view, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Views.IViewRows.Get<TRow>(string! view, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<TRow?>!>
+Aw.Sindri.Core.Views.IViewRows.PassOver(Aw.Sindri.Core.Ledger.LedgerEvent! recorded, string! detail) -> void
 Aw.Sindri.Core.Views.IViewRows.Put<TRow>(string! view, string! key, TRow! row, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Views.IViewRows.Where<TRow>(string! view, Aw.Sindri.Core.Views.ViewColumn column, string! value, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<TRow!>!>!>
 Aw.Sindri.Core.Views.IViewStore
@@ -2135,9 +2137,11 @@ Aw.Sindri.Core.Views.LastRun.Slot.get -> System.DateTimeOffset
 Aw.Sindri.Core.Views.LastRun.Slot.init -> void
 Aw.Sindri.Core.Views.PageApplied
 Aw.Sindri.Core.Views.PageApplied.<Clone>$() -> Aw.Sindri.Core.Views.PageApplied!
-Aw.Sindri.Core.Views.PageApplied.Deconstruct(out Aw.Sindri.Core.Views.ProjectorState! State, out Aw.Sindri.Core.Views.ViewStall? Stall, out int Unreadable) -> void
+Aw.Sindri.Core.Views.PageApplied.Deconstruct(out Aw.Sindri.Core.Views.ProjectorState! State, out Aw.Sindri.Core.Views.ViewStall? Stall, out int Unreadable, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Views.ViewSkip!>? Skipped) -> void
 Aw.Sindri.Core.Views.PageApplied.Equals(Aw.Sindri.Core.Views.PageApplied? other) -> bool
-Aw.Sindri.Core.Views.PageApplied.PageApplied(Aw.Sindri.Core.Views.ProjectorState! State, Aw.Sindri.Core.Views.ViewStall? Stall, int Unreadable = 0) -> void
+Aw.Sindri.Core.Views.PageApplied.PageApplied(Aw.Sindri.Core.Views.ProjectorState! State, Aw.Sindri.Core.Views.ViewStall? Stall, int Unreadable = 0, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Views.ViewSkip!>? Skipped = null) -> void
+Aw.Sindri.Core.Views.PageApplied.Skipped.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Views.ViewSkip!>?
+Aw.Sindri.Core.Views.PageApplied.Skipped.init -> void
 Aw.Sindri.Core.Views.PageApplied.Stall.get -> Aw.Sindri.Core.Views.ViewStall?
 Aw.Sindri.Core.Views.PageApplied.Stall.init -> void
 Aw.Sindri.Core.Views.PageApplied.State.get -> Aw.Sindri.Core.Views.ProjectorState!
@@ -2261,6 +2265,17 @@ Aw.Sindri.Core.Views.UnreadableRows
 Aw.Sindri.Core.Views.UnreadableRows.Count.get -> int
 Aw.Sindri.Core.Views.UnreadableRows.Note() -> void
 Aw.Sindri.Core.Views.UnreadableRows.UnreadableRows() -> void
+Aw.Sindri.Core.Views.ViewSkip
+Aw.Sindri.Core.Views.ViewSkip.<Clone>$() -> Aw.Sindri.Core.Views.ViewSkip!
+Aw.Sindri.Core.Views.ViewSkip.Deconstruct(out long Sequence, out string! Type, out string! Detail) -> void
+Aw.Sindri.Core.Views.ViewSkip.Detail.get -> string!
+Aw.Sindri.Core.Views.ViewSkip.Detail.init -> void
+Aw.Sindri.Core.Views.ViewSkip.Equals(Aw.Sindri.Core.Views.ViewSkip? other) -> bool
+Aw.Sindri.Core.Views.ViewSkip.Sequence.get -> long
+Aw.Sindri.Core.Views.ViewSkip.Sequence.init -> void
+Aw.Sindri.Core.Views.ViewSkip.Type.get -> string!
+Aw.Sindri.Core.Views.ViewSkip.Type.init -> void
+Aw.Sindri.Core.Views.ViewSkip.ViewSkip(long Sequence, string! Type, string! Detail) -> void
 Aw.Sindri.Core.Views.ViewStall
 Aw.Sindri.Core.Views.ViewStall.<Clone>$() -> Aw.Sindri.Core.Views.ViewStall!
 Aw.Sindri.Core.Views.ViewStall.Code.get -> string!
@@ -3890,6 +3905,9 @@ override Aw.Sindri.Core.Views.ServiceRow.ToString() -> string!
 override Aw.Sindri.Core.Views.TimelineRow.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Views.TimelineRow.GetHashCode() -> int
 override Aw.Sindri.Core.Views.TimelineRow.ToString() -> string!
+override Aw.Sindri.Core.Views.ViewSkip.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Views.ViewSkip.GetHashCode() -> int
+override Aw.Sindri.Core.Views.ViewSkip.ToString() -> string!
 override Aw.Sindri.Core.Views.ViewStall.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Views.ViewStall.GetHashCode() -> int
 override Aw.Sindri.Core.Views.ViewStall.ToString() -> string!
@@ -4718,6 +4736,8 @@ static Aw.Sindri.Core.Views.TimelineRow.operator !=(Aw.Sindri.Core.Views.Timelin
 static Aw.Sindri.Core.Views.TimelineRow.operator ==(Aw.Sindri.Core.Views.TimelineRow? left, Aw.Sindri.Core.Views.TimelineRow? right) -> bool
 static Aw.Sindri.Core.Views.ViewColumns.JsonPath(string! view, Aw.Sindri.Core.Views.ViewColumn column) -> System.Collections.Generic.IReadOnlyList<string!>?
 static Aw.Sindri.Core.Views.ViewNames.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Views.ViewSkip.operator !=(Aw.Sindri.Core.Views.ViewSkip? left, Aw.Sindri.Core.Views.ViewSkip? right) -> bool
+static Aw.Sindri.Core.Views.ViewSkip.operator ==(Aw.Sindri.Core.Views.ViewSkip? left, Aw.Sindri.Core.Views.ViewSkip? right) -> bool
 static Aw.Sindri.Core.Views.ViewStall.operator !=(Aw.Sindri.Core.Views.ViewStall? left, Aw.Sindri.Core.Views.ViewStall? right) -> bool
 static Aw.Sindri.Core.Views.ViewStall.operator ==(Aw.Sindri.Core.Views.ViewStall? left, Aw.Sindri.Core.Views.ViewStall? right) -> bool
 static Aw.Sindri.Core.Views.ViewsStatus.operator !=(Aw.Sindri.Core.Views.ViewsStatus? left, Aw.Sindri.Core.Views.ViewsStatus? right) -> bool
@@ -26652,6 +26672,7 @@ Aw.Sindri.Core.Worktrees.IWorktreeInspector.Unpushed(Aw.Sindri.Core.Worktrees.Ma
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.Untracked(string! repoRoot, System.Collections.Generic.IReadOnlySet<string!>! tracked, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.UntrackedWorktree!>!>
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry.Add(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Worktrees.IWorktreeRegistry.Known(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.ManagedWorktree!>?>
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry.List(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.ManagedWorktree!>!>
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Worktrees.ManagedWorktree
@@ -26841,6 +26862,35 @@ static Aw.Sindri.Core.Events.RexFocusAttempted.operator !=(Aw.Sindri.Core.Events
 static Aw.Sindri.Core.Events.RexFocusAttempted.operator ==(Aw.Sindri.Core.Events.RexFocusAttempted? left, Aw.Sindri.Core.Events.RexFocusAttempted? right) -> bool
 const Aw.Sindri.Core.Events.EventTypes.RexFocusAttempted = "rex.focus.attempted" -> string!
 static readonly Aw.Sindri.Core.SindriErrors.RexUnavailable -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Launch.IOpenTerminalPane.ReadOnly.get -> bool
+Aw.Sindri.Core.Launch.IOpenTerminalPane.Attend(Aw.Sindri.Core.Launch.PaneAttention attention) -> void
+Aw.Sindri.Core.Launch.PaneAttention
+Aw.Sindri.Core.Launch.PaneAttention.Focused = 0 -> Aw.Sindri.Core.Launch.PaneAttention
+Aw.Sindri.Core.Launch.PaneAttention.Visible = 1 -> Aw.Sindri.Core.Launch.PaneAttention
+Aw.Sindri.Core.Launch.PaneAttention.Hidden = 2 -> Aw.Sindri.Core.Launch.PaneAttention
+Aw.Sindri.Core.Launch.TerminalPoll
+const Aw.Sindri.Core.Launch.TerminalPoll.FocusedHz = 15 -> int
+const Aw.Sindri.Core.Launch.TerminalPoll.VisibleHz = 5 -> int
+static Aw.Sindri.Core.Launch.TerminalPoll.Interval(Aw.Sindri.Core.Launch.PaneAttention attention) -> System.TimeSpan?
+static Aw.Sindri.Core.Launch.TerminalPoll.Next(Aw.Sindri.Core.Launch.PaneAttention attention, bool changed) -> Aw.Sindri.Core.Launch.TerminalPollStep
+Aw.Sindri.Core.Launch.TerminalPollStep
+Aw.Sindri.Core.Launch.TerminalPollStep.Deconstruct(out bool Emit, out System.TimeSpan? Wait) -> void
+Aw.Sindri.Core.Launch.TerminalPollStep.Equals(Aw.Sindri.Core.Launch.TerminalPollStep other) -> bool
+Aw.Sindri.Core.Launch.TerminalPollStep.TerminalPollStep(bool Emit, System.TimeSpan? Wait) -> void
+Aw.Sindri.Core.Launch.TerminalPollStep.TerminalPollStep() -> void
+~override Aw.Sindri.Core.Launch.TerminalPollStep.Equals(object obj) -> bool
+override Aw.Sindri.Core.Launch.TerminalPollStep.GetHashCode() -> int
+~override Aw.Sindri.Core.Launch.TerminalPollStep.ToString() -> string
+static Aw.Sindri.Core.Launch.TerminalPollStep.operator !=(Aw.Sindri.Core.Launch.TerminalPollStep left, Aw.Sindri.Core.Launch.TerminalPollStep right) -> bool
+static Aw.Sindri.Core.Launch.TerminalPollStep.operator ==(Aw.Sindri.Core.Launch.TerminalPollStep left, Aw.Sindri.Core.Launch.TerminalPollStep right) -> bool
+Aw.Sindri.Core.Launch.TerminalPollStep.Emit.get -> bool
+Aw.Sindri.Core.Launch.TerminalPollStep.Emit.init -> void
+Aw.Sindri.Core.Launch.TerminalPollStep.Wait.get -> System.TimeSpan?
+Aw.Sindri.Core.Launch.TerminalPollStep.Wait.init -> void
+Aw.Sindri.Core.Launch.TmuxPasteBuffer
+const Aw.Sindri.Core.Launch.TmuxPasteBuffer.Prefix = "sindri-paste-" -> string!
+static Aw.Sindri.Core.Launch.TmuxPasteBuffer.Name(ulong random) -> string!
+static Aw.Sindri.Core.Launch.TmuxPasteBuffer.IsName(string? name) -> bool
 Aw.Sindri.Core.Projects.Facts.IProjectFacts.Updates(string! linearKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>!>!>
 Aw.Sindri.Core.Projects.Facts.ProjectUpdate
 Aw.Sindri.Core.Projects.Facts.ProjectUpdate.<Clone>$() -> Aw.Sindri.Core.Projects.Facts.ProjectUpdate!
@@ -27136,3 +27186,28 @@ Aw.Sindri.Core.Worktrees.IWorktreePulls.States(System.Collections.Generic.IReadO
 Aw.Sindri.Core.Views.ViewsReady
 static Aw.Sindri.Core.Views.ViewsReady.Wait(Aw.Sindri.Core.Views.IProjectorStatus! views, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, string! notDone, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static readonly Aw.Sindri.Core.Views.ViewsReady.Limit -> System.TimeSpan
+Aw.Sindri.Core.Boards.OpenPrHead
+Aw.Sindri.Core.Boards.OpenPrHead.<Clone>$() -> Aw.Sindri.Core.Boards.OpenPrHead!
+Aw.Sindri.Core.Boards.OpenPrHead.Deconstruct(out string! Repo, out int Number, out string? HeadRepo, out string? HeadRef) -> void
+Aw.Sindri.Core.Boards.OpenPrHead.Equals(Aw.Sindri.Core.Boards.OpenPrHead? other) -> bool
+Aw.Sindri.Core.Boards.OpenPrHead.HeadRef.get -> string?
+Aw.Sindri.Core.Boards.OpenPrHead.HeadRef.init -> void
+Aw.Sindri.Core.Boards.OpenPrHead.HeadRepo.get -> string?
+Aw.Sindri.Core.Boards.OpenPrHead.HeadRepo.init -> void
+Aw.Sindri.Core.Boards.OpenPrHead.Number.get -> int
+Aw.Sindri.Core.Boards.OpenPrHead.Number.init -> void
+Aw.Sindri.Core.Boards.OpenPrHead.OpenPrHead(string! Repo, int Number, string? HeadRepo, string? HeadRef) -> void
+Aw.Sindri.Core.Boards.OpenPrHead.Repo.get -> string!
+Aw.Sindri.Core.Boards.OpenPrHead.Repo.init -> void
+override Aw.Sindri.Core.Boards.OpenPrHead.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.OpenPrHead.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.OpenPrHead.ToString() -> string!
+static Aw.Sindri.Core.Boards.OpenPrHead.operator !=(Aw.Sindri.Core.Boards.OpenPrHead? left, Aw.Sindri.Core.Boards.OpenPrHead? right) -> bool
+static Aw.Sindri.Core.Boards.OpenPrHead.operator ==(Aw.Sindri.Core.Boards.OpenPrHead? left, Aw.Sindri.Core.Boards.OpenPrHead? right) -> bool
+Aw.Sindri.Core.Boards.WorktreeTrackingRules
+static Aw.Sindri.Core.Boards.WorktreeTrackingRules.Gone(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.WorktreeRow!>! rows, System.Collections.Generic.IReadOnlySet<string!>? registered) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.WorktreeRow!>!
+static Aw.Sindri.Core.Boards.WorktreeTrackingRules.NeedsTracking(System.DateTimeOffset madeAt, Aw.Sindri.Core.Boards.WorktreeRow? row) -> bool
+static Aw.Sindri.Core.Boards.WorktreeTrackingRules.PrFor(Aw.Sindri.Core.Boards.WorktreeRow! row, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.OpenPrHead!>! open) -> string?
+Aw.Sindri.Core.Worktrees.IWorktreeTracking
+Aw.Sindri.Core.Worktrees.IWorktreeTracking.Release(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Worktrees.IWorktreeTracking.Track(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
