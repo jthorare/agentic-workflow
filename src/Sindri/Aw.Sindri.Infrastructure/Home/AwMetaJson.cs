@@ -29,6 +29,29 @@ internal static class AwMetaJson
         return new MetaTeamRead(Number(context.RootElement, "recycleAt") ?? 0, lanes, queue, usages, repo, Unavailable: null);
     }
 
+    /// <summary>The open questions from 'owner --json': {questions[]} with number, askedBy, text, askedAt, answer and answeredAt.</summary>
+    /// <param name="owner">The answer.</param>
+    /// <returns>The questions, in the order aw-meta printed them.</returns>
+    public static IReadOnlyList<MetaOwnerQuestion> OwnerQuestions(string owner)
+    {
+        using var document = JsonDocument.Parse(owner);
+        return [.. Items(document.RootElement, "questions").Select(static q => new MetaOwnerQuestion(
+            q.GetProperty("number").GetInt32(), Text(q, "askedBy") ?? "", Text(q, "text") ?? "", Time(q, "askedAt") ?? DateTimeOffset.MinValue, Text(q, "answer"), Time(q, "answeredAt")))];
+    }
+
+    /// <summary>One pull request's gate from 'status --json' mergeQueue[]: who sent ready, the gate verdict and whether GitHub's queue holds it. Not queued reads as no gate.</summary>
+    /// <param name="status">The answer.</param>
+    /// <param name="pr">The pull request number.</param>
+    /// <param name="team">The team asked for.</param>
+    /// <returns>The gate, read through the program.</returns>
+    public static MetaPrGate PrGate(string status, int pr, string? team)
+    {
+        using var document = JsonDocument.Parse(status);
+        var queued = Items(document.RootElement, "mergeQueue").Select(Queued).FirstOrDefault(q => q.Pr == pr);
+        var empty = MetaPrGate.Empty(pr, team, MetaReadOutcome.Cli, problem: null);
+        return queued is null ? empty : empty with { ReadyFrom = queued.From, Gate = queued.Gate, HandedToGithub = queued.Github is not null };
+    }
+
     // 'status' lanes.entries[]: lane -> its tmux session name. The real box prints no entries (capture of 2026-11-21), so Lane falls back to '<team>-<lane>'.
     private static Dictionary<string, string> SessionNames(JsonElement status)
     {

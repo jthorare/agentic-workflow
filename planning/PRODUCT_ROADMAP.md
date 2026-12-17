@@ -130,7 +130,7 @@ The toolkit supports Claude Code, Codex, and Cursor as equal hosts through a pro
 
 **2. Skill Marketplace Integration**
 
-The setup script references plugin marketplaces (`claude-plugins-official`, `voltagent-subagents`, `compound-engineering-plugin`). Build deeper integration:
+The setup script references one plugin marketplace, `claude-plugins-official` (for the `playwright` plugin, and `swift-lsp` with the ios pack on macOS). Build deeper integration:
 
 - Skill discovery and installation from community repositories
 - Skill versioning and update mechanism

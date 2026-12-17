@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cd \"$PWD\" && patch -p1 < /tmp/fix.patch"}}]}}

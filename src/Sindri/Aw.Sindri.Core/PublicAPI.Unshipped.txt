@@ -15909,9 +15909,11 @@ Aw.Sindri.Core.Reviews.ReviewSection.Rows.get -> System.Collections.Generic.IRea
 Aw.Sindri.Core.Reviews.ReviewSection.Rows.init -> void
 Aw.Sindri.Core.Reviews.ReviewStale
 Aw.Sindri.Core.Reviews.ReviewStale.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewStale!
-Aw.Sindri.Core.Reviews.ReviewStale.Deconstruct(out string! Text) -> void
+Aw.Sindri.Core.Reviews.ReviewStale.Code.get -> string?
+Aw.Sindri.Core.Reviews.ReviewStale.Code.init -> void
+Aw.Sindri.Core.Reviews.ReviewStale.Deconstruct(out string! Text, out string? Code) -> void
 Aw.Sindri.Core.Reviews.ReviewStale.Equals(Aw.Sindri.Core.Reviews.ReviewStale? other) -> bool
-Aw.Sindri.Core.Reviews.ReviewStale.ReviewStale(string! Text) -> void
+Aw.Sindri.Core.Reviews.ReviewStale.ReviewStale(string! Text, string? Code = null) -> void
 Aw.Sindri.Core.Reviews.ReviewStale.Text.get -> string!
 Aw.Sindri.Core.Reviews.ReviewStale.Text.init -> void
 Aw.Sindri.Core.Reviews.ReviewSummary
@@ -26412,6 +26414,140 @@ static Aw.Sindri.Core.Profile.BoardSettings.operator ==(Aw.Sindri.Core.Profile.B
 static readonly Aw.Sindri.Core.SindriErrors.BoardNotFound -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees, out Aw.Sindri.Core.Profile.BoardSettings? Boards) -> void
 Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees = null, Aw.Sindri.Core.Profile.BoardSettings? Boards = null) -> void
+Aw.Sindri.Core.Home.IMetaTeamReader.ReadBoard(string? team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.MetaBoardRead!>
+Aw.Sindri.Core.Home.IMetaTeamReader.ReadPrGate(string? team, int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.MetaPrGate!>
+Aw.Sindri.Core.Home.MetaBoardRead
+Aw.Sindri.Core.Home.MetaBoardRead.<Clone>$() -> Aw.Sindri.Core.Home.MetaBoardRead!
+Aw.Sindri.Core.Home.MetaBoardRead.Deconstruct(out string? Team, out Aw.Sindri.Core.Home.MetaReadOutcome Outcome, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaOwnerQuestion!>! OwnerQuestions, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaLaneMail!>! LaneMail, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaEventRow!>! Events, out string? Problem) -> void
+Aw.Sindri.Core.Home.MetaBoardRead.Equals(Aw.Sindri.Core.Home.MetaBoardRead? other) -> bool
+Aw.Sindri.Core.Home.MetaBoardRead.Events.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaEventRow!>!
+Aw.Sindri.Core.Home.MetaBoardRead.Events.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.LaneMail.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaLaneMail!>!
+Aw.Sindri.Core.Home.MetaBoardRead.LaneMail.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.MetaBoardRead(string? Team, Aw.Sindri.Core.Home.MetaReadOutcome Outcome, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaOwnerQuestion!>! OwnerQuestions, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaLaneMail!>! LaneMail, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaEventRow!>! Events, string? Problem) -> void
+Aw.Sindri.Core.Home.MetaBoardRead.Outcome.get -> Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaBoardRead.Outcome.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.OwnerQuestions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaOwnerQuestion!>!
+Aw.Sindri.Core.Home.MetaBoardRead.OwnerQuestions.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.Problem.get -> string?
+Aw.Sindri.Core.Home.MetaBoardRead.Problem.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.Team.get -> string?
+Aw.Sindri.Core.Home.MetaBoardRead.Team.init -> void
+Aw.Sindri.Core.Home.MetaEventRow
+Aw.Sindri.Core.Home.MetaEventRow.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Home.MetaEventRow.At.init -> void
+Aw.Sindri.Core.Home.MetaEventRow.<Clone>$() -> Aw.Sindri.Core.Home.MetaEventRow!
+Aw.Sindri.Core.Home.MetaEventRow.Deconstruct(out long Id, out System.DateTimeOffset At, out string! Kind, out string? Lane, out string! Fields) -> void
+Aw.Sindri.Core.Home.MetaEventRow.Equals(Aw.Sindri.Core.Home.MetaEventRow? other) -> bool
+Aw.Sindri.Core.Home.MetaEventRow.Fields.get -> string!
+Aw.Sindri.Core.Home.MetaEventRow.Fields.init -> void
+Aw.Sindri.Core.Home.MetaEventRow.Id.get -> long
+Aw.Sindri.Core.Home.MetaEventRow.Id.init -> void
+Aw.Sindri.Core.Home.MetaEventRow.Kind.get -> string!
+Aw.Sindri.Core.Home.MetaEventRow.Kind.init -> void
+Aw.Sindri.Core.Home.MetaEventRow.Lane.get -> string?
+Aw.Sindri.Core.Home.MetaEventRow.Lane.init -> void
+Aw.Sindri.Core.Home.MetaEventRow.MetaEventRow(long Id, System.DateTimeOffset At, string! Kind, string? Lane, string! Fields) -> void
+Aw.Sindri.Core.Home.MetaLaneMail
+Aw.Sindri.Core.Home.MetaLaneMail.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Home.MetaLaneMail.At.init -> void
+Aw.Sindri.Core.Home.MetaLaneMail.<Clone>$() -> Aw.Sindri.Core.Home.MetaLaneMail!
+Aw.Sindri.Core.Home.MetaLaneMail.Deconstruct(out long Seq, out string! Lane, out string! Text, out System.DateTimeOffset At, out System.DateTimeOffset? DeliveredAt) -> void
+Aw.Sindri.Core.Home.MetaLaneMail.DeliveredAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.MetaLaneMail.DeliveredAt.init -> void
+Aw.Sindri.Core.Home.MetaLaneMail.Equals(Aw.Sindri.Core.Home.MetaLaneMail? other) -> bool
+Aw.Sindri.Core.Home.MetaLaneMail.Lane.get -> string!
+Aw.Sindri.Core.Home.MetaLaneMail.Lane.init -> void
+Aw.Sindri.Core.Home.MetaLaneMail.MetaLaneMail(long Seq, string! Lane, string! Text, System.DateTimeOffset At, System.DateTimeOffset? DeliveredAt) -> void
+Aw.Sindri.Core.Home.MetaLaneMail.Seq.get -> long
+Aw.Sindri.Core.Home.MetaLaneMail.Seq.init -> void
+Aw.Sindri.Core.Home.MetaLaneMail.Text.get -> string!
+Aw.Sindri.Core.Home.MetaLaneMail.Text.init -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion
+Aw.Sindri.Core.Home.MetaOwnerQuestion.AnsweredAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.MetaOwnerQuestion.AnsweredAt.init -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Answer.get -> string?
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Answer.init -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.AskedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Home.MetaOwnerQuestion.AskedAt.init -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.AskedBy.get -> string!
+Aw.Sindri.Core.Home.MetaOwnerQuestion.AskedBy.init -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.<Clone>$() -> Aw.Sindri.Core.Home.MetaOwnerQuestion!
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Deconstruct(out int Number, out string! AskedBy, out string! Text, out System.DateTimeOffset AskedAt, out string? Answer, out System.DateTimeOffset? AnsweredAt) -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Equals(Aw.Sindri.Core.Home.MetaOwnerQuestion? other) -> bool
+Aw.Sindri.Core.Home.MetaOwnerQuestion.MetaOwnerQuestion(int Number, string! AskedBy, string! Text, System.DateTimeOffset AskedAt, string? Answer, System.DateTimeOffset? AnsweredAt) -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Number.get -> int
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Number.init -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Text.get -> string!
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Text.init -> void
+Aw.Sindri.Core.Home.MetaPrGate
+Aw.Sindri.Core.Home.MetaPrGate.<Clone>$() -> Aw.Sindri.Core.Home.MetaPrGate!
+Aw.Sindri.Core.Home.MetaPrGate.Deconstruct(out int Pr, out string? Team, out Aw.Sindri.Core.Home.MetaReadOutcome Outcome, out string? ReadyFrom, out System.DateTimeOffset? ReadyAt, out bool ReadyDismissed, out string! Gate, out string? GateHead, out System.DateTimeOffset? GateAt, out string? MergedSha, out bool HandedToGithub, out System.DateTimeOffset? DroppedAt, out string? Problem) -> void
+Aw.Sindri.Core.Home.MetaPrGate.DroppedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.MetaPrGate.DroppedAt.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.Equals(Aw.Sindri.Core.Home.MetaPrGate? other) -> bool
+Aw.Sindri.Core.Home.MetaPrGate.GateAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.MetaPrGate.GateAt.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.Gate.get -> string!
+Aw.Sindri.Core.Home.MetaPrGate.GateHead.get -> string?
+Aw.Sindri.Core.Home.MetaPrGate.GateHead.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.Gate.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.HandedToGithub.get -> bool
+Aw.Sindri.Core.Home.MetaPrGate.HandedToGithub.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.MergedSha.get -> string?
+Aw.Sindri.Core.Home.MetaPrGate.MergedSha.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.MetaPrGate(int Pr, string? Team, Aw.Sindri.Core.Home.MetaReadOutcome Outcome, string? ReadyFrom, System.DateTimeOffset? ReadyAt, bool ReadyDismissed, string! Gate, string? GateHead, System.DateTimeOffset? GateAt, string? MergedSha, bool HandedToGithub, System.DateTimeOffset? DroppedAt, string? Problem) -> void
+Aw.Sindri.Core.Home.MetaPrGate.Outcome.get -> Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaPrGate.Outcome.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.Pr.get -> int
+Aw.Sindri.Core.Home.MetaPrGate.Pr.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.Problem.get -> string?
+Aw.Sindri.Core.Home.MetaPrGate.Problem.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.ReadyAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.MetaPrGate.ReadyAt.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.ReadyDismissed.get -> bool
+Aw.Sindri.Core.Home.MetaPrGate.ReadyDismissed.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.ReadyFrom.get -> string?
+Aw.Sindri.Core.Home.MetaPrGate.ReadyFrom.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.Team.get -> string?
+Aw.Sindri.Core.Home.MetaPrGate.Team.init -> void
+Aw.Sindri.Core.Home.MetaQueryRules
+Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaReadOutcome.Cli = 1 -> Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaReadOutcome.Database = 0 -> Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaReadOutcome.Refused = 3 -> Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaReadOutcome.Unavailable = 2 -> Aw.Sindri.Core.Home.MetaReadOutcome
+const Aw.Sindri.Core.Home.MetaPrGate.NoGate = "none" -> string!
+const Aw.Sindri.Core.Home.MetaQueryRules.MaxTeamLength = 64 -> int
+override Aw.Sindri.Core.Home.MetaBoardRead.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Home.MetaBoardRead.GetHashCode() -> int
+override Aw.Sindri.Core.Home.MetaBoardRead.ToString() -> string!
+override Aw.Sindri.Core.Home.MetaEventRow.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Home.MetaEventRow.GetHashCode() -> int
+override Aw.Sindri.Core.Home.MetaEventRow.ToString() -> string!
+override Aw.Sindri.Core.Home.MetaLaneMail.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Home.MetaLaneMail.GetHashCode() -> int
+override Aw.Sindri.Core.Home.MetaLaneMail.ToString() -> string!
+override Aw.Sindri.Core.Home.MetaOwnerQuestion.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Home.MetaOwnerQuestion.GetHashCode() -> int
+override Aw.Sindri.Core.Home.MetaOwnerQuestion.ToString() -> string!
+override Aw.Sindri.Core.Home.MetaPrGate.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Home.MetaPrGate.GetHashCode() -> int
+override Aw.Sindri.Core.Home.MetaPrGate.ToString() -> string!
+static Aw.Sindri.Core.Home.MetaBoardRead.Empty(string? team, Aw.Sindri.Core.Home.MetaReadOutcome outcome, string! problem) -> Aw.Sindri.Core.Home.MetaBoardRead!
+static Aw.Sindri.Core.Home.MetaBoardRead.operator !=(Aw.Sindri.Core.Home.MetaBoardRead? left, Aw.Sindri.Core.Home.MetaBoardRead? right) -> bool
+static Aw.Sindri.Core.Home.MetaBoardRead.operator ==(Aw.Sindri.Core.Home.MetaBoardRead? left, Aw.Sindri.Core.Home.MetaBoardRead? right) -> bool
+static Aw.Sindri.Core.Home.MetaEventRow.operator !=(Aw.Sindri.Core.Home.MetaEventRow? left, Aw.Sindri.Core.Home.MetaEventRow? right) -> bool
+static Aw.Sindri.Core.Home.MetaEventRow.operator ==(Aw.Sindri.Core.Home.MetaEventRow? left, Aw.Sindri.Core.Home.MetaEventRow? right) -> bool
+static Aw.Sindri.Core.Home.MetaLaneMail.operator !=(Aw.Sindri.Core.Home.MetaLaneMail? left, Aw.Sindri.Core.Home.MetaLaneMail? right) -> bool
+static Aw.Sindri.Core.Home.MetaLaneMail.operator ==(Aw.Sindri.Core.Home.MetaLaneMail? left, Aw.Sindri.Core.Home.MetaLaneMail? right) -> bool
+static Aw.Sindri.Core.Home.MetaOwnerQuestion.operator !=(Aw.Sindri.Core.Home.MetaOwnerQuestion? left, Aw.Sindri.Core.Home.MetaOwnerQuestion? right) -> bool
+static Aw.Sindri.Core.Home.MetaOwnerQuestion.operator ==(Aw.Sindri.Core.Home.MetaOwnerQuestion? left, Aw.Sindri.Core.Home.MetaOwnerQuestion? right) -> bool
+static Aw.Sindri.Core.Home.MetaPrGate.Empty(int pr, string? team, Aw.Sindri.Core.Home.MetaReadOutcome outcome, string? problem) -> Aw.Sindri.Core.Home.MetaPrGate!
+static Aw.Sindri.Core.Home.MetaPrGate.operator !=(Aw.Sindri.Core.Home.MetaPrGate? left, Aw.Sindri.Core.Home.MetaPrGate? right) -> bool
+static Aw.Sindri.Core.Home.MetaPrGate.operator ==(Aw.Sindri.Core.Home.MetaPrGate? left, Aw.Sindri.Core.Home.MetaPrGate? right) -> bool
+static Aw.Sindri.Core.Home.MetaQueryRules.PrProblem(int pr) -> string?
+static Aw.Sindri.Core.Home.MetaQueryRules.TeamProblem(string? team) -> string?
 Aw.Sindri.Core.Profile.SindriProfile.Worktrees.get -> Aw.Sindri.Core.Profile.WorktreeSettings?
 Aw.Sindri.Core.Profile.SindriProfile.Worktrees.init -> void
 Aw.Sindri.Core.Profile.WorktreeSettings
@@ -26476,6 +26612,125 @@ override Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.ToString() -> string!
 static Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.None.get -> Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts!
 static Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.operator !=(Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? left, Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? right) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.operator ==(Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? left, Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? right) -> bool
+Aw.Sindri.Core.Worktrees.IWorktreeInspector
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.HeldBy(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.Inspect(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Worktrees.WorktreeState!>
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.IsBranchName(string! repoRoot, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.IsContained(string! root, string! path) -> bool
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.StatusSummary(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.Unpushed(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.Untracked(string! repoRoot, System.Collections.Generic.IReadOnlySet<string!>! tracked, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.UntrackedWorktree!>!>
+Aw.Sindri.Core.Worktrees.IWorktreeRegistry
+Aw.Sindri.Core.Worktrees.IWorktreeRegistry.Add(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Worktrees.IWorktreeRegistry.List(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.ManagedWorktree!>!>
+Aw.Sindri.Core.Worktrees.IWorktreeRegistry.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Worktrees.ManagedWorktree
+Aw.Sindri.Core.Worktrees.ManagedWorktree.<Clone>$() -> Aw.Sindri.Core.Worktrees.ManagedWorktree!
+Aw.Sindri.Core.Worktrees.ManagedWorktree.BaseCommit.get -> string!
+Aw.Sindri.Core.Worktrees.ManagedWorktree.BaseCommit.init -> void
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Branch.get -> string!
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Branch.init -> void
+Aw.Sindri.Core.Worktrees.ManagedWorktree.CreatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Worktrees.ManagedWorktree.CreatedAt.init -> void
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Deconstruct(out string! Ref, out string! Repo, out string! RepoRoot, out string! Branch, out string! Path, out string! Owner, out string! BaseCommit, out string! Strategy, out System.DateTimeOffset CreatedAt) -> void
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Equals(Aw.Sindri.Core.Worktrees.ManagedWorktree? other) -> bool
+Aw.Sindri.Core.Worktrees.ManagedWorktree.ManagedWorktree(string! Ref, string! Repo, string! RepoRoot, string! Branch, string! Path, string! Owner, string! BaseCommit, string! Strategy, System.DateTimeOffset CreatedAt) -> void
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Owner.get -> string!
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Owner.init -> void
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Path.get -> string!
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Path.init -> void
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Ref.get -> string!
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Ref.init -> void
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Repo.get -> string!
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Repo.init -> void
+Aw.Sindri.Core.Worktrees.ManagedWorktree.RepoRoot.get -> string!
+Aw.Sindri.Core.Worktrees.ManagedWorktree.RepoRoot.init -> void
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Strategy.get -> string!
+Aw.Sindri.Core.Worktrees.ManagedWorktree.Strategy.init -> void
+Aw.Sindri.Core.Worktrees.UntrackedWorktree
+Aw.Sindri.Core.Worktrees.UntrackedWorktree.<Clone>$() -> Aw.Sindri.Core.Worktrees.UntrackedWorktree!
+Aw.Sindri.Core.Worktrees.UntrackedWorktree.Branch.get -> string!
+Aw.Sindri.Core.Worktrees.UntrackedWorktree.Branch.init -> void
+Aw.Sindri.Core.Worktrees.UntrackedWorktree.Deconstruct(out string! Path, out string! Branch) -> void
+Aw.Sindri.Core.Worktrees.UntrackedWorktree.Equals(Aw.Sindri.Core.Worktrees.UntrackedWorktree? other) -> bool
+Aw.Sindri.Core.Worktrees.UntrackedWorktree.Path.get -> string!
+Aw.Sindri.Core.Worktrees.UntrackedWorktree.Path.init -> void
+Aw.Sindri.Core.Worktrees.UntrackedWorktree.UntrackedWorktree(string! Path, string! Branch) -> void
+Aw.Sindri.Core.Worktrees.WorktreeNames
+Aw.Sindri.Core.Worktrees.WorktreeState
+Aw.Sindri.Core.Worktrees.WorktreeState.<Clone>$() -> Aw.Sindri.Core.Worktrees.WorktreeState!
+Aw.Sindri.Core.Worktrees.WorktreeState.Deconstruct(out bool Exists, out bool Dirty, out bool Merged) -> void
+Aw.Sindri.Core.Worktrees.WorktreeState.Dirty.get -> bool
+Aw.Sindri.Core.Worktrees.WorktreeState.Dirty.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeState.Equals(Aw.Sindri.Core.Worktrees.WorktreeState? other) -> bool
+Aw.Sindri.Core.Worktrees.WorktreeState.Exists.get -> bool
+Aw.Sindri.Core.Worktrees.WorktreeState.Exists.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeState.Merged.get -> bool
+Aw.Sindri.Core.Worktrees.WorktreeState.Merged.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeState.Missing.get -> bool
+Aw.Sindri.Core.Worktrees.WorktreeState.Reclaimable.get -> bool
+Aw.Sindri.Core.Worktrees.WorktreeState.WorktreeState(bool Exists, bool Dirty, bool Merged) -> void
+const Aw.Sindri.Core.Worktrees.WorktreeNames.PerRepoCap = 12 -> int
+const Aw.Sindri.Core.Worktrees.WorktreeNames.PerSessionCap = 3 -> int
+override Aw.Sindri.Core.Worktrees.ManagedWorktree.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Worktrees.ManagedWorktree.GetHashCode() -> int
+override Aw.Sindri.Core.Worktrees.ManagedWorktree.ToString() -> string!
+override Aw.Sindri.Core.Worktrees.UntrackedWorktree.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Worktrees.UntrackedWorktree.GetHashCode() -> int
+override Aw.Sindri.Core.Worktrees.UntrackedWorktree.ToString() -> string!
+override Aw.Sindri.Core.Worktrees.WorktreeState.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Worktrees.WorktreeState.GetHashCode() -> int
+override Aw.Sindri.Core.Worktrees.WorktreeState.ToString() -> string!
+static Aw.Sindri.Core.Worktrees.ManagedWorktree.operator !=(Aw.Sindri.Core.Worktrees.ManagedWorktree? left, Aw.Sindri.Core.Worktrees.ManagedWorktree? right) -> bool
+static Aw.Sindri.Core.Worktrees.ManagedWorktree.operator ==(Aw.Sindri.Core.Worktrees.ManagedWorktree? left, Aw.Sindri.Core.Worktrees.ManagedWorktree? right) -> bool
+static Aw.Sindri.Core.Worktrees.UntrackedWorktree.operator !=(Aw.Sindri.Core.Worktrees.UntrackedWorktree? left, Aw.Sindri.Core.Worktrees.UntrackedWorktree? right) -> bool
+static Aw.Sindri.Core.Worktrees.UntrackedWorktree.operator ==(Aw.Sindri.Core.Worktrees.UntrackedWorktree? left, Aw.Sindri.Core.Worktrees.UntrackedWorktree? right) -> bool
+static Aw.Sindri.Core.Worktrees.WorktreeNames.CheckBranch(string! branch) -> Aw.Kernel.Error?
+static Aw.Sindri.Core.Worktrees.WorktreeNames.LooksLikePath(string! idOrPath) -> bool
+static Aw.Sindri.Core.Worktrees.WorktreeNames.Slug(string! branch, string? issue = null) -> string!
+static Aw.Sindri.Core.Worktrees.WorktreeState.operator !=(Aw.Sindri.Core.Worktrees.WorktreeState? left, Aw.Sindri.Core.Worktrees.WorktreeState? right) -> bool
+static Aw.Sindri.Core.Worktrees.WorktreeState.operator ==(Aw.Sindri.Core.Worktrees.WorktreeState? left, Aw.Sindri.Core.Worktrees.WorktreeState? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.WorktreeInUse -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorktreeQuota -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorktreeUnknown -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Worktrees.WorktreeAccess
+Aw.Sindri.Core.Worktrees.WorktreeAccess.Caller() -> Aw.Kernel.Result<Aw.Sindri.Core.Commands.CallerContext!>!
+Aw.Sindri.Core.Worktrees.WorktreeAccess.Repo(string? requested, Aw.Sindri.Core.Commands.CallerContext! caller, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<(string! Name, string! Root)>!>
+Aw.Sindri.Core.Worktrees.WorktreeAccess.WorktreeAccess(Aw.Sindri.Core.Commands.ICallerContextAccessor! callers, Aw.Sindri.Core.Profile.IApprovedProfile! approvals) -> void
+Aw.Sindri.Core.Worktrees.WorktreeView
+Aw.Sindri.Core.Worktrees.WorktreeView.<Clone>$() -> Aw.Sindri.Core.Worktrees.WorktreeView!
+Aw.Sindri.Core.Worktrees.WorktreeView.Branch.get -> string!
+Aw.Sindri.Core.Worktrees.WorktreeView.Branch.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Dirty.get -> bool
+Aw.Sindri.Core.Worktrees.WorktreeView.Dirty.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Equals(Aw.Sindri.Core.Worktrees.WorktreeView? other) -> bool
+Aw.Sindri.Core.Worktrees.WorktreeView.Merged.get -> bool
+Aw.Sindri.Core.Worktrees.WorktreeView.Merged.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Missing.get -> bool
+Aw.Sindri.Core.Worktrees.WorktreeView.Missing.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Owner.get -> string!
+Aw.Sindri.Core.Worktrees.WorktreeView.Owner.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Path.get -> string!
+Aw.Sindri.Core.Worktrees.WorktreeView.Path.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Reclaimable.get -> bool
+Aw.Sindri.Core.Worktrees.WorktreeView.Reclaimable.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Repo.get -> string!
+Aw.Sindri.Core.Worktrees.WorktreeView.Repo.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Strategy.get -> string!
+Aw.Sindri.Core.Worktrees.WorktreeView.Strategy.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Tracked.get -> bool
+Aw.Sindri.Core.Worktrees.WorktreeView.Tracked.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.WorktreeId.init -> void
+override Aw.Sindri.Core.Worktrees.WorktreeView.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Worktrees.WorktreeView.GetHashCode() -> int
+override Aw.Sindri.Core.Worktrees.WorktreeView.ToString() -> string!
+static Aw.Sindri.Core.Worktrees.WorktreeAccess.MayTouch(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, Aw.Sindri.Core.Commands.CallerContext! caller) -> Aw.Kernel.Error?
+static Aw.Sindri.Core.Worktrees.WorktreeAccess.View(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, Aw.Sindri.Core.Worktrees.WorktreeState! state) -> Aw.Sindri.Core.Worktrees.WorktreeView!
+static Aw.Sindri.Core.Worktrees.WorktreeView.operator !=(Aw.Sindri.Core.Worktrees.WorktreeView? left, Aw.Sindri.Core.Worktrees.WorktreeView? right) -> bool
+static Aw.Sindri.Core.Worktrees.WorktreeView.operator ==(Aw.Sindri.Core.Worktrees.WorktreeView? left, Aw.Sindri.Core.Worktrees.WorktreeView? right) -> bool
+Aw.Sindri.Core.Worktrees.WorktreeView.Deconstruct(out Aw.Sindri.Core.Ids.WorktreeId? WorktreeId, out string! Path, out string! Repo, out string! Branch, out string! Strategy, out bool Reclaimable, out bool Tracked, out bool Dirty, out bool Merged, out bool Missing, out string! Owner) -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.WorktreeId.get -> Aw.Sindri.Core.Ids.WorktreeId?
+Aw.Sindri.Core.Worktrees.WorktreeView.WorktreeView(Aw.Sindri.Core.Ids.WorktreeId? WorktreeId, string! Path, string! Repo, string! Branch, string! Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string! Owner) -> void
 Aw.Sindri.Core.Graph.Blocks.RunSkillBlock
 Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
 Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
@@ -26581,3 +26836,8 @@ Aw.Sindri.Core.Launch.TmuxPasteBuffer
 const Aw.Sindri.Core.Launch.TmuxPasteBuffer.Prefix = "sindri-paste-" -> string!
 static Aw.Sindri.Core.Launch.TmuxPasteBuffer.Name(Aw.Sindri.Core.Launch.TerminalTarget! target) -> string!
 static Aw.Sindri.Core.Launch.TmuxPasteBuffer.IsName(string? name) -> bool
+Aw.Sindri.Core.Reviews.RequiredChecksKnown
+Aw.Sindri.Core.Reviews.RequiredChecksKnown.NoneNamed = 0 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
+Aw.Sindri.Core.Reviews.RequiredChecksKnown.Decided = 1 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
+Aw.Sindri.Core.Reviews.RequiredChecksKnown.Undecided = 2 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
+static Aw.Sindri.Core.Reviews.ReviewSummary.RequiredOpenFor(Aw.Sindri.Core.Reviews.RequiredChecksKnown known, int open, int? kept) -> int?

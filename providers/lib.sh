@@ -14,6 +14,9 @@
 #   AW_UNLINK_EXTERNAL        1 = the external pack is off: remove links into $AW_STATE_ROOT/external-skills
 #   DEPRECATED_SKILLS         bash array of skill names to remove on sight
 #   AW_EXTERNAL_SKILL_DIRS    newline-separated list of external-pack skill dirs
+#   AW_PACKS                  space-separated packs turned on (providers/skill-packs.sh); the ios pack also carries the
+#                             xcodebuildmcp MCP server and Claude's swift-lsp plugin (both on macOS only)
+#   AW_PRUNE_PLUGINS          1 = ./setup.sh --prune-plugins: remove the plugins each provider's installer lists as retired
 #   AW_DRY_RUN                1 = print what would change, touch nothing
 #
 # Compatible with macOS /bin/bash 3.2: no associative arrays, no mapfile, and
@@ -534,6 +537,47 @@ aw_write_provider_registry() {
 
 # Is <cli> on PATH?
 aw_has() { command -v "$1" &>/dev/null; }
+
+# Is <pack> one of the packs in AW_PACKS? The same test as aw_pack_on (providers/skill-packs.sh), for callers that
+# source only this file.
+aw_has_pack() { case " ${AW_PACKS:-core} " in *" $1 "*) return 0 ;; esac; return 1; }
+
+# Set and export the MCP catalog for this run (#4940):
+#   AW_MCP_SERVERS  what every selected provider registers: serena, plus xcodebuildmcp on macOS when the ios pack is on
+#   AW_MCP_RETIRED  what every provider removes from an existing install: the servers the toolkit dropped, plus
+#                   xcodebuildmcp when the ios pack is off
+# Removal is by exact name, so every other server (the user's own included) stays.
+# Usage: aw_set_mcp_catalog <xcodebuildmcp-version>
+aw_set_mcp_catalog() {
+  local version="$1" xcode=0
+  AW_MCP_RETIRED="agentic-bridge headroom prism-mcp"
+  if aw_has_pack ios; then
+    if [ "$(uname)" = "Darwin" ]; then xcode=1; fi
+  else
+    AW_MCP_RETIRED="$AW_MCP_RETIRED xcodebuildmcp"
+  fi
+  AW_MCP_SERVERS="$(jq -nc \
+    --arg serena "$HOME/.local/bin/serena-docker" \
+    --arg xcode_pkg "xcodebuildmcp@$version" \
+    --arg xcode "$xcode" '
+    [ {name: "serena", command: $serena, args: []},
+      (if $xcode == "1" then {name: "xcodebuildmcp", command: "npx", args: ["-y", $xcode_pkg, "mcp"]} else empty end)
+    ]')"
+  export AW_MCP_SERVERS AW_MCP_RETIRED
+}
+
+# Remove one plugin directory when it exists (a real directory or a link; a link's target is never followed).
+# Dry-run prints instead. Prints nothing when the path is missing, so a second run is silent.
+# Usage: aw_prune_plugin_dir <dir> <label>
+aw_prune_plugin_dir() {
+  local dir="$1" label="$2"
+  [ -e "$dir" ] || [ -L "$dir" ] || return 0
+  if aw_dry; then
+    echo "  [dry-run] would remove $label ($dir)"
+  else
+    if rm -rf "${dir:?}"; then echo "  $label: removed ($dir)"; else echo "  WARN: $label: could not remove $dir (non-fatal)"; fi
+  fi
+}
 
 # Iterate the MCP server specs (JSON array in AW_MCP_SERVERS) one compact
 # object per line: {"name":..,"command":..,"args":[..],"env":{..}}

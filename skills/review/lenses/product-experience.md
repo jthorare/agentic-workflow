@@ -9,7 +9,7 @@ Runs when UI, routes, templates or user-visible flows change.
    each.
 2. Accessibility that linters miss. Where does focus go after a dialog closes? Does it work with only a keyboard?
    What does a screen reader read out? Is colour the only signal?
-3. Evidence: the newest `pack.json` (or the desktop pack for a desktop UI) covers every changed route, component or
+3. Evidence: this PR's `pack.json` (or the desktop pack for a desktop UI) covers every changed route, component or
    flow. The reviewer prompt's "Evidence" section says when a gap is `blocking`.
 4. Intent: the PR title, body or linked ticket promises a behaviour. Check the change delivers it, and nothing a user
    relies on changed by accident.

@@ -50,7 +50,7 @@ the `aw:*` entries.
 |----------------|-------------|-------|--------|
 | `block-destructive.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
 | `block-push-main.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
-| `block-worktree-add.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
+| `block-worktree-add.sh` | PreToolUse `Bash`, and `EnterWorktree\|Agent` (Claude-only tools) | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
 | `detect-secrets.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
 | `rtk-rewrite.sh` | PreToolUse `Bash` (`updatedInput`) | PreToolUse (`updatedInput`; dropped when the shell input isn't `{command: string}`) | `preToolUse` `Shell` (`updated_input`, merged over the original input) |
 | `git-context.sh` | SessionStart | SessionStart (plain text becomes developer context) | `sessionStart` → `additional_context` |

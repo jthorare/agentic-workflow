@@ -16,4 +16,7 @@ public sealed record PrView(int Number, PrState State, bool IsDraft, string Head
 
     /// <summary>What the reviews said; null when the poll did not ask for them.</summary>
     public PrReview? Review { get; init; }
+
+    /// <summary>The conversation comments; null when the poll did not ask for them.</summary>
+    public PrComments? Comments { get; init; }
 }

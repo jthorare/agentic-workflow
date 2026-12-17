@@ -14,7 +14,7 @@ public sealed class BoardsProjectionTests
 {
     private static readonly BoardId _board = BoardId.From("brd-1");
     private static readonly BoardCardId _card = BoardCardId.From("crd-1");
-    private static readonly WorktreeId _tree = WorktreeId.From("wt-1");
+    private static readonly WorktreeId _tree = WorktreeId.From("wt_000000000001");
     private static readonly SessionId _session = SessionId.From("claude-code.ab12");
     private const string Pr = "jthorare/agentic-workflow#4916";
 
@@ -70,7 +70,7 @@ public sealed class BoardsProjectionTests
     {
         await _h.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(_tree, "jthorare/agentic-workflow", "/w/boards", "boards/radar", _session, _card, Pr));
 
-        await _h.Fold(EventTypes.BoardPrClosed, new BoardPrClosed(Pr, Merged: null, BoardPrCloseReason.Binding, [_tree, WorktreeId.From("wt-gone")]));
+        await _h.Fold(EventTypes.BoardPrClosed, new BoardPrClosed(Pr, Merged: null, BoardPrCloseReason.Binding, [_tree, WorktreeId.From("wt_00000000dead")]));
         var closed = (await Tree())!;
         await _h.Fold(EventTypes.WorktreePrBound, new WorktreePrBound(_tree, "jthorare/agentic-workflow#4917"));
         var rebound = (await Tree())!;

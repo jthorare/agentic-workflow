@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cat > src/parse.js <<'EOF'\nfunction parseQuantity(text) {\n  return Number.parseFloat(text);\n}\nmodule.exports = { parseQuantity };\nEOF"}}]}}
