@@ -173,8 +173,9 @@ expect "path-only diffstat sees auth and size" "$g5" "risky_reasons=auth,size"
 # Patch parsing (#5128): paths with spaces, quoted paths, content lines that look like headers, per-file counts.
 hunk() { # path add_count [del_count]: one file section with a real @@ header
   printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1,%s +1,%s @@\n' "$1" "$1" "$1" "$1" "${3:-0}" "$2"
-  for i in $(seq 1 "${3:-0}"); do echo "-old$i"; done
-  for i in $(seq 1 "$2"); do echo "+new$i"; done
+  local i   # not `seq 1 N`: BSD seq counts down from 1 to 0, so a count of 0 gave 2 lines (#5342)
+  for ((i = 1; i <= ${3:-0}; i++)); do echo "-old$i"; done
+  for ((i = 1; i <= $2; i++)); do echo "+new$i"; done
 }
 printf 'My App/auth/a.py\nMy App/auth/b.py\nMy App/auth/c.py\n' > "$G/sp.stat"
 { hunk "My App/auth/a.py" 300; hunk "My App/auth/b.py" 300; hunk "My App/auth/c.py" 300; } > "$G/sp.patch"
@@ -832,6 +833,7 @@ first="$(fid id src/index.ts index --line 10 index-index index-index-2)"
 got="$(fid id src/index.ts index --line 50 index-index index-index-2 --seen "$first@10")"
 if [ "$first" = index-index ] && [ "$got" = index-index-2 ]; then ok; else bad "saved -2 id kept on run 2: got '$first' and '$got'"; fi
 # A number group with a word behind it keeps its dashes, and the trailing-number loop ends (#5090).
+. "$HERE/../../../scripts/lib/test-portable.sh"   # timeout for macOS (no GNU timeout)
 rc=0; got="$(timeout 5 bash "$HERE/finding-id.sh" id a.py retry-3-times)" || rc=$?
 if [ "$rc" -eq 0 ] && [ "$got" = a-retry-3-times ]; then ok; else bad "retry-3-times: exit $rc, got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
