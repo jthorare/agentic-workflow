@@ -58,6 +58,7 @@ internal static class ApiScenarios
         ["WorkflowWrites"] = WorkflowWriteScenarios.All,
         ["Messages"] = MessageScenarios.Built,
         ["Links"] = LinkScenarios.All,
+        ["Boards"] = BoardScenarios.All,
     };
 
     /// <summary>Every (route slug, scenario) pair, group by group.</summary>
@@ -225,6 +226,7 @@ internal static class ApiScenarios
         : JobScenarios.Handles(slug, scenario) ? () => JobScenarios.Body(host, slug, scenario, ct)
         : JobScopeScenarios.Handles(slug, scenario) ? () => JobScopeScenarios.Body(host, slug, scenario, ct)
         : LaunchScenarios.Handles(slug, scenario) ? () => LaunchScenarios.Body(host, slug, scenario, ct)
+        : BoardScenarios.Handles(slug, scenario) ? () => BoardScenarios.Answer(host, scenario, ct)
         : SessionBody(host, slug, scenario, ct);
 
     /// <summary>The body of an app-challenge (recipes group), collector (sessions) or wrap (launch) session scenario, else null.</summary>

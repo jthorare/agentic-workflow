@@ -26786,6 +26786,14 @@ const Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingSuffix = ".owner-waiting" ->
 static Aw.Sindri.Core.Graph.Blocks.RunSkillLaunches.RequestFor(Aw.Sindri.Core.Launch.NodeRunAddress! address, Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget! target, Aw.Sindri.Core.Graph.Blocks.RunAgentConfig! config, Aw.Sindri.Core.Skills.SkillLaunch! launch, bool pushApproved) -> Aw.Sindri.Core.Launch.LaunchRequest!
 static Aw.Sindri.Core.Graph.Blocks.RunSkillStartGuard.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Commands.CallerClass? caller, bool draft, System.Func<string!, bool>! pushes) -> string?
 static Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+static readonly Aw.Sindri.Core.SindriErrors.BoardNameTaken -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.DefaultBoard
+const Aw.Sindri.Core.Boards.DefaultBoard.MaxName = 80 -> int
+static Aw.Sindri.Core.Boards.DefaultBoard.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Boards.DefaultBoard.IdOf(string! repo) -> Aw.Sindri.Core.Ids.BoardId
+static Aw.Sindri.Core.Boards.DefaultBoard.For(string! repo) -> Aw.Sindri.Core.Events.BoardCreated!
+static Aw.Sindri.Core.Boards.DefaultBoard.Reads(Aw.Sindri.Core.Boards.BoardRow! board, string? repo) -> bool
+static Aw.Sindri.Core.Boards.DefaultBoard.Name(string? typed) -> string?
 Aw.Sindri.Core.Health.ISelfHealDrafts
 Aw.Sindri.Core.Health.ISelfHealDrafts.Save(string! name, string! body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Health.SelfHealDraftSaved!>!>
 Aw.Sindri.Core.Health.SelfHealDraft
@@ -26833,3 +26841,14 @@ override Aw.Sindri.Core.Health.SelfHealDraftsStatus.ToString() -> string!
 static Aw.Sindri.Core.Health.SelfHealDraft.IsName(string! fileName) -> bool
 static Aw.Sindri.Core.Health.SelfHealDraftsStatus.operator !=(Aw.Sindri.Core.Health.SelfHealDraftsStatus? left, Aw.Sindri.Core.Health.SelfHealDraftsStatus? right) -> bool
 static Aw.Sindri.Core.Health.SelfHealDraftsStatus.operator ==(Aw.Sindri.Core.Health.SelfHealDraftsStatus? left, Aw.Sindri.Core.Health.SelfHealDraftsStatus? right) -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.BoardCardBlock(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Views.IProjectorStatus! progress) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Type.get -> string!
