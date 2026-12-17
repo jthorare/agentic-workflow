@@ -237,9 +237,9 @@ need() { command -v "$1" >/dev/null 2>&1 || die "$1 is needed for '$verb'"; }
 use_cli() { [ "${SINDRI_UI_FIXTURE_SQL:-}" != python ] && command -v sqlite3 >/dev/null 2>&1; }
 need_sql() { use_cli || { command -v python3 >/dev/null 2>&1 && python3 -I -c 'import sqlite3' >/dev/null 2>&1; } || die "sqlite3 (or python3) is needed for '$verb'"; }
 
-# $1 db file, $2 statements.
+# $1 db file, $2 statements. They go in on stdin: Linux takes 128 KB in one argument, and 'linear-catchup many' writes more.
 sql_on() {
-  if use_cli; then sqlite3 -bail "$1" "$2"; else python_sql "$1" "$2"; fi
+  if use_cli; then sqlite3 -batch -bail "$1" <<< "$2"; else python_sql "$1" <<< "$2"; fi
 }
 
 ledger() {
@@ -252,7 +252,7 @@ python_sql() {
 import sqlite3, sys
 con = sqlite3.connect(sys.argv[1], isolation_level=None)
 pending = ""
-for part in sys.argv[2].split(";"):
+for part in sys.stdin.read().split(";"):
     pending += part
     if not sqlite3.complete_statement(pending + ";"):
         pending += ";"
@@ -260,7 +260,7 @@ for part in sys.argv[2].split(";"):
     for row in con.execute(pending):
         print("|".join("" if v is None else str(v) for v in row))
     pending = ""
-' "$1" "$2"
+' "$1"
 }
 
 profile_path() { printf '%s\n' "$AW_SINDRI_HOME/profile/profile.yaml"; }
