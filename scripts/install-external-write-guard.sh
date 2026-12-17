@@ -17,6 +17,13 @@ export AW_PROVIDER_ANTIGRAVITY=1
 aw_parse_provider_args "$@" || exit 1
 set -- ${AW_ARGS[@]+"${AW_ARGS[@]}"}
 
+if [ "${AW_DRY_RUN:-0}" = 1 ]; then
+  action=install
+  if [ "${1:-}" = --uninstall ]; then action=remove; fi
+  echo "  [dry-run] would $action external-write-guard and turn-origin for $AW_PROVIDER"
+  exit 0
+fi
+
 # Codex: PreToolUse(.*) + UserPromptSubmit. Cursor: beforeShellExecution
 # (git push / gh pr) + beforeMCPExecution (Linear/Slack) + beforeSubmitPrompt.
 # Antigravity: PreToolUse (every tool, matcher "*") + PreInvocation (the adapter maps the first model call of a turn to

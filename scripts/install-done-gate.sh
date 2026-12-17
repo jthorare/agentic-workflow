@@ -16,6 +16,13 @@ export AW_PROVIDER_ANTIGRAVITY=1
 aw_parse_provider_args "$@" || exit 1
 set -- ${AW_ARGS[@]+"${AW_ARGS[@]}"}
 
+if [ "${AW_DRY_RUN:-0}" = 1 ]; then
+  action=install
+  if [ "${1:-}" = --uninstall ]; then action=remove; fi
+  echo "  [dry-run] would $action done-gate for $AW_PROVIDER"
+  exit 0
+fi
+
 # Codex / Cursor / Antigravity: done-gate on Stop / stop through the provider adapter (agy's Stop event: continuationActive
 # becomes stop_hook_active, and done-gate falls back to last_assistant_message when there's no transcript).
 # done-gate-annotate has no equivalent (see config/hooks/adapters/README.md).
