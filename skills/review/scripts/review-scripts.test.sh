@@ -484,6 +484,13 @@ else
   echo "SKIP: make is not on PATH (the Makefile case)"
 fi
 git -C "$T/deps" checkout -q main
+(cd "$T/deps" && git checkout -q -b leak && rm imports.txt && ln -s /etc/hosts imports.txt && commit leak)
+expect "a head symlink out of the tree is refused" "$(dc leak main leak | sed -n 's/^reason_code=//p')" "head-symlink"
+if grep -q localhost "$T/deps-leak.json"; then bad "a file outside the tree reached output_tail"; else ok; fi
+git -C "$T/deps" checkout -q main
+(cd "$T/deps" && git checkout -q -b inlink && ln -s imports.txt alias.txt && commit inlink)
+expect "a symlink inside the tree is fine" "$(dc inlink main inlink)" "state=pass"
+git -C "$T/deps" checkout -q main
 (cd "$T/deps" && git checkout -q -b noroot && deps_cfg read-only '["bash","tools/deps.sh"]' && commit noroot)
 expect "a checker that never sees the head is refused" "$(dc noroot noroot noroot)" "reason_code=no-head-root"
 git -C "$T/deps" checkout -q main

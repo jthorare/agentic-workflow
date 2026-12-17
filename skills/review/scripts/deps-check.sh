@@ -16,6 +16,13 @@
 # ["node", "scripts/check-deps.mjs", "--root", "{head}"]. An argv with no {head}, or with any other placeholder, is
 # refused: without {head} the checker would check the base, not the PR. It runs once, capped at 5 minutes where
 # `timeout` exists.
+# The base's entry keeps the rest of the trust line: the checker reads {head} as data only and never loads code, config
+# or plugins from it. Not allowed: `make -C {head}`, `node --require={head}/...`, `PYTHONPATH={head}`,
+# `--config {head}/...`, or a checker that picks up .eslintrc, conftest.py or pyproject plugins from the root it is given.
+# A head with a tracked symlink whose target is absolute or climbs out with ".." is refused (head-symlink): the checker
+# could print a file from the reviewer's box into output_tail, which the review posts.
+# Limits: the export has no ignored files (no node_modules), so a checker that needs them ends as error; files marked
+# export-ignore in the base's .gitattributes are missing from the export too.
 # Writes FILE in every case: {state, reason_code, reason, command, exit, output_tail}. "state" is one of:
 #   pass    the checker exited 0
 #   fail    the checker exited 1: the repository's rules found a problem (output_tail says which)
@@ -65,6 +72,13 @@ printf '%s' "$entry" | jq -e '[.run.argv[] | scan("\\{[a-z_]+\\}")] | all(. == "
   answer error refused "check-deps names a placeholder other than {head}" "$argv" null ""
 printf '%s' "$entry" | jq -e 'any(.run.argv[]; contains("{head}"))' >/dev/null ||
   answer error no-head-root "check-deps doesn't take the PR's tree: its argv has no {head}" "$argv" null ""
+
+# A head symlink that points outside its tree would hand the checker a file from this box.
+escape="$(git -C "$repo" ls-files -s 2>/dev/null | awk '$1 == "120000" { sub(/^[^\t]*\t/, ""); print }' | while IFS= read -r l; do
+  t="$(readlink "$repo/$l" 2>/dev/null || true)"
+  case "/$t/" in //* | */../*) echo "$l"; break ;; esac
+done)"
+[ -z "$escape" ] || answer error head-symlink "the PR's $escape is a symlink out of the tree" "$argv" null ""
 
 head_root="$(cd "$repo" && pwd -P)"
 cmd=()
