@@ -595,7 +595,8 @@ JSON
     echo "$out" | has "would remove $p from enabledPlugins" || fail "dry run should name the settings key of $p: $out"
     echo "$out" | has "would remove plugin $p cache" || fail "dry run should name the cache dir of $p: $out"
   done
-  ! echo "$out" | grep -E "would (run|remove)" | grep -qE "playwright|slack|warp|someone-else" || fail "dry run names a plugin it must keep: $out"
+  acts="$(grep -E "would (run|remove)" <<< "$out" || true)"
+  ! grep -qE "playwright|slack|warp|someone-else" <<< "$acts" || fail "dry run names a plugin it must keep: $out"
   [ "$before" = "$(cat "$s")" ] && [ ! -s "$calls" ] && [ -d "$cache/claude-plugins-official/github" ] || fail "dry run changed something"
 
   # The prune.
@@ -617,7 +618,7 @@ JSON
   mv "$SANDBOX/ip.json" "$HOME/.claude/plugins/installed_plugins.json"
   rm -f "$calls"; before="$(cat "$s")"
   out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 claude_install_plugins)"
-  ! echo "$out" | grep -qE "uninstalled|removed|still on this box" || fail "second prune should remove nothing: $out"
+  ! grep -qE "uninstalled|removed|still on this box" <<< "$out" || fail "second prune should remove nothing: $out"
   ! grep -q "uninstall" "$calls" 2>/dev/null || fail "second prune ran an uninstall: $(cat "$calls")"
   [ "$before" = "$(cat "$s")" ] || fail "second prune changed settings.json"
 

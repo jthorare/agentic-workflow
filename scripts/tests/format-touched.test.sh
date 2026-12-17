@@ -166,38 +166,38 @@ out="$(cd "$R" && PATH="$TMP/bin:$PATH" AW_HEAVY="$TMP/heavy" FAKE_LOG="$LOG" FA
 
 # --- #3665: the cases the header names ---
 run "$R" A/obj/Gen.cs
-{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'not checked: A/obj/Gen.cs'; } && ok "file under obj/: not checked" || bad "obj rc=$rc out=$out"
+{ [ "$rc" = 1 ] && grep -q 'not checked: A/obj/Gen.cs' <<< "$out"; } && ok "file under obj/: not checked" || bad "obj rc=$rc out=$out"
 run "$R" E/Listed.cs
 [ "$rc" = 0 ] && ok "default items off, a matching Compile Include: checked" || bad "listed rc=$rc out=$out"
 run "$R" E/Unlisted.cs
-{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'not checked: E/Unlisted.cs'; } && ok "default items off, no matching Include: not checked" || bad "unlisted rc=$rc out=$out"
+{ [ "$rc" = 1 ] && grep -q 'not checked: E/Unlisted.cs' <<< "$out"; } && ok "default items off, no matching Include: not checked" || bad "unlisted rc=$rc out=$out"
 run "$R" F/P/Gen/g.cs
 [ "$rc" = 0 ] && ok "props Remove is relative to the props dir (Gen/** does not match P/Gen): checked" || bad "props-relative rc=$rc out=$out"
 run "$R" K/P/Gen/g.cs
-{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'not checked: K/P/Gen/g.cs'; } && ok "props-level Remove (P/Gen/** from the props dir): not checked" || bad "props remove rc=$rc out=$out"
+{ [ "$rc" = 1 ] && grep -q 'not checked: K/P/Gen/g.cs' <<< "$out"; } && ok "props-level Remove (P/Gen/** from the props dir): not checked" || bad "props remove rc=$rc out=$out"
 : > "$LOG"
 out="$(cd "$R" && PATH="$TMP/bin:$PATH" AW_HEAVY="$TMP/none" FAKE_LOG="$LOG" FAKE_REPO="$R" FAKE_RC=3 bash "$SCRIPT" A/Clean.cs 2>&1)"; rc=$?
-{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'format A/A.csproj: 1 files checked, 0 errors'; } && ok "dotnet exits 3 with no ' error ' line: exit 1" || bad "nonzero rc=$rc out=$out"
+{ [ "$rc" = 1 ] && grep -q 'format A/A.csproj: 1 files checked, 0 errors' <<< "$out"; } && ok "dotnet exits 3 with no ' error ' line: exit 1" || bad "nonzero rc=$rc out=$out"
 run "$R" A/Broken.cs B/Bar.cs
-{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'format A/A.csproj: 1 files checked, 1 errors' && printf '%s' "$out" | grep -q 'format B/B.csproj: 1 files checked, 0 errors'; } \
+{ [ "$rc" = 1 ] && grep -q 'format A/A.csproj: 1 files checked, 1 errors' <<< "$out" && grep -q 'format B/B.csproj: 1 files checked, 0 errors' <<< "$out"; } \
   && ok "a failing group does not stop the next one" || bad "failing then clean rc=$rc out=$out"
 run "$R" A/x/y/Deep.cs
 { [ "$rc" = 0 ] && grep -q 'argv=format A/A.csproj --verify-no-changes --include A/x/y/Deep.cs' "$LOG"; } && ok "file two dirs below its csproj: checked" || bad "deep rc=$rc log=$(cat "$LOG")"
 run "$R" "S p/F.cs"
-{ [ "$rc" = 0 ] && grep -qF 'format S p/S.csproj --verify-no-changes --include S p/F.cs' "$LOG" && printf '%s' "$out" | grep -qF 'format S p/S.csproj: 1 files checked, 0 errors'; } \
+{ [ "$rc" = 0 ] && grep -qF 'format S p/S.csproj --verify-no-changes --include S p/F.cs' "$LOG" && grep -qF 'format S p/S.csproj: 1 files checked, 0 errors' <<< "$out"; } \
   && ok "a csproj path with a space is one csproj" || bad "space rc=$rc log=$(cat "$LOG") out=$out"
 run "$R" G/Gen.cs
-{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'not checked: G/Gen.cs'; } && ok "**/Gen.cs matches zero dirs (file at the csproj root)" || bad "zero dirs rc=$rc out=$out"
+{ [ "$rc" = 1 ] && grep -q 'not checked: G/Gen.cs' <<< "$out"; } && ok "**/Gen.cs matches zero dirs (file at the csproj root)" || bad "zero dirs rc=$rc out=$out"
 run "$R" G/sub/Gen.cs
-{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'not checked: G/sub/Gen.cs'; } && ok "**/Gen.cs matches one dir" || bad "one dir rc=$rc out=$out"
+{ [ "$rc" = 1 ] && grep -q 'not checked: G/sub/Gen.cs' <<< "$out"; } && ok "**/Gen.cs matches one dir" || bad "one dir rc=$rc out=$out"
 run "$R" G/Other.cs
 [ "$rc" = 0 ] && ok "**/Gen.cs leaves Other.cs checked" || bad "other rc=$rc out=$out"
 run "$R" H/Skip/s.cs
-{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'not checked: H/Skip/s.cs'; } && ok "a Compile item split over several lines is read" || bad "multi-line rc=$rc out=$out"
+{ [ "$rc" = 1 ] && grep -q 'not checked: H/Skip/s.cs' <<< "$out"; } && ok "a Compile item split over several lines is read" || bad "multi-line rc=$rc out=$out"
 run "$R" I/Skip/s.cs
-{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'not checked: I/Skip/s.cs'; } && ok "\$(MSBuildProjectDirectory)/ in a pattern is read" || bad "projdir var rc=$rc out=$out"
+{ [ "$rc" = 1 ] && grep -q 'not checked: I/Skip/s.cs' <<< "$out"; } && ok "\$(MSBuildProjectDirectory)/ in a pattern is read" || bad "projdir var rc=$rc out=$out"
 run "$R" J/Any.cs
-{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'not checked: J/Any.cs (.*\$(Foo)'; } && ok "an unknown \$(Var) in a pattern: not checked, says so" || bad "unknown var rc=$rc out=$out"
+{ [ "$rc" = 1 ] && grep -q 'not checked: J/Any.cs (.*\$(Foo)' <<< "$out"; } && ok "an unknown \$(Var) in a pattern: not checked, says so" || bad "unknown var rc=$rc out=$out"
 
 # --- #3711: ../ in a Remove pattern, and EnableDefaultCompileItems set in Directory.Build.props ---
 mkdir -p "$R/L/App/Gen" "$R/N/P" "$R/O/P"
@@ -211,10 +211,10 @@ echo 'class Z { }' > "$R/N/P/Z.cs"; echo 'class Z { }' > "$R/O/P/Z.cs"
 # Row 1 uses the fallback shape: a file outside the csproj's dir has no csproj of its own (the lookup walks up from the file),
 # so the ../ pattern is exercised with a file inside the project through a pattern that leaves and re-enters its dir.
 run "$R" L/App/Gen/Y.cs
-{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -qF 'not checked: L/App/Gen/Y.cs (matches <Compile Remove="../App/Gen/**">'; } \
+{ [ "$rc" = 1 ] && grep -qF 'not checked: L/App/Gen/Y.cs (matches <Compile Remove="../App/Gen/**">' <<< "$out"; } \
   && ok "#3711 a ../ Compile Remove pattern is folded: not checked" || bad "#3711 ../ remove rc=$rc out=$out"
 run "$R" N/P/Z.cs
-{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -qF 'not checked: N/P/Z.cs (EnableDefaultCompileItems is false and no <Compile Include> matches)'; } \
+{ [ "$rc" = 1 ] && grep -qF 'not checked: N/P/Z.cs (EnableDefaultCompileItems is false and no <Compile Include> matches)' <<< "$out"; } \
   && ok "#3711 EnableDefaultCompileItems=false in Directory.Build.props: not checked" || bad "#3711 props false rc=$rc out=$out"
 run "$R" O/P/Z.cs
 [ "$rc" = 0 ] && ok "#3711 control: csproj sets EnableDefaultCompileItems back to true: checked" || bad "#3711 props true control rc=$rc out=$out"

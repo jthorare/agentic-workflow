@@ -267,6 +267,91 @@ test_bad_configuration_is_a_tool_error() {
   echo "PASS: test_bad_configuration_is_a_tool_error"
 }
 
+# #5309: under `set -o pipefail`, `producer | grep -q` fails at random. grep -q exits at the first match, the producer
+# dies on the closed pipe, and pipefail turns the match into a failure; a row that fails ON a match then passes.
+# pipes_into_grep_q ROOT: one `file:line` per statement of a tracked *.test.sh with pipefail that pipes into a quiet
+# grep (-q inside any flag group, --quiet, --silent; grep, egrep, fgrep; a VAR=x, command or env in front). A statement
+# is a line plus the lines it continues on (a trailing `\` or `|`); the line is the statement's first. Comment lines are
+# skipped, and so is WATCHER_TEXT: one line of a PR watcher script that two hook suites hand to the hooks as input and
+# never run. (The '' below keeps this file's own copy of that line from being a hit.)
+WATCHER_TEXT='gh pr view 7 --repo acme/app --json state -q .state | ''grep -q MERGED'
+pipes_into_grep_q() {
+  local root="$1" f input
+  git -C "$root" ls-files '*.test.sh' | while IFS= read -r f; do
+    [ -f "$root/$f" ] || continue
+    input=""
+    case "$f" in config/hooks/tests/dup-script.test.sh | config/hooks/tests/retry-guard.test.sh) input="$WATCHER_TEXT" ;; esac
+    awk -v name="$f" -v input="$input" '
+      function flush(  at) {
+        if (input != "" && (at = index(stmt, input)) > 0) stmt = substr(stmt, 1, at - 1) substr(stmt, at + length(input))
+        if (stmt ~ /(^|[^|])\|&?[[:space:]]*([({][[:space:]]*)?(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|command|env)[[:space:]]+)*[ef]?grep([[:space:]]+-[^[:space:]]+([[:space:]]+[0-9]+)?)*[[:space:]]+(-[A-Za-z]*q[A-Za-z]*|--quiet|--silent)([^A-Za-z-]|$)/)
+          hits[++n] = name ":" start
+        stmt = ""
+      }
+      /^[[:space:]]*#/ { next }
+      /^[[:space:]]*set[[:space:]].*pipefail/ { pf = 1 }
+      {
+        line = $0
+        if (stmt == "") start = FNR
+        more = 0
+        sub(/\|[[:space:]]+#.*$/, "|", line)
+        if (line ~ /\\$/) { sub(/\\$/, " ", line); more = 1 }
+        else if (line ~ /\|&?[[:space:]]*$/ && line !~ /\|\|[[:space:]]*$/) more = 1
+        stmt = stmt line " "
+        if (!more) flush()
+      }
+      END { flush(); if (pf) for (i = 1; i <= n; i++) print hits[i] }' "$root/$f"
+  done
+}
+
+test_no_suite_with_pipefail_pipes_into_grep_q() {
+  local d hits want n
+  # The scan itself, on a planted repo: lines 3 to 18 are hits, one per form; the lines after them are safe. GREP stands
+  # for grep, so these lines are not hits in this file.
+  d="$(mktemp -d)"
+  git -C "$d" init -q . && mkdir -p "$d/t"
+  sed 's/GREP/grep/' > "$d/t/a.test.sh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$out" | GREP -q 'x'
+echo "$out" | GREP -Fq x
+echo "$out" | GREP -qF x
+echo "$out" | GREP -qE 'x|y'
+echo "$out" | GREP -qx -- "$want"
+echo "$out" | GREP --quiet x
+echo "$out" | GREP -i -q x || exit 1
+echo "$out" | GREP -m 1 -q x
+echo "$out" | LC_ALL=C GREP -q x
+echo "$out" | { GREP -q x; }
+if ! sed -n 1p f | fGREP -q"$x"; then exit 1; fi
+some_command |
+  GREP -q x
+some_command --flag \
+  | GREP -q x
+some_command |& GREP -q x
+# echo "$out" | GREP -q commented
+GREP -q x <<< "$out"
+echo "$out" | GREP x > /dev/null
+echo "$out" | GREP -c x
+echo "$out" | GREP -- --quieter
+true || GREP -q x file
+true ||
+  GREP -q x file
+SH
+  printf '#!/usr/bin/env bash\nset -eu\necho x | %s -q x\n' grep > "$d/t/no-pipefail.test.sh"
+  printf '#!/usr/bin/env bash\nset -euo pipefail\necho x | %s -q x\n' grep > "$d/t/not-a-suite.sh"
+  git -C "$d" add -A
+  hits="$(pipes_into_grep_q "$d")"
+  want="$(for n in 3 4 5 6 7 8 9 10 11 12 13 14 16 18; do echo "t/a.test.sh:$n"; done)"
+  [ "$hits" = "$want" ] || fail "the grep -q scan on the planted suite (< want, > got):
+$(diff <(printf '%s\n' "$want") <(printf '%s\n' "$hits") || true)"
+  # The tree: no tracked suite has one.
+  hits="$(pipes_into_grep_q "$ROOT")"
+  [ -z "$hits" ] || fail "a suite with pipefail pipes into grep -q (#5309): use a here-string (grep -q x <<< \"\$out\"), capture the command's output first, or pipe into \`has\` (scripts/lib/test-grep.sh):
+$hits"
+  echo "PASS: test_no_suite_with_pipefail_pipes_into_grep_q"
+}
+
 test_lists_every_tracked_suite_except_the_excluded
 test_suites_outside_the_old_globs_are_listed
 test_every_exclusion_is_tracked_and_has_a_reason
@@ -281,3 +366,4 @@ test_a_suite_whose_sandbox_cannot_be_made_fails_instead_of_running
 test_the_sindri_home_and_local_bin_overrides_are_scrubbed_per_suite
 test_the_lane_environment_is_stripped_per_suite
 test_bad_configuration_is_a_tool_error
+test_no_suite_with_pipefail_pipes_into_grep_q

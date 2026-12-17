@@ -146,7 +146,7 @@ bash scripts/tests/readiness-baseline.test.sh
 bash scripts/tests/agent-token.test.sh
 bash scripts/tests/signal-suites-ignored-hup.test.sh   # agent-token.test.sh, formal-verify-tlc.test.sh and meta-launch.test.sh started with SIGHUP ignored (a `nohup` gate) all pass: each wrapper resets every signal it sends (#2377, #2566)
 bash scripts/tests/ci-changed-areas.test.sh
-bash scripts/tests/ci-bash-tests.test.sh
+bash scripts/tests/ci-bash-tests.test.sh   # scripts/ci/bash-tests.sh: the suite list, exclusions, the pool and the serial phase, the sandbox and the stripped environment; plus a scan that fails with file:line when a suite with `pipefail` pipes into `grep -q` (#5309: use a here-string)
 bash scripts/tests/ci-runner-parity.test.sh   # the macos-15 runner's conditions on any box (#2534, #2584, #2757): scans the suites for forms bash 3.2 or BSD tools reject, then reruns them with BSD-style sed, touch, find and wc, without setsid and timeout, with TMPDIR behind a symlink and without /proc/meminfo; where a faked condition is native (macOS), that part prints SKIP, since bash-tests.sh already ran the suite there (#4133)
 bash scripts/tests/tmp-leak-check.test.sh   # scripts/ci/tmp-leak-check.sh: a new aw-*, sindri-* or tmp.* entry the command leaves is named and exits 1, a clean command exits 0, the command's own exit code wins, old entries are ignored, nothing is deleted, usage exits 2 (#3262)
 bash scripts/tests/ci-lane-budgets.test.sh
