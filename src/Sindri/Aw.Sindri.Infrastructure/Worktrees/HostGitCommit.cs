@@ -33,7 +33,9 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         ["GIT_EXEC_PATH"] = null,
         ["GIT_SSH_COMMAND"] = null,
         ["GIT_EXTERNAL_DIFF"] = null,
-        ["GIT_CONFIG"] = null, ["GIT_CONFIG_COUNT"] = null, ["GIT_CONFIG_PARAMETERS"] = null, // GIT_CONFIG: only 'git config' reads it, so the filter names would come from another file than the commit uses
+        ["GIT_CONFIG"] = null,   // only 'git config' reads it, so the filter names would come from another file than the commit uses
+        ["GIT_CONFIG_COUNT"] = null,
+        ["GIT_CONFIG_PARAMETERS"] = null,
     };
 
     private static readonly string[] _guard =
