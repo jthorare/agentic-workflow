@@ -604,6 +604,10 @@ SH
 chmod +x "$T/bsd-awk/awk"
 rc=0; PATH="$T/bsd-awk:$PATH" awk -v v=$'1\n2' 'BEGIN { exit 0 }' 2>/dev/null || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "the BSD awk stand-in takes a newline in -v: exit $rc, want 2"; fi
+rc=0; printf 'l\n' | PATH="$T/bsd-awk:$PATH" awk -F , '{ exit 0 }' v=$'1\n2' 2>/dev/null || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "the BSD awk stand-in takes a newline in an operand: exit $rc, want 2"; fi
+rc=0; got="$(PATH="$T/bsd-awk:$PATH" awk -F , $'x=1\nEND { print 7 }' /dev/null 2>/dev/null)" || rc=$?
+if [ "$rc" -eq 0 ] && [ "$got" = 7 ]; then ok; else bad "the BSD awk stand-in refuses a program that starts with x=1: exit $rc, got '$got', want 7"; fi
 got="$(PATH="$T/bsd-awk:$PATH" fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "32 34")"
 if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map under BSD awk, fix on 32, run 32 34: got '$got', want '32:a-x 34:s34'"; fi
 got="$(PATH="$T/bsd-awk:$PATH" fid map a.sh 34 --from "$A" --to "$B" --repo "$T/map1")"
