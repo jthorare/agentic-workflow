@@ -63,7 +63,6 @@ internal static class DiffAddedLines
         private bool _inHeader;
         private int _line;
         private int _oldLeft;
-        private int _newLeft;
 
         internal List<(string Path, int Line, string Text)> Added { get; } = [];
 
@@ -71,7 +70,7 @@ internal static class DiffAddedLines
         internal string? Fault { get; private set; }
 
         // The added lines the current hunk's header counts and that have not come yet.
-        internal int Owed => _newLeft;
+        internal int Owed { get; private set; }
 
         // The current file's '+++' line, or null before one.
         internal string? Header { get; private set; }
@@ -79,42 +78,49 @@ internal static class DiffAddedLines
         // A line inside a hunk while its counts last: true when it was content (or '\ No newline at end of file', which counts on neither side).
         internal bool Content(string text)
         {
-            if (_oldLeft == 0 && _newLeft == 0)
+            if (_oldLeft == 0 && Owed == 0)
             {
                 return false;
             }
 
-            var kind = text.Length == 0 ? '\0' : text[0];
-            switch (kind)
+            switch (Kind(text))
             {
-                case '+' when _newLeft > 0:
+                case '+' when Owed > 0:
                     AddLine(text);
                     return true;
                 case '-' when _oldLeft > 0:
                     _oldLeft--;
                     return true;
-                case ' ' when _oldLeft > 0 && _newLeft > 0:
+                case ' ' when _oldLeft > 0 && Owed > 0:
                     _oldLeft--;
-                    _newLeft--;
+                    Owed--;
                     _line++;
                     return true;
                 case '\\':
                     return true;
                 default:
-                    // A line the counts don't allow (an empty line, a header, a context line with one side used up): the hunk is over. Added lines it still owed would be dropped, so that fails the parse.
-                    if (_newLeft > 0)
-                    {
-                        Fault = string.Create(CultureInfo.InvariantCulture, $"ends a hunk with {_newLeft} added line(s) still to come ({Header ?? NoHeader})");
-                    }
-
-                    _oldLeft = _newLeft = 0;
+                    EndHunk();
                     return false;
             }
         }
 
+        // The line's first character, or NUL for an empty line.
+        private static char Kind(string text) => text.Length == 0 ? '\0' : text[0];
+
+        // A line the counts don't allow (an empty line, a header, a context line with one side used up): the hunk is over. Added lines it still owed would be dropped, so that fails the parse.
+        private void EndHunk()
+        {
+            if (Owed > 0)
+            {
+                Fault = string.Create(CultureInfo.InvariantCulture, $"ends a hunk with {Owed} added line(s) still to come ({Header ?? NoHeader})");
+            }
+
+            _oldLeft = Owed = 0;
+        }
+
         private void AddLine(string text)
         {
-            _newLeft--;
+            Owed--;
             if (_path is null)
             {
                 Fault = $"adds a line with no file: the file header before it is missing or has a shape the parser doesn't read ({Header ?? NoHeader})";
@@ -143,7 +149,7 @@ internal static class DiffAddedLines
             else if (text.StartsWith("@@ ", StringComparison.Ordinal))
             {
                 _inHeader = false;
-                (_oldLeft, _line, _newLeft) = Hunk(text);
+                (_oldLeft, _line, Owed) = Hunk(text);
             }
             else if (text.StartsWith('+'))
             {
