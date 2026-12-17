@@ -35,6 +35,6 @@ public sealed record HomeServedRow(HomeRowId Id, long Version, HomeKind Kind, Ho
     public static HomeServedRow Of(HomeRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return new HomeServedRow(row.Id, row.Version, row.Kind, row.Group, row.Title, row.Facts, row.WaitsOn, row.Since, row.Rank, row.BlocksList, row.Links, row.State, row.SnoozeUntil, row.DoneAt, row.Actions, row.Source, row.Repo, row.Decision, HomeUrgency.Later);
+        return new HomeServedRow(row.Id, row.Version, row.Kind, row.Group, row.Title, row.Facts, row.WaitsOn, row.Since, row.Rank, row.BlocksList, row.Links, row.State, row.SnoozeUntil, row.DoneAt, row.Actions, row.Source, row.Repo, row.Decision, HomeFilter.UrgencyOf(row));
     }
 }
