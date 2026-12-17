@@ -5,11 +5,22 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 
 /// <summary>
 /// The tracked worktrees in one JSON file under the Sindri home ('&lt;home&gt;/worktrees/registry.json'), never in a repo. One writer at a time inside the process (a semaphore) and each write goes to a temp
-/// file first and is moved over the old one, so a crash leaves the old file whole. A file that is missing or unreadable lists no worktrees (the folders on disk stay; 'worktree list' shows them as untracked).
+/// file first and is moved over the old one, so a crash leaves the old file whole. A file that is missing, damaged or unreadable reads as unknown to <see cref="Known"/> and empty to <see cref="List"/>
+/// (the folders on disk stay; 'worktree list' shows them as untracked). On writes, only a missing file is an empty registry: a damaged or unreadable file is refused with its path and left untouched.
 /// </summary>
 /// <param name="file">The registry file's path.</param>
 internal sealed class FileWorktreeRegistry(string file) : IWorktreeRegistry, IDisposable
 {
+    private enum ReadKind
+    {
+        Ok,
+        Missing,
+        Damaged,
+        Unreadable,
+    }
+
+    private readonly record struct ReadOutcome(ReadKind Kind, List<ManagedWorktree>? Items, string? Detail, Exception? Cause);
+
     private static readonly System.Text.Json.JsonSerializerOptions _json = AwJson.CreateOptions(WorktreeRegistryJsonContext.Default, indented: true);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -23,7 +34,8 @@ internal sealed class FileWorktreeRegistry(string file) : IWorktreeRegistry, IDi
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return Read();
+            var read = ReadFile();
+            return read.Kind == ReadKind.Ok ? read.Items : null;
         }
         finally
         {
@@ -59,7 +71,7 @@ internal sealed class FileWorktreeRegistry(string file) : IWorktreeRegistry, IDi
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var list = Read() ?? [];
+            var list = ReadForWrite();
             edit(list);
             _ = Directory.CreateDirectory(Path.GetDirectoryName(file) ?? ".");
             var temp = file + ".tmp";
@@ -72,16 +84,37 @@ internal sealed class FileWorktreeRegistry(string file) : IWorktreeRegistry, IDi
         }
     }
 
-    private List<ManagedWorktree>? Read()
+    private List<ManagedWorktree> ReadForWrite()
     {
+        var read = ReadFile();
+        return read.Kind switch
+        {
+            ReadKind.Ok => read.Items ?? [],
+            ReadKind.Missing => [],
+            ReadKind.Damaged => throw new InvalidDataException($"The worktree registry '{file}' is damaged and was left untouched: {read.Detail}"),
+            ReadKind.Unreadable or _ => throw new IOException($"The worktree registry '{file}' could not be read and was left untouched: {read.Detail}", read.Cause),
+        };
+    }
+
+    private ReadOutcome ReadFile()
+    {
+        byte[] bytes;
         try
         {
-            var parsed = AwJson.Deserialize<WorktreeRegistryFile>(File.ReadAllBytes(file), _json);
-            return parsed.IsSuccess ? [.. parsed.Value.Worktrees] : null;
+            bytes = File.ReadAllBytes(file);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return new ReadOutcome(ReadKind.Missing, Items: null, Detail: null, Cause: null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return null;   // boundary: no file yet, or one that can't be read
+            return new ReadOutcome(ReadKind.Unreadable, Items: null, e.Message, e);
         }
+
+        var parsed = AwJson.Deserialize<WorktreeRegistryFile>(bytes, _json);
+        return parsed.IsSuccess && parsed.Value.Worktrees is { } worktrees && !worktrees.Exists(static w => w is null)
+            ? new ReadOutcome(ReadKind.Ok, [.. worktrees], Detail: null, Cause: null)
+            : new ReadOutcome(ReadKind.Damaged, Items: null, parsed.IsError ? parsed.Error.Message : "worktrees is missing or holds a null entry", Cause: null);
     }
 }
