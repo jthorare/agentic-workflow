@@ -228,7 +228,7 @@ internal static class ApiScenarios
         : BoardScenarios.Handles(slug, scenario) ? () => BoardScenarios.Answer(host, scenario, ct)
         : SessionBody(host, slug, scenario, ct);
 
-    /// <summary>The body of an app-challenge (recipes group), collector (sessions) or wrap (launch) session scenario, else null.</summary>
+    /// <summary>The body of an app-challenge (recipes group), collector (sessions), wrap (launch) or bind (agents) session scenario, else of a projects, to-do or skills one.</summary>
     private static Func<Task<string>>? SessionBody(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
         AppChallengeScenarios.Handles(slug, scenario) ? () => AppChallengeScenarios.Body(host, scenario, ct)
         : SetupRepoScenarios.Handles(slug, scenario) ? () => SetupRepoScenarios.Body(host, slug, scenario)
@@ -237,7 +237,11 @@ internal static class ApiScenarios
         : WrapSessionScenarios.Handles(slug, scenario) ? () => WrapSessionScenarios.Body(host, slug, scenario, ct)
         : BindAgentScenarios.Handles(slug, scenario) ? () => BindAgentScenarios.Body(host, scenario, ct)
         : SandboxScenarios.Handles(slug, scenario) ? () => SandboxScenarios.Body(host, slug, scenario, ct)
-        : ProjectScenarios.Handles(slug, scenario) ? () => ProjectScenarios.Body(host, slug, scenario, ct)
+        : WorkBody(host, slug, scenario, ct);
+
+    /// <summary>The body of a projects, to-do or skills scenario, else of a Linear hub one.</summary>
+    private static Func<Task<string>>? WorkBody(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
+        ProjectScenarios.Handles(slug, scenario) ? () => ProjectScenarios.Body(host, slug, scenario, ct)
         : TodoScenarios.Handles(slug, scenario) ? () => TodoScenarios.Body(host, slug, scenario, ct)
         : SkillScenarios.Handles(slug, scenario) ? () => SkillScenarios.Body(host, ct)
         : LinearBody(host, slug, scenario, ct);

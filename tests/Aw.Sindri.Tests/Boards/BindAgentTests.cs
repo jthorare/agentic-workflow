@@ -25,7 +25,7 @@ public sealed class BindAgentTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private BindAgentService Service() => new(_h.Slice.Callers, new Launches(_launched), _fleet, _processes, _h.Views, _h.Slice.Held, _h.Slice.Store, _h.Slice.Events);
+    private BindAgentService Service() => new(_h.Slice.Callers, new Launches(_launched), new RexBlockSessions(_fleet, _processes), _h.Views, _h.Slice.Held, _h.Slice.Store, _h.Slice.Events);
 
     private static FleetStateFile State(string session, string? rexBlock, HookState state = HookState.Idle) =>
         new(AgentId.From("codex"), SessionId.From(session), state, DateTimeOffset.UnixEpoch) { Env = rexBlock is null ? new Dictionary<string, string>(StringComparer.Ordinal) : new Dictionary<string, string>(StringComparer.Ordinal) { ["REX_BLOCK"] = rexBlock } };

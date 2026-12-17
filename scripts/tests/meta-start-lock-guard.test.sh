@@ -106,7 +106,7 @@ check "the live holder's pid file is still in the guard" "$([ -e "$G3/$V_PID" ] 
 # --- case 4: an old empty guard with a dead owner is cleared and the lock taken over (#2613) ---
 L4="$WORK/d.lock"; G4="$L4.takeover"
 ln -s "$(dead_pid)" "$L4"
-mkdir "$G4"; touch -t "$(date -v-5M +%Y%m%d%H%M 2> /dev/null || date -d '5 minutes ago' +%Y%m%d%H%M)" "$G4"   # BSD date -v, GNU date -d (macOS touch lacks a relative date)
+mkdir "$G4"; touch -t 202001010000 "$G4"   # it only has to be over a minute old; a fixed date works in GNU, BSD and busybox touch (#5291)
 ( start_lock="$L4"; lane_pid=$$; lane=x; . "$MSL"; take_over_dead x; take_over_dead x ) 2> /dev/null
 check "an old empty guard does not block the takeover: the lock is gone after two calls" "$([ -L "$L4" ] && echo kept || echo unlinked)" "unlinked"
 
