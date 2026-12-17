@@ -1,0 +1,177 @@
+using Avalonia.Input;
+using Avalonia;
+using Avalonia.Threading;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Avalonia.Media.Imaging;
+using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.Views;
+using Aw.Sindri.Ui.Views.Shell;
+using Aw.Sindri.Ui.Navigation;
+using Microsoft.Extensions.Time.Testing;
+using System.Globalization;
+using System.Net;
+using System.Text.Json.Nodes;
+
+class Native {
+[STAThread] static int Main(string[] argv) {
+AppBuilder.Configure<SindriApp>().UsePlatformDetect().WithInterFont().SetupWithoutStarting();
+var stop=new CancellationTokenSource(TimeSpan.FromSeconds(90));
+int rc=1;
+Dispatcher.UIThread.Post(async () => {
+try {
+var records = new InMemoryEndpointRecords();
+records.Write(A.Record());
+var server = new FakeSindriApi { Catalog = RouteAnswer.Api("commands","catalog"), LinearSinceAnswer = new RouteAnswer(HttpStatusCode.OK, Updates()) };
+var shell = new ShellViewModel(records,server,new FakeTimeProvider(A.Noon),new Preferences(new InMemoryPreferencesStore()),new FakeClipboard(),new FakeMotionPreference(),new WindowPorts(NullLauncher.Instance,new FakeFilePicker(),new FakeFolderPicker(),null));
+await shell.Restore(stop.Token);
+var window = new ShellWindow {DataContext=shell, Width=1728, Height=960, RequestedThemeVariant=ThemeVariant.Dark};
+window.Show();
+_ = shell.Run(stop.Token);
+while(shell.State!=ShellState.Normal||shell.Queue.IsLoading)await Task.Delay(50);
+shell.GoTo(PageId.Work);
+shell.Linear.Choose(linear:true);
+T Named<T>(string name) where T:Control => window.GetVisualDescendants().OfType<T>().First(c=>c.Name==name);
+await Task.Delay(900);
+Named<Button>("LinearSinceGroupToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+await Task.Delay(800);
+var scroll=Named<Button>("LinearSinceRowOpen").FindAncestorOfType<ScrollViewer>();
+foreach(var width in new[]{1728,1000}){
+window.Width=width;
+scroll.Offset=default;
+await Task.Delay(500);
+Console.WriteLine($"OS={Environment.OSVersion} size={window.ClientSize} scale={window.RenderScaling} theme={window.ActualThemeVariant} handle={window.TryGetPlatformHandle()?.HandleDescriptor}");
+if(window.ClientSize.Width!=width || window.ClientSize.Height!=960 || window.ActualThemeVariant!=ThemeVariant.Dark)throw new Exception("invalid viewport");
+var titles=scroll.GetVisualDescendants().OfType<TextBlock>().Where(t=>t.Name=="LinearSinceRowTitle").ToList();
+Console.WriteLine($"rows={titles.Count}");
+if(titles.Count!=320) throw new Exception("rows");
+for(int i=0;i<2;i++){
+var t=titles[i];
+Console.WriteLine($"title {i} lines={t.TextLayout.TextLines.Count} box={t.Bounds} textHeight={t.TextLayout.Height} collapsed={t.TextLayout.TextLines.Any(l=>l.HasCollapsed)}");
+if(t.TextLayout.TextLines.Count!=i+1||t.TextLayout.Height>t.Bounds.Height+1||t.TextLayout.TextLines.Any(l=>l.HasCollapsed))throw new Exception("title");
+}
+if(!OperatingSystem.IsMacOS()||window.TryGetPlatformHandle()?.HandleDescriptor!="NSWindow") throw new Exception("platform");
+var rows=scroll.GetVisualDescendants().OfType<Button>().Where(b=>b.Name=="LinearSinceRowOpen").ToArray();
+Rect Box(Control c)=>new Rect(c.TranslatePoint(default,window).Value,c.Bounds.Size);
+var clip=new Rect(Box(scroll).Position,scroll.Viewport);
+var outer=scroll.FindAncestorOfType<ScrollViewer>();
+var origin=outer.Offset;
+var fixedItems=new Control[]{Named<TextBlock>("LinearStripHeading"),Named<TextBlock>("LinearStripScope"),Named<Button>("LinearStripMarkAllSeen"),Named<Border>("LinearSinceGroupHeader")};
+if(Named<TextBlock>("LinearStripScope").Text!="All groups · 361 items")throw new Exception("scope");
+foreach(var row in rows){
+var seen=new List<Rect>();
+foreach(var t in row.GetVisualDescendants().OfType<TextBlock>().Where(t=>t.IsEffectivelyVisible&&!string.IsNullOrEmpty(t.Text))){
+var b=Box(t);
+if(!Box(row).Inflate(0.5).Contains(b)||seen.Any(r=>r.Intersects(b))||t.TextLayout.Height>b.Height+0.5||t.TextLayout.Width>b.Width+0.5||t.TextLayout.TextLines.Any(l=>l.HasCollapsed))throw new Exception($"text {t.Text} {b} in {Box(row)} layout={t.TextLayout.Width}x{t.TextLayout.Height}");
+seen.Add(b);
+}
+}
+Console.WriteLine($"text geometry checked {rows.Length} rows, clip={clip}");
+void Tab(Button from,bool back=false){
+foreach(var ev in new[]{InputElement.KeyDownEvent,InputElement.KeyUpEvent})
+(from.IsFocused?from:rows.First(r=>r.IsFocused)).RaiseEvent(new KeyEventArgs{RoutedEvent=ev,Key=Key.Tab,PhysicalKey=PhysicalKey.Tab,KeyModifiers=back?KeyModifiers.Shift:KeyModifiers.None});
+}
+void Check(int i){
+window.UpdateLayout();
+var b=Box(rows[i]);
+Console.WriteLine($"row={i+1} focused={rows[i].IsFocused} bounds={b} offset={scroll.Offset} page={outer.Offset}");
+if(!rows[i].IsFocused||!clip.Contains(b)||outer.Offset!=origin||fixedItems.Any(c=>!c.IsEffectivelyVisible||!new Rect(window.ClientSize).Contains(Box(c))||Box(c).Intersects(clip)))throw new Exception($"focus or scope {i+1}");
+}
+rows[0].Focus(NavigationMethod.Tab);
+for(int j=0;j<200;j++){
+if(j>0) Tab(rows[j-1]);
+await Task.Delay(18);
+Check(j);
+if(j==0){
+using var first=new RenderTargetBitmap(new PixelSize(width,960),new Vector(96,96));
+first.Render(window);
+first.Save(Path.Combine(argv[0],$"first-focus-{width}.png"),PngBitmapEncoderOptions.Default);
+}
+}
+await Task.Delay(250);
+Check(199);
+using(var snap=new RenderTargetBitmap(new PixelSize(width,960),new Vector(96,96))){
+snap.Render(window);
+snap.Save(Path.Combine(argv[0],$"keyboard-{width}.png"),PngBitmapEncoderOptions.Default);
+}
+Tab(rows[199],true);
+await Task.Delay(80);
+Check(198);
+Tab(rows[198]);
+await Task.Delay(80);
+Check(199);
+scroll.Offset=new Vector(0,scroll.Offset.Y+80);
+await Task.Delay(120);
+Check(199);
+Tab(rows[199]);
+await Task.Delay(100);
+Check(200);
+Named<Button>("LinearSinceGroupToggle").Focus();
+for(int i=0;i<=4;i++){
+double y=(scroll.Extent.Height-scroll.Viewport.Height)*i/4;
+scroll.Offset=new Vector(0,y);
+await Task.Delay(160);
+Console.WriteLine($"offset={scroll.Offset.Y} expected={y}");
+if(Math.Abs(scroll.Offset.Y-y)>1)throw new Exception("offset");
+foreach(string name in new[]{"LinearStripHeading","LinearStripScope","LinearStripMarkAllSeen","LinearSinceGroupHeader"}){
+var c=Named<Control>(name);
+var p=c.TranslatePoint(default,window).Value;
+if(!c.IsEffectivelyVisible||p.Y<0||p.Y+c.Bounds.Height>960||p.X<0||p.X+c.Bounds.Width>width) throw new Exception(name);
+if(i==0)Console.WriteLine($"{name}: {p} {c.Bounds.Size} {(c as TextBlock)?.Text}");
+}
+if(i==0||i==4){
+using var frame=new RenderTargetBitmap(new PixelSize(width,960),new Vector(96,96));
+frame.Render(window);
+frame.Save(Path.Combine(argv[0],$"linear-updates-{width}{(i==0?"":"-end")}.png"),new PngBitmapEncoderOptions());
+}
+}
+}
+window.Close();
+rc=0;
+}catch(Exception ex){Console.WriteLine(ex);}
+finally{stop.Cancel();}
+});
+Dispatcher.UIThread.MainLoop(stop.Token);
+return rc;
+}
+    private static string Updates()
+    {
+        var changes = new JsonArray();
+        for (var i = 1; i <= 361; i++)
+        {
+            // ENG-12 is in the synthetic issue list, so it also has priority and project chips.
+            var key = i == 4 ? "ENG-12" : "APP-" + i.ToString(CultureInfo.InvariantCulture);
+            var title = (i % 5) switch
+            {
+                1 => "Refresh search results",
+                2 => "Keep the draft export available while the background worker retries the interrupted download on a slow connection",
+                3 => "Remember the selected folder",
+                4 => "Retry budget for the sync worker",
+                _ => "Show pending uploads",
+            };
+            changes.Add(Change(key, title, i <= 320 ? "assigned" : "mentioned"));
+            if (i <= 320 && i % 5 != 3)
+            {
+                changes.Add(Change(key, title, "state"));
+            }
+        }
+
+        return new JsonObject { ["marker"] = "lin_08de48c5e9b68800", ["count"] = changes.Count, ["items"] = changes }.ToJsonString();
+    }
+
+    private static JsonObject Change(string key, string title, string kind) => new()
+    {
+        ["kind"] = kind,
+        ["key"] = key,
+        ["title"] = title,
+        ["actor"] = null,
+        ["at"] = "2025-12-31T23:00:00Z",
+        ["from"] = kind == "state" ? "Todo" : null,
+        ["to"] = kind == "state" ? "In Review" : null,
+    };
+}
