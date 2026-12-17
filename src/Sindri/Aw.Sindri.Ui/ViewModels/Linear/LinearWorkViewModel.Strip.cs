@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Api.Linear;
 namespace Aw.Sindri.Ui.ViewModels.Linear;
 
 /// <summary>
-/// The since-you-looked card (<see cref="LinearWorkViewModel"/>, continued; Linear hub spec §3, REQ-9, #2536): a card above the filter bar. It reads from
+/// The since-you-looked card (<see cref="LinearWorkViewModel"/>, continued; Linear hub spec §3, REQ-9, #2536): a card under the pinned filter row that folds to its header (#5256). It reads from
 /// the marker the preferences hold. Mark all seen is the only thing that moves that marker: leaving the view, a reload or a glance never does.
 /// The changes are folded into one row per issue and sorted into three fixed groups; the count everywhere (card header, Linear tab, Home line) is that number of issues.
 /// </summary>
@@ -46,6 +46,18 @@ internal sealed partial class LinearWorkViewModel
     /// <summary>The card's region name: "Since you last looked, 3 items".</summary>
     public string StripName => Labels.LinearStripName(NewCount);
 
+    /// <summary>True when the card is folded to its header: the count and Mark all seen stay, the rows hide. Remembered in the preferences (#5256).</summary>
+    public bool IsStripCollapsed { get; private set; }
+
+    /// <summary>True while the card's rows show; the fold button's checked state.</summary>
+    public bool IsStripExpanded => !IsStripCollapsed;
+
+    /// <summary>The fold button's mark: open or folded.</summary>
+    public string StripFoldGlyph => IsStripCollapsed ? Labels.FoldFolded : Labels.FoldOpen;
+
+    /// <summary>The fold button's tooltip: what a press does.</summary>
+    public string StripFoldTip => IsStripCollapsed ? Labels.LinearShowUpdates : Labels.LinearHideUpdates;
+
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     /// <summary>"Nothing new since you last looked".</summary>
     public string NothingNewText => Labels.LinearNothingNew;
@@ -84,6 +96,29 @@ internal sealed partial class LinearWorkViewModel
         _sinceReads++;   // a read still on its way asked after the old marker: its answer would show the seen rows again
         Show(since: null);
         await _preferences.Update(p => p with { LinearSince = marker }).ConfigureAwait(true);
+    }
+
+    /// <summary>Folds the card to its header or opens it again, and remembers the pick. The issue list, the filters and the marker are untouched.</summary>
+    /// <returns>A task that completes when the pick is written.</returns>
+    internal Task ToggleStrip()
+    {
+        var collapsed = !IsStripCollapsed;
+        SetStripCollapsed(collapsed);
+        return _preferences.Update(p => p with { LinearUpdatesCollapsed = collapsed });
+    }
+
+    private void SetStripCollapsed(bool collapsed)
+    {
+        if (IsStripCollapsed == collapsed)
+        {
+            return;
+        }
+
+        IsStripCollapsed = collapsed;
+        foreach (var name in new[] { nameof(IsStripCollapsed), nameof(IsStripExpanded), nameof(StripFoldGlyph), nameof(StripFoldTip) })
+        {
+            OnChanged(name);
+        }
     }
 
     /// <summary>Reconnect: asks for the Connections page (the card's one button when Linear refused the key).</summary>
