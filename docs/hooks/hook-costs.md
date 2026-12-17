@@ -185,8 +185,8 @@ Limits:
   `/dev/null` or a file. A `TERM` or `INT` after the script has exited still ends the wrapper at once (exit `143` or `130`,
   record written), whatever child holds the streams.
 - On bash older than 4.1 a NUL byte ends the text read at that point (the rest of that stream is lost, not skipped).
-- A hook can end on `TERM` or `INT` while a background child still holds its stderr (bash 3.2 leaves its saved descriptors open
-  in a redirected `&` job). The wrapper then waits 1 s for the result and ends with the hook's exit code, with `err` null. When
+- A hook can end on `TERM` or `INT` while a background child still holds its stderr. bash 3.2 does that to a redirected `&`
+  job: its saved descriptors stay open. The wrapper then waits 1 s for the result and ends with the hook's exit code, with `err` null. When
   the child holds stdout, the wrapper ends with `143` or `130` after that 1 s, and `out` and `err` are null. The hook's stderr
   can then arrive after the wrapper has exited.
 - bash older than 4.1 (macOS `/bin/bash` 3.2) reads the payload one byte per call. That takes about 0.35 s for 1 MiB,
