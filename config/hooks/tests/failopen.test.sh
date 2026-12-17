@@ -285,6 +285,40 @@ term_ignored done-gate AW_DONE_GATE_BUDGET_MS '{"session_id":"s1"}'
 term_ignored prompt-sort AW_PROMPT_SORT_BUDGET_MS '{"session_id":"s1","prompt":"hi"}'
 term_ignored sindri-tasks AW_SINDRI_TASKS_BUDGET_MS '{"session_id":"s1"}'
 
+# A TERM while the hook ends its watchdog (#5356): bash runs the trap once `pkill` returns, when the watchdog is stopped and not yet
+# killed. A stopped process doesn't act on TERM, so the trap must KILL it, or it stays for good. The stub pkill makes that gap 0.5 s.
+# The hook runs in its own session: in a group of this session, the kernel would end the stopped process itself (HUP and CONT to a
+# group that loses its last parent here) and hide the leak.
+WD_SLOW="$(mktemp -d)"
+printf '#!/usr/bin/env bash\n: > "$WD_PIDS.pkill"\nsleep 0.5\nexec "%s" "$@"\n' "$(type -P pkill)" > "$WD_SLOW/pkill"; chmod +x "$WD_SLOW/pkill"
+term_in_gap() { # <hook> <budget variable> <stdin> <group|pid> <expected log>
+  local cur st t p got sl="" wd="" left=none gap=no i=0
+  cur="$(stage_current 1)"; st="$(mktemp -d)"; t="$(mktemp -d)"
+  printf '%s' "$3" > "$t/in"
+  perl -MPOSIX=setsid -e 'setsid(); exec @ARGV' env AW_STATE_DIR="$st" WD_PIDS="$t/pids" "$2=60000" PATH="$WD_SLOW:$WD_BIN:$FAKE_BIN:$BASE_PATH" bash "$cur/$1.sh" < "$t/in" > "$t/o" 2> "$t/e" &
+  p=$!
+  while [ ! -e "$t/pids.pkill" ] && [ "$i" -lt 400 ] && kill -0 "$p" 2> /dev/null; do sleep 0.05; i=$((i + 1)); done
+  [ ! -e "$t/pids.pkill" ] || gap=yes
+  if [ "$4" = group ]; then kill -TERM -- "-$p" 2> /dev/null; else kill -TERM "$p" 2> /dev/null; fi
+  i=0; while kill -0 "$p" 2> /dev/null && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  kill -9 "$p" 2> /dev/null; wait "$p" 2> /dev/null; got="rc=$?"
+  read -r sl wd < "$t/pids" 2> /dev/null
+  if [ -z "$wd" ]; then left="not started"; else
+    for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$wd" 2> /dev/null || kill -0 "$sl" 2> /dev/null || break; sleep 0.1; done
+    if kill -0 "$wd" 2> /dev/null; then left="watchdog"; kill -9 "$wd"; fi
+    if kill -0 "$sl" 2> /dev/null; then left="$left+sleep"; kill -9 "$sl"; fi
+  fi
+  got="$got gap=$gap out=$(cat "$t/o") err=$(cat "$t/e") left=$left log=$(jq -r '.hook + " " + .cause' "$st/logs/failopen.log" 2> /dev/null)"
+  if [ "$got" = "rc=0 gap=yes out= err= left=none log=$5" ]; then echo "PASS: $1: TERM to the $4 while it ends its watchdog leaves no process"; else
+    echo "FAIL: $1: TERM to the $4 while it ends its watchdog — expected exit 0, no output, no process left and the log '$5'"; echo "  got: $got"; fail=1
+  fi
+}
+for to in group pid; do
+  term_in_gap done-gate AW_DONE_GATE_BUDGET_MS '{"session_id":"s1"}' "$to" "done-gate host-term"
+  term_in_gap prompt-sort AW_PROMPT_SORT_BUDGET_MS '{"session_id":"s1","prompt":"hi"}' "$to" ""
+  term_in_gap sindri-tasks AW_SINDRI_TASKS_BUDGET_MS '{"session_id":"s1"}' "$to" ""
+done
+
 # --- meta-stop-gate.sh (Stop) and meta-outbox.sh (PostToolUse SendMessage), against a stub aw-meta ---
 printf '#!/usr/bin/env bash\ncat > /dev/null\nexit "${META_MODE:-0}"\n' > "$FAKE_BIN/aw-meta"
 chmod +x "$FAKE_BIN/aw-meta"
