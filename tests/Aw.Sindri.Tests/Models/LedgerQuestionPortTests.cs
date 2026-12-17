@@ -66,12 +66,26 @@ public sealed class LedgerQuestionPortTests
     }
 
     [Fact]
+    public async Task The_evidence_is_kept_with_the_question_and_left_out_when_there_is_none()
+    {
+        _ = await _h.HoldLease();
+
+        _ = await Port().Post(new QuestionAsk(_run, _node, "Ship?", ["yes", "no"], Default: null, TimeoutAt: null) { Observed = "Two tests fail.", Recommended = "no", Tradeoff = "A day later.", Proof = ["https://ci.example/run/7"] }, Token);
+        _ = await Port().Post(new QuestionAsk(_run, NodeId.From("bare"), "Ship?", [], Default: null, TimeoutAt: null), Token);
+
+        var full = JsonNode.Parse(_h.Store.Events[0].Envelope.Payload)!;
+        Assert.Equal(("Two tests fail.", "no", "https://ci.example/run/7"), (full["observed"]!.GetValue<string>(), full["recommended"]!.GetValue<string>(), full["proof"]![0]!.GetValue<string>()));
+        var bare = JsonNode.Parse(_h.Store.Events[1].Envelope.Payload)!.AsObject();
+        Assert.DoesNotContain(bare, static p => p.Key is "observed" or "recommended" or "tradeoff" or "proof");
+    }
+
+    [Fact]
     public async Task A_secret_in_the_question_choices_or_default_is_scrubbed_in_the_ledger_row()
     {
         _ = await _h.HoldLease();
         var secret = "ghp_" + new string('a', 36);
 
-        _ = await Port().Post(new QuestionAsk(_run, _node, $"Use {secret}?", [$"yes {secret}", "no"], $"no {secret}", TimeoutAt: null), Token);
+        _ = await Port().Post(new QuestionAsk(_run, _node, $"Use {secret}?", [$"yes {secret}", "no"], $"no {secret}", TimeoutAt: null) { Observed = secret, Recommended = $"yes {secret}", Tradeoff = secret, Proof = [secret] }, Token);
 
         var stored = Assert.Single(_h.Store.Events).Envelope.Payload;
         Assert.DoesNotContain(secret, stored, StringComparison.Ordinal);
