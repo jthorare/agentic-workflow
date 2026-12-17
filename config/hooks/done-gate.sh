@@ -29,6 +29,12 @@ if [ -z "${AW_HOOK_WD_INNER:-}" ] && [ -z "${AW_JUDGE_CHILD:-}" ]; then
     if [ -f "$_aw_f" ]; then . "$_aw_f" 2> /dev/null && break; fi
   done
   type _aw_kill_tree > /dev/null 2>&1 || _aw_kill_tree() { local _c _k; kill -STOP "$1" 2> /dev/null; _k="$(pgrep -P "$1" 2> /dev/null)"; kill -9 "$1" 2> /dev/null; for _c in $_k; do _aw_kill_tree "$_c"; done; return 0; }
+  # The trap is set before anything it cleans up exists: a TERM right after the script starts must find it (#5391).
+  _aw_tmp=""; _aw_child=""; _aw_wd=""
+  # Claude Code's host timeout sends TERM to the whole process group, so the wrapper logs `host-term` first, then ends as
+  # before (exit 0). INT is not a host timeout and logs nothing.
+  trap '[ -z "$_aw_child" ] || _aw_kill_tree "$_aw_child"; [ -z "$_aw_wd" ] || kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' INT
+  trap 'failopen host-term; [ -z "$_aw_child" ] || _aw_kill_tree "$_aw_child"; [ -z "$_aw_wd" ] || kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM
   # The script's temp files go in a dir this bash owns and removes on every path: a killed script runs no EXIT trap.
   _aw_tmp="$(mktemp -d 2> /dev/null)" || _aw_tmp=""
   AW_HOOK_WD_INNER=1 AW_HOOK_WD_TMP="$_aw_tmp" "$BASH" "${BASH_SOURCE[0]}" "$@" 0<&0 &
@@ -41,10 +47,6 @@ if [ -z "${AW_HOOK_WD_INNER:-}" ] && [ -z "${AW_JUDGE_CHILD:-}" ]; then
     _aw_kill_tree "$_aw_child"
   ) > /dev/null 2>&1 < /dev/null &
   _aw_wd=$!
-  # Claude Code's host timeout sends TERM to the whole process group, so the wrapper logs `host-term` first, then ends as
-  # before (exit 0). INT is not a host timeout and logs nothing.
-  trap '_aw_kill_tree "$_aw_child"; kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' INT
-  trap 'failopen host-term; _aw_kill_tree "$_aw_child"; kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM
   _aw_rc=0
   { wait "$_aw_child"; } 2> /dev/null || _aw_rc=$?
   # A watchdog that fired is left to finish killing the tree under the script; any other is ended here.
