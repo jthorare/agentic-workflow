@@ -515,6 +515,14 @@ bad "bash 3.2 has no declare -A m"
 echo 'write ${v,,} or ${v@U}'
 n="${#arr[@]} ${arr[@]} ${v#x} $#"
 SAMPLE
+cat > "$SAMPLES/ansi.sh" <<'SAMPLE'
+a=$'it\'s'
+echo "use declare -A here"
+SAMPLE
+cat > "$SAMPLES/ansi-bad.sh" <<'SAMPLE'
+a=$'it\'s'; declare -A m
+b="$'"; c=${v,,}
+SAMPLE
 cat > "$SAMPLES/at.sh" <<'SAMPLE'
 u=${v@U}
 l="${v@L}"
@@ -563,6 +571,8 @@ sample() {
 sample "the 5f scans skip a trailing comment (x=1  # declare -A m)" comment.sh 0
 sample "the 5f scans skip quoted text on one line (echo \"use declare -A here\", 'write \${v,,}')" quoted.sh 0
 sample "the case-change scan hits \${v@U}, \${v@L} and \${v@u}" at.sh 3
+sample "the 5f scans read \$'it\\'s' as one closed string, so quoted text on a later line is skipped" ansi.sh 0
+sample "the 5f scans hit code after \$'it\\'s'" ansi-bad.sh 2
 sample "the 5f scans still hit every planted bad form" bad.sh 10
 sample "a declare -A after a quoted string on the same line still hits" after-quote.sh 1
 sample "code after the quote that closes a multi-line string still hits" close-quote.sh 2
@@ -651,6 +661,8 @@ date -u -d "$d days ago $t" +%F 2> /dev/null \
   || date -u -v-"${d}"d +%F
 date -d '1 day ago' +%F 2> /dev/null ||
   date -v-1d +%F
+a=$(date -v-1d +%F 2> /dev/null || gdate -d '1 day ago' +%F 2> /dev/null || date -d '1 day ago' +%F)
+a=$(date -d '1 day ago' +%F || gdate -d '1 day ago' +%F || date -v-1d +%F)
 a=$(date -d "@$epoch" +%F) b=$(date -d "$day" +%F) c=$(date -d "$last_day" +%F)
 touch_ago "$f" '5 minutes ago'; touch -t 202001010000 "$f" && a=$(date -d '1 day ago' || date -v-1d)
 echo "write date -d '5 minutes ago'"  # date -d '5 minutes ago'
@@ -665,7 +677,19 @@ sample_date() {
 sample_date "the date scan hits every relative date -d with no BSD fallback" date-bad.sh 7
 sample_date "the date scan hits touch -t \"\$(date -d ...)\" even with a date -v fallback" date-touch.sh 2
 sample_date "the date scan passes a date -d || date -v fallback, date -d @N, touch_ago, quoted text and comments" date-ok.sh 0
-command rm -f "$SAMPLES"/*.sh; rmdir "$SAMPLES"
+# A tracked file that is deleted but not committed is skipped, and the files after it are still read. awk stops at a file it
+# can't open, so without this every later file goes unscanned. An awk that fails for another reason is a hit, not a pass.
+got="$(scan_hits "$CASE_RE" 1 "$SAMPLES/gone.sh" "$SAMPLES/at.sh" | grep -c 'at\.sh' || true)"
+if [ "$got" = 3 ]; then ok "a scan goes on after a file that is gone"; else bad "a scan goes on after a file that is gone (hit $got lines of at.sh, want 3)"; fi
+got="$(date_hits "$SAMPLES/gone.sh" "$SAMPLES/date-bad.sh" | grep -c . || true)"
+if [ "$got" = 7 ]; then ok "the date scan goes on after a file that is gone"; else bad "the date scan goes on after a file that is gone (hit $got statements, want 7)"; fi
+mkdir "$SAMPLES/bin"; printf '#!/bin/bash\nexit 2\n' > "$SAMPLES/bin/awk"; chmod +x "$SAMPLES/bin/awk"
+for f in "scan_hits $CASE_RE 1" date_hits; do
+  # shellcheck disable=SC2086  # f is a command and its arguments; CASE_RE holds no space
+  got="$(PATH="$SAMPLES/bin:$PATH"; hash -r; set -f; $f "$SAMPLES/near.sh")"
+  if [ -n "$got" ]; then ok "${f%% *} reports an awk that fails"; else bad "${f%% *} reports an awk that fails (it printed nothing)"; fi
+done
+command rm -f "$SAMPLES"/*.sh "$SAMPLES/bin/awk"; rmdir "$SAMPLES/bin" "$SAMPLES"
 # shellcheck disable=SC2086  # FILES is a space-separated list of tracked paths
 hits="$(cd "$ROOT" && date_hits $FILES)"
 DATE_LABEL="BSD date has no -d 'N minutes ago' (add a || date -v fallback; in touch -t use touch_ago or a fixed date)"
