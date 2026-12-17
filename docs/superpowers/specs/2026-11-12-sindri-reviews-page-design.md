@@ -510,7 +510,7 @@ Grammar keys are Home's: `j/k`, arrows, `Home`/`End`, `/`, `Space`, `Enter`, `Es
 | `c` | diff line | composer under the cursor line; `Shift+Down` or `Shift+Up` first extends the range |
 | `s` | diff line | composer with a suggestion block of the selected lines (Release 1: the cursor line only) |
 | `r` | thread | reply (Home's reply key); the text goes to the draft, not to GitHub |
-| `Shift+R` | list row, PR page | recheck readiness (palette "Recheck readiness", `review.readiness.recheck`; `2026-12-16-pr-readiness-design.md` §6.8) |
+| `g k` | list row, PR page | recheck readiness (palette "Recheck readiness", `review.readiness.recheck`; `2026-12-16-pr-readiness-design.md` §6.8) |
 | `v` | file | toggle viewed, local |
 | `y` / `e` / `d` | finding | accept, edit, drop (local) |
 | `Ctrl+Z` | queue, review | undo the last `e`, `h`, `v`, `y`, `d` within 5 s, or reopen a resolved thread; in a text field, text undo |
