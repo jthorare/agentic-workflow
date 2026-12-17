@@ -33,6 +33,23 @@ closes n/a "the monitor command at src/Cli/Monitor.cs:30 is run by hand, not a h
 closes rejected "the plan is the same as before the change: EXPLAIN QUERY PLAN prints SEARCH events USING INDEX for both"
 closes rejected "src/watch/follow.js:12 follows up to 3 redirects, no query runs there"
 
+# --- deferral words beside something a reader can check (#5281 review round 1) --------------------------------------
+closes rejected "the follow-up PR #5179 already merged the index; EXPLAIN QUERY PLAN shows SEARCH"
+closes rejected "fixed in the follow-up commit abc1234, see the diff"
+closes rejected "the cron at src/cron.js:4 will monitor disk once a day, it is not this path"
+closes rejected "scripts/heavy:12 will watch the file descriptor; no query"
+closes rejected "Same as before: EXPLAIN QUERY PLAN prints SEARCH for both old and new"
+closes n/a "same as before the diff: src/x.js:3 is a rename only"
+closes rejected "there is no need for a follow-up: git log -S foo found no commit"
+closes rejected "the reviewer asked for a follow-up; none is needed, src/a.js:3 runs at start"
+
+# A file and line alone does not back a promise to watch it, and neither does a PR number or a word in hex letters.
+stays_open rejected "we will monitor src/db.js:41 after the release"
+stays_open rejected "Will watch src/db.js:41 in production"
+stays_open rejected "tracked in the follow-up issue #5300"
+stays_open rejected "the defaced page goes in a follow-up"
+stays_open rejected "in a follow-up at 12:30"
+
 # --- deferrals ------------------------------------------------------------------------------------------------------
 stays_open rejected "Will monitor in production"
 stays_open rejected "we'll monitor p95 after the release"
@@ -76,6 +93,13 @@ rc=0; bash "$G" --gate proof > /dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "a missing --status is exit 2, got $rc"; fi
 rc=0; bash "$G" --gate proof --status > /dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "a flag with no value is exit 2, got $rc"; fi
+
+# --- the prompts hand the script what it reads (#5281 review round 1) ------------------------------------------------
+SKILL_MD="$HERE/../SKILL.md"
+PROMPT_MD="$HERE/../implementer-prompt.md"
+if grep -qF -- '--evidence "$AW_DIR/<the result' "$SKILL_MD"; then bad "Step 7 puts \$AW_DIR in front of an absolute evidence path"; else ok; fi
+if grep -qF 'case "$E" in /*)' "$SKILL_MD"; then ok; else bad "Step 7 takes an absolute and a relative evidence path"; fi
+if grep -qF '`reason` is required for `rejected` and `n/a`' "$PROMPT_MD"; then ok; else bad "the prompt requires a reason for rejected and n/a"; fi
 
 echo "gate-close-reasons: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
