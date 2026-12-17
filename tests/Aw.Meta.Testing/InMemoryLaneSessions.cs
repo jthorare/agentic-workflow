@@ -67,11 +67,18 @@ public sealed class InMemoryLaneSessions : ILaneSessions
     public ValueTask<Result<SessionId?>> Current(string session, CancellationToken cancellationToken) =>
         Done.Of(Found(session)?.Session);
 
+    /// <summary>Runs after a lane's Claude was read, with its tmux session name, as when the lane moves on right after the look.</summary>
+    public Action<string>? AfterRead { get; set; }
+
     /// <inheritdoc />
-    public ValueTask<Result<LaneClaude?>> Read(string session, CancellationToken cancellationToken) =>
-        _unreadable.Contains(session)
+    public ValueTask<Result<LaneClaude?>> Read(string session, CancellationToken cancellationToken)
+    {
+        var read = _unreadable.Contains(session)
             ? Done.Failed<LaneClaude?>(MetaErrors.HostUnreadable.With("the sessions record of " + session + " is half written"))
             : Done.Of(Found(session));
+        AfterRead?.Invoke(session);
+        return read;
+    }
 
     private LaneClaude? Found(string session) =>
         !_unreadable.Contains(session) && _current.TryGetValue(session, out var now) ? new LaneClaude(now.Id, _statuses.GetValueOrDefault(session), now.Since) : null;

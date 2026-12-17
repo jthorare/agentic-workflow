@@ -72,6 +72,26 @@ public sealed class UsageSessionRecordTests
         Assert.True((await Api()).Idle);
     }
 
+    // The turn starts right after the first of the two reads, whichever that is: the second one must show it.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_turn_that_starts_between_the_read_of_the_screen_and_of_the_record_is_not_idle()
+    {
+        await Lane(UsageWorld.Idle(UsageWorld.Limit), "idle");
+        _w.World.Panes.AfterCapture = StartTurn;
+        _w.World.LaneSessions.AfterRead = StartTurn;
+
+        Assert.False((await Api()).Idle);
+    }
+
+    private void StartTurn(string session)
+    {
+        if (string.Equals(session, "t1-api", StringComparison.Ordinal))
+        {
+            _w.World.Panes.Show(session, UsageWorld.Busy(UsageWorld.Limit));
+            _w.World.LaneSessions.SetStatus(session, "busy");
+        }
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_status_this_build_does_not_know_leaves_it_to_the_screen()
     {

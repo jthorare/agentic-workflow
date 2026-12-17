@@ -213,11 +213,23 @@ public sealed class InMemoryLanePane : ILanePane
         return Done.Unit();
     }
 
+    /// <summary>Runs after a pane was read, with its session name, as when the lane moves on right after the look.</summary>
+    public Action<string>? AfterCapture { get; set; }
+
     /// <inheritdoc />
-    public ValueTask<Result<string>> Capture(string session, CancellationToken cancellationToken) =>
-        !_panes.ContainsKey(session) ? Done.Failed<string>(MetaErrors.CommandFailed.With($"no such session: {session}"))
-        : _screens.TryGetValue(session, out var screen) ? Done.Of(WithTyped(screen, _pending.GetValueOrDefault(session, string.Empty)))
-        : Done.Of("some output\n" + new string('─', 20) + "\n" + Rows(InputBox(session)) + "\n" + new string('─', 20) + "\n");
+    public ValueTask<Result<string>> Capture(string session, CancellationToken cancellationToken)
+    {
+        if (!_panes.ContainsKey(session))
+        {
+            return Done.Failed<string>(MetaErrors.CommandFailed.With($"no such session: {session}"));
+        }
+
+        var shown = _screens.TryGetValue(session, out var screen)
+            ? WithTyped(screen, InputBox(session))
+            : "some output\n" + new string('─', 20) + "\n" + Rows(InputBox(session)) + "\n" + new string('─', 20) + "\n";
+        AfterCapture?.Invoke(session);
+        return Done.Of(shown);
+    }
 
     /// <inheritdoc />
     public ValueTask<Result<Unit>> Wake(string session, string line, CancellationToken cancellationToken)

@@ -110,7 +110,18 @@ public sealed class TmuxLanePaneTests
         var shown = await (await TeamPane()).Capture("t1-api", CancellationToken.None);
 
         Assert.Equal("screen\n", shown.Value);
-        Assert.Equal(["tmux -L t1 capture-pane -p -t =t1-api:"], _runner.Lines);
+        Assert.Equal(["tmux -L t1 capture-pane -e -p -t =t1-api:"], _runner.Lines);
+    }
+
+    // #5440: without the styles a suggestion Claude draws in an empty box looks like text somebody typed.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_styled_capture_comes_back_as_plain_text_without_the_suggestion_in_the_box()
+    {
+        _ = _runner.When("capture-pane", "\u001b[1mdone\u001b[0m\n\u001b[38;5;244m────\u001b[39m\n❯\u00a0\u001b[2mrun the tests now\u001b[0m\n────\n");
+
+        var shown = await (await TeamPane()).Capture("t1-api", CancellationToken.None);
+
+        Assert.Equal("done\n────\n❯\u00a0\n────\n", shown.Value);
     }
 
     [Fact, Trait("Lane", "unit")]
