@@ -66,6 +66,17 @@ public static class BoardCardRules
         return null;
     }
 
+    /// <summary>The board's column a move names.</summary>
+    /// <param name="columns">The board's columns, left to right.</param>
+    /// <param name="wanted">The column as typed.</param>
+    /// <returns>The column as the board spells it (the match ignores case and outer spaces); null when the board has no such column.</returns>
+    public static string? Column(IReadOnlyList<string> columns, string? wanted)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        var typed = wanted?.Trim();
+        return columns.FirstOrDefault(c => string.Equals(c, typed, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>The column a reopened card goes to.</summary>
     /// <param name="columns">The board's columns, left to right.</param>
     /// <param name="current">The card's column.</param>
