@@ -348,9 +348,23 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      `summary` and `body`. No output: go on. Otherwise compare each saved text with the new finding's title and body:
      - **The same problem:** keep the id. When in doubt, it is the same problem if the saved text names the same symbol
        or statement as the new one, and a different problem if not.
-     - **A different problem:** add the saved id behind `$addressed`. Then run the `finding-id.sh` calls for that `path`
-       again, in the same order. Leave the ids of the first pass out of `--seen`, and use the new answer for every
-       finding of the `path`. Run `near-pairs.sh` again on the new ids, until each pair it prints is the same problem.
+     - **A different problem:** the finding needs another id. Compare every pair first. Then run `finding-id.sh`
+       once more for that finding only. Every other id of the first pass stays, because a second run of the whole
+       `path` can move an id that was right. It is the call above with two changes:
+       1. Take each saved id that you called a different problem out of the pairing. It goes in as `<id>=<lens_id>@-`,
+          so no finding gets it. Run these lines after `saved=`:
+          ```bash
+          fixed=" <the saved ids of the different problems> "
+          saved="$(for e in $saved; do case "$fixed" in *" ${e%%=*} "*) echo "${e%@*}@-" ;; *) echo "$e" ;; esac; done)"
+          ```
+       2. After `--seen`, pass each id that stays and each new id, as `<id>@<line>`. So two different findings get two
+          new ids.
+
+       Then run `near-pairs.sh` on the new answer alone. No output, or the same problem: done. If that saved id is a
+       different problem too, add it to `fixed` and make the call again. Each call takes one more saved id out, so one
+       finding never needs more calls than the `path` has saved ids.
+
+     On exit 2, keep the ids you have and quote the line it printed in the report.
    - A gate finding with a `path` then gets its closed id back. A fix often edits the flagged line, and `finding-id.sh`
      gives the finding a new id then, so Step 8 rule 4 would find no closed entry for it. When `{number}.json` exists,
      first finish the calls above for every finding on that `path`. Then run this once per gate and slug, with those
@@ -471,9 +485,12 @@ Carried findings go under a reviewer entry with `agent: "earlier-runs"`, unless 
 replaced them.
 
 In `full` mode the lenses read every line again. So a carried finding with a `path` and `addressed: false` whose `id`
-no finding of this run got in Step 7 gets `stale: true`. An `id` that went to a finding the cap of 8 cut is not stale.
-The entry stays open, and `/addressReview` still lists it. Set no flag when a lens output is missing: that lens may
-have raised the finding. `incremental` and `unchanged` never set the flag, and they keep one that is there.
+no finding of this run has after Step 7 gets `stale: true`. An `id` that went to a finding the cap of 8 cut is not stale.
+The entry stays open, and `/addressReview` still lists it. A `source: github` entry never gets the flag.
+
+Set no flag on this run when a lens may have raised the finding and did not read the code this time. That is so when a
+lens output is missing, or when a lens in the old file's `lenses` did not run now, such as a `--lens` name. `verifier`
+doesn't count. `incremental` and `unchanged` never set the flag, and they keep one that is there.
 
 Before you save, move the `line` of each old finding that no new finding replaced to the new head, in all three
 modes. Skip a finding with no `path` or no line. An empty answer means the fix removed or changed that line: save

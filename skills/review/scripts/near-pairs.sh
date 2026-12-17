@@ -7,12 +7,15 @@
 # same problem. But a problem fixed by hand, in another file, leaves its entry open on its old line, and a new finding
 # next to it then gets its id and its posted thread. The lines can't tell the two apart, only the texts can.
 # Pass the ids finding-id.sh printed for this run's findings on <path>, each with its finding's line (`<id>@` for none).
+# When the texts show a different problem, run finding-id.sh once more for that finding only: the saved entry goes in as
+# ID=LENS@-, and the ids that stay go in --seen. Then run this script on the new answer alone. Step 7 of SKILL.md has
+# the call. Never run the whole path again: without the saved commit that can move an id that was right.
 # One JSON line per pair to compare, in the order given:
 #   {"id", "saved_line", "line", "summary", "body"}
 #   saved_line is the entry's line moved to the head (`finding-id.sh map`). It is null for an entry with no line, and for a
 #   line the diff removed or changed. line is the finding's. summary and body are the SAVED texts.
 # Not printed: a finding on the saved line, a new id, and an entry that is `addressed` or `stale` (it pairs on its exact
-# line only), has `line_gone` (it never pairs) or has no `lens_id` (--addressed does not change it).
+# line only), has `line_gone` (it never pairs) or has no `lens_id` (finding-id.sh matches it by its text).
 #
 # Run it in the checkout, like finding-id.sh. Reads git and the file, writes nothing.
 # Exit: 0 ok, also with no pair; 2 usage or not a review file. Needs jq. Bash 3.2 safe.

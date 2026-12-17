@@ -41,6 +41,8 @@
 #   and `-` (`ID=LENS@-`) for a carried finding whose line a fix removed (`line_gone: true`). A `-` entry is taken:
 #   no rule pairs it with a finding or prints its id. So a fixed finding that comes back gets a new id and is posted
 #   again, and no other finding inherits its thread.
+#   SKILL.md Step 7 also passes `-` for an open entry that a finding got and that is a different problem, fixed by hand
+#   (#5298; near-pairs.sh prints the pair). It runs `id` once more for that finding only, with the ids that stay in --seen.
 #   Each --addressed ID is a closed or stale SAVED_ID. Closed: the state file holds its finding as `addressed: true`, so
 #   it was fixed, rejected, answered or closed as n/a. Stale: the finding is open with `stale: true`, because the last
 #   full review did not find it again (#5298). All that this header says about an addressed entry holds for a stale one.

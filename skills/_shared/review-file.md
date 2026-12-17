@@ -79,7 +79,7 @@ Optional fields, present only when their writer had a reason:
 
 | Field | Value | Written by | Read by |
 |-------|-------|------------|---------|
-| `stale` | `true` on an open finding that the last `full` review run did not find again. Most of them were fixed by hand. The finding keeps `addressed: false`: it is still open, and it shows as open. Absent on every other finding and in a file older than this field. An `incremental` run never sets it | `review` (a later finding that gets the `id` drops it) | `review` (passes the id to `finding-id.sh` in `--addressed`, so only a finding on the exact line gets it back). `postReview` and `addressReview` don't read it |
+| `stale` | `true` on an open finding that the last `full` review run did not find again. Most of them were fixed by hand. The finding keeps `addressed: false`: it is still open, and it shows as open. Absent on every other finding and in a file older than this field. An `incremental` run never sets it, and neither does a `full` run that misses a lens output or a lens of the run before. A `source: github` entry never has it | `review` (a later finding that gets the `id` drops it) | `review` (passes the id to `finding-id.sh` in `--addressed`, so only a finding on the exact line gets it back). `postReview` and `addressReview` don't read it |
 | `investigation_needed`, `investigation_error` | `true` and the error text, on a blocking finding with an error message or a stack trace | a `review` lens | `review` (offers a `rootCause` run) |
 | `investigation` | The path of the `rootCause` investigation file | `review` | No skill |
 | `gate` | `proof`, `regression`, `sprawl` or `performance` on a gate finding (`_shared/review-proof-gates.md`). Absent on every other finding, whatever its title says. A file older than this field has none: there a finding of the `proof-and-performance` lens counts as a gate item | a `review` lens | `review` (the merge, the cap order and the id's fixed problem slug); `addressReview` (`scripts/gate-items.sh` lists gate items by it) |
@@ -133,7 +133,12 @@ keeps only `posted_comment_id`, `thread_id` and `fix_commit` of these fields, an
 - Diff unchanged: every old finding stays as it is, `stale` too.
 - New commits: every old finding stays, and so does its `stale` flag.
 - A full review: an old finding stays only when it is `addressed`, or has a `posted_comment_id`, a `thread_id` or a
-  `fix_commit`. One that stays open and that no finding of the run paired with gets `stale: true`.
+  `fix_commit`. It gets `stale: true` when it is still open and no finding of the run has its `id`. The run sets no flag when a lens
+  output is missing, or when a lens in the old file's `lenses` did not run. A `source: github` entry never gets one.
+
+On the first run after a fix by hand, the old entry has no flag yet, and a new finding near it can get its `id`.
+`near-pairs.sh` prints such pairs, and `review` compares the texts. For a different problem it runs `finding-id.sh`
+once more for that finding only, with the old entry as `<id>=<lens_id>@-`. Every other finding keeps its `id`.
 
 ## `$AW_DIR/reviews/learnings.md`
 
