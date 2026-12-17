@@ -52,6 +52,6 @@ For `board-pr-follow-up`, supply the bound PR and a freshly fetched full head SH
 - Use `ci` with a `conclusion` of `failure`, `timed_out` or `action_required`. Include the failing output as data. Other events are `conflict`, `queue` or `merged`.
 - Review accepts nonempty human feedback from another login and inline Cursor findings with `actorType: Bot` and `inline: true`. Empty bodies, self-replies and other bots stop. Written praise may still reach triage.
 - A future board action or poller must fetch the current PR, verify identity, deduplicate deliveries and discard superseded revisions. These manual templates trust the operator for those reads. They do not subscribe to webhooks, move cards, reply to comments or merge.
-- Use the [shared review checks](../../skills/_shared/review-prevention.md) for every participating provider. A proposed rule from a merged PR needs an example and counterexample before promotion.
+- Use the [shared review checks](../../skills/_shared/review-proof-gates.md) for every participating provider. A proposed rule from a merged PR needs an example and counterexample before promotion.
 
 Pause a slug with `sindri wf pause app-plan`. Cancel any running instance separately. Review local changes before removing worktrees.
