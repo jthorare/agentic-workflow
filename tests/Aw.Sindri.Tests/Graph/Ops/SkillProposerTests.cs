@@ -36,6 +36,115 @@ public sealed class SkillProposerTests : IClassFixture<RoslynWarmup>
 
     private static GraphSpec Spec => GraphTemplates.Find("skill-proposer")!.Spec;
 
+    private static readonly string[] _privateTypes = ["manual", "code", "skill_catalog", "for_each", "prompt", "condition", "run_agent", "collect", "notify"];
+
+    private static JsonObject Pins() => new()
+    {
+        ["graphRevision"] = "3",
+        ["sourceWindow"] = "2026-12-01/2026-12-08",
+        ["classifier"] = "corrections-v1",
+        ["targetSkillRevision"] = "0123abcd",
+        ["fixtureManifestDigest"] = "sha256:aaaa",
+        ["evaluationPolicy"] = "paired-matrix-v1",
+    };
+
+    private static JsonObject Report(string? missing = null, string? leak = null)
+    {
+        var report = new JsonObject
+        {
+            ["title"] = "Run the tests before saying done",
+            ["rationale"] = leak ?? "Two independent fixes asked for proof first.",
+            ["files"] = new JsonArray("skills/review/SKILL.md"),
+            ["description"] = "Add a step that runs the tests.",
+            ["checks"] = "selftest passed",
+            ["failing_example"] = "An agent says done with a red suite.",
+            ["counterexample"] = "A docs-only change with no suite says done.",
+            ["owner"] = "review skill maintainers",
+            ["retire_when"] = "a deterministic pre-commit check covers the same cases",
+        };
+        if (missing is not null)
+        {
+            _ = report.Remove(missing);
+        }
+
+        return report;
+    }
+
+    private static JsonObject EntryScope(JsonObject report) => new()
+    {
+        ["pick"] = new JsonObject { ["result"] = new JsonObject { ["skill"] = "review", ["why"] = "x" } },
+        ["draft"] = new JsonObject { ["report"] = report, ["branch"] = "wf/skill-proposer/1-1-draft-1", ["commit"] = "0123abcd" },
+    };
+
+    [Fact]
+    public void A_draft_with_its_failing_example_counterexample_owner_and_retirement_condition_is_ready()
+    {
+        var entry = Run("entry", EntryScope(Report()));
+
+        Assert.Equal("ready", entry["status"]?.GetValue<string>());
+        Assert.Empty(entry["missing"]?.AsArray() ?? [new JsonObject()]);
+    }
+
+    [Theory]
+    [InlineData("failing_example")]
+    [InlineData("counterexample")]
+    [InlineData("owner")]
+    [InlineData("retire_when")]
+    public void A_draft_missing_one_of_the_four_is_held_and_names_it(string field)
+    {
+        var entry = Run("entry", EntryScope(Report(missing: field)));
+
+        Assert.Equal("held", entry["status"]?.GetValue<string>());
+        Assert.Equal([field], (entry["missing"]?.AsArray() ?? []).Select(static m => m!.GetValue<string>()), StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("It came from /Users/someone/work.")]
+    [InlineData("See transcript:00001111aaaa#4 for it.")]
+    [InlineData("Ask person@example.com about it.")]
+    [InlineData("The token ghp_0123456789abcdef0123 leaked.")]
+    public void A_draft_whose_text_carries_a_path_a_session_ref_an_address_or_a_token_is_held_as_a_leak(string text)
+    {
+        var entry = Run("entry", EntryScope(Report(leak: text)));
+
+        Assert.Equal("held", entry["status"]?.GetValue<string>());
+        Assert.NotEmpty(entry["leaks"]?.AsArray() ?? []);
+    }
+
+    [Theory]
+    [InlineData("skill-proposer")]
+    [InlineData("review-learning-v1")]
+    public void A_private_draft_cannot_publish_install_change_a_live_workflow_or_send_raw_evidence_to_a_provider(string template)
+    {
+        var spec = GraphTemplates.Find(template)?.Spec;
+
+        Assert.NotNull(spec);
+        Assert.All(spec.Nodes, n => Assert.Contains(n.Type, _privateTypes, StringComparer.Ordinal));
+        var agent = spec.Nodes.Single(static n => n.Type == "run_agent");
+        Assert.Equal(["outputs", "prompt", "repo", "timeout"], agent.Config.Select(static c => c.Key).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Contains("do not push and do not open a pull request", agent.Config["prompt"]!.GetValue<string>(), StringComparison.Ordinal);
+        var asked = spec.Nodes.Where(static n => string.Equals(n.Type, "prompt", StringComparison.Ordinal) || string.Equals(n.Type, "run_agent", StringComparison.Ordinal)).Select(static n => n.Config["prompt"]!.GetValue<string>());
+        Assert.All(asked, p => Assert.All(System.Text.RegularExpressions.Regex.Matches(p, @"\{\{item\.(?<field>\w+)", System.Text.RegularExpressions.RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)),
+            m => Assert.Contains(m.Groups["field"].Value, (string[])["mistake", "label"], StringComparer.Ordinal)));   // why: only the general phrase reaches a model, never refs, turns or evidence
+    }
+
+    [Fact]
+    public void Each_review_learning_run_pins_its_graph_window_classifier_skill_revision_fixtures_and_policy()
+    {
+        var spec = GraphTemplates.Find("review-learning-v1")?.Spec;
+        Assert.NotNull(spec);
+        var pinned = Execute("pin", new JsonObject { ["trigger"] = new JsonObject { ["payload"] = Pins() } }, spec);
+        var payload = Pins();
+        _ = payload.Remove("fixtureManifestDigest");
+        var unpinned = Execute("pin", new JsonObject { ["trigger"] = new JsonObject { ["payload"] = payload } }, spec);
+
+        Assert.True(pinned.IsSuccess, pinned.IsError ? pinned.Error.Message : null);
+        Assert.Equal("sha256:aaaa", JsonNode.Parse(pinned.Value)!["fixtureManifestDigest"]!.GetValue<string>());
+        Assert.True(unpinned.IsError);
+        Assert.Contains("fixtureManifestDigest", unpinned.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("pin", spec.Nodes[1].Id.Value);   // why: the pins are checked before any model or agent runs
+    }
+
     [Fact]
     public void The_graph_lists_the_skills_then_matches_and_drafts_at_most_five_findings_and_it_validates_with_its_code_compiled()
     {
@@ -184,9 +293,9 @@ public sealed class SkillProposerTests : IClassFixture<RoslynWarmup>
         return JsonNode.Parse(result.Value)!;
     }
 
-    private static Result<string> Execute(string nodeId, JsonObject scope)
+    private static Result<string> Execute(string nodeId, JsonObject scope, GraphSpec? spec = null)
     {
-        var config = Spec.Nodes.Single(n => string.Equals(n.Id.Value, nodeId, StringComparison.Ordinal)).Config;
+        var config = (spec ?? Spec).Nodes.Single(n => string.Equals(n.Id.Value, nodeId, StringComparison.Ordinal)).Config;
         var input = Template.Render(config["input"]!.GetValue<string>(), reference => Lookup(scope, reference));
         return InProcessCodePort.Execute(config["code"]!.GetValue<string>(), input?.ToJsonString() ?? "null", Token);
     }
