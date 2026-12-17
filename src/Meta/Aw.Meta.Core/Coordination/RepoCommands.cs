@@ -7,7 +7,11 @@ using Aw.Meta.Core.Watch;
 
 namespace Aw.Meta.Core.Coordination;
 
-/// <summary>The git and gh calls the gate, merge and watch make against the team's repo. Every call goes through ICommandRunner; a non-zero exit is AW-META-012.</summary>
+/// <summary>
+/// The git and gh calls the gate, merge and watch make against the team's repo. Every call goes through ICommandRunner; a non-zero exit is AW-META-012.
+/// Every call here keeps its whole output, because callers parse it: the runner's default keeps the last 64 KB, and a longer answer cut
+/// at its start does not parse (`git worktree list`, issue 4604; `gh pr list` with comments, issue 5233).
+/// </summary>
 /// <param name="runner">Runs the programs.</param>
 /// <param name="paths">Names the gh program.</param>
 public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
@@ -38,12 +42,12 @@ public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
     public ValueTask<Result<string>> Git(string cwd, params string[] args) => Run(cwd, ["git", .. args]);
 
     /// <summary>
-    /// Lists the repo's worktrees with "git worktree list --porcelain", the whole output kept. Any other call keeps the last 64 KB of its
-    /// output, and a list of some 500 worktrees is longer: cut, it lost the main worktree and the trees git lists first (issue 4604).
+    /// Lists the repo's worktrees with "git worktree list --porcelain". The whole output is kept, as for every call of this class: a list
+    /// of some 500 worktrees is longer than 64 KB, and cut, it lost the main worktree and the trees git lists first (issue 4604).
     /// </summary>
     /// <param name="repo">A directory of the repo.</param>
     /// <returns>The porcelain output, or AW-META-012 / AW-META-009.</returns>
-    public ValueTask<Result<string>> WorktreeList(string repo) => Run(repo, ["git", "worktree", "list", "--porcelain"], int.MaxValue);
+    public ValueTask<Result<string>> WorktreeList(string repo) => Run(repo, ["git", "worktree", "list", "--porcelain"]);
 
     /// <summary>Runs gh in a directory.</summary>
     /// <param name="cwd">The working directory.</param>
@@ -116,7 +120,7 @@ public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
     private async ValueTask<Result<(string Out, string Text)>> Checks(string repo, int pr, params string[] extra)
     {
         string[] argv = [paths.Gh, "pr", "checks", Number(pr), "--required", .. extra];
-        var ran = await Call(new CommandRequest(argv, _limit) { Cwd = repo }).ConfigureAwait(false);
+        var ran = await Call(Whole(repo, argv)).ConfigureAwait(false);
         if (ran.IsError)
         {
             return ran.Error;
@@ -192,7 +196,7 @@ public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
     /// <returns>True when it conflicts, false when it merges cleanly, an error when git could not tell.</returns>
     public async ValueTask<Result<bool>> Conflicts(string repo, string main, string head)
     {
-        var ran = await Call(new CommandRequest(["git", "merge-tree", "--write-tree", main, head], _limit) { Cwd = repo }).ConfigureAwait(false);
+        var ran = await Call(Whole(repo, ["git", "merge-tree", "--write-tree", main, head])).ConfigureAwait(false);
         if (ran.IsError)
         {
             return ran.Error;
@@ -233,9 +237,13 @@ public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
         return json.IsError ? json.Error : GhJson.MergeCommit(json.Value) is { } sha ? sha : Unexpected("gh pr view --json mergeCommit");
     }
 
-    private async ValueTask<Result<string>> Run(string cwd, IReadOnlyList<string> argv, int tailCharacters = CommandRequest.DefaultTailCharacters)
+    // The one place this class builds a request: the whole output is kept, never the runner's default 64 KB tail, because every
+    // caller parses what the command printed (issue 5233). A new git or gh call gets it by going through Run or Call(Whole(...)).
+    private CommandRequest Whole(string cwd, IReadOnlyList<string> argv) => new(argv, _limit) { Cwd = cwd, TailCharacters = int.MaxValue };
+
+    private async ValueTask<Result<string>> Run(string cwd, IReadOnlyList<string> argv)
     {
-        var ran = await Call(new CommandRequest(argv, _limit) { Cwd = cwd, TailCharacters = tailCharacters }).ConfigureAwait(false);
+        var ran = await Call(Whole(cwd, argv)).ConfigureAwait(false);
         if (ran.IsError)
         {
             return ran.Error;
