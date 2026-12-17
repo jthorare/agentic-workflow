@@ -18,9 +18,9 @@ internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessP
     public async ValueTask<Result<GetReviewReadinessResponse>> Handle(GetReviewReadinessRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Guard is not null)
+        if (request.Guard is not null && gate is null)
         {
-            throw new NotSupportedException($"red: record a fenced read through {gate}");
+            return SindriErrors.RecheckUnavailable.With(request.Link);
         }
 
         var observed = await pulls.Observe(request.Link, cancellationToken).ConfigureAwait(false);
@@ -41,6 +41,11 @@ internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessP
             await Proof(target, diff, cancellationToken).ConfigureAwait(false),
             clock.GetUtcNow());
         var decision = ReviewReadiness.Decide(inputs);
+        if (request.Guard is { } guard && gate is not null)
+        {
+            return await Fenced(guard, inputs, decision, gate, cancellationToken).ConfigureAwait(false);
+        }
+
         var recorded = await decisions.Append(decision, cancellationToken).ConfigureAwait(false);
         return recorded.IsSuccess
             ? new GetReviewReadinessResponse(decision, recorded.Value)
@@ -52,6 +57,23 @@ internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessP
         target.MergeBase is { } mergeBase && diff is not null
             ? await proof.Read(new ProjectProofRequest(target.RepoId, target.Number, target.BaseTip, mergeBase, target.Head, diff), cancellationToken).ConfigureAwait(false)
             : SindriErrors.ReadyProofNotRead.With(target.MergeBase is null ? "the merge base is unreadable" : "the diff is unreadable");
+
+    // why: a fenced read records only through the gate (PR 14), which checks the token, the target after the last page and the card
+    private async ValueTask<Result<GetReviewReadinessResponse>> Fenced(RecheckGuard guard, ReadinessInputs inputs, ReadinessDecision decision, IRecheckGate fence, CancellationToken cancellationToken)
+    {
+        var t = inputs.Observation.Target;
+        var after = new TargetSnapshot(t.BaseTip, t.MergeBase, t.Head, inputs.DiffDigest, inputs.Proof.IsSuccess ? inputs.Proof.Value.AmendmentDigest : null, decision.PolicyRevision);
+        var appended = await fence.Append(guard, after, decision, decisions, cancellationToken).ConfigureAwait(false);
+        if (appended.IsError)
+        {
+            return appended.Error;
+        }
+
+        var result = appended.Value;
+        return result.Recorded
+            ? new GetReviewReadinessResponse(result.Decision, Recorded: true)
+            : new GetReviewReadinessResponse(Unrecorded(result.Decision, SindriErrors.ReadyRecordFailed.With("the fenced append was not taken")), Recorded: false);
+    }
 
     private static ReadinessDecision Unrecorded(ReadinessDecision decision, Error error)
     {
