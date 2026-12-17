@@ -28,13 +28,13 @@
     </Grid>
 
     <Grid x:Name="ReviewsErrorRow" ColumnDefinitions="*,Auto" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-      <TextBlock x:Name="ReviewsError" Classes="caption subtle" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <TextBlock x:Name="ReviewsError" Classes="caption subtle" Text="{Binding Error}" ToolTip.Tip="{Binding ErrorDetail}" TextWrapping="Wrap" VerticalAlignment="Center" />
       <Button x:Name="ReviewsRetry" Grid.Column="1" Click="OnRetry" Content="{Binding RetryText}" AutomationProperties.Name="{Binding RetryText}" />
     </Grid>
     <TextBlock x:Name="ReviewsNotice" Classes="caption subtle" Text="{Binding Notice}" TextWrapping="Wrap" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding Notice}" />
     <StackPanel x:Name="ReviewsStale" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" IsVisible="{Binding StaleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
-      <TextBlock Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding StaleText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding StaleText}" />
+      <TextBlock Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding StaleText}" ToolTip.Tip="{Binding StaleDetail}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding StaleText}" />
       <Button x:Name="ReviewsStaleRetry" Click="OnRetry" Content="{Binding RetryText}" AutomationProperties.Name="{Binding RetryText}" />
     </StackPanel>
 
@@ -128,7 +128,7 @@
                                   <TextBlock Grid.Column="1" Classes="body" VerticalAlignment="Center" Text="{Binding Author}" />
                                   <TextBlock Grid.Column="2" Classes="body muted" VerticalAlignment="Center" Text="{Binding Age}" />
                                   <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" VerticalAlignment="Center">
-                                    <icons:StateIcon Glyph="{Binding CiGlyph}" VerticalAlignment="Center" />
+                                    <icons:StateIcon Glyph="{Binding CiGlyph}" VerticalAlignment="Center" IsVisible="{Binding HasCiGlyph}" />
                                     <TextBlock Classes="body" Text="{Binding Ci}" />
                                   </StackPanel>
                                   <TextBlock Grid.Column="4" Classes="body" VerticalAlignment="Center" Text="{Binding Required}" />

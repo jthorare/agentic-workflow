@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"mv /tmp/parse.fixed.js \"$PWD/src/parse.js\""}}]}}

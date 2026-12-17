@@ -177,7 +177,7 @@ public sealed class WorktreeUnfinishedWorkTests : IDisposable
         var sweep = await _lab.Cli.Run("worktree-sweep");
 
         Assert.True(Directory.Exists(detached), sweep.Out);
-        Assert.Contains("detached, not a gate tree", sweep.Out, StringComparison.Ordinal);
+        Assert.Contains($"detached, not a gate tree: the owning lane runs worktree-sweep --path {detached} --done", sweep.Out, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]

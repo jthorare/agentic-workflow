@@ -2,7 +2,7 @@
 name: design-verify-web
 description: "Use when a web page or route you built should be checked against its saved mockup image at the mobile, tablet and desktop breakpoints. Takes Playwright screenshots, diffs them against the baseline and lists fixes. Not for iOS or desktop screens, and not for functional or console-error checks (verify-web)."
 argument-hint: "[screen-name] [--route <path>]"
-allowed-tools: Read, Write, Glob, AskUserQuestion, Bash(SHARED_DIR=*), Bash(source *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(cat *), mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_resize, mcp__plugin_playwright_playwright__browser_wait_for, mcp__plugin_playwright_playwright__browser_snapshot, mcp__plugin_playwright_playwright__browser_console_messages, mcp__plugin_playwright_playwright__browser_take_screenshot, mcp__plugin_playwright_playwright__browser_evaluate, mcp__plugin_playwright_playwright__browser_close, mcp__design-comparison__compare_design
+allowed-tools: Read, Write, Glob, AskUserQuestion, Bash(SHARED_DIR=*), Bash(source *), Bash(bash *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(cat *), mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_resize, mcp__plugin_playwright_playwright__browser_wait_for, mcp__plugin_playwright_playwright__browser_snapshot, mcp__plugin_playwright_playwright__browser_console_messages, mcp__plugin_playwright_playwright__browser_take_screenshot, mcp__plugin_playwright_playwright__browser_evaluate, mcp__plugin_playwright_playwright__browser_close, mcp__design-comparison__compare_design
 ---
 <!-- MEMORY: SKIP -->
 
@@ -66,7 +66,10 @@ source "$SHARED_DIR/repo-slug.sh"
 RUN_ID="$(date -u +%Y%m%d-%H%M%S)-<screen-or-all>"
 mkdir -p "$AW_DIR/design/verify/$RUN_ID"
 echo "run-dir: $AW_DIR/design/verify/$RUN_ID"
+bash "$SHARED_DIR/scripts/evidence-select.sh" stamp   # {"pr":…,"branch":…,"head":…}: copy into comparison-report.json
 ```
+
+Copy the `pr`, `branch` and `head` of the `stamp` line into `comparison-report.json` unchanged, a `null` included. They say which PR the run proves: `/review` takes a run only when they match (`_shared/evidence-pack.md`, "The pack of a PR").
 
 All captures, diff images, and the report for this run live under `design/verify/<run-id>/` — previous runs are never overwritten.
 
@@ -103,6 +106,7 @@ Write `$AW_DIR/design/verify/$RUN_ID/comparison-report.json` per the schema in `
 
 ```json
 { "schema": "comparison-report/v1", "run_id": "<run-id>",
+  "pr": 12, "branch": "<head branch>", "head": "<full sha>",
   "screens": [ { "screen": "...", "viewport": "...", "baseline": "...", "capture": "...",
                  "diff_image": "...", "diff_pct": 0.0, "verdict": "PASS|WARN|FAIL" } ],
   "overall": { "max_diff_pct": 0.0, "verdict": "PASS|WARN|FAIL" } }

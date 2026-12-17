@@ -43,16 +43,74 @@ internal sealed class GitPreCommit : IPreCommitGit
     public async ValueTask<Result<IReadOnlyList<AddedLine>>> StagedAddedLines(string? repo, CancellationToken cancellationToken)
     {
         var folder = repo ?? ".";
-        var inside = await GitProcess.Run(folder, ["rev-parse", "--git-dir"], cancellationToken).ConfigureAwait(false);
-        if (inside.Exit != 0)
+        var mergeHead = await GitProcess.Run(folder, ["rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD"], cancellationToken).ConfigureAwait(false);
+        if (mergeHead.Exit != 0)
         {
             return SindriErrors.ScrubNotARepo.With($"{Path.GetFullPath(folder)} is not a git repository");
         }
 
-        var diff = await GitProcess.Run(folder, ["-c", "core.quotepath=false", "diff", "--cached", "--no-color", "--unified=0", "--no-renames", "--no-ext-diff"], cancellationToken).ConfigureAwait(false);
+        var headDiff = await StagedDiff(folder, parent: null, cancellationToken).ConfigureAwait(false);
+        if (headDiff.IsError)
+        {
+            return headDiff.Error;
+        }
+
+        if (headDiff.Value.Count == 0 || !File.Exists(mergeHead.Output))
+        {
+            return headDiff;
+        }
+
+        return await FilterMergeParents(folder, mergeHead.Output, headDiff.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<Result<IReadOnlyList<AddedLine>>> FilterMergeParents(
+        string folder,
+        string mergeHeadPath,
+        IReadOnlyList<AddedLine> headAdded,
+        CancellationToken cancellationToken)
+    {
+        var rawParents = await File.ReadAllLinesAsync(mergeHeadPath, cancellationToken).ConfigureAwait(false);
+        var current = headAdded;
+        foreach (var raw in rawParents)
+        {
+            var parent = raw.Trim();
+            if (parent.Length == 0)
+            {
+                continue;
+            }
+
+            if (parent.StartsWith('-'))
+            {
+                return SindriErrors.ScrubGitFailed.With($"invalid MERGE_HEAD entry in {Path.GetFullPath(folder)}");
+            }
+
+            var parentDiff = await StagedDiff(folder, parent, cancellationToken).ConfigureAwait(false);
+            if (parentDiff.IsError)
+            {
+                return parentDiff.Error;
+            }
+
+            var parentLocations = parentDiff.Value.Select(static l => (l.Path, l.Line)).ToHashSet();
+            current = [.. current.Where(l => parentLocations.Contains((l.Path, l.Line)))];
+            if (current.Count == 0)
+            {
+                break;
+            }
+        }
+
+        return Results.Success(current);
+    }
+
+    private static async ValueTask<Result<IReadOnlyList<AddedLine>>> StagedDiff(string folder, string? parent, CancellationToken cancellationToken)
+    {
+        string[] args = parent is null
+            ? ["-c", "core.quotepath=false", "diff", "--cached", "--no-color", "--unified=0", "--no-renames", "--no-ext-diff"]
+            : ["-c", "core.quotepath=false", "diff", "--cached", "--no-color", "--unified=0", "--no-renames", "--no-ext-diff", parent, "--"];
+        var diff = await GitProcess.Run(folder, args, cancellationToken).ConfigureAwait(false);
         if (diff.Exit != 0)
         {
-            return SindriErrors.ScrubGitFailed.With($"git diff --cached failed in {Path.GetFullPath(folder)}: {diff.Error.Trim()}");
+            var command = parent is null ? "git diff --cached" : $"git diff --cached {parent}";
+            return SindriErrors.ScrubGitFailed.With($"{command} failed in {Path.GetFullPath(folder)}: {diff.Error.Trim()}");
         }
 
         IReadOnlyList<AddedLine> lines = [.. DiffAddedLines.Parse(diff.Output).Select(static l => new AddedLine(l.Path, l.Line, l.Text))];

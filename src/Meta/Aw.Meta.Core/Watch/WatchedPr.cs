@@ -11,4 +11,7 @@ public sealed record WatchedPr(PrState State, bool IsDraft, string Head, string?
 {
     /// <summary>The reviews last reported; null until a poll read them (a new review is then a line, the first read is not).</summary>
     public PrReview? Review { get; init; }
+
+    /// <summary>The conversation comments last reported; null until a poll read them (a new comment is then a line, the first read is not).</summary>
+    public PrComments? Comments { get; init; }
 }

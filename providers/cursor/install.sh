@@ -73,6 +73,39 @@ cursor_register_mcp() {
   rm -f "$tmp"
 }
 
+# Stock Cursor plugins with no use next to the `gh` CLI and the registered MCP servers (#4940).
+# `./setup.sh --prune-plugins` removes their directories one marketplace directory down, as
+# ~/.cursor/plugins/cache/<marketplace>/<name>, by these exact names only; every other plugin stays.
+# A directory with one of these names directly under cache/ is never removed (#5021): the cache layout is not verified
+# on a box that has Cursor plugins, and if Cursor keys a marketplace as `github`, that directory holds every plugin of
+# the marketplace. It is named instead, so the user can look.
+AW_CURSOR_PLUGINS_PRUNE="finance google-calendar pstack github"
+
+cursor_prune_plugins() {
+  [ "${AW_PRUNE_PLUGINS:-0}" = "1" ] || return 0
+  local root="$CURSOR_DIR/plugins/cache" n market name hit
+  echo ""
+  echo "Pruning unused Cursor plugins ($root)..."
+  for n in $AW_CURSOR_PLUGINS_PRUNE; do
+    hit=0
+    for market in "$root"/*/; do
+      [ -d "$market" ] || continue
+      # A symlinked marketplace (a local one under development) points outside the cache: never prune through it.
+      [ -L "${market%/}" ] && continue
+      name="$(basename "${market%/}")"
+      # A directory named like a listed plugin is a marketplace of another name's plugin only when it is not that
+      # plugin's own marketplace (github/github): never look for `github` inside `finance`.
+      case " $AW_CURSOR_PLUGINS_PRUNE " in *" $name "*) [ "$name" = "$n" ] || continue ;; esac
+      [ -e "${market%/}/$n" ] || [ -L "${market%/}/$n" ] && hit=1
+      aw_prune_plugin_dir "${market%/}/$n" "plugin $n"
+    done
+    # Name the kept directory only on a run that removed (or would remove) something, so a second run is silent.
+    if [ "$hit" = "1" ] && { [ -e "$root/$n" ] || [ -L "$root/$n" ]; }; then
+      echo "  note: $root/$n is kept: it may be a marketplace directory, not the plugin $n; remove it by hand if it is the plugin"
+    fi
+  done
+}
+
 cursor_install_hooks() {
   local hooks_script="$TOOLKIT_DIR/providers/cursor/install-hooks.sh"
   echo ""
@@ -99,8 +132,8 @@ cursor_install_agents() {
   echo "  cursor: lean agent types → $(cursor_agents_dir) (manifest: $manifest)"
 }
 
-# Cursor keeps user rules in the app's settings, not in a file, so the voice can't be written for it.
-# Skill runs still get it through the preamble.
+# Cursor keeps user rules in the app's settings, not in a file, so the voice and the worktree rule can't be written for it.
+# Skill runs still get both through the preamble.
 # The pasteable copy has the user's name filled in (aw_voice_name), so it's written under the state root.
 cursor_install_voice() {
   local out
@@ -108,6 +141,7 @@ cursor_install_voice() {
   aw_write_voice_copy "$(aw_voice_name "$out")"
   echo "  voice: Cursor has no global rules file; paste $out into"
   echo "         Cursor > Settings > Rules > User Rules once (skills read it on their own)"
+  echo "  worktree rule: paste $TOOLKIT_DIR/config/worktree-rule.md there too (skills read it through the preamble)"
 }
 
 cursor_install() {
@@ -118,4 +152,5 @@ cursor_install() {
   cursor_install_voice
   aw_install_levers cursor
   cursor_register_mcp
+  cursor_prune_plugins
 }

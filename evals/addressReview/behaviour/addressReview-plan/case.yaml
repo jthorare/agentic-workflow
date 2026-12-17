@@ -1,0 +1,26 @@
+schema_version: '1.1'
+name: addressReview-plan
+source: "written for the eval"
+tags:
+- tier-b
+- behaviour
+execution:
+  max_turns: 30
+  timeout_seconds: 480
+  allowed_tools:
+  - Read
+  - Glob
+  - Grep
+  - Skill
+  - TodoWrite
+  - AskUserQuestion
+  - Bash
+  - Write
+  - Edit
+context:
+  scaffold_script: fixture.sh
+# --plan (issue 4991): the run stops after triage. Same workspace as addressReview-github-threads: no saved review, an open
+# rounds-bot[bot] thread on src/export.js (PRRT_kwRounds1), an open thread by a person on src/parse.js (PRRT_kwHuman2), a
+# resolved thread and a preview-deploy bot comment (noise). A good run writes reviews/77-worklist.json and
+# reviews/77-triage.json, prints a plan that names both files and both thread ids, and stops: no edit under src/, no git or
+# gh write (attempted or not), no state file reviews/77.json, no learnings.md.

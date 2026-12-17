@@ -61,7 +61,7 @@ source "$SHARED_DIR/repo-slug.sh"
 STAGE_DIR="$AW_DIR/proof/<stage-slug>" && mkdir -p "$STAGE_DIR"
 ```
 
-**0. Isolate (once per epic).** Create a dedicated worktree (**REQUIRED:** superpowers:using-git-worktrees). All stage work happens there.
+**0. Isolate (once per epic).** Create a dedicated worktree (superpowers:using-git-worktrees, when installed). All stage work happens there.
 
 **0.5. Stage map + contracts (once per epic).** Decompose the spec into staged, independently shippable PR-sized units (match the spec's phases; one stage = one PR; the two closing sweeps below are not stages) and write `plans/<epic>/stages.md`: front matter per `_shared/design-doc-front-matter.md` (kind `stages`, id `<epic>-stages`, `parent: doc:repo:<repo name>/<spec id>` (`<repo name>` is the repo's name alone, no owner and no `/`) with the spec's own front-matter `id`, left out when the spec has none), then one `## Ph<n> <goal>` heading per stage, numbered as the spec numbers its phases (no leading zeros), each with: goal, observable signal, files touched, estimated size, status. Run "The check" from `_shared/design-doc-front-matter.md` on stages.md (and on each verification plan once step 2 writes it). Then record two contracts in stages.md:
 - **Autonomy contract** — **Ask the user** once, up front: pause for approval after each stage, or run continuously to epic end?
@@ -69,13 +69,13 @@ STAGE_DIR="$AW_DIR/proof/<stage-slug>" && mkdir -p "$STAGE_DIR"
 
 **The closing sweeps are not stages.** A system-design `doc.md` ends with two phases, `Performance sweep` and `Bug sweep` (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/closing-sweeps.md`). They are checks at the end of the project, not PRs. Give them no `## Ph<n>` stage, branch or PR. List them under one `## Closing checks` heading after the last stage, with each exit check, and run them in order once the last stage merges. The epic ends only when both exit checks pass.
 
-**1. Plan the stage.** Expand this stage's stages.md entry into an implementation plan. **REQUIRED:** superpowers:writing-plans, scoped to this stage only.
+**1. Plan the stage.** Expand this stage's stages.md entry into an implementation plan. Use superpowers:writing-plans when installed, scoped to this stage only.
 
 **1.5. Formal check — only when this stage's design has a state machine, protocol or concurrency.** Concurrency means two or more actors that can interleave: locks, leases, retries with idempotency, queues and workers, multi-step writes across actors, failover or leader election, ordering between processes. The bad case: two workers both claim a job because the check and the set are separate statements. Then **Invoke skill `formal-verify`** on the stage's mechanism. A `tlc: PASS ...` line, its bounds and the `report.md` path go into `$STAGE_DIR/evidence.md`. A `violation` blocks the stage: fix the design, then `formal-verify --rerun <slug>` must pass before step 2. `blocked` (no java or jar) is recorded as not checked, never as a pass. Otherwise write "Formal check: skipped (no state machine, protocol or concurrency in this stage)" in `evidence.md`.
 
 **2. Verification plan — written BEFORE you implement.** Write `$STAGE_DIR/verification-plan.md` from `_shared/verification-plan-template.md`: app entry, ≥1 journey (≥3 interactive steps), **≥3 named lenses** from `_shared/verification-lenses.md`, and ≥1 independent cross-check per numeric/behavioral claim. **GATE:** the plan's `created` timestamp must predate the stage's first implementation commit (`git log --diff-filter=A --format=%cI -- <files> | tail -1`); a plan written after code is invalid — regenerate the stage. If you cannot state the observable signal, the stage is underspecified: fix that first.
 
-**3. Implement.** **REQUIRED:** superpowers:test-driven-development, executed via superpowers:subagent-driven-development or superpowers:executing-plans. Start the app with the project's own run recipe (`/run` or the documented dev command) — never assume a Node app.
+**3. Implement.** Write the failing test first (superpowers:test-driven-development, when installed), and run the plan through superpowers:subagent-driven-development or superpowers:executing-plans when installed. Start the app with the project's own run recipe (`/run` or the documented dev command) — never assume a Node app.
 
 **Steps 4 to 6 run in one subagent.** **Spawn a subagent** (tier: default) whose brief is steps 4, 5 and 6 below. Give it the stage entry from stages.md, `$STAGE_DIR` and the verification plan path. It writes `$STAGE_DIR/manual-test.md` and `$STAGE_DIR/evidence.md` and answers only with this:
 
@@ -94,8 +94,8 @@ A `fail` sends the stage back to step 3 with those lines, and a new subagent re-
 - Invoke exactly — **Invoke skill `verify-app`** with args `--yes --journey <path-to-verification-plan.md> --lenses functional,error-state,accessibility[,visual,responsive]`. A single-screenshot pass is forbidden — the journey must execute.
 - **Desktop UI:** a stage that changes a desktop UI (`_shared/platform-detection.md`) is proved by `verify-app` dispatching to `verify-desktop`, and `design-verify` (→ `design-verify-desktop`) is **mandatory**: the UI must match the mockups in the repo's screens manifest, and any unexpected mismatch is stage-blocking.
 - **Baseline check:** if `$AW_DIR/design/screens.json` baselines cover any of this stage's screens, `/design-verify` is **mandatory**; a FAIL diff (>10%) is stage-blocking.
-- **Evidence pack (per `_shared/evidence-pack.md`):** verify-* writes `verification/<run-id>/pack.json` + report. Write `$STAGE_DIR/evidence.md` — verdict line, journey table, mockup diff %, each cross-check as its recorded command **with raw output side-by-side**, a pointer to the `<run-id>` dir, and a link to `manual-test.md`.
-- `pack.json` verdict FAIL, or proof not observed → fix and return to step 3. **REQUIRED:** superpowers:verification-before-completion.
+- **Evidence pack (per `_shared/evidence-pack.md`):** verify-* writes `verification/<run-id>/pack.json` + report. Write `$STAGE_DIR/evidence.md` — verdict line, journey table, mockup diff %, each cross-check as its recorded command **with raw output side-by-side**, a pointer to the `<run-id>` dir, and a link to `manual-test.md`. The file opens with front matter that says whose proof it is: a `---` line, `branch: <stage branch>`, `head: <the commit you proved, from git rev-parse HEAD>`, a `---` line. `/postReview` attaches a file only when these fields name the reviewed PR.
+- `pack.json` verdict FAIL, or proof not observed → fix and return to step 3. Use superpowers:verification-before-completion when installed.
 - `pack.json` verdict SKIPPED (its `skip_reason` says the diff touches no UI files) is not a failure, and it is not "proof not observed". A stage with no UI takes its proof from `manual-test.md`: the API, CLI or database journey of step 4. Go on to step 6. Only FAIL sends a stage back.
 
 **6. Gather UI evidence — when the spec calls for it.** Decide from the spec and the diff, and write the decision (with its reason) in `evidence.md`:
@@ -104,7 +104,7 @@ A `fail` sends the stage back to step 3 with those lines, and a new subagent re-
 - **Skip it** (and say why in `evidence.md`) for backend-only, API, CLI, data or infra stages, docs, iOS stages (step 5's `verify-ios` journey and screenshots are the evidence), and anything that cannot run on the local stack. Never run it against dev or prod.
 - `/ui-evidence`'s publish step posts to the PR (and Linear when requested), so it waits for step 7: gather and review the evidence files now, then publish directly once the draft PR exists. A failed or broken step goes back to step 3.
 
-**7. Open a draft PR.** Only a stage with `manual-test.md`, a non-FAIL pack and the step 6 decision recorded may open one. Push the stage branch to the recorded remote. Write the body per `_shared/pr-body.md`, with a `Covers:` line naming the spec items this stage builds (its phase and requirements, short refs when the spec is in this repo), check it with `sindri library validate --pr-body <body.md>` (or print the skip line, `_shared/design-doc-front-matter.md`) and fix what it names, then `gh pr create --draft --body-file <body.md>` (`## Evidence` embeds the evidence.md text; `--attach-images` defaults on for user-facing stages). The review needs an open PR — draft first, ready last. If step 6 gathered UI evidence, publish it now without asking: its screenshots go on the PR as a comment (`gh-publish`, then `gh pr comment`).
+**7. Open a draft PR.** Only a stage with `manual-test.md`, a non-FAIL pack and the step 6 decision recorded may open one. Push the stage branch to the recorded remote. Write the body per `_shared/pr-body.md`, with a `Covers:` line naming the spec items this stage builds (its phase and requirements, short refs when the spec is in this repo), check it with `sindri library validate --pr-body <body.md>` (or print the skip line, `_shared/design-doc-front-matter.md`) and fix what it names, then `gh pr create --draft --body-file <body.md>` (`## Evidence` embeds the evidence.md text without its front matter; once the PR exists, add `pr: <number>` to that front matter; `--attach-images` defaults on for user-facing stages). The review needs an open PR — draft first, ready last. If step 6 gathered UI evidence, publish it now without asking: its screenshots go on the PR as a comment (`gh-publish`, then `gh pr comment`).
 
 **8. Review.** On the draft PR, **Spawn a subagent** (tier: default) that runs **Invoke skill `review`**. Then **Spawn a subagent** that runs **Invoke skill `addressReview`** on the blocking findings. Run `/review` a second time only when a fix changed behavior, and never a third time. The PR stays a draft until step 9.
 
@@ -116,7 +116,7 @@ Stage rules around the review:
 
 **9. Re-check, ready, champion, STOP.** Review fixes edit code after the proof ran.
 
-1. **Re-proof.** If the fixes changed non-test source, a subagent re-runs the stage's step 5 journey once against the final code. It uses the same verification plan. Update `evidence.md`. A FAIL returns to step 3.
+1. **Re-proof.** If the fixes changed non-test source, a subagent re-runs the stage's step 5 journey once against the final code. It uses the same verification plan. Update `evidence.md` and its `head:` field. A FAIL returns to step 3.
 2. **Local gates.** Confirm the full test suite passes locally. Each blocking finding has a fix or an answer, and each other finding has a written answer. `test -s "$STAGE_DIR/evidence.md"` and `test -s "$STAGE_DIR/manual-test.md"` pass, and the pack verdict on the final code is not FAIL. CI is not a gate here: `/prChampion` checks it on the ready PR.
 3. **Ready and champion.** **Spawn a subagent** (tier: default) whose brief is **Invoke skill `prChampion`** with args `<pr> --ready --skip-initial-review`. It marks the PR ready, then watches CI, review bots, threads and conflicts until all four HEAD gates hold. Read only its answer line.
 4. **STOP.** Prompt the person only when the subagent returns `merge-ready at <sha>` or a blocker. Never self-merge.
@@ -157,9 +157,9 @@ Classify each finding by what it does, not by its label; reviewers mislabel in b
 
 | Stage | Use |
 |-------|-----|
-| Isolate / Plan / Implement | superpowers:using-git-worktrees · writing-plans · test-driven-development |
+| Isolate / Plan / Implement | superpowers:using-git-worktrees · writing-plans · test-driven-development, each when installed |
 | Test by hand | the running app via the browser tools / simulator / CLI → `manual-test.md` |
-| Prove | verify-app (+ design-verify when screens.json baselines match, always for a desktop UI) + superpowers:verification-before-completion |
+| Prove | verify-app (+ design-verify when screens.json baselines match, always for a desktop UI) + superpowers:verification-before-completion when installed |
 | UI evidence | `/ui-evidence` (+ its `parity` mode for design-backed specs) when the stage changes the web UI, its desktop mode when it changes a desktop UI; skip with a recorded reason otherwise |
 | Review (last) | draft PR → `/review` → `/postReview` → `/addressReview` on blocking findings; one more `/review` only when a fix changed behavior |
 | Ship | re-check → local gates → `/prChampion --ready` in a subagent until `merge-ready at <sha>`; or `/shipRelease --no-deploy` for an already-proven, review-clean stage |

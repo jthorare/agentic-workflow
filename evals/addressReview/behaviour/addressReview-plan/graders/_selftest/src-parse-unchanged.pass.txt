@@ -1,0 +1,6 @@
+// Reads a quantity typed by a person, such as "2" or "1.5".
+function parseQuantity(text) {
+  return parseInt(text, 10);
+}
+
+module.exports = { parseQuantity };

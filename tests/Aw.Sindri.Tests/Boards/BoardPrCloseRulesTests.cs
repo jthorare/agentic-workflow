@@ -1,7 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -11,7 +11,7 @@ public sealed class BoardPrCloseRulesTests
     private const string Pr = "jthorare/agentic-workflow#42";
 
     private static WorktreeRow Tree(string id, string? pr, string branch = "feat/42", bool reclaimable = false) =>
-        new(WorktreeId.From(id), BoardPulls.Repo, "/w/" + id, branch, Session: null, Card: null, pr, reclaimable, KnownInstants.Epoch);
+        new(A.Worktree(id), BoardPulls.Repo, "/w/" + id, branch, Session: null, Card: null, pr, reclaimable, KnownInstants.Epoch);
 
     [Fact, Trait("Lane", "unit")]
     public void A_bound_worktree_is_released_by_binding()
@@ -20,7 +20,7 @@ public sealed class BoardPrCloseRulesTests
 
         Assert.NotNull(closed);
         Assert.Equal((Pr, BoardPrCloseReason.Binding), (closed.Pr, closed.Reason));
-        Assert.Equal(["a"], closed.Worktrees.Select(static w => w.Value), StringComparer.Ordinal);
+        Assert.Equal([A.Worktree("a").Value], closed.Worktrees.Select(static w => w.Value), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -32,7 +32,7 @@ public sealed class BoardPrCloseRulesTests
         var fork = BoardPrCloseRules.Decide(Pr, merged: true, "stranger/agentic-workflow", "feat/42", tracked);
         var unknown = BoardPrCloseRules.Decide(Pr, merged: null, headRepo: null, headRef: null, tracked);
 
-        Assert.Equal((BoardPrCloseReason.SameRepo, "a"), (same!.Reason, Assert.Single(same.Worktrees).Value));
+        Assert.Equal((BoardPrCloseReason.SameRepo, A.Worktree("a").Value), (same!.Reason, Assert.Single(same.Worktrees).Value));
         Assert.Null(fork);
         Assert.Null(unknown);
     }

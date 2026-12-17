@@ -1,2 +1,2 @@
-bins: [gh, git]
+bins: [gh, git, jq]
 skills: [prChampion, verify-app, design-verify, landAndDeploy]
