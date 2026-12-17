@@ -59,6 +59,7 @@ internal static class ApiScenarios
         ["Messages"] = MessageScenarios.Built,
         ["Links"] = LinkScenarios.All,
         ["Boards"] = BoardScenarios.All,
+        ["Worktrees"] = WorktreeScenarios.All,
     };
 
     /// <summary>Every (route slug, scenario) pair, group by group.</summary>
@@ -107,9 +108,11 @@ internal static class ApiScenarios
             ? await GoldenHost.Start(temporary: true, ct)
             : await StartSessionOrPlain(slug, scenario, ct);
 
-    /// <summary>The host of a links-resolve, terminal-route, wrapped-session or cgroup scenario, else the plain golden host.</summary>
+    /// <summary>The host of a worktrees, links-resolve, terminal-route, wrapped-session or cgroup scenario, else the plain golden host.</summary>
     private static async Task<GoldenHost> StartSessionOrPlain(string slug, string scenario, CancellationToken ct) =>
-        LinkScenarios.Handles(slug, scenario)
+        WorktreeScenarios.Handles(slug, scenario)
+            ? await WorktreeScenarios.Start(ct)
+            : LinkScenarios.Handles(slug, scenario)
             ? await LinkScenarios.Start(scenario, ct)
             : AgentStartScenarios.NeedsLocator(slug, scenario)
             ? await AgentStartScenarios.StartHost(scenario, ct)
@@ -247,12 +250,13 @@ internal static class ApiScenarios
         : SkillScenarios.Handles(slug, scenario) ? () => SkillScenarios.Body(host, ct)
         : LinearBody(host, slug, scenario, ct);
 
-    /// <summary>The body of a Linear hub scenario (the issue list and sheet, the lookups and the strip, the write and connection routes), else of a Reviews-group one.</summary>
+    /// <summary>The body of a Linear hub scenario (the issue list and sheet, the lookups and the strip, the write and connection routes) or of the worktree list, else of a Reviews-group one.</summary>
     private static Func<Task<string>>? LinearBody(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
         LinearIssueScenarios.Handles(slug, scenario) ? () => LinearIssueScenarios.Body(host, slug, scenario, ct)
         : LinearReadScenarios.Handles(slug, scenario) ? () => LinearReadScenarios.Body(host, slug, scenario)
         : LinearWriteScenarios.Handles(slug, scenario) ? () => LinearWriteScenarios.Body(host, slug, scenario, ct)
         : LinearConnectionScenarios.Handles(slug, scenario) ? () => LinearConnectionScenarios.Body(host, slug, scenario, ct)
+        : WorktreeScenarios.Handles(slug, scenario) ? () => WorktreeScenarios.Body(host, ct)
         : ReviewBody(host, slug, scenario, ct);
 
     /// <summary>The body of a Reviews-group scenario (the pages, the login save, the library), else null.</summary>
