@@ -72,6 +72,31 @@ public abstract class ReposContract
         Expect.That((diff.Stat ?? string.Empty).Contains("2 files changed", StringComparison.Ordinal), "Contains('2 files changed', diff.Stat, StringComparison.Ordinal)");
     }
 
+    /// <summary>A revision resolves to the commit it names now; one that names none is AW-BUGFIX-018.</summary>
+    [Fact]
+    public void A_revision_resolves_to_its_commit()
+    {
+        var (root, first) = NewRepo();
+        Write(root, "src/a.txt", "next\n");
+        var second = Commit(root);
+
+        Expect.Equal(second, Ok(Git.CommitOf(root, "main")), "a branch is its tip");
+        Expect.Equal(first, Ok(Git.CommitOf(root, first)), "a commit is itself");
+        Expect.Equal(BugFixErrors.GitFailed.Code, Git.CommitOf(root, "no-such-branch").Error.Code, "an unknown revision is AW-BUGFIX-018");
+    }
+
+    /// <summary>The merge base of a commit and its ancestor is the ancestor, in either order.</summary>
+    [Fact]
+    public void The_merge_base_of_a_commit_and_its_ancestor_is_the_ancestor()
+    {
+        var (root, first) = NewRepo();
+        Write(root, "src/a.txt", "next\n");
+        var second = Commit(root);
+
+        Expect.Equal(first, Ok(Git.MergeBase(root, first, second)), "ancestor first");
+        Expect.Equal(first, Ok(Git.MergeBase(root, second, first)), "ancestor second");
+    }
+
     /// <summary>The net base is always something to diff from, and the baseline itself when nothing was merged.</summary>
     [Fact]
     public void Net_base_of_a_candidate_that_merged_nothing_is_the_baseline_tree()

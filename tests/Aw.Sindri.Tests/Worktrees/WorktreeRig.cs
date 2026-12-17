@@ -54,7 +54,7 @@ internal sealed class WorktreeRig : IDisposable
 
     internal static CallerContext Session(string launch = Launch1, string repo = "demo") => new CallerContextBuilder().Launched(launch).InRepo(repo).Build();
 
-    /// <summary>Quota counts registry rows, so the seeded branches need no git checkouts.</summary>
+    /// <summary>Quota checks folder existence, so empty directories suffice for the seeded records.</summary>
     internal async Task SeedTrackedWorktrees(int count)
     {
         var token = TestContext.Current.CancellationToken;
@@ -65,13 +65,23 @@ internal sealed class WorktreeRig : IDisposable
         {
             var branch = "feat/seed-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var path = Path.Combine(Root, WorktreeNames.Slug(branch));
+            _ = Directory.CreateDirectory(path);
             var row = new ManagedWorktree(CreateWorktreeService.IdOf(path), "demo", Repo.Path, branch, path, owner, baseCommit, strategy, DateTimeOffset.UnixEpoch.AddSeconds(i));
             await _registry.Add(row, token);
         }
     }
 
-    internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null, string? repo = null) =>
-        new CreateWorktreeService(Access(caller), _worktrees, _registry, Inspector, TimeProvider.System).Handle(new CreateWorktreeRequest(branch, repo, issue), TestContext.Current.CancellationToken);
+    internal ValueTask<IReadOnlyList<ManagedWorktree>> Tracked() => _registry.List(TestContext.Current.CancellationToken);
+
+    internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null, string? repo = null, string? from = null) =>
+        new CreateWorktreeService(Access(caller), _worktrees, _registry, Inspector, TimeProvider.System).Handle(new CreateWorktreeRequest(branch, repo, issue, from), TestContext.Current.CancellationToken);
+
+    /// <summary>Commits an empty commit on the repo's checked-out branch and answers its sha.</summary>
+    internal async Task<string> CommitOnMain(string message)
+    {
+        _ = await Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", message);
+        return await Repo.Git("rev-parse", "HEAD");
+    }
 
     internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
         new ListWorktreesService(Access(caller), _registry, Inspector).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
