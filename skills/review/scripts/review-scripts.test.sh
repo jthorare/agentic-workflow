@@ -650,9 +650,17 @@ if [ "$got" = "23:s23" ]; then ok; else bad "vote, addressed s23 flagged on its 
 # Guard: a shift with more pairs still wins. 6 lines added above: 16 is open s10 moved, not addressed s16 flagged again.
 got="$(fid_map addr3 "$lost" HEAD "s10=x@10 s16=x@16 s20=x@20 --addressed s16" "16 26")"
 if [ "$got" = "16:s10 26:s20" ]; then ok; else bad "vote guard, shift 6 puts s10 on addressed s16's old line, run 16 26: got '$got', want '16:s10 26:s20'"; fi
-# Guard: the addressed pair counts at shift 0 only. 16 is new. Counted at shift 1, s14 and s15 would take 15 and 16.
+# A shift that puts every finding of the run exactly on an entry counts the addressed pairs too (round 2 of #5299).
+# 10 lines added above: 20 is open s10 moved, and 30 is addressed s20 flagged again. Shift 0 hid the live finding at 20
+# behind s20's `addressed` flag.
+got="$(fid_map addr3 "$lost" HEAD "s10=x@10 s20=x@20 --addressed s20" "20 30")"
+if [ "$got" = "20:s10 30:s20" ]; then ok; else bad "vote, shift 10 puts open s10 and addressed s20 on their findings, run 20 30: got '$got', want '20:s10 30:s20'"; fi
+# 2 lines added above, and all four are flagged.
+got="$(fid_map addr3 "$lost" HEAD "s14=x@14 s16=x@16 s21=x@21 s23=x@23 --addressed s16 s23" "16 18 23 25")"
+if [ "$got" = "16:s14 18:s16 23:s21 25:s23" ]; then ok; else bad "vote, shift 2 puts every entry on its finding, run 16 18 23 25: got '$got', want '16:s14 18:s16 23:s21 25:s23'"; fi
+# The same with one line added. 15 and 16 fit a file moved by 1 exactly, and shift 0 leaves 16 alone.
 got="$(fid_map addr3 "$lost" HEAD "s14=x@14 s15=x@15 --addressed s14" "15 16")"
-if [ "$got" = "15:s15 16:a-x" ]; then ok; else bad "vote guard, addressed s14 counts at shift 0 only, run 15 16: got '$got', want '15:s15 16:a-x'"; fi
+if [ "$got" = "15:s14 16:s15" ]; then ok; else bad "vote, shift 1 puts addressed s14 and open s15 on their findings, run 15 16: got '$got', want '15:s14 16:s15'"; fi
 # Case 2b: line 12 changed and 15 lines added after line 5. Saved 4 stays, 10 moves to 25 and 25 to 40.
 read -r A B <<<"$(map_repo map2b 30 'NR == 12 { print "l12 changed"; next } { print } NR == 5 { for (i = 1; i <= 15; i++) print "a" i }')"
 got="$(fid_map map2b "$A" "$B" "s4=x@4 s10=x@10 s25=x@25" "4 25 40")"
