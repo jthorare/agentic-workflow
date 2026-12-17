@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Worktrees;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.ListWorktrees;
 
@@ -17,7 +18,9 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// <param name="sizes">The measured folder sizes; a read never walks a folder.</param>
 /// <param name="pulls">The PR state of each worktree's branch, from stored records.</param>
 /// <param name="sessions">The collector's snapshot of the live sessions.</param>
-internal sealed class ListWorktreesService(WorktreeAccess access, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeSizes sizes, IWorktreePulls pulls, ISessionSnapshot sessions)
+/// <param name="logger">Where a PR read that threw is logged.</param>
+internal sealed partial class ListWorktreesService(
+    WorktreeAccess access, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeSizes sizes, IWorktreePulls pulls, ISessionSnapshot sessions, ILogger<ListWorktreesService> logger)
     : IService<ListWorktreesRequest, ListWorktreesResponse>
 {
     public async ValueTask<Result<ListWorktreesResponse>> Handle(ListWorktreesRequest request, CancellationToken cancellationToken)
@@ -43,15 +46,31 @@ internal sealed class ListWorktreesService(WorktreeAccess access, IWorktreeRegis
     // the three fields the registry and git don't know: each from its own source, null when the source has nothing
     private async ValueTask<List<WorktreeView>> Filled(List<WorktreeView> views, CancellationToken cancellationToken)
     {
-        var states = await pulls.States(views, cancellationToken).ConfigureAwait(false);
-        var live = sessions.Current?.Sessions ?? [];
+        var states = await PrStates(views, cancellationToken).ConfigureAwait(false);
+        var live = WorktreeSessions.Of(sessions.Current?.Sessions ?? [], [.. views.Where(static v => !v.Missing).Select(static v => v.Path)]);
         return [.. views.Select(v => v with
         {
             DiskBytes = v.Missing ? null : sizes.Read(v.Path),
             PrState = states.GetValueOrDefault(v.Path),
-            Session = v.Missing ? null : WorktreeSessions.In(live, v.Path),
+            Session = live.GetValueOrDefault(v.Path),
         })];
     }
+
+    private async ValueTask<IReadOnlyDictionary<string, string>> PrStates(List<WorktreeView> views, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await pulls.States(views, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException && !cancellationToken.IsCancellationRequested)   // boundary: a PR read that throws costs the PR states, never the list
+        {
+            LogNoPrStates(logger, e.GetType().Name, e.Message);
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The worktree list has no PR states: the read threw {Type}: {Detail}")]
+    private static partial void LogNoPrStates(ILogger logger, string type, string detail);
 
     private async ValueTask<List<WorktreeView>> Collect((string Name, string Root)? repo, bool stale, CancellationToken cancellationToken)
     {

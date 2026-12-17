@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.CreateWorktree;
 using Aw.Sindri.Features.ListWorktrees;
@@ -68,12 +69,15 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
             (not null, true) => "?repo=" + Uri.EscapeDataString(repo) + "&stale=true",
         };
 
-    private static string One(WorktreeView w) =>
+    /// <summary>One worktree as 'list' prints it.</summary>
+    /// <param name="w">The worktree.</param>
+    /// <returns>The line, without its end.</returns>
+    internal static string One(WorktreeView w) =>
         $"{w.WorktreeId?.Value ?? "(untracked)"}  {w.Repo}  {w.Branch}  {w.Path}{(w.Missing ? "  missing" : w.Reclaimable ? "  reclaimable" : w.Dirty ? "  dirty" : string.Empty)}{Extras(w)}";
 
-    // what the list knows beyond git (issue 5042), each only when it is known: the folder's bytes, the PR's state and the live session
+    // what the list knows beyond git (issue 5042), each only when it is known: the folder's size, the PR's state and the live session
     private static string Extras(WorktreeView w) =>
-        (w.DiskBytes is { } bytes ? "  " + bytes.ToString(CultureInfo.InvariantCulture) + " bytes" : string.Empty)
+        (w.DiskBytes is { } bytes ? "  " + SandboxUnits.FormatSize(bytes) : string.Empty)
         + (w.PrState is { Length: > 0 } pr ? "  PR " + pr : string.Empty)
         + (w.Session is { Length: > 0 } session ? "  session " + session : string.Empty);
 
