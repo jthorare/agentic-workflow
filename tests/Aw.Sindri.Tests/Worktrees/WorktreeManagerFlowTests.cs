@@ -156,6 +156,33 @@ public sealed class WorktreeManagerFlowTests
     }
 
     [Fact]
+    public async Task Create_with_a_remote_base_that_only_a_local_branch_is_named_after_is_SND_WT_008()
+    {
+        using var rig = await WorktreeRig.Create();
+        _ = await rig.Repo.Git("branch", "origin/feat/pr", "HEAD");
+
+        var made = await rig.Create(WorktreeRig.Human(), "feat/pr", from: "origin/feat/pr");
+
+        Assert.Equal(SindriErrors.WorktreeBaseUnknown.Code, made.Error.Code);
+        Assert.Empty((await rig.List(WorktreeRig.Human())).Value.Worktrees);
+    }
+
+    [Fact]
+    public async Task Create_over_a_tree_made_by_hand_says_it_holds_uncommitted_work()
+    {
+        using var rig = await WorktreeRig.Create();
+        var path = Path.Combine(rig.Root, "feat-hand");
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "feat/hand", path, "HEAD");
+        await File.WriteAllTextAsync(Path.Combine(path, "notes.txt"), "not committed", Token);
+
+        var made = await rig.Create(WorktreeRig.Human(), "feat/hand", from: "feat/hand");
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal(path, made.Value.Path);
+        Assert.True(made.Value.Dirty);
+    }
+
+    [Fact]
     public async Task Create_with_a_base_other_than_the_tip_of_an_existing_branch_is_SND_WT_002_and_resets_nothing()
     {
         using var rig = await WorktreeRig.Create();

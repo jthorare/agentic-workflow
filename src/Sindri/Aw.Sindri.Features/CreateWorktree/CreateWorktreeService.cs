@@ -150,7 +150,7 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
             ? held with { BaseCommit = start }
             : new ManagedWorktree(spot.Ref, spot.Repo, spot.RepoRoot, request.Branch, spot.Path, who.Caller.Actor, start, await worktrees.Strategy(cancellationToken).ConfigureAwait(false), clock.GetUtcNow());
         await registry.Add(record, cancellationToken).ConfigureAwait(false);
-        return WorktreeAccess.View(record, new WorktreeState(Exists: true, Dirty: false, Merged: false));
+        return WorktreeAccess.View(record, await inspector.Inspect(record, cancellationToken).ConfigureAwait(false));   // why: a tree made by hand at this path is taken over as it is, and it may hold uncommitted work
     }
 
     private async ValueTask<Result<string>> BaseOf(string repoRoot, CancellationToken cancellationToken)
@@ -167,23 +167,21 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
             last = sha.Error;
         }
 
-        return last ?? SindriErrors.WorktreeGitFailed.With($"{repoRoot} has no commit to start from");
+        return last is { } failed && string.Equals(failed.Code, SindriErrors.WorktreeGitFailed.Code, StringComparison.Ordinal)
+            ? failed
+            : SindriErrors.WorktreeGitFailed.With($"{repoRoot} has no commit to start from");
     }
 
     /// <summary>
-    /// The commit a named base points at now. 'origin/&lt;branch&gt;' is read as the remote branch first, so a local branch of that name never stands in for it. A base git can't resolve is SND-WT-008;
-    /// SND-WT-001 (a base that could be an option) stays as it is.
+    /// The commit a named base points at now. 'origin/&lt;branch&gt;' is read as the remote branch only, so a local branch of that name never stands in for it. A base git does not know is SND-WT-008;
+    /// SND-WT-001 (a base that could be an option) and SND-WT-003 (git itself failed) stay as they are.
     /// </summary>
     private async ValueTask<Result<string>> Named(string repoRoot, string named, CancellationToken cancellationToken)
     {
-        string[] candidates = named.StartsWith("origin/", StringComparison.Ordinal) ? ["refs/remotes/" + named, named] : [named];
-        foreach (var candidate in candidates)
+        var sha = await worktrees.BaseOf(repoRoot, named.StartsWith("origin/", StringComparison.Ordinal) ? "refs/remotes/" + named : named, cancellationToken).ConfigureAwait(false);
+        if (sha.IsSuccess || !string.Equals(sha.Error.Code, SindriErrors.WorktreeBaseUnknown.Code, StringComparison.Ordinal))
         {
-            var sha = await worktrees.BaseOf(repoRoot, candidate, cancellationToken).ConfigureAwait(false);
-            if (sha.IsSuccess || !string.Equals(sha.Error.Code, SindriErrors.WorktreeGitFailed.Code, StringComparison.Ordinal))
-            {
-                return sha;
-            }
+            return sha;
         }
 
         return SindriErrors.WorktreeBaseUnknown.With($"{named} is not a commit of {repoRoot} as it is now; nothing is fetched (fix: git fetch it first, or name a commit sha, a branch or origin/<branch>)");

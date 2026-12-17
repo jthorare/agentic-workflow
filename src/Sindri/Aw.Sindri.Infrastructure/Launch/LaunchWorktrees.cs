@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Profile;
@@ -41,9 +42,15 @@ internal sealed class LaunchWorktrees(IWorktrees git, IWorktrees clove, Func<Can
         }
 
         var tip = await GitProcess.Run(repoRoot, ["rev-parse", "--verify", "--quiet", reference + "^{commit}"], cancellationToken).ConfigureAwait(false);
-        return tip.Exit == 0 && tip.Output.Length == 40
-            ? tip.Output
-            : SindriErrors.WorktreeGitFailed.With($"{reference} is not a commit of {repoRoot} (nothing is fetched)");
+        if (tip.Exit == 0 && tip.Output.Length == 40)
+        {
+            return tip.Output;
+        }
+
+        // '--verify --quiet' answers 1 for a name it doesn't know. Any other exit is git itself failing (no git, no repo, no answer in time) and says nothing about the ref.
+        return tip.Exit is 0 or 1
+            ? SindriErrors.WorktreeBaseUnknown.With($"{reference} is not a commit of {repoRoot} (nothing is fetched)")
+            : SindriErrors.WorktreeGitFailed.With($"{reference} can't be looked up in {repoRoot}: {(tip.Error.Trim() is { Length: > 0 } reason ? reason : "exit " + tip.Exit.ToString(CultureInfo.InvariantCulture))}");
     }
 
     public async ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken) =>

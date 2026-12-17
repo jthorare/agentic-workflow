@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Worktrees;
+using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Launch;
@@ -48,7 +49,17 @@ public sealed class LaunchWorktreesTests
 
         Assert.Equal(await repo.Git("rev-parse", "HEAD"), head.Value);
         Assert.Equal(SindriErrors.WorktreeInvalid.Code, option.Error.Code);
-        Assert.Equal(SindriErrors.WorktreeGitFailed.Code, missing.Error.Code);
+        Assert.Equal(SindriErrors.WorktreeBaseUnknown.Code, missing.Error.Code);
+    }
+
+    [Fact]
+    public async Task BaseOf_in_a_folder_git_cannot_read_is_a_git_failure_not_an_unknown_base()
+    {
+        using var home = new TempHome();
+
+        var failed = await LaunchWorktrees.Git().BaseOf(Path.Combine(home.Path, "gone"), "main", Token);
+
+        Assert.Equal(SindriErrors.WorktreeGitFailed.Code, failed.Error.Code);
     }
 
     [Fact]
