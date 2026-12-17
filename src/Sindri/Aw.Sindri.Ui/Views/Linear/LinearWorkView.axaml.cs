@@ -18,6 +18,7 @@ internal sealed partial class LinearWorkView : UserControl
     public LinearWorkView()
     {
         InitializeComponent();
+        LinearStripGroups.AddHandler(RequestBringIntoViewEvent, OnUpdateInView, handledEventsToo: true);
     }
 
     private LinearWorkViewModel? Work => DataContext as LinearWorkViewModel;
@@ -59,6 +60,23 @@ internal sealed partial class LinearWorkView : UserControl
         this.GetVisualDescendants().OfType<Button>()
             .FirstOrDefault(b => string.Equals(b.Name, "LinearRowTitle", StringComparison.Ordinal) && b.DataContext is LinearIssueRowViewModel row && string.Equals(row.Key, key, StringComparison.Ordinal))
             ?.Focus();
+
+    // The group scroller has already received the request. Forward the group's visible bounds to the page:
+    // the row still has its old offset until layout, which can otherwise scroll both headings off the page.
+    private void OnUpdateInView(object? sender, RequestBringIntoViewEventArgs e)
+    {
+        if (e.Source is not Button { DataContext: LinearSinceRowViewModel } row ||
+            row.FindAncestorOfType<ScrollViewer>()?.Parent is not StackPanel group ||
+            group.TranslatePoint(default, LinearStrip) is not { } origin)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var bottom = origin.Y + group.Bounds.Height;
+        var top = LinearStrip.FindAncestorOfType<ScrollViewer>() is { } page && bottom > page.Viewport.Height ? origin.Y : 0;
+        LinearStrip.BringIntoView(new Rect(0, top, LinearStrip.Bounds.Width, bottom - top));
+    }
 
     private void OnToggleGroup(object? sender, RoutedEventArgs e)
     {

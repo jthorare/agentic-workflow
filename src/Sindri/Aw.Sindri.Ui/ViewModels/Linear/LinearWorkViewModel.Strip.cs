@@ -46,6 +46,9 @@ internal sealed partial class LinearWorkViewModel
     /// <summary>The card's region name: "Since you last looked, 3 items".</summary>
     public string StripName => Labels.LinearStripName(NewCount);
 
+    /// <summary>The full count beside Mark all seen, independent of the expanded group.</summary>
+    public string MarkAllScope => Labels.LinearMarkAllScope(NewCount);
+
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     /// <summary>"Nothing new since you last looked".</summary>
     public string NothingNewText => Labels.LinearNothingNew;
@@ -181,7 +184,7 @@ internal sealed partial class LinearWorkViewModel
 
     private void Notify()
     {
-        foreach (var name in new[] { nameof(NewCount), nameof(HasNew), nameof(ShowsStrip), nameof(ShowsNothingNew), nameof(NothingNewWhen), nameof(StripName), nameof(StripFailed), nameof(StripReason), nameof(StripDetail), nameof(StripNeedsReconnect), nameof(StripFeedFailing), nameof(LinearTabText), nameof(LinearTabName) })
+        foreach (var name in new[] { nameof(NewCount), nameof(HasNew), nameof(ShowsStrip), nameof(ShowsNothingNew), nameof(NothingNewWhen), nameof(StripName), nameof(MarkAllScope), nameof(StripFailed), nameof(StripReason), nameof(StripDetail), nameof(StripNeedsReconnect), nameof(StripFeedFailing), nameof(LinearTabText), nameof(LinearTabName) })
         {
             OnChanged(name);
         }
