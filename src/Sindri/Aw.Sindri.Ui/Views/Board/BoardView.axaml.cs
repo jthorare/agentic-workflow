@@ -27,7 +27,7 @@ internal sealed partial class BoardView : UserControl
         board.ToggleRadar();
         if (sender is ToggleButton pill)
         {
-            pill.IsChecked = board.IsRadarOn;
+            pill.SetCurrentValue(ToggleButton.IsCheckedProperty, board.IsRadarOn);   // keeps the binding: the filter also goes off without a click
         }
     }
 

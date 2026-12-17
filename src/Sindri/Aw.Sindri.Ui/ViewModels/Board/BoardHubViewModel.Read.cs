@@ -96,9 +96,9 @@ internal sealed partial class BoardHubViewModel
             _ = _cards.Remove((gone.IsPrOnly, gone.Id));
         }
 
+        ShowSource(composed.Github);
         ShowColumns(composed.Board.Columns ?? [], cards);
         ShowBuckets(cards);
-        ShowSource(composed.Github);
         LeftBehind = composed.LeftBehind;
         (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
         HasBoard = true;
@@ -157,11 +157,15 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    // No GitHub source, or one that can't be used: the call to action, with why when there is a source.
+    // No GitHub source, or one that can't be used: the call to action, with why when there is a source. It takes the place of the pill, the only control that turns the filter off, so the filter goes off.
     private void ShowSource(BoardSourceView? github)
     {
         ShowsConnect = github is not { Usable: true };
         SourceText = github is { Usable: false } ? Labels.BoardGithubStale(github.LastCode) : string.Empty;
+        if (ShowsConnect)
+        {
+            SetRadar(on: false);
+        }
     }
 
     private async Task<Error?> FocusRex(string block, CancellationToken cancellationToken)
