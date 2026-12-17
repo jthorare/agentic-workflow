@@ -127,7 +127,7 @@ history `command` (`advance report c1 --sweep <path>`), and the history `evidenc
   baseline plus what main added by a merge, as `record-candidate` and the judge diff use). A shared project file that main
   changes is no weakening of the check; the history step says so (`record-run c1; the check file … changed on main …`). A
   change the fix made, or one that can't be told from the fix's (no main ref, a merge conflict), is still AW-BUGFIX-008.
-- **The judge's diff.** It is the candidate's change from the net base, so what a main merge brought in stays out. It starts with the red commit's own change (what the baseline holds past main: the check and its wiring), whatever the ticket source. For a
+- **The judge's diff.** It is the candidate's change from the net base, so what a main merge brought in stays out. It starts with the red commit's own change (what the baseline holds past its parent branch: the check and its wiring; the parent is the nearest branch ref below the baseline that main doesn't hold and that isn't the red's own branch, else main, so a red stacked on another PR branch shows only its own commits), whatever the ticket source. For a
   `github` ticket (`id` is the issue number: `#1189`, `1189`, `owner/repo#1189` or the issue URL) it also starts with the diffs
   of main's own commits, from the baseline up to the net base, whose message says `Part of #N` or `Fixes #N` for that number
   (not `#N0`): a fix that main already had through a merged "Part of" PR is still the fix. Any other ticket gets the red commit's change and the net-base

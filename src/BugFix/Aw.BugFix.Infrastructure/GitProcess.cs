@@ -80,17 +80,78 @@ internal sealed class GitProcess : IGit
             : Failed(run, "log");
     }
 
-    // What the branch holds past main at the baseline: the red commit's own change (the check and its wiring). Empty when
-    // the baseline is on main or main can't be found.
+    // What the branch holds past where it left its parent branch: the red commit's own change (the check and its wiring), also
+    // when the red sits on a branch stacked on another PR branch. Empty when the baseline is on main or main can't be found.
     public Result<CommitDiff> BranchChange(string directory, string baseline)
     {
-        if (MainCommitOf(directory, baseline) is not { } mergeBase)
+        if (MainRefOf(directory) is not { } main || MergeBaseWith(directory, baseline, main) is not { } mergeBase)
         {
             return new CommitDiff(string.Empty, string.Empty);
         }
 
         return Value(directory, "rev-parse", baseline).Bind(sha =>
-            string.Equals(sha, mergeBase, StringComparison.Ordinal) ? new CommitDiff(string.Empty, string.Empty) : Diff(directory, mergeBase, baseline));
+            string.Equals(sha, mergeBase, StringComparison.Ordinal)
+                ? new CommitDiff(string.Empty, string.Empty)
+                : Diff(directory, RedBase(directory, sha, main, mergeBase), baseline));
+    }
+
+    // The tree-ish the red's change is measured from. The parent branch is the nearest ref whose tip is a proper ancestor of the
+    // baseline, ignoring refs main already holds (a merged old branch) and refs named like a branch at the baseline (an earlier
+    // pushed state of the red's own branch). The tree is that tip plus what main added to the red by a merge, so a main merge
+    // before the baseline stays out. No such ref, or any git failure: the merge base with main.
+    private static string RedBase(string directory, string baseline, string main, string mergeBase)
+    {
+        // One process for every ref: tips reachable from the baseline and not from main.
+        var listed = Run(directory, "for-each-ref", $"--merged={baseline}", $"--no-merged={main}", "--format=%(objectname) %(refname)", "refs/heads", "refs/remotes");
+        if (listed.ExitCode != 0)
+        {
+            return mergeBase;
+        }
+
+        var refs = listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(static l => l.TrimEnd('\r').Split(' ', 2))
+            .Where(static f => f.Length == 2 && !f[1].EndsWith("/HEAD", StringComparison.Ordinal))
+            .Select(static f => (Sha: f[0], Name: BranchName(f[1])))
+            .ToList();
+        var own = refs.Where(r => string.Equals(r.Sha, baseline, StringComparison.Ordinal)).Select(static r => r.Name).ToHashSet(StringComparer.Ordinal);
+        var tips = refs.Where(r => !string.Equals(r.Sha, baseline, StringComparison.Ordinal) && !own.Contains(r.Name)).Select(static r => r.Sha).Distinct(StringComparer.Ordinal).ToList();
+        if (tips.Count == 0)
+        {
+            return mergeBase;
+        }
+
+        // The tips no other tip sits above: the ones nearest the baseline. Usually one.
+        List<string> nearest = tips.Count == 1 ? tips : Run(directory, ["merge-base", "--independent", .. tips]) is { ExitCode: 0 } independent
+            ? [.. independent.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static l => l.Trim())]
+            : [];
+        var tip = nearest.Count switch
+        {
+            0 => null,
+            1 => nearest[0],
+            _ => nearest.MinBy(candidate => Run(directory, "rev-list", "--count", $"{candidate}..{baseline}") is { ExitCode: 0 } count && int.TryParse(count.Output.Trim(), CultureInfo.InvariantCulture, out var n) ? n : int.MaxValue),
+        };
+        if (tip is null)
+        {
+            return mergeBase;
+        }
+
+        var merged = Run(directory, "merge-tree", "--write-tree", tip, mergeBase);
+        return merged.ExitCode == 0 && merged.Output.Split('\n')[0].Trim() is { Length: > 0 } tree ? tree : tip;
+    }
+
+    // refs/heads/a/b -> a/b; refs/remotes/origin/a/b -> a/b (a remote's name has no '/').
+    private static string BranchName(string refName)
+    {
+        const string heads = "refs/heads/";
+        const string remotes = "refs/remotes/";
+        if (refName.StartsWith(heads, StringComparison.Ordinal))
+        {
+            return refName[heads.Length..];
+        }
+
+        var rest = refName.StartsWith(remotes, StringComparison.Ordinal) ? refName[remotes.Length..] : refName;
+        var slash = rest.IndexOf('/', StringComparison.Ordinal);
+        return slash < 0 ? rest : rest[(slash + 1)..];
     }
 
     public Result<string> FileAt(string directory, string commit, string path)
@@ -121,20 +182,17 @@ internal sealed class GitProcess : IGit
     }
 
     // The commit of main the candidate's branch last met, or null when main can't be found.
-    private static string? MainCommitOf(string directory, string candidate)
+    private static string? MainCommitOf(string directory, string candidate) =>
+        MainRefOf(directory) is { } main ? MergeBaseWith(directory, candidate, main) : null;
+
+    // The first of origin/HEAD, origin/main and main that exists, or null.
+    private static string? MainRefOf(string directory) =>
+        new[] { "origin/HEAD", "origin/main", "main" }.FirstOrDefault(main => Run(directory, "rev-parse", "--verify", "--quiet", $"{main}^{{commit}}").ExitCode == 0);
+
+    private static string? MergeBaseWith(string directory, string commit, string main)
     {
-        foreach (var main in new[] { "origin/HEAD", "origin/main", "main" })
-        {
-            if (Run(directory, "rev-parse", "--verify", "--quiet", $"{main}^{{commit}}").ExitCode != 0)
-            {
-                continue;
-            }
-
-            var mergeBase = Run(directory, "merge-base", candidate, main);
-            return mergeBase.ExitCode == 0 && mergeBase.Output.Trim() is { Length: > 0 } mainCommit ? mainCommit : null;
-        }
-
-        return null;
+        var mergeBase = Run(directory, "merge-base", commit, main);
+        return mergeBase.ExitCode == 0 && mergeBase.Output.Trim() is { Length: > 0 } mainCommit ? mainCommit : null;
     }
 
     // -z: raw (unquoted) paths; --no-renames: a moved test reports its old path too.
