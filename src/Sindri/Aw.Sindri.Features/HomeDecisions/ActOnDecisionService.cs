@@ -54,8 +54,8 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
             return now.Error;
         }
 
-        return Stale(request.Expect, now.Value) is { } stale
-            ? stale
+        return (Stale(request.Expect, now.Value) ?? Unused(request, now.Value.Ask)) is { } wrong
+            ? wrong
             : request.Action switch
             {
                 AskEffects.Accept or AskEffects.Choose => await Answer(request, row.Value, now.Value, cancellationToken).ConfigureAwait(false),
@@ -92,6 +92,34 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
             ? null
             : SindriErrors.HomeCardMoved.With($"the card was {seen.Card ?? "none"} when you read it and is {now.Ask.Expect.Card ?? "none"} now; {ReadAgain}");
     }
+
+    // why: a field the action does not use holds something the person meant, so it is never dropped without a word; a decision that takes no answer at all says that first
+    private static Error? Unused(ActOnDecisionRequest request, HomeAsk ask)
+    {
+        var answers = request.Action is AskEffects.Accept or AskEffects.Choose;
+        if (request.Action is not (AskEffects.Accept or AskEffects.Choose or AskEffects.Clarify or AskEffects.Defer) || (answers && ask.CannotAnswer is not null))
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Choice) && request.Action != AskEffects.Choose)
+        {
+            return Extra("choice", request.Action, "send 'choose' to pick an option, or leave 'choice' out");
+        }
+
+        var takesText = request.Action == AskEffects.Clarify || (request.Action == AskEffects.Choose && ask.TakesText);
+        if (!string.IsNullOrWhiteSpace(request.Text) && !takesText)
+        {
+            return Extra("text", request.Action, "send 'clarify' to ask something, or leave 'text' out");
+        }
+
+        return request.Until is not null && request.Action != AskEffects.Defer
+            ? Extra("until", request.Action, "send 'defer' to put the decision off, or leave 'until' out")
+            : null;
+    }
+
+    private static Error Extra(string field, string action, string fix) =>
+        SindriErrors.HomeActionRefused.With($"'{action}' does not use '{field}' here; nothing was sent (fix: {fix})");
 
     private async ValueTask<Result<ActOnDecisionResponse>> Answer(ActOnDecisionRequest request, HomeRow row, DecisionSnapshot now, CancellationToken cancellationToken)
     {
