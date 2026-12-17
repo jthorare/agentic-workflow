@@ -23,4 +23,10 @@ public enum ObserveFault
 
     /// <summary>A 403 that is not a rate limit.</summary>
     Forbidden = 7,
+
+    /// <summary>A 404.</summary>
+    NotFound = 8,
+
+    /// <summary>A next link on the same host but another repository's path.</summary>
+    OtherPath = 9,
 }
