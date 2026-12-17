@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # skills/_shared/scripts/evidence-select.sh (issue 5000): review, shipRelease and bugHunt took the newest verification
 # pack of the whole state dir, whatever PR it proved. The selector returns only a pack whose record names the PR at hand
-# (the match rule of `post-review.sh evidence`, issue 4990), or nothing. Also checked here: `stamp` prints the three
+# (the match rule /postReview used since issue 4990), or nothing. Also checked here: `stamp` prints the three
 # fields a producer copies into its record, the consumers call the selector, and the producers call `stamp`.
 # Runs on bash 3.2 (the macos-15 runner): no mapfile, no ${x,,}, no associative arrays.
 set -uo pipefail
@@ -86,6 +86,62 @@ one "a record that is not JSON"                    'branch: feat/b' none
 one "a folder with no record"                      '' none
 one "a design run's comparison-report.json"        '{"branch":"feat/b"}' match comparison-report.json
 one "a design run of another branch"               '{"branch":"feat/a"}' none comparison-report.json
+one "pr 12.0 is pr 12 (issue 5025)"                '{"pr":12.0}' match
+one "pr 12.5 is no PR"                             '{"pr":12.5,"branch":"feat/b"}' none
+
+# 4b. A record with no pr on a default branch matches by head only (issue 5025): a fork PR whose head branch is `main`
+#     asks with --branch main, and a verify run on the base branch `main` recorded the same branch name.
+m=0
+# fork LABEL JSON WANT(match|none) [BRANCH]: PR 12 from a fork, head branch BRANCH (main), at HEAD_B. Stdout alone:
+# an older head puts the stale note of 4c on stderr.
+fork() {
+  m=$((m + 1))
+  local r="$T/fork-$m/verification" want=""
+  pack "$r" run 202612161000 "$2"
+  [ "$3" = match ] && want="$r/run"
+  expect "$1" "$(bash "$SEL" pick --root "$r" --pr 12 --branch "${4:-main}" --head "$HEAD_B" 2> /dev/null)" "$want"
+}
+fork "fork PR on main: a no-PR pack of main at another commit" "{\"pr\":null,\"branch\":\"main\",\"head\":\"$HEAD_A\"}" none
+fork "fork PR on main: a pack of main with no pr field"        "{\"branch\":\"main\",\"head\":\"$HEAD_A\"}" none
+fork "fork PR on main: a pack of main with no head"            '{"pr":null,"branch":"main"}' none
+fork "fork PR on main: a no-PR pack of main at the PR head"    "{\"pr\":null,\"branch\":\"main\",\"head\":\"$HEAD_B\"}" match
+fork "fork PR on main: a pack that names the PR"               "{\"pr\":12,\"branch\":\"main\",\"head\":\"$HEAD_A\"}" match
+fork "the normal case: a no-PR pack of feat/b at an older commit" "{\"pr\":null,\"branch\":\"feat/b\",\"head\":\"$HEAD_A\"}" match feat/b
+fork "master counts as a default branch"                       "{\"pr\":null,\"branch\":\"master\",\"head\":\"$HEAD_A\"}" none master
+fork "a branch that only starts with main is a normal branch"  "{\"pr\":null,\"branch\":\"main-fix\",\"head\":\"$HEAD_A\"}" match main-fix
+
+# 4c. The stale note (issue 5025): a match by pr or branch does not look at head. pick says on stderr when the record
+#     picked was recorded at another commit than the caller's --head; stdout stays the folder alone.
+R="$T/stale/verification"
+pack "$R" old 202612161000 "{\"pr\":12,\"branch\":\"feat/b\",\"head\":\"$HEAD_A\"}"
+expect "an older pack of the PR is still picked" "$(bash "$SEL" pick --root "$R" --pr 12 --branch feat/b --head "$HEAD_B" 2> "$T/stale.err")" "$R/old"
+expect "and stderr says it is stale" "$(cat "$T/stale.err")" "evidence-select: stale: $R/old was recorded at $HEAD_A, the caller asks at $HEAD_B"
+bash "$SEL" pick --root "$R" --pr 12 --branch feat/b > /dev/null 2> "$T/stale.err"
+expect "no stale note when the caller gives no head" "$(cat "$T/stale.err")" ""
+bash "$SEL" pick --root "$R" --pr 11 --branch feat/b --head "$HEAD_B" > /dev/null 2> "$T/stale.err"
+expect "no stale note when nothing is picked" "$(cat "$T/stale.err")" ""
+R="$T/fresh/verification"
+pack "$R" short 202612161000 '{"pr":12,"head":"BBBBBBB2"}'
+bash "$SEL" pick --root "$R" --pr 12 --head "$HEAD_B" > /dev/null 2> "$T/stale.err"
+expect "no stale note when the pack's short head starts the caller's" "$(cat "$T/stale.err")" ""
+pack "$R" nohead 202612161100 '{"pr":12}'
+bash "$SEL" pick --root "$R" --pr 12 --head "$HEAD_B" > /dev/null 2> "$T/stale.err"
+expect "no stale note when the pack records no head" "$(cat "$T/stale.err")" ""
+mkdir -p "$T/stale-proof/s1"
+printf -- '---\npr: 12\nhead: %s (old)\n---\ntext\n' "$HEAD_A" > "$T/stale-proof/s1/evidence.md"
+bash "$SEL" pick --root "$T/stale-proof" --record evidence.md --pr 12 --head "$HEAD_B" > /dev/null 2> "$T/stale.err"
+expect "the stale note for an evidence.md record" "$(cat "$T/stale.err")" "evidence-select: stale: $T/stale-proof/s1 was recorded at $HEAD_A, the caller asks at $HEAD_B"
+# Issue 5093: the same commit, written with a different length or case, is not stale.
+R="$T/same/verification"
+pack "$R" full 202612161000 "{\"pr\":12,\"head\":\"$HEAD_B\"}"
+bash "$SEL" pick --root "$R" --pr 12 --head "bbbbbbb2" > /dev/null 2> "$T/stale.err"
+expect "no stale note when the caller's short head starts the pack's" "$(cat "$T/stale.err")" ""
+bash "$SEL" pick --root "$R" --pr 12 --head "$(printf '%s' "$HEAD_B" | tr 'a-f' 'A-F')" > /dev/null 2> "$T/stale.err"
+expect "no stale note for an upper-case caller head" "$(cat "$T/stale.err")" ""
+R="$T/nothex/verification"
+pack "$R" unk 202612161000 '{"pr":12,"head":"unknown"}'
+bash "$SEL" pick --root "$R" --pr 12 --head "$HEAD_B" > /dev/null 2> "$T/stale.err"
+expect "no stale note when the pack's head is not hex" "$(cat "$T/stale.err")" ""
 
 # 5. What the caller knows. A pack with only a branch can't match a caller that knows only the number, and a pack that
 #    names a PR can't match a caller with no number.

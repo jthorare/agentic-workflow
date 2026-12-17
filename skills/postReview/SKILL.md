@@ -23,9 +23,10 @@ The script `scripts/post-review.sh` does the parsing, the placement and the stat
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"; source "$SHARED_DIR/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/postReview"; R="$AW_DIR/reviews"
 bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/post-review.sh || exit 3
+bash "$SHARED_DIR/require-scripts.sh" "$SHARED_DIR" scripts/evidence-select.sh || exit 3
 ```
 
-If a block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: post nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
+If a block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. A `No such file or directory` line for `require-scripts.sh` itself means the same thing: the toolkit is older. Stop: post nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
 ## Step 1: Resolve the PR
 
@@ -63,13 +64,15 @@ If the commit is not in the clone, pass `--hunks none` in Step 3. Every inline f
 
 ```bash
 bash "$S/scripts/post-review.sh" hunks "$R/{number}.diff" > "$R/{number}.hunks.tsv"
-EVIDENCE=$(bash "$S/scripts/post-review.sh" evidence --proof-dir "$AW_DIR/proof" --pr "$R/{number}.pr.json")
+EVIDENCE=$(bash "$SHARED_DIR/scripts/evidence-select.sh" pick --root "$AW_DIR/proof" --record evidence.md --pr {number} \
+  --branch "$(jq -r '.headRefName // ""' "$R/{number}.pr.json")" --head "$(jq -r '.headRefOid // ""' "$R/{number}.pr.json")")
+EVIDENCE=${EVIDENCE:+$EVIDENCE/evidence.md}
 bash "$S/scripts/post-review.sh" build --state "$R/{number}.json" --pr "$R/{number}.pr.json" \
   --hunks "$R/{number}.hunks.tsv" --viewer {login} $RC \
   ${EVIDENCE:+--evidence "$EVIDENCE"} --out "$R/{number}.post.json" > "$R/{number}.plan.json"
 ```
 
-`EVIDENCE` is the newest `proof/<stage-slug>/evidence.md` that belongs to this PR. The script reads each file's front matter. A `pr:` field must name this PR. With no `pr:` field, `branch:` must equal the PR's head branch, or `head:` must start the PR's head sha. `/specToProvenPR` writes these fields.
+`EVIDENCE` is the newest `proof/<stage-slug>/evidence.md` that belongs to this PR. The shared selector reads each file's front matter with the rule review uses for verification packs (`skills/_shared/evidence-pack.md`). A `pr:` field must name this PR. With no `pr:` field, `branch:` must equal the PR's head branch, or `head:` must start the PR's head sha. `/specToProvenPR` writes these fields.
 
 When no file matches, `EVIDENCE` is empty and the body has no Evidence section. Never pick a file by hand: the newest file in `proof/` can be another PR's.
 

@@ -15,7 +15,7 @@
 #   DEPRECATED_SKILLS         bash array of skill names to remove on sight
 #   AW_EXTERNAL_SKILL_DIRS    newline-separated list of external-pack skill dirs
 #   AW_PACKS                  space-separated packs turned on (providers/skill-packs.sh); the ios pack also carries the
-#                             xcodebuildmcp MCP server and Claude's swift-lsp plugin
+#                             xcodebuildmcp MCP server and Claude's swift-lsp plugin (both on macOS only)
 #   AW_PRUNE_PLUGINS          1 = ./setup.sh --prune-plugins: remove the plugins each provider's installer lists as retired
 #   AW_DRY_RUN                1 = print what would change, touch nothing
 #
@@ -472,6 +472,14 @@ aw_install_voice() {
   rm -f "$tmp"
   [ "$rc" -eq 0 ] || return 0
   echo "  voice: $1 (replies to $name)"
+}
+
+# The one worktree rule (config/worktree-rule.md: sindri worktree create in a Sindri-profiled repo, clove new in
+# another clove repo), inlined into a provider's global instruction file as the aw:worktree block.
+# Usage: aw_install_worktree_rule <file>
+aw_install_worktree_rule() {
+  aw_write_managed_block "$1" worktree "$TOOLKIT_DIR/config/worktree-rule.md" || return 0
+  aw_dry || echo "  worktree rule: $1"
 }
 
 # The `prism connect` block in a global instruction file (<!-- >>> prism connect managed: ... --> through

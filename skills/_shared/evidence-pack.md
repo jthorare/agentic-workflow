@@ -32,11 +32,15 @@ bash "$SHARED_DIR/scripts/evidence-select.sh" pick --root "$AW_DIR/verification"
 | `branch` | Equals the PR's head branch |
 | `head` | 7 or more hex characters that start the PR's head sha |
 
-Without `pr`, a match on `branch` or on `head` is enough. A pack with none of the three fields belongs to no PR: that covers every pack written before the fields existed. `skills/postReview/scripts/post-review.sh evidence` applies the same rule to `proof/*/evidence.md`.
+Without `pr`, a match on `branch` or on `head` is enough, with one exception: a pack whose `branch` is a default branch (`main`, `master`, or the branch `origin/HEAD` names) matches by `head` only. A verify run on `main` with no PR would otherwise prove a fork PR whose head branch is also `main`. A numeric `pr` in a `pack.json` counts as its integer (`12.0` is PR 12). In `evidence.md` front matter every value is text, so `pr: 12.0` matches nothing. A pack with none of the three fields belongs to no PR: that covers every pack written before the fields existed. `pick --record evidence.md --root "$AW_DIR/proof"` applies the same rule to the front matter of `proof/*/evidence.md`, newest file first: /postReview asks it that way.
 
-No output means no evidence. The consumer says so in plain words ("no verification pack for this PR") and goes on without an evidence section.
+A match by `pr` or `branch` does not look at `head`, so the pack picked can be older than the PR. When the pack has a `head` and the caller's head is another commit, `pick` still prints the folder and writes one line to stderr: `evidence-select: stale: <folder> was recorded at <head>, the caller asks at <head>`. `pick` only prints that line. A consumer that needs the pack's age compares the record's `head` with the PR head itself, as `skills/review/reviewer-prompt.md` does.
+
+No output means no evidence. From a checkout (`--cwd`), `gh` down or logged out gives the same result for a pack that names its PR: the caller has no number to ask with. The consumer says so in plain words ("no verification pack for this PR") and goes on without an evidence section.
 
 A producer gets the three fields from `bash "$SHARED_DIR/scripts/evidence-select.sh" stamp`, run in the checkout it verifies. It prints `{"pr":12,"branch":"feat/x","head":"<full sha>"}`: `pr` is the branch's open PR or `null`, `branch` is `null` on a detached HEAD. The producer copies the three into `pack.json` unchanged.
+
+A run on a detached HEAD records `{"pr":null,"branch":null,"head":"<sha>"}`. That pack matches a PR only while the PR head is that exact commit: after one more commit `pick` prints nothing for it. Verify from the branch's checkout when the pack must outlive the next commit.
 
 `pick --root "$AW_DIR/design/verify"` does the same for design runs. There the record is `comparison-report.json`, with the same three fields (`design-artifact-paths.md`).
 
@@ -76,7 +80,8 @@ A producer gets the three fields from `bash "$SHARED_DIR/scripts/evidence-select
 | Consumer | verify-app | returns `{verdict, evidence_path}` from the sub-skill's pack |
 | Consumer | specToProvenPR | stage proof links the pack's run-id dir (CD6) |
 | Consumer | shipRelease | embeds the branch's pack (`pick --cwd .`) in the PR `## Evidence` section |
-| Consumer | review / postReview | inject the PR's pack (`pick`) as reviewer `{evidence}` |
+| Consumer | review | injects the PR's pack (`pick`) as reviewer `{evidence}` |
+| Consumer | postReview | reads no pack: it puts the PR's `proof/*/evidence.md` (`pick --record evidence.md`) under `### Evidence` |
 | Consumer | weeklyRetro | trend analysis over pack verdicts |
 
 **Gate rule:** a FAIL verdict, or a missing pack on a user-facing diff, blocks PR-open / mark-ready.

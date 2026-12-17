@@ -14,10 +14,17 @@ public static class RepoStatusRules
             return string.Empty;
         }
 
+        // A repo the profile doesn't name needs 'repo add' with its top level: 'repo onboard' refuses that folder (SND-SETUP-004).
         return status.Name is { } name
             ? $"sindri: {name} is not onboarded yet; run: sindri repo onboard"
-            : $"sindri: {BaseName(status.Path)} is not onboarded (no secret scan or index); run: sindri repo onboard";
+            : $"sindri: {BaseName(status.Path)} is not in the Sindri profile (no secret scan or index); run: sindri repo add {ShellWord(status.Path ?? string.Empty)}";
     }
+
+    /// <summary>The path as one shell word: as it is when it holds only safe characters, else in single quotes.</summary>
+    private static string ShellWord(string path) =>
+        path.Length > 0 && path.All(static c => char.IsAsciiLetterOrDigit(c) || c is '/' or '.' or '_' or '-' or '+' or '@' or ':' or ',')
+            ? path
+            : $"'{path.Replace("'", "'\\''", StringComparison.Ordinal)}'";
 
     private static string BaseName(string? path)
     {

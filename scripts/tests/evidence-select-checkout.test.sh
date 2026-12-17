@@ -50,6 +50,26 @@ pack "$R" h 202612161000 "{\"head\":\"$sha\"}"
 git -C "$G" checkout -q --detach
 expect "a detached HEAD finds a pack by its head" "$(GH_STUB_OUT=12 sel pick --root "$R" --cwd "$G")" "$R/h"
 
+# A pack with no PR on the checkout's default branch matches by head only (issue 5025). origin/HEAD names the default
+# branch: here `develop`. The stale note goes to stderr, so these read stdout alone.
+D="$T/dev"; mkdir -p "$D"
+git -C "$D" init -q 2> /dev/null
+git -C "$D" checkout -q -b develop
+git -C "$D" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m one
+old="$(git -C "$D" rev-parse HEAD)"
+R="$T/default/verification"
+pack "$R" base 202612161000 "$(PATH="$BIN:$PATH" GH_STUB_RC=1 bash "$SEL" stamp --cwd "$D")"
+co() { PATH="$BIN:$PATH" GH_STUB_RC=1 bash "$SEL" pick --root "$R" --cwd "$D" 2> "$T/co.err"; }
+expect "a no-PR pack of the checkout's branch at its head" "$(co)" "$R/base"
+git -C "$D" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m two
+expect "one commit later, a normal branch still finds it" "$(co)" "$R/base"
+expect "and pick says the pack is stale" "$(cat "$T/co.err")" "evidence-select: stale: $R/base was recorded at $old, the caller asks at $(git -C "$D" rev-parse HEAD)"
+git -C "$D" update-ref refs/remotes/origin/develop HEAD
+git -C "$D" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop
+expect "origin/HEAD names develop: the same pack now needs the head" "$(co)" ""
+git -C "$D" checkout -q --detach "$old"
+expect "at the pack's own commit it matches again" "$(co)" "$R/base"
+
 # No repository: nothing known, nothing printed, exit 0. A --cwd that is no folder is usage.
 mkdir -p "$T/norepo"
 out="$(PATH="$BIN:$PATH" GIT_CEILING_DIRECTORIES="$T" bash "$SEL" pick --root "$R" --cwd "$T/norepo" 2>&1)"; rc=$?

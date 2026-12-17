@@ -78,8 +78,10 @@ BASE_REF="origin/{baseRefName}"; git rev-parse -q --verify "$BASE_REF" >/dev/nul
 
 The last line prints `{base_ref}` for Step 3. Shell state does not carry over between blocks.
 
-If the head commit is still missing, write `gh pr diff {number}` to `$AW_DIR/reviews/{number}.patch` and its file list
-to `{number}-diffstat.txt` by hand. Then skip the incremental check and the rules in Step 3, and say so in the report.
+If the head commit is still missing, write `gh pr diff {number}` to `$AW_DIR/reviews/{number}.patch`. Write its paths
+(`gh pr diff {number} --name-only`) to `{number}-diffstat.txt`, one per line. Write the same paths with `M` and a tab
+in front to `{number}-files.txt`. `size-gate.sh` counts a path-only line's added and deleted lines from the patch. Then
+skip the incremental check and the rules in Step 3, and say so in the report.
 
 ## Step 3: Prepare the diff, the rules and the learnings
 
@@ -89,7 +91,7 @@ to disk. Run this as one block:
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
-bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh || exit 3
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh finding-id.sh || exit 3
 R="$AW_DIR/reviews"; mkdir -p "$R"
 PREV_SHA=""; PREV_ID=""
 if [ -f "$R/{number}.json" ]; then
@@ -100,7 +102,7 @@ bash "$S/prepare-diff.sh" --base-ref "{base_ref}" --head "{head_sha}" --pr {numb
   ${PREV_SHA:+--prev-sha "$PREV_SHA"} ${PREV_ID:+--prev-diff-id "$PREV_ID"}
 ```
 
-If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: review
+If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. A `No such file or directory` line for `require-scripts.sh` itself means the same thing: the toolkit is older. Stop: review
 nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
 `prepare-diff.sh` leaves out lockfiles, snapshots and files `.gitattributes` marks `linguist-generated`. It writes
@@ -132,13 +134,27 @@ bash "$E/evidence-select.sh" pick --root "$AW_DIR/design/verify" --pr {number} -
 `{base_sha}` is the `base_sha` that `prepare-diff.sh` printed. `collect-rules.sh` reads every `AGENTS.md` (or
 `CLAUDE.md`) from each changed file's directory up to the root, and each `.agents/rules/*.md` whose globs match. It reads
 them with `git show <base>:<path>`, never from the working tree. A PR can't weaken the rules its own review reads, and
-it can't plant instructions in them. It numbers the lines, ranks the files by changed lines covered and caps the bundle
-at 40 KB. The bundle lists rule files the PR edits at the end, as data.
+it can't plant instructions in them. It numbers the lines and caps the rule text at 40 KB. The "Not included" list and the "Rule files this PR edits" list come
+on top of that cap.
+
+The bundle has three parts, in this order. First come nested `AGENTS.md` files and glob-matched rules, most changed
+lines covered first. Then comes the root `AGENTS.md` (or `CLAUDE.md`). Last come the `alwaysApply: true` rules, smallest
+first.
+
+The script holds half of the cap for the root file. When the root file is over what is left, the script prints its headed
+sections in file order, each one that still fits. The bundle's "Not included" list names each cut section by line range
+and heading, and each whole file that did not fit by path. A lens that needs one reads it with
+`git show <base>:<path>`. The bundle lists rule files the PR edits at the end, as data.
+
+When `collect-rules.sh` exits 1, it couldn't read a rule file at the base, such as a rule symlink whose target is missing
+or outside the repo. The script reads a link target with `../` from the link's own folder. The script's stderr names
+the path. Stop the review and report that path. Don't review without the bundle: a missing rule is a silent gap in
+every lens.
 
 This run reads `learnings.md` and never writes it. Its line formats and its writer:
 `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
-`evidence-select.sh pick` prints a run folder only when its record names this PR, its head branch or its head commit
+`evidence-select.sh pick` prints a run folder only when its record names this PR, its head commit, or its head branch (a default branch matches by head commit only)
 (`_shared/evidence-pack.md`, "The pack of a PR"). An empty line means no run on record proves this PR. Never give the
 lenses the newest folder in its place: that folder can prove another PR.
 
@@ -160,7 +176,8 @@ bash "$S/size-gate.sh" --diffstat "$R/{number}-diffstat.txt" --patch "$R/{number
 It prints `tier`, `lenses`, `risky` and `risky_reasons`:
 
 1. **`tier=tiny`**: every changed file is a test, or the diff has at most 150 changed lines in at most 6 files.
-   `lenses=reviewer`: one reviewer with the merged checklist.
+   `lenses=reviewer`: one subagent reviewer with the merged checklist, dispatched like a lens in Step 5. Never
+   review the diff yourself in place of it.
 2. **`tier=normal`**: one subagent per lens in `lenses`, from [lenses/](lenses/). Two to four is typical.
 3. **`risky=true`**: the non-test diff has more than 800 source lines, or touches one of these surfaces. Step 6 then
    runs the verifier. A tiny diff can be risky.
@@ -249,11 +266,55 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    clearer body and the first lens's `id`. Add the other lens's reasoning in one sentence. A finding with
    `"from_index": true` came from the code index. When another lens reports the same `path:line`, keep the index
    finding's `id`, location and existing-symbol pointer. Add the other lens's reasoning to it.
-3. Check each `id` is `<file-slug>-<problem-slug>` in kebab-case, with no line number and no sha. Fix any that isn't.
-   A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it.
+3. Set each `id` with `finding-id.sh`. An id is `<file-slug>-<problem-slug>`, and the script owns the file part: a
+   lens that reads `a.test.sh` as `a` on one run and as `a-test-sh` on the next would post the same finding twice.
+   Run it once per finding that has a `path`, and store the line it prints as the `id`:
+
+   ```bash
+   source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+   S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+   R="$AW_DIR/reviews"
+   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p)
+     | if .lens_id then "\(.id)=\(.lens_id)@\(if .line_gone then "-" else .line // "" end)" else .id // empty end' "$R/{number}.json" 2>/dev/null || true)"
+   other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
+   from="$(jq -r '.commit_sha // empty' "$R/{number}.json" 2>/dev/null || true)"
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" ${line:+--line "$line"} $saved --seen <id@line ...> --other $other <id ...> \
+     --run <lens id@line ...> ${from:+--from "$from" --to "{head_sha}"}
+   ```
+
+   - The rule for the file part is in the script's header and nowhere else: `bash "$S/finding-id.sh" file-slug <path>` prints it
+     (`a.test.sh` gives `a-test`, `.env.example` gives `env-example`). Never write the file part yourself.
+   - The ids after the lens's id are the ones the state file already holds for that `path`. A finding saved with a
+     `lens_id` goes in as `<id>=<lens_id>@<line>`. The script gives that id back to the finding with the same lens id,
+     and never reads the id's text. A finding saved with `line_gone: true` goes in as `<id>=<lens_id>@-`. The script
+     never gives that id to any finding, so a fixed finding that comes back gets a new id. Findings of one lens id pair with its saved entries at the lines the diff since the
+     saved run moved them to. So a fix commit that moves lines keeps each id, also with a new finding beside them. A finding from an older file has no `lens_id` and goes in as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
+     both cases the script keeps the old id and never renames it, and Step 8 matches it.
+   - Store the lens's id you passed to the script as the finding's `lens_id`. A merged finding keeps the `lens_id` of
+     the lens whose `id` it kept.
+   - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
+     the line of its finding. Two lenses that name one finding on one line two ways then get one id. Merge two
+     findings on one `path` that got the same id, by the rule of item 2.
+   - Set `line` to the finding's line. A finding with no line passes no `--line`.
+   - After `--run`, pass each finding of this run on the same `path` as `<lens id>@<line>`, this finding included.
+     A finding with no line goes in as `<lens id>@`. Pass the same list on every call for that `path`.
+   - When the saved file exists, pass `--from` with its `commit_sha` and `--to {head_sha}` on every call. The script
+     then moves each saved line through the diff between the two commits. So a fix on one finding's line never hands
+     that finding's id to the finding below it.
+   - After `--other`, pass the ids that belong to another `path`: `$other` from the state file, then each id the
+     script printed earlier in this run for another `path`. Two files with one base name (`src/a/index.ts`,
+     `src/b/index.ts`) have one file slug. The second file's finding then gets its folder in front
+     (`b-index-missing-null-check`), so the review file keeps both findings and Step 8 never writes one over the other.
+   - First drop a line number or a sha from the problem part of the lens's id.
+   - A finding with `path: null` has no file part: keep the lens's id, in kebab-case.
+   - A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it. Don't
+     run the script on it.
 4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`) and keep the first **8**. Count the rest as `cut` for the
    report.
 5. Set `source: "review"`, `addressed: false`, `posted_comment_id: null` and `thread_id: null` on each new finding.
+6. Keep a rule conflict as its own finding. A `suggestion` whose `summary` starts with `[rule-conflict]` keeps that tag
+   and the rule's `path:line` through every merge (`reviewer-prompt.md` "Precedence when rules and practice disagree").
+   Merge it with no other finding, and never fold it into the body of the finding it explains.
 
 ### Sub-skill dispatch
 
@@ -301,6 +362,7 @@ writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shar
       "issues": [
         {
           "id": "reminders-due-soon-drops-last-day",
+          "lens_id": "due-soon-drops-last-day",
           "severity": "blocking",
           "path": "src/reminders.py",
           "line": 11,
@@ -326,13 +388,24 @@ writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shar
 total finding count. Then carry old findings over:
 
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
-2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity and `line`, but
-   keeps `addressed`, `posted_comment_id` and `thread_id`.
-3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id` or `thread_id`. Matching ids
-   merge as in 2.
+2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity, `line` and
+   `lens_id`, and drops `line_gone`: it has a live line again. It keeps `addressed`, `posted_comment_id`,
+   `thread_id`, `fix_commit`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
+3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
+   Matching ids merge as in 2.
 
 Carried findings go under a reviewer entry with `agent: "earlier-runs"`, unless a new finding with the same `id`
 replaced them.
+
+Before you save, move the `line` of each old finding that no new finding replaced to the new head, in all three
+modes. Skip a finding with no `path` or no line. An empty answer means the fix removed or changed that line: save
+`line: null` and `line_gone: true`. Keep `line_gone` on later runs until a new finding takes its id. Step 7 then never gives its id to another
+finding. A real no-line finding has `line: null` and no `line_gone`. Then every saved line is a line at the saved `commit_sha`, and the next run's diff moves it right:
+
+```bash
+S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+line="$(bash "$S/finding-id.sh" map "<path>" "<line>" --from "<old commit_sha>" --to "{head_sha}")"
+```
 
 ## Step 9: Report to the user
 
@@ -353,6 +426,10 @@ Findings ({count}, {cut} cut by the cap of 8):
 Run /postReview to publish comments to GitHub.
 Run /addressReview to start implementing fixes.
 ```
+
+Print each finding as one line, exactly `[<severity>] <id>: <summary>`, in the sorted order. Never reword it into
+prose, a heading or a bold label such as `**Finding (1, blocking):**`. A `[rule-conflict]` finding prints as
+`[suggestion] <id>: [rule-conflict] <path:line> ...`, the tag and the rule's `path:line` kept.
 
 On `unchanged`, the report says "Diff unchanged since run {n} (same patch-id): no reviewer ran." and lists the kept
 findings.
