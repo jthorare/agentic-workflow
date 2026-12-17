@@ -56,6 +56,21 @@ public abstract class WorkflowStoreContract
         Expect.Equal(2, (await store.Get(_id, Token)).Value.LatestRevision);
     }
 
+    /// <summary>First activation is conditional even when the caller checked before a concurrent save or pause.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task First_activation_cannot_pin_a_stale_revision_or_undo_a_pause()
+    {
+        var store = Create();
+        _ = (await store.Create(_id, _slug, Spec("one"), "owner", Token)).Value;
+        _ = (await store.Save(_id, 1, Spec("two"), "owner", Token)).Value;
+
+        Expect.Equal(SindriErrors.AuthRefused.Code, (await store.ActivateFirst(_id, 1, Token)).Error.Code);
+        _ = (await store.ActivateFirst(_id, 2, Token)).Value;
+        _ = (await store.Pause(_id, Token)).Value;
+        Expect.Equal(SindriErrors.AuthRefused.Code, (await store.ActivateFirst(_id, 2, Token)).Error.Code);
+    }
+
     /// <summary>A slug belongs to one workflow.</summary>
     /// <returns>The test.</returns>
     [Fact]

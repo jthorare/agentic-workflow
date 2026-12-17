@@ -262,7 +262,7 @@ The list row, the run list and the run read carry the fields below on top of the
 
 ## Writing workflows (PR 8b)
 
-Seven writes, each one slice (`Features/CreateWorkflow`, `ApplyWorkflowOps`, `ReplaceWorkflow`, `ValidateWorkflow`, `ActivateWorkflow`, `PauseWorkflow`, `DeleteWorkflow`) behind a route, an MCP tool and a `sindri wf` verb. `workflow_run` and `workflow_cancel` are the existing run and cancel slices (PR 6) as tools. Every write is a catalog row (`Host/Catalog/WorkflowRows.cs`) an agent session may run, except activate and pause: those are the owner's, and a session is refused with `SND-AUTH-002` (the check sits in `ActivateWorkflowService` and `PauseWorkflowService`, so the route, the MCP tool and the CLI share it; the rows have `SessionOk: false`). The CLI verbs start the control plane first, like `wf run`.
+Seven writes, each one slice (`Features/CreateWorkflow`, `ApplyWorkflowOps`, `ReplaceWorkflow`, `ValidateWorkflow`, `ActivateWorkflow`, `PauseWorkflow`, `DeleteWorkflow`) behind a route, an MCP tool and a `sindri wf` verb. `workflow_run` and `workflow_cancel` are the existing run and cancel slices (PR 6) as tools. Sessions can reach the activation service through HTTP, the CLI and MCP. The service refuses them by default with `SND-AUTH-002`. Pause stays owner-only. The CLI verbs start the control plane first, like `wf run`.
 
 Create, edit by ops and replace are registered with `AddUngatedCommand` (#3571): the draft check, which compiles every code node (seconds on a cold start), runs before the command gate, and each service takes the gate (`ICommandGate`) only around the write. Inside the gate it reads the workflow again, so a revision that moved meanwhile is `SND-GRAPH-007` with the current revision, and a gate busy for 5 s is `SND-API-009`. The audit row is the same as for a gated command.
 
@@ -284,6 +284,21 @@ Create, edit by ops and replace are registered with `AddUngatedCommand` (#3571):
 **Docs and blocks.** The pages in `docs/workflows/*.md` are embedded in the binary (`IWorkflowDocs`) and searched by `WorkflowDocSearch`; `blocks` and `docs` are reserved, since the literal routes win over `/workflows/{slug}`. Each block says its picker `Group` and `Title` (`IGraphBlockType`; a block that says nothing is Logic, shown by its type), and the block list is read from the block definitions only. A config field that names a connection carries `services` in the list: the services whose connections fit it (`connection_event`'s `connection`: every service with pollable events, `github`, `linear`, `slack`, `google`), or `[]` for any connection (`call_tool`'s); other fields leave it out. The step sheet's connection picker reads it, so no service is hard-wired in the app (#3704).
 
 **Conflicts.** An edit or replace names the newest revision it read. If a newer one exists, nothing is written and the answer is `409 SND-GRAPH-007` with `currentRevision`; the caller reads the workflow again and retries. A batch of ops applies all or none (`SND-GRAPH-012` names the failing op). Create, edit and replace check the graph in draft mode and refuse blocking findings (`SND-GRAPH` findings); activate checks in activate mode. The checks use the running Sindri's block catalog and the repos of the approved profile (`IWorkflowChecker`, `Host/Commands/ProfileWorkflowChecker.cs`).
+
+#### Delegating activation
+
+An owner can let a session turn on a single workflow for the first time. Install this build and restart Sindri once to load the new code. After that, the service reads the live profile on each session activation. No restart is needed to grant or revoke permission.
+
+1. Review the newest revision with `sindri wf show weekly-retro --json`. Check the trigger, actions, connections and resources. Copy the revision number and full spec hash.
+2. In an owner terminal, replace the example hash below with the reviewed hash and run the command.
+
+   ```sh
+   sindri profile set workflow.sessionActivation 'weekly-retro@1:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+   ```
+
+3. Ask the session to call `workflow_activate` with `{"slug":"weekly-retro","revision":1}` or run `sindri wf activate weekly-retro --revision 1`. The normal activation checks still apply. The activation event records the session.
+
+This permission covers **any session** on this instance for that exact first activation. An edit invalidates the grant. A session cannot replace an active revision or resume a paused workflow. Remove the key to revoke unused permission before the session requests activation. Replacing the value grants a different revision instead. Missing, unreadable or unmatched settings deny access.
 
 **Events.** `workflow.created`, `workflow.revised`, `workflow.activated`, `workflow.paused` and `workflow.archived` (payload `WorkflowChangedPayload`: workflow, slug, revision, spec hash, `By`). The write slices check the lease before they touch the store, then append the event through `WorkflowChangeLog` once the store accepts the change; `By` is `owner` or `session:<id>`. The app's "changed by session X" tag reads them.
 

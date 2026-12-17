@@ -228,6 +228,7 @@ public static partial class ProfileDiff
     [
         ("workflow.http.hosts", Joined(workflow?.Http?.Hosts)),
         ("workflow.callDepth", Number(workflow?.CallDepth)),
+        ("workflow.sessionActivation", workflow?.SessionActivation),
         ("workflow.editor", workflow?.Editor),
         ("workflow.budget.tokens", Number(workflow?.Budget?.Tokens)),
     ];

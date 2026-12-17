@@ -104,7 +104,14 @@ public sealed class InMemoryWorkflowStore(TimeProvider clock) : IWorkflowStore
     }
 
     /// <inheritdoc/>
-    public ValueTask<Result<WorkflowRecord>> Activate(WorkflowId id, int revision, CancellationToken cancellationToken)
+    public ValueTask<Result<WorkflowRecord>> Activate(WorkflowId id, int revision, CancellationToken cancellationToken) =>
+        Pin(id, revision, firstOnly: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public ValueTask<Result<WorkflowRecord>> ActivateFirst(WorkflowId id, int revision, CancellationToken cancellationToken) =>
+        Pin(id, revision, firstOnly: true, cancellationToken);
+
+    private ValueTask<Result<WorkflowRecord>> Pin(WorkflowId id, int revision, bool firstOnly, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
@@ -116,6 +123,11 @@ public sealed class InMemoryWorkflowStore(TimeProvider clock) : IWorkflowStore
             if (entry.ArchivedAt is not null)
             {
                 return Done<WorkflowRecord>(Archived(id));
+            }
+
+            if (firstOnly && (entry.WasActivated || entry.Revisions.Count != revision))
+            {
+                return Done<WorkflowRecord>(SindriErrors.AuthRefused.With("The workflow was already activated or edited"));
             }
 
             entry.Active = revision;

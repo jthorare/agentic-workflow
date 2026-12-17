@@ -66,6 +66,7 @@ public sealed class DiffCoversHashedKeysCheckTests
             ("workflow.poll.catchUpPages", _approved with { Workflow = new WorkflowSettings(Poll: new PollSettings(CatchUpPages: 5)) }),
             ("workflow.http.hosts", _approved with { Workflow = new WorkflowSettings { Http = new HttpSettings(["api.example.com"]) } }),
             ("workflow.callDepth", _approved with { Workflow = new WorkflowSettings { CallDepth = 2 } }),
+            ("workflow.sessionActivation", _approved with { Workflow = new WorkflowSettings { SessionActivation = "sample@1:sha256:abc" } }),
             ("workflow.editor", _approved with { Workflow = new WorkflowSettings { Editor = "steps" } }),
             ("workflow.budget.tokens", _approved with { Workflow = new WorkflowSettings { Budget = new RunBudgetSettings(200000) } }),
             ("workflow.forEach.maxItems", _approved with { Workflow = new WorkflowSettings(ForEach: new ForEachSettings(MaxItems: 50)) }),

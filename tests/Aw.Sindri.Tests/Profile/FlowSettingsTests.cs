@@ -10,6 +10,22 @@ public sealed class FlowSettingsTests
     private static SindriProfile With(IReadOnlyList<string>? hosts = null, int? depth = null) =>
         _valid with { Workflow = new WorkflowSettings { Http = hosts is null ? null : new HttpSettings(hosts), CallDepth = depth } };
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task First_activation_permission_loads_from_the_live_profile_and_can_be_removed()
+    {
+        using var files = new ProfileFiles();
+        var permission = "weekly-retro@1:sha256:" + new string('a', 64);
+        const string header = "schemaVersion: 1\nuser: thor\n";
+        files.Write(header + $"workflow:\n  sessionActivation: '{permission}'\n");
+
+        var loaded = await files.Source.Load(TestContext.Current.CancellationToken);
+        Assert.Equal(permission, loaded.Value.Profile.Workflow?.SessionActivation);
+
+        files.Write(header);
+        var revoked = await files.Source.Load(TestContext.Current.CancellationToken);
+        Assert.Null(revoked.Value.Profile.Workflow?.SessionActivation);
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("api.example.com")]
     [InlineData("a.b.c.example.org")]
