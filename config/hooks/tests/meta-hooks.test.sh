@@ -213,6 +213,17 @@ check "no timeout on PATH, the resolving sync hangs: ended at the budget, counte
 : > "$CALLS"
 PATH="$NOBIN" stop "$P"
 check "no timeout on PATH, a sync that passes: the marker goes" "$(paste -sd'|' "$CALLS"):$(marker)" "problem-sync --session s-1 --json|$SC:gone"
+# A host that starts the hook with TERM ignored: the watchdog and its sleep ignore TERM too, so a TERM would leave `wait` there for the
+# whole budget. The stub sleep records its pid by duration; the sync takes 1 s, so the watchdog's sleep runs before the hook ends it.
+SLEEPBIN="$WORK/sleepbin"; mkdir -p "$SLEEPBIN"
+printf '#!/usr/bin/env bash\necho "$$" > "%s/pid.$1"\nexec "%s" "$@"\n' "$SLEEPBIN" "$(type -P sleep)" > "$SLEEPBIN/sleep"; chmod +x "$SLEEPBIN/sleep"
+printf '{"version":1}' > "$RG/s-1.json"; : > "$CALLS"; rm -f "$FLOG"; SECONDS=0
+( trap '' TERM; PATH="$SLEEPBIN:$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=20000 STUB_SYNC_SLEEP=1 stop "$P" ); RC=$?
+took=$SECONDS; wd_sleep="$(cat "$SLEEPBIN/pid.20.000" 2> /dev/null)"
+for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$wd_sleep" 2> /dev/null || break; sleep 0.1; done   # ended, not yet reaped by init
+check "no timeout on PATH, TERM ignored by the host, a sync that passes: the hook does not wait for the budget and leaves no sleep behind" \
+  "$RC:$([ "$took" -lt 10 ] && echo in-time || echo "slow ${took}s"):$([ -n "$wd_sleep" ] && echo started):$(kill -0 "$wd_sleep" 2> /dev/null && echo left || echo none):$(causes)" "0:in-time:started:none:"
+rm -f "$RG/s-1.json" "$RG/s-1.synced"
 # Issue 5193: the hook goes on after the sync, so bash 3.2 (macOS /bin/bash) reaps the ended watchdog later and prints its job notice
 # ("line 9: <pid> Terminated: 15 ( sleep ... )") on the hook's stderr, which is the text the model reads on a blocked stop. bash 4 and
 # later print no notice for TERM, so the first row is red only where bash is 3.2; the second runs the hook on bash 3.2 in Docker
