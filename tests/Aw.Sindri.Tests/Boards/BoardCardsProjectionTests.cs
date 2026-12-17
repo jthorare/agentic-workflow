@@ -71,6 +71,21 @@ public sealed class BoardCardsProjectionTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_change_that_read_an_older_version_never_takes_the_card_back_to_it()
+    {
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "First", IssueKey: null, PrimaryPr: null));
+        await _h.Fold(EventTypes.BoardCardPrBound, new BoardCardPrBound(_card, Pr, Version: 2));
+        await _h.Fold(EventTypes.BoardCardUpdated, new BoardCardUpdated(_card, "Renamed", IssueKey: null, Version: 1));   // read before the PR was bound
+        var renamed = (await Card(_card))!;
+        await _h.Fold(EventTypes.BoardCardMoved, new BoardCardMoved(_card, "Done", Version: 3));
+        await _h.Fold(EventTypes.BoardCardPrBound, new BoardCardPrBound(_card, PrimaryPr: null, Version: 2));   // read before the PR was bound and the card moved
+        var unbound = (await Card(_card))!;
+
+        Assert.Equal(("Renamed", 2L), (renamed.Title, renamed.Version));
+        Assert.Equal(("Done", 3L, (string?)null), (unbound.Column, unbound.Version, unbound.PrimaryPr));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Removing_a_card_removes_its_history_and_frees_what_it_held()
     {
         await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "First", IssueKey: null, PrimaryPr: null, BoardCardIds.Local("a")));

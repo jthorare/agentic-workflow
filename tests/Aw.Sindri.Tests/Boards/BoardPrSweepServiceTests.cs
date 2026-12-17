@@ -27,7 +27,13 @@ public sealed class BoardPrSweepServiceTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private BoardPrSweepService Service() => new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, BoardSweepParts.NoReverts(_index, _v.Views));
+    private BoardPrSweepService Service() => Service(BoardSweepParts.NoReverts(_index, _v.Views));
+
+    private BoardPrSweepService Service(BoardRevertWatch reverts) => new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, reverts);
+
+    private BoardRevertWatch FailingReverts(Error error) =>
+        // why: the read of the open PRs fails and there is no card history, so the watch never gets to a card writer
+        new(new FakeReviewFacts().Failing(error), _index, null!, _v.Views);
 
     private Task Track(string id, string? pr, string repo = BoardPulls.Repo) =>
         _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(A.Worktree(id), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
@@ -91,6 +97,32 @@ public sealed class BoardPrSweepServiceTests
         var result = await Service().Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
 
         Assert.True(result.IsError);
+    }
+
+    [Fact]
+    public async Task A_failed_revert_watch_is_the_passes_error_and_the_worktrees_are_still_released()
+    {
+        await Track("a", Pr);
+        _index.Answer((Pr, Merged: true));
+
+        var result = await Service(FailingReverts(Core.SindriErrors.InvalidInput.With("boom"))).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
+
+        Assert.Equal([Pr], (await Closed()).Select(static c => c.Pr), StringComparer.Ordinal);
+        Assert.True(result.IsError);
+        Assert.Equal(Core.SindriErrors.InvalidInput.Code, result.Error.Code);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_box_with_no_profile_or_an_invalid_one_is_a_quiet_pass(bool invalid)
+    {
+        var error = invalid ? Core.SindriErrors.ProfileInvalid.With("bad") : Core.SindriErrors.ProfileMissing.With("none");
+
+        var result = await Service(FailingReverts(error)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+        Assert.True(result.Value.Idle);
     }
 
     private async Task<LeaseGrant> Grant() => _grant ??= await _v.Slice.HoldLease();
