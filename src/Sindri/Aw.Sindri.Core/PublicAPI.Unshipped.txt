@@ -27847,7 +27847,6 @@ Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.<Clone>$() -> Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt!
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.BaseTip.get -> string!
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.BaseTip.init -> void
-Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.Deconstruct(out long RepoId, out int Number, out string! BaseTip, out string! MergeBase, out string! Head, out string! DiffDigest, out string! ReviewerSession, out string! Digest) -> void
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.DiffDigest.get -> string!
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.DiffDigest.init -> void
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.Digest.get -> string!
@@ -27861,7 +27860,6 @@ Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.Number.get -> int
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.Number.init -> void
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.RepoId.get -> long
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.RepoId.init -> void
-Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.ReviewReceipt(long RepoId, int Number, string! BaseTip, string! MergeBase, string! Head, string! DiffDigest, string! ReviewerSession, string! Digest) -> void
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.ReviewerSession.get -> string!
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.ReviewerSession.init -> void
 override Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence.Equals(object? obj) -> bool
@@ -28296,3 +28294,7 @@ static Aw.Sindri.Core.Reviews.Readiness.ProofEntry.operator !=(Aw.Sindri.Core.Re
 static Aw.Sindri.Core.Reviews.Readiness.ProofEntry.operator ==(Aw.Sindri.Core.Reviews.Readiness.ProofEntry? left, Aw.Sindri.Core.Reviews.Readiness.ProofEntry? right) -> bool
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.Passed.get -> bool
 Aw.Sindri.Core.Reviews.Readiness.ProofEntry.Passed.init -> void
+Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.AuthorsVerified.get -> bool
+Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.AuthorsVerified.init -> void
+Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.Deconstruct(out long RepoId, out int Number, out string! BaseTip, out string! MergeBase, out string! Head, out string! DiffDigest, out string! ReviewerSession, out string! Digest, out bool AuthorsVerified) -> void
+Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.ReviewReceipt(long RepoId, int Number, string! BaseTip, string! MergeBase, string! Head, string! DiffDigest, string! ReviewerSession, string! Digest, bool AuthorsVerified = false) -> void
