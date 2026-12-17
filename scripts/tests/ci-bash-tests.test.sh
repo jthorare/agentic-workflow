@@ -338,11 +338,46 @@ true || GREP -q x file
 true ||
   GREP -q x file
 SH
+  # The forms of #5384: lines 3 to 15 are hits, the lines after them are safe. RG stands for rg.
+  sed 's/GREP/grep/; s/RG/rg/' > "$d/t/b.test.sh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "$out" | GREP -m1q x
+echo "$out" | GREP x -q
+echo "$out" | GREP -e x -q
+echo "$out" | GREP -F 'x | y' --quiet
+echo "$out" | GREP -i "$want" -q
+echo "$out" | /usr/bin/GREP -q x
+echo "$out" | timeout 5 GREP -q x
+echo "$out" | timeout -k 1 5s GREP -q x
+echo "$out" | LC_ALL=C env -i GREP -q x
+echo "$out" | if GREP -q x; then :; fi
+echo "$out" | while GREP -q x; do break; done
+echo "$out" | RG -q x
+echo "$out" | RG x --quiet
+echo "$out" | GREP -- -q
+echo "$out" | GREP -c -- x -q
+echo "$out" | GREP 'x -q'
+echo "$out" | GREP x | sort -q
+echo "$out" | mygrep -q x
+echo "$out" | xargs GREP -q x
+echo "$out" | GREP x > f; GREP -q x f
+echo "$out" | GREP x > f && GREP x f -q
+echo "$out" | while read -r w; do GREP -q "$w" f; done
+[ "$(echo "$out" | GREP -c x)" -eq 1 ]
+[ `echo "$out" | GREP -c x` -eq 1 ]
+SH
+  printf '#!/usr/bin/env bash\ncd x && set -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-and.test.sh"
+  printf '#!/usr/bin/env bash\nset -e \\\n  -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-continued.test.sh"
+  printf '#!/usr/bin/env bash\nset -e; set -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-semicolon.test.sh"
+  printf '#!/usr/bin/env bash\nset -eu\necho "set pipefail"\necho x | %s -q x\n' grep > "$d/t/pf-in-text.test.sh"
   printf '#!/usr/bin/env bash\nset -eu\necho x | %s -q x\n' grep > "$d/t/no-pipefail.test.sh"
   printf '#!/usr/bin/env bash\nset -euo pipefail\necho x | %s -q x\n' grep > "$d/t/not-a-suite.sh"
   git -C "$d" add -A
   hits="$(pipes_into_grep_q "$d")"
-  want="$(for n in 3 4 5 6 7 8 9 10 11 12 13 14 16 18; do echo "t/a.test.sh:$n"; done)"
+  want="$(for n in 3 4 5 6 7 8 9 10 11 12 13 14 16 18; do echo "t/a.test.sh:$n"; done
+    for n in 3 4 5 6 7 8 9 10 11 12 13 14 15; do echo "t/b.test.sh:$n"; done
+    echo "t/pf-and.test.sh:3"; echo "t/pf-continued.test.sh:4"; echo "t/pf-semicolon.test.sh:3")"
   [ "$hits" = "$want" ] || fail "the grep -q scan on the planted suite (< want, > got):
 $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$hits") || true)"
   # The tree: no tracked suite has one.
