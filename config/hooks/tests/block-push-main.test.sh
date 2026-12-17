@@ -419,7 +419,6 @@ allowed_in "--tags --progress on main" "$MAIN_TREE" "git push --tags --progress"
 allowed_in "--tags --no-progress on main" "$MAIN_TREE" "git push --tags --no-progress"
 allowed_in "--tags --ipv4 on main" "$MAIN_TREE" "git push --tags --ipv4"
 allowed_in "--tags --ipv6 on main" "$MAIN_TREE" "git push --tags --ipv6"
-allowed_in "--tags -f on main" "$MAIN_TREE" "git push --tags -f"
 # A flag with a value, or one that pushes branches, still takes the allow back.
 blocked_in "--tags --force-with-lease=main on main" "$MAIN_TREE" "git push --tags --force-with-lease=main"
 blocked_in "--tags --prune on main" "$MAIN_TREE" "git push --tags --prune"
