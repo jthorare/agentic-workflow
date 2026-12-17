@@ -96,5 +96,31 @@ public sealed class DiffAddedLinesTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_removed_line_that_reads_like_an_old_file_header_inside_a_hunk_keeps_the_file_and_the_lines_after_it()
+    {
+        var diff = string.Join(
+            "\n",
+            "diff --git a/f.txt b/f.txt",
+            "index 111..222 100644",
+            "--- a/f.txt",
+            "+++ b/f.txt",
+            "@@ -1 +1,2 @@",
+            "--- a/x",
+            "\\ No newline at end of file",
+            "+++ b/x",
+            "+secret",
+            "\\ No newline at end of file",
+            "diff --git a/h.txt b/h.txt",
+            "--- a/h.txt",
+            "+++ b/h.txt",
+            "@@ -0,0 +1 @@",
+            "+z");
+
+        var added = DiffAddedLines.Parse(diff);
+
+        Assert.Equal([("f.txt", 1, "++ b/x"), ("f.txt", 2, "secret"), ("h.txt", 1, "z")], added);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void An_empty_diff_adds_nothing() => Assert.Empty(DiffAddedLines.Parse(string.Empty));
 }
