@@ -60,7 +60,24 @@ Exit 0 ok, 1 hold, 2 usage. A pack holds when:
    shows none.
    The scoped reviewer identity can't open the run.
 4. An `artifacts` entry is not a non-empty file inside the folder.
-5. A required suite has no `regression` row, a row that didn't PASS, or a row from another head.
+5. A required suite has no `regression` row, a row that didn't PASS, a row with no `head`, or a row from another head.
+6. It lists no evidence file: `artifacts` is empty and no cross-check has a `raw_output_file`.
+7. A required kind (`--require-kind`) has no PASS row at this head through the shipped entry point.
+
+The kinds are regression tests the application writes and the pack records (card 06 of issue 5222):
+
+| Kind | The application's test |
+|---|---|
+| `persisted-save` | Two clients save through the production API in both orders, and the test reads the row back. An unrelated edit survives or shows a conflict |
+| `partial-write` | The second of three writes fails, and recovery follows the approved rule |
+| `flag-off` | The feature runs with its flag off |
+| `compat-new-client-old-server` | The new client runs against the prior server |
+| `compat-old-client-new-server` | The old client's requests replay against the new server |
+| `cancel` | A request cancelled mid-flight leaves no partial state |
+| `query-count` | The query count at 1 row equals the count at 100 rows: `counts: {"1": n, "100": n}` |
+
+A row's `entry` is `route` when the test goes through the shipped entry point (route, command or exported function).
+A row with `entry: "helper"`, or no `entry`, holds as `kind-helper-only-<kind>`: it proves the helper, not the path.
 
 A deliberate empty state passes: a fixture with `"expected": 0` and `"observed": 0`. A producer that can't fill
 `preconditions` leaves it out, and the pack holds as `no-preconditions`. That's the honest answer: nobody checked.
@@ -86,7 +103,8 @@ A deliberate empty state passes: a fixture with `"expected": 0` and `"observed":
     "fixtures": [ { "name": "orders", "expected": "\">0\" or a whole number (0: a deliberate empty state)", "observed": 3 } ],
     "access": { "identity": "<the scoped reviewer identity that opened the run>", "status": "ok | denied" }
   },
-  "regression": [ { "suite": "<commands.json id>", "head": "<full sha it ran at>", "status": "PASS | FAIL" } ],
+  "regression": [ { "suite": "<commands.json id>", "kinds": [ "persisted-save" ], "entry": "route | helper",
+                    "head": "<full sha it ran at>", "status": "PASS | FAIL", "counts": { "1": 4, "100": 4 } } ],
   "base_url": "http://localhost:3000",
   "plan": "<path to verification-plan.md or null>",
   "lenses": [ { "name": "functional", "status": "PASS|WARN|FAIL|SKIPPED",

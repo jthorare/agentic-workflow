@@ -122,7 +122,9 @@ Copy the `pr`, `branch` and `head` of the `stamp` line into `pack.json` unchange
 5. Add `base`: `git merge-base origin/HEAD HEAD`, the full sha.
 
 Also record each regression suite the repository names (its `commands.json` entries with `regression` in `terms`) that
-you ran at this head, in `pack.json.regression`.
+you ran at this head, in `pack.json.regression`. Give each row the `kinds` it proves and its `entry`: `route` when the test
+goes through the shipped entry point. A `query-count` row also records the query `counts` at 1 and 100 rows
+(`_shared/evidence-pack.md`, "Does the pack prove this head").
 
 **Plan source (first match wins):**
 

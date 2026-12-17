@@ -168,11 +168,22 @@ E="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/scripts"
 suites="$(git show "{base_sha}:.agentic-workflow/commands.json" 2>/dev/null \
   | jq -r '.entries[]? | select((.terms // []) | index("regression")) | .id' 2>/dev/null)"
 args=(); for n in $suites; do args+=(--require-suite "$n"); done
+for k in <the kinds below this diff needs>; do args+=(--require-kind "$k"); done
 bash "$E/evidence-select.sh" check --dir "<the pack.json folder pick printed>" --head "{head_sha}" --base "{base_sha}" "${args[@]+"${args[@]}"}"
 ```
 
 The required suites are the base's `commands.json` entries with `regression` in `terms`: the application names its own
-regression suites, and a PR can't drop one. `check` prints `state=ok`, or `state=hold` with sorted `reasons`
+regression suites, and a PR can't drop one. The required kinds are the application regression tests this diff needs. The
+application writes them; `check` holds a pack with no PASS row of a kind, at this head, through the shipped entry point:
+
+| The diff | Kinds |
+|---|---|
+| Writes to a store (a save, an update, a multi-step write) | `persisted-save`, `partial-write` |
+| Adds or changes a feature flag | `flag-off` |
+| Changes an HTTP route, RPC or the client that calls it | `compat-new-client-old-server`, `compat-old-client-new-server`, `cancel` |
+| Changes a query or a loop over the database | `query-count` |
+
+A diff with none of these passes no `--require-kind`. `check` prints `state=ok`, or `state=hold` with sorted `reasons`
 (`_shared/evidence-pack.md`, "Does the pack prove this head"). On `hold`, add one blocking finding
 `evidence-<first reason>` that lists every reason. The pack still goes to the lenses as `{evidence}`, marked
 `(held: <reasons>)`. The bad case: a green screenshot of a page with no orders, recorded two commits ago, reads as proof.

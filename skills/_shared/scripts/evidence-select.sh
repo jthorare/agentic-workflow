@@ -30,6 +30,7 @@
 #       belongs to no PR.
 #
 #   evidence-select.sh check --dir <run dir> --head <head sha> [--base <base sha>] [--require-suite <name>]...
+#                            [--require-kind <kind>]...
 #       Say whether the pack.json in <run dir> (what pick printed) proves this exact head (issue 5222). pick matches by
 #       PR or branch and only warns on another head; check holds. Prints key=value lines: state (ok | hold), reasons
 #       (the codes below, sorted, comma-joined; empty when ok), dir. A pack holds on:
@@ -48,8 +49,16 @@
 #         fixture-mismatch   "expected" is a number and "observed" differs
 #         inaccessible       "access.identity" is missing, or "access.status" is not "ok"
 #         missing-attachment an "artifacts" entry is not a non-empty file inside <run dir>
-#         suite-missing, suite-failed, suite-stale   a --require-suite name has no "regression" row, a row whose
-#                            "status" is not PASS, or a row whose "head" is not --head
+#         suite-missing, suite-failed, suite-no-head, suite-stale   a --require-suite name has no "regression" row,
+#                            a row whose "status" is not PASS, a row with no "head", or a row whose "head" is not --head
+#         no-artifacts       no evidence file at all: "artifacts" and every cross_checks[].raw_output_file are empty
+#         kind-missing-<k>, kind-failed-<k>, kind-stale-<k>, kind-helper-only-<k>   a --require-kind <k> has no
+#                            "regression" row whose "kinds" holds it, only rows that didn't PASS, only rows from another
+#                            head, or only rows whose "entry" isn't "route" (a test through a helper, not the shipped path)
+#         query-count-grows  with --require-kind query-count: its row's "counts" lack "1" or "100", or differ
+#       The kinds are the application's regression tests (issue 5222, card 06): persisted-save (two clients, both save
+#       orders, read back through the API), partial-write (the second of three writes fails), flag-off,
+#       compat-new-client-old-server, compat-old-client-new-server, cancel (mid-flight), query-count (1 and 100 rows).
 #       Exit 0 ok, 1 hold (or jq is missing), 2 usage.
 #
 #   evidence-select.sh stamp [--cwd <dir>]
@@ -64,6 +73,7 @@ usage() {
   echo "usage: evidence-select.sh pick --root <dir> [--pr <number>] [--branch <name>] [--head <sha>] [--cwd <dir>]" >&2
   echo "                                [--record evidence.md]" >&2
   echo "       evidence-select.sh check --dir <run dir> --head <sha> [--base <sha>] [--require-suite <name>]..." >&2
+  echo "                                 [--require-kind <kind>]..." >&2
   echo "       evidence-select.sh stamp [--cwd <dir>]" >&2
   exit 2
 }
@@ -203,13 +213,15 @@ case "$cmd" in
     ;;
 
   check)
-    dir="" head="" base="" suites=""
+    dir="" head="" base="" suites="" kinds=""
     while [ $# -gt 0 ]; do
       case "$1" in
         --dir) dir="${2:-}" ;;
         --head) head="${2:-}" ;;
         --base) base="${2:-}" ;;
         --require-suite) [ -n "${2:-}" ] || usage; suites="$suites${2}
+" ;;
+        --require-kind) [ -n "${2:-}" ] || usage; kinds="$kinds${2}
 " ;;
         *) usage ;;
       esac
@@ -228,8 +240,9 @@ case "$cmd" in
       case "/$a/" in */../* | //*) continue ;; esac
       [ -f "$dir/$a" ] && [ -s "$dir/$a" ] && present="$present$a
 "
-    done < <(printf '%s' "$rec" | jq -r 'if type == "object" then (.artifacts // [])[] | select(type == "string") else empty end' 2> /dev/null)
-    reasons="$(printf '%s' "$rec" | jq -r --arg head "$head" --arg base "$base" --arg suites "$suites" --arg present "$present" '
+    done < <(printf '%s' "$rec" | jq -r 'if type == "object" then ((.artifacts // [])[], (.cross_checks // [])[]?.raw_output_file?)
+      | select(type == "string") else empty end' 2> /dev/null)
+    reasons="$(printf '%s' "$rec" | jq -r --arg head "$head" --arg base "$base" --arg suites "$suites" --arg kinds "$kinds" --arg present "$present" '
       def lc: if type == "string" then ascii_downcase else "" end;
       def lines: split("\n") | map(select(. != ""));
       ($head | lc) as $h | ($base | lc) as $b
@@ -263,12 +276,27 @@ case "$cmd" in
                 | if ($x.identity // "") == "" or $x.status != "ok" then "inaccessible" else empty end)
              end),
           (($present | lines) as $ok
-           | (.artifacts // [])[] | if type == "string" and ($ok | index(.)) != null then empty else "missing-attachment" end),
+           | [(.artifacts // [])[], ((.cross_checks // [])[]? | .raw_output_file? | select(. != null))] as $files
+           | if ($files | length) == 0 then "no-artifacts"
+             else $files[] | if type == "string" and ($ok | index(.)) != null then empty else "missing-attachment" end end),
           (($suites | lines)[] as $n
            | [(.regression // [])[] | select(type == "object" and .suite == $n)] as $rows
            | if ($rows | length) == 0 then "suite-missing"
              elif any($rows[]; .status != "PASS") then "suite-failed"
-             elif any($rows[]; (.head | lc) != $h) then "suite-stale" else empty end)
+             elif any($rows[]; (.head | lc) == "") then "suite-no-head"
+             elif any($rows[]; (.head | lc) != $h) then "suite-stale" else empty end),
+          (($kinds | lines)[] as $k
+           | [(.regression // [])[] | select(type == "object" and ((.kinds // []) | index($k)) != null)] as $rows
+           | [$rows[] | select(.status == "PASS")] as $passed
+           | [$passed[] | select((.head | lc) == $h)] as $current
+           | if ($rows | length) == 0 then "kind-missing-\($k)"
+             elif ($passed | length) == 0 then "kind-failed-\($k)"
+             elif ($current | length) == 0 then "kind-stale-\($k)"
+             elif ([$current[] | select(.entry == "route")] | length) == 0 then "kind-helper-only-\($k)"
+             elif $k == "query-count"
+               and ([$current[] | select(.entry == "route") | .counts? // {} | select(has("1") and has("100") and .["1"] == .["100"])] | length) == 0
+               then "query-count-grows"
+             else empty end)
         ]
       | if type == "array" then unique | join(",") else "no-record" end' 2> /dev/null)" || reasons="no-record"
     # A record that is not a JSON object fails the filters above: it proves nothing.
