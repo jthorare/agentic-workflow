@@ -208,9 +208,11 @@ if [ "$(id -u)" != 0 ]; then   # root writes into a read-only folder
 fi
 # A sync that hangs is ended at the budget (AW_META_PROBLEM_SYNC_BUDGET_MS, default 10000), on a box with `timeout` and on one without
 # (stock macOS): NOBIN holds what the hook and the stub need and no timeout.
+# On macOS its bash is /bin/bash (3.2), also when Homebrew's bash 5 is first on PATH: the rows for bash 3.2 below need it (#5314).
 NOBIN="$WORK/nobin"; mkdir -p "$NOBIN"
+[ "$(uname -s)" != Darwin ] || ln -s /bin/bash "$NOBIN/bash"
 for t in bash cat jq dirname sleep pgrep pkill rm date mkdir mktemp wc mv find paste sed grep head; do
-  tp="$(type -P "$t")" && ln -s "$tp" "$NOBIN/$t"
+  [ -e "$NOBIN/$t" ] || { tp="$(type -P "$t")" && ln -s "$tp" "$NOBIN/$t"; }
 done
 printf '{"version":1}' > "$RG/s-1.json"; : > "$CALLS"; rm -f "$FLOG"; SECONDS=0
 PATH="$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=300 STUB_SYNC_SLEEP=30 stop "$P"; RC=$?
@@ -276,14 +278,16 @@ for _ in 1 2 3; do
   echo "$?:$(cat "$W/err")"
 done
 EOF
-  B32="$(docker run --rm -v "$HOOKS/..:/w:ro" -v "$WORK/bash32.sh:/bash32.sh:ro" bash:3.2 sh /bash32.sh 2>&1)"
+  B32="$(docker run --rm -v "$HOOKS/..:/w:ro" -v "$WORK/bash32.sh:/bash32.sh:ro" bash:3.2 sh /bash32.sh 2> "$WORK/docker-err")"   # docker's own warnings stay out of the compare
   if [ "$B32" = NOAPK ]; then
     skip "bash 3.2 in Docker: the watchdog's end prints nothing (apk could not fetch jq)"
   else
+    [ -n "$B32" ] || sed 's/^/# docker: /' "$WORK/docker-err"
     check "bash 3.2 in Docker, no timeout on PATH, problem-sync failing: stderr holds the stop-check list and nothing of the hook's own (3 stops)" \
       "$(printf '%s\n' "$B32" | paste -sd'|' -)" "2:OWED reply to sindri-api: docs check|2:OWED reply to sindri-api: docs check|2:OWED reply to sindri-api: docs check"
   fi
 else
+  echo "# NOT COVERED on this box: nothing here goes red when the hook leaves bash 3.2's job notice on stderr (#5193). With docker, run: docker pull bash:3.2"
   skip "bash 3.2 in Docker: the watchdog's end prints nothing (no docker or no bash:3.2 image)"
 fi
 if command -v timeout > /dev/null 2>&1; then
