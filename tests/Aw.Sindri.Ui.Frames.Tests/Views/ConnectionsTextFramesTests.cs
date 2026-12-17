@@ -62,7 +62,8 @@ public sealed class ConnectionsTextFramesTests : FrameHost
         Assert.Equal(TextTrimming.None, subtitle.TextTrimming);
         var text = subtitle.TextLayout;
         Assert.True(text.TextLines.Count > 1, "The full GitHub account should wrap");
-        Assert.Equal(LongAccount.Length, text.TextLines.Sum(line => line.Length));
+        var rendered = string.Concat(text.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
+        Assert.Equal(LongAccount, rendered);
         Assert.DoesNotContain(text.TextLines, line => line.HasCollapsed || line.HasOverflowed);
         Assert.True(text.WidthIncludingTrailingWhitespace <= subtitle.Bounds.Width + 0.5);
         Assert.True(text.Height <= subtitle.Bounds.Height + 0.5);
