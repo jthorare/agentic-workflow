@@ -43,11 +43,11 @@
 #   again, and no other finding inherits its thread.
 #   Each --addressed ID is a SAVED_ID whose finding the state file holds as `addressed: true`: it was fixed, rejected,
 #   answered or closed as n/a. A fix made in another file, or on other lines, leaves the entry's line in place, and so
-#   does a close with no change. So the entry has a real LINE. It pairs only with a finding on that exact line, never with one up to 3 lines away. So a live finding or a new finding
-#   next to it can't take its id, its thread and its `addressed` flag (#5173). The exact line is the line the diff
-#   moved it to. In the vote of rule 2a it is LINE plus the winning shift. Without --run it is LINE. A finding on the
-#   exact line is the closed one flagged again, and it keeps the id. The list may be empty. It comes before --seen,
-#   --other and --run.
+#   does a close with no change. So the entry has a real LINE. It pairs only with a finding on that exact line, never
+#   with one up to 3 lines away. So a live finding or a new finding next to it can't take its id, its thread and its
+#   `addressed` flag (#5173). The exact line is the line the diff moved it to. In the vote of rule 2a it is LINE plus
+#   the winning shift. Without --run it is LINE. A finding on the exact line is the closed one flagged again, and it
+#   keeps the id. The list may be empty. It comes before --seen, --other and --run.
 #   The cost (#5331): a rejected finding that a lens flags again 1 line away gets a new id and is posted a second time.
 #   Giving it the old id could hide a live finding behind the `addressed` flag, and that is worse.
 #   When an open and an addressed entry share a line, the open one takes the finding on it, whatever their ids are.
@@ -89,12 +89,13 @@
 #              smaller shift size, then to the negative shift.
 #         So with entries at 10 and 20 and a run at 5, 16 and 26, the shift 6 pairs 16 and 26, and 5 gets a new id.
 #         An --addressed entry pairs only with the finding on its line plus the shift. No open entry on another line
-#         takes that finding from it, and an open entry on the same line always does. It gives one candidate shift, 0, when a finding is on its own LINE, and that pair counts
-#         at shift 0. So with s23 addressed at 23, s60 open at 60 and one finding at 23, the shift is 0 and 23 keeps
-#         s23. At any other shift its pair counts only when that shift puts every finding of the run with LENS_ID
-#         exactly on an entry. So with s10 open at 10, s20 addressed at 20 and a run at 20 and 30, the shift is 10: 20
-#         keeps s10 and 30 keeps s20. Otherwise the open entries alone are counted there. A shift with more pairs than
-#         shift 0 wins, and the exact line is then LINE plus that shift. With no candidate the shift is 0.
+#         takes that finding from it, and an open entry on the same line always does. It gives one candidate shift, 0,
+#         when a finding is on its own LINE, and that pair counts at shift 0. So with s23 addressed at 23, s60 open at
+#         60 and one finding at 23, the shift is 0 and 23 keeps s23. At any other shift its pair counts only when that
+#         shift puts every finding of the run with LENS_ID exactly on an entry. So with s10 open at 10, s20 addressed
+#         at 20 and a run at 20 and 30, the shift is 10: 20 keeps s10 and 30 keeps s20. Otherwise the open entries
+#         alone are counted there. A shift with more pairs than shift 0 wins, and the exact line is then LINE plus
+#         that shift. With no candidate the shift is 0.
 #         A finding added between two saved ones (10, 15, 20) gets a new id, and the two keep theirs (shift 0).
 #         With --from, no vote: `git diff -U0 FROM TO -- :(literal)PATH` moves each entry's line. An entry moves by the lines
 #         added minus the lines removed in every hunk that ends above it. An entry on a line the diff removed or
@@ -583,10 +584,9 @@ $1
       done
     fi
     # Rule 2a: the free entry with this lens id whose line is nearest N; a tie goes to the lower line, then to an open
-    # entry over an addressed one, and an entry
-    # with no line (or a call with no N) comes after every entry with a known distance, in the order given. With
-    # --run, only the entries with no line are left to pick from here: a finding with no line takes one of the first
-    # `nolines` of them, and a finding with a line one of the rest.
+    # entry over an addressed one, and an entry with no line (or a call with no N) comes after every entry with a
+    # known distance, in the order given. With --run, only the entries with no line are left to pick from here: a
+    # finding with no line takes one of the first `nolines` of them, and a finding with a line one of the rest.
     pick="" pick_d="" pick_at="" pick_closed=0 k=0
     while IFS= read -r entry; do
       [ -n "$entry" ] || continue

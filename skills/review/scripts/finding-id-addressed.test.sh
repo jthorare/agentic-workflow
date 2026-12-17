@@ -2,8 +2,8 @@
 # Tests for finding-id.sh's --addressed list (#5173) outside the diff path that review-scripts.test.sh covers: the
 # line-shift vote (no --from, or a --from the checkout doesn't have, as after a force push), the call without --run,
 # and the Step 7 query of ../SKILL.md that builds the list from the state file.
-# An addressed entry is a finding the state file holds as `addressed: true`, whatever its outcome. It pairs only with a finding on its exact
-# line, so a live or a new finding next to it never takes its id.
+# An addressed entry is a finding the state file holds as `addressed: true`, whatever its outcome. It pairs
+# only with a finding on its exact line, so a live or a new finding next to it never takes its id.
 # Builds one throwaway git repo under a temp dir and removes it on exit. No network, no gh.
 set -euo pipefail
 
@@ -101,6 +101,9 @@ want "shared line guard, two open entries, vote" "$(vote "s60=x@23 s10=x@23 --ad
 # --- the gap pairing of the diff path skips an addressed entry 1 line away (#5331) ------------------------------------
 want "diff path, finding at 20 between addressed s19 and open s21" \
   "$(vote "s19=x@19 s21=x@21 --addressed s19" "20" --from HEAD --to HEAD --repo "$d")" "20:s21"
+# The addressed entry is the nearer one, so it must not count in the score either.
+want "diff path, finding at 20 between addressed s19 and open s22" \
+  "$(vote "s19=x@19 s22=x@22 --addressed s19" "20" --from HEAD --to HEAD --repo "$d")" "20:s22"
 
 # --- findings with no line: an addressed entry with no line pairs with nothing and is not counted (#5331) --------------
 want "no line, addressed a-x first, one finding" "$(fid id a.sh x a-x=x@ a-x-2=x@ --addressed a-x --run x@)" "a-x-2"
