@@ -3857,17 +3857,19 @@ Aw.Sindri.Features.GetProject.GetProjectResponse
 Aw.Sindri.Features.GetProject.GetProjectResponse.AsOf.get -> Aw.Sindri.Core.Views.AsOf!
 Aw.Sindri.Features.GetProject.GetProjectResponse.AsOf.init -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.<Clone>$() -> Aw.Sindri.Features.GetProject.GetProjectResponse!
-Aw.Sindri.Features.GetProject.GetProjectResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out string? Viewer, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, out Aw.Sindri.Core.Projects.Cards.ProjectCard! Project, out bool Hidden) -> void
+Aw.Sindri.Features.GetProject.GetProjectResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out string? Viewer, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, out Aw.Sindri.Core.Projects.Cards.ProjectCard! Project, out bool Hidden, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>! Updates) -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.Equals(Aw.Sindri.Features.GetProject.GetProjectResponse? other) -> bool
 Aw.Sindri.Features.GetProject.GetProjectResponse.Freshness.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>!
 Aw.Sindri.Features.GetProject.GetProjectResponse.Freshness.init -> void
-Aw.Sindri.Features.GetProject.GetProjectResponse.GetProjectResponse(Aw.Sindri.Core.Views.AsOf! AsOf, string? Viewer, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, Aw.Sindri.Core.Projects.Cards.ProjectCard! Project, bool Hidden) -> void
+Aw.Sindri.Features.GetProject.GetProjectResponse.GetProjectResponse(Aw.Sindri.Core.Views.AsOf! AsOf, string? Viewer, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, Aw.Sindri.Core.Projects.Cards.ProjectCard! Project, bool Hidden, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>! Updates) -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.Hidden.get -> bool
 Aw.Sindri.Features.GetProject.GetProjectResponse.Hidden.init -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.Project.get -> Aw.Sindri.Core.Projects.Cards.ProjectCard!
 Aw.Sindri.Features.GetProject.GetProjectResponse.Project.init -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.Viewer.get -> string?
 Aw.Sindri.Features.GetProject.GetProjectResponse.Viewer.init -> void
+Aw.Sindri.Features.GetProject.GetProjectResponse.Updates.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>!
+Aw.Sindri.Features.GetProject.GetProjectResponse.Updates.init -> void
 Aw.Sindri.Features.ListProjects.ListProjectsRequest
 Aw.Sindri.Features.ListProjects.ListProjectsRequest.All.get -> bool
 Aw.Sindri.Features.ListProjects.ListProjectsRequest.All.init -> void
@@ -6277,6 +6279,64 @@ Aw.Sindri.Features.ResolveLinks.ResolvedLink.Since.get -> System.DateTimeOffset?
 Aw.Sindri.Features.ResolveLinks.ResolvedLink.Since.init -> void
 Aw.Sindri.Features.ResolveLinks.ResolvedLink.WaitsOn.get -> string?
 Aw.Sindri.Features.ResolveLinks.ResolvedLink.WaitsOn.init -> void
+Aw.Sindri.Features.Boards.GetBoardsRequest
+Aw.Sindri.Features.Boards.GetBoardsRequest.Board.get -> string?
+Aw.Sindri.Features.Boards.GetBoardsRequest.Board.init -> void
+Aw.Sindri.Features.Boards.GetBoardsRequest.<Clone>$() -> Aw.Sindri.Features.Boards.GetBoardsRequest!
+Aw.Sindri.Features.Boards.GetBoardsRequest.Deconstruct(out string? Board) -> void
+Aw.Sindri.Features.Boards.GetBoardsRequest.Equals(Aw.Sindri.Features.Boards.GetBoardsRequest? other) -> bool
+Aw.Sindri.Features.Boards.GetBoardsRequest.GetBoardsRequest(string? Board = null) -> void
+Aw.Sindri.Features.Boards.GetBoardsResponse
+Aw.Sindri.Features.Boards.GetBoardsResponse.AsOf.get -> Aw.Sindri.Core.Views.AsOf!
+Aw.Sindri.Features.Boards.GetBoardsResponse.AsOf.init -> void
+Aw.Sindri.Features.Boards.GetBoardsResponse.Board.get -> Aw.Sindri.Core.Boards.ComposedBoard?
+Aw.Sindri.Features.Boards.GetBoardsResponse.Board.init -> void
+Aw.Sindri.Features.Boards.GetBoardsResponse.Boards.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardRow!>!
+Aw.Sindri.Features.Boards.GetBoardsResponse.Boards.init -> void
+Aw.Sindri.Features.Boards.GetBoardsResponse.<Clone>$() -> Aw.Sindri.Features.Boards.GetBoardsResponse!
+Aw.Sindri.Features.Boards.GetBoardsResponse.Equals(Aw.Sindri.Features.Boards.GetBoardsResponse? other) -> bool
+override Aw.Sindri.Features.Boards.GetBoardsRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.GetBoardsRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.GetBoardsRequest.ToString() -> string!
+override Aw.Sindri.Features.Boards.GetBoardsResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.GetBoardsResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.GetBoardsResponse.ToString() -> string!
+static Aw.Sindri.Features.Boards.GetBoardsRequest.operator !=(Aw.Sindri.Features.Boards.GetBoardsRequest? left, Aw.Sindri.Features.Boards.GetBoardsRequest? right) -> bool
+static Aw.Sindri.Features.Boards.GetBoardsRequest.operator ==(Aw.Sindri.Features.Boards.GetBoardsRequest? left, Aw.Sindri.Features.Boards.GetBoardsRequest? right) -> bool
+static Aw.Sindri.Features.Boards.GetBoardsResponse.operator !=(Aw.Sindri.Features.Boards.GetBoardsResponse? left, Aw.Sindri.Features.Boards.GetBoardsResponse? right) -> bool
+static Aw.Sindri.Features.Boards.GetBoardsResponse.operator ==(Aw.Sindri.Features.Boards.GetBoardsResponse? left, Aw.Sindri.Features.Boards.GetBoardsResponse? right) -> bool
+Aw.Sindri.Features.Boards.GetBoardsResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardRow!>! Boards, out Aw.Sindri.Core.Boards.ComposedBoard? Board, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.SessionLinkRow!>! Sessions) -> void
+Aw.Sindri.Features.Boards.GetBoardsResponse.GetBoardsResponse(Aw.Sindri.Core.Views.AsOf! AsOf, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardRow!>! Boards, Aw.Sindri.Core.Boards.ComposedBoard? Board, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.SessionLinkRow!>! Sessions) -> void
+Aw.Sindri.Features.Boards.GetBoardsResponse.Sessions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.SessionLinkRow!>!
+Aw.Sindri.Features.Boards.GetBoardsResponse.Sessions.init -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest
+Aw.Sindri.Features.Boards.CreateBoardRequest.<Clone>$() -> Aw.Sindri.Features.Boards.CreateBoardRequest!
+Aw.Sindri.Features.Boards.CreateBoardRequest.Equals(Aw.Sindri.Features.Boards.CreateBoardRequest? other) -> bool
+override Aw.Sindri.Features.Boards.CreateBoardRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.CreateBoardRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.CreateBoardRequest.ToString() -> string!
+static Aw.Sindri.Features.Boards.CreateBoardRequest.operator !=(Aw.Sindri.Features.Boards.CreateBoardRequest? left, Aw.Sindri.Features.Boards.CreateBoardRequest? right) -> bool
+static Aw.Sindri.Features.Boards.CreateBoardRequest.operator ==(Aw.Sindri.Features.Boards.CreateBoardRequest? left, Aw.Sindri.Features.Boards.CreateBoardRequest? right) -> bool
+Aw.Sindri.Features.Boards.CreateBoardRequest.Name.get -> string!
+Aw.Sindri.Features.Boards.CreateBoardRequest.Name.init -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest.Repo.get -> string?
+Aw.Sindri.Features.Boards.CreateBoardRequest.Repo.init -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest.CreateBoardRequest(string! Name, string? Repo = null) -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest.Deconstruct(out string! Name, out string? Repo) -> void
+Aw.Sindri.Features.Boards.CreateBoardResponse
+Aw.Sindri.Features.Boards.CreateBoardResponse.<Clone>$() -> Aw.Sindri.Features.Boards.CreateBoardResponse!
+Aw.Sindri.Features.Boards.CreateBoardResponse.Equals(Aw.Sindri.Features.Boards.CreateBoardResponse? other) -> bool
+override Aw.Sindri.Features.Boards.CreateBoardResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.CreateBoardResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.CreateBoardResponse.ToString() -> string!
+static Aw.Sindri.Features.Boards.CreateBoardResponse.operator !=(Aw.Sindri.Features.Boards.CreateBoardResponse? left, Aw.Sindri.Features.Boards.CreateBoardResponse? right) -> bool
+static Aw.Sindri.Features.Boards.CreateBoardResponse.operator ==(Aw.Sindri.Features.Boards.CreateBoardResponse? left, Aw.Sindri.Features.Boards.CreateBoardResponse? right) -> bool
+Aw.Sindri.Features.Boards.CreateBoardResponse.Accepted.get -> Aw.Sindri.Core.Commands.CommandAccepted!
+Aw.Sindri.Features.Boards.CreateBoardResponse.Accepted.init -> void
+Aw.Sindri.Features.Boards.CreateBoardResponse.Board.get -> Aw.Sindri.Core.Boards.BoardRow!
+Aw.Sindri.Features.Boards.CreateBoardResponse.Board.init -> void
+Aw.Sindri.Features.Boards.CreateBoardResponse.CreateBoardResponse(Aw.Sindri.Core.Commands.CommandAccepted! Accepted, Aw.Sindri.Core.Boards.BoardRow! Board) -> void
+Aw.Sindri.Features.Boards.CreateBoardResponse.Deconstruct(out Aw.Sindri.Core.Commands.CommandAccepted! Accepted, out Aw.Sindri.Core.Boards.BoardRow! Board) -> void
 Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest
 Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.<Clone>$() -> Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest!
 Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.Deconstruct(out string! Failure) -> void

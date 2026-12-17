@@ -18,4 +18,10 @@ public interface IProjectFacts
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>One row per source, or the error Context gave.</returns>
     public ValueTask<Result<IReadOnlyList<ProjectSourceFreshness>>> Freshness(CancellationToken cancellationToken);
+
+    /// <summary>The newest stored project updates of one Linear project, newest first (issue 5041).</summary>
+    /// <param name="linearKey">The project's Linear key ('linear:project/&lt;id&gt;').</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>At most 20 updates; none when the store holds none or the caller can't see the project; or the error Context gave.</returns>
+    public ValueTask<Result<IReadOnlyList<ProjectUpdate>>> Updates(string linearKey, CancellationToken cancellationToken);
 }

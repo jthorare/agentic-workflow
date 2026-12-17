@@ -209,8 +209,13 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
         var input = Input(field, "CommentCreateInput");
         var clientId = ClientId(input, "Comment", id => store.Comments.Exists(c => c.Id == id));
         var issue = Issue(Required(input, "issueId"));
+        if (Str(input, "parentId") is { } parent && !store.Comments.Exists(c => c.Id == parent && c.IssueId == issue.Id))
+        {
+            throw LinearErrors.NotFound("Comment", parent);
+        }
+
         var now = store.Now();
-        var comment = new FakeLinearComment(clientId ?? store.NewId(), issue.Id, Required(input, "body"), store.Viewer.Name, now, now);
+        var comment = new FakeLinearComment(clientId ?? store.NewId(), issue.Id, Required(input, "body"), store.Viewer.Name, now, now, Str(input, "parentId"));
         store.Comments.Add(comment);
         store.Save(Bump(issue, field.Name));
         return Payload("comment", LinearRender.Comment(store, comment));

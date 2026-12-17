@@ -27,6 +27,13 @@ For every first-pass finding:
 1. Open the code at `path:line` in the PR's version, not only the diff hunk.
 2. Build the breaking case: the input or state, the line it reaches, and the wrong result.
 3. Keep the finding when you can write that case down. Drop it when you can't, or when the code already guards it.
+A gate finding (`proof-and-performance`, or a duplicate of an existing helper; `_shared/review-proof-gates.md`) has no
+breaking input. Keep it when you can open the diff, the PR body and the evidence paths and confirm the artifact is
+absent or contradicted. Drop it when the artifact exists. A `CLOSED_GATE` line in `{learnings}` for its id and its
+place (`path:line`) names the evidence file of an earlier close (`_shared/review-proof-gates.md`, "Closed gate findings"). Drop the finding when that
+line says `keep:` and names the finding's line. A finding on another line of the file is a new one: keep it. When it says `reopen:`, open the evidence file, and keep the finding only when the file does not show
+the artifact for the code at this head.
+
 4. Lower the severity when the case is real but rare or cheap. Never raise a `suggestion` to `blocking` without a new
    breaking case.
 
