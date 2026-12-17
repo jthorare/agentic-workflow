@@ -9,7 +9,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>
 /// Reopens a card when the revert of its fix merges (issue 5247), as part of the 'board-pr-sweep' tick. Two steps. An open PR whose head branch is <c>revert-&lt;N&gt;-...</c> is
 /// linked to every card that holds #N, with "revert of #N" as where the link came from. A linked revert PR that Context's stored record says Merged reopens those cards, once: a
-/// second tick finds the reason already on the card. A revert PR that closed without merging, one with no stored record, and a source that can't be trusted do nothing. A revert of
+/// second tick finds the reopen in the card's history. A revert PR that closed without merging, one with no stored record, and a source that can't be trusted do nothing. A revert of
 /// the revert that reopened a card reopens nothing (the writer checks that).
 /// </summary>
 /// <param name="facts">The open PR records, with their head branches.</param>

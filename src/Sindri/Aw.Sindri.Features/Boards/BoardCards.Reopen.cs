@@ -66,14 +66,8 @@ internal sealed partial class BoardCards
         var reopened = new List<BoardCardWritten>();
         foreach (var card in lines.Value.Where(static l => l.IsHold()).Select(static l => l.Card).Distinct())
         {
-            // why: reverting the revert that reopened a card puts the fix back, so it reopens nothing
-            var current = await Current(card, seen: null, cancellationToken).ConfigureAwait(false);
-            if (current.IsError)
-            {
-                return current.Error;
-            }
-
-            if (string.Equals(current.Value.Reopened?.RevertPr, BoardPr.Format(repo, number), StringComparison.Ordinal))
+            // why: reverting a revert that once reopened the card puts the fix back, so it reopens nothing
+            if (ReopenedBy(lines.Value, card))
             {
                 continue;
             }
@@ -124,10 +118,19 @@ internal sealed partial class BoardCards
         }
 
         var card = read.Value;
-        // why: a revert PR reopens its card once; a second delivery of the same revert finds the reason already on the card
-        if (reopen.RevertPr is not null && string.Equals(card.Reopened?.RevertPr, reopen.RevertPr, StringComparison.Ordinal))
+        // why: a revert PR reopens its card once, whatever reopened the card after it; the history says so, the card's last reopen may name another PR or none
+        if (reopen.RevertPr is { } revert)
         {
-            return new BoardCardWritten(card, Sequence: null, Changed: false);
+            var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Target, BoardCardTarget.OfPr(revert), cancellationToken).ConfigureAwait(false);
+            if (lines.IsError)
+            {
+                return lines.Error;
+            }
+
+            if (ReopenedBy(lines.Value, card.Id))
+            {
+                return new BoardCardWritten(card, Sequence: null, Changed: false);
+            }
         }
 
         var board = await views.Get<BoardRow>(ViewNames.Boards, card.Board.Value, cancellationToken).ConfigureAwait(false);
@@ -137,13 +140,21 @@ internal sealed partial class BoardCards
         }
 
         var reopened = new BoardCardReopened(card.Id, BoardCardRules.ReopenColumn(board.Value?.Columns ?? [], card.Column), reopen.Reason, reopen.RevertPr, card.Version + 1);
-        var entry = events.Entry(EventTypes.BoardCardReopened, reopened, Versioned(EventTypes.BoardCardReopened, card.Id, reopened.Version));
+        var entry = events.Entry(EventTypes.BoardCardReopened, reopened, ReopenKey(reopened));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         var at = entry.Envelope.OccurredAt;
         return appended.IsError ? appended.Error
             : appended.Value.AlreadyRecorded ? Results.Success<BoardCardWritten?>(value: null)
             : new BoardCardWritten(card with { Column = reopened.Column, Version = reopened.Version, UpdatedAt = at, Reopened = new BoardCardReopen(reopen.Reason, reopen.RevertPr, at) }, appended.Value.Sequence, Changed: true);
     }
+
+    // whether a line of the revert PR these lines name says it reopened the card
+    private static bool ReopenedBy(IReadOnlyList<BoardCardHistoryRow> lines, BoardCardId card) => lines.Any(l => l.Card == card && l.Change == BoardCardChange.Reopened);
+
+    // a revert is keyed by the card and the revert PR, so the ledger refuses a second one too; a reopen by hand by the version it moves to
+    private static string ReopenKey(BoardCardReopened reopened) => reopened.RevertPr is { } revert
+        ? $"{EventTypes.BoardCardReopened}:{reopened.Card.Value}:{Hash(BoardCardTarget.OfPr(revert))}"
+        : Versioned(EventTypes.BoardCardReopened, reopened.Card, reopened.Version);
 
     // the revert PR joins the card's history; a revert PR another card holds shows as that card's conflict and the reopen stands
     private async ValueTask<Result<BoardCardWritten>> LinkRevert(BoardCardWritten reopened, string revert, CancellationToken cancellationToken)
