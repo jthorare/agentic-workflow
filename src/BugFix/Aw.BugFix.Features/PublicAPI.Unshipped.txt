@@ -43,13 +43,15 @@ Aw.BugFix.Features.AdvanceReport.AdvanceReportResponse.Status.get -> Aw.BugFix.C
 Aw.BugFix.Features.AdvanceReport.AdvanceReportResponse.Status.init -> void
 Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest
 Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.<Clone>$() -> Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest!
-Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.AdvanceReproduceRequest(string! StateDirectory, string! Evidence, string! Check, string! WorkingDirectory) -> void
+Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.AdvanceReproduceRequest(string! StateDirectory, string! Evidence, string! Check, string! WorkingDirectory, string? RedBase = null) -> void
 Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.Check.get -> string!
 Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.Check.init -> void
-Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.Deconstruct(out string! StateDirectory, out string! Evidence, out string! Check, out string! WorkingDirectory) -> void
+Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.Deconstruct(out string! StateDirectory, out string! Evidence, out string! Check, out string! WorkingDirectory, out string? RedBase) -> void
 Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.Equals(Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest? other) -> bool
 Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.Evidence.get -> string!
 Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.Evidence.init -> void
+Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.RedBase.get -> string?
+Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.RedBase.init -> void
 Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.StateDirectory.get -> string!
 Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.StateDirectory.init -> void
 Aw.BugFix.Features.AdvanceReproduce.AdvanceReproduceRequest.WorkingDirectory.get -> string!
