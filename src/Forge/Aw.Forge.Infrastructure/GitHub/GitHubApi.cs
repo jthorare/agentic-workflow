@@ -189,8 +189,7 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
             return ForgeErrors.RateLimited.With("the forge is rate limiting this credential");
         }
 
-        // why (#5289): GitHub's SSO refusal is a 403 the repo did not decide; the header's link, the body and the token stay out of the error
-        if (status == (int)HttpStatusCode.Forbidden && response.Headers.Contains(SsoHeader))
+        if (IsSsoRefusal(response))
         {
             return ForgeErrors.SsoRequired.With("the organization needs this token authorized for SSO (fix: authorize the token for the organization in GitHub's token settings)");
         }
@@ -213,8 +212,7 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
 
         var parsed = ParseBody(text);
 
-        // why (#5289): GitHub may name a secondary rate limit only in the error message, with no rate-limit header; read as a refusal it would skip the repo instead of stopping the pass
-        if (status == (int)HttpStatusCode.Forbidden && parsed.Str("message").Contains(SecondaryRateLimitWords, StringComparison.OrdinalIgnoreCase))
+        if (NamesSecondaryRateLimit(response, parsed))
         {
             return ForgeErrors.RateLimited.With("the forge is rate limiting this credential");
         }
@@ -226,6 +224,13 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
     private static bool IsRateLimited(HttpResponseMessage response, int status) =>
         status == 429 || (status == 403 && (response.Headers.RetryAfter is not null
             || (response.Headers.TryGetValues("X-RateLimit-Remaining", out var left) && left.FirstOrDefault() == "0")));
+
+    // why (#5289): GitHub's SSO refusal is a 403 the repo did not decide; the header's link, the body and the token stay out of the error
+    private static bool IsSsoRefusal(HttpResponseMessage response) => response.StatusCode == HttpStatusCode.Forbidden && response.Headers.Contains(SsoHeader);
+
+    // why (#5289): GitHub may name a secondary rate limit only in the error message, with no rate-limit header; read as a refusal it would skip the repo instead of stopping the pass
+    private static bool NamesSecondaryRateLimit(HttpResponseMessage response, JsonElement body) =>
+        response.StatusCode == HttpStatusCode.Forbidden && body.Str("message").Contains(SecondaryRateLimitWords, StringComparison.OrdinalIgnoreCase);
 
     private static JsonElement ParseBody(string text)
     {
