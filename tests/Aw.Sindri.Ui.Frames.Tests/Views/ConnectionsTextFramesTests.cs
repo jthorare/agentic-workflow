@@ -33,8 +33,10 @@ public sealed class ConnectionsTextFramesTests : FrameHost
 
         var window = await ShowPage(width, multiple ? 3 : 2);
         CheckLabels(window);
-        var cards = Named<ItemsControl>(window, "ConnectionTiles").GetVisualDescendants().OfType<Border>()
-            .Where(card => string.Equals(card.Name, "ServiceTileFrame", StringComparison.Ordinal));
+        var list = Named<ItemsControl>(window, "ConnectionTiles");
+        var cards = list.GetVisualDescendants().OfType<Border>()
+            .Where(card => string.Equals(card.Name, "ServiceTileFrame", StringComparison.Ordinal)).ToArray();
+        CheckHeader(window, list, cards);
         Assert.Collection(cards,
             card => CheckService(card, "GitHub", "Replace token"),
             card => CheckService(card, "Linear", multiple ? "Add token" : "Replace token"),
@@ -42,6 +44,30 @@ public sealed class ConnectionsTextFramesTests : FrameHost
             card => CheckService(card, "Google", "Connect"),
             card => CheckService(card, "Spotify", "Connect"));
     });
+
+    private static void CheckHeader(Window window, ItemsControl list, Border[] cards)
+    {
+        var header = Named<Grid>(window, "ConnectionsHeadRegion");
+        var title = BoundsIn(Assert.Single(header.GetVisualDescendants().OfType<TextBlock>(), t => string.Equals(t.Text, "Connections", StringComparison.Ordinal)), window);
+        var count = BoundsIn(Named<TextBlock>(header, "ConnectionsHead"), window);
+        var add = BoundsIn(Named<Button>(header, "ConnectionsAdd"), window);
+        var purpose = BoundsIn(Named<Border>(window, "ConnectionsPurposeName"), window);
+        var services = BoundsIn(list, window);
+        var first = BoundsIn(cards[0], window);
+        var second = BoundsIn(cards[1], window);
+        var gap = Assert.IsType<double>(header.FindResource("Size.PanelGap"));
+
+        // The heading starts at the first card. The entire group fits above the first two cards even after wrapping.
+        Assert.Equal(services.TopLeft, first.TopLeft);
+        Assert.Equal(first.Left, title.Left);
+        Assert.InRange(count.Left - title.Right, 0d, gap);
+        Assert.InRange(add.Left - count.Right, 0d, gap);
+        Assert.InRange(Math.Abs(title.Center.Y - count.Center.Y), 0d, 1d);
+        Assert.InRange(Math.Abs(title.Center.Y - add.Center.Y), 0d, 1d);
+        Assert.InRange(add.Right, services.Left, second.Right);
+        Assert.InRange(purpose.Top - BoundsIn(header, window).Bottom, 0d, gap);
+        Assert.InRange(services.Top - purpose.Bottom, 0d, gap);
+    }
 
     private static void CheckService(Border card, string title, string action)
     {
