@@ -17,12 +17,59 @@ internal static class Rollout
     /// <param name="approvedBy">The owner.</param>
     /// <param name="now">Now.</param>
     /// <returns>The canary manifest, or null without an owner or when the manifest isn't proposed.</returns>
-    public static RetirementManifest? Start(RetirementManifest manifest, string? approvedBy, DateTimeOffset now) => throw new NotSupportedException();
+    public static RetirementManifest? Start(RetirementManifest manifest, string? approvedBy, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        if (manifest.Stage != RolloutStage.Proposed || string.IsNullOrWhiteSpace(approvedBy))
+        {
+            return null;
+        }
+
+        return manifest with
+        {
+            Version = manifest.Version + 1,
+            Stage = RolloutStage.Canary,
+            ActiveRevision = manifest.CandidateRevision,
+            ApprovedBy = approvedBy.Trim(),
+            StartedAt = now,
+        };
+    }
 
     /// <summary>The manifest after the canary's latest counts.</summary>
     /// <param name="manifest">The current manifest.</param>
     /// <param name="window">The counts so far.</param>
     /// <param name="now">Now.</param>
     /// <returns>The same manifest when nothing changes, else the next version.</returns>
-    public static RetirementManifest Next(RetirementManifest manifest, CanaryWindow window, DateTimeOffset now) => throw new NotSupportedException();
+    public static RetirementManifest Next(RetirementManifest manifest, CanaryWindow window, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        ArgumentNullException.ThrowIfNull(window);
+        if (manifest.Stage != RolloutStage.Canary)
+        {
+            return manifest;
+        }
+
+        if (window.SafetyViolation)
+        {
+            return Move(manifest, RolloutStage.Paused, manifest.PinnedRevision);
+        }
+
+        if (window.EligibleRuns >= DecideAt)
+        {
+            if (window.BaselineRuns <= 0)
+            {
+                return Move(manifest, RolloutStage.ReviewDue, manifest.ActiveRevision);
+            }
+
+            // why: compare rates by cross-multiplying, so 4 of 40 against 6 of 90 needs no rounding
+            var worse = (long)window.Corrections * window.BaselineRuns > (long)window.BaselineCorrections * window.EligibleRuns;
+            return worse ? Move(manifest, RolloutStage.Reverted, manifest.PinnedRevision) : Move(manifest, RolloutStage.Adopted, manifest.CandidateRevision);
+        }
+
+        return now - manifest.StartedAt >= ReviewAfter ? Move(manifest, RolloutStage.ReviewDue, manifest.ActiveRevision) : manifest;
+    }
+
+    // why: a revert or pause swaps only the active revision; the fixtures and the pinned graph stay, so the regression cases and the old graph remain
+    private static RetirementManifest Move(RetirementManifest manifest, RolloutStage stage, string active) =>
+        manifest with { Version = manifest.Version + 1, Stage = stage, ActiveRevision = active };
 }
