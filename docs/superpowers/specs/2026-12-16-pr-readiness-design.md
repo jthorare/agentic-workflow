@@ -922,7 +922,7 @@ Open work after PR 5288. Each line is a difference from this spec, to settle in 
 4. **It does not record each owner and caller it found.** The receipt needs them for OwnerAndCallerCoverage.
 5. The receipt's `duplicates` and `boundary` fields (§3.3) wait for Ph3. Ph3 maps the script's states to them one to one.
 
-`review-proof-gates.md` stays the owner of the rules. `review-prevention.md` is on main with an overlapping table. An unmerged branch, `skills/5211-board-pipeline-nits`, folds it into `review-proof-gates.md`. When that lands, one file holds the rules and Ph5 has nothing to split.
+`review-proof-gates.md` stays the owner of the rules. `review-prevention.md` is on main with an overlapping table. An unmerged branch, `skills/5211-board-pipeline-nits` (read at `3647210066`), deletes it and moves its table into `review-proof-gates.md`. When that lands, one file holds the rules and Ph5 has nothing to split.
 
 - Needs: nothing to build. A repository with no index gets `notIndexed`, and `duplicates.notIndexed` decides (§3.6).
 - Rollback: set `duplicates.notIndexed: pass` and `boundaryCommand: null`. The report stays.
@@ -1193,7 +1193,6 @@ No file in the tree settles these. Each is a risk to the phase named.
 - Where the scoping kind's meaning checks live now (Ph7). The comment names `ScopePacketChecks`. No such class is under `src/Sindri`.
 - Whether the repository has a PR size limit that Ph2 passes. The split in §7 covers it either way.
 - Which views table the project row lives in (Ph15, Ph17).
-- Whether the unmerged branch `skills/5211-board-pipeline-nits` lands as the lane describes it. It was not on origin when this revision was written (Ph5).
 
 ## 12. Open decisions for the owner
 
