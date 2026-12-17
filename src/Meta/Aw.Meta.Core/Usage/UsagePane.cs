@@ -7,7 +7,6 @@ internal static class UsagePane
 {
     private const int Window = 80;
     private const int BusyWindow = 15;
-    private const string Placeholder = "Try \"";
 
     /// <summary>Reads the end of a pane capture.</summary>
     /// <param name="capture">What tmux capture-pane printed.</param>
@@ -34,7 +33,7 @@ internal static class UsagePane
 
         var current = !lines.Skip(at + 1).Any(Output);
         var prompt = Coordination.PromptRow.Find(lines);
-        var empty = prompt > at && Empty(lines[prompt]);
+        var empty = prompt > at && Coordination.PromptRow.IsEmpty(lines[prompt][1..]);
         return new PaneUsage(stop, current, current && empty && NoTurn(lines, turn));
     }
 
@@ -48,7 +47,7 @@ internal static class UsagePane
         var all = capture.Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n');
         var lines = all.Length > Window ? all[^Window..] : all;
         var prompt = Coordination.PromptRow.Find(lines);
-        return prompt >= 0 && Empty(lines[prompt]) && NoTurn(lines, turn);
+        return prompt >= 0 && Coordination.PromptRow.IsEmpty(lines[prompt][1..]) && NoTurn(lines, turn);
     }
 
     // The sessions record decides. The screen is asked only when the record says nothing: Claude Code doesn't always print "to interrupt" while a turn runs (#5409).
@@ -71,11 +70,5 @@ internal static class UsagePane
     {
         var text = line.TrimStart();
         return text.StartsWith('⏺') || text.StartsWith("> ", StringComparison.Ordinal);
-    }
-
-    private static bool Empty(string promptLine)
-    {
-        var typed = promptLine[1..].Trim();
-        return typed.Length == 0 || typed.StartsWith(Placeholder, StringComparison.Ordinal);
     }
 }

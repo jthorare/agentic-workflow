@@ -48,7 +48,7 @@ public interface ILanePane
     /// <returns>Success, or the failure to run tmux.</returns>
     public ValueTask<Result<Unit>> PressEscape(string session, CancellationToken cancellationToken);
 
-    /// <summary>Clears the input line of the session's pane (Ctrl+U), so typed text that must not be submitted doesn't sit there for the next send (#3521).</summary>
+    /// <summary>Clears the row of the session's input box that the cursor is on, and moves to the row above (Ctrl+U, then Backspace), so typed text that must not be submitted doesn't sit there for the next send (#3521). A box with more rows needs one call per row (#5410).</summary>
     /// <param name="session">The session name.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>Success, or the failure to run tmux.</returns>
