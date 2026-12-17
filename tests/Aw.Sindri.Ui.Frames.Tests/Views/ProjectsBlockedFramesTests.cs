@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
-using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -59,7 +58,7 @@ public sealed class ProjectsBlockedFramesTests : FrameHost
         var pulls = new JsonArray();
         for (var i = 0; i < 6; i++)
         {
-            var number = project * 6 + i + 1;
+            var number = (project * 6) + i + 1;
             pulls.Add(new JsonObject
             {
                 ["url"] = string.Create(CultureInfo.InvariantCulture, $"https://github.com/acme/store/pull/{number}"),
@@ -114,11 +113,11 @@ public sealed class ProjectsBlockedFramesTests : FrameHost
         Assert.Contains(row.GetVisualDescendants().OfType<Ellipse>(), dot => dot.Classes.Contains("health") && dot.IsEffectivelyVisible && dot.Bounds.Width > 0 && Left(dot, row) + dot.Bounds.Width <= Left(prs, row));
         Assert.True(target.IsEffectivelyVisible);
         Assert.Equal("Sep 25 passed", target.Text);
-        Assert.False(target.TextLayout.TextLines.Any(line => line.HasCollapsed));
-        Assert.False(blocked.TextLayout.TextLines.Any(line => line.HasCollapsed));
+        Assert.DoesNotContain(target.TextLayout.TextLines, line => line.HasCollapsed);
+        Assert.DoesNotContain(blocked.TextLayout.TextLines, line => line.HasCollapsed);
         var words = row.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text);
-        Assert.Contains("Mira", words);
-        Assert.DoesNotContain(breakdown, words);
+        Assert.Contains("Mira", words, StringComparer.Ordinal);
+        Assert.DoesNotContain(breakdown, words, StringComparer.Ordinal);
         return Left(blocked, row);
     }
 }
