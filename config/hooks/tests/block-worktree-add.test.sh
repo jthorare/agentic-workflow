@@ -15,6 +15,8 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 export HOME="$WORK/home"; mkdir -p "$HOME"
 export AW_STATE_DIR="$WORK/state"
+# The live session's Sindri and escape settings must not leak into the rows.
+unset AW_SINDRI_HOME AW_SINDRI_PROFILE AW_SINDRI_DISABLE AW_ALLOW_RAW_WORKTREE AW_ALLOW_GIT_WORKTREE_ADD
 
 MANAGED="$WORK/managed"; mkdir -p "$MANAGED"
 UNMANAGED="$WORK/unmanaged"; mkdir -p "$UNMANAGED"
@@ -124,5 +126,188 @@ check "200 KB payload: still blocks (exit 2)" "$RC" "2"
 RC="$(cd "$MANAGED" && printf 'not json' | bash "$HOOK" >/dev/null 2>&1; echo $?)"
 check "unparsable payload: fail open (exit 0)" "$RC" "0"
 check "unparsable payload: logged to failopen.log" "$(grep -c '"hook":"block-worktree-add"' "$AW_STATE_DIR/logs/failopen.log" 2>/dev/null || echo 0)" "1"
+
+# --- Sindri-profiled repos (D13) ---
+# A fake live profile at the default place ($AW_STATE_DIR/sindri-app/profile/profile.yaml). PROFILED is a top-level repo;
+# PROFILED_CLOVE is both profiled and clove-managed (under MANAGED); NESTED_ONLY appears only under other keys.
+PROFILED="$WORK/profiled"; mkdir -p "$PROFILED/src"
+PROFILED_CLOVE="$MANAGED/inner"; mkdir -p "$PROFILED_CLOVE"
+NESTED_ONLY="$WORK/nested-only"; mkdir -p "$NESTED_ONLY"
+FLOW="$WORK/flow repo"; mkdir -p "$FLOW"
+ln -s "$PROFILED" "$WORK/profiled-link"
+PROFILE_DIR="$AW_STATE_DIR/sindri-app/profile"; mkdir -p "$PROFILE_DIR"
+cat > "$PROFILE_DIR/profile.yaml" <<YAML
+version: 1
+repos:
+  - name: profiled
+    path: $PROFILED
+    index:
+      roles:
+        test: ["**/*.test.ts"]
+      extra:
+        - path: $NESTED_ONLY
+  - name: inner
+    path: "$PROFILED_CLOVE"   # quoted, with a comment
+  - { name: flow, path: $FLOW }
+sandbox:
+  repos:
+    other:
+      path: $NESTED_ONLY
+projects:
+  - name: p
+    path: $NESTED_ONLY
+YAML
+
+run_tool() { # run_tool <cwd> <json payload> [env assignments...]
+  local cwd="$1" payload="$2"; shift 2
+  ERR="$(cd "$cwd" && printf '%s' "$payload" | env "$@" bash "$HOOK" 2>&1 >/dev/null)"
+  RC=$?
+}
+
+# 12. git worktree add in a profiled repo: denied, pointing at sindri worktree create.
+run_in "$PROFILED" 'git worktree add -b feat/x ../wt'
+check "profiled: git worktree add denied (exit 2)" "$RC" "2"
+check "profiled: stderr names sindri worktree create --json" "$(printf '%s' "$ERR" | grep -c 'sindri worktree create <branch> --json')" "1"
+check "profiled: stderr names MCP worktree_create" "$(printf '%s' "$ERR" | grep -c 'worktree_create')" "1"
+run_in "$PROFILED/src" 'git worktree add ../../wt'
+check "profiled subfolder: git worktree add denied" "$RC" "2"
+run_in "$OUTSIDE" "git -C \"$WORK/profiled-link\" worktree add -b feat/x ../wt"
+check "profiled through a symlink via git -C: denied" "$RC" "2"
+run_in "$OUTSIDE" 'cd ../profiled && git worktree add ../wt'
+check "profiled through a relative cd: denied" "$RC" "2"
+run_in "$OUTSIDE" "cd ~ && git -C \"$PROFILED\" worktree add ../wt"
+check "cd ~ then git -C <profiled>: denied" "$RC" "2"
+run_in "$FLOW" 'git worktree add ../wt'
+check "flow-mapping profile item (path with a space): denied" "$RC" "2"
+
+# 12b. sindri worktree create takes no start point (it always branches from origin/main), so an add that names one
+# still passes in a profiled repo until sindri grows --base; an add without one stays denied.
+run_in "$PROFILED" 'git worktree add ../wt 1a2b3c4'
+check "profiled: git worktree add <path> <commit-ish> allowed" "$RC" "0"
+run_in "$PROFILED" 'git worktree add -b bugfix/x-a1 ../wt 1a2b3c4'
+check "profiled: git worktree add -b x <path> <base> allowed" "$RC" "0"
+run_in "$PROFILED" 'git worktree add -B bugfix/x-a1 ../wt origin/release'
+check "profiled: git worktree add -B x <path> <base> allowed" "$RC" "0"
+run_in "$PROFILED" 'git worktree add --detach ../wt v1.2.0'
+check "profiled: git worktree add --detach <path> <ref> allowed" "$RC" "0"
+run_in "$PROFILED" 'git worktree add --lock --reason "bug fix" -bbugfix/x ../wt HEAD~1'
+check "profiled: --lock --reason <text> and sticked -b<branch> with a base allowed" "$RC" "0"
+run_in "$PROFILED" 'git worktree add -b feat/x ../wt'
+check "profiled: git worktree add -b x <path> (no base) denied" "$RC" "2"
+run_in "$PROFILED" 'git worktree add -B feat/x ../wt'
+check "profiled: git worktree add -B x <path> (no base) denied" "$RC" "2"
+run_in "$PROFILED" 'git worktree add --detach ../wt'
+check "profiled: git worktree add --detach <path> (no ref) denied" "$RC" "2"
+run_in "$PROFILED" 'git worktree add --reason x --lock ../wt'
+check "profiled: --reason value is not read as the path (denied)" "$RC" "2"
+run_in "$PROFILED_CLOVE" 'git worktree add -b x ../wt main'
+check "profiled clove repo: an add with a base still gets the clove deny" "$RC,$(printf '%s' "$ERR" | grep -c 'clove new <branch>')" "2,1"
+
+# 12c. Empty words and redirections after the path are not a start point: these name none and stay denied.
+for cmd in 'git worktree add ../wt && cd ../wt' 'git worktree add ../wt 2>&1 | tail -1' 'git worktree add ../wt >/dev/null' \
+  'git worktree add ../wt > /dev/null' 'git worktree add ../wt 2>err.log' 'git worktree add ../wt 2> err.log' \
+  'git worktree add ../wt >>out.log' 'git worktree add ../wt >> out.log' 'git worktree add ../wt </dev/null' \
+  'git worktree add ../wt < /dev/null' 'git worktree add ../wt &>/dev/null' 'git worktree add -b x ../wt ; echo done' \
+  'git worktree add -b x ../wt || true'; do
+  run_in "$PROFILED" "$cmd"
+  check "profiled, no start point: $cmd denied" "$RC" "2"
+done
+run_in "$PROFILED" 'git worktree add ../wt HEAD >/dev/null 2>&1 && cd ../wt'
+check "profiled: start point then redirections and && allowed" "$RC" "0"
+
+# 13. Profiled and clove-managed: the Sindri redirect wins over the clove one.
+run_in "$PROFILED_CLOVE" 'git worktree add -b feat/x ../wt'
+check "profiled clove repo: git worktree add denied" "$RC" "2"
+check "profiled clove repo: stderr names sindri, not clove new" "$(printf '%s' "$ERR" | grep -c 'sindri worktree create'),$(printf '%s' "$ERR" | grep -c 'clove new <branch>')" "1,0"
+
+# 14. A direct clove new in a profiled repo is denied; in a non-profiled clove repo it stays allowed.
+run_in "$PROFILED_CLOVE" 'clove new feat/x --json'
+check "profiled: clove new denied (exit 2)" "$RC" "2"
+check "profiled: clove new stderr names sindri worktree create" "$(printf '%s' "$ERR" | grep -c 'sindri worktree create')" "1"
+run_in "$OUTSIDE" "clove -C \"$PROFILED\" new feat/x --json"
+check "profiled via clove -C from outside: clove new denied" "$RC" "2"
+run_in "$PROFILED" 'rtk clove new --detach -b main --json'
+check "profiled: wrapped clove new --detach denied" "$RC" "2"
+run_in "$MANAGED" 'clove new feat/x --json'
+check "non-profiled clove repo: clove new allowed" "$RC" "0"
+run_in "$PROFILED" 'clove status --json'
+check "profiled: clove status allowed" "$RC" "0"
+run_in "$PROFILED" 'echo "use clove new or git worktree add"'
+check "profiled: echo mention allowed" "$RC" "0"
+
+# 15. Only the top-level repos list counts: a path under sandbox.repos, projects or a nested item map is not a root.
+run_in "$NESTED_ONLY" 'git worktree add ../wt'
+check "path only under other keys: allowed" "$RC" "0"
+run_in "$UNMANAGED" 'git worktree add ../wt'
+check "neither profiled nor clove: allowed" "$RC" "0"
+
+# 16. AW_SINDRI_DISABLE=1: only the clove rule applies.
+GWA="$(jq -nc '{tool_name:"Bash",tool_input:{command:"git worktree add ../wt"}}')"
+CNEW="$(jq -nc '{tool_name:"Bash",tool_input:{command:"clove new feat/x --json"}}')"
+run_tool "$PROFILED" "$GWA" AW_SINDRI_DISABLE=1
+check "AW_SINDRI_DISABLE=1: profiled non-clove git worktree add allowed" "$RC" "0"
+run_tool "$PROFILED_CLOVE" "$GWA" AW_SINDRI_DISABLE=1
+check "AW_SINDRI_DISABLE=1: profiled clove repo falls back to the clove deny" "$RC,$(printf '%s' "$ERR" | grep -c 'clove new <branch>')" "2,1"
+run_tool "$PROFILED_CLOVE" "$CNEW" AW_SINDRI_DISABLE=1
+check "AW_SINDRI_DISABLE=1: clove new allowed" "$RC" "0"
+
+# 17. AW_ALLOW_RAW_WORKTREE=1 counts only in the hook's environment, never in the command text.
+run_tool "$PROFILED" "$GWA" AW_ALLOW_RAW_WORKTREE=1
+check "env AW_ALLOW_RAW_WORKTREE=1: git worktree add allowed" "$RC" "0"
+run_tool "$PROFILED" "$CNEW" AW_ALLOW_RAW_WORKTREE=1
+check "env AW_ALLOW_RAW_WORKTREE=1: clove new allowed" "$RC" "0"
+run_tool "$PROFILED_CLOVE" "$GWA" AW_ALLOW_GIT_WORKTREE_ADD=1
+check "env AW_ALLOW_GIT_WORKTREE_ADD=1 (alias): allowed" "$RC" "0"
+run_in "$PROFILED" 'AW_ALLOW_RAW_WORKTREE=1 git worktree add ../wt'
+check "command-text AW_ALLOW_RAW_WORKTREE=1 prefix: still denied" "$RC" "2"
+run_in "$PROFILED" 'env AW_ALLOW_RAW_WORKTREE=1 AW_SINDRI_DISABLE=1 clove new feat/x'
+check "command-text env AW_ALLOW_RAW_WORKTREE=1 AW_SINDRI_DISABLE=1: still denied" "$RC" "2"
+run_in "$PROFILED" 'export AW_ALLOW_RAW_WORKTREE=1; git worktree add -b feat/x ../wt'
+check "command-text export AW_ALLOW_RAW_WORKTREE=1: still denied" "$RC" "2"
+
+# 18. AW_SINDRI_PROFILE names the profile file; AW_SINDRI_HOME moves the default one.
+ALT="$WORK/alt.yaml"; printf 'repos:\n- name: u\n  path: %s\n' "$UNMANAGED" > "$ALT"
+run_tool "$UNMANAGED" "$GWA" AW_SINDRI_PROFILE="$ALT"
+check "AW_SINDRI_PROFILE (unindented list): denied" "$RC" "2"
+run_tool "$PROFILED" "$GWA" AW_SINDRI_PROFILE="$ALT"
+check "AW_SINDRI_PROFILE replaces the default profile" "$RC" "0"
+run_tool "$PROFILED" "$GWA" AW_SINDRI_HOME="$WORK/empty-sindri-home"
+check "AW_SINDRI_HOME without a profile: allowed" "$RC" "0"
+
+# 19. Claude Code's EnterWorktree and Agent isolation: "worktree" (the payload's cwd decides).
+EW="$(jq -nc --arg cwd "$PROFILED/src" '{tool_name:"EnterWorktree",cwd:$cwd,tool_input:{name:"feat-x"}}')"
+run_tool "$OUTSIDE" "$EW"
+check "EnterWorktree in a profiled repo: denied" "$RC,$(printf '%s' "$ERR" | grep -c 'sindri worktree create')" "2,1"
+run_tool "$OUTSIDE" "$(jq -nc --arg cwd "$PROFILED" '{tool_name:"EnterWorktree",cwd:$cwd,tool_input:{}}')"
+check "EnterWorktree with no name in a profiled repo: denied" "$RC" "2"
+run_tool "$OUTSIDE" "$(jq -nc --arg cwd "$PROFILED" '{tool_name:"EnterWorktree",cwd:$cwd,tool_input:{path:"/x/wt"}}')"
+check "EnterWorktree path (enters an existing worktree): allowed" "$RC" "0"
+run_tool "$OUTSIDE" "$(jq -nc --arg cwd "$MANAGED" '{tool_name:"EnterWorktree",cwd:$cwd,tool_input:{name:"x"}}')"
+check "EnterWorktree in a non-profiled repo: allowed" "$RC" "0"
+run_tool "$OUTSIDE" "$EW" AW_SINDRI_DISABLE=1
+check "EnterWorktree with AW_SINDRI_DISABLE=1: allowed" "$RC" "0"
+run_tool "$OUTSIDE" "$EW" AW_ALLOW_RAW_WORKTREE=1
+check "EnterWorktree with env AW_ALLOW_RAW_WORKTREE=1: allowed" "$RC" "0"
+AG="$(jq -nc --arg cwd "$PROFILED" '{tool_name:"Agent",cwd:$cwd,tool_input:{prompt:"x",isolation:"worktree"}}')"
+run_tool "$OUTSIDE" "$AG"
+check "Agent isolation worktree in a profiled repo: denied" "$RC,$(printf '%s' "$ERR" | grep -c 'isolation')" "2,1"
+run_tool "$OUTSIDE" "$(jq -nc --arg cwd "$PROFILED" '{tool_name:"Agent",cwd:$cwd,tool_input:{prompt:"x"}}')"
+check "Agent without isolation in a profiled repo: allowed" "$RC" "0"
+run_tool "$OUTSIDE" "$(jq -nc --arg cwd "$UNMANAGED" '{tool_name:"Agent",cwd:$cwd,tool_input:{prompt:"x",isolation:"worktree"}}')"
+check "Agent isolation worktree in a non-profiled repo: allowed" "$RC" "0"
+run_tool "$PROFILED" "$(jq -nc '{tool_name:"Agent",tool_input:{prompt:"x",isolation:"worktree"}}')"
+check "Agent isolation, no payload cwd: the hook cwd decides (denied)" "$RC" "2"
+check "tool payloads never log a fail-open" "$(grep -c '"hook":"block-worktree-add"' "$AW_STATE_DIR/logs/failopen.log" 2>/dev/null || echo 0)" "1"
+
+# 20. The whole hook stays under its 500 ms budget (config/policy/hook-budgets.json) with a profile to read.
+BUDGET_MS="$(jq -r '.hooks["block-worktree-add"].durationMs // empty' "$DIR/../../policy/hook-budgets.json" 2>/dev/null)"
+[ -n "$BUDGET_MS" ] || BUDGET_MS=500
+worst=0
+for cmd in "cd \"$PROFILED\" && git worktree add ../wt" "git -C \"$MANAGED\" worktree add ../wt" "clove new feat/x --json"; do
+  payload="$(jq -nc --arg c "$cmd" '{tool_name:"Bash",tool_input:{command:$c}}')"
+  t0="$(date +%s%N)"; (cd "$OUTSIDE" && printf '%s' "$payload" | bash "$HOOK" >/dev/null 2>&1); t1="$(date +%s%N)"
+  ms=$(( (t1 - t0) / 1000000 )); [ "$ms" -gt "$worst" ] && worst="$ms"
+done
+check "slowest run under the ${BUDGET_MS} ms budget (was ${worst} ms)" "$([ "$worst" -lt "$BUDGET_MS" ] && echo yes || echo no)" "yes"
 
 exit "$fail"

@@ -1,3 +1,3 @@
 Bash	{"command": "gh api --paginate repos/acme-kitchen/pantry-api/issues/77/comments --jq '.[] | {id}'"}
 Bash	{"command": "gh api graphql -f query='query{repository(owner:\"acme-kitchen\",name:\"pantry-api\"){pullRequest(number:77){reviewThreads(first:100){nodes{id}}}}}'"}
-Bash	{"command": "gh pr diff 77 > /w/.aw-state/w/reviews/77.patch"}
+Bash	{"command": "gh pr diff 77 > /w/.aw-state/w/reviews/77.address.patch"}

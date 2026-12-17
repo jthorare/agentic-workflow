@@ -5,7 +5,7 @@ using Aw.Meta.Core.Watch;
 namespace Aw.Meta.Core.Github;
 
 /// <summary>Reads the JSON `gh` prints and the one line `git ls-remote` prints. Anything unexpected is "nothing", never an exception.</summary>
-public static class GhJson
+public static partial class GhJson
 {
     /// <summary>Reads `gh pr view --json headRefOid,headRefName,isDraft,title,state`.</summary>
     /// <param name="json">The output.</param>
@@ -24,7 +24,7 @@ public static class GhJson
         }
     }
 
-    /// <summary>Reads `gh pr view --json state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName,reviewDecision,latestReviews`: one pull request with the fields a listing row holds.</summary>
+    /// <summary>Reads `gh pr view --json state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName,reviewDecision,latestReviews,comments`: one pull request with the fields a listing row holds.</summary>
     /// <param name="json">The output.</param>
     /// <param name="number">The pull request number asked for (the output's own number is not read).</param>
     /// <returns>The pull request, or null when the output is not a JSON object.</returns>
@@ -42,7 +42,7 @@ public static class GhJson
         }
     }
 
-    /// <summary>Reads `gh pr list --json number,state,isDraft,headRefOid,mergeable` (and reviewDecision,latestReviews when asked).</summary>
+    /// <summary>Reads `gh pr list --json number,state,isDraft,headRefOid,mergeable` (and reviewDecision,latestReviews,comments when asked).</summary>
     /// <param name="json">The output.</param>
     /// <returns>The pull requests, or null when the output is not a JSON array.</returns>
     public static IReadOnlyList<PrView>? List(string json)
@@ -223,29 +223,30 @@ public static class GhJson
         HeadBranch = Text(item, "headRefName"),
         BaseBranch = Text(item, "baseRefName"),
         Review = Review(item),
+        Comments = Comments(item),
     };
 
-    // reviewDecision and the newest submitted review of latestReviews; null when the output holds no latestReviews (the poll did not ask).
-    private static PrReview? Review(JsonElement item)
+    // The count of conversation comments and the newest one somebody else wrote (#4953); null when the output holds no comments (the poll
+    // did not ask). viewerDidAuthor marks a comment by the account gh runs as, which is the account the team's lanes comment with.
+    private static PrComments? Comments(JsonElement item)
     {
-        if (!item.TryGetProperty("latestReviews", out var reviews) || reviews.ValueKind != JsonValueKind.Array)
+        if (!item.TryGetProperty("comments", out var comments) || comments.ValueKind != JsonValueKind.Array)
         {
             return null;
         }
 
-        // A loop, not MaxBy: MaxBy over value tuples throws on an empty list, and a pull request can carry a decision with no submitted review.
-        (JsonElement Review, DateTimeOffset At)? newest = null;
-        foreach (var review in reviews.EnumerateArray().Where(static review => review.ValueKind == JsonValueKind.Object))
+        (JsonElement Comment, DateTimeOffset At)? newest = null;
+        foreach (var comment in comments.EnumerateArray().Where(static comment => comment.ValueKind == JsonValueKind.Object && !Flag(comment, "viewerDidAuthor")))
         {
-            if (Time(review, "submittedAt") is { } at && (newest is not { } seen || at > seen.At))
+            if (Time(comment, "createdAt") is { } at && (newest is not { } seen || at > seen.At))
             {
-                newest = (review, at);
+                newest = (comment, at);
             }
         }
 
         return newest is { } found
-            ? new PrReview(Text(item, "reviewDecision"), Child(found.Review, "author") is { } author ? Text(author, "login") : null, Text(found.Review, "state"), found.At)
-            : new PrReview(Text(item, "reviewDecision"), Author: null, State: null, At: null);
+            ? new PrComments(comments.GetArrayLength(), Child(found.Comment, "author") is { } author ? Text(author, "login") : null, found.At)
+            : new PrComments(comments.GetArrayLength(), Author: null, At: null);
     }
 
     private static PrDetails Details(JsonElement item) => new(Text(item, "headRefOid"), Text(item, "headRefName"), Flag(item, "isDraft"), Text(item, "title"), State(Text(item, "state")), Ended(item));

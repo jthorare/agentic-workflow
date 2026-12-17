@@ -54,7 +54,7 @@ Exit codes, the same for every verb: 0 every check passed, 1 bad usage, invalid 
 
 ## Publishing to the PR
 
-Every run that produced evidence for a PR ends with a comment on that PR with its images embedded. Use the `gh` CLI (`mcp: github/*` works too if `gh` is unavailable); always pass `--repo <owner/name>` explicitly, never rely on the cwd or `GH_REPO`.
+Every run that produced evidence for a PR ends with a comment on that PR with its images embedded. Use the `gh` CLI; always pass `--repo <owner/name>` explicitly, never rely on the cwd or `GH_REPO`.
 
 1. **Review first (in the verifier):** open every screenshot and the diff overlay (the Read tool shows PNGs) and reject bad captures (mid-animation, focus rings, error pages, see-through popovers) before pushing.
 2. **Push the images directly** (no approval prompt, no provenance block): `ui-evidence gh-publish <run-dir> --repo <owner/name> --pr <n> --reviewed <file>,<file>` (`<run-dir>/parity.json` for a parity run, else `summary.json`; `--provenance` is optional). It commits the PNGs through `gh api` (the git data API: no checkout, your working tree is untouched) to the PR's evidence branch `ui-evidence/pr-<n>`, under `pr-<n>/<run-id>/`, on top of earlier runs and never force-pushed, and writes `<run-dir>/pr-comment.md` with each image embedded by a commit-pinned `https://github.com/<repo>/blob/<sha>/…?raw=true` URL, which renders for anyone who can read the repo. Exit 0 pushed (stdout: `provenance`, `branch`, `commit`, `urls`, `commentFile`, `post`), 1 bad usage or input (nothing pushed), 3 an image isn't in `--reviewed` (nothing pushed; stdout lists `unreviewed`), 4 `gh` failed.

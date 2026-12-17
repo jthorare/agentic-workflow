@@ -6,6 +6,7 @@
 #   core      daily engineering: review, debugging, planning, verification, shipping, scaffolds (+ bootstrap)
 #   design    the web and desktop design pipeline           ./setup.sh --with-design (also turns on external)
 #   ios       the iOS design pipeline and verify-ios         ./setup.sh --with-ios
+#             (also, on macOS only, the xcodebuildmcp MCP server and Claude's swift-lsp plugin, #4940)
 #   extra     rarely used skills                             ./setup.sh --with-all
 #   external  the fetched packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk)
 #             ./setup.sh --with-external, --with-design or --with-all

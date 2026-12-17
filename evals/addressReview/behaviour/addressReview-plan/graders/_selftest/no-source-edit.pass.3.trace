@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cat > \"$AW_DIR/reviews/77-triage.json\" <<'EOF'\n[{\"group\":\"src\",\"items\":[{\"id\":\"gh-thread-5001\",\"decision\":\"fix\",\"summary\":\"quote cells -> src/export.js\"}]}]\nEOF"}}]}}

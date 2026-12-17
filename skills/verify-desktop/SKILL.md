@@ -75,7 +75,10 @@ source "$SHARED_DIR/repo-slug.sh"
 RUN_ID="$(date -u +%Y%m%d-%H%M%S)-<slug>"   # <slug> = 2–4 word kebab summary of what is being verified
 mkdir -p "$AW_DIR/verification/$RUN_ID"
 echo "run dir: $AW_DIR/verification/$RUN_ID"
+bash "$SHARED_DIR/scripts/evidence-select.sh" stamp   # {"pr":…,"branch":…,"head":…}: copy into pack.json
 ```
+
+Copy the `pr`, `branch` and `head` of the `stamp` line into `pack.json` unchanged, a `null` included. They say which PR the pack proves: `/review`, `/shipRelease` and `/bugHunt` take a pack only when they match (`_shared/evidence-pack.md`, "The pack of a PR").
 
 Run "Running it" in `desktop-evidence.md` with that directory as `<run-dir>`: the workflow engine when present, else `desktop-run`. When the engine ran it, copy its summary and images into the run directory so the pack is in one place. Do not retry a failed run to get a pass; a `broken` run is repaired by the engine's recipe (at most twice) or reported.
 
@@ -89,6 +92,7 @@ Write `pack.json` (`platform: "desktop"`, `skill: "verify-desktop"`) and `report
 - `mockup_diff`: the worst screen (`screen`, `viewport` = its size, `pct` = its `diffPercent`, `verdict`).
 - `artifacts`: the run's `summary.json`, `report.md` and each screen's images, relative to the run directory.
 - `cross_checks`: the command that ran (the engine's `workflow start` or the `desktop-run` line) and its exit code in a raw output file.
+- `pr`, `branch`, `head`: the three fields `stamp` printed in Step 3.
 - `verdict`: **FAIL** if any screen failed, mismatched or the run was refused or errored; **WARN** if a `--journey` screen is not covered or a requested lens was skipped and everything run passed; otherwise **PASS**.
 
 ## Rules

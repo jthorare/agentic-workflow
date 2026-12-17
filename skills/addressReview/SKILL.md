@@ -1,7 +1,7 @@
 ---
 name: addressReview
 description: "Use when a PR already has review findings or reviewer comments and you want the code changed to resolve them, blocking ones first, and again as more comments arrive. Reads the PR's open GitHub review threads (humans and review bots) plus any saved review file, fixes in parallel, replies and resolves each thread. Not for running a review (review) or publishing one (postReview)."
-argument-hint: "[pr-number-or-url] [--all]"
+argument-hint: "[pr-number-or-url] [--all] [--plan: print the work list and triage, change nothing in the repo, on the PR or in the state file]"
 allowed-tools: Bash(gh *), Bash(git *), Bash(jq *), Bash(npm *), Bash(npx *), Bash(aw-run *), Bash(SHARED_DIR=*), Agent, Read, Write, Edit, Skill, AskUserQuestion
 ---
 
@@ -16,6 +16,8 @@ Two sources feed one work list:
 
 1. **GitHub is the source of truth** for comments on the PR. That means every unresolved review thread, outdated ones too, and the top-level PR comments. Humans and review bots both count.
 2. **The saved review file** `$AW_DIR/reviews/{number}.json` is optional. When it exists, its unaddressed `/review` findings join the list. Most of them were never posted, so they have no GitHub comment.
+
+Each field of the review file and of `learnings.md`, with its writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
 The orchestrator keeps only state, routing and the report in its own context (`skills/_shared/thin-orchestrator.md`). Bodies, diffs and test logs go to files under `$AW_DIR/reviews/` and to subagents by path.
 
@@ -38,14 +40,57 @@ Only when the Result block's gate printed `AW_RESULT_SKILL=addressReview`. The S
 
 Reads stay on in `readonly`: `gh pr view`, `gh pr diff`, the REST comment list and the GraphQL thread query.
 
+`readonly` still edits local files. The mode that changes nothing is [`--plan`](#plan-mode---plan), and it works under both git modes.
+
+## Plan mode (`--plan`)
+
+With `--plan` the run stops after triage. It shows what a full run would do and changes nothing in the repo, on the PR or in the state file.
+
+1. Run Steps 1 to 5 as written. `--all` still widens the list.
+2. Write the work list `$AW_DIR/reviews/{N}-worklist.json` as Step 4 says.
+3. Write the triage to `$AW_DIR/reviews/{N}-triage.json`, also when you triaged inline.
+4. Print the plan below.
+5. End with the [Result block](#result-block): `fixed` is 0, `remaining` is the number of items on the list that aren't `resolve_only`.
+
+A `--plan` run never does any of these:
+
+- Check out a branch or commit, or edit, stage, commit or push a file of the repo.
+- Reply to a comment, post a PR comment or run `resolveReviewThread`.
+- Dispatch an implementer or run the tests.
+- Create or edit the state file `$AW_DIR/reviews/{N}.json`. No item gets `addressed`, and `human_comments_fetched_at` stays as it was.
+- Write `$AW_DIR/reviews/learnings.md`.
+- Print a `Would run:` list. The plan replaces it.
+
+The plan, one block per triage group and one line per item:
+
+```
+Plan for PR #{N}: "{title}" (--plan: nothing changed)
+
+src/export (2 items)
+  fix       blocking  review           corr-0          src/export.js:3  CSV cells are not escaped
+  fix       issue     rounds-bot[bot]  gh-thread-5001  src/export.js:3  Quote every cell -> resolves PRRT_kwRounds1
+src/parse (1 item)
+  question  issue     mira-dev         gh-thread-5002  src/parse.js:3   Why parseInt here? -> resolves PRRT_kwHuman2
+
+Threads a full run would reply to and resolve: PRRT_kwRounds1, PRRT_kwHuman2
+Local only (no GitHub call): corr-0
+Left out: 1 suggestion/nit (pass --all to include)
+Files: <path of the work list>, <path of the triage file>
+Run /addressReview {N} without --plan to do the work.
+```
+
+The columns are action, severity, source, item id, place and the triage summary. The source is `review` for a saved finding and the author's login for a GitHub item. A `resolve_only` item shows the action `resolve`. Name a thread by its `thread_id`; an item without one goes on the `Local only` line.
+
 ## Step 1: Resolve the PR
 
-**If an argument was provided**, use it directly:
+An argument that starts with `--` (`--all`, `--plan`) is a flag, never the PR. The PR argument is the one that is left, a number or a URL. `/addressReview --plan` has no PR argument.
+
+**If a PR argument was provided**, use it directly:
 ```bash
 gh pr view <argument> --json number,title,headRefName,baseRefName,url,headRepository
 ```
 
-**If no argument**, find the PR for the current branch:
+**If no PR argument**, find the PR for the current branch:
 ```bash
 gh pr list --head "$(git branch --show-current)" --json number,title,url
 ```
@@ -67,17 +112,18 @@ Write both reads to files. Don't print the bodies into your context.
 **Unresolved review threads** (GraphQL). Keep `isOutdated` threads: a moved line doesn't mean the concern is gone. GraphQL drops the `[bot]` suffix from a bot's login, so add it back when `__typename` is `Bot`:
 
 ```bash
-gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved isOutdated path line originalLine comments(first:1){nodes{databaseId body createdAt author{__typename login}}}}}}}}' \
+gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved isOutdated path line originalLine comments(first:50){nodes{databaseId body createdAt author{__typename login}}}}}}}}' \
   -f o="$O" -f r="$R" -F n="$N" \
   --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | .comments.nodes[0] as $c
         | {id: "gh-thread-\($c.databaseId)", source: "github", type: "inline",
            author: (if $c.author.__typename == "Bot" then "\($c.author.login)[bot]" else $c.author.login end),
            path, line: (.line // .originalLine), outdated: .isOutdated, body: $c.body, created_at: $c.createdAt,
-           posted_comment_id: $c.databaseId, thread_id: .id}' \
-  | jq -s . > "$AW_DIR/reviews/$N-threads.json"
+           posted_comment_id: $c.databaseId, thread_id: .id,
+           replied_by: [.comments.nodes[1:][].author | if .__typename == "Bot" then "\(.login)[bot]" else .login end]}' \
+  | jq -s . > "$AW_DIR/reviews/$N.address-threads.json"
 ```
 
-Each thread carries both ids: `posted_comment_id` (the REST id of its first comment, for the reply) and `thread_id` (the GraphQL node id, for `resolveReviewThread`).
+Each thread carries both ids. Step 9 replies with `posted_comment_id` and resolves with `thread_id`. `replied_by` lists the logins of the later comments in the thread, with `[bot]` added back like `author`. Step 4.3 reads it.
 
 **Top-level PR comments** (REST), newer than the `human_comments_fetched_at` cursor in the state file (none on the first run):
 
@@ -87,7 +133,7 @@ gh api "repos/$O/$R/issues/$N/comments" --paginate \
   --jq '.[] | {id: "gh-comment-\(.id)", source: "github", type: "general", author: .user.login, path: null, line: null,
                body, created_at, posted_comment_id: .id, thread_id: null}' \
   | jq -s --arg since "${CURSOR:-1970-01-01T00:00:00Z}" '[.[] | select(.created_at > $since)]' \
-  > "$AW_DIR/reviews/$N-comments.json"
+  > "$AW_DIR/reviews/$N.address-comments.json"
 ```
 
 If a read fails (no network, no token, a refused call), say so in the report and go on with what you have. Never stop the run on it when the state file has work.
@@ -105,13 +151,22 @@ Never drop every `[bot]` author. Review bots post real findings.
    ```
    With a list, a `[bot]` author stays only when the list names it. Humans always stay.
 2. **No list.** Keep every bot that opened an inline review thread on this PR. On top-level comments, keep `rounds-bot[bot]`, `cursor[bot]`, `coderabbitai[bot]`, `copilot-pull-request-reviewer[bot]` and any bot that also opened a thread here. Drop every other bot comment: CI status, deploys, preview links, coverage summaries.
-3. **Own replies.** Drop top-level comments by the login that runs this skill (`gh api user --jq .login`). They are this skill's replies from an earlier run.
+3. **Own replies.** Drop top-level comments by the login that runs this skill. They are this skill's replies from an earlier run. Step 4.3 reads the same login:
+   ```bash
+   ME="$(gh api user --jq .login 2>/dev/null)" \
+     || ME="$(gh api graphql -f query='{viewer{login}}' --jq '.data.viewer.login | sub("\\[bot\\]$"; "") + "[bot]"')"
+   ```
+   A GitHub App installation token gets a 403 from `gh api user`. GraphQL's `viewer` is then the App's bot. Some hosts return its login with the `[bot]` suffix and some without it, so the second line strips a trailing `[bot]` and adds it once: never `name[bot][bot]`.
 
 ## Step 4: Build the work list
 
-1. **Local findings.** If `$AW_DIR/reviews/{N}.json` exists, take every `reviewers[].issues[]` entry with `addressed: false`. Default: severity `blocking` and `issue` only. `--all` adds `suggestion` and `nit`. An entry without `source` is `source: review`. An old file with `diff_position` and no `line` still works: keep the path and treat the line as unknown. If the file doesn't exist, go on with GitHub alone.
-2. **Merge by id.** A GitHub thread whose `thread_id` or `posted_comment_id` matches a local entry is one item. It keeps the local `id` and severity, and gains the GitHub `thread_id`.
-3. **Already fixed, still open.** A GitHub thread whose matching entry has `addressed: true` needs no new fix. Mark it `resolve_only: true` with the entry's `fix_commit`. Step 9 replies and resolves it.
+1. **Local findings.** If `$AW_DIR/reviews/{N}.json` exists, take every `reviewers[].issues[]` entry with `addressed: false`. Default: severity `blocking` and `issue` only. `--all` adds `suggestion` and `nit`. An entry without `source` is `source: review`. An entry with `source: github` skips the severity filter and keeps `source: github`. An old file with `diff_position` and no `line` still works: keep the path and treat the line as unknown. An entry with `addressed: false` can carry a saved `fix_commit`: an earlier run committed the fix and didn't push it. That entry is ordinary work, not a Step 4.3 put-back item, and Step 7 takes its commit. If the file doesn't exist, go on with GitHub alone.
+2. **Merge by id.** Match each GitHub thread against every entry of the file, also the ones Step 4.1 left out for severity. A GitHub thread whose `thread_id` or `posted_comment_id` matches a local entry is one item. It keeps the local `id`, severity, `source` (Step 10's learnings read it), `fix_commit` and `body`. For a `source: review` entry that body is the full finding that /postReview posted. It gains the GitHub `thread_id` and `posted_comment_id`.
+3. **Addressed, still open.** A GitHub thread whose matching entry has `addressed: true` is one of four cases. Take the first that fits:
+   - The entry's `outcome` is `answered` or `rejected`, and the reply is on GitHub. The reply is on GitHub when the entry has `replied_at`. For an entry with no `replied_at`, the reply is on GitHub when the thread's `replied_by` holds `$ME`, the login from Step 3.3. Mark the item `resolve_only: true`. Step 9 resolves the thread and posts no new reply.
+   - The entry's `outcome` is `answered` or `rejected`, and the reply is not on GitHub: a `readonly` run only printed it, or a full run's reply call failed. The item is not `resolve_only`. Mark it `reply_pending: true`. Step 9 posts the reply, then resolves the thread. Take the reply text from the entry's `reply_body`; a `rejected` entry with no `reply_body` uses ``Not changed: <rejected_reason>``. An `answered` entry with no `reply_body` has no text to post: put it on the list as work, so this run answers it again.
+   - The entry has a non-null `fix_commit`. Mark the item `resolve_only: true` and carry that `fix_commit`. Step 9 replies with that sha and resolves the thread.
+   - The entry has `fix_commit: null`: a `readonly` run edited the files and committed nothing, so no fix is on the remote. The item is not `resolve_only`. Put it on the list as work, like an entry with `addressed: false`. This run fixes, commits and pushes it, and Step 10 writes the real `fix_commit`. The `readonly` edit can still be in the checkout, uncommitted. Step 6 finds it and Step 7 commits it.
 4. **GitHub items skip the severity filter.** An open thread is open until it gets a fix or a written answer, so even a nit thread stays on the list.
 5. **Write the list** with each item's full `body` to `$AW_DIR/reviews/{N}-worklist.json`. Implementers read bodies from this file, never through `gh api`.
 
@@ -123,6 +178,12 @@ Open: X GitHub threads (Y from review bots), Z top-level comments, W local findi
 Already addressed: M
 ```
 
+A merged item whose local entry has `addressed: false` counts once. With a `source: review` entry it counts as a local finding, in W. It counts in W also when its severity is below the default filter and the run has no `--all`. It never counts in V. With a `source: github` entry it counts in X when it has a `thread_id`, else in Z. X also counts the GitHub threads with no local match.
+
+M is every entry of the file with `addressed: true`, minus the ones Step 4.3 put back on the list as work. Those count like an entry with `addressed: false`. A `resolve_only` item counts in M only, never in X or W.
+
+A `resolve_only` item is still on the list: the list is empty only when it holds no item.
+
 If the list is empty, stop: "Nothing open on PR #{N}. Run /postReview if the saved review isn't published yet."
 
 ## Step 5: Triage by module
@@ -130,16 +191,26 @@ If the list is empty, stop: "Nothing open on PR #{N}. Run /postReview if the sav
 Group the items so one implementer owns each module: a package, a folder or a single file. Two groups never touch the same file. Each group gets the house rules its files live under.
 
 - **5 items or fewer:** triage inline. Read [address-triage-prompt.md](address-triage-prompt.md) and apply its rules yourself.
-- **More than 5:** **Spawn a subagent** (tier: fast) with the triage prompt. Write the diff first with `gh pr diff "$N" > "$AW_DIR/reviews/$N.patch"`. Pass the paths of the work list and the patch, the changed files (`gh pr diff "$N" --name-only`) and the output path `$AW_DIR/reviews/{N}-triage.json`. Read only its 5-line answer.
+- **More than 5:** **Spawn a subagent** (tier: fast) with the triage prompt. Write the diff first with `gh pr diff "$N" > "$AW_DIR/reviews/$N.address.patch"`. Never write to `{N}.patch`: that file is the filtered diff of `review`. Pass the paths of the work list and the patch, the changed files (`gh pr diff "$N" --name-only`) and the output path `$AW_DIR/reviews/{N}-triage.json`. Read only its 5-line answer.
 
 The triage output is a JSON array of groups: `module`, `files`, `focus`, `rules`, `exemplars` and `items`. `rules` lists the nearest `AGENTS.md` and each rule file that governs the files. `exemplars` lists files that show the house pattern. Each item carries its id, severity and `action: fix | question`.
 
 ## Step 6: Check out and dispatch implementers
 
+**Under `--plan`, stop here.** Print the plan from [Plan mode](#plan-mode---plan) and go to the [Result block](#result-block). Run nothing from Steps 6 to 11.
+
 Check out the PR branch:
 ```bash
 gh pr checkout {N}
 ```
+
+Before dispatch, list each group's files that already have an uncommitted edit:
+```bash
+git status --porcelain -- <group files> | cut -c4-
+```
+These are the group's dirty files. Take them only for a group that holds a put-back item: a Step 4.3 entry with `addressed: true` and `fix_commit: null`. A `readonly` run can leave that item's fix there with no commit, so they count as this run's change.
+
+In any other group, a dirty file is the person's own work. Outside `readonly`, stop before dispatch and **Ask the user** to commit or move the edit first, naming each file (under Sindri, `waiting`). Never commit it. In `readonly`, go on: the run commits nothing, and its `Would run:` list leaves these files out of `git add`.
 
 Then **Dispatch in parallel** one implementer per group (per `_shared/parallel-dispatch.md`). Each is a **Spawn a subagent** of type `lean-coder` (tier: default). A host without `lean-coder` uses a general-purpose subagent that can edit files. Each brief is [implementer-prompt.md](implementer-prompt.md) with:
 
@@ -147,6 +218,7 @@ Then **Dispatch in parallel** one implementer per group (per `_shared/parallel-d
 - `{worklist}`: the absolute path of `$AW_DIR/reviews/{N}-worklist.json`.
 - `{result_file}`: `$AW_DIR/reviews/{N}-result-<module-slug>.json`.
 - `{number}` and `{branch}`.
+- `{dirty_files}`: the dirty files of a put-back group, or `none`.
 
 Implementers edit files only. They don't commit, push or call `gh`. With no subagent capability, do each group's work yourself in order, following the implementer prompt.
 
@@ -156,11 +228,26 @@ When every implementer returns, check that every result file exists and isn't em
 
 1. **Commit per group**, in order, from the orchestrator (one index, no race):
    ```bash
-   git add -- <files the group changed>
+   git add -- <the group's changed_files and dirty files>
    git commit -m "fix: <group focus>" -m "Addresses review on #<N>:
    - [<severity>] <summary> (<item id>)"
    ```
-   Record each group's sha with `git rev-parse HEAD`.
+   Record each group's sha with `git rev-parse HEAD`. The file list is the result file's `changed_files`, plus the dirty files of a put-back group from Step 6. A group with no `fixed` item gets no commit: only `resolve_only` items, answers or rejections.
+
+   Save the sha before Step 8 pushes, so a failed push can't lose it. Write it into the `fix_commit` of each of the group's `fixed` items in `$AW_DIR/reviews/{N}.json`, and keep `addressed: false`. An item with no entry gets one, as Step 10 adds it. In `readonly`, write no `fix_commit`.
+
+   A group with a `fixed` item can have nothing to stage (`git diff --cached --quiet` exits 0). Then skip `git commit`. Find each `fixed` item's commit in this order:
+   1. Its saved `fix_commit` from an earlier run, when that sha is on the branch:
+      ```bash
+      git merge-base --is-ancestor <fix_commit> HEAD
+      ```
+   2. Otherwise, for an item with a GitHub comment, the newest commit on the branch that touches the group's files and is newer than that comment. Take `created_at` from Step 2's read: the first comment of the thread, or the top-level comment.
+      ```bash
+      git log -1 --format=%H --since=<created_at> HEAD -- <the group's files>
+      ```
+      This finds a fix the person committed by hand (Step 11 tells them to), and a fix whose saved sha a rebase or squash replaced. Write the sha it prints into the item's `fix_commit`, except in `readonly`. An item with no GitHub comment has no second check.
+
+   Step 8's push sends that commit when the remote lacks it. When both checks find nothing, the item has no commit and stays open. An implementer's `fixed` gets no reply without a commit from these checks.
 2. **Verify in a subagent.** **Spawn a subagent** (tier: default) to run the tests and, for user-facing fixes, the app check. Its brief:
    - Detect the runner per `$SHARED_DIR/test-runner-detection.md` and run `aw-run -- <TEST_CMD>` (`capabilities.md` "Run a command with long output"). It reads failing lines with `aw-run show <run folder> --grep RE`, never the whole log.
    - For fixes to routes, UI components or styles: **Invoke skill `verify-app`** with `--yes` and a journey over each changed flow. A desktop UI fix goes the same way (it dispatches to `verify-desktop`).
@@ -180,12 +267,16 @@ For each item, by its result:
 
 | Result | Reply | Resolve the thread |
 |--------|-------|--------------------|
-| `fixed` (or `resolve_only`) | ``Fixed in `<sha>`: <what changed>`` | yes |
-| `answered` (a question) | the answer | yes |
+| `fixed` | ``Fixed in `<sha>`: <what changed>`` | yes, after the reply |
+| `answered` (a question) | the answer | yes, after the reply |
 | `rejected` | `Not changed: <the technical reason a reader can check>` | yes, after the reply |
 | `unresolved` | none | no: it stays open for the next run |
 
-Never resolve a rejected thread without its reply. Commands:
+Outside `readonly`, a `fixed` item gets the reply and the resolve only when it has a commit from Step 7 and the Step 8 push succeeded. That commit is the group's commit of this run, or the one Step 7 found for an item with nothing to stage. A `fixed` item without both gets no reply and no resolve. Step 10 keeps it `addressed: false`.
+
+A `resolve_only` item has no result from this run. With a `fix_commit` it gets the reply ``Fixed in `<fix_commit>` `` and the resolve. Without one (its `outcome` is `answered` or `rejected`) it gets the resolve alone: its `replied_at` or the thread's `replied_by` shows the reply is already on GitHub. A `reply_pending` item gets its reply, then the resolve.
+
+Never resolve a thread whose reply call failed. This holds for every item with a reply: `fixed`, `answered`, `rejected`, `reply_pending` and a `resolve_only` item with a `fix_commit`. Skip the resolve and go on to the next item. Step 2 reads only open threads, so a thread resolved without its reply never comes back. Commands:
 
 ```bash
 # Reply in an inline thread (needs posted_comment_id)
@@ -204,18 +295,19 @@ Run the reply only when `posted_comment_id` is non-null, and the resolve only wh
 
 Edit `$AW_DIR/reviews/{N}.json` in place. If it didn't exist, create it with `pr`, `reviewed_at: null`, `posted: false` and `reviewers: []`.
 
-1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false` and gets `unresolved_reason`.
-2. **GitHub items.** Store them under a reviewer entry `{"agent": "github", "focus": "PR threads and comments", "issues": [...]}` with `source: github`, `author`, `posted_comment_id` and `thread_id`. A local finding that matched a thread keeps its place and gains `thread_id`.
+1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. For `answered` and `rejected`, also set `reply_body` to the reply text. Set `replied_at` to now only when the reply call ran and succeeded on GitHub: never in `readonly`, never for an item with `posted_comment_id: null`. A `reply_pending` item whose reply went out gets `replied_at` too. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false`, gets `unresolved_reason` and gets `fix_commit: null`, so a later run never cites an old sha for it. Outside `readonly`, a `fixed` item that Step 9 left open also keeps `addressed: false`. Its `unresolved_reason` names what happened on this run. It is `"verify failed: <the failing tests>"` when Step 7.2 failed for its group. It is `"the push failed: <git's error line>"` when it has a commit and the push failed, and `"no fix was committed for this item"` when it has no commit. A failed verify or push keeps the `fix_commit` that Step 7 saved, so the next run pushes it. A `resolve_only` item has no result: it keeps its `fix_commit`, `addressed_at`, `addressed_by`, `outcome`, `reply_body` and `replied_at`.
+   An item whose reply call failed in Step 9 gets no `replied_at`, and its thread stays open. Set its `unresolved_reason` to `"the reply failed: <gh's error line>"`. The next run sees the open thread: Step 4.3 posts the stored reply then, and resolves the thread after it.
+2. **GitHub items.** Store them under a reviewer entry `{"agent": "github", "focus": "PR threads and comments", "issues": [...]}` with `source: github`, `author`, `posted_comment_id` and `thread_id`. A local finding that matched a thread keeps its place and gains `thread_id` and `posted_comment_id`.
 3. **Top level.** Set `human_comments_fetched_at` to the time of the Step 2 read, and `last_addressed_at` to now.
 
-Then append one line per outcome to `$AW_DIR/reviews/learnings.md`, only for `source: review` items. `/review` reads this file to learn what its lenses get right and wrong:
+Then append one line per outcome to `$AW_DIR/reviews/learnings.md`, only for `source: review` items. The line formats are part of the shared contract (`review-file.md`):
 
 ```
 - 2026-12-15 CAUGHT <finding-id> <path> — <one line: what the bug was>
 - 2026-12-15 FALSE_POSITIVE <finding-id> <path> — <one line: the technical reason it was wrong>
 ```
 
-`fixed` writes `CAUGHT`. `rejected` writes `FALSE_POSITIVE`. Skipped, `unresolved` and `answered` items write nothing.
+`fixed` writes `CAUGHT`. `rejected` writes `FALSE_POSITIVE`. Skipped, `unresolved` and `answered` items write nothing. An item whose entry had `addressed: true` when the run began writes nothing: an earlier run wrote its line. That covers every `resolve_only` item and every item Step 4.3 put back on the list.
 
 ## Step 11: Report
 
@@ -249,8 +341,8 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write the result file with the Write tool, and every other file the run writes, first; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`. The file path is `$AW_DIR/results/addressReview-<timestamp>.json` (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front), except when the gate printed `AW_RESULT_SKILL=addressReview`: then the path is the `AW_RESULT_FILE` it printed, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
-Keys: `skill` (`addressReview`), `artifacts` (absolute paths: the review state file `$AW_DIR/reviews/<pr>.json` and any files the fixes changed), `summary` (one line),
-plus `pr` (PR number); `fixed` (count of items fixed); `remaining` (count of items still open).
+Keys: `skill` (`addressReview`), `artifacts` (absolute paths: the review state file `$AW_DIR/reviews/<pr>.json` and any files the fixes changed; under `--plan` the work list and the triage file), `summary` (one line),
+plus `pr` (PR number); `fixed` (count of items this run fixed; a `resolve_only` item never counts); `remaining` (count of items still open, with `addressed: false`; a `resolve_only` item never counts).
 
 ```aw-result
 {

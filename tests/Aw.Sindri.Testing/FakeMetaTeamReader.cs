@@ -12,10 +12,43 @@ public sealed class FakeMetaTeamReader(MetaTeamRead team) : IMetaTeamReader
     /// <summary>Gets how many reads were made.</summary>
     public int Reads { get; private set; }
 
+    /// <summary>Gets or sets what a board read answers, for any valid team (the answer's Team is the one asked for).</summary>
+    public MetaBoardRead Board { get; set; } = MetaBoardRead.Empty(team: null, MetaReadOutcome.Unavailable, "no aw-meta");
+
+    /// <summary>Gets the gates a pull request gate read answers, by number; a number not in it reads as no gate.</summary>
+    public IDictionary<int, MetaPrGate> Gates { get; } = new Dictionary<int, MetaPrGate>();
+
+    /// <summary>Gets how many board and gate reads got past the input checks.</summary>
+    public int BoardReads { get; private set; }
+
     /// <inheritdoc />
     public ValueTask<MetaTeamRead> Read(CancellationToken cancellationToken)
     {
         Reads++;
         return ValueTask.FromResult(Team);
+    }
+
+    /// <inheritdoc />
+    public ValueTask<MetaBoardRead> ReadBoard(string? team, CancellationToken cancellationToken)
+    {
+        if (MetaQueryRules.TeamProblem(team) is { } refused)
+        {
+            return ValueTask.FromResult(MetaBoardRead.Empty(team, MetaReadOutcome.Refused, refused));
+        }
+
+        BoardReads++;
+        return ValueTask.FromResult(Board with { Team = team });
+    }
+
+    /// <inheritdoc />
+    public ValueTask<MetaPrGate> ReadPrGate(string? team, int pr, CancellationToken cancellationToken)
+    {
+        if ((MetaQueryRules.TeamProblem(team) ?? MetaQueryRules.PrProblem(pr)) is { } refused)
+        {
+            return ValueTask.FromResult(MetaPrGate.Empty(pr, team, MetaReadOutcome.Refused, refused));
+        }
+
+        BoardReads++;
+        return ValueTask.FromResult(Gates.TryGetValue(pr, out var gate) ? gate with { Team = team } : MetaPrGate.Empty(pr, team, Board.Outcome, Board.Problem));
     }
 }

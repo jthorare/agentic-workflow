@@ -28,8 +28,11 @@ public sealed class BoardPrSweepServiceTests
 
     private BoardPrSweepService Service() => new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events);
 
+    /// <summary>The worktree manager's id for a one-letter test name: 'wt_' and 12 hex digits.</summary>
+    private static string Wt(string name) => "wt_00000000000" + name;
+
     private Task Track(string id, string? pr, string repo = BoardPulls.Repo) =>
-        _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(WorktreeId.From(id), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
+        _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(WorktreeId.From(Wt(id)), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
 
     [Fact]
     public async Task A_bound_pr_that_left_the_open_records_makes_its_worktree_reclaimable_once()
@@ -44,11 +47,11 @@ public sealed class BoardPrSweepServiceTests
 
         var closed = Assert.Single(await Closed());
         Assert.Equal((Pr, BoardPrCloseReason.Binding, null), (closed.Pr, closed.Reason, closed.Merged));
-        Assert.Equal(["a"], closed.Worktrees.Select(static w => w.Value), StringComparer.Ordinal);
+        Assert.Equal([Wt("a")], closed.Worktrees.Select(static w => w.Value), StringComparer.Ordinal);
         Assert.False(first.Idle);
         Assert.True(second.Idle);   // 'a' is reclaimable now, so the next pass has nothing to release
-        Assert.True((await _v.Views.Get<WorktreeRow>(ViewNames.Worktrees, "a", Token)).Value!.Reclaimable);
-        Assert.False((await _v.Views.Get<WorktreeRow>(ViewNames.Worktrees, "b", Token)).Value!.Reclaimable);
+        Assert.True((await _v.Views.Get<WorktreeRow>(ViewNames.Worktrees, Wt("a"), Token)).Value!.Reclaimable);
+        Assert.False((await _v.Views.Get<WorktreeRow>(ViewNames.Worktrees, Wt("b"), Token)).Value!.Reclaimable);
     }
 
     [Fact]

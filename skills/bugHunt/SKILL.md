@@ -2,7 +2,7 @@
 name: bugHunt
 description: Fix-and-verify loop with atomic commits and regression test generation. Three tiers — quick (lint+typecheck), standard (unit+integration), exhaustive (full suite + edge cases).
 argument-hint: "[--tier quick|standard|exhaustive] [--from-report <path> --item N] [--from-investigation <path>] [--depth N] [bug-description-or-test-command]"
-allowed-tools: Bash(git *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(coverage *), Bash(aw-run *), Bash(SHARED_DIR=*), Bash(source *), Bash(cat *), Bash(echo *), Bash(mkdir *), Bash(ls *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
+allowed-tools: Bash(git *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(coverage *), Bash(aw-run *), Bash(SHARED_DIR=*), Bash(source *), Bash(bash *), Bash(cat *), Bash(echo *), Bash(mkdir *), Bash(ls *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
 ---
 
 # Bug Hunt
@@ -121,8 +121,9 @@ Browser driving, DOM snapshots and screenshots stay in that subagent (`thin-orch
   ```bash
   SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
   source "$SHARED_DIR/repo-slug.sh"
-  ls -1dt "$AW_DIR/verification/"*/ 2>/dev/null | head -1
+  bash "$SHARED_DIR/scripts/evidence-select.sh" pick --root "$AW_DIR/verification" --cwd .
   ```
+  It prints the newest pack whose record names this fix's open PR, its head commit, or its branch (a default branch matches by head commit only). No output: this fix has no pack. Report `Evidence pack: none recorded for this branch`, never another branch's pack.
 - A `FAIL` verdict in the pack counts as verification failure → Step 7.
 
 ## Step 7: Loop on Failure
