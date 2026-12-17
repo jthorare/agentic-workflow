@@ -41,37 +41,7 @@ internal sealed class HttpKeyCheck(HttpClient http, TimeSpan? timeout = null) : 
         try
         {
             using var response = await http.SendAsync(request, timer.Token).ConfigureAwait(false);
-            if (RateLimited(response))
-            {
-                return Limited(preset);
-            }
-
-            // why (#5150): GitHub's SSO refusal and its body-only secondary rate limit are 403s that say nothing against the key
-            if (response.StatusCode == HttpStatusCode.Forbidden && GitHubForbidden.IsGitHub(request.RequestUri))
-            {
-                if (GitHubForbidden.IsSso(response))
-                {
-                    return GitHubForbidden.SsoRequired();
-                }
-
-                if (await GitHubForbidden.NamesSecondaryRateLimit(response, timer.Token).ConfigureAwait(false))
-                {
-                    return Limited(preset);
-                }
-            }
-
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.BadRequest)
-            {
-                return Refused(preset);
-            }
-
-            if (!response.IsSuccessStatusCode)
-            {
-                return Unchecked(preset);
-            }
-
-            var body = await response.Content.ReadAsStringAsync(timer.Token).ConfigureAwait(false);
-            return Accepted(preset.Key, body) ? KeyCheckOutcome.Checked : Refused(preset);
+            return await Outcome(preset, request.RequestUri, response, timer.Token).ConfigureAwait(false);
         }
         catch (HttpRequestException)
         {
@@ -81,6 +51,45 @@ internal sealed class HttpKeyCheck(HttpClient http, TimeSpan? timeout = null) : 
         {
             return SindriErrors.ConnectionKeyUnchecked.With($"{preset.DisplayName} did not answer in {Timeout.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s, so the key was not checked; nothing was stored (fix: check the network and try again)");
         }
+    }
+
+    // What the service's answer says about the key.
+    private static async ValueTask<Result<KeyCheckOutcome>> Outcome(ConnectionPreset preset, Uri? asked, HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (RateLimited(response))
+        {
+            return Limited(preset);
+        }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden && GitHubForbidden.IsGitHub(asked)
+            && await NotAgainstTheKey(preset, response, cancellationToken).ConfigureAwait(false) is { } error)
+        {
+            return error;
+        }
+
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.BadRequest)
+        {
+            return Refused(preset);
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            return Unchecked(preset);
+        }
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        return Accepted(preset.Key, body) ? KeyCheckOutcome.Checked : Refused(preset);
+    }
+
+    // why (#5150): GitHub's SSO refusal and its body-only secondary rate limit are 403s that say nothing against the key. Null for any other 403.
+    private static async ValueTask<Error?> NotAgainstTheKey(ConnectionPreset preset, HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (GitHubForbidden.IsSso(response))
+        {
+            return GitHubForbidden.SsoRequired();
+        }
+
+        return await GitHubForbidden.NamesSecondaryRateLimit(response, cancellationToken).ConfigureAwait(false) ? Limited(preset) : null;
     }
 
     // A 429, or GitHub's secondary rate limit: a 403 with Retry-After or no requests left. A plain 403 stays a refused key.
