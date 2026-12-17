@@ -270,19 +270,21 @@ test_bad_configuration_is_a_tool_error() {
 # #5309: under `set -o pipefail`, `producer | grep -q` fails at random. grep -q exits at the first match, the producer
 # dies on the closed pipe, and pipefail turns the match into a failure; a row that fails ON a match then passes.
 # pipes_into_grep_q ROOT: one `file:line` per statement of a tracked *.test.sh with pipefail that pipes into a quiet
-# grep: grep, egrep, fgrep or rg, also by path or as `\grep`, with -q inside any flag group, --quiet or --silent, before
-# or after the pattern. The argument of -e, -f, --regexp and --file is no flag (`grep -e -q`), and a `#` word ends the
-# command. In front of it may stand `(`, `{`, `!`, if, while, until, VAR=x, and command, exec, env, timeout, nice, nohup,
-# time or stdbuf with their flags and numbers. A statement is a line plus the lines it continues on (a trailing `\` or
-# `|`); the line is the statement's first. pipefail counts when `set` starts a statement or follows `;` or `&&`.
+# grep: grep, egrep, fgrep or rg, also by path or as `\grep`, with -q inside any flag group, --quiet or --silent, quoted or
+# not, before or after the pattern. The argument of -e, -f, --regexp and --file is no flag (`grep -e -q`), and a `#` word
+# ends the command. In front of it may stand `(`, `{`, `!`, if, while, until, VAR=x, and command, exec, env, timeout, nice,
+# nohup, time or stdbuf with their flags and numbers. A statement is a line plus the lines it continues on (a trailing `\`
+# or `|`); the line is the statement's first. pipefail counts for the whole file, also from a subshell, when `set` starts a
+# statement or follows `;`, `&`, `&&`, `||`, `(`, `{`, then, do or else.
 # It fails when awk fails on any file.
-# Not read, so a review has to catch them (#5384, #5396): a grep that is not the first command after the pipe
-# (`| { read -r x; grep -q y; }`), one named by a variable, a quoted path or a function, a prefix that takes a word
-# (`env -u NAME`, `timeout "$n"`), a redirect, a `...` or a $(...) two levels deep between grep and its -q, a string that
-# spans lines (as the pattern, or ending on the line of a pipe with a comment), and other readers that stop early
-# (`head -1`, `sed q`). It is no shell parser: a pipe in heredoc text, a quoted string or a trailing comment counts as
-# code. Comment lines are skipped, and so is WATCHER_TEXT: one line of a PR watcher script that two hook suites hand to
-# the hooks as input and never run. (The '' below keeps this file's own copy of that line from being a hit.)
+# Not read, so a review has to catch them (#5384, #5396): a grep that is not the first command after the pipe (`| { read
+# -r x; grep -q y; }`), one named by a variable, a quoted path or a function, a prefix that takes a word (`env -u NAME`,
+# `timeout "$n"`), a redirect, a `...` or a $(...) two levels deep between grep and its -q, a string that spans lines
+# (as the pattern, or ending on the line of a pipe with a comment), and other readers that stop early (`head -1`, `sed
+# q`). A quoted "-e", "-f" or "--" counts as a pattern. It is no shell parser: a pipe in heredoc text, a quoted string
+# or a trailing comment counts as code. Comment lines are skipped, and so is WATCHER_TEXT: one line of a PR watcher
+# script that two hook suites hand to the hooks as input and never run. (The '' below keeps this file's own copy of that
+# line from being a hit.)
 WATCHER_TEXT='gh pr view 7 --repo acme/app --json state -q .state | ''grep -q MERGED'
 pipes_into_grep_q() {
   local root="$1" f input
@@ -307,11 +309,11 @@ pipes_into_grep_q() {
         group = "-" opt "*(" mark part "*|[ef]" part "+|[ef]" sp "(-|" first ")" part "*)?"
         word = "(" first part "*|" group "|--" part "+)"
         prefix = "(([({!]|if|while|until|command|exec|env|timeout|nice|nohup|time|stdbuf|[A-Za-z_][A-Za-z0-9_]*=" part "*|-[^" special "]+|[0-9.]+[smhd]?)" sp ")*"
-        quiet = "(^|[^|])[|]&?[[:space:]]*[(]?" prefix "([^[:space:]|;&()<>`\"\047=]*/)?[\\\\]?([ef]?grep|rg)(" sp word ")*" sp "(-" opt "*q[A-Za-z0-9]*|--quiet|--silent)([^A-Za-z0-9-]|$)"
+        quiet = "(^|[^|])[|]&?[[:space:]]*[(]?" prefix "([^[:space:]|;&()<>`\"\047=]*/)?[\\\\]?([ef]?grep|rg)(" sp word ")*" sp "[\"\047]?(-" opt "*q[A-Za-z0-9]*|--quiet|--silent)([^A-Za-z0-9-]|$)"
         # A comment after a trailing pipe. The pipe is outside quotes: `echo "| # |" | ...` holds no comment.
         comment = "^([^\"\047\\\\]|" quoted ")*[|][[:space:]]+#"
         # The long patterns are slow on busybox awk, so a short one in front of each (below) skips most lines.
-        setpf = "(^|;|&&)[[:space:]]*set" sp "[^;&|]*pipefail"
+        setpf = "(^|[;&({]|[|][|]|(^|[;[:space:]])(then|do|else)[[:space:]])[[:space:]]*set" sp "[^;&|]*pipefail"
       }
       function flush(  at) {
         if (input != "" && (at = index(stmt, input)) > 0) stmt = substr(stmt, 1, at - 1) substr(stmt, at + length(input))
