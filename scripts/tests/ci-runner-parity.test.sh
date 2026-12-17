@@ -26,10 +26,54 @@ native_no_setsid_timeout() { darwin && ! command -v setsid > /dev/null 2>&1 && !
 native_linked_tmp_bsd_wc() { local t="${TMPDIR:-/tmp}"; darwin && ! wc --version > /dev/null 2>&1 && [ "$(cd "$t" && pwd -P)" != "$(cd "$t" && pwd -L)" ]; }
 native_skip() { echo "SKIP: $1 (native on this box; bash-tests.sh runs the suite itself)"; }
 
-# scan LABEL ERE: no non-comment line of FILES matches ERE
+# MASK_AWK prints `FILE:LINE:code` for each line that still holds code (#5300). A comment is cut: a `#` that starts a
+# word outside quotes, so `x=1  # declare -A m` is no hit. With -v quoted=1 the text inside single and double quotes
+# on that line stops matching too: a space becomes `_`, and inside single quotes so does `$`. Code inside "$( ... )"
+# and an expansion inside double quotes ("${v,,}") stay as they are, because bash runs them.
+# The state starts new on each line. A string or a heredoc body that spans lines is read as code, as before: a
+# heredoc often holds a script that the runner executes, so its lines must keep hitting.
+MASK_AWK='
+function mask(s,    out, i, c, n, sp, top, prev, nx) {
+  n = length(s); sp = 0; out = ""; prev = " "
+  for (i = 1; i <= n; i++) {
+    c = substr(s, i, 1); nx = substr(s, i + 1, 1); top = (sp > 0) ? st[sp] : "code"
+    if (top == "sq") {
+      if (c == "\047") sp--
+      else if (quoted && (c == " " || c == "\t" || c == "$")) c = "_"
+      out = out c; prev = "x"; continue
+    }
+    if (c == "\\" && i < n) { out = out c nx; i++; prev = "x"; continue }
+    if (top == "dq") {
+      if (c == "\"") sp--
+      else if (c == "$" && nx == "(") { st[++sp] = "cmd"; dep[sp] = 0; out = out "$("; i++; prev = "("; continue }
+      else if (c == "`") st[++sp] = "bq"
+      else if (quoted && (c == " " || c == "\t")) c = "_"
+      out = out c; prev = "x"; continue
+    }
+    if (c == "#" && (prev == " " || prev == "\t")) break
+    if (c == "\047") st[++sp] = "sq"
+    else if (c == "\"") st[++sp] = "dq"
+    else if (c == "`") { if (top == "bq") sp--; else st[++sp] = "bq" }
+    else if (c == "$" && nx == "(") { st[++sp] = "cmd"; dep[sp] = 0; out = out "$("; i++; prev = "("; continue }
+    else if (top == "cmd" && c == "(") dep[sp]++
+    else if (top == "cmd" && c == ")") { if (dep[sp] == 0) sp--; else dep[sp]-- }
+    out = out c; prev = c
+  }
+  return out
+}
+{ m = mask($0); if (m ~ /[^ \t]/) print FILENAME ":" FNR ":" m }'
+# scan_hits ERE QUOTED FILE...: the `FILE:LINE:code` lines whose code matches ERE (QUOTED: 1 also masks quoted text)
+scan_hits() {
+  local re="$1" quoted="$2"
+  shift 2
+  [ "$#" -gt 0 ] || return 0
+  awk -v quoted="$quoted" "$MASK_AWK" "$@" 2> /dev/null | grep -E -- "$re" || true
+}
+# scan LABEL ERE [QUOTED]: no code line of FILES matches ERE
 scan() {
   local label="$1" re="$2" hits
-  hits="$(cd "$ROOT" && for f in $FILES; do grep -nE -- "$re" "$f" 2> /dev/null | grep -vE '^[0-9]+:[[:space:]]*#' | sed "s|^|$f:|"; done)"
+  # shellcheck disable=SC2086  # FILES is a space-separated list of tracked paths
+  hits="$(cd "$ROOT" && scan_hits "$re" "${3:-0}" $FILES)"
   if [ -n "$hits" ]; then bad "$label"; printf '%s\n' "$hits" | sed 's/^/      | /'; else ok "$label"; fi
 }
 
@@ -434,9 +478,59 @@ scan "BSD wc pads counts: compare \$(wc ...) as a string only after tr -d ' '" '
 #     review-scripts.test.sh exited 2) and no case-changing expansions (${var,,} / ${var^^}: "bad substitution").
 #     The -A flag may sit among other flags (declare -A -g m, local -gA m) and after any non-word byte ($(declare -A m));
 #     a name must follow, so a grep pattern like meta-launch.test.sh's 'declare -A|' is no hit.
-scan "bash 3.2 has no associative arrays (declare -A / local -A)" '(^|[^A-Za-z0-9_-])(declare|local|typeset)([[:space:]]+-[A-Za-z]+)*[[:space:]]+-[A-Za-z]*A[A-Za-z]*([[:space:]]+-[A-Za-z]+)*[[:space:]]+[A-Za-z_]'
+ASSOC_RE='(^|[^A-Za-z0-9_-])(declare|local|typeset)([[:space:]]+-[A-Za-z]+)*[[:space:]]+-[A-Za-z]*A[A-Za-z]*([[:space:]]+-[A-Za-z]+)*[[:space:]]+[A-Za-z_]'
 #     Any , or ^ right after the name: ${v,,}, ${v,,pattern}, ${v^^[a-z]}, ${1,,}, ${@^^}, ${!ref,,}, ${a[i],}.
-scan "bash 3.2 has no \${var,,} or \${var^^} (shopt -s nocasematch, or tr)" '\$\{!?([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*])(\[[^]]*\])?(,|\^)'
+#     Also the @ forms (#5300): ${v@U}, ${v@L}, ${v@u}, and ${v@Q} and its kind. bash 3.2 has none of them.
+CASE_RE='\$\{!?([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*])(\[[^]]*\])?(,|\^|@[A-Za-z]\})'
+#     The two scans first prove themselves on planted lines (#5300): comments and quoted text are no hit, every
+#     bad form is one.
+SAMPLES="$(mktemp -d)"
+cat > "$SAMPLES/comment.sh" <<'SAMPLE'
+x=1  # declare -A m
+y=2 # ${v,,} and ${v@U}
+	# local -A map
+SAMPLE
+cat > "$SAMPLES/quoted.sh" <<'SAMPLE'
+echo "use declare -A here"
+printf '%s\n' 'local -A map'
+bad "bash 3.2 has no declare -A m"
+echo 'write ${v,,} or ${v@U}'
+n="${#arr[@]} ${arr[@]} ${v#x} $#"
+SAMPLE
+cat > "$SAMPLES/at.sh" <<'SAMPLE'
+u=${v@U}
+l="${v@L}"
+c=${v@u}
+SAMPLE
+cat > "$SAMPLES/bad.sh" <<'SAMPLE'
+declare -A m
+declare -A -g m
+local -gA m
+x="$(declare -A m; echo "${!m[@]}")"
+echo 'a b' && typeset -A t
+echo "${v,,}"
+y=${v^^}
+z="it is ${1,,} # no comment"
+w=${a[i],}
+t=${v,,pattern}${@^^}${!ref,,}
+SAMPLE
+cat > "$SAMPLES/after-quote.sh" <<'SAMPLE'
+echo "x # y"; declare -A m
+SAMPLE
+# sample LABEL FILE WANT: the two scans together hit WANT lines of FILE
+sample() {
+  local got
+  got="$({ scan_hits "$ASSOC_RE" 1 "$SAMPLES/$2"; scan_hits "$CASE_RE" 1 "$SAMPLES/$2"; } | cut -d: -f1,2 | sort -u | grep -c . || true)"
+  if [ "$got" = "$3" ]; then ok "$1"; else bad "$1 (hit $got lines of $2, want $3)"; fi
+}
+sample "the 5f scans skip a trailing comment (x=1  # declare -A m)" comment.sh 0
+sample "the 5f scans skip quoted text on one line (echo \"use declare -A here\", 'write \${v,,}')" quoted.sh 0
+sample "the case-change scan hits \${v@U}, \${v@L} and \${v@u}" at.sh 3
+sample "the 5f scans still hit every planted bad form" bad.sh 10
+sample "a declare -A after a quoted string on the same line still hits" after-quote.sh 1
+command rm -f "$SAMPLES"/*.sh; rmdir "$SAMPLES"
+scan "bash 3.2 has no associative arrays (declare -A / local -A)" "$ASSOC_RE" 1
+scan "bash 3.2 has no \${var,,}, \${var^^} or \${var@U} (shopt -s nocasematch, or tr)" "$CASE_RE" 1
 # 5d. macOS /tmp is a symlink to /private/tmp, and the stub claude runs under env -i, so its $PWD is the physical path:
 #     skill-evals' /tmp roots must be taken through pwd -P ("claude cwd"). 4b moves only TMPDIR, which they ignore.
 hits="$(cd "$ROOT" && grep -nE 'mktemp -d /tmp/' scripts/tests/skill-evals.test.sh | grep -v 'pwd -P')"
