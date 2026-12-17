@@ -15924,12 +15924,14 @@ Aw.Sindri.Core.Reviews.ReviewSummary.FailedAt.init -> void
 Aw.Sindri.Core.Reviews.ReviewSummary.Ci.get -> Aw.Sindri.Core.Reviews.ReviewCi
 Aw.Sindri.Core.Reviews.ReviewSummary.Ci.init -> void
 Aw.Sindri.Core.Reviews.ReviewSummary.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewSummary!
-Aw.Sindri.Core.Reviews.ReviewSummary.Deconstruct(out string! Sha, out Aw.Sindri.Core.Reviews.ReviewCi Ci, out int? RequiredOpen, out System.DateTimeOffset At, out System.DateTimeOffset? FailedAt) -> void
+Aw.Sindri.Core.Reviews.ReviewSummary.Deconstruct(out string! Sha, out Aw.Sindri.Core.Reviews.ReviewCi Ci, out int? RequiredOpen, out System.DateTimeOffset At, out System.DateTimeOffset? FailedAt, out Aw.Sindri.Core.Reviews.RequiredChecksKnown? Known) -> void
 Aw.Sindri.Core.Reviews.ReviewSummary.Equals(Aw.Sindri.Core.Reviews.ReviewSummary? other) -> bool
 Aw.Sindri.Core.Reviews.ReviewSummary.RequiredOpen.get -> int?
 Aw.Sindri.Core.Reviews.ReviewSummary.RequiredOpen.init -> void
 Aw.Sindri.Core.Reviews.ReviewSummary.RequiredText.get -> string?
-Aw.Sindri.Core.Reviews.ReviewSummary.ReviewSummary(string! Sha, Aw.Sindri.Core.Reviews.ReviewCi Ci, int? RequiredOpen, System.DateTimeOffset At, System.DateTimeOffset? FailedAt = null) -> void
+Aw.Sindri.Core.Reviews.ReviewSummary.Known.get -> Aw.Sindri.Core.Reviews.RequiredChecksKnown?
+Aw.Sindri.Core.Reviews.ReviewSummary.Known.init -> void
+Aw.Sindri.Core.Reviews.ReviewSummary.ReviewSummary(string! Sha, Aw.Sindri.Core.Reviews.ReviewCi Ci, int? RequiredOpen, System.DateTimeOffset At, System.DateTimeOffset? FailedAt = null, Aw.Sindri.Core.Reviews.RequiredChecksKnown? Known = null) -> void
 Aw.Sindri.Core.Reviews.ReviewSummary.Sha.get -> string!
 Aw.Sindri.Core.Reviews.ReviewSummary.Sha.init -> void
 Aw.Sindri.Core.Reviews.ReviewWait
@@ -26411,6 +26413,7 @@ static Aw.Sindri.Core.Profile.BoardPrSyncSettings.operator !=(Aw.Sindri.Core.Pro
 static Aw.Sindri.Core.Profile.BoardPrSyncSettings.operator ==(Aw.Sindri.Core.Profile.BoardPrSyncSettings? left, Aw.Sindri.Core.Profile.BoardPrSyncSettings? right) -> bool
 static Aw.Sindri.Core.Profile.BoardSettings.operator !=(Aw.Sindri.Core.Profile.BoardSettings? left, Aw.Sindri.Core.Profile.BoardSettings? right) -> bool
 static Aw.Sindri.Core.Profile.BoardSettings.operator ==(Aw.Sindri.Core.Profile.BoardSettings? left, Aw.Sindri.Core.Profile.BoardSettings? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.BoardNotFound -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees, out Aw.Sindri.Core.Profile.BoardSettings? Boards) -> void
 Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees = null, Aw.Sindri.Core.Profile.BoardSettings? Boards = null) -> void
 Aw.Sindri.Core.Home.IMetaTeamReader.ReadBoard(string? team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.MetaBoardRead!>
@@ -26783,6 +26786,14 @@ const Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingSuffix = ".owner-waiting" ->
 static Aw.Sindri.Core.Graph.Blocks.RunSkillLaunches.RequestFor(Aw.Sindri.Core.Launch.NodeRunAddress! address, Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget! target, Aw.Sindri.Core.Graph.Blocks.RunAgentConfig! config, Aw.Sindri.Core.Skills.SkillLaunch! launch, bool pushApproved) -> Aw.Sindri.Core.Launch.LaunchRequest!
 static Aw.Sindri.Core.Graph.Blocks.RunSkillStartGuard.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Commands.CallerClass? caller, bool draft, System.Func<string!, bool>! pushes) -> string?
 static Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+static readonly Aw.Sindri.Core.SindriErrors.BoardNameTaken -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.DefaultBoard
+const Aw.Sindri.Core.Boards.DefaultBoard.MaxName = 80 -> int
+static Aw.Sindri.Core.Boards.DefaultBoard.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Boards.DefaultBoard.IdOf(string! repo) -> Aw.Sindri.Core.Ids.BoardId
+static Aw.Sindri.Core.Boards.DefaultBoard.For(string! repo) -> Aw.Sindri.Core.Events.BoardCreated!
+static Aw.Sindri.Core.Boards.DefaultBoard.Reads(Aw.Sindri.Core.Boards.BoardRow! board, string? repo) -> bool
+static Aw.Sindri.Core.Boards.DefaultBoard.Name(string? typed) -> string?
 Aw.Sindri.Core.Health.ISelfHealDrafts
 Aw.Sindri.Core.Health.ISelfHealDrafts.Save(string! name, string! body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Health.SelfHealDraftSaved!>!>
 Aw.Sindri.Core.Health.SelfHealDraft

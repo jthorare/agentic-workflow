@@ -193,7 +193,8 @@ It prints `tier`, `lenses`, `risky` and `risky_reasons`:
 | [logic-and-invariants](lenses/logic-and-invariants.md) | Any non-test source changes |
 | [`fault-handling`](lenses/fault-handling.md) | Backend, service, script or IO code changes, or added lines catch, await or open files |
 | [repo-standards](lenses/repo-standards.md) | The rules bundle is non-empty, or source changes |
-| [duplication-and-simplification](lenses/duplication-and-simplification.md) | 40 or more added source lines define new functions or classes |
+| [proof-and-performance](lenses/proof-and-performance.md) | Any non-test source changes. Checks proof on real artifacts, the old-vs-new diff and the production baseline (`_shared/review-proof-gates.md`) |
+| [duplication-and-simplification](lenses/duplication-and-simplification.md) | 40 or more added source lines define new functions or classes, or the diff adds a source file |
 | [product-experience](lenses/product-experience.md) | UI files, routes, templates or views change |
 | [architecture](lenses/architecture.md) | A new package manifest or module, or a schema, RPC or migration file |
 
@@ -229,7 +230,7 @@ reviewer, when assigned, runs in the same batch at the `default` tier. Each brie
 |-------------|-------|
 | `{number}`, `{title}` | From Step 2 |
 | `{lens}`, `{focus}` | The lens name and its file's "Focus" line. For a `--lens` name with no file, that name twice |
-| `{lens_files}` | The absolute path of `lenses/<lens>.md`. For `reviewer`: the paths of `logic-and-invariants.md`, `fault-handling.md` and `repo-standards.md`, plus `product-experience.md` when UI files changed |
+| `{lens_files}` | The absolute path of `lenses/<lens>.md`. For `reviewer`: the paths of `logic-and-invariants.md`, `fault-handling.md`, `repo-standards.md`, `proof-and-performance.md` and `duplication-and-simplification.md` (the Look for and Proof sections only, no code index), plus `product-experience.md` when UI files changed |
 | `{patch}`, `{diffstat}`, `{diff_index}` | The absolute paths from Step 3 |
 | `{rules}`, `{learnings}` | `$AW_DIR/reviews/{number}-rules.md` and `{number}-learnings.txt` |
 | `{evidence}` | The evidence paths from Step 3, or `none` |
@@ -249,7 +250,10 @@ Only when the gate printed `risky=true`. After every lens has returned, **Spawn 
 the gate, `{reviewer_prompt}` with the absolute path of `reviewer-prompt.md`, `{output}` as
 `$AW_DIR/reviews/{number}-verifier.json`, and the same file paths as Step 5.
 
-The duplication lens's findings from the code index go to the verifier like any other finding. A shape match that
+The duplication lens's findings from the code index go to the verifier like any other finding. A gate finding from
+`proof-and-performance` or the duplication lens (`_shared/review-proof-gates.md`) stands on a missing or contradicted
+artifact, not a breaking input: the verifier keeps it when it can open the diff, PR body and evidence paths and confirm
+the artifact is absent. A shape match that
 isn't a real repeat gets dropped there.
 
 The verifier drops each first-pass finding it can't back with a concrete breaking input or state. It also hunts for
@@ -390,7 +394,7 @@ total finding count. Then carry old findings over:
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
 2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity, `line` and
    `lens_id`, and drops `line_gone`: it has a live line again. It keeps `addressed`, `posted_comment_id`,
-   `thread_id`, `fix_commit`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
+   `thread_id`, `fix_commit`, `evidence`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
 3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
    Matching ids merge as in 2.
 

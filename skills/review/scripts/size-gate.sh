@@ -123,9 +123,11 @@ has '\bmutex|semaphore|\block\(|\.lock\(|flock|retry|retries|backoff|\blease\b|f
 has '\bdelete\s+from|\btruncate\b|\bdrop\s+(table|database)|rm -r|\.delete\(|\.destroy\(|deletemany|\bunlink\(|rmtree|directory\.delete|file\.delete' && risk deletion
 [ "$source_lines" -gt 800 ] && risk size
 
+newsrc=0   # a new non-test, non-doc file: a new module may repeat one the repo already has
 if [ -n "$FILES" ] && [ -f "$FILES" ]; then
   while IFS=$'\t' read -r status p1 p2; do
     p="${p2:-$p1}"
+    case "$status" in A*) [[ "$p" =~ $TEST_RE || "$p" =~ $DOC_RE ]] || newsrc=1 ;; esac
     case "$status" in A*|R*) [[ "$p" =~ $MANIFEST_RE ]] && arch=1 ;; M*) [[ "$p" =~ \.(proto|graphql|gql)$|(^|/)migrations?/ ]] && arch=1 ;; esac
   done < "$FILES"
 fi
@@ -145,8 +147,9 @@ else
     [ "${#SOURCE_PATHS[@]}" -gt 0 ] && LENSES+=(fault-handling)
   fi
   if [ "${#SOURCE_PATHS[@]}" -gt 0 ] || { [ -n "$RULES" ] && [ -s "$RULES" ]; }; then LENSES+=(repo-standards); fi
+  if [ "${#SOURCE_PATHS[@]}" -gt 0 ]; then LENSES+=(proof-and-performance); fi
   added_src="$(printf '%s\n' "$ADDED" | grep -c . || true)"
-  if [ "$added_src" -ge 40 ] && has '^\s*(export\s+)?((async\s+)?def|func|function|fn|class|interface|(public|private|internal|protected|static)\b)|^\s*[A-Za-z_][A-Za-z0-9_]*\s*\(\)\s*\{|=>\s*\{'; then
+  if [ "$newsrc" = 1 ] || { [ "$added_src" -ge 40 ] && has '^\s*(export\s+)?((async\s+)?def|func|function|fn|class|interface|(public|private|internal|protected|static)\b)|^\s*[A-Za-z_][A-Za-z0-9_]*\s*\(\)\s*\{|=>\s*\{'; }; then
     LENSES+=(duplication-and-simplification)
   fi
   [ "$ui" = 1 ] && LENSES+=(product-experience)

@@ -397,7 +397,9 @@ blocked_in "--tags --no-ta on main" "$MAIN_TREE" "git push --tags --no-ta"
 blocked_in "--tags --no-tag on main" "$MAIN_TREE" "git push --tags --no-tag"
 blocked_in "--tags -u on main" "$MAIN_TREE" "git push --tags -u"
 blocked_in "--tags --follow-tags on main" "$MAIN_TREE" "git push --tags --follow-tags"
-blocked_in "-qo --tags on main (--tags is the push-option value)" "$MAIN_TREE" "git push -qo --tags"
+blocked_in "-qo --tags on main (-qo takes --tags as its value, so no tags-only push is left)" "$MAIN_TREE" "git push -qo --tags"
+# Here -qo takes `x`, so --tags stays a tags flag and only odd=1 (an unlisted dash word) blocks the push.
+blocked_in "--tags -qo x origin on main (odd=1: -qo is not a tags-only flag)" "$MAIN_TREE" "git push --tags -qo x origin"
 blocked_in "--tags --force on main" "$MAIN_TREE" "git push --tags --force"
 allowed_in "--tags -q on main" "$MAIN_TREE" "git push --tags -q"
 allowed_in "--tags --quiet on main" "$MAIN_TREE" "git push --tags --quiet"
@@ -405,6 +407,28 @@ allowed_in "-v --tags on main" "$MAIN_TREE" "git push -v --tags"
 allowed_in "--tags --dry-run on main" "$MAIN_TREE" "git push --tags --dry-run"
 allowed_in "--tags -n origin on main" "$MAIN_TREE" "git push --tags -n origin"
 allowed_in "--tags --porcelain on main" "$MAIN_TREE" "git push --tags --porcelain"
+# Flags that take no value and change nothing but tags keep the tags-only allow (#5192).
+allowed_in "--tags --no-verify origin on main" "$MAIN_TREE" "git push --tags --no-verify origin"
+allowed_in "--tags --verify on main" "$MAIN_TREE" "git push --tags --verify"
+allowed_in "--tags --atomic on main" "$MAIN_TREE" "git push --tags --atomic"
+allowed_in "--tags --no-atomic on main" "$MAIN_TREE" "git push --tags --no-atomic"
+allowed_in "--tags --force-with-lease on main" "$MAIN_TREE" "git push --tags --force-with-lease"
+allowed_in "--tags --no-force-with-lease on main" "$MAIN_TREE" "git push --tags --no-force-with-lease"
+allowed_in "--tags --force-if-includes on main" "$MAIN_TREE" "git push --tags --force-if-includes"
+allowed_in "--tags --thin on main" "$MAIN_TREE" "git push --tags --thin"
+allowed_in "--tags --no-thin on main" "$MAIN_TREE" "git push --tags --no-thin"
+allowed_in "--tags --progress on main" "$MAIN_TREE" "git push --tags --progress"
+allowed_in "--tags --no-progress on main" "$MAIN_TREE" "git push --tags --no-progress"
+allowed_in "--tags --ipv4 on main" "$MAIN_TREE" "git push --tags --ipv4"
+allowed_in "--tags --ipv6 on main" "$MAIN_TREE" "git push --tags --ipv6"
+allowed_in "--tags -4 on main" "$MAIN_TREE" "git push --tags -4"
+allowed_in "--tags -6 on main" "$MAIN_TREE" "git push --tags -6"
+allowed_in "-4 --tags origin on main" "$MAIN_TREE" "git push -4 --tags origin"
+# A flag with a value, or one that pushes branches, still takes the allow back.
+blocked_in "--tags --force-with-lease=main on main" "$MAIN_TREE" "git push --tags --force-with-lease=main"
+blocked_in "--tags --prune on main" "$MAIN_TREE" "git push --tags --prune"
+# `--a` is ambiguous in git (--all, --atomic), so it is no --all: a feature push with it stays allowed. Pins the `-ge 2` prefix length.
+allowed_in "--a origin feature (one letter is not --all)" "$WT" "git push --a origin feature"
 
 # A long option that takes its value as the next word: the value is never the remote. Each row ends in a remote and has no
 # --tags, so only the value skip decides it (review of #5185).
@@ -415,6 +439,21 @@ blocked_in "--pu x origin (two-letter prefix)" "$MAIN_TREE" "git push --pu x ori
 blocked_in "--receive-pack git-receive-pack origin (value skip)" "$MAIN_TREE" "git push --receive-pack git-receive-pack origin"
 blocked_in "--exec git-receive-pack origin (value skip)" "$MAIN_TREE" "git push --exec git-receive-pack origin"
 blocked_in "--ex git-receive-pack origin (two-letter prefix)" "$MAIN_TREE" "git push --ex git-receive-pack origin"
+blocked_in "--e git-receive-pack origin (one-letter prefix of --exec)" "$MAIN_TREE" "git push --e git-receive-pack origin"
+blocked_in "origin -- main from a feature tree (a bare -- is no --exec prefix)" "$WT" "git push origin -- main"
+allowed_in "origin -- feature on a main checkout (a bare -- skips no word)" "$MAIN_TREE" "git push origin -- feature"
+blocked_in "--exe git-receive-pack origin (prefix)" "$MAIN_TREE" "git push --exe git-receive-pack origin"
+allowed_in "--exec=git-receive-pack origin feature (= form takes no next word)" "$WT" "git push --exec=git-receive-pack origin feature"
+# On a main checkout the push is allowed only when `origin` is read as the remote and `feature` as the refspec: a
+# `--*=*` arm that skipped the next word would drop `origin` and leave a bare push (blocked).
+allowed_in "--exec=git-receive-pack origin feature on main (= form takes no next word)" "$MAIN_TREE" "git push --exec=git-receive-pack origin feature"
+allowed_in "--e=x origin feature on main (= form, one-letter prefix)" "$MAIN_TREE" "git push --e=x origin feature"
+# After `--` every word is a positional: the remote, then refspecs, even one that starts with `-`. git itself reads
+# `git push origin -- -x:y` that way (src refspec -x), while `git push origin -x:y` is "unknown switch".
+blocked_in "origin -- -weird:main from a feature tree (refspec after --)" "$WT" "git push origin -- -weird:main"
+blocked_in "-- origin -weird:main from a feature tree (refspec after --)" "$WT" "git push -- origin -weird:main"
+allowed_in "origin -- -weird:feature from a feature tree" "$WT" "git push origin -- -weird:feature"
+allowed_in "-- origin -weird:feature on a main checkout" "$MAIN_TREE" "git push -- origin -weird:feature"
 blocked_in "--rep fork origin (value skip)" "$MAIN_TREE" "git push --rep fork origin"
 blocked_in "--repo fork origin (value skip)" "$MAIN_TREE" "git push --repo fork origin"
 blocked_in "--recurse-submodules on-demand origin (value skip)" "$MAIN_TREE" "git push --recurse-submodules on-demand origin"

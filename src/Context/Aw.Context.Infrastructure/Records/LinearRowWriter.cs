@@ -112,7 +112,8 @@ internal sealed class LinearRowWriter(TimeProvider? clock = null) : ISideRowWrit
                 .Bind("@author", comment.AuthorId?.Value)
                 .Bind("@created", comment.CreatedAt)
                 .Bind("@body", comment.Body)
-                .Bind("@sindri", comment.Sindri), cancellationToken).ConfigureAwait(false);
+                .Bind("@sindri", comment.Sindri)
+                .Bind("@parent", comment.ParentId?.Value), cancellationToken).ConfigureAwait(false);
         }
 
         return failure;
@@ -197,7 +198,7 @@ internal sealed class LinearRowWriter(TimeProvider? clock = null) : ISideRowWrit
         var sent = wanted.Take(LinearIssueSide.MaxComments).ToList();
         return stored.Count == sent.Count && stored.Zip(sent).All(static p =>
             p.First.Id == p.Second.Id && p.First.AuthorId == p.Second.AuthorId && p.First.CreatedAt == p.Second.CreatedAt
-            && string.Equals(p.First.Body, p.Second.Body, StringComparison.Ordinal) && p.First.Sindri == p.Second.Sindri);
+            && string.Equals(p.First.Body, p.Second.Body, StringComparison.Ordinal) && p.First.Sindri == p.Second.Sindri && p.First.ParentId == p.Second.ParentId);
     }
 
     private static string Labels(IReadOnlyList<ExternalId> ids) => DesignDocJson.Strings([.. ids.Select(static i => i.Value)]);
