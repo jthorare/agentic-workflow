@@ -27290,6 +27290,7 @@ static readonly Aw.Sindri.Core.SindriErrors.ReadyPolicyInvalid -> Aw.Kernel.Erro
 static readonly Aw.Sindri.Core.SindriErrors.ReadyProofUnavailable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptsUnavailable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ReadyRecordFailed -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.ReadyProofNotRead -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence
 Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence.<Clone>$() -> Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence!
 Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence.AccountId.get -> long

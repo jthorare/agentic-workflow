@@ -15,4 +15,7 @@ public static partial class SindriErrors
 
     /// <summary>SND-READY-004: the readiness decision record could not be written; the decision is still returned, as a hold.</summary>
     public static readonly ErrorDefinition ReadyRecordFailed = new("SND-READY-004", ErrorKind.Unavailable, "The readiness decision could not be recorded");
+
+    /// <summary>SND-READY-005: the project proof was not read because its keys (the merge base or the diff) were unreadable; the decision holds.</summary>
+    public static readonly ErrorDefinition ReadyProofNotRead = new("SND-READY-005", ErrorKind.Unavailable, "The project proof was not read: its merge base or diff is unreadable");
 }

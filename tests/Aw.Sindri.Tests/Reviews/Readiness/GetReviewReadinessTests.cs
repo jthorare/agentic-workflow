@@ -117,6 +117,31 @@ public sealed class GetReviewReadinessTests
         Assert.False(result.Value.Recorded);
     }
 
+    // review of #5406: a null merge base or diff never reaches the proof reader as an empty string
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_unreadable_merge_base_or_diff_skips_the_proof_reader()
+    {
+        var noBase = Observation() with { Target = Observation().Target with { MergeBase = null } };
+        var (first, firstProof) = WithProof(Build(noBase).Pulls);
+        var truncatedPulls = Build().Pulls;
+        truncatedPulls.FilesFailure = SindriErrors.ForgeUnavailable.With("down");
+        var (second, secondProof) = WithProof(truncatedPulls);
+
+        var a = await first.Handle(new GetReviewReadinessRequest(Link), TestContext.Current.CancellationToken);
+        var b = await second.Handle(new GetReviewReadinessRequest(Link), TestContext.Current.CancellationToken);
+
+        Assert.Contains("PROOF-NOT-READ", a.Value.Decision.Holds.Select(h => h.Code), StringComparer.Ordinal);
+        Assert.Contains("PROOF-NOT-READ", b.Value.Decision.Holds.Select(h => h.Code), StringComparer.Ordinal);
+        Assert.Equal(0, firstProof.Reads + secondProof.Reads);
+    }
+
+    private static (GetReviewReadinessService Service, Proof Proof) WithProof(FakePullRequests pulls)
+    {
+        var proof = new Proof(available: true);
+        var service = new GetReviewReadinessService(pulls, new Policy(new ReadinessPolicy(1, [900], ["^x$"])), new Receipts(), proof, new Decisions(), new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero)));
+        return (service, proof);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task The_service_never_writes_to_the_forge()
     {
@@ -153,8 +178,10 @@ public sealed class GetReviewReadinessTests
 
     private sealed class Proof(bool available) : IProjectProofReader
     {
+        internal int Reads { get; private set; }
+
         public ValueTask<Result<ProjectProof>> Read(ProjectProofRequest request, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(available
+            ValueTask.FromResult(++Reads > 0 && available
                 ? Results.Success(new ProjectProof("s", "s", [new RequirementProof("REQ-1", RequirementState.Verified, "author", PullLink: null, ["a"], ReasonCode: null, Reason: null)]))
                 : Results.Failure<ProjectProof>(SindriErrors.ReadyProofUnavailable.With("none")));
     }

@@ -20,6 +20,20 @@ public sealed class FileReadinessStoresTests : IDisposable
     private static ReadinessDecision Decision(string digest) =>
         new(digest, 4242, 7, new string('b', 40), new string('c', 40), new string('a', 40), new string('d', 64), 1, Ready: false, [new ReadinessHold("THREADS-UNRESOLVED", "author", "resolve", "1 open")], "obs", BotVerdict: null, new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
 
+    // review of #5406: two CLI processes deciding the same input at once; each store stands in for one process
+    [Fact, Trait("Lane", "integration")]
+    public async Task Two_writers_on_one_home_append_one_input_once()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var a = new FileReadinessDecisions(new FakeSindriHome(_home.Path));
+        using var b = new FileReadinessDecisions(new FakeSindriHome(_home.Path));
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => Task.Run(async () => await (i % 2 == 0 ? a : b).Append(Decision("same"), ct), ct)));
+
+        _ = Assert.Single(await File.ReadAllLinesAsync(DecisionsFile, ct));
+        _ = Assert.Single(results, r => r.Value);
+    }
+
     [Fact, Trait("Lane", "integration")]
     public async Task Decisions_append_once_per_input_digest_and_never_rewrite()
     {
