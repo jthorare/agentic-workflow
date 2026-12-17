@@ -2,8 +2,8 @@
 # Tests for finding-id.sh's --addressed list (#5173) outside the diff path that review-scripts.test.sh covers: the
 # line-shift vote (no --from, or a --from the checkout doesn't have, as after a force push), the call without --run,
 # and the Step 7 query of ../SKILL.md that builds the list from the state file.
-# An addressed entry is a finding the state file holds as `addressed: true`. It pairs only with a finding on its exact
-# line, so a live or a new finding next to it never takes its id.
+# An addressed entry is a finding the state file holds as `addressed: true`, whatever its outcome. It pairs
+# only with a finding on its exact line, so a live or a new finding next to it never takes its id.
 # Builds one throwaway git repo under a temp dir and removes it on exit. No network, no gh.
 set -euo pipefail
 
@@ -47,8 +47,8 @@ want "vote, only an addressed entry, run 21" "$(vote "s20=x@20 --addressed s20" 
 # The open entries pick the shift. 6 lines added above: 27 is 1 line off addressed s20's moved line 26.
 want "vote, shift 6, new finding at 27 beside addressed s20, run 16 27 36" \
   "$(vote "s10=x@10 s20=x@20 s30=x@30 --addressed s20" "16 27 36")" "16:s10 27:a-x 36:s30"
-# An addressed entry never picks the shift: 22 minus 23 is not a candidate, so s20 stays on 20.
-want "vote, addressed entry gives no shift, run 20 22 with s20 and s23 addressed" \
+# An addressed entry gives no shift for a finding off its line: 22 minus 23 is not a candidate, so s20 stays on 20.
+want "vote, addressed entry gives no shift off its line, run 20 22 with s20 and s23 addressed" \
   "$(vote "s20=x@20 s23=x@23 s40=x@40 --addressed s23" "20 22 40")" "20:s20 22:a-x 40:s40"
 # Guards. A finding on the addressed entry's line plus the winning shift is the fixed one flagged again.
 want "vote guard, shift 6, addressed s20 flagged on its line, run 16 26 36" \
@@ -84,19 +84,59 @@ want "no --run, line 22 between s20 and addressed s23" "$(fid id a.sh x --line 2
 want "no --run, line 22, only addressed s23" "$(fid id a.sh x --line 22 s23=x@23 --addressed s23)" "a-x"
 want "no --run guard, line 23 on addressed s23" "$(fid id a.sh x --line 23 s20=x@20 s23=x@23 --addressed s23)" "s23"
 
+# --- an open and an addressed entry on one line: the open one wins, whatever their ids and their order (#5331) -------
+# The open entry is s10 or s60, so its id sorts before addressed s23's or after it.
+for o in s10 s60; do
+  for saved in "$o=x@23 s23=x@23" "s23=x@23 $o=x@23"; do
+    want "shared line, vote, open $o, saved $saved" "$(vote "$saved --addressed s23" "23")" "23:$o"
+    want "shared line, vote with shift 6, open $o, saved $saved" "$(vote "s40=x@40 $saved --addressed s23" "29 46")" "29:$o 46:s40"
+    want "shared line, diff path, open $o, saved $saved" "$(vote "$saved --addressed s23" "23" --from HEAD --to HEAD --repo "$d")" "23:$o"
+    # shellcheck disable=SC2086 # saved is a list of words
+    want "shared line, no --run, open $o, saved $saved" "$(fid id a.sh x --line 23 $saved --addressed s23)" "$o"
+  done
+done
+# A second finding up to 3 lines above takes the open entry in the vote. The finding on the line then gets a new id and
+# is posted. It had the addressed id, and that hid it.
+want "shared line, vote, a finding 2 lines above too, run 17 19" "$(vote "s55=x@19 s48=x@19 s52=x@9 --addressed s48" "17 19")" "17:s55 19:a-x"
+want "shared line, vote, a finding 1 line above too, run 14 15" "$(vote "s12=x@15 s15=x@15 s35=x@2 --addressed s12 s35" "14 15")" "14:s15 15:a-x"
+# The closed id stays away from a shared line also when the open entry went to another finding.
+want "shared line, no --run, open s55 already went to 17, finding at 19" "$(fid id a.sh x --line 19 s55=x@19 s48=x@19 --addressed s48 --seen s55@17)" "a-x"
+want "shared line, diff path, open s55 already went to 17, finding at 19" \
+  "$(fid id a.sh x --line 19 s55=x@19 s48=x@19 --addressed s48 --seen s55@17 --run x@17 x@19 --from HEAD --to HEAD --repo "$d")" "a-x"
+want "shared line guard, an open entry of another lens on the line changes nothing" "$(fid id a.sh x --line 19 s55=y@19 s48=x@19 --addressed s48 --run x@19)" "s48"
+want "shared line guard, two open entries and an addressed one, run 22 23" "$(vote "s10=x@23 s60=x@23 s23=x@23 --addressed s23" "22 23")" "22:s10 23:s60"
+# Guard. Two open entries on one line: the id decides in the pairing, as before.
+want "shared line guard, two open entries, vote" "$(vote "s60=x@23 s10=x@23 --addressed" "23")" "23:s10"
+
+# --- the gap pairing of the diff path skips an addressed entry 1 line away (#5331) ------------------------------------
+want "diff path, finding at 20 between addressed s19 and open s21" \
+  "$(vote "s19=x@19 s21=x@21 --addressed s19" "20" --from HEAD --to HEAD --repo "$d")" "20:s21"
+# The addressed entry is the nearer one, so it must not count in the score either.
+want "diff path, finding at 20 between addressed s19 and open s22" \
+  "$(vote "s19=x@19 s22=x@22 --addressed s19" "20" --from HEAD --to HEAD --repo "$d")" "20:s22"
+
+# --- findings with no line: an addressed entry with no line pairs with nothing and is not counted (#5331) --------------
+want "no line, addressed a-x first, one finding" "$(fid id a.sh x a-x=x@ a-x-2=x@ --addressed a-x --run x@)" "a-x-2"
+want "no line, addressed a-x first, a finding at 5 gets a new id when the no-line finding has the open entry" \
+  "$(fid id a.sh x --line 5 a-x=x@ a-x-2=x@ --addressed a-x --run x@ x@5)" "a-x-3"
+want "no line, only an addressed entry" "$(fid id a.sh x a-x=x@ --addressed a-x --run x@)" "a-x-2"
+# A bare saved id (a file from before #5134) has no lens id and no line: --addressed does not change it.
+want "a bare saved id in --addressed is still matched by its text" "$(fid id a.sh x --line 5 a-x --addressed a-x --run x@5)" "a-x"
+
 # --- Step 7 of SKILL.md builds the list -------------------------------------------------------------------------
-# The query is read out of SKILL.md, so the text an agent runs is the text under test. s9 is addressed on a.sh, s11 is
-# open, and b-y is addressed on another path.
-printf '%s\n' '{"reviewers":[{"issues":[{"path":"a.sh","id":"s9","lens_id":"x","line":9,"addressed":true},{"path":"a.sh","id":"s11","lens_id":"x","line":11,"addressed":false},{"path":"a.sh","id":"s15","lens_id":"x","line":15},{"path":"b.sh","id":"b-y","lens_id":"y","line":1,"addressed":true}]}]}' >"$T/state.json"
+# The query is read out of SKILL.md, so the text an agent runs is the text under test. On a.sh, s9 is fixed, s30 is
+# rejected, s31 answered and s32 n/a: all four are addressed, and the list holds each of them (#5331). s11 is open, and
+# b-y is addressed on another path.
+printf '%s\n' '{"reviewers":[{"issues":[{"path":"a.sh","id":"s9","lens_id":"x","line":9,"addressed":true,"outcome":"fixed"},{"path":"a.sh","id":"s30","lens_id":"x","line":30,"addressed":true,"outcome":"rejected"},{"path":"a.sh","id":"s31","lens_id":"x","line":31,"addressed":true,"outcome":"answered"},{"path":"a.sh","id":"s32","lens_id":"x","line":32,"addressed":true,"outcome":"n/a"},{"path":"a.sh","id":"s11","lens_id":"x","line":11,"addressed":false},{"path":"a.sh","id":"s15","lens_id":"x","line":15},{"path":"b.sh","id":"b-y","lens_id":"y","line":1,"addressed":true}]}]}' >"$T/state.json"
 q="$(awk 'index($0, "addressed=\"$(jq -r --arg p \"<path>\" \x27") { on = 1 } on { print } on && index($0, "\x27 \"$R/") { exit }' "$HERE/../SKILL.md")"
 q="${q#*\'}" q="${q%%\'*}"
 if [ -n "$q" ]; then addressed="$(jq -r --arg p a.sh "$q" "$T/state.json" 2>&1 || true)"; else addressed="no addressed= query in SKILL.md"; fi
-want "SKILL.md Step 7 addressed query" "$(printf '%s' "$addressed" | tr '\n' ' ')" "s9"
+want "SKILL.md Step 7 addressed query" "$(printf '%s' "$addressed" | tr '\n' ' ')" "s9 s30 s31 s32"
 # And the call passes it right after the saved entries, before --seen.
 # shellcheck disable=SC2016 # the text of the call, not an expansion
 if grep -qF -- '$saved --addressed $addressed --seen' "$HERE/../SKILL.md"; then ok; else bad "SKILL.md Step 7 call: no '\$saved --addressed \$addressed --seen'"; fi
 # The answer with the list the query built: the finding at 11 on a rewritten line never takes s9.
-if [ "$addressed" = s9 ]; then
+if [ "${addressed%%[!a-z0-9]*}" = s9 ]; then
   # shellcheck disable=SC2086 # addressed is a list of words
   want "Step 7 list in the call, new finding at 10" "$(fid id a.sh x --line 10 s9=x@9 --addressed $addressed --run x@10 --from HEAD --to HEAD --repo "$d")" "a-x"
 else bad "Step 7 list in the call: skipped, the query gave '$addressed'"; fi

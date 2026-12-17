@@ -41,13 +41,21 @@
 #   and `-` (`ID=LENS@-`) for a carried finding whose line a fix removed (`line_gone: true`). A `-` entry is taken:
 #   no rule pairs it with a finding or prints its id. So a fixed finding that comes back gets a new id and is posted
 #   again, and no other finding inherits its thread.
-#   Each --addressed ID is a SAVED_ID whose finding the state file holds as `addressed: true`: it was fixed. A fix
-#   made in another file, or on other lines, leaves the entry's line in place, so the entry has a real LINE. It pairs
-#   only with a finding on that exact line, never with one up to 3 lines away. So a live finding or a new finding
-#   next to it can't take its id, its thread and its `addressed` flag (#5173). The exact line is the line the diff
-#   moved it to. In the vote of rule 2a it is LINE plus the winning shift. Without --run it is LINE. A finding on the
-#   exact line is the fixed one flagged again, and it keeps the id. The list may be empty. It comes before --seen,
-#   --other and --run.
+#   Each --addressed ID is a SAVED_ID whose finding the state file holds as `addressed: true`: it was fixed, rejected,
+#   answered or closed as n/a. A fix made in another file, or on other lines, leaves the entry's line in place, and so
+#   does a close with no change. So the entry has a real LINE. It pairs only with a finding on that exact line, never
+#   with one up to 3 lines away. So a live finding or a new finding next to it can't take its id, its thread and its
+#   `addressed` flag (#5173). The exact line is the line the diff moved it to. In the vote of rule 2a it is LINE plus
+#   the winning shift. Without --run it is LINE. A finding on the exact line is the closed one flagged again, and it
+#   keeps the id. The list may be empty. It comes before --seen, --other and --run.
+#   The cost (#5331): a rejected finding that a lens flags again 1 line away gets a new id and is posted a second time.
+#   Giving it the old id could hide a live finding behind the `addressed` flag, and that is worse.
+#   An addressed entry on a line that an open entry of the same lens id shares pairs with nothing, whatever the ids
+#   are. A finding on that line takes the open entry. When another finding has that one, it can take another open entry
+#   of the same lens id (without --run the nearest free one, with --run a free one with no line), or it gets a new id.
+#   Never the closed id.
+#   An addressed entry with an empty LINE pairs with nothing. A bare SAVED_ID has no lens id and no line, so
+#   --addressed doesn't change it: rules 2b and 2c still match it by its text.
 #   An id and a lens id are slugs, so neither holds `=` or `@`, and the last `@` starts the line. Each
 #   --seen ID@LINE is an id this run already printed for PATH, with the line of its finding. Each --other ID is an id
 #   that belongs to ANOTHER path: one the state file holds for it, or one this run already printed for it.
@@ -83,13 +91,13 @@
 #           3. The shift with the most pairs wins. A tie goes to the least summed distance of its pairs, then to the
 #              smaller shift size, then to the negative shift.
 #         So with entries at 10 and 20 and a run at 5, 16 and 26, the shift 6 pairs 16 and 26, and 5 gets a new id.
-#         An --addressed entry pairs only with the finding on its line plus the shift, and no open entry takes that
-#         finding from it. It gives one candidate shift, 0, when a finding is on its own LINE, and that pair counts
-#         at shift 0. So with s23 addressed at 23, s60 open at 60 and one finding at 23, the shift is 0 and 23 keeps
-#         s23. At any other shift its pair counts only when that shift puts every finding of the run with LENS_ID
-#         exactly on an entry. So with s10 open at 10, s20 addressed at 20 and a run at 20 and 30, the shift is 10: 20
-#         keeps s10 and 30 keeps s20. Otherwise the open entries alone are counted there. A shift with more pairs than
-#         shift 0 wins, and the exact line is then LINE plus that shift. With no candidate the shift is 0.
+#         An --addressed entry pairs only with the finding on its line plus the shift. No open entry on another line
+#         takes that finding from it. It gives one candidate shift, 0, when a finding is on its own LINE, and that pair counts at shift 0. So with s23 addressed at 23, s60 open at
+#         60 and one finding at 23, the shift is 0 and 23 keeps s23. At any other shift its pair counts only when that
+#         shift puts every finding of the run with LENS_ID exactly on an entry. So with s10 open at 10, s20 addressed
+#         at 20 and a run at 20 and 30, the shift is 10: 20 keeps s10 and 30 keeps s20. Otherwise the open entries
+#         alone are counted there. A shift with more pairs than shift 0 wins, and the exact line is then LINE plus
+#         that shift. With no candidate the shift is 0.
 #         A finding added between two saved ones (10, 15, 20) gets a new id, and the two keep theirs (shift 0).
 #         With --from, no vote: `git diff -U0 FROM TO -- :(literal)PATH` moves each entry's line. An entry moves by the lines
 #         added minus the lines removed in every hunk that ends above it. An entry on a line the diff removed or
@@ -100,13 +108,12 @@
 #         So with entries at 23 and 38, a fix on line 23 and a new finding at 52, 38 keeps its id and 52 gets a
 #         new one. The vote gave 38 the id of 23. When FROM or TO is not a commit, or PATH is not in FROM, the vote.
 #         Every call reads the same --run, so the pairs don't depend on the call order. The run's findings with no
-#         line take the entries with an empty LINE, in the order given: with M such findings, the first M such
+#         line take the open entries with an empty LINE, in the order given: with M such findings, the first M such
 #         entries. They never take an entry with a LINE, and with none free they get a new id. A finding with a line
 #         left without a pair, or whose entry a seen id took, takes the first free entry with an empty LINE after
 #         those M, in the order given.
 #         Without --run, the free entry whose LINE is nearest N wins (an --addressed entry only when its LINE is N),
-#         a tie goes to the lower LINE, and an entry with
-#         an empty LINE, or a call with no N, comes after every entry with a known distance, in the order given.
+#         a tie goes to the lower LINE, and an entry with an empty LINE, or a call with no N, comes after every entry with a known distance, in the order given.
 #         So `x`, `x` and `x-sh` on x.sh at lines 1, 5 and 9 get their run 1 ids back in any call or state file
 #         order (#5134: the text rules swapped them).
 #      b. A bare saved id (no lens id) that shares a reading. The line is not compared, because lines move between
@@ -408,6 +415,36 @@ $1
       esac
       return 0
     }
+    addressed() { # id -> 0 when --addressed names it
+      case "
+$addr" in
+        *"
+$1
+"*) return 0 ;;
+      esac
+      return 1
+    }
+    # An addressed entry on a line that an open entry of this lens id shares is out: its id is taken, and no rule below
+    # reads it. A finding on that line takes the open entry or gets a new id, never the closed one (#5331).
+    openat=" " kept=""
+    while IFS= read -r entry; do
+      rest="${entry#*=}"
+      if ! addressed "${entry%%=*}" && [ "$(slug "${rest%@*}")" = "$lens" ]; then openat="$openat${rest##*@} "; fi
+    done <<EOF2
+$lensed
+EOF2
+    while IFS= read -r entry; do
+      rest="${entry#*=}"
+      case "$openat" in
+        *" ${rest##*@} "*) if addressed "${entry%%=*}" && [ "$(slug "${rest%@*}")" = "$lens" ]; then taken="$taken${entry%%=*}
+"; continue; fi ;;
+      esac
+      kept="$kept$entry
+"
+    done <<EOF2
+$lensed
+EOF2
+    lensed="$kept"
     # Rule 2a with --run: pair this lens id's findings and entries by the line shift most of them share.
     # The run's findings of this lens id with no line. They take the first that many entries with no line, in the
     # order given, and a finding with a line never takes one of those.
@@ -428,21 +465,14 @@ $1
         mapped=1
         ents="$(map_lines "$hunks" "$ents" | sort -n -k1,1)"
       fi
-      # shellcheck disable=SC2206,SC2207 # numbers and slugs, no glob characters
-      pl=($peers) el=($(printf '%s\n' "$ents" | cut -d' ' -f1)) ei=($(printf '%s\n' "$ents" | cut -d' ' -f2))
-      np=${#pl[@]} ne=${#el[@]}
       # ea[j] is 1 for an entry --addressed names. Such an entry pairs only with a finding on its exact line (#5173).
-      ea=() j=0
-      while [ "$j" -lt "$ne" ]; do
-        case "
-$addr" in
-          *"
-${ei[j]}
-"*) ea[j]=1 ;;
-          *) ea[j]=0 ;;
-        esac
-        j=$((j + 1))
-      done
+      ents="$(printf '%s\n' "$ents" | while read -r at id; do
+        [ -n "$id" ] || continue
+        if addressed "$id"; then printf '%s 1 %s\n' "$at" "$id"; else printf '%s 0 %s\n' "$at" "$id"; fi
+      done | sort -k1,1n -k3,3)"
+      # shellcheck disable=SC2206,SC2207 # numbers and slugs, no glob characters
+      pl=($peers) el=($(printf '%s\n' "$ents" | cut -d' ' -f1)) ea=($(printf '%s\n' "$ents" | cut -d' ' -f2)) ei=($(printf '%s\n' "$ents" | cut -d' ' -f3))
+      np=${#pl[@]} ne=${#el[@]}
       # The offset vote. Each finding line minus each entry line is a candidate shift d. For one d, walk both lists in
       # line order: a finding and an entry pair when the finding is at most 3 lines from the entry's line plus d, and
       # otherwise the lower of the two is skipped. Each is used once and no two pairs cross. The d with the most pairs
@@ -582,18 +612,15 @@ ${ei[j]}
       id="${entry%%=*}" rest="${entry#*=}"
       at="${rest##*@}"
       [ "$(slug "${rest%@*}")" = "$lens" ] || continue
+      if addressed "$id"; then
+        [ -n "$at" ] && [ "$at" = "$line" ] || continue # an addressed entry: its exact line only, and never counted in k
+      fi
       if [ -n "$run" ]; then
         [ -z "$at" ] || continue
         k=$((k + 1))
         if [ -z "$line" ]; then [ "$k" -le "$nolines" ] || continue; else [ "$k" -gt "$nolines" ] || continue; fi
       fi
       free "$id" || continue
-      case "
-$addr" in
-        *"
-$id
-"*) [ -n "$at" ] && [ "$at" = "$line" ] || continue ;; # an addressed entry: its exact line only
-      esac
       d=""
       case "$line:$at" in
         *[!0-9:]* | :* | *:) ;;

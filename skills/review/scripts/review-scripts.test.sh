@@ -625,17 +625,27 @@ if [ "$got" = "34:s34" ]; then ok; else bad "diff map, fix on 32, run 34: got '$
 got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "32 34")"
 if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map, fix on 32, run 32 34: got '$got', want '32:a-x 34:s34'"; fi
 # The same diff path under an awk that refuses a newline in a variable, as BSD awk (macOS) does (#5342): the entries
-# reach awk some other way. The stand-in is first on PATH, so the rows fail on Linux too.
+# reach awk some other way. The stand-in is first on PATH, so the pairing row fails on Linux too. The `map` row is a guard:
+# `map` hands over one line, so it passed before the fix as well. The stand-in reads -v values and the operands behind
+# the program text, never the program text itself, which may start with an assignment.
 mkdir -p "$T/bsd-awk"
 cat > "$T/bsd-awk/awk" <<SH
 #!/usr/bin/env bash
 REAL_AWK='$(command -v awk)'
 SH
 cat >> "$T/bsd-awk/awk" <<'SH'
-prev=""
+prev="" prog=""   # prog: the program text (or a -f file) is behind us
 for a in "$@"; do
-  v="$a"; [ "$prev" = -v ] || v="${a#-v}"
-  prev="$a"
+  v=""
+  case "$prog$prev" in
+    1*) v="$a" ;;
+    -v) v="$a" ;;
+    -F) ;;
+    -f) prog=1 ;;
+    *) case "$a" in -v?*) v="${a#-v}" ;; -*) ;; *) prog=1 ;; esac ;;
+  esac
+  prev=""
+  [ -n "$prog" ] || case "$a" in -v | -F | -f) prev="$a" ;; esac
   if [[ "$v" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] && [[ "$v" == *$'\n'* ]]; then echo "awk: newline in string" >&2; exit 2; fi
 done
 exec "$REAL_AWK" "$@"
@@ -643,6 +653,10 @@ SH
 chmod +x "$T/bsd-awk/awk"
 rc=0; PATH="$T/bsd-awk:$PATH" awk -v v=$'1\n2' 'BEGIN { exit 0 }' 2>/dev/null || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "the BSD awk stand-in takes a newline in -v: exit $rc, want 2"; fi
+rc=0; printf 'l\n' | PATH="$T/bsd-awk:$PATH" awk -F , '{ exit 0 }' v=$'1\n2' 2>/dev/null || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "the BSD awk stand-in takes a newline in an operand: exit $rc, want 2"; fi
+rc=0; got="$(PATH="$T/bsd-awk:$PATH" awk -F , $'x=1\nEND { print 7 }' /dev/null 2>/dev/null)" || rc=$?
+if [ "$rc" -eq 0 ] && [ "$got" = 7 ]; then ok; else bad "the BSD awk stand-in refuses a program that starts with x=1: exit $rc, got '$got', want 7"; fi
 got="$(PATH="$T/bsd-awk:$PATH" fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "32 34")"
 if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map under BSD awk, fix on 32, run 32 34: got '$got', want '32:a-x 34:s34'"; fi
 got="$(PATH="$T/bsd-awk:$PATH" fid map a.sh 34 --from "$A" --to "$B" --repo "$T/map1")"
