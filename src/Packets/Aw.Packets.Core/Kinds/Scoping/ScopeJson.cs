@@ -21,9 +21,9 @@ internal static partial class ScopeJson
     /// <summary>True when the member is non-blank text.</summary>
     public static bool HasText(JsonElement element, string name) => Text(element, name) is { } text && text.Trim().Length > 0;
 
-    /// <summary>True when the member is an RFC 3339 time.</summary>
+    /// <summary>True when the member is an RFC 3339 time: a 'T', seconds and a 'Z' or numeric offset (no date-only or locale form).</summary>
     public static bool IsTime(JsonElement element, string name) =>
-        Text(element, name) is { } text && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _);
+        Text(element, name) is { } text && Rfc3339.IsMatch(text) && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _);
 
     /// <summary>True when the member is 'sha256:' and 64 lowercase hex digits.</summary>
     public static bool IsDigest(JsonElement element, string name) => Text(element, name) is { } text && DigestShape.IsMatch(text);
@@ -54,6 +54,9 @@ internal static partial class ScopeJson
 
     [GeneratedRegex("^[A-Z][A-Z0-9]*-[1-9][0-9]*\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RequirementId { get; }
+
+    [GeneratedRegex("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Rfc3339 { get; }
 
     [GeneratedRegex("^sha256:[0-9a-f]{64}\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex DigestShape { get; }
