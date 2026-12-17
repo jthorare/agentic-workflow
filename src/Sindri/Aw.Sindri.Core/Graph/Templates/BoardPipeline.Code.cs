@@ -4,16 +4,13 @@ namespace Aw.Sindri.Core.Graph.Templates;
 
 internal static partial class BoardPipeline
 {
-    // why: the node's code is compiled on its own and can't call CallerContext, so the prefix is written into it from the one copy.
+    // why: the node's code is compiled on its own and can't call CallerContext, so the prefix is written into it.
     private const string Human =
         "const string human = \"" + CallerContext.HumanPrefix + "\";\n" +
         "var actor = input?.GetValue<string>();\n" +
         "if (actor is null || !actor.StartsWith(human, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(actor[human.Length..]))\n" +
         "    throw new InvalidOperationException(\"A human must decide the plan\");\n" +
         "return JsonValue.Create(true);";
-
-    private const string Expired =
-        "throw new InvalidOperationException(\"No answer for card \" + input![\"cardId\"] + \" v\" + input[\"version\"] + \" in one day. Nothing was built. Start a new plan run.\");";
 
     private const string Verify =
         "var pair = JsonNode.Parse(input!.GetValue<string>())!;\n" +

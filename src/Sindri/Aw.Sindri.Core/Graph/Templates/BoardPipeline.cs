@@ -55,7 +55,6 @@ internal static partial class BoardPipeline
         if (kind == Plan)
         {
             AddRevision(nodes, edges);
-            AddTimeout(nodes, edges);
         }
 
         return new JsonObject { ["version"] = 1, ["name"] = kind, ["nodes"] = nodes, ["edges"] = edges }.ToJsonString();
@@ -140,18 +139,5 @@ internal static partial class BoardPipeline
         edges.Add((JsonNode)new JsonObject { ["from"] = "approved", ["output"] = "false", ["to"] = "revise" });
         edges.Add((JsonNode)new JsonObject { ["from"] = "revise", ["output"] = "true", ["to"] = "replan" });
         edges.Add((JsonNode)new JsonObject { ["from"] = "replan", ["to"] = "revised" });
-    }
-
-    // why: a notify step can't end this branch. Its note goes when the run ends, and this is the last step. A failed run keeps its Needs-you row until the owner opens it.
-    private static void AddTimeout(JsonArray nodes, JsonArray edges)
-    {
-        nodes.Add((JsonNode)new JsonObject
-        {
-            ["id"] = "expired",
-            ["type"] = "code",
-            ["title"] = "End the unanswered plan as failed",
-            ["config"] = Code(Expired, "{{card.snapshot}}"),
-        });
-        edges.Add((JsonNode)new JsonObject { ["from"] = "decision", ["output"] = "timeout", ["to"] = "expired" });
     }
 }
