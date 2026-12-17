@@ -6,7 +6,7 @@ namespace Aw.Meta.Tests.Adapters;
 
 /// <summary>
 /// The real tmux adapter over a scripted tmux whose pane t1-api runs a Claude at its prompt. Whenever its input box is empty, Claude draws a
-/// suggested prompt in it: dim with -e, and as plain text without -e, as tmux does (#5440).
+/// suggested prompt in it: dim with -e (less its first letter under a drawn cursor), and as plain text without -e, as tmux does (#5440).
 /// </summary>
 internal sealed class SuggestingPane
 {
@@ -35,6 +35,9 @@ internal sealed class SuggestingPane
     /// <summary>Whether the box ignores Ctrl+U and Backspace.</summary>
     internal bool IgnoreClear { get; init; }
 
+    /// <summary>Whether Claude draws the cursor itself: the suggestion's first letter is in reverse video then, and not dim.</summary>
+    internal bool DrawnCursor { get; init; }
+
     internal int Enters { get; private set; }
 
     private static CommandResult Ok(string stdout) => new(0, stdout, string.Empty, TimedOut: false);
@@ -42,8 +45,9 @@ internal sealed class SuggestingPane
     private string Screen(bool styled)
     {
         var text = Box.Length > 0 ? Box.Replace("\n", "\n  ", StringComparison.Ordinal)
-            : styled ? $"{Esc}[2m{Suggestion}{Esc}[0m"
-            : Suggestion;
+            : !styled ? Suggestion
+            : DrawnCursor ? $"{Esc}[7m{Suggestion[0]}{Esc}[0;2m{Suggestion[1..]}{Esc}[0m"
+            : $"{Esc}[2m{Suggestion}{Esc}[0m";
         return $"⏺ Done.\n{Rule}\n❯\u00a0{text}\n{Rule}\n";
     }
 

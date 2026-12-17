@@ -46,12 +46,14 @@ public sealed class SuggestedPromptTests
     }
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData(Leftover)]
-    [InlineData(Leftover + "\n")]
-    public async Task Lane_recycle_says_the_box_is_cleared_when_Claude_suggests_a_prompt_in_it_again(string draft)
+    [InlineData(Leftover, false)]
+    [InlineData(Leftover + "\n", false)]
+    [InlineData(Leftover, true)]
+    [InlineData(Leftover + "\n", true)]
+    public async Task Lane_recycle_says_the_box_is_cleared_when_Claude_suggests_a_prompt_in_it_again(string draft, bool drawnCursor)
     {
         await Ready();
-        var claude = new SuggestingPane(_world, draft);
+        var claude = new SuggestingPane(_world, draft) { DrawnCursor = drawnCursor };
 
         var result = await Recycle(claude).Handle(new LaneRecycleRequest("api", Digest, DryRun: false), CancellationToken.None);
 
@@ -61,11 +63,13 @@ public sealed class SuggestedPromptTests
         Assert.Equal(0, claude.Enters);
     }
 
-    [Fact, Trait("Lane", "unit")]
-    public async Task Lane_model_says_the_box_is_cleared_when_Claude_suggests_a_prompt_in_it_again()
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Lane_model_says_the_box_is_cleared_when_Claude_suggests_a_prompt_in_it_again(bool drawnCursor)
     {
         await Ready();
-        var claude = new SuggestingPane(_world, Leftover);
+        var claude = new SuggestingPane(_world, Leftover) { DrawnCursor = drawnCursor };
         var runner = new LaneModelRunner(new PaneSubmitter(claude.Pane, _world.Delay), claude.Pane, _world.Config, _world.Log, _world.Delay, _world.Clock);
 
         var result = await new LaneModelService(_world.Config, new LaneModelGuard(_world.LaneFiles, _world.LaneSessions), runner)
@@ -90,12 +94,14 @@ public sealed class SuggestedPromptTests
         Assert.DoesNotContain(Cleared, result.Error.Message, StringComparison.Ordinal);
     }
 
-    [Fact, Trait("Lane", "unit")]
-    public async Task A_lane_that_shows_a_suggestion_is_reported_idle()
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_lane_that_shows_a_suggestion_is_reported_idle(bool drawnCursor)
     {
         await Ready();
 
-        Assert.Equal(["LANE IDLE api 32m"], await TwoLooks(new SuggestingPane(_world)));
+        Assert.Equal(["LANE IDLE api 32m"], await TwoLooks(new SuggestingPane(_world) { DrawnCursor = drawnCursor }));
     }
 
     [Fact, Trait("Lane", "unit")]

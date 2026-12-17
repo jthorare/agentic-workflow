@@ -34,6 +34,30 @@ public sealed class StyledCaptureTests
     public void A_box_with_any_text_that_is_not_dim_stays_whole(string box, string expected) =>
         Assert.Equal(Plain(expected), StyledCapture.Plain(Styled(box)));
 
+    // Without the terminal's own cursor Claude draws one: the suggestion's first letter in reverse video, and not dim.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(Mark + Esc + "[7mr" + Esc + "[0;2mun the tests now" + Esc + "[0m", "❯\u00a0")]
+    [InlineData(Mark + Esc + "[7mr" + Esc + "[27;2mun the tests now" + Esc + "[0m", "❯\u00a0")]
+    [InlineData(Mark + Esc + "[0;7;39mr" + Esc + "[0m" + Esc + "[2mun the tests now" + Esc + "[0m", "❯\u00a0")]
+    [InlineData(Mark + Esc + "[7m\U0001F600" + Esc + "[0;2m run the tests now" + Esc + "[0m", "❯\u00a0")]
+    [InlineData(Mark + Esc + "[7mr" + Esc + "[0;2mun the tests" + Esc + "[0m\n  " + Esc + "[2mand push" + Esc + "[0m", "❯\u00a0\n")]
+    public void A_suggestion_under_a_drawn_cursor_is_dropped(string box, string expected) =>
+        Assert.Equal(Plain(expected), StyledCapture.Plain(Styled(box)));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(Mark + Esc + "[7m " + Esc + "[0m", "❯\u00a0")]
+    [InlineData(Mark + Esc + "[7mr" + Esc + "[0m", "❯\u00a0r")]
+    [InlineData(Mark + Esc + "[7mr" + Esc + "[0mun it", "❯\u00a0run it")]
+    [InlineData(Mark + "run it" + Esc + "[7m " + Esc + "[0m", "❯\u00a0run it")]
+    [InlineData(Mark + Esc + "[7mru" + Esc + "[0;2mn it" + Esc + "[0m", "❯\u00a0run it")]
+    [InlineData(Mark + "r" + Esc + "[2mun it" + Esc + "[0m", "❯\u00a0run it")]
+    [InlineData(Mark + Esc + "[7m" + Esc + "[27mr" + Esc + "[2mun it" + Esc + "[0m", "❯\u00a0run it")]
+    [InlineData(Mark + Esc + "[38;5;7mr" + Esc + "[0;2mun it" + Esc + "[0m", "❯\u00a0run it")]
+    [InlineData(Mark + Esc + "[2mr" + Esc + "[0;7mu" + Esc + "[0;2mn it" + Esc + "[0m", "❯\u00a0run it")]
+    [InlineData(Mark + Esc + "[7mr" + Esc + "[0;2mun it" + Esc + "[0m\n  typed second row", "❯\u00a0run it\n  typed second row")]
+    public void A_drawn_cursor_never_hides_what_is_typed(string box, string expected) =>
+        Assert.Equal(Plain(expected), StyledCapture.Plain(Styled(box)));
+
     [Fact, Trait("Lane", "unit")]
     public void Dim_text_outside_the_box_stays()
     {
