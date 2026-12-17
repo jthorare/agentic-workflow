@@ -49,6 +49,7 @@ stays_open rejected "Will watch src/db.js:41 in production"
 stays_open rejected "tracked in the follow-up issue #5300"
 stays_open rejected "the defaced page goes in a follow-up"
 stays_open rejected "in a follow-up at 12:30"
+stays_open rejected "I can explain this in a follow-up"
 
 # --- deferrals ------------------------------------------------------------------------------------------------------
 stays_open rejected "Will monitor in production"
