@@ -37,14 +37,23 @@ internal sealed class ListHomeService(IHomeViewReader view, IProjectorStatus sta
 
         var rows = page.Value.Rows.Select(r => HomeSessionCut.For(caller, r)).ToList();
         var asOf = status.Current.AsOf;
-        var behind = asOf.LedgerHead - asOf.Cursor;
         var owner = caller.Class != CallerClass.Session;
         IReadOnlyList<HomeSourceHealth> sources = [.. board.Current().Select(s => owner ? s : s with { Reason = null })];
-        IReadOnlyList<HomeDegraded> degraded =
-        [
-            .. behind > 0 ? [new HomeDegraded("behind", $"{behind.ToString(CultureInfo.InvariantCulture)} event{(behind == 1 ? string.Empty : "s")}")] : Array.Empty<HomeDegraded>(),
-            .. sources.Where(static s => s.State != HomeSourceState.Ok).Select(static s => new HomeDegraded(s.State == HomeSourceState.Stale ? "source-stale" : "source-unavailable", s.Reason is null ? s.Name : $"{s.Name}: {s.Reason}")),
-        ];
-        return new ListHomeResponse(asOf, page.Value.Counts, [.. rows.Where(static r => r.Group == HomeGroup.NeedsYou)], [.. rows.Where(static r => r.Group == HomeGroup.Moving)], page.Value.Cursor, degraded) { Sources = sources };
+        return new ListHomeResponse(asOf, page.Value.Counts, [.. rows.Where(static r => r.Group == HomeGroup.NeedsYou)], [.. rows.Where(static r => r.Group == HomeGroup.Moving)], page.Value.Cursor, Degraded(asOf.LedgerHead - asOf.Cursor, sources)) { Sources = sources };
+    }
+
+    // What makes the page less than whole: the events the views trail by, then each source that is not ok.
+    private static List<HomeDegraded> Degraded(long behind, IReadOnlyList<HomeSourceHealth> sources)
+    {
+        var notes = new List<HomeDegraded>();
+        if (behind > 0)
+        {
+            notes.Add(new HomeDegraded("behind", $"{behind.ToString(CultureInfo.InvariantCulture)} event{(behind == 1 ? string.Empty : "s")}"));
+        }
+
+        notes.AddRange(sources
+            .Where(static s => s.State != HomeSourceState.Ok)
+            .Select(static s => new HomeDegraded(s.State == HomeSourceState.Stale ? "source-stale" : "source-unavailable", s.Reason is null ? s.Name : $"{s.Name}: {s.Reason}")));
+        return notes;
     }
 }

@@ -70,7 +70,7 @@ public sealed class HomeDecisionsServiceTests
         _boards.Sightings = [See("boards")];
         _ = await Tick();
 
-        _reviews.Sightings = [];
+        _reviews.Sightings = [See("reviews", answered: true)];
         _ = await Tick();
         var done = (await Row())!;
         var quiet = await Tick();
@@ -94,7 +94,7 @@ public sealed class HomeDecisionsServiceTests
         _reviews.Sightings = [See("reviews")];
         _boards.Sightings = [See("boards")];
         _ = await Tick();
-        _reviews.Sightings = [];
+        _reviews.Sightings = [See("reviews", answered: true)];
         _ = await Tick();
 
         _reviews.Sightings = [See("reviews", head: "def456")];
@@ -103,9 +103,45 @@ public sealed class HomeDecisionsServiceTests
 
         var row = (await Row())!;
         Assert.Equal((HomeState.Open, 5L), (row.State, row.Version));
-        Assert.Null(row.Decision!.AnsweredOn);
+        Assert.Equal("def456", row.Decision!.Facts.Head);
+        Assert.Null(row.Decision.AnsweredOn);
         Assert.Null(row.DoneAt);
-        Assert.Equal(EventTypes.HomeRowRevived, (await Types())[^1]);
+        Assert.Equal([EventTypes.HomeRowRevived, EventTypes.HomeRowChanged], [.. (await Types()).TakeLast(2)]);
+    }
+
+    [Fact]
+    public async Task A_decision_cleared_and_raised_again_is_answered_again_though_its_versions_start_over()
+    {
+        for (var round = 0; round < 2; round++)
+        {
+            _reviews.Sightings = [See("reviews")];
+            _ = await Tick();
+            _reviews.Sightings = [See("reviews", answered: true)];
+            _ = await Tick();
+            Assert.Equal(HomeState.Done, (await Row())!.State);
+
+            _reviews.Sightings = [];
+            _v.Slice.Clock.Advance(HomeDecisionReconcile.AnsweredKeep);
+            _ = await Tick();
+            Assert.Null(await Row());
+        }
+    }
+
+    [Fact]
+    public async Task A_source_gets_the_open_decisions_it_reported_and_no_other()
+    {
+        _reviews.Sightings = [See("reviews")];
+        _ = await Tick();
+        _ = await Tick();
+
+        Assert.Equal(_id, Assert.Single(_reviews.Held).Id);
+        Assert.Empty(_boards.Held);
+
+        _reviews.Sightings = [See("reviews", answered: true)];
+        _ = await Tick();
+        _ = await Tick();
+
+        Assert.Empty(_reviews.Held);
     }
 
     [Fact]
@@ -132,7 +168,7 @@ public sealed class HomeDecisionsServiceTests
         _reviews.Sightings = [See("reviews")];
         _boards.Sightings = [See("boards")];
         _ = await Tick();
-        _reviews.Sightings = [];
+        _reviews.Sightings = [See("reviews", answered: true)];
         _ = await Tick();
         var before = (await Row())!;
         var events = await Events();
@@ -236,9 +272,12 @@ public sealed class HomeDecisionsServiceTests
 
         public int Reads { get; private set; }
 
-        public ValueTask<HomeSourceResult> Read(DateTimeOffset now, CancellationToken cancellationToken)
+        public IReadOnlyList<HomeRow> Held { get; private set; } = [];
+
+        public ValueTask<HomeSourceResult> Read(IReadOnlyList<HomeRow> held, DateTimeOffset now, CancellationToken cancellationToken)
         {
             Reads++;
+            Held = held;
             return ValueTask.FromResult(Failure is { } reason ? HomeSourceResult.Failed(name, reason) : HomeSourceResult.Good(name, Sightings));
         }
     }

@@ -16,6 +16,8 @@ namespace Aw.Sindri.Tests.ApiGoldens;
 /// </summary>
 internal static class HomeScenarios
 {
+    private const string NoMeta = "aw-meta is not on the PATH (set AW_SINDRI_AW_META or install aw-meta)";
+
     /// <summary>The (slug, scenario) pairs of this class.</summary>
     public static IReadOnlyList<(string Slug, string Scenario)> All { get; } =
     [
@@ -56,6 +58,26 @@ internal static class HomeScenarios
         {
             _ = services.RemoveAll<IHomeViewReader>();
             _ = services.AddSingleton<IHomeViewReader>(view);
+            FixSources(services);
+        });
+    }
+
+    // Two sources read and two that could not be. Whether the host's scheduler ran a collector before the read must not show, so a collector that runs writes what is already here:
+    // aw-meta is missing for 'home-lanes' too, and the decision collector has no source.
+    private static void FixSources(IServiceCollection services)
+    {
+        _ = services.RemoveAll<IHomeDecisionSource>();
+        _ = services.RemoveAll<IMetaTeamReader>();
+        _ = services.AddSingleton<IMetaTeamReader>(new FakeMetaTeamReader(MetaTeamRead.NotAvailable(NoMeta)));
+        _ = services.RemoveAll<HomeSourceBoard>();
+        _ = services.AddSingleton(static provider =>
+        {
+            var board = new HomeSourceBoard(provider.GetRequiredService<TimeProvider>());
+            board.Record(new HomeSourceRead("home-runs", Ok: true));
+            board.Record(new HomeSourceRead("workflow-questions", Ok: true));
+            board.Record(new HomeSourceRead("home-lanes", Ok: false, NoMeta));
+            board.Record(new HomeSourceRead("aw-meta-owner", Ok: false, NoMeta));
+            return board;
         });
     }
 

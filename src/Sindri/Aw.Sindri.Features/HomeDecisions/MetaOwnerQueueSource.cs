@@ -6,9 +6,10 @@ using Aw.Sindri.Core.Text;
 namespace Aw.Sindri.Features.HomeDecisions;
 
 /// <summary>
-/// The 'aw-meta-owner' source (issue 5250, issue 4918): the questions lanes asked the owner through aw-meta, read-only (the team's meta.db, or 'aw-meta owner --json').
-/// A question with an answer is reported as answered. It reads the box's selected team (the legacy layout or the program's own pick), so its keys say 'default'.
-/// When aw-meta can't be read the read fails with aw-meta's reason, and the questions Home holds stay.
+/// The 'aw-meta-owner' source (issue 5250, issue 4918): the questions lanes asked the owner through aw-meta, read-only (the team's meta.db, or 'aw-meta owner --json --all').
+/// A question Home holds is reported as answered when aw-meta has an answer for it; one aw-meta no longer lists at all is only not reported. It reads the box's selected
+/// team (the legacy layout or the program's own pick), so its keys say 'default'; the facts version is when the question was asked, so the same number of another team is
+/// another ask. When aw-meta can't be read the read fails with aw-meta's reason, and the questions Home holds stay.
 /// </summary>
 /// <param name="team">Reads aw-meta.</param>
 /// <param name="scrubber">Scrubs aw-meta's text before it reaches a row.</param>
@@ -25,7 +26,7 @@ internal sealed class MetaOwnerQueueSource(IMetaTeamReader team, ITextScrubber s
 
     public string Name => SourceName;
 
-    public async ValueTask<HomeSourceResult> Read(DateTimeOffset now, CancellationToken cancellationToken)
+    public async ValueTask<HomeSourceResult> Read(IReadOnlyList<HomeRow> held, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var board = await team.ReadBoard(team: null, cancellationToken).ConfigureAwait(false);
         if (board.Outcome is MetaReadOutcome.Unavailable or MetaReadOutcome.Refused)
@@ -33,12 +34,23 @@ internal sealed class MetaOwnerQueueSource(IMetaTeamReader team, ITextScrubber s
             return HomeSourceResult.Failed(SourceName, SafeText.Clean(scrubber, board.Problem ?? "aw-meta could not be read", TitleChars));
         }
 
-        return HomeSourceResult.Good(SourceName, [.. board.OwnerQuestions.Where(static q => q.Number > 0).Select(q => Sighting(q, now))]);
+        return HomeSourceResult.Good(SourceName, [.. board.OwnerQuestions.Where(static q => q.Number > 0).Select(q => Sighting(q, now)), .. held.SelectMany(h => Answered(h, board.AnsweredQuestions))]);
     }
+
+    // The held row's report when aw-meta has the answer to that very ask (number and time asked).
+    private static IEnumerable<HomeSighting> Answered(HomeRow held, IReadOnlyList<MetaOwnerQuestion> answered) =>
+        answered
+            .Where(q => string.Equals(held.Decision?.Key, HomeDecisionIdentity.MetaQuestion(team: null, q.Number), StringComparison.Ordinal) && string.Equals(held.Decision?.Facts.Version, Asked(q), StringComparison.Ordinal))
+            .Select(q => HomeSighting.AnsweredOf(held, new HomeSurface(SourceName, Ref(q))));
+
+    private static string Ref(MetaOwnerQuestion question) => "q" + question.Number.ToString(CultureInfo.InvariantCulture);
+
+    // why: whole seconds, so meta.db and the program's JSON give the same value
+    private static string Asked(MetaOwnerQuestion question) => question.AskedAt.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
 
     private HomeSighting Sighting(MetaOwnerQuestion question, DateTimeOffset now)
     {
-        var number = "q" + question.Number.ToString(CultureInfo.InvariantCulture);
+        var number = Ref(question);
         var lane = SafeText.Clean(scrubber, question.AskedBy, 64);
         var row = new HomeRow(
             HomeRowId.From("meta:question:" + number),
@@ -61,9 +73,8 @@ internal sealed class MetaOwnerQueueSource(IMetaTeamReader team, ITextScrubber s
             HomeDecisionIdentity.MetaQuestion(team: null, question.Number),
             new HomeSurface(SourceName, number),
             row,
-            HomeDecisionFacts.None,
+            new HomeDecisionFacts(Version: Asked(question)),
             HomeUrgency.Blocking,
-            "Answer the lane's question",
-            Answered: question.Answer is not null);
+            "Answer the lane's question");
     }
 }

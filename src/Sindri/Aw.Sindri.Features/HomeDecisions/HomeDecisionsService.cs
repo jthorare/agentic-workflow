@@ -47,23 +47,14 @@ internal sealed class HomeDecisionsService(IEnumerable<IHomeDecisionSource> sour
             return new ScheduledResult(Idle: true, "ok: the views are not whole, nothing read");
         }
 
-        var now = clock.GetUtcNow();
-        var reads = new List<HomeSourceRead>();
-        var sightings = new List<HomeSighting>();
-        foreach (var source in sources)
-        {
-            var result = await source.Read(now, cancellationToken).ConfigureAwait(false);
-            board.Record(result.Read);
-            reads.Add(result.Read);
-            sightings.AddRange(result.Read.Ok ? result.Sightings : []);
-        }
-
         var held = await HomeHeldRows.Of(view, HomeDecisionReconcile.SourceName, _kinds, cancellationToken).ConfigureAwait(false);
         if (held.IsError)
         {
             return held.Error;
         }
 
+        var now = clock.GetUtcNow();
+        var (reads, sightings) = await ReadSources(held.Value, now, cancellationToken).ConfigureAwait(false);
         var plan = HomeDecisionReconcile.Plan(await WithCards(sightings, cancellationToken).ConfigureAwait(false), reads, held.Value, now);
         var down = reads.Count(static r => !r.Ok);
         if (plan.IsEmpty)
@@ -76,6 +67,25 @@ internal sealed class HomeDecisionsService(IEnumerable<IHomeDecisionSource> sour
             ? written.Error
             : new ScheduledResult(Idle: false, string.Create(CultureInfo.InvariantCulture, $"ok: {plan.Raised.Count} raised, {plan.Settled.Count} answered, {plan.Reopened.Count} reopened, {plan.Cleared.Count} cleared, {down} source(s) not read"));
     }
+
+    // Every source's read and, of the good ones, what they report, in source order. Each source gets the open decisions it reported before, so it can say which are answered.
+    private async ValueTask<(List<HomeSourceRead> Reads, List<HomeSighting> Sightings)> ReadSources(IReadOnlyList<HomeRow> held, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var reads = new List<HomeSourceRead>();
+        var sightings = new List<HomeSighting>();
+        foreach (var source in sources)
+        {
+            var result = await source.Read([.. held.Where(r => Open(r, source.Name))], now, cancellationToken).ConfigureAwait(false);
+            board.Record(result.Read);
+            reads.Add(result.Read);
+            sightings.AddRange(result.Read.Ok ? result.Sightings : []);
+        }
+
+        return (reads, sightings);
+    }
+
+    private static bool Open(HomeRow row, string source) =>
+        row is { State: not HomeState.Done, Decision: { AnsweredOn: null } decision } && decision.Surfaces.Any(s => string.Equals(s.Source, source, StringComparison.Ordinal));
 
     // The one seam where a decision gets its board card (issue 5250): a sighting that names a pull request, a session or an issue is matched against what the boards store.
     private async ValueTask<IReadOnlyList<HomeSighting>> WithCards(List<HomeSighting> sightings, CancellationToken cancellationToken)

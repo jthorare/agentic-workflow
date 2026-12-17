@@ -12,7 +12,7 @@ public interface IMetaTeamReader
     /// <returns>The read; <see cref="MetaTeamRead.Unavailable"/> says why when there is no team to read.</returns>
     public ValueTask<MetaTeamRead> Read(CancellationToken cancellationToken);
 
-    /// <summary>The owner's open questions, the unsettled lane mail and the newest events of one team. A team that fails <see cref="MetaQueryRules.TeamProblem"/> is refused before anything is opened.</summary>
+    /// <summary>The owner's open questions, the newest answered ones, the unsettled lane mail and the newest events of one team. A team that fails <see cref="MetaQueryRules.TeamProblem"/> is refused before anything is opened.</summary>
     /// <param name="team">The team, or null for the legacy flat layout.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The read.</returns>

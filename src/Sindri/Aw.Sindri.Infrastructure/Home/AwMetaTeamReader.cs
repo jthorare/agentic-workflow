@@ -9,8 +9,8 @@ namespace Aw.Sindri.Infrastructure.Home;
 /// <see cref="IMetaTeamReader"/> over the aw-meta program (AW_SINDRI_AW_META, else 'aw-meta' on the PATH), run through <see cref="IToolRunner"/> with an argument list and no shell:
 /// 'lanes-context --json', 'status --json', 'usage --json' and 'team-list --json'. 'lanes-context' and 'usage' exit 1 when something needs attention and still print JSON, so exit 0
 /// and 1 both parse stdout; a missing program, a timeout, any other exit or JSON that does not parse makes the whole read unavailable (home spec §8, 'lanes-unavailable').
-/// 'team-list' is optional: without it the read has no repository directory. For Boards (D12) it is the fallback of the meta.db reader: 'owner --json' for the open
-/// questions and 'status --json' for one pull request's gate, each with '--team &lt;team&gt;' when a team is named (checked by <see cref="MetaQueryRules"/> first).
+/// 'team-list' is optional: without it the read has no repository directory. For Boards (D12) it is the fallback of the meta.db reader: 'owner --json --all' for the open
+/// and the answered questions and 'status --json' for one pull request's gate, each with '--team &lt;team&gt;' when a team is named (checked by <see cref="MetaQueryRules"/> first).
 /// </summary>
 /// <param name="runner">Runs aw-meta.</param>
 /// <param name="environment">Reads AW_SINDRI_AW_META.</param>
@@ -59,7 +59,7 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
 
     private MetaBoardRead ReadBoardBlocking(string? team, CancellationToken cancellationToken)
     {
-        var (output, problem) = Run(Program(), WithTeam("owner", team), cancellationToken);
+        var (output, problem) = Run(Program(), [.. WithTeam("owner", team), "--all"], cancellationToken);
         if (problem is not null)
         {
             return MetaBoardRead.Empty(team, MetaReadOutcome.Unavailable, problem);
@@ -67,7 +67,11 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
 
         try
         {
-            return new MetaBoardRead(team, MetaReadOutcome.Cli, AwMetaJson.OwnerQuestions(output), [], [], Problem: null);
+            var questions = AwMetaJson.OwnerQuestions(output);
+            return new MetaBoardRead(team, MetaReadOutcome.Cli, [.. questions.Where(static q => q.Answer is null)], [], [], Problem: null)
+            {
+                AnsweredQuestions = [.. questions.Where(static q => q.Answer is not null).OrderBy(static q => q.Number).TakeLast(MetaBoardRead.MaxAnswered)],
+            };
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or KeyNotFoundException)   // boundary: aw-meta's JSON is outside text
         {

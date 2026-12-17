@@ -29,7 +29,7 @@ internal static class AwMetaJson
         return new MetaTeamRead(Number(context.RootElement, "recycleAt") ?? 0, lanes, queue, usages, repo, Unavailable: null);
     }
 
-    /// <summary>The open questions from 'owner --json': {questions[]} with number, askedBy, text, askedAt, answer and answeredAt.</summary>
+    /// <summary>The questions from 'owner --json --all': {questions[]} with number, askedBy, text, askedAt, answer and answeredAt.</summary>
     /// <param name="owner">The answer.</param>
     /// <returns>The questions, in the order aw-meta printed them.</returns>
     public static IReadOnlyList<MetaOwnerQuestion> OwnerQuestions(string owner)

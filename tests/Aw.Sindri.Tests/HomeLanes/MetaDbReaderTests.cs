@@ -49,6 +49,7 @@ public sealed class MetaDbReaderTests : MetaTeamReaderContract, IDisposable
         Assert.Equal("boards", board.Team);
         var question = Assert.Single(board.OwnerQuestions);
         Assert.Equal(new MetaOwnerQuestion(1, "aw-dec15-boards", "ship the radar?", _at, Answer: null, AnsweredAt: null), question);
+        Assert.Equal(new MetaOwnerQuestion(2, "aw-dec15-ui", "old", _at, "yes", _at), Assert.Single(board.AnsweredQuestions));
         Assert.Equal(new MetaLaneMail(1, "codex", "rebase on main", _at, _at), Assert.Single(board.LaneMail));
         Assert.Equal(new MetaEventRow(1, _at, "gate.started", "ui", """{"pr":4916}"""), Assert.Single(board.Events));
         Assert.Equal(0, program.BoardReads);

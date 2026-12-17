@@ -130,7 +130,8 @@ public sealed class HomeDecisionReconcileTests
         _ = Pass([See(_review, Reviews, answered: true), See(_review, Boards, head: "def456")]);
 
         var row = Assert.Single(Open());
-        Assert.Equal(("def456", Boards), (row.Decision!.Facts.Head, Assert.Single(row.Decision.Surfaces).Source));
+        Assert.Equal("def456", row.Decision!.Facts.Head);
+        Assert.Equal(Boards, Assert.Single(row.Decision.Surfaces).Source);
     }
 
     [Fact]
@@ -152,7 +153,8 @@ public sealed class HomeDecisionReconcileTests
 
         _ = Pass([See(_review, Boards), See(_review, Meta)]);
 
-        Assert.Equal((HomeState.Done, Reviews), (Assert.Single(_held).State, _held[0].Decision!.AnsweredOn));
+        Assert.Equal(HomeState.Done, Assert.Single(_held).State);
+        Assert.Equal(Reviews, _held[0].Decision!.AnsweredOn);
 
         var moved = HomeDecisionReconcile.Plan(ThreeSurfaces(head: "def456"), [], _held, _now);
         _held = HomePlanFold.Apply(_held, moved with { Changed = [] });   // the revive was written, the change was not
@@ -160,7 +162,8 @@ public sealed class HomeDecisionReconcileTests
         _ = Pass(ThreeSurfaces(head: "def456"));
 
         var row = Assert.Single(Open());
-        Assert.Equal(("def456", (string?)null), (row.Decision!.Facts.Head, row.Decision.AnsweredOn));
+        Assert.Equal("def456", row.Decision!.Facts.Head);
+        Assert.Null(row.Decision.AnsweredOn);
         Assert.True(Pass(ThreeSurfaces(head: "def456")).IsEmpty);
     }
 
@@ -181,10 +184,10 @@ public sealed class HomeDecisionReconcileTests
         _ = Pass(ThreeSurfaces());
         _held = [_held[0] with { State = HomeState.Muted }];
 
-        var plan = Pass([See(_review, Reviews, answered: true), See(_review, Boards, head: "def456")]);
+        var plan = Pass([See(_review, Reviews, answered: true), See(_review, Boards)]);
 
         Assert.Empty(plan.Settled);
-        Assert.Empty(plan.Reopened);
+        Assert.Empty(Pass([See(_review, Boards, head: "def456")]).Reopened);
         Assert.Equal(HomeState.Muted, Assert.Single(_held).State);
     }
 

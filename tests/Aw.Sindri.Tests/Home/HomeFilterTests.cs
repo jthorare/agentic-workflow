@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Home;
+using Aw.Sindri.Core.HomeReads;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Testing;
 
@@ -12,7 +13,7 @@ public sealed class HomeFilterTests
     private static HomeRow Row(string id, string? repo, string? project, HomeUrgency? urgency, int blocks = 0)
     {
         var row = HomeRowSamples.Row(id) with { Repo = repo is null ? null : RepoName.From(repo), Rank = new HomeRank(blocks, 5, 0, 0) };
-        return urgency is { } level ? row with { Decision = new HomeDecision("k:" + id, "d", HomeDecisionFacts.None, [], level, "Answer", project) } : row;
+        return urgency is { } level ? row with { Decision = new HomeDecision("k:" + id, "d", HomeDecisionFacts.None, [], [], level, "Answer", project) } : row;
     }
 
     [Fact]
@@ -38,6 +39,15 @@ public sealed class HomeFilterTests
         var page = HomePaging.Page(rows, new HomeQuery(Group: null, [HomeState.Open], After: null, Limit: 0, new HomeScope(RepoName.From("demo")), new HomeFilter(Project: "prj_1")));
 
         Assert.Equal("a:1", Assert.Single(page.Rows).Id.Value);
+    }
+
+    [Fact]
+    public void A_session_gets_no_decision_of_a_row_with_no_repo()
+    {
+        var row = Row("a:1", repo: null, "prj_1", HomeUrgency.Blocking) with { Kind = HomeKind.Dm };
+
+        Assert.Null(HomeSessionCut.For(A.Caller().Session().Build(), row).Decision);
+        Assert.NotNull(HomeSessionCut.For(A.Caller().Human().Build(), row).Decision);
     }
 
     [Fact]

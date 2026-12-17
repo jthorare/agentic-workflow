@@ -117,7 +117,11 @@ internal sealed class MetaDbReader(string stateRoot, IMetaTeamReader program) : 
     {
         var questions = await Rows(
             Command(connection, "SELECT number, asked_by, text, asked_at, answer, answered_at FROM owner_questions WHERE answer IS NULL ORDER BY number"),
-            static r => new MetaOwnerQuestion(r.GetInt32(0), r.GetString(1), r.GetString(2), SqliteRead.GetTimestamp(r, 3), r.IsDBNull(4) ? null : r.GetString(4), Timestamp(r, 5)),
+            Question,
+            cancellationToken).ConfigureAwait(false);
+        var answered = await Rows(
+            Command(connection, "SELECT number, asked_by, text, asked_at, answer, answered_at FROM (SELECT * FROM owner_questions WHERE answer IS NOT NULL ORDER BY number DESC LIMIT $max) ORDER BY number ASC", ("$max", MetaBoardRead.MaxAnswered)),
+            Question,
             cancellationToken).ConfigureAwait(false);
         var mail = await Rows(
             Command(connection, "SELECT seq, lane, text, at, delivered_at FROM lane_mail WHERE settled_at IS NULL ORDER BY seq"),
@@ -127,8 +131,11 @@ internal sealed class MetaDbReader(string stateRoot, IMetaTeamReader program) : 
             Command(connection, "SELECT id, at, kind, lane, fields FROM (SELECT id, at, kind, lane, fields FROM meta_events ORDER BY id DESC LIMIT $max) ORDER BY id ASC", ("$max", BoardEvents)),
             static r => new MetaEventRow(r.GetInt64(0), SqliteRead.GetTimestamp(r, 1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3), r.GetString(4)),
             cancellationToken).ConfigureAwait(false);
-        return new MetaBoardRead(team, MetaReadOutcome.Database, questions, mail, events, Problem: null);
+        return new MetaBoardRead(team, MetaReadOutcome.Database, questions, mail, events, Problem: null) { AnsweredQuestions = answered };
     }
+
+    private static MetaOwnerQuestion Question(SqliteDataReader r) =>
+        new(r.GetInt32(0), r.GetString(1), r.GetString(2), SqliteRead.GetTimestamp(r, 3), r.IsDBNull(4) ? null : r.GetString(4), Timestamp(r, 5));
 
     private static async Task<MetaPrGate> GateFrom(SqliteConnection connection, string? team, int pr, CancellationToken cancellationToken)
     {

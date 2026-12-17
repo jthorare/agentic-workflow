@@ -74,14 +74,15 @@ public sealed class AwMetaTeamReaderTests : MetaTeamReaderContract
     [Fact]
     public async Task A_board_read_asks_owner_for_the_named_team_and_reads_its_open_questions()
     {
-        const string Owner = """{"questions":[{"number":4,"askedBy":"aw-dec15-boards","text":"ship it?","askedAt":"2026-12-15T09:00:00+00:00"}]}""";
+        const string Owner = """{"questions":[{"number":4,"askedBy":"aw-dec15-boards","text":"ship it?","askedAt":"2026-12-15T09:00:00+00:00"},{"number":3,"askedBy":"aw-dec15-ui","text":"old","askedAt":"2026-12-15T08:00:00+00:00","answer":"yes"}]}""";
         var runner = new FakeToolRunner((_, args) => args[0] == "owner" ? new ToolRun(ToolOutcome.Exited, 0, Owner) : new ToolRun(ToolOutcome.Exited, 2, ""));
 
         var board = await new AwMetaTeamReader(runner, static _ => null).ReadBoard("aw-dec15", Token);
 
-        Assert.Equal(["owner --json --team aw-dec15"], [.. runner.Calls.Select(static c => string.Join(' ', c.Arguments))]);
+        Assert.Equal(["owner --json --team aw-dec15 --all"], [.. runner.Calls.Select(static c => string.Join(' ', c.Arguments))]);
         Assert.Equal(MetaReadOutcome.Cli, board.Outcome);
         Assert.Equal(new MetaOwnerQuestion(4, "aw-dec15-boards", "ship it?", new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero), Answer: null, AnsweredAt: null), Assert.Single(board.OwnerQuestions));
+        Assert.Equal((3, "yes"), (Assert.Single(board.AnsweredQuestions).Number, board.AnsweredQuestions[0].Answer ?? ""));
     }
 
     [Fact]

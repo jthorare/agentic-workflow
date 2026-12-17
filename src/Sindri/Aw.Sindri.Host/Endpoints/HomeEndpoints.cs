@@ -70,25 +70,24 @@ internal static class HomeEndpoints
             named = parsed;
         }
 
-        HomeUrgency? level = null;
-        if (!string.IsNullOrEmpty(urgency))
+        var level = Urgency(urgency);
+        if (level.IsError)
         {
-            level = urgency switch
-            {
-                "blocking" => HomeUrgency.Blocking,
-                "waiting" => HomeUrgency.Waiting,
-                "later" => HomeUrgency.Later,
-                _ => null,
-            };
-            if (level is null)
-            {
-                return SindriErrors.InvalidInput.With($"urgency is blocking, waiting or later, not '{SafeText.Line(SafeText.Escape(urgency), 40)}' (fix: ?urgency=blocking)");
-            }
+            return level.Error;
         }
 
-        var filter = new HomeFilter(string.IsNullOrEmpty(project) ? null : project, named, level);
+        var filter = new HomeFilter(string.IsNullOrEmpty(project) ? null : project, named, level.Value);
         return filter.IsEmpty ? (HomeFilter?)null : filter;
     }
+
+    private static Result<HomeUrgency?> Urgency(string? urgency) => urgency switch
+    {
+        null or "" => (HomeUrgency?)null,
+        "blocking" => (HomeUrgency?)HomeUrgency.Blocking,
+        "waiting" => (HomeUrgency?)HomeUrgency.Waiting,
+        "later" => (HomeUrgency?)HomeUrgency.Later,
+        _ => SindriErrors.InvalidInput.With($"urgency is blocking, waiting or later, not '{SafeText.Line(SafeText.Escape(urgency), 40)}' (fix: ?urgency=blocking)"),
+    };
 
     private static Result<HomeGroup?> Split(string? split) => split switch
     {
