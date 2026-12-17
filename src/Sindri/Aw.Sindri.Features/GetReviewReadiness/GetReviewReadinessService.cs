@@ -3,6 +3,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews.Readiness;
+using Aw.Sindri.Core.Reviews.Recheck;
 
 namespace Aw.Sindri.Features.GetReviewReadiness;
 
@@ -11,12 +12,17 @@ namespace Aw.Sindri.Features.GetReviewReadiness;
 /// strict reading and the changed files. A forge that reads nothing is an error; every other missing input is a hold. The
 /// decision is appended to the private record once per input digest; a decision that can't be recorded is returned as a hold.
 /// </summary>
-internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessPolicySource policy, IReviewReceipts receipts, IProjectProofReader proof, IReadinessDecisions decisions, TimeProvider clock)
+internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessPolicySource policy, IReviewReceipts receipts, IProjectProofReader proof, IReadinessDecisions decisions, TimeProvider clock, IRecheckGate? gate = null)
     : IService<GetReviewReadinessRequest, GetReviewReadinessResponse>
 {
     public async ValueTask<Result<GetReviewReadinessResponse>> Handle(GetReviewReadinessRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.Guard is not null)
+        {
+            throw new NotSupportedException($"red: record a fenced read through {gate}");
+        }
+
         var observed = await pulls.Observe(request.Link, cancellationToken).ConfigureAwait(false);
         if (observed.IsError)
         {
