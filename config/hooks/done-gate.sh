@@ -68,6 +68,7 @@ type aw_images_attach > /dev/null 2>&1 || { aw_images_attach() { printf '%s' "$1
 
 INPUT="$(cat 2>/dev/null || true)"
 [ -n "$INPUT" ] || { failopen empty-input; exit 0; }
+command -v jq > /dev/null 2>&1 || { failopen jq-missing; exit 0; }
 
 STOP_HOOK_ACTIVE="$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false')"
 [ "$STOP_HOOK_ACTIVE" = "true" ] && exit 0

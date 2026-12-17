@@ -14,7 +14,7 @@ fails=0 passes=0
 ok() { passes=$((passes + 1)); }
 bad() { echo "FAIL: $*"; fails=$((fails + 1)); }
 expect() { # name, output, wanted line
-  if printf '%s\n' "$2" | grep -qx -- "$3"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
+  if grep -qx -- "$3" <<< "$2"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
 }
 gate() { bash "$G" "$@" 2>&1 || true; }
 has() { # name, file, fixed string
