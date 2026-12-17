@@ -74,7 +74,7 @@ public sealed class ScrubServiceTests
     [Fact, Trait("Lane", "integration")]
     public async Task Staged_during_a_merge_ignores_secrets_already_present_in_MERGE_HEAD()
     {
-        using var repo = await TempGitRepo.Create();
+        using var repo = await CreateMergeRepo();
         await CommitFile(repo, "shared.txt", "line1\nline2\nline3\n", "base");
         _ = await repo.Git("checkout", "-q", "-b", "other");
         await CommitFile(repo, "imported.txt", $"k = \"{ScrubFixtures.Secret}\"\n", "imported secret");
@@ -91,7 +91,7 @@ public sealed class ScrubServiceTests
     [Fact, Trait("Lane", "integration")]
     public async Task Staged_during_a_merge_refuses_secrets_introduced_in_conflict_resolution_or_a_new_file()
     {
-        using var repo = await TempGitRepo.Create();
+        using var repo = await CreateMergeRepo();
         await CommitFile(repo, "conflict.txt", "val = \"base\"\n", "base");
         _ = await repo.Git("checkout", "-q", "-b", "other");
         await CommitFile(repo, "from-other.txt", $"k = \"{ScrubFixtures.Secret}\"\n", "other secret");
@@ -99,7 +99,7 @@ public sealed class ScrubServiceTests
         _ = await repo.Git("checkout", "-q", "main");
         await CommitFile(repo, "conflict.txt", "val = \"main\"\n", "main edit");
         var (exit, _, _) = await repo.Run("merge", "--no-commit", "--no-ff", "other");
-        Assert.NotEqual(0, exit);
+        Assert.Equal(1, exit);
 
         await File.WriteAllTextAsync(Path.Combine(repo.Path, "conflict.txt"), $"val = \"{ScrubFixtures.Secret}\"\n", Token);
         await File.WriteAllTextAsync(Path.Combine(repo.Path, "added.txt"), $"k = \"{ScrubFixtures.Secret}\"\n", Token);
@@ -116,7 +116,7 @@ public sealed class ScrubServiceTests
     [Fact, Trait("Lane", "integration")]
     public async Task Staged_during_an_octopus_merge_ignores_secrets_from_any_parent_and_catches_new_ones()
     {
-        using var repo = await TempGitRepo.Create();
+        using var repo = await CreateMergeRepo();
         _ = await repo.Git("checkout", "-q", "-b", "p2");
         await CommitFile(repo, "p2.txt", $"k = \"{ScrubFixtures.Secret}\"\n", "p2 secret");
         _ = await repo.Git("checkout", "-q", "main");
@@ -157,7 +157,7 @@ public sealed class ScrubServiceTests
     [Fact, Trait("Lane", "integration")]
     public async Task Staged_during_a_merge_in_a_linked_worktree_resolves_its_own_MERGE_HEAD()
     {
-        using var repo = await TempGitRepo.Create();
+        using var repo = await CreateMergeRepo();
         _ = await repo.Git("checkout", "-q", "-b", "other");
         await CommitFile(repo, "imported.txt", $"k = \"{ScrubFixtures.Secret}\"\n", "other secret");
         _ = await repo.Git("checkout", "-q", "main");
@@ -169,6 +169,15 @@ public sealed class ScrubServiceTests
         var done = await ScrubRig.Service().Handle(new ScrubRequest(ScrubMode.Staged, Repo: worktree), Token);
 
         Assert.True(done.IsSuccess, done.IsError ? done.Error.Message : null);
+    }
+
+    private static async Task<TempGitRepo> CreateMergeRepo()
+    {
+        // Git needs a committer even for merge --no-commit. A linked worktree shares this repo's local config.
+        var repo = await TempGitRepo.Create();
+        _ = await repo.Git("config", "--local", "user.email", "t@example.invalid");
+        _ = await repo.Git("config", "--local", "user.name", "t");
+        return repo;
     }
 
     private static async Task CommitFile(TempGitRepo repo, string name, string content, string message)

@@ -39,6 +39,7 @@ public static class PlanHasher
         ];
         lines.AddRange(plan.Network.Groups.Select(g => $"group {g.Name}={string.Join(',', g.Hosts)}"));
         lines.AddRange(plan.Mounts.Select(m => string.Create(inv, $"mount {m.Kind} {norm(m.Path)} <- {norm(m.Source)} {m.Size}")));
+        lines.AddRange(plan.Mounts.Where(static m => m.ResolveRealPath).Select(m => $"realpath {norm(m.Path)}"));
         lines.AddRange(plan.Environment.Select(e => _perLaunchEnvironment.Contains(e.Name, StringComparer.Ordinal) || e.Value is null ? "env " + e.Name : $"env {e.Name}={norm(e.Value)}"));
         lines.AddRange(plan.Git.Select(g => $"git {g.Key}={norm(g.Value)}"));
         lines.Add("policy " + plan.Policy.Mode);
