@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Aw.Sindri.Core.Launch;
@@ -15,7 +14,7 @@ public static partial class TmuxPasteBuffer
     /// <summary>The buffer name of one paste.</summary>
     /// <param name="random">A random number the caller makes for this paste; its low 48 bits are used.</param>
     /// <returns>'sindri-paste-' and 12 lower-case hex digits.</returns>
-    public static string Name(ulong random) => string.Create(CultureInfo.InvariantCulture, $"{Prefix}{random & 0xFFFF_FFFF_FFFF:x12}");
+    public static string Name(ulong random) => $"{Prefix}{random & 0xFFFF_FFFF_FFFF:x12}";
 
     /// <summary>True when <paramref name="name"/> has the shape <see cref="Name"/> makes: the only buffers the allowlist lets Sindri load, paste and delete.</summary>
     /// <param name="name">The buffer name, or null.</param>
