@@ -81,11 +81,12 @@ Optional fields, present only when their writer had a reason:
 |-------|-------|------------|---------|
 | `investigation_needed`, `investigation_error` | `true` and the error text, on a blocking finding with an error message or a stack trace | a `review` lens | `review` (offers a `rootCause` run) |
 | `investigation` | The path of the `rootCause` investigation file | `review` | No skill |
+| `gate` | `proof`, `regression`, `sprawl` or `performance` on a gate finding (`_shared/review-proof-gates.md`). Absent on every other finding, whatever its title says. A file older than this field has none: there a finding of the `proof-and-performance` lens counts as a gate item | a `review` lens | `review` (the merge, the cap order and the id's fixed problem slug); `addressReview` (`scripts/gate-items.sh` lists gate items by it) |
 | `from_index` | `true` on a duplicate that came from the code index | a `review` lens | `review` (the merge keeps this finding's `id` and location) |
 | `addressed_at`, `addressed_by` | The time, and the module whose implementer did the work | `addressReview` | No skill |
 | `fix_commit` | The sha of the fix. `null` for an answer, and under `AW_GIT_MODE=readonly` | `addressReview` | `addressReview` (the reply on a still-open thread whose finding has a fix) |
-| `evidence` | Path of the evidence file for a proof gate item (`_shared/review-proof-gates.md`): backtest output, regression diff, dedupe search or production baseline. Absent for other findings | `addressReview` | `addressReview` (the reply) |
-| `outcome` | The result of an addressed item: `fixed`, `answered` or `rejected` | `addressReview` | No skill |
+| `evidence` | Path of the evidence file for a proof gate item (`_shared/review-proof-gates.md`): backtest output, regression diff, dedupe search or the measurement of the new path. An absolute path. It is the implementer's `<id>.md`, never the baseline file `<id>-baseline.md`. Absent for other findings, and for a gate item closed as `rejected` or `n/a` | `addressReview` | `addressReview` (the reply) |
+| `outcome` | The result of an addressed item: `fixed`, `answered`, `rejected` or `n/a` (a proof gate that does not apply) | `addressReview` | `review` (a gate finding closed `rejected` or `n/a` is not raised again; `_shared/review-proof-gates.md`, "Closed gate findings") |
 | `reply_body` | The reply text of an `answered` or `rejected` item | `addressReview` | `addressReview` (posts it when `replied_at` is unset) |
 | `replied_at` | The time the reply went out on GitHub. A `readonly` run never writes it, and neither does a failed reply call. A missing value means the reply may not be on GitHub | `addressReview` | `addressReview` (an `answered` or `rejected` thread is `resolve_only` only with this field) |
 | `rejected_reason` | Why a rejected finding was wrong | `addressReview` | No skill |
