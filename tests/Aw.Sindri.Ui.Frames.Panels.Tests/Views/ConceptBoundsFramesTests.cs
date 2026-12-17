@@ -8,6 +8,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
 
@@ -42,7 +43,31 @@ public sealed class ConceptBoundsFramesTests : FrameHost
         FocusAndCheck(window, host, fileX, "refunds", "ConceptEditPin.", initiallyVisible: true);
         FocusAndCheck(window, host, fileX, "auth", "ConceptEditPin.", initiallyVisible: false);
         FocusAndCheck(window, host, fileX, "alerts", "ConceptPin.", initiallyVisible: false);
+
+        var refunds = host.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetAutomationId(b) == "ConceptOpen.concept:refunds");
+        Assert.True(refunds.Focus(NavigationMethod.Tab));
+        Settle(window);
+        CheckFocusedRefunds(window, host, refunds, width);
+        var otherWidth = width == 1000 ? 1728 : 1000;
+        window.Width = otherWidth;
+        Settle(window);
+        CheckFocusedRefunds(window, host, refunds, otherWidth);
     });
+
+    private static void CheckFocusedRefunds(Window window, Grid host, Button refunds, int width)
+    {
+        Assert.Equal(width, window.Bounds.Width);
+        Assert.True(refunds.IsFocused);
+        var row = refunds.GetVisualAncestors().OfType<Border>().Single(b => AutomationProperties.GetAutomationId(b) == "PinCard.refunds");
+        var note = row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == Labels.PinMatchesNothing);
+        var edit = row.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetAutomationId(b) == "ConceptEditPin.concept:refunds");
+        Assert.True(note.IsEffectivelyVisible);
+        Assert.True(edit.IsEffectivelyVisible);
+        Assert.True(Box(window, row).Contains(Box(window, note)));
+        Assert.True(Box(window, row).Contains(Box(window, edit)));
+        Assert.False(Box(window, note).Intersects(Box(window, edit)));
+        _ = CheckLayout(window, host);
+    }
 
     private static void FocusAndCheck(Window window, Grid host, double fileX, string id, string action, bool initiallyVisible)
     {

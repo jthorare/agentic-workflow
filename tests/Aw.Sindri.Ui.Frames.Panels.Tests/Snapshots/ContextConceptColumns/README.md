@@ -28,3 +28,7 @@ The table gives inclusive horizontal ranges of visible lettering in the two PNGs
 The narrow frame leaves 92 pixels between the long name and its suggestion. Both frames leave 39 pixels between the longest suggestion and its file count.
 
 [ConceptBoundsFramesTests](../../Views/ConceptBoundsFramesTests.cs) checks the header and all rows at both widths before focus and after each row gets keyboard focus. It checks rendered text dimensions, collapsed lines, control bounds and overlap. Each focus step verifies the pin action is visible and compares all four file positions with their original column.
+
+## Frame verification and resizing
+
+At `efa0d7c624`, both fresh renders from the frozen test matched these PNGs byte for byte. The separate bounds test passed both widths with all four file counts aligned through focus changes. It also focuses Refunds and resizes the same window in each direction, checking that the explanation and Edit pin stay visible inside the row without intersecting.
