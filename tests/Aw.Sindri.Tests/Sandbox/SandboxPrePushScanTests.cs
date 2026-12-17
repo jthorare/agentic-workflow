@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.Versioning;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Tests.Sandbox.Bubblewrap;
@@ -80,14 +82,14 @@ public sealed class SandboxPrePushScanTests : IDisposable
         using var repo = await Prepared();
         FakeSindri(":", exit: 0);
         var first = await repo.Git("rev-parse", "HEAD");
-        var pushed = await Push(repo, RunBranch);
-        Assert.True(pushed.Exit == 0, pushed.Error);
+        var (exit, _, error) = await Push(repo, RunBranch);
+        Assert.True(exit == 0, error);
         await Commit(repo);
         var second = await repo.Git("rev-parse", "HEAD");
 
-        var again = await Push(repo, RunBranch);
+        var (againExit, _, againError) = await Push(repo, RunBranch);
 
-        Assert.True(again.Exit == 0, again.Error);
+        Assert.True(againExit == 0, againError);
         Assert.True(File.Exists(Arguments), "the push was not scanned");
         Assert.Equal(["scrub", "--pushed", $"{second}:{first}"], await File.ReadAllLinesAsync(Arguments, TestContext.Current.CancellationToken));
         Assert.Equal(second, await repo.Git("--git-dir", Remote, "rev-parse", RunBranch));
@@ -141,7 +143,7 @@ public sealed class SandboxPrePushScanTests : IDisposable
     private void FakeSindri(string body, int exit)
     {
         Directory.CreateDirectory(Stamp);
-        _ = ExecutableScript.Write(Stamp + "/sindri", $"printf '%s\\n' \"$@\" > '{Arguments}'\n{body}\nexit {exit}\n");
+        _ = ExecutableScript.Write(Stamp + "/sindri", $"printf '%s\\n' \"$@\" > '{Arguments}'\n{body}\nexit {exit.ToString(CultureInfo.InvariantCulture)}\n");
     }
 
     private Task<(int Exit, string Output, string Error)> Push(TempGitRepo repo, string remoteRef) =>
