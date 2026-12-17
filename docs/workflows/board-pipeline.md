@@ -45,7 +45,7 @@ For `board-project-stage`, add `stage` to the same payload. Use `scope` with the
 
 For `board-pr-follow-up`, supply the bound PR and a freshly fetched full head SHA. Fetch the PR ref into the local repository first. Example input follows.
 
-```json
+```text
 {"cardId":"crd-1","version":3,"revision":"brief-v3","spec":"Preserve unrelated edits","pr":"example/app#42","head":"0123456789abcdef0123456789abcdef01234567","event":"review","actorType":"User","author":"contributor","sender":"reviewer","body":"Can the stale second tab overwrite the first save?"}
 ```
 
