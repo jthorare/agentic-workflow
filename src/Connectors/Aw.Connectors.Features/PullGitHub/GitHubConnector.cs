@@ -139,6 +139,14 @@ internal sealed class GitHubConnector(
         }
 
         var read = await reader.Issues(repos[0], GitHubCursor.From(clock.GetUtcNow()), 1, before: null, cancellationToken).ConfigureAwait(false);
-        return read.IsError ? read.Error : Unit.Value;
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        // why (#5325): a rate limit is a value on a successful read, and that read checked nothing
+        return read.Value.RateLimitedUntil is { } until
+            ? ConnectorsErrors.RateLimited.With($"GitHub's rate limit stopped the check at {repos[0]}, so the token was not checked (fix: check again after {until.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture)} UTC)")
+            : Unit.Value;
     }
 }
