@@ -308,7 +308,7 @@ test_a_quoted_header_path_keeps_its_surface() {
   cat >"$shim/diff" <<SHIM
 #!/bin/sh
 out="\$($real "\$@")"; rc=\$?
-printf '%s\n' "\$out" | awk -F'\t' '/^(---|\+\+\+) / && NF > 1 { h = substr(\$1, 1, 4); print h "\"" substr(\$1, 5) "\"\t" \$2; next } { print }'
+printf '%s\n' "\$out" | awk -F'\t' '/^(---|\+\+\+) / { h = substr(\$1, 1, 4); print h "\"" substr(\$1, 5) "\"" (NF > 1 ? "\t" \$2 : ""); next } { print }'
 exit \$rc
 SHIM
   chmod +x "$shim/diff"

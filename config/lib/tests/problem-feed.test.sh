@@ -8,15 +8,17 @@ set -uo pipefail
 # makes the Linux run behave the same, so a bare `paste -sd' '` or `paste -s -d ' '` goes red here too (#5193, #5202).
 # Options: -s, -d X (two words), -dX, combined -sd X, and -- ends them. A lone - is a file operand (stdin).
 paste() {
-  local a
+  local a rest
   local args=("$@") i=0 n=$#
   while [ "$i" -lt "$n" ]; do
     a="${args[$i]}"
     case "$a" in
       --) i=$((i + 1)); break ;;
       -) break ;;
-      -*d) i=$((i + 1)) ;; # -d or -sd: the delimiter is the next word
-      -*) ;;
+      -*)
+        # A cluster like -sd: a "d" ends the cluster's flags; text after it is the delimiter, none means the next word is.
+        rest="${a#-}"; rest="${rest%%d*}"
+        if [ "$rest" != "${a#-}" ] && [ "${a#-"$rest"d}" = "" ]; then i=$((i + 1)); fi ;;
       *) break ;;
     esac
     i=$((i + 1))
