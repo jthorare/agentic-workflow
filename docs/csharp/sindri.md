@@ -556,6 +556,23 @@ check name the forge sent and keeps at most 60 characters of it. `--json` prints
 
 Exit codes: 0 ready, 1 held, 2 a forge error or bad arguments.
 
+### Review receipts
+
+A receipt records that a reviewer session reviewed a pull request's exact diff (issue 5222). The review skill writes one
+at the end of a run with `sindri review receipt write <link> [--json]`. Only a session Sindri launched may write one.
+
+The command posts the link only, to `POST /sindri/reviews/receipts`. Serve then does these steps:
+
+1. Refuse a caller that isn't a session with a launch (`SND-READY-006`). Serve already refuses an `X-Sindri-Launch` that names no open launch.
+2. Take the reviewer id from the session id the host reported for that launch. Serve refuses a launch with none (`SND-READY-006`).
+3. Read the target and the diff from the forge. An unreadable merge base or diff writes nothing (`SND-READY-007`).
+4. Append the receipt to `$AW_SINDRI_HOME/reviews/receipts/<repoId>/<number>.jsonl` (mode 0600), once per receipt digest.
+
+No commit names its session yet, so nothing proves the reviewer authored no commit in the diff. Every receipt therefore
+has `authorsVerified: false`, and the readiness decision holds with `REVIEW-AUTHORS-UNVERIFIED`. The owner picks how
+commits name their session (question q8). The command never starts serve. Exit codes: 0 recorded or already recorded,
+1 serve not running, 2 refused or bad arguments.
+
 ## Transcripts
 
 `sindri transcripts list` and `sindri transcripts show <ref>` read the local agent transcripts through `Aw.Transcripts`
