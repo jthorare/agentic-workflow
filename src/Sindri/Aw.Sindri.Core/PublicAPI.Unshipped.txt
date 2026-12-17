@@ -6289,6 +6289,7 @@ static Aw.Sindri.Core.Ids.SessionId.TryFrom(string? value, out Aw.Sindri.Core.Id
 static Aw.Sindri.Core.Ids.SessionId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.SessionId result) -> bool
 static Aw.Sindri.Core.Sessions.PsStartTime.ToEpochSeconds(string? text) -> long?
 static Aw.Sindri.Core.Sessions.SessionLiveness.Matches(string? procStart, long actualTicks) -> bool
+static Aw.Sindri.Core.Sessions.SessionLiveness.Runs(Aw.Sindri.Core.Sessions.FleetStateFile! file, Aw.Sindri.Core.Sessions.ProcessEntry! process) -> bool
 static Aw.Sindri.Core.Sessions.SessionProblem.operator !=(Aw.Sindri.Core.Sessions.SessionProblem? left, Aw.Sindri.Core.Sessions.SessionProblem? right) -> bool
 static Aw.Sindri.Core.Sessions.SessionProblem.operator ==(Aw.Sindri.Core.Sessions.SessionProblem? left, Aw.Sindri.Core.Sessions.SessionProblem? right) -> bool
 static Aw.Sindri.Core.Sessions.SessionRef.operator !=(Aw.Sindri.Core.Sessions.SessionRef left, Aw.Sindri.Core.Sessions.SessionRef right) -> bool
@@ -26838,6 +26839,27 @@ Aw.Sindri.Core.Launch.TmuxPasteBuffer
 const Aw.Sindri.Core.Launch.TmuxPasteBuffer.Prefix = "sindri-paste-" -> string!
 static Aw.Sindri.Core.Launch.TmuxPasteBuffer.Name(Aw.Sindri.Core.Launch.TerminalTarget! target) -> string!
 static Aw.Sindri.Core.Launch.TmuxPasteBuffer.IsName(string? name) -> bool
+Aw.Sindri.Core.Projects.Facts.IProjectFacts.Updates(string! linearKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>!>!>
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.<Clone>$() -> Aw.Sindri.Core.Projects.Facts.ProjectUpdate!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.AuthorRef.get -> string!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.AuthorRef.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Body.get -> string!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Body.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.CreatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.CreatedAt.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Deconstruct(out string! Key, out string! Health, out string! Body, out string! AuthorRef, out System.DateTimeOffset CreatedAt) -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Equals(Aw.Sindri.Core.Projects.Facts.ProjectUpdate? other) -> bool
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Health.get -> string!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Health.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Key.get -> string!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Key.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.ProjectUpdate(string! Key, string! Health, string! Body, string! AuthorRef, System.DateTimeOffset CreatedAt) -> void
+override Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Projects.Facts.ProjectUpdate.GetHashCode() -> int
+override Aw.Sindri.Core.Projects.Facts.ProjectUpdate.ToString() -> string!
+static Aw.Sindri.Core.Projects.Facts.ProjectUpdate.operator !=(Aw.Sindri.Core.Projects.Facts.ProjectUpdate? left, Aw.Sindri.Core.Projects.Facts.ProjectUpdate? right) -> bool
+static Aw.Sindri.Core.Projects.Facts.ProjectUpdate.operator ==(Aw.Sindri.Core.Projects.Facts.ProjectUpdate? left, Aw.Sindri.Core.Projects.Facts.ProjectUpdate? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.BoardNameTaken -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Boards.DefaultBoard
 const Aw.Sindri.Core.Boards.DefaultBoard.MaxName = 80 -> int
