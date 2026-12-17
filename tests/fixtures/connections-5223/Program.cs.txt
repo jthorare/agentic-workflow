@@ -1,0 +1,126 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.Views;
+using Aw.Sindri.Ui.Views.Shell;
+using Microsoft.Extensions.Time.Testing;
+using Aw.Sindri.Ui.ViewModels.Connections;
+
+AppBuilder.Configure<SindriApp>().UsePlatformDetect().WithInterFont().SetupWithoutStarting();
+using var end = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+Environment.ExitCode = 1;
+Dispatcher.UIThread.Post(async () =>
+{
+    try
+    {
+        var api = new FakeSindriApi { Catalog = RouteAnswer.Api("commands", "catalog") };
+        api.SeedConnection(FakeSindriApi.ConnectionRow("github:work", kind: "rest"));
+        api.SeedConnection(FakeSindriApi.ConnectionRow("linear:work", kind: "rest"));
+        var records = new InMemoryEndpointRecords();
+        records.Write(A.Record());
+        var shell = new ShellViewModel(records, api, new FakeTimeProvider(A.Noon),
+            new Preferences(new InMemoryPreferencesStore()), new FakeClipboard(), new FakeMotionPreference(),
+            new WindowPorts(NullLauncher.Instance, new FakeFilePicker(), new FakeFolderPicker(), null));
+        await shell.Restore(end.Token);
+        var window = new ShellWindow
+        {
+            DataContext = shell, Width = 1728, Height = 900,
+            RequestedThemeVariant = ThemeVariant.Dark, ShowActivated = false,
+        };
+        window.Show();
+        _ = shell.Run(end.Token);
+        while (shell.State != ShellState.Normal || shell.Queue.IsLoading)
+        {
+            await Task.Delay(20, end.Token);
+        }
+
+        shell.GoTo(PageId.Connections);
+        while (shell.Connections.Drawn < 1 || shell.Connections.Rows.Count != 2)
+        {
+            await Task.Delay(20, end.Token);
+        }
+
+        foreach (int width in new[] { 1728, 1000 })
+        {
+            window.Width = width;
+            await Task.Delay(700, end.Token);
+            window.UpdateLayout();
+            CheckWindow(window, width);
+            using var bitmap = new RenderTargetBitmap(new PixelSize(width, 900), new Vector(96, 96));
+            bitmap.Render(window);
+            bitmap.Save(Path.Combine(args[0], $"connections-{width}.png"), PngBitmapEncoderOptions.Default);
+        }
+
+        window.Close();
+        Environment.ExitCode = 0;
+    }
+    catch (Exception error)
+    {
+        Console.Error.WriteLine(error);
+    }
+    finally
+    {
+        end.Cancel();
+    }
+});
+Dispatcher.UIThread.MainLoop(end.Token);
+
+static void CheckWindow(Window window, int width)
+{
+    var platform = window.TryGetPlatformHandle()?.HandleDescriptor;
+    Console.WriteLine($"{Environment.Version} {platform} {window.ClientSize} {window.ActualThemeVariant}");
+    Require(platform == "NSWindow" && window.ClientSize == new Size(width, 900)
+        && window.ActualThemeVariant == ThemeVariant.Dark, "Expected a native macOS dark frame");
+    var root = window.GetVisualDescendants().OfType<StackPanel>().Single(c => c.Name == "ConnectionsRoot");
+    var tiles = root.GetVisualDescendants().OfType<Border>().Where(c => c.Name == "ServiceTileFrame")
+        .ToDictionary(c => ((ServiceTileViewModel)c.DataContext).Title);
+    Require(tiles.Count == 5, "Expected five service tiles");
+    CheckTile(tiles["GitHub"], "Replace token");
+    CheckTile(tiles["Linear"], "Replace token");
+    CheckTile(tiles["Slack"], "Add token");
+    CheckTile(tiles["Google"], "Connect");
+    CheckTile(tiles["Spotify"], "Connect");
+
+    var seen = new List<Rect>();
+    foreach (var label in root.GetVisualDescendants().OfType<TextBlock>()
+        .Where(c => c.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(c.Text)))
+    {
+        var bounds = new Rect(label.TranslatePoint(default, window).Value, label.Bounds.Size);
+        Require(bounds.Width > 0 && bounds.Height > 0 && new Rect(window.ClientSize).Contains(bounds)
+            && !seen.Any(other => bounds.Intersects(other)), $"Clipped or overlapping text: {label.Text}");
+        seen.Add(bounds);
+    }
+}
+
+static void CheckTile(Border tile, string action)
+{
+    var model = (ServiceTileViewModel)tile.DataContext;
+    var connected = action == "Replace token";
+    Require(model.IsConnected == connected && model.IsOffered != connected, model.Title);
+    Require(connected ? model.Subtitle == "work" : model.TakesToken == (action == "Add token"), model.Title);
+    var button = tile.GetVisualDescendants().OfType<Button>().Single(c => c.IsEffectivelyVisible
+        && c.Name is "ServiceTileReplaceToken" or "ServiceTilePrimary");
+    Require(button.Content as string == action, model.Title);
+    var labels = tile.GetVisualDescendants().OfType<TextBlock>().Where(c => c.IsEffectivelyVisible).ToArray();
+    var title = labels.Single(c => c.Text == model.Title);
+    var details = labels.Where(c => c.Name is "ServiceTileSubtitle" or "ServiceTileLastUsed").ToArray();
+    Require(details.Length == (connected ? 2 : 1) && (!connected || details.Any(c => c.Text == "Not used yet")), model.Title);
+    Require(details.All(c => c.Classes.Contains("caption") && c.Classes.Contains("subtle")
+        && c.FontSize < title.FontSize && !Equals(c.Foreground, title.Foreground)), $"Metadata emphasis: {model.Title}");
+}
+
+static void Require(bool condition, string message)
+{
+    if (!condition)
+    {
+        throw new InvalidOperationException(message);
+    }
+}
