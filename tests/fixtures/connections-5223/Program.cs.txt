@@ -14,6 +14,8 @@ using Aw.Sindri.Ui.Views.Shell;
 using Microsoft.Extensions.Time.Testing;
 using Aw.Sindri.Ui.ViewModels.Connections;
 
+const string LongAccount = "international-platform-developer-experience-and-engineering";
+var multiple = args[1] == "multiple";
 AppBuilder.Configure<SindriApp>().UsePlatformDetect().WithInterFont().SetupWithoutStarting();
 using var end = new CancellationTokenSource(TimeSpan.FromSeconds(25));
 Environment.ExitCode = 1;
@@ -22,8 +24,13 @@ Dispatcher.UIThread.Post(async () =>
     try
     {
         var api = new FakeSindriApi { Catalog = RouteAnswer.Api("commands", "catalog") };
-        api.SeedConnection(FakeSindriApi.ConnectionRow("github:work", kind: "rest"));
-        api.SeedConnection(FakeSindriApi.ConnectionRow("linear:work", kind: "rest"));
+        var github = multiple ? LongAccount : "work";
+        api.SeedConnection(FakeSindriApi.ConnectionRow($"github:{github}", kind: "rest"));
+        api.SeedConnection(FakeSindriApi.ConnectionRow(multiple ? "slack:work" : "linear:work", kind: "rest"));
+        if (multiple)
+        {
+            api.SeedConnection(FakeSindriApi.ConnectionRow("slack:personal", kind: "rest"));
+        }
         var records = new InMemoryEndpointRecords();
         records.Write(A.Record());
         var shell = new ShellViewModel(records, api, new FakeTimeProvider(A.Noon),
@@ -43,7 +50,7 @@ Dispatcher.UIThread.Post(async () =>
         }
 
         shell.GoTo(PageId.Connections);
-        while (shell.Connections.Drawn < 1 || shell.Connections.Rows.Count != 2)
+        while (shell.Connections.Drawn < 1 || shell.Connections.Rows.Count != (multiple ? 3 : 2))
         {
             await Task.Delay(20, end.Token);
         }
@@ -53,10 +60,11 @@ Dispatcher.UIThread.Post(async () =>
             window.Width = width;
             await Task.Delay(700, end.Token);
             window.UpdateLayout();
-            CheckWindow(window, width);
+            CheckWindow(window, width, multiple);
             using var bitmap = new RenderTargetBitmap(new PixelSize(width, 900), new Vector(96, 96));
             bitmap.Render(window);
-            bitmap.Save(Path.Combine(args[0], $"connections-{width}.png"), PngBitmapEncoderOptions.Default);
+            var name = multiple ? "connections-multiple" : "connections";
+            bitmap.Save(Path.Combine(args[0], $"{name}-{width}.png"), PngBitmapEncoderOptions.Default);
         }
 
         window.Close();
@@ -73,7 +81,7 @@ Dispatcher.UIThread.Post(async () =>
 });
 Dispatcher.UIThread.MainLoop(end.Token);
 
-static void CheckWindow(Window window, int width)
+static void CheckWindow(Window window, int width, bool multiple)
 {
     var platform = window.TryGetPlatformHandle()?.HandleDescriptor;
     Console.WriteLine($"{Environment.Version} {platform} {window.ClientSize} {window.ActualThemeVariant}");
@@ -83,9 +91,22 @@ static void CheckWindow(Window window, int width)
     var tiles = root.GetVisualDescendants().OfType<Border>().Where(c => c.Name == "ServiceTileFrame")
         .ToDictionary(c => ((ServiceTileViewModel)c.DataContext).Title);
     Require(tiles.Count == 5, "Expected five service tiles");
-    CheckTile(tiles["GitHub"], "Replace token");
-    CheckTile(tiles["Linear"], "Replace token");
-    CheckTile(tiles["Slack"], "Add token");
+    CheckHeader(window, root, tiles.Values);
+    CheckTile(tiles["GitHub"], "Replace token", multiple ? LongAccount : "work");
+    if (multiple)
+    {
+        CheckTile(tiles["Slack"], "Replace token", "personal");
+        CheckTile(tiles["Linear"], "Add token");
+        var accounts = tiles["Slack"].GetVisualDescendants().OfType<TextBlock>()
+            .Where(c => c.IsEffectivelyVisible).Select(c => c.Text).ToHashSet();
+        Require(accounts.Contains("slack:work") && accounts.Contains("slack:personal"), "Expected two Slack accounts");
+    }
+    else
+    {
+        CheckTile(tiles["Linear"], "Replace token", "work");
+        CheckTile(tiles["Slack"], "Add token");
+    }
+
     CheckTile(tiles["Google"], "Connect");
     CheckTile(tiles["Spotify"], "Connect");
 
@@ -100,12 +121,29 @@ static void CheckWindow(Window window, int width)
     }
 }
 
-static void CheckTile(Border tile, string action)
+static void CheckHeader(Window window, StackPanel root, IEnumerable<Border> tiles)
+{
+    Rect Bounds(Control c) => new(c.TranslatePoint(default, window).Value, c.Bounds.Size);
+    var controls = root.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToArray();
+    var title = Bounds(controls.OfType<TextBlock>().Single(c => c.Text == "Connections"));
+    var count = Bounds(controls.Single(c => c.Name == "ConnectionsHead"));
+    var add = Bounds(controls.Single(c => c.Name == "ConnectionsAdd"));
+    var list = Bounds(controls.Single(c => c.Name == "ConnectionTiles"));
+    var first = tiles.Select(c => Bounds(c)).OrderBy(r => r.Top).ThenBy(r => r.Left).First();
+    Require(Math.Abs(title.Left - first.Left) <= 1 && Math.Abs(first.Left - list.Left) <= 1
+        && Math.Abs(first.Top - list.Top) <= 1 && first.Top - add.Bottom is >= 0 and <= 80,
+        "Heading and Custom connection must sit directly above the list");
+    Require(count.Left - title.Right is >= 0 and <= 32 && add.Left - count.Right is >= 0 and <= 32
+        && Math.Abs(title.Center.Y - count.Center.Y) <= 2 && Math.Abs(title.Center.Y - add.Center.Y) <= 2,
+        "Keep the title, count and action together");
+}
+
+static void CheckTile(Border tile, string action, string account = null)
 {
     var model = (ServiceTileViewModel)tile.DataContext;
     var connected = action == "Replace token";
     Require(model.IsConnected == connected && model.IsOffered != connected, model.Title);
-    Require(connected ? model.Subtitle == "work" : model.TakesToken == (action == "Add token"), model.Title);
+    Require(connected ? model.Subtitle == account : model.TakesToken == (action == "Add token"), model.Title);
     var button = tile.GetVisualDescendants().OfType<Button>().Single(c => c.IsEffectivelyVisible
         && c.Name is "ServiceTileReplaceToken" or "ServiceTilePrimary");
     Require(button.Content as string == action, model.Title);
