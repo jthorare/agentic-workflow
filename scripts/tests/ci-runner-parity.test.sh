@@ -541,6 +541,17 @@ awk '
 msg="one
 two"; declare -A m
 SAMPLE
+# Lines inside a multi-line string whose own quotes come out even: SQL in double quotes, and one awk program after another.
+cat > "$SAMPLES/inside-quote.sh" <<'SAMPLE'
+sql="INSERT INTO t
+  VALUES ('${v,,}', 'x')
+  ON CONFLICT DO NOTHING"
+awk '
+  { print }
+' "${v,,}"; awk '
+  { print }
+' "$f"
+SAMPLE
 # sample LABEL FILE WANT: the two scans together hit WANT lines of FILE
 sample() {
   local got
@@ -553,6 +564,7 @@ sample "the case-change scan hits \${v@U}, \${v@L} and \${v@u}" at.sh 3
 sample "the 5f scans still hit every planted bad form" bad.sh 10
 sample "a declare -A after a quoted string on the same line still hits" after-quote.sh 1
 sample "code after the quote that closes a multi-line string still hits" close-quote.sh 2
+sample "live code on a line that starts inside a multi-line string still hits, also when its quotes come out even" inside-quote.sh 2
 # Each scan alone on the forms that its first, narrower regex missed (#5343), so narrowing it again turns a row red.
 cat > "$SAMPLES/wide-assoc.sh" <<'SAMPLE'
 declare -A -g m
