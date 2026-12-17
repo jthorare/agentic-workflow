@@ -208,7 +208,7 @@ No caller knows the key. A caller sends host, owner, repository and number. The 
 - `verdict` is `ready` or `hold`. No third value exists (issue 5222: unknown means hold). With `mode: off` the answer has no `verdict` at all.
 - `kind` is `failed` (Sindri read the fact and it is bad) or `unknown` (Sindri could not read it). No other value exists.
 - `owner` is one of six tokens: `owner` (the person), `agent`, `bot`, `ci`, `sindri`, `anyone`. No other value exists. The app writes them as "You", "An agent", "Bugbot", "CI", "Sindri (automatic)" and "Anyone".
-- `notes` holds codes only, from this list: `policy.pending` (the block in this PR takes effect after it merges), `brief.none` (no brief: proof not checked), `bot.none` (no bot named), `regression.none` (no regression commands named), and for the policy query `sync.none`, `connection.none` and `connection.signin` (§3.2, the policy query's table). A skill never branches on a sentence.
+- `notes` holds codes only, from this list: `policy.pending` (the block in this PR takes effect after it merges), `brief.none` (no brief: proof not checked), `bot.none` (no bot named), `regression.none` (no regression commands named), and for the policy query `sync.none`, `connection.none`, `connection.signin` and `observation.pending` (§3.2, the policy query's table). A skill never branches on a sentence.
 - `current` is false when the live key or an input digest differs from the decision's. A skill never acts on `current: false`.
 - A stored `ready` that is not current is never returned as ready. The answer is a hold with `observation.moved`, `current: false` and exit 1. In the example the other values are cut with `…` to fit the page. A real answer and a fixture carry every value in full (§3.1 rule 7).
 - Reasons sort by `code`, then by `source`. The `passed` words are `checks.required`, `threads`, `mergeable`, `bot`, `review`, `duplicates`, `boundary`, `regression`, `proof`, `scope`. A gate that did not apply gives no word.
@@ -334,7 +334,7 @@ What the policy query answers about the mode with serve up (agent default):
 | The same three, and the record says `observe` | `observe`, exit 0 as after a good read, with a note that says why Sindri couldn't read the block |
 | The same three, and the record says `off` or has no row | `off`, exit 1, with the same note |
 | The same three, and the record can't be read, or it has no row while the views hold a decision for the repository | that `SND-REVIEW` code, exit 2. A lost row never hides a repository that was on |
-| GitHub is connected, and the read of the base tip fails | the mode of the record's row, with the exit of a good read. With no row: hold, `observation.pending` |
+| GitHub is connected, and the read of the base tip fails | the mode of the record's row, with the exit of a good read and the note `observation.pending`. With no row: hold, `observation.pending`, exit 1 |
 
 The bad case this stops: a repository on `enforce` drops out of `context.sources.github.repos`, and its gate turns off with no word to anyone. So Sindri keeps a repository's row when the repository leaves the sync list. The 24 h limit of the serve-down rule does not apply here: it never turns a recorded `enforce` or `observe` into `off`. The notes are `sync.none` (Sindri doesn't sync it), `connection.none` (no GitHub connection) and `connection.signin` (sign in again). The line on stderr says the same in words: "readiness is off for <repo>: Sindri doesn't sync it". For a recorded `observe` it says "readiness is on observe for <repo>, from the last good read: Sindri doesn't sync it".
 
@@ -982,7 +982,7 @@ Open work after PR 5321. Each line is a difference from this spec:
 
 ### Ph2 Sindri: the decision, its writer and its fence
 
-**The outside session has started this** (branch `proof5222/02-readiness-decision`, plan position 02, read at `442f8bc9ec`, no PR yet, stacked on PR 5321). Nobody else starts Ph2. The branch holds contracts only: the port `IProjectProofReader` with its records under `Core/Reviews/Readiness/`, and four tool errors. No decision, writer or route exists there.
+**The outside session has started this** (branch `proof5222/02-readiness-decision`, plan position 02, read at `675b46f783`, no PR yet, stacked on PR 5321). Nobody else starts Ph2. The branch holds the port `IProjectProofReader`, four tool errors and the pure decision `ReviewReadiness`, all in Core. `GetReviewReadinessService` is a stub with red tests. No writer or route exists there. Draft PR 5354 (plan position 08b, stacked on this branch) adds the reader behind that port.
 
 This spec takes the error family as it is: `SND-READY-001` (the policy is invalid), `-002` (no proof reader), `-003` (no receipt store) and `-004` (the decision could not be recorded). A new tool error of this spec takes the next free number of that family.
 
@@ -1020,7 +1020,7 @@ Open work on the branch. Each line is a difference from this spec:
 ### Ph4a Skills: log the decision
 
 - Changes: `prChampion` Step 3 calls `sindri review readiness --recheck --expect-head <head> --json` and appends one row to `$AW_DIR/pr-champion/shadow.jsonl`. A plain read would start no check and log `decision.none`. Nothing else changes: `shipRelease` still opens what it opens, Step 2 still runs, the four old gates still decide. A repository whose mode is off appends nothing.
-- The row: `{at, repo, number, key, oldGates: {head, checks, bots, threads, mergeable}, decision: {verdict, reasons: [code]}, current, checkedHead, exit, agreed}`. `agreed` is true when "all four old gates pass" equals "`verdict` is `ready`". A row with `current: false`, `sindri.unavailable` or `observation.pending` has no `agreed` value: it is counted apart. `skills/_shared/scripts/shadow-report.sh` prints the disagreements as one table.
+- The row: `{at, repo, number, key, oldGates: {head, checks, bots, threads, mergeable}, decision: {verdict, reasons: [code]}, current, checkedHead, exit, agreed}`. `agreed` is true when "all four old gates pass" equals "`verdict` is `ready`". A row with `current: false`, `tool.error`, `sindri.unavailable` or `observation.pending` has no `agreed` value: it is counted apart. `skills/_shared/scripts/shadow-report.sh` prints the disagreements as one table.
 - Tests: ProviderParity (the same fixtures through the four provider wrappers give the same sorted reasons and no write). Add: with serve down the skill behaves as before.
 - Needs: Ph2, Ph2b, Ph3.
 - Rollback: remove the block on the base branch.
@@ -1176,7 +1176,7 @@ Open work after PR 5322. Nothing calls the pass yet: it has no reader of outcome
 
 Open work after PR 5335. Each line is a difference from this spec. Default: the rules below stay, and the outside session closes the four gaps. It is part of open decision 18.
 
-1. **A `board-pr-follow-up` run carries no brief digest.** The failing case: an amendment drops REQ-3 after the draft opened, and a follow-up run still fixes a review comment about REQ-3.
+1. **A `board-pr-follow-up` run carries no brief digest.** The failing case: an amendment drops REQ-3 after the draft opened, and a follow-up run still proposes a fix for a review comment about REQ-3.
 2. **A plan run does not compare the digest again after the owner's answer.** It rereads the card only. The failing case: an amendment is approved while the question waits, the owner answers "build", and the run builds the old brief.
 3. **It finds an open draft only through the card's bound PR**, not by head branch and marker (§5). The failing case: a draft opens and nobody bound it to the card yet. A repeated event builds again.
 4. **Nothing checks the digests the caller sends** against the frozen packet or an approval. The failing case: a caller sends the new digest as `priorScopeDigest` too, and a stage that nobody approved again goes on.
@@ -1232,7 +1232,7 @@ Exercise push races, partial reads, lost responses, paused cards, rollback, repl
 |---|---|
 | Ph1a | no draft. Position 01's PR leaves the display reads alone |
 | Ph1b | the reading is being built in draft PR 5321. Its open work (§7) has no draft |
-| Ph2 | started from outside: branch `proof5222/02-readiness-decision`, contracts only, no PR |
+| Ph2 | started from outside: branch `proof5222/02-readiness-decision`, the pure decision without its service, no PR |
 | Ph5 | being built in draft PR 5288 |
 | Ph6 | being built in draft PR 5293, stacked on PR 5288 |
 | Ph7 | being built in draft PR 5294 |
