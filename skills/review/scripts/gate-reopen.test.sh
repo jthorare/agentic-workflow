@@ -146,6 +146,33 @@ printf '1\n' > 'src/a\b.js'; commit "backslash path"; C9="$(sha)"
 one 'src/a\b.js' "$C8" "" fixed ""
 same "a path with a backslash is read as written" "$(decide "$J" "$C9" g)" reopen
 
+# What numstat prints no count for, and a .txt that is no doc (#5341).
+printf 'a\0b\n' > src/rules.bin; commit "a binary"; C10="$(sha)"
+one null "$C9" "" fixed ""
+same "path-less: a changed binary file reopens it" "$(decide "$J" "$C10" g)" reopen
+printf 'a\0b\n' > shot.png; commit "a screenshot"; C11="$(sha)"
+one null "$C10" "" fixed ""
+same "path-less: an image keeps it closed" "$(decide "$J" "$C11" g)" keep
+printf 'driver==2\n' > requirements-dev.txt; commit "a dependency"; C12="$(sha)"
+one null "$C11" "" fixed ""
+same "path-less: a requirements file reopens it" "$(decide "$J" "$C12" g)" reopen
+kept() { # name, want, path: one commit that changes only that path, then the path-less decision
+  local was; was="$(sha)"; mkdir -p "$(dirname "$3")"; printf 'a\0b %s\n' "$1" > "$3"; commit "$1"
+  one null "$was" "" fixed ""; same "path-less: $1" "$(decide "$J" "$(sha)" g)" "$2"
+}
+kept "a doc whose name ends in requirements.txt keeps it closed" keep docs/user-requirements.txt
+kept "requirements.txt in a folder reopens it" reopen api/requirements.txt
+kept "a file of a requirements folder reopens it" reopen requirements/base.txt
+kept "an image with a quote in its name keeps it closed" keep 'src/a"b.png'
+one src/gone.js "$C11" "" fixed ""
+same "a path at neither commit keeps its close" "$(decide "$J" "$C12" g)" keep
+holds "and the reason does not call it the same" "$(why "$J" "$C12" g)" "src/gone.js is at neither commit"
+# Two closed findings in one file: each compares from its own sha.
+jq -n --arg a "$C0" --arg b "$C5" '{reviewers: [{agent: "x", issues: [
+  {id: "g1", gate: "proof", addressed: true, outcome: "rejected", path: "src/two words.js", closed_head_sha: $a},
+  {id: "g2", gate: "proof", addressed: true, outcome: "rejected", path: "src/two words.js", closed_head_sha: $b}]}]}' > "$J"
+same "two closed findings compare from their own sha" "$(decide "$J" "$C12" g1) $(decide "$J" "$C12" g2)" "reopen keep"
+
 # --- entries closed before closed_head_sha existed --------------------------------------------------------------------
 one 'src/[id]/page.js' "" "$C3" fixed "$C0"
 same "old entry: the fix commit itself does not count as a change" "$(decide "$J" "$C4" g)" keep
@@ -180,6 +207,11 @@ for p in src/i null; do
   same "git diff failing reopens (path $p)" "$(PATH="$T/bin:$PATH" decide "$J" "$C2" g)" reopen
   holds "git diff failing is named (path $p)" "$(PATH="$T/bin:$PATH" why "$J" "$C2" g)" "exit 128"
 done
+
+# Nor is size-gate.sh failing.
+printf '#!/bin/sh\ncase "$1" in */size-gate.sh) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v bash)" > "$T/bin/bash"; chmod +x "$T/bin/bash"; rm -f "$T/bin/git"
+one null "$C2" "" fixed ""
+same "size-gate.sh failing reopens" "$(PATH="$T/bin:$PATH" decide "$J" "$C2" g)" reopen
 
 # --- a rebase that rewrites the fix: the old head is still in the clone ------------------------------------------------
 new_repo rb
@@ -383,6 +415,14 @@ shut fixed "$FX" "$A@"
 same "no line" "$(spot "$FX")" "src/db.js"
 shut fixed "$FX" "$A@9"; jq --arg g "$gone" '.commit_sha = $g' "$P" > "$P.one"; mv "$P.one" "$P"
 same "the line's commit is gone" "$(spot "$FX")" "src/db.js (line 9 at the last review)"
+# A file with -diff in .gitattributes: a plain git diff says "Binary files differ" and names no line (#5341).
+printf 'src/db.js -diff\n' > .git/info/attributes
+shut fixed "$UP" "$A@9"
+same "a -diff file: the line number at this head" "$(spot "$UP")" "src/db.js:11"
+rm -f .git/info/attributes
+NUL="$(put nul 'NR == 1 { print "top 1"; print "top 2" } { print } END { printf "a%cb\n", 0 }')"
+shut fixed "$NUL" "$A@9"
+same "a file with a NUL byte: the new line, and no warning" "$(spot "$NUL"):$(bash "$GR" --lines "$P" "$NUL" 2>&1 > /dev/null)" "src/db.js:11:"
 cd "$T/edited"
 
 # --- a close on evidence alone: nothing to stage, after each earlier outcome, with and without a comment ----------------
@@ -452,9 +492,15 @@ doc_has "an ordinary fixed item with no commit stays open" addressReview/SKILL.m
 doc_has "the implementer says when a gate item needed no code" addressReview/implementer-prompt.md '"evidence_only": true'
 doc_has "a group commit is not the fix of an evidence-only item" addressReview/SKILL.md 'never into one with `evidence_only: true`'
 doc_has "the review file names the field" _shared/review-file.md '| `closed_head_sha` |'
+# A reopened finding goes up on GitHub again: /review writes the time, post-review.sh reads it (#5341).
+doc_has "/review stamps a reopen" review/SKILL.md 'Set `reopened_at` to the time now (`date -u +%Y-%m-%dT%H:%M:%SZ`)'
+doc_has "the review file names the reopen time" _shared/review-file.md '| `reopened_at` |'
+doc_has "the review file names the orchestrator's result file" _shared/review-file.md '| `{n}-result-orchestrator.json` |'
+doc_has "CLOSED_GATE wins over FALSE_POSITIVE" review/reviewer-prompt.md 'the `CLOSED_GATE` line wins'
 # One rule in every file (#5327 round 2): the old ones said "changed since the last review" and "only rejected or n/a".
 doc_lacks() { if grep -qF -- "$3" "$SKILLS/$2"; then bad "$1: '$3' still in $2"; else ok; fi; } # name, file, fixed string
 doc_lacks "the review file's outcome row holds for fixed too" _shared/review-file.md 'closed `rejected` or `n/a` is not raised again'
+doc_lacks "an n/a set before dispatch needs no verdict" addressReview/SKILL.md 'Never mark an item addressed without a passing verdict'
 doc_has "the review file's re-run list names the reopen" _shared/review-file.md 'A closed gate finding is the exception'
 doc_has "the gates doc says what an old file starts at" _shared/review-proof-gates.md '**An entry with no `closed_head_sha`**'
 for f in review/lenses/proof-and-performance.md review/reviewer-prompt.md review/verifier-prompt.md review/SKILL.md _shared/review-proof-gates.md; do

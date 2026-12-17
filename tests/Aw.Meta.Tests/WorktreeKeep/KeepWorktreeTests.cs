@@ -123,6 +123,53 @@ public sealed class KeepWorktreeTests
         Assert.Equal(["git worktree lock --reason shots queued " + Lane], LockCalls());
     }
 
+    // #5353: git itself can't name the top level of a tree whose directory is gone, so the link is followed without git.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_path_through_a_linked_directory_is_kept_when_git_can_not_resolve_it()
+    {
+        _world.WorktreeFiles.Link("/short", "/work/.claude/worktrees");
+
+        var result = await Run(Main + Tree(Lane), new KeepWorktreeRequest("/short/lane", "shots queued"));
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal(Lane, result.Value.Path);
+        Assert.Equal(["git worktree lock --reason shots queued " + Lane], LockCalls());
+    }
+
+    // The directory "moved" was replaced by a link to the lane's tree; git still lists both. Each path means its own tree.
+    private const string Moved = "/work/.claude/worktrees/moved";
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Keep_locks_the_tree_it_names_when_another_listed_tree_is_a_link_to_it()
+    {
+        _world.WorktreeFiles.Link(Moved, Lane);
+
+        var result = await Run(Main + Tree(Moved) + Tree(Lane), new KeepWorktreeRequest(Lane, "shots queued"));
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal(["git worktree lock --reason shots queued " + Lane], LockCalls());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Release_unlocks_the_tree_it_names_when_another_listed_tree_is_a_link_to_it()
+    {
+        _world.WorktreeFiles.Link(Moved, Lane);
+
+        var result = await Run(Main + Tree(Moved) + Tree(Lane, locked: "shots queued"), new KeepWorktreeRequest(Lane, Release: true));
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal(["git worktree unlock " + Lane], LockCalls());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public Task A_link_that_leads_to_two_listed_trees_is_refused()
+    {
+        _world.WorktreeFiles.Link(Moved, Lane);
+        _world.WorktreeFiles.Link("/short", Lane);
+
+        return AssertRefused(Main + Tree(Moved) + Tree(Lane), "/short", "leads to 2 worktrees");
+    }
+
     [Fact, Trait("Lane", "unit")]
     public Task A_path_that_is_no_worktree_of_the_team_repo_is_refused() => AssertRefused(Main + Tree(Lane), "/work/.claude/worktrees/other", "not a worktree of /work");
 

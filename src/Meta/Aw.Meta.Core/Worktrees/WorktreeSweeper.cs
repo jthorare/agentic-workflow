@@ -69,17 +69,9 @@ public sealed class WorktreeSweeper(WorktreeInspector inspector, RepoCommands re
         }
 
         var outcome = await Apply(team, scope, mode, inspected.Value, cancellationToken).ConfigureAwait(false);
-        // A scoped sweep (--pr, --path, merge-run, watch) never moves the marker: it would shrink rule 7's window for trees it never looked at.
-        if (mode == SweepMode.Remove && scope.Path is null && scope.Prs is null)
+        if (mode == SweepMode.Remove)
         {
-            // The marker moves only after the removals, which judged again against the previous one; the next sweep keeps whatever changed after this one began.
-            _ = await values.Set(KvKeys.WorktreesSweepStart, started.ToString("O", CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
-        }
-
-        else if (mode == SweepMode.Remove && scope.Path is { } swept)
-        {
-            // A --path sweep records a marker for its own tree only, so the next run of it has something to compare with (#3350); the global marker and other trees are untouched.
-            _ = await values.Set(KvKeys.WorktreesPathSweepStart(WorktreeRoots.Normalize(swept)), started.ToString("O", CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
+            await Mark(scope, inspected.Value, started, cancellationToken).ConfigureAwait(false);
         }
 
         var line = outcome.Removed.Count + outcome.Kept.Count == 0 ? string.Empty : Summary(trigger, scope, outcome);
@@ -90,6 +82,20 @@ public sealed class WorktreeSweeper(WorktreeInspector inspector, RepoCommands re
         }
 
         return (outcome, line);
+    }
+
+    // The marker moves only after the removals, which judged again against the previous one; the next sweep keeps whatever changed after this one began.
+    private async ValueTask Mark(WorktreeScope scope, IReadOnlyList<WorktreeReport> reports, DateTimeOffset started, CancellationToken cancellationToken)
+    {
+        // A scoped sweep (--pr, --path, merge-run, watch) never moves the global marker: it would shrink rule 7's window for trees it never looked at.
+        // A --path sweep records a marker for the tree it looked at only, so the next run of it has something to compare with (#3350).
+        var key = scope.Path is not null
+            ? reports.Count == 1 ? KvKeys.WorktreesPathSweepStart(WorktreeRoots.Normalize(reports[0].Path)) : null
+            : scope.Prs is null ? KvKeys.WorktreesSweepStart : null;
+        if (key is not null)
+        {
+            _ = await values.Set(key, started.ToString("O", CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private async ValueTask<SweepOutcome> Apply(TeamConfig team, WorktreeScope scope, SweepMode mode, IReadOnlyList<WorktreeReport> reports, CancellationToken cancellationToken)

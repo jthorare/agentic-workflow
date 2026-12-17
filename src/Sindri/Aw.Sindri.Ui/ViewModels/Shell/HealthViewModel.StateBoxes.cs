@@ -41,6 +41,7 @@ internal sealed partial class HealthViewModel
         ShowStaleLine = State == ShellState.Stale;
         StaleLine = ShowStaleLine ? Labels.SystemStaleLine((int)StaleAfter.TotalSeconds) : string.Empty;
         ShowOverviewCards = !HasStateBox && !IsConnectingPage;
+        OnChanged(nameof(ShowSelfHealLine));
     }
 
     private sealed record Box(string Title, string Fix, IReadOnlyList<HealthCell> Lines);
