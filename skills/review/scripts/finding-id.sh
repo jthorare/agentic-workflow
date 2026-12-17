@@ -51,7 +51,9 @@
 #   The cost (#5331): a rejected finding that a lens flags again 1 line away gets a new id and is posted a second time.
 #   Giving it the old id could hide a live finding behind the `addressed` flag, and that is worse.
 #   An addressed entry on a line that an open entry of the same lens id shares pairs with nothing, whatever the ids
-#   are. A finding on that line takes the open entry, or a new id when another finding has it. Never the closed id.
+#   are. A finding on that line takes the open entry. When another finding has that one, it can take another open entry
+#   of the same lens id (without --run the nearest free one, with --run a free one with no line), or it gets a new id.
+#   Never the closed id.
 #   An addressed entry with an empty LINE pairs with nothing. A bare SAVED_ID has no lens id and no line, so
 #   --addressed doesn't change it: rules 2b and 2c still match it by its text.
 #   An id and a lens id are slugs, so neither holds `=` or `@`, and the last `@` starts the line. Each
