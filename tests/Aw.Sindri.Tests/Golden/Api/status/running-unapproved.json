@@ -112,6 +112,11 @@
       "name": "home-lanes",
       "every": "1m",
       "lastRun": null
+    },
+    {
+      "name": "board-pr-sweep",
+      "every": "5m",
+      "lastRun": null
     }
   ],
   "apiVersion": 1,

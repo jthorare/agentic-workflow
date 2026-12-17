@@ -28,7 +28,18 @@ internal sealed class ReviewRowViewModel : ObservableObject
     public string Ci { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>The CI state's glyph, never color alone (§6.4).</summary>
-    public StateGlyph CiGlyph { get; private set => Set(ref field, value); }
+    public StateGlyph CiGlyph
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasCiGlyph));
+        }
+    }
+
+    /// <summary>True when the CI state has a glyph to draw; with no CI the icon's slot is hidden.</summary>
+    public bool HasCiGlyph => CiGlyph != StateGlyph.None;
 
     /// <summary>"2 open", "none open"; empty when the project decides none.</summary>
     public string Required { get; private set => Set(ref field, value); } = string.Empty;

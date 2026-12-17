@@ -104,6 +104,7 @@ public static class SeatbeltProfile
         var denied = done.Exists(d => d.Mount.Kind is PlanMountKind.Deny or PlanMountKind.Tmpfs && Under(path, d.Path));
         var writable = done.Exists(d => d.Mount.Kind is PlanMountKind.ReadWrite or PlanMountKind.PerLaunchDir or PlanMountKind.State && Under(path, d.Path));
         var rules = Rules(mount.Kind, target, denied, writable);
+        AddRealPathMetadata(mount, path, done, rules);
         if (writable && mount.Kind == PlanMountKind.ReadOnly && path.EndsWith("/.git", StringComparison.Ordinal))
         {
             rules.Add($"(deny file-write-unlink (literal \"{Escape(path)}\"))");   // why: a standalone clone's git metadata can't be renamed away from under its read-only rule ('mv .git .git.bak')
@@ -118,6 +119,22 @@ public static class SeatbeltProfile
         foreach (var rule in rules)
         {
             _ = sb.AppendLine(rule);
+        }
+    }
+
+    private static void AddRealPathMetadata(PlanMount mount, string path, List<(PlanMount Mount, string Path)> done, List<string> rules)
+    {
+        if (mount.ResolveRealPath)
+        {
+            // macOS realpath stats each ancestor when .NET loads the runner and its assembly. Grant only the literal directories, never their contents.
+            for (var i = path.LastIndexOf('/'); i > 0; i = path.LastIndexOf('/', i - 1))
+            {
+                var parent = path[..i];
+                if (done.Exists(d => d.Mount.Kind is PlanMountKind.Deny or PlanMountKind.Tmpfs && Under(parent, d.Path)))
+                {
+                    rules.Add($"(allow file-read-metadata (literal \"{Escape(parent)}\"))");
+                }
+            }
         }
     }
 

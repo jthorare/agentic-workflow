@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Launches;
@@ -42,6 +43,7 @@ internal sealed class ViewsHarness
             new RunsProjection(Slice.Events),
             new TodosProjection(Slice.Events),
             new HomeProjection(Slice.Events),
+            new BoardsProjection(Slice.Events),
         ];
     }
 

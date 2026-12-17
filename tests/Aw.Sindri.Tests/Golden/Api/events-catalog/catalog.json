@@ -1,6 +1,55 @@
 {
   "types": [
     {
+      "type": "board.card.added",
+      "keyShape": "board.card.added:<card>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.flags.set",
+      "keyShape": "board.card.flags.set:<card>:v<version>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.moved",
+      "keyShape": "board.card.moved:<card>:v<version>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.pr.bound",
+      "keyShape": "board.card.pr.bound:<card>:v<version>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.removed",
+      "keyShape": "board.card.removed:<card>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.created",
+      "keyShape": "board.created:<board>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.pr.closed",
+      "keyShape": "board.pr.closed:<owner/name#number>:<slot>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "connection.needs-sign-in",
       "keyShape": "connection.needs-sign-in:<name>:<atTicks>",
       "invalidates": [
@@ -533,6 +582,20 @@
       ]
     },
     {
+      "type": "session.linked",
+      "keyShape": "session.linked:<session>:<ulid>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "session.unlinked",
+      "keyShape": "session.unlinked:<session>:<ulid>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "setup.consent.given",
       "keyShape": "setup.consent.given:<profileHash>",
       "invalidates": [
@@ -565,6 +628,27 @@
       "keyShape": "workflow.question:<run id>:<node id>[:<item index>]",
       "invalidates": [
         "needs-you"
+      ]
+    },
+    {
+      "type": "worktree.pr.bound",
+      "keyShape": "worktree.pr.bound:<worktree>:<ulid>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "worktree.released",
+      "keyShape": "worktree.released:<worktree>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "worktree.tracked",
+      "keyShape": "worktree.tracked:<worktree>",
+      "invalidates": [
+        "boards"
       ]
     }
   ]
