@@ -61,6 +61,23 @@ public sealed class SandboxPrePushScanTests : IDisposable
         await AssertNotOnRemote(repo);
     }
 
+    [Theory]
+    [InlineData("scrub [--staged | --install-pre-commit]", true)]              // installed before the scan existed
+    [InlineData("scrub [--staged | --pushed <sha>[:<remote sha>]...]", false)]   // knows the scan, but it failed for another reason
+    public async Task A_sindri_too_old_for_the_scan_refuses_the_push_and_says_how_to_update_it(string help, bool tooOld)
+    {
+        using var repo = await Prepared();
+        FakeSindri($"if [ \"$1\" = --help ]; then echo '{help}'; exit 0; fi\necho 'the scan did not run' >&2", exit: 2);
+
+        var (exit, _, error) = await Push(repo, RunBranch);
+
+        Assert.True(exit != 0, "an unscanned push went through");
+        Assert.Contains("the scan did not run", error, StringComparison.Ordinal);
+        Assert.Equal(tooOld, error.Contains($"the installed sindri ({Stamp}/sindri) is too old for 'scrub --pushed'. Run scripts/install-cs.sh", StringComparison.Ordinal));
+        Assert.Equal(!tooOld, error.Contains("the secret scan did not pass", StringComparison.Ordinal));
+        await AssertNotOnRemote(repo);
+    }
+
     [Fact]
     public async Task A_push_is_refused_when_sindri_does_not_start()
     {
