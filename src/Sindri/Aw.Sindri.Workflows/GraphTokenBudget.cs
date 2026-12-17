@@ -3,12 +3,15 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Loops;
 using Aw.Sindri.Core.Graph.Runs;
+using Temporalio.Workflows;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
 
 /// <summary>
-/// A run's token budget (#3805): a 'prompt' or 'run_agent' node that would start once the run's total has reached the budget fails with SND-GRAPH-135 and never runs.
+/// A run's token budget (#3805): a 'prompt', 'run_agent' or 'run_skill' node that would start once the run's total has reached the budget fails with SND-GRAPH-135 and never runs.
 /// A pure comparison, so the walk adds no command for it: a run with no budget, or under it, keeps the exact command sequence it had before.
+/// A 'run_skill' node is counted behind the 'graph-run-skill-budget-1' marker (#5029), asked only when such a node is over the budget: a run recorded before this change started its session
+/// over the budget, so on its replay the marker is false and the node starts again.
 /// </summary>
 internal static class GraphTokenBudget
 {
@@ -18,12 +21,14 @@ internal static class GraphTokenBudget
     /// <param name="used">The tokens the run has used so far.</param>
     /// <returns>The outcome, or null when the node may start.</returns>
     internal static GraphBlockOutcome? Refuse(GraphNode node, long? budget, long used) =>
-        budget is { } cap && used >= cap && Counts(node.Type)
+        budget is { } cap && used >= cap && (Counts(node.Type) || CountsSkill(node))
             ? new GraphBlockOutcome(NodeRunStatus.Failed, Input: null, Output: null, [], Text(node, cap, used))
             : null;
 
     private static bool Counts(string type) =>
         string.Equals(type, "prompt", StringComparison.Ordinal) || string.Equals(type, LoopBody.RunAgentType, StringComparison.Ordinal);
+
+    private static bool CountsSkill(GraphNode node) => GraphAgentLoop.RunsSkill(node) && Workflow.Patched("graph-run-skill-budget-1");
 
     private static string Text(GraphNode node, long cap, long used)
     {

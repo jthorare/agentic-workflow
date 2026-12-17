@@ -57,13 +57,14 @@ git -C "$WORK/repo-b" init -q
 git -C "$WORK/repo-a" -c user.email=t@example.invalid -c user.name=t commit -q --allow-empty -m init
 git -C "$WORK/repo-a" worktree add -q "$WORK/wt-a"
 A="$(cd "$WORK/repo-a" && pwd -P)"
+B="$(cd "$WORK/repo-b" && pwd -P)"
 
 HOME_APPROVED="$WORK/home-approved"; approved_home "$HOME_APPROVED" "$A" repo-a
 HOME_NONE="$WORK/home-none"; mkdir -p "$HOME_NONE"
 BEFORE="$(cd "$HOME_APPROVED" && find . | sort)"
 
 RC=0; OUT="$(hook "$WORK/repo-b" "$HOME_APPROVED")" || RC=$?
-check "repo not in the profile: the one line" "$OUT" "sindri: repo-b is not onboarded (no secret scan or index); run: sindri repo onboard"
+check "repo not in the profile: the one line" "$OUT" "sindri: repo-b is not in the Sindri profile (no secret scan or index); run: sindri repo add $B"
 check "repo not in the profile: exit 0" "$RC" "0"
 
 RC=0; OUT="$(hook "$WORK/repo-a" "$HOME_APPROVED")" || RC=$?

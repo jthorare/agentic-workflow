@@ -274,19 +274,33 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
    S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
    R="$AW_DIR/reviews"
-   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
+   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p)
+     | if .lens_id then "\(.id)=\(.lens_id)@\(if .line_gone then "-" else .line // "" end)" else .id // empty end' "$R/{number}.json" 2>/dev/null || true)"
    other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
-   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...> --other $other <id ...>
+   from="$(jq -r '.commit_sha // empty' "$R/{number}.json" 2>/dev/null || true)"
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" ${line:+--line "$line"} $saved --seen <id@line ...> --other $other <id ...> \
+     --run <lens id@line ...> ${from:+--from "$from" --to "{head_sha}"}
    ```
 
    - The rule for the file part is in the script's header and nowhere else: `bash "$S/finding-id.sh" file-slug <path>` prints it
      (`a.test.sh` gives `a-test`, `.env.example` gives `env-example`). Never write the file part yourself.
-   - The ids after the lens's id are the ones the state file already holds for that `path`. The script prints a saved
-     id as it is when that id names the same problem, whatever file part it has. So an id saved by an older run is
-     kept and never renamed, and Step 8 matches it.
+   - The ids after the lens's id are the ones the state file already holds for that `path`. A finding saved with a
+     `lens_id` goes in as `<id>=<lens_id>@<line>`. The script gives that id back to the finding with the same lens id,
+     and never reads the id's text. A finding saved with `line_gone: true` goes in as `<id>=<lens_id>@-`. The script
+     never gives that id to any finding, so a fixed finding that comes back gets a new id. Findings of one lens id pair with its saved entries at the lines the diff since the
+     saved run moved them to. So a fix commit that moves lines keeps each id, also with a new finding beside them. A finding from an older file has no `lens_id` and goes in as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
+     both cases the script keeps the old id and never renames it, and Step 8 matches it.
+   - Store the lens's id you passed to the script as the finding's `lens_id`. A merged finding keeps the `lens_id` of
+     the lens whose `id` it kept.
    - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
      the line of its finding. Two lenses that name one finding on one line two ways then get one id. Merge two
      findings on one `path` that got the same id, by the rule of item 2.
+   - Set `line` to the finding's line. A finding with no line passes no `--line`.
+   - After `--run`, pass each finding of this run on the same `path` as `<lens id>@<line>`, this finding included.
+     A finding with no line goes in as `<lens id>@`. Pass the same list on every call for that `path`.
+   - When the saved file exists, pass `--from` with its `commit_sha` and `--to {head_sha}` on every call. The script
+     then moves each saved line through the diff between the two commits. So a fix on one finding's line never hands
+     that finding's id to the finding below it.
    - After `--other`, pass the ids that belong to another `path`: `$other` from the state file, then each id the
      script printed earlier in this run for another `path`. Two files with one base name (`src/a/index.ts`,
      `src/b/index.ts`) have one file slug. The second file's finding then gets its folder in front
@@ -348,6 +362,7 @@ writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shar
       "issues": [
         {
           "id": "reminders-due-soon-drops-last-day",
+          "lens_id": "due-soon-drops-last-day",
           "severity": "blocking",
           "path": "src/reminders.py",
           "line": 11,
@@ -373,14 +388,24 @@ writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shar
 total finding count. Then carry old findings over:
 
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
-2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity and `line`, but
-   keeps `addressed`, `posted_comment_id`, `thread_id`, `fix_commit`, `outcome`, `rejected_reason`,
-   `reply_body` and `replied_at`.
+2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity, `line` and
+   `lens_id`, and drops `line_gone`: it has a live line again. It keeps `addressed`, `posted_comment_id`,
+   `thread_id`, `fix_commit`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
 3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
    Matching ids merge as in 2.
 
 Carried findings go under a reviewer entry with `agent: "earlier-runs"`, unless a new finding with the same `id`
 replaced them.
+
+Before you save, move the `line` of each old finding that no new finding replaced to the new head, in all three
+modes. Skip a finding with no `path` or no line. An empty answer means the fix removed or changed that line: save
+`line: null` and `line_gone: true`. Keep `line_gone` on later runs until a new finding takes its id. Step 7 then never gives its id to another
+finding. A real no-line finding has `line: null` and no `line_gone`. Then every saved line is a line at the saved `commit_sha`, and the next run's diff moves it right:
+
+```bash
+S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+line="$(bash "$S/finding-id.sh" map "<path>" "<line>" --from "<old commit_sha>" --to "{head_sha}")"
+```
 
 ## Step 9: Report to the user
 
