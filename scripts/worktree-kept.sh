@@ -68,6 +68,12 @@ lock_line() {
     /^locked/ && cur == t { print; exit }'
 }
 in_steps=0
+# can_write: whether a folder can be made in aw-kept now. The name is this run's own, so a folder of another run is never the
+# reason it fails.
+can_write() {
+  rmdir "$kd/try.$$" 2> /dev/null
+  mkdir -p "$kd" 2> /dev/null && mkdir "$kd/try.$$" 2> /dev/null && rmdir "$kd/try.$$" 2> /dev/null
+}
 steps_begin() {
   [ -n "$kd" ] && [ "$in_steps" -eq 0 ] || return 0
   if command -v flock > /dev/null 2>&1; then
@@ -90,8 +96,6 @@ steps_begin() {
     in_steps=1
     return 0
   fi
-  mkdir -p "$kd" || return 0
-  in_steps=1
   # No flock (macOS): the lock is the folder lock.d, made by mkdir, with its owner's pid in lock.d/pid.
   # A leftover is a folder whose owner is dead, or that has had no pid file for 3 s (its owner died before it wrote one).
   # Only the holder of the claim folder lock.claim.<owner> may remove a leftover, and it reads the owner again first.
@@ -103,9 +107,19 @@ steps_begin() {
   # (One gap: a live claimer stalled for over 3 s between its mkdir and its pid write, by SIGSTOP or heavy swap, can lose its
   # claim and then remove a newer owner's lock.d. It takes two such stalls in a row.)
   # After the removal every waiter is back at the plain mkdir, which one of them wins.
-  local owner claim empty=0 cempty=0
-  until mkdir "$kd/lock.d" 2> /dev/null; do
+  # A live owner is waited for as long as it runs. With no live owner, the wait needs a folder it can write, to make lock.d
+  # or to remove a leftover: 5 tries in a row that can't write (a read-only git dir), then the run goes on unlocked.
+  local owner claim empty=0 cempty=0 fails=0
+  until mkdir -p "$kd" 2> /dev/null && mkdir "$kd/lock.d" 2> /dev/null; do
     owner="$(cat "$kd/lock.d/pid" 2> /dev/null)"
+    if { [ -n "$owner" ] && kill -0 "$owner" 2> /dev/null; } || can_write; then
+      fails=0
+    else
+      fails=$((fails + 1))
+      [ "$fails" -lt 5 ] || return 0
+      sleep 0.1
+      continue
+    fi
     if [ -z "$owner" ]; then empty=$((empty + 1)); else empty=0; fi
     if { [ -n "$owner" ] && ! kill -0 "$owner" 2> /dev/null; } || [ "$empty" -gt 30 ]; then
       claim="$kd/lock.claim.${owner:-none}"
@@ -126,6 +140,8 @@ steps_begin() {
     fi
     sleep 0.1
   done
+  # Only now is the lock this run's: steps_end after a signal in the wait must not remove the owner's lock.d.
+  in_steps=1
   echo $$ > "$kd/lock.d/pid"
 }
 steps_end() {
