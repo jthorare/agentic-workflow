@@ -156,6 +156,14 @@ same "path-less: an image keeps it closed" "$(decide "$J" "$C11" g)" keep
 printf 'driver==2\n' > requirements-dev.txt; commit "a dependency"; C12="$(sha)"
 one null "$C11" "" fixed ""
 same "path-less: a requirements file reopens it" "$(decide "$J" "$C12" g)" reopen
+kept() { # name, want, path: one commit that changes only that path, then the path-less decision
+  local was; was="$(sha)"; mkdir -p "$(dirname "$3")"; printf 'a\0b %s\n' "$1" > "$3"; commit "$1"
+  one null "$was" "" fixed ""; same "path-less: $1" "$(decide "$J" "$(sha)" g)" "$2"
+}
+kept "a doc whose name ends in requirements.txt keeps it closed" keep docs/user-requirements.txt
+kept "requirements.txt in a folder reopens it" reopen api/requirements.txt
+kept "a file of a requirements folder reopens it" reopen requirements/base.txt
+kept "an image with a quote in its name keeps it closed" keep 'src/a"b.png'
 one src/gone.js "$C11" "" fixed ""
 same "a path at neither commit keeps its close" "$(decide "$J" "$C12" g)" keep
 holds "and the reason does not call it the same" "$(why "$J" "$C12" g)" "src/gone.js is at neither commit"
@@ -412,6 +420,9 @@ printf 'src/db.js -diff\n' > .git/info/attributes
 shut fixed "$UP" "$A@9"
 same "a -diff file: the line number at this head" "$(spot "$UP")" "src/db.js:11"
 rm -f .git/info/attributes
+NUL="$(put nul 'NR == 1 { print "top 1"; print "top 2" } { print } END { printf "a%cb\n", 0 }')"
+shut fixed "$NUL" "$A@9"
+same "a file with a NUL byte: the new line, and no warning" "$(spot "$NUL"):$(bash "$GR" --lines "$P" "$NUL" 2>&1 > /dev/null)" "src/db.js:11:"
 cd "$T/edited"
 
 # --- a close on evidence alone: nothing to stage, after each earlier outcome, with and without a comment ----------------

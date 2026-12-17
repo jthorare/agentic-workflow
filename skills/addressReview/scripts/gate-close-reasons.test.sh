@@ -77,6 +77,20 @@ stays_open rejected "I can explain this in a follow-up"
 closes n/a 'src/Meta/Watch.cs:30: `we will watch for changes` via inotify, no DB call'
 stays_open rejected "src/db.js:41: we will monitor it in production after the release"
 closes rejected "this was a follow-up issue #5270 and it is closed: the path is gone"
+closes rejected "the index was a follow-up PR that already landed last week"
+# A past follow-up that nobody finished still puts the work off (#5442 review round 1).
+stays_open rejected "the index was a follow-up ticket we agreed on with the team"
+stays_open rejected "adding the index was a follow-up issue for next sprint"
+stays_open rejected "it was a follow-up issue and it is not closed yet"
+stays_open rejected "it was a follow-up issue and it isn't done yet"
+stays_open rejected "it was a follow-up PR that was never merged"
+stays_open rejected "it was a follow-up issue and it will be closed"
+stays_open rejected "it was a follow-up PR, fine once it is merged"
+stays_open rejected "it was a follow-up PR, we wait until it lands"
+stays_open rejected "it was a follow-up PR that nobody has merged"
+stays_open rejected "it was a follow-up issue and it is done next sprint"
+# A backtick typed as an apostrophe is no command, on one line or two.
+stays_open rejected "$(printf 'we don`t need it now, we will monitor\nthe table won`t grow')"
 closes rejected "$(printf 'same as before: `git log\n  -S nestedTx` found no commit')"
 closes rejected "the follow-up PR landed as deadbeefcafe"
 stays_open rejected "the follow-up PR landed as defaced"
@@ -312,6 +326,9 @@ base_row "the first source line decides" "decision=open" 'source: memory\nsource
 base_row "a word that only starts with local does not count" "decision=open" 'source: locally remembered\nSCAN events\n'
 base_row "a baseline with a source line and nothing else stays open" "decision=open" 'source: local\n\n'
 base_row "a second source: line counts as numbers" "baseline=local" 'source: local\nsource: events, 1200 rows\n'
+base_row "two source lines and nothing else stay open" "decision=open" 'source: local\nsource: local\n'
+base_row "production and local and nothing else stay open" "decision=open" 'source: production\n- source: local (dev DB)\n'
+base_row "a second source line with no number stays open" "decision=open" 'source: production\nsource: the Grafana panel\n'
 base_row "a baseline with only blank lines is empty" "reason=the baseline file at $E/form-baseline.md is empty" '\n  \n'
 base_row "production-like is not production" "decision=open" 'source: production-like staging copy\np95: 12 ms\n'
 base_row "local-dev is not local" "decision=open" 'source: local-dev\nSCAN events\n'

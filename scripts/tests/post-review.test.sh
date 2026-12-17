@@ -142,6 +142,17 @@ eq "0" "$(jq '[.reviewers[].issues[] | select(.posted_comment_id == 8001 or .thr
 reviews 2026-12-10T08:00:00Z 2026-12-12T09:00:00Z
 build_with "$TMPROOT/reopened.json" "$TMPROOT/reopened.pr.json"
 eq "already posted|in an earlier review body" "$(plan '[.skipped[] | select(.id == "orders-missing-file" or .id == "no-tests") | .reason] | join("|")')" "posted once after the reopen, it is skipped again"
+# GitHub's clock can be behind ours: the local posted_at then says that the finding went up after the reopen.
+jq '.posted_at = "2026-12-12T08:30:00Z"' "$TMPROOT/reopened.json" > "$TMPROOT/skewed.json"
+reviews 2026-12-12T07:59:00Z
+build_with "$TMPROOT/skewed.json" "$TMPROOT/reopened.pr.json"
+eq "already posted|in an earlier review body" "$(plan '[.skipped[] | select(.id == "orders-missing-file" or .id == "no-tests") | .reason] | join("|")')" "and also when GitHub's clock is behind"
+# Only the second lens's copy holds reopened_at.
+jq '.reviewers[0].issues[] |= del(.reopened_at)
+    | (.reviewers[1].issues[] | select(.id == "orders-missing-file")) |= . + {reopened_at: "2026-12-12T08:00:00Z"}' "$TMPROOT/reopened.json" > "$TMPROOT/second.json"
+reviews 2026-12-10T08:00:00Z
+build_with "$TMPROOT/second.json" "$TMPROOT/reopened.pr.json"
+eq "true" "$(plan 'any(.inline[]; .id == "orders-missing-file")')" "the reopen time of a second lens's copy counts"
 jq '.reviewers[].issues[] |= . + {addressed: true}' "$TMPROOT/reopened.json" > "$TMPROOT/reclosed.json"
 reviews 2026-12-10T08:00:00Z
 build_with "$TMPROOT/reclosed.json" "$TMPROOT/reopened.pr.json"
