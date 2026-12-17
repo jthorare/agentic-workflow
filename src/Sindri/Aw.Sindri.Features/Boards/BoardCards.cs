@@ -14,8 +14,8 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The card writer (issue 5247), the first production writer of the 'board.card.*' events. Every write waits for the views to reach the ledger's head (up to
-/// <see cref="Wait"/>), reads the card and decides on what it read (<see cref="BoardCardRules"/>). A change of the card's own fields is keyed by the version it moves to, so of two
-/// writers one wins and the other reads again (<see cref="Tries"/> times, then SND-CARD-409). An add is keyed by the card's id and a link by the card and the target: a second
+/// <see cref="Wait"/>), reads the card and decides on what it read (<see cref="BoardCardRules"/>). A change that bumps the card's version (a move, the hands-off flag, a reopen, a
+/// primary PR) is keyed by the version it moves to and by nothing else, so of two writers one wins, whatever each wrote, and the other reads again (<see cref="Tries"/> times, then SND-CARD-409). An add is keyed by the card's id and a link by the card and the target: a second
 /// delivery of either writes nothing. Titles, reasons and notes are scrubbed.
 /// </summary>
 /// <param name="views">The boards, the cards and their history.</param>
@@ -167,7 +167,8 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
 
     private string? Text(string? typed, int max) => BoardCardRules.Line(typed, max) is { } line ? BoardCardRules.Line(scrubber.Scrub(line), max) : null;
 
-    private static string Versioned(string type, BoardCardId card, long version) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{type}:{card.Value}:v{version}");
+    // why: one key for every write that bumps the version, whatever its kind: a move, a hands-off flag, a reopen and a primary PR that read the same version can't all be recorded
+    private static string Versioned(BoardCardId card, long version) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"board.card:{card.Value}:v{version}");
 
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
 

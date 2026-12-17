@@ -16,13 +16,15 @@ namespace Aw.Sindri.Features.Boards;
 /// the GitHub source is usable, has finished a full read and did not fail its last pull. A PR with no stored record (just opened, older than the index window, or of a repo the
 /// source doesn't store) is not known and keeps its worktree; a source that is down closes nothing. Only bound worktrees are released here: a stored PR record doesn't say whether
 /// its head is a fork, so the same-repo rule (<see cref="BoardPrCloseRules"/>) has nothing to act on in this pass.
+/// The same tick reopens the cards of merged reverts and cancels the runs still in flight on hands-off cards (<see cref="BoardHandsOffSweep"/>).
 /// </summary>
 /// <param name="views">The tracked worktrees.</param>
 /// <param name="index">Which bound PRs a stored record says closed, when the GitHub source can be trusted to say so.</param>
 /// <param name="ledger">Records the events.</param>
 /// <param name="events">Builds the entries.</param>
 /// <param name="reverts">Links the open revert PRs of a card's fix and reopens the card when one merges (issue 5247); runs first on every tick.</param>
-internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index, ILedgerStore ledger, EventFactory events, BoardRevertWatch reverts) : IScheduledService
+/// <param name="handsOff">Cancels the runs still in flight on hands-off cards (boards spec REQ-9); runs second on every tick.</param>
+internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index, ILedgerStore ledger, EventFactory events, BoardRevertWatch reverts, BoardHandsOffSweep handsOff) : IScheduledService
 {
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
     public const string Description = "Marks the tracked worktrees of a closed PR reclaimable, so the clean worktree sweep can remove them.";
@@ -43,8 +45,36 @@ internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index,
             return reopened.Error;
         }
 
+        var stopped = await handsOff.Run(cancellationToken).ConfigureAwait(false);
+        if (stopped.IsError)
+        {
+            return stopped.Error;
+        }
+
         var released = await Release(run, cancellationToken).ConfigureAwait(false);
-        return released.IsError || reopened.Value == 0 || !released.Value.Idle ? released : new ScheduledResult(Idle: false, string.Create(CultureInfo.InvariantCulture, $"ok: {reopened.Value} card(s) reopened by a merged revert"));
+        return released.IsError || !released.Value.Idle || Words(reopened.Value, stopped.Value.Cancelled, stopped.Value.Left) is not { } words ? released : new ScheduledResult(Idle: false, words);
+    }
+
+    // what the tick did besides releasing worktrees; null when it did nothing
+    private static string? Words(int reopened, int cancelled, int left)
+    {
+        List<string> parts = [];
+        if (reopened > 0)
+        {
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{reopened} card(s) reopened by a merged revert"));
+        }
+
+        if (cancelled > 0)
+        {
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{cancelled} run(s) of hands-off cards cancelled"));
+        }
+
+        if (left > 0)
+        {
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{left} run(s) of hands-off cards not cancelled yet"));
+        }
+
+        return parts.Count == 0 ? null : "ok: " + string.Join(", ", parts);
     }
 
     private async ValueTask<Result<ScheduledResult>> Release(ScheduledRun run, CancellationToken cancellationToken)

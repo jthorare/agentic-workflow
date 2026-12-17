@@ -78,7 +78,19 @@ internal sealed partial class BoardCards
                 continue;
             }
 
-            var written = await Reopen(new BoardCardReopening(card, $"Reverted by {by}", by), cancellationToken).ConfigureAwait(false);
+            // why: this reopen is automation and it moves the column, so a hands-off card is left alone (NoAutoMoveWhenHandsOff); the sweep asks again every tick
+            if (current.Value.HandsOff)
+            {
+                continue;
+            }
+
+            // why: the reopen is pinned to the version just read, so a hands-off flag that lands in between takes the version and this reopen is not recorded
+            var written = await Reopen(new BoardCardReopening(card, $"Reverted by {by}", by, current.Value.Version), cancellationToken).ConfigureAwait(false);
+            if (written.IsError && string.Equals(written.Error.Code, SindriErrors.CardConflict.Code, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             if (written.IsError)
             {
                 return written.Error;
@@ -137,7 +149,7 @@ internal sealed partial class BoardCards
         }
 
         var reopened = new BoardCardReopened(card.Id, BoardCardRules.ReopenColumn(board.Value?.Columns ?? [], card.Column), reopen.Reason, reopen.RevertPr, card.Version + 1);
-        var entry = events.Entry(EventTypes.BoardCardReopened, reopened, Versioned(EventTypes.BoardCardReopened, card.Id, reopened.Version));
+        var entry = events.Entry(EventTypes.BoardCardReopened, reopened, Versioned(card.Id, reopened.Version));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         var at = entry.Envelope.OccurredAt;
         return appended.IsError ? appended.Error

@@ -114,7 +114,7 @@ internal sealed partial class BoardCards
         }
 
         var bound = new BoardCardPrBound(card.Id, pr, card.Version + 1);
-        var entry = events.Entry(EventTypes.BoardCardPrBound, bound, Versioned(EventTypes.BoardCardPrBound, card.Id, bound.Version));
+        var entry = events.Entry(EventTypes.BoardCardPrBound, bound, Versioned(card.Id, bound.Version));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error
             : appended.Value.AlreadyRecorded ? Results.Success<BoardCardWritten?>(value: null)
