@@ -40,7 +40,8 @@ internal sealed partial class LinearIssueSheetViewModel
 
     private void Draw(LinearIssueOne issue, bool keepEdits)
     {
-        Title = issue.Title;
+        // The title and the field values are Linear's text: drawn plain (the edit boxes keep the text as Linear holds it).
+        Title = UntrustedText.Line(issue.Title);
         Fields =
         [
             Field("state", issue.State.Name),
@@ -61,7 +62,7 @@ internal sealed partial class LinearIssueSheetViewModel
         Phase = FramePhase.Shown;
     }
 
-    private static LinearIssueFieldViewModel Field(string field, string? value) => new(Labels.LinearIssueField(field), value ?? Labels.LinearFieldNone);
+    private static LinearIssueFieldViewModel Field(string field, string? value) => new(Labels.LinearIssueField(field), value is null ? Labels.LinearFieldNone : UntrustedText.Line(value));
 
     // https://github.com/owner/repo/pull/N is a PR the Reviews tab can open; any other address is shown as text.
     private static (string Repo, int Number)? GitHubPr(string url) =>
