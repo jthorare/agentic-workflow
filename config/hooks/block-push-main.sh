@@ -329,44 +329,49 @@ BEGIN {
 # push_judge <push command>: sets PUSH_MAIN (a refspec names main or master) and PUSH_HEAD (the push lands on the dir's branch)
 push_judge() {
   PUSH_MAIN=0; PUSH_HEAD=0
-  local -a W=(); local pos=0 w d skip=0 tags=0 odd=0 opt rest="${1#git push}" name
+  local -a W=(); local pos=0 w d skip=0 tags=0 odd=0 eoo=0 opt rest="${1#git push}" name
   read -r -a W <<<"$rest"
   for w in "${W[@]+"${W[@]}"}"; do
     if [ "$skip" = 1 ]; then skip=0; continue; fi
-    case "$w" in
-      # A dash word other than these leaves `--tags` no tags-only allow (git takes any unambiguous prefix of an option,
-      # so `--no-ta` is `--no-tags`). `--follow-tags` also pushes the branch, so it is not listed (#5171, #5183).
-      --tags) tags=1; continue ;;
-      -q | --quiet | -v | --verbose | --porcelain | --dry-run | -n) continue ;;
-      # Flags with no value that change nothing but how tags are sent (#5192). `--force-with-lease=<ref>` has a value.
-      --no-verify | --verify | --atomic | --no-atomic | --force-with-lease | --no-force-with-lease) continue ;;
-      --force-if-includes | --thin | --no-thin | --progress | --no-progress | --ipv4 | --ipv6) continue ;;
-      --*=*) odd=1; continue ;;
-      -*) odd=1 ;;
-    esac
-    # A run of short flags that take no value, then `o` (`-qo`): the `o` takes the next word as its push-option value. An
-    # attached value (`-ofoo`) takes no next word.
-    if [[ $w =~ ^-[vqnfdu46]*o$ ]]; then skip=1; continue; fi
-    case "$w" in
-      --*)
-        name="${w#--}"
-        # `--repo <remote>`: its value is skipped and never read as the remote. git's first positional word is the remote
-        # and overrides --repo, so `git push --repo=fork origin` on main pushes main to origin (review of #5182). The
-        # long options that take a value as the next word are matched by any prefix of two or more characters.
-        # `--e` is `--exec`, the only long option that starts with e, so one letter is enough for it.
-        for opt in repo push-option receive-pack exec recurse-submodules; do
-          [ -n "$name" ] && [[ $opt == "$name"* ]] || continue
-          if [ "${#name}" -ge 2 ] || [ "$opt" = exec ]; then skip=1; fi
-        done
-        # --all, --branches and --mirror push every branch, main included, from any dir: block (#5183).
-        if [ "${#name}" -ge 2 ]; then [[ all == "$name"* ]] && PUSH_MAIN=1; fi
-        if [ "${#name}" -ge 1 ]; then
-          [[ branches == "$name"* ]] && PUSH_MAIN=1
-          [[ mirror == "$name"* ]] && PUSH_MAIN=1
-        fi
-        continue ;;
-      -*) continue ;;
-    esac
+    # `--` ends the options: every word after it is a positional, the remote first and then refspecs, even one that
+    # starts with `-` (`git push origin -- -x:main` pushes the ref `-x`).
+    if [ "$eoo" = 0 ] && [ "$w" = "--" ]; then eoo=1; continue; fi
+    if [ "$eoo" = 0 ]; then
+      case "$w" in
+        # A dash word other than these leaves `--tags` no tags-only allow (git takes any unambiguous prefix of an option,
+        # so `--no-ta` is `--no-tags`). `--follow-tags` also pushes the branch, so it is not listed (#5171, #5183).
+        --tags) tags=1; continue ;;
+        -q | --quiet | -v | --verbose | --porcelain | --dry-run | -n) continue ;;
+        # Flags with no value that change nothing but how tags are sent (#5192). `--force-with-lease=<ref>` has a value.
+        --no-verify | --verify | --atomic | --no-atomic | --force-with-lease | --no-force-with-lease) continue ;;
+        --force-if-includes | --thin | --no-thin | --progress | --no-progress | --ipv4 | --ipv6 | -4 | -6) continue ;;
+        --*=*) odd=1; continue ;;
+        -*) odd=1 ;;
+      esac
+      # A run of short flags that take no value, then `o` (`-qo`): the `o` takes the next word as its push-option value. An
+      # attached value (`-ofoo`) takes no next word.
+      if [[ $w =~ ^-[vqnfdu46]*o$ ]]; then skip=1; continue; fi
+      case "$w" in
+        --*)
+          name="${w#--}"
+          # `--repo <remote>`: its value is skipped and never read as the remote. git's first positional word is the remote
+          # and overrides --repo, so `git push --repo=fork origin` on main pushes main to origin (review of #5182). The
+          # long options that take a value as the next word are matched by any prefix of two or more characters.
+          # `--e` is `--exec`, the only long option that starts with e, so one letter is enough for it.
+          for opt in repo push-option receive-pack exec recurse-submodules; do
+            [ -n "$name" ] && [[ $opt == "$name"* ]] || continue
+            if [ "${#name}" -ge 2 ] || [ "$opt" = exec ]; then skip=1; fi
+          done
+          # --all, --branches and --mirror push every branch, main included, from any dir: block (#5183).
+          if [ "${#name}" -ge 2 ]; then [[ all == "$name"* ]] && PUSH_MAIN=1; fi
+          if [ "${#name}" -ge 1 ]; then
+            [[ branches == "$name"* ]] && PUSH_MAIN=1
+            [[ mirror == "$name"* ]] && PUSH_MAIN=1
+          fi
+          continue ;;
+        -*) continue ;;
+      esac
+    fi
     pos=$((pos + 1))
     w="${w#+}"
     # The matching refspec `:` (or `+:`) pushes every branch that has a same-named remote branch, main included.
