@@ -8,6 +8,9 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <param name="Glyph">The warning triangle while the health is degraded, the cross for stalled, not running and the rest.</param>
 internal sealed record HealthProblemLine(string Code, string Text, StateGlyph Glyph)
 {
+    /// <summary>Current repo lag, distinct from the commit a map used at publication.</summary>
+    public bool IsIndexBehind => Code is "SND-CODEIDX-014";
+
     /// <summary>The line for a served problem under the given health word.</summary>
     /// <param name="problem">The served problem.</param>
     /// <param name="word">The health word ("degraded", "stalled", ...).</param>
