@@ -147,6 +147,33 @@ JSON
   expect "old file: a baseline finding is a performance item" "$items" "ledger-query-baseline-missing${tab}performance"
   expect "old file: a regression gate finding is a regression item" "$items" "parse-old-new-diff-missing${tab}regression"
   if printf '%s\n' "$items" | grep -q 'parse-regression-drops-default'; then bad "old file: another lens's finding titled Regression is not a gate item"; else ok; fi
+  # An older file, reviewed again: /review carried the old findings under `earlier-runs`, so the lens name is gone, and
+  # a code-index duplicate sits under the duplication lens (#5296 review round 1). Neither has a gate field.
+  cat > "$T/carried.json" <<'JSON'
+{"reviewers": [
+  {"agent": "logic-and-invariants", "issues": []},
+  {"agent": "duplication-and-simplification", "issues": [
+    {"id": "dup-parsey-matches-createy", "from_index": true, "path": "src/q.js", "line": 9, "summary": "repeats createY", "body": "x"},
+    {"id": "tracker-dead-branch", "summary": "dead branch after return", "body": "x"}]},
+  {"agent": "earlier-runs", "issues": [
+    {"id": "ledger-query-baseline-missing", "path": "src/ledger.cs", "line": 40, "summary": "the production baseline is missing",
+     "body": "**[issue] performance gate: no baseline for the changed query**", "addressed": false, "posted_comment_id": 9001},
+    {"id": "dup-parsex-matches-createx", "from_index": true, "path": "src/p.js", "line": 3, "summary": "repeats createX",
+     "body": "repeats `createX` at shared/x.js:12", "addressed": false, "posted_comment_id": 9002},
+    {"id": "parse-old-new-diff-missing", "summary": "no old vs new result", "body": "regression gate"},
+    {"id": "rule-no-real-artifact-run", "summary": "no run of the rule over the real bad code", "body": "proof gate"},
+    {"id": "cache-null-key", "path": "src/cache.cs", "line": 7, "summary": "a null key throws in Get", "body": "**[issue] a null key throws in Get**"}]}
+]}
+JSON
+  items="$(bash "$HERE/gate-items.sh" "$T/carried.json")"
+  expect "old file: a from_index finding is a sprawl item under its lens" "$items" "dup-parsey-matches-createy${tab}sprawl"
+  expect "old file: a carried from_index finding is a sprawl item" "$items" "dup-parsex-matches-createx${tab}sprawl"
+  expect "old file: a carried performance gate finding is a performance item" "$items" "ledger-query-baseline-missing${tab}performance"
+  expect "old file: a carried regression gate finding is a regression item" "$items" "parse-old-new-diff-missing${tab}regression"
+  expect "old file: a carried proof gate finding is a proof item" "$items" "rule-no-real-artifact-run${tab}proof"
+  if printf '%s\n' "$items" | grep -q 'cache-null-key'; then bad "old file: an ordinary carried finding is not a gate item, got: $items"; else ok; fi
+  if printf '%s\n' "$items" | grep -q 'tracker-dead-branch'; then bad "old file: a duplication finding that is not from the index is not a gate item"; else ok; fi
+  if [ "$(printf '%s\n' "$items" | grep -c .)" = 5 ]; then ok; else bad "the carried file has 5 gate items, got: $items"; fi
   printf '{"reviewers": []}\n' > "$T/none.json"
   rc=0; items="$(bash "$HERE/gate-items.sh" "$T/none.json")" || rc=$?
   if [ "$rc" -eq 0 ] && [ -z "$items" ]; then ok; else bad "a file with no finding: exit $rc, printed '$items'"; fi

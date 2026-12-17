@@ -16,6 +16,9 @@
 # An older file has no `gate` field. There, a finding under the `proof-and-performance` lens is a gate item. Its gate
 # is read from the words of its summary and body (performance or baseline, then regression, else proof), because that
 # file has nothing better.
+# Two more kinds count there (#5296): a code-index duplicate (`from_index: true`) is a sprawl item under any lens, and
+# a finding /review carried under `earlier-runs` is read by the same words plus `proof`. With none of them it is no
+# gate item: an ordinary carried finding must not become a proof item.
 # Exit: 0 ok (also with no gate item), 2 usage or the file is not a review file. Needs jq.
 set -u
 
@@ -30,11 +33,13 @@ fi
 jq -r --argjson closed "$closed" --argjson lines "$lines" '
   .reviewers[]? | .agent as $lens | .issues[]?
   | (if (.gate // "") != "" then .gate
-     elif $lens == "proof-and-performance" then
+     elif .from_index == true then "sprawl"
+     elif $lens == "proof-and-performance" or $lens == "earlier-runs" then
        ((.summary // "") + " " + (.body // "") | ascii_downcase) as $text
        | (if ($text | test("performance|baseline")) then "performance"
           elif ($text | test("regression")) then "regression"
-          else "proof" end)
+          elif $lens == "proof-and-performance" or ($text | test("proof")) then "proof"
+          else empty end)
      else empty end) as $gate
   | if $closed then (select(.addressed == true) | [.id, $gate, (.outcome // "fixed"), (.path // "-")])
     else [.id, $gate] end

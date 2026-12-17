@@ -8,6 +8,9 @@
 #   gate-slug.sh list [<gate>]         one `<gate><TAB><slug>` line per slug
 #   gate-slug.sh check <gate> <slug>   exit 0 when <slug> is on <gate>'s list, else 1 with the list on stderr
 #   gate-slug.sh id <gate> <slug>      the id of a finding with `path: null`: `<gate prefix>-<slug>`
+#   gate-slug.sh ids                   every path-less id, one per line. /review passes them to finding-id.sh after
+#                                      --other, so a finding on a file named perf.*, proof.*, regression.* or sprawl.*
+#                                      never gets the same id as a path-less gate finding
 #
 # Gates: proof, regression, sprawl, performance. Prefixes: proof-, regression-, sprawl-, perf-.
 # A finding with a path takes its id from finding-id.sh, with the slug as the problem part.
@@ -15,7 +18,7 @@
 set -u
 
 usage() {
-  echo "usage: gate-slug.sh list [<gate>] | check <gate> <slug> | id <gate> <slug>" >&2
+  echo "usage: gate-slug.sh list [<gate>] | check <gate> <slug> | id <gate> <slug> | ids" >&2
   exit 2
 }
 
@@ -69,6 +72,15 @@ case "$cmd" in
     prefix="$1"
     if [ "$1" = performance ]; then prefix=perf; fi
     printf '%s-%s\n' "$prefix" "$2"
+    ;;
+  ids)
+    [ "$#" -eq 0 ] || usage
+    for g in proof regression sprawl performance; do
+      slugs_of "$g"
+      prefix="$g"
+      if [ "$g" = performance ]; then prefix=perf; fi
+      for s in $SLUGS; do printf '%s-%s\n' "$prefix" "$s"; done
+    done
     ;;
   *) usage ;;
 esac

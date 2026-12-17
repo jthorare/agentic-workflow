@@ -3,6 +3,28 @@
 # meta-lane-gate.sh and session-id-report.sh (directly and through the Codex and Cursor adapters), against a stub aw-meta.
 # Run: bash config/hooks/tests/meta-hooks.test.sh
 set -uo pipefail
+# BSD paste (macOS) needs a file operand: with none it prints "usage: paste ..." and exits 1. This function makes the Linux run
+# behave the same, so a bare `paste -sd' '` goes red here too (#5193; the same function as config/lib/tests/problem-feed.test.sh).
+# Options: -s, -d X (two words), -dX, combined -sd X, and -- ends them. A lone - is a file operand (stdin).
+paste() {
+  local a rest
+  local args=("$@") i=0 n=$#
+  while [ "$i" -lt "$n" ]; do
+    a="${args[$i]}"
+    case "$a" in
+      --) i=$((i + 1)); break ;;
+      -) break ;;
+      -*)
+        # A cluster like -sd: a "d" ends the cluster's flags; text after it is the delimiter, none means the next word is.
+        rest="${a#-}"; rest="${rest%%d*}"
+        if [ "$rest" != "${a#-}" ] && [ "${a#-"$rest"d}" = "" ]; then i=$((i + 1)); fi ;;
+      *) break ;;
+    esac
+    i=$((i + 1))
+  done
+  if [ "$i" -lt "$n" ]; then command paste "$@"; return; fi
+  echo "usage: paste [-s] [-d delimiters] file ..." >&2; return 1
+}
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOKS="$(cd "$DIR/.." && pwd)"
 fail=0
@@ -191,6 +213,43 @@ check "no timeout on PATH, the resolving sync hangs: ended at the budget, counte
 : > "$CALLS"
 PATH="$NOBIN" stop "$P"
 check "no timeout on PATH, a sync that passes: the marker goes" "$(paste -sd'|' "$CALLS"):$(marker)" "problem-sync --session s-1 --json|$SC:gone"
+# Issue 5193: the hook goes on after the sync, so bash 3.2 (macOS /bin/bash) reaps the ended watchdog later and prints its job notice
+# ("line 9: <pid> Terminated: 15 ( sleep ... )") on the hook's stderr, which is the text the model reads on a blocked stop. bash 4 and
+# later print no notice for TERM, so the first row is red only where bash is 3.2; the second runs the hook on bash 3.2 in Docker
+# (the bash:3.2 image, jq through apk) so a Linux box shows it too. Skipped on macOS (the row above is the real 3.2 there), without
+# docker, without the image or when apk can't fetch jq.
+printf '{"version":1}' > "$RG/s-1.json"; : > "$CALLS"
+PATH="$NOBIN" STUB_RC=1 STUB_OUT="OWED reply to sindri-api: docs check" stop "$P"; RC=$?
+check "no timeout on PATH, problem-sync failing: stderr holds the stop-check list and nothing of the hook's own" "$RC:$(cat "$WORK/err")" "2:OWED reply to sindri-api: docs check"
+rm -f "$RG/s-1.json" "$RG/s-1.synced"
+if [ "$(uname -s)" = Darwin ]; then
+  echo "skip - bash 3.2 in Docker: the watchdog's end prints nothing (macOS runs the row above on its own bash 3.2)"
+elif command -v docker > /dev/null 2>&1 && docker image inspect bash:3.2 > /dev/null 2>&1; then
+  cat > "$WORK/bash32.sh" <<'EOF'
+apk add --no-cache jq > /dev/null 2>&1 || { echo NOAPK; exit 3; }
+W=/tmp/w; mkdir -p "$W/nobin" "$W/home" "$W/state/retry-guard"
+for t in bash cat jq dirname sleep pgrep pkill rm date mkdir mktemp wc mv find paste sed grep head; do
+  tp="$(command -v "$t")" && ln -s "$tp" "$W/nobin/$t"
+done
+printf '#!/usr/bin/env bash\n[ "$1" = problem-sync ] && exit 1\necho "OWED reply to sindri-api: docs check"\nexit 1\n' > "$W/aw-meta"
+chmod +x "$W/aw-meta"
+printf '{"session_id":"s-1","transcript_path":"/t/s-1.jsonl","stop_hook_active":false}' > "$W/in"
+for _ in 1 2 3; do
+  printf '{"version":1}' > "$W/state/retry-guard/s-1.json"
+  PATH="$W/nobin" HOME="$W/home" AW_STATE_DIR="$W/state" AW_META_BIN="$W/aw-meta" bash /w/hooks/meta-stop-gate.sh < "$W/in" 2> "$W/err"
+  echo "$?:$(cat "$W/err")"
+done
+EOF
+  B32="$(docker run --rm -v "$HOOKS/..:/w:ro" -v "$WORK/bash32.sh:/bash32.sh:ro" bash:3.2 sh /bash32.sh 2>&1)"
+  if [ "$B32" = NOAPK ]; then
+    echo "skip - bash 3.2 in Docker: the watchdog's end prints nothing (apk could not fetch jq)"
+  else
+    check "bash 3.2 in Docker, no timeout on PATH, problem-sync failing: stderr holds the stop-check list and nothing of the hook's own (3 stops)" \
+      "$(printf '%s\n' "$B32" | paste -sd'|' -)" "2:OWED reply to sindri-api: docs check|2:OWED reply to sindri-api: docs check|2:OWED reply to sindri-api: docs check"
+  fi
+else
+  echo "skip - bash 3.2 in Docker: the watchdog's end prints nothing (no docker or no bash:3.2 image)"
+fi
 if command -v timeout > /dev/null 2>&1; then
   : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"; SECONDS=0
   AW_META_PROBLEM_SYNC_BUDGET_MS=300 STUB_SYNC_SLEEP=30 stop "$P"; RC=$?
