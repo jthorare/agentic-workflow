@@ -68,7 +68,8 @@ public sealed class ReviewsRefreshLayoutTests : FrameHost
         Assert.IsType<JsonObject>(list["stale"])["text"] = warning;
         if (neverRead)
         {
-            Assert.IsType<JsonObject>(list["freshness"]?[0])["at"] = null;
+            var freshness = Assert.IsType<JsonArray>(list["freshness"]);
+            Assert.IsType<JsonObject>(freshness[0])["at"] = null;
         }
 
         if (!populated)
