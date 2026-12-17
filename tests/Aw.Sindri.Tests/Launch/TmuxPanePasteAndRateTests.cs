@@ -70,8 +70,7 @@ public sealed class TmuxPanePasteAndRateTests : IDisposable
     {
         var pasting = Path.Combine(_tmux.Scratch, "pasting");
         var slow = Path.Combine(_tmux.Scratch, "slow-tmux");
-        await File.WriteAllTextAsync(slow, "#!/bin/sh\ncase \" $* \" in *\" paste-buffer \"*) : > '" + pasting + "'; exec sleep 30;; esac\nexec tmux \"$@\"\n", Token);
-        File.SetUnixFileMode(slow, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        _ = ExecutableScript.Write(slow, "case \" $* \" in *\" paste-buffer \"*) : > '" + pasting + "'; exec sleep 30;; esac\nexec tmux \"$@\"\n");
         await using var pane = await Open(Left, options: _tmux.Options with { Executable = slow });
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
