@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Connectors.Core;
 using Aw.Connectors.Core.GitHub;
 using Aw.Context.Core.Engine;
@@ -36,7 +37,7 @@ internal sealed class GitHubConnect(
 
     /// <summary>Connects GitHub.</summary>
     /// <param name="cancellationToken">Cancels the asking and the checks.</param>
-    /// <returns>The pointer now in the profile and how many repos were checked; SND-INDEX-011 when the profile lists no GitHub repo; SND-INDEX-009 when GitHub refuses the token or the stored pointer does not resolve; SND-INDEX-010 naming the repos the token cannot read.</returns>
+    /// <returns>The pointer now in the profile and how many repos were checked; SND-INDEX-011 when the profile lists no GitHub repo; SND-INDEX-009 when GitHub refuses the token or the stored pointer does not resolve; SND-INDEX-010 naming the repos the token cannot read; AW-CONNECTORS-009 when GitHub's rate limit stopped a repo's check (nothing is saved).</returns>
     internal async ValueTask<Result<GitHubConnected>> Run(CancellationToken cancellationToken)
     {
         if (!prompts.Interactive)
@@ -103,7 +104,7 @@ internal sealed class GitHubConnect(
             : SindriErrors.IndexNotInProfile.With("the profile lists no GitHub repo; no request was sent (fix: list them under context.sources.github.repos, then run `sindri index connect github`)");
     }
 
-    // Every listed repo, one cheap read each, before anything is saved. A refused token ends the check at once; unreadable repos are all named.
+    // Every listed repo, one cheap read each, before anything is saved. A refused token or a rate limit ends the check at once; unreadable repos are all named.
     private async ValueTask<Result<Unit>> CheckRepos(GitHubSource github, string token, CancellationToken cancellationToken)
     {
         var reader = readers(github.Host, github.AllowPrivateHost, token);
@@ -111,6 +112,13 @@ internal sealed class GitHubConnect(
         foreach (var repo in github.Repos)
         {
             var read = await reader.Issues(repo, GitHubCursor.From(clock.GetUtcNow()), 1, before: null, cancellationToken).ConfigureAwait(false);
+            // why (#5316): a rate limit is a value on a successful read, and that read checked nothing; later repos would be limited too
+            if (read.IsSuccess && read.Value.RateLimitedUntil is { } until)
+            {
+                return ConnectorsErrors.RateLimited.With(
+                    $"GitHub's rate limit stopped the check at {repo}, so the token was not checked against every repo; nothing was saved (fix: run `sindri index connect github` again after {until.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture)} UTC)");
+            }
+
             if (read.IsSuccess)
             {
                 continue;
@@ -127,7 +135,7 @@ internal sealed class GitHubConnect(
                 continue;
             }
 
-            return read.Error;   // unreachable, a refused host, a rate limit: nothing says the scope is wrong, and nothing was saved
+            return read.Error;   // unreachable or a refused host: nothing says the scope is wrong, and nothing was saved
         }
 
         return unreadable.Count == 0
