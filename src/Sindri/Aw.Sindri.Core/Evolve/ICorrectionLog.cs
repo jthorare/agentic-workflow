@@ -2,7 +2,7 @@ using Aw.Kernel;
 
 namespace Aw.Sindri.Core.Evolve;
 
-/// <summary>The local, private log of review outcomes the correction miner reads; only opaque refs and labels, never finding text.</summary>
+/// <summary>The local, private log of review outcomes the correction miner reads: normalized titles and opaque refs, never turn text or a finding's body.</summary>
 internal interface ICorrectionLog
 {
     /// <summary>Reads the next page of outcomes.</summary>

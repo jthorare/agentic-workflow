@@ -47,10 +47,10 @@ internal sealed class CorrectionIngest(IProposalStore store, ICorrectionCursor c
         }
 
         var moved = await cursor.Advance(read.Next, cancellationToken).ConfigureAwait(false);
-        var (nominated, merged, rejected) = saved.Value;
+        var (nominated, merged, rejected, contested) = saved.Value;
         return moved.IsError
             ? moved.Error
-            : new CorrectionIngested(nominated, merged, candidates.Count(static c => c.Route == CorrectionRoute.Inspect), 0, rejected, read.Next);
+            : new CorrectionIngested(nominated, merged, candidates.Count(static c => c.Route == CorrectionRoute.Inspect), contested, rejected, read.Next);
     }
 
     // why: support counts across passes, so a fix on Monday and another on Thursday nominate on Thursday; null when nothing is new
@@ -68,8 +68,21 @@ internal sealed class CorrectionIngest(IProposalStore store, ICorrectionCursor c
         return history.IsError ? history.Error : Results.Success<(IReadOnlyList<CorrectionOutcome>, long)?>(([.. history.Value.Concat(page.Value)], next));
     }
 
-    private async ValueTask<Result<(int Nominated, int Merged, int Rejected)>> SaveAll(IReadOnlyList<CorrectionCandidate> candidates, CancellationToken cancellationToken)
+    // why: a nomination is saved; a contradicted correction parks any live proposal it already has, so it can never be staged on stale support
+    private async ValueTask<Result<(int Nominated, int Merged, int Rejected, int Contested)>> SaveAll(IReadOnlyList<CorrectionCandidate> candidates, CancellationToken cancellationToken)
     {
+        var contested = 0;
+        foreach (var candidate in candidates.Where(static c => c.Route == CorrectionRoute.Inspect))
+        {
+            var held = await store.Hold(candidate.Target, candidate.Title, cancellationToken).ConfigureAwait(false);
+            if (held.IsError)
+            {
+                return held.Error;
+            }
+
+            contested += held.Value is null ? 0 : 1;
+        }
+
         var outcomes = new List<ProposalSaveOutcome>();
         foreach (var candidate in candidates.Where(static c => c.Route == CorrectionRoute.Nominate))
         {
@@ -83,7 +96,7 @@ internal sealed class CorrectionIngest(IProposalStore store, ICorrectionCursor c
         }
 
         return (outcomes.Count(static o => o == ProposalSaveOutcome.Saved), outcomes.Count(static o => o == ProposalSaveOutcome.Merged),
-            outcomes.Count(static o => o == ProposalSaveOutcome.PreviouslyRejected));
+            outcomes.Count(static o => o == ProposalSaveOutcome.PreviouslyRejected), contested);
     }
 
     // why: only opaque refs and counts go in; the sessions are recorded by code from the refs, never from any text
