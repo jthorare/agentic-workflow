@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:lvm="using:Aw.Sindri.Ui.ViewModels.Linear"
-             xmlns:shared="using:Aw.Sindri.Ui.Views.Shared"
+             xmlns:views="using:Aw.Sindri.Ui.Views.Linear"
              x:Class="Aw.Sindri.Ui.Views.Linear.LinearIssueSheetView"
              x:DataType="lvm:LinearIssueSheetViewModel">
   <!-- A Linear issue's sheet (Linear hub spec §3, owner's pick A): the key and title, a two-column field grid (State, Priority, Assignee, Cycle, Labels, Project), the description,
@@ -164,7 +164,7 @@
         <TextBlock x:Name="IssueNoDescription" Classes="body muted" Text="{Binding NoDescriptionText}" IsVisible="{Binding ShowsNoDescription}" />
         <ItemsControl x:Name="IssueDescription" ItemsSource="{Binding Description}" IsVisible="{Binding !CanEdit}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="lvm:LinearTextLine"><shared:LinearLineView Line="{Binding}" /></DataTemplate>
+            <DataTemplate x:DataType="lvm:LinearTextLine"><views:LinearLineView Line="{Binding}" /></DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </StackPanel>
@@ -182,8 +182,8 @@
         <TextBlock x:Name="IssueCommentNote" Classes="caption" Text="{Binding CommentNote}" IsVisible="{Binding HasCommentNote}" TextWrapping="Wrap" AutomationProperties.Name="{Binding CommentNote}" />
       </StackPanel>
 
-      <!-- Boards spec D5: the comments as threads, each first comment with its replies and a reply box (Views/Shared/ThreadedCommentPanel). -->
-      <shared:ThreadedCommentPanel x:Name="IssueComments" DataContext="{Binding Threads}" />
+      <!-- Boards spec D5: the comments as threads, each first comment with its replies and a reply box (Views/Linear/ThreadedCommentPanel). -->
+      <views:ThreadedCommentPanel x:Name="IssueComments" DataContext="{Binding Threads}" />
 
       <SelectableTextBlock x:Name="IssueLinkLaunchFailed" Classes="caption error" Text="{Binding LinkLaunch.FailedText}" IsVisible="{Binding LinkLaunch.Failed}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LinkLaunch.FailedText}" />
     </StackPanel>

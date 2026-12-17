@@ -6,7 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Linear;
 
-namespace Aw.Sindri.Ui.Views.Shared;
+namespace Aw.Sindri.Ui.Views.Linear;
 
 #pragma warning disable MA0182 // why: LinearIssueSheetView.axaml places it, which the analyzer cannot see
 /// <summary>

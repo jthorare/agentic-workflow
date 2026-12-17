@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:lvm="using:Aw.Sindri.Ui.ViewModels.Linear"
-             xmlns:shared="using:Aw.Sindri.Ui.Views.Shared"
-             x:Class="Aw.Sindri.Ui.Views.Shared.ThreadedCommentPanel"
+             xmlns:views="using:Aw.Sindri.Ui.Views.Linear"
+             x:Class="Aw.Sindri.Ui.Views.Linear.ThreadedCommentPanel"
              x:DataType="lvm:ThreadedCommentPanelViewModel">
   <!-- An issue's comments as threads (boards spec D5): each card is a first comment, its replies indented under it oldest first, and a Reply button that opens the thread's own
        reply box (Post is ⌘Enter, Ctrl+Enter elsewhere; Cancel closes it). The text is Linear's and is drawn plain: web links open in the browser with their host shown, a picture is
@@ -20,7 +20,7 @@
         </StackPanel>
         <ItemsControl ItemsSource="{Binding Lines}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="lvm:LinearTextLine"><shared:LinearLineView Line="{Binding}" /></DataTemplate>
+            <DataTemplate x:DataType="lvm:LinearTextLine"><views:LinearLineView Line="{Binding}" /></DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </StackPanel>

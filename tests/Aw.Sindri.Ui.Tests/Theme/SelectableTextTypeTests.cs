@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Views.Shared;
+using Aw.Sindri.Ui.Views.Linear;
 
 namespace Aw.Sindri.Ui.Tests.Theme;
 
