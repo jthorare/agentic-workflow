@@ -12,7 +12,8 @@
 # wrappers started in the same instant make one keep and one release; a holder file of a dead pid is dropped; a wrapper
 # killed with -9 does not pin the tree once its job is gone, and its job holds the keep while it runs; TERM or -9 while
 # aw-meta makes the keep leaves no lock that nobody owns; a leftover lock folder is taken over; a lock set by hand is never released, also with a stale by-wrapper file; a box
-# with no flock.
+# with no flock: a live owner of the lock folder is waited for, a dead one's is taken over; a git dir that can't be written
+# ends the wait after a few tries, with flock and without (issue 5333).
 # Run: bash scripts/tests/worktree-kept.test.sh
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -347,56 +348,120 @@ else
   echo "skip - no flock on this box"
 fi
 
+# --- a PATH with no flock (macOS), on any box: a folder of links to the tools the wrapper and the stub need ---
+mkdir -p "$WORK/tools"
+for t in bash git awk rm mkdir rmdir cat sleep ls grep env sed; do ln -s "$(command -v "$t")" "$WORK/tools/$t"; done
+NO_FLOCK_PATH="$WORK/bin:$WORK/tools"
+
 # --- a git dir that can't be written: the wrapper goes on unlocked to the keep, it does not wait ---
-reset
+# ro_run <PATH> <command...>: the wrapper with the git dir read-only, under a time limit; sets rc (124: it hung)
+ro_run() {
+  local path="$1"; shift
+  : > "$LOG"
+  chmod a-w "$GD"; [ ! -d "$GD/aw-kept" ] || chmod a-w "$GD/aw-kept"
+  timeout 6 env PATH="$path" bash "$SCRIPT" --tree "$WT" --reason ro -- "$@" > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  chmod u+w "$GD"; [ ! -d "$GD/aw-kept" ] || chmod u+w "$GD/aw-kept"
+}
+# ro_rows <name> <PATH>: the same rows for a box with flock and for one without
+ro_rows() {
+  local name="$1" path="$2" dead
+  # The stub can't lock in a read-only git dir either, so the keep fails: exit 3, the command not run (as before the lock loop).
+  local want="3||worktree-keep $WT --reason ro|" said="worktree-kept: the keep failed (aw-meta exit 2); the command was not run"
+  reset; mkdir -p "$GD/aw-kept"
+  ro_run "$path" echo RAN
+  check "$name, read-only git dir: the wrapper does not hang" "$([ "$rc" = 124 ] && echo hung || echo done)" "done"
+  check "$name, read-only git dir: the keep is tried, then exit 3 and the command is not run" "$rc|$(cat "$WORK/out.1")|$(calls)" "$want"
+  check "$name, read-only git dir: the wrapper's one message" "$(grep '^worktree-kept:' "$WORK/out.2")" "$said"
+  AW_WORKTREE_KEPT_SOFT=1 ro_run "$path" echo RAN
+  check "$name, read-only git dir, soft: the command runs in an unkept tree" "$rc|$(cat "$WORK/out.1")|$(calls)" "0|RAN|worktree-keep $WT --reason ro|"
+  reset
+  ro_run "$path" echo RAN
+  check "$name, read-only git dir with no state folder: the same exit and no mkdir error" "$rc|$(cat "$WORK/out.1")|$(calls)|$(grep -c 'mkdir' "$WORK/out.2")" "$want|0"
+  # a dead owner's lock folder that nobody can remove (flock does not read it)
+  sleep 0 & dead=$!; wait "$dead"
+  mkdir -p "$GD/aw-kept/lock.d"; echo "$dead" > "$GD/aw-kept/lock.d/pid"
+  ro_run "$path" echo RAN
+  check "$name, read-only git dir with a dead owner's lock folder: the same exit" "$rc|$(cat "$WORK/out.1")|$(calls)" "$want"
+  reset
+}
 if [ "$(id -u)" = 0 ]; then
   echo "skip - running as root, chmod does not stop a write"
 else
-  mkdir -p "$GD/aw-kept"; : > "$LOG"
-  chmod a-w "$GD" "$GD/aw-kept"
-  PATH="$STUB_PATH" timeout 6 bash "$SCRIPT" --tree "$WT" --reason ro -- echo RAN > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
-  chmod u+w "$GD" "$GD/aw-kept"
-  check "read-only git dir: the wrapper does not hang" "$([ "$rc" = 124 ] && echo hung || echo done)" "done"
-  # The stub can't lock in a read-only git dir either, so the keep fails: exit 3, the command not run (as before the lock loop).
-  check "read-only git dir: the keep is tried, then exit 3 and the command is not run" "$rc|$(cat "$WORK/out.1")|$(calls)" "3||worktree-keep $WT --reason ro|"
-  reset
+  if command -v flock > /dev/null 2>&1; then ro_rows "flock" "$STUB_PATH"; else echo "skip - no flock on this box"; fi
+  ro_rows "no flock" "$NO_FLOCK_PATH"
 fi
 
 # --- a box with no flock (macOS): the same keep, shared keep and release ---
 reset
-mkdir -p "$WORK/tools"
-for t in bash git awk rm mkdir rmdir cat sleep ls grep env sed; do ln -s "$(command -v "$t")" "$WORK/tools/$t"; done
 if PATH="$WORK/tools" command -v flock > /dev/null 2>&1; then
   echo "skip - could not build a PATH without flock"
 else
   for n in 1 2; do
-    STUB_SLOW=0.4 PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "twin" -- sleep 0.3 > "$WORK/out.t$n.1" 2> "$WORK/out.t$n.2" &
+    STUB_SLOW=0.4 PATH="$NO_FLOCK_PATH" bash "$SCRIPT" --tree "$WT" --reason "twin" -- sleep 0.3 > "$WORK/out.t$n.1" 2> "$WORK/out.t$n.2" &
     eval "pid_t$n=$!"
   done
   wait "$pid_t1"; rc1=$?; wait "$pid_t2"; rc2=$?
   check "no flock, twins: both exit 0" "$rc1|$rc2" "0|0"
   check "no flock, twins: one keep, then one release" "$(calls)" "worktree-keep $WT --reason twin|worktree-keep $WT --release|"
+  # a live owner holds the lock folder: the wrapper waits for as long as the owner runs, far past the tries for a git dir
+  # that can't be written
+  # wait_start <reason>: the owner is a sleep; the wrapper starts and gets 2 s; sets owner and wpid
+  wait_start() {
+    sleep 60 & owner=$!
+    mkdir -p "$GD/aw-kept/lock.d"; echo "$owner" > "$GD/aw-kept/lock.d/pid"
+    PATH="$NO_FLOCK_PATH" bash "$SCRIPT" --tree "$WT" --reason "$1" -- echo RAN > "$WORK/out.1" 2> "$WORK/out.2" &
+    wpid=$!
+    sleep 2
+  }
+  # wait_end: the wrapper gets 10 s to end; sets rc (hung: it was still there and was killed)
+  wait_end() {
+    for _ in $(seq 1 100); do kill -0 "$wpid" 2> /dev/null || break; sleep 0.1; done
+    if kill -0 "$wpid" 2> /dev/null; then kill -9 "$wpid" 2> /dev/null; wait "$wpid" 2> /dev/null; rc=hung; else wait "$wpid"; rc=$?; fi
+  }
+  waits() { kill -0 "$wpid" 2> /dev/null && echo waits || echo gone; }
+  end_owner() { kill "$owner" 2> /dev/null; wait "$owner" 2> /dev/null; }
+  reset
+  wait_start "after a live one"
+  check "no flock, a live owner: the wrapper waits and its lock folder stays" "$(waits)|$(calls)|$(cat "$GD/aw-kept/lock.d/pid")" "waits||$owner"
+  rm -f "$GD/aw-kept/lock.d/pid"; rmdir "$GD/aw-kept/lock.d"
+  wait_end
+  check "no flock, a live owner unlocks: the keep is made and released" "$rc|$(cat "$WORK/out.1")|$(calls)" "0|RAN|worktree-keep $WT --reason after a live one|worktree-keep $WT --release|"
+  end_owner
+  reset
+  wait_start "stopped"
+  kill -TERM "$wpid"; wait_end
+  check "no flock, TERM to a waiter: exit 143 and the live owner's lock folder stays" "$rc|$(calls)|$(cat "$GD/aw-kept/lock.d/pid" 2> /dev/null)" "143||$owner"
+  end_owner
+  if [ "$(id -u)" != 0 ]; then
+    reset
+    mkdir -p "$GD/aw-kept/lock.d"; chmod a-w "$GD/aw-kept"
+    wait_start "ro"
+    check "no flock, a live owner in a read-only state folder: the wrapper waits" "$(waits)|$(calls)" "waits|"
+    end_owner; wait_end
+    chmod u+w "$GD/aw-kept"
+    check "no flock, that owner dies: the wrapper goes on unlocked" "$rc|$(cat "$WORK/out.1")|$(grep -c -- '--reason ro' "$LOG")" "0|RAN|1"
+  fi
   # a leftover lock folder: its owner is dead, or it never got a pid file
   reset
   sleep 0 & dead=$!; wait "$dead"
   mkdir -p "$GD/aw-kept/lock.d"; echo "$dead" > "$GD/aw-kept/lock.d/pid"
-  PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "after a leftover" -- true > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  PATH="$NO_FLOCK_PATH" bash "$SCRIPT" --tree "$WT" --reason "after a leftover" -- true > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
   check "no flock, a dead owner's lock folder is taken over" "$rc|$(calls)|$(ls "$GD/aw-kept" | grep -c '^lock\.')" "0|worktree-keep $WT --reason after a leftover|worktree-keep $WT --release||0"
   reset
   mkdir -p "$GD/aw-kept/lock.d"
-  PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "after a leftover" -- true > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  PATH="$NO_FLOCK_PATH" bash "$SCRIPT" --tree "$WT" --reason "after a leftover" -- true > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
   check "no flock, a lock folder with no pid file is taken over" "$rc|$(calls)|$(ls "$GD/aw-kept" | grep -c '^lock\.')" "0|worktree-keep $WT --reason after a leftover|worktree-keep $WT --release||0"
   reset
   sleep 0 & dead=$!; wait "$dead"
   mkdir -p "$GD/aw-kept/lock.d" "$GD/aw-kept/lock.claim.$dead"; echo "$dead" > "$GD/aw-kept/lock.d/pid"; echo "$dead" > "$GD/aw-kept/lock.claim.$dead/pid"
-  PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "after a leftover" -- true > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  PATH="$NO_FLOCK_PATH" bash "$SCRIPT" --tree "$WT" --reason "after a leftover" -- true > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
   check "no flock, a dead claim on a dead owner's lock folder is cleared" "$rc|$(calls)|$(ls "$GD/aw-kept" | grep -c '^lock\.')" "0|worktree-keep $WT --reason after a leftover|worktree-keep $WT --release||0"
   # an empty claim folder (its waiter was killed with -9 before it wrote its pid): removed once it is about 3 s old
   reset
   sleep 0 & dead=$!; wait "$dead"
   mkdir -p "$GD/aw-kept/lock.d" "$GD/aw-kept/lock.claim.$dead"; echo "$dead" > "$GD/aw-kept/lock.d/pid"
   t0=$SECONDS
-  PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "after an empty claim" -- true > "$WORK/out.1" 2> "$WORK/out.2" &
+  PATH="$NO_FLOCK_PATH" bash "$SCRIPT" --tree "$WT" --reason "after an empty claim" -- true > "$WORK/out.1" 2> "$WORK/out.2" &
   wpid=$!
   for _ in $(seq 1 150); do kill -0 "$wpid" 2> /dev/null || break; sleep 0.1; done
   if kill -0 "$wpid" 2> /dev/null; then kill -9 "$wpid" 2> /dev/null; echo "not ok - no flock, an empty claim folder: the wrapper is still waiting after 15 s"; fail=1; fi
@@ -405,7 +470,7 @@ else
   [ $((SECONDS - t0)) -le 12 ] && echo "ok - no flock, an empty claim folder: through within 12 s" || { echo "not ok - no flock, an empty claim folder: took $((SECONDS - t0)) s"; fail=1; }
   reset
   for n in 1 2; do
-    STUB_SLOW=0.4 PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "twin" -- sleep 0.3 > "$WORK/out.t$n.1" 2> "$WORK/out.t$n.2" &
+    STUB_SLOW=0.4 PATH="$NO_FLOCK_PATH" bash "$SCRIPT" --tree "$WT" --reason "twin" -- sleep 0.3 > "$WORK/out.t$n.1" 2> "$WORK/out.t$n.2" &
     eval "pid_t$n=$!"
   done
   wait "$pid_t1"; wait "$pid_t2"
