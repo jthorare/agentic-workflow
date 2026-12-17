@@ -68,7 +68,7 @@ public sealed class WorktreesFramesTests : FrameHost
     [InlineData(900)]
     public Task Tracked_and_untracked_rows_under_the_cap_banner(double width) => OnPage(width, WithRows, (window, page, _) =>
     {
-        Assert.Equal("13 worktrees · 1 untracked", Named<TextBlock>(window, "WorktreesHead").Text);
+        Assert.Equal("12 tracked · 1 untracked", Named<TextBlock>(window, "WorktreesHead").Text);
         Assert.True(Visible(window, "WorktreesCap"));
         Assert.True(page.IsAtCap);
         Assert.False(Visible(window, "WorktreesSweepAsk"));

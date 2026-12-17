@@ -79,7 +79,7 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     /// <summary>True when a retry is offered.</summary>
     public bool ShowRetry { get; private set => Set(ref field, value); }
 
-    /// <summary>"5 worktrees · 2 untracked"; empty until the first list.</summary>
+    /// <summary>"3 worktrees", or "3 tracked · 2 untracked" when git lists ones nobody tracks; empty until the first list.</summary>
     public string Head { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>"Disk use 3.4 GB"; empty when no size was served.</summary>
@@ -199,7 +199,8 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         }
 
         IsEmpty = Rows.Count == 0;
-        Head = Labels.WorktreesHead(Rows.Count, Rows.Count(static r => !r.View.Tracked));
+        var untracked = Rows.Count(static r => !r.View.Tracked);
+        Head = Labels.WorktreesHead(Rows.Count - untracked, untracked);
         EmptyText = IsEmpty ? Labels.WorktreesEmpty : string.Empty;
         DiskText = Rows.Any(static r => r.View.DiskBytes is not null) ? Labels.WorktreesDisk(ByteSize.Format(Rows.Sum(static r => r.View.DiskBytes ?? 0))) : string.Empty;
         ShowCap(read.Value.Cap);

@@ -87,12 +87,13 @@ internal static partial class Labels
     /// <summary>A worktree with no branch name.</summary>
     internal const string WorktreeNoBranch = "No branch";
 
-    /// <summary>The head: "5 worktrees · 2 untracked".</summary>
-    /// <param name="count">How many worktrees.</param>
-    /// <param name="untracked">How many of them nobody tracks.</param>
+    /// <summary>The head: "3 worktrees" when Sindri tracks them all, else "3 tracked · 2 untracked" (never a total that counts the untracked ones twice).</summary>
+    /// <param name="tracked">How many worktrees Sindri tracks.</param>
+    /// <param name="untracked">How many nobody tracks.</param>
     /// <returns>The words.</returns>
-    internal static string WorktreesHead(int count, int untracked) =>
-        string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "worktree" : "worktrees")}") + (untracked > 0 ? string.Create(CultureInfo.InvariantCulture, $" · {untracked} untracked") : string.Empty);
+    internal static string WorktreesHead(int tracked, int untracked) => untracked > 0
+        ? string.Create(CultureInfo.InvariantCulture, $"{tracked} tracked · {untracked} untracked")
+        : string.Create(CultureInfo.InvariantCulture, $"{tracked} {(tracked == 1 ? "worktree" : "worktrees")}");
 
     /// <summary>The disk line: "Disk use 3.4 GB".</summary>
     /// <param name="size">The size in words.</param>

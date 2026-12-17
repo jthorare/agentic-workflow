@@ -33,6 +33,23 @@ public sealed class WorktreesPageViewModelTests
         Assert.Equal((false, false, false), (page.HasDisk, page.HasCap, page.HasError));
     }
 
+    [Theory]
+    [InlineData(3, 0, "3 worktrees")]
+    [InlineData(1, 0, "1 worktree")]
+    [InlineData(3, 1, "3 tracked · 1 untracked")]
+    [InlineData(0, 2, "0 tracked · 2 untracked")]
+    public async Task The_head_counts_tracked_and_untracked_worktrees_apart(int tracked, int untracked, string head)
+    {
+        _server.SeedWorktrees([
+            .. Enumerable.Range(0, tracked).Select(static i => (char)('a' + i)).Select(static c => Wt.Tracked("wt_" + c, "feat/" + c)),
+            .. Enumerable.Range(0, untracked).Select(static i => (char)('a' + i)).Select(static c => Wt.Orphan("spike-" + c)),
+        ]);
+
+        var page = await Shown();
+
+        Assert.Equal(head, page.Head);
+    }
+
     [Fact]
     public async Task The_page_lists_tracked_worktrees_then_the_ones_nobody_tracks()
     {
@@ -40,7 +57,7 @@ public sealed class WorktreesPageViewModelTests
 
         var page = await Shown();
 
-        Assert.Equal("3 worktrees · 1 untracked", page.Head);
+        Assert.Equal("2 tracked · 1 untracked", page.Head);
         Assert.Equal(("boards/ui", "aw", "/wt/boards/ui", "Tracked · git", true, false, true), Words(page.Rows[0]));
         Assert.Equal(("fix/done", "aw", "/wt/fix/done", "Tracked · git", false, true, true), Words(page.Rows[1]));
         Assert.Equal(("scratch", "aw", "/repos/aw/.claude/worktrees/scratch", "Untracked · .claude/worktrees", false, false, false), Words(page.Rows[2]));

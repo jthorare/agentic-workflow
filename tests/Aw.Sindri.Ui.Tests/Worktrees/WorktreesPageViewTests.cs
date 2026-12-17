@@ -61,7 +61,7 @@ public sealed class WorktreesPageViewTests : FrameHost
             Assert.Equal(AutomationControlType.ListItem, ControlAutomationPeer.CreatePeerForElement(frame).GetAutomationControlType());
             Assert.True(frame.Focusable);
         });
-        Assert.Equal("4 worktrees · 1 untracked", Named<TextBlock>(window, "WorktreesHead").Text);
+        Assert.Equal("3 tracked · 1 untracked", Named<TextBlock>(window, "WorktreesHead").Text);
         return Task.CompletedTask;
     });
 
