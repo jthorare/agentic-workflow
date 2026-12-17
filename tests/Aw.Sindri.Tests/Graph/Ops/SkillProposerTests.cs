@@ -112,6 +112,56 @@ public sealed class SkillProposerTests : IClassFixture<RoslynWarmup>
     }
 
     [Theory]
+    [InlineData("owner", "person@example.com", "owner: address")]
+    [InlineData("retire_when", "when /Users/someone/x is gone", "retire_when: path")]
+    [InlineData("checks", "/Users/someone/repo/scripts/skill-evals.sh --selftest passed", "checks: path")]
+    [InlineData("title", "Ask person@example.com", "title: address")]
+    [InlineData("description", "token sk-0123456789abcdef here", "description: token")]
+    public void Every_text_field_the_entry_returns_is_scanned_for_leaks(string field, string text, string leak)
+    {
+        var report = Report();
+        report[field] = text;
+
+        var entry = Run("entry", EntryScope(report));
+
+        Assert.Equal("held", entry["status"]?.GetValue<string>());
+        Assert.Contains(leak, (entry["leaks"]?.AsArray() ?? []).Select(static l => l!.GetValue<string>()), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void A_file_path_in_the_report_that_names_a_local_home_is_a_leak()
+    {
+        var report = Report();
+        report["files"] = new JsonArray("skills/review/SKILL.md", "/home/someone/skills/review/SKILL.md");
+
+        var entry = Run("entry", EntryScope(report));
+
+        Assert.Equal("held", entry["status"]?.GetValue<string>());
+        Assert.Contains("files: path", (entry["leaks"]?.AsArray() ?? []).Select(static l => l!.GetValue<string>()), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Summary_counts_only_ready_drafts_and_a_held_line_names_why_without_the_leaked_title()
+    {
+        var held = Draft("bugHunt", "Ask person@example.com first");
+        held["status"] = "held";
+        held["missing"] = new JsonArray("owner");
+        held["leaks"] = new JsonArray("title: address");
+        var noStatus = Draft("syncDocs", "Update the changelog");
+        _ = noStatus.Remove("status");
+        JsonArray drafts = [Draft("review", "Run the tests before done"), held, noStatus];
+
+        var summary = Run("summary", new JsonObject { ["gather"] = new JsonObject { ["items"] = drafts }, ["each"] = new JsonObject { ["count"] = 3 }, ["check"] = new JsonObject { ["result"] = new JsonObject { ["findings"] = 3 } } });
+
+        Assert.Equal((1, 2), (summary["count"]!.GetValue<int>(), summary["held"]!.GetValue<int>()));
+        var text = summary["text"]!.GetValue<string>();
+        Assert.Contains("missing owner", text, StringComparison.Ordinal);
+        Assert.Contains("leaks title: address", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("person@example.com", text, StringComparison.Ordinal);   // why: the summary is the notify body
+        Assert.Contains("held, syncDocs", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("skill-proposer")]
     [InlineData("review-learning-v1")]
     public void A_private_draft_cannot_publish_install_change_a_live_workflow_or_send_raw_evidence_to_a_provider(string template)
@@ -276,7 +326,7 @@ public sealed class SkillProposerTests : IClassFixture<RoslynWarmup>
 
     private static JsonObject Skill(string name) => new() { ["name"] = name, ["description"] = $"what {name} does" };
 
-    private static JsonObject Draft(string skill, string title) => new() { ["skill"] = skill, ["title"] = title, ["files"] = new JsonArray(), ["checks"] = "ok", ["branch"] = "wf/b", ["commit"] = "c" };
+    private static JsonObject Draft(string skill, string title) => new() { ["skill"] = skill, ["title"] = title, ["files"] = new JsonArray(), ["checks"] = "ok", ["branch"] = "wf/b", ["commit"] = "c", ["status"] = "ready" };
 
     private static GraphValidator Validator() => GraphFixtures.Validator(
         blocks: GraphBlockRegistry.Standard(new BlockFakes.RecordingNotifyPort(), new BlockFakes.ScriptedModelPort("{}"), more: [new CodeBlock(runner: null!), .. GraphBlockRegistry.SkillBlocks(new FakeSkillCatalog([]))]).Types,
