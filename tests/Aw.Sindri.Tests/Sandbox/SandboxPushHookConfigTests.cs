@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.Versioning;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Sandbox.Plan;
@@ -75,7 +76,7 @@ public sealed class SandboxPushHookConfigTests : IDisposable
     private static void WriteHook(string directory, string name, int exit)
     {
         _ = Directory.CreateDirectory(directory);
-        _ = ExecutableScript.Write(directory + "/pre-push", $"echo {name} >&2\nexit {exit}\n");
+        _ = ExecutableScript.Write(directory + "/pre-push", $"echo {name} >&2\nexit {exit.ToString(CultureInfo.InvariantCulture)}\n");
         using var process = ExecutableScript.StartWhenNotBusy(new ProcessStartInfo(directory + "/pre-push") { UseShellExecute = false });
         process.WaitForExit();
         Assert.Equal(exit, process.ExitCode);
