@@ -152,9 +152,32 @@ public sealed class ReviewsPageTests
 
         var page = await _f.Shown(Token);
 
-        Assert.Equal(("PR list is from 23:45. GitHub didn't answer.", "SND-INDEX-401"), (page.StaleText, page.StaleDetail));
+        Assert.Equal(("PR list is from 23:45. GitHub didn't answer. These PRs may be stale.", "SND-INDEX-401"), (page.StaleText, page.StaleDetail));
         Assert.Equal(2, page.Groups.Count);
-        Assert.StartsWith("GitHub not answering", page.SubLine, StringComparison.Ordinal);
+        Assert.StartsWith("reviews as joi-example", page.SubLine, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("syncing", "still syncing")]
+    [InlineData("failing", "not answering")]
+    public async Task No_successful_read_means_no_all_clear(string state, string text)
+    {
+        var list = Golden("empty");
+        var source = list["freshness"]![0]!;
+        source["state"] = state;
+        source["text"] = text;
+        source["at"] = null;
+        if (state == "failing")
+        {
+            list["stale"] = Golden("github-failing")["stale"]?.DeepClone();
+            list["stale"]!["text"] = "PR list was never read. GitHub didn't answer.";
+        }
+
+        _f.Serve(list);
+        var page = await _f.Shown(Token);
+
+        Assert.Equal(["We couldn't verify the current PR list."], page.EmptyLines, StringComparer.Ordinal);
+        Assert.Equal(state == "failing" ? "PR list was never read. GitHub didn't answer." : null, page.StaleText);
     }
 
     [Fact]
