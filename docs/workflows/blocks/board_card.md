@@ -23,7 +23,7 @@ Read the card again before acting. Stop if `handsOff` is true or the version cha
   "version": 1, "name": "Read a board card",
   "nodes": [
     { "id": "start", "type": "manual", "config": {} },
-    { "id": "card", "type": "board_card", "config": { "cardId": "{{start.payload.cardId}}" } }
+    { "id": "card", "type": "board_card", "config": { "cardId": "{{trigger.payload.cardId}}" } }
   ],
   "edges": [ { "from": "start", "to": "card" } ]
 }
