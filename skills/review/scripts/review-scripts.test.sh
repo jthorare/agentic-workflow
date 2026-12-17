@@ -583,9 +583,9 @@ C="$(git -C "$d" rev-parse HEAD)"
 got="$(fid_map addr3 "$B" "$C" "s9=x@$carried s11=x@11 --addressed s9" "11")"
 if [ "$run2" = "11:s11" ] && [ "$carried" = 9 ] && [ "$got" = "11:a-x" ]; then ok; else
   bad "addressed carried entry, rewritten neighbor line, run 11: run 2 '$run2' map '$carried' got '$got', want 11:s11, 9 and 11:a-x"; fi
-# The same commit with a new finding at 8 beside the rewritten 11: neither takes s9, and they get two ids.
+# The same commit with a new finding at 8 beside the rewritten 11: neither takes s9. Both print a-x: fid_map passes no --seen, and numbering needs it.
 got="$(fid_map addr3 "$B" "$C" "s9=x@$carried s11=x@11 --addressed s9" "8 11")"
-if [ "$got" = "8:a-x 11:a-x-2" ]; then ok; else bad "addressed carried entry, new at 8 + rewritten 11: got '$got', want '8:a-x 11:a-x-2'"; fi
+if [ "$got" = "8:a-x 11:a-x" ]; then ok; else bad "addressed carried entry, new at 8 + rewritten 11: got '$got', want '8:a-x 11:a-x'"; fi
 # (b) One step, no change in a.sh (B to B of the repo above). Saved s20 and s23, s23 addressed with its line in place. The lens reports s20's finding 2
 # lines down, at 22. It is nearer 23 than 20, and it still keeps s20.
 got="$(fid_map addr3 "$B" "$B" "s20=x@20 s23=x@23 --addressed s23" "22")"
