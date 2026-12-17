@@ -50,7 +50,9 @@ internal sealed class ContextMapCardViewModel(ISindriApi api) : ObservableObject
         // A settled map compares two snapshots, never the index with the live branch tip.
         Lines = view.State switch
         {
-            "published" when view.PublishedAt.HasValue || string.Equals(view.Reason, "TimedOut", StringComparison.Ordinal) => [Labels.MapPublication(view.Version, view.PublishedAt)],
+            // MapPublishStatusRules prepends notices before the final settled sentence.
+            "published" when view.PublishedAt.HasValue || string.Equals(view.Reason, "TimedOut", StringComparison.Ordinal) =>
+                [.. view.Lines.SkipLast(1), Labels.MapPublication(view.Version, view.PublishedAt)],
             "published-stale" or "published-without-waiting" or "published-by-hand" when view.PublishedAt.HasValue =>
                 [Labels.MapPublication(view.Version, view.PublishedAt), .. view.Lines],
             _ => view.Lines,

@@ -63,7 +63,7 @@ public sealed partial class SystemPublicationFramesTests
         var row = Assert.IsType<Grid>(message.Parent);
         var glyph = Assert.Single(overview.GetVisualDescendants().OfType<StateIcon>(), icon => icon.IsEffectivelyVisible && icon.Glyph == StateGlyph.Warning);
         Assert.Same(row, glyph.Parent);
-        var origin = row.TranslatePoint(default, window)!.Value;
+        var origin = Assert.NotNull(row.TranslatePoint(default, window));
         Assert.InRange(origin.Y, 48, window.ClientSize.Height - row.Bounds.Height);
         Assert.InRange(origin.X, 0, window.ClientSize.Width - row.Bounds.Width);
         SystemCardAndServiceScreenshotTests.CheckScreenshot(window, pixels => pixels.CheckAmberWarning(glyph));

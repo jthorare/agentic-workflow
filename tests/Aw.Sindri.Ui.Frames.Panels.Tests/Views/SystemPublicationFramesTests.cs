@@ -19,12 +19,19 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
 {
     private const string Lag = "orchard: code index is behind main; code-index-main-move rebuilds it on its next tick";
     private const string Code = "SND-CODEIDX-014";
+    private const string ReplacedNotice = "Held map v15 was replaced by a newer build.";
+
+    private static RouteAnswer PublishedMap(bool dated, bool replaced)
+    {
+        var publication = dated ? "\"2026-12-16T16:15:00Z\"" : "null";
+        var prefix = replaced ? "\"" + ReplacedNotice + "\"," : string.Empty;
+        return new RouteAnswer(HttpStatusCode.OK,
+            $$"""{"state":"published","word":"published","reason":"TimedOut","stale":false,"staleRepos":[],"version":14,"publishedAt":{{publication}},"until":null,"lines":[{{prefix}}"Map v14 waited out its wait; the code index has caught up."]}""");
+    }
 
     private void SeedRepoAndSessions(bool dated)
     {
-        var publication = dated ? "\"2026-12-16T16:15:00Z\"" : "null";
-        Server.MapPublishAnswer = new RouteAnswer(HttpStatusCode.OK,
-            $$"""{"state":"published","word":"published","reason":"TimedOut","stale":false,"staleRepos":[],"version":14,"publishedAt":{{publication}},"until":null,"lines":["Map v14 waited out its wait; the code index has caught up."]}""");
+        Server.MapPublishAnswer = PublishedMap(dated, replaced: false);
         // System exposes session names through the collector's diagnostic text, alongside the session counts.
         var source = new SessionProblemView("codex-records", "SND-SESSION-001", "Cannot read sessions orchard-build and orchard-review.");
         Server.Current = A.Status() with
@@ -35,6 +42,22 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
         Server.IndexStatusAnswer = SystemCardAndServiceScreenshotTests.CleanIndex(typical: true);
         Server.CodeIndexStatusAnswer = Index(stale: true);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Replaced_held_map_notice_precedes_the_snapshot_on_screen_and_in_the_accessible_name(bool dated) => OnUi(async () =>
+    {
+        Server.MapPublishAnswer = PublishedMap(dated, replaced: true);
+        var (window, shell) = await Connected(s => s.Health.ContextMap.IsVisible, 1000, 1000);
+        shell.GoTo(PageId.System);
+        Settle(window);
+        var history = Words(Named<Border>(window, "ContextMapPanel"));
+        const string Expected = ReplacedNotice + " Context map snapshot v14";
+        Assert.Contains(Expected, history, StringComparison.Ordinal);
+        Assert.Contains(Expected, shell.Health.ContextMap.Name, StringComparison.Ordinal);
+        Assert.DoesNotContain("has caught up", history, StringComparison.Ordinal);
+    });
 
     [Theory]
     [InlineData(1000, true)]
@@ -87,7 +110,9 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
         agents.BringIntoView();
         Frame(window, name + "-sessions", prefix: "");
         var sentence = Assert.Single(Named<ItemsControl>(agents, "AgentsProblems").GetVisualDescendants().OfType<TextBlock>());
-        var names = string.Concat(sentence.Inlines!.OfType<Run>().Select(run => run.Text));
+        var inlines = sentence.Inlines;
+        Assert.NotNull(inlines);
+        var names = string.Concat(inlines.OfType<Run>().Select(run => run.Text));
         Assert.Contains("orchard-build", names, StringComparison.Ordinal);
         Assert.Contains("orchard-review", names, StringComparison.Ordinal);
         var scroll = overview.FindAncestorOfType<ScrollViewer>();
