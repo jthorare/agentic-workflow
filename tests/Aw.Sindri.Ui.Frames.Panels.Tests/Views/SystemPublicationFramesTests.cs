@@ -43,6 +43,20 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
         Server.CodeIndexStatusAnswer = Index(stale: true);
     }
 
+    [Fact]
+    public Task Dated_snapshot_keeps_matching_and_unindexed_repos_on_screen_and_in_the_accessible_name() => OnUi(async () =>
+    {
+        const string Comparison = "Map v14 is current; the code index matches for aw-a (aw-a 1234567); not indexed yet: aw-b.";
+        Server.MapPublishAnswer = new RouteAnswer(HttpStatusCode.OK,
+            $$"""{"state":"published","word":"published","reason":"IndexReady","stale":false,"staleRepos":[],"version":14,"publishedAt":"2026-12-16T16:15:00Z","until":null,"lines":["{{Comparison}}"]}""");
+        var (window, shell) = await Connected(s => s.Health.ContextMap.IsVisible, 1000, 1000);
+        shell.GoTo(PageId.System);
+        Settle(window);
+        const string Expected = "Context map snapshot v14 · Published 2026-12-16 16:15 UTC " + Comparison;
+        Assert.Contains(Expected, Words(Named<Border>(window, "ContextMapPanel")), StringComparison.Ordinal);
+        Assert.Contains(Expected, shell.Health.ContextMap.Name, StringComparison.Ordinal);
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
