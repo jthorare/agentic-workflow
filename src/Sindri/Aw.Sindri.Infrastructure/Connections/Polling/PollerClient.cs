@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Infrastructure.Connections.GitHub;
 
 namespace Aw.Sindri.Infrastructure.Connections.Polling;
 
@@ -90,6 +91,13 @@ internal sealed class PollerClient(HttpClient http, IConnectionSecrets secrets, 
             return new PollerAnswer(body, RateLimited: false, RetryAfter: null, NextUrl(response));
         }
 
+        // why (#5150): GitHub's SSO refusal and its body-only secondary rate limit are 403s a new sign-in can't fix
+        var gitHub = GitHubForbidden.IsGitHubHost(host);
+        if (gitHub && GitHubForbidden.IsSso(response))
+        {
+            return GitHubForbidden.SsoRequired();
+        }
+
         if (status is (int)HttpStatusCode.BadRequest or (int)HttpStatusCode.Forbidden)
         {
             // Linear answers a rate limit as 400 (RATELIMITED), Google as 403 (rateLimitExceeded, userRateLimitExceeded)
@@ -97,6 +105,12 @@ internal sealed class PollerClient(HttpClient http, IConnectionSecrets secrets, 
             if (text.Contains("RATELIMITED", StringComparison.Ordinal) || text.Contains("ateLimitExceeded", StringComparison.Ordinal))
             {
                 return new PollerAnswer(Body: null, RateLimited: true, RetryAfter: WaitOf(response), Reason: Limiting);
+            }
+
+            // the wait is GitHub's minute: x-ratelimit-reset with requests left is the hourly limit's reset, not this one
+            if (gitHub && status == (int)HttpStatusCode.Forbidden && GitHubForbidden.NamesSecondaryRateLimit(text))
+            {
+                return new PollerAnswer(Body: null, RateLimited: true, RetryAfter: GitHubForbidden.SecondaryWait, Reason: Limiting);
             }
         }
 

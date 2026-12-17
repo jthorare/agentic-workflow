@@ -106,13 +106,15 @@
 #                                  drop the hold and resume the service first; every other state removes the index file again;
 #                                  pause and resume only toggle the service
 #
-#   sindri-ui-fixture.sh linear-catchup [empty|typical|error|read-error]
+#   sindri-ui-fixture.sh linear-catchup [empty|typical|many|error|read-error]
 #                                  the Work > Linear "Since you last looked" strip (Linear hub spec 3, #2536; run after 'context up'; needs
 #                                  the migrations through 0036). Seeds 25 SPL issues (audience linear:SPL, ids fxc-N, 3+ projects, priorities
 #                                  1 to 4, titles up to 85 characters, 12 over 60) into <home>/context/context.db: linear_issue, linear_issue_change
 #                                  (assignments to the viewer and state moves with names, via 'feed') and linear_comment (5 comments that
 #                                  @-mention the viewer), 37 strip rows in all, spread over the last 71 hours, 10 issues with 2 or 3 of them.
-#                                  typical (default) clears the marker; empty sets the marker to now (nothing new); error records a failed
+#                                  typical (default) clears the marker; many adds 295 more issues, each assigned to the viewer within the last
+#                                  71 hours, so the strip holds 320 issues (#5256: the pinned filter row over a long strip); empty sets the
+#                                  marker to now (nothing new); error records a failed
 #                                  Linear sync on the feed's source_cursor row (source 'linear', repo 'records': last_error SND-CONTEXT-071,
 #                                  failures 3, last_sync 4 minutes ago, last_error_text 'Linear refused the key (401)'), rows kept: the
 #                                  Reconnect card; read-error renames linear_issue_change so the strip's stored read fails (it says it could
@@ -247,9 +249,9 @@ need() { command -v "$1" >/dev/null 2>&1 || die "$1 is needed for '$verb'"; }
 use_cli() { [ "${SINDRI_UI_FIXTURE_SQL:-}" != python ] && command -v sqlite3 >/dev/null 2>&1; }
 need_sql() { use_cli || { command -v python3 >/dev/null 2>&1 && python3 -I -c 'import sqlite3' >/dev/null 2>&1; } || die "sqlite3 (or python3) is needed for '$verb'"; }
 
-# $1 db file, $2 statements.
+# $1 db file, $2 statements. They go in on stdin: Linux takes 128 KB in one argument, and 'linear-catchup many' writes more.
 sql_on() {
-  if use_cli; then sqlite3 -bail "$1" "$2"; else python_sql "$1" "$2"; fi
+  if use_cli; then sqlite3 -batch -bail "$1" <<< "$2"; else python_sql "$1" <<< "$2"; fi
 }
 
 ledger() {
@@ -262,7 +264,7 @@ python_sql() {
 import sqlite3, sys
 con = sqlite3.connect(sys.argv[1], isolation_level=None)
 pending = ""
-for part in sys.argv[2].split(";"):
+for part in sys.stdin.read().split(";"):
     pending += part
     if not sqlite3.complete_statement(pending + ";"):
         pending += ";"
@@ -270,7 +272,7 @@ for part in sys.argv[2].split(";"):
     for row in con.execute(pending):
         print("|".join("" if v is None else str(v) for v in row))
     pending = ""
-' "$1" "$2"
+' "$1"
 }
 
 profile_path() { printf '%s\n' "$AW_SINDRI_HOME/profile/profile.yaml"; }
@@ -964,7 +966,7 @@ lc_connect() {
 
 linear_catchup() {
   local mode="${1:-typical}" db now
-  case "$mode" in empty | typical | error | read-error) ;; *) die "linear-catchup: '$mode' is not a state (empty, typical, error, read-error)" ;; esac
+  case "$mode" in empty | typical | many | error | read-error) ;; *) die "linear-catchup: '$mode' is not a state (empty, typical, many, error, read-error)" ;; esac
   need_sql
   need jq
   db="$(context_db)"
@@ -1010,6 +1012,13 @@ DELETE FROM source_record WHERE key LIKE 'linear:issue/fxc-%';
   lc_issue 23 platform   4 other  'Update the API reference for the new pagination parameters' 'M@30'
   lc_issue 24 checkout   1 viewer 'Handle expired sessions on the checkout confirmation page without losing the cart' 'A@64' 'S:Todo>In Progress@63'
   lc_issue 25 mobile     3 other  'Mobile: cache the last 50 shifts for offline viewing' 'M@7'
+  # many: 295 more issues, one assignment each, so the strip holds 320 issues (#5256).
+  if [ "$mode" = many ]; then
+    local n lc_projects=(checkout billing search mobile platform onboarding)
+    for n in $(seq 26 320); do
+      lc_issue "$n" "${lc_projects[$((n % 6))]}" "$((n % 4 + 1))" viewer "Rollout checklist follow-up $n" "A@$((n % 71 + 1))"
+    done
+  fi
   lc_sql+="INSERT OR REPLACE INTO source_identity (source, user_ref, name, read_at) VALUES ('linear', 'linear:user/$PROJECTS_VIEWER', '$PROJECTS_VIEWER_NAME', $(projects_ts '+0 seconds'));
 INSERT OR REPLACE INTO linear_team (id, key, name, synced_at) VALUES ('$LC_TEAM_ID', '$PROJECTS_TEAM', 'Spline', $(projects_ts '-3 minutes'));
 INSERT OR REPLACE INTO linear_member (team_id, id, name, display_name, active) VALUES ('$LC_TEAM_ID', '$PROJECTS_VIEWER', '$PROJECTS_VIEWER_NAME', 'sam', 1), ('$LC_TEAM_ID', 'fx-dana', 'Dana Okafor', 'dana', 1);
@@ -1020,7 +1029,7 @@ UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
 
   now="$(date -u +%s)"
   case "$mode" in
-    typical) lc_set_marker "" ;;
+    typical | many) lc_set_marker "" ;;
     # the marker is now: newer than every change, so the strip says nothing is new
     empty) lc_set_marker "$(lc_marker "$now")" ;;
     # the feed's last tick failed: Linear refused the key (SND-CONTEXT-071, a 401), three ticks in a row; the earlier rows stay, which is what the Reconnect card sits beside
@@ -1623,7 +1632,7 @@ case "$verb" in
   items) [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = "--large" ]; } || die "usage: items [--large]" ;;
   close) [ "$#" -eq 2 ] || { [ "$#" -eq 3 ] && [ "$3" = "--cancelled" ]; } || die "usage: close <item> [--cancelled]" ;;
   projects) [ "$#" -eq 1 ] || die "'projects' takes no arguments" ;;
-  linear-catchup) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | error | read-error) true ;; *) false ;; esac; }; } || die "usage: linear-catchup [empty|typical|error|read-error]" ;;
+  linear-catchup) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | many | error | read-error) true ;; *) false ;; esac; }; } || die "usage: linear-catchup [empty|typical|many|error|read-error]" ;;
   linear-thread) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | read-only) true ;; *) false ;; esac; }; } || die "usage: linear-thread [empty|typical|read-only]" ;;
   todos) [ "$#" -eq 1 ] || die "'todos' takes no arguments" ;;
   home) [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = clear ]; } || die "usage: home [clear]" ;;
