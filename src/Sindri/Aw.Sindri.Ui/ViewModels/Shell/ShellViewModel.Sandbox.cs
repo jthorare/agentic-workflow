@@ -1,8 +1,30 @@
 namespace Aw.Sindri.Ui.ViewModels.Shell;
 
-/// <summary>The Sandbox card's follow (<see cref="ShellViewModel"/>, continued; sandbox spec 8).</summary>
+/// <summary>The Sandbox card's follow (<see cref="ShellViewModel"/>, continued; sandbox spec 8, #2775): read once on connect, then only while System or Settings is shown, and immediately on opening either page.</summary>
 internal sealed partial class ShellViewModel
 {
-    // The status is read on connect and after every event with the other views.
-    private void InitSandbox() => Health.Follow(Health.Sandbox.Refresh);
+    private bool _sandboxInitialized;
+
+    private void InitSandbox()
+    {
+        Health.Follow((url, token) =>
+        {
+            if (!_sandboxInitialized || IsSystem || IsSettings)
+            {
+                _sandboxInitialized = true;
+                return Health.Sandbox.Refresh(url, token);
+            }
+
+            return Task.CompletedTask;
+        });
+        PropertyChanged += (_, e) =>
+        {
+            if ((string.Equals(e.PropertyName, nameof(IsSystem), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(IsSettings), StringComparison.Ordinal))
+                && (IsSystem || IsSettings)
+                && Health.ApiUrl() is { } url)
+            {
+                _ = Health.Sandbox.Refresh(url, CancellationToken.None);
+            }
+        };
+    }
 }

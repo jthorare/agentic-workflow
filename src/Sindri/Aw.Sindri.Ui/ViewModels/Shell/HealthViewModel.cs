@@ -139,6 +139,7 @@ internal sealed partial class HealthViewModel(IEndpointRecordSource records, ISi
     {
         LastEvent = StatusText.Event(e);
         CountWorkflowEvent(e.Type);
+        CountViewEvents(e.Type);
         Heard();
     }
 

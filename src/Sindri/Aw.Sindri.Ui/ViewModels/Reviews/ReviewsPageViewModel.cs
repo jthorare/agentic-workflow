@@ -15,6 +15,7 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
     private readonly TimeProvider _clock;
     private int _reads;
     private CancellationTokenSource? _shown;
+    private CancellationTokenSource? _inFlight;
     private Uri? _url;
 
     internal ReviewsPageViewModel(ISindriApi api, TimeProvider clock)
@@ -200,12 +201,15 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
         }
     }
 
-    /// <summary>Cancels the read started when the page was shown.</summary>
+    /// <summary>Cancels any in-flight read and the read started when the page was shown.</summary>
     public void Dispose()
     {
         _shown?.Cancel();
         _shown?.Dispose();
         _shown = null;
+        _inFlight?.Cancel();
+        _inFlight?.Dispose();
+        _inFlight = null;
     }
 
     private async Task CatchUpRead(Uri url, CancellationToken cancellationToken)
@@ -222,24 +226,6 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
         {
             Fail(SindriUiErrors.Unreachable.With(e.Message));
         }
-    }
-
-    private async Task Read(Uri url, CancellationToken cancellationToken)
-    {
-        var read = ++_reads;
-        var list = await _api.Reviews(url, cancellationToken).ConfigureAwait(true);
-        if (read != _reads)
-        {
-            return;   // a newer read was asked for since: its answer is the one to show
-        }
-
-        if (list.IsSuccess)
-        {
-            Show(list.Value);
-            return;
-        }
-
-        Fail(list.Error);
     }
 
     private void Fail(Error error)
