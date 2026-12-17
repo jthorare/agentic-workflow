@@ -75,6 +75,7 @@ The kinds are regression tests the application writes and the pack records (card
 | `compat-old-client-new-server` | The old client's requests replay against the new server |
 | `cancel` | A request cancelled mid-flight leaves no partial state |
 | `query-count` | The query count at 1 row equals the count at 100 rows: `counts: {"1": n, "100": n}` |
+| `guard-removed` | A mutation run removes the new guard, and the test through the public entry point fails. PASS means it failed as it should |
 
 A row's `entry` is `route` when the test goes through the shipped entry point (route, command or exported function).
 A row with `entry: "helper"`, or no `entry`, holds as `kind-helper-only-<kind>`: it proves the helper, not the path.

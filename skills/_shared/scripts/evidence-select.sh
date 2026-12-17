@@ -58,7 +58,8 @@
 #         query-count-grows  with --require-kind query-count: its row's "counts" lack "1" or "100", or differ
 #       The kinds are the application's regression tests (issue 5222, card 06): persisted-save (two clients, both save
 #       orders, read back through the API), partial-write (the second of three writes fails), flag-off,
-#       compat-new-client-old-server, compat-old-client-new-server, cancel (mid-flight), query-count (1 and 100 rows).
+#       compat-new-client-old-server, compat-old-client-new-server, cancel (mid-flight), query-count (1 and 100 rows),
+#       guard-removed (a mutation run removes the guard and the public-entry test fails).
 #       Exit 0 ok, 1 hold (or jq is missing), 2 usage.
 #
 #   evidence-select.sh stamp [--cwd <dir>]

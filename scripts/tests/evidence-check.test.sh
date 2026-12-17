@@ -133,6 +133,13 @@ expect "a kind row from another head" "$(krun kstale ".regression[0].head = \"$O
 expect "TP-21: queries that grow with the rows" "$(krun grow '.regression[3].counts = {"1": 4, "100": 103}' query-count)" \
   "1 query-count-grows"
 expect "TP-21: query counts missing" "$(krun nocount 'del(.regression[3].counts)' query-count)" "1 query-count-grows"
+# TP-16 (card 05, owned here): the application's mutation run removes the guard and the public-entry test must fail.
+expect "TP-16: no guard-removed run holds" "$(krun noguard . guard-removed)" "1 kind-missing-guard-removed"
+expect "TP-16: a guard-removed run through the route passes" \
+  "$(krun guard '.regression += [{suite: "mutate", kinds: ["guard-removed"], entry: "route", head: $h, status: "PASS"}]' guard-removed)" "0 "
+expect "TP-16: a guard-removed run through a helper holds" \
+  "$(krun guardh '.regression += [{suite: "mutate", kinds: ["guard-removed"], entry: "helper", head: $h, status: "PASS"}]' guard-removed)" \
+  "1 kind-helper-only-guard-removed"
 expect "an unrequired kind may be absent" "$(krun onekind '.regression = .regression[0:1]' persisted-save)" "0 "
 bash "$SEL" check --dir "$T/good" --head "$HEAD" --require-kind > /dev/null 2>&1
 expect "an empty --require-kind is usage" "$?" "2"

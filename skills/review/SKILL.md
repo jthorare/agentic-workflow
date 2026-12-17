@@ -182,6 +182,7 @@ application writes them; `check` holds a pack with no PASS row of a kind, at thi
 | Adds or changes a feature flag | `flag-off` |
 | Changes an HTTP route, RPC or the client that calls it | `compat-new-client-old-server`, `compat-old-client-new-server`, `cancel` |
 | Changes a query or a loop over the database | `query-count` |
+| Adds or changes a guard (a check, a limit, a permission) | `guard-removed` |
 
 A diff with none of these passes no `--require-kind`. `check` prints `state=ok`, or `state=hold` with sorted `reasons`
 (`_shared/evidence-pack.md`, "Does the pack prove this head"). On `hold`, add one blocking finding
