@@ -62,7 +62,7 @@ public sealed record SandboxRequest(
     /// <summary>Null, or the block's own per-run limits (PR 14): clamped to the profile's 'sandbox.limits' and the box.</summary>
     public ResourceLimitOverride? ResourceLimits { get; init; }
 
-    /// <summary>True when the owner's approval for this repo covers the Step's <see cref="StepPolicy.Github"/> ask (skill flows spec D7). Nothing sets it yet, so an ask stays scrubbed.</summary>
+    /// <summary>True when the owner's approval for this repo covers the Step's <see cref="StepPolicy.Github"/> ask (skill flows spec D7).</summary>
     public bool GithubPushApproved { get; init; }
 
     /// <summary>The host groups a graph node adds (<see cref="AgentTask.HostGroups"/>): 'github' for a node that names a repo, and its connections' groups. Null for any other launch.</summary>

@@ -170,6 +170,7 @@ internal static class Usage
         "       sindri wf edit <slug> --base <revision> (--ops <json> | --ops-file <file> | --file <spec.json>) [--json]   edit by ops (all apply or none) or replace the whole graph; a stale --base is refused with the current revision",
         "       sindri wf validate --slug <slug> [--revision <n>] [--json]   check a stored workflow as if it were being activated (the file form above runs in process)",
         "       sindri wf activate <slug> [--revision <n>] [--json]   turn the workflow's triggers on at a revision (the newest by default) after the activation checks",
+        "       sindri wf skill-push <slug> <node> <preview|grant|revoke> [--digest <digest>] [--json]   approve GitHub access for one run_skill node (owner only)",
         "       sindri wf pause <slug> [--json]   turn the workflow's triggers off; revisions stay and runs in flight keep going",
         "       sindri wf delete <slug> [--json]   delete a workflow that is off with no run going: it leaves the list for good, revisions and runs stay readable, its resources are deleted",
         "       sindri wf cancel <run> [--json]   ask a run in flight to stop (exit 0 ok, 1 not running, 2 refused)",

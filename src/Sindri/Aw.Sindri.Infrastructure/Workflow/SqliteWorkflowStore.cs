@@ -11,7 +11,7 @@ namespace Aw.Sindri.Infrastructure.Workflow;
 /// <summary>'workflow' and 'workflow_revision' in ledger.db (issue 2258, Data): the source of truth for workflow graphs, so they sit beside the ledger and not in views.db. A read never creates or migrates the file.</summary>
 /// <param name="database">The ledger file.</param>
 /// <param name="clock">The clock the revisions' times come from.</param>
-internal sealed class SqliteWorkflowStore(LedgerDatabase database, TimeProvider clock) : IWorkflowStore
+internal sealed partial class SqliteWorkflowStore(LedgerDatabase database, TimeProvider clock) : IWorkflowStore, ISkillPushStore
 {
     public ValueTask<Result<WorkflowRevision>> Create(WorkflowId id, WorkflowSlug slug, GraphSpec spec, string createdBy, CancellationToken cancellationToken)
     {

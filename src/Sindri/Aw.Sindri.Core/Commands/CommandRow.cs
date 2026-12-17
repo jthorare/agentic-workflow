@@ -25,4 +25,8 @@ namespace Aw.Sindri.Core.Commands;
 /// <param name="SessionOk">True on the context rows an agent session may also run (owner q93, 2026-10-23): the table adds sessions to the class's callers for this row only.</param>
 public sealed record CommandRow(ActionId Action, Type? CommandType, string? Variant, ActionClass Class,
     IReadOnlyList<string> ServiceGrants, bool NeedsTerminal, bool SelfAudited, bool Destructive, bool ReadsViews,
-    string? Shortcut, string? Method, string? Route, CliForm Cli, string Ui, bool AppConfirm = false, string? Confirm = null, bool SessionOk = false);
+    string? Shortcut, string? Method, string? Route, CliForm Cli, string Ui, bool AppConfirm = false, string? Confirm = null, bool SessionOk = false)
+{
+    /// <summary>Restrict this row to the human callers its class allows, even if a service has a grant.</summary>
+    public bool HumanOnly { get; init; }
+}

@@ -9,6 +9,7 @@ using Aw.Sindri.Features.ApplyWorkflowOps;
 using Aw.Sindri.Features.CreateWorkflow;
 using Aw.Sindri.Features.DeleteWorkflow;
 using Aw.Sindri.Features.PauseWorkflow;
+using Aw.Sindri.Features.SkillPush;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
@@ -166,6 +167,38 @@ public sealed class CliWorkflowWritesTests : IDisposable
         var code = await Verbs(new FakeControlPlaneProbe(), api, down).Pause(["drift-check"], Token);
 
         Assert.Equal((1, 0), (code, api.Calls));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Skill_push_preview_shows_the_target_and_grant_sends_the_digest()
+    {
+        var answer = new SkillPushResponse("preview", "fix", "demo", "repair", 2, "spec123", "sha123", "abc");
+        var preview = new Api(HttpStatusCode.OK, Body(answer));
+        var grant = new Api(HttpStatusCode.OK, Body(answer with { Action = "grant" }));
+
+        Assert.Equal(0, await Verbs(_up, preview).SkillPush(["drift-check", "fix", "preview"], Token));
+        Assert.Contains("demo", _out.ToString(), StringComparison.Ordinal);
+        Assert.Contains("digest abc", _out.ToString(), StringComparison.Ordinal);
+        Assert.Equal(0, await Verbs(_up, grant).SkillPush(["drift-check", "fix", "grant", "--digest", "abc", "--json"], Token));
+        Assert.Equal(("POST", "/sindri/workflows/drift-check/skill-push"), (grant.Method, grant.Path));
+        Assert.Contains("\"node\":\"fix\"", grant.Sent, StringComparison.Ordinal);
+        Assert.Contains("\"action\":\"grant\"", grant.Sent, StringComparison.Ordinal);
+        Assert.Contains("\"digest\":\"abc\"", grant.Sent, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Skill_push_requires_a_digest_only_for_grant()
+    {
+        var api = new Api(HttpStatusCode.OK, Body(new SkillPushResponse("revoke", "fix", "", "", 0, "", "", "")));
+        var verbs = Verbs(_up, api);
+
+        Assert.Equal(2, await verbs.SkillPush(["drift-check", "fix", "grant"], Token));
+        Assert.Equal(2, await verbs.SkillPush(["drift-check", "fix", "revoke", "--digest", "abc"], Token));
+        Assert.Equal(2, await verbs.SkillPush(["drift-check", "fix", "other"], Token));
+        Assert.Equal(0, api.Calls);
+        Assert.Equal(0, await verbs.SkillPush(["drift-check", "fix", "revoke"], Token));
+        Assert.Contains("\"action\":\"revoke\"", api.Sent, StringComparison.Ordinal);
+        Assert.Contains("all revisions", _out.ToString(), StringComparison.Ordinal);
     }
 
     private sealed class Api(HttpStatusCode status, string body) : HttpMessageHandler

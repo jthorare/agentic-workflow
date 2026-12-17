@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Aw.Sindri.Features.SkillPush;
 using Aw.Sindri.Features.ValidateWorkflow;
 
 namespace Aw.Sindri.Host.Commands;
@@ -7,6 +8,14 @@ namespace Aw.Sindri.Host.Commands;
 /// <summary>The text of 'sindri wf validate --slug' (without --json).</summary>
 internal static class WfWriteText
 {
+    internal static string SkillPush(SkillPushResponse answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        return answer.Action == "revoke"
+            ? $"Revoked push access for {answer.Node} across all revisions. Existing sessions may retain access.\n"
+            : string.Create(CultureInfo.InvariantCulture, $"{answer.Action} {answer.Node} revision {answer.Revision}: {answer.Skill} can request GitHub access to {answer.Repo}. The GitHub API can reach any branch the App permits.\nspec {answer.SpecHash}\nfolder {answer.FolderSha}\ndigest {answer.Digest}\n");
+    }
+
     internal static string Validation(ValidateWorkflowResponse answer)
     {
         ArgumentNullException.ThrowIfNull(answer);

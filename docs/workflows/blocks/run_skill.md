@@ -23,7 +23,7 @@ Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent se
 
 **Inputs from outside.** A text input that reads a reference is fenced as untrusted and handed over only as `<run dir>/<key>.json`: the seed names the file, never the text. A path input that reads a reference must be one absolute path with no control character.
 
-**Pushes.** A session gets the GitHub hosts and the push credential only for a block with `pushes: true` and the owner's approval of that push. That approval is not built yet, so no `run_skill` session pushes today.
+**Pushes.** A session gets the GitHub hosts and the push credential only for a block with `pushes: true` and the owner's approval of that push. Use [the owner preview, grant and revoke commands](../../csharp/sindri-skills.md#approve-a-push) for the active revision. Test runs never use the grant.
 
 **Token budget.** The session's tokens count toward the run's token budget, as a `run_agent` session's do. A `run_skill` node that would start once the run has used its budget fails with `SND-GRAPH-135` and starts no session ([token budget](../spec.md#token-budget)).
 

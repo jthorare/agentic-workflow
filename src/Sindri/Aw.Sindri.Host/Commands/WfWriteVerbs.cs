@@ -8,6 +8,7 @@ using Aw.Sindri.Features.CreateWorkflow;
 using Aw.Sindri.Features.DeleteWorkflow;
 using Aw.Sindri.Features.PauseWorkflow;
 using Aw.Sindri.Features.ReplaceWorkflow;
+using Aw.Sindri.Features.SkillPush;
 using Aw.Sindri.Features.ValidateWorkflow;
 using Aw.Sindri.Host.Endpoints;
 
@@ -26,6 +27,7 @@ internal sealed class WfWriteVerbs(RecipeDesk desk, Output output)
     internal const string CreateUsage = "usage: sindri wf create <slug> (--template <name> | --file <spec.json>) [--json]";
     internal const string EditUsage = "usage: sindri wf edit <slug> --base <revision> (--ops <json> | --ops-file <file> | --file <spec.json>) [--json]";
     internal const string ActivateUsage = "usage: sindri wf activate <slug> [--revision <n>] [--json]";
+    internal const string SkillPushUsage = "usage: sindri wf skill-push <slug> <node> <preview|grant|revoke> [--digest <digest>] [--json]";
     internal const string PauseUsage = "usage: sindri wf pause <slug> [--json]";
     internal const string DeleteUsage = "usage: sindri wf delete <slug> [--json]";
     internal const string ValidateUsage = "usage: sindri wf validate --slug <slug> [--revision <n>] [--json]  (or: sindri wf validate <file> [--json])";
@@ -129,6 +131,31 @@ internal sealed class WfWriteVerbs(RecipeDesk desk, Output output)
 
         return await Send(new Call<ActivateWorkflowBody, ActivateWorkflowResponse>(HttpMethod.Post, "/sindri/workflows/" + Uri.EscapeDataString(slug) + "/activate", new ActivateWorkflowBody(revision), static r => r.Slug.Value + " is on at revision " + r.Revision.ToString(CultureInfo.InvariantCulture) + "\n"), flags.Json, ct).ConfigureAwait(false);
     }, ct);
+
+    internal Task<int> SkillPush(string[] args, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        if (args is not [var slug, var node, var action, .. var rest] || slug.StartsWith('-') || node.StartsWith('-'))
+        {
+            return output.Error(SindriErrors.InvalidInput.With(SkillPushUsage));
+        }
+
+        var json = rest is [.., "--json"];
+        string? digest = null;
+        switch (action, json ? rest[..^1] : rest)
+        {
+            case ("grant", ["--digest", var value]) when !string.IsNullOrWhiteSpace(value) && !value.StartsWith('-'):
+                digest = value;
+                break;
+            case ("preview" or "revoke", []):
+                break;
+            default:
+                return output.Error(SindriErrors.InvalidInput.With(SkillPushUsage));
+        }
+
+        var body = new SkillPushBody(node, action, digest);
+        return Send(new Call<SkillPushBody, SkillPushResponse>(HttpMethod.Post, "/sindri/workflows/" + Uri.EscapeDataString(slug) + "/skill-push", body, WfWriteText.SkillPush), json, ct);
+    }
 
     internal Task<int> Pause(string[] args, CancellationToken ct) => OneSlug(args, PauseUsage, flag: null, async (slug, flags) =>
         await Send(new Call<ActivateWorkflowBody, PauseWorkflowResponse>(HttpMethod.Post, "/sindri/workflows/" + Uri.EscapeDataString(slug) + "/pause", Body: null, static r => $"{r.Slug.Value} is off\n"), flags.Json, ct).ConfigureAwait(false), ct);

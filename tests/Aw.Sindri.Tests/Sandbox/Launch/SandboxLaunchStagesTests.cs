@@ -343,6 +343,19 @@ public sealed class SandboxLaunchStagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Graph_skill_without_a_grant_does_not_inherit_profile_push_credentials()
+    {
+        var step = AgentAppSkillStep(SkillFixtures.BugFixOrchestrator, trial: false);
+        var args = step.Step ?? throw new InvalidOperationException();
+        step = step with { Step = args with { Ref = new StepRef("fix", "run_skill") } };
+        var built = await MakeWith(GithubCredentials.AgentApp).Request(step, chosenSession: null, CancellationToken.None);
+        var plan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, built.Value).Value;
+
+        Expect.Equal(0, _tokens.Calls);
+        Expect.Equal(GithubCredentials.None, plan.Github);
+    }
+
+    [Fact]
     public async Task A_trial_run_never_gets_the_token_even_with_an_approved_ask()
     {
         var step = AskingSkillStep(approved: true);

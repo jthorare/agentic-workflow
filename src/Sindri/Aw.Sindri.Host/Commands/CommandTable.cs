@@ -142,6 +142,7 @@ internal static partial class CommandTable
         ["wf", "create", .. var rest] => await new WfWriteVerbs(desk, output).Create(rest, ct).ConfigureAwait(false),
         ["wf", "edit", .. var rest] => await new WfWriteVerbs(desk, output).Edit(rest, ct).ConfigureAwait(false),
         ["wf", "activate", .. var rest] => await new WfWriteVerbs(desk, output).Activate(rest, ct).ConfigureAwait(false),
+        ["wf", "skill-push", .. var rest] => await new WfWriteVerbs(desk, output).SkillPush(rest, ct).ConfigureAwait(false),
         ["wf", "pause", .. var rest] => await new WfWriteVerbs(desk, output).Pause(rest, ct).ConfigureAwait(false),
         ["wf", "delete", .. var rest] => await new WfWriteVerbs(desk, output).Delete(rest, ct).ConfigureAwait(false),
         ["wf", "validate", .. var rest] when CliCompositions.ValidatesStoredWorkflow(rest) => await new WfWriteVerbs(desk, output).Validate(rest, ct).ConfigureAwait(false),   // a stored workflow goes to the server; a file stays in process
