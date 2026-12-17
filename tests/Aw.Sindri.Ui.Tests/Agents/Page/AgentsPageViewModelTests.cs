@@ -141,7 +141,7 @@ public sealed class AgentsPageViewModelTests
         var page = await _f.Shown(Token);
 
         Assert.Equal("private title", RowOf(page, Claude).TitleText);
-        Assert.Equal("web", RowOf(page, Codex).TitleText);   // #3082: repo, no id
+        Assert.Equal("web · Bash", RowOf(page, Codex).TitleText);   // #3082: repo, no id
     }
 
     [Fact]

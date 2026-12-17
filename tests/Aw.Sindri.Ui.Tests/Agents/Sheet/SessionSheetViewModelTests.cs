@@ -63,7 +63,7 @@ public sealed class SessionSheetViewModelTests
     {
         var sheet = await Opened(CodexRef);
 
-        Assert.Equal(("Codex web", "Waiting on you · approval · Bash"), (sheet.Heading, sheet.StateLine));
+        Assert.Equal(("Codex web · Bash", "Waiting on you · approval · Bash"), (sheet.Heading, sheet.StateLine));
         Assert.Equal(["Shown in"], sheet.HostFields.Select(f => f.Label), StringComparer.Ordinal);
         Assert.Equal(("Warp", "/work/web"), (Value(sheet.HostFields, "Shown in"), sheet.WorkingDirectory));
         Assert.DoesNotContain(sheet.Fields, f => new[] { "Worktree", "Lane" }.Contains(f.Label, StringComparer.Ordinal));
@@ -90,7 +90,7 @@ public sealed class SessionSheetViewModelTests
         Assert.Equal(FramePhase.Shown, sheet.Phase);
         Assert.All(sheet.Fields.Concat(sheet.HostFields), f => Assert.False(string.IsNullOrWhiteSpace(f.Value), f.Label));
         Assert.DoesNotContain(sheet.HostFields, f => new[] { "Tmux session", "Pane", "Socket" }.Contains(f.Label, StringComparer.Ordinal));
-        Assert.EndsWith("web", sheet.Heading, StringComparison.Ordinal);
+        Assert.EndsWith("web · Bash", sheet.Heading, StringComparison.Ordinal);
     }
 
     [Fact]

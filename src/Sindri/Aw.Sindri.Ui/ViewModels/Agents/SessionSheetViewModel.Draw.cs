@@ -6,10 +6,16 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 /// <summary>What an answer becomes on the sheet (<see cref="SessionSheetViewModel"/>, continued): the words of the fields, the host, the history and the pending Focus.</summary>
 internal sealed partial class SessionSheetViewModel
 {
+    private bool _hostCanFocus;
+
+    internal Task FocusTerminal(CancellationToken cancellationToken) =>
+        IsFocusEnabled && Focus is { } focus ? focus.Press(cancellationToken) : Task.CompletedTask;
+
     private void Draw(SessionView view)
     {
         var session = view.Session;
         Ref = session.Ref;
+        _hostCanFocus = session.Focus.Possible;
         var title = SessionPresentation.Title(session, view.Cwd);
         Heading = string.Equals(title, session.ProviderLabel, StringComparison.Ordinal) ? title : session.ProviderLabel + " " + title;
         DrawDirectory(view);

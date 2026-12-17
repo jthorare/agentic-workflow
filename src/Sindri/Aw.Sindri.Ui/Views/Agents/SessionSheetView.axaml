@@ -31,7 +31,7 @@
 
     <StackPanel x:Name="SessionBody" Spacing="{StaticResource Space.MD}" IsVisible="{Binding IsShown}">
       <StackPanel Spacing="4">
-        <TextBlock Classes="body" Text="{Binding Repository}" TextWrapping="Wrap" IsVisible="{Binding Repository, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock x:Name="SessionRepository" Classes="body" Text="{Binding Repository}" TextWrapping="Wrap" IsVisible="{Binding Repository, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <!-- The shell's sheet title names the session (#3872): the body starts at its state, a toned dot and the word in the UI face. -->
         <Border x:Name="SessionState" AutomationProperties.Name="{Binding StateLine}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <StackPanel Orientation="Horizontal" Spacing="6" AutomationProperties.AccessibilityView="Raw">
@@ -59,6 +59,9 @@
                 AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="body mono" Text="{Binding WorkingDirectory}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
+        <!-- The catalog still has no Focus sender. Offer the command only when both the host and the catalog support it. -->
+        <Button x:Name="SessionFocus" Content="{Binding FocusLabel}" IsVisible="{Binding IsFocusEnabled}" Click="OnFocusTerminal"
+                HorizontalAlignment="Left" AutomationProperties.Name="{Binding FocusLabel}" />
         <Button x:Name="SessionDirectoryCopy" Classes="copy" HorizontalAlignment="Left" Click="OnCopyDirectory"
                 IsVisible="{Binding DirectoryCopy, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding DirectoryCopy.Announcement}">
           <TextBlock Classes="caption" Text="{Binding DirectoryCopy.Label}" AutomationProperties.AccessibilityView="Raw" />
@@ -140,16 +143,6 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-          </StackPanel>
-
-          <!-- Focus is the catalog's pending control (the send is U11a-f): a disabled button, then the phase and the CLI on a line with Copy. -->
-          <!-- Hidden until the send exists (B-11): a disabled "Coming soon" button and a CLI line are no use in the sheet. -->
-          <StackPanel x:Name="SessionFocusRow" Spacing="8" IsVisible="False">
-            <Button x:Name="SessionFocus" Content="{Binding FocusLabel}" IsEnabled="{Binding IsFocusEnabled}" HorizontalAlignment="Left" AutomationProperties.Name="{Binding FocusName}" />
-            <Border x:Name="SessionFocusLine" AutomationProperties.Name="{Binding FocusLine}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-              <TextBlock Classes="caption mono" Text="{Binding FocusLine}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-            </Border>
-            <Button x:Name="SessionFocusCopy" Content="{Binding CopyLabel}" Click="OnCopyFocus" HorizontalAlignment="Left" AutomationProperties.Name="{Binding CopyName}" />
           </StackPanel>
         </StackPanel>
       </Expander>

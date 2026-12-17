@@ -1,0 +1,53 @@
+using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Agents;
+
+namespace Aw.Sindri.Ui.Frames.Tests.Views;
+
+/// <summary>The sheet before and after expanding Details on a host without Focus (#2811).</summary>
+[Lane(TestLane.Integration)]
+[Collection(HeadlessWindows.Name)]
+public sealed class AgentsSheetRepoWorktreeStatusDurationPidAndFocusSupportTests : FrameHost
+{
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1728)]
+    public Task Shows_context_and_elapsed_time_under_the_title_and_pid_in_details(int width) => OnUi(async () =>
+    {
+        var answer = RouteAnswer.Api("sessions-id", "claude-tmux");
+        var body = JsonNode.Parse(answer.Body)!; // why: the golden has a session
+        body["session"]!["since"] = "2026-10-11T11:56:00.0000000Z"; // why: four minutes before the fixture clock
+        Server.SessionOneBody = (_, _) => answer with { Body = body.ToJsonString() };
+        var (window, shell) = await Connected(width: width, height: 1000);
+        shell.GoTo(PageId.Agents);
+        const string reference = "claude-code/aaaaaaaa-0000-4000-8000-000000000001";
+        shell.Agents.RequestOpen(new SessionOpenRequestedEventArgs(new DeepLink(DeepLinkKind.Session, reference)));
+        await Until(window, () => shell.IsSheetShown && shell.AgentSheet.Phase == FramePhase.Shown);
+        Settle(window);
+
+        var sheet = Named<Border>(window, "Sheet");
+        var title = Named<TextBlock>(sheet, "SheetSubjectText");
+        var repo = Named<TextBlock>(sheet, "SessionRepository");
+        Assert.True(repo.IsEffectivelyVisible);
+        Assert.Equal("api ideas", repo.Text);
+        Assert.True(repo.TranslatePoint(default, sheet)?.Y > title.TranslatePoint(default, sheet)?.Y);
+        Assert.Contains("In this status for 4m", Words(sheet), StringComparer.Ordinal);
+        Assert.False(Named<Button>(sheet, "SessionFocus").IsEffectivelyVisible);
+        Assert.DoesNotContain("111", Words(sheet), StringComparer.Ordinal);
+        var details = Named<Expander>(sheet, "SessionDetails");
+        details.IsExpanded = true;
+        Settle(window);
+        Assert.Contains("Process", Words(details), StringComparer.Ordinal);
+        Assert.Contains("111", Words(details), StringComparer.Ordinal);
+    });
+
+    private static IEnumerable<string?> Words(Visual root) =>
+        root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text);
+}

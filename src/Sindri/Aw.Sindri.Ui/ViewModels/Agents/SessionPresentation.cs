@@ -30,17 +30,21 @@ internal static class SessionPresentation
             name = Folder(directory ?? string.Empty);
         }
 
-        if (name.Length == 0)
+        var context = TerminalContext(row);
+        var time = row.StartedAt?.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+        var label = string.Join(" · ", new[] { name, context, time }.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase));
+        return label.Length == 0 ? row.ProviderLabel : label;
+    }
+
+    // Use the session and pane first: two sessions of one repo can even start in the same second.
+    private static string TerminalContext(SessionRowView row)
+    {
+        var host = row.Host;
+        if (host.Session is { Length: > 0 } session)
         {
-            name = Host(row.Host);
+            return host.Pane is { Length: > 0 } pane ? session + " " + pane : session;
         }
 
-        if (row.StartedAt is { } start)
-        {
-            var time = start.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-            return name.Length == 0 ? time : name + " · " + time;
-        }
-
-        return name.Length == 0 ? row.ProviderLabel : name;
+        return Known(row.Lane?.Lane) ?? Known(row.Asking?.Tool) ?? Host(host);
     }
 }
