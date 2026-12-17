@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Aw.Connectors.Core.GitHub;
 using Aw.Connectors.Infrastructure.GitHub;
@@ -93,6 +94,27 @@ public sealed class GitHubForbiddenShapesTests : IDisposable
         ScriptForbidden("""{"message":"You have exceeded a secondary rate limit. Please wait a few minutes before you try again."}""");
 
         var result = await Client().PullReviews(Repo, 12, "ccc", Ct);
+
+        Assert.Null(result.IsError ? result.Error.Code : null);
+        Assert.Equal(_clock.GetUtcNow().AddSeconds(60), result.Value.RateLimitedUntil);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_body_only_secondary_rate_limit_waits_a_minute_and_not_until_the_hourly_reset()
+    {
+        // GitHub sends x-ratelimit-reset on ordinary replies too: with requests left it is the hourly limit's reset, not this wait
+        _ = _server.Script(_ =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.Forbidden)
+            {
+                Content = new StringContent("""{"message":"You have exceeded a secondary rate limit. Please wait a few minutes before you try again."}"""),
+            };
+            response.Headers.Add("x-ratelimit-remaining", "4000");
+            response.Headers.Add("x-ratelimit-reset", _clock.GetUtcNow().AddMinutes(50).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
+            return response;
+        });
+
+        var result = await Client().Issues(Repo, Start, 100, before: null, Ct);
 
         Assert.Null(result.IsError ? result.Error.Code : null);
         Assert.Equal(_clock.GetUtcNow().AddSeconds(60), result.Value.RateLimitedUntil);
