@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Reviews.Readiness;
@@ -88,8 +90,17 @@ internal sealed class RecheckGate(IRecheckSlots slots, IRecheckCards cards) : IR
         return stored.IsError ? stored.Error : error;
     }
 
-    private static ReadinessDecision Merge(ReadinessDecision decision, IReadOnlyList<ReadinessHold> holds) =>
-        holds.Count == 0
-            ? decision
-            : decision with { Ready = false, Holds = [.. decision.Holds.Concat(holds).OrderBy(h => h.Code, StringComparer.Ordinal)] };
+    // why: a merged hold changes the decision, so it changes the input digest too; otherwise an earlier record of the unmerged
+    // input (an unfenced CLI read) would absorb this one as "already recorded" and the stored decision would lose the hold
+    private static ReadinessDecision Merge(ReadinessDecision decision, IReadOnlyList<ReadinessHold> holds)
+    {
+        if (holds.Count == 0)
+        {
+            return decision;
+        }
+
+        var codes = string.Join(',', holds.Select(h => h.Code).Order(StringComparer.Ordinal));
+        var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(decision.InputDigest + "\nstep-holds|" + codes)));
+        return decision with { InputDigest = digest, Ready = false, Holds = [.. decision.Holds.Concat(holds).OrderBy(h => h.Code, StringComparer.Ordinal)] };
+    }
 }
