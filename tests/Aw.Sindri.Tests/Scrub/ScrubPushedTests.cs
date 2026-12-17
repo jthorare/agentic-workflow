@@ -168,7 +168,6 @@ public sealed class ScrubPushedTests
     [InlineData("HEAD")]
     [InlineData("--all")]
     [InlineData("")]
-    [InlineData("1234567890123456789012345678901234567890:main")]
     public async Task A_commit_that_cannot_be_read_is_SND_SCRUB_008(string pushed)
     {
         using var repo = await Pushed();
@@ -176,6 +175,18 @@ public sealed class ScrubPushedTests
         var done = await Scan(repo, pushed);
 
         Assert.True(done.IsError, "an unreadable commit passed the scan");
+        Assert.Equal("SND-SCRUB-008", done.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_remote_side_that_is_a_name_and_not_an_id_is_SND_SCRUB_008_even_for_a_clean_commit()
+    {
+        using var repo = await Pushed();
+        var sha = await Commit(repo, "f.txt", "plain\n");
+
+        var done = await Scan(repo, sha + ":main");
+
+        Assert.True(done.IsError, "a name where git gives an id passed the scan");
         Assert.Equal("SND-SCRUB-008", done.Error.Code);
     }
 
