@@ -12,6 +12,7 @@
         xmlns:cxv="using:Aw.Sindri.Ui.Views.Connections"
         xmlns:mmv="using:Aw.Sindri.Ui.Views.Memory"
         xmlns:rsv="using:Aw.Sindri.Ui.Views.Resources"
+        xmlns:wtv="using:Aw.Sindri.Ui.Views.Worktrees"
         xmlns:wfv="using:Aw.Sindri.Ui.Views.Workflows"
         xmlns:pv="using:Aw.Sindri.Ui.Views.Projects"
         xmlns:lnv="using:Aw.Sindri.Ui.Views.Linear"
@@ -260,6 +261,10 @@
                     <Button x:Name="ResourcesLink" Classes="row-title" Click="OnResourcesLink" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.ResourcesLinkName}">
                       <TextBlock Classes="body" Text="{Binding Text.ResourcesLink}" AutomationProperties.AccessibilityView="Raw" />
                     </Button>
+                    <!-- Worktrees is not a tab either: System leads to it (the palette too). -->
+                    <Button x:Name="WorktreesLink" Classes="row-title" Click="OnWorktreesLink" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.WorktreesLinkName}">
+                      <TextBlock Classes="body" Text="{Binding Text.WorktreesLink}" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
                   </StackPanel>
                 </Panel>
                 <Panel IsVisible="{Binding IsConnections}">
@@ -282,6 +287,14 @@
                   <controls:Deferred DataContext="{Binding ResourcesPage}">
                     <controls:Deferred.Template>
                       <DataTemplate><rsv:ResourcesPage x:Name="ResourcesPage" /></DataTemplate>
+                    </controls:Deferred.Template>
+                  </controls:Deferred>
+                </Panel>
+                <!-- The Worktrees page (boards PR 4, D13): not a tab; the palette and System's Worktrees link open it. -->
+                <Panel IsVisible="{Binding IsWorktrees}">
+                  <controls:Deferred DataContext="{Binding WorktreesPage}">
+                    <controls:Deferred.Template>
+                      <DataTemplate><wtv:WorktreesPage x:Name="WorktreesPage" /></DataTemplate>
                     </controls:Deferred.Template>
                   </controls:Deferred>
                 </Panel>
