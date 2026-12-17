@@ -532,6 +532,11 @@ got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "34")"
 if [ "$got" = "34:s34" ]; then ok; else bad "diff map, fix on 32, run 34: got '$got', want '34:s34'"; fi
 got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "32 34")"
 if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map, fix on 32, run 32 34: got '$got', want '32:a-x 34:s34'"; fi
+# Shift 0 takes the most pairs, then the least summed distance (round 6 of #5142). Saved 12 and 14, no change, and the
+# lens reports 10 and 13, a 1-2 line drift. The nearest pair alone (13 with 12) left 10 with no entry and handed 13
+# the 12 finding's id. The most pairs give 10 -> 12 and 13 -> 14, as the vote and main do.
+got="$(fid_map map1 "$B" "$B" "a-x=x@12 a-x-2=x@14" "10 13")"
+if [ "$got" = "10:a-x 13:a-x-2" ]; then ok; else bad "diff map, shift 0 most pairs, run 10 13: got '$got', want '10:a-x 13:a-x-2'"; fi
 # Case 2a: 6 lines added after line 3 and 14 after line 15. Saved 10 moves to 16 and 20 to 40.
 read -r A B <<<"$(map_repo map2a 30 '{ print } NR == 3 { for (i = 1; i <= 6; i++) print "a" i } NR == 15 { for (i = 1; i <= 14; i++) print "b" i }')"
 got="$(fid_map map2a "$A" "$B" "s10=x@10 s20=x@20" "16 40")"

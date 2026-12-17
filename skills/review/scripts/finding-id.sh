@@ -446,26 +446,37 @@ $1
       pair=()
       if [ -n "$best" ]; then vote "$best" >/dev/null; fi
       if [ -n "$mapped" ]; then
-        # Shift 0: the finding and moved entry nearest each other (at most 3 lines, the lower finding line, then the
-        # lower entry line on a tie) pair first. The findings and entries above that pair then pair among themselves,
-        # and so do those below it, so no two pairs cross.
-        np=${#pl[@]} segs=("0 $np 0 $ne") ns=1
-        while [ "$ns" -gt 0 ]; do
-          ns=$((ns - 1))
-          read -r i0 i1 j0 j1 <<<"${segs[ns]}"
-          bi=-1 bj=-1 bg=4 i=$i0
-          while [ "$i" -lt "$i1" ]; do
-            j=$j0
-            while [ "$j" -lt "$j1" ]; do
+        # Shift 0: the non-crossing pairing of findings and moved entries, each pair at most 3 lines apart, with the
+        # most pairs, then the least summed distance. Nearest-pair-first is not enough: saved 12 and 14 with findings
+        # at 10 and 13 would pair 13 with 12 and leave 10 alone. sc[i,j] is the best score of findings i.. and
+        # entries j.. (pairs x K minus distance). The walk from the top line pairs when that keeps the best score,
+        # and else skips the entry before the finding, so a tie goes to the lower finding line, then the lower entry.
+        np=${#pl[@]} K=100000 w=$((ne + 1))
+        sc=()
+        i=$np
+        while [ "$i" -ge 0 ]; do
+          j=$ne
+          while [ "$j" -ge 0 ]; do
+            v=0
+            if [ "$i" -lt "$np" ] && [ "$j" -lt "$ne" ]; then
+              a=${sc[(i + 1) * w + j]} b=${sc[i * w + j + 1]}
+              v=$((a > b ? a : b))
               g=$((pl[i] - el[j])) && g=${g#-}
-              if [ "$g" -lt "$bg" ]; then bi=$i bj=$j bg=$g; fi
-              j=$((j + 1))
-            done
-            i=$((i + 1))
+              if [ "$g" -le 3 ]; then c=$((K - g + sc[(i + 1) * w + j + 1])) && v=$((c > v ? c : v)); fi
+            fi
+            sc[i * w + j]=$v
+            j=$((j - 1))
           done
-          [ "$bi" -ge 0 ] || continue
-          pair[bi]=$bj
-          segs[ns]="$i0 $bi $j0 $bj" segs[ns + 1]="$((bi + 1)) $i1 $((bj + 1)) $j1" ns=$((ns + 2))
+          i=$((i - 1))
+        done
+        i=0 j=0
+        while [ "$i" -lt "$np" ] && [ "$j" -lt "$ne" ]; do
+          g=$((pl[i] - el[j])) && g=${g#-} v=${sc[i * w + j]}
+          if [ "$g" -le 3 ] && [ $((K - g + sc[(i + 1) * w + j + 1])) -eq "$v" ]; then
+            pair[i]=$j i=$((i + 1)) j=$((j + 1))
+          elif [ "${sc[i * w + j + 1]}" -eq "$v" ]; then j=$((j + 1))
+          else i=$((i + 1))
+          fi
         done
       fi
       k=0
