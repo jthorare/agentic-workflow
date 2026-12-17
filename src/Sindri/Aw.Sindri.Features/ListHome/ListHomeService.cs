@@ -52,7 +52,7 @@ internal sealed class ListHomeService(IHomeViewReader view, IProjectorStatus sta
         }
 
         notes.AddRange(sources
-            .Where(static s => s.State != HomeSourceState.Ok)
+            .Where(static s => s.State is HomeSourceState.Stale or HomeSourceState.Unavailable)
             .Select(static s => new HomeDegraded(s.State == HomeSourceState.Stale ? "source-stale" : "source-unavailable", s.Reason is null ? s.Name : $"{s.Name}: {s.Reason}")));
         return notes;
     }
