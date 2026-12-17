@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -18,7 +19,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="summaries">The per-head review summaries (CI), read from the cache only.</param>
 /// <param name="approvals">The profile: 'boards.prSync' and 'review.login'.</param>
 /// <param name="clock">The read time the radar measures idle time against.</param>
-internal sealed class OpenPrBoardComposer(IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock)
+/// <param name="fleet">The aw:fleet state files: the Rex block each live session runs in.</param>
+internal sealed class OpenPrBoardComposer(IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, IFleetStates fleet)
 {
     /// <summary>Composes the board.</summary>
     /// <param name="board">The board.</param>
@@ -26,6 +28,7 @@ internal sealed class OpenPrBoardComposer(IViewReader views, IReviewFacts facts,
     /// <returns>The board, null when no board has that id, or the error of a read.</returns>
     public async ValueTask<Result<ComposedBoard?>> Compose(BoardId board, CancellationToken cancellationToken)
     {
+        _ = fleet;   // red (#5045): the fleet states aren't read yet, so no card serves a Rex block
         var row = await views.Get<BoardRow>(ViewNames.Boards, board.Value, cancellationToken).ConfigureAwait(false);
         if (row.IsError || row.Value is null)
         {
