@@ -34,7 +34,7 @@ public sealed class HomeRowsFilterTests
 
     private static string[] Keys(HomeRowsViewModel home) => [.. home.Groups.SelectMany(g => g.Rows).Select(r => r.Key)];
 
-    private static HomeSourceHealthView Down(string name, DateTimeOffset? read) => new(name, "unavailable", read, "it broke");
+    private static HomeSourceHealthView Down(string name, DateTimeOffset? read, string? reason = null) => new(name, "unavailable", read, reason);
 
     [Fact]
     public void Each_filter_offers_only_values_the_rows_have()
@@ -152,6 +152,68 @@ public sealed class HomeRowsFilterTests
 
         Assert.Equal("Not up to date: questions from agent lanes (not read yet), another source (last read 16 Dec 09:10), agent lanes (last read 09:00)", home.SourceLine);
         Assert.Null(home.EmptyLine);
+    }
+
+    [Fact]
+    public void A_source_says_why_it_could_not_be_read_and_keeps_the_time_of_its_last_good_read()
+    {
+        const string Why = "your GitHub login is not set (review.login in the profile)";
+
+        var never = Shown(HomePages.Of() with { Sources = [Down("reviews", read: null, Why)] });
+        var before = Shown(HomePages.Of() with { Sources = [Down("reviews", HomePages.Now.AddMinutes(-18), Why)] });
+
+        Assert.Equal("Not up to date: reviews: " + Why, never.SourceLine);
+        Assert.Equal("Not up to date: reviews (last read 08:52): " + Why, before.SourceLine);
+    }
+
+    [Fact]
+    public void Each_reason_has_its_own_line_and_sources_with_the_same_one_share_it()
+    {
+        var sources = new[]
+        {
+            Down("aw-meta-owner", read: null, "aw-meta failed: exit 2, no answer"),
+            Down("boards", read: null),
+            Down("home-lanes", HomePages.Now.AddMinutes(-18), "aw-meta failed:\n  exit 2, no answer"),   // a reason's own line break never looks like the next source
+            Down("skill-sessions", read: null, "the launches view could not be read; try again"),
+        };
+
+        var home = Shown(HomePages.Of() with { Sources = sources });
+
+        Assert.Equal(
+            "Not up to date:\nquestions from agent lanes, agent lanes (last read 08:52): aw-meta failed: exit 2, no answer\nboards (not read yet)\nwaiting skills: the launches view could not be read; try again",
+            home.SourceLine);
+    }
+
+    [Fact]
+    public void A_stale_source_and_a_blank_reason_show_only_the_time()
+    {
+        var sources = new[] { new HomeSourceHealthView("home-runs", "stale", HomePages.Now.AddMinutes(-10), "not read in the last 5 minutes"), Down("reviews", read: null, " ") };
+
+        var home = Shown(HomePages.Of() with { Sources = sources });
+
+        Assert.Equal("Not up to date: failed runs (last read 09:00), reviews (not read yet)", home.SourceLine);
+    }
+
+    [Theory]
+    [InlineData("agent-asking", "Agents", nameof(RowGlyph.NeedsYou))]
+    [InlineData("review-requested", "Reviews", nameof(RowGlyph.InReview))]
+    [InlineData("review-new-commits", "Reviews", nameof(RowGlyph.InReview))]
+    public void A_waiting_skill_or_review_is_on_its_own_tab_with_its_glyph(string kind, string tab, string glyph)
+    {
+        var home = Shown(HomePages.Of(HomePages.Row("gh:a", kind)));
+
+        Assert.Equal(["All", tab], home.Tabs.Where(t => t.Count == 1).Select(t => t.Label), StringComparer.Ordinal);
+        home.Select(home.Tabs.Single(t => string.Equals(t.Label, tab, StringComparison.Ordinal)).Split);
+        var row = Assert.Single(home.Groups[0].Rows);
+        Assert.Equal(glyph, Enum.GetName(RowGlyphs.For(row.Kind, row.StateClass, row.StateKey)));
+    }
+
+    [Fact]
+    public void A_waiting_skill_names_its_run_and_never_calls_it_a_session()
+    {
+        var row = Shown(HomePages.Of(HomePages.Decision("need:a") with { Kind = "agent-asking" })).Groups[0].Rows[0];
+
+        Assert.Equal(new RowFact(RowFactKind.Ref, "nightly@3:12"), row.Facts[HomeRowItem.Object]);
     }
 
     [Fact]

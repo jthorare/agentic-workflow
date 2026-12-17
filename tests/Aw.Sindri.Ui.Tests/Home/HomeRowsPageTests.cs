@@ -181,6 +181,20 @@ public sealed class HomeRowsPageTests
     });
 
     [Fact]
+    public Task The_source_line_gives_each_reason_its_own_line_and_wraps_a_long_one() => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of() with { Sources = [new("reviews", "unavailable", LastGoodRead: null, "no login"), new("home-lanes", "unavailable", LastGoodRead: null, "no answer")] }, HomePages.Now, width: 1000);
+        var text = Named<TextBlock>(page, "HomeSourceText");
+        Assert.Equal(("Not up to date:\nreviews: no login\nagent lanes: no answer", 3), (text.Text, text.TextLayout.TextLines.Count));
+
+        home.Show([HomePages.Of() with { Sources = [new("reviews", "unavailable", LastGoodRead: null, string.Join(' ', Enumerable.Repeat("a long reason", 40)))] }], HomePages.Now);
+        Settle(_windows[0]);
+
+        Assert.True(text.TextLayout.TextLines.Count > 1);
+        Assert.True(text.Bounds.Width <= 1000);
+    });
+
+    [Fact]
     public Task A_decision_row_draws_and_speaks_its_next_action() => OnUi(() =>
     {
         var (page, _) = Show(Filterable("a"), HomePages.Now);
