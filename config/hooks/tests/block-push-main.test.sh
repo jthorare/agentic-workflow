@@ -356,5 +356,11 @@ allowed_in "origin --tags on main" "$MAIN_TREE" "git push origin --tags"
 blocked_in "--follow-tags with no refspec on main" "$MAIN_TREE" "git push --follow-tags"
 blocked_in "--tags origin main" "$WT" "git push --tags origin main"
 blocked_in "--tags origin HEAD on main" "$MAIN_TREE" "git push --tags origin HEAD"
+# A later flag can take the tags-only allow back: --no-tags undoes --tags, and --all, --branches and --mirror push branches too (review of #5182).
+blocked_in "--tags --no-tags on main (a bare push)" "$MAIN_TREE" "git push --tags --no-tags"
+blocked_in "--tags --no-tag origin on main" "$MAIN_TREE" "git push --tags --no-tag origin"
+blocked_in "--tags --all on main" "$MAIN_TREE" "git push --tags --all"
+blocked_in "--branches --tags on main" "$MAIN_TREE" "git push --branches --tags"
+blocked_in "--mirror --tags on main" "$MAIN_TREE" "git push --mirror --tags origin"
 
 [ "$fail" = 0 ] && echo "all passed" || exit 1
