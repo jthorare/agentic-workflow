@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Ids;
 using Aw.Sindri.Core.Digests;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
