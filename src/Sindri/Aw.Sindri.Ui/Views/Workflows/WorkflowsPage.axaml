@@ -137,7 +137,7 @@
           </StackPanel>
           <!-- The column heads (frame wf-list): the same cell widths as a row's, so a dropped column leaves no gap. Hidden while the list has no rows (#4659). -->
           <StackPanel x:Name="WorkflowColumns" Orientation="Horizontal" Spacing="16" Margin="{StaticResource TableInset}" Height="28" IsVisible="{Binding ShowsColumns}">
-            <TextBlock Width="{StaticResource Wf.Col.Lead}" />
+            <TextBlock Name="WorkflowIconGutter" Width="{StaticResource Wf.Col.Lead}" />
             <TextBlock Classes="caption subtle column-head" Text="Name" Width="{Binding Columns.Name}" VerticalAlignment="Center" />
             <TextBlock Classes="caption subtle column-head" Text="Trigger" Width="{Binding Columns.Trigger}" IsVisible="{Binding Columns.ShowsTrigger}" VerticalAlignment="Center" />
             <TextBlock Classes="caption subtle column-head" Text="Last run" Width="{Binding Columns.LastRun}" VerticalAlignment="Center" />
@@ -156,7 +156,7 @@
                   </Grid>
                   <Border Name="WorkflowRow" Classes="item-row clickable table-row" Focusable="True" KeyDown="OnWorkflowRowKey" AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
                     <StackPanel Orientation="Horizontal" Spacing="16" MinHeight="{StaticResource Row.Height.Default}" VerticalAlignment="Center">
-                      <Panel Width="{StaticResource Wf.Col.Lead}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+                      <Panel Name="WorkflowIcon" Width="{StaticResource Wf.Col.Lead}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
                         <TextBlock Text="{Binding LeadGlyph}" HorizontalAlignment="Center" Foreground="{DynamicResource Brush.Error}" IsVisible="{Binding LeadIsError}" />
                         <Border Name="RowPausedGlyph" IsVisible="{Binding LeadIsPaused}" AutomationProperties.Name="Paused" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
                           <TextBlock Text="{Binding LeadGlyph}" HorizontalAlignment="Center" Foreground="{DynamicResource Brush.Attention}" AutomationProperties.AccessibilityView="Raw" />
@@ -171,7 +171,10 @@
                         </Button>
                         <TextBlock Name="RowId" Grid.Column="1" Classes="caption subtle mono" Text="{Binding Slug}" IsVisible="{Binding ShowsId}" VerticalAlignment="Center" />
                       </Grid>
-                      <TextBlock Classes="body muted" Text="{Binding TriggerText}" Width="{Binding Columns.Trigger}" IsVisible="{Binding Columns.ShowsTrigger}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <Grid Name="WorkflowTrigger" ColumnDefinitions="*,Auto" Width="{Binding Columns.Trigger}" IsVisible="{Binding Columns.ShowsTrigger}" VerticalAlignment="Center">
+                        <TextBlock Classes="body muted" Text="{Binding TriggerText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Classes="caption subtle" Grid.Column="1" Margin="8,0,0,0" Text="{Binding NextRunText}" IsVisible="{Binding !Columns.ShowsNextRun}" VerticalAlignment="Center" />
+                      </Grid>
                       <Panel Width="{Binding Columns.LastRun}" VerticalAlignment="Center">
                         <controls:StateChipView Name="RowLastRun" HorizontalAlignment="Left" Word="{Binding LastRunText}" Tone="{Binding LastRunToneWord}" IsVisible="{Binding ShowsLastRun}" />
                         <TextBlock Classes="body muted" Text="{Binding HistoryNote}" IsVisible="{Binding !ShowsLastRun}" />
