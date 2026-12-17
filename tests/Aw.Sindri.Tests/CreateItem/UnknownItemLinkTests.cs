@@ -61,6 +61,15 @@ public sealed class UnknownItemLinkTests
     private async Task NodeOutput(ItemId item) =>
         _ = (await _runs.RecordNodeRun(new NodeRun(_run, _node, 0, NodeRunStatus.Succeeded, Input: null, $$"""{"itemId":"{{item.Value}}"}""", Truncated: false, Error: null, Usage: null), Token)).Value;
 
+    /// <summary>An item a person made: the ledger has its 'item.created', and nothing links it to the run.</summary>
+    private async Task<ItemId> RealItem()
+    {
+        using var entered = _h.Callers.Enter(A.Caller().Human().Build());
+        var made = await Items(_h.Store).Handle(A.CreateItemRequest().Build(), Token);
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.ToString() : null);
+        return made.Value.ItemId;
+    }
+
     private List<LedgerEvent> Links() => [.. _h.Store.Events.Where(static e => e.Envelope.Type == EventTypes.ItemLinked)];
 
     private async Task<ItemId?> RunItem() => (await _runs.Get(_run, Token)).Value.ItemId;
@@ -97,7 +106,7 @@ public sealed class UnknownItemLinkTests
     {
         // the guard: the item is there, so only the run's mode keeps the link out
         await Seed(WorkflowRunMode.Test);
-        var real = (await Items(_h.Store).Handle(A.CreateItemRequest().Build(), Token)).Value.ItemId;
+        var real = await RealItem();
         await NodeOutput(real);
 
         var repaired = await Repair().RepairRun(_run, Token);
@@ -112,7 +121,7 @@ public sealed class UnknownItemLinkTests
     public async Task A_ledger_read_that_fails_fails_the_repair_and_is_not_taken_for_an_unknown_item()
     {
         await Seed(WorkflowRunMode.Live);
-        var real = (await Items(_h.Store).Handle(A.CreateItemRequest().Build(), Token)).Value.ItemId;
+        var real = await RealItem();
         await NodeOutput(real);
 
         var failed = await Repair(new ReadFailingLedger(_h.Store)).RepairRun(_run, Token);
