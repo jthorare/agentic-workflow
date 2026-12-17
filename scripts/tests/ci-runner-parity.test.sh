@@ -531,6 +531,14 @@ SAMPLE
 cat > "$SAMPLES/after-quote.sh" <<'SAMPLE'
 echo "x # y"; declare -A m
 SAMPLE
+# The line that closes a multi-line string: what follows the quote is code (an awk program, then "${config,,}").
+cat > "$SAMPLES/close-quote.sh" <<'SAMPLE'
+awk '
+  { print }
+' "${v,,}" > "$tmp"
+msg="one
+two"; declare -A m
+SAMPLE
 # sample LABEL FILE WANT: the two scans together hit WANT lines of FILE
 sample() {
   local got
@@ -542,6 +550,7 @@ sample "the 5f scans skip quoted text on one line (echo \"use declare -A here\",
 sample "the case-change scan hits \${v@U}, \${v@L} and \${v@u}" at.sh 3
 sample "the 5f scans still hit every planted bad form" bad.sh 10
 sample "a declare -A after a quoted string on the same line still hits" after-quote.sh 1
+sample "code after the quote that closes a multi-line string still hits" close-quote.sh 2
 # Each scan alone on the forms that its first, narrower regex missed (#5343), so narrowing it again turns a row red.
 cat > "$SAMPLES/wide-assoc.sh" <<'SAMPLE'
 declare -A -g m
