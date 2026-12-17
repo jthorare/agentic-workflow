@@ -14,7 +14,7 @@ fails=0 passes=0
 ok() { passes=$((passes + 1)); }
 bad() { echo "FAIL: $*"; fails=$((fails + 1)); }
 expect() { # name, output, wanted line
-  if printf '%s\n' "$2" | grep -qx -- "$3"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
+  if grep -qx -- "$3" <<< "$2"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
 }
 gate() { bash "$G" "$@" 2>&1 || true; }
 closes() { # status, reason
@@ -94,7 +94,7 @@ o="$(gate --gate proof --status fixed --evidence "$E")"
 expect "a directory as evidence stays open" "$o" "decision=open"
 o="$(gate --gate proof --status fixed --evidence "$E/item.md")"
 expect "a proof fix needs no baseline" "$o" "decision=close"
-if printf '%s\n' "$o" | grep -q '^baseline='; then bad "a proof fix prints no baseline line"; else ok; fi
+if grep -q '^baseline=' <<< "$o"; then bad "a proof fix prints no baseline line"; else ok; fi
 : > "$E/empty-baseline.md"
 o="$(gate --gate performance --status fixed --evidence "$E/item.md" --baseline "$E/empty-baseline.md")"
 expect "an empty baseline file stays open" "$o" "decision=open"

@@ -13,7 +13,7 @@ fails=0 passes=0
 ok() { passes=$((passes + 1)); }
 bad() { echo "FAIL: $*"; fails=$((fails + 1)); }
 expect() { # name, haystack, needle
-  if printf '%s\n' "$2" | grep -qx -- "$3"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
+  if grep -qx -- "$3" <<< "$2"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
 }
 expect_in_file() { # name, file, fixed string
   if grep -qF -- "$3" "$2"; then ok; else bad "$1: '$3' not in $2"; fi
@@ -105,15 +105,15 @@ printf 'diff --git a/src/core/engine.rs b/src/core/engine.rs\n+++ b/src/core/eng
 printf 'A\tsrc/core/Cargo.toml\nM\tsrc/core/engine.rs\n' > "$G/huge.files"
 g3="$(bash "$HERE/size-gate.sh" --diffstat "$G/huge.stat" --patch "$G/huge.patch" --files "$G/huge.files")"
 expect "over 800 source lines is risky" "$g3" "risky_reasons=size"
-if printf '%s\n' "$g3" | grep -q '^lenses=.*architecture'; then ok; else bad "new manifest should add the architecture lens: $g3"; fi
+if grep -q '^lenses=.*architecture' <<< "$g3"; then ok; else bad "new manifest should add the architecture lens: $g3"; fi
 
 # A small diff that adds a source file: the duplication lens runs, even under 40 added lines.
 printf '30\t0\tsrc/a.py\n30\t0\tsrc/b.py\n30\t0\tsrc/c.py\n30\t0\tsrc/d.py\n30\t0\tsrc/e.py\n30\t0\tsrc/f.py\n30\t0\tsrc/g.py\n' > "$G/newfile.stat"
 printf 'diff --git a/src/g.py b/src/g.py\n+++ b/src/g.py\n+x = 1\n' > "$G/newfile.patch"
 printf 'M\tsrc/a.py\nA\tsrc/g.py\n' > "$G/newfile.files"
 g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/newfile.stat" --patch "$G/newfile.patch" --files "$G/newfile.files")"
-if printf '%s\n' "$g4" | grep -q '^lenses=.*proof-and-performance'; then ok; else bad "source change should add the proof lens: $g4"; fi
-if printf '%s\n' "$g4" | grep -q '^lenses=.*duplication-and-simplification'; then ok; else bad "new source file should add the duplication lens: $g4"; fi
+if grep -q '^lenses=.*proof-and-performance' <<< "$g4"; then ok; else bad "source change should add the proof lens: $g4"; fi
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g4"; then ok; else bad "new source file should add the duplication lens: $g4"; fi
 
 printf '3\t0\tsrc/reminders.py\n' > "$G/time.stat"
 printf 'diff --git a/src/reminders.py b/src/reminders.py\n+++ b/src/reminders.py\n+from datetime import timedelta\n' > "$G/time.patch"
