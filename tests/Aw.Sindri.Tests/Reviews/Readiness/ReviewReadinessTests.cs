@@ -198,6 +198,48 @@ public sealed class ReviewReadinessTests
         Assert.Equal(3, new[] { complete, moved, paged }.Select(d => d.InputDigest).Distinct(StringComparer.Ordinal).Count());
     }
 
+    // review of #5406: core must not rely on an adapter adding a PolicyUnknown gap
+    [Fact, Trait("Lane", "unit")]
+    public void An_unknown_required_check_policy_with_no_gap_holds()
+    {
+        var pull = Pull() with { Required = new ObservedPullPolicy(Known: false, []) };
+
+        var decision = ReviewReadiness.Decide(Inputs(pull));
+
+        Assert.False(decision.Ready);
+        Assert.Contains("CHECK-POLICY-UNKNOWN", Codes(decision), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_unreadable_merge_base_holds_on_its_own()
+    {
+        var pull = Pull() with { Target = Pull().Target with { MergeBase = null } };
+
+        var decision = ReviewReadiness.Decide(Inputs(pull));
+
+        Assert.Contains("MERGE-BASE-UNREADABLE", Codes(decision), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_clean_format_that_times_out_is_not_clean_and_never_throws()
+    {
+        var slow = _policy with { CleanFormats = ["^(a+)+$"] };
+        var body = new string('a', 5000) + "!";
+
+        var decision = ReviewReadiness.Decide(Inputs(Pull([Review(1, body)]), policy: slow));
+
+        Assert.Contains("BOT-VERDICT-MISSING", Codes(decision), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_proof_not_read_because_its_keys_were_unreadable_holds_as_such()
+    {
+        var decision = ReviewReadiness.Decide(Inputs(proof: SindriErrors.ReadyProofNotRead.With("merge base unreadable")));
+
+        Assert.Contains("PROOF-NOT-READ", Codes(decision), StringComparer.Ordinal);
+        Assert.DoesNotContain("PROOF-READER-UNAVAILABLE", Codes(decision), StringComparer.Ordinal);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void Conflicts_unknown_mergeability_and_an_unreadable_diff_hold()
     {
