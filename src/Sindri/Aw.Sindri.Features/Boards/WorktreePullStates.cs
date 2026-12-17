@@ -38,8 +38,7 @@ internal sealed class WorktreePullStates(IViewReader views, IReviewFacts facts, 
         foreach (var worktree in worktrees)
         {
             var pr = worktree.WorktreeId is { } id ? bound.GetValueOrDefault(id.Value) : null;
-            var pull = (pr is not null ? open.GetValueOrDefault(pr) : null) ?? ByBranch(open.Values, worktree, slugs);
-            if (pull is not null)
+            if (OpenPull(open, pr, worktree, slugs) is { } pull)
             {
                 states[worktree.Path] = pull.Draft ? Draft : Open;
             }
@@ -116,6 +115,10 @@ internal sealed class WorktreePullStates(IViewReader views, IReviewFacts facts, 
 
         return slugs;
     }
+
+    // the open record of the PR the worktree is bound to, else the one its branch names
+    private static ReviewPull? OpenPull(Dictionary<string, ReviewPull> open, string? bound, WorktreeView worktree, Dictionary<string, string> slugs) =>
+        (bound is null ? null : open.GetValueOrDefault(bound)) ?? ByBranch(open.Values, worktree, slugs);
 
     // the open PR of the worktree's repo whose head branch is the worktree's branch; the newest when a fork's PR shares the branch name
     private static ReviewPull? ByBranch(IEnumerable<ReviewPull> open, WorktreeView worktree, Dictionary<string, string> slugs) =>

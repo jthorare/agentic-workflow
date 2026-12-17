@@ -28,13 +28,13 @@ internal sealed class WorktreeSizeCache(TimeProvider clock, Func<string, Cancell
     public long? Read(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
-        var known = _sizes.TryGetValue(path, out var size);
-        if ((!known || clock.GetUtcNow() - size!.At >= Fresh) && _queued.TryAdd(path, value: true))
+        var size = _sizes.GetValueOrDefault(path);
+        if ((size is null || clock.GetUtcNow() - size.At >= Fresh) && _queued.TryAdd(path, value: true))
         {
             _ = _wanted.Writer.TryWrite(path);
         }
 
-        return known ? size!.Bytes : null;
+        return size?.Bytes;
     }
 
     public async ValueTask MeasureNext(CancellationToken cancellationToken)
