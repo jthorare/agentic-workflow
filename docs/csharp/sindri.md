@@ -693,6 +693,39 @@ One place makes, lists and removes the worktrees of a repo, so they stop piling 
 
 A person (CLI, app) may touch any tree. A session works on the repo its `X-Sindri-Repo` names, holds at most 3 trees, releases only the trees its own actor made (`SND-AUTH-002` otherwise), and a workflow Step's session (the call carries an instance address) is refused on all three MCP tools. A repo holds at most 12 tracked trees (`SND-WT-005`). Tracked trees live in `<home>/worktrees/registry.json`. Exit codes: 0 ok, 1 attention (`SND-WT-004`, control plane down), 2 invalid or refused.
 
+## Board cards (`sindri board card`)
+
+One piece of work is one card. Its id comes from the board and the work (the Linear issue's id, or `--local-key` for work with no ticket), so the same work sent twice is one card. `IBoardCards` is the only writer: the verbs, a workflow and the PR sweep all write through it. The writes are the owner's. An agent session gets `SND-AUTH-002`, and it may run `show`. No MCP tool writes a card.
+
+| Verb | Route | What it does |
+|---|---|---|
+| `sindri board card add <board> --title <text>` | `POST /sindri/board-cards` | Adds a card, or updates the title and key of the card that work already has. It never moves the column. |
+| `sindri board card link <card> --pr\|--run\|--session\|--branch\|--evidence <ref>` | `POST /sindri/board-cards/link` | Links a card. `--primary` makes the PR the primary one. What another card holds is `SND-CARD-001`. |
+| `sindri board card reopen <card> --reason <text>` | `POST /sindri/board-cards/reopen` | Reopens the same card. `--revert-pr` links the PR that reverted the fix. |
+| `sindri board card hands-off <card> --on\|--off` | `POST /sindri/board-cards/hands-off` | Takes the card out of automation, or puts it back. |
+| `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-API-INVALID`. |
+| `sindri board card show <card>` | `GET /sindri/board-cards/{card}` | Prints the card, its links and its history. |
+
+`--version <n>` on `link`, `reopen`, `hands-off` and `move` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
+
+### Hands-off
+
+While a card is hands-off, Sindri starts no run bound to it and moves it nowhere on its own. Both are refused with `SND-BOARD-003`. A run is bound to the card its trigger names in `payload.cardId`.
+
+`hands-off --on` works in this order:
+
+1. It takes the card's lock (`ICardAutomationGate`). A start or an automated move in flight on that card finishes first.
+2. It records the flag. Every later start is refused.
+3. It cancels the card's queued, running and waiting runs, through the same cancel as `sindri wf cancel`.
+4. It frees the lock and prints each run it cancelled.
+
+A cancel that fails doesn't stop the others. The card stays hands-off, the verb prints each run that is left and exits 1. Run the verb again to retry. The `board-pr-sweep` service also retries on every tick.
+
+- **Starts.** Every trigger goes through `GraphRunStarter.Start`: `wf run`, a re-run, a test, a schedule, a poll and a workflow call. For a bound run it checks the flag, records the run and launches it with the lock held. A queued run is checked again when its turn comes, and a refused one ends cancelled.
+- **Reverts.** A merged revert reopens its card, but not while the card is hands-off. The sweep reopens it after `--off`.
+- **Restart.** The lock is process memory, so a restart frees it. The flag is a ledger event, so a hands-off card still refuses after a restart.
+- **Limit.** A run started by a workflow call is bound only when the call's payload names the card too. Hands-off doesn't find it otherwise.
+
 ## Scheduler
 
 The control plane runs the services the live profile names, on their cadence. It re-reads the profile once a
