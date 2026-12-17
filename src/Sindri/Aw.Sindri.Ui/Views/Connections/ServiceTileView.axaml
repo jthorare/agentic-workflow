@@ -16,87 +16,89 @@
     <Style Selector="TextBlock.tile-chip.attention"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
   </UserControl.Styles>
   <Border x:Name="ServiceTileFrame" Classes="card clickable" Width="260" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-    <StackPanel Spacing="{StaticResource Space.XS}">
-      <!-- A fixed-height title row, both the title and the menu button centred in it, so every tile's title sits at the same y whether it has the menu button or not. -->
-      <Grid ColumnDefinitions="*,Auto" Height="32"><!-- TODO(#2546): Row.Height.Default -->
-        <TextBlock Classes="body-strong" Text="{Binding Title}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-        <Button x:Name="ServiceTileMenu" Grid.Column="1" Classes="command-control" VerticalAlignment="Center" Content="⋯" IsVisible="{Binding !IsOffered}" AutomationProperties.Name="{Binding Text.More}">
-          <Button.Flyout>
-            <MenuFlyout Placement="BottomEdgeAlignedRight">
-              <MenuItem x:Name="ServiceTileReconnect" Header="{Binding Text.Reconnect}" IsVisible="{Binding CanReconnect}" Click="OnSignIn" />
-              <MenuItem x:Name="ServiceTileRename" Header="{Binding Text.Rename}" IsVisible="{Binding CanRename}" Click="OnRename" />
-              <MenuItem x:Name="ServiceTileDisconnect" Header="{Binding Text.Disconnect}" Click="OnDisconnect" />
-            </MenuFlyout>
-          </Button.Flyout>
-        </Button>
-      </Grid>
-      <Border x:Name="ServiceTileChip" AutomationProperties.Name="{Binding StatusChip}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" HorizontalAlignment="Left">
-        <TextBlock Classes="caption tile-chip" Classes.ok="{Binding IsConnected}" Classes.attention="{Binding NeedsAttention}" Text="{Binding StatusChip}" AutomationProperties.AccessibilityView="Raw" />
-      </Border>
-      <TextBlock x:Name="ServiceTileSubtitle" Classes="caption subtle" Text="{Binding Subtitle}" IsVisible="{Binding ShowSubtitle}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-      <!-- #2708: a service with several connections lists each under the one tile, each with its own Rename (the field below renames the row that was asked). -->
-      <ItemsControl ItemsSource="{Binding Connections}" IsVisible="{Binding HasMany}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="cb:ConnectionRowViewModel">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="caption" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <Button Grid.Column="1" Content="{Binding Text.Rename}" AutomationProperties.Name="{Binding RenameName}" AutomationProperties.AutomationId="{Binding RenameId}" Click="OnRenameRow" />
-            </Grid>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      <StackPanel x:Name="ServiceTileRenameBox" Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsRenaming}">
-        <TextBox x:Name="ServiceTileRenameField" Text="{Binding RenameText, Mode=TwoWay}" PlaceholderText="{Binding Text.RenameLabel}" KeyDown="OnRenameKey" AutomationProperties.Name="{Binding Text.RenameLabel}" />
-        <TextBlock x:Name="ServiceTileRenameError" Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding RenameReason}" IsVisible="{Binding HasRenameReason}" TextWrapping="Wrap" />
-        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
-          <Button x:Name="ServiceTileRenameSave" Classes="command-control primary" Content="{Binding Text.RenameSave}" IsEnabled="{Binding CanSaveRename}" Click="OnRenameSave" />
-          <Button x:Name="ServiceTileRenameCancel" Content="{Binding Text.Cancel}" Click="OnRenameCancel" />
-        </StackPanel>
-      </StackPanel>
-      <TextBlock x:Name="ServiceTileLastUsed" Classes="caption subtle" Text="{Binding LastUsedText}" IsVisible="{Binding IsConnected}" AutomationProperties.AccessibilityView="Raw" />
-      <!-- #4358: a connected key tile (rest or cli) takes a new token. Sindri checks it like a new one and keeps the old key until it passes. -->
-      <Button x:Name="ServiceTileReplaceToken" Classes="link accent-link" Content="{Binding Text.ReplaceToken}" IsVisible="{Binding ShowReplaceLink}" Click="OnReplaceToken" HorizontalAlignment="Left" />
-      <TextBlock x:Name="ServiceTileReplaceNote" Classes="caption subtle" Text="{Binding ReplaceNote}" ToolTip.Tip="{Binding ReplaceNoteTip}" IsVisible="{Binding HasReplaceNote}" TextWrapping="Wrap" />
-      <StackPanel x:Name="ServiceTileReplaceBox" Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsReplacing}">
-        <TextBox x:Name="ServiceTileReplaceField" PasswordChar="●" Text="{Binding ReplaceToken.Text, Mode=TwoWay}" PlaceholderText="{Binding Text.ReplaceTokenLabel}" KeyDown="OnReplaceKey" AutomationProperties.Name="{Binding Text.ReplaceTokenLabel}" />
-        <TextBlock x:Name="ServiceTileReplaceStatus" Classes="caption subtle" Text="{Binding ReplaceStatus}" IsVisible="{Binding HasReplaceStatus}" TextWrapping="Wrap" />
-        <TextBlock x:Name="ServiceTileReplaceError" Classes="caption tile-error" Classes.caution="{Binding ReplaceErrorIsCaution}" Text="{Binding ReplaceError}" IsVisible="{Binding HasReplaceError}" TextWrapping="Wrap" />
-        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
-          <Button x:Name="ServiceTileReplaceSend" Classes="command-control primary" Content="{Binding Text.ReplaceSend}" IsEnabled="{Binding CanSendReplace}" Click="OnReplaceSend" />
-          <Button x:Name="ServiceTileReplaceCancel" Content="{Binding Text.Cancel}" IsEnabled="{Binding !IsReplaceChecking}" Click="OnReplaceCancel" />
-        </StackPanel>
-      </StackPanel>
-      <TextBlock x:Name="ServiceTileAttention" Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding ReasonText}" IsVisible="{Binding HasReason}" TextWrapping="Wrap" ToolTip.Tip="{Binding ReasonTip}" />
-
-      <!-- #4357: a service with a key asks for a token first, under three numbered steps; GitHub and Linear swap to their own OAuth app's fields with the link under the input. -->
-      <StackPanel x:Name="ServiceTileInput" Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsAsking}">
-        <ItemsControl x:Name="ServiceTileSteps" ItemsSource="{Binding TokenSteps}" IsVisible="{Binding ShowTokenSteps}">
+    <!-- The WrapPanel stretches cards to the tallest on each line. Give surplus space to details so all actions share a baseline. -->
+    <Grid RowDefinitions="*,Auto" RowSpacing="{StaticResource Space.XS}">
+      <StackPanel Spacing="{StaticResource Space.XS}">
+        <!-- A fixed-height title row, both the title and the menu button centred in it, so every tile's title sits at the same y whether it has the menu button or not. -->
+        <Grid ColumnDefinitions="*,Auto" Height="32"><!-- TODO(#2546): Row.Height.Default -->
+          <TextBlock Classes="body-strong" Text="{Binding Title}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+          <Button x:Name="ServiceTileMenu" Grid.Column="1" Classes="command-control" VerticalAlignment="Center" Content="⋯" IsVisible="{Binding !IsOffered}" AutomationProperties.Name="{Binding Text.More}">
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem x:Name="ServiceTileReconnect" Header="{Binding Text.Reconnect}" IsVisible="{Binding CanReconnect}" Click="OnSignIn" />
+                <MenuItem x:Name="ServiceTileRename" Header="{Binding Text.Rename}" IsVisible="{Binding CanRename}" Click="OnRename" />
+                <MenuItem x:Name="ServiceTileDisconnect" Header="{Binding Text.Disconnect}" Click="OnDisconnect" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
+        <Border x:Name="ServiceTileChip" AutomationProperties.Name="{Binding StatusChip}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" HorizontalAlignment="Left">
+          <TextBlock Classes="caption tile-chip" Classes.ok="{Binding IsConnected}" Classes.attention="{Binding NeedsAttention}" Text="{Binding StatusChip}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <TextBlock x:Name="ServiceTileSubtitle" Classes="caption subtle" Text="{Binding Subtitle}" IsVisible="{Binding ShowSubtitle}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        <!-- #2708: a service with several connections lists each under the one tile, each with its own Rename (the field below renames the row that was asked). -->
+        <ItemsControl ItemsSource="{Binding Connections}" IsVisible="{Binding HasMany}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:TokenStep">
-              <TextBlock Classes="caption" Classes.subtle="{Binding IsDetail}" Classes.step-detail="{Binding IsDetail}" Text="{Binding Text}" TextWrapping="Wrap" />
+            <DataTemplate x:DataType="cb:ConnectionRowViewModel">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="caption" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="{Binding Text.Rename}" AutomationProperties.Name="{Binding RenameName}" AutomationProperties.AutomationId="{Binding RenameId}" Click="OnRenameRow" />
+              </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBox x:Name="ServiceTileClientId" Text="{Binding ClientId, Mode=TwoWay}" PlaceholderText="{Binding Text.TileClientLabel}" IsVisible="{Binding NeedsClientId}" AutomationProperties.Name="{Binding Text.TileClientLabel}" />
-        <TextBox x:Name="ServiceTileClientSecret" PasswordChar="●" Text="{Binding ClientSecret.Text, Mode=TwoWay}" PlaceholderText="{Binding Text.TileSecretLabel}" IsVisible="{Binding NeedsSecret}" AutomationProperties.Name="{Binding Text.TileSecretLabel}" />
-        <TextBox x:Name="ServiceTileToken" PasswordChar="●" Text="{Binding Token.Text, Mode=TwoWay}" PlaceholderText="{Binding Text.TileTokenLabel}" IsVisible="{Binding TakesToken}" AutomationProperties.Name="{Binding Text.TileTokenLabel}" />
-        <TextBlock x:Name="ServiceTileHelp" Classes="caption subtle" Text="{Binding HelpText}" IsVisible="{Binding HasHelpText}" TextWrapping="Wrap" />
-        <!-- #4485: the label wraps inside the tile, so any label fits (Spotify's "Open Spotify's developer dashboard" was cut off at 260 px). -->
-        <Button x:Name="ServiceTileHelpLink" IsVisible="{Binding HasHelpLink}" Click="OnHelp" HorizontalAlignment="Left" HorizontalContentAlignment="Left" AutomationProperties.Name="{Binding HelpLinkText}">
-          <TextBlock Text="{Binding HelpLinkText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-        </Button>
-        <Button x:Name="ServiceTileUseOAuth" Classes="link accent-link" Content="{Binding Text.UseOAuth}" IsVisible="{Binding ShowUseOAuth}" Click="OnUseOAuth" HorizontalAlignment="Left" />
-        <Button x:Name="ServiceTileUseToken" Classes="link accent-link" Content="{Binding Text.UseToken}" IsVisible="{Binding ShowUseToken}" Click="OnUseToken" HorizontalAlignment="Left" />
-        <TextBlock x:Name="ServiceTileReason" Classes="caption subtle" Text="{Binding BlockedReason}" IsVisible="{Binding HasBlockedReason}" TextWrapping="Wrap" />
+        <StackPanel x:Name="ServiceTileRenameBox" Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsRenaming}">
+          <TextBox x:Name="ServiceTileRenameField" Text="{Binding RenameText, Mode=TwoWay}" PlaceholderText="{Binding Text.RenameLabel}" KeyDown="OnRenameKey" AutomationProperties.Name="{Binding Text.RenameLabel}" />
+          <TextBlock x:Name="ServiceTileRenameError" Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding RenameReason}" IsVisible="{Binding HasRenameReason}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
+            <Button x:Name="ServiceTileRenameSave" Classes="command-control primary" Content="{Binding Text.RenameSave}" IsEnabled="{Binding CanSaveRename}" Click="OnRenameSave" />
+            <Button x:Name="ServiceTileRenameCancel" Content="{Binding Text.Cancel}" Click="OnRenameCancel" />
+          </StackPanel>
+        </StackPanel>
+        <TextBlock x:Name="ServiceTileLastUsed" Classes="caption subtle" Text="{Binding LastUsedText}" IsVisible="{Binding IsConnected}" AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock x:Name="ServiceTileReplaceNote" Classes="caption subtle" Text="{Binding ReplaceNote}" ToolTip.Tip="{Binding ReplaceNoteTip}" IsVisible="{Binding HasReplaceNote}" TextWrapping="Wrap" />
+        <StackPanel x:Name="ServiceTileReplaceBox" Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsReplacing}">
+          <TextBox x:Name="ServiceTileReplaceField" PasswordChar="●" Text="{Binding ReplaceToken.Text, Mode=TwoWay}" PlaceholderText="{Binding Text.ReplaceTokenLabel}" KeyDown="OnReplaceKey" AutomationProperties.Name="{Binding Text.ReplaceTokenLabel}" />
+          <TextBlock x:Name="ServiceTileReplaceStatus" Classes="caption subtle" Text="{Binding ReplaceStatus}" IsVisible="{Binding HasReplaceStatus}" TextWrapping="Wrap" />
+          <TextBlock x:Name="ServiceTileReplaceError" Classes="caption tile-error" Classes.caution="{Binding ReplaceErrorIsCaution}" Text="{Binding ReplaceError}" IsVisible="{Binding HasReplaceError}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
+            <Button x:Name="ServiceTileReplaceSend" Classes="command-control primary" Content="{Binding Text.ReplaceSend}" IsEnabled="{Binding CanSendReplace}" Click="OnReplaceSend" />
+            <Button x:Name="ServiceTileReplaceCancel" Content="{Binding Text.Cancel}" IsEnabled="{Binding !IsReplaceChecking}" Click="OnReplaceCancel" />
+          </StackPanel>
+        </StackPanel>
+        <TextBlock x:Name="ServiceTileAttention" Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding ReasonText}" IsVisible="{Binding HasReason}" TextWrapping="Wrap" ToolTip.Tip="{Binding ReasonTip}" />
+
+        <!-- #4357: a service with a key asks for a token first, under three numbered steps; GitHub and Linear swap to their own OAuth app's fields with the link under the input. -->
+        <StackPanel x:Name="ServiceTileInput" Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsAsking}">
+          <ItemsControl x:Name="ServiceTileSteps" ItemsSource="{Binding TokenSteps}" IsVisible="{Binding ShowTokenSteps}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TokenStep">
+                <TextBlock Classes="caption" Classes.subtle="{Binding IsDetail}" Classes.step-detail="{Binding IsDetail}" Text="{Binding Text}" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBox x:Name="ServiceTileClientId" Text="{Binding ClientId, Mode=TwoWay}" PlaceholderText="{Binding Text.TileClientLabel}" IsVisible="{Binding NeedsClientId}" AutomationProperties.Name="{Binding Text.TileClientLabel}" />
+          <TextBox x:Name="ServiceTileClientSecret" PasswordChar="●" Text="{Binding ClientSecret.Text, Mode=TwoWay}" PlaceholderText="{Binding Text.TileSecretLabel}" IsVisible="{Binding NeedsSecret}" AutomationProperties.Name="{Binding Text.TileSecretLabel}" />
+          <TextBox x:Name="ServiceTileToken" PasswordChar="●" Text="{Binding Token.Text, Mode=TwoWay}" PlaceholderText="{Binding Text.TileTokenLabel}" IsVisible="{Binding TakesToken}" AutomationProperties.Name="{Binding Text.TileTokenLabel}" />
+          <TextBlock x:Name="ServiceTileHelp" Classes="caption subtle" Text="{Binding HelpText}" IsVisible="{Binding HasHelpText}" TextWrapping="Wrap" />
+          <!-- #4485: the label wraps inside the tile, so any label fits (Spotify's "Open Spotify's developer dashboard" was cut off at 260 px). -->
+          <Button x:Name="ServiceTileHelpLink" IsVisible="{Binding HasHelpLink}" Click="OnHelp" HorizontalAlignment="Left" HorizontalContentAlignment="Left" AutomationProperties.Name="{Binding HelpLinkText}">
+            <TextBlock Text="{Binding HelpLinkText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Button>
+          <Button x:Name="ServiceTileUseOAuth" Classes="link accent-link" Content="{Binding Text.UseOAuth}" IsVisible="{Binding ShowUseOAuth}" Click="OnUseOAuth" HorizontalAlignment="Left" />
+          <Button x:Name="ServiceTileUseToken" Classes="link accent-link" Content="{Binding Text.UseToken}" IsVisible="{Binding ShowUseToken}" Click="OnUseToken" HorizontalAlignment="Left" />
+          <TextBlock x:Name="ServiceTileReason" Classes="caption subtle" Text="{Binding BlockedReason}" IsVisible="{Binding HasBlockedReason}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <TextBlock x:Name="ServiceTileStatus" Classes="caption" Text="{Binding StatusText}" IsVisible="{Binding HasStatus}" TextWrapping="Wrap" />
+        <TextBlock x:Name="ServiceTileError" Classes="caption tile-error" Classes.caution="{Binding ErrorIsCaution}" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
       </StackPanel>
-
-      <TextBlock x:Name="ServiceTileStatus" Classes="caption" Text="{Binding StatusText}" IsVisible="{Binding HasStatus}" TextWrapping="Wrap" />
-      <TextBlock x:Name="ServiceTileError" Classes="caption tile-error" Classes.caution="{Binding ErrorIsCaution}" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
-
-      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
-        <Button x:Name="ServiceTilePrimary" Classes="command-control primary" Content="{Binding PrimaryText}" IsVisible="{Binding HasPrimary}" IsEnabled="{Binding CanPress}" Click="OnPrimary" ToolTip.Tip="{Binding BlockedReason}" />
+      <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
+        <!-- #4358: a connected key tile (rest or cli) takes a new token. Sindri checks it like a new one and keeps the old key until it passes. -->
+        <Button x:Name="ServiceTileReplaceToken" MinHeight="{StaticResource Row.Height.Default}" VerticalAlignment="Center" Classes="link accent-link" Content="{Binding Text.ReplaceToken}" IsVisible="{Binding ShowReplaceLink}" Click="OnReplaceToken" HorizontalAlignment="Left" />
+        <Button x:Name="ServiceTilePrimary" MinHeight="{StaticResource Row.Height.Default}" VerticalAlignment="Center" Classes="command-control primary" Content="{Binding PrimaryText}" IsVisible="{Binding HasPrimary}" IsEnabled="{Binding CanPress}" Click="OnPrimary" ToolTip.Tip="{Binding BlockedReason}" />
         <Button x:Name="ServiceTileCancel" Content="{Binding Text.Cancel}" IsVisible="{Binding IsAsking}" Click="OnCancel" />
       </StackPanel>
-    </StackPanel>
+    </Grid>
   </Border>
 </UserControl>
