@@ -227,7 +227,7 @@ internal static partial class Labels
     /// <param name="key">The issue key.</param>
     /// <param name="changes">What the chips don't show, newest first; may be empty.</param>
     /// <returns>"ENG-12" or "ENG-12 · Sam Lee mentioned you".</returns>
-    internal static string LinearSinceDetail(string key, string changes) => changes.Length == 0 ? key : key + " · " + changes;
+    internal static string LinearSinceDetail(string key, string changes) => WithOptionalDetail(key, changes);
 
     /// <summary>A since-you-looked row's note when its moves end where they started.</summary>
     /// <param name="moves">How many moves; at least two.</param>

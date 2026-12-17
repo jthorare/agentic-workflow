@@ -296,4 +296,6 @@ internal static partial class Labels
         < 3600 => string.Create(CultureInfo.InvariantCulture, $"updated {(int)age.TotalMinutes}m ago"),
         _ => string.Create(CultureInfo.InvariantCulture, $"updated {(int)age.TotalHours}h ago"),
     };
+
+    private static string WithOptionalDetail(string label, string detail) => detail.Length == 0 ? label : label + " \u00b7 " + detail;
 }
