@@ -498,6 +498,9 @@ if grep -q localhost "$T/deps-labs.json"; then bad "a file outside the tree reac
 git -C "$T/deps" checkout -q main
 (cd "$T/deps" && git checkout -q -b lchain && ln -s hop2 hop1 && ln -s /etc/hosts hop2 && commit lchain)
 expect "a chain of links that ends outside is refused" "$(dc lchain main lchain | sed -n 's/^reason_code=//p')" "head-symlink"
+git -C "$T/deps" checkout -q main
+(cd "$T/deps" && git checkout -q -b lpair && mkdir -p a sub && printf 'k\n' > a/keep && ln -s ../a sub/d1 && ln -s d1/../.. sub/x && commit lpair)
+expect "a folder link then .. out of the tree is refused" "$(dc lpair main lpair | sed -n 's/^reason_code=//p')" "head-symlink"
 expect "a link inside the tree is fine" "$(link_case linside imports.txt alias.txt)" ""
 git -C "$T/deps" checkout -q main
 (cd "$T/deps" && git checkout -q -b linchain && ln -s hopb hopa && ln -s tools/lib.sh hopb && commit linchain)
