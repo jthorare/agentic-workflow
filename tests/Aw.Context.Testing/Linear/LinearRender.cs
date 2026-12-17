@@ -83,6 +83,7 @@ internal static class LinearRender
         ["createdAt"] = c.CreatedAt,
         ["updatedAt"] = c.UpdatedAt,
         ["user"] = Ref(LinearStore.FindRow(s.Members, c.User) ?? s.Viewer),
+        ["parent"] = c.ParentId is null ? null : new JsonObject { ["id"] = c.ParentId },
         ["issue"] = Commented(s, c.IssueId),
     };
 

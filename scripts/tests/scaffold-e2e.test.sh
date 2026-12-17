@@ -40,7 +40,7 @@ if [[ "$script" == *new-package.mjs ]]; then
     *" --host http "*)
       echo "http-started" > "$FAKE_LOG/http-started"
       small="$(dirname "$PWD")/small"
-      if [ -d "$small" ] && find "$small" -maxdepth 4 \( -name artifacts -o -name bin -o -name obj \) | grep -q .; then
+      if [ -d "$small" ] && [ -n "$(find "$small" -maxdepth 4 \( -name artifacts -o -name bin -o -name obj \))" ]; then
         echo "cli tree still holds build output" > "$FAKE_LOG/leak"
       fi
       exit 1 ;;

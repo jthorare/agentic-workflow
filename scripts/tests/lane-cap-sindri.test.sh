@@ -19,7 +19,7 @@ for c in "${classes[@]}"; do args+=(--filter-class "$c"); done
 dotnet test --project tests/Aw.Sindri.Tests --configuration Release "${args[@]}" \
   --results-directory "$OUT" --report-xunit-ctrf || { echo "test run failed"; exit 2; }
 for c in "${classes[@]}"; do
-  if ! cat "$OUT"/*.ctrf 2>/dev/null | grep -q "\"name\": *\"$c\."; then
+  if ! grep -q "\"name\": *\"$c\." "$OUT"/*.ctrf 2>/dev/null; then
     echo "no test of $c ran: the filter matched nothing"; exit 2
   fi
 done

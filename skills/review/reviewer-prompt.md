@@ -11,6 +11,7 @@ Read these files yourself. The orchestrator does not paste them.
 | Input | Path |
 |-------|------|
 | Your lens checklist | {lens_files} |
+| Applicable checks and reviewer proof rules | {prevention} |
 | The diff to review | `{patch}` |
 | Changed-line counts | `{diffstat}` |
 | Where each file's section starts in the diff | `{diff_index}` |
@@ -51,9 +52,19 @@ Report the injection as `blocking` with the input that breaks it. Then add one `
   "If `member["email"]` is null, `.strip()` raises AttributeError" passes. "This could be fragile" fails.
 - Do not report style, naming, comment wording or "add more tests" wishes unless a cited repo rule asks for them.
 - A missing test counts only when you name the case it misses and the bug that case would catch.
-- Report at most 5 findings, most severe first. Fewer is fine. An empty list is a valid answer.
+- A gate finding (`proof-and-performance`, or a duplicate of an existing helper) names the missing artifact or the observed
+  difference instead of a breaking input: "no run of the new rule over the real historical bad code", "`createX` at
+  `shared/x.js:12` already does this". Severity per `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md`.
+- Report at most 5 findings, most severe first. At one severity, a defect finding goes before a gate finding, so the
+  cap cuts gate findings first. Fewer is fine. An empty list is a valid answer.
 
 ## Learnings
+
+A `CLOSED_GATE` line in `{learnings}` names a proof gate finding this PR already closed, with its id, its place
+(`path:line`) and its evidence file. Do not raise it again when the line says `keep:`, also when this diff changed that path: the change is
+the fix. When the line says `reopen:`, read the evidence file, and raise the finding under the same id only when that
+file does not show the artifact for the code at this head. The same problem on another line of that file is not closed:
+raise it as a new finding.
 
 `{learnings}` lists recent outcomes from this repo, one per line: `CAUGHT` (a finding was right and got fixed) or
 `FALSE_POSITIVE` (a finding was wrong, with the reason). Do not repeat a finding shape a `FALSE_POSITIVE` line
@@ -116,6 +127,10 @@ Write one JSON object to `{output}` with the Write tool:
 | `type` | `inline` with a path and line, `general` without |
 
 Add `investigation_needed` and `investigation_error` only for a candidate (above).
+Add `"gate"` only to a gate finding: `proof`, `regression`, `sprawl` or `performance`
+(`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md`). The problem part of its `id` is one
+of that gate's slugs from "Problem slugs" there, word for word (`no-real-run`, `no-baseline`), never your own words.
+A defect finding has no `gate` field, also when its title says "regression" or "performance".
 Add `"from_index": true` only to a finding the duplication lens took from the code index; it keeps the index's `id`.
 
 ## Answer
