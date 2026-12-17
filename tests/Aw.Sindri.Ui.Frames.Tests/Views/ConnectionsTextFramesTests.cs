@@ -2,12 +2,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels.Connections;
 
 namespace Aw.Sindri.Ui.Frames.Tests.Views;
 
@@ -31,7 +33,47 @@ public sealed class ConnectionsTextFramesTests : FrameHost
 
         var window = await ShowPage(width, multiple ? 3 : 2);
         CheckLabels(window);
+        var cards = Named<ItemsControl>(window, "ConnectionTiles").GetVisualDescendants().OfType<Border>()
+            .Where(card => string.Equals(card.Name, "ServiceTileFrame", StringComparison.Ordinal));
+        Assert.Collection(cards,
+            card => CheckService(card, "GitHub", "Replace token"),
+            card => CheckService(card, "Linear", multiple ? "Add token" : "Replace token"),
+            card => CheckService(card, "Slack", multiple ? "Replace token" : "Add token"),
+            card => CheckService(card, "Google", "Connect"),
+            card => CheckService(card, "Spotify", "Connect"));
     });
+
+    private static void CheckService(Border card, string title, string action)
+    {
+        var service = Assert.IsType<ServiceTileViewModel>(card.DataContext);
+        Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, title, StringComparison.Ordinal));
+        var connected = string.Equals(action, "Replace token", StringComparison.Ordinal);
+        Assert.Equal(connected, service.IsConnected);
+        Assert.Equal(string.Equals(action, "Connect", StringComparison.Ordinal), service.UsesOAuth);
+        var replace = Named<Button>(card, "ServiceTileReplaceToken");
+        var primary = Named<Button>(card, "ServiceTilePrimary");
+        Assert.Equal(connected, replace.IsEffectivelyVisible);
+        Assert.Equal(!connected, primary.IsEffectivelyVisible);
+        Assert.Equal(action, (connected ? replace : primary).Content);
+
+        CheckMetadata(Named<TextBlock>(card, "ServiceTileSubtitle"));
+        var lastUse = Named<TextBlock>(card, "ServiceTileLastUsed");
+        Assert.Equal(connected, lastUse.IsEffectivelyVisible);
+        if (connected)
+        {
+            Assert.Equal("Not used yet", lastUse.Text);
+            Assert.True(BoundsIn(lastUse, card).Bottom <= BoundsIn(replace, card).Top);
+            CheckMetadata(lastUse);
+        }
+    }
+
+    private static void CheckMetadata(TextBlock label)
+    {
+        Assert.True(label.IsEffectivelyVisible);
+        var subtle = Assert.IsType<ISolidColorBrush>(label.FindResource("Brush.InkSubtle"), exactMatch: false);
+        Assert.Equal(subtle.Color, Assert.IsType<ISolidColorBrush>(label.Foreground, exactMatch: false).Color);
+        Assert.Equal(Assert.IsType<double>(label.FindResource("Type.Caption.Size")), label.FontSize);
+    }
 
     [Fact]
     public Task Spotify_menu_opens_on_the_second_line() => OnUi(async () =>
@@ -41,8 +83,8 @@ public sealed class ConnectionsTextFramesTests : FrameHost
         CheckLabels(window);
         var tiles = Named<ItemsControl>(window, "ConnectionTiles");
         var menu = Assert.Single(tiles.GetVisualDescendants().OfType<Button>(), button => button.IsEffectivelyVisible && string.Equals(button.Name, "ServiceTileMenu", StringComparison.Ordinal));
-        var point = BoundsInWindow(menu, window).Center;
-        Assert.True(point.Y > BoundsInWindow(Named<Border>(tiles, "ServiceTileFrame"), window).Bottom);
+        var point = BoundsIn(menu, window).Center;
+        Assert.True(point.Y > BoundsIn(Named<Border>(tiles, "ServiceTileFrame"), window).Bottom);
         window.MouseMove(point);
         window.MouseDown(point, MouseButton.Left);
         window.MouseUp(point, MouseButton.Left);
@@ -67,9 +109,9 @@ public sealed class ConnectionsTextFramesTests : FrameHost
         var seen = new List<(Rect Bounds, string? Text)>();
         foreach (var label in labels)
         {
-            var bounds = BoundsInWindow(label, window);
+            var bounds = BoundsIn(label, window);
             var owner = label.GetVisualAncestors().OfType<Control>().First(c => c is Button || string.Equals(c.Name, "ServiceTileFrame", StringComparison.Ordinal) || c == root);
-            Assert.True(bounds.Width > 0 && bounds.Height > 0 && new Rect(window.ClientSize).Contains(bounds) && BoundsInWindow(owner, window).Contains(bounds), label.Text);
+            Assert.True(bounds.Width > 0 && bounds.Height > 0 && new Rect(window.ClientSize).Contains(bounds) && BoundsIn(owner, window).Contains(bounds), label.Text);
             foreach (var (otherBounds, otherText) in seen)
             {
                 Assert.False(otherBounds.Intersects(bounds), $"{otherText} overlaps {label.Text}");
@@ -79,6 +121,6 @@ public sealed class ConnectionsTextFramesTests : FrameHost
         }
     }
 
-    private static Rect BoundsInWindow(Control control, Window window) =>
-        new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
+    private static Rect BoundsIn(Control control, Control ancestor) =>
+        new(control.TranslatePoint(default, ancestor)!.Value, control.Bounds.Size);
 }
