@@ -52,7 +52,7 @@ internal sealed partial class GitHubObservation
         {
             { BadNext: true } => (ObservationGapKind.MalformedList, "named a next page that is not a link"),
             { Next: null } => (null, string.Empty),
-            { Next: { } n } when !GitHubApi.SameOrigin(n, current) || !string.Equals(n.AbsolutePath, current.AbsolutePath, StringComparison.Ordinal) => (ObservationGapKind.ForeignContinuation, "pointed the next page at another host or list; it was not followed"),
+            { Next: { } n } when !SameList(n, current) => (ObservationGapKind.ForeignContinuation, "pointed the next page at another host or list; it was not followed"),
             { Next: { } n } when !walk.Seen.Add(n.AbsoluteUri) => (ObservationGapKind.RepeatedCursor, "repeated a next page already read"),
             _ when page >= PageLimit => (ObservationGapKind.PageLimit, Inv.S($"reached the {PageLimit}-page limit with pages left")),
             _ => (null, string.Empty),
@@ -65,6 +65,22 @@ internal sealed partial class GitHubObservation
 
         walk.Finished = reply.Next is null;
         return reply.Next;
+    }
+
+    // A next link stays on this list: the same origin, and the same path or GitHub's id form of it
+    // (/repos/<owner>/<repo>/x becomes /repositories/<the id read from the pull>/x).
+    private bool SameList(Uri next, Uri current)
+    {
+        if (!GitHubApi.SameOrigin(next, current))
+        {
+            return false;
+        }
+
+        var named = Inv.S($"/repos/{pull.Owner}/{pull.Repo}/");
+        var byId = Inv.S($"/repositories/{_repoId}/");
+        var path = current.AbsolutePath.Replace(named, byId, StringComparison.OrdinalIgnoreCase);
+        return string.Equals(next.AbsolutePath, current.AbsolutePath, StringComparison.Ordinal)
+            || (_repoId > 0 && string.Equals(next.AbsolutePath, path, StringComparison.Ordinal));
     }
 
     // why: a list that shifts while it is paged can return one item twice; the same content twice is harmless, different content is not

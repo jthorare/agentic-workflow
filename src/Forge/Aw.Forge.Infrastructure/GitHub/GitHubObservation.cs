@@ -21,6 +21,7 @@ internal sealed partial class GitHubObservation(GitHubApi api, ForgeRef pull, Ti
     private readonly List<ObservationGap> _gaps = [];
     private readonly string _repoPath = $"/repos/{pull.Owner}/{pull.Repo}";
     private TimeSpan? _retryAfter;
+    private long _repoId;
     private bool _stopped;
 
     internal async ValueTask<Result<PullObservation>> Run(CancellationToken cancellationToken)
@@ -37,6 +38,7 @@ internal sealed partial class GitHubObservation(GitHubApi api, ForgeRef pull, Ti
             return Finish(ObservationParts.Empty(pull), sentBefore);
         }
 
+        _repoId = pinned.RepoId;
         var target = pinned with { MergeBase = await MergeBase(pinned, cancellationToken).ConfigureAwait(false) };
         var parts = await Read(target, before.Value.Branch, cancellationToken).ConfigureAwait(false);
         await Recheck(target, cancellationToken).ConfigureAwait(false);
