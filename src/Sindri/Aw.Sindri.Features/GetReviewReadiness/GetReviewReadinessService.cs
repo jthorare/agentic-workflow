@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews.Readiness;
 
@@ -31,7 +32,7 @@ internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessP
             pull,
             diff,
             await receipts.Newest(target.RepoId, target.Number, cancellationToken).ConfigureAwait(false),
-            await proof.Read(new ProjectProofRequest(target.RepoId, target.Number, target.BaseTip, target.MergeBase ?? string.Empty, target.Head, diff ?? string.Empty), cancellationToken).ConfigureAwait(false),
+            await Proof(target, diff, cancellationToken).ConfigureAwait(false),
             clock.GetUtcNow());
         var decision = ReviewReadiness.Decide(inputs);
         var recorded = await decisions.Append(decision, cancellationToken).ConfigureAwait(false);
@@ -39,6 +40,12 @@ internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessP
             ? new GetReviewReadinessResponse(decision, recorded.Value)
             : new GetReviewReadinessResponse(Unrecorded(decision, recorded.Error), Recorded: false);
     }
+
+    // why: a null merge base or diff never reaches the proof reader as a stand-in string; the proof is not read and holds
+    private async ValueTask<Result<ProjectProof>> Proof(ObservedPullTarget target, string? diff, CancellationToken cancellationToken) =>
+        target.MergeBase is { } mergeBase && diff is not null
+            ? await proof.Read(new ProjectProofRequest(target.RepoId, target.Number, target.BaseTip, mergeBase, target.Head, diff), cancellationToken).ConfigureAwait(false)
+            : SindriErrors.ReadyProofNotRead.With(target.MergeBase is null ? "the merge base is unreadable" : "the diff is unreadable");
 
     private static ReadinessDecision Unrecorded(ReadinessDecision decision, Error error)
     {

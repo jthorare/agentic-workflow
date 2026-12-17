@@ -28,16 +28,12 @@ internal sealed class FileReadinessDecisions(ISindriHome home) : IReadinessDecis
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (await Recorded(decision.InputDigest, cancellationToken).ConfigureAwait(false))
-            {
-                return false;
-            }
-
             OwnerOnly.EnsureDirectory(_folder);
-            // why: AwJson writes one line (not indented); the newline makes it a JSON-lines record
-            byte[] line = [.. AwJson.Serialize(decision, _json), (byte)'\n'];
-            await OwnerOnly.Append(RecordPath, line, cancellationToken).ConfigureAwait(false);
-            return true;
+            var held = await Lock(cancellationToken).ConfigureAwait(false);
+            await using (held.ConfigureAwait(false))
+            {
+                return await AppendOnce(decision, cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -46,6 +42,37 @@ internal sealed class FileReadinessDecisions(ISindriHome home) : IReadinessDecis
         finally
         {
             _ = _gate.Release();
+        }
+    }
+
+    private async ValueTask<bool> AppendOnce(ReadinessDecision decision, CancellationToken cancellationToken)
+    {
+        if (await Recorded(decision.InputDigest, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        // why: AwJson writes one line (not indented); the newline makes it a JSON-lines record
+        byte[] line = [.. AwJson.Serialize(decision, _json), (byte)'\n'];
+        await OwnerOnly.Append(RecordPath, line, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    // why: two CLI processes may decide the same input at once; an exclusive handle on a lock file (flock on Unix) makes the
+    // read-then-append one step across processes. Retried every 20 ms until free or cancelled.
+    private async ValueTask<FileStream> Lock(CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(_folder, "decisions.lock");
+        while (true)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(20), cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 

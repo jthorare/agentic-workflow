@@ -58,10 +58,20 @@ public static class BugbotVerdict
     private static bool IsClean(ReadinessPolicy policy, string body)
     {
         var text = body.Trim();
-        return text.Length > 0 && policy.CleanFormats.Any(format =>
+        return text.Length > 0 && policy.CleanFormats.Any(format => WholeMatch(text, format));
+    }
+
+    // why: a format that runs past its time limit proves nothing, so it is not clean (and Decide never throws)
+    private static bool WholeMatch(string text, string format)
+    {
+        try
         {
             var match = Regex.Match(text, format, RegexOptions.CultureInvariant, _matchTimeout);
             return match.Success && match.Index == 0 && match.Length == text.Length;
-        });
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
     }
 }
