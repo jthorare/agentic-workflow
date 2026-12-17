@@ -172,7 +172,7 @@ public sealed class LinearPinnedFiltersFramesTests : FrameHost
 
         Assert.Same(shell.Linear.Filter("team").Selected, filters[0].SelectedItem);
         Assert.True(filters.Select(f => Math.Round(Top(f, bar), MidpointRounding.AwayFromZero)).Distinct().Skip(1).Any(), "the filters wrap onto a second line");
-        Assert.True(clear.IsEffectivelyVisible && clear.Bounds.Width >= clear.DesiredSize.Width - 0.5, "Clear filters shows whole");
+        Assert.True(clear.IsEffectivelyVisible && clear.Bounds.Width >= clear.DesiredSize.Width - clear.Margin.Left - clear.Margin.Right - 0.5, "Clear filters shows whole");   // DesiredSize counts the margin, Bounds doesn't
         Assert.True(Right(clear, bar) <= bar.Bounds.Width + 0.5 && Right(clear, window) <= window.ClientSize.Width, "Clear filters is inside the row and the window");
         Assert.All(filters, f => Assert.True(Right(f, bar) <= clear.TranslatePoint(default, bar)!.Value.X + 0.5, "no filter runs under Clear filters"));
         Assert.True(Top(Named<Border>(window, "LinearStrip"), window) >= Top(bar, window) + bar.Bounds.Height, "the wrapped row pushes the updates down, never over them");
