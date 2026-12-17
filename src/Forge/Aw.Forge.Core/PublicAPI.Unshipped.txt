@@ -930,3 +930,26 @@ static Aw.Forge.Core.Pulls.RequiredChecks.operator !=(Aw.Forge.Core.Pulls.Requir
 static Aw.Forge.Core.Pulls.RequiredChecks.operator ==(Aw.Forge.Core.Pulls.RequiredChecks? left, Aw.Forge.Core.Pulls.RequiredChecks? right) -> bool
 static Aw.Forge.Core.Pulls.RequiredContext.operator !=(Aw.Forge.Core.Pulls.RequiredContext? left, Aw.Forge.Core.Pulls.RequiredContext? right) -> bool
 static Aw.Forge.Core.Pulls.RequiredContext.operator ==(Aw.Forge.Core.Pulls.RequiredContext? left, Aw.Forge.Core.Pulls.RequiredContext? right) -> bool
+Aw.Forge.Core.Ports.IForgeSeed.SeedObservation(Aw.Forge.Core.Pulls.SeedObservationRequest! request) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+Aw.Forge.Core.Pulls.SeedObservationRequest
+Aw.Forge.Core.Pulls.SeedObservationRequest.<Clone>$() -> Aw.Forge.Core.Pulls.SeedObservationRequest!
+Aw.Forge.Core.Pulls.SeedObservationRequest.Deconstruct(out Aw.Forge.Core.Refs.ForgeRef! Pull, out long RepoId, out string! MergeBase, out System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.RequiredContext!>? Required, out string? MoveHeadTo, out string? MoveBaseTo) -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.Equals(Aw.Forge.Core.Pulls.SeedObservationRequest? other) -> bool
+Aw.Forge.Core.Pulls.SeedObservationRequest.MergeBase.get -> string!
+Aw.Forge.Core.Pulls.SeedObservationRequest.MergeBase.init -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.MoveBaseTo.get -> string?
+Aw.Forge.Core.Pulls.SeedObservationRequest.MoveBaseTo.init -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.MoveHeadTo.get -> string?
+Aw.Forge.Core.Pulls.SeedObservationRequest.MoveHeadTo.init -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.Pull.get -> Aw.Forge.Core.Refs.ForgeRef!
+Aw.Forge.Core.Pulls.SeedObservationRequest.Pull.init -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.RepoId.get -> long
+Aw.Forge.Core.Pulls.SeedObservationRequest.RepoId.init -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.Required.get -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.RequiredContext!>?
+Aw.Forge.Core.Pulls.SeedObservationRequest.Required.init -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.SeedObservationRequest(Aw.Forge.Core.Refs.ForgeRef! Pull, long RepoId, string! MergeBase, System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.RequiredContext!>? Required, string? MoveHeadTo = null, string? MoveBaseTo = null) -> void
+override Aw.Forge.Core.Pulls.SeedObservationRequest.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.SeedObservationRequest.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.SeedObservationRequest.ToString() -> string!
+static Aw.Forge.Core.Pulls.SeedObservationRequest.operator !=(Aw.Forge.Core.Pulls.SeedObservationRequest? left, Aw.Forge.Core.Pulls.SeedObservationRequest? right) -> bool
+static Aw.Forge.Core.Pulls.SeedObservationRequest.operator ==(Aw.Forge.Core.Pulls.SeedObservationRequest? left, Aw.Forge.Core.Pulls.SeedObservationRequest? right) -> bool
