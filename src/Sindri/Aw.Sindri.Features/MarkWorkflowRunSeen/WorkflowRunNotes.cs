@@ -25,7 +25,13 @@ internal sealed class WorkflowRunNotes(IViewReader views, IProjectorStatus progr
     /// <returns>True when there was a note. A run with no note records nothing.</returns>
     public async ValueTask<Result<bool>> Clear(WorkflowRunId run, string by, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(progress);
+        // why: this waits here and not through the catalog row's ReadsViews, so a stalled view does not hold back the service's failed mark, which needs no view
+        var ready = await ViewsReady.Wait(progress, ledger, "the run's notes weren't cleared", cancellationToken).ConfigureAwait(false);
+        if (ready.IsError)
+        {
+            return ready.Error;
+        }
+
         var notes = await views.Where<NeedsYouRowRecord>(ViewNames.NeedsYou, ViewColumn.Kind, "workflow-notify", cancellationToken).ConfigureAwait(false);
         if (notes.IsError)
         {

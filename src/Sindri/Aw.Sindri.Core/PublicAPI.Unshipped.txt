@@ -27132,3 +27132,6 @@ Aw.Sindri.Core.Worktrees.IWorktreeSizes.Read(string! path) -> long?
 Aw.Sindri.Core.Worktrees.IWorktreeSizes.MeasureNext(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Worktrees.IWorktreePulls
 Aw.Sindri.Core.Worktrees.IWorktreePulls.States(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.WorktreeView!>! worktrees, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
+Aw.Sindri.Core.Views.ViewsReady
+static Aw.Sindri.Core.Views.ViewsReady.Wait(Aw.Sindri.Core.Views.IProjectorStatus! views, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, string! notDone, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+static readonly Aw.Sindri.Core.Views.ViewsReady.Limit -> System.TimeSpan

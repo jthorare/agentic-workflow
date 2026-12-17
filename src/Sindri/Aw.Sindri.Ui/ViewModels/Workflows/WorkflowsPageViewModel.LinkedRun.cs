@@ -41,7 +41,13 @@ internal sealed partial class WorkflowsPageViewModel
             return;   // the page was left, or another link was followed, during the read
         }
 
-        var (slug, cameFrom) = (runId[..runId.IndexOf('@', StringComparison.Ordinal)], Run.Id);
+        var slug = runId[..runId.IndexOf('@', StringComparison.Ordinal)];
+        if (!string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
+        {
+            Run.ForgetStarting();   // why: OpenWorkflow does this too and empties the run page's id, so the id to compare with is read after it
+        }
+
+        var cameFrom = Run.Id;
         await OpenWorkflow(slug, cancellationToken).ConfigureAwait(true);
         if (link == _links && StillOn(slug, cameFrom))
         {

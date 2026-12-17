@@ -43,6 +43,10 @@ internal sealed partial class ShellViewModel
         }
     }
 
+    /// <summary>The window came forward or went away: the run page marks a run that ended meanwhile once it is in front.</summary>
+    /// <param name="inFront">True while the window is shown, not minimised and active.</param>
+    internal void SetWindowInFront(bool inFront) => _ = Workflows.Run.SetInFront(inFront);
+
     [MemberNotNull(nameof(Workflows))]
     private void InitWorkflows(IClipboard clipboard, WindowPorts ports)
     {
