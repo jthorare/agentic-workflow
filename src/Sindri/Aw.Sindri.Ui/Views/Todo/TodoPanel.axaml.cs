@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.ViewModels.Todo;
 
 namespace Aw.Sindri.Ui.Views.Todo;
@@ -24,6 +25,8 @@ internal sealed partial class TodoPanel : UserControl
         InitializeComponent();
         DataContextChanged += OnDataContext;
     }
+
+    private void OnOpenLinear(object? sender, RoutedEventArgs e) => (TopLevel.GetTopLevel(this)?.DataContext as ShellViewModel)?.OpenLinear();
 
     private TodoPanelViewModel? Panel => DataContext as TodoPanelViewModel;
 
