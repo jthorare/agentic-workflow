@@ -6,7 +6,7 @@
 # Bash safety group is never wrapped. It reads stdin once, runs <script> with that text on stdin, passes the script's
 # stdout, stderr and exit code through unchanged, then appends one record through <hooks>/lib/hook-cost.sh: ids, counts
 # and codes only. While records are on, the script sees AW_HOOK_CALL=<sid>:<pid>:<t0>, the same id the record's "call"
-# holds. A missing script still exits 127 (126 on bash 3.2, whose `exec` reports it that way). With the lib missing it only passes the call through. No set -e: nothing here
+# holds. A missing script still exits 127 (bash 3.2's `exec` says 126, so the wrapper tests for the script first). With the lib missing it only passes the call through. No set -e: nothing here
 # may change the hook's result. A wrapped hook redirects its background jobs: the wrapper returns when the hook's stdout and
 # stderr end, so an unredirected `&` holds it (a TERM or INT still ends it). Not a hook itself: it prints nothing of its own. bash 3.2 compatible.
 #
@@ -79,8 +79,43 @@ _gone() {
   [ "$_have_lib" != 1 ] || AW_HOOK_PROVIDER=claude aw_hook_cost_record "$_id" "$_ev" "$_sid" "$1" "$_t0" "" "" "$_call"
   exit "$1"
 }
-trap '_sig=TERM; _gone 143 || [ -z "$_pid" ] || kill -TERM "$_pid" 2> /dev/null' TERM
-trap '_sig=INT; _gone 130 || [ -z "$_pid" ] || kill -INT "$_pid" 2> /dev/null' INT
+# _line <report>: one line of the result pipe (p script pid, r exit code, o stdout bytes, e stderr bytes).
+_line() {
+  case "$1" in
+    'p '*)
+      _pid="${1#p }"
+      case "$_pid" in '' | *[!0-9]*) _pid="" ;; esac
+      [ -z "$_sig" ] || [ -z "$_pid" ] || kill "-$_sig" "$_pid" 2> /dev/null
+      ;;
+    'r '*) _rc="${1#r }" ;;
+    'o '*) _ob="${1#o }" ;;
+    'e '*) _eb="${1#e }" ;;
+  esac
+}
+# _signal <name> <code>: forward the signal to the script. If the script ends and its result still doesn't come (a background
+# child of it holds its stdout open, as bash 3.2 leaves it when a hook redirects a `&` job), stop waiting for those streams after 1 s (with no exit code yet,
+# end with the signal's code) instead of waiting for that child. A script that traps the signal and takes longer than 2 s to end is left to the read loop.
+_signal() {
+  _sig="$1"
+  _gone "$2" || [ -z "$_pid" ] || kill "-$1" "$_pid" 2> /dev/null
+  [ -n "$_pid" ] || return 0
+  local i=0 l
+  while kill -0 "$_pid" 2> /dev/null; do
+    [ "$i" -lt 40 ] || return 0
+    sleep 0.05; i=$((i + 1))
+  done
+  while IFS= read -r -t 1 l <&6; do _line "$l"; done
+  case "$_rc" in '' | *[!0-9]*) _gone "$2" ;; esac
+  # The script's exit code is known: end here as the code after the read loop does. (The interrupted `read` of that loop would
+  # go on waiting for the held stream.)
+  [ "$_have_lib" != 1 ] || AW_HOOK_PROVIDER=claude aw_hook_cost_record "$_id" "$_ev" "$_sid" "$_rc" "$_t0" "$_ob" "$_eb" "$_call"
+  exit "$_rc"
+}
+trap '_signal TERM 143' TERM
+trap '_signal INT 130' INT
+# A missing script is 127 on every bash; bash 3.2's `exec` of one exits 126, so test first. A script that exists but can't run stays 126.
+_found=1
+if [[ $_script == */* ]]; then [ -e "$_script" ] || _found=0; else command -v "$_script" > /dev/null 2>&1 || _found=0; fi
 exec 8>&1 9>&2
 exec 6< <(
   trap : TERM INT
@@ -90,24 +125,14 @@ exec 6< <(
     printf '%s' "$_in" 2> /dev/null 5>&- 7>&- 8>&- 9>&- \
       | {
         printf 'p %s\n' "${BASHPID:-$(exec sh -c 'echo "$PPID"')}" >&5
+        [ "$_found" = 1 ] || { printf '%s: No such file or directory\n' "$_script" >&7; exit 127; }
         exec "$_script" "$@" 2>&7 5>&- 7>&- 8>&- 9>&-
       } \
       | { trap : TERM INT; LC_ALL=C; _slurp _x; printf '%s' "$_x" >&8; printf 'o %s\n' "${#_x}" >&5; } 7>&-
     printf 'r %s\n' "${PIPESTATUS[1]}" >&5
   } 7>&1 | { trap : TERM INT; LC_ALL=C; _slurp _x; printf '%s' "$_x" >&9; printf 'e %s\n' "${#_x}" >&5; }
 )
-while IFS= read -r _l <&6; do
-  case "$_l" in
-    'p '*)
-      _pid="${_l#p }"
-      case "$_pid" in '' | *[!0-9]*) _pid="" ;; esac
-      [ -z "$_sig" ] || [ -z "$_pid" ] || kill "-$_sig" "$_pid" 2> /dev/null
-      ;;
-    'r '*) _rc="${_l#r }" ;;
-    'o '*) _ob="${_l#o }" ;;
-    'e '*) _eb="${_l#e }" ;;
-  esac
-done
+while IFS= read -r _l <&6; do _line "$_l"; done
 _pid=""
 exec 6<&- 8>&- 9>&-
 case "$_rc" in

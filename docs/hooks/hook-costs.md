@@ -40,7 +40,7 @@ contract: bump `v`.
 | Field | Type | Meaning |
 |---|---|---|
 | `v` | integer | The record format, `1`. |
-| `ts` | integer or null | Unix seconds when the call ended. `null` on a bash with no clock builtin (bash 3.2, macOS `/bin/bash`). |
+| `ts` | integer or null | Unix seconds when the call ended. On bash 3.2 (macOS `/bin/bash`), which has no clock builtin, one `date +%s` reads it; `null` only when that fails too. |
 | `hook` | string | The hook: the owner tag without `aw:` (`trait-check-edit`, `trait-check-stop`) when the command carries one, else the script name without `.sh`. Only `[A-Za-z0-9._:-]`, at most 64 characters. |
 | `hv` | string or null | The installed hooks' version: the first line of `<hooks>/lib/VERSION`, which the installers write (the toolkit commit, 8 hex characters, or `unknown`). `null` when the file is missing, as in a repo checkout. |
 | `provider` | string | `claude`, `codex` or `cursor`. |
@@ -153,7 +153,7 @@ apply: `mkdir` the first time the folder is missing, and the sampled `wc -c` of 
    `hooks.json` do not change, so the hash Codex trusts a hook by stays the same.
 2. **Claude Code: the wrapped hooks only.** `config/hooks/hook-run.sh <id> <script> [args...]` sits in front of the script in
    the command line. It reads stdin once, runs the script with that text on its stdin, and passes stdout, stderr and the exit
-   code through unchanged. A missing script still exits 127 (126 on bash 3.2, where `exec` reports it that way).
+   code through unchanged. A missing script still exits 127 (the wrapper tests for it first, because bash 3.2's `exec` says 126).
 
 ### How the wrapper passes output
 
@@ -185,6 +185,7 @@ Limits:
   `/dev/null` or a file. A `TERM` or `INT` after the script has exited still ends the wrapper at once (exit `143` or `130`,
   record written), whatever child holds the streams.
 - On bash older than 4.1 a NUL byte ends the text read at that point (the rest of that stream is lost, not skipped).
+- When a hook ends on TERM or INT but a background child still holds its stdout or stderr (bash 3.2 leaves its saved descriptors open in a redirected `&` job), the wrapper waits 1 s for the result, then ends with the hook's exit code.
 - bash older than 4.1 (macOS `/bin/bash` 3.2) reads the payload one byte per call. That takes about 0.35 s for 1 MiB,
   against 0.05 s.
 - On bash 3.2 the script starts with `INT` and `QUIT` ignored, because bash 3.2 starts a process substitution that way. A
