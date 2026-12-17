@@ -1,13 +1,16 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.Views.Controls.Rows;
 
 namespace Aw.Sindri.Ui.Frames.Tests.Views;
 
@@ -22,7 +25,7 @@ public sealed class HomeLinearLayoutTests : FrameHost
     {
         ServeQuietHome();
         var (window, shell) = await Connected(s => !s.Todo.IsLoading && !s.Elsewhere.IsLoading && !s.NeedsYou.IsLoading
-            && s.Linear.NewCount == 2 && s.Setup.IsHomeLineShown, width, 900);
+            && s.Linear.NewCount == 361 && s.Setup.IsHomeLineShown, width, 900);
         window.RequestedThemeVariant = ThemeVariant.Dark;
         Settle(window);
 
@@ -47,11 +50,45 @@ public sealed class HomeLinearLayoutTests : FrameHost
         Assert.False(UpperHalf(window, "DecisionsLinearNewLink").Intersects(UpperHalf(window, "ReviewsWaitingLink")));
     });
 
+    // Ranked inbox (#3733) reads its own rows while the panel's assigned-issues read is unavailable.
+    [Theory]
+    [InlineData(1728)]
+    [InlineData(1000)]
+    public Task Ranked_inbox_draws_its_rows_during_an_assignment_failure_and_panels_can_retry(int width) => OnUi(async () =>
+    {
+        ServeQuietHome();
+        var (window, shell) = await Connected(s => !s.Todo.IsLoading && !s.Elsewhere.IsLoading && !s.NeedsYou.IsLoading
+            && s.Linear.NewCount == 361 && s.Setup.IsHomeLineShown, width, 900);
+        window.RequestedThemeVariant = ThemeVariant.Dark;
+        Settle(window);
+        Assert.True(Visible(window, "ElsewhereLinearRetry"));
+        CheckActivity(window, "LinearNewLink");
+
+        await shell.ShowHomeAsRows(rows: true);
+        await Until(window, () => Visible(window, "HomeRowList") && Named<RowList>(window, "HomeRowList").RealizedRowCount == 6);
+        Assert.Equal(6, Assert.Single(shell.HomeRows.Groups).Rows.Count);
+        Assert.False(Visible(window, "ElsewhereLinearRetry"));
+        Assert.False(Visible(window, "LinearNewLink"));
+        Assert.Equal(361, shell.Linear.NewCount);
+
+        await shell.ShowHomeAsRows(rows: false);
+        await Until(window, () => Visible(window, "ElsewhereLinearRetry"));
+        Assert.False(Visible(window, "HomeRowList"));
+        CheckActivity(window, "LinearNewLink");
+        Server.LinearIssuesAnswer = RouteAnswer.Api("linear-issues", "mine");
+        var retry = Named<Button>(window, "ElsewhereLinearRetry");
+        retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, retry));
+        await Until(window, () => !Visible(window, "ElsewhereLinearRetry"));
+        var assigned = Named<Button>(window, "ElsewhereLinear");
+        Assert.Equal("3 Linear issues assigned", Assert.IsType<TextBlock>(assigned.Content).Text);
+        CheckActivity(window, "LinearNewLink");
+    });
+
     private static void CheckActivity(Window window, string name)
     {
         var button = Named<Button>(window, name);
         Assert.True(button.IsEffectivelyVisible);
-        Assert.Equal("2 Linear issues changed since you looked (cached)", Assert.IsType<TextBlock>(button.Content).Text);
+        Assert.Equal("361 Linear issues changed since you looked (cached)", Assert.IsType<TextBlock>(button.Content).Text);
     }
 
     private static void CheckActions(Window window, params Rect[] controls)
@@ -80,7 +117,20 @@ public sealed class HomeLinearLayoutTests : FrameHost
 
     private void ServeQuietHome()
     {
-        Server.SetupAnswer = RouteAnswer.Api("setup", "map-building");
+        var setup = GoldenFiles.Node("setup", "map-building");
+        setup["steps"]![7] = GoldenFiles.Node("setup", "first-run")["steps"]![7]!.DeepClone();
+        Server.SetupAnswer = new RouteAnswer(HttpStatusCode.OK, setup.ToJsonString());
+        var since = GoldenFiles.Node("linear-since", "three");
+        var changes = since["items"]!.AsArray();
+        while (changes.Count < 362)
+        {
+            var change = changes[0]!.DeepClone();
+            change["key"] = string.Create(CultureInfo.InvariantCulture, $"TEST-{changes.Count}");
+            changes.Add(change);
+        }
+
+        since["count"] = changes.Count;
+        Server.LinearSinceAnswer = new RouteAnswer(HttpStatusCode.OK, since.ToJsonString());
         Server.LinearIssuesAnswer = RouteAnswer.Problem(HttpStatusCode.InternalServerError, "SND-X-500", "Assignments unavailable");
         Server.NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-nothing");
         var queue = JsonNode.Parse(GoldenFiles.SpecShaped("queue", "fixture"))!;
