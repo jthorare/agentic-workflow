@@ -12,7 +12,7 @@ No text overlaps. All actions fit. Part of the next row appears at the bottom of
 A temporary harness opened Sindri's ShellWindow with Avalonia UsePlatformDetect on macOS 27.2.1 (26B131, arm64).
 Avalonia reported `NSWindow` for `HandleDescriptor`, a scale of 2× and the Dark theme.
 The harness supplied FakeSindriApi with the synthetic LinearUpdateLayoutTests fixture and rendered only the window's client area with RenderTargetBitmap at 96 dpi.
-The UI binaries came from 01b98d864c after integrating the pinned filters and collapsible updates card.
+The UI binaries came from a8397334f5 after integrating the pinned filters and collapsible updates card.
 
 At both sizes the native window showed 320 assigned rows. APP-1 measured 20 px high and APP-2 measured 40 px.
 The text layout reported one and two lines respectively with no collapsed lines. Each title's box matched its text height.

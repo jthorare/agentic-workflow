@@ -1,6 +1,6 @@
 # Keyboard focus in Work → Linear
 
-The native run used product commit `01b98d864c768ff17ea8f3ac678441e485a9ae0f` and the same UI assembly as the 15 passing layout, scroll and collapse cases. Its SHA-256 was `c7e8454d91619c439564588805cc1fe4ea83937243792f0f88220bad0b5131da`. The original judge decision remains partial (`baccd26d-0328-4c11-81b2-caac58a88df1`).
+The native run used product commit `a8397334f524b70e60d0210bdda21ba259afd267` and the same UI assembly as the 16 passing layout, scroll and collapse cases. Its SHA-256 was `55f23bd810afc478851a3dc1a661925fbf27e6811721e9b8330ca3699be6b5f3`. The original judge decision remains partial (`baccd26d-0328-4c11-81b2-caac58a88df1`).
 
 With filters pinned above the updates, the viewport starts at y=299. The first button starts at y=300.
 
@@ -29,3 +29,9 @@ dotnet build "$out/Native.csproj" -p:RepoRoot="$PWD"
 cmp artifacts/bin/Aw.Sindri.Ui.Tests/debug/Aw.Sindri.Ui.dll "$out/bin/Debug/net10.0/Aw.Sindri.Ui.dll"
 dotnet "$out/bin/Debug/net10.0/Aw.Sindri.Ui.Frames.Tests.dll" "$out"
 ```
+
+## Minimum window height
+
+The same replay at [1000 × 600](keyboard-1000-600.png) and [1728 × 600](keyboard-1728-600.png) kept the scope and Mark all seen visible through APP-201. The first list had 277 px available below both headings. The page offset stayed at zero. The last inner offset was 11563 px.
+
+To repeat, change the 960 px height constants in the harness to 600 and use a separate output folder. The short run also checked the focused button and each fixed control against the outer viewport on every key press.
