@@ -28,6 +28,7 @@ internal sealed partial class ThreadedCommentPanel : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnReplyKeyDown, RoutingStrategies.Tunnel);   // the box takes Enter itself, so ⌘Enter is read on the way down
+        AddHandler(GotFocusEvent, OnThreadGotFocus, handledEventsToo: true);
     }
 
     /// <inheritdoc />
@@ -41,6 +42,16 @@ internal sealed partial class ThreadedCommentPanel : UserControl
     }
 
     private static CommentThreadViewModel? Thread(object? sender) => sender is Control { DataContext: CommentThreadViewModel thread } ? thread : null;
+
+    // The thread whose card holds focus is the one a re-read must not move.
+    private void OnThreadGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        var card = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(c => string.Equals(c.Name, Card, StringComparison.Ordinal));
+        if (_panel is { } panel && Thread(card) is { } thread)
+        {
+            panel.Focused = thread;
+        }
+    }
 
     private void OnReplyKeyDown(object? sender, KeyEventArgs e)
     {
