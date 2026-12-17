@@ -40,6 +40,8 @@ public static partial class ReviewReadiness
         }
     }
 
+    private const int PlainCap = 60;
+
     private static IEnumerable<ReadinessHold> Checks(ObservedPull pull)
     {
         var matched = new HashSet<ObservedPullCheck>();
@@ -55,14 +57,14 @@ public static partial class ReviewReadiness
 
         foreach (var check in pull.Checks.Where(c => !matched.Contains(c) && IsBad(c.Conclusion)))
         {
-            yield return ReadinessHolds.For("CHECK-FAILING", "'" + check.Name + "' is " + check.Conclusion);
+            yield return ReadinessHolds.For("CHECK-FAILING", "'" + Plain(check.Name) + "' is " + Plain(check.Conclusion));
         }
     }
 
     private static ReadinessHold? Required(ObservedPullRequirement required, List<ObservedPullCheck> runs) =>
-        runs.Count == 0 ? ReadinessHolds.For("CHECK-REQUIRED-MISSING", "no '" + required.Context + "' from its required source")
-        : runs.Exists(r => IsBad(r.Conclusion)) ? ReadinessHolds.For("CHECK-REQUIRED-FAILING", "'" + required.Context + "' failed")
-        : runs.Exists(r => string.Equals(r.Conclusion, "pending", StringComparison.Ordinal)) ? ReadinessHolds.For("CHECK-REQUIRED-PENDING", "'" + required.Context + "' hasn't finished")
+        runs.Count == 0 ? ReadinessHolds.For("CHECK-REQUIRED-MISSING", "no '" + Plain(required.Context) + "' from its required source")
+        : runs.Exists(r => IsBad(r.Conclusion)) ? ReadinessHolds.For("CHECK-REQUIRED-FAILING", "'" + Plain(required.Context) + "' failed")
+        : runs.Exists(r => string.Equals(r.Conclusion, "pending", StringComparison.Ordinal)) ? ReadinessHolds.For("CHECK-REQUIRED-PENDING", "'" + Plain(required.Context) + "' hasn't finished")
         : null;
 
     private static bool IsBad(string conclusion) => _bad.Contains(conclusion, StringComparer.Ordinal);
@@ -112,6 +114,13 @@ public static partial class ReviewReadiness
         }
 
         return r.State == RequirementState.Stale ? "PROOF-STALE" : r.State == RequirementState.Deferred ? "PROOF-DEFERRED" : "PROOF-MISSING";
+    }
+
+    // Forge text (a check's name or conclusion) without control or format characters, capped, so a hold never carries terminal escapes or bidi overrides.
+    private static string Plain(string text)
+    {
+        var kept = new string([.. text.Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format)]);
+        return kept.Length <= PlainCap ? kept : kept[..(PlainCap - 3)] + "...";
     }
 
     // PageLimit -> PAGE-LIMIT
