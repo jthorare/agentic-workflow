@@ -303,8 +303,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      is empty. The list holds every outcome: `fixed`, `rejected`, `answered` and `n/a`. The line of such a finding often
      stays as it was, because the fix changed other lines or nothing changed. The script gives such an id only to a
      finding on that exact line. A live or new finding 1 to 3 lines away gets its own id, and `postReview` posts it.
-     So a rejected finding that a lens flags again 1 line away is posted a second time. That is the choice: the old id
-     could hide a live finding behind its `addressed` flag.
+     So `postReview` posts a rejected finding a second time when a lens flags it 1 line away. That is the choice: the old
+     id could hide a live finding behind its `addressed` flag.
    - Store the lens's id you passed to the script as the finding's `lens_id`. A merged finding keeps the `lens_id` of
      the lens whose `id` it kept.
    - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
