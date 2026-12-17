@@ -75,7 +75,8 @@ public sealed class WorkflowListRowTests
 
         var gate = page.Rows.Single(r => r.Slug == "gate");
         var digest = page.Rows.Single(r => r.Slug == "digest");
-        Assert.Equal((true, "Paused", "Paused", true, "-"), (gate.IsPaused, gate.StateText, gate.LastRunText, gate.ShowsLastRun, gate.NextRunText));
+        Assert.Equal((true, "Paused", "Paused", true), (gate.IsPaused, gate.StateText, gate.LastRunText, gate.ShowsLastRun));
+        Assert.Equal((string.Empty, "None while paused"), (gate.NextRunText, gate.NextRunNote));   // no time and no dash: the cell says why (#5227)
         Assert.Equal((false, "Off", false), (digest.IsPaused, digest.StateText, digest.NeedsLook));   // never turned on: not flagged
     }
 

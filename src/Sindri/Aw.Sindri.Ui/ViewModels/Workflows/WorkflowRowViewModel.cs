@@ -23,9 +23,12 @@ internal sealed class WorkflowRowViewModel : ObservableObject
         NeedsLook = NeedsLookOf(row, IsPaused, TriggerText);
         (LastRunText, LastRunToneWord) = LastRunOf(row, IsPaused, clock);
         NextRunText = NextRunOf(row, IsPaused, clock);
+        NextRunNote = NextRunText.Length > 0 ? string.Empty : NoNextRunOf(row, IsPaused, IsActive && !IsArchived);
         Activity = row.LastRun?.At ?? row.ChangedAt;
         Strip = StripOf(row, clock);
-        Name = Labels.WfRowName(NameText, word.ToLowerInvariant(), RevisionText.ToLowerInvariant(), ChangedText.ToLowerInvariant());
+        IsHistoryUnavailable = row.Recent is null;
+        NeverRan = row is { Recent: not null, LastRun: null };
+        Name = Labels.WfRowName(NameText, word.ToLowerInvariant(), RevisionText.ToLowerInvariant(), ChangedText.ToLowerInvariant(), LastRunWords(row, clock), NextRunWords(), HistoryText.ToLowerInvariant());
     }
 
     /// <summary>True for an archived workflow: its chip says "Archived", never "Off".</summary>
@@ -33,6 +36,9 @@ internal sealed class WorkflowRowViewModel : ObservableObject
 
     /// <summary>The trigger in words.</summary>
     public string TriggerText { get; }
+
+    /// <summary>The Trigger cell's tooltip (the words trim at the column's width); null when there are none.</summary>
+    public string? TriggerTip => TriggerText.Length > 0 ? TriggerText : null;
 
     /// <summary>"Failed 3m ago", or "Paused" for a paused workflow; empty when there is nothing to say.</summary>
     public string LastRunText { get; }
@@ -49,8 +55,32 @@ internal sealed class WorkflowRowViewModel : ObservableObject
     /// <summary>"Active", "Paused" or "Off".</summary>
     public string StateText { get; }
 
-    /// <summary>"11:00", "Mon 7:00", "-" for a paused one, or empty.</summary>
+    /// <summary>"11:00" or "Mon 7:00"; empty when no run is scheduled (<see cref="NextRunNote"/> says why).</summary>
     public string NextRunText { get; }
+
+    /// <summary>Why no run is scheduled: "No schedule" (the trigger is not a schedule), "None while paused", "None while off", or "None scheduled" for an active schedule with no next tick. Empty when a time shows, or when Sindri sent no trigger.</summary>
+    public string NextRunNote { get; }
+
+    /// <summary>True when the Next run cell shows <see cref="NextRunNote"/> in place of a time.</summary>
+    public bool ShowsNextRunNote => NextRunNote.Length > 0;
+
+    /// <summary>True when Sindri answered with the workflow's runs and there are none: it never ran. Not the same as <see cref="IsHistoryUnavailable"/>.</summary>
+    public bool NeverRan { get; }
+
+    /// <summary>"Never ran" in the Last run cell when no chip shows there; empty otherwise.</summary>
+    public string LastRunNote => NeverRan && !ShowsLastRun ? Labels.WfNeverRan : string.Empty;
+
+    /// <summary>True when the Last run cell shows <see cref="LastRunNote"/>.</summary>
+    public bool ShowsLastRunNote => LastRunNote.Length > 0;
+
+    /// <summary>True when Sindri sent no run history for this row: the strip cell says so in words and draws no slots.</summary>
+    public bool IsHistoryUnavailable { get; }
+
+    /// <summary>"History unavailable" in the strip cell, or empty.</summary>
+    public string HistoryText => IsHistoryUnavailable ? Labels.WfHistoryUnavailable : string.Empty;
+
+    /// <summary>The strip cell's tooltip when history is unavailable (the words can be cut in the narrow strip); null otherwise.</summary>
+    public string? HistoryTip => IsHistoryUnavailable ? Labels.WfHistoryUnavailableTip : null;
 
     /// <summary>True when the last run failed or the workflow is paused.</summary>
     public bool NeedsLook { get; }
@@ -61,8 +91,8 @@ internal sealed class WorkflowRowViewModel : ObservableObject
     /// <summary>The columns at the list's width: each cell binds its width and visibility to it.</summary>
     public ColumnPlan Columns { get; internal set { Set(ref field, value); OnChanged(nameof(StripShown)); } } = ColumnPlan.Wide;
 
-    /// <summary>The strip's slots as drawn: the newest ones when the width allows fewer than 10.</summary>
-    public IReadOnlyList<RunBarViewModel> StripShown => [.. Strip.Skip(Strip.Count - Columns.StripSlots)];
+    /// <summary>The strip's slots as drawn: the newest ones when the width allows fewer than 10, and none for a workflow that never ran or whose history is unavailable (the cells say that in words; ten dashes said nothing, #5227).</summary>
+    public IReadOnlyList<RunBarViewModel> StripShown => NeverRan || IsHistoryUnavailable ? [] : [.. Strip.Skip(Strip.Count - Columns.StripSlots)];
 
     /// <summary>The mark in front of the name: a failed run, paused, succeeded, cancelled or off.</summary>
     public string LeadGlyph => IsPaused ? "\u23f8" : LastRunToneWord switch { "error" => "\u2715", "ok" => "\u2713", _ => IsActive ? (LastRunText.StartsWith("Cancelled", StringComparison.Ordinal) ? "\u2298" : "\u25cf") : "\u25cb" };
@@ -174,14 +204,25 @@ internal sealed class WorkflowRowViewModel : ObservableObject
     // The served trigger words name a schedule unless they are the by-hand words, empty (no trigger node) or another trigger's node type (TriggerWords.Of on the server).
     private static bool IsSchedule(string trigger) => trigger is not ("" or "By hand" or "connection_event" or "workflow_call");
 
+    // The row's name for a screen reader says what the cells say, the failure included: "last run failed 3m ago", "never ran", and "paused" stays in the state word.
+    private string LastRunWords(WorkflowRowView row, TimeProvider clock) =>
+        row.LastRun is { } last ? "last run " + (Labels.WfChip(last.Status.ToLowerInvariant()).Word + " " + Labels.AgoWords(clock.GetUtcNow() - last.At)).ToLowerInvariant() : LastRunNote.ToLowerInvariant();
+
+    private string NextRunWords() => NextRunText.Length > 0 ? "next run " + NextRunText : NextRunNote.Length > 0 ? "next run: " + NextRunNote.ToLowerInvariant() : string.Empty;
+
+    // No time to show. A trigger that is not a schedule never has one; a schedule has none while the workflow is paused or off; an active schedule without a tick has none scheduled.
+    private static string NoNextRunOf(WorkflowRowView row, bool paused, bool runsTriggers) => row.Trigger switch
+    {
+        null => string.Empty,   // an older Sindri sent no trigger: nothing the row could back
+        var trigger when !IsSchedule(trigger) => Labels.WfNoSchedule,
+        _ when paused => Labels.WfNoneWhilePaused,
+        _ when !runsTriggers => Labels.WfNoneWhileOff,
+        _ => Labels.WfNoneScheduled,
+    };
+
     private static string NextRunOf(WorkflowRowView row, bool paused, TimeProvider clock)
     {
-        if (paused)
-        {
-            return "-";
-        }
-
-        if (row.NextRunAt is not { } next)
+        if (paused || row.NextRunAt is not { } next)
         {
             return string.Empty;
         }
