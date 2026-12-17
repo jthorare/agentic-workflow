@@ -167,8 +167,8 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
 
         var word = StateWords(StateOf(repo, health), health);
         var age = repo.BuiltAt is { } built ? ", " + Labels.CodeIndexAge(clock.GetUtcNow() - built) : string.Empty;
-        var reported = health is { State: "stale", Paused: false, LookWords: { } words } && _reported.Contains(words);
-        var state = reported || StateOf(repo, health) is "ok" ? string.Empty : " (" + word + ")";
+        var reported = health is { Paused: false, LookWords: { } words } && string.Equals(health.State, "stale", StringComparison.Ordinal) && _reported.Contains(words);
+        var state = reported || string.Equals(StateOf(repo, health), "ok", StringComparison.Ordinal) ? string.Empty : " (" + word + ")";
         var shown = repo.Layers.Where(Shown).Select(l => Words(l, health)).ToList();
         if (health?.EmbeddingsPercent is { } percent && !repo.Layers.Any(static l => string.Equals(l.Layer, "embeddings", StringComparison.Ordinal)))
         {

@@ -11,8 +11,8 @@ internal static partial class Labels
     /// <param name="published">The recorded publication time, when available.</param>
     /// <returns>Version and publication time in UTC.</returns>
     internal static string MapPublication(int version, DateTimeOffset? published) => published is { } at
-        ? FormattableString.Invariant($"Map v{version} · Published {at.UtcDateTime:yyyy-MM-dd HH:mm} UTC")
-        : FormattableString.Invariant($"Map v{version} · Publication time unknown");
+        ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Map v{version} · Published {at.UtcDateTime:yyyy-MM-dd HH:mm} UTC")
+        : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Map v{version} · Publication time unknown");
 
     /// <summary>The map is ready and waits for the code index.</summary>
     internal const string MapHeld = "Held for the code index";

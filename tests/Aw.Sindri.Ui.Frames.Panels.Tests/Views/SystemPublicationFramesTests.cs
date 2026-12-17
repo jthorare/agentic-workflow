@@ -33,7 +33,7 @@ public sealed class SystemPublicationFramesTests : FrameHost
         window.RequestedThemeVariant = ThemeVariant.Dark;
         shell.GoTo(PageId.System);
         await Until(window, () => shell.Health.CodeIndex.HasGlyph, "Code index never loaded");
-        var name = FormattableString.Invariant($"system-live-{width}-{(dated ? "dated" : "unknown")}");
+        var name = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-live-{width}-{(dated ? "dated" : "unknown")}");
         var overview = Named<StackPanel>(window, "OverviewPanel");
         Frame(window, name + "-behind", prefix: "");
         var words = Words(overview);
@@ -54,6 +54,22 @@ public sealed class SystemPublicationFramesTests : FrameHost
         Assert.DoesNotContain(Code, Words(overview), StringComparison.Ordinal);
         Assert.DoesNotContain("behind main", Words(overview), StringComparison.Ordinal);
         Assert.Contains("orchard @ 1234567", Words(overview), StringComparison.Ordinal);
+    });
+
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1280)]
+    public Task Only_the_service_with_a_recorded_run_has_a_tick(int width) => OnUi(async () =>
+    {
+        Server.ServiceView = RouteAnswer.Api("services", "ran-ok");
+        var (window, shell) = await Connected(width: width);
+        shell.GoTo(PageId.System);
+        Settle(window);
+        var list = Named<ItemsControl>(window, "ServicesList");
+        var tick = Assert.Single(list.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("run-tick") && b.IsEffectivelyVisible));
+        Assert.Contains("heartbeat", Words(Assert.IsType<Panel>(tick.Parent)), StringComparison.Ordinal);
+        tick.BringIntoView();
+        Frame(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-service-run-{width}"), prefix: "");
     });
 
     private static string Words(Control root) =>

@@ -9,7 +9,7 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 internal sealed record HealthProblemLine(string Code, string Text, StateGlyph Glyph)
 {
     /// <summary>Current repo lag, distinct from the commit a map used at publication.</summary>
-    public bool IsIndexBehind => Code is "SND-CODEIDX-014";
+    public bool IsIndexBehind => string.Equals(Code, "SND-CODEIDX-014", StringComparison.Ordinal);
 
     /// <summary>The line for a served problem under the given health word.</summary>
     /// <param name="problem">The served problem.</param>
