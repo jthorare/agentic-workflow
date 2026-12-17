@@ -150,6 +150,125 @@ public sealed class ToastHostTests
         Assert.Equal(("Background.", 0), (host.Text, host.PendingCount));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Behind_a_pick_a_notice_and_a_toast_with_Undo_both_wait_and_the_notice_goes_last(bool noticeFirst)
+    {
+        var host = Host();
+        host.Show(Pick("Kept mine."));
+        ToastMessage[] waiting = noticeFirst ? [Notice(), Plain("Done.")] : [Plain("Done."), Notice()];
+        foreach (var toast in waiting)
+        {
+            host.Show(toast);
+        }
+
+        host.Show(Notice());   // a second notice takes the first one's place
+
+        Assert.Equal(("Kept mine.", 2), (host.Text, host.PendingCount));
+        Wait(10);
+        Assert.Equal(("Done.", true), (host.Text, host.CanUndo));
+        Wait(10);
+        Assert.Equal(("Background.", 0), (host.Text, host.PendingCount));
+        Wait(10);
+        Assert.False(host.IsShown);
+    }
+
+    [Fact]
+    public void A_pick_that_waits_goes_before_a_waiting_notice()
+    {
+        var host = Host();
+        host.Show(Pick("first pick"));
+        host.Show(Notice());
+        host.Show(Pick("second pick"));
+
+        Wait(10);
+        Assert.Equal("second pick", host.Text);
+        Wait(10);
+        Assert.Equal("Background.", host.Text);
+    }
+
+    [Fact]
+    public async Task A_failed_Undo_shows_its_reason_for_its_full_time_and_the_waiting_notice_after_it()
+    {
+        var host = Host();
+        host.Show(new ToastMessage("Done.", () => Task.FromResult<string?>("Changed since.")));
+        host.Show(Notice());
+
+        Assert.True(await host.Undo());
+
+        Assert.Equal(("Couldn't undo: Changed since.", 1), (host.Text, host.PendingCount));
+        Wait(9);
+        Assert.Equal("Couldn't undo: Changed since.", host.Text);
+        Wait(1);
+        Assert.Equal("Background.", host.Text);
+        Wait(9);
+        Assert.True(host.IsShown);
+        Wait(1);
+        Assert.False(host.IsShown);
+    }
+
+    [Fact]
+    public async Task A_failed_Undo_of_a_pick_keeps_the_toast_with_Undo_that_waited()
+    {
+        var host = Host();
+        host.Show(new ToastMessage("Kept mine.", () => Task.FromResult<string?>("Changed since."), ToastKind.Pick, 10));
+        host.Show(Plain("Done."));
+
+        Assert.True(await host.Undo());
+
+        Assert.Equal("Couldn't undo: Changed since.", host.Text);
+        Wait(10);
+        Assert.Equal(("Done.", true), (host.Text, host.CanUndo));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Changed since.")]
+    public async Task Toasts_that_arrive_while_an_Undo_runs_wait_for_it_and_drop_nothing(string? failure)
+    {
+        var host = Host();
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Show(new ToastMessage("Kept mine.", () => answer.Task, ToastKind.Pick, 10));
+        host.Show(Plain("Done."));
+        host.Show(Notice());
+
+        var undo = host.Undo();
+        host.Show(Plain("Removed."));
+        host.Show(Notice());
+        Assert.Equal((false, 3), (host.IsShown, host.PendingCount));
+        Assert.False(await host.Undo());   // nothing on screen to undo
+        answer.SetResult(failure);
+        Assert.True(await undo);
+
+        if (failure is not null)
+        {
+            Assert.Equal("Couldn't undo: Changed since.", host.Text);
+            Wait(10);
+        }
+
+        Assert.Equal(("Done.", true), (host.Text, host.CanUndo));
+        Wait(10);
+        Assert.Equal(("Removed.", true), (host.Text, host.CanUndo));
+        Wait(10);
+        Assert.Equal(("Background.", 0), (host.Text, host.PendingCount));
+    }
+
+    [Fact]
+    public async Task A_notice_that_comes_while_another_one_waits_behind_a_failure_shows_once()
+    {
+        var host = Host();
+        host.Show(new ToastMessage("Done.", () => Task.FromResult<string?>("Changed since.")));
+        host.Show(Notice());
+        Assert.True(await host.Undo());
+
+        host.Show(Notice());
+
+        Assert.Equal(("Couldn't undo: Changed since.", 1), (host.Text, host.PendingCount));
+        Wait(10);
+        Assert.Equal(("Background.", 0), (host.Text, host.PendingCount));
+    }
+
     private static ToastMessage Notice() => new("Background.") { WaitsForUndo = true };
 
     [Fact]
