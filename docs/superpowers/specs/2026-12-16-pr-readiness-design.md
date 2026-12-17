@@ -10,11 +10,11 @@ issues: [5222]
 
 # PR readiness, self-evolution and production verification
 
-Status: draft, revision 4 (skills lane, 2026-12-17). Serves issue 5222, the owner's approved intent: seven initiatives and 17 proposed PRs. This spec does not repeat the issue. It says what the issue leaves open, what it gets wrong against the code, and how the work is cut into PRs.
+Status: draft, revision 5 (skills lane, 2026-12-17). Serves issue 5222, the owner's approved intent: seven initiatives and 17 proposed PRs. This spec does not repeat the issue. It says what the issue leaves open, what it gets wrong against the code, and how the work is cut into PRs.
 
-Code facts were read at `origin/main` `adcbcb8c71` and rechecked for revision 4 at `9277e34f9b`. Two changes matter that the issue could not see. PR 5179 merged after the issue's author wrote it and added the review proof gates. PR 5209 (the board pipeline templates) merged on 2026-12-17, through PR 5272. Its templates, the `board_card` block and `skills/_shared/review-prevention.md` are on main.
+Code facts were read at `origin/main` `adcbcb8c71` and rechecked for revision 5 at `3a45869f45`. Two changes matter that the issue could not see. PR 5179 merged after the issue's author wrote it and added the review proof gates. PR 5209 (the board pipeline templates) merged on 2026-12-17, through PR 5272. Its templates, the `board_card` block and `skills/_shared/review-prevention.md` are on main.
 
-Reviews before ready: three `/autoplan` rounds, then meta's UX pass on §6. No owner read (owner decision, 2026-11-11, spec PRs). Revision 2 answers round 1 and revision 3 answers round 2 and revision 4 answers round 3, the last.
+Reviews before ready: three `/autoplan` rounds, then meta's UX pass on §6. No owner read (owner decision, 2026-11-11, spec PRs). Revisions 2, 3 and 4 answer the three rounds in order. Revision 5 answers the first review of this PR, with its nits. It also compares the spec with the outside session's six draft PRs at their heads of 2026-12-17 (§7, §8).
 
 ## 0. The one question
 
@@ -147,7 +147,7 @@ observedAt, retryAfter, digest
 Rules:
 
 1. The collector reads the poll digest (§3.5), reads every page, then reads the poll digest again. Any difference makes the observation `moved`. Sindri uses nothing from it. The second look compares the threads, the reviews, the comments, the checks and `mergeable`, and not only the head and the base tip. A second look that can't be read makes it `incomplete` (open decision 19).
-2. Any gap makes it `incomplete`. A gap has a kind and names its list. The kinds are the 15 of `ObservationGapKind` in draft PR 5321. They include a list longer than 30 pages, a repeated cursor, a malformed list, a next link to another host or path, and a GraphQL answer with `errors`. They also include a count that differs from GitHub's own total, and one id that came back twice with different content.
+2. Any gap makes it `incomplete`. A gap has a kind and names its list. The kinds are the 15 of `ObservationGapKind` in draft PR 5321. They include a list longer than 30 pages, a repeated cursor, a malformed list, a next link to another host, repository or list, and a GraphQL answer with `errors`. They also include a count that differs from GitHub's own total, and one id that came back twice with different content.
 3. Empty is a claim. `threads.total = 0` is valid only with `complete`. A 404 on statuses is "no statuses" only as the answer to the first page. On a later page it is a gap.
 4. `required` is GitHub's set, and this spec calls it **GitHub-required checks**. It needs two reads, as draft PR 5321 does them: the branch protection inside the base branch's own answer, and the rulesets from `/rules/branches/<branch>`. Both list a context that never reported. `known` needs both reads complete. A 403 or a 404 on either is `unknown`, never "no rules". When every gap of an observation has the source `policy`, the rest of it still counts: the decision holds with `checks.required.unknown`, not with `observation.incomplete`. The policy's `requiredContexts` list (§3.6) adds contexts to the set and never makes an unread set `known`. The profile's review block keeps its name, "Required checks".
 5. The collector matches an author by `authorId`, GitHub's numeric account id. A login, a display name and a green check from an app with the same name do not match.
@@ -894,7 +894,7 @@ Makes existing reads fail loudly when GitHub cuts them. No port change.
 
 ### Ph1b Forge: the observation
 
-**The reading is being built in draft PR 5321** (branch `proof5222/01-forge-reads`, plan position 01, read at `8f5eedf503`, from outside the team). Nobody else starts it.
+**The reading is being built in draft PR 5321** (branch `proof5222/01-forge-reads`, plan position 01, read at `81458045f9`, from outside the team). Nobody else starts it.
 
 Built there, and this spec takes it as written (§3.1):
 
@@ -959,7 +959,7 @@ Open work after PR 5321. Each line is a difference from this spec:
 
 ### Ph5 Skills: find the existing owner
 
-**Being built in draft PR 5288** (branch `proof5222/05-dup-owner`, read at `8c9789d101`, from outside the team). Nobody else starts Ph5.
+**Being built in draft PR 5288** (branch `proof5222/05-dup-owner`, read at `1e4a123058`, from outside the team). Nobody else starts Ph5.
 
 What PR 5179 left open, and what PR 5288 builds of it:
 
@@ -985,7 +985,7 @@ Open work after PR 5288. Each line is a difference from this spec, to settle in 
 
 ### Ph6 Skills: run the application's regression checks
 
-**Being built in draft PR 5293** (branch `proof5222/06-regression-contract`, read at `73b7664ef3`, stacked on PR 5288). Nobody else starts Ph6.
+**Being built in draft PR 5293** (branch `proof5222/06-regression-contract`, read at `c3e242ec33`, stacked on PR 5288). Nobody else starts Ph6.
 
 Built there, and this spec takes it as written:
 
@@ -1285,7 +1285,7 @@ No file in the tree settles these. Each is a risk to the phase named.
 
 ## 12. Open decisions for the owner
 
-Work proceeds on the written default of every decision below, with one exception: nobody on this team starts a position until the owner answers decision 18 (§8). Nine carry the tag `agent default`: the agent took the default, and review can change it. Nine carry **default, owner to confirm**: decisions 1, 7, 11 and 13 to 18. Work proceeds on their defaults too, and each names the phase that waits for the owner.
+Work proceeds on the written default of every decision below, with one exception: nobody on this team starts a position until the owner answers decision 18 (§8). Nine carry the tag `agent default`: the agent took the default, and review can change it. Ten carry **default, owner to confirm**: decisions 1, 7, 11 and 13 to 19. Work proceeds on their defaults too, and each names the phase that waits for the owner.
 
 1. **Who may move a PR out of draft once enforcement is on?** (default, owner to confirm) Default: only a person, by typing `--ready`, pressing the button on GitHub, or using "Ready for review" in the Reviews page. Sindri never does it by itself. The other option lets a board workflow do it for a card the owner marked "auto". Ph4b waits for the owner's answer.
 2. **What if Bugbot ignores drafts?** (`agent default`) Then "stay a draft until Bugbot is clean" can never finish. Ph0 finds out. Recommended: stay in observation and report it. The other option: a skill posts the comment that asks Bugbot to run on the draft. That is a GitHub write and needs the owner's yes.
@@ -1306,7 +1306,8 @@ Work proceeds on the written default of every decision below, with one exception
 15. **Which regression suites does a PR need?** (default, owner to confirm) Draft PR 5293 requires every catalog entry with `regression` in its `terms`, for every PR. The failing case: a one-line docs PR in a repository with three such suites holds three times with `suite-missing`. Default: as this spec has it. The base branch's `readiness.regression[]` names each suite with the paths it guards and a time budget, and a PR needs only the suites whose paths it touches. The same holds for the eight kinds that PR 5293 requires by type of diff. The failing case: a diff that writes to a store, in a repository with no such tests, holds with `kind-missing-persisted-save`. Default: `/review` lists a missing kind as a non-blocking finding, and only the suites of the block hold. The other option takes PR 5293's rule.
 16. **What does a pack with no preconditions do?** (default, owner to confirm) In draft PR 5293 a pack without `preconditions` is a blocking finding and a missing pack is nothing. The failing case: an iOS PR with a passing `verify-ios` pack is blocked, and deleting the pack clears it. Default: both are treated alike. Where the policy needs proof, a missing pack and an incomplete one both hold. Elsewhere both are a note, with one exception: a regression suite the policy requires holds with `regression.missing` when no pack holds its row (§3.3 rule 10). A producer may write "none" with a reason for services and fixtures, so a command-line repository can pass. The other option takes PR 5293's rule.
 17. **Does an approval written in a packet count?** (default, owner to confirm) Draft PR 5294 accepts `approval {by, at}` with any text. The failing case: an agent drops REQ-3 in an amendment and writes `"by": "owner"` itself, and the brief's lineage passes. Default: the field stays as the record of who and when. It counts only when the ledger holds an approval from a person for that digest (§3.4). The other option trusts the field.
-18. **Who builds which positions?** (default, owner to confirm) Default: the outside session keeps 01, 05, 06, 07, the packet half of 08 and 09 (draft PRs 5321, 5288, 5293, 5294, 5301 and 5322), the open work of each, and any position it opens next. This team builds a position only after the owner assigns it, and starts with the ones that have no draft: Ph2 first. Its branch `proof5222/02-readiness-decision` exists and holds the same commit as 01, so ask before anyone starts. The other option hands every position to one side.
+18. **Who builds which positions?** (default, owner to confirm) Default: the outside session keeps 01, 05, 06, 07, the packet half of 08 and 09 (draft PRs 5321, 5288, 5293, 5294, 5301 and 5322), the open work of each, and any position it opens next. This team builds a position only after the owner assigns it, and starts with the ones that have no draft: Ph2 first. Its branch `proof5222/02-readiness-decision` exists and holds the same commit as 01, so ask before anyone starts.
+19. **Does the reading notice a change made while it runs, and an edited review?** (default, owner to confirm) Draft PR 5321 looks twice at the head and the base tip only, and its review record has no edit time. Two failing cases. A reviewer opens a thread after the collector read the threads, and the answer is "complete, 0 open threads". Somebody edits a Bugbot review into the clean text, and it reads as clean. Default: yes to both. The second look also compares the threads, the reviews, the comments, the checks and `mergeable` (§3.1 rule 1). An edited review is never clean (§3.2). The cost is one more poll digest per reading, 4 requests. The other option takes PR 5321's rule and leaves the gap open until the next poll. Work proceeds on the default, and Ph2 is the phase that acts on the reading. The other option hands every position to one side.
 
 ## 13. Where each number and rule comes from
 
@@ -1323,6 +1324,7 @@ Work proceeds on the written default of every decision below, with one exception
 | §3.3 rule 10 | Three `regression.*` codes and a receipt row per suite, not a blocking finding that holds with `review.open` | agent default (PR review round 1). Draft PR 5293 files a finding only when a pack exists, so a suite that never ran would give none |
 | §3.2 | `review.author.unknown` and `scope.unapproved` are codes of their own, with owner `owner` | agent default (PR review round 1) |
 | §3.1 rule 2 | 30 pages per list | draft PR 5321 (`GitHubObservation.PageLimit`) |
+| §3.1 rule 1 | The second look compares the whole poll digest | agent default (open decision 19) |
 | Ph9 | Support counts over all stored outcomes. The latest outcome per finding and head wins. An `Inspect` group stays listed | agent default (against draft PR 5322) |
 | §3.5 | Fast poll 60 s, at most 5 PRs. Slow poll 15 min. Once on wake | agent default ("poll with backoff and resume on wake" is issue 5222, Contracts and safety 6) |
 | §3.5 | One reread. 3 tries. 120 s per collection. Reruns spread over 60 s. A 2 s wait for the projector at the card read | agent default |
