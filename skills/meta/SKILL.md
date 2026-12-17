@@ -47,7 +47,7 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 Every message a lane sends you opens an **obligation**: you owe that lane a reply. An owner answer owes the asking lane the answer. **While any obligation is open, the Stop hook won't let you go idle**: it prints what you owe and the command that settles it. Settle it, don't argue with it.
 
 - **Reply** with your card's send method. The outbox hook records the send and closes the obligation.
-- **Tag every message** you send on its first line, and put this rule in every lane's kickoff prompt (`prompts/<lane>.md`): `STATUS:` for a line that needs nothing back (`STATUS: review clean on #123`), `ACTION:` for one that does (`ACTION: rebase #12 on main`). A `STATUS:` line opens no reply even with a `?` in it, and the watch never wakes you for one: it prints `STATUS <n> new (lanes: a, b)` at most every 15 min, or adds it to the next `INBOX` line. Read them with `aw-meta inbox --status` (it marks them read). The protocol lines (`ready #`, `OK #`, `NOT OK #`, `HOLD #`, `DIGEST READY`, owner lines) are action with or without a tag, so `STATUS: ready #12 <sha>` still queues it.
+- **Tag every message** you send on its first line, and put this rule in every lane's kickoff prompt (`prompts/<lane>.md`): `STATUS:` for a line that needs nothing back (`STATUS: review clean on #123`), `ACTION:` for one that does (`ACTION: rebase #12 on main`). A `STATUS:` line opens no reply even with a `?` in it; read them with `aw-meta inbox --status` (reference, "Message tags"). The protocol lines (`ready #`, `OK #`, `NOT OK #`, `HOLD #`, `DIGEST READY`, owner lines) are action with or without a tag, so `STATUS: ready #12 <sha>` still queues it.
 - **Notices** (untagged) open no reply and never block a lane's stop (`inbox --all` shows them `settled`). An untagged message is a notice when its first line starts `FYI:`, `NOTICE:`, `main moved` or `LANE MAP v<N>`, or it is a bare ack (`ack`, `thanks`, `noted`, `got it`, `roger`) under 240 bytes. It is never a notice when it is a protocol line or holds `please` or `?`.
 - A non-Claude lane answers with a final line `REPLY TO META: <reply>`; that opens your reply obligation like any message. `lane-send` exit 1 means the message is stored but the lane can't act on it (launch-only, or its hooks aren't running).
 - A pure FYI that needs no reply: `aw-meta inbox-dismiss <id> --reason "<why>"`. Wrong PR: `--not-owner` (a ready only; the mark stays on a later dismiss or defer).
@@ -69,6 +69,10 @@ Act on each line when it prints:
 - `ROUTE SUGGEST ...`: run `aw-meta route` and follow the reference. `LANE IDLE*`: any send settles it.
 - `builders: N per lane` changes: tell the lanes. Run gates only through `aw-meta gate-run`, one at a time, and before each one run `meta-gate-reserve A` with the argument `aw-meta status` prints.
 
+## A lane says a detached tree is finished
+
+Run `aw-meta worktree-sweep --path <dir> --done` once for each path the lane names, and send the lane each `KEPT` reason (reference, "Worktrees").
+
 ## A lane says `ready #N`
 
 A lane queues a pull request with exactly `ready #N <sha>` on the **first line** of its message (any case; a 7 to 40 hex sha, backticks allowed). A bare `ready #N`, a ready in the middle of a sentence, or a first line with "not ready" or "follows" in it is **ignored**: it is an ordinary request. Put this in every lane's kickoff prompt (`prompts/<lane>.md`). To drop a wrongly queued pull request: `aw-meta queue-drop N --reason "..."`.
@@ -79,7 +83,7 @@ A lane queues a pull request with exactly `ready #N <sha>` on the **first line**
 4. `aw-meta merge-check N` again (head and main must not have moved since the gate), then `aw-meta merge-run N`.
 5. Send nothing about main moving: `merge-run` put it on the board for the lanes' prompt hooks. Re-gate every other queued pull request after a merge. A kept worktree in `merge-run`'s `WORKTREES` line is not an error.
 
-**GitHub merge queue.** When the base branch has one, `merge-run` prints `QUEUED #N in GitHub's merge queue (position P)` instead of `MERGED`. Not merged yet: don't announce or re-gate the others. The watch prints `MERGED #N from GitHub's merge queue: main is now <sha>` when it lands; announce as usual then. A `QUEUE OUT #N: <reason>` line means GitHub dropped or closed it: send the lane `NOT OK #N` with that reason.
+**GitHub merge queue.** `QUEUED #N` from `merge-run` is not merged yet: announce and re-gate the others only on the watch's `MERGED #N` line. `QUEUE OUT #N`: send the lane `NOT OK #N` with its reason (reference, "GitHub merge queue").
 
 **CI gate (`gate.mode` is `ci`).** `gate-run N` only records GitHub's required checks, review and merge state at the head. Re-run it only for a pending check. Skip `meta-gate-reserve` and step 3.
 - A red check, bot review thread or `QUEUE OUT` goes to the lane with `ACTION: run /prChampion <N>`. Only `review` red on an outside reviewer: the lane stacks ahead (cap 4), no owner question. `AW-META-024`: ask the owner, never merge. Detail: the reference, "CI gate mode".

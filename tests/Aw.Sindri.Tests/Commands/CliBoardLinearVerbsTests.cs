@@ -35,6 +35,13 @@ public sealed class CliBoardLinearVerbsTests
     [InlineData("show")]
     [InlineData("list", "extra")]
     [InlineData("show", "a", "b")]
+    [InlineData("create")]
+    [InlineData("create", "a", "b")]
+    [InlineData("create", "a", "--repo")]
+    [InlineData("create", "a", "--repo", "--json")]
+    [InlineData("create", "a", "--bogus")]
+    [InlineData("create", "a", "--json", "--json")]
+    [InlineData("create", "--repo", "web")]
     public async Task A_bad_board_shape_is_refused_with_the_usage_line(params string[] args)
     {
         var (code, err) = await Run((c, o) => new BoardVerbs(c, o).Run(args, Token));

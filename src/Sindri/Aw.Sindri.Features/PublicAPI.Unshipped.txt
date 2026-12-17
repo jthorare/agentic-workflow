@@ -6304,3 +6304,59 @@ Aw.Sindri.Features.Boards.GetBoardsResponse.Deconstruct(out Aw.Sindri.Core.Views
 Aw.Sindri.Features.Boards.GetBoardsResponse.GetBoardsResponse(Aw.Sindri.Core.Views.AsOf! AsOf, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardRow!>! Boards, Aw.Sindri.Core.Boards.ComposedBoard? Board, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.SessionLinkRow!>! Sessions) -> void
 Aw.Sindri.Features.Boards.GetBoardsResponse.Sessions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.SessionLinkRow!>!
 Aw.Sindri.Features.Boards.GetBoardsResponse.Sessions.init -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest
+Aw.Sindri.Features.Boards.CreateBoardRequest.<Clone>$() -> Aw.Sindri.Features.Boards.CreateBoardRequest!
+Aw.Sindri.Features.Boards.CreateBoardRequest.Equals(Aw.Sindri.Features.Boards.CreateBoardRequest? other) -> bool
+override Aw.Sindri.Features.Boards.CreateBoardRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.CreateBoardRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.CreateBoardRequest.ToString() -> string!
+static Aw.Sindri.Features.Boards.CreateBoardRequest.operator !=(Aw.Sindri.Features.Boards.CreateBoardRequest? left, Aw.Sindri.Features.Boards.CreateBoardRequest? right) -> bool
+static Aw.Sindri.Features.Boards.CreateBoardRequest.operator ==(Aw.Sindri.Features.Boards.CreateBoardRequest? left, Aw.Sindri.Features.Boards.CreateBoardRequest? right) -> bool
+Aw.Sindri.Features.Boards.CreateBoardRequest.Name.get -> string!
+Aw.Sindri.Features.Boards.CreateBoardRequest.Name.init -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest.Repo.get -> string?
+Aw.Sindri.Features.Boards.CreateBoardRequest.Repo.init -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest.CreateBoardRequest(string! Name, string? Repo = null) -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest.Deconstruct(out string! Name, out string? Repo) -> void
+Aw.Sindri.Features.Boards.CreateBoardResponse
+Aw.Sindri.Features.Boards.CreateBoardResponse.<Clone>$() -> Aw.Sindri.Features.Boards.CreateBoardResponse!
+Aw.Sindri.Features.Boards.CreateBoardResponse.Equals(Aw.Sindri.Features.Boards.CreateBoardResponse? other) -> bool
+override Aw.Sindri.Features.Boards.CreateBoardResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.CreateBoardResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.CreateBoardResponse.ToString() -> string!
+static Aw.Sindri.Features.Boards.CreateBoardResponse.operator !=(Aw.Sindri.Features.Boards.CreateBoardResponse? left, Aw.Sindri.Features.Boards.CreateBoardResponse? right) -> bool
+static Aw.Sindri.Features.Boards.CreateBoardResponse.operator ==(Aw.Sindri.Features.Boards.CreateBoardResponse? left, Aw.Sindri.Features.Boards.CreateBoardResponse? right) -> bool
+Aw.Sindri.Features.Boards.CreateBoardResponse.Accepted.get -> Aw.Sindri.Core.Commands.CommandAccepted!
+Aw.Sindri.Features.Boards.CreateBoardResponse.Accepted.init -> void
+Aw.Sindri.Features.Boards.CreateBoardResponse.Board.get -> Aw.Sindri.Core.Boards.BoardRow!
+Aw.Sindri.Features.Boards.CreateBoardResponse.Board.init -> void
+Aw.Sindri.Features.Boards.CreateBoardResponse.CreateBoardResponse(Aw.Sindri.Core.Commands.CommandAccepted! Accepted, Aw.Sindri.Core.Boards.BoardRow! Board) -> void
+Aw.Sindri.Features.Boards.CreateBoardResponse.Deconstruct(out Aw.Sindri.Core.Commands.CommandAccepted! Accepted, out Aw.Sindri.Core.Boards.BoardRow! Board) -> void
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.<Clone>$() -> Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest!
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.Deconstruct(out string! Failure) -> void
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.Equals(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest? other) -> bool
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.Failure.get -> string!
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.Failure.init -> void
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.WriteSelfHealDraftRequest(string! Failure) -> void
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.<Clone>$() -> Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse!
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.Created.get -> bool
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.Created.init -> void
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.Deconstruct(out string? Path, out bool Created, out string? Refusal) -> void
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.Equals(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? other) -> bool
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.Path.get -> string?
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.Path.init -> void
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.Refusal.get -> string?
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.Refusal.init -> void
+Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.WriteSelfHealDraftResponse(string? Path, bool Created, string? Refusal) -> void
+override Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.GetHashCode() -> int
+override Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.ToString() -> string!
+override Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.GetHashCode() -> int
+override Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.ToString() -> string!
+static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.operator !=(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest? left, Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest? right) -> bool
+static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.operator ==(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest? left, Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest? right) -> bool
+static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.operator !=(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? left, Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? right) -> bool
+static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.operator ==(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? left, Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? right) -> bool
