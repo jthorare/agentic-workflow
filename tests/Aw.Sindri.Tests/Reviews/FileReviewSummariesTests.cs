@@ -53,6 +53,20 @@ public sealed class FileReviewSummariesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_written_known_state_reads_back_and_a_file_without_one_reads_as_none()   // #5067: a file written before the field reads with the old meaning
+    {
+        _ = await _cache.Write(Pr, new ReviewSummary(Head, ReviewCi.Pass, RequiredOpen: null, KnownInstants.Epoch, Known: RequiredChecksKnown.Undecided), Token);
+        var file = Path.Combine(_home.Path, "reviews", "cache", "acme", "api", "7", Old);
+        _ = Directory.CreateDirectory(file);
+        await File.WriteAllTextAsync(Path.Combine(file, "summary.json"), """{"sha":"__OLD__","ci":"pass","requiredOpen":null,"at":"2026-11-01T10:00:00+00:00"}""".Replace("__OLD__", Old, StringComparison.Ordinal), Token);
+
+        Assert.Equal(RequiredChecksKnown.Undecided, (await _cache.Read(Pr, Head, Token)).Value?.Known);
+        Assert.Contains("\"known\":\"undecided\"", await File.ReadAllTextAsync(Path.Combine(_home.Path, "reviews", "cache", "acme", "api", "7", Head, "summary.json"), Token), StringComparison.Ordinal);
+        var older = (await _cache.Read(Pr, Old, Token)).Value;
+        Assert.Equal((ReviewCi.Pass, null, null), (older?.Ci, older?.RequiredOpen, older?.Known));
+    }
+
+    [Fact]
     public async Task The_newest_summary_is_the_one_with_the_latest_time_whatever_its_head()
     {
         _ = await _cache.Write(Pr, new ReviewSummary(Head, ReviewCi.Pass, 0, KnownInstants.Epoch.AddHours(-2)), Token);

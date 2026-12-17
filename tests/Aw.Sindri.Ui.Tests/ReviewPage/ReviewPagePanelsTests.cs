@@ -87,6 +87,15 @@ public sealed class ReviewPagePanelsTests
     }
 
     [Fact]
+    public async Task A_panel_line_with_no_glyph_hides_its_icon_slot_and_a_line_with_one_shows_it()
+    {
+        var page = await _f.Opened(Token);
+
+        Assert.All(Panel(page, "testPlan").Lines, l => Assert.False(l.HasGlyph));
+        Assert.All(Panel(page, "risk").Lines, l => Assert.True(l.HasGlyph));
+    }
+
+    [Fact]
     public async Task The_CI_panel_lists_each_run_with_its_conclusion_and_a_link_to_the_run()
     {
         var page = await _f.Opened(Token);

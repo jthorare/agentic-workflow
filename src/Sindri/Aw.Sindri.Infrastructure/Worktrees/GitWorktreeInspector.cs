@@ -1,0 +1,219 @@
+using System.Globalization;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Infrastructure.Workflow;
+
+namespace Aw.Sindri.Infrastructure.Worktrees;
+
+/// <summary>
+/// Reads worktrees through git and the folder, and never changes one. A status that can't be read counts as dirty, a branch that can't be read as not merged and commits that can't be counted as unpushed, so a
+/// doubt keeps a tree. 'Merged' means the branch has commits of its own and its tip came into origin/main, origin/master, main or master through a merge commit: the tip is in that branch and is not on its
+/// first-parent chain. A branch still at its base, reset behind it, or moved onto a newer commit of main (a fast-forward, 'git pull', a rebase with no work), has no work of its own and is not merged, whatever main did since.
+/// </summary>
+internal sealed class GitWorktreeInspector : IWorktreeInspector
+{
+    private static readonly string[] _mains = ["refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master"];
+
+    public async ValueTask<bool> IsBranchName(string repoRoot, string branch, CancellationToken cancellationToken)
+    {
+        if (branch.StartsWith('-'))
+        {
+            return false;
+        }
+
+        return (await GitProcess.Run(repoRoot, ["check-ref-format", "--branch", branch], cancellationToken).ConfigureAwait(false)).Exit == 0;
+    }
+
+    public bool IsContained(string root, string path)
+    {
+        var realRoot = RealPath.Of(root);
+        var real = RealPath.Of(path);
+        if (realRoot is null || real is null)
+        {
+            return false;
+        }
+
+        var prefix = realRoot.TrimEnd('/') + "/";
+        return real.StartsWith(prefix, StringComparison.Ordinal) && real.Length > prefix.Length && !real[prefix.Length..].Contains('/', StringComparison.Ordinal);
+    }
+
+    public async ValueTask<WorktreeState> Inspect(ManagedWorktree worktree, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(worktree);
+        if (!Directory.Exists(worktree.Path))
+        {
+            return new WorktreeState(Exists: false, Dirty: false, Merged: false);
+        }
+
+        var status = await GitProcess.Run(worktree.Path, ["status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
+        var dirty = status.Exit != 0 || status.Output.Trim().Length > 0;
+        return new WorktreeState(Exists: true, dirty, await Merged(worktree, cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async ValueTask<bool> Merged(ManagedWorktree worktree, CancellationToken cancellationToken)
+    {
+        var tip = await GitProcess.Run(worktree.RepoRoot, ["rev-parse", "--verify", "--quiet", "refs/heads/" + worktree.Branch + "^{commit}"], cancellationToken).ConfigureAwait(false);
+        var sha = tip.Output.Trim();
+        if (tip.Exit != 0 || sha.Length != 40 || string.Equals(sha, worktree.BaseCommit, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // A tip the base is not in (the branch was reset behind its base, or moved to another line) is not work on top of the base, however old a commit of main it is.
+        var grew = await GitProcess.Run(worktree.RepoRoot, ["merge-base", "--is-ancestor", worktree.BaseCommit, sha], cancellationToken).ConfigureAwait(false);
+        if (grew.Exit != 0)
+        {
+            return false;
+        }
+
+        foreach (var main in _mains)
+        {
+            var inside = await GitProcess.Run(worktree.RepoRoot, ["merge-base", "--is-ancestor", sha, main], cancellationToken).ConfigureAwait(false);
+            if (inside.Exit == 0 && !await OnFirstParentChain(worktree, sha, main, cancellationToken).ConfigureAwait(false))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="sha"/> is one of <paramref name="main"/>'s own commits since the worktree's base: a tip there is main itself (the branch was fast-forwarded or rebased onto it), not work
+    /// that was merged. A list that can't be read counts as on the chain, so the tree is kept.
+    /// </summary>
+    private static async ValueTask<bool> OnFirstParentChain(ManagedWorktree worktree, string sha, string main, CancellationToken cancellationToken)
+    {
+        var chain = await GitProcess.Run(worktree.RepoRoot, ["rev-list", "--first-parent", main, "--not", worktree.BaseCommit], cancellationToken).ConfigureAwait(false);
+        return chain.Exit != 0 || chain.Output.Split('\n').Any(line => string.Equals(line.Trim(), sha, StringComparison.Ordinal));
+    }
+
+    public async ValueTask<string?> Unpushed(ManagedWorktree worktree, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(worktree);
+        if (string.Equals(worktree.Strategy, WorktreeSettings.Clove, StringComparison.Ordinal) || !Directory.Exists(worktree.Path))
+        {
+            return null;   // why: clove's own remove counts a clone's unpushed commits (CloveWorktrees.Unsafe), and a folder that is gone holds none
+        }
+
+        var upstream = await GitProcess.Run(worktree.Path, ["rev-parse", "--verify", "--quiet", "@{u}^{commit}"], cancellationToken).ConfigureAwait(false);
+        string[] count = upstream.Exit == 0
+            ? ["rev-list", "--count", "@{u}..HEAD"]
+            : ["rev-list", "--count", "--ignore-missing", "HEAD", "--not", .. _mains, "--remotes"];   // why: 'git push origin <branch>' without -u sets no upstream, and the remote branch holds the commits all the same
+        var counted = await GitProcess.Run(worktree.Path, count, cancellationToken).ConfigureAwait(false);
+        if (counted.Exit != 0 || !int.TryParse(counted.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var commits))
+        {
+            return "its unpushed commits can't be counted";
+        }
+
+        if (commits == 0)
+        {
+            return null;
+        }
+
+        var where = upstream.Exit == 0 ? "its upstream branch does not hold" : "no remote branch and no main branch holds";
+        return string.Create(CultureInfo.InvariantCulture, $"it has {commits} commit{(commits == 1 ? string.Empty : "s")} {where}; push them first");
+    }
+
+    public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc"))
+        {
+            return ValueTask.FromResult<string?>(null);
+        }
+
+        var prefix = Path.GetFullPath(path).TrimEnd('/');
+        foreach (var process in Directory.EnumerateDirectories("/proc"))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var name = Path.GetFileName(process);
+            if (name.Length == 0 || !name.All(char.IsAsciiDigit))
+            {
+                continue;
+            }
+
+            var cwd = Cwd(process);
+            if (cwd is not null && (string.Equals(cwd, prefix, StringComparison.Ordinal) || cwd.StartsWith(prefix + "/", StringComparison.Ordinal)))
+            {
+                return ValueTask.FromResult<string?>($"process {name} ({Comm(process)})");
+            }
+        }
+
+        return ValueTask.FromResult<string?>(null);
+    }
+
+    private static string? Cwd(string process)
+    {
+        try
+        {
+            return new DirectoryInfo(process + "/cwd").LinkTarget;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;   // boundary: another user's process, or one that just ended
+        }
+    }
+
+    private static string Comm(string process)
+    {
+        try
+        {
+            return File.ReadAllText(process + "/comm").Trim();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return "?";   // boundary: the process ended between the two reads
+        }
+    }
+
+    public async ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken)
+    {
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        var listed = await GitProcess.Run(repoRoot, ["worktree", "list", "--porcelain"], cancellationToken).ConfigureAwait(false);
+        if (listed.Exit == 0)
+        {
+            Listed(listed.Output, tracked, found);
+        }
+
+        var claude = Path.Combine(repoRoot, ".claude", "worktrees");
+        if (Directory.Exists(claude))
+        {
+            foreach (var folder in Directory.EnumerateDirectories(claude).Select(static d => d.TrimEnd('/')).Where(d => !tracked.Contains(d)))
+            {
+                _ = found.TryAdd(folder, string.Empty);
+            }
+        }
+
+        return [.. found.OrderBy(static f => f.Key, StringComparer.Ordinal).Select(static f => new UntrackedWorktree(f.Key, f.Value))];
+    }
+
+    /// <summary>Reads 'git worktree list --porcelain': the first entry is the main checkout and is left out, so are tracked ones.</summary>
+    private static void Listed(string output, IReadOnlySet<string> tracked, Dictionary<string, string> found)
+    {
+        string? current = null;
+        var first = true;
+        foreach (var line in output.Split('\n'))
+        {
+            if (line.StartsWith("worktree ", StringComparison.Ordinal))
+            {
+                current = line["worktree ".Length..].TrimEnd('/');
+                if (!first && !tracked.Contains(current))
+                {
+                    found[current] = string.Empty;
+                }
+
+                first = false;
+            }
+            else if (current is not null && line.StartsWith("branch refs/heads/", StringComparison.Ordinal) && found.ContainsKey(current))
+            {
+                found[current] = line["branch refs/heads/".Length..];
+            }
+        }
+    }
+
+    public async ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken)
+    {
+        var status = await GitProcess.Run(path, ["status", "--short", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
+        return status.Exit == 0 ? string.Join('\n', status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(10)) : string.Empty;
+    }
+}

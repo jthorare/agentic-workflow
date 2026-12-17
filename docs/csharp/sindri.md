@@ -677,7 +677,21 @@ grant: no command gate, audit row or catalog row, the `CheckProfileService` patt
 - `Create` first runs `git worktree prune` (it drops only entries whose directory is gone), so a worktree deleted behind git's back is made again, never answered as a checkout. A checkout counts as the same only while its HEAD is still the base and it is on the branch: after commits or a detach, a repeated `Create` is `SND-WT-002`. The main checkout may hold the new worktree (`<repo>/.claude/worktrees/…`); another linked worktree may not.
 - `Remove(path)` runs `git worktree remove`, then `git worktree prune`. A path that is already gone succeeds, so a retried cleanup is safe; it prunes the stale entry when the repo is known (the one this process made it in, else the repo of the nearest existing parent directory), and otherwise the next `Create` prunes it. `Remove` has no repo argument.
 - **It never forces.** No `--force`, no reset, no fetch, no checkout over existing work: a different base or branch at the path is `SND-WT-002`, and a tree with uncommitted or untracked files is `SND-WT-004` and stays exactly as it is (ignored files, such as `bin/` and `node_modules/`, go with a clean tree). git runs with `LC_ALL=C` and no prompts, and `worktree add` runs the repo's `post-checkout` hook and any filter (LFS) under the 30 s budget. A git failure (the command, a missing repo, an unknown sha) is `SND-WT-003`; a bad request (a ref instead of a full sha, a relative path, a path inside another worktree) is `SND-WT-001`. Removing deletes no branch.
+
 - The result type is `Result<Unit>` for `Remove` (the kernel has no non-generic `Result`); the codes are in the Errors table below.
+
+### The worktree manager (`sindri worktree`, D13)
+
+One place makes, lists and removes the worktrees of a repo, so they stop piling up in `.claude/worktrees/`, `/tmp` and ad-hoc `clove new` folders. It sits on `ILaunchWorktrees` (the profile's `worktrees.strategy`, the one worktree root from `$AW_WORKTREE_ROOT`) and adds a tracked record per tree.
+
+| Surface | What it does |
+|---|---|
+| `sindri worktree create <branch> [--repo R] [--issue K] [--json]` | `POST /sindri/worktrees`, MCP `worktree_create`. The branch passes `WorktreeNames.CheckBranch` and `git check-ref-format --branch`; the folder is the sanitized branch (`[a-z0-9._-]`, optional issue prefix) directly under the repo's worktree root, checked after links are resolved. A name git could read as another ref is `SND-WT-001`: one that starts with `origin/`, `refs/`, `heads/`, `remotes/` or `tags/`, and `HEAD` and `@`. The base is the first of `refs/remotes/origin/main`, `refs/remotes/origin/master`, `refs/heads/main`, `refs/heads/master` and `HEAD` that exists, as it is now; nothing is fetched. Asking again for the same branch returns the same tree (same id and path), also after commits were made in it. Starts the control plane when it is down. |
+| `sindri worktree list [--repo R] [--stale] [--json]` | `GET /sindri/worktrees`, MCP `worktree_list`. Tracked trees (id, path, branch, strategy, `reclaimable`, `dirty`, `merged`, `missing`) then the ones nobody tracks: every other tree of `git worktree list` and each folder under `<repo>/.claude/worktrees/`. `--stale` keeps the reclaimable, missing and untracked ones. |
+| `sindri worktree remove <worktreeId> [--json]` | `DELETE /sindri/worktrees/{worktreeId}`, MCP `worktree_release`. By id only (a path is `SND-WT-001`). Never forced: uncommitted or untracked files are `SND-WT-004` with the status lines (exit 1). Unpushed commits are `SND-WT-004` too, under both strategies: under `git_worktree` they are the commits of `@{u}..HEAD` or, with no upstream branch, the commits in no remote branch (`--remotes`, so a `git push origin <branch>` without `-u` counts as pushed) and in none of `main` and `master`. A process inside the tree is `SND-WT-007`. |
+| `sindri worktree sweep [--repo R] [--dry-run \| --apply] [--json]` | `POST /sindri/worktrees/sweep`, the person's only. Lists (default) or removes the tracked trees whose folder is there, that are clean, and whose branch is merged: it has commits of its own, and its tip is in `origin/main`, `origin/master`, `main` or `master` and not on that branch's first-parent chain (it came in through a merge commit). A branch that only moved onto a newer commit of main (`git pull`, a fast-forward, a rebase with no work), or was reset behind its base, is a fresh tree and is kept. Never by age, never forced; a tree that turned dirty or holds unpushed commits meanwhile is kept and named in `skipped`. Untracked trees are never swept. |
+
+A person (CLI, app) may touch any tree. A session works on the repo its `X-Sindri-Repo` names, holds at most 3 trees, releases only the trees its own actor made (`SND-AUTH-002` otherwise), and a workflow Step's session (the call carries an instance address) is refused on all three MCP tools. A repo holds at most 12 tracked trees (`SND-WT-005`). Tracked trees live in `<home>/worktrees/registry.json`. Exit codes: 0 ok, 1 attention (`SND-WT-004`, control plane down), 2 invalid or refused.
 
 ## Scheduler
 
@@ -902,10 +916,13 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-AGENT-017` | The prompt is over 8,000 characters (400) |
 | `SND-AGENT-018` | The one-off worktree was not removed: it has changes, no start recorded it, or its session still runs (409) |
 | `SND-SESSION-409` | The session at that ref is a different process than the caller looked at (`expectStartedAt` differs; collector CA-5; the preview read, CO-7a, answers it, and `FocusSession` will, CO-4a) |
-| `SND-WT-001` | A worktree request isn't valid (400): `BaseCommit` isn't a full 40-character lower-case hex sha (a ref or a short sha), `RepoRoot` or `Path` isn't absolute, the branch is empty, has a space or starts with `-`, or the path is inside another linked worktree |
+| `SND-WT-001` | A worktree request isn't valid (400): `BaseCommit` isn't a full 40-character lower-case hex sha (a ref or a short sha), `RepoRoot` or `Path` isn't absolute, the branch is empty, has a space or starts with `-`, or the path is inside another linked worktree. The host commit (`IHostGitCommit`) refuses with it too: a bad message (empty, over 64 KiB, control characters, a `Signed-off-by` or `Sindri-*` trailer), a bad path (absolute, `..`, a leading `-` or `:`, inside `.git`, through a symlink), a worktree reached through a symlink or not git's top level, or a file to commit (changed, new or already staged) whose `filter` attribute names a driver (Git LFS, git-crypt, or the empty name of `filter=`, which git runs as a `[filter ""]` driver), since the host runs no filter |
 | `SND-WT-002` | The worktree path is already a worktree of another branch or at another commit, the branch is checked out in another worktree, or the branch exists at a commit other than the base: nothing is reset or moved, and the engine parks on this (409) |
 | `SND-WT-003` | git failed: the command failed, the repo is missing, the sha isn't a commit of it, or the path isn't a worktree on remove; the engine fails on this (503) |
-| `SND-WT-004` | `Remove` found uncommitted or untracked files in the worktree and left it as it is (409) |
+| `SND-WT-004` | `Remove` found uncommitted or untracked files in the worktree, or (`sindri worktree remove` and `sweep`, a clove clone) commits that are not pushed, and left it as it is (409) |
+| `SND-WT-005` | The worktree quota is used up: a session holds 3 tracked worktrees, or the repo holds 12 (409; D13) |
+| `SND-WT-006` | No tracked worktree has that id; a release takes the `wt_` id from `sindri worktree list`, never a path (404; D13) |
+| `SND-WT-007` | A process still works in the worktree (Linux `/proc` scan), so it is not removed (409; D13) |
 | `SND-SECRET-001` | A secret pointer is malformed: no scheme, an unknown scheme, or a bad target. Expected `env:NAME`, `file:/absolute/path`, `keychain:<service>/<account>` or `op:<vault>/<item>/<field>`; the message names only the scheme, never the text after it (it may be a secret pasted by mistake) |
 | `SND-SECRET-002` | A secret pointer doesn't resolve: the variable is unset or empty, the file is missing or empty, the keychain (macOS `security`, Linux `secret-tool`) or 1Password entry is missing, `security`, `secret-tool` or `op` isn't on PATH or ran past its timeout (5 s, 30 s), or `keychain:` is used on any other OS. On Linux `secret-tool` exits 1 both for a missing entry and when no D-Bus session or keyring is reachable, so `sindri serve` must run in the login session. The message names the pointer and the fix, never a value |
 | `SND-SECRET-003` | A `file:` pointer is unsafe: the file has group or other permission bits (it must be 0600 or stricter) or isn't a regular file (a symbolic link, even to a 0600 file, or a directory; only the last path segment is checked) |
@@ -964,6 +981,31 @@ summary, and `sandbox.denied` and `sandbox.limit-hit` are public events that inv
 ## Scrub and the pre-commit hook (cutover unit 4.1)
 
 `sindri scrub` is local (no control plane): bare, it redacts standard input through `Aw.Redaction`; `--staged` scans the added lines of `git diff --cached --unified=0` and exits 1 with `SND-SCRUB-002` on a finding (the pre-commit hook turns that into a refused commit; `scripts/sindri-guard-proof.sh` greps the code); `--install-pre-commit [--repo PATH] [--bin PATH]` writes the hook at `git rev-parse --git-path hooks/pre-commit`. `SND-SCRUB-003` is a foreign hook or a `core.hooksPath` (nothing is written there), `-004` not a repo, `-005` a failed `git diff`. The hook body is v3 (marker `# sindri-pre-commit v3`, no shape line, the stable `~/.local/bin/sindri` baked in, fails closed with `sindri-scrub: ... not found` and a fix naming `./setup.sh`); the installer replaces v2 (`# sindri-pre-commit v2`) and v1 (`# sindri-scrub-pre-commit v1`) and refuses anything else. `repo onboard` installs it through `IRepoHooks` after approval, and doctor reports one `pre-commit:<repo>` line per profile repo (`IRepoHookStates`). Git is reached through the `IPreCommitGit` port (`GitPreCommit` in Infrastructure, over `GitProcess`: the hook path, `core.hooksPath` counts as foreign unless it sits in the git directory, and the staged added lines), and the installer is the `IPreCommitInstaller` port (`PreCommitInstaller` in the scrub slice) so that `PreCommitRepoHooks` (the `IRepoHooks` adapter; it bakes in the stable `~/.local/bin/sindri`) and `RepoHookStates` (the doctor's reader) reach it without crossing slices. `NoSecretCheckHook` is no longer registered.
+
+## Self-heal (Boards spec PR 9, REQ-13)
+
+Self-heal has two tiers. Tier 1 is `scripts/sindri-self-heal.sh`. An agent, or the toolkit's scaffolding, runs it when Sindri looks degraded. It reads `sindri status --json`, then runs at most 2 fixes, each at most 3 times:
+
+| What is wrong | The fix |
+|---|---|
+| `status --json` gives no status (the control plane is down) | `sindri --headless` |
+| `views.stalled` with a `stalledAt` (the views stopped on an event) | `sindri views rebuild` |
+
+That table is the whole allowlist (`HEAL_ALLOWED` in the script). The script picks a fix by name. No text from the command line or from Sindri's answers becomes a command. It never runs `sindri restart`, `sindri mcp register --apply` or `sindri repo onboard`. A repo that isn't onboarded has no Tier-1 fix: `sindri repo status` reads `onboarded` for every repo in the profile, so no answer names a repo to onboard. `--check <word...>` says whether the allowlist lets a command line run (exit 0) or not (exit 3), and runs nothing. The guards, in order:
+
+1. `AW_SINDRI_DISABLE=1`: one line, exit 0.
+2. `AW_SINDRI_SELF_HEAL_DEPTH` set and not 0: exit 3, so a run never starts another. The script sets it to 1 for every `sindri` it runs.
+3. `$AW_STATE_DIR/self-heal.lock`: its first line is the last run's start time in epoch seconds. A run within 5 minutes of that exits 3 and says how long to wait.
+
+Exit codes: 0 healed or nothing to do, 1 still degraded, 2 usage, 3 refused. A stall that comes from the ledger (no `stalledAt`) is not a Tier-1 fix, and neither is any other health problem. Those go to Tier 2 and exit 1.
+
+Tier 2 is `sindri self-heal draft [--json]` (slice `WriteSelfHealDraft`). It runs in process and never starts or calls serve.
+
+It reads the failure on standard input and scrubs it through `ITextScrubber` (`Aw.Redaction`). Then it writes the draft to `$AW_STATE_DIR/self-heal/drafts/<sha256>.md` through the `ISelfHealDrafts` port (`FileSelfHealDrafts`: folder 0700, file 0600). The name is the SHA-256 of the scrubbed text, with line ends and trailing blanks evened out. So the same failure gives one file, and a second run leaves it as it is.
+
+Tier 1 sends each problem's code and `clause`, not its `text`. A text can carry an age ("Service index failed 9 min ago"), and that would make a new file each run. Nothing posts a draft anywhere.
+
+A failure that names an expected policy refusal gets no draft: the list is `SelfHealDraft.ExpectedRefusals` in Core (`SND-AUTH-002`, `SND-BOARD-003`, `SND-SETUP-009`, `SND-WT-004`, `SND-QUOTA-001`, `SND-REMOTE-001` to `-004`). It prints `draft written: <path>`, `draft already there: <path>` or `no draft: <code> is an expected refusal, not a fault`, all exit 0. Empty input is `SND-CLI-003`, exit 2. `--json` prints `{path, created, refusal}`.
 
 ## Hook contract
 

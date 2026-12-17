@@ -39,7 +39,7 @@ public static class ProcessSandboxPlanner
             Worktree: null,
             RunNamespace: string.Empty,
             RunDirectory: "/tmp",   // the cwd inside: the run area itself is not mounted, its private /tmp is
-            Mounts(request, limits),
+            Mounts(request, limits, mechanism),
             new PlanNetwork(NetworkMode.Enforce, request.HostGroups, request.Net.SindriPort, request.Net.ProxyPort, request.Net.NetDir),
             Environment(request),
             limits,
@@ -75,9 +75,10 @@ public static class ProcessSandboxPlanner
     // why: the command also needs a parent folder ("/tool" has none), because that folder is bound read-only as the binary's; an empty source would mount nothing
     private static bool IsAbsolute(string path) => path.Length > 1 && path[0] == '/';
 
-    private static List<PlanMount> Mounts(ProcessSandboxRequest r, PlanLimits limits)
+    private static List<PlanMount> Mounts(ProcessSandboxRequest r, PlanLimits limits, SandboxMechanism mechanism)
     {
         var host = r.Host;
+        var resolve = mechanism == SandboxMechanism.Seatbelt && string.Equals(r.Owner, "code", StringComparison.Ordinal);
         var home = host.Home;
         List<PlanMount> m =
         [
@@ -85,7 +86,7 @@ public static class ProcessSandboxPlanner
             new("/dev", PlanMountKind.Dev, Reason: "a fresh /dev"),
             new("/proc", PlanMountKind.Proc, Reason: "a fresh /proc"),
             new("/run", PlanMountKind.Tmpfs, Size: RunTmpfsBytes, Reason: "an empty /run: the user sockets and the Docker socket are gone"),
-            new("/tmp", PlanMountKind.ReadWrite, r.RunArea + "/tmp", Reason: "private scratch, removed with the process's run area"),
+            new("/tmp", PlanMountKind.ReadWrite, r.RunArea + "/tmp", Reason: "private scratch, removed with the process's run area") { ResolveRealPath = resolve },
             new(home, PlanMountKind.Tmpfs, Size: limits.HomeTmpfsBytes, Reason: "an empty home: nothing of the owner's is visible"),
         ];
         var dotnet = host.Environment.TryGetValue("DOTNET_ROOT", out var root) ? root.TrimEnd('/') : string.Empty;
@@ -107,7 +108,7 @@ public static class ProcessSandboxPlanner
         m.Add(new PlanMount("/root", PlanMountKind.Deny, Reason: Always + "not the process's"));
         m.AddRange(host.OtherHomes.Select(h => new PlanMount(h, PlanMountKind.Deny, Reason: Always + "other users' files")));
 
-        m.AddRange(Resources(r));
+        m.AddRange(Resources(r, resolve));
         if (r.HostGroups.Count > 0)
         {
             m.Add(new PlanMount("/run/sindri/net", PlanMountKind.ReadOnly, r.Net.NetDir, Reason: "the sockets to the egress proxy: the only way out"));
@@ -120,11 +121,15 @@ public static class ProcessSandboxPlanner
     // an ancestor comes first, a writable resource is never shadowed by a read-only ancestor, and a read-only path under a resource is mounted after it and stays read-only.
     // Within one depth the order is the binary, the resources, then the read-only paths (the sort is stable), so a read-only path equal to a resource
     // is refused in Build (#2815), as is a read-only /tmp, so no two mounts share a path here.
-    private static IEnumerable<PlanMount> Resources(ProcessSandboxRequest r)
+    private static IEnumerable<PlanMount> Resources(ProcessSandboxRequest r, bool resolve)
     {
         var binary = r.Command[..r.Command.LastIndexOf('/')];
         var paths = (r.ReadOnlyPaths ?? []).Select(static x => x.TrimEnd('/')).Where(static x => x.Length > 0).Distinct(StringComparer.Ordinal).Where(x => !string.Equals(x, binary, StringComparison.Ordinal));
-        return new[] { new PlanMount(binary, PlanMountKind.ReadOnly, Reason: $"the binary of {r.Owner}") }
+        var executable = new PlanMount(binary, PlanMountKind.ReadOnly, Reason: $"the binary of {r.Owner}")
+        {
+            ResolveRealPath = resolve,
+        };
+        return new[] { executable }
             .Concat(r.ResourceMounts.Select(x => new PlanMount(x.HostPath.TrimEnd('/'), PlanMountKind.State, Reason: $"the {x.Name} resource of {r.Owner}")))
             .Concat(paths.Select(x => new PlanMount(x, PlanMountKind.ReadOnly, Reason: $"read-only for {r.Owner}")))
             .OrderBy(static x => x.Path.Count(static c => c == '/'));

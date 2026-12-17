@@ -1,0 +1,10 @@
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Core.Events;
+
+/// <summary>A board was created.</summary>
+/// <param name="Board">Its id.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Columns">Its column names, left to right.</param>
+/// <param name="Repo">The repo (owner/name) its open-PR radar reads, or null for every synced repo.</param>
+public sealed record BoardCreated(BoardId Board, string Name, IReadOnlyList<string> Columns, string? Repo);

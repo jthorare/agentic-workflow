@@ -112,17 +112,18 @@ Write both reads to files. Don't print the bodies into your context.
 **Unresolved review threads** (GraphQL). Keep `isOutdated` threads: a moved line doesn't mean the concern is gone. GraphQL drops the `[bot]` suffix from a bot's login, so add it back when `__typename` is `Bot`:
 
 ```bash
-gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved isOutdated path line originalLine comments(first:1){nodes{databaseId body createdAt author{__typename login}}}}}}}}' \
+gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved isOutdated path line originalLine comments(first:50){nodes{databaseId body createdAt author{__typename login}}}}}}}}' \
   -f o="$O" -f r="$R" -F n="$N" \
   --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | .comments.nodes[0] as $c
         | {id: "gh-thread-\($c.databaseId)", source: "github", type: "inline",
            author: (if $c.author.__typename == "Bot" then "\($c.author.login)[bot]" else $c.author.login end),
            path, line: (.line // .originalLine), outdated: .isOutdated, body: $c.body, created_at: $c.createdAt,
-           posted_comment_id: $c.databaseId, thread_id: .id}' \
+           posted_comment_id: $c.databaseId, thread_id: .id,
+           replied_by: [.comments.nodes[1:][].author | if .__typename == "Bot" then "\(.login)[bot]" else .login end]}' \
   | jq -s . > "$AW_DIR/reviews/$N.address-threads.json"
 ```
 
-Each thread carries both ids. Step 9 replies with `posted_comment_id` and resolves with `thread_id`.
+Each thread carries both ids. Step 9 replies with `posted_comment_id` and resolves with `thread_id`. `replied_by` lists the logins of the later comments in the thread, with `[bot]` added back like `author`. Step 4.3 reads it.
 
 **Top-level PR comments** (REST), newer than the `human_comments_fetched_at` cursor in the state file (none on the first run):
 
@@ -150,14 +151,20 @@ Never drop every `[bot]` author. Review bots post real findings.
    ```
    With a list, a `[bot]` author stays only when the list names it. Humans always stay.
 2. **No list.** Keep every bot that opened an inline review thread on this PR. On top-level comments, keep `rounds-bot[bot]`, `cursor[bot]`, `coderabbitai[bot]`, `copilot-pull-request-reviewer[bot]` and any bot that also opened a thread here. Drop every other bot comment: CI status, deploys, preview links, coverage summaries.
-3. **Own replies.** Drop top-level comments by the login that runs this skill (`gh api user --jq .login`). They are this skill's replies from an earlier run.
+3. **Own replies.** Drop top-level comments by the login that runs this skill. They are this skill's replies from an earlier run. Step 4.3 reads the same login:
+   ```bash
+   ME="$(gh api user --jq .login 2>/dev/null)" \
+     || ME="$(gh api graphql -f query='{viewer{login}}' --jq '.data.viewer.login | sub("\\[bot\\]$"; "") + "[bot]"')"
+   ```
+   A GitHub App installation token gets a 403 from `gh api user`. GraphQL's `viewer` is then the App's bot. Some hosts return its login with the `[bot]` suffix and some without it, so the second line strips a trailing `[bot]` and adds it once: never `name[bot][bot]`.
 
 ## Step 4: Build the work list
 
 1. **Local findings.** If `$AW_DIR/reviews/{N}.json` exists, take every `reviewers[].issues[]` entry with `addressed: false`. Default: severity `blocking` and `issue` only. `--all` adds `suggestion` and `nit`. An entry without `source` is `source: review`. An entry with `source: github` skips the severity filter and keeps `source: github`. An old file with `diff_position` and no `line` still works: keep the path and treat the line as unknown. An entry with `addressed: false` can carry a saved `fix_commit`: an earlier run committed the fix and didn't push it. That entry is ordinary work, not a Step 4.3 put-back item, and Step 7 takes its commit. If the file doesn't exist, go on with GitHub alone.
 2. **Merge by id.** Match each GitHub thread against every entry of the file, also the ones Step 4.1 left out for severity. A GitHub thread whose `thread_id` or `posted_comment_id` matches a local entry is one item. It keeps the local `id`, severity, `source` (Step 10's learnings read it), `fix_commit` and `body`. For a `source: review` entry that body is the full finding that /postReview posted. It gains the GitHub `thread_id` and `posted_comment_id`.
-3. **Addressed, still open.** A GitHub thread whose matching entry has `addressed: true` is one of three cases. Take the first that fits:
-   - The entry's `outcome` is `answered` or `rejected`. Mark the item `resolve_only: true`. Step 9 resolves the thread and posts no new reply.
+3. **Addressed, still open.** A GitHub thread whose matching entry has `addressed: true` is one of four cases. Take the first that fits:
+   - The entry's `outcome` is `answered` or `rejected`, and the reply is on GitHub. The reply is on GitHub when the entry has `replied_at`. For an entry with no `replied_at`, the reply is on GitHub when the thread's `replied_by` holds `$ME`, the login from Step 3.3. Mark the item `resolve_only: true`. Step 9 resolves the thread and posts no new reply.
+   - The entry's `outcome` is `answered` or `rejected`, and the reply is not on GitHub: a `readonly` run only printed it, or a full run's reply call failed. The item is not `resolve_only`. Mark it `reply_pending: true`. Step 9 posts the reply, then resolves the thread. Take the reply text from the entry's `reply_body`; a `rejected` entry with no `reply_body` uses ``Not changed: <rejected_reason>``. An `answered` entry with no `reply_body` has no text to post: put it on the list as work, so this run answers it again.
    - The entry has a non-null `fix_commit`. Mark the item `resolve_only: true` and carry that `fix_commit`. Step 9 replies with that sha and resolves the thread.
    - The entry has `fix_commit: null`: a `readonly` run edited the files and committed nothing, so no fix is on the remote. The item is not `resolve_only`. Put it on the list as work, like an entry with `addressed: false`. This run fixes, commits and pushes it, and Step 10 writes the real `fix_commit`. The `readonly` edit can still be in the checkout, uncommitted. Step 6 finds it and Step 7 commits it.
 4. **GitHub items skip the severity filter.** An open thread is open until it gets a fix or a written answer, so even a nit thread stays on the list.
@@ -188,6 +195,17 @@ Group the items so one implementer owns each module: a package, a folder or a si
 
 The triage output is a JSON array of groups: `module`, `files`, `focus`, `rules`, `exemplars` and `items`. `rules` lists the nearest `AGENTS.md` and each rule file that governs the files. `exemplars` lists files that show the house pattern. Each item carries its id, severity and `action: fix | question`.
 
+## Proof gate items
+
+A finding from the proof, regression, sprawl or performance gate (`$SHARED_DIR/review-proof-gates.md`; the review lens
+`proof-and-performance`, or a duplicate of an existing helper) is closed by evidence, not by a reply. Run this before Step 6 dispatch:
+
+1. **Performance.** Read the baseline from the repo's observability, read-only: metrics, traces, query plans (`EXPLAIN`, never `ANALYZE` on a write), production latency and transaction duration. Use the observability tools the repo and host name. Write numbers, the query or panel used and the expected delta to `$AW_DIR/reviews/{N}-evidence/<id>.md`. With no access, say what is missing and **Ask the user** (under Sindri, `waiting`). Never write a baseline from memory.
+2. **Proof and regression.** The implementer runs the rule, detector or changed path over the real artifact the finding names, plus negative controls, and old vs new for a regression. Output goes to the same evidence folder. A miss is a bug in the change: fix the change, then rerun.
+3. **Sprawl.** The implementer replaces the copy with the existing helper (the finding names its `file:line`), or extends that helper when it falls short. It never keeps a second version.
+4. **No deferral.** A blocking performance or duplication finding is never `answered` with "will monitor", "follow-up" or "same as before". It is `fixed` with an evidence path, or `unresolved` with the reason evidence could not be gathered, and the run reports it under WARNING.
+5. **Record.** Put the evidence path in the reply ("Fixed in `<sha>`. Evidence: `<path>`") and in the state-file entry's `evidence` field.
+
 ## Step 6: Check out and dispatch implementers
 
 **Under `--plan`, stop here.** Print the plan from [Plan mode](#plan-mode---plan) and go to the [Result block](#result-block). Run nothing from Steps 6 to 11.
@@ -210,6 +228,7 @@ Then **Dispatch in parallel** one implementer per group (per `_shared/parallel-d
 - `{module}`, `{focus}`, `{files}`, `{rules}`, `{exemplars}` and `{item_ids}` from the group.
 - `{worklist}`: the absolute path of `$AW_DIR/reviews/{N}-worklist.json`.
 - `{result_file}`: `$AW_DIR/reviews/{N}-result-<module-slug>.json`.
+- `{evidence_dir}`: `$AW_DIR/reviews/{N}-evidence`.
 - `{number}` and `{branch}`.
 - `{dirty_files}`: the dirty files of a put-back group, or `none`.
 
@@ -246,6 +265,8 @@ When every implementer returns, check that every result file exists and isn't em
    - For fixes to routes, UI components or styles: **Invoke skill `verify-app`** with `--yes` and a journey over each changed flow. A desktop UI fix goes the same way (it dispatches to `verify-desktop`).
    - Write the full output to `$AW_DIR/reviews/{N}-verify.md` and answer in the `thin-orchestrator.md` shape: `verdict: pass | fail`, the artifact path, up to 5 lines naming the failing tests or flows.
 
+A gate item (see Proof gate items) with no evidence file at its path stays open, whatever the implementer reported.
+
 A `fail` verdict keeps the items of the groups it names open. When you can't tie the failure to a group, every item stays open. Never mark an item addressed without a passing verdict.
 
 ## Step 8: Push once
@@ -260,16 +281,16 @@ For each item, by its result:
 
 | Result | Reply | Resolve the thread |
 |--------|-------|--------------------|
-| `fixed` | ``Fixed in `<sha>`: <what changed>`` | yes |
-| `answered` (a question) | the answer | yes |
+| `fixed` | ``Fixed in `<sha>`: <what changed>`` (a gate item adds ``Evidence: `<path>` ``) | yes, after the reply |
+| `answered` (a question) | the answer | yes, after the reply |
 | `rejected` | `Not changed: <the technical reason a reader can check>` | yes, after the reply |
 | `unresolved` | none | no: it stays open for the next run |
 
 Outside `readonly`, a `fixed` item gets the reply and the resolve only when it has a commit from Step 7 and the Step 8 push succeeded. That commit is the group's commit of this run, or the one Step 7 found for an item with nothing to stage. A `fixed` item without both gets no reply and no resolve. Step 10 keeps it `addressed: false`.
 
-A `resolve_only` item has no result from this run. With a `fix_commit` it gets the reply ``Fixed in `<fix_commit>` `` and the resolve. Without one (its `outcome` is `answered` or `rejected`) it gets the resolve alone: the reply is from the earlier run.
+A `resolve_only` item has no result from this run. With a `fix_commit` it gets the reply ``Fixed in `<fix_commit>` `` and the resolve. Without one (its `outcome` is `answered` or `rejected`) it gets the resolve alone: its `replied_at` or the thread's `replied_by` shows the reply is already on GitHub. A `reply_pending` item gets its reply, then the resolve.
 
-Never resolve a rejected thread without its reply. Commands:
+Never resolve a thread whose reply call failed. This holds for every item with a reply: `fixed`, `answered`, `rejected`, `reply_pending` and a `resolve_only` item with a `fix_commit`. Skip the resolve and go on to the next item. Step 2 reads only open threads, so a thread resolved without its reply never comes back. Commands:
 
 ```bash
 # Reply in an inline thread (needs posted_comment_id)
@@ -288,7 +309,8 @@ Run the reply only when `posted_comment_id` is non-null, and the resolve only wh
 
 Edit `$AW_DIR/reviews/{N}.json` in place. If it didn't exist, create it with `pr`, `reviewed_at: null`, `posted: false` and `reviewers: []`.
 
-1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false`, gets `unresolved_reason` and gets `fix_commit: null`, so a later run never cites an old sha for it. Outside `readonly`, a `fixed` item that Step 9 left open also keeps `addressed: false`. Its `unresolved_reason` names what happened on this run. It is `"verify failed: <the failing tests>"` when Step 7.2 failed for its group. It is `"the push failed: <git's error line>"` when it has a commit and the push failed, and `"no fix was committed for this item"` when it has no commit. A failed verify or push keeps the `fix_commit` that Step 7 saved, so the next run pushes it. A `resolve_only` item has no result: it keeps its `fix_commit`, `addressed_at`, `addressed_by` and `outcome`.
+1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer), `evidence` (a proof gate item's evidence path, from the result file) and `outcome`. For `answered` and `rejected`, also set `reply_body` to the reply text. Set `replied_at` to now only when the reply call ran and succeeded on GitHub: never in `readonly`, never for an item with `posted_comment_id: null`. A `reply_pending` item whose reply went out gets `replied_at` too. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false`, gets `unresolved_reason` and gets `fix_commit: null`, so a later run never cites an old sha for it. Outside `readonly`, a `fixed` item that Step 9 left open also keeps `addressed: false`. Its `unresolved_reason` names what happened on this run. It is `"verify failed: <the failing tests>"` when Step 7.2 failed for its group. It is `"the push failed: <git's error line>"` when it has a commit and the push failed, and `"no fix was committed for this item"` when it has no commit. A failed verify or push keeps the `fix_commit` that Step 7 saved, so the next run pushes it. A `resolve_only` item has no result: it keeps its `fix_commit`, `addressed_at`, `addressed_by`, `outcome`, `reply_body` and `replied_at`.
+   An item whose reply call failed in Step 9 gets no `replied_at`, and its thread stays open. Set its `unresolved_reason` to `"the reply failed: <gh's error line>"`. The next run sees the open thread: Step 4.3 posts the stored reply then, and resolves the thread after it.
 2. **GitHub items.** Store them under a reviewer entry `{"agent": "github", "focus": "PR threads and comments", "issues": [...]}` with `source: github`, `author`, `posted_comment_id` and `thread_id`. A local finding that matched a thread keeps its place and gains `thread_id` and `posted_comment_id`.
 3. **Top level.** Set `human_comments_fetched_at` to the time of the Step 2 read, and `last_addressed_at` to now.
 

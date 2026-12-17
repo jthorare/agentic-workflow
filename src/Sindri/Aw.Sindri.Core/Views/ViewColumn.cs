@@ -23,4 +23,22 @@ public enum ViewColumn
 
     /// <summary>The workflow instance address of a launch's Step; the launches view only (issue #2786).</summary>
     Instance,
+
+    /// <summary>The board a card sits on; the board-cards view only (views.db 0018).</summary>
+    Board,
+
+    /// <summary>Whether a card is out of automation, as 1 or 0; the board-cards view only (views.db 0018).</summary>
+    HandsOff,
+
+    /// <summary>The PR a card, session or worktree is bound to ('owner/name#42'); views.db 0018.</summary>
+    PrimaryPr,
+
+    /// <summary>The tracker issue a card or session stands for; views.db 0018.</summary>
+    IssueKey,
+
+    /// <summary>The project a session works for; the session-links view only (views.db 0018).</summary>
+    ProjectId,
+
+    /// <summary>Whether a worktree's PR closed, as 1 or 0; the worktrees view only (views.db 0018).</summary>
+    Reclaimable,
 }

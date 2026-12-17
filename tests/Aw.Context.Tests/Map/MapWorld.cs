@@ -103,7 +103,7 @@ internal sealed class MapWorld : IDisposable
             .AddSingleton(codeSearch ?? new FakeCodeSearch(Repos[0], Head, BuildFiles))
             .AddSingleton(symbols ?? new NoCodeSymbolSource())
             .AddSingleton<IIntentStore>(Intents).AddRecordFakes().AddSingleton(records ?? Records).AddSingleton(lexical ?? new FakeLexicalLeg())
-            .AddSingleton<ISourceIdentityStore>(Identities).AddSingleton<ISourceViewers>(Viewers).AddSingleton<ILinearLookups>(Lookups).AddSingleton<ILinearLookupStore>(LookupStore).AddSingleton<IStoreFiles>(StoreFiles).AddSingleton<IStoreUpkeep>(new FakeStoreUpkeep())
+            .AddSingleton<ISourceIdentityStore>(Identities).AddSingleton<ISourceViewers>(Viewers).AddSingleton<ILinearLookups>(Lookups).AddSingleton<ILinearLookupStore>(LookupStore).AddSingleton<ILinearProjectUpdates>(ProjectUpdates).AddSingleton<ILinearProjectUpdateStore>(ProjectUpdateStore).AddSingleton<IStoreFiles>(StoreFiles).AddSingleton<IStoreUpkeep>(new FakeStoreUpkeep())
             .AddSingleton(history ?? new FakeFileHistory(Repos[0], new HistoryWorld(Head, [])))
             .AddSingleton<IModelPort>(Model)
             .AddSingleton<IClusterSource>(Clusters)
@@ -184,6 +184,12 @@ internal sealed class MapWorld : IDisposable
 
     /// <summary>Where the issue tick keeps the pickers' lists.</summary>
     public FakeLinearLookupStore LookupStore { get; } = new();
+
+    /// <summary>What Linear serves as project updates on the projects tick.</summary>
+    public FakeLinearProjectUpdates ProjectUpdates { get; } = new();
+
+    /// <summary>Where the projects tick keeps the project updates.</summary>
+    public FakeLinearProjectUpdateStore ProjectUpdateStore { get; } = new();
 
     public FakeIntentStore Intents { get; } = new();
 
