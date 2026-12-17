@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Worktrees;
 
 namespace Aw.Sindri.Features.ListWorktrees;
@@ -7,11 +8,17 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// <summary>
 /// Lists the tracked worktrees with what the disk says, then the ones nobody tracks: every other worktree git lists for the repo and each folder under its '.claude/worktrees'. A session sees only its own repo.
 /// A person with no repo named sees every repo that has a tracked worktree. Reads only.
+/// Each row also carries what three other sources know (issue 5042): the folder's size from the background measure, the state of the branch's pull request from the stored PR records and the
+/// live session that works in it from the collector's snapshot. None of them can fail the list or make it wait: a source with no answer leaves its field null.
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
 /// <param name="registry">The tracked worktrees.</param>
 /// <param name="inspector">The disk and git reads.</param>
-internal sealed class ListWorktreesService(WorktreeAccess access, IWorktreeRegistry registry, IWorktreeInspector inspector) : IService<ListWorktreesRequest, ListWorktreesResponse>
+/// <param name="sizes">The measured folder sizes; a read never walks a folder.</param>
+/// <param name="pulls">The PR state of each worktree's branch, from stored records.</param>
+/// <param name="sessions">The collector's snapshot of the live sessions.</param>
+internal sealed class ListWorktreesService(WorktreeAccess access, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeSizes sizes, IWorktreePulls pulls, ISessionSnapshot sessions)
+    : IService<ListWorktreesRequest, ListWorktreesResponse>
 {
     public async ValueTask<Result<ListWorktreesResponse>> Handle(ListWorktreesRequest request, CancellationToken cancellationToken)
     {
@@ -29,7 +36,21 @@ internal sealed class ListWorktreesService(WorktreeAccess access, IWorktreeRegis
             return failed.Error;
         }
 
-        return new ListWorktreesResponse(await Collect(repo?.Value, request.Stale, cancellationToken).ConfigureAwait(false));
+        var views = await Collect(repo?.Value, request.Stale, cancellationToken).ConfigureAwait(false);
+        return new ListWorktreesResponse(await Filled(views, cancellationToken).ConfigureAwait(false), WorktreeNames.PerRepoCap);
+    }
+
+    // the three fields the registry and git don't know: each from its own source, null when the source has nothing
+    private async ValueTask<List<WorktreeView>> Filled(List<WorktreeView> views, CancellationToken cancellationToken)
+    {
+        var states = await pulls.States(views, cancellationToken).ConfigureAwait(false);
+        var live = sessions.Current?.Sessions ?? [];
+        return [.. views.Select(v => v with
+        {
+            DiskBytes = v.Missing ? null : sizes.Read(v.Path),
+            PrState = states.GetValueOrDefault(v.Path),
+            Session = v.Missing ? null : WorktreeSessions.In(live, v.Path),
+        })];
     }
 
     private async ValueTask<List<WorktreeView>> Collect((string Name, string Root)? repo, bool stale, CancellationToken cancellationToken)

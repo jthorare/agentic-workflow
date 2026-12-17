@@ -14,4 +14,9 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <param name="Merged">Its branch is merged into the repo's main branch.</param>
 /// <param name="Missing">The folder is gone; only the record is left.</param>
 /// <param name="Owner">The actor that made it; empty for an untracked one.</param>
-public sealed record WorktreeView(WorktreeId? WorktreeId, string Path, string Repo, string Branch, string Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string Owner);
+/// <param name="DiskBytes">Its size on disk in bytes, as the background measure last found it; null until it was measured, and for a folder that is gone (issue 5042).</param>
+/// <param name="PrState">The state of its branch's pull request in words ('open', 'draft', 'merged', 'closed'), from the stored PR records; null when it has none or the records can't say.</param>
+/// <param name="Session">The ref ('&lt;provider&gt;/&lt;id&gt;') of the live agent session that works in it; null when none does.</param>
+public sealed record WorktreeView(
+    WorktreeId? WorktreeId, string Path, string Repo, string Branch, string Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string Owner,
+    long? DiskBytes = null, string? PrState = null, string? Session = null);
