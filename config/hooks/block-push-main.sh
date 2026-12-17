@@ -329,37 +329,65 @@ BEGIN {
 # push_judge <push command>: sets PUSH_MAIN (a refspec names main or master) and PUSH_HEAD (the push lands on the dir's branch)
 push_judge() {
   PUSH_MAIN=0; PUSH_HEAD=0
-  local -a W=(); local pos=0 w d skip=0 tags=0 branches=0 rest="${1#git push}"
+  local -a W=(); local pos=0 w d skip=0 tags=0 odd=0 opt rest="${1#git push}" name
   read -r -a W <<<"$rest"
   for w in "${W[@]+"${W[@]}"}"; do
     if [ "$skip" = 1 ]; then skip=0; continue; fi
     case "$w" in
-      # `--repo <remote>`: its value is skipped and never read as the remote. git's first positional word is the remote
-      # and overrides --repo, so `git push --repo=fork origin` on main pushes main to origin (review of #5182).
-      --repo) skip=1; continue ;;
-      --repo=*) continue ;;
-      -o | --push-option | --receive-pack | --exec) skip=1; continue ;;
-      # `--tags` moves tags only, never a branch (#5171). `--follow-tags` also pushes the branch, so it is not listed.
+      # A dash word other than these leaves `--tags` no tags-only allow (git takes any unambiguous prefix of an option,
+      # so `--no-ta` is `--no-tags`). `--follow-tags` also pushes the branch, so it is not listed (#5171, #5183).
       --tags) tags=1; continue ;;
-      # A later --no-tags undoes --tags; --all, --branches and --mirror push branches too, so neither keeps the allow.
-      --no-tag | --no-tags) tags=0; continue ;;
-      --all | --branches | --mirror) branches=1; continue ;;
+      -q | --quiet | -v | --verbose | --porcelain | --dry-run | -n) continue ;;
+      --*=*) odd=1; continue ;;
+      -o) odd=1; skip=1; continue ;;
+      -*) odd=1 ;;
+    esac
+    # A run of short flags that take no value, then `o` (`-qo`): the `o` takes the next word as its push-option value. An
+    # attached value (`-ofoo`) takes no next word.
+    if [[ $w =~ ^-[vqnfdu46]*o$ ]]; then skip=1; continue; fi
+    case "$w" in
+      --*)
+        name="${w#--}"
+        # `--repo <remote>`: its value is skipped and never read as the remote. git's first positional word is the remote
+        # and overrides --repo, so `git push --repo=fork origin` on main pushes main to origin (review of #5182). The
+        # long options that take a value as the next word are matched by any prefix of two or more characters.
+        if [ "${#name}" -ge 2 ]; then
+          for opt in repo push-option receive-pack exec recurse-submodules; do
+            [[ $opt == "$name"* ]] && skip=1
+          done
+        fi
+        # --all, --branches and --mirror push every branch, main included, from any dir: block (#5183).
+        if [ "${#name}" -ge 2 ]; then [[ all == "$name"* ]] && PUSH_MAIN=1; fi
+        if [ "${#name}" -ge 1 ]; then
+          [[ branches == "$name"* ]] && PUSH_MAIN=1
+          [[ mirror == "$name"* ]] && PUSH_MAIN=1
+        fi
+        continue ;;
       -*) continue ;;
     esac
     pos=$((pos + 1))
     w="${w#+}"
+    # The matching refspec `:` (or `+:`) pushes every branch that has a same-named remote branch, main included.
+    if [ "$w" = ":" ]; then PUSH_MAIN=1; continue; fi
     if [ "$pos" = 1 ]; then
       case "$w" in main | master) PUSH_MAIN=1 ;; esac
       continue
     fi
     case "$w" in *:*) d="${w#*:}" ;; *) d="$w" ;; esac
-    d="${d#refs/heads/}"
+    # git reads `heads/main` and `refs/heads/main` as the same ref.
+    d="${d#refs/}"
+    case "$d" in
+      # A glob can match main: block it, except under tags/.
+      tags/*) continue ;;
+      *"*"*) PUSH_MAIN=1 ;;
+    esac
+    d="${d#heads/}"
     case "$d" in
       main | master) PUSH_MAIN=1 ;;
       HEAD | @ | "") PUSH_HEAD=1 ;;
     esac
   done
-  if [ "$pos" -le 1 ] && { [ "$tags" = 0 ] || [ "$branches" = 1 ]; }; then PUSH_HEAD=1; fi
+  if [ "$pos" -le 1 ] && { [ "$tags" = 0 ] || [ "$odd" = 1 ]; }; then PUSH_HEAD=1; fi
 }
 
 # The branch check: a push with no refspec, or one to HEAD, lands on the current branch (git push, git push origin,

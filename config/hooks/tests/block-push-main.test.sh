@@ -363,4 +363,64 @@ blocked_in "--tags --all on main" "$MAIN_TREE" "git push --tags --all"
 blocked_in "--branches --tags on main" "$MAIN_TREE" "git push --branches --tags"
 blocked_in "--mirror --tags on main" "$MAIN_TREE" "git push --mirror --tags origin"
 
+# --- #5183: refspec and option forms that pushed main past the hook ---
+# 1. git reads a short destination `heads/main` as refs/heads/main.
+blocked_in "HEAD:heads/main" "$WT" "git push origin HEAD:heads/main"
+blocked_in "@:heads/main" "$WT" "git push origin @:heads/main"
+blocked_in "sha:heads/main" "$WT" "git push origin abc1234:heads/main"
+blocked_in "+HEAD:heads/master (forced)" "$WT" "git push origin +HEAD:heads/master"
+blocked_in "HEAD:refs/heads/main still" "$WT" "git push origin HEAD:refs/heads/main"
+allowed_in "HEAD:heads/feature" "$WT" "git push origin HEAD:heads/feature"
+# 2. A destination glob can match main: fail closed.
+blocked_in "glob refspec, quoted" "$WT" "git push origin 'refs/heads/*:refs/heads/*'"
+blocked_in "glob refspec, unquoted" "$WT" "git push origin refs/heads/*:refs/heads/*"
+blocked_in "glob refspec, forced" "$WT" "git push origin +refs/heads/*:refs/heads/*"
+blocked_in "glob refspec, with --tags" "$WT" "git push --tags origin 'refs/heads/*:refs/heads/*'"
+blocked_in "glob source only (m*)" "$MAIN_TREE" "git push origin 'refs/heads/m*'"
+blocked_in "glob destination m*" "$WT" "git push origin 'refs/heads/*:refs/heads/m*'"
+allowed_in "tags glob" "$WT" "git push origin 'refs/tags/*:refs/tags/*'"
+# 3. The matching refspec pushes every branch with a same-named remote branch.
+blocked_in "matching refspec ':'" "$WT" "git push origin :"
+blocked_in "matching refspec '+:'" "$WT" "git push origin +:"
+blocked_in "matching refspec after -u" "$WT" "git push -u origin :"
+# 4. --all, --branches and --mirror push every branch, from any dir.
+blocked_in "--all from a feature worktree" "$WT" "git push --all origin"
+blocked_in "--branches from a feature worktree" "$WT" "git push --branches origin"
+blocked_in "--mirror from a feature worktree" "$WT" "git push --mirror origin"
+blocked_in "--all after the remote" "$WT" "git push origin --all"
+blocked_in "--all prefix --al" "$WT" "git push --al origin"
+blocked_in "--branches prefix --bra" "$WT" "git push --bra origin"
+blocked_in "--mirror prefix --mirr" "$WT" "git push --mirr origin"
+# 5. git accepts an unambiguous option prefix, so only the exact flags of a tags-only push keep the allow.
+blocked_in "--rep --tags origin on main" "$MAIN_TREE" "git push --rep --tags origin"
+blocked_in "--tags --no-ta on main" "$MAIN_TREE" "git push --tags --no-ta"
+blocked_in "--tags --no-tag on main" "$MAIN_TREE" "git push --tags --no-tag"
+blocked_in "--tags -u on main" "$MAIN_TREE" "git push --tags -u"
+blocked_in "--tags --follow-tags on main" "$MAIN_TREE" "git push --tags --follow-tags"
+blocked_in "-qo --tags on main (--tags is the push-option value)" "$MAIN_TREE" "git push -qo --tags"
+blocked_in "--tags --force on main" "$MAIN_TREE" "git push --tags --force"
+allowed_in "--tags -q on main" "$MAIN_TREE" "git push --tags -q"
+allowed_in "--tags --quiet on main" "$MAIN_TREE" "git push --tags --quiet"
+allowed_in "-v --tags on main" "$MAIN_TREE" "git push -v --tags"
+allowed_in "--tags --dry-run on main" "$MAIN_TREE" "git push --tags --dry-run"
+allowed_in "--tags -n origin on main" "$MAIN_TREE" "git push --tags -n origin"
+allowed_in "--tags --porcelain on main" "$MAIN_TREE" "git push --tags --porcelain"
+
+# A long option that takes its value as the next word: the value is never the remote. Each row ends in a remote and has no
+# --tags, so only the value skip decides it (review of #5185).
+blocked_in "-o ci.skip origin (value skip)" "$MAIN_TREE" "git push -o ci.skip origin"
+blocked_in "--push-option ci.skip origin (value skip)" "$MAIN_TREE" "git push --push-option ci.skip origin"
+blocked_in "--push-o ci.skip origin (prefix)" "$MAIN_TREE" "git push --push-o ci.skip origin"
+blocked_in "--pu x origin (two-letter prefix)" "$MAIN_TREE" "git push --pu x origin"
+blocked_in "--receive-pack git-receive-pack origin (value skip)" "$MAIN_TREE" "git push --receive-pack git-receive-pack origin"
+blocked_in "--exec git-receive-pack origin (value skip)" "$MAIN_TREE" "git push --exec git-receive-pack origin"
+blocked_in "--ex git-receive-pack origin (two-letter prefix)" "$MAIN_TREE" "git push --ex git-receive-pack origin"
+blocked_in "--rep fork origin (value skip)" "$MAIN_TREE" "git push --rep fork origin"
+blocked_in "--repo fork origin (value skip)" "$MAIN_TREE" "git push --repo fork origin"
+blocked_in "--recurse-submodules on-demand origin (value skip)" "$MAIN_TREE" "git push --recurse-submodules on-demand origin"
+
+# A bundled short flag that ends in `o` takes the next word; an attached value (`-ofoo`) takes none (review of #5185).
+blocked_in "-qo ci.skip origin (bundled o takes the next word)" "$MAIN_TREE" "git push -qo ci.skip origin"
+blocked_in "-ofoo origin HEAD:main (attached value, no next word)" "$WT" "git push -ofoo origin HEAD:main"
+
 [ "$fail" = 0 ] && echo "all passed" || exit 1
