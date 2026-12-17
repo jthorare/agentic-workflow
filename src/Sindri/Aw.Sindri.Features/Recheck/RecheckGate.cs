@@ -40,7 +40,8 @@ internal sealed class RecheckGate(IRecheckSlots slots, IRecheckCards cards) : IR
             return claimed.IsError ? claimed.Error : SindriErrors.RecheckSlotRace.With(guard.Fence.Key.Value);
         }
 
-        var merged = Merge(decision, step.Holds);
+        // why: the generation orders fenced records (a stalled older read may land last); it stays out of the input digest
+        var merged = Merge(decision, step.Holds) with { Generation = guard.Fence.Generation };
         var recorded = await decisions.Append(merged, cancellationToken).ConfigureAwait(false);
         return new RecheckAppend(merged, recorded, step);
     }
