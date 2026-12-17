@@ -67,7 +67,7 @@ while IFS= read -r path; do
   fi
 done < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
 
-pr_diff() { git diff --no-color "$@" -- . "${EXCLUDES[@]}"; }
+pr_diff() { git diff --no-color "$@" -- . ${EXCLUDES[@]+"${EXCLUDES[@]}"}; }   # bash 3.2: an empty array is unbound under set -u
 
 full_id="$(pr_diff "$BASE_SHA" "$HEAD_SHA" | git patch-id --stable | awk '{print $1}')"
 full_id="${full_id:-empty}"

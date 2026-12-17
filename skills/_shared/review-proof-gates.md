@@ -78,7 +78,10 @@ When a cap on the number of findings applies, a gate finding ranks below a defec
 ## Baseline
 
 A performance baseline is a file with the numbers, the query, panel or command that gave them and the expected delta.
-Line 1 names where the numbers came from:
+Its source line names where the numbers came from. Put it on line 1. `gate-close.sh` reads the first line that
+starts with `source:`, in any letter case and with or without a list dash, and takes the word after the colon. Text
+after that word is a note: `source: local (EXPLAIN on the dev DB)`. A file with a source line and no numbers is no
+baseline.
 
 - `source: production`: read from the repo's observability, read-only.
 - `source: local`: measured on the fixer's machine, for a repo with no production metrics or no access to them. For a
@@ -100,13 +103,47 @@ with the `file:line` that shows when the code runs.
 `/addressReview` closes a gate finding in one of three ways, and the review file records which as `outcome`:
 `fixed` with an evidence file, `rejected` with a reason a reader can check, or `n/a` with a reason.
 
-`/review` does not raise a gate finding again when the review file holds it with `outcome: n/a` or `outcome: rejected`.
-One exception: the diff since that close changed the path the finding names. Then the lens checks the gate on the new
-code and may raise it.
+A `fixed` gate finding needs no commit. When the new evidence shows the code is right as it stands, the evidence closes
+it: `fix_commit` is `null`, `closed_head_sha` is set, and the reply names no sha. An ordinary finding still needs one.
+
+`/review` does not raise a closed gate finding again while its code is the same. When the code changed since the
+close, the lens checks the gate on the new code and may raise it, and the finding reopens. This holds for all three
+outcomes.
+
+`skills/review/scripts/gate-reopen.sh` decides whether the code changed, the same way in every review mode. It prints
+`keep` or `reopen` with a reason. The comparison starts at `closed_head_sha`: the head `/addressReview` pushed
+when it closed the finding. That head holds the fix commit, so a fix never reopens its own finding. It also holds the
+other fixes of that run, so a rejection does not reopen on them. When the push was rejected because somebody else pushed
+first, the sha is the newest commit both sides have. So their change counts as a change after the close.
+
+- **A finding with a path** reopens when that file differs between the close and the reviewed head.
+- **A finding with no path** reopens when a source line changed anywhere in the tree. Tests and docs don't count, by the
+  rule of `size-gate.sh`. The finding is about what the PR does when it runs, and the lens that raises it only runs on a
+  source change. So a README-only commit can't make its evidence stale.
+- **An entry with no `closed_head_sha`** (closed by an older toolkit, or by a `readonly` run) starts at its `fix_commit`
+  when its outcome is `fixed`. Without one it starts at the last reviewed head. That start is older than the close, so
+  the finding can reopen once. The next close writes the field.
+- **A sha the clone no longer has** (a force-push or a rebase, after git's cleanup) is named in the reason. The
+  comparison then starts at the next sha of that list. With none left, or when `git diff` fails, the answer is
+  `reopen`: "can't compare" is never read as "unchanged". The lens still reads the evidence file before it raises the
+  finding.
 
 Two things hold the rule:
 
-1. The lens reads the close as a `FALSE_POSITIVE` line for that finding id and path in its recent review outcomes
-   (`learnings.md`), and does not repeat it.
-2. When a lens raises it anyway, `/review` keeps the old entry's `addressed`, `outcome` and reason for a finding with
-   the same `id`. It reopens the finding only in an incremental review whose changed files hold the finding's `path`.
+1. The lens and the verifier read this PR's closed gate findings as `CLOSED_GATE` lines in their review outcomes.
+   `gate-reopen.sh --lines` writes one line per closed gate finding of `{number}.json`, so the list does not depend on
+   the last 30 lines of `learnings.md`. The line holds the place of the finding at this head (`src/db.js:9`, or
+   `src/db.js:9-14` for the lines that replaced it), the evidence file and `keep:` or `reopen:`. A lens raises a
+   `reopen:` finding only when that evidence does not show the artifact for the code at this head. The same problem on
+   another line of the file is a new finding, also on `keep:`.
+2. `gate-reopen.sh --ids` matches a raised gate finding to its closed entry by path, gate and slug, so it has the closed
+   `id` also when the fix edited the flagged line. On `keep` only a finding inside the lines that replaced the closed
+   entry's own line gets that `id`. Any other finding, and one the script can't place (the line was deleted, or
+   `line_gone`), keeps its new `id` and stays live. A repeated finding costs one more close, and a live one behind a
+   closed `id` is lost. Inside those lines the script can't tell the old problem from a new one of the same slug. On
+   `reopen` the line doesn't matter. When a lens raises one anyway, `/review` keeps the old entry's
+   `addressed`, `outcome` and reason on `keep`. On `reopen` it sets `addressed: false`, and the old `outcome`, reason,
+   reply, `evidence` and `closed_head_sha` go. `fix_commit` stays: it still names the fix when the next run only reruns
+   the path.
+
+Only gate findings follow this rule. An ordinary finding that is fixed and comes back gets a new id.
