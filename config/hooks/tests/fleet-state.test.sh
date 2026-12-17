@@ -205,6 +205,29 @@ fresh
 AW_HOOK_PROVIDER=aider bash "$HOOK" < "$FIX/session-start.json"
 check "any other AW_HOOK_PROVIDER writes nothing" "$([ -e "$AW_FLEET_DIR" ] && echo made || echo none)" "none"
 
+# --- Codex side chats (#5419): /side is an ephemeral thread in the same process, with its own session id and transcript_path null on every event
+# (seen live on codex-cli 0.139.0). It gets no file, or its newer one would hide the main session. A normal session has a path from its
+# SessionStart on; the adapter nulls the path on Stop, so these rows run through the real adapter. ---
+codex_event() { # <session id> <event> <transcript path, or null>
+  jq -nc --arg s "$1" --arg e "$2" --arg t "$3" '{session_id:$s, hook_event_name:$e, cwd:"/home/dev/repo", turn_id:"t1", tool_name:"Bash", transcript_path:(if $t == "null" then null else $t end)}' \
+    | bash "$REPO/config/hooks/adapters/codex.sh" "$HOOK" > "$WORK/o" 2>&1
+}
+codex_files() { (cd "$AW_FLEET_DIR/codex" 2>/dev/null && ls -- *.json 2>/dev/null) | tr '\n' ' '; }
+codex_state() { jq -r '[.state, .event] | join(" ")' "$AW_FLEET_DIR/codex/$1.json" 2>/dev/null || echo none; }
+for e in SessionStart UserPromptSubmit PreToolUse PermissionRequest Stop; do
+  fresh; codex_event side "$e" null
+  check "codex side chat: $e writes no file" "$(codex_files):$(cat "$WORK/o")" ":"
+done
+fresh
+codex_event main SessionStart /home/dev/.codex/sessions/main.jsonl
+codex_event main UserPromptSubmit /home/dev/.codex/sessions/main.jsonl
+check "codex session: its prompt makes it running" "$(codex_state main)" "running UserPromptSubmit"
+codex_event main PermissionRequest /home/dev/.codex/sessions/main.jsonl
+for e in SessionStart UserPromptSubmit Stop; do codex_event side "$e" null; done
+check "codex side chat over a main session that asks: one file, still asking" "$(codex_files):$(codex_state main)" "main.json :asking PermissionRequest"
+codex_event main Stop /home/dev/.codex/sessions/main.jsonl
+check "codex session: its Stop makes it idle, though the adapter drops the path" "$(codex_state main)" "idle Stop"
+
 # --- default directory: $AW_STATE_DIR/fleet ---
 rm -rf "$AW_STATE_DIR"
 (unset AW_FLEET_DIR; bash "$HOOK" < "$FIX/session-start.json")
