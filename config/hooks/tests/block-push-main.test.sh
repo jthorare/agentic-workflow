@@ -336,9 +336,11 @@ allowed_in "nice, feature branch" "$WT" "nice git push"
 allowed_in "bare push -o ci.skip on a feature branch" "$WT" "git push -o ci.skip"
 
 # --- #5171: review nits of #5168 ---
-# --repo takes its value as the remote, so the word after it is not a refspec; a refspec of `feature` is allowed on main.
-allowed_in "--repo origin feature, session on main" "$MAIN_TREE" "git push --repo origin feature"
-allowed_in "--repo=origin feature, session on main" "$MAIN_TREE" "git push --repo=origin feature"
+# --repo's value is skipped, never read as the remote: git's first positional word is the remote and overrides --repo,
+# so `git push --repo=fork origin` on main pushes main to origin (review of #5182). The next word stays the remote.
+blocked_in "--repo origin feature, session on main (feature is the remote: a bare push)" "$MAIN_TREE" "git push --repo origin feature"
+blocked_in "--repo=origin feature, session on main (feature is the remote: a bare push)" "$MAIN_TREE" "git push --repo=origin feature"
+blocked_in "--repo=fork origin, session on main (origin overrides --repo)" "$MAIN_TREE" "git push --repo=fork origin"
 blocked_in "--repo origin main" "$WT" "git push --repo origin main"
 blocked_in "--repo origin, bare push on main" "$MAIN_TREE" "git push --repo origin"
 # A push option's value is skipped with it; a leading + and a remote word of main are read.
