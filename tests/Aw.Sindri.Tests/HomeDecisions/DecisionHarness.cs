@@ -21,6 +21,7 @@ namespace Aw.Sindri.Tests.HomeDecisions;
 internal sealed class DecisionHarness
 {
     private static readonly BoardCardId _card = BoardCardId.From("crd-1");
+    private readonly ActOnDecisionService _acts = new();
     private long _projected;
 
     internal DecisionHarness() => Runs = new InMemoryWorkflowRunStore(Views.Slice.Clock);
@@ -42,6 +43,8 @@ internal sealed class DecisionHarness
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     internal DecisionAsks Asks() => new(Views.Views, Slice.Store, Runs, Slice.Events, new PassThroughScrubber(), Slice.Clock);
+
+    internal ActOnDecisionService Acts() => _acts;
 
     internal QuestionDelivery Delivery() => new(Runs, new QuestionAsks(Views.Views, Slice.Store, Slice.Events), Answerer, Slice.Store, Slice.Held, Slice.Events, new PassThroughScrubber());
 
@@ -99,6 +102,13 @@ internal sealed class DecisionHarness
 
     /// <summary>The decision's row as the views hold it.</summary>
     internal async Task<HomeRow> Held(HomeRowId? id = null) => (await new StoreHomeView(Views.Views).Get(id ?? Row, Token)).Value!;   // why: the harness raised it
+
+    /// <summary>The versions a person who reads the decision now would send back.</summary>
+    internal async Task<DecisionExpect> Seen(HomeRowId? id = null)
+    {
+        var ask = (await Asks().Read(await Held(id), Token)).Value!;   // why: the row is a decision
+        return new DecisionExpect(ask.Expect.Ask, ask.Expect.Evidence, ask.Expect.Card);
+    }
 
     internal IReadOnlyList<string> Types() => [.. Slice.Store.Events.Select(static e => e.Envelope.Type)];
 
