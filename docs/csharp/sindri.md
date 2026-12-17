@@ -693,6 +693,16 @@ One place makes, lists and removes the worktrees of a repo, so they stop piling 
 
 A person (CLI, app) may touch any tree. A session works on the repo its `X-Sindri-Repo` names, holds at most 3 trees, releases only the trees its own actor made (`SND-AUTH-002` otherwise), and a workflow Step's session (the call carries an instance address) is refused on all three MCP tools. A repo holds at most 12 tracked trees (`SND-WT-005`). Tracked trees live in `<home>/worktrees/registry.json`. Exit codes: 0 ok, 1 attention (`SND-WT-004`, control plane down), 2 invalid or refused.
 
+The boards read the tracked trees from `view_worktrees`, which three events keep in step with the registry (#5328). `worktree create` records `worktree.tracked`. `worktree remove` and `sweep --apply` record `worktree.released`, which drops the row. An event the ledger refuses never fails the command: the tree and its registry record stay, and a warning goes to the log.
+
+The `board-pr-sweep` service repairs what a command missed on its next run (every 5 minutes):
+
+1. It records `worktree.tracked` for each registered tree with no row, so trees made before these events existed get one. A repo whose checkout has no usable origin has no `owner/name`, so its trees get no row.
+2. It records `worktree.released` for each row whose tree left the registry. An empty registry releases nothing, because a registry file that can't be read also reads as empty.
+3. It records `worktree.pr.bound` when a stored open PR comes from the tree's branch in the same repo. The stored record keeps the head repo (`head.repo.full_name`) from the read the sync already makes. A PR from a fork never binds. A PR with an unknown head repo never binds either: a record stored before the field existed gets it when the sync reads the open PR again, within about an hour.
+
+A tree keeps its PR while that PR is open. When the PR closes, the tree turns `reclaimable` in the view. When the branch then gets a second PR, the tree binds to that one and is live again. The `reclaimable` in the view removes nothing. `sindri worktree sweep` never reads it and decides from git alone, so a dirty or unmerged tree stays, and so does a tree whose PR was squash-merged.
+
 ## Scheduler
 
 The control plane runs the services the live profile names, on their cadence. It re-reads the profile once a
