@@ -1,0 +1,182 @@
+using System.Security.Cryptography;
+using System.Text;
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Views;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>
+/// The card writer (issue 5247), the first production writer of the 'board.card.*' events. Every write waits for the views to reach the ledger's head (up to
+/// <see cref="Wait"/>), reads the card and decides on what it read (<see cref="BoardCardRules"/>). A change of the card's own fields is keyed by the version it moves to, so of two
+/// writers one wins and the other reads again (<see cref="Tries"/> times, then SND-CARD-409). An add is keyed by the card's id and a link by the card and the target: a second
+/// delivery of either writes nothing. Titles, reasons and notes are scrubbed.
+/// </summary>
+/// <param name="views">The boards, the cards and their history.</param>
+/// <param name="ledger">Appends the events.</param>
+/// <param name="held">The lease this process holds.</param>
+/// <param name="events">Builds the entries.</param>
+/// <param name="progress">How far the views are.</param>
+/// <param name="scrubber">Redacts the text a card stores.</param>
+internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger, HeldLease held, EventFactory events, IProjectorStatus progress, ITextScrubber scrubber) : IBoardCards
+{
+    /// <summary>How long a write waits for the views to reach the ledger's head.</summary>
+    internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
+
+    /// <summary>How many times a write that lost a race reads the card again.</summary>
+    internal const int Tries = 3;
+
+    private const int MaxIssueKey = 40;
+
+    public async ValueTask<Result<BoardCardWritten>> Upsert(BoardCardUpsert upsert, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(upsert);
+        if (held.Current is not { } grant)
+        {
+            return NotRunning();
+        }
+
+        if (Text(upsert.Title, BoardCardRules.MaxTitle) is not { } title)
+        {
+            return SindriErrors.InvalidInput.With($"a card title is 1 to {BoardCardRules.MaxTitle} characters on one line");
+        }
+
+        if (upsert.IssueKey is not null && BoardCardRules.Line(upsert.IssueKey, MaxIssueKey) is null)
+        {
+            return SindriErrors.InvalidInput.With($"an issue key is 1 to {MaxIssueKey} characters on one line");
+        }
+
+        var wanted = upsert with { Title = title, IssueKey = upsert.IssueKey?.Trim() };
+        var id = BoardCardIds.For(upsert.Board, upsert.Source);
+        for (var attempt = 0; attempt < Tries; attempt++)
+        {
+            var written = await UpsertOnce(wanted, id, grant, cancellationToken).ConfigureAwait(false);
+            if (written.IsError)
+            {
+                return written.Error;
+            }
+
+            if (written.Value is { } done)
+            {
+                return done;
+            }
+        }
+
+        return Raced(id);
+    }
+
+    public async ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken)
+    {
+        var row = await views.Get<BoardCardRow>(ViewNames.BoardCards, card.Value, cancellationToken).ConfigureAwait(false);
+        if (row.IsError || row.Value is null)
+        {
+            return row.IsError ? row.Error : Results.Success<BoardCardDetail?>(value: null);
+        }
+
+        var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Value, cancellationToken).ConfigureAwait(false);
+        return lines.IsError ? lines.Error : BoardCardDetail.Of(row.Value, lines.Value);
+    }
+
+    // one read and one decision: the card, or null when the update lost its version to another writer
+    private async ValueTask<Result<BoardCardWritten?>> UpsertOnce(BoardCardUpsert upsert, BoardCardId id, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        var board = await Fresh<BoardRow>(ViewNames.Boards, upsert.Board.Value, cancellationToken).ConfigureAwait(false);
+        if (board.IsError || board.Value is null)
+        {
+            return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {upsert.Board.Value} (sindri board list shows them)");
+        }
+
+        var card = await views.Get<BoardCardRow>(ViewNames.BoardCards, id.Value, cancellationToken).ConfigureAwait(false);
+        if (card.IsError)
+        {
+            return card.Error;
+        }
+
+        if (card.Value is null)
+        {
+            return await Add(upsert, id, board.Value, grant, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (BoardCardRules.Update(card.Value, upsert.Title, upsert.IssueKey) is not { } update)
+        {
+            return new BoardCardWritten(card.Value, Sequence: null, Changed: false);
+        }
+
+        var entry = events.Entry(EventTypes.BoardCardUpdated, update, Versioned(EventTypes.BoardCardUpdated, id, update.Version));
+        var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
+        return appended.IsError ? appended.Error
+            : appended.Value.AlreadyRecorded ? Results.Success<BoardCardWritten?>(value: null)
+            : new BoardCardWritten(card.Value with { Title = update.Title, IssueKey = update.IssueKey, Version = update.Version, UpdatedAt = entry.Envelope.OccurredAt }, appended.Value.Sequence, Changed: true);
+    }
+
+    // the add is keyed by the card's id alone: a delivery that finds it recorded answers the same card and writes nothing
+    private async ValueTask<Result<BoardCardWritten?>> Add(BoardCardUpsert upsert, BoardCardId id, BoardRow board, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        var wanted = upsert.Column?.Trim();
+        var column = wanted is null ? board.Columns.FirstOrDefault() : board.Columns.FirstOrDefault(c => string.Equals(c, wanted, StringComparison.OrdinalIgnoreCase));
+        if (column is null)
+        {
+            return SindriErrors.InvalidInput.With($"the board {board.Id.Value} has no column '{SafeText.Line(SafeText.Escape(wanted ?? string.Empty), 80)}' (its columns: {string.Join(", ", board.Columns)})");
+        }
+
+        var added = new BoardCardAdded(id, board.Id, column, upsert.Title, upsert.IssueKey, PrimaryPr: null, upsert.Source);
+        var entry = events.Entry(EventTypes.BoardCardAdded, added, $"{EventTypes.BoardCardAdded}:{id.Value}");
+        var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
+        return appended.IsError
+            ? appended.Error
+            : new BoardCardWritten(new BoardCardRow(id, board.Id, column, upsert.Title, upsert.IssueKey, PrimaryPr: null, HandsOff: false, Version: 1, entry.Envelope.OccurredAt, upsert.Source),
+                appended.Value.Sequence, Changed: !appended.Value.AlreadyRecorded);
+    }
+
+    // waits for the views to hold every recorded event, then reads one row
+    private async ValueTask<Result<TRow?>> Fresh<TRow>(string view, string key, CancellationToken cancellationToken)
+        where TRow : class
+    {
+        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
+        if (head.IsError)
+        {
+            return head.Error;
+        }
+
+        var reached = await progress.WaitFor(head.Value, Wait, cancellationToken).ConfigureAwait(false);
+        return reached.IsError ? reached.Error : await views.Get<TRow>(view, key, cancellationToken).ConfigureAwait(false);
+    }
+
+    // the card a write is about, once the views hold every recorded event: SND-CARD-404 for none, SND-CARD-409 when the caller saw another version
+    private async ValueTask<Result<BoardCardRow>> Current(BoardCardId id, long? seen, CancellationToken cancellationToken)
+    {
+        var read = await Fresh<BoardCardRow>(ViewNames.BoardCards, id.Value, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        if (read.Value is not { } card)
+        {
+            return NoCard(id);
+        }
+
+        return seen is { } version && version != card.Version ? Stale(card, version) : card;
+    }
+
+    private string? Text(string? typed, int max) => BoardCardRules.Line(typed, max) is { } line ? BoardCardRules.Line(scrubber.Scrub(line), max) : null;
+
+    private static string Versioned(string type, BoardCardId card, long version) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{type}:{card.Value}:v{version}");
+
+    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
+
+    private static Error NotRunning() => SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
+
+    private static Error NoCard(BoardCardId card) => SindriErrors.CardNotFound.With($"No card {card.Value} (sindri board show <board> lists a board's cards)");
+
+    private static Error Stale(BoardCardRow card, long seen) =>
+        SindriErrors.CardConflict.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The card {card.Id.Value} is at version {card.Version}, not {seen}. Read it again (sindri board card show {card.Id.Value}) and retry."));
+
+    private static Error Raced(BoardCardId card) => SindriErrors.CardConflict.With($"The card {card.Value} kept changing while this write read it. Retry.");
+}

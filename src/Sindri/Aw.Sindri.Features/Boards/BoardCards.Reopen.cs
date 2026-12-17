@@ -1,0 +1,144 @@
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Views;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>The reopen writes of <see cref="BoardCards"/>.</summary>
+internal sealed partial class BoardCards
+{
+    public async ValueTask<Result<BoardCardWritten>> Reopen(BoardCardReopening reopen, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(reopen);
+        if (held.Current is not { } grant)
+        {
+            return NotRunning();
+        }
+
+        if (Text(reopen.Reason, BoardCardRules.MaxNote) is not { } reason)
+        {
+            return SindriErrors.InvalidInput.With($"a reopen reason is 1 to {BoardCardRules.MaxNote} characters on one line");
+        }
+
+        var named = RevertPr(reopen.RevertPr);
+        if (named.IsError)
+        {
+            return named.Error;
+        }
+
+        var revert = named.Value;
+        var wanted = reopen with { Reason = reason, RevertPr = revert };
+        for (var attempt = 0; attempt < Tries; attempt++)
+        {
+            var written = await ReopenOnce(wanted, grant, cancellationToken).ConfigureAwait(false);
+            if (written.IsError)
+            {
+                return written.Error;
+            }
+
+            if (written.Value is { } done)
+            {
+                return revert is null || !done.Changed ? done : await LinkRevert(done, revert, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return Raced(reopen.Card);
+    }
+
+    public async ValueTask<Result<IReadOnlyList<BoardCardWritten>>> ReopenReverted(string revertedPr, string revertPr, CancellationToken cancellationToken)
+    {
+        if (!BoardPr.TryParse(revertedPr?.Trim(), out var repo, out var number) || !BoardPr.TryParse(revertPr?.Trim(), out var byRepo, out var byNumber))
+        {
+            return SindriErrors.InvalidInput.With("a PR is named owner/name#42");
+        }
+
+        var target = BoardCardTarget.OfPr(BoardPr.Format(repo, number));
+        var lines = await Holding(target, cancellationToken).ConfigureAwait(false);
+        if (lines.IsError)
+        {
+            return lines.Error;
+        }
+
+        var by = BoardPr.Format(byRepo, byNumber);
+        var reopened = new List<BoardCardWritten>();
+        foreach (var card in lines.Value.Where(static l => l.IsHold()).Select(static l => l.Card).Distinct())
+        {
+            var written = await Reopen(new BoardCardReopening(card, $"Reverted by {by}", by), cancellationToken).ConfigureAwait(false);
+            if (written.IsError)
+            {
+                return written.Error;
+            }
+
+            reopened.Add(written.Value);
+        }
+
+        return reopened;
+    }
+
+    // the revert PR as a board names it; null when none was sent
+    private static Result<string?> RevertPr(string? typed)
+    {
+        if (typed is null)
+        {
+            return Results.Success<string?>(value: null);
+        }
+
+        return BoardPr.TryParse(typed.Trim(), out var repo, out var number) ? Results.Success<string?>(BoardPr.Format(repo, number)) : SindriErrors.InvalidInput.With("a PR is named owner/name#42");
+    }
+
+    // the history lines that name the target, once the views hold every recorded event
+    private async ValueTask<Result<IReadOnlyList<BoardCardHistoryRow>>> Holding(string target, CancellationToken cancellationToken)
+    {
+        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
+        if (head.IsError)
+        {
+            return head.Error;
+        }
+
+        var reached = await progress.WaitFor(head.Value, Wait, cancellationToken).ConfigureAwait(false);
+        return reached.IsError ? reached.Error : await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Target, target, cancellationToken).ConfigureAwait(false);
+    }
+
+    // one read and one decision: the card, or null when the reopen lost its version to another writer
+    private async ValueTask<Result<BoardCardWritten?>> ReopenOnce(BoardCardReopening reopen, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        var read = await Current(reopen.Card, reopen.Version, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        var card = read.Value;
+        // why: a revert PR reopens its card once; a second delivery of the same revert finds the reason already on the card
+        if (reopen.RevertPr is not null && string.Equals(card.Reopened?.RevertPr, reopen.RevertPr, StringComparison.Ordinal))
+        {
+            return new BoardCardWritten(card, Sequence: null, Changed: false);
+        }
+
+        var board = await views.Get<BoardRow>(ViewNames.Boards, card.Board.Value, cancellationToken).ConfigureAwait(false);
+        if (board.IsError)
+        {
+            return board.Error;
+        }
+
+        var reopened = new BoardCardReopened(card.Id, BoardCardRules.ReopenColumn(board.Value?.Columns ?? [], card.Column), reopen.Reason, reopen.RevertPr, card.Version + 1);
+        var entry = events.Entry(EventTypes.BoardCardReopened, reopened, Versioned(EventTypes.BoardCardReopened, card.Id, reopened.Version));
+        var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
+        var at = entry.Envelope.OccurredAt;
+        return appended.IsError ? appended.Error
+            : appended.Value.AlreadyRecorded ? Results.Success<BoardCardWritten?>(value: null)
+            : new BoardCardWritten(card with { Column = reopened.Column, Version = reopened.Version, UpdatedAt = at, Reopened = new BoardCardReopen(reopen.Reason, reopen.RevertPr, at) }, appended.Value.Sequence, Changed: true);
+    }
+
+    // the revert PR joins the card's history; a revert PR another card holds shows as that card's conflict and the reopen stands
+    private async ValueTask<Result<BoardCardWritten>> LinkRevert(BoardCardWritten reopened, string revert, CancellationToken cancellationToken)
+    {
+        var linked = await Link(new BoardCardLinking(reopened.Card.Id, BoardCardLinkKind.Pr, revert, Primary: false, "revert"), cancellationToken).ConfigureAwait(false);
+        return linked.IsError && !string.Equals(linked.Error.Code, SindriErrors.CardLinkConflict.Code, StringComparison.Ordinal)
+            ? linked.Error
+            : reopened with { Sequence = linked.IsError ? reopened.Sequence : linked.Value.Sequence ?? reopened.Sequence };
+    }
+}
