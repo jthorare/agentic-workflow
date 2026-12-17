@@ -66,5 +66,21 @@
       "blockedOnYou": false
     }
   },
-  "hidden": false
+  "hidden": false,
+  "updates": [
+    {
+      "id": "00000000-0000-4000-8000-0000000000b2",
+      "health": "atRisk",
+      "body": "Blocked on pricing.",
+      "authorId": "linear:user/other",
+      "createdAt": "2025-12-31T00:00:00.0000000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-0000000000b1",
+      "health": "onTrack",
+      "body": "Kickoff done; payments API picked.",
+      "authorId": "linear:user/owner",
+      "createdAt": "2025-12-26T00:00:00.0000000Z"
+    }
+  ]
 }
