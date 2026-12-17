@@ -93,7 +93,7 @@ Keep each batch's JSON under 60,000 bytes, counted as the engine writes it: a no
 - `missing`: agents that gave no turn.
 - `complete`: true only when the cap, `shape` and the agents left nothing out.
 
-The transcript graph asks for all four agents. A box with one agent reports the other three as missing, so the run never claims more than it read.
+The transcript graph asks for all four agents. A box with one agent reports the other three as missing, so the run never claims more than it read. The summary's last line names them too, as "No turns from codex, cursor, antigravity."
 
 Read them with `sindri wf run-show <run>`, on the `rank` step. The run's own outputs stay empty: the steps of a full run hold more than 64 KB together.
 

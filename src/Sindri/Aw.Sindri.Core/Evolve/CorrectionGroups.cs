@@ -4,7 +4,7 @@ namespace Aw.Sindri.Core.Evolve;
 
 /// <summary>
 /// Groups review outcomes into corrections (plan position 09 of issue 5222). Only independent confirmed fixes count: a retry, a repeated comment,
-/// a false positive, a failed reply or an open finding adds nothing, and an accepted tradeoff counts against the correction.
+/// a failed reply or an open finding adds nothing, and an accepted tradeoff or a false positive counts against the correction.
 /// </summary>
 [SuppressMessage("Meziantou.Analyzer", "MA0182:Internal type is apparently never used", Justification = "The correction ingest calls it; the review receipt that feeds it lands with plan position 03.")]
 internal static class CorrectionGroups
@@ -32,7 +32,8 @@ internal static class CorrectionGroups
     {
         var fixes = group.Where(static o => o.Disposition == CorrectionDisposition.ConfirmedFix).ToList();
         var support = fixes.Select(static o => o.LineageKey).Distinct(StringComparer.Ordinal).Count();
-        var contradicting = group.Where(static o => o.Disposition == CorrectionDisposition.AcceptedTradeoff)
+        // why: an accepted tradeoff or a false positive on the same correction is evidence against it; either sends it to private inspection
+        var contradicting = group.Where(static o => o.Disposition is CorrectionDisposition.AcceptedTradeoff or CorrectionDisposition.FalsePositive)
             .Select(static o => o.LineageKey).Distinct(StringComparer.Ordinal).Count();
         var route = support >= MinSupport && contradicting == 0 ? CorrectionRoute.Nominate
             : support >= 1 && contradicting >= 1 ? CorrectionRoute.Inspect
