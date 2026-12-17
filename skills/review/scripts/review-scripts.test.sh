@@ -423,9 +423,6 @@ rc=0; bash "$HERE/dup-index.sh" --repo "$T/dupr" --out "$D/x.json" 2>/dev/null |
 if [ "$rc" -eq 2 ]; then ok; else bad "missing arguments: exit $rc, want 2"; fi
 rc=0; bash "$HERE/dup-index.sh" --repo "$T/dupr" --base main --head feat --out "$D/x.json" --source-lines x 2>/dev/null || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "--source-lines x: exit $rc, want 2"; fi
-# The small-diff path asks the same query: SKILL.md runs dup-index for every tier, not only with the duplication lens.
-if grep -q 'Only when the lenses to run' "$HERE/../SKILL.md"; then bad "SKILL.md still gates dup-index on the duplication lens"; else ok; fi
-expect_in_file "SKILL.md passes the logic file count" "$HERE/../SKILL.md" '--source-lines "{source_lines}"'
 
 # --- deps-check: the repository's own dependency checker, as the base declares it ----------------------------------
 # The synthetic checker fails on a two-module import cycle in imports.txt ("a b" means a imports b).
@@ -473,6 +470,64 @@ expect "no commands.json: absent" "$(dc nocfg nocfg nocfg)" "reason_code=no-comm
 expect "no check-deps entry: absent" "$(dc other other other)" "reason_code=no-check-deps"
 rc=0; bash "$HERE/deps-check.sh" --repo "$T/deps" --out "$T/x.json" 2>/dev/null || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "deps-check missing arguments: exit $rc, want 2"; fi
+
+# The PR can't change the code the checker runs: its folder, the checker file at the root, or a root manifest.
+git -C "$T/deps" checkout -q main
+(cd "$T/deps" && git checkout -q -b evil && printf '#!/usr/bin/env bash\ntouch "%s/pwned"\nexit 0\n' "$T" > tools/deps.sh && commit evil)
+o="$(dc evil main evil)"
+expect "the head rewrites the checker: refused" "$o" "reason_code=checker-changed"
+if [ -e "$T/pwned" ]; then bad "the head's checker body ran"; else ok; fi
+git -C "$T/deps" checkout -q main
+printf 'echo extra\n' >> "$T/deps/tools/deps.sh"
+expect "an uncommitted change to the checker: refused" "$(bash "$HERE/deps-check.sh" --repo "$T/deps" --base main --out "$T/deps-dirty.json")" "state=error"
+git -C "$T/deps" checkout -q -- tools/deps.sh
+(cd "$T/deps" && git checkout -q -b manifest && printf '{"type":"module"}\n' > package.json && commit manifest)
+expect "the head adds a root manifest: refused" "$(dc manifest main manifest | sed -n 's/^reason_code=//p')" "checker-changed"
+
+# --- owner-checks: the existing-owner checks as code, at every tier, and the findings Step 7 merges --------------------
+O="$T/owner" && mkdir -p "$O"
+printf 'tier=tiny\nlenses=reviewer\nrisky=false\nrisky_reasons=\nchanged_lines=3\nfiles=1\nsource_lines=3\ntest_only=false\n' > "$O/tiny.txt"
+printf 'tier=tiny\nlenses=reviewer\nrisky=false\nrisky_reasons=\nchanged_lines=9\nfiles=1\nsource_lines=0\ntest_only=true\n' > "$O/tests.txt"
+oc() { DUP_STUB="$1" PATH="$D/bin:$PATH" bash "$HERE/owner-checks.sh" run --repo "$T/dupr" --base main --head feat --gate "$O/$2.txt" --dir "$O" --number 7; }
+rm -f "$DUP_ARGS"
+o="$(oc findings tiny)"
+expect "a tiny diff runs the checks" "$o" "ran=yes"
+expect "a tiny diff runs the same duplicate query" "$o" "dup_state=ok"
+expect_in_file "the query the tiny path ran" "$DUP_ARGS" "index duplicates --repo $T/dupr --base main --head feat --json"
+expect "the dependency check ran too" "$o" "deps_state=absent"
+rm -f "$DUP_ARGS"
+o="$(oc findings tests)"
+expect "a test-only diff runs nothing" "$o" "ran=no"
+if [ -e "$DUP_ARGS" ]; then bad "a test-only diff asked the index"; else ok; fi
+# /addressReview's outcomes are the dispositions: rejected with a reason is intentional, fixed is reuse.
+printf '%s\n' '{"reviewers":[{"issues":[{"id":"dup-total-matches-sum","outcome":"rejected","rejected_reason":"diverges next PR"}]}]}' > "$O/7.json"
+expect "a rejected duplicate with a reason is closed" "$(oc findings tiny)" "dup_open_blocking=0"
+printf '%s\n' '{"reviewers":[{"issues":[{"id":"dup-total-matches-sum","outcome":"rejected"}]}]}' > "$O/7.json"
+expect "a rejected duplicate with no reason stays open" "$(oc findings tiny)" "dup_open_blocking=1"
+of() { bash "$HERE/owner-checks.sh" findings --dir "$O" --number 7 >/dev/null; jq -r '[.issues[] | .id + ":" + .severity] | join(",")' "$O/7-lens-owner-checks.json"; }
+expect "an open duplicate is a blocking index finding" "$(of)" "dup-total-matches-sum:blocking"
+if [ "$(jq -r '.issues[0].from_index' "$O/7-lens-owner-checks.json")" = true ]; then ok; else bad "an open duplicate keeps from_index"; fi
+rm -f "$O/7.json"
+(DUP_IDX="$dup_c0" oc clean tiny >/dev/null)
+expect "a stale scan and no named search: blocking" "$(of)" "duplicate-scan-stale-index:blocking"
+printf '{"agent":"reviewer","search":"rg -n total src/","issues":[]}\n' > "$O/7-lens-reviewer.json"
+expect "a stale scan with a named search: nothing" "$(of)" ""
+printf '{"agent":"reviewer","search":"  ","issues":[]}\n' > "$O/7-lens-reviewer.json"
+expect "a blank search is no search" "$(of)" "duplicate-scan-stale-index:blocking"
+rm -f "$O/7-lens-reviewer.json"
+(oc clean tiny >/dev/null)
+cp "$T/deps-cycle.json" "$O/7-deps.json"
+expect "a failing dependency check is blocking" "$(of)" "deps-check-failed:blocking"
+expect_in_file "its body holds the checker's output" "$O/7-lens-owner-checks.json" "cycle: a -> b -> a"
+cp "$T/deps-evil.json" "$O/7-deps.json"
+expect "a refused dependency check stays visible" "$(of)" "deps-check-checker-changed:issue"
+cp "$T/deps-shared.json" "$O/7-deps.json"
+expect "a clean scan and a passing check: nothing" "$(of)" ""
+expect_in_file "SKILL.md runs owner-checks before the lenses" "$HERE/../SKILL.md" 'owner-checks.sh" run'
+expect_in_file "SKILL.md runs owner-checks findings in Step 7" "$HERE/../SKILL.md" 'owner-checks.sh" findings'
+# A guard tested only through its helper is a finding (the proof lens and the shared gates say how to judge it).
+expect_in_file "the proof lens checks guard coverage" "$HERE/../lenses/proof-and-performance.md" "**Guard coverage.**"
+expect_in_file "the shared gates define guard coverage" "$HERE/../../_shared/review-proof-gates.md" "| Guard coverage |"
 
 # --- finding-id: the file part of a finding id comes from the path, one way only (#4994) --------------------------
 fid() { bash "$HERE/finding-id.sh" "$@" 2>/dev/null || echo "exit=$?"; }
