@@ -82,20 +82,22 @@ internal sealed class FileRecheckSlots(ISindriHome home, TimeSpan? lockWait = nu
     private string PathOf(RecheckKey key) =>
         Path.Combine(_folder, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key.Value))) + ".json");
 
-    // why: two processes may replace one key at once; an exclusive handle on a lock file makes read-compare-write one step
+    // why: two processes may replace one key at once; an exclusive handle on a lock file makes read-compare-write one step.
+    // It retries every 20 ms up to the deadline (5 s by default), then gives up with an IOException, so a stuck holder never
+    // hangs a replace: the caller gets SND-RECHECK-006 and records nothing.
     private async ValueTask<FileStream> Lock(CancellationToken cancellationToken)
     {
         var path = Path.Combine(_folder, "slots.lock");
-        _ = _lockWait;
-        while (true)
+        var step = TimeSpan.FromMilliseconds(20);
+        for (var waited = TimeSpan.Zero; ; waited += step)
         {
             try
             {
                 return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
-            catch (IOException) when (File.Exists(path))
+            catch (IOException) when (File.Exists(path) && waited < _lockWait)
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(20), cancellationToken).ConfigureAwait(false);
+                await Task.Delay(step, cancellationToken).ConfigureAwait(false);
             }
         }
     }
