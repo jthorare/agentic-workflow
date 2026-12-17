@@ -3,6 +3,7 @@ using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.ViewModels.Toast;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Shell;
@@ -55,7 +56,7 @@ public sealed class SelfHealNoticeTests
         await system.Show(With(1, _before));
 
         Assert.Equal(Labels.SelfHealDrafts(1, _before, Folder), system.Vm.SelfHealLine);
-        Assert.StartsWith("Self-heal left 1 draft · newest ", system.Vm.SelfHealLine, StringComparison.Ordinal);
+        Assert.StartsWith("Self-heal couldn't fix 1 problem and wrote a draft · newest ", system.Vm.SelfHealLine, StringComparison.Ordinal);
         Assert.EndsWith(" · " + Folder, system.Vm.SelfHealLine, StringComparison.Ordinal);
         Assert.True(system.Vm.ShowSelfHealLine);
     }
@@ -67,7 +68,7 @@ public sealed class SelfHealNoticeTests
 
         await system.Show(With(3, _before));
 
-        Assert.StartsWith("Self-heal left 3 drafts · newest ", system.Vm.SelfHealLine, StringComparison.Ordinal);
+        Assert.StartsWith("Self-heal couldn't fix 3 problems and wrote a draft of each · newest ", system.Vm.SelfHealLine, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -181,7 +182,7 @@ public sealed class SelfHealNoticeTests
         system.Vm.Show(_api, With(2, _before));
 
         Assert.Equal(0, signals());
-        Assert.StartsWith("Self-heal left 2 drafts", system.Vm.SelfHealLine, StringComparison.Ordinal);
+        Assert.StartsWith("Self-heal couldn't fix 2 problems", system.Vm.SelfHealLine, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -197,6 +198,20 @@ public sealed class SelfHealNoticeTests
         Assert.True(shell.Toast.IsShown);
         Assert.Equal(Labels.SelfHealToast, shell.Toast.Text);
         Assert.False(shell.Toast.HasUndo);
+    }, Token);
+
+    [Fact]
+    public Task The_shells_draft_toast_leaves_an_Undo_on_screen() => UiThread.Run(async () =>
+    {
+        var shell = new ShellViewModel(new InMemoryEndpointRecords(), new FakeSindriApi(), new FakeTimeProvider(A.Noon), new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+        await shell.Restore(Token);
+        shell.ShowToast(new ToastMessage("Done.", static () => Task.FromResult<string?>(null)));
+
+        shell.Health.Show(_api, With(1, _after));
+
+        Assert.Equal(("Done.", true), (shell.Toast.Text, shell.Toast.CanUndo));
+        Assert.True(await shell.Toast.Undo());
+        Assert.Equal(Labels.SelfHealToast, shell.Toast.Text);
     }, Token);
 
     [Fact]

@@ -48,6 +48,19 @@ public sealed class FileSelfHealDraftsContractTests : SelfHealDraftsContract, ID
     }
 
     [Fact]
+    public async Task A_draft_deleted_after_it_was_listed_is_not_counted()
+    {
+        var kept = await Drafts.Save(DraftA, "one\n", Ct);
+        FileInfo[] listed = [new(kept.Value.Path), new(Path.Combine(Folder, DraftB))];   // the second one is gone by the time its date is read
+
+        var both = FileSelfHealDrafts.Count(listed, Folder, Ct);
+        var gone = FileSelfHealDrafts.Count(listed[1..], Folder, Ct);
+
+        Assert.Equal(1, both.Count);
+        Assert.Equal((0, null), (gone.Count, gone.NewestAt));   // a missing file's date reads as the year 1601
+    }
+
+    [Fact]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task A_folder_that_cannot_be_listed_is_unreadable_not_an_error()
     {

@@ -37,22 +37,7 @@ internal sealed class FileSelfHealDrafts(string folder) : ISelfHealDrafts
     {
         try
         {
-            var count = 0;
-            DateTimeOffset? newest = null;
-            foreach (var file in new DirectoryInfo(folder).EnumerateFiles())
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!SelfHealDraft.IsName(file.Name))
-                {
-                    continue;
-                }
-
-                count++;
-                var written = new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero);
-                newest = newest is { } seen && seen >= written ? seen : written;
-            }
-
-            return ValueTask.FromResult(new SelfHealDraftsStatus(count, newest, folder));
+            return ValueTask.FromResult(Count(new DirectoryInfo(folder).EnumerateFiles(), folder, cancellationToken));
         }
         catch (DirectoryNotFoundException)
         {
@@ -62,6 +47,31 @@ internal sealed class FileSelfHealDrafts(string folder) : ISelfHealDrafts
         {
             return ValueTask.FromResult(new SelfHealDraftsStatus(0, NewestAt: null, folder, Unreadable: true));
         }
+    }
+
+    /// <summary>Counts the drafts among <paramref name="files"/> and finds the newest one's time.</summary>
+    /// <param name="files">The folder's files as listed.</param>
+    /// <param name="folder">The drafts folder.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The status.</returns>
+    internal static SelfHealDraftsStatus Count(IEnumerable<FileInfo> files, string folder, CancellationToken cancellationToken)
+    {
+        var count = 0;
+        DateTimeOffset? newest = null;
+        foreach (var file in files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!SelfHealDraft.IsName(file.Name))
+            {
+                continue;
+            }
+
+            count++;
+            var written = new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero);
+            newest = newest is { } seen && seen >= written ? seen : written;
+        }
+
+        return new SelfHealDraftsStatus(count, newest, folder);
     }
 
     // why: a second writer of the same failure may land first; its draft holds the same text, so ours is dropped.

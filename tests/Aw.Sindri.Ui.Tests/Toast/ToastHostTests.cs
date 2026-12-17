@@ -98,6 +98,61 @@ public sealed class ToastHostTests
     }
 
     [Fact]
+    public async Task A_background_notice_waits_behind_a_toast_with_Undo_and_shows_after_it()
+    {
+        var host = Host();
+        host.Show(Plain("Done."));
+        host.Show(Notice());
+
+        Assert.Equal(("Done.", true, 1), (host.Text, host.CanUndo, host.PendingCount));
+        Assert.True(await host.Undo());
+
+        Assert.Equal(["Done."], _undone);
+        Assert.Equal(("Background.", false, 0), (host.Text, host.HasUndo, host.PendingCount));
+    }
+
+    [Fact]
+    public void A_background_notice_shows_when_the_Undo_window_it_waited_behind_ends()
+    {
+        var host = Host();
+        host.Show(Plain("Done."));
+        host.Show(Notice());
+
+        Wait(9);
+        Assert.Equal("Done.", host.Text);
+        Wait(1);
+        Assert.Equal("Background.", host.Text);
+    }
+
+    [Fact]
+    public void A_waiting_notice_outlives_a_newer_toast_and_two_of_them_show_once()
+    {
+        var host = Host();
+        host.Show(Plain("Done."));
+        host.Show(Notice());
+        host.Show(Notice());
+        host.Show(Plain("Removed."));
+
+        Assert.Equal(("Removed.", 1), (host.Text, host.PendingCount));
+        Wait(10);
+        Assert.Equal("Background.", host.Text);
+        Wait(10);
+        Assert.False(host.IsShown);
+    }
+
+    [Fact]
+    public void A_background_notice_replaces_a_toast_without_Undo_at_once()
+    {
+        var host = Host();
+        host.Show(new ToastMessage("Nothing to undo."));
+        host.Show(Notice());
+
+        Assert.Equal(("Background.", 0), (host.Text, host.PendingCount));
+    }
+
+    private static ToastMessage Notice() => new("Background.") { WaitsForUndo = true };
+
+    [Fact]
     public void A_pick_toast_counts_down_each_second()
     {
         var host = Host();
