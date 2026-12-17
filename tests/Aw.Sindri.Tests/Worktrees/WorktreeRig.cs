@@ -48,6 +48,12 @@ internal sealed class WorktreeRig : IDisposable
 
     internal GitWorktreeInspector Inspector { get; } = new();
 
+    /// <summary>The worktrees the manager tracks.</summary>
+    internal IWorktreeRegistry Registry => _registry;
+
+    /// <summary>The one removal 'sindri worktree remove' and 'board_settle' share, over the rig's git repos.</summary>
+    internal TrackedWorktreeRemoval Removal => new(_worktrees, _registry, Inspector);
+
     internal static async Task<WorktreeRig> Create() => new(await TempGitRepo.Create(), await TempGitRepo.Create());
 
     internal static CallerContext Human() => new CallerContextBuilder().Human().InRepo("demo").Build();
@@ -61,7 +67,7 @@ internal sealed class WorktreeRig : IDisposable
         new ListWorktreesService(Access(caller), _registry, Inspector).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
-        new RemoveWorktreeService(Access(caller), _worktrees, _registry, Inspector).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
+        new RemoveWorktreeService(Access(caller), _registry, Removal).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<SweepWorktreesResponse>> Sweep(CallerContext caller, bool apply = false) =>
         new SweepWorktreesService(Access(caller), _worktrees, _registry, Inspector).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
