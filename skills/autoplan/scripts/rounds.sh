@@ -102,14 +102,21 @@ bytes_of() { find "$1" -type f -exec cat {} + 2>/dev/null | wc -c | tr -d ' '; }
 surfaces_of() {
   awk '
     function add(s) { hit[s] = 1 }
-    # The file name comes from the "+++ " line (every diff prints it; busybox prints no "diff -ruN" line). A file
-    # header is a "--- " line then a "+++ " line outside a hunk; the @@ counts say when a hunk ends.
+    # The file name comes from the "+++ " line (a text diff prints it; busybox prints no "diff -ruN" line). A file
+    # header is a "--- " line then a "+++ " line outside a hunk; the @@ counts say when a hunk ends. A changed
+    # binary file has no such lines: GNU diff prints "Binary files X and Y differ", busybox "Files X and Y differ".
     inhunk > 0 && /^\\/ { next }
     inhunk > 0 {
       c = substr($0, 1, 1)
       if (c == " " || c == "") { ol--; nl-- } else if (c == "-") ol--; else if (c == "+") nl--
       if (ol <= 0 && nl <= 0) inhunk = 0
       if (c == "+" || c == "-") kw(substr($0, 2))
+      next
+    }
+    inhunk == 0 && /^(Binary files|Files) .* differ$/ {
+      t = $0; sub(/^(Binary files|Files) /, "", t); sub(/ differ$/, "", t)
+      k = index(t, " and ")
+      if (k > 0) { ob = name(substr(t, 1, k - 1)); nb = name(substr(t, k + 5)); byfile((nb == "/dev/null") ? ob : nb) }
       next
     }
     inhunk == 0 && /^--- / { old = name(substr($0, 5)); next }
@@ -129,8 +136,9 @@ surfaces_of() {
       if (l ~ /cli|command|flag|--[a-z]|api|endpoint|sdk|config|setup|install|exit code|error message|docs|readme|onboard|migration guide/) add("devex")
       if (l ~ /auth|token|secret|permission|credential|encrypt|pii|injection|csrf|xss|session|role|tenant|sandbox|password|privacy|personal data|rate limit/) add("security")
     }
-    # name: a header path with any tab-and-timestamp suffix and the snapshot folder prefix cut off.
-    function name(p,   n, a) { sub(/\t.*$/, "", p); n = split(p, a, "/plan-snapshot/"); return (n > 1) ? a[n] : p }
+    # name: a header path with any tab-and-timestamp suffix, the quotes GNU diff puts around a path with a space, and
+    # the snapshot folder prefix cut off.
+    function name(p,   n, a) { sub(/\t.*$/, "", p); if (p ~ /^".*"$/) p = substr(p, 2, length(p) - 2); n = split(p, a, "/plan-snapshot/"); return (n > 1) ? a[n] : p }
     function byfile(f) {
       if (f ~ /^(product|requirements)\.md$/) add("product")
       else if (f ~ /^(engineering|design|TASKS)\.md$/ || f == "tdd.html" || f ~ /^prs\//) add("arch")
