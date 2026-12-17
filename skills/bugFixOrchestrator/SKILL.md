@@ -182,12 +182,19 @@ Choose the mode, then `bugfix-state start-attempt --state "$STATE" --mode <A|B|C
 Create each worktree from the **baseline commit** (`bugfix-state status --state "$STATE"` shows
 `baseline.commit`), never from a failed attempt:
 
-Get each path from the shared helper, which keeps every skill's worktrees under one root per repo
-(`AW_WORKTREE_ROOT`, or `.agentic-workflow/worktrees.json`, or `~/repos/aw-wt/<repo>`):
-`WT=$("${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/worktree-path.sh" bugfix-<ticket-slug>-a<attempt>)`. If it exits non-zero, stop and show its message.
+The branch is `bugfix/<ticket-slug>-a<attempt>` in modes A and C, and `bugfix/<ticket-slug>-a<attempt>-h<hypothesis#>` in mode B. Ask Sindri for the tree first. In a Sindri-profiled repo the worktree hook denies every `git worktree add`, and `sindri worktree create --base` makes the tree at the baseline commit:
 
-- A and C: `git worktree add -b bugfix/<ticket-slug>-a<attempt> "$WT" <baseline-commit>`
-- B: `git worktree add -b bugfix/<ticket-slug>-a<attempt>-h<hypothesis#> "$WT" <baseline-commit>` (use `bugfix-<ticket-slug>-a<attempt>-h<hypothesis#>` as the name)
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+WT=$("$SHARED_DIR/sindri-worktree.sh" create <branch> <baseline-commit>); rc=$?
+if [ "$rc" = 3 ]; then   # not a Sindri-profiled repo: the shared path helper and git
+  WT=$("$SHARED_DIR/worktree-path.sh" <branch with each / as ->) && git worktree add -b <branch> "$WT" <baseline-commit>; rc=$?
+fi
+```
+
+- `rc` 0: `$WT` is the worktree, at the baseline commit.
+- Any other `rc`: stop and show the message. Sindri names its reason by code: `SND-WT-008` means the repo lacks the baseline commit, `SND-WT-005` means the session already holds 3 trees.
+- Outside a profiled repo, `worktree-path.sh` keeps every skill's worktrees under one root per repo (`AW_WORKTREE_ROOT`, or `.agentic-workflow/worktrees.json`, or `~/repos/aw-wt/<repo>`).
 
 A fresh worktree has no installed dependencies. If the implementer needs them to run the check,
 install once per worktree under `locked`.
@@ -281,7 +288,8 @@ Outcome:
 - `partial` / `unresolved` / a failing run → back to Phase 4 with the failure reasons.
 - Attempt cap reached (the helper refuses a 6th) → Phase 6 as unresolved.
 - Outside a meta lane, remove every worktree except the winning candidate's once it is evaluated
-  (`git worktree remove`). In a meta lane (`AW_META_TEAM` and `AW_META_LANE` both set) only meta removes
+  (`git worktree remove <path>`, then `"$SHARED_DIR/sindri-worktree.sh" forget <path>`: in a profiled repo that drops
+  Sindri's record of the tree, so the next attempt fits the quota of 3; elsewhere it does nothing). In a meta lane (`AW_META_TEAM` and `AW_META_LANE` both set) only meta removes
   worktrees: leave them, and once each losing one is evaluated tell the team's meta by path and branch
   ("evaluated, lost: <path> on bugfix/<ticket-slug>-a<n>, free to remove"); meta picks how to remove it.
   Keep the branches until the ticket closes either way.
@@ -295,8 +303,8 @@ Outcome:
 3. **Ask the user** before posting anything: offer to post `resolution.md` to the Linear issue with
    `mcp: linear/save_comment`. Screenshots and traces follow `ui-evidence`'s publish rules (local runs
    use seeded data; upload directly without a provenance block).
-4. Outside a meta lane, remove the winning candidate's worktree (`git worktree remove <path>`; the branch
-   and commit stay) — git won't check out a branch that another worktree holds, so `/shipRelease` could
+4. Outside a meta lane, remove the winning candidate's worktree (`git worktree remove <path>`, then
+   `"$SHARED_DIR/sindri-worktree.sh" forget <path>`; the branch and commit stay) — git won't check out a branch that another worktree holds, so `/shipRelease` could
    not use it. Then `git -C "$REPO" checkout bugfix/<ticket-slug>`. In a meta lane (`AW_META_TEAM` and
    `AW_META_LANE` set) don't remove it: ship from that worktree, where the branch is checked out; the tree
    goes away through meta's merge and close triggers or a sweep meta runs.

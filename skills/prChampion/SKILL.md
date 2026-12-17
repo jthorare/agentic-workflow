@@ -54,7 +54,19 @@ git worktree list --porcelain                          # the worktree whose bran
 
 1. The PR's `state` is `MERGED` or `CLOSED`: report that and stop.
 2. Set `WT` to the worktree that has the head branch checked out. Use the current directory when it is on that branch.
-3. No worktree holds the branch (`full` mode only): take the path from `"$SHARED_DIR/worktree-path.sh" pr-<n>`. Then run `git fetch origin <head>` and `git worktree add <that path> <head>`. Under `readonly`, use the current directory and say so.
+3. No worktree holds the branch (`full` mode only): run `git fetch origin <head>`, then make the tree with the block below. Under `readonly`, use the current directory and say so.
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+# The base is the branch's own tip, so Sindri checks the PR branch out as it is: the local branch when there is one, else the fetched one.
+BASE=origin/<head>; git show-ref --verify --quiet refs/heads/<head> && BASE=<head>
+WT=$("$SHARED_DIR/sindri-worktree.sh" create <head> "$BASE"); rc=$?
+if [ "$rc" = 3 ]; then   # not a Sindri-profiled repo: the shared path helper and git
+  WT=$("$SHARED_DIR/worktree-path.sh" pr-<n>) && git worktree add "$WT" <head>; rc=$?
+fi
+```
+
+   `rc` 0: `$WT` is the worktree. Any other `rc`: report the message and stop. In a Sindri-profiled repo the worktree hook denies every `git worktree add`, so never run one there. When Sindri made the local branch from `origin/<head>`, set its upstream: `git -C "$WT" branch --set-upstream-to=origin/<head>`.
 4. Read or create the state file `$OUT/<n>.json`: `started_at`, `last_head`, `initial_review` (`done` or `skipped`), and `attempts` (a count per item, such as `check:e2e`, `conflict` or `thread:<id>`). A resumed run keeps its `started_at`, so the time cap counts from the first pass.
 
 ## Repo config
