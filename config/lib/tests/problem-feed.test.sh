@@ -6,7 +6,7 @@ set -uo pipefail
 
 # BSD paste (macOS) needs a file operand: with none it prints "usage: paste ..." and exits 1. This function
 # makes the Linux run behave the same, so a bare `paste -sd' '` goes red here too (#5193).
-paste() { local a; for a in "$@"; do case "$a" in -*) ;; *) command paste "$@"; return ;; esac; done; echo "usage: paste [-s] [-d delimiters] file ..." >&2; return 1; }
+paste() { local a; for a in "$@"; do case "$a" in -) command paste "$@"; return ;; -*) ;; *) command paste "$@"; return ;; esac; done; echo "usage: paste [-s] [-d delimiters] file ..." >&2; return 1; }
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIB="$DIR/../problem-feed.sh"
 TURN="$DIR/../../hooks/turn-origin.sh"
