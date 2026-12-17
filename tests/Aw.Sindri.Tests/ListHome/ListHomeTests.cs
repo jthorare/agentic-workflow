@@ -20,7 +20,10 @@ public sealed class ListHomeTests
 
     private readonly HomeSourceBoard _board;
 
-    public ListHomeTests() => _board = new HomeSourceBoard(_slice.Clock);
+    public ListHomeTests()
+    {
+        _board = new HomeSourceBoard(_slice.Clock);
+    }
 
     private ListHomeService Service() => new(_view, _views.Progress, _slice.Callers, _board);
 

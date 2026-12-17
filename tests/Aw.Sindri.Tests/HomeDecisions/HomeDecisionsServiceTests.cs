@@ -78,14 +78,14 @@ public sealed class HomeDecisionsServiceTests
         Assert.Equal([EventTypes.HomeRowRaised, EventTypes.HomeRowChanged, EventTypes.HomeRowDone], await Types());
         Assert.Equal((HomeState.Done, 3L), (done.State, done.Version));
         Assert.Equal("reviews", done.Decision!.AnsweredOn);
-        Assert.NotNull(done.DoneAt);
+        _ = Assert.NotNull(done.DoneAt);
         Assert.True(quiet.Idle);
 
         _reviews.Sightings = [See("reviews")];   // the same blocker shows there again, nothing about it changed
         _ = await Tick();
 
         Assert.Equal(HomeState.Done, (await Row())!.State);
-        Assert.DoesNotContain(EventTypes.HomeRowRevived, await Types());
+        Assert.DoesNotContain(EventTypes.HomeRowRevived, await Types(), StringComparer.Ordinal);
     }
 
     [Fact]

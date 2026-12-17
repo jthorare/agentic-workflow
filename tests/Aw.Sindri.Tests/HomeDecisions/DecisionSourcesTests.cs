@@ -1,3 +1,4 @@
+using Aw.Kernel.Ids;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
@@ -22,7 +23,10 @@ public sealed class DecisionSourcesTests
     private readonly ViewsHarness _v = new();
     private readonly InMemoryWorkflowRunStore _runs;
 
-    public DecisionSourcesTests() => _runs = new InMemoryWorkflowRunStore(_v.Slice.Clock);
+    public DecisionSourcesTests()
+    {
+        _runs = new InMemoryWorkflowRunStore(_v.Slice.Clock);
+    }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
