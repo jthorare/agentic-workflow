@@ -120,4 +120,13 @@ Upgrading to the build with migration 0029 does the same once more for the PR li
 
 ### Lookups for the pickers
 
-After each tick of the `linear` feed (also one that stopped at its time cap) a second step reads, for each team in `context.sources.linear.teams` (every team the key sees when none is listed), its workflow states, its cycles (the current one, the next one and the last three), its members and its labels in one `teams` query, and replaces that team's rows in one go. It reads with the read-only key. A failed read leaves the stored rows and the tick's result as they were; the next tick asks again. The step needs the lookup tables, which arrive with the store changes of the same feature; until then a host that has no lookup store registered skips it.
+After each tick of the `linear` feed (also one that stopped at its time cap) a second step reads what the pickers and filters offer, with the read-only key. It runs in this order:
+
+1. The workspace's URL key. When it differs from the stored key, the rows of the old workspace are deleted first. When it can't be read, the step stops and every part below gets the error's code.
+2. The teams in `context.sources.linear.teams` (every team the key sees when none is listed), each with its workflow states, its cycles (the current one, the next one and the last three), its members and its labels.
+3. The projects those teams can see, each with its lead and all its teams.
+4. The initiatives the key sees, each with its owner, its parent and its own projects. Linear has no team on an initiative, so the team list doesn't narrow them.
+
+Every list is read to its last page, the lists inside a team, a project or an initiative too. The page sizes keep each query under Linear's 10,000 points. Steps 2, 3 and 4 fail on their own: a failed one keeps the rows of its last whole read, with the error's code beside them, and the next one still runs. Only a whole read removes a row. The next tick asks again, and a good read clears the code. `IContextIssues.IssueChoices` reads all of it at once, for the owner only.
+
+The issue filters for a state, a priority, a label and an initiative run in the store's SQL, before the page's limit. An initiative covers the projects of the initiatives below it.

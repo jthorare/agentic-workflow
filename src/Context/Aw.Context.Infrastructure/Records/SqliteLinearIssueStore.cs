@@ -9,7 +9,7 @@ using Microsoft.Data.Sqlite;
 namespace Aw.Context.Infrastructure.Records;
 
 /// <summary>
-/// The stored Linear issues, their comments and changes read from context.db (migration 0032_s1l_linear_hub, Linear hub spec 2026-11-04 §4.3). Every statement joins the issue's record, so the caller's audience, a tombstone and a withheld
+/// The stored Linear issues, their comments and changes read from context.db (migration 0032_s1l_linear_hub, Linear hub spec 2026-11-04 §4.3; the initiative filter joins 0039_s1l_linear_initiatives). Every statement joins the issue's record, so the caller's audience, a tombstone and a withheld
 /// record apply to the side tables exactly as they do to the record.
 /// </summary>
 /// <param name="database">The context database.</param>
@@ -106,7 +106,11 @@ internal sealed class SqliteLinearIssueStore(ContextDatabase database) : ILinear
         .Bind("@assignee", filter.Assignee?.Value)
         .Bind("@states", filter.StateTypes is { Count: > 0 } types ? SqliteLexicalLeg.JsonArray(types) : null)
         .Bind("@project", filter.Project?.Value)
-        .Bind("@cycle", filter.Cycle?.Value);
+        .Bind("@cycle", filter.Cycle?.Value)
+        .Bind("@state", filter.State?.Value)
+        .Bind("@priority", filter.Priority)
+        .Bind("@label", filter.Label?.Value)
+        .Bind("@initiative", filter.Initiative?.Value);
 
     private static SqliteCommand Audience(SqliteCommand command, RecordAudience audience) => command
         .Bind("@audiences", SqliteLexicalLeg.JsonArray(audience.Allowed.Select(static k => k.Value)))

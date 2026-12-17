@@ -15,6 +15,9 @@ internal sealed class LinearQueries(LinearStore store)
         "organization" => (LinearShape.Select(LinearRender.Organization(store), field, field.Name), null),
         "issue" => Issue(field),
         "comment" => Comment(field),
+        "team" => One(field, "Team", store.Teams, t => LinearRender.TeamWithLookups(store, t)),
+        "project" => One(field, "Project", store.Projects, p => LinearRender.Project(store, p)),
+        "initiative" => One(field, "Initiative", store.Initiatives, i => LinearRender.Initiative(store, i)),
         "issues" => (Select(field, Issues(field), newestFirst: true), null),
         "comments" => (Select(field, store.Comments.Select(c => (JsonNode)LinearRender.Comment(store, c)), newestFirst: true), null),
         _ => (Select(field, Rows(field.Name), newestFirst: false), null),
@@ -40,6 +43,7 @@ internal sealed class LinearQueries(LinearStore store)
         "workflowStates" => store.States.Select(x => (JsonNode)LinearRender.State(store, x)),
         "cycles" => store.Cycles.Select(c => (JsonNode)LinearRender.Cycle(store, c)),
         "projects" => store.Projects.Select(p => (JsonNode)LinearRender.Project(store, p)),
+        "initiatives" => store.Initiatives.Select(i => (JsonNode)LinearRender.Initiative(store, i)),
         "documents" or "projectUpdates" => [],
         _ => throw FakeRequestException.Invalid($"Cannot query field \"{name}\" on type \"Query\". The fake Linear answers only: {string.Join(", ", LinearSchema.Queries)}."),
     };
@@ -52,6 +56,15 @@ internal sealed class LinearQueries(LinearStore store)
         return issue is null
             ? (null, $"Entity not found: Issue - Could not find referenced Issue '{id}'.")
             : (LinearShape.Select(LinearRender.Issue(store, issue), field, field.Name), null);
+    }
+
+    private static (JsonNode? Value, string? Error) One(GraphQlField field, string type, List<LinearRow> rows, Func<LinearRow, JsonNode> render)
+    {
+        LinearResolver.Known(field, new HashSet<string>(["id"], StringComparer.Ordinal));
+        var id = LinearResolver.Text(field, "id") ?? throw FakeRequestException.Invalid($"Field \"{field.Name}\" needs a string 'id' argument.");
+        return rows.Find(r => r.Id == id) is { } row
+            ? (LinearShape.Select(render(row), field, field.Name), null)
+            : (null, $"Entity not found: {type} - Could not find referenced {type} '{id}'.");
     }
 
     private (JsonNode? Value, string? Error) Comment(GraphQlField field)

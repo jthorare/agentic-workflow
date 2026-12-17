@@ -4,13 +4,16 @@ using Aw.Kernel;
 
 namespace Aw.Context.Infrastructure.Linear;
 
-/// <summary>Reads the states, cycles, members and labels of the profile's teams in one operation (spec 2026-11-04 §4.2): the teams, each with its four lists.</summary>
+/// <summary>
+/// Reads the states, cycles, members and labels of the profile's teams (spec 2026-11-04 §4.2): the teams, each with the first page of its four lists, then the pages that are left of each.
+/// The page sizes keep a query under the 10,000 points Linear allows one query, where a list costs its size times the cost of a node.
+/// </summary>
 /// <param name="client">The Linear client.</param>
 /// <param name="deadline">How long each call gets.</param>
 /// <param name="clock">The clock the current cycle is judged by.</param>
 internal sealed class LinearLookupsReader(LinearClient client, TimeSpan deadline, TimeProvider clock)
 {
-    private const int MaxTeams = 50;
+    private const int TeamsPage = 10;
 
     /// <summary>Reads every team the settings name (every team the key sees when they name none).</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -18,16 +21,31 @@ internal sealed class LinearLookupsReader(LinearClient client, TimeSpan deadline
     public async ValueTask<Result<IReadOnlyList<LinearTeamLookups>>> Read(CancellationToken cancellationToken)
     {
         var teams = client.Settings.Teams;
-        var list = new LinearList<LinearLookupsData, LinearLookupsTeam>("Lookups", teams.Count > 0 ? LinearFilters.TeamKeys(teams) : null, MaxTeams, static d => d.Teams);
-        var started = clock.GetTimestamp();
-        var nodes = await client.Pages(list, () => deadline - clock.GetElapsedTime(started), cancellationToken).ConfigureAwait(false);
+        var list = new LinearList<LinearLookupsData, LinearLookupsTeam>("Lookups", teams.Count > 0 ? LinearFilters.TeamKeys(teams) : null, int.MaxValue, static d => d.Teams, TeamsPage);
+        var read = new LinearWholeRead(client, deadline, clock);
+        var nodes = await read.All(list, cancellationToken).ConfigureAwait(false);
         if (nodes.IsError)
         {
             return nodes.Error;
         }
 
         var now = clock.GetUtcNow();
-        return nodes.Value.Select(t => Team(t, now)).OfType<LinearTeamLookups>().ToList();
+        List<LinearTeamLookups> whole = [];
+        foreach (var node in nodes.Value)
+        {
+            var team = await Whole(read, node, cancellationToken).ConfigureAwait(false);
+            if (team.IsError)
+            {
+                return team.Error;
+            }
+
+            if (Team(team.Value, now) is { } lookups)
+            {
+                whole.Add(lookups);
+            }
+        }
+
+        return whole;
     }
 
     /// <summary>Reads the workspace's URL key.</summary>
@@ -37,6 +55,16 @@ internal sealed class LinearLookupsReader(LinearClient client, TimeSpan deadline
     {
         var data = await client.Query<LinearOrganizationData>("Organization", [], deadline, cancellationToken).ConfigureAwait(false);
         return data.IsError ? data.Error : Results.Success(string.IsNullOrWhiteSpace(data.Value.Organization.UrlKey) ? null : data.Value.Organization.UrlKey);
+    }
+
+    // The team with every page of its four lists
+    private static async ValueTask<Result<LinearLookupsTeam>> Whole(LinearWholeRead read, LinearLookupsTeam team, CancellationToken cancellationToken)
+    {
+        var states = await read.Rest(new LinearNestedList<LinearTeamData, LinearLookupsState>("TeamStates", team.Id, team.States, static d => d.Team.States), cancellationToken).ConfigureAwait(false);
+        var cycles = states.IsError ? states.Error : await read.Rest(new LinearNestedList<LinearTeamData, LinearLookupsCycle>("TeamCycles", team.Id, team.Cycles, static d => d.Team.Cycles), cancellationToken).ConfigureAwait(false);
+        var members = cycles.IsError ? cycles.Error : await read.Rest(new LinearNestedList<LinearTeamData, LinearLookupsMember>("TeamMembers", team.Id, team.Members, static d => d.Team.Members), cancellationToken).ConfigureAwait(false);
+        var labels = members.IsError ? members.Error : await read.Rest(new LinearNestedList<LinearTeamData, LinearLookupsLabel>("TeamLabels", team.Id, team.Labels, static d => d.Team.Labels), cancellationToken).ConfigureAwait(false);
+        return labels.IsError ? labels.Error : team with { States = states.Value, Cycles = cycles.Value, Members = members.Value, Labels = labels.Value };
     }
 
     // A team whose id isn't usable is left out; so is any row that has none (Linear sends uuids, so neither happens against Linear itself)

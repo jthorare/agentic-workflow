@@ -22,6 +22,8 @@ internal sealed class LinearStore
 
     public List<LinearRow> Projects { get; } = [];
 
+    public List<LinearRow> Initiatives { get; } = [];
+
     public List<FakeLinearIssue> Issues { get; } = [];
 
     public List<FakeLinearComment> Comments { get; } = [];

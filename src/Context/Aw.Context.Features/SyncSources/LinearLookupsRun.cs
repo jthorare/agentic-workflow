@@ -1,18 +1,20 @@
 using Aw.Context.Core;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Results;
+using Aw.Context.Core.Sources;
+using Aw.Kernel;
 
 namespace Aw.Context.Features.SyncSources;
 
 /// <summary>
-/// The step after the Linear issue feed's tick (linear hub spec 2026-11-04 §4.2): the states, cycles, members and labels of the profile's teams, for the pickers. It runs once per tick, after the issues, and also when the tick
-/// ended at its time cap, so the pickers fill during a long re-read. It only reads and replaces each team's rows: a tick that failed is returned as it is (the call would fail too), and a read or write that fails leaves the stored rows
-/// and the feed's row as they were; the next tick asks again.
+/// The step after the Linear issue feed's tick (linear hub spec 2026-11-04 §4.2, issue 5257): what the pickers and filters offer. It reads the workspace's key, then three parts one after the other: the profile's teams with their states,
+/// cycles, members and labels, the projects, and the initiatives. It runs once per tick, after the issues, and also when the tick ended at its time cap, so the pickers fill during a long re-read. A tick that failed is returned as it is
+/// (the calls would fail too). A part that fails keeps its stored rows, with its code beside them, and doesn't stop the next part; the feed's row stays as it was, and the next tick asks again.
 /// </summary>
 /// <param name="lookups">Reads the lists from Linear.</param>
 /// <param name="store">Keeps them.</param>
 /// <param name="settings">The checked 'context.sources.linear' settings.</param>
-/// <param name="clock">Stamps each team with the time its lists were replaced.</param>
+/// <param name="clock">Stamps each part and team with the time it was replaced.</param>
 internal sealed class LinearLookupsRun(ILinearLookups lookups, ILinearLookupStore store, LinearSettings settings, TimeProvider clock)
 {
     /// <summary>Runs the step on the tick's row.</summary>
@@ -27,24 +29,75 @@ internal sealed class LinearLookupsRun(ILinearLookups lookups, ILinearLookupStor
             return row;
         }
 
-        var fetched = await lookups.Fetch(settings, cancellationToken).ConfigureAwait(false);
-        if (fetched.IsError)
+        if (await Workspace(cancellationToken).ConfigureAwait(false) is { } unknown)
         {
+            foreach (var part in Enum.GetValues<LinearLookupPart>())
+            {
+                _ = await store.KeepFailure(part, unknown.Code, cancellationToken).ConfigureAwait(false);
+            }
+
             return row;
         }
 
-        foreach (var team in fetched.Value)
-        {
-            _ = await store.ReplaceTeam(team with { SyncedAt = clock.GetUtcNow() }, cancellationToken).ConfigureAwait(false);
-        }
-
-        // why: the workspace key is one more read with the same key; a failed or empty one leaves the stored key as it was
-        var urlKey = await lookups.FetchWorkspaceUrlKey(settings, cancellationToken).ConfigureAwait(false);
-        if (urlKey is { IsSuccess: true, Value: { } key })
-        {
-            _ = await store.ReplaceWorkspaceUrlKey(key, cancellationToken).ConfigureAwait(false);
-        }
-
+        await Keep(LinearLookupPart.Teams, await Teams(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        await Keep(LinearLookupPart.Projects, await Projects(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        await Keep(LinearLookupPart.Initiatives, await Initiatives(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
         return row;
+    }
+
+    // why: the key comes first, because the store clears the old workspace's rows when it changes; without it the rows below could be another workspace's beside this one's, so nothing is written
+    private async ValueTask<Error?> Workspace(CancellationToken cancellationToken)
+    {
+        var read = await lookups.FetchWorkspaceUrlKey(settings, cancellationToken).ConfigureAwait(false);
+        if (read.IsError || read.Value is not { } key)
+        {
+            return read.IsError ? read.Error : null;   // Linear sent no key: the stored one stays
+        }
+
+        var kept = await store.ReplaceWorkspaceUrlKey(key, cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : null;
+    }
+
+    private async ValueTask<Error?> Teams(CancellationToken cancellationToken)
+    {
+        var read = await lookups.Fetch(settings, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        foreach (var team in read.Value)
+        {
+            var replaced = await store.ReplaceTeam(team with { SyncedAt = clock.GetUtcNow() }, cancellationToken).ConfigureAwait(false);
+            if (replaced.IsError)
+            {
+                return replaced.Error;
+            }
+        }
+
+        var kept = await store.KeepTeams([.. read.Value.Select(static t => t.TeamId).OfType<ExternalId>()], clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : null;
+    }
+
+    private async ValueTask<Error?> Projects(CancellationToken cancellationToken)
+    {
+        var read = await lookups.FetchProjects(settings, cancellationToken).ConfigureAwait(false);
+        var kept = read.IsError ? read.Error : await store.ReplaceProjects(read.Value, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : null;
+    }
+
+    private async ValueTask<Error?> Initiatives(CancellationToken cancellationToken)
+    {
+        var read = await lookups.FetchInitiatives(settings, cancellationToken).ConfigureAwait(false);
+        var kept = read.IsError ? read.Error : await store.ReplaceInitiatives(read.Value, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : null;
+    }
+
+    private async ValueTask Keep(LinearLookupPart part, Error? failure, CancellationToken cancellationToken)
+    {
+        if (failure is not null)
+        {
+            _ = await store.KeepFailure(part, failure.Code, cancellationToken).ConfigureAwait(false);
+        }
     }
 }

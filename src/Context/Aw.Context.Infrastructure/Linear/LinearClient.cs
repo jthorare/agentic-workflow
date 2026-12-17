@@ -19,8 +19,10 @@ namespace Aw.Context.Infrastructure.Linear;
 /// <param name="parts">The client, environment, clock and log every linear source shares.</param>
 internal sealed class LinearClient(LinearSettings settings, LinearSourceParts parts)
 {
+    /// <summary>The largest page Linear serves.</summary>
+    public const int PageSize = 250;
+
     private const string TokenKey = "context.sources.linear.token";
-    private const int PageSize = 250;
     private readonly LinearReadKey _key = new(settings.Token, parts.Environment, parts.Credential);
     private readonly LinearCalls _calls = new(settings, parts.Logger, $"Create a read-only personal API key, store it behind {TokenKey} and save the profile again (spec §8.8).");
 
@@ -85,7 +87,7 @@ internal sealed class LinearClient(LinearSettings settings, LinearSourceParts pa
     /// <param name="cancellationToken">The caller's cancellation.</param>
     /// <typeparam name="TData">The operation's data record.</typeparam>
     /// <typeparam name="TNode">The node record.</typeparam>
-    /// <returns>The nodes in the order Linear gave them, or the first error.</returns>
+    /// <returns>The nodes in the order Linear gave them, or the first error (a list that goes on without a cursor is one, never a shorter list).</returns>
     public async ValueTask<Result<List<TNode>>> Pages<TData, TNode>(LinearList<TData, TNode> list, Func<TimeSpan> left, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(list);
@@ -94,7 +96,7 @@ internal sealed class LinearClient(LinearSettings settings, LinearSourceParts pa
         string? after = null;
         while (true)
         {
-            var variables = LinearFilters.Variables((JsonObject?)list.Filter?.DeepClone(), Math.Clamp(list.Want - nodes.Count, 1, PageSize), after);
+            var variables = LinearFilters.Variables((JsonObject?)list.Filter?.DeepClone(), Math.Clamp(list.Want - nodes.Count, 1, list.Page), after);
             var data = await Query<TData>(list.Operation, variables, left(), cancellationToken).ConfigureAwait(false);
             if (data.IsError)
             {
@@ -103,9 +105,14 @@ internal sealed class LinearClient(LinearSettings settings, LinearSourceParts pa
 
             var connection = list.Pick(data.Value);
             nodes.AddRange(connection.Nodes);
-            if (nodes.Count >= list.Want || connection.PageInfo is not { HasNextPage: true, EndCursor: { } cursor })
+            if (nodes.Count >= list.Want || connection.PageInfo is not { HasNextPage: true })
             {
                 return nodes.Count > list.Want ? nodes[..list.Want] : nodes;
+            }
+
+            if (connection.PageInfo.EndCursor is not { } cursor)
+            {
+                return _calls.Failed(list.Operation, ContextErrors.LinearUnexpectedReply.With($"{list.Operation}: Linear says the list goes on and gives no cursor"), status: null);
             }
 
             after = cursor;

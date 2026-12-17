@@ -1,0 +1,6 @@
+query TeamCycles($id: String!, $after: String!) {
+  team(id: $id) {
+    id key
+    cycles(first: 250, after: $after) { nodes { id number name startsAt endsAt } pageInfo { hasNextPage endCursor } }
+  }
+}

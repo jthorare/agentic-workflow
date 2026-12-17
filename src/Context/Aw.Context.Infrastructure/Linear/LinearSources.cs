@@ -37,6 +37,11 @@ internal sealed class LinearSources(LinearSourceParts parts)
     /// <returns>The reader.</returns>
     public LinearLookupsReader CreateLookupsReader(LinearSettings settings) => new(new LinearClient(settings, parts), parts.CallDeadline, parts.Clock);
 
+    /// <summary>The reader of the projects and initiatives the Linear filters offer (issue 5257).</summary>
+    /// <param name="settings">The checked 'context.sources.linear' settings.</param>
+    /// <returns>The reader.</returns>
+    public LinearChoicesReader CreateChoicesReader(LinearSettings settings) => new(new LinearClient(settings, parts), parts.CallDeadline, parts.Clock);
+
     /// <summary>The reader of one issue, as the feed reads it (linear hub spec 2026-11-04 D4).</summary>
     /// <param name="settings">The checked 'context.sources.linear' settings.</param>
     /// <param name="githubRepos">'context.sources.github.repos' ('owner/name').</param>

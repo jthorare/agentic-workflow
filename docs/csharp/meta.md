@@ -656,8 +656,8 @@ leaves it. The age is whole minutes (`5 min`) under an hour, whole hours (`3 h`)
 after that. A lock under a minute old prints no age. Neither does a lock whose file time aw-meta can't read: the line
 is then "locked (git worktree lock): shots queued".
 
-Every command that reads `git worktree list --porcelain` reads the whole output. Other commands keep the last 64 KB.
-That tail cut a list of some 500 worktrees: the main worktree and the trees git lists first were lost (#4604).
+Every git and gh call aw-meta parses (`RepoCommands`: `git worktree list --porcelain`, `gh pr list`, `gh pr view`, `gh pr checks`, `gh issue list` and the rest) reads the whole output (issue 5233). A gate step keeps the last 64 KB for its log tail.
+A 64 KB tail cut a list of some 500 worktrees, so the main worktree and the trees git lists first were lost (#4604). It also cut `gh pr list` with comments, so the watch ended with `AW-META-012` (#5233).
 
 A **gate tree** (`gates/<pr>/tree`, `gates/<pr>/main-tree`) is aw-meta's own throwaway checkout, so rule 1 reads: its pull request is merged or closed (looked up on GitHub; unknown or open keeps it), and its HEAD is reachable from `origin/main` or is the merge commit the gate made itself (committer `aw-meta@localhost`); rule 3 does not apply. It is also kept while a `gate-run`, `gate-rerun` or `merge-run` of that pull request runs (found by command line, leaving out `aw-meta` itself and its parent shells).
 

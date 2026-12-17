@@ -188,6 +188,45 @@ erDiagram
 
 The rows are read through `ILibraryStore` (`SqliteLibraryStore`), which joins `design_doc`, `design_doc_item` and `design_doc_claim` to their live `source_record` (`removed_at IS NULL`) and returns the record's `audience_key` beside each row; `IContextLibrary` applies `AudienceScope.Allows` to it, so the audience rule lives in one place. A doc, its items and its refs are read through the doc record's audience; a claim needs its PR record's audience and the audience of the doc it resolves to. A doc that holds `owner:library` (a `library` doc whose `repos:` does not name exactly one synced repo) is visible only to the owner's scope, which always adds that key.
 
+Migration 0039 (`s1l_linear_initiatives`) adds what the Linear filters offer beyond a team's own lists (issue 5257). The same tick step that writes the pickers' lists replaces the projects as one set and the initiatives as another:
+
+```mermaid
+erDiagram
+    linear_project ||--o{ linear_project_team : "project_id"
+    linear_team ||--o{ linear_project_team : "team_id"
+    linear_initiative ||--o{ linear_initiative_project : "initiative_id"
+    linear_project ||--o{ linear_initiative_project : "project_id"
+    linear_initiative |o--o{ linear_initiative : "parent_id"
+    linear_project {
+        text id PK "Linear's"
+        text name
+        text state "the type of its status"
+        text lead_id "a user id, or null"
+    }
+    linear_project_team {
+        text project_id PK
+        text team_id PK "a team the profile doesn't read too"
+    }
+    linear_initiative {
+        text id PK "Linear's"
+        text name
+        text status
+        text owner_id "a user id, or null"
+        text parent_id "or null"
+    }
+    linear_initiative_project {
+        text initiative_id PK
+        text project_id PK "its own projects, not its children's"
+    }
+    linear_lookup_part {
+        text part PK "teams, projects or initiatives"
+        text synced_at "the last whole read"
+        text code "the error of a failed read since then, or null"
+    }
+```
+
+The links carry no foreign keys: a project may name a team the profile doesn't read, and an initiative a project or parent the key can't see. A failed read writes only `linear_lookup_part.code`. A changed `linear_workspace.url_key` deletes every team, list, project, initiative and part row in the transaction that stores the new key.
+
 Migration 0034 (`s1_library_ref_line`) adds `design_doc_ref.line`, so SND-LIB-015 from the stored read names the ref's real line (#2189).
 
 Migration 0033 (`s1_library_links`) adds `design_doc.parent` and `design_doc.supersedes` (the front matter's values as written). The library read decides SND-LIB-015 and -016 from them, the items and the refs of the docs the caller may read, with the same `DesignDocScope` that `library validate` runs; nothing about the result is stored (#2181).
