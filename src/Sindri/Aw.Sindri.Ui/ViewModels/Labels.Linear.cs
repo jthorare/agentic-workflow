@@ -157,14 +157,14 @@ internal static partial class Labels
         $"{row.Key}, {row.Title}, {row.State.Name}, {row.Assignee?.Name ?? LinearUnassigned}, {LinearPriority(row.Priority)}" + (row.Link is { } link ? ", " + link.ItemState : string.Empty);
 
     /// <summary>The strip's region name.</summary>
-    /// <param name="count">How many changes.</param><returns>"Since you last looked, 3 items".</returns>
-    internal static string LinearStripName(int count) => "Since you last looked, " + LinearItemCount(count);
+    /// <param name="count">How many changes.</param>
+    /// <returns>"Since you last looked, 3 items".</returns>
+    internal static string LinearStripName(int count) => "Since you last looked, " + ItemCount(count);
 
     /// <summary>Scope of Mark all seen, including updates hidden in collapsed groups.</summary>
-    /// <param name="count">Total distinct issues with changes.</param><returns>The count across all groups.</returns>
-    internal static string LinearMarkAllScope(int count) => "All groups · " + LinearItemCount(count);
-
-    private static string LinearItemCount(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "item" : "items")}");
+    /// <param name="count">Total distinct issues with changes.</param>
+    /// <returns>The count across all groups.</returns>
+    internal static string LinearMarkAllScope(int count) => "All groups · " + ItemCount(count);
 
     /// <summary>One change in the strip.</summary>
     /// <param name="item">The change.</param>

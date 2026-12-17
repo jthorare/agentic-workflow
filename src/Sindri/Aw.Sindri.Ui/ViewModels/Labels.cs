@@ -2,10 +2,7 @@ using System.Globalization;
 
 namespace Aw.Sindri.Ui.ViewModels;
 
-/// <summary>
-/// App copy shared by every head (UI spec §12.4), keyed by view and action.
-/// API text appears as served. Each view's labels live in a partial class file.
-/// </summary>
+/// <summary>Shared copy (UI spec §12.4) lives here and in one partial per view. API text appears as served.</summary>
 internal static partial class Labels
 {
     // Pages and the top bar (§3.2, §3.3).
@@ -297,4 +294,6 @@ internal static partial class Labels
     };
 
     private static string WithOptionalDetail(string label, string detail) => detail.Length == 0 ? label : label + " \u00b7 " + detail;
+
+    private static string ItemCount(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "item" : "items")}");
 }
