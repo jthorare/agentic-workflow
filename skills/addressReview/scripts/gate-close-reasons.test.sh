@@ -139,10 +139,19 @@ JSON
   {"agent": "proof-and-performance", "issues": [
     {"id": "rule-no-real-artifact-run", "summary": "no run of the rule over the real bad code", "body": "proof gate"},
     {"id": "ledger-query-baseline-missing", "summary": "the production baseline is missing", "body": "x"},
-    {"id": "parse-old-new-diff-missing", "summary": "no old vs new result", "body": "regression gate"}]}
+    {"id": "parse-old-new-diff-missing", "summary": "no old vs new result", "body": "regression gate"},
+    {"id": "feed-slow-loop", "summary": "no PERFORMANCE numbers for the loop", "body": "x"},
+    {"id": "tx-drops-retry", "summary": "REGRESSION: the retry is gone", "body": "x"},
+    {"id": "feed-regression-slow", "summary": "a regression in the performance of the feed", "body": "x"},
+    {"id": "matcher-no-run", "summary": "no run over the real input", "body": "Found by lens proof-and-performance."}]}
 ]}
 JSON
   items="$(bash "$HERE/gate-items.sh" "$T/old.json")"
+  # Each row holds one word the gate is read from (#5302): performance alone, upper case, and two words at once.
+  expect "old file: the word performance alone, in upper case" "$items" "feed-slow-loop${tab}performance"
+  expect "old file: an upper-case regression" "$items" "tx-drops-retry${tab}regression"
+  expect "old file: performance goes before regression" "$items" "feed-regression-slow${tab}performance"
+  expect "old file: the lens's own name is no gate word" "$items" "matcher-no-run${tab}proof"
   expect "old file: a proof-and-performance finding is a gate item" "$items" "rule-no-real-artifact-run${tab}proof"
   expect "old file: a baseline finding is a performance item" "$items" "ledger-query-baseline-missing${tab}performance"
   expect "old file: a regression gate finding is a regression item" "$items" "parse-old-new-diff-missing${tab}regression"
@@ -159,10 +168,12 @@ JSON
     {"id": "ledger-query-baseline-missing", "path": "src/ledger.cs", "line": 40, "summary": "the production baseline is missing",
      "body": "**[issue] performance gate: no baseline for the changed query**", "addressed": false, "posted_comment_id": 9001},
     {"id": "dup-parsex-matches-createx", "from_index": true, "path": "src/p.js", "line": 3, "summary": "repeats createX",
-     "body": "repeats `createX` at shared/x.js:12", "addressed": false, "posted_comment_id": 9002},
+     "body": "repeats the performance gate helper `createX` at shared/x.js:12", "addressed": false, "posted_comment_id": 9002},
     {"id": "parse-old-new-diff-missing", "summary": "no old vs new result", "body": "regression gate"},
     {"id": "rule-no-real-artifact-run", "summary": "no run of the rule over the real bad code", "body": "proof gate"},
-    {"id": "cache-null-key", "path": "src/cache.cs", "line": 7, "summary": "a null key throws in Get", "body": "**[issue] a null key throws in Get**"}]}
+    {"id": "cache-null-key", "path": "src/cache.cs", "line": 7, "summary": "a null key throws in Get", "body": "**[issue] a null key throws in Get**"},
+    {"id": "parse-regression-drops-default", "summary": "Regression: parse() drops the 30s default", "body": "x"},
+    {"id": "feed-bulletproof-claim", "summary": "the bulletproof parser fails on a baseline row", "body": "performance drops too"}]}
 ]}
 JSON
   items="$(bash "$HERE/gate-items.sh" "$T/carried.json")"
@@ -172,6 +183,8 @@ JSON
   expect "old file: a carried regression gate finding is a regression item" "$items" "parse-old-new-diff-missing${tab}regression"
   expect "old file: a carried proof gate finding is a proof item" "$items" "rule-no-real-artifact-run${tab}proof"
   if grep -q 'cache-null-key' <<< "$items"; then bad "old file: an ordinary carried finding is not a gate item, got: $items"; else ok; fi
+  # A carried finding counts by the words "<gate> gate", never by one loose word (#5302).
+  if grep -q 'parse-regression-drops-default\|feed-bulletproof-claim' <<< "$items"; then bad "a carried defect with a gate word in its text is not a gate item, got: $items"; else ok; fi
   if grep -q 'tracker-dead-branch' <<< "$items"; then bad "old file: a duplication finding that is not from the index is not a gate item"; else ok; fi
   if [ "$(printf '%s\n' "$items" | grep -c .)" = 5 ]; then ok; else bad "the carried file has 5 gate items, got: $items"; fi
   printf '{"reviewers": []}\n' > "$T/none.json"
@@ -180,6 +193,29 @@ JSON
   printf 'not json\n' > "$T/bad.json"
   rc=0; bash "$HERE/gate-items.sh" "$T/bad.json" > /dev/null 2>&1 || rc=$?
   if [ "$rc" -eq 2 ]; then ok; else bad "a file that is not JSON: exit $rc, want 2"; fi
+  # An empty file and an object with no `reviewers` list are no review file (#5302).
+  : > "$T/empty.json"; printf '{}\n' > "$T/object.json"; printf '{"reviewers": {}}\n' > "$T/no-list.json"
+  for f in empty object no-list; do
+    rc=0; bash "$HERE/gate-items.sh" "$T/$f.json" > /dev/null 2>&1 || rc=$?
+    if [ "$rc" -eq 2 ]; then ok; else bad "$f.json is not a review file: exit $rc, want 2"; fi
+  done
+  # A gate that is not one of the four is refused here, with the finding's id, not later by gate-close.sh (#5302).
+  for g in '"style"' '"Performance"' 1; do
+    printf '{"reviewers": [{"agent": "a", "issues": [{"id": "ok-item", "gate": "proof"}, {"id": "odd-item", "gate": %s}]}]}\n' "$g" > "$T/odd.json"
+    rc=0; out="$(bash "$HERE/gate-items.sh" "$T/odd.json" 2>&1)" || rc=$?
+    if [ "$rc" -eq 2 ] && grep -q 'odd-item' <<< "$out" && ! grep -q 'ok-item' <<< "$out"; then ok; else bad "gate $g: exit $rc, said '$out', want exit 2 with odd-item"; fi
+  done
+  # A GitHub-only run has no review file: SKILL.md's own two calls print nothing then, and the list when there is one (#5302).
+  mkdir -p "$T/gh/reviews"
+  for flag in '' '--evidence-only '; do
+    line="$(grep -F "gate-items.sh\" $flag\"\$AW_DIR/reviews/{N}.json\"" "$HERE/../SKILL.md" | sed -n '1s/^ *//p')"
+    rc=0; out="$(A="$HERE/.."; AW_DIR="$T/gh"; eval "$(printf '%s' "$line" | sed 's/{N}/412/g')" 2>&1)" || rc=$?
+    if [ -n "$line" ] && [ "$rc" -eq 0 ] && [ -z "$out" ]; then ok; else bad "SKILL.md's gate-items.sh ${flag}call with no review file: exit $rc, said '$out'"; fi
+  done
+  cp "$T/new.json" "$T/gh/reviews/412.json"
+  line="$(grep -F 'gate-items.sh" "$AW_DIR/reviews/{N}.json"' "$HERE/../SKILL.md" | sed -n '1s/^ *//p')"
+  out="$(A="$HERE/.."; AW_DIR="$T/gh"; eval "$(printf '%s' "$line" | sed 's/{N}/412/g')" 2>&1)" || true
+  expect "SKILL.md's gate-items.sh call with a review file" "$out" "rule-no-real-run${tab}proof"
   rc=0; bash "$HERE/gate-items.sh" "$T/never-written.json" > /dev/null 2>&1 || rc=$?
   if [ "$rc" -eq 2 ]; then ok; else bad "a missing file: exit $rc, want 2"; fi
 else

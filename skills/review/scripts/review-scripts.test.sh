@@ -134,6 +134,31 @@ printf 'A\ttests/App.Tests/RulesTests.cs\n' > "$G/lock.files"
 g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
 if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then bad "an added test file must not add the duplication lens: $g5"; else ok; fi
 
+# Any other added file that can hold code counts too, whatever its extension, and so does a path git quotes (#5302).
+while IFS='|' read -r path want; do
+  printf 'A\t%s\n' "$path" > "$G/lock.files"
+  g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
+  got=no; if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then got=yes; fi
+  if [ "$got" = "$want" ]; then ok; else bad "an added $path starts the duplication lens: $got, want $want"; fi
+done <<'ROWS'
+src/Page.razor|yes
+src/Page.cshtml|yes
+src/View.axaml|yes
+src/index.mts|yes
+web/page.html|yes
+web/page.css|yes
+infra/main.tf|yes
+scripts/heavy|yes
+"src/caf\303\251.cs"|yes
+"docs/caf\303\251.md"|no
+"tests/caf\303\251.cs"|no
+"src/caf\303\251.json"|no
+src/App/app.json|no
+src/App/app.toml|no
+src/App/app.xml|no
+go.sum|no
+ROWS
+
 printf '3\t0\tsrc/reminders.py\n' > "$G/time.stat"
 printf 'diff --git a/src/reminders.py b/src/reminders.py\n+++ b/src/reminders.py\n+from datetime import timedelta\n' > "$G/time.patch"
 g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/time.stat" --patch "$G/time.patch")"
@@ -966,10 +991,11 @@ got="$(fid id src/bench/query.cs no-baseline --line 12 --other $gate_ids --run n
 if [ "$got" = query-no-baseline ]; then ok; else bad "query.cs with Step 7.3's --other list: got '$got', want 'query-no-baseline'"; fi
 rc=0; gs ids extra >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "gate-slug ids with an argument: exit $rc, want 2"; fi
-# The gates doc shows the same list: every slug of the script is in it.
+# The gates doc shows the same list: the same slugs under the same gates, in its "Problem slugs" table (#5302).
 GATES_DOC="$HERE/../../_shared/review-proof-gates.md"
-missing="$(gs list | cut -f2 | while read -r s; do grep -qF -- "\`$s\`" "$GATES_DOC" || echo "$s"; done)"
-if [ -z "$missing" ]; then ok; else bad "slugs missing from review-proof-gates.md: $(printf '%s' "$missing" | tr '\n' ' ')"; fi
+doc_slugs="$(awk -F' *[|] *' '/^## / { on = ($0 == "## Problem slugs") } on && $3 ~ /^`.*`$/ { gsub(/`/, "", $3); print tolower($2) "\t" $3 }' "$GATES_DOC")"
+if [ "$doc_slugs" = "$(gs list)" ]; then ok; else
+  bad "the slugs of review-proof-gates.md and gate-slug.sh differ:"; diff <(printf '%s\n' "$doc_slugs") <(gs list) | sed 's/^/    /' || true; fi
 
 echo "review-scripts: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
