@@ -7,7 +7,7 @@
 #
 # Usage: finding-id.sh file-slug PATH
 #        finding-id.sh map PATH LINE [--from SHA] [--to SHA] [--repo DIR]
-#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]
+#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--addressed ID...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]
 #
 # file-slug PATH prints the file slug. The one rule:
 #   1. Take the base name (the text after the last `/`; a trailing `/` is dropped first).
@@ -24,7 +24,7 @@
 #   empty answer as `line: null` with `line_gone: true`, so a saved line is always a line at the saved `commit_sha`.
 #   --to defaults to HEAD and --repo to the current folder.
 #
-# id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]] prints the id to store for a lens finding on PATH.
+# id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--addressed ID...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]] prints the id to store for a lens finding on PATH.
 #   LENS_ID is slugged by step 3. A lens may have put a file part in front of the problem, and it may have read
 #   "file name" several ways: the whole name slugged (a-test-sh), the file slug (a-test), the name up to its first
 #   `.` (a). A dotfile is read without its leading dot, and one more way: without its last extension, so
@@ -41,6 +41,12 @@
 #   and `-` (`ID=LENS@-`) for a carried finding whose line a fix removed (`line_gone: true`). A `-` entry is taken:
 #   no rule pairs it with a finding or prints its id. So a fixed finding that comes back gets a new id and is posted
 #   again, and no other finding inherits its thread.
+#   Each --addressed ID is a SAVED_ID whose finding the state file holds as `addressed: true`: it was fixed. A fix
+#   made in another file, or on other lines, leaves the entry's line in place, so the entry has a real LINE. It pairs
+#   only with a finding on that exact line (the line the diff moved it to), never with one up to 3 lines away. So a
+#   live finding or a new finding next to it can't take its id, its thread and its `addressed` flag (#5173). A
+#   finding on its exact line is the fixed one flagged again, and it keeps the id. The list may be empty. It comes
+#   before --seen, --other and --run.
 #   An id and a lens id are slugs, so neither holds `=` or `@`, and the last `@` starts the line. Each
 #   --seen ID@LINE is an id this run already printed for PATH, with the line of its finding. Each --other ID is an id
 #   that belongs to ANOTHER path: one the state file holds for it, or one this run already printed for it.
@@ -82,6 +88,7 @@
 #         changed moves nowhere and pairs with no finding. Then a finding and an entry pair at shift 0: the two
 #         nearest each other first (at most 3 lines; a tie goes to the lower finding line, then the lower entry
 #         line), then the rest above that pair and the rest below it the same way, so no two pairs cross.
+#         An --addressed entry pairs only with a finding on its moved line, and no other pair counts it.
 #         So with entries at 23 and 38, a fix on line 23 and a new finding at 52, 38 keeps its id and 52 gets a
 #         new one. The vote gave 38 the id of 23. When FROM or TO is not a commit, or PATH is not in FROM, the vote.
 #         Every call reads the same --run, so the pairs don't depend on the call order. The run's findings with no
@@ -171,7 +178,7 @@ map_lines() { # hunks, "LINE TAG" lines -> each LINE moved through the hunks, as
     }'
 }
 
-[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | map PATH LINE [--from SHA] [--to SHA] [--repo DIR] | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
+[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | map PATH LINE [--from SHA] [--to SHA] [--repo DIR] | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--addressed ID...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
 cmd="$1"; shift
 case "$cmd" in
   file-slug)
@@ -200,22 +207,25 @@ case "$cmd" in
     fi
     ;;
   id)
-    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
+    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--addressed ID...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
     [ $# -ge 2 ] && [ -n "$1" ] && [ -n "$2" ] || die "$usage"
     path="$1" lens="$(slug "$2")"; shift 2
-    line="" saved="" lensed="" gone="" seen="" other="" run="" from="" to=HEAD repo=. mode=saved
+    line="" saved="" lensed="" gone="" addr="" seen="" other="" run="" from="" to=HEAD repo=. mode=saved
     while [ $# -gt 0 ]; do
       case "$1" in
         --line) [ $# -ge 2 ] || die "$usage"; line="$2"; shift ;;
         --from) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; from="$2"; shift ;;
         --to) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; to="$2"; shift ;;
         --repo) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; repo="$2"; shift ;;
+        --addressed) mode=addressed ;;
         --seen) mode=seen ;;
         --other) mode=other ;;
         --run) mode=run ;;
         "") ;;
         *) case "$mode" in
             seen) seen="$seen$1
+" ;;
+            addressed) addr="$addr$1
 " ;;
             other) other="$other${1%@*}
 " ;;
@@ -411,6 +421,18 @@ $1
       # shellcheck disable=SC2206,SC2207 # numbers and slugs, no glob characters
       pl=($peers) el=($(printf '%s\n' "$ents" | cut -d' ' -f1)) ei=($(printf '%s\n' "$ents" | cut -d' ' -f2))
       np=${#pl[@]} ne=${#el[@]}
+      # ea[j] is 1 for an entry --addressed names. Such an entry pairs only with a finding on its exact line (#5173).
+      ea=() j=0
+      while [ "$j" -lt "$ne" ]; do
+        case "
+$addr" in
+          *"
+${ei[j]}
+"*) ea[j]=1 ;;
+          *) ea[j]=0 ;;
+        esac
+        j=$((j + 1))
+      done
       # The offset vote. Each finding line minus each entry line is a candidate shift d. For one d, walk both lists in
       # line order: a finding and an entry pair when the finding is at most 3 lines from the entry's line plus d, and
       # otherwise the lower of the two is skipped. Each is used once and no two pairs cross. The d with the most pairs
@@ -450,7 +472,8 @@ $1
         # each finding and entry once: a carried entry whose fix left its line in place can't take a neighbor's id
         # (#5173: saved 20 and 23, 23 fixed elsewhere, findings at 19 and 20 gave 20 the 23 entry's id).
         # Then each gap between two pins gets the non-crossing pairing of its findings and entries, each pair at most
-        # 3 lines apart, with the most pairs, then the least summed distance. No pair crosses a pin. Nearest-pair-first
+        # 3 lines apart, with the most pairs, then the least summed distance. No pair crosses a pin. An addressed entry
+        # is in the first step only: off its exact line it pairs with nothing. Nearest-pair-first
         # is not enough: saved 12 and 14 with findings at 10 and 13 would pair 13 with 12 and leave 10 alone.
         np=${#pl[@]}
         # gap I0 I1 J0 J1: the most-pairs pairing of findings I0..I1-1 and entries J0..J1-1. sc[i,j] is the best score
@@ -469,7 +492,7 @@ $1
                 a=${sc[(i + 1) * w + j]} b=${sc[i * w + j + 1]}
                 v=$((a > b ? a : b))
                 g=$((pl[i] - el[j])) && g=${g#-}
-                if [ "$g" -le 3 ]; then c=$((K - g + sc[(i + 1) * w + j + 1])) && v=$((c > v ? c : v)); fi
+                if [ "$g" -le 3 ] && [ "${ea[j]}" = 0 ]; then c=$((K - g + sc[(i + 1) * w + j + 1])) && v=$((c > v ? c : v)); fi
               fi
               sc[i * w + j]=$v
               j=$((j - 1))
@@ -479,7 +502,7 @@ $1
           i=$i0 j=$j0
           while [ "$i" -lt "$i1" ] && [ "$j" -lt "$j1" ]; do
             g=$((pl[i] - el[j])) && g=${g#-} v=${sc[i * w + j]}
-            if [ "$g" -le 3 ] && [ $((K - g + sc[(i + 1) * w + j + 1])) -eq "$v" ]; then
+            if [ "$g" -le 3 ] && [ "${ea[j]}" = 0 ] && [ $((K - g + sc[(i + 1) * w + j + 1])) -eq "$v" ]; then
               pair[i]=$j i=$((i + 1)) j=$((j + 1))
             elif [ "${sc[i * w + j + 1]}" -eq "$v" ]; then j=$((j + 1))
             else i=$((i + 1))
