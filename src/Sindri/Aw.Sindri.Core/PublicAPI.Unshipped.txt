@@ -26788,6 +26788,27 @@ const Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingSuffix = ".owner-waiting" ->
 static Aw.Sindri.Core.Graph.Blocks.RunSkillLaunches.RequestFor(Aw.Sindri.Core.Launch.NodeRunAddress! address, Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget! target, Aw.Sindri.Core.Graph.Blocks.RunAgentConfig! config, Aw.Sindri.Core.Skills.SkillLaunch! launch, bool pushApproved) -> Aw.Sindri.Core.Launch.LaunchRequest!
 static Aw.Sindri.Core.Graph.Blocks.RunSkillStartGuard.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Commands.CallerClass? caller, bool draft, System.Func<string!, bool>! pushes) -> string?
 static Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Projects.Facts.IProjectFacts.Updates(string! linearKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>!>!>
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.<Clone>$() -> Aw.Sindri.Core.Projects.Facts.ProjectUpdate!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.AuthorRef.get -> string!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.AuthorRef.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Body.get -> string!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Body.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.CreatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.CreatedAt.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Deconstruct(out string! Key, out string! Health, out string! Body, out string! AuthorRef, out System.DateTimeOffset CreatedAt) -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Equals(Aw.Sindri.Core.Projects.Facts.ProjectUpdate? other) -> bool
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Health.get -> string!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Health.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Key.get -> string!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Key.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.ProjectUpdate(string! Key, string! Health, string! Body, string! AuthorRef, System.DateTimeOffset CreatedAt) -> void
+override Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Projects.Facts.ProjectUpdate.GetHashCode() -> int
+override Aw.Sindri.Core.Projects.Facts.ProjectUpdate.ToString() -> string!
+static Aw.Sindri.Core.Projects.Facts.ProjectUpdate.operator !=(Aw.Sindri.Core.Projects.Facts.ProjectUpdate? left, Aw.Sindri.Core.Projects.Facts.ProjectUpdate? right) -> bool
+static Aw.Sindri.Core.Projects.Facts.ProjectUpdate.operator ==(Aw.Sindri.Core.Projects.Facts.ProjectUpdate? left, Aw.Sindri.Core.Projects.Facts.ProjectUpdate? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.BoardNameTaken -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Boards.DefaultBoard
 const Aw.Sindri.Core.Boards.DefaultBoard.MaxName = 80 -> int

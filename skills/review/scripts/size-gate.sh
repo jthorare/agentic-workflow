@@ -35,6 +35,8 @@ TEST_RE='(^|/)(tests?|__tests__|specs?|testdata|fixtures)/|(^|/)test_[^/]*\.py$|
 DOC_RE='\.(md|mdx|rst|txt|adoc)$|(^|/)(LICENSE|CHANGELOG|NOTICE)[^/]*$|\.(png|jpe?g|gif|svg|ico|webp|pdf)$'
 UI_RE='\.(tsx|jsx|vue|svelte|html?|css|scss|less|axaml|xaml|swift|erb|hbs|ejs|njk|liquid|razor|cshtml)$|(^|/)(ui|views?|pages|components|templates|routes|screens|layouts)/'
 BACKEND_RE='\.(sh|bash|py|go|rb|cs|java|kt|rs|php|ex|exs|scala|sql)$|(^|/)(api|server|services?|backend|workers?|jobs?|scripts?|cmd|infra|handlers?|db)/'
+# A file that can hold a function or a module. A lock file, a workflow yml or a rules yaml can't repeat one (#5180).
+CODE_RE='\.(sh|bash|zsh|ps1|py|rb|go|rs|cs|fs|vb|java|kt|kts|scala|swift|m|mm|c|h|cc|cpp|hpp|php|js|jsx|mjs|cjs|ts|tsx|vue|svelte|ex|exs|erl|clj|hs|lua|dart|pl|sql)$'
 MANIFEST_RE='(^|/)(package\.json|[^/]*\.csproj|go\.mod|Cargo\.toml|pyproject\.toml|setup\.py|__init__\.py|[^/]*\.gemspec|build\.gradle(\.kts)?|pom\.xml)$|\.(proto|graphql|gql)$|(^|/)(openapi|swagger)[^/]*\.(ya?ml|json)$|(^|/)migrations?/'
 
 # Risk tags as a space-padded word list (bash 3.2 has no associative arrays): " auth money ".
@@ -78,6 +80,15 @@ patch_counts() { # path -> "add del" counted in that file's section of the patch
     on && $1 == "-" { d++ }
     END { print a + 0, d + 0 }'
 }
+# Case-blind path matches through nocasematch, not ${path,,} (bash 4 only) or a tr fork per path. The set and the unset
+# live in this one function, so no `continue` in the loop can leave nocasematch on for TEST_RE, DOC_RE or a later case.
+path_risks() {
+  shopt -s nocasematch
+  [[ "$1" =~ auth|permission|secret|credential|oauth|(^|/)acl|rbac|session ]] && risk auth
+  [[ "$1" =~ pay|billing|invoice|price|pricing|money|currency|ledger ]] && risk money
+  [[ "$1" =~ lock|mutex|retry|queue|worker|lease|scheduler|(^|/)jobs?/ ]] && risk concurrency
+  shopt -u nocasematch
+}
 while IFS=$'\t' read -r add del path; do
   if [ -z "${path:-}" ]; then
     [ -n "${add:-}" ] && [ -z "${del:-}" ] || continue
@@ -96,12 +107,7 @@ while IFS=$'\t' read -r add del path; do
   [[ "$path" =~ $UI_RE ]] && ui=1
   [[ "$path" =~ $BACKEND_RE ]] && backend=1
   [[ "$path" =~ (^|/)migrations?/|\.sql$|(^|/)schema\.(rb|prisma|sql)$ ]] && risk migration
-  # Case-blind path matches through nocasematch, not ${path,,} (bash 4 only) or a tr fork per path.
-  shopt -s nocasematch
-  [[ "$path" =~ auth|permission|secret|credential|oauth|(^|/)acl|rbac|session ]] && risk auth
-  [[ "$path" =~ pay|billing|invoice|price|pricing|money|currency|ledger ]] && risk money
-  [[ "$path" =~ lock|mutex|retry|queue|worker|lease|scheduler|(^|/)jobs?/ ]] && risk concurrency
-  shopt -u nocasematch
+  path_risks "$path"
 done < "$STAT"
 
 # Added lines of non-test, non-doc files only.
@@ -110,7 +116,9 @@ ADDED="$(awk "$PATCH_AWK" "$PATCH" | awk -F'\t' -v test_re="$TEST_RE" -v doc_re=
   keep && $1 == "+" { print substr($0, 3) }
 ')"
 
-has() { printf '%s\n' "$ADDED" | grep -Eqi -- "$1"; }
+# A here-string, not a pipe: grep -q stops at the first match, printf then dies on the closed pipe, and pipefail turns the
+# match into a miss (#5350).
+has() { grep -Eqi -- "$1" <<< "$ADDED"; }
 has '\b(create|alter|drop)\s+(table|index|column)|add_column|remove_column|migrationbuilder' && risk migration
 has 'password|secret|api[_-]?key|jwt|bearer|authori[sz]e|permission|csrf|private[_-]?key' && risk auth
 has '\b(amount|price|currency|cents|balance|invoice|refund|payout|subtotal)\b' && risk money
@@ -119,11 +127,11 @@ has '\bmutex|semaphore|\block\(|\.lock\(|flock|retry|retries|backoff|\blease\b|f
 has '\bdelete\s+from|\btruncate\b|\bdrop\s+(table|database)|rm -r|\.delete\(|\.destroy\(|deletemany|\bunlink\(|rmtree|directory\.delete|file\.delete' && risk deletion
 [ "$source_lines" -gt 800 ] && risk size
 
-newsrc=0   # a new non-test, non-doc file: a new module may repeat one the repo already has
+newsrc=0   # a new or copied non-test code file: a new module may repeat one the repo already has
 if [ -n "$FILES" ] && [ -f "$FILES" ]; then
   while IFS=$'\t' read -r status p1 p2; do
     p="${p2:-$p1}"
-    case "$status" in A*) [[ "$p" =~ $TEST_RE || "$p" =~ $DOC_RE ]] || newsrc=1 ;; esac
+    case "$status" in A*|C*) if [[ "$p" =~ $CODE_RE ]] && ! [[ "$p" =~ $TEST_RE || "$p" =~ $DOC_RE ]]; then newsrc=1; fi ;; esac
     case "$status" in A*|R*) [[ "$p" =~ $MANIFEST_RE ]] && arch=1 ;; M*) [[ "$p" =~ \.(proto|graphql|gql)$|(^|/)migrations?/ ]] && arch=1 ;; esac
   done < "$FILES"
 fi
