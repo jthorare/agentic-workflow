@@ -128,6 +128,26 @@ public sealed class TestConnectionServiceTests
         Assert.Equal(before, Assert.Single(world.Store.Rows));
     }
 
+    [Fact]
+    public async Task A_probe_that_needs_sso_is_SND_CONN_021_and_leaves_the_row_as_it_was()
+    {
+        var world = new ConnectionHarness();
+        _ = await SeedRest(world, "https://api.acme.example.test/ping");
+        var before = Assert.Single(world.Store.Rows);
+
+        var tested = await world.TestWith(new SsoProbe()).Handle(new TestConnectionRequest("acme:key"), Token);
+
+        Assert.False(tested.Value.Ok);
+        Assert.Equal(SindriErrors.ConnectionSsoRequired.Title + " (SND-CONN-021)", tested.Value.Reason);
+        Assert.Equal(before, Assert.Single(world.Store.Rows));
+    }
+
+    private sealed class SsoProbe : IConnectionProbe
+    {
+        public ValueTask<Result<Unit>> Probe(string url, TokenSet tokens, CancellationToken cancellationToken)
+            => ValueTask.FromResult<Result<Unit>>(SindriErrors.ConnectionSsoRequired.With("authorize the token"));
+    }
+
     private sealed class RateLimitedProbe : IConnectionProbe
     {
         public ValueTask<Result<Unit>> Probe(string url, TokenSet tokens, CancellationToken cancellationToken)

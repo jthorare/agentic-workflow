@@ -31,6 +31,7 @@ public sealed class GitHubPlainForbiddenTests : IDisposable
         "<html><body>Forbidden</body></html>",
         string.Empty,
         """{"message":42}""",
+        """{"message":"\ud800"}""",   // half a character: valid JSON whose text can't be read
         """["You have exceeded a secondary rate limit"]""",
     ];
 

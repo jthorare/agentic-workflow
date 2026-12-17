@@ -10,15 +10,18 @@ public sealed class GitHubPlainForbiddenConnectionTests
 {
     private const string Key = "pasted-key-0001";
     private const string PlainBody = """{"message":"Resource not accessible by personal access token"}""";
+    private const string HalfCharacterBody = """{"message":"\ud800"}""";   // valid JSON whose text can't be read
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static ConnectionPreset Preset(string id) => new EmbeddedConnectionPresets().Find(id) ?? throw new InvalidOperationException(id);
 
-    [Fact]
-    public async Task The_poller_reads_a_plain_403_as_a_new_sign_in()
+    [Theory]
+    [InlineData(PlainBody)]
+    [InlineData(HalfCharacterBody)]
+    public async Task The_poller_reads_a_plain_403_as_a_new_sign_in(string body)
     {
-        using var handler = new GitHubForbiddenHandler(PlainBody);
+        using var handler = new GitHubForbiddenHandler(body);
 
         var polled = await GitHubForbiddenPollTests.Poll(handler);
 
@@ -26,10 +29,12 @@ public sealed class GitHubPlainForbiddenConnectionTests
         Assert.Equal("SND-CONN-002", polled.Error.Code);
     }
 
-    [Fact]
-    public async Task The_key_check_reads_a_plain_403_as_a_refused_key()
+    [Theory]
+    [InlineData(PlainBody)]
+    [InlineData(HalfCharacterBody)]
+    public async Task The_key_check_reads_a_plain_403_as_a_refused_key(string body)
     {
-        using var handler = new GitHubForbiddenHandler(PlainBody);
+        using var handler = new GitHubForbiddenHandler(body);
         using var http = new HttpClient(handler);
 
         var checkedKey = await new HttpKeyCheck(http).Check(Preset("github"), Key, Ct);
@@ -37,10 +42,12 @@ public sealed class GitHubPlainForbiddenConnectionTests
         Assert.Equal("SND-CONN-018", checkedKey.Error.Code);
     }
 
-    [Fact]
-    public async Task The_probe_reads_a_plain_403_as_a_new_sign_in()
+    [Theory]
+    [InlineData(PlainBody)]
+    [InlineData(HalfCharacterBody)]
+    public async Task The_probe_reads_a_plain_403_as_a_new_sign_in(string body)
     {
-        using var handler = new GitHubForbiddenHandler(PlainBody);
+        using var handler = new GitHubForbiddenHandler(body);
         using var http = new HttpClient(handler);
 
         var probed = await new HttpConnectionProbe(http).Probe("https://api.github.com/user", new TokenSet(Key, RefreshToken: null, ExpiresAt: null), Ct);
