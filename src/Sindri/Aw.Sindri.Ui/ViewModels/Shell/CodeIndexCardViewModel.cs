@@ -71,7 +71,18 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
         }
     }
 
-    private void ShowRows() => Lines = [.. _rows.Select(v => new CodeIndexLine(Line(v.Repo, v.Health)))];
+    /// <summary>Omit the second warning mark only when every flagged repo has its own diagnostic up front.</summary>
+    public bool ShowCardStatus { get; private set => Set(ref field, value); } = true;
+
+    private void ShowRows()
+    {
+        Lines = [.. _rows.Select(v => new CodeIndexLine(Line(v.Repo, v.Health)))];
+        var flagged = _rows.Where(v => v.Health?.NeedsLook == true).ToList();
+        ShowCardStatus = flagged.Count == 0 || flagged.Exists(v => !Reported(v.Health));
+    }
+
+    private bool Reported(CodeIndexHealthView? health) =>
+        health is { Paused: false, LookWords: { } words } && string.Equals(health.State, "stale", StringComparison.Ordinal) && _reported.Contains(words);
 
     // The newest read's number: an older read that answers late shows nothing over a newer one's.
     private int _reads;
@@ -179,9 +190,8 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
 
     private string StateSuffix(CodeIndexRepoView repo, CodeIndexHealthView? health)
     {
-        var reported = health is { Paused: false, LookWords: { } words } && string.Equals(health.State, "stale", StringComparison.Ordinal) && _reported.Contains(words);
         var state = StateOf(repo, health);
-        return reported || string.Equals(state, "ok", StringComparison.Ordinal) ? string.Empty : " (" + StateWords(state, health) + ")";
+        return Reported(health) || string.Equals(state, "ok", StringComparison.Ordinal) ? string.Empty : " (" + StateWords(state, health) + ")";
     }
 
     // A repo with no commit: the server's look words when it flags the repo and no pause holds the build (#3515: a flagged repo with no build yet never reads as plain "build queued"),

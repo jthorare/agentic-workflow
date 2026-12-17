@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -12,13 +13,19 @@ public sealed partial class SystemCardAndServiceScreenshotTests
     [Theory]
     [InlineData(1000)]
     [InlineData(1280)]
-    public Task Service_run_tick_pixels_at_1000_and_1280_appear_only_on_the_service_with_a_run(int width) => OnUi(async () =>
+    [InlineData(1728)]
+    public Task Service_tick_tracks_the_latest_failed_run_without_inventing_a_history(int width) => OnUi(async () =>
     {
         Server.IndexStatusAnswer = CleanIndex(typical: true);
-        Server.ServiceView = RouteAnswer.Api("services", "ran-ok");
+        Server.ServiceView = RouteAnswer.Api("services", "ran-failed");
         var (window, shell) = await Connected(width: width);
         shell.GoTo(PageId.System);
         Settle(window);
+        CheckServiceTicks(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-service-run-{width}"), failed: true);
+    });
+
+    private static void CheckServiceTicks(Window window, string name, bool failed = false)
+    {
         var list = Named<ItemsControl>(window, "ServicesList");
         var tick = Assert.Single(list.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("run-tick") && b.IsEffectivelyVisible);
         Assert.Contains("heartbeat", SystemPublicationFramesTests.Words(Assert.IsType<Grid>(tick.Parent)), StringComparison.Ordinal);
@@ -29,13 +36,16 @@ public sealed partial class SystemCardAndServiceScreenshotTests
         var blank = Assert.Single(Assert.IsType<Grid>(noRun.Parent).Children.OfType<Border>());
         Assert.False(blank.IsEffectivelyVisible);
         Assert.IsType<Grid>(tick.Parent).BringIntoView();
-        Frame(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-service-run-{width}"), prefix: "");
-        CheckScreenshot(window, pixels => pixels.CheckTick(tick, 2, 10, lit: true));
-    });
+        Frame(window, name, prefix: "");
+        Assert.Equal(Assert.IsType<double>(window.FindResource("Size.Tick.W")), tick.Bounds.Width);
+        Assert.Equal(Assert.IsType<double>(window.FindResource("Size.Tick.H")), tick.Bounds.Height);
+        CheckScreenshot(window, pixels => pixels.CheckServiceRun(tick, failed));
+    }
 
     [Theory]
     [InlineData(1000)]
     [InlineData(1280)]
+    [InlineData(1728)]
     public Task Agent_counts_are_visible_numbers_in_stronger_ink_on_36px_rows(int width) => OnUi(async () =>
     {
         Server.Current = A.Status() with { Sessions = new SessionCountsView(Live: 16, Asking: 3, Problems: 0, Running: 12) };

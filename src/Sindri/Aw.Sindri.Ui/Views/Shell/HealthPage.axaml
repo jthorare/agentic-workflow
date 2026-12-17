@@ -271,7 +271,7 @@
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock x:Name="CodeIndexEyebrow" Classes="section-title head-title" Text="{Binding Heading}" AutomationProperties.Name="{Binding Heading}" />
                 <!-- #4331: the word's mark, as the Context index card's: the ok check, or the attention mark for "needs a look". -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" IsVisible="{Binding ShowCardStatus}">
                   <icons:StateIcon x:Name="CodeIndexGlyph" Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
                   <TextBlock x:Name="CodeIndexWord" Classes="body-strong head-word" Text="{Binding Word}" AutomationProperties.Name="{Binding Word}" />
                 </StackPanel>

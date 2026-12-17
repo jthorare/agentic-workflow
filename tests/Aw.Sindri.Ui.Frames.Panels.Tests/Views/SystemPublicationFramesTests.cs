@@ -38,6 +38,8 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
 
     [Theory]
     [InlineData(1000, true)]
+    [InlineData(1280, true)]
+    [InlineData(1280, false)]
     [InlineData(1728, true)]
     [InlineData(1000, false)]
     [InlineData(1728, false)]
@@ -54,7 +56,7 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
         var words = Words(overview);
         Assert.Contains(Code, words, StringComparison.Ordinal);
         Assert.Contains(Lag, words, StringComparison.Ordinal);
-        Assert.Equal(2, words.Split("behind main", StringSplitOptions.None).Length);
+        CheckSingleVisibleWarning(window, overview);
         CheckRepoDiagnostic(overview, Lag, "orchard @ abcdef0");
         Assert.DoesNotContain("has caught up", words, StringComparison.Ordinal);
         var history = Words(Named<Border>(overview, "ContextMapPanel"));
@@ -105,7 +107,7 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
         CheckRepoDiagnostic(overview, NewLag, "harbor @ 456789a");
         Assert.DoesNotContain("next tick", Words(overview), StringComparison.Ordinal);
         Assert.DoesNotContain("orchard @", Words(overview), StringComparison.Ordinal);
-        Assert.Equal(2, Words(overview).Split("behind main", StringSplitOptions.None).Length);
+        CheckSingleVisibleWarning(window, overview);
     }
 
     private static void CheckRepoDiagnostic(StackPanel overview, string message, string repoAndCommit)

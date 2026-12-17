@@ -1,10 +1,13 @@
 using System.Text;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Aw.Kernel.Json;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.Views.Icons;
 
 namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
 
@@ -12,6 +15,7 @@ public sealed partial class SystemPublicationFramesTests
 {
     [Theory]
     [InlineData(1000)]
+    [InlineData(1280)]
     [InlineData(1728)]
     public Task Api_golden_maps_the_rebuild_to_demo_until_that_index_catches_up(int width) => OnUi(async () =>
     {
@@ -31,6 +35,7 @@ public sealed partial class SystemPublicationFramesTests
         var name = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-api-golden-{width}");
         Frame(window, name + "-behind", prefix: "");
         CheckDemoRow(overview);
+        CheckSingleVisibleWarning(window, overview);
 
         await shell.Health.ContextMap.Refresh(A.Record().Url, Token);
         Settle(window);
@@ -48,6 +53,21 @@ public sealed partial class SystemPublicationFramesTests
         Assert.Contains("demo @ 0123456", Words(Named<ItemsControl>(overview, "CodeIndexLines")), StringComparison.Ordinal);
         Assert.Equal(history, Words(map));
     });
+
+    private static void CheckSingleVisibleWarning(Window window, StackPanel overview)
+    {
+        Assert.False(Named<Border>(overview, "Headline").IsEffectivelyVisible);
+        Assert.False(Named<TextBlock>(overview, "HealthSentence").IsEffectivelyVisible);
+        var message = Assert.Single(overview.GetVisualDescendants().OfType<TextBlock>(),
+            t => t.IsEffectivelyVisible && t.Text?.Contains("behind main", StringComparison.Ordinal) == true);
+        var row = Assert.IsType<Grid>(message.Parent);
+        var glyph = Assert.Single(overview.GetVisualDescendants().OfType<StateIcon>(), icon => icon.IsEffectivelyVisible && icon.Glyph == StateGlyph.Warning);
+        Assert.Same(row, glyph.Parent);
+        var origin = row.TranslatePoint(default, window)!.Value;
+        Assert.InRange(origin.Y, 48, window.ClientSize.Height - row.Bounds.Height);
+        Assert.InRange(origin.X, 0, window.ClientSize.Width - row.Bounds.Width);
+        SystemCardAndServiceScreenshotTests.CheckScreenshot(window, pixels => pixels.CheckAmberWarning(glyph));
+    }
 
     private static void CheckDemoRow(StackPanel overview)
     {
