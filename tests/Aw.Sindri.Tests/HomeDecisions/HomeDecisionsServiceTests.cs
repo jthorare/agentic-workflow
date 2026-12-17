@@ -63,6 +63,40 @@ public sealed class HomeDecisionsServiceTests
     }
 
     [Fact]
+    public async Task A_snoozed_decision_stays_off_Home_until_its_time_and_then_opens_again()
+    {
+        _reviews.Sightings = [See("reviews")];
+        _ = await Tick();
+        await Snooze(_v.Slice.Clock.GetUtcNow().AddHours(2));
+
+        _ = await Tick();
+        Assert.Equal(HomeState.Snoozed, (await Row())!.State);
+
+        _v.Slice.Clock.Advance(TimeSpan.FromHours(2));
+        _ = await Tick();
+
+        var row = (await Row())!;
+        Assert.Equal(HomeState.Open, row.State);
+        Assert.Null(row.SnoozeUntil);
+        Assert.Equal(EventTypes.HomeRowWoke, (await Types())[^1]);
+    }
+
+    [Fact]
+    public async Task A_snoozed_decision_opens_at_once_when_the_ask_moved()
+    {
+        _reviews.Sightings = [See("reviews")];
+        _ = await Tick();
+        await Snooze(_v.Slice.Clock.GetUtcNow().AddDays(1));
+
+        _reviews.Sightings = [See("reviews", head: "def456")];
+        _ = await Tick();
+
+        var row = (await Row())!;
+        Assert.Equal((HomeState.Open, "def456"), (row.State, row.Decision!.Facts.Head));
+        Assert.Equal(4, row.Version);   // raised 1, snoozed 2, woke 3, changed 4
+    }
+
+    [Fact]
     public async Task An_answer_on_one_source_makes_the_row_done_for_both_and_a_replay_writes_nothing()
     {
         _reviews.Sightings = [See("reviews")];
@@ -247,6 +281,14 @@ public sealed class HomeDecisionsServiceTests
         var result = await Run();
         await Project();
         return result;
+    }
+
+    private async Task Snooze(DateTimeOffset until)
+    {
+        var row = (await Row())!;
+        var entry = _v.Slice.Events.Entry(EventTypes.HomeRowSnoozed, new HomeRowSnoozed(row.Id, row.Version + 1, until, UnlessReplied: false), "home.row.snoozed:test");
+        _ = (await _v.Slice.Store.Append(entry, await Grant(), Token)).Value;
+        await Project();
     }
 
     // The projector's fold of every event the ledger got since the last fold.
