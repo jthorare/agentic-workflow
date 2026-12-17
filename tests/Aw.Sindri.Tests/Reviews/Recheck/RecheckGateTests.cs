@@ -72,6 +72,22 @@ public sealed class RecheckGateTests
         Assert.Equal(recorded, result.Value.Decision);
     }
 
+    // Review of #5390 (forge): a merged step hold changes the decision, so it must change the input digest too
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_merged_hold_is_recorded_even_when_the_unmerged_input_was_recorded_first()
+    {
+        var (_, _, decisions, gate, _) = Build();
+        _ = await decisions.Append(Decision(), CancellationToken.None);
+        var unknown = _target with { DiffDigest = null };
+
+        var result = await gate.Append(Guard(before: unknown), unknown, Decision(), decisions, CancellationToken.None);
+
+        Assert.True(result.Value.Recorded.Value);
+        Assert.Equal(2, decisions.Records.Count);
+        Assert.Contains(decisions.Records[^1].Holds, h => h.Code == "TARGET-UNKNOWN");
+        Assert.NotEqual(Decision().InputDigest, decisions.Records[^1].InputDigest, StringComparer.Ordinal);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_stale_token_records_nothing()
     {
