@@ -172,6 +172,7 @@ internal sealed partial class SessionSheetViewModel(ISindriApi api) : Observable
     /// <param name="reference">The session's ref, provider/id.</param>
     internal void Show(string reference)
     {
+        DirectoryProblem = string.Empty;
         if (string.Equals(reference, Ref, StringComparison.Ordinal))
         {
             return;

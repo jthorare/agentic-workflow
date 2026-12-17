@@ -10,6 +10,23 @@ public sealed class SessionStatusContextTests
 {
     private static readonly Uri _api = new("http://127.0.0.1:7410/");
 
+    [Fact]
+    public async Task Folder_error_survives_refresh_but_clears_when_the_same_sheet_reopens()
+    {
+        const string reference = "codex/bbbbbbbb-0000-4000-8000-000000000002";
+        var sheet = new SessionSheetViewModel(new FakeSindriApi());
+        await sheet.Open(_api, reference, TestContext.Current.CancellationToken);
+        Assert.Equal("/work/web", sheet.WorkingDirectory);
+        sheet.DirectoryOpened(sheet.WorkingDirectory, opened: false);
+        await sheet.Refresh(_api, TestContext.Current.CancellationToken);
+        Assert.NotEmpty(sheet.DirectoryProblem);
+
+        await sheet.Open(_api, reference, TestContext.Current.CancellationToken);
+
+        Assert.Empty(sheet.DirectoryProblem);
+        Assert.Equal("/work/web", sheet.WorkingDirectory);
+    }
+
     [Theory]
     [InlineData("running", "record", "Reported by Claude Code")]
     [InlineData("asking", "hook", "From the session’s hook")]
