@@ -6410,7 +6410,9 @@ static Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.operato
 static Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.operator ==(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest? left, Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest? right) -> bool
 static Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.operator !=(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? left, Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? right) -> bool
 static Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.operator ==(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? left, Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? right) -> bool
-Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Deconstruct(out string! Link, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding!>? Findings) -> void
 Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Findings.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding!>?
 Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Findings.init -> void
-Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.RecordReviewReceiptRequest(string! Link, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding!>? Findings = null) -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Deconstruct(out string! Link, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding!>? Findings, out Aw.Sindri.Core.Launches.LaunchSecret? Secret) -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.RecordReviewReceiptRequest(string! Link, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding!>? Findings = null, Aw.Sindri.Core.Launches.LaunchSecret? Secret = null) -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Secret.get -> Aw.Sindri.Core.Launches.LaunchSecret?
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Secret.init -> void

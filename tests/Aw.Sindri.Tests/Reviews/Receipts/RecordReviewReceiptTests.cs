@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Reviews.Readiness;
 using Aw.Sindri.Features.RecordReviewReceipt;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
+using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.Reviews.Receipts;
 
@@ -20,6 +21,7 @@ public sealed class RecordReviewReceiptTests
 {
     private const string Link = "https://github.com/acme/widgets/pull/7";
     private const string Launch = "LCH-00000000000000000000000000000001";
+    private const string Proof = "launch-proof-1";
     private static readonly string _head = new('a', 40);
     private static readonly SessionId _reported = SessionId.From("0b1c2d3e-0000-4000-8000-000000000001");
 
@@ -39,11 +41,13 @@ public sealed class RecordReviewReceiptTests
         _ = pulls.Add(new PullRepo("github.com", "acme", "widgets"), 7, "feature", _head);
         pulls.Observations[Link] = observation ?? Observation();
         var receipts = new Receipts();
-        return (new RecordReviewReceiptService(new FixedCallerContextAccessor(caller), new Launches(row), pulls, receipts), receipts, pulls);
+        var files = new FakeLaunchFiles();
+        files.Open(LaunchId.From(Launch), Proof);
+        return (new RecordReviewReceiptService(new FixedCallerContextAccessor(caller), new Launches(row), files, pulls, receipts), receipts, pulls);
     }
 
-    private static Task<Result<RecordReviewReceiptResponse>> Write(RecordReviewReceiptService service, IReadOnlyList<ReceiptFinding>? findings = null) =>
-        service.Handle(new RecordReviewReceiptRequest(Link, findings), TestContext.Current.CancellationToken).AsTask();
+    private static Task<Result<RecordReviewReceiptResponse>> Write(RecordReviewReceiptService service, IReadOnlyList<ReceiptFinding>? findings = null, string? secret = Proof) =>
+        service.Handle(new RecordReviewReceiptRequest(Link, findings, secret is null ? null : new LaunchSecret(secret)), TestContext.Current.CancellationToken).AsTask();
 
     [Fact, Trait("Lane", "unit")]
     public async Task RecordReviewReceipt_refuses_a_caller_that_sindri_did_not_launch()
@@ -117,6 +121,20 @@ public sealed class RecordReviewReceiptTests
         Assert.Equal(first.Value.Receipt.Digest, second.Value.Receipt.Digest);
         Assert.False(second.Value.Recorded);
         _ = Assert.Single(receipts.Appended);
+    }
+
+    // review of #5463: knowing an open launch id is not enough; the caller proves the launch with its secret, like heartbeat and exit
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(null)]
+    [InlineData("wrong-proof")]
+    public async Task A_missing_or_wrong_launch_secret_is_refused_and_writes_nothing(string? secret)
+    {
+        var (service, receipts, _) = Build(new CallerContextBuilder().Launched(Launch).Build(), Row(_reported));
+
+        var result = await Write(service, secret: secret);
+
+        Assert.Equal(SindriErrors.AuthLaunchSecret.Code, result.Error.Code);
+        Assert.Empty(receipts.Appended);
     }
 
     // position 03b: learning (09) groups by the reviewer's target and title and lists providers; none of it may come from the author later

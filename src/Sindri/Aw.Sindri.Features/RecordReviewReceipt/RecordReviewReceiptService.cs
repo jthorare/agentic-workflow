@@ -13,7 +13,9 @@ namespace Aw.Sindri.Features.RecordReviewReceipt;
 /// session id the host reported for the caller's launch; a human, an owner-started session or a launch with no reported id is refused.
 /// Authors stay unverified until commits name their session (owner question q8), so the decision holds on every receipt for now.
 /// </summary>
-internal sealed class RecordReviewReceiptService(ICallerContextAccessor callers, ILaunchViews launches, IPullRequests pulls, IReviewReceipts receipts)
+#pragma warning disable CS9113 // red commit: the secret check comes in the green one
+internal sealed class RecordReviewReceiptService(ICallerContextAccessor callers, ILaunchViews launches, ILaunchFiles launchFiles, IPullRequests pulls, IReviewReceipts receipts)
+#pragma warning restore CS9113
     : IService<RecordReviewReceiptRequest, RecordReviewReceiptResponse>
 {
     public async ValueTask<Result<RecordReviewReceiptResponse>> Handle(RecordReviewReceiptRequest request, CancellationToken cancellationToken)
