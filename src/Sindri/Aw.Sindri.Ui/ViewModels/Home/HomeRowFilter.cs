@@ -5,8 +5,12 @@ namespace Aw.Sindri.Ui.ViewModels.Home;
 /// <summary>One drop-down of Home's filters (issue 5250): it offers only values the open rows have, and the picked value stays a choice when its last row leaves, so a refresh never drops a filter by itself.</summary>
 internal sealed class HomeRowFilter : ObservableObject
 {
+    private readonly Dictionary<string, HomeFilterChoice> _byValue = new(StringComparer.OrdinalIgnoreCase);
     private readonly HomeFilterChoice _off;
     private readonly string _noun;
+    private readonly Func<HomeRowItem, string?> _valueOf;
+    private readonly Func<string, HomeFilterChoice> _choiceOf;
+    private readonly List<string> _order;
     private bool _quiet;
 
     /// <summary>Initializes a new instance of the <see cref="HomeRowFilter"/> class.</summary>
@@ -17,8 +21,8 @@ internal sealed class HomeRowFilter : ObservableObject
     /// <param name="order">Values that come first, in this order; the rest follow by their words.</param>
     internal HomeRowFilter(string any, string noun, Func<HomeRowItem, string?> valueOf, Func<string, string> textOf, IReadOnlyList<string>? order = null)
     {
-        _ = (valueOf, textOf, order);
-        _noun = noun;
+        (_noun, _valueOf, _order) = (noun, valueOf, [.. order ?? []]);
+        _choiceOf = value => new HomeFilterChoice(value, textOf(value));
         Selected = _off = new HomeFilterChoice(Value: null, any);
         Choices = [_off];
     }
@@ -66,7 +70,7 @@ internal sealed class HomeRowFilter : ObservableObject
     /// <summary>Whether a row passes: always while the filter is off; a row with no value never passes one that is on.</summary>
     /// <param name="row">The row.</param>
     /// <returns>True when it passes.</returns>
-    internal bool Passes(HomeRowItem row) => Value is null || row is not null;
+    internal bool Passes(HomeRowItem row) => Value is null || string.Equals(_valueOf(row), Value, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Turns the filter off without raising <see cref="Picked"/>, so clearing three filters fills the list once.</summary>
     internal void Reset()
@@ -82,5 +86,24 @@ internal sealed class HomeRowFilter : ObservableObject
 
     /// <summary>Offers the values of these rows.</summary>
     /// <param name="rows">Every open row, whatever the tab and the filters.</param>
-    internal void Offer(IReadOnlyList<HomeRowItem> rows) => IsOffered = false;
+    internal void Offer(IReadOnlyList<HomeRowItem> rows)
+    {
+        var values = rows.Select(_valueOf).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var offered = values.Append(Value).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Select(Choice).OrderBy(c => Rank(c.Value)).ThenBy(c => c.Text, StringComparer.OrdinalIgnoreCase);
+        Patch.To(Choices, [_off, .. offered]);
+        IsOffered = Value is not null || values.Count > 1;
+    }
+
+    private int Rank(string? value) => value is not null && _order.IndexOf(value) is var at and >= 0 ? at : int.MaxValue;
+
+    // One object per value for the filter's life: the drop-down keeps its selection by reference.
+    private HomeFilterChoice Choice(string value)
+    {
+        if (!_byValue.TryGetValue(value, out var choice))
+        {
+            _byValue[value] = choice = _choiceOf(value);
+        }
+
+        return choice;
+    }
 }

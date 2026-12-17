@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Home;
 using Aw.Sindri.Ui.ViewModels.Rows;
 
 namespace Aw.Sindri.Ui.ViewModels.Home;
@@ -11,7 +12,7 @@ internal sealed class HomeRowsViewModel : ObservableObject
 {
     private readonly HomeRowFilter _repo = new(Labels.AllRepos, "repo", static r => Known(r.Row.Repo), static v => v);
     private readonly HomeRowFilter _project = new(Labels.HomeAllProjects, "project", static r => Known(r.Row.Decision?.Project), static v => v);
-    private readonly HomeRowFilter _urgency = new(Labels.HomeAnyUrgency, "urgency", static r => r.Row.Decision?.Urgency, Labels.HomeUrgency);
+    private readonly HomeRowFilter _urgency = new(Labels.HomeAnyUrgency, "urgency", static r => r.Urgency, Labels.HomeUrgency, HomeRowItem.Urgencies);
     private List<HomeRowItem> _open = [];
 
     /// <summary>Initializes a new instance of the <see cref="HomeRowsViewModel"/> class.</summary>
@@ -114,6 +115,7 @@ internal sealed class HomeRowsViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(pages);
         _open = [.. pages.SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now))];
+        SourceLine = Behind(pages.Count == 0 ? [] : pages[^1].Sources ?? [], now);
         foreach (var filter in Filters)
         {
             filter.Offer(_open);
@@ -167,6 +169,12 @@ internal sealed class HomeRowsViewModel : ObservableObject
 
     private static string? Known(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
+    private static string? Behind(IReadOnlyList<HomeSourceHealthView> sources, DateTimeOffset now)
+    {
+        var behind = sources.Where(static s => !string.Equals(s.State, "ok", StringComparison.Ordinal)).Select(s => Labels.HomeSourceRead(s.Name, s.LastGoodRead, now)).Distinct(StringComparer.Ordinal).ToList();
+        return behind.Count == 0 ? null : Labels.HomeSourcesBehind(behind);
+    }
+
     private void Fill()
     {
         Tabs = [.. HomeSplits.InOrder.Select(s => new HomeTab(s, HomeSplits.Label(s), _open.Count(r => HomeSplits.Holds(s, r.Row.Kind)), s == Split))];
@@ -178,9 +186,19 @@ internal sealed class HomeRowsViewModel : ObservableObject
             : [.. new[] { Group(Labels.HomeNeedsYouGroup, shown, "needs-you"), Group(Labels.HomeMovingGroup, shown, "moving") }.OfType<HomeRowGroup>()];
         HasFilters = Filters.Any(static f => f.IsOffered);
         IsFiltered = Filters.Any(static f => f.Value is not null);
-        ShownLine = null;
-        SourceLine = null;
-        EmptyLine = shown.Count > 0 ? null : HomeSplits.EmptyLine(Split);
+        ShownLine = IsFiltered && inTab.Count > 0 ? Labels.HomeShownOf(shown.Count, inTab.Count) : null;
+        EmptyLine = shown.Count > 0 ? null : EmptyLineOf(inTab.Count);
+    }
+
+    // Three empty lists that must not read alike: the filters hide every row, a source could not be read, and nothing is there.
+    private string EmptyLineOf(int hidden)
+    {
+        if (hidden > 0)
+        {
+            return Labels.HomeNoMatch(hidden);
+        }
+
+        return SourceLine is not null && Split != HomeSplit.Messages ? Labels.HomeNothingRead : HomeSplits.EmptyLine(Split);   // why: the Messages line claims nothing about what was read
     }
 
     // On a tab that holds rows, a group with no row under the split is not listed.

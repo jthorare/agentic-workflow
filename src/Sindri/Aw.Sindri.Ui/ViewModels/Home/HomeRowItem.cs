@@ -42,7 +42,7 @@ internal sealed partial class HomeRowItem : IRowItem
     public string Title => Row.Title;
 
     /// <inheritdoc />
-    public string? SubLine => null;
+    public string? SubLine { get; private init; }
 
     /// <inheritdoc />
     public string Kind { get; private init; } = string.Empty;
@@ -68,6 +68,12 @@ internal sealed partial class HomeRowItem : IRowItem
     /// <inheritdoc />
     public IReadOnlyList<RowAction> Actions => [];
 
+    /// <summary>The urgencies, most urgent first.</summary>
+    internal static IReadOnlyList<string> Urgencies { get; } = ["blocking", "waiting", "later"];
+
+    /// <summary>How much waits on the row, by the server's rule for its urgency filter: a decision's own urgency, else 'blocking' when something waits behind the row and 'waiting' when nothing does.</summary>
+    internal string Urgency => Row.Decision?.Urgency ?? (Row.Rank.Blocks > 0 ? Urgencies[0] : Urgencies[1]);
+
     /// <summary>Maps an API row.</summary>
     /// <param name="row">The row as served.</param>
     /// <param name="now">The time the age counts to.</param>
@@ -85,6 +91,7 @@ internal sealed partial class HomeRowItem : IRowItem
         return new HomeRowItem(row)
         {
             Id = id,
+            SubLine = NextStep(row.Decision),
             Kind = HomeSplits.GrammarKind(row.Kind),
             StateClass = StateOf(row, needsYou),
             StateKey = string.Equals(row.Kind, "mention", StringComparison.Ordinal) ? "mention" : null,
@@ -103,22 +110,27 @@ internal sealed partial class HomeRowItem : IRowItem
     [GeneratedRegex(@"^blocks (?<n>\d+)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex BlocksCount { get; }
 
+    // A decision's sub-line: what the owner does next, then its project when a source knows one.
+    private static string? NextStep(HomeDecisionView? decision) =>
+        decision is null ? null : string.IsNullOrEmpty(decision.Project) ? decision.NextAction : $"{decision.NextAction} · {decision.Project}";
+
     private static string? WhyText(HomeRowView row)
     {
         var why = Fact(row, Why);
         if (why is null || !BlocksCount.IsMatch(why))
         {
-            return why;
+            return row.Decision is { Surfaces.Count: > 1 } asked ? Labels.HomePlacesAsk(asked.Surfaces.Count) : why;
         }
 
         var blocks = int.Parse(BlocksCount.Match(why).Groups["n"].ValueSpan, System.Globalization.CultureInfo.InvariantCulture);
         return blocks >= 2 ? why : Labels.HomeReason(row.Kind) ?? why;
     }
 
-    // The object cell names the kind and the place (spec §7.1 "kind and place only"): a row whose id leads it names its repo, a session row its session.
+    // The object cell names the kind and the place (spec §7.1 "kind and place only"): a row whose id leads it names its repo, a session row its session, and a
+    // decision its repo when it has one (its own object is a run or a question number, which names no place).
     private static string? ObjectText(HomeRowView row, string? subject, bool hasId)
     {
-        if (hasId)
+        if (hasId || (row.Decision is not null && !string.IsNullOrEmpty(row.Repo)))
         {
             return string.IsNullOrEmpty(row.Repo) ? null : Labels.HomeObjectRepo(row.Repo);
         }
