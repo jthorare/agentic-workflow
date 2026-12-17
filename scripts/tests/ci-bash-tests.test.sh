@@ -299,6 +299,8 @@ pipes_into_grep_q() {
         word = "((" first "|" quoted ")" part "*|-((" first "|" quoted ")" part "*)?|--" part "+)"
         prefix = "(([({]|if|while|until|command|exec|env|timeout|nice|nohup|time|stdbuf|[A-Za-z_][A-Za-z0-9_]*=" part "*|-" plain "+|[0-9.]+[smhd]?)" sp ")*"
         quiet = "(^|[^|])[|]&?[[:space:]]*[({]?" prefix "([^[:space:]|;&()<>`\"\047=]*/)?([ef]?grep|rg)(" sp word ")*" sp "(-[A-Za-z0-9]*q[A-Za-z0-9]*|--quiet|--silent)([^A-Za-z0-9-]|$)"
+        # A comment after a trailing pipe. The pipe is outside quotes: `echo "| # |" | ...` holds no comment.
+        comment = "^([^\"\047]|" quoted ")*[|][[:space:]]+#"
         setpf = "(^|;|&&)[[:space:]]*set" sp "[^;&|]*pipefail"
       }
       function flush(  at) {
@@ -313,7 +315,7 @@ pipes_into_grep_q() {
         line = $0
         if (stmt == "") start = FNR
         more = 0
-        sub(/\|[[:space:]]+#.*$/, "|", line)
+        while (match(line, comment)) { line = substr(line, 1, RLENGTH); sub(/[[:space:]]+#$/, "", line) }
         if (line ~ /\\$/) { sub(/\\$/, " ", line); more = 1 }
         else if (line ~ /\|&?[[:space:]]*$/ && line !~ /\|\|[[:space:]]*$/) more = 1
         stmt = stmt line " "
