@@ -17,6 +17,8 @@ namespace Aw.Sindri.Ui.Frames.Tests.Views;
 [Collection(HeadlessWindows.Name)]
 public sealed class WorkflowsHistoryFramesTests : FrameHost
 {
+    private static readonly string[] _manualNames = ["build", "lint", "bundle", "review", "sync", "format"];
+
     private JsonObject Entry(string slug, string name, string? result = null)
     {
         var at = Clock.GetUtcNow().AddMinutes(-3).ToString("O", CultureInfo.InvariantCulture);
@@ -28,8 +30,14 @@ public sealed class WorkflowsHistoryFramesTests : FrameHost
 
         return new JsonObject
         {
-            ["slug"] = slug, ["name"] = name, ["activeRevision"] = 1, ["latestRevision"] = 1,
-            ["changedBy"] = "owner", ["changedAt"] = at, ["trigger"] = "By hand", ["recent"] = recent,
+            ["slug"] = slug,
+            ["name"] = name,
+            ["activeRevision"] = 1,
+            ["latestRevision"] = 1,
+            ["changedBy"] = "owner",
+            ["changedAt"] = at,
+            ["trigger"] = "By hand",
+            ["recent"] = recent,
         };
     }
 
@@ -66,7 +74,7 @@ public sealed class WorkflowsHistoryFramesTests : FrameHost
     public Task Manual_results_line_up_and_explain_absent_runs(int width) => OnUi(async () =>
     {
         var rows = new JsonArray(Entry("check", "Check build", "failed"), Entry("audit", "Audit files", "succeeded"));
-        foreach (var name in new[] { "build", "lint", "bundle", "review", "sync", "format" })
+        foreach (var name in _manualNames)
         {
             rows.Add(Entry(name, "Manual " + name));
         }
