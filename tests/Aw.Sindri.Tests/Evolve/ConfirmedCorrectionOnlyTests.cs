@@ -5,7 +5,7 @@ namespace Aw.Sindri.Tests.Evolve;
 
 /// <summary>
 /// ConfirmedCorrectionOnly (issue 5222, plan position 09, TP-29): two independent confirmed fixes nominate one correction; a retry, a repeated comment,
-/// a false positive, a failed reply and an open finding add nothing; an accepted tradeoff counts against it.
+/// a failed reply and an open finding add nothing; an accepted tradeoff or a false positive counts against it.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class ConfirmedCorrectionOnlyTests
@@ -43,10 +43,9 @@ public sealed class ConfirmedCorrectionOnlyTests
     }
 
     [Theory]
-    [InlineData(nameof(CorrectionDisposition.FalsePositive))]
     [InlineData(nameof(CorrectionDisposition.FailedReply))]
     [InlineData(nameof(CorrectionDisposition.Unresolved))]
-    public void A_disposition_other_than_a_confirmed_fix_never_supports(string name)
+    public void A_failed_reply_or_an_open_finding_neither_supports_nor_contradicts(string name)
     {
         var disposition = Enum.Parse<CorrectionDisposition>(name);   // why: the enum is internal, and xUnit needs a public test signature
         var outcomes = new[] { Corrections.Of(1, disposition, "aa01"), Corrections.Of(2, disposition, "bb02"), Corrections.Of(3, disposition, "cc03") };
@@ -68,6 +67,24 @@ public sealed class ConfirmedCorrectionOnlyTests
 
         Assert.Equal(2, candidate.Support);
         Assert.Equal(1, candidate.Contradicting);
+        Assert.Equal(CorrectionRoute.Inspect, candidate.Route);
+    }
+
+    [Fact]
+    public void A_false_positive_on_the_same_correction_counts_against_it_and_sends_it_to_private_inspection()
+    {
+        var outcomes = new[]
+        {
+            Corrections.Fix(1, "aa01"),
+            Corrections.Fix(2, "bb02"),
+            Corrections.Of(3, CorrectionDisposition.FalsePositive, "cc03"),
+            Corrections.Of(4, CorrectionDisposition.FalsePositive, "dd04"),
+        };
+
+        var candidate = Assert.Single(CorrectionGroups.Group(outcomes));
+
+        Assert.Equal(2, candidate.Support);
+        Assert.Equal(2, candidate.Contradicting);
         Assert.Equal(CorrectionRoute.Inspect, candidate.Route);
     }
 
