@@ -33,11 +33,11 @@ Use the stored card ID and current numeric version. Copy the original acceptance
 sindri wf run app-plan --payload '{"cardId":"crd-1","version":2,"revision":"brief-v3","spec":"A stale tab must never erase an unrelated field saved in another tab."}'
 ```
 
-The card must have an issue key. Read the plan and source revision in Needs-you. Choose `build`, `revise` or `stop`. Only an answer attributed to a human can proceed. A one-day timeout has no build edge.
+The card must have an issue key. Read the plan and source revision in Needs-you. Choose `build`, `revise` or `stop`. Only an answer attributed to a human can proceed.
 
-After a timeout, a note on the Needs-you page says that nothing was built. It stays until you open the run or dismiss the note. The row cuts its title at 120 characters and its body at 300, so read the full plan in the run, not in the note.
+After one day with no answer the run ends and builds nothing. A note on the Needs-you page says so. It stays until you open the run or dismiss the note. The row cuts its title at 120 characters and its body at 300, so read the full plan in the run, not in the note. Start a new plan run to continue.
 
-The workflow reads the card again before building. A version change, a different binding or hands-off stops it. If an external source changes without a card update, stop and start again with the accepted brief. There is no automatic cancellation after launch.
+The workflow reads the card again before building. A version change, a different binding or hands-off stops it. A column move also raises the card version. Dragging the card to another column while the plan waits cancels the build. If an external source changes without a card update, stop and start again with the accepted brief. There is no automatic cancellation after launch.
 
 The implementation agent commits in its assigned worktree. The second agent checks that commit independently. Read the report for missing objects or missing tests. This review does not set a GitHub check. Require a fresh final-diff review, explicit current bot clearance, resolved threads, successful required checks and accessible evidence before handoff. A tool failure keeps the decision open.
 
@@ -54,6 +54,6 @@ For `board-pr-follow-up`, supply the bound PR and a freshly fetched full head SH
 - Use `ci` with a `conclusion` of `failure`, `timed_out` or `action_required`. Include the failing output as data. Other events are `conflict`, `queue` or `merged`.
 - Review accepts nonempty human feedback from another login and inline Cursor findings with `actorType: Bot` and `inline: true`. Empty bodies, self-replies and other bots stop. Written praise may still reach triage.
 - A future board action or poller must fetch the current PR, verify identity, deduplicate deliveries and discard superseded revisions. These manual templates trust the operator for those reads. They do not subscribe to webhooks, move cards, reply to comments or merge.
-- Use the [shared review checks](../../skills/_shared/review-prevention.md) for every participating provider. A proposed rule from a merged PR needs an example and counterexample before promotion.
+- Use the [shared review checks](../../skills/_shared/review-proof-gates.md) for every participating provider. A proposed rule from a merged PR needs an example and counterexample before promotion.
 
 Pause a slug with `sindri wf pause app-plan`. Cancel any running instance separately. Review local changes before removing worktrees.

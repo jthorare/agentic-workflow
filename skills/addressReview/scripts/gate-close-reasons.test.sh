@@ -191,6 +191,8 @@ if grep -qF -- '--evidence "$AW_DIR/<the result' "$SKILL_MD"; then bad "Step 7 p
 if grep -qF 'case "$E" in /*)' "$SKILL_MD"; then ok; else bad "Step 7 takes an absolute and a relative evidence path"; fi
 if grep -qF -- '--reason "<' "$SKILL_MD"; then bad "Step 7 puts the reason in double quotes, where bash runs a command in backticks"; else ok; fi
 # Run Step 7.3's own lines, read out of SKILL.md, on a result file whose reason holds a command in backticks.
+# Step 7.3 reads that file with jq. The rows keep their indent, so the guard is the only change to them.
+if command -v jq > /dev/null 2>&1; then
 mkdir -p "$T/aw/reviews"
 jq -n --arg r "same as before: \`touch $T/ran\` prints 3 rows on old and new, and it's \$HOME" \
   '{results: [{id: "other", reason: "wrong one"}, {id: "gate-x", status: "rejected", reason: $r}]}' > "$T/aw/reviews/412-result-db.json"
@@ -203,6 +205,9 @@ jq -n --arg r "same as before: \`touch $T/ran\` prints 3 rows on old and new, an
 o="$(bash "$T/step7.sh" 2>&1 || true)"
 expect "Step 7.3 closes on a reason with a command in backticks" "$o" "decision=close"
 if [ -e "$T/ran" ]; then bad "Step 7.3 ran the command in the reason"; else ok; fi
+else
+  echo "SKIP: Step 7.3 rows (no jq on PATH)"
+fi
 for form in '`path/file.ext:LINE`' 'a sha of 7 or more hex characters' 'the command in backticks'; do
   if grep -qF -- "$form" "$PROMPT_MD"; then ok; else bad "the prompt names the form: $form"; fi
 done

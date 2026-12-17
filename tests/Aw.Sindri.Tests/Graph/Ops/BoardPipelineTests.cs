@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Interpolation;
@@ -34,6 +35,7 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         ["handsOff"] = false,
         ["issueKey"] = "ENG-1",
         ["primaryPr"] = "org/app#42",
+        ["column"] = "Planned",
     };
 
     private static JsonObject Request => new()
@@ -76,6 +78,8 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
     [InlineData("version", "3")]
     [InlineData("handsOff", "true")]
     [InlineData("issueKey", "null")]
+    [InlineData("issueKey", "\"\"")]
+    [InlineData("cardId", "\"crd-2\"")]
     public void Rejects_wrong_changed_paused_or_unbound_cards(string key, string json)
     {
         var card = Card;
@@ -109,6 +113,74 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.True(Read(Route(Follow, Card, request))["act"]!.GetValue<bool>());
         request["pr"] = "org/app#43";
         Assert.True(Route(Follow, Card, request).IsError);
+    }
+
+    [Theory]
+    [InlineData("other/app#42")]
+    [InlineData("org/application#42")]
+    public void Rejects_a_pr_bound_outside_the_board_repository(string pr)
+    {
+        var card = Card;
+        card["primaryPr"] = pr;
+        var request = Request;
+        request["pr"] = pr;
+        Assert.True(Route(Follow, card, request).IsError);
+    }
+
+    [Theory]
+    [InlineData(39, 'a')]
+    [InlineData(41, 'a')]
+    [InlineData(40, 'A')]
+    [InlineData(40, 'g')]
+    public void Rejects_a_head_that_is_not_a_full_lowercase_sha(int length, char digit)
+    {
+        var request = Request;
+        request["head"] = new string(digit, length);
+        Assert.True(Route(Follow, Card, request).IsError);
+    }
+
+    [Theory]
+    [InlineData(ClientLabel.Cli)]
+    [InlineData(ClientLabel.Ui)]
+    [InlineData(ClientLabel.None)]
+    public void Takes_every_human_actor_and_no_session_actor(ClientLabel client)
+    {
+        Assert.True(Read(Execute(Plan, "human", _ => CallerContext.ActorOf(CallerClass.Human, client))).GetValue<bool>());
+        Assert.True(Execute(Plan, "human", _ => CallerContext.ActorOf(CallerClass.Session, client)).IsError);
+    }
+
+    [Fact]
+    public void Rejects_a_human_actor_with_no_client() =>
+        Assert.True(Execute(Plan, "human", _ => CallerContext.ActorOf(CallerClass.Human, ClientLabel.Cli)[..^3]).IsError);
+
+    [Fact]
+    public void Stops_the_build_when_only_the_column_changed()
+    {
+        // A move raises the version too, and the test below covers the version. This one holds the version still.
+        var moved = Card;
+        moved["column"] = "Doing";
+        Assert.True(Execute(Plan, "verify", key => key == "fresh.snapshot" ? moved : Card).IsError);
+    }
+
+    [Fact]
+    public void Gives_the_revision_agent_the_task_its_action_key_selects()
+    {
+        var spec = GraphTemplates.Find(Plan)!.Spec;
+        var prompt = spec.Nodes.Single(static node => node.Id.Value == "replan").Config["prompt"]!.GetValue<string>();
+        Assert.Contains("plan — Plan only.", prompt, StringComparison.Ordinal);
+        Assert.Contains("The owner rejected this proposal", prompt, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(Project)]
+    [InlineData(Plan)]
+    [InlineData(Follow)]
+    public void Names_no_toolkit_file_the_sandboxed_agent_cannot_open(string name)
+    {
+        foreach (var node in GraphTemplates.Find(name)!.Spec.Nodes.Where(static node => node.Type == "run_agent"))
+        {
+            Assert.DoesNotContain("skills/", node.Config["prompt"]!.GetValue<string>(), StringComparison.Ordinal);
+        }
     }
 
     [Fact]
