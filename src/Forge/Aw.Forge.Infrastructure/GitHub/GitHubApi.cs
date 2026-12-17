@@ -211,7 +211,6 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
         }
 
         var parsed = ParseBody(text);
-
         if (NamesSecondaryRateLimit(response, parsed))
         {
             return ForgeErrors.RateLimited.With("the forge is rate limiting this credential");
