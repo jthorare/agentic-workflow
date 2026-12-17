@@ -19,6 +19,7 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 /// runs the chosen step and everything after it again, and carries the source run's id in its trigger. Refuses an unknown run (SND-GRAPH-101), a deleted workflow (SND-GRAPH-008),
 /// a step the revision lacks or a loop body step (SND-GRAPH-001), a run that has not ended (SND-GRAPH-125), a step before the chosen one that did not succeed (SND-GRAPH-126),
 /// a step whose every parent was skipped on a branch nobody took (SND-GRAPH-127), an output the store cut at 64 KB (SND-GRAPH-108) and an input that is not a JSON object (SND-GRAPH-106).
+/// The new run keeps the source run's mode: a test run's re-run is a test run with the same test options.
 /// </summary>
 /// <param name="workflows">The workflows and their revisions.</param>
 /// <param name="runs">The source run and its node runs; the next occurrence comes from them.</param>
@@ -173,7 +174,10 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
 
     private async ValueTask<Result<RerunWorkflowRunResponse>> Start(RerunWorkflowRunRequest request, WorkflowRun source, Plan plan, JsonObject? input, CancellationToken cancellationToken)
     {
-        var next = await WorkflowRunNumbers.Next(runs, source.WorkflowId, cancellationToken).ConfigureAwait(false);
+        // why: the live count can't see test runs, so a test re-run numbered there would take the number the next live run needs; it counts in the test band, as every test run does.
+        var next = string.Equals(source.Mode, WorkflowRunMode.Test, StringComparison.Ordinal)
+            ? await runs.NextTestOccurrence(source.WorkflowId, source.Revision, cancellationToken).ConfigureAwait(false)
+            : await WorkflowRunNumbers.Next(runs, source.WorkflowId, cancellationToken).ConfigureAwait(false);
         if (next.IsError)
         {
             return next.Error;
@@ -187,7 +191,9 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         {
             var id = WorkflowRunId.Of(plan.Record.Slug, source.Revision, occurrence);
             var restored = plan.Rows.Select(r => r with { RunId = id }).ToList();
-            var started = await starter.Start(new GraphStartRequest(source.WorkflowId, plan.Record.Slug, source.Revision, occurrence, trigger, concurrency, Restored: restored), cancellationToken).ConfigureAwait(false);
+            // why: a re-run keeps the source run's mode and test options, so re-running a test never makes a live run that launches agents and pushes (#5218).
+            var start = new GraphStartRequest(source.WorkflowId, plan.Record.Slug, source.Revision, occurrence, trigger, concurrency, source.Mode, restored, source.TestOptions);
+            var started = await starter.Start(start, cancellationToken).ConfigureAwait(false);
             if (started.IsSuccess)
             {
                 return Answer(started.Value, request.Run, plan);
