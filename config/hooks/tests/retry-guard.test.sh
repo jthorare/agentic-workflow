@@ -155,7 +155,7 @@ has "auth: the deny names the login" "$ERR" "gh auth login"
 gate "$(pre s-auth Bash "$AC")"
 check "auth: the second repeat is advice, not another deny" "$RC" "0"
 has "auth: ...with the advice" "$(ctx)" "gh auth login"
-touch -d '+5 seconds' "$GH_CONFIG_DIR/hosts.yml" 2> /dev/null || touch -t "$(date -v+5S +%Y%m%d%H%M.%S 2> /dev/null)" "$GH_CONFIG_DIR/hosts.yml"
+touch -t 203001010000 "$GH_CONFIG_DIR/hosts.yml" # a fixed future date: GNU, BSD and busybox touch all take it (#5280)
 gate "$(pre s-auth Bash "$AC")"
 check "auth: a changed auth file lets it through" "$RC:$OUT" "0:"
 check "auth: ...and clears the problem" "$(st s-auth '.problems | length')" "0"
@@ -348,7 +348,7 @@ cfail() { jq -nc --arg s "$1" --arg t "$2" --argjson i "$3" --arg e "$4" --arg c
   '{session_id:$s, hook_event_name:"PostToolUseFailure", cwd:$cwd, tool_name:$t, tool_input:$i, tool_use_id:"toolu_x", error:$e, is_interrupt:false, duration_ms:5}'; }
 cpre() { jq -nc --arg s "$1" --arg t "$2" --argjson i "$3" --arg cwd "$4" \
   '{session_id:$s, hook_event_name:"PreToolUse", cwd:$cwd, tool_name:$t, tool_input:$i, tool_use_id:"toolu_x"}'; }
-bump() { touch -d '+5 seconds' "$1" 2> /dev/null || touch -t "$(date -v+5S +%Y%m%d%H%M.%S 2> /dev/null)" "$1"; }
+bump() { touch -t 203001010000 "$1"; } # a fixed future date: GNU, BSD and busybox touch all take it (#5280)
 
 # #4304 item 1: Bash description must not be part of the call hash.
 reset

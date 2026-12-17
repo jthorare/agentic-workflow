@@ -17,4 +17,7 @@ internal sealed partial class ShellWindow
 
     // Resources is not a tab either: System's link goes to it.
     private void OnResourcesLink(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.GoTo(PageId.Resources);
+
+    // Worktrees is not a tab either: System's link goes to it.
+    private void OnWorktreesLink(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.GoTo(PageId.Worktrees);
 }
