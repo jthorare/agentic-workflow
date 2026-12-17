@@ -88,7 +88,7 @@ public sealed class WorktreeManagerFlowTests
         var listed = (await rig.List(WorktreeRig.Human())).Value.Worktrees;
 
         Assert.Equal((baseline, main, baseline), (based.Value.BaseCommit, plain.Value.BaseCommit, again.Value.BaseCommit));
-        Assert.Equal([baseline, main], listed.Where(w => w.Tracked).Select(w => w.BaseCommit));
+        Assert.Equal([baseline, main], listed.Where(w => w.Tracked).Select(w => w.BaseCommit), StringComparer.Ordinal);
         Assert.Null(Assert.Single(listed, w => !w.Tracked).BaseCommit);
     }
 
