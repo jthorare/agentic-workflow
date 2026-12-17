@@ -6,6 +6,8 @@
 #    command, the payload's `.cwd`, then the hook's own directory. git's options before `push` don't hide the push.
 # 4. Review nits of #5005 (#5016): `popd`, `cd`'s flags and a bare `cd`, `$HOME` with no path, `--git-dir`,
 #    `--attr-source`, and what a variable the hook can't resolve does.
+# 5. #5129: HEAD and bare pushes, refspec destinations, bash -c / eval, a backslash in a word, redirects, an && at a
+#    line end, wrappers. Not covered (contrived, listed in the PR): a CDPATH-resolved cd, a symlink made in the same command.
 # Runs in a temp git repo; never touches $HOME.
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -283,5 +285,52 @@ blocked_in "a comment with an apostrophe, then a push on the next line" "$MAIN_T
 blocked_in "a comment ending in a backslash, then a bare push" "$MAIN_TREE" '# note \'$'\n''git push'
 blocked_in "a # inside a word is not a comment" "$WT" 'echo a#b; git push origin main'
 allowed_in "a comment naming main after a feature push" "$WT" 'git push origin feat # never to main'
+
+# --- #5129: bypasses found in the reviews of #5084 (each exited 0 on a push of main) ---
+# 1. HEAD and a missing refspec mean the branch of the dir the push runs in.
+blocked_in "push -u origin HEAD on main" "$MAIN_TREE" "git push -u origin HEAD"
+blocked_in "push origin HEAD on main" "$MAIN_TREE" "git push origin HEAD"
+blocked_in "push -u origin HEAD in -C main tree" "$WT" "git -C $MAIN_TREE push -u origin HEAD"
+allowed_in "push -u origin HEAD on a feature branch" "$WT" "git push -u origin HEAD"
+allowed_in "push -u origin HEAD in -C worktree, hook on main" "$MAIN_TREE" "git -C $WT push -u origin HEAD"
+# 2. The destination of each refspec is judged: the part after `:`, or the whole word.
+blocked_in "main:main" "$WT" "git push origin main:main"
+blocked_in "main main:x" "$WT" "git push origin main main:x"
+blocked_in "x:main after a feature refspec" "$WT" "git push origin feature:other feature:main"
+blocked_in "+HEAD:main (forced)" "$WT" "git push origin +HEAD:main"
+blocked_in "HEAD:refs/heads/main" "$WT" "git push origin HEAD:refs/heads/main"
+allowed_in "main:feature" "$WT" "git push origin main:feature"
+allowed_in "main:x main:y" "$WT" "git push origin main:x main:y"
+# 3. A shell started with -c, and eval, run the text after them.
+blocked_in "bash -c" "$WT" "bash -c 'git push origin main'"
+blocked_in "sh -c" "$WT" 'sh -c "git push origin main"'
+blocked_in "zsh -lc" "$WT" "zsh -lc 'git push origin main'"
+blocked_in "eval" "$WT" "eval git push origin main"
+blocked_in "bash -c bare push on main" "$MAIN_TREE" "bash -c 'git push'"
+allowed_in "bash -c feature push" "$WT" "bash -c 'git push origin feature'"
+allowed_in "eval feature push" "$WT" "eval git push origin feature"
+# 4. A backslash outside quotes is dropped and the next character kept.
+blocked_in "ma\\in" "$WT" 'git push origin HEAD:ma\in'
+blocked_in "m\\ain" "$WT" 'git push origin m\ain'
+# 5. A redirect does not hide a bare push.
+blocked_in "redirect to /dev/null" "$MAIN_TREE" "git push >/dev/null 2>&1"
+blocked_in "redirect to a file" "$MAIN_TREE" "git push > out.txt"
+blocked_in "&> redirect" "$MAIN_TREE" "git push &> out.txt"
+blocked_in ">> redirect after origin" "$MAIN_TREE" "git push origin >> out.txt"
+allowed_in "redirect, feature branch" "$WT" "git push >/dev/null 2>&1"
+# 6. An && or || or | at a line end carries to the next line.
+blocked_in "&& at a line end before cd" "$MAIN_TREE" "false &&"$'\n'"cd $WT"$'\n'"git push"
+blocked_in "|| at a line end before cd" "$MAIN_TREE" "false ||"$'\n'"cd $WT"$'\n'"git push"
+allowed_in "&& at a line end, cd holds" "$MAIN_TREE" "true &&"$'\n'"cd $WT &&"$'\n'"git push"
+# 7. Wrappers and a path to git; a push option on main.
+blocked_in "nice" "$MAIN_TREE" "nice git push"
+blocked_in "nice -n 5" "$MAIN_TREE" "nice -n 5 git push origin main"
+blocked_in "stdbuf -oL" "$MAIN_TREE" "stdbuf -oL git push"
+blocked_in "xargs" "$WT" "xargs git push origin main"
+blocked_in "/usr/bin/git" "$WT" "/usr/bin/git push origin main"
+blocked_in "bare push -o ci.skip on main" "$MAIN_TREE" "git push -o ci.skip"
+blocked_in "bare push --push-option X on main" "$MAIN_TREE" "git push --push-option ci.skip"
+allowed_in "nice, feature branch" "$WT" "nice git push"
+allowed_in "bare push -o ci.skip on a feature branch" "$WT" "git push -o ci.skip"
 
 [ "$fail" = 0 ] && echo "all passed" || exit 1
