@@ -21,7 +21,7 @@ internal static class LinearProjectLeads
         var found = members.Where(m => string.Equals(m.Uuid, asked, StringComparison.Ordinal)).ToList();
         if (found.Count == 0)
         {
-            found = members.Where(m => string.Equals(m.Name, asked, StringComparison.OrdinalIgnoreCase)).ToList();
+            found = [.. members.Where(m => string.Equals(m.Name, asked, StringComparison.OrdinalIgnoreCase))];
         }
 
         var keys = string.Join(" or ", teams.Select(static t => t.Team.Key));
