@@ -52,6 +52,12 @@ internal sealed class ThreadedCommentPanelViewModel(ISindriApi api, TimeProvider
     /// <summary>True when a typed reply is not posted.</summary>
     internal bool HasDraft => _byRoot.Values.Any(static t => t.HasDraft);
 
+    /// <summary>True when a typed reply was never sent, or was refused: it is not in Linear.</summary>
+    internal bool HasUnposted => _byRoot.Values.Any(static t => t.HasDraft && !t.IsUnknown);
+
+    /// <summary>True when a reply had no answer: it may be in Linear.</summary>
+    internal bool HasUnknown => _byRoot.Values.Any(static t => t.IsUnknown);
+
     /// <summary>True while a reply is out.</summary>
     internal bool IsPosting => _byRoot.Values.Any(static t => t.IsPosting);
 

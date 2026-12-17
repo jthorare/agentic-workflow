@@ -104,6 +104,8 @@ internal sealed partial class LinearIssueSheetView : UserControl
 
     private void OnRetryComment(object? sender, RoutedEventArgs e) => _ = Sheet?.RetryComment(CancellationToken.None);
 
+    private void OnDiscardComment(object? sender, RoutedEventArgs e) => Sheet?.DiscardComment();
+
     private void OnConnect(object? sender, RoutedEventArgs e) => Sheet?.Connect();
 
     private void OnUseLinearsAll(object? sender, RoutedEventArgs e) => Sheet?.UseLinearsForAll();

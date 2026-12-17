@@ -26,6 +26,15 @@ internal static partial class Labels
     /// <summary>The discard question's line for a typed reply.</summary>
     internal const string LinearReplyNotPosted = "Your reply isn't posted yet.";
 
+    /// <summary>The discard question's line for a reply with no answer.</summary>
+    internal const string LinearReplyMayBePosted = "Your reply may already be in Linear.";
+
+    /// <summary>The line beside an unconfirmed reply's Discard button.</summary>
+    internal const string LinearReplyDiscardNote = LinearReplyMayBePosted + " Discard only clears it here.";
+
+    /// <summary>The button that drops an unconfirmed reply.</summary>
+    internal const string LinearDiscardReply = "Discard reply";
+
     /// <summary>A reply box's accessible name.</summary>
     /// <param name="author">Who wrote the thread's first comment; empty when it isn't loaded.</param>
     /// <returns>"Reply to Sam Lee", or "Reply" without a name.</returns>
@@ -39,13 +48,6 @@ internal static partial class Labels
         author.Length == 0 ? LinearThreadEarlier + ", " + LinearReplies(replies)
         : replies == 0 ? $"Comment by {author}"
         : $"Thread by {author}, {LinearReplies(replies)}";
-
-    /// <summary>The discard question's body with a typed reply counted.</summary>
-    /// <param name="body">The body for the edits and the comment (<see cref="LinearDiscardBody"/>).</param>
-    /// <param name="reply">True when a typed reply is not posted.</param>
-    /// <returns>The body, with "Your reply isn't posted yet." after it when a reply is typed.</returns>
-    internal static string LinearDiscardWithReply(string body, bool reply) =>
-        !reply ? body : body.Length == 0 ? LinearReplyNotPosted : body + " " + LinearReplyNotPosted;
 
     private static string LinearReplies(int count) => count == 1 ? "1 reply" : string.Create(CultureInfo.InvariantCulture, $"{count} replies");
 }

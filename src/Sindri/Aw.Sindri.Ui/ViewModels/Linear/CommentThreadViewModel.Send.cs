@@ -14,7 +14,6 @@ internal sealed partial class CommentThreadViewModel
             return;
         }
 
-        Unknown = false;
         (ReplyStatus, ReplyError) = (string.Empty, string.Empty);
         IsPosting = true;
         NotifyReply();
@@ -34,6 +33,11 @@ internal sealed partial class CommentThreadViewModel
             Refused(answer.Error);
         }
 
+        if (IsUnknown)
+        {
+            ReplyStatus = Labels.LinearReplyUnknown;   // also after a refused Retry: the first send may still have landed
+        }
+
         NotifyReply();
         _panel.DraftChanged();
     }
@@ -49,8 +53,7 @@ internal sealed partial class CommentThreadViewModel
                 _panel.Focus(this, CommentThreadFocus.ReplyButton);
                 break;
             case LinearWriteUnknown:
-                Unknown = true;
-                ReplyStatus = Labels.LinearReplyUnknown;
+                IsUnknown = true;
                 break;
             case LinearWriteRateLimited limited:
                 ReplyError = Labels.LinearRateLimited(StatusText.Clock(limited.RetryAfter));
@@ -64,20 +67,25 @@ internal sealed partial class CommentThreadViewModel
     {
         if (string.Equals(error.Code, "SND-AUTH-002", StringComparison.Ordinal))
         {
-            Reset();   // a session may not write: the reply boxes go, with no banner, and a box nobody can see holds no text
-            _panel.CanReply = false;
-            return;
+            if (!IsUnknown)
+            {
+                Reset();   // a session may not write: the reply boxes go, with no banner, and a box nobody can see holds no text
+                _panel.CanReply = false;
+                return;
+            }
+
+            _panel.CanReply = false;   // an unconfirmed reply stays on screen with the refusal: only the owner drops it
         }
 
         // A reply is a create: with no answer from Sindri the POST may have gone through, and SND-UI-002 can't say it didn't.
         // So it's unknown, the box stays locked, and Retry sends the same client id.
         if (string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal))
         {
-            Unknown = true;
-            ReplyStatus = Labels.LinearReplyUnknown;
+            IsUnknown = true;
             return;
         }
 
-        ReplyError = Labels.LinearWriteError(error, _panel.Team, _panel.Target?.Key ?? string.Empty);
+        var key = _panel.Target?.Key ?? string.Empty;
+        ReplyError = IsUnknown ? Labels.LinearRetryError(error, _panel.Team, key) : Labels.LinearWriteError(error, _panel.Team, key);
     }
 }

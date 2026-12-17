@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Linear;
 using Aw.Sindri.Ui.Views.Linear;
@@ -131,6 +132,25 @@ public sealed class ThreadedCommentPanelViewTests : FrameHost
         Assert.Equal([ThreadedCommentFixture.Run, ThreadedCommentFixture.Sam], F.Edit.Sheet.Threads.Threads.Select(t => t.RootId), StringComparer.Ordinal);
         Assert.True(In<TextBox>(window, "ThreadReplyBox", run).IsFocused, "the box being typed in lost focus");
         Assert.Same(box, In<TextBox>(window, "ThreadReplyBox", run));
+    }));
+
+    [Fact]
+    public Task An_unconfirmed_reply_shows_retry_and_discard_with_its_warning_and_discard_gives_focus_back_to_reply() => OnUi(() => Shown(async window =>
+    {
+        var sam = F.Thread(ThreadedCommentFixture.Sam);
+        F.Edit.Server.QueueLinearComment(RouteAnswer.Problem("linear-comment", "unknown"));
+        var box = await Typing(window, sam);
+        await sam.Post(Token);
+        Settle(window);
+        var discard = In<Button>(window, "ThreadReplyDiscard", sam);
+        var note = In<TextBlock>(window, "ThreadReplyDiscardNote", sam);
+
+        Assert.Equal((true, true, true, false), (In<Button>(window, "ThreadReplyRetry", sam).IsEffectivelyVisible, discard.IsEffectivelyVisible, note.IsEffectivelyVisible, In<Button>(window, "ThreadReplyCancel", sam).IsEffectivelyVisible));
+        Assert.Equal(("Discard reply", "Your reply may already be in Linear. Discard only clears it here.", false), (AutomationProperties.GetName(discard), note.Text, box.IsEffectivelyEnabled));
+
+        discard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => !box.IsEffectivelyVisible && In<Button>(window, "ThreadReplyButton", sam).IsFocused, "focus never went back to Reply");
+        _ = Assert.Single(F.Edit.Server.LinearComments);
     }));
 
     // Opens a thread's reply box, waits until it has focus and types in it.

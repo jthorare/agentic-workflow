@@ -166,8 +166,8 @@ internal sealed partial class LinearIssueSheetViewModel
     /// <summary>"Discard changes to ENG-12?"</summary>
     public string DiscardHeading => Labels.LinearDiscardHeading(Key);
 
-    /// <summary>"Your edits to State and Priority aren't saved yet."</summary>
-    public string DiscardBody => Labels.LinearDiscardWithReply(Labels.LinearDiscardBody(ChangedNames(), HasCommentText), Threads.HasDraft);
+    /// <summary>"Your edits to State and Priority aren't saved yet.", then a sentence for a typed comment and reply: not posted, or maybe in Linear already.</summary>
+    public string DiscardBody => Labels.LinearDiscardBody(ChangedNames(), Typed());
 
     private bool IsUnknown { get; set; }
 
@@ -235,6 +235,27 @@ internal sealed partial class LinearIssueSheetViewModel
     }
 
     private List<string> ChangedNames() => [.. Editable.Where(f => f.IsChanged).Select(f => f.Label)];
+
+    private List<string> Typed()
+    {
+        var typed = new List<string>();
+        if (HasCommentText)
+        {
+            typed.Add(CommentUnknown ? Labels.LinearCommentMayBePosted : Labels.LinearCommentNotPosted);
+        }
+
+        if (Threads.HasUnposted)
+        {
+            typed.Add(Labels.LinearReplyNotPosted);
+        }
+
+        if (Threads.HasUnknown)
+        {
+            typed.Add(Labels.LinearReplyMayBePosted);
+        }
+
+        return typed;
+    }
 
     private LinearChangeBody Body()
     {

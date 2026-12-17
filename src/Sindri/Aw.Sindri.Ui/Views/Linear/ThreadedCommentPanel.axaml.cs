@@ -84,6 +84,8 @@ internal sealed partial class ThreadedCommentPanel : UserControl
 
     private void OnCancelReply(object? sender, RoutedEventArgs e) => Thread(sender)?.CancelReply();
 
+    private void OnDiscardReply(object? sender, RoutedEventArgs e) => Thread(sender)?.DiscardReply();
+
     private void OnPostReply(object? sender, RoutedEventArgs e) => _ = Thread(sender)?.Post(CancellationToken.None);
 
     private void OnRetryReply(object? sender, RoutedEventArgs e) => _ = Thread(sender)?.Retry(CancellationToken.None);
