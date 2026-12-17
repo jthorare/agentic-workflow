@@ -20,13 +20,26 @@ public sealed class BindAgentTests
 
     private readonly ViewsHarness _h = new();
     private readonly FakeFleetStates _fleet = new();
+    private readonly FakeProcessTable _processes = new();
+    private int _nextPid = 4000;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private BindAgentService Service() => new(_h.Slice.Callers, new Launches(_launched), _fleet, _h.Views, _h.Slice.Held, _h.Slice.Store, _h.Slice.Events);
+    private BindAgentService Service() => new(_h.Slice.Callers, new Launches(_launched), _fleet, _processes, _h.Views, _h.Slice.Held, _h.Slice.Store, _h.Slice.Events);
 
     private static FleetStateFile State(string session, string? rexBlock, HookState state = HookState.Idle) =>
-        new(AgentId.From("claude-code"), SessionId.From(session), state, DateTimeOffset.UnixEpoch) { Env = rexBlock is null ? new Dictionary<string, string>(StringComparer.Ordinal) : new Dictionary<string, string>(StringComparer.Ordinal) { ["REX_BLOCK"] = rexBlock } };
+        new(AgentId.From("codex"), SessionId.From(session), state, DateTimeOffset.UnixEpoch) { Env = rexBlock is null ? new Dictionary<string, string>(StringComparer.Ordinal) : new Dictionary<string, string>(StringComparer.Ordinal) { ["REX_BLOCK"] = rexBlock } };
+
+    /// <summary>A state file whose agent process is in the table: a live session.</summary>
+    private FleetStateFile Live(string session, string? rexBlock, HookState state = HookState.Idle)
+    {
+        var pid = _nextPid++;
+        _ = _processes.With(new ProcessEntry(pid, ParentPid: 1, "codex", Tty: 0, StartTicks: pid * 10L));
+        return State(session, rexBlock, state) with { AgentPid = pid, AgentStartTicks = pid * 10L };
+    }
+
+    /// <summary>A state file as a session that exited without SessionEnd leaves it (Codex, a killed Claude): its state still says idle, its agent process is gone.</summary>
+    private static FleetStateFile Dead(string session, string? rexBlock) => State(session, rexBlock) with { AgentPid = 3000, AgentStartTicks = 30_000 };
 
     [Theory, Trait("Lane", "unit")]
     [InlineData(null, null, null)]
@@ -76,7 +89,7 @@ public sealed class BindAgentTests
     public async Task A_hand_started_session_is_the_one_live_state_file_with_its_rex_block()
     {
         _ = await _h.Slice.HoldLease();
-        _ = _fleet.With(State("sess-rex", "blk_1")).With(State("other", "blk_2")).With(State("gone", "blk_1", HookState.Ended));
+        _ = _fleet.With(Live("sess-rex", "blk_1")).With(Live("other", "blk_2")).With(Live("gone", "blk_1", HookState.Ended));
         using var entered = _h.Slice.Callers.Enter(A.Caller().Human().Build());
 
         var result = await Service().Handle(new BindAgentRequest(Issue: "AW-4916", RexBlock: "blk_1"), Token);
@@ -91,7 +104,7 @@ public sealed class BindAgentTests
     public async Task Without_a_session_of_its_own_nothing_is_bound_and_nothing_is_recorded(string? block)
     {
         _ = await _h.Slice.HoldLease();
-        _ = _fleet.With(State("sess-rex", "blk_1"));
+        _ = _fleet.With(Live("sess-rex", "blk_1"));
         using var entered = _h.Slice.Callers.Enter(A.Caller().Human().Build());
 
         var result = await Service().Handle(new BindAgentRequest(Issue: "AW-4916", RexBlock: block), Token);
@@ -104,12 +117,80 @@ public sealed class BindAgentTests
     public async Task Two_live_sessions_with_one_rex_block_are_nobody_alone()
     {
         _ = await _h.Slice.HoldLease();
-        _ = _fleet.With(State("a", "blk_1")).With(State("b", "blk_1"));
+        _ = _fleet.With(Live("a", "blk_1")).With(Live("b", "blk_1")).With(Dead("c", "blk_1"));
         using var entered = _h.Slice.Callers.Enter(A.Caller().Human().Build());
 
         var result = await Service().Handle(new BindAgentRequest(Issue: "AW-4916", RexBlock: "blk_1"), Token);
 
         Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
+        Assert.Empty(_h.Slice.Store.Events);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_dead_sessions_idle_file_in_the_same_block_does_not_stand_in_the_way_of_the_live_one()
+    {
+        _ = await _h.Slice.HoldLease();
+        _ = _fleet.With(Dead("s1", "blk_1")).With(Live("sess-rex", "blk_1"));
+        using var entered = _h.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var result = await Service().Handle(new BindAgentRequest(Issue: "AW-4916", RexBlock: "blk_1"), Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal(_rexSession.Value, result.Value.Session);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_block_whose_only_file_is_a_dead_sessions_has_no_live_session_and_binds_nothing()
+    {
+        _ = await _h.Slice.HoldLease();
+        _ = _fleet.With(Dead("s1", "blk_1"));
+        using var entered = _h.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var result = await Service().Handle(new BindAgentRequest(Issue: "AW-4916", RexBlock: "blk_1"), Token);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
+        Assert.Contains("no live session", result.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_h.Slice.Store.Events);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_recycled_pid_is_not_the_sessions_agent()
+    {
+        _ = await _h.Slice.HoldLease();
+        _ = _processes.With(new ProcessEntry(3000, ParentPid: 1, "bash", Tty: 0, StartTicks: 99_999));
+        _ = _fleet.With(Dead("s1", "blk_1"));
+        using var entered = _h.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var result = await Service().Handle(new BindAgentRequest(Issue: "AW-4916", RexBlock: "blk_1"), Token);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_file_that_records_no_agent_process_is_not_live_and_the_refusal_says_so()
+    {
+        _ = await _h.Slice.HoldLease();
+        _ = _fleet.With(State("s1", "blk_1"));
+        using var entered = _h.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var result = await Service().Handle(new BindAgentRequest(Issue: "AW-4916", RexBlock: "blk_1"), Token);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
+        Assert.Contains("records no agent process", result.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_h.Slice.Store.Events);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_unreadable_process_table_is_its_own_error_and_binds_nothing()
+    {
+        _ = await _h.Slice.HoldLease();
+        _ = _fleet.With(Live("sess-rex", "blk_1"));
+        _processes.Fail();
+        using var entered = _h.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var result = await Service().Handle(new BindAgentRequest(Issue: "AW-4916", RexBlock: "blk_1"), Token);
+
+        Assert.Equal(SindriErrors.SessionsUnavailable.Code, result.Error.Code);
         Assert.Empty(_h.Slice.Store.Events);
     }
 
