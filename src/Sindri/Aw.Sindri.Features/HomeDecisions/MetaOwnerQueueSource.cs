@@ -9,7 +9,7 @@ namespace Aw.Sindri.Features.HomeDecisions;
 /// The 'aw-meta-owner' source (issue 5250, issue 4918): the questions lanes asked the owner through aw-meta, read-only (the team's meta.db, or 'aw-meta owner --json --all').
 /// A question Home holds is reported as answered when aw-meta has an answer for it; one aw-meta no longer lists at all is only not reported. It reads the box's selected
 /// team (the legacy layout or the program's own pick), so its keys say 'default'; the facts version is when the question was asked, so the same number of another team is
-/// another ask. When aw-meta can't be read the read fails with aw-meta's reason, and the questions Home holds stay.
+/// another ask. When aw-meta can't be read the read fails with aw-meta's reason, and the questions Home holds stay. They stay too when aw-meta is missing or has no team, which is not set up and not a failed read.
 /// </summary>
 /// <param name="team">Reads aw-meta.</param>
 /// <param name="scrubber">Scrubs aw-meta's text before it reaches a row.</param>
@@ -29,9 +29,10 @@ internal sealed class MetaOwnerQueueSource(IMetaTeamReader team, ITextScrubber s
     public async ValueTask<HomeSourceResult> Read(IReadOnlyList<HomeRow> held, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var board = await team.ReadBoard(team: null, cancellationToken).ConfigureAwait(false);
-        if (board.Outcome is MetaReadOutcome.Unavailable or MetaReadOutcome.Refused)
+        if (board.Outcome is MetaReadOutcome.Unavailable or MetaReadOutcome.Refused or MetaReadOutcome.NotSetUp)
         {
-            return HomeSourceResult.Failed(SourceName, SafeText.Clean(scrubber, board.Problem ?? "aw-meta could not be read", TitleChars));
+            var reason = SafeText.Clean(scrubber, board.Problem ?? "aw-meta could not be read", TitleChars);
+            return board.Outcome == MetaReadOutcome.NotSetUp ? HomeSourceResult.NotSetUp(SourceName, reason) : HomeSourceResult.Failed(SourceName, reason);
         }
 
         return HomeSourceResult.Good(SourceName, [.. board.OwnerQuestions.Where(static q => q.Number > 0).Select(q => Sighting(q, now)), .. held.SelectMany(h => Answered(h, board.AnsweredQuestions))]);

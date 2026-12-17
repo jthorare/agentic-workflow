@@ -18,4 +18,8 @@ public enum HomeSourceState
     /// <summary>The last read failed, or the source was never read since Sindri started; its rows are kept as they were.</summary>
     [JsonStringEnumMemberName("unavailable")]
     Unavailable,
+
+    /// <summary>The source is not set up on this box (no aw-meta, or no aw-meta team), so there is nothing to read; rows it raised before are kept as they were.</summary>
+    [JsonStringEnumMemberName("not-set-up")]
+    NotSetUp,
 }

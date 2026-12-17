@@ -11,6 +11,7 @@ namespace Aw.Sindri.Tests.HomeLanes;
 /// <summary>
 /// The aw-meta adapter of the home-lanes collector (home spec §3.3, §8) against the reader contract, on aw-meta's own JSON shapes (camelCase keys, PascalCase enum values),
 /// and its edges: exit 1 still parses, exit 2, a missing program or JSON this build can't read is unavailable, team-list is optional, and it only ever runs the four reads.
+/// A missing program and a box with no team are not set up; every other failure, teams that are not live included, is not (issue 5250).
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class AwMetaTeamReaderTests : MetaTeamReaderContract
@@ -105,8 +106,64 @@ public sealed class AwMetaTeamReaderTests : MetaTeamReaderContract
         Assert.Empty(runner.Calls);
     }
 
+    // What aw-meta prints on a box with no team: every team command exits 2 with AW-META-002 on stderr, and team-list says there is none.
+    [Fact]
+    public async Task A_box_with_no_team_is_not_set_up()
+    {
+        var reader = Reader(Exits2With("""{"teams":[]}"""));
+
+        var lanes = await reader.Read(Token);
+        var board = await reader.ReadBoard(team: null, Token);
+
+        Assert.Equal((true, "aw-meta has no team on this box"), (lanes.NotSetUp, lanes.Unavailable));
+        Assert.Equal((MetaReadOutcome.NotSetUp, "aw-meta has no team on this box"), (board.Outcome, board.Problem));
+    }
+
+    [Fact]
+    public async Task A_board_read_without_the_program_is_not_set_up_and_says_how_to_install_it()
+    {
+        var board = await new AwMetaTeamReader(new FakeToolRunner(ToolRun.Missing), static _ => null).ReadBoard(team: null, Token);
+
+        Assert.Equal(MetaReadOutcome.NotSetUp, board.Outcome);
+        Assert.Contains("install aw-meta", board.Problem, StringComparison.Ordinal);
+    }
+
+    // why: aw-meta prints live: false for a stopped team, a damaged meta.db and an unreadable sessions folder alike, so teams that are not live stay a failure
+    [Theory]
+    [InlineData("""{"teams":[{"name":"aa","metaSession":"aa-meta","live":true,"selected":false},{"name":"bb","metaSession":"bb-meta","live":true,"selected":false}]}""")]
+    [InlineData("""{"teams":[{"name":"aa","live":false,"selected":false},{"name":"bb","live":false,"selected":false}]}""")]
+    [InlineData("""{"teams":null}""")]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    [InlineData("not json")]
+    public async Task Exit_2_stays_a_failure_unless_aw_meta_lists_no_team(string teamList)
+    {
+        var reader = Reader(Exits2With(teamList));
+
+        var lanes = await reader.Read(Token);
+        var board = await reader.ReadBoard(team: null, Token);
+
+        Assert.Equal((false, "aw-meta lanes-context exited 2"), (lanes.NotSetUp, lanes.Unavailable));
+        Assert.Equal((MetaReadOutcome.Unavailable, "aw-meta owner exited 2"), (board.Outcome, board.Problem));
+    }
+
+    [Fact]
+    public async Task A_read_that_runs_out_of_time_or_prints_bad_json_is_a_failure_though_no_team_is_listed()
+    {
+        static Func<string, IReadOnlyList<string>, ToolRun> Answers(ToolRun run) => (_, args) => args[0] == "team-list" ? new ToolRun(ToolOutcome.Exited, 0, """{"teams":[]}""") : run;
+
+        foreach (var run in new[] { ToolRun.TimedOut, new ToolRun(ToolOutcome.Exited, 0, "not json") })
+        {
+            Assert.False((await Reader(Answers(run)).Read(Token)).NotSetUp);
+            Assert.Equal(MetaReadOutcome.Unavailable, (await Reader(Answers(run)).ReadBoard(team: null, Token)).Outcome);
+        }
+    }
+
+    private static Func<string, IReadOnlyList<string>, ToolRun> Exits2With(string teamList) =>
+        (_, args) => args[0] == "team-list" ? new ToolRun(ToolOutcome.Exited, 0, teamList) : new ToolRun(ToolOutcome.Exited, 2, "");
+
     protected override IMetaTeamReader Create(MetaTeamRead team) =>
-        team.Unavailable is null ? Reader(Script(team)) : new AwMetaTeamReader(new FakeToolRunner(ToolRun.Missing), static _ => null);
+        team.Unavailable is null ? Reader(Script(team)) : new AwMetaTeamReader(new FakeToolRunner(team.NotSetUp ? ToolRun.Missing : ToolRun.TimedOut), static _ => null);
 
     private static AwMetaTeamReader Reader(Func<string, IReadOnlyList<string>, ToolRun> script) => new(new FakeToolRunner(script), static _ => null);
 

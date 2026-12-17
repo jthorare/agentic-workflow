@@ -168,6 +168,35 @@ public sealed class ListHomeTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_source_that_is_not_set_up_is_listed_as_such_and_degrades_nothing()
+    {
+        _board.Record(new HomeSourceRead("aw-meta-owner", Ok: false, "no aw-meta") { NotSetUp = true });
+        using var human = _slice.Callers.Enter(A.Caller().Human().Build());
+
+        var page = (await Service().Handle(new ListHomeRequest(), Token)).Value;
+
+        Assert.Equal(new HomeSourceHealth("aw-meta-owner", HomeSourceState.NotSetUp, LastGoodRead: null, "no aw-meta"), Assert.Single(page.Sources));
+        Assert.Empty(page.Degraded);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Every_row_is_served_with_the_urgency_the_filter_reads()
+    {
+        _view.Put(HomeFixture.Row("gh:review:a/b#7", position: 7, HomeGroup.Moving) with { Rank = new HomeRank(0, 5, 0, 7) });
+        using var human = _slice.Callers.Enter(A.Caller().Human().Build());
+
+        var all = (await Service().Handle(new ListHomeRequest(), Token)).Value;
+
+        Assert.Equal(HomeUrgency.Waiting, Assert.Single(all.Moving).Urgency);
+        Assert.Equal(HomeUrgency.Blocking, all.NeedsYou.Single(static r => r.Id.Value == HomeFixture.Meta).Urgency);
+        foreach (var urgency in Enum.GetValues<HomeUrgency>())
+        {
+            var filtered = (await Service().Handle(new ListHomeRequest(Filter: new HomeFilter(Urgency: urgency)), Token)).Value;
+            Assert.Equal(all.NeedsYou.Concat(all.Moving).Where(r => r.Urgency == urgency).Select(static r => r.Id.Value), filtered.NeedsYou.Concat(filtered.Moving).Select(static r => r.Id.Value), StringComparer.Ordinal);
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_session_gets_a_sources_state_without_its_reason()
     {
         _board.Record(new HomeSourceRead("aw-meta-owner", Ok: false, "/home/sam/.agentic-workflow/meta/meta.db does not exist"));

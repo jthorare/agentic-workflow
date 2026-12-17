@@ -17,7 +17,7 @@ public sealed record MetaBoardRead(string? Team, MetaReadOutcome Outcome, IReadO
 
     /// <summary>An empty read with an outcome and the reason.</summary>
     /// <param name="team">The team asked for.</param>
-    /// <param name="outcome"><see cref="MetaReadOutcome.Unavailable"/> or <see cref="MetaReadOutcome.Refused"/>.</param>
+    /// <param name="outcome"><see cref="MetaReadOutcome.Unavailable"/>, <see cref="MetaReadOutcome.Refused"/> or <see cref="MetaReadOutcome.NotSetUp"/>.</param>
     /// <param name="problem">Why.</param>
     /// <returns>The read.</returns>
     public static MetaBoardRead Empty(string? team, MetaReadOutcome outcome, string problem) => new(team, outcome, [], [], [], problem);

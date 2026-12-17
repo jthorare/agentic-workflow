@@ -112,15 +112,17 @@ public sealed class DecisionSourcesTests
         Assert.Empty((await source.Read(held, _now, Token)).Sightings);
     }
 
-    [Fact]
-    public async Task A_box_without_aw_meta_is_a_failed_read_with_its_reason_not_an_empty_queue()
+    [Theory]
+    [InlineData(MetaReadOutcome.Unavailable, false)]
+    [InlineData(MetaReadOutcome.Refused, false)]
+    [InlineData(MetaReadOutcome.NotSetUp, true)]
+    public async Task A_queue_that_was_not_read_keeps_its_reason_and_only_one_not_set_up_says_so(MetaReadOutcome outcome, bool notSetUp)
     {
-        var team = new FakeMetaTeamReader(MetaTeamRead.NotAvailable("unused"));
+        var team = new FakeMetaTeamReader(MetaTeamRead.NotAvailable("unused")) { Board = MetaBoardRead.Empty(team: null, outcome, "no aw-meta") };
 
         var read = await new MetaOwnerQueueSource(team, new PassThroughScrubber()).Read([], _now, Token);
 
-        Assert.False(read.Read.Ok);
-        Assert.Equal("no aw-meta", read.Read.Reason);
+        Assert.Equal(new HomeSourceRead("aw-meta-owner", Ok: false, "no aw-meta") { NotSetUp = notSetUp }, read.Read);
         Assert.Empty(read.Sightings);
     }
 }
