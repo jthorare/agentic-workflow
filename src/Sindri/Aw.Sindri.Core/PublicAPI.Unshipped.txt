@@ -6289,6 +6289,7 @@ static Aw.Sindri.Core.Ids.SessionId.TryFrom(string? value, out Aw.Sindri.Core.Id
 static Aw.Sindri.Core.Ids.SessionId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.SessionId result) -> bool
 static Aw.Sindri.Core.Sessions.PsStartTime.ToEpochSeconds(string? text) -> long?
 static Aw.Sindri.Core.Sessions.SessionLiveness.Matches(string? procStart, long actualTicks) -> bool
+static Aw.Sindri.Core.Sessions.SessionLiveness.Runs(Aw.Sindri.Core.Sessions.FleetStateFile! file, Aw.Sindri.Core.Sessions.ProcessEntry! process) -> bool
 static Aw.Sindri.Core.Sessions.SessionProblem.operator !=(Aw.Sindri.Core.Sessions.SessionProblem? left, Aw.Sindri.Core.Sessions.SessionProblem? right) -> bool
 static Aw.Sindri.Core.Sessions.SessionProblem.operator ==(Aw.Sindri.Core.Sessions.SessionProblem? left, Aw.Sindri.Core.Sessions.SessionProblem? right) -> bool
 static Aw.Sindri.Core.Sessions.SessionRef.operator !=(Aw.Sindri.Core.Sessions.SessionRef left, Aw.Sindri.Core.Sessions.SessionRef right) -> bool
@@ -26797,6 +26798,29 @@ const Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingSuffix = ".owner-waiting" ->
 static Aw.Sindri.Core.Graph.Blocks.RunSkillLaunches.RequestFor(Aw.Sindri.Core.Launch.NodeRunAddress! address, Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget! target, Aw.Sindri.Core.Graph.Blocks.RunAgentConfig! config, Aw.Sindri.Core.Skills.SkillLaunch! launch, bool pushApproved) -> Aw.Sindri.Core.Launch.LaunchRequest!
 static Aw.Sindri.Core.Graph.Blocks.RunSkillStartGuard.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Commands.CallerClass? caller, bool draft, System.Func<string!, bool>! pushes) -> string?
 static Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Sessions.FleetStateFile.Env.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Sindri.Core.Sessions.FleetStateFile.Env.init -> void
+Aw.Sindri.Core.Sessions.RexBlockId
+const Aw.Sindri.Core.Sessions.RexBlockId.MaxLength = 128 -> int
+static Aw.Sindri.Core.Sessions.RexBlockId.IsValid(string? value) -> bool
+Aw.Sindri.Core.Sessions.IRexSessions
+Aw.Sindri.Core.Sessions.IRexSessions.Focus(string! block, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Sindri.Core.Events.RexFocusAttempted
+Aw.Sindri.Core.Events.RexFocusAttempted.<Clone>$() -> Aw.Sindri.Core.Events.RexFocusAttempted!
+Aw.Sindri.Core.Events.RexFocusAttempted.Code.get -> string!
+Aw.Sindri.Core.Events.RexFocusAttempted.Code.init -> void
+Aw.Sindri.Core.Events.RexFocusAttempted.Deconstruct(out string! Target, out string! Code) -> void
+Aw.Sindri.Core.Events.RexFocusAttempted.Equals(Aw.Sindri.Core.Events.RexFocusAttempted? other) -> bool
+Aw.Sindri.Core.Events.RexFocusAttempted.RexFocusAttempted(string! Target, string! Code) -> void
+Aw.Sindri.Core.Events.RexFocusAttempted.Target.get -> string!
+Aw.Sindri.Core.Events.RexFocusAttempted.Target.init -> void
+override Aw.Sindri.Core.Events.RexFocusAttempted.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.RexFocusAttempted.GetHashCode() -> int
+override Aw.Sindri.Core.Events.RexFocusAttempted.ToString() -> string!
+static Aw.Sindri.Core.Events.RexFocusAttempted.operator !=(Aw.Sindri.Core.Events.RexFocusAttempted? left, Aw.Sindri.Core.Events.RexFocusAttempted? right) -> bool
+static Aw.Sindri.Core.Events.RexFocusAttempted.operator ==(Aw.Sindri.Core.Events.RexFocusAttempted? left, Aw.Sindri.Core.Events.RexFocusAttempted? right) -> bool
+const Aw.Sindri.Core.Events.EventTypes.RexFocusAttempted = "rex.focus.attempted" -> string!
+static readonly Aw.Sindri.Core.SindriErrors.RexUnavailable -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Projects.Facts.IProjectFacts.Updates(string! linearKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>!>!>
 Aw.Sindri.Core.Projects.Facts.ProjectUpdate
 Aw.Sindri.Core.Projects.Facts.ProjectUpdate.<Clone>$() -> Aw.Sindri.Core.Projects.Facts.ProjectUpdate!
