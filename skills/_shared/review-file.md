@@ -131,7 +131,7 @@ it has a live line again.
 
 ## `$AW_DIR/reviews/learnings.md`
 
-Append-only. `addressReview` writes it. `review` copies the last 30 lines to `$AW_DIR/reviews/{number}-learnings.txt`
+Append-only. `addressReview` writes it. `review` copies the last 30 lines to `$AW_DIR/reviews/{number}-learnings.txt`, adds one `CLOSED_GATE` line per closed gate finding of this PR's review file (`- CLOSED_GATE <id> <path> — <gate> gate, closed as <outcome> on this PR`; never written to `learnings.md`)
 and gives that path to its lenses. A lens does not repeat a finding shape that a `FALSE_POSITIVE` line rejects.
 
 One line per outcome, only for `source: review` findings:

@@ -126,6 +126,8 @@ R="$AW_DIR/reviews"
 bash "$S/collect-rules.sh" --base "{base_sha}" --diffstat "$R/{number}-diffstat.txt" --out "$R/{number}-rules.md"
 : > "$R/{number}-learnings.txt"
 [ -f "$R/learnings.md" ] && tail -n 30 "$R/learnings.md" > "$R/{number}-learnings.txt"
+GI="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/addressReview/scripts/gate-items.sh"   # this PR's closed gate findings, whatever learnings.md still holds
+[ -f "$R/{number}.json" ] && [ -f "$GI" ] && bash "$GI" --closed-lines "$R/{number}.json" >> "$R/{number}-learnings.txt"
 E="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/scripts"
 bash "$E/evidence-select.sh" pick --root "$AW_DIR/verification" --pr {number} --branch "{headRefName}" --head "{head_sha}"   # this PR's pack.json dir
 bash "$E/evidence-select.sh" pick --root "$AW_DIR/design/verify" --pr {number} --branch "{headRefName}" --head "{head_sha}"  # this PR's comparison-report.json dir
@@ -407,10 +409,18 @@ total finding count. Then carry old findings over:
    `thread_id`, `fix_commit`, `evidence`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
 3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
    Matching ids merge as in 2.
-4. A gate finding raised again whose old entry has `outcome: n/a` or `outcome: rejected` keeps that close
-   (`_shared/review-proof-gates.md`, "Closed gate findings"). One exception, in `incremental` mode only: when
-   `{number}-files.txt` lists the finding's `path`, the code changed after the close. Then set `addressed: false` and
-   drop `outcome`, `rejected_reason`, `reply_body` and `replied_at`, so `/addressReview` takes it up again.
+4. A closed gate finding raised again is the one exception to "keeps `addressed`" in 2 and 3
+   (`_shared/review-proof-gates.md`, "Closed gate findings"). It is a new finding with a `gate` field whose old entry
+   has `addressed: true`, with any `outcome`: `fixed`, `rejected` or `n/a`. It keeps its close while its code is the
+   same, and reopens when the code changed since the last review:
+   - `incremental`: the code changed when `{number}-files.txt` lists the finding's `path`. A finding with `path: null`
+     counts as changed.
+   - `full`: the code changed when `git diff --quiet <the old file's commit_sha> {head_sha} -- <path>` exits with
+     anything but 0. A sha the clone no longer has counts as changed. With `path: null`, leave out `-- <path>`.
+
+   To reopen, set `addressed: false` and `fix_commit: null`, and drop `outcome`, `rejected_reason`, `reply_body`,
+   `replied_at`, `evidence`, `addressed_at` and `addressed_by`, so `/addressReview` takes it up again. An ordinary
+   finding never reopens this way: a fixed one that comes back gets a new id in Step 7.
 
 Carried findings go under a reviewer entry with `agent: "earlier-runs"`, unless a new finding with the same `id`
 replaced them.

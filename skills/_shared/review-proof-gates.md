@@ -56,7 +56,10 @@ When a cap on the number of findings applies, a gate finding ranks below a defec
 ## Baseline
 
 A performance baseline is a file with the numbers, the query, panel or command that gave them and the expected delta.
-Line 1 names where the numbers came from:
+Its source line names where the numbers came from. Put it on line 1. `gate-close.sh` reads the first line that
+starts with `source:`, in any letter case and with or without a list dash, and takes the word after the colon. Text
+after that word is a note: `source: local (EXPLAIN on the dev DB)`. A file with a source line and no numbers is no
+baseline.
 
 - `source: production`: read from the repo's observability, read-only.
 - `source: local`: measured on the fixer's machine, for a repo with no production metrics or no access to them. For a
@@ -78,13 +81,28 @@ with the `file:line` that shows when the code runs.
 `/addressReview` closes a gate finding in one of three ways, and the review file records which as `outcome`:
 `fixed` with an evidence file, `rejected` with a reason a reader can check, or `n/a` with a reason.
 
-`/review` does not raise a gate finding again when the review file holds it with `outcome: n/a` or `outcome: rejected`.
-One exception: the diff since that close changed the path the finding names. Then the lens checks the gate on the new
-code and may raise it.
+`/review` does not raise a closed gate finding again while its code is the same. When the code changed since the
+last review, the lens checks the gate on the new code and may raise it, and the finding reopens. This holds for all
+three outcomes: a gate finding closed `fixed` whose code changed is open again too.
+
+"The code changed" has one meaning per review mode:
+
+- `incremental`: the changed files of this review (`{number}-files.txt`) hold the finding's `path`. A finding with no
+  path counts as changed: an incremental review always has new commits.
+- `full`: `git diff --quiet <the old review's commit_sha> <head sha> -- <path>` exits with anything but 0. A sha the
+  clone no longer has (a force-push) counts as changed. A finding with no path compares the whole tree.
 
 Two things hold the rule:
 
-1. The lens reads the close as a `FALSE_POSITIVE` line for that finding id and path in its recent review outcomes
-   (`learnings.md`), and does not repeat it.
-2. When a lens raises it anyway, `/review` keeps the old entry's `addressed`, `outcome` and reason for a finding with
-   the same `id`. It reopens the finding only in an incremental review whose changed files hold the finding's `path`.
+1. The lens and the verifier read this PR's closed gate findings as `CLOSED_GATE` lines in their review outcomes.
+   `/review` writes one line per closed gate finding of `{number}.json` (`gate-items.sh --closed-lines`), so the list
+   does not depend on the last 30 lines of `learnings.md`.
+2. When a lens raises one anyway, `/review` keeps the old entry's `addressed`, `outcome` and reason for a finding with
+   the same `id`, unless the code changed. Then it reopens the finding: `addressed: false`, and the old `outcome`,
+   reason, reply, `evidence` and `fix_commit` go.
+
+Known cost: an incremental review can't tell a change that came after the close from one made in the same
+`/addressReview` run. When that run rejects a gate finding and fixes another finding in the same file, the next review
+may reopen it once. The second rejection makes no commit, so it ends there.
+
+Only gate findings follow this rule. An ordinary finding that is fixed and comes back gets a new id.

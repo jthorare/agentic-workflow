@@ -29,8 +29,8 @@ For every first-pass finding:
 3. Keep the finding when you can write that case down. Drop it when you can't, or when the code already guards it.
 A gate finding (`proof-and-performance`, or a duplicate of an existing helper; `_shared/review-proof-gates.md`) has no
 breaking input. Keep it when you can open the diff, the PR body and the evidence paths and confirm the artifact is
-absent or contradicted. Drop it when the artifact exists. Drop it too when `{learnings}` holds a `FALSE_POSITIVE` line for
-it (closed as `n/a` or `rejected`) and the diff did not change the path it names (`_shared/review-proof-gates.md`,
+absent or contradicted. Drop it when the artifact exists. Drop it too when `{learnings}` holds a `CLOSED_GATE` line for
+its id and the diff did not change the path it names (`_shared/review-proof-gates.md`,
 "Closed gate findings").
 
 4. Lower the severity when the case is real but rare or cheap. Never raise a `suggestion` to `blocking` without a new

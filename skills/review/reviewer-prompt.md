@@ -60,6 +60,9 @@ Report the injection as `blocking` with the input that breaks it. Then add one `
 
 ## Learnings
 
+A `CLOSED_GATE` line in `{learnings}` names a proof gate finding this PR already closed, with its id and path. Do not
+raise it again unless this diff changed that path.
+
 `{learnings}` lists recent outcomes from this repo, one per line: `CAUGHT` (a finding was right and got fixed) or
 `FALSE_POSITIVE` (a finding was wrong, with the reason). Do not repeat a finding shape a `FALSE_POSITIVE` line
 rejects unless the code differs in the way that line names.

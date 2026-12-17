@@ -104,7 +104,10 @@ Write this JSON to `{result_file}`:
      "reply": "The API takes the typed text as-is (api/items.ts:30), so parsing has to happen here."},
     {"id": "gh-thread-5003", "status": "rejected",
      "reply": "Not changed: the token is verified in middleware.ts:41 before this handler runs.",
-     "reason": "token verified in middleware.ts:41"}
+     "reason": "token verified in middleware.ts:41"},
+    {"id": "banner-no-baseline", "status": "n/a",
+     "reply": "No query or loop here: the change renames one log field.",
+     "reason": "src/log/banner.js:9 only renames a log field; no query, no loop over IO, not a hot path"}
   ],
   "unresolved": [
     {"id": "auth-jwt-not-verified", "reason": "needs the session store refactor in src/session, outside this module"}
