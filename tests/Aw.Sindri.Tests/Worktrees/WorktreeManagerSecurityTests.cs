@@ -1,6 +1,5 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
@@ -145,10 +144,10 @@ public sealed class WorktreeManagerSecurityTests
     }
 
     [Fact]
-    public async Task A_repo_holds_at_most_twelve_tracked_trees()
+    public async Task A_repo_accepts_64_tracked_trees_and_refuses_the_65th()
     {
         using var rig = await WorktreeRig.Create();
-        for (var i = 0; i < WorktreeNames.PerRepoCap; i++)
+        for (var i = 0; i < 64; i++)
         {
             Assert.True((await rig.Create(WorktreeRig.Human(), "feat/n" + i.ToString(System.Globalization.CultureInfo.InvariantCulture))).IsSuccess);
         }
