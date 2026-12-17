@@ -12,6 +12,7 @@
       "merged": false,
       "missing": false,
       "owner": "human:cli",
+      "baseCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "diskBytes": 4294967296,
       "prState": "open",
       "session": "claude-code/s-1"
@@ -28,6 +29,7 @@
       "merged": false,
       "missing": false,
       "owner": "human:cli",
+      "baseCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "diskBytes": null,
       "prState": null,
       "session": null
@@ -44,6 +46,7 @@
       "merged": false,
       "missing": false,
       "owner": "",
+      "baseCommit": null,
       "diskBytes": null,
       "prState": null,
       "session": null
