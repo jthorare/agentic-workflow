@@ -22,7 +22,7 @@ internal sealed record ColumnPlan(double Name, double Trigger, double LastRun, d
     /// <returns>The plan.</returns>
     internal static ColumnPlan For(double width)
     {
-        const double Glyph = 24, LastRunWidth = 170, State = 72, Gap = 16, Margins = 32;
+        const double Glyph = 24, LastRunWidth = 170, State = 72, Gap = 16, Margins = 48;   // Margins: the row inset (Row.Inset, 24) on both sides, the heads' and the rows' alike (#5227)
         var (trigger, next, slots) = width switch
         {
             >= 1100 => (200d, 130d, 10),

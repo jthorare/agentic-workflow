@@ -61,14 +61,6 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string WfChangedBy(string by, TimeSpan age) => "Changed by " + WfActor(by) + ", " + (age.TotalSeconds < 10 ? "just now" : Age(age) + " ago");
 
-    /// <summary>A workflow row's accessible name.</summary>
-    /// <param name="name">The workflow's name.</param>
-    /// <param name="word">The state's word in lower case.</param>
-    /// <param name="revision">The revision words in lower case.</param>
-    /// <param name="changed">Who changed it, in lower case.</param>
-    /// <returns>The words.</returns>
-    internal static string WfRowName(string name, string word, string revision, string changed) => string.Join(", ", new[] { name, word, revision, changed }.Where(static p => p.Length > 0));
-
     /// <summary>The runs list before its first answer.</summary>
     internal const string WfRunsReading = "Reading runs…";
 

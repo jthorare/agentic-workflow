@@ -50,7 +50,7 @@ public sealed class ColumnPlanTests
         Assert.InRange(plan.Name, 200, 360);
         var strip = plan.StripSlots == 10 ? 140d : 70d;
         var shown = new[] { 24d, plan.Name, plan.Trigger, plan.LastRun, plan.NextRun, strip, 72 }.Where(w => w > 0).ToList();
-        var needed = shown.Sum() + (16 * (shown.Count - 1)) + 32;
+        var needed = shown.Sum() + (16 * (shown.Count - 1)) + 48;   // the row inset, 24 px on each side (#5227: the plan counted 32 and the row overflowed)
         Assert.True(needed <= width, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"a row needs {needed} px at {width}"));
     }
 }

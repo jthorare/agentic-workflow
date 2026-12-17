@@ -72,7 +72,8 @@ public sealed class WorkflowsListFramesTests : FrameHost
         Assert.Equal(["Needs a look · 2", "Everything else · 3"], [.. Texts(window, "RowGroupHeader")], StringComparer.Ordinal);
         var rows = RowBorders(window);
         Assert.Equal(5, rows.Count);
-        Assert.All(rows, row => Assert.Equal(10, row.GetVisualDescendants().OfType<Border>().Count(b => b.Name == "RunBar")));
+        // A workflow that ran draws all 10 slots; one that never ran draws none (its Last run cell says "Never ran", #5227).
+        Assert.All(rows, row => Assert.Equal(((WorkflowRowViewModel)row.DataContext!).NeverRan ? 0 : 10, row.GetVisualDescendants().OfType<Border>().Count(b => b.Name == "RunBar")));
         var flaky = rows.First(r => ((WorkflowRowViewModel)r.DataContext!).Slug == "flaky");
         var chip = flaky.GetVisualDescendants().OfType<StateChipView>().Single(c => c.Name == "RowLastRun");
         Assert.StartsWith("Failed ", chip.Word, StringComparison.Ordinal);
