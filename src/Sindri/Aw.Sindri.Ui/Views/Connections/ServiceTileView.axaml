@@ -95,8 +95,8 @@
       </StackPanel>
       <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
         <!-- #4358: a connected key tile (rest or cli) takes a new token. Sindri checks it like a new one and keeps the old key until it passes. -->
-        <Button x:Name="ServiceTileReplaceToken" MinHeight="{StaticResource Row.Height.Default}" VerticalAlignment="Center" Classes="link accent-link" Content="{Binding Text.ReplaceToken}" IsVisible="{Binding ShowReplaceLink}" Click="OnReplaceToken" HorizontalAlignment="Left" />
-        <Button x:Name="ServiceTilePrimary" MinHeight="{StaticResource Row.Height.Default}" VerticalAlignment="Center" Classes="command-control primary" Content="{Binding PrimaryText}" IsVisible="{Binding HasPrimary}" IsEnabled="{Binding CanPress}" Click="OnPrimary" ToolTip.Tip="{Binding BlockedReason}" />
+        <Button x:Name="ServiceTileReplaceToken" MinHeight="{StaticResource Row.Height.Default}" VerticalContentAlignment="Center" Classes="link accent-link" Content="{Binding Text.ReplaceToken}" IsVisible="{Binding ShowReplaceLink}" Click="OnReplaceToken" HorizontalAlignment="Left" />
+        <Button x:Name="ServiceTilePrimary" MinHeight="{StaticResource Row.Height.Default}" VerticalContentAlignment="Center" Classes="command-control primary" Content="{Binding PrimaryText}" IsVisible="{Binding HasPrimary}" IsEnabled="{Binding CanPress}" Click="OnPrimary" ToolTip.Tip="{Binding BlockedReason}" />
         <Button x:Name="ServiceTileCancel" Content="{Binding Text.Cancel}" IsVisible="{Binding IsAsking}" Click="OnCancel" />
       </StackPanel>
     </Grid>
