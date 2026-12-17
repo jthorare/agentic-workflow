@@ -142,6 +142,7 @@ compare() {
 }
 
 while IFS=$'\t' read -r id gate outcome path evidence closed_head fix line; do
+  [ -n "$id" ] || continue # no closed gate finding: the here-string still has one empty line
   # @tsv writes a tab, a newline and a backslash as \t, \n and \\. printf %b reads exactly those back.
   printf -v path '%b' "$path"
   if [ "$mode" = ids ] && ! grep -qxF -- "$id" <<< "$want"; then continue; fi
