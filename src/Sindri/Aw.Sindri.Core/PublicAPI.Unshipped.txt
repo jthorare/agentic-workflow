@@ -26832,3 +26832,120 @@ Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.OutputsFor(System.Text.Json.Nodes.Jso
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.BoardCardBlock(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Views.IProjectorStatus! progress) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Type.get -> string!
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.<Clone>$() -> Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse!
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Deconstruct(out bool Connected, out Aw.Sindri.Core.Linear.LinearPerson? Viewer, out Aw.Sindri.Core.Linear.LinearWorkspaceRef? Workspace, out System.DateTimeOffset? SyncedAt, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearWorkspaceTeam!>! Teams, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearProjectOption!>! Projects, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearInitiativeOption!>! Initiatives, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearPartFailure!>! Failed) -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Equals(Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse? other) -> bool
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Connected.get -> bool
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Connected.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Viewer.get -> Aw.Sindri.Core.Linear.LinearPerson?
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Viewer.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Workspace.get -> Aw.Sindri.Core.Linear.LinearWorkspaceRef?
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Workspace.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.SyncedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.SyncedAt.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Teams.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearWorkspaceTeam!>!
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Teams.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Projects.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearProjectOption!>!
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Projects.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Initiatives.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearInitiativeOption!>!
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Initiatives.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Failed.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearPartFailure!>!
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Failed.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.LinearWorkspaceLookupsResponse(bool Connected, Aw.Sindri.Core.Linear.LinearPerson? Viewer, Aw.Sindri.Core.Linear.LinearWorkspaceRef? Workspace, System.DateTimeOffset? SyncedAt, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearWorkspaceTeam!>! Teams, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearProjectOption!>! Projects, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearInitiativeOption!>! Initiatives, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearPartFailure!>! Failed) -> void
+override Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.GetHashCode() -> int
+override Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.ToString() -> string!
+static Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.operator !=(Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse? left, Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse? right) -> bool
+static Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse.operator ==(Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse? left, Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse? right) -> bool
+Aw.Sindri.Core.Linear.LinearWorkspaceRef
+Aw.Sindri.Core.Linear.LinearWorkspaceRef.<Clone>$() -> Aw.Sindri.Core.Linear.LinearWorkspaceRef!
+Aw.Sindri.Core.Linear.LinearWorkspaceRef.Deconstruct(out string! UrlKey) -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceRef.Equals(Aw.Sindri.Core.Linear.LinearWorkspaceRef? other) -> bool
+Aw.Sindri.Core.Linear.LinearWorkspaceRef.UrlKey.get -> string!
+Aw.Sindri.Core.Linear.LinearWorkspaceRef.UrlKey.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceRef.LinearWorkspaceRef(string! UrlKey) -> void
+override Aw.Sindri.Core.Linear.LinearWorkspaceRef.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Linear.LinearWorkspaceRef.GetHashCode() -> int
+override Aw.Sindri.Core.Linear.LinearWorkspaceRef.ToString() -> string!
+static Aw.Sindri.Core.Linear.LinearWorkspaceRef.operator !=(Aw.Sindri.Core.Linear.LinearWorkspaceRef? left, Aw.Sindri.Core.Linear.LinearWorkspaceRef? right) -> bool
+static Aw.Sindri.Core.Linear.LinearWorkspaceRef.operator ==(Aw.Sindri.Core.Linear.LinearWorkspaceRef? left, Aw.Sindri.Core.Linear.LinearWorkspaceRef? right) -> bool
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.<Clone>$() -> Aw.Sindri.Core.Linear.LinearWorkspaceTeam!
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Deconstruct(out string? Uuid, out string! Key, out string? Name, out System.DateTimeOffset? SyncedAt, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearStateOption!>! States, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearMemberOption!>! Members, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearLabelOption!>! Labels, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearCycleOption!>! Cycles) -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Equals(Aw.Sindri.Core.Linear.LinearWorkspaceTeam? other) -> bool
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Uuid.get -> string?
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Uuid.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Key.get -> string!
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Key.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Name.get -> string?
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Name.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.SyncedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.SyncedAt.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.States.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearStateOption!>!
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.States.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Members.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearMemberOption!>!
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Members.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Labels.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearLabelOption!>!
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Labels.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Cycles.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearCycleOption!>!
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Cycles.init -> void
+Aw.Sindri.Core.Linear.LinearWorkspaceTeam.LinearWorkspaceTeam(string? Uuid, string! Key, string? Name, System.DateTimeOffset? SyncedAt, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearStateOption!>! States, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearMemberOption!>! Members, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearLabelOption!>! Labels, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Linear.LinearCycleOption!>! Cycles) -> void
+override Aw.Sindri.Core.Linear.LinearWorkspaceTeam.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Linear.LinearWorkspaceTeam.GetHashCode() -> int
+override Aw.Sindri.Core.Linear.LinearWorkspaceTeam.ToString() -> string!
+static Aw.Sindri.Core.Linear.LinearWorkspaceTeam.operator !=(Aw.Sindri.Core.Linear.LinearWorkspaceTeam? left, Aw.Sindri.Core.Linear.LinearWorkspaceTeam? right) -> bool
+static Aw.Sindri.Core.Linear.LinearWorkspaceTeam.operator ==(Aw.Sindri.Core.Linear.LinearWorkspaceTeam? left, Aw.Sindri.Core.Linear.LinearWorkspaceTeam? right) -> bool
+Aw.Sindri.Core.Linear.LinearProjectOption
+Aw.Sindri.Core.Linear.LinearProjectOption.<Clone>$() -> Aw.Sindri.Core.Linear.LinearProjectOption!
+Aw.Sindri.Core.Linear.LinearProjectOption.Deconstruct(out string! Uuid, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! TeamUuids, out string? LeadUuid, out string! State) -> void
+Aw.Sindri.Core.Linear.LinearProjectOption.Equals(Aw.Sindri.Core.Linear.LinearProjectOption? other) -> bool
+Aw.Sindri.Core.Linear.LinearProjectOption.Uuid.get -> string!
+Aw.Sindri.Core.Linear.LinearProjectOption.Uuid.init -> void
+Aw.Sindri.Core.Linear.LinearProjectOption.Name.get -> string!
+Aw.Sindri.Core.Linear.LinearProjectOption.Name.init -> void
+Aw.Sindri.Core.Linear.LinearProjectOption.TeamUuids.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Linear.LinearProjectOption.TeamUuids.init -> void
+Aw.Sindri.Core.Linear.LinearProjectOption.LeadUuid.get -> string?
+Aw.Sindri.Core.Linear.LinearProjectOption.LeadUuid.init -> void
+Aw.Sindri.Core.Linear.LinearProjectOption.State.get -> string!
+Aw.Sindri.Core.Linear.LinearProjectOption.State.init -> void
+Aw.Sindri.Core.Linear.LinearProjectOption.LinearProjectOption(string! Uuid, string! Name, System.Collections.Generic.IReadOnlyList<string!>! TeamUuids, string? LeadUuid, string! State) -> void
+override Aw.Sindri.Core.Linear.LinearProjectOption.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Linear.LinearProjectOption.GetHashCode() -> int
+override Aw.Sindri.Core.Linear.LinearProjectOption.ToString() -> string!
+static Aw.Sindri.Core.Linear.LinearProjectOption.operator !=(Aw.Sindri.Core.Linear.LinearProjectOption? left, Aw.Sindri.Core.Linear.LinearProjectOption? right) -> bool
+static Aw.Sindri.Core.Linear.LinearProjectOption.operator ==(Aw.Sindri.Core.Linear.LinearProjectOption? left, Aw.Sindri.Core.Linear.LinearProjectOption? right) -> bool
+Aw.Sindri.Core.Linear.LinearInitiativeOption
+Aw.Sindri.Core.Linear.LinearInitiativeOption.<Clone>$() -> Aw.Sindri.Core.Linear.LinearInitiativeOption!
+Aw.Sindri.Core.Linear.LinearInitiativeOption.Deconstruct(out string! Uuid, out string! Name, out string? OwnerUuid, out System.Collections.Generic.IReadOnlyList<string!>! ProjectUuids) -> void
+Aw.Sindri.Core.Linear.LinearInitiativeOption.Equals(Aw.Sindri.Core.Linear.LinearInitiativeOption? other) -> bool
+Aw.Sindri.Core.Linear.LinearInitiativeOption.Uuid.get -> string!
+Aw.Sindri.Core.Linear.LinearInitiativeOption.Uuid.init -> void
+Aw.Sindri.Core.Linear.LinearInitiativeOption.Name.get -> string!
+Aw.Sindri.Core.Linear.LinearInitiativeOption.Name.init -> void
+Aw.Sindri.Core.Linear.LinearInitiativeOption.OwnerUuid.get -> string?
+Aw.Sindri.Core.Linear.LinearInitiativeOption.OwnerUuid.init -> void
+Aw.Sindri.Core.Linear.LinearInitiativeOption.ProjectUuids.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Linear.LinearInitiativeOption.ProjectUuids.init -> void
+Aw.Sindri.Core.Linear.LinearInitiativeOption.LinearInitiativeOption(string! Uuid, string! Name, string? OwnerUuid, System.Collections.Generic.IReadOnlyList<string!>! ProjectUuids) -> void
+override Aw.Sindri.Core.Linear.LinearInitiativeOption.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Linear.LinearInitiativeOption.GetHashCode() -> int
+override Aw.Sindri.Core.Linear.LinearInitiativeOption.ToString() -> string!
+static Aw.Sindri.Core.Linear.LinearInitiativeOption.operator !=(Aw.Sindri.Core.Linear.LinearInitiativeOption? left, Aw.Sindri.Core.Linear.LinearInitiativeOption? right) -> bool
+static Aw.Sindri.Core.Linear.LinearInitiativeOption.operator ==(Aw.Sindri.Core.Linear.LinearInitiativeOption? left, Aw.Sindri.Core.Linear.LinearInitiativeOption? right) -> bool
+Aw.Sindri.Core.Linear.LinearPartFailure
+Aw.Sindri.Core.Linear.LinearPartFailure.<Clone>$() -> Aw.Sindri.Core.Linear.LinearPartFailure!
+Aw.Sindri.Core.Linear.LinearPartFailure.Deconstruct(out string! Part, out string! Code) -> void
+Aw.Sindri.Core.Linear.LinearPartFailure.Equals(Aw.Sindri.Core.Linear.LinearPartFailure? other) -> bool
+Aw.Sindri.Core.Linear.LinearPartFailure.Part.get -> string!
+Aw.Sindri.Core.Linear.LinearPartFailure.Part.init -> void
+Aw.Sindri.Core.Linear.LinearPartFailure.Code.get -> string!
+Aw.Sindri.Core.Linear.LinearPartFailure.Code.init -> void
+Aw.Sindri.Core.Linear.LinearPartFailure.LinearPartFailure(string! Part, string! Code) -> void
+override Aw.Sindri.Core.Linear.LinearPartFailure.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Linear.LinearPartFailure.GetHashCode() -> int
+override Aw.Sindri.Core.Linear.LinearPartFailure.ToString() -> string!
+static Aw.Sindri.Core.Linear.LinearPartFailure.operator !=(Aw.Sindri.Core.Linear.LinearPartFailure? left, Aw.Sindri.Core.Linear.LinearPartFailure? right) -> bool
+static Aw.Sindri.Core.Linear.LinearPartFailure.operator ==(Aw.Sindri.Core.Linear.LinearPartFailure? left, Aw.Sindri.Core.Linear.LinearPartFailure? right) -> bool
+Aw.Sindri.Core.Linear.ILinearSideFacts.WorkspaceLookups(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Linear.LinearWorkspaceLookupsResponse!>!>

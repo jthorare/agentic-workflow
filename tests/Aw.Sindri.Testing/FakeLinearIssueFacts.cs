@@ -14,6 +14,7 @@ internal sealed class FakeLinearIssueFacts : ILinearIssueFacts
     private readonly List<(LinearIssueFactsFilter Filter, LinearIssuePosition? After)> _asked = [];
     private Result<LinearSourceFacts> _source = new LinearSourceFacts(Connected: true, Viewer: null, new LinearFeedView("ok", LastSyncedAt: null, Code: null, Reread: null));
     private IReadOnlyList<LinearIssueRowView> _issues = [];
+    private readonly Dictionary<string, IReadOnlyList<string>> _initiatives = new(StringComparer.Ordinal);
     private IReadOnlyList<string>? _visibleTeams;
     private IReadOnlyList<LinearIssueDetailFacts> _details = [];
     private Error? _failing;
@@ -58,6 +59,16 @@ internal sealed class FakeLinearIssueFacts : ILinearIssueFacts
         return this;
     }
 
+    /// <summary>Stores an initiative; an initiative never stored has no issue.</summary>
+    /// <param name="initiative">The initiative's id.</param>
+    /// <param name="projects">The ids of its projects, the ones of the initiatives below it included.</param>
+    /// <returns>The same instance.</returns>
+    public FakeLinearIssueFacts WithInitiative(string initiative, params string[] projects)
+    {
+        _initiatives[initiative] = projects;
+        return this;
+    }
+
     /// <summary>Caps a page below the asked limit, as a store with a smaller page would.</summary>
     /// <param name="pageSize">The most issues one read returns.</param>
     /// <returns>The same instance.</returns>
@@ -91,7 +102,7 @@ internal sealed class FakeLinearIssueFacts : ILinearIssueFacts
         }
 
         var ordered = _issues
-            .Where(i => Visible(i) && Narrows(i, filter))
+            .Where(i => Visible(i) && Narrows(i, filter) && InInitiative(i, filter.Initiative))
             .OrderByDescending(static i => i.UpdatedAt)
             .ThenBy(static i => i.Record, StringComparer.Ordinal)
             .Where(i => after is null || i.UpdatedAt < after.UpdatedAt || (i.UpdatedAt == after.UpdatedAt && string.CompareOrdinal(i.Record, after.Record) > 0))
@@ -118,9 +129,18 @@ internal sealed class FakeLinearIssueFacts : ILinearIssueFacts
         (filter.Team is null || string.Equals(issue.Team.Key, filter.Team, StringComparison.Ordinal))
         && (filter.Assignee is null || string.Equals(issue.Assignee?.Id, filter.Assignee, StringComparison.Ordinal))
         && (filter.StateTypes is null || filter.StateTypes.Contains(issue.State.Type, StringComparer.Ordinal))
-        && InProjectAndCycle(issue, filter);
+        && InProjectAndCycle(issue, filter)
+        && HasStatePriorityAndLabel(issue, filter);
 
     private static bool InProjectAndCycle(LinearIssueRowView issue, LinearIssueFactsFilter filter) =>
         (filter.Project is null || string.Equals(issue.Project?.Id, filter.Project, StringComparison.Ordinal))
         && (filter.Cycle is null || string.Equals(issue.Cycle?.Id, filter.Cycle, StringComparison.Ordinal));
+
+    private static bool HasStatePriorityAndLabel(LinearIssueRowView issue, LinearIssueFactsFilter filter) =>
+        (filter.State is null || string.Equals(issue.State.Id, filter.State, StringComparison.Ordinal))
+        && (filter.Priority is null || issue.Priority == filter.Priority)
+        && (filter.Label is null || issue.Labels.Any(l => string.Equals(l.Id, filter.Label, StringComparison.Ordinal)));
+
+    private bool InInitiative(LinearIssueRowView issue, string? initiative) =>
+        initiative is null || (issue.Project is { } project && _initiatives.TryGetValue(initiative, out var projects) && projects.Contains(project.Id, StringComparer.Ordinal));
 }

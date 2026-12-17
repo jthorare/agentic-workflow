@@ -21,7 +21,7 @@ namespace Aw.Sindri.Features.LinearSideFacts;
 /// <param name="engine">Context's facade.</param>
 /// <param name="clock">Decides which cycle is running.</param>
 /// <param name="writeScope">Reads the scope a write runs under, for <see cref="LookupsForWrite"/>.</param>
-internal sealed class ContextLinearSideFacts(IApprovedProfile approvals, ICallerContextAccessor callers, IContextEngine engine, TimeProvider clock, LinearWriteScopeRead writeScope) : ILinearSideFacts
+internal sealed partial class ContextLinearSideFacts(IApprovedProfile approvals, ICallerContextAccessor callers, IContextEngine engine, TimeProvider clock, LinearWriteScopeRead writeScope) : ILinearSideFacts
 {
     public async ValueTask<Result<LinearLookupsResponse?>> Lookups(string team, CancellationToken cancellationToken)
     {

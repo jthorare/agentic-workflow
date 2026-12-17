@@ -3,11 +3,12 @@ using Aw.Sindri.Core.Linear;
 
 namespace Aw.Sindri.Tests.LinearReads;
 
-/// <summary>The in-memory <see cref="ILinearSideFacts"/>: one team's lookups and a list of changes, or an error; records what each read asked for.</summary>
+/// <summary>The in-memory <see cref="ILinearSideFacts"/>: the teams' lookups, the workspace's and a list of changes, or an error; records what each read asked for.</summary>
 internal sealed class FakeLinearSideFacts : ILinearSideFacts
 {
     private readonly Dictionary<string, LinearLookupsResponse> _teams = new(StringComparer.Ordinal);
     private readonly List<LinearSinceItem> _items = [];
+    private LinearWorkspaceLookupsResponse _workspace = new(Connected: false, Viewer: null, Workspace: null, SyncedAt: null, [], [], [], []);
     private Error? _failure;
     private bool _noViewer;
     private bool _teamsPicked;
@@ -19,6 +20,12 @@ internal sealed class FakeLinearSideFacts : ILinearSideFacts
     internal FakeLinearSideFacts WithTeam(LinearLookupsResponse lookups)
     {
         _teams[lookups.Team.Key] = lookups;
+        return this;
+    }
+
+    internal FakeLinearSideFacts WithWorkspace(LinearWorkspaceLookupsResponse workspace)
+    {
+        _workspace = workspace;
         return this;
     }
 
@@ -56,6 +63,9 @@ internal sealed class FakeLinearSideFacts : ILinearSideFacts
     }
 
     public ValueTask<Result<LinearLookupsResponse?>> LookupsForWrite(string team, CancellationToken cancellationToken) => Lookups(team, cancellationToken);
+
+    public ValueTask<Result<LinearWorkspaceLookupsResponse>> WorkspaceLookups(CancellationToken cancellationToken) =>
+        ValueTask.FromResult(_failure is { } failure ? failure : Results.Success(_workspace));
 
     public ValueTask<Result<bool>> TeamsPicked(CancellationToken cancellationToken) => ValueTask.FromResult(_failure is { } failure ? failure : Results.Success(_teamsPicked));
 
