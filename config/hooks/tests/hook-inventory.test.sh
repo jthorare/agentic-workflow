@@ -22,7 +22,7 @@ check_tree() {
   rows="$(grep -o -E '(Keep|Hook)\("[A-Za-z0-9_-]+"' "$inv" | sed -E 's/.*\("//;s/"$//' | sort -u)"
   for f in "$r"/config/hooks/*.sh; do
     name="$(basename "$f" .sh)"
-    printf '%s\n' "$rows" | grep -qx -- "$name" || { echo "config/hooks/$name.sh has no Scripts row in HookInventory.cs"; found=1; }
+    grep -qx -- "$name" <<< "$rows" || { echo "config/hooks/$name.sh has no Scripts row in HookInventory.cs"; found=1; }
   done
   paths="$(grep -o -E 'new\("[A-Za-z0-9_./-]+", StatePathKind' "$inv" | sed -E 's/new\("//;s/".*//')"
   libs="$(grep -hv -E '^[[:space:]]*#' "$r"/config/hooks/*.sh | grep -o -E 'lib/[A-Za-z0-9_-]+\.sh' | sed -E 's#lib/##' | sort -u)"
@@ -66,19 +66,19 @@ if [ "$rc" = 0 ]; then ok "every hook has a Scripts row and every state path a S
 copy_tree "$TMP/nohook"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$TMP/nohook/config/hooks/zz-new-hook.sh"
 out="$(check_tree "$TMP/nohook")"; rc=$?
-if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-new-hook'; then ok "self-check: a hook with no row fails"; else bad "self-check: a hook with no row passed (rc=$rc)"; fi
+if [ "$rc" != 0 ] && grep -q 'zz-new-hook' <<< "$out"; then ok "self-check: a hook with no row fails"; else bad "self-check: a hook with no row passed (rc=$rc)"; fi
 
 copy_tree "$TMP/nopath"
 printf '#!/usr/bin/env bash\ncat "$AW_STATE_DIR/zz-new-path/x"\n' > "$TMP/nopath/config/hooks/judge-health.sh.new"
 cat "$TMP/nopath/config/hooks/judge-health.sh" "$TMP/nopath/config/hooks/judge-health.sh.new" > "$TMP/nopath/x" && mv "$TMP/nopath/x" "$TMP/nopath/config/hooks/judge-health.sh"
 rm -f "$TMP/nopath/config/hooks/judge-health.sh.new"
 out="$(check_tree "$TMP/nopath")"; rc=$?
-if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-new-path'; then ok "self-check: a state path with no row fails"; else bad "self-check: a state path with no row passed (rc=$rc)"; fi
+if [ "$rc" != 0 ] && grep -q 'zz-new-path' <<< "$out"; then ok "self-check: a state path with no row fails"; else bad "self-check: a state path with no row passed (rc=$rc)"; fi
 
 copy_tree "$TMP/nolibpath"
 printf 'x="$AW_STATE_DIR/zz-lib-path"\n' >> "$TMP/nolibpath/config/lib/heavy-config.sh"
 out="$(check_tree "$TMP/nolibpath")"; rc=$?
-if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-lib-path'; then ok "self-check: a state path in a sourced lib fails"; else bad "self-check: a state path in a sourced lib passed (rc=$rc)"; fi
+if [ "$rc" != 0 ] && grep -q 'zz-lib-path' <<< "$out"; then ok "self-check: a state path in a sourced lib fails"; else bad "self-check: a state path in a sourced lib passed (rc=$rc)"; fi
 
 # a state path two sourcing hops away (hook -> lib/a.sh -> sibling b.sh) must still be checked
 copy_tree "$TMP/chain"
@@ -86,13 +86,13 @@ printf '#!/usr/bin/env bash\n. "$(dirname "$0")/../lib/a.sh"\n' > "$TMP/chain/co
 printf '. "$(dirname "${BASH_SOURCE[0]}")/b.sh"\n' > "$TMP/chain/config/lib/a.sh"
 printf 'x="$AW_STATE_DIR/zz-chain-path"\n' > "$TMP/chain/config/lib/b.sh"
 out="$(check_tree "$TMP/chain")"; rc=$?
-if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-chain-path'; then ok "self-check: a state path two sourcing hops deep fails"; else bad "self-check: a state path two sourcing hops deep passed (rc=$rc)"; fi
+if [ "$rc" != 0 ] && grep -q 'zz-chain-path' <<< "$out"; then ok "self-check: a state path two sourcing hops deep fails"; else bad "self-check: a state path two sourcing hops deep passed (rc=$rc)"; fi
 
 # the ${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/<path> form (#4782) is scanned too
 copy_tree "$TMP/braced"
 printf '#!/usr/bin/env bash\nx="${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/zz-x"\n' >> "$TMP/braced/config/hooks/judge-health.sh"
 out="$(check_tree "$TMP/braced")"; rc=$?
-if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-x'; then ok "self-check: a state path in the \${HOME:-} form fails"; else bad "self-check: a state path in the \${HOME:-} form passed (rc=$rc)"; fi
+if [ "$rc" != 0 ] && grep -q 'zz-x' <<< "$out"; then ok "self-check: a state path in the \${HOME:-} form fails"; else bad "self-check: a state path in the \${HOME:-} form passed (rc=$rc)"; fi
 
 # a path named only on a comment line is not a use (#4782)
 copy_tree "$TMP/comment"
@@ -104,7 +104,7 @@ if [ "$rc" = 0 ]; then ok "self-check: a state path only on a comment line passe
 copy_tree "$TMP/plainbrace"
 printf 'x="${AW_STATE_DIR}/zz-plainbrace"\n' >> "$TMP/plainbrace/config/hooks/judge-health.sh"
 out="$(check_tree "$TMP/plainbrace")"; rc=$?
-if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-plainbrace'; then ok "self-check: a state path in the \${AW_STATE_DIR} form fails"; else bad "self-check: a state path in the \${AW_STATE_DIR} form passed (rc=$rc)"; fi
+if [ "$rc" != 0 ] && grep -q 'zz-plainbrace' <<< "$out"; then ok "self-check: a state path in the \${AW_STATE_DIR} form fails"; else bad "self-check: a state path in the \${AW_STATE_DIR} form passed (rc=$rc)"; fi
 
 echo "$PASS passed, $SKIP skipped, $FAIL failed"
 [ "$FAIL" = 0 ]

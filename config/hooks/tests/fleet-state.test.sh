@@ -17,7 +17,7 @@ trap 'rm -rf "$WORK"' EXIT
 export HOME="$WORK/home"; mkdir -p "$HOME"
 export AW_STATE_DIR="$WORK/state"
 export AW_FLEET_DIR="$WORK/fleet"
-unset AW_JUDGE_CHILD AW_FLEET_DISABLE AW_HOOK_PROVIDER
+unset AW_JUDGE_CHILD AW_FLEET_DISABLE AW_HOOK_PROVIDER REX_BLOCK AW_META_TEAM AW_META_LANE TERM_PROGRAM
 SID="3970893f-1c2d-4e5f-8a9b-0c1d2e3f4a5b"
 FILE="$AW_FLEET_DIR/claude-code/$SID.json"
 
@@ -199,6 +199,9 @@ fresh
 AW_HOOK_PROVIDER=cursor bash "$HOOK" < "$FIX/session-start.json"
 check "AW_HOOK_PROVIDER=cursor -> cursor" "$(ls "$AW_FLEET_DIR")" "cursor"
 fresh
+AW_HOOK_PROVIDER=antigravity bash "$HOOK" < "$FIX/session-start.json"
+check "AW_HOOK_PROVIDER=antigravity -> antigravity" "$(ls "$AW_FLEET_DIR"):$(jq -r .provider "$AW_FLEET_DIR/antigravity/$SID.json"):$(valid "$AW_FLEET_DIR/antigravity/$SID.json")" "antigravity:antigravity:valid"
+fresh
 AW_HOOK_PROVIDER=aider bash "$HOOK" < "$FIX/session-start.json"
 check "any other AW_HOOK_PROVIDER writes nothing" "$([ -e "$AW_FLEET_DIR" ] && echo made || echo none)" "none"
 
@@ -206,6 +209,30 @@ check "any other AW_HOOK_PROVIDER writes nothing" "$([ -e "$AW_FLEET_DIR" ] && e
 rm -rf "$AW_STATE_DIR"
 (unset AW_FLEET_DIR; bash "$HOOK" < "$FIX/session-start.json")
 check "AW_FLEET_DIR unset: \$AW_STATE_DIR/fleet" "$([ -f "$AW_STATE_DIR/fleet/claude-code/$SID.json" ] && echo yes || echo no)" "yes"
+
+# --- env (boards spec D6): REX_BLOCK, AW_META_TEAM, AW_META_LANE and TERM_PROGRAM ride into the file, each against its own pattern ---
+fresh
+REX_BLOCK="blk_01.ab:c-d" AW_META_TEAM=aw-dec15 AW_META_LANE=boards TERM_PROGRAM=WezTerm bash "$HOOK" < "$FIX/session-start.json"
+check "env: all four names are written" "$(field '.env | to_entries | map(.key + "=" + .value) | sort | join(",")')" "AW_META_LANE=boards,AW_META_TEAM=aw-dec15,REX_BLOCK=blk_01.ab:c-d,TERM_PROGRAM=WezTerm"
+check "env: schema-valid" "$(valid "$FILE")" "valid"
+fresh; export REX_BLOCK="blk_1"
+run prompt-submit; run post-tool-use
+check "env: the in-place PostToolUse rewrite keeps env and stays valid" "$(field '.env.REX_BLOCK'):$(valid "$FILE")" "blk_1:valid"
+unset REX_BLOCK
+fresh
+# TERM_PROGRAM has its own pattern: a space never passes
+TERM_PROGRAM="Apple Terminal" bash "$HOOK" < "$FIX/session-start.json"
+check "env: TERM_PROGRAM with a space is left out" "$(field '.env | length')" "0"
+fresh; TERM_PROGRAM="iTerm.app" bash "$HOOK" < "$FIX/session-start.json"
+check "env: TERM_PROGRAM iTerm.app is kept (its own pattern, not REX_BLOCK's)" "$(field '.env.TERM_PROGRAM')" "iTerm.app"
+for bad in '../x' 'a..b' '-lead' 'has space' 'semi;colon' "$(printf 'a%.0s' $(seq 1 129))"; do
+  fresh; REX_BLOCK="$bad" bash "$HOOK" < "$FIX/session-start.json"
+  check "env: REX_BLOCK '${bad:0:12}' is left out" "$(field '.env | has("REX_BLOCK")'):$(valid "$FILE")" "false:valid"
+done
+fresh; AW_META_TEAM='bad/team' AW_META_LANE='' bash "$HOOK" < "$FIX/session-start.json"
+check "env: a bad or empty AW_META value is left out" "$(field '.env | length')" "0"
+fresh; REX_BLOCK="blk_1" bash "$HOOK" < "$FIX/session-start.json"
+check "env: no other variable leaks into the file" "$(grep -c "$HOME" "$FILE")" "0"
 
 # --- agent pid and start ticks (5.4): the nearest ancestor whose argv[0] is claude ---
 if [ -r /proc/self/stat ]; then
