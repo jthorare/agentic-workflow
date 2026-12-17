@@ -5,6 +5,8 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <summary>
 /// Who may start a run whose spec holds a 'run_skill' node (#4915, D7): only the human may start one on a revision that is not the active one (a draft nobody activated), or one whose skill block
 /// pushes. An agent session or a service may still run the active revision of a workflow whose skills never push.
+/// The draft rule also holds for a 'linear_move_state' node (boards spec REQ-9): the step writes to Linear as the workflow, so a draft that a session wrote itself must not be its way around the
+/// Linear write grant. An active revision is one the owner activated.
 /// </summary>
 public static class RunSkillStartGuard
 {
@@ -21,6 +23,11 @@ public static class RunSkillStartGuard
         if (caller is null or CallerClass.Human)
         {
             return null;
+        }
+
+        if (draft && spec.Nodes.Any(static n => string.Equals(n.Type, LinearMoveStateBlock.TypeName, StringComparison.Ordinal)))
+        {
+            return "a revision that is not active and moves a Linear issue (a linear_move_state step) runs only when you start it; activate it, or run it yourself";
         }
 
         var skills = spec.Nodes.Where(static n => string.Equals(n.Type, "run_skill", StringComparison.Ordinal))
