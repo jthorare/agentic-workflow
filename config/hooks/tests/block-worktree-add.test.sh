@@ -200,8 +200,11 @@ run_in "$PROFILED" 'git worktree add --detach ../wt'
 check "profiled: git worktree add --detach <path> (no ref) denied" "$RC" "2"
 run_in "$PROFILED" 'git worktree add --reason x --lock ../wt'
 check "profiled: --reason value is not read as the path (denied)" "$RC" "2"
-run_in "$PROFILED_CLOVE" 'git worktree add -b x ../wt main'
-check "profiled clove repo: an add with a base still gets the clove deny" "$RC,$(printf '%s' "$ERR" | grep -c 'clove new <branch>')" "2,1"
+# A profiled clove repo: clove new is denied there, so a start-commit add must pass the clove rule too (#5160).
+run_in "$PROFILED_CLOVE" 'git worktree add -b x ../wt 1a2b3c4'
+check "profiled clove repo: git worktree add -b x <path> <sha> allowed" "$RC" "0"
+run_in "$PROFILED_CLOVE" 'git worktree add ../wt HEAD'
+check "profiled clove repo: git worktree add <path> HEAD allowed" "$RC" "0"
 
 # 12c. Empty words and redirections after the path are not a start point: these name none and stay denied.
 for cmd in 'git worktree add ../wt && cd ../wt' 'git worktree add ../wt 2>&1 | tail -1' 'git worktree add ../wt >/dev/null' \
@@ -248,6 +251,8 @@ run_tool "$PROFILED" "$GWA" AW_SINDRI_DISABLE=1
 check "AW_SINDRI_DISABLE=1: profiled non-clove git worktree add allowed" "$RC" "0"
 run_tool "$PROFILED_CLOVE" "$GWA" AW_SINDRI_DISABLE=1
 check "AW_SINDRI_DISABLE=1: profiled clove repo falls back to the clove deny" "$RC,$(printf '%s' "$ERR" | grep -c 'clove new <branch>')" "2,1"
+run_tool "$PROFILED_CLOVE" "$(jq -nc '{tool_name:"Bash",tool_input:{command:"git worktree add -b x ../wt 1a2b3c4"}}')" AW_SINDRI_DISABLE=1
+check "AW_SINDRI_DISABLE=1: profiled clove repo denies a start-commit add (clove rule)" "$RC,$(printf '%s' "$ERR" | grep -c 'clove new <branch>')" "2,1"
 run_tool "$PROFILED_CLOVE" "$CNEW" AW_SINDRI_DISABLE=1
 check "AW_SINDRI_DISABLE=1: clove new allowed" "$RC" "0"
 
