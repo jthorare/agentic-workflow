@@ -75,6 +75,9 @@ public static class ApiViews
     /// <summary>GET /sindri/home, /sindri/home/rows/{id}, /sindri/home/done and /sindri/home/rank/{id}: the Home page (home spec §8).</summary>
     public const string Home = "home";
 
+    /// <summary>GET /sindri/boards and /sindri/boards/{id}: the boards, their cards and the open-PR radar (boards spec, D14).</summary>
+    public const string Boards = "boards";
+
     /// <summary>Every view name.</summary>
-    public static IReadOnlyList<string> All { get; } = [Status, Services, Profile, Commands, Queue, Items, Item, Timeline, NeedsYou, Requests, Decisions, Job, Jobs, ContextLenses, ContextHistory, Launch, LaunchPicks, LaunchTargets, Setup, Recipes, CodeIndex, Projects, Home];
+    public static IReadOnlyList<string> All { get; } = [Status, Services, Profile, Commands, Queue, Items, Item, Timeline, NeedsYou, Requests, Decisions, Job, Jobs, ContextLenses, ContextHistory, Launch, LaunchPicks, LaunchTargets, Setup, Recipes, CodeIndex, Projects, Home, Boards];
 }

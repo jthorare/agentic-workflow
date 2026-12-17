@@ -114,6 +114,11 @@
         "name": "home-lanes",
         "every": "1m",
         "lastRun": null
+      },
+      {
+        "name": "board-pr-sweep",
+        "every": "5m",
+        "lastRun": null
       }
     ],
     "apiVersion": 1,
@@ -146,13 +151,13 @@
       "more": false,
       "lists": {
         "services": {
-          "total": 20,
+          "total": 21,
           "more": false
         }
       }
     }
   },
   "content": [
-    "sindri <build>, port <port>: running, health healthy, views fresh, 20 services"
+    "sindri <build>, port <port>: running, health healthy, views fresh, 21 services"
   ]
 }

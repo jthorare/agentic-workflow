@@ -1,6 +1,18 @@
 {
   "services": [
     {
+      "name": "board-pr-sweep",
+      "every": "5m",
+      "paused": false,
+      "lastRun": null,
+      "nextSlot": null,
+      "job": null,
+      "actions": [
+        "run"
+      ],
+      "description": "Marks the tracked worktrees of a closed PR reclaimable, so the clean worktree sweep can remove them."
+    },
+    {
       "name": "code-index-embed",
       "every": "1m",
       "paused": false,

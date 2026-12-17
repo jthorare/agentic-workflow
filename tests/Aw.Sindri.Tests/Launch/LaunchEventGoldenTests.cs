@@ -39,6 +39,8 @@ public sealed class LaunchEventGoldenTests
         "session.ended-lost",
         "session.ended-idle",
         "session.usage",
+        "session.linked",
+        "session.unlinked",
         "launch.probed",
         "launch.started-public",
         "launch.started-public-engine",
@@ -92,6 +94,13 @@ public sealed class LaunchEventGoldenTests
             new LaunchViewer("exec-template", "kitty", ViewerOutcomeKind.Failed, "SND-LAUNCH-001", "kitty: no display"), _attach, CatalogSource.Builtin, "sha256:" + new string('a', 64))),
         "launch.started-public-engine" => Public(h, new LaunchStarted(A.FirstLaunchId, A.FirstItemId, LaunchMode.Open, _codex, _session, "sindri " + A.FirstItemId.Value,
             new LaunchViewer("none", Label: null, ViewerOutcomeKind.Skipped, Code: null, Detail: null), _attach, CatalogSource.Builtin, "sha256:" + new string('a', 64), _instance, "build", 2)),
+        _ => Links(h, name),
+    };
+
+    private static string Links(SliceHarness h, string name) => name switch
+    {
+        "session.linked" => Of(h, EventTypes.SessionLinked, new SessionLinked(_session, ProjectId.From("prj_01ARZ3NDEKTSV4RRFFQ69G5FAV"), "AW-4916", "jthorare/agentic-workflow#4916", BoardCardId.From("card-1"))),
+        "session.unlinked" => Of(h, EventTypes.SessionUnlinked, new SessionUnlinked(_session)),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 

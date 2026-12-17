@@ -58,9 +58,11 @@ public sealed class GetRepoStatusTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void The_nudge_is_one_line_only_for_a_repo_that_is_not_onboarded()
+    public void The_nudge_is_one_line_only_for_a_repo_that_is_not_onboarded_and_names_a_command_that_works()
     {
-        Assert.Equal("sindri: demo is not onboarded (no secret scan or index); run: sindri repo onboard", RepoStatusRules.NudgeLine(new RepoStatus(RepoState.NotOnboarded, "/work/demo", Name: null)));
+        // A repo the profile doesn't name gets 'repo add' with its top level: 'repo onboard' refuses a folder the profile doesn't name (SND-SETUP-004).
+        Assert.Equal("sindri: demo is not in the Sindri profile (no secret scan or index); run: sindri repo add /work/demo", RepoStatusRules.NudgeLine(new RepoStatus(RepoState.NotOnboarded, "/work/demo", Name: null)));
+        Assert.Equal("sindri: my repo is not in the Sindri profile (no secret scan or index); run: sindri repo add '/work/my repo'", RepoStatusRules.NudgeLine(new RepoStatus(RepoState.NotOnboarded, "/work/my repo", Name: null)));
         Assert.Equal("sindri: demo is not onboarded yet; run: sindri repo onboard", RepoStatusRules.NudgeLine(new RepoStatus(RepoState.NotOnboarded, "/work/demo", "demo")));
         Assert.All(
             [new RepoStatus(RepoState.Onboarded, "/work/demo", "demo"), new RepoStatus(RepoState.NoApprovedProfile, "/work/demo", Name: null), new RepoStatus(RepoState.OutsideGit, Path: null, Name: null)],
