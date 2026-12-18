@@ -84,7 +84,6 @@ public sealed class BoardCardUpsertBlock(IBoardWritePort boards) : IGraphBlock
         }
 
         var card = new BoardCardToUpsert(
-            context.RunId,
             boardId,
             title,
             TrimOrNull(context.Config["column"]),

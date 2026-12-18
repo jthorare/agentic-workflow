@@ -29,7 +29,7 @@ public sealed class WorkflowDocsTests
             .. GraphBlockRegistry.ResultBlocks(new FlowFakes.ScriptedResultPort()),
             .. GraphBlockRegistry.MemoryBlocks(new BlockFakes.RecordingMemoryPort()),
             new BoardCardBlock(views: null!, ledger: null!, progress: null!),
-            .. GraphBlockRegistry.BoardWriteBlocks(new BoardWriteBlocksTests.RecordingBoardWritePort()),
+            .. GraphBlockRegistry.BoardWriteBlocks(new FakeBoardWritePort()),
             new CallToolBlock(new FakeRunningToolkits([]), new NoConnections()),
             .. GraphBlockRegistry.CodeBlocks(new FlowFakes.ScriptedCodePort()),
             .. GraphBlockRegistry.TranscriptBlocks(new FakeGraphTranscripts([]), new FakeTimeProvider()),

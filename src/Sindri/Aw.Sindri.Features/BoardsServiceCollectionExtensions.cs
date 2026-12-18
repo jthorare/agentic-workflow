@@ -1,5 +1,6 @@
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Scheduling;
@@ -8,6 +9,7 @@ using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.FocusRexSession;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Aw.Sindri.Features;
 
@@ -20,6 +22,8 @@ internal static class BoardsServiceCollectionExtensions
     internal static IServiceCollection AddBoardSlices(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton<CommandGateLock>();
+        services.TryAddSingleton<ICommandGate, CommandGateAccess>();
         return services
             .AddScoped<IOpenPrHeads, ContextOpenPrIndex>().AddScoped<WorktreeEvents>().AddScoped<BoardWorktreeWatch>()   // issue 5328: the 'worktree.*' events the sweep reads its worktrees from
             .AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
@@ -35,7 +39,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<SetBoardCardHandsOffRequest>, AcceptAllValidator<SetBoardCardHandsOffRequest>>().AddCommand<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse, SetBoardCardHandsOffService>()
             .AddScoped<IValidator<MoveBoardCardRequest>, AcceptAllValidator<MoveBoardCardRequest>>().AddCommand<MoveBoardCardRequest, BoardCardResponse, MoveBoardCardService>()
             .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
-            .AddScoped<WorkflowBoardWriter>()
+            .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardWriter>()
             .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort(
                 async (board, ct) =>
                 {

@@ -4,7 +4,7 @@ Creates a Sindri board with the default columns (`To Do`, `In Progress`, `Drafts
 
 | Config | Type | Meaning |
 |---|---|---|
-| `name` | text | 1 to 120 characters on one line. |
+| `name` | text | 1 to 80 characters on one line. |
 | `repo` | text, optional | A profile repo name or `owner/name` whose open PRs this board reads. Left out, the board reads every synced repo. |
 
 | Output | Type | Meaning |

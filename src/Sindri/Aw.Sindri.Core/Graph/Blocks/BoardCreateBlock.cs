@@ -49,7 +49,7 @@ public sealed class BoardCreateBlock(IBoardWritePort boards) : IGraphBlock
         }
 
         var repo = ConfigValues.Text(context.Config["repo"]);
-        var made = await boards.CreateBoard(new BoardToCreate(context.RunId, name, string.IsNullOrWhiteSpace(repo) ? null : repo.Trim()), cancellationToken).ConfigureAwait(false);
+        var made = await boards.CreateBoard(new BoardToCreate(name, string.IsNullOrWhiteSpace(repo) ? null : repo.Trim()), cancellationToken).ConfigureAwait(false);
         if (made.IsError)
         {
             return made.Error;

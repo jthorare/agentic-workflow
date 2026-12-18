@@ -759,12 +759,12 @@
       "properties": {
         "limit": {
           "type": "integer",
-          "description": "Maximum items per list in the response",
+          "description": "How many items to keep from each list (default 100)",
           "minimum": 1
         },
         "offset": {
           "type": "integer",
-          "description": "Number of items to skip in each list",
+          "description": "How many items to skip in each list (default 0)",
           "minimum": 0
         }
       }
@@ -789,12 +789,12 @@
         },
         "limit": {
           "type": "integer",
-          "description": "Maximum items per list in the response",
+          "description": "How many items to keep from each list (default 100)",
           "minimum": 1
         },
         "offset": {
           "type": "integer",
-          "description": "Number of items to skip in each list",
+          "description": "How many items to skip in each list (default 0)",
           "minimum": 0
         }
       },
@@ -818,7 +818,7 @@
       "properties": {
         "name": {
           "type": "string",
-          "description": "Board name, 1 to 120 characters on one line"
+          "description": "Board name, 1 to 80 characters on one line"
         },
         "repo": {
           "type": "string",
@@ -849,12 +849,12 @@
         },
         "limit": {
           "type": "integer",
-          "description": "Maximum items per list in the response",
+          "description": "How many items to keep from each list (default 100)",
           "minimum": 1
         },
         "offset": {
           "type": "integer",
-          "description": "Number of items to skip in each list",
+          "description": "How many items to skip in each list (default 0)",
           "minimum": 0
         }
       },

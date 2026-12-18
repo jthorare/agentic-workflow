@@ -46,7 +46,7 @@ internal static partial class BoardTools
     {
         Name = List,
         Description = "List Sindri boards with their ids, names, columns, repos and active session links. Names and PR text are fenced as untrusted.",
-        InputSchema = ContextTools.Schema(PageProps()),
+        InputSchema = ContextTools.Schema(ContextTools.PageProperties()),
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };
 
@@ -54,7 +54,7 @@ internal static partial class BoardTools
     {
         Name = Get,
         Description = "Read one Sindri board composed with its stored cards, live open-PR radar and session links. Board names, card titles and PR text are fenced as untrusted.",
-        InputSchema = ContextTools.Schema(PageProps(("board", BoardIdProp)), required: ["board"]),
+        InputSchema = ContextTools.Schema(ContextTools.PageProperties(("board", BoardIdProp)), required: ["board"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };
 
@@ -64,7 +64,7 @@ internal static partial class BoardTools
         Description = "Create a Sindri board with the default columns (To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo by profile name or owner/name.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
-            ["name"] = ContextTools.Property("string", "Board name, 1 to 120 characters on one line"),
+            ["name"] = ContextTools.Property("string", "Board name, 1 to 80 characters on one line"),
             ["repo"] = ContextTools.Property("string", "Optional profile repo name or owner/name whose open PRs this board reads"),
         }, required: ["name"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },
@@ -74,7 +74,7 @@ internal static partial class BoardTools
     {
         Name = CardGet,
         Description = "Read one Sindri board card with its links, conflicts and history. Titles, issue keys, reasons and link notes are fenced as untrusted.",
-        InputSchema = ContextTools.Schema(PageProps(("card", CardIdProp)), required: ["card"]),
+        InputSchema = ContextTools.Schema(ContextTools.PageProperties(("card", CardIdProp)), required: ["card"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };
 
@@ -160,17 +160,4 @@ internal static partial class BoardTools
     /// <summary>Every board_* tool in registration order.</summary>
     internal static IReadOnlyList<Tool> All { get; } =
         [ListTool, GetTool, CreateTool, CardGetTool, CardUpsertTool, CardLinkTool, CardMoveTool, CardReopenTool, CardHandsOffTool];
-
-    private static JsonObject PageProps(params (string Name, JsonObject Prop)[] extra)
-    {
-        var props = new JsonObject();
-        foreach (var (name, prop) in extra)
-        {
-            props[name] = prop;
-        }
-
-        props["limit"] = ContextTools.Property("integer", "Maximum items per list in the response", minimum: 1);
-        props["offset"] = ContextTools.Property("integer", "Number of items to skip in each list", minimum: 0);
-        return props;
-    }
 }

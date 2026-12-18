@@ -27462,6 +27462,7 @@ Aw.Sindri.Core.Boards.BoardCardIds
 static Aw.Sindri.Core.Boards.BoardCardIds.For(Aw.Sindri.Core.Ids.BoardId board, Aw.Sindri.Core.Events.BoardCardSource! source) -> Aw.Sindri.Core.Ids.BoardCardId
 static Aw.Sindri.Core.Boards.BoardCardIds.Linear(string? issue, string? workspace = null) -> Aw.Sindri.Core.Events.BoardCardSource?
 static Aw.Sindri.Core.Boards.BoardCardIds.Local(string! key) -> Aw.Sindri.Core.Events.BoardCardSource!
+static Aw.Sindri.Core.Boards.BoardCardIds.TryDeterministic(Aw.Sindri.Core.Ids.BoardId board, string? linearIssue, string? workspace, string? localKey) -> Aw.Sindri.Core.Ids.BoardCardId?
 Aw.Sindri.Core.Boards.BoardCardRules
 const Aw.Sindri.Core.Boards.BoardCardRules.MaxTitle = 300 -> int
 const Aw.Sindri.Core.Boards.BoardCardRules.MaxNote = 300 -> int
@@ -27940,7 +27941,6 @@ Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.Column.get -> string?
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.IssueKey.get -> string?
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.LinearIssue.get -> string?
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.LocalKey.get -> string?
-Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.Workspace.get -> string?
 Aw.Sindri.Core.Graph.Blocks.BoardCardUpsertBlock
@@ -27971,7 +27971,6 @@ Aw.Sindri.Core.Graph.Blocks.BoardMade.Repo.get -> string?
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Name.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Repo.get -> string?
-Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
 Aw.Sindri.Core.Graph.Blocks.IBoardWritePort
 Aw.Sindri.Core.Graph.Blocks.IBoardWritePort.CreateBoard(Aw.Sindri.Core.Graph.Blocks.BoardToCreate! board, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardMade!>!>
 Aw.Sindri.Core.Graph.Blocks.IBoardWritePort.UpsertCard(Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardCardMade!>!>
@@ -27988,14 +27987,13 @@ Aw.Sindri.Core.Graph.Blocks.BoardCardMade.Equals(Aw.Sindri.Core.Graph.Blocks.Boa
 Aw.Sindri.Core.Graph.Blocks.BoardCardMade.Version.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert!
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.Board.init -> void
-Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.BoardCardToUpsert(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Ids.BoardId Board, string! Title, string? Column = null, string? LinearIssue = null, string? IssueKey = null, string? Workspace = null, string? LocalKey = null) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.BoardCardToUpsert(Aw.Sindri.Core.Ids.BoardId Board, string! Title, string? Column = null, string? LinearIssue = null, string? IssueKey = null, string? Workspace = null, string? LocalKey = null) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.Column.init -> void
-Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Ids.BoardId Board, out string! Title, out string? Column, out string? LinearIssue, out string? IssueKey, out string? Workspace, out string? LocalKey) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out string! Title, out string? Column, out string? LinearIssue, out string? IssueKey, out string? Workspace, out string? LocalKey) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.Equals(Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert? other) -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.IssueKey.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.LinearIssue.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.LocalKey.init -> void
-Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.Run.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.Title.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.Workspace.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardMade.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardMade!
@@ -28006,12 +28004,11 @@ Aw.Sindri.Core.Graph.Blocks.BoardMade.Equals(Aw.Sindri.Core.Graph.Blocks.BoardMa
 Aw.Sindri.Core.Graph.Blocks.BoardMade.Name.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardMade.Repo.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardToCreate!
-Aw.Sindri.Core.Graph.Blocks.BoardToCreate.BoardToCreate(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, string! Name, string? Repo = null) -> void
-Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out string! Name, out string? Repo) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardToCreate.BoardToCreate(string! Name, string? Repo = null) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Deconstruct(out string! Name, out string? Repo) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Equals(Aw.Sindri.Core.Graph.Blocks.BoardToCreate? other) -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Name.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Repo.init -> void
-Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Run.init -> void
 override Aw.Sindri.Core.Graph.Blocks.BoardCardMade.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Graph.Blocks.BoardCardMade.GetHashCode() -> int
 override Aw.Sindri.Core.Graph.Blocks.BoardCardMade.ToString() -> string!

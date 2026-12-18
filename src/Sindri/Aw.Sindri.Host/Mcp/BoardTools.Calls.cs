@@ -52,7 +52,7 @@ internal static partial class BoardTools
 
         var page = McpArguments.ReadPage(arguments);
         var board = McpArguments.RequiredString(Get, arguments, "board", "brd_0123456789abcdef");
-        if ((Failed(page) ?? Failed(board)) is { } error)
+        if ((McpArguments.Failed(page) ?? McpArguments.Failed(board)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
@@ -66,7 +66,7 @@ internal static partial class BoardTools
         var refused = McpArguments.Only(Create, arguments, "name", "repo");
         var name = McpArguments.RequiredString(Create, arguments, "name", "Release board");
         var repo = McpArguments.OptionalString(Create, arguments, "repo");
-        if ((refused ?? Failed(name) ?? Failed(repo)) is { } error)
+        if ((refused ?? McpArguments.Failed(name) ?? McpArguments.Failed(repo)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
@@ -74,7 +74,7 @@ internal static partial class BoardTools
         var made = await services.GetRequiredService<IService<CreateBoardRequest, CreateBoardResponse>>().Handle(new CreateBoardRequest(name.Value, repo.Value), ct).ConfigureAwait(false);
         if (made.IsSuccess)
         {
-            await CatchUp(services, made.Value.Accepted.Sequence, ct).ConfigureAwait(false);
+            _ = await CatchUp(services, made.Value.Accepted.Sequence, ct).ConfigureAwait(false);
         }
 
         return McpResults.From(services, made, static r => string.Create(CultureInfo.InvariantCulture, $"created board {r.Board.Id.Value} (seq {r.Accepted.Sequence})"), FencePlan.BoardCreated);
@@ -89,7 +89,7 @@ internal static partial class BoardTools
 
         var page = McpArguments.ReadPage(arguments);
         var card = McpArguments.RequiredString(CardGet, arguments, "card", "crd_0123456789abcdef");
-        if ((Failed(page) ?? Failed(card)) is { } error)
+        if ((McpArguments.Failed(page) ?? McpArguments.Failed(card)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
@@ -98,15 +98,14 @@ internal static partial class BoardTools
         return McpResults.From(services, read, static r => string.Create(CultureInfo.InvariantCulture, $"card {r.Card.Id.Value} ({r.Card.Column}, v{r.Card.Version}, {r.Links.Count} link(s))"), FencePlan.BoardCard, page.Value);
     }
 
-    private static async ValueTask CatchUp(IServiceProvider services, long sequence, CancellationToken ct)
+    private static async ValueTask<Error?> CatchUp(IServiceProvider services, long sequence, CancellationToken ct)
     {
-        if (sequence > 0)
+        if (sequence <= 0)
         {
-            _ = await services.GetRequiredService<IProjectorStatus>().WaitFor(sequence, SindriTools.WaitForViews, ct).ConfigureAwait(false);
+            return null;
         }
+
+        var waited = await services.GetRequiredService<IProjectorStatus>().WaitFor(sequence, SindriTools.WaitForViews, ct).ConfigureAwait(false);
+        return waited.IsError ? waited.Error : null;
     }
-
-    private static Error? Failed<T>(Result<T> result) => result.IsError ? result.Error : null;
-
-    private static Error? FirstError(params Error?[] errors) => errors.FirstOrDefault(static e => e is not null);
 }

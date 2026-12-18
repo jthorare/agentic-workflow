@@ -95,6 +95,7 @@ public sealed class BoardCardHandsOffTests
         var rig = await CardGateRig.Start();
         var card = await rig.Card("a");
         var run = (await rig.Fire(card, 1)).Value;
+        var queued = (await rig.Fire(card, 2, GraphConcurrency.Queue)).Value;
         var events = rig.H.Boards.Slice.Store.Events.Count;
 
         var nobodyFlag = await rig.HandsOff().Handle(new SetBoardCardHandsOffRequest(card.Value, On: true), Token);
@@ -105,13 +106,13 @@ public sealed class BoardCardHandsOffTests
 
         using var session = rig.H.Boards.Session();
         var flag = await rig.HandsOff().Handle(new SetBoardCardHandsOffRequest(card.Value, On: true), Token);
-        var blocked = await rig.Fire(card, 2);   // background automation is still blocked by hands_off (SND-BOARD-003)
+        var blocked = await rig.Fire(card, 3);   // background automation is still blocked by hands_off (SND-BOARD-003)
         var move = await rig.Move().Handle(new MoveBoardCardRequest(card.Value, "Done"), Token);
 
         Assert.True(flag.IsSuccess, flag.IsError ? flag.Error.ToString() : null);
         Assert.True(move.IsSuccess, move.IsError ? move.Error.ToString() : null);
         Assert.Equal(SindriErrors.CardHandsOff.Code, blocked.Error.Code);
-        Assert.Equal([run.RunId], flag.Value.Cancelled);
+        Assert.Equal(((WorkflowRunId[])[run.RunId, queued.RunId]).OrderBy(static r => r.Value, StringComparer.Ordinal), flag.Value.Cancelled.OrderBy(static r => r.Value, StringComparer.Ordinal));
         Assert.Equal([run.RunId], rig.Canceller.Cancelled);
         Assert.Equal((true, "Done", 3L), ((await rig.Row(card)).HandsOff, (await rig.Row(card)).Column, (await rig.Row(card)).Version));
         var recorded = rig.H.Boards.Slice.Store.Events.Skip(events)
@@ -119,6 +120,8 @@ public sealed class BoardCardHandsOffTests
             .ToList();
         Assert.Equal(2, recorded.Count);
         Assert.All(recorded, static e => Assert.StartsWith("session:", e.Envelope.Actor, StringComparison.Ordinal));
+        var cancelEvent = Assert.Single(rig.H.Boards.Slice.Store.Events.Skip(events), static e => string.Equals(e.Envelope.Type, EventTypes.WorkflowRunCancelled, StringComparison.Ordinal));
+        Assert.Contains("\"by\":\"session:", cancelEvent.PayloadJson, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
