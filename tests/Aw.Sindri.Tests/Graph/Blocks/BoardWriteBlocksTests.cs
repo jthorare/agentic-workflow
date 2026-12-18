@@ -3,9 +3,11 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Validation;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Testing.Workflow;
@@ -23,10 +25,10 @@ public sealed class BoardWriteBlocksTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    internal static WorkflowBoardWriter Writer(BoardCardsHarness h, ICardAutomationGate? gate = null)
+    internal static WorkflowBoardWriter Writer(BoardCardsHarness h, ICardAutomationGate? gate = null, CommandGateLock? commandGate = null)
     {
         var cardGate = gate ?? new CardAutomationGate(h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
-        var creator = new WorkflowBoardCreator(h.Boards.Create(), h.Boards.Slice.Callers, new CommandGateAccess(new CommandGateLock(), TimeProvider.System), h.Boards.Slice.Store, h.Boards.Views.Progress);
+        var creator = new WorkflowBoardCreator(h.Boards.Create(), h.Boards.Slice.Callers, new CommandGateAccess(commandGate ?? new CommandGateLock(), h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Views.Progress);
         var upserter = new WorkflowBoardCardUpserter(new UpsertBoardCardService(h.Cards(cardGate), h.Boards.Slice.Callers), h.Boards.Slice.Callers, cardGate, h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
         return new WorkflowBoardWriter(creator, upserter);
     }
@@ -197,5 +199,70 @@ public sealed class BoardWriteBlocksTests
         var validated = GraphFixtures.Validator(blocks: blocks).Validate(spec, GraphMode.Activate);
 
         Assert.True(validated.Passed, string.Join("; ", validated.Findings));
+    }
+
+    [Fact]
+    public async Task Board_create_block_enforces_command_gate_and_views_ready_guards_through_execute()
+    {
+        var h = await BoardCardsHarness.Start();
+        var eventsBefore = h.Boards.Slice.Store.Events.Count;
+        using var gateLock = new CommandGateLock();
+        var port = GraphFence.BoardWrites(Writer(h, commandGate: gateLock));
+        var createBlock = new BoardCreateBlock(port);
+
+        // 1. Held command gate fails with WorkflowWriteErrors.Busy (SND-API-009) without writing a board
+        Assert.True(await gateLock.Enter(h.Boards.Slice.Clock, Token));
+        try
+        {
+            var busyTask = createBlock.Execute(BlockFakes.Context(new JsonObject { ["name"] = "Blocked By Gate" }), Token).AsTask();
+            h.Boards.Slice.Clock.Advance(CommandGateLock.Limit + TimeSpan.FromSeconds(1));
+            var busy = await busyTask;
+            Assert.Equal(WorkflowWriteErrors.Busy.Code, busy.Error.Code);
+        }
+        finally
+        {
+            gateLock.Exit();
+        }
+
+        // 2. Rebuilding views fail immediately with SND-API-010 without writing a board
+        h.Boards.Views.Progress.RequestRebuild();
+        var rebuilding = await createBlock.Execute(BlockFakes.Context(new JsonObject { ["name"] = "Blocked By Rebuild" }), Token);
+        Assert.Equal(SindriErrors.ViewsRebuilding.Code, rebuilding.Error.Code);
+        Assert.Equal(eventsBefore, h.Boards.Slice.Store.Events.Count);
+    }
+
+    [Fact]
+    public async Task Board_card_upsert_block_enforces_hands_off_and_views_ready_guards_through_execute()
+    {
+        var h = await BoardCardsHarness.Start();
+        var port = GraphFence.BoardWrites(Writer(h));
+        var createBlock = new BoardCreateBlock(port);
+        var cardBlock = new BoardCardUpsertBlock(port);
+
+        var createdBoard = await createBlock.Execute(BlockFakes.Context(new JsonObject { ["name"] = "Block Guard Board" }), Token);
+        Assert.True(createdBoard.IsSuccess, createdBoard.IsError ? createdBoard.Error.ToString() : null);
+        var boardId = createdBoard.Value.Outputs["boardId"]!.GetValue<string>();
+        await h.Boards.CatchUp();
+
+        var createdCard = await cardBlock.Execute(BlockFakes.Context(new JsonObject { ["board"] = boardId, ["title"] = "Original", ["localKey"] = "guard-1" }), Token);
+        Assert.True(createdCard.IsSuccess, createdCard.IsError ? createdCard.Error.ToString() : null);
+        var cardId = BoardCardId.From(createdCard.Value.Outputs["cardId"]!.GetValue<string>());
+        await h.Boards.CatchUp();
+
+        using (h.Boards.Human())
+        {
+            _ = (await h.Cards().SetHandsOff(new BoardCardFlagging(cardId, HandsOff: true), Token)).Value;
+        }
+
+        await h.Boards.CatchUp();
+        var handsOffBlocked = await cardBlock.Execute(BlockFakes.Context(new JsonObject { ["board"] = boardId, ["title"] = "Should Refuse", ["localKey"] = "guard-1" }), Token);
+        Assert.Equal(SindriErrors.CardHandsOff.Code, handsOffBlocked.Error.Code);
+        Assert.DoesNotContain(h.Boards.Slice.Store.Events, static e => e.Envelope.Type == EventTypes.BoardCardUpdated);
+
+        // Rebuilding views fail immediately with SND-API-010 via CardAutomationGate.Fresh
+        h.Boards.Views.Progress.RequestRebuild();
+        var rebuildBlocked = await cardBlock.Execute(BlockFakes.Context(new JsonObject { ["board"] = boardId, ["title"] = "Rebuild Refuse", ["localKey"] = "guard-1" }), Token);
+        Assert.Equal(SindriErrors.ViewsRebuilding.Code, rebuildBlocked.Error.Code);
+        Assert.DoesNotContain(h.Boards.Slice.Store.Events, static e => e.Envelope.Type == EventTypes.BoardCardUpdated);
     }
 }

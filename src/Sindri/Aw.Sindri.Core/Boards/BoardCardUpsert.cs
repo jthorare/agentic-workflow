@@ -9,4 +9,5 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Title">The title.</param>
 /// <param name="IssueKey">The issue key to show ('AW-12'); null keeps the key an existing card has.</param>
 /// <param name="Column">The column of a new card; null is the board's first. Ignored for a card that exists.</param>
-public sealed record BoardCardUpsert(BoardId Board, BoardCardSource Source, string Title, string? IssueKey = null, string? Column = null);
+/// <param name="PrimaryPr">Optional primary PR ('owner/name#42') to bind on the same call; checked for conflicts before the card is written.</param>
+public sealed record BoardCardUpsert(BoardId Board, BoardCardSource Source, string Title, string? IssueKey = null, string? Column = null, string? PrimaryPr = null);

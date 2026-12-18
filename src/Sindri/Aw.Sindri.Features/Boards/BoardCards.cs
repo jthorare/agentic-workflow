@@ -101,8 +101,16 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return SindriErrors.InvalidInput.With($"a workspace is 1 to {BoardCardRules.MaxWorkspace} characters on one line");
         }
 
-        return upsert with { Title = title, IssueKey = upsert.IssueKey?.Trim(), Source = upsert.Source with { Workspace = workspace } };
+        var primaryPr = WantedPr(upsert.PrimaryPr);
+        return primaryPr.IsError
+            ? primaryPr.Error
+            : upsert with { Title = title, IssueKey = upsert.IssueKey?.Trim(), Source = upsert.Source with { Workspace = workspace }, PrimaryPr = primaryPr.Value };
     }
+
+    private static Result<string?> WantedPr(string? pr) =>
+        pr is null ? Results.Success<string?>(value: null)
+        : BoardCardTarget.Of(BoardCardLinkKind.Pr, pr) is { } target ? Results.Success<string?>(BoardCardTarget.Reference(target))
+        : SindriErrors.InvalidInput.With("a PR is named owner/name#42");
 
     // one read and one decision: the card, or null when another writer recorded the add or the update first
     private async ValueTask<Result<BoardCardWritten?>> UpsertOnce(BoardCardUpsert upsert, BoardCardId id, LeaseGrant grant, CancellationToken cancellationToken)
@@ -119,15 +127,44 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return card.Error;
         }
 
-        if (card.Value is null)
+        var step = new UpsertStep(upsert, id, board.Value, grant);
+        var prLines = await CheckOptionalPrimaryPr(step, card.Value, cancellationToken).ConfigureAwait(false);
+        if (prLines.IsError)
         {
-            return await Add(upsert, id, board.Value, grant, cancellationToken).ConfigureAwait(false);
+            return prLines.Error;
         }
 
-        return BoardCardRules.Update(card.Value, upsert.Title, upsert.IssueKey) is { } update
-            ? await UpdateCard(card.Value, update, grant, cancellationToken).ConfigureAwait(false)
-            : new BoardCardWritten(card.Value, Sequence: null, Changed: false);
+        var written = await WriteUpsert(step, card.Value, cancellationToken).ConfigureAwait(false);
+        if (written.IsError || written.Value is not { } done)
+        {
+            return written;
+        }
+
+        return upsert.PrimaryPr is { } primaryPr && prLines.Value is { } lines
+            ? await AttachPrimaryPr(done, primaryPr, lines, grant, cancellationToken).ConfigureAwait(false)
+            : done;
     }
+
+    private async ValueTask<Result<IReadOnlyList<BoardCardHistoryRow>?>> CheckOptionalPrimaryPr(UpsertStep step, BoardCardRow? card, CancellationToken cancellationToken)
+    {
+        if (step.Upsert.PrimaryPr is not { } pr)
+        {
+            return Results.Success<IReadOnlyList<BoardCardHistoryRow>?>(value: null);
+        }
+
+        var candidate = card ?? new BoardCardRow(step.Id, step.Board.Id, string.Empty, step.Upsert.Title, step.Upsert.IssueKey, PrimaryPr: null, HandsOff: false, Version: 1, default, step.Upsert.Source);
+        var free = await CheckPrimaryPrFree(candidate, pr, cancellationToken).ConfigureAwait(false);
+        return free.IsError ? free.Error : Results.Success<IReadOnlyList<BoardCardHistoryRow>?>(free.Value);
+    }
+
+    private ValueTask<Result<BoardCardWritten?>> WriteUpsert(UpsertStep step, BoardCardRow? card, CancellationToken cancellationToken) =>
+        card is null
+            ? Add(step.Upsert, step.Id, step.Board, step.Grant, cancellationToken)
+            : BoardCardRules.Update(card, step.Upsert.Title, step.Upsert.IssueKey) is { } update
+                ? UpdateCard(card, update, step.Grant, cancellationToken)
+                : ValueTask.FromResult(Results.Success<BoardCardWritten?>(new BoardCardWritten(card, Sequence: null, Changed: false)));
+
+    private readonly record struct UpsertStep(BoardCardUpsert Upsert, BoardCardId Id, BoardRow Board, LeaseGrant Grant);
 
     // keyed by the card's text and its latest history sequence (strictly monotonic), so toggling titles within one clock tick never collides
     private async ValueTask<Result<BoardCardWritten?>> UpdateCard(BoardCardRow card, BoardCardUpdated update, LeaseGrant grant, CancellationToken cancellationToken)

@@ -46,9 +46,9 @@ public sealed class BoardCardAttributionTests
         LaunchSecrets.Write(host.App.Services.GetRequiredService<LauncherOptions>().SecretsDirectory, LaunchId.From(Launch), "proof");
 
         var boardJson = await PostAndCatchUp(host, "/sindri/boards", """{"name":"Agent Parity Board"}""", ct);
-        var boardId = JsonDocument.Parse(boardJson).RootElement.GetProperty("board").GetProperty("id").GetString()!;
+        var boardId = JsonDocument.Parse(boardJson).RootElement.GetProperty("board").GetProperty("id").GetString();
         var cardJson = await PostAndCatchUp(host, "/sindri/board-cards", $$"""{"board":"{{boardId}}","title":"Track rollout","localKey":"rollout-1"}""", ct);
-        var cardId = JsonDocument.Parse(cardJson).RootElement.GetProperty("card").GetProperty("id").GetString()!;
+        var cardId = JsonDocument.Parse(cardJson).RootElement.GetProperty("card").GetProperty("id").GetString();
 
         _ = await PostAndCatchUp(host, "/sindri/board-cards/link", $$"""{"card":"{{cardId}}","kind":"pr","reference":"acme/web#42","primary":true}""", ct);
         _ = await PostAndCatchUp(host, "/sindri/board-cards/move", $$"""{"card":"{{cardId}}","column":"In Progress"}""", ct);

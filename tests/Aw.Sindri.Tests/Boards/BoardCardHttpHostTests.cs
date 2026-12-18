@@ -49,17 +49,23 @@ public sealed class BoardCardHttpHostTests
         Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-003"), (forged.Status, forged.Code));
 
         using var launched = AsLaunchedSession(launch.Value);
+        var mkBoard = await host.Http.Ask(Post("/sindri/boards", """{"name":"Agent Board"}""", JobHost.Human(host)));
         var add = await host.Http.Ask(Post("/sindri/board-cards", $$"""{"board":"{{board}}","title":"Agent card","localKey":"agent-1"}""", JobHost.Human(host)));
         var link = await host.Http.Ask(Post("/sindri/board-cards/link", $$"""{"card":"{{card}}","kind":"run","reference":"r1"}""", JobHost.Human(host)));
         var reopen = await host.Http.Ask(Post("/sindri/board-cards/reopen", $$"""{"card":"{{card}}","reason":"Follow-up"}""", JobHost.Human(host)));
         var handsOff = await host.Http.Ask(Post("/sindri/board-cards/hands-off", $$"""{"card":"{{card}}","on":true}""", JobHost.Human(host)));
         var move = await host.Http.Ask(Post("/sindri/board-cards/move", $$"""{"card":"{{card}}","column":"Done"}""", JobHost.Human(host)));
 
-        Assert.All([add, link, reopen, handsOff, move], static r => Assert.Equal(HttpStatusCode.OK, r.Status));
+        Assert.All([mkBoard, add, link, reopen, handsOff, move], static r => Assert.Equal(HttpStatusCode.OK, r.Status));
+        Assert.Contains(Fence + "Agent Board</untrusted>", JsonDocument.Parse(mkBoard.Body).RootElement.GetProperty("board").GetProperty("name").GetString(), StringComparison.Ordinal);
+        Assert.All([add, link, reopen, handsOff, move], static r =>
+            Assert.StartsWith(Fence, JsonDocument.Parse(r.Body).RootElement.GetProperty("card").GetProperty("title").GetString(), StringComparison.Ordinal));
+        Assert.Equal(Fence + "Follow-up</untrusted>", JsonDocument.Parse(reopen.Body).RootElement.GetProperty("card").GetProperty("reopened").GetProperty("reason").GetString());
+
         var appended = (await host.App.Services.GetRequiredService<ILedgerStore>().ReadAfter(headBefore, 100, ct)).Value
-            .Where(static e => e.Envelope.Type.StartsWith("board.card.", StringComparison.Ordinal))
+            .Where(static e => e.Envelope.Type.StartsWith("board.", StringComparison.Ordinal))
             .ToList();
-        Assert.Equal(5, appended.Count);
+        Assert.Equal(6, appended.Count);
         Assert.All(appended, e => Assert.Equal("session:launch:" + launch.Value, e.Envelope.Actor));
     }
 

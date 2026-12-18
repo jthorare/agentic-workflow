@@ -30,13 +30,7 @@ internal sealed class WorkflowBoardCardUpserter(UpsertBoardCardService upsertCar
 
     private async ValueTask<Result<BoardCardMade>> GuardedUpsert(BoardCardId cardId, BoardCardToUpsert card, CancellationToken cancellationToken)
     {
-        var ready = await ViewsReady.Wait(progress, ledger, "the board card wasn't written", cancellationToken).ConfigureAwait(false);
-        if (ready.IsError)
-        {
-            return ready.Error;
-        }
-
-        var current = await views.Get<BoardCardRow>(ViewNames.BoardCards, cardId.Value, cancellationToken).ConfigureAwait(false);
+        var current = await CardAutomationGate.Fresh(views, ledger, progress, cardId, cancellationToken).ConfigureAwait(false);
         if (current.IsError)
         {
             return current.Error;

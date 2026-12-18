@@ -5,11 +5,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Ledger;
-using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using ModelContextProtocol.Protocol;
 
@@ -22,104 +18,18 @@ internal static partial class BoardTools
 
     private static async ValueTask<CallToolResult> CallCardUpsert(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var parsed = ReadUpsert(arguments);
-        if (parsed.IsError)
+        var request = ReadUpsert(arguments);
+        if (request.IsError)
         {
-            return McpResults.Failure(services, parsed.Error);
-        }
-
-        var (request, pr) = parsed.Value;
-        if (pr is not null && await PreCheckPrLink(services, request, pr, ct).ConfigureAwait(false) is { } preCheckError)
-        {
-            return McpResults.Failure(services, preCheckError);
+            return McpResults.Failure(services, request.Error);
         }
 
         var upserted = await services.GetRequiredService<IService<UpsertBoardCardRequest, BoardCardResponse>>()
-            .Handle(request, ct).ConfigureAwait(false);
-        if (upserted.IsError)
-        {
-            return McpResults.Failure(services, upserted.Error);
-        }
-
-        var catchUp = await CatchUp(services, upserted.Value.Accepted.Sequence, ct).ConfigureAwait(false);
-        return pr is null
-            ? McpResults.From(services, upserted, CardSummary, FencePlan.BoardCard)
-            : await LinkPrimaryPr(services, upserted.Value, pr, catchUp, ct).ConfigureAwait(false);
+            .Handle(request.Value, ct).ConfigureAwait(false);
+        return await CardResult(services, upserted, ct).ConfigureAwait(false);
     }
 
-    private static async ValueTask<CallToolResult> LinkPrimaryPr(IServiceProvider services, BoardCardResponse upserted, string pr, Error? catchUp, CancellationToken ct)
-    {
-        if (catchUp is not null)
-        {
-            return McpResults.Failure(services, new Error(catchUp.Code, catchUp.Kind, $"card {upserted.Card.Id.Value} was written, but views did not catch up before linking PR {pr}: {catchUp.Message} (fix: link it with {CardLink})"));
-        }
-
-        var linked = await services.GetRequiredService<IService<LinkBoardCardRequest, BoardCardResponse>>()
-            .Handle(new LinkBoardCardRequest(upserted.Card.Id.Value, BoardCardLinkKind.Pr, pr, Primary: true), ct).ConfigureAwait(false);
-        if (linked.IsError)
-        {
-            return McpResults.Failure(services, linked.Error.Message.Contains(upserted.Card.Id.Value, StringComparison.Ordinal)
-                ? linked.Error
-                : new Error(linked.Error.Code, linked.Error.Kind, $"card {upserted.Card.Id.Value} was written, but linking PR {pr} failed: {linked.Error.Message}"));
-        }
-
-        // why: if Upsert changed the card (title/issueKey) while pr was already PrimaryPr, Link returns Changed=false, Sequence=0; preserve both
-        var merged = new BoardCardResponse(
-            new CommandAccepted(linked.Value.Accepted.CommandId, linked.Value.Accepted.Sequence > 0 ? linked.Value.Accepted.Sequence : upserted.Accepted.Sequence),
-            linked.Value.Card,
-            upserted.Changed || linked.Value.Changed);
-        return await CardResult(services, Aw.Kernel.Results.Success(merged), ct).ConfigureAwait(false);
-    }
-
-    // why: avoid leaving an orphan card when 'pr' is already held by another card or views are stalled/rebuilding before Upsert writes
-    private static async ValueTask<Error?> PreCheckPrLink(IServiceProvider services, UpsertBoardCardRequest request, string pr, CancellationToken ct)
-    {
-        var head = await services.GetRequiredService<ILedgerStore>().Head(ct).ConfigureAwait(false);
-        if (head.IsError)
-        {
-            return head.Error;
-        }
-
-        var waited = await services.GetRequiredService<IProjectorStatus>().WaitFor(head.Value, SindriTools.WaitForViews, ct).ConfigureAwait(false);
-        if (waited.IsError)
-        {
-            return waited.Error;
-        }
-
-        return BoardCardTarget.Of(BoardCardLinkKind.Pr, pr) is { } target
-            ? await FindPrConflict(services.GetRequiredService<IViewReader>(), request, target, ct).ConfigureAwait(false)
-            : null;
-    }
-
-    private static async ValueTask<Error?> FindPrConflict(IViewReader views, UpsertBoardCardRequest request, string target, CancellationToken ct)
-    {
-        var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Target, target, ct).ConfigureAwait(false);
-        if (lines.IsError)
-        {
-            return lines.Error;
-        }
-
-        var targetCard = TargetCardId(request);
-        foreach (var holderId in lines.Value.Where(l => l.IsHold() && l.Card != targetCard).Select(static l => l.Card).Distinct())
-        {
-            var other = await views.Get<BoardCardRow>(ViewNames.BoardCards, holderId.Value, ct).ConfigureAwait(false);
-            if (other.IsError || other.Value is not null)
-            {
-                return other.IsError
-                    ? other.Error
-                    : SindriErrors.CardLinkConflict.With($"{target} is linked to the card {holderId.Value}, which is other work. Nothing was created or merged.");
-            }
-        }
-
-        return null;
-    }
-
-    private static BoardCardId? TargetCardId(UpsertBoardCardRequest request) =>
-        BoardId.TryFrom(request.Board?.Trim() ?? string.Empty, out var boardId)
-            ? BoardCardIds.TryDeterministic(boardId, request.LinearIssue, request.Workspace, request.LocalKey)
-            : null;
-
-    private static Result<(UpsertBoardCardRequest Request, string? Pr)> ReadUpsert(IDictionary<string, JsonElement>? arguments)
+    private static Result<UpsertBoardCardRequest> ReadUpsert(IDictionary<string, JsonElement>? arguments)
     {
         var refused = McpArguments.Only(CardUpsert, arguments, "board", "title", "column", "source", "linearIssue", "workspace", "localKey", "issueKey", "pr");
         var board = McpArguments.RequiredString(CardUpsert, arguments, "board", "brd_0123456789abcdef");
@@ -146,7 +56,7 @@ internal static partial class BoardTools
             return SindriErrors.InvalidInput.With("a PR is named owner/name#42");
         }
 
-        return (new UpsertBoardCardRequest(board.Value, title.Value, linearIssue.Value, issueKey.Value, workspace.Value, localKey.Value, column.Value), pr.Value);
+        return new UpsertBoardCardRequest(board.Value, title.Value, linearIssue.Value, issueKey.Value, workspace.Value, localKey.Value, column.Value, pr.Value);
     }
 
     private static async ValueTask<CallToolResult> CallCardLink(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
@@ -230,7 +140,18 @@ internal static partial class BoardTools
             _ = await CatchUp(services, updated.Value.Accepted.Sequence, ct).ConfigureAwait(false);
         }
 
-        return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"card {r.Card.Id.Value} handsOff={(r.Card.HandsOff ? "on" : "off")} (v{r.Card.Version}, cancelled {r.Cancelled.Count} run(s))"), FencePlan.BoardCard);
+        return McpResults.From(services, updated, HandsOffSummary, FencePlan.BoardCard);
+    }
+
+    private static string HandsOffSummary(BoardCardHandsOffResponse r)
+    {
+        var line = string.Create(CultureInfo.InvariantCulture, $"card {r.Card.Id.Value} handsOff={(r.Card.HandsOff ? "on" : "off")} (v{r.Card.Version}, cancelled {r.Cancelled.Count} run(s))");
+        if (r.StillRunning.Count > 0)
+        {
+            line = string.Create(CultureInfo.InvariantCulture, $"{line}; {r.StillRunning.Count} run(s) still running");
+        }
+
+        return r.Unread is { Length: > 0 } ? $"{line}; unread: {r.Unread}" : line;
     }
 
     private static Result<bool> ReadHandsOffFlag(bool? on, bool? off, string card) =>

@@ -1,6 +1,7 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Tests.ContextCalls;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
@@ -167,5 +168,30 @@ public sealed class BoardToolsTests
 
         var gotBoard = await mcp.Call("board_get", $$"""{"board":"{{boardId}}"}""", ct);
         _ = Assert.Single(gotBoard.StructuredContent!.Value.GetProperty("board").GetProperty("cards").EnumerateArray());
+    }
+
+    [Fact(Timeout = 120_000), Trait("Lane", "integration")]
+    public async Task Board_card_upsert_with_pr_shares_same_work_across_boards_and_refuses_rebuilding_views()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct);
+        await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
+        var board1Id = (await mcp.Call("board_create", """{"name":"Board One"}""", ct))
+            .StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+        var board2Id = (await mcp.Call("board_create", """{"name":"Board Two"}""", ct))
+            .StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+
+        var first = await mcp.Call("board_card_upsert", $$"""{"board":"{{board1Id}}","title":"Same work on board 1","localKey":"shared-work-1","pr":"acme/api#77"}""", ct);
+        Assert.NotEqual(true, first.IsError);
+
+        // Same work (same localKey) on a second board shares the PR cleanly, matching BoardCardRules.Holder
+        var sharedWork = await mcp.Call("board_card_upsert", $$"""{"board":"{{board2Id}}","title":"Same work on board 2","localKey":"shared-work-1","pr":"acme/api#77"}""", ct);
+        Assert.NotEqual(true, sharedWork.IsError);
+        Assert.Equal("""<untrusted source="sindri:board">acme/api#77</untrusted>""", sharedWork.StructuredContent!.Value.GetProperty("card").GetProperty("primaryPr").GetString());
+
+        // Rebuilding views refuse board_card_upsert with pr immediately with SND-API-010 (not SND-API-011)
+        world.Host.App.Services.GetRequiredService<IProjectorControl>().RequestRebuild();
+        var rebuildingUpsert = await mcp.Call("board_card_upsert", $$"""{"board":"{{board2Id}}","title":"During rebuild","localKey":"rebuild-1","pr":"acme/api#88"}""", ct);
+        Assert.Equal(SindriErrors.ViewsRebuilding.Code, Code(rebuildingUpsert));
     }
 }

@@ -33,7 +33,7 @@ internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAc
         var source = Source(request, caller.Value);
         return source.IsError
             ? source.Error
-            : BoardCardCalls.Answer(caller.Value, await cards.Upsert(new BoardCardUpsert(board, source.Value, request.Title ?? string.Empty, request.IssueKey, request.Column), cancellationToken).ConfigureAwait(false));
+            : BoardCardCalls.Answer(caller.Value, await cards.Upsert(new BoardCardUpsert(board, source.Value, request.Title ?? string.Empty, request.IssueKey, request.Column, request.PrimaryPr), cancellationToken).ConfigureAwait(false));
     }
 
     private static Result<BoardCardSource> Source(UpsertBoardCardRequest request, CallerContext caller)

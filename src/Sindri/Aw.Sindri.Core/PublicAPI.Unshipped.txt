@@ -27396,7 +27396,7 @@ static Aw.Sindri.Core.Events.BoardCardSource.operator !=(Aw.Sindri.Core.Events.B
 static Aw.Sindri.Core.Events.BoardCardSource.operator ==(Aw.Sindri.Core.Events.BoardCardSource? left, Aw.Sindri.Core.Events.BoardCardSource? right) -> bool
 Aw.Sindri.Core.Boards.BoardCardUpsert
 Aw.Sindri.Core.Boards.BoardCardUpsert.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardUpsert!
-Aw.Sindri.Core.Boards.BoardCardUpsert.BoardCardUpsert(Aw.Sindri.Core.Ids.BoardId Board, Aw.Sindri.Core.Events.BoardCardSource! Source, string! Title, string? IssueKey = null, string? Column = null) -> void
+Aw.Sindri.Core.Boards.BoardCardUpsert.BoardCardUpsert(Aw.Sindri.Core.Ids.BoardId Board, Aw.Sindri.Core.Events.BoardCardSource! Source, string! Title, string? IssueKey = null, string? Column = null, string? PrimaryPr = null) -> void
 Aw.Sindri.Core.Boards.BoardCardUpsert.Board.get -> Aw.Sindri.Core.Ids.BoardId
 Aw.Sindri.Core.Boards.BoardCardUpsert.Board.init -> void
 Aw.Sindri.Core.Boards.BoardCardUpsert.Source.get -> Aw.Sindri.Core.Events.BoardCardSource!
@@ -27407,7 +27407,9 @@ Aw.Sindri.Core.Boards.BoardCardUpsert.IssueKey.get -> string?
 Aw.Sindri.Core.Boards.BoardCardUpsert.IssueKey.init -> void
 Aw.Sindri.Core.Boards.BoardCardUpsert.Column.get -> string?
 Aw.Sindri.Core.Boards.BoardCardUpsert.Column.init -> void
-Aw.Sindri.Core.Boards.BoardCardUpsert.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out Aw.Sindri.Core.Events.BoardCardSource! Source, out string! Title, out string? IssueKey, out string? Column) -> void
+Aw.Sindri.Core.Boards.BoardCardUpsert.PrimaryPr.get -> string?
+Aw.Sindri.Core.Boards.BoardCardUpsert.PrimaryPr.init -> void
+Aw.Sindri.Core.Boards.BoardCardUpsert.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out Aw.Sindri.Core.Events.BoardCardSource! Source, out string! Title, out string? IssueKey, out string? Column, out string? PrimaryPr) -> void
 Aw.Sindri.Core.Boards.BoardCardUpsert.Equals(Aw.Sindri.Core.Boards.BoardCardUpsert? other) -> bool
 override Aw.Sindri.Core.Boards.BoardCardUpsert.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Boards.BoardCardUpsert.GetHashCode() -> int
