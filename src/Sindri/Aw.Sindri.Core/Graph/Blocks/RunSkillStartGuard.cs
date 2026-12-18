@@ -6,8 +6,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// Who may start a run whose spec holds a 'run_skill' node (#4915, D7): only the human may start one on a revision that is not the active one (a draft nobody activated), or one whose skill block
 /// pushes. An agent session or a service may still run the active revision of a workflow whose skills never push.
 /// The draft rule also holds for a 'linear_move_state' node (boards spec REQ-9): the step writes to Linear as the workflow, so a draft that a session wrote itself must not be its way around the
-/// Linear write grant. An active revision is one the owner activated.
-/// The same draft rule holds for a 'meta_gate_run' node that may merge (D12): only the human starts a draft that runs aw-meta merge-run; an active revision is one the owner activated.
+/// Linear write grant. The same draft rule holds for a 'meta_gate_run' node that may merge (D12): only the human starts a draft that runs aw-meta merge-run; an active revision is one the owner activated.
 /// </summary>
 public static class RunSkillStartGuard
 {

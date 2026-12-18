@@ -8,4 +8,5 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Columns">The column names, left to right.</param>
 /// <param name="Repo">The repo (owner/name) the board's open-PR radar reads; null reads every synced repo.</param>
 /// <param name="CreatedAt">When it was created.</param>
-public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Columns, string? Repo, DateTimeOffset CreatedAt);
+/// <param name="AutoMove">Whether bound workflows may automatically move cards to their outcome destination (issue 5248); false by default so existing boards stay unchanged.</param>
+public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Columns, string? Repo, DateTimeOffset CreatedAt, bool AutoMove = false);

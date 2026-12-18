@@ -28,5 +28,17 @@ public static partial class SindriErrors
     /// <summary>SND-BOARD-003: the card is hands-off, so automation may not start on it, move it or change it (boards spec REQ-9).</summary>
     public static readonly ErrorDefinition CardHandsOff = new("SND-BOARD-003", ErrorKind.Forbidden, "The card is hands-off");
 
-    private static ErrorDefinition[] EveryBoards() => [BoardNameTaken, RexWallPartialSync, CardNotFound, CardConflict, CardLinkConflict, CardHandsOff];
+    /// <summary>SND-BOARD-007: the GitHub commenter is outside `boards.babysitter.allowedReviewers`, so PR babysitter automation ignores the comment (boards spec PR 6).</summary>
+    public static readonly ErrorDefinition BabysitterReviewerNotAllowed = new("SND-BOARD-007", ErrorKind.Forbidden, "Reviewer is not in boards.babysitter.allowedReviewers");
+
+    /// <summary>SND-BOARD-008: a board column binding would self-trigger in a loop (issue 5248).</summary>
+    public static readonly ErrorDefinition BoardBindingLoop = new("SND-BOARD-008", ErrorKind.Conflict, "Board column binding would self-trigger in a loop");
+
+    /// <summary>SND-BOARD-009: a board column binding's pinned workflow revision, spec hash or repo is stale (issue 5248).</summary>
+    public static readonly ErrorDefinition BoardBindingStale = new("SND-BOARD-009", ErrorKind.Conflict, "Board column binding's pinned workflow revision or spec hash is stale");
+
+    /// <summary>SND-BOARD-010: no board column binding has that id (issue 5248).</summary>
+    public static readonly ErrorDefinition BoardBindingNotFound = new("SND-BOARD-010", ErrorKind.NotFound, "No such board binding");
+
+    private static ErrorDefinition[] EveryBoards() => [BoardNameTaken, RexWallPartialSync, CardNotFound, CardConflict, CardLinkConflict, CardHandsOff, BabysitterReviewerNotAllowed, BoardBindingLoop, BoardBindingStale, BoardBindingNotFound];
 }

@@ -121,7 +121,8 @@ internal sealed class LinearStateRig
     internal LinearStateMover Mover() => new(
         Cards.Runs, Cards.Gate, _facts, _side,
         new ChangeLinearIssueService(Grant, new FakeLinearWriteScope(), _side, _facts, Writes, new GetLinearIssueService(_facts, new FakeLinearItemLinks(), new FakeLinearWriteGate()), new FailingWriteRecorder(() => _recordFailure)),
-        Cards.H.Boards.Slice.Callers);
+        Cards.H.Boards.Slice.Callers,
+        Cards.H.Boards.Views.Views);
 
     private sealed class FailingWriteRecorder(Func<Error?> failure) : ILinearWriteRecorder
     {

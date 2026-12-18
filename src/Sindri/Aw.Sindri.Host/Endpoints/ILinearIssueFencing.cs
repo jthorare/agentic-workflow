@@ -41,6 +41,7 @@ internal interface ILinearIssueFencing
 
     /// <summary>A created issue as a session reads it.</summary>
     /// <param name="created">The create's answer.</param>
+    /// <param name="location">The 201 Location header URI.</param>
     /// <returns>The 201's JSON body with the title and the names fenced.</returns>
-    public IResult Created(CreateLinearIssueResponse created);
+    public IResult Created(CreateLinearIssueResponse created, string location);
 }

@@ -37,9 +37,6 @@ public sealed class UiClientRoutesTests : IDisposable
         ["POST /sindri/library/aw"] = "#2830 host route not built yet",
         ["GET /sindri/reviews/settings"] = "#2830 host route not built yet",
         ["PUT /sindri/reviews/settings"] = "#2830 host route not built yet",
-        ["POST /sindri/board-cards"] = "#5465 host route lands in boards/card-identity",
-        ["POST /sindri/board-cards/move"] = "#5466 host route lands in boards/automation-gate",
-        ["POST /sindri/board-cards/hands-off"] = "#5466 host route lands in boards/automation-gate",
     };
 
     private readonly string _home = Directory.CreateTempSubdirectory("aw-arch-ui-routes-").FullName;

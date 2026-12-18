@@ -21,6 +21,11 @@ internal static class BoardsDiff
         {
             yield return pair;
         }
+
+        if (boards.Babysitter?.AllowedReviewers is { } reviewers)
+        {
+            yield return ("boards.babysitter.allowedReviewers", string.Join(',', reviewers));
+        }
     }
 
     private static IEnumerable<(string Key, string Value)> PrSyncKeys(BoardPrSyncSettings? sync)

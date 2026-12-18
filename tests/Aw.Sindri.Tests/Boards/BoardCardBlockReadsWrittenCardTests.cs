@@ -31,5 +31,8 @@ public sealed class BoardCardBlockReadsWrittenCardTests
         Assert.Equal((written.Card.Id.Value, BoardCardsHarness.Work.Value, "AW-12", 1L), (first["cardId"]!.GetValue<string>(), first["boardId"]!.GetValue<string>(), first["issueKey"]!.GetValue<string>(), first["version"]!.GetValue<long>()));
         Assert.Null(first["primaryPr"]);
         Assert.Equal(("jthorare/agentic-workflow#101", 2L, written.Card.Column), (linked["primaryPr"]!.GetValue<string>(), linked["version"]!.GetValue<long>(), linked["column"]!.GetValue<string>()));
+
+        var byPr = (await block.Execute(BlockFakes.Context(new JsonObject { ["pr"] = "jthorare/agentic-workflow#101" }), Token)).Value.Outputs;
+        Assert.Equal((written.Card.Id.Value, "AW-12"), (byPr["cardId"]!.GetValue<string>(), byPr["issueKey"]!.GetValue<string>()));
     }
 }

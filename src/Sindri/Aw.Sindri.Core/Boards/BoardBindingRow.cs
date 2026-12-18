@@ -1,0 +1,43 @@
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Core.Boards;
+
+/// <summary>
+/// A persisted column-to-workflow binding on a board (views.db 0020 'view_board_bindings', issue 5248):
+/// binds an approved workflow revision, spec hash and repo to a board column event ('enter', 'exit' or 'action').
+/// </summary>
+/// <param name="Id">The typed binding id ('bnd_...').</param>
+/// <param name="Board">The board id.</param>
+/// <param name="Column">The board column watched by this binding.</param>
+/// <param name="Event">The event kind ('enter', 'exit' or 'action').</param>
+/// <param name="ActionName">Explicit action name when Event is 'action', or null.</param>
+/// <param name="Filter">Optional card filter.</param>
+/// <param name="Workflow">The target workflow slug.</param>
+/// <param name="WorkflowRevision">The pinned active workflow revision.</param>
+/// <param name="SpecHash">The pinned spec hash ('sha256:...'); edits that change the graph cannot inherit permissions.</param>
+/// <param name="Repo">The pinned repository, or null.</param>
+/// <param name="InputMap">Optional template map from workflow payload keys to card/board placeholders.</param>
+/// <param name="OutcomeDestination">Optional column to move the card to on run success when the board has AutoMove enabled.</param>
+/// <param name="Paused">True while paused.</param>
+/// <param name="Disabled">True while disabled (existing cards, decisions and history remain intact).</param>
+/// <param name="Revision">Monotonic binding revision (bumps on every edit or state change).</param>
+/// <param name="UpdatedAt">When the binding last changed.</param>
+public sealed record BoardBindingRow(
+    BoardBindingId Id,
+    BoardId Board,
+    string Column,
+    string Event,
+    string? ActionName,
+    BoardBindingFilter? Filter,
+    WorkflowSlug Workflow,
+    int WorkflowRevision,
+    string SpecHash,
+    string? Repo,
+    IReadOnlyDictionary<string, string>? InputMap,
+    string? OutcomeDestination,
+    bool Paused,
+    bool Disabled,
+    long Revision,
+    DateTimeOffset UpdatedAt);

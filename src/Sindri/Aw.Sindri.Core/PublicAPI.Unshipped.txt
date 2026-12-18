@@ -26042,12 +26042,10 @@ Aw.Sindri.Core.Boards.BoardReview.None = 0 -> Aw.Sindri.Core.Boards.BoardReview
 Aw.Sindri.Core.Boards.BoardReview.Waiting = 1 -> Aw.Sindri.Core.Boards.BoardReview
 Aw.Sindri.Core.Boards.BoardRow
 Aw.Sindri.Core.Boards.BoardRow.<Clone>$() -> Aw.Sindri.Core.Boards.BoardRow!
-Aw.Sindri.Core.Boards.BoardRow.BoardRow(Aw.Sindri.Core.Ids.BoardId Id, string! Name, System.Collections.Generic.IReadOnlyList<string!>! Columns, string? Repo, System.DateTimeOffset CreatedAt) -> void
 Aw.Sindri.Core.Boards.BoardRow.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Boards.BoardRow.Columns.init -> void
 Aw.Sindri.Core.Boards.BoardRow.CreatedAt.get -> System.DateTimeOffset
 Aw.Sindri.Core.Boards.BoardRow.CreatedAt.init -> void
-Aw.Sindri.Core.Boards.BoardRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Id, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out string? Repo, out System.DateTimeOffset CreatedAt) -> void
 Aw.Sindri.Core.Boards.BoardRow.Equals(Aw.Sindri.Core.Boards.BoardRow? other) -> bool
 Aw.Sindri.Core.Boards.BoardRow.Id.get -> Aw.Sindri.Core.Ids.BoardId
 Aw.Sindri.Core.Boards.BoardRow.Id.init -> void
@@ -26314,7 +26312,6 @@ const Aw.Sindri.Core.Views.ViewNames.BoardCards = "board-cards" -> string!
 const Aw.Sindri.Core.Views.ViewNames.Boards = "boards" -> string!
 const Aw.Sindri.Core.Views.ViewNames.SessionLinks = "session-links" -> string!
 const Aw.Sindri.Core.Views.ViewNames.Worktrees = "worktrees" -> string!
-const Aw.Sindri.Core.Views.ViewSchema.Version = 46 -> int
 override Aw.Sindri.Core.Boards.BoardCardRow.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Boards.BoardCardRow.GetHashCode() -> int
 override Aw.Sindri.Core.Boards.BoardCardRow.ToString() -> string!
@@ -29440,6 +29437,329 @@ static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptKeysUnreadable -> Aw.Ker
 static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptRefused -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts
 static Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts.Seal(Aw.Sindri.Core.Reviews.Readiness.ObservedPullTarget! target, string! mergeBase, string! diffDigest, string! reviewerSession) -> Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt!
+Aw.Sindri.Core.Boards.BoardBindingDecision
+Aw.Sindri.Core.Boards.BoardBindingDecision.<Clone>$() -> Aw.Sindri.Core.Boards.BoardBindingDecision!
+Aw.Sindri.Core.Boards.BoardBindingDecision.BoardBindingDecision(bool ShouldDispatch, string? Code = null, string? Reason = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? MappedInputs = null, string? DedupeKey = null) -> void
+Aw.Sindri.Core.Boards.BoardBindingDecision.Code.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingDecision.Code.init -> void
+Aw.Sindri.Core.Boards.BoardBindingDecision.Deconstruct(out bool ShouldDispatch, out string? Code, out string? Reason, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? MappedInputs, out string? DedupeKey) -> void
+Aw.Sindri.Core.Boards.BoardBindingDecision.DedupeKey.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingDecision.DedupeKey.init -> void
+Aw.Sindri.Core.Boards.BoardBindingDecision.Equals(Aw.Sindri.Core.Boards.BoardBindingDecision? other) -> bool
+Aw.Sindri.Core.Boards.BoardBindingDecision.MappedInputs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Aw.Sindri.Core.Boards.BoardBindingDecision.MappedInputs.init -> void
+Aw.Sindri.Core.Boards.BoardBindingDecision.Reason.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingDecision.Reason.init -> void
+Aw.Sindri.Core.Boards.BoardBindingDecision.ShouldDispatch.get -> bool
+Aw.Sindri.Core.Boards.BoardBindingDecision.ShouldDispatch.init -> void
+Aw.Sindri.Core.Boards.BoardBindingDraft
+Aw.Sindri.Core.Boards.BoardBindingDraft.<Clone>$() -> Aw.Sindri.Core.Boards.BoardBindingDraft!
+Aw.Sindri.Core.Boards.BoardBindingDraft.ActionName.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingDraft.ActionName.init -> void
+Aw.Sindri.Core.Boards.BoardBindingDraft.BoardBindingDraft(string? Column, string? Event, string? ActionName, string? OutcomeDestination, string? SpecHash) -> void
+Aw.Sindri.Core.Boards.BoardBindingDraft.Column.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingDraft.Column.init -> void
+Aw.Sindri.Core.Boards.BoardBindingDraft.Deconstruct(out string? Column, out string? Event, out string? ActionName, out string? OutcomeDestination, out string? SpecHash) -> void
+Aw.Sindri.Core.Boards.BoardBindingDraft.Equals(Aw.Sindri.Core.Boards.BoardBindingDraft? other) -> bool
+Aw.Sindri.Core.Boards.BoardBindingDraft.Event.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingDraft.Event.init -> void
+Aw.Sindri.Core.Boards.BoardBindingDraft.OutcomeDestination.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingDraft.OutcomeDestination.init -> void
+Aw.Sindri.Core.Boards.BoardBindingDraft.SpecHash.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingDraft.SpecHash.init -> void
+Aw.Sindri.Core.Events.BoardBindingFilter
+Aw.Sindri.Core.Events.BoardBindingFilter.<Clone>$() -> Aw.Sindri.Core.Events.BoardBindingFilter!
+Aw.Sindri.Core.Events.BoardBindingFilter.BoardBindingFilter(bool? HasIssue = null, bool? HasPr = null, string? IssueKeyPrefix = null, string? SourceKind = null, string? TitleContains = null) -> void
+Aw.Sindri.Core.Events.BoardBindingFilter.Deconstruct(out bool? HasIssue, out bool? HasPr, out string? IssueKeyPrefix, out string? SourceKind, out string? TitleContains) -> void
+Aw.Sindri.Core.Events.BoardBindingFilter.Equals(Aw.Sindri.Core.Events.BoardBindingFilter? other) -> bool
+Aw.Sindri.Core.Events.BoardBindingFilter.HasIssue.get -> bool?
+Aw.Sindri.Core.Events.BoardBindingFilter.HasIssue.init -> void
+Aw.Sindri.Core.Events.BoardBindingFilter.HasPr.get -> bool?
+Aw.Sindri.Core.Events.BoardBindingFilter.HasPr.init -> void
+Aw.Sindri.Core.Events.BoardBindingFilter.IssueKeyPrefix.get -> string?
+Aw.Sindri.Core.Events.BoardBindingFilter.IssueKeyPrefix.init -> void
+Aw.Sindri.Core.Events.BoardBindingFilter.SourceKind.get -> string?
+Aw.Sindri.Core.Events.BoardBindingFilter.SourceKind.init -> void
+Aw.Sindri.Core.Events.BoardBindingFilter.TitleContains.get -> string?
+Aw.Sindri.Core.Events.BoardBindingFilter.TitleContains.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow
+Aw.Sindri.Core.Boards.BoardBindingRow.<Clone>$() -> Aw.Sindri.Core.Boards.BoardBindingRow!
+Aw.Sindri.Core.Boards.BoardBindingRow.ActionName.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingRow.ActionName.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Boards.BoardBindingRow.Board.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.BoardBindingRow(Aw.Sindri.Core.Ids.BoardBindingId Id, Aw.Sindri.Core.Ids.BoardId Board, string! Column, string! Event, string? ActionName, Aw.Sindri.Core.Events.BoardBindingFilter? Filter, Aw.Sindri.Core.Graph.Ids.WorkflowSlug Workflow, int WorkflowRevision, string! SpecHash, string? Repo, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? InputMap, string? OutcomeDestination, bool Paused, bool Disabled, long Revision, System.DateTimeOffset UpdatedAt) -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.Column.get -> string!
+Aw.Sindri.Core.Boards.BoardBindingRow.Column.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardBindingId Id, out Aw.Sindri.Core.Ids.BoardId Board, out string! Column, out string! Event, out string? ActionName, out Aw.Sindri.Core.Events.BoardBindingFilter? Filter, out Aw.Sindri.Core.Graph.Ids.WorkflowSlug Workflow, out int WorkflowRevision, out string! SpecHash, out string? Repo, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? InputMap, out string? OutcomeDestination, out bool Paused, out bool Disabled, out long Revision, out System.DateTimeOffset UpdatedAt) -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.Disabled.get -> bool
+Aw.Sindri.Core.Boards.BoardBindingRow.Disabled.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.Equals(Aw.Sindri.Core.Boards.BoardBindingRow? other) -> bool
+Aw.Sindri.Core.Boards.BoardBindingRow.Event.get -> string!
+Aw.Sindri.Core.Boards.BoardBindingRow.Event.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.Filter.get -> Aw.Sindri.Core.Events.BoardBindingFilter?
+Aw.Sindri.Core.Boards.BoardBindingRow.Filter.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.Id.get -> Aw.Sindri.Core.Ids.BoardBindingId
+Aw.Sindri.Core.Boards.BoardBindingRow.Id.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.InputMap.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Aw.Sindri.Core.Boards.BoardBindingRow.InputMap.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.OutcomeDestination.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingRow.OutcomeDestination.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.Paused.get -> bool
+Aw.Sindri.Core.Boards.BoardBindingRow.Paused.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.Repo.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingRow.Repo.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.Revision.get -> long
+Aw.Sindri.Core.Boards.BoardBindingRow.Revision.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.SpecHash.get -> string!
+Aw.Sindri.Core.Boards.BoardBindingRow.SpecHash.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.UpdatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.BoardBindingRow.UpdatedAt.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.Workflow.get -> Aw.Sindri.Core.Graph.Ids.WorkflowSlug
+Aw.Sindri.Core.Boards.BoardBindingRow.Workflow.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.WorkflowRevision.get -> int
+Aw.Sindri.Core.Boards.BoardBindingRow.WorkflowRevision.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRules
+Aw.Sindri.Core.Boards.BoardBindingTransition
+Aw.Sindri.Core.Boards.BoardBindingTransition.<Clone>$() -> Aw.Sindri.Core.Boards.BoardBindingTransition!
+Aw.Sindri.Core.Boards.BoardBindingTransition.ActionName.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingTransition.ActionName.init -> void
+Aw.Sindri.Core.Boards.BoardBindingTransition.BoardBindingTransition(Aw.Sindri.Core.Ids.BoardCardId Card, long ExpectedVersion, string! Event, string? FromColumn, string? ToColumn, string? ActionName = null, Aw.Sindri.Core.Ids.BoardBindingId? OriginBinding = null, int RetryAttempt = 0) -> void
+Aw.Sindri.Core.Boards.BoardBindingTransition.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.BoardBindingTransition.Card.init -> void
+Aw.Sindri.Core.Boards.BoardBindingTransition.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out long ExpectedVersion, out string! Event, out string? FromColumn, out string? ToColumn, out string? ActionName, out Aw.Sindri.Core.Ids.BoardBindingId? OriginBinding, out int RetryAttempt) -> void
+Aw.Sindri.Core.Boards.BoardBindingTransition.Equals(Aw.Sindri.Core.Boards.BoardBindingTransition? other) -> bool
+Aw.Sindri.Core.Boards.BoardBindingTransition.Event.get -> string!
+Aw.Sindri.Core.Boards.BoardBindingTransition.Event.init -> void
+Aw.Sindri.Core.Boards.BoardBindingTransition.ExpectedVersion.get -> long
+Aw.Sindri.Core.Boards.BoardBindingTransition.ExpectedVersion.init -> void
+Aw.Sindri.Core.Boards.BoardBindingTransition.FromColumn.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingTransition.FromColumn.init -> void
+Aw.Sindri.Core.Boards.BoardBindingTransition.OriginBinding.get -> Aw.Sindri.Core.Ids.BoardBindingId?
+Aw.Sindri.Core.Boards.BoardBindingTransition.OriginBinding.init -> void
+Aw.Sindri.Core.Boards.BoardBindingTransition.RetryAttempt.get -> int
+Aw.Sindri.Core.Boards.BoardBindingTransition.RetryAttempt.init -> void
+Aw.Sindri.Core.Boards.BoardBindingTransition.ToColumn.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingTransition.ToColumn.init -> void
+Aw.Sindri.Core.Boards.BoardBindingWorkflowState
+Aw.Sindri.Core.Boards.BoardBindingWorkflowState.<Clone>$() -> Aw.Sindri.Core.Boards.BoardBindingWorkflowState!
+Aw.Sindri.Core.Boards.BoardBindingWorkflowState.ActiveSpecHash.get -> string?
+Aw.Sindri.Core.Boards.BoardBindingWorkflowState.ActiveSpecHash.init -> void
+Aw.Sindri.Core.Boards.BoardBindingWorkflowState.BoardBindingWorkflowState(int? ActiveRevision, string? ActiveSpecHash) -> void
+Aw.Sindri.Core.Boards.BoardBindingWorkflowState.Deconstruct(out int? ActiveRevision, out string? ActiveSpecHash) -> void
+Aw.Sindri.Core.Boards.BoardBindingWorkflowState.Equals(Aw.Sindri.Core.Boards.BoardBindingWorkflowState? other) -> bool
+Aw.Sindri.Core.Boards.BoardBindingWorkflowState.ActiveRevision.get -> int?
+Aw.Sindri.Core.Boards.BoardBindingWorkflowState.ActiveRevision.init -> void
+Aw.Sindri.Core.Boards.BoardRow.AutoMove.get -> bool
+Aw.Sindri.Core.Boards.BoardRow.AutoMove.init -> void
+Aw.Sindri.Core.Boards.BoardRow.BoardRow(Aw.Sindri.Core.Ids.BoardId Id, string! Name, System.Collections.Generic.IReadOnlyList<string!>! Columns, string? Repo, System.DateTimeOffset CreatedAt, bool AutoMove = false) -> void
+Aw.Sindri.Core.Boards.BoardRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Id, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out string? Repo, out System.DateTimeOffset CreatedAt, out bool AutoMove) -> void
+Aw.Sindri.Core.Boards.IBoardBindingDispatcher
+Aw.Sindri.Core.Boards.IBoardBindingDispatcher.ApplyOutcome(Aw.Sindri.Core.Ids.BoardCardId card, Aw.Sindri.Core.Ids.BoardBindingId binding, bool succeeded, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+Aw.Sindri.Core.Boards.IBoardBindingDispatcher.DispatchTransition(Aw.Sindri.Core.Boards.BoardBindingTransition! transition, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Ids.WorkflowRunId>!>!>
+Aw.Sindri.Core.Boards.PrBabysitterDecision
+Aw.Sindri.Core.Boards.PrBabysitterDecision.<Clone>$() -> Aw.Sindri.Core.Boards.PrBabysitterDecision!
+Aw.Sindri.Core.Boards.PrBabysitterDecision.Allowed.get -> bool
+Aw.Sindri.Core.Boards.PrBabysitterDecision.Allowed.init -> void
+Aw.Sindri.Core.Boards.PrBabysitterDecision.Code.get -> string?
+Aw.Sindri.Core.Boards.PrBabysitterDecision.Code.init -> void
+Aw.Sindri.Core.Boards.PrBabysitterDecision.Deconstruct(out bool Allowed, out string? Code, out string? Reason) -> void
+Aw.Sindri.Core.Boards.PrBabysitterDecision.Equals(Aw.Sindri.Core.Boards.PrBabysitterDecision? other) -> bool
+Aw.Sindri.Core.Boards.PrBabysitterDecision.PrBabysitterDecision(bool Allowed, string? Code = null, string? Reason = null) -> void
+Aw.Sindri.Core.Boards.PrBabysitterDecision.Reason.get -> string?
+Aw.Sindri.Core.Boards.PrBabysitterDecision.Reason.init -> void
+Aw.Sindri.Core.Boards.PrBabysitterGuard
+Aw.Sindri.Core.Events.BoardBindingDispatched
+Aw.Sindri.Core.Events.BoardBindingDispatched.<Clone>$() -> Aw.Sindri.Core.Events.BoardBindingDispatched!
+Aw.Sindri.Core.Events.BoardBindingDispatched.BindingId.get -> Aw.Sindri.Core.Ids.BoardBindingId
+Aw.Sindri.Core.Events.BoardBindingDispatched.BindingId.init -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.BindingRevision.get -> long
+Aw.Sindri.Core.Events.BoardBindingDispatched.BindingRevision.init -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Events.BoardBindingDispatched.Board.init -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.BoardBindingDispatched(Aw.Sindri.Core.Ids.BoardBindingId BindingId, long BindingRevision, Aw.Sindri.Core.Ids.BoardId Board, Aw.Sindri.Core.Ids.BoardCardId Card, long CardVersion, string! Event, string! Column, Aw.Sindri.Core.Graph.Ids.WorkflowSlug Workflow, int WorkflowRevision, string! SpecHash, string! DedupeKey, Aw.Sindri.Core.Graph.Ids.WorkflowRunId? RunId = null) -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardBindingDispatched.Card.init -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.CardVersion.get -> long
+Aw.Sindri.Core.Events.BoardBindingDispatched.CardVersion.init -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.Column.get -> string!
+Aw.Sindri.Core.Events.BoardBindingDispatched.Column.init -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.Deconstruct(out Aw.Sindri.Core.Ids.BoardBindingId BindingId, out long BindingRevision, out Aw.Sindri.Core.Ids.BoardId Board, out Aw.Sindri.Core.Ids.BoardCardId Card, out long CardVersion, out string! Event, out string! Column, out Aw.Sindri.Core.Graph.Ids.WorkflowSlug Workflow, out int WorkflowRevision, out string! SpecHash, out string! DedupeKey, out Aw.Sindri.Core.Graph.Ids.WorkflowRunId? RunId) -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.DedupeKey.get -> string!
+Aw.Sindri.Core.Events.BoardBindingDispatched.DedupeKey.init -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.Equals(Aw.Sindri.Core.Events.BoardBindingDispatched? other) -> bool
+Aw.Sindri.Core.Events.BoardBindingDispatched.Event.get -> string!
+Aw.Sindri.Core.Events.BoardBindingDispatched.Event.init -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.RunId.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId?
+Aw.Sindri.Core.Events.BoardBindingDispatched.RunId.init -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.SpecHash.get -> string!
+Aw.Sindri.Core.Events.BoardBindingDispatched.SpecHash.init -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.Workflow.get -> Aw.Sindri.Core.Graph.Ids.WorkflowSlug
+Aw.Sindri.Core.Events.BoardBindingDispatched.Workflow.init -> void
+Aw.Sindri.Core.Events.BoardBindingDispatched.WorkflowRevision.get -> int
+Aw.Sindri.Core.Events.BoardBindingDispatched.WorkflowRevision.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved
+Aw.Sindri.Core.Events.BoardBindingSaved.<Clone>$() -> Aw.Sindri.Core.Events.BoardBindingSaved!
+Aw.Sindri.Core.Events.BoardBindingSaved.ActionName.get -> string?
+Aw.Sindri.Core.Events.BoardBindingSaved.ActionName.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Events.BoardBindingSaved.Board.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.BoardBindingSaved(Aw.Sindri.Core.Ids.BoardBindingId Id, Aw.Sindri.Core.Ids.BoardId Board, string! Column, string! Event, string? ActionName, Aw.Sindri.Core.Events.BoardBindingFilter? Filter, Aw.Sindri.Core.Graph.Ids.WorkflowSlug Workflow, int WorkflowRevision, string! SpecHash, string? Repo, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? InputMap, string? OutcomeDestination, long Revision) -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.Column.get -> string!
+Aw.Sindri.Core.Events.BoardBindingSaved.Column.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.Deconstruct(out Aw.Sindri.Core.Ids.BoardBindingId Id, out Aw.Sindri.Core.Ids.BoardId Board, out string! Column, out string! Event, out string? ActionName, out Aw.Sindri.Core.Events.BoardBindingFilter? Filter, out Aw.Sindri.Core.Graph.Ids.WorkflowSlug Workflow, out int WorkflowRevision, out string! SpecHash, out string? Repo, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? InputMap, out string? OutcomeDestination, out long Revision) -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.Equals(Aw.Sindri.Core.Events.BoardBindingSaved? other) -> bool
+Aw.Sindri.Core.Events.BoardBindingSaved.Event.get -> string!
+Aw.Sindri.Core.Events.BoardBindingSaved.Event.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.Filter.get -> Aw.Sindri.Core.Events.BoardBindingFilter?
+Aw.Sindri.Core.Events.BoardBindingSaved.Filter.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.Id.get -> Aw.Sindri.Core.Ids.BoardBindingId
+Aw.Sindri.Core.Events.BoardBindingSaved.Id.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.InputMap.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Aw.Sindri.Core.Events.BoardBindingSaved.InputMap.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.OutcomeDestination.get -> string?
+Aw.Sindri.Core.Events.BoardBindingSaved.OutcomeDestination.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.Repo.get -> string?
+Aw.Sindri.Core.Events.BoardBindingSaved.Repo.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.Revision.get -> long
+Aw.Sindri.Core.Events.BoardBindingSaved.Revision.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.SpecHash.get -> string!
+Aw.Sindri.Core.Events.BoardBindingSaved.SpecHash.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.Workflow.get -> Aw.Sindri.Core.Graph.Ids.WorkflowSlug
+Aw.Sindri.Core.Events.BoardBindingSaved.Workflow.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.WorkflowRevision.get -> int
+Aw.Sindri.Core.Events.BoardBindingSaved.WorkflowRevision.init -> void
+Aw.Sindri.Core.Events.BoardBindingStateSet
+Aw.Sindri.Core.Events.BoardBindingStateSet.<Clone>$() -> Aw.Sindri.Core.Events.BoardBindingStateSet!
+Aw.Sindri.Core.Events.BoardBindingStateSet.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Events.BoardBindingStateSet.Board.init -> void
+Aw.Sindri.Core.Events.BoardBindingStateSet.BoardBindingStateSet(Aw.Sindri.Core.Ids.BoardBindingId Id, Aw.Sindri.Core.Ids.BoardId Board, bool Paused, bool Disabled, long Revision) -> void
+Aw.Sindri.Core.Events.BoardBindingStateSet.Deconstruct(out Aw.Sindri.Core.Ids.BoardBindingId Id, out Aw.Sindri.Core.Ids.BoardId Board, out bool Paused, out bool Disabled, out long Revision) -> void
+Aw.Sindri.Core.Events.BoardBindingStateSet.Disabled.get -> bool
+Aw.Sindri.Core.Events.BoardBindingStateSet.Disabled.init -> void
+Aw.Sindri.Core.Events.BoardBindingStateSet.Equals(Aw.Sindri.Core.Events.BoardBindingStateSet? other) -> bool
+Aw.Sindri.Core.Events.BoardBindingStateSet.Id.get -> Aw.Sindri.Core.Ids.BoardBindingId
+Aw.Sindri.Core.Events.BoardBindingStateSet.Id.init -> void
+Aw.Sindri.Core.Events.BoardBindingStateSet.Paused.get -> bool
+Aw.Sindri.Core.Events.BoardBindingStateSet.Paused.init -> void
+Aw.Sindri.Core.Events.BoardBindingStateSet.Revision.get -> long
+Aw.Sindri.Core.Events.BoardBindingStateSet.Revision.init -> void
+Aw.Sindri.Core.Events.BoardSettingsUpdated
+Aw.Sindri.Core.Events.BoardSettingsUpdated.<Clone>$() -> Aw.Sindri.Core.Events.BoardSettingsUpdated!
+Aw.Sindri.Core.Events.BoardSettingsUpdated.AutoMove.get -> bool
+Aw.Sindri.Core.Events.BoardSettingsUpdated.AutoMove.init -> void
+Aw.Sindri.Core.Events.BoardSettingsUpdated.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Events.BoardSettingsUpdated.Board.init -> void
+Aw.Sindri.Core.Events.BoardSettingsUpdated.BoardSettingsUpdated(Aw.Sindri.Core.Ids.BoardId Board, bool AutoMove) -> void
+Aw.Sindri.Core.Events.BoardSettingsUpdated.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out bool AutoMove) -> void
+Aw.Sindri.Core.Events.BoardSettingsUpdated.Equals(Aw.Sindri.Core.Events.BoardSettingsUpdated? other) -> bool
+Aw.Sindri.Core.Ids.BoardBindingId
+Aw.Sindri.Core.Ids.BoardBindingId.BoardBindingId() -> void
+Aw.Sindri.Core.Ids.BoardBindingId.Equals(Aw.Sindri.Core.Ids.BoardBindingId other) -> bool
+Aw.Sindri.Core.Ids.BoardBindingId.Equals(Aw.Sindri.Core.Ids.BoardBindingId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Ids.BoardBindingId>! comparer) -> bool
+Aw.Sindri.Core.Ids.BoardBindingId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Ids.BoardBindingId.IsInitialized() -> bool
+Aw.Sindri.Core.Ids.BoardBindingId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Ids.BoardBindingId.Value.get -> string!
+Aw.Sindri.Core.Profile.BoardBabysitterSettings
+Aw.Sindri.Core.Profile.BoardBabysitterSettings.<Clone>$() -> Aw.Sindri.Core.Profile.BoardBabysitterSettings!
+Aw.Sindri.Core.Profile.BoardBabysitterSettings.AllowedReviewers.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Profile.BoardBabysitterSettings.AllowedReviewers.init -> void
+Aw.Sindri.Core.Profile.BoardBabysitterSettings.Allows(string? login) -> bool
+Aw.Sindri.Core.Profile.BoardBabysitterSettings.BoardBabysitterSettings(System.Collections.Generic.IReadOnlyList<string!>? AllowedReviewers = null) -> void
+Aw.Sindri.Core.Profile.BoardBabysitterSettings.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? AllowedReviewers) -> void
+Aw.Sindri.Core.Profile.BoardBabysitterSettings.Equals(Aw.Sindri.Core.Profile.BoardBabysitterSettings? other) -> bool
+Aw.Sindri.Core.Profile.BoardSettings.Babysitter.get -> Aw.Sindri.Core.Profile.BoardBabysitterSettings?
+Aw.Sindri.Core.Profile.BoardSettings.Babysitter.init -> void
+const Aw.Sindri.Core.Boards.BoardBindingRules.EventAction = "action" -> string!
+const Aw.Sindri.Core.Boards.BoardBindingRules.EventEnter = "enter" -> string!
+const Aw.Sindri.Core.Boards.BoardBindingRules.EventExit = "exit" -> string!
+const Aw.Sindri.Core.Events.EventTypes.BoardBindingDispatched = "board.binding.dispatched" -> string!
+const Aw.Sindri.Core.Events.EventTypes.BoardBindingSaved = "board.binding.saved" -> string!
+const Aw.Sindri.Core.Events.EventTypes.BoardBindingStateSet = "board.binding.state.set" -> string!
+const Aw.Sindri.Core.Events.EventTypes.BoardSettingsUpdated = "board.settings.updated" -> string!
+const Aw.Sindri.Core.Views.ViewNames.BoardBindings = "board-bindings" -> string!
+override Aw.Sindri.Core.Boards.BoardBindingDecision.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardBindingDecision.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardBindingDecision.ToString() -> string!
+override Aw.Sindri.Core.Boards.BoardBindingDraft.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardBindingDraft.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardBindingDraft.ToString() -> string!
+override Aw.Sindri.Core.Events.BoardBindingFilter.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardBindingFilter.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardBindingFilter.ToString() -> string!
+override Aw.Sindri.Core.Boards.BoardBindingRow.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardBindingRow.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardBindingRow.ToString() -> string!
+override Aw.Sindri.Core.Boards.BoardBindingTransition.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardBindingTransition.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardBindingTransition.ToString() -> string!
+override Aw.Sindri.Core.Boards.BoardBindingWorkflowState.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardBindingWorkflowState.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardBindingWorkflowState.ToString() -> string!
+override Aw.Sindri.Core.Boards.PrBabysitterDecision.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.PrBabysitterDecision.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.PrBabysitterDecision.ToString() -> string!
+override Aw.Sindri.Core.Events.BoardBindingDispatched.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardBindingDispatched.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardBindingDispatched.ToString() -> string!
+override Aw.Sindri.Core.Events.BoardBindingSaved.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardBindingSaved.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardBindingSaved.ToString() -> string!
+override Aw.Sindri.Core.Events.BoardBindingStateSet.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardBindingStateSet.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardBindingStateSet.ToString() -> string!
+override Aw.Sindri.Core.Events.BoardSettingsUpdated.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardSettingsUpdated.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardSettingsUpdated.ToString() -> string!
+override Aw.Sindri.Core.Ids.BoardBindingId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Ids.BoardBindingId.GetHashCode() -> int
+override Aw.Sindri.Core.Ids.BoardBindingId.ToString() -> string!
+override Aw.Sindri.Core.Profile.BoardBabysitterSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.BoardBabysitterSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.BoardBabysitterSettings.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardBindingDecision.operator !=(Aw.Sindri.Core.Boards.BoardBindingDecision? left, Aw.Sindri.Core.Boards.BoardBindingDecision? right) -> bool
+static Aw.Sindri.Core.Boards.BoardBindingDecision.operator ==(Aw.Sindri.Core.Boards.BoardBindingDecision? left, Aw.Sindri.Core.Boards.BoardBindingDecision? right) -> bool
+static Aw.Sindri.Core.Boards.BoardBindingDraft.operator !=(Aw.Sindri.Core.Boards.BoardBindingDraft? left, Aw.Sindri.Core.Boards.BoardBindingDraft? right) -> bool
+static Aw.Sindri.Core.Boards.BoardBindingDraft.operator ==(Aw.Sindri.Core.Boards.BoardBindingDraft? left, Aw.Sindri.Core.Boards.BoardBindingDraft? right) -> bool
+static Aw.Sindri.Core.Events.BoardBindingFilter.operator !=(Aw.Sindri.Core.Events.BoardBindingFilter? left, Aw.Sindri.Core.Events.BoardBindingFilter? right) -> bool
+static Aw.Sindri.Core.Events.BoardBindingFilter.operator ==(Aw.Sindri.Core.Events.BoardBindingFilter? left, Aw.Sindri.Core.Events.BoardBindingFilter? right) -> bool
+static Aw.Sindri.Core.Boards.BoardBindingRow.operator !=(Aw.Sindri.Core.Boards.BoardBindingRow? left, Aw.Sindri.Core.Boards.BoardBindingRow? right) -> bool
+static Aw.Sindri.Core.Boards.BoardBindingRow.operator ==(Aw.Sindri.Core.Boards.BoardBindingRow? left, Aw.Sindri.Core.Boards.BoardBindingRow? right) -> bool
+static Aw.Sindri.Core.Boards.BoardBindingRules.DedupeKeyFor(Aw.Sindri.Core.Boards.BoardBindingRow! binding, Aw.Sindri.Core.Boards.BoardCardRow! card, string! transitionEvent, int retryAttempt = 0) -> string!
+static Aw.Sindri.Core.Boards.BoardBindingRules.Evaluate(Aw.Sindri.Core.Boards.BoardBindingRow! binding, Aw.Sindri.Core.Boards.BoardCardRow! card, Aw.Sindri.Core.Boards.BoardRow! board, Aw.Sindri.Core.Boards.BoardBindingTransition! transition, Aw.Sindri.Core.Boards.BoardBindingWorkflowState! workflowState) -> Aw.Sindri.Core.Boards.BoardBindingDecision!
+static Aw.Sindri.Core.Boards.BoardBindingRules.IdFor(Aw.Sindri.Core.Ids.BoardId board, string! column, string! eventKind, string! workflowSlug, string? actionName = null) -> Aw.Sindri.Core.Ids.BoardBindingId
+static Aw.Sindri.Core.Boards.BoardBindingRules.RenderInputs(Aw.Sindri.Core.Boards.BoardBindingRow! binding, Aw.Sindri.Core.Boards.BoardCardRow! card, Aw.Sindri.Core.Boards.BoardRow! board) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Aw.Sindri.Core.Boards.BoardBindingRules.Validate(Aw.Sindri.Core.Boards.BoardRow! board, Aw.Sindri.Core.Boards.BoardBindingDraft! draft) -> Aw.Kernel.Result<(string! Column, string! Event, string? OutcomeDestination)>!
+static Aw.Sindri.Core.Boards.BoardBindingTransition.operator !=(Aw.Sindri.Core.Boards.BoardBindingTransition? left, Aw.Sindri.Core.Boards.BoardBindingTransition? right) -> bool
+static Aw.Sindri.Core.Boards.BoardBindingTransition.operator ==(Aw.Sindri.Core.Boards.BoardBindingTransition? left, Aw.Sindri.Core.Boards.BoardBindingTransition? right) -> bool
+static Aw.Sindri.Core.Boards.BoardBindingWorkflowState.operator !=(Aw.Sindri.Core.Boards.BoardBindingWorkflowState? left, Aw.Sindri.Core.Boards.BoardBindingWorkflowState? right) -> bool
+static Aw.Sindri.Core.Boards.BoardBindingWorkflowState.operator ==(Aw.Sindri.Core.Boards.BoardBindingWorkflowState? left, Aw.Sindri.Core.Boards.BoardBindingWorkflowState? right) -> bool
+static Aw.Sindri.Core.Boards.PrBabysitterDecision.operator !=(Aw.Sindri.Core.Boards.PrBabysitterDecision? left, Aw.Sindri.Core.Boards.PrBabysitterDecision? right) -> bool
+static Aw.Sindri.Core.Boards.PrBabysitterDecision.operator ==(Aw.Sindri.Core.Boards.PrBabysitterDecision? left, Aw.Sindri.Core.Boards.PrBabysitterDecision? right) -> bool
+static Aw.Sindri.Core.Boards.PrBabysitterGuard.Evaluate(Aw.Sindri.Core.Boards.BoardCardRow? card, string! eventKind, string? reviewerLogin, Aw.Sindri.Core.Profile.BoardBabysitterSettings? settings) -> Aw.Sindri.Core.Boards.PrBabysitterDecision!
+static Aw.Sindri.Core.Events.BoardBindingDispatched.operator !=(Aw.Sindri.Core.Events.BoardBindingDispatched? left, Aw.Sindri.Core.Events.BoardBindingDispatched? right) -> bool
+static Aw.Sindri.Core.Events.BoardBindingDispatched.operator ==(Aw.Sindri.Core.Events.BoardBindingDispatched? left, Aw.Sindri.Core.Events.BoardBindingDispatched? right) -> bool
+static Aw.Sindri.Core.Events.BoardBindingSaved.operator !=(Aw.Sindri.Core.Events.BoardBindingSaved? left, Aw.Sindri.Core.Events.BoardBindingSaved? right) -> bool
+static Aw.Sindri.Core.Events.BoardBindingSaved.operator ==(Aw.Sindri.Core.Events.BoardBindingSaved? left, Aw.Sindri.Core.Events.BoardBindingSaved? right) -> bool
+static Aw.Sindri.Core.Events.BoardBindingStateSet.operator !=(Aw.Sindri.Core.Events.BoardBindingStateSet? left, Aw.Sindri.Core.Events.BoardBindingStateSet? right) -> bool
+static Aw.Sindri.Core.Events.BoardBindingStateSet.operator ==(Aw.Sindri.Core.Events.BoardBindingStateSet? left, Aw.Sindri.Core.Events.BoardBindingStateSet? right) -> bool
+static Aw.Sindri.Core.Events.BoardSettingsUpdated.operator !=(Aw.Sindri.Core.Events.BoardSettingsUpdated? left, Aw.Sindri.Core.Events.BoardSettingsUpdated? right) -> bool
+static Aw.Sindri.Core.Events.BoardSettingsUpdated.operator ==(Aw.Sindri.Core.Events.BoardSettingsUpdated? left, Aw.Sindri.Core.Events.BoardSettingsUpdated? right) -> bool
+static Aw.Sindri.Core.Ids.BoardBindingId.From(string! value) -> Aw.Sindri.Core.Ids.BoardBindingId
+static Aw.Sindri.Core.Ids.BoardBindingId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Ids.BoardBindingId
+static Aw.Sindri.Core.Ids.BoardBindingId.TryFrom(string? value, out Aw.Sindri.Core.Ids.BoardBindingId vo) -> bool
+static Aw.Sindri.Core.Ids.BoardBindingId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.BoardBindingId result) -> bool
+static Aw.Sindri.Core.Ids.BoardBindingId.operator !=(Aw.Sindri.Core.Ids.BoardBindingId left, Aw.Sindri.Core.Ids.BoardBindingId right) -> bool
+static Aw.Sindri.Core.Ids.BoardBindingId.operator ==(Aw.Sindri.Core.Ids.BoardBindingId left, Aw.Sindri.Core.Ids.BoardBindingId right) -> bool
+static Aw.Sindri.Core.Profile.BoardBabysitterSettings.operator !=(Aw.Sindri.Core.Profile.BoardBabysitterSettings? left, Aw.Sindri.Core.Profile.BoardBabysitterSettings? right) -> bool
+static Aw.Sindri.Core.Profile.BoardBabysitterSettings.operator ==(Aw.Sindri.Core.Profile.BoardBabysitterSettings? left, Aw.Sindri.Core.Profile.BoardBabysitterSettings? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.BabysitterReviewerNotAllowed -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.BoardBindingLoop -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.BoardBindingNotFound -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.BoardBindingStale -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Graph.IYamlToJson
+Aw.Sindri.Core.Graph.IYamlToJson.Convert(string! yaml) -> Aw.Kernel.Result<string!>!
 Aw.Sindri.Core.Graph.Runs.GraphAnswer.DeliveryKey.get -> string?
 Aw.Sindri.Core.Graph.Runs.GraphAnswer.DeliveryKey.init -> void
 const Aw.Sindri.Core.Events.EventTypes.WorkflowResumeRequested = "workflow.resume.requested" -> string!
@@ -29778,8 +30098,6 @@ Aw.Sindri.Core.Linear.OnCallIntakeOutcome.Escalate = 2 -> Aw.Sindri.Core.Linear.
 Aw.Sindri.Core.Linear.OnCallIntakeOutcome.Skip = 0 -> Aw.Sindri.Core.Linear.OnCallIntakeOutcome
 Aw.Sindri.Core.Linear.OnCallIntakeOutcome.Start = 1 -> Aw.Sindri.Core.Linear.OnCallIntakeOutcome
 Aw.Sindri.Core.Linear.OnCallIntakeRules
-Aw.Sindri.Core.Profile.BoardSettings.BoardSettings(Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync = null, Aw.Sindri.Core.Profile.BoardTriageSettings? Triage = null) -> void
-Aw.Sindri.Core.Profile.BoardSettings.Deconstruct(out Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync, out Aw.Sindri.Core.Profile.BoardTriageSettings? Triage) -> void
 Aw.Sindri.Core.Profile.BoardSettings.Triage.get -> Aw.Sindri.Core.Profile.BoardTriageSettings?
 Aw.Sindri.Core.Profile.BoardSettings.Triage.init -> void
 Aw.Sindri.Core.Profile.BoardTriageSettings
@@ -29856,3 +30174,11 @@ static Aw.Sindri.Core.Linear.OnCallIntakeRules.IssueDeliveryKey(string! issueRef
 static Aw.Sindri.Core.Linear.OnCallIntakeRules.ResolveRepo(Aw.Sindri.Core.Profile.BoardTriageSettings? settings, string! teamRef, string! teamKey, System.Collections.Generic.IReadOnlyList<string!>! profileRepos) -> string?
 static Aw.Sindri.Core.Profile.BoardTriageSettings.operator !=(Aw.Sindri.Core.Profile.BoardTriageSettings? left, Aw.Sindri.Core.Profile.BoardTriageSettings? right) -> bool
 static Aw.Sindri.Core.Profile.BoardTriageSettings.operator ==(Aw.Sindri.Core.Profile.BoardTriageSettings? left, Aw.Sindri.Core.Profile.BoardTriageSettings? right) -> bool
+Aw.Sindri.Core.Profile.BoardSettings.BoardSettings(Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync = null, Aw.Sindri.Core.Profile.BoardTriageSettings? Triage = null, Aw.Sindri.Core.Profile.BoardBabysitterSettings? Babysitter = null) -> void
+Aw.Sindri.Core.Profile.BoardSettings.Deconstruct(out Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync, out Aw.Sindri.Core.Profile.BoardTriageSettings? Triage, out Aw.Sindri.Core.Profile.BoardBabysitterSettings? Babysitter) -> void
+const Aw.Sindri.Core.Views.ViewSchema.Version = 47 -> int
+Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser
+static Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser.Parse(string? mode) -> Aw.Sindri.Core.Graph.Runs.GraphConcurrency
+Aw.Sindri.Core.Graph.Runs.GraphOccurrence
+const Aw.Sindri.Core.Graph.Runs.GraphOccurrence.Floor = 100000000 -> int
+static Aw.Sindri.Core.Graph.Runs.GraphOccurrence.Of(string! key) -> int

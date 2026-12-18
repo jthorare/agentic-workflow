@@ -478,16 +478,19 @@ error. The earlier `sandbox.agentHome` key is retired.
 | `filter` | `mine` or `all` | no | `mine` | Under `boards.prSync`. `mine`: PRs whose author is `review.login` or one of `authors`, plus PRs a tracked worktree, session or card is bound to. `all`: every open PR of the synced repos. An unknown value is a profile error. |
 | `authors` | list of strings | no | none | Under `boards.prSync`: more GitHub logins whose PRs count as mine, such as a bot account. |
 | `staleHours` | whole number | no | `24` | Under `boards.prSync`: hours without activity before an open PR counts as stale (`stale_idle`). A value of 0 or less reads as 24. |
+| `babysitter` | `{ allowedReviewers }` | no | none | Guardrails for the PR babysitter workflow templates (`pr-babysitter-*`). |
+| `allowedReviewers` | list of strings | no | none | Under `boards.babysitter` (`boards.babysitter.allowedReviewers`): GitHub logins whose PR review comments may trigger automated `address-review` runs. Comments from any login outside this list are ignored (fail closed). |
+| `triage` | `{ enabled, connection, assigneeId, bugLabelId, allowedStateIds, allowedStateTypes, workflowSlug, defaultRepo, teamRepos, boardId }` | no | none | On-call Linear triage and assignee auto-start settings (`boards.triage`). |
 | `enabled` | `true` or `false` | no | `false` | Under `boards.triage`: whether incoming on-call Linear bug assignments auto-start the configured workflow (`bug-to-pr` by default). Disabling preserves existing cards, decisions and history. |
 | `connection` | string | no | none | Under `boards.triage`: Linear connection name to poll (for example `linear:work`). |
-| `assigneeId` | string | no | viewer | Under `boards.triage`: immutable Linear user ID watched for on-call assignment; defaults to the connected Linear viewer. |
-| `bugLabelId` | string | no | none | Under `boards.triage`: immutable Linear label ID required before auto-starting the workflow. |
-| `allowedStateIds` | list of strings | no | none | Under `boards.triage`: immutable Linear workflow state IDs eligible for auto-start. |
+| `assigneeId` | string | no | viewer | Under `boards.triage` (`assignee`): immutable Linear user ID watched for on-call assignment; defaults to the connected Linear viewer. |
+| `bugLabelId` | string | no | none | Under `boards.triage` (`bugLabel`): immutable Linear label ID required before auto-starting the workflow. |
+| `allowedStateIds` | list of strings | no | none | Under `boards.triage` (`allowedStates`): immutable Linear workflow state IDs eligible for auto-start. |
 | `allowedStateTypes` | list of strings | no | non-terminal | Under `boards.triage`: Linear workflow state types eligible for auto-start (for example `triage`, `backlog`, `unstarted`). |
 | `workflowSlug` | string | no | `bug-to-pr` | Under `boards.triage`: workflow slug started for matching on-call bugs. |
 | `defaultRepo` | string | no | none | Under `boards.triage`: destination repository name when no team mapping matches. |
 | `teamRepos` | mapping of string to string | no | none | Under `boards.triage`: map of immutable Linear team ID (or team key) to destination repository name; ambiguous repos escalate to the owner instead of guessing. |
-| `boardId` | string | no | none | Under `boards.triage`: optional destination board ID passed to the workflow payload. |
+| `boardId` | string | no | none | Under `boards.triage` (`board`): optional destination board ID passed to the workflow payload. |
 
 ### `digest`
 

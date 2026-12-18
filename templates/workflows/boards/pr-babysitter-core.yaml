@@ -1,0 +1,115 @@
+version: 1
+name: PR Babysitter Core
+description: Shared workflow_call DAG for PR babysitting. Respects card hands_off, delegates local gate checks to aw-meta (meta_gate_run), runs up to 2 unrolled address-review rounds, and escalates to owner on repeated failure.
+concurrency: queue
+nodes:
+  - id: called
+    type: workflow_call
+    title: Called by PR trigger graph
+    config: {}
+  - id: read_card
+    type: board_card
+    title: Read bound board card
+    config:
+      pr: "{{called.payload.repo}}#{{called.payload.prNumber}}"
+  - id: check_hands_off
+    type: condition
+    title: Skip when hands-off
+    config:
+      when: "not read_card.handsOff"
+  - id: gate_r1
+    type: meta_gate_run
+    title: Run aw-meta gate round 1
+    config:
+      repo: "{{read_card.boardRepo}}"
+      pr: "{{called.payload.prNumber}}"
+      action: gate
+  - id: address_r1
+    type: run_skill
+    title: Address PR issue round 1
+    config:
+      skill: address-review
+      repo: "{{read_card.boardRepo}}"
+      agent: claude-code
+      timeout: "3h"
+      inputs:
+        pr: "{{called.payload.prNumber}}"
+  - id: gate_r2
+    type: meta_gate_run
+    title: Run aw-meta gate round 2
+    config:
+      repo: "{{read_card.boardRepo}}"
+      pr: "{{called.payload.prNumber}}"
+      action: gate
+  - id: address_r2
+    type: run_skill
+    title: Address PR issue round 2
+    config:
+      skill: address-review
+      repo: "{{read_card.boardRepo}}"
+      agent: claude-code
+      timeout: "3h"
+      inputs:
+        pr: "{{called.payload.prNumber}}"
+  - id: gate_r3
+    type: meta_gate_run
+    title: Final aw-meta gate check
+    config:
+      repo: "{{read_card.boardRepo}}"
+      pr: "{{called.payload.prNumber}}"
+      action: gate
+  - id: escalate_owner
+    type: ask_owner
+    title: Escalate after 2 failed babysitter rounds
+    config:
+      question: "PR #{{called.payload.prNumber}} ({{called.payload.eventKind}}) is still failing after 2 babysitter rounds. Take over?"
+      choices:
+        - take_over
+        - ignore
+      timeout: "24h"
+      default: take_over
+  - id: notify_green
+    type: notify
+    title: PR babysitter green
+    config:
+      title: "PR #{{called.payload.prNumber}} is green"
+      body: "PR babysitter cleared {{called.payload.eventKind}} for card {{read_card.cardId}}."
+edges:
+  - from: called
+    to: read_card
+  - from: read_card
+    to: check_hands_off
+  - from: check_hands_off
+    to: gate_r1
+    output: "true"
+  - from: gate_r1
+    to: notify_green
+    output: passed
+  - from: gate_r1
+    to: address_r1
+    output: failed
+  - from: gate_r1
+    to: address_r1
+    output: no_team
+  - from: address_r1
+    to: gate_r2
+  - from: gate_r2
+    to: notify_green
+    output: passed
+  - from: gate_r2
+    to: notify_green
+    output: no_team
+  - from: gate_r2
+    to: address_r2
+    output: failed
+  - from: address_r2
+    to: gate_r3
+  - from: gate_r3
+    to: notify_green
+    output: passed
+  - from: gate_r3
+    to: notify_green
+    output: no_team
+  - from: gate_r3
+    to: escalate_owner
+    output: failed

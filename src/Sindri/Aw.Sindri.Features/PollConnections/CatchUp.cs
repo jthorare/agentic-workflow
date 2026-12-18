@@ -15,7 +15,8 @@ namespace Aw.Sindri.Features.PollConnections;
 /// </summary>
 /// <param name="round">One provider call and its fan-out.</param>
 /// <param name="events">Records the capped read and the counts.</param>
-internal sealed class CatchUp(PollRound round, ConnectionEvents events)
+/// <param name="babysitter">Optional PR babysitter allowlist and hands-off gate.</param>
+internal sealed class CatchUp(PollRound round, ConnectionEvents events, PollBabysitterGate? babysitter = null)
 {
     internal async ValueTask<Result<ReadOutcome>> Read(ReadRequest request, LeaseGrant grant, CancellationToken cancellationToken)
     {
@@ -25,7 +26,7 @@ internal sealed class CatchUp(PollRound round, ConnectionEvents events)
         var calls = request.Forward ? Math.Max(request.Pages, 1) : 1;
         for (var call = 0; call < calls && !tally.Settled; call++)
         {
-            var outcome = await round.Run(new RoundRequest(request.Group, request.Connection, request.Poller, cursor), grant, cancellationToken).ConfigureAwait(false);
+            var outcome = await round.Run(new RoundRequest(request.Group, request.Connection, request.Poller, cursor, babysitter), grant, cancellationToken).ConfigureAwait(false);
             if (outcome.IsError)
             {
                 return outcome.Error;

@@ -17,9 +17,15 @@ internal static class LinearCommentCreateEndpoints
         _ = group.MapPost("/linear/issues", static async Task<IResult> (CreateLinearIssueRequest request, IService<CreateLinearIssueRequest, CreateLinearIssueResponse> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, CancellationToken ct) =>
         {
             var created = await service.Handle(request, ct).ConfigureAwait(false);
-            return created.IsError ? created.ToHttpResult()
-                : callers.Current?.Class == CallerClass.Session ? fencing.Created(created.Value)
-                : TypedResults.Created("/sindri/linear/issues/" + created.Value.Issue.Key, created.Value);
+            if (created.IsError)
+            {
+                return created.ToHttpResult();
+            }
+
+            var location = "/sindri/linear/issues/" + created.Value.Issue.Key;
+            return callers.Current?.Class == CallerClass.Session
+                ? fencing.Created(created.Value, location)
+                : TypedResults.Created(location, created.Value);
         });
         return group;
     }

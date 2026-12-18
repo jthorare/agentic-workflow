@@ -1,0 +1,27 @@
+version: 1
+name: PR Babysitter - Failing Checks
+description: Single-trigger graph on github.pr.checks (red) that delegates to pr-babysitter-core via workflow_call.
+concurrency: queue
+nodes:
+  - id: ci_failed
+    type: connection_event
+    title: PR check failed
+    config:
+      connection: "github:work"
+      event: "github.pr.checks"
+      filter: 'trigger.conclusion == "red"'
+  - id: call_core
+    type: run_workflow
+    title: Run pr-babysitter-core
+    config:
+      workflow: pr-babysitter-core
+      wait: true
+      payload:
+        repo: "{{ci_failed.repo}}"
+        prNumber: "{{ci_failed.number}}"
+        eventKind: ci_failed
+        author: "{{ci_failed.author}}"
+        headSha: "{{ci_failed.headSha}}"
+edges:
+  - from: ci_failed
+    to: call_core
