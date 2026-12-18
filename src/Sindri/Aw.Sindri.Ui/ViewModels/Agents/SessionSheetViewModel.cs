@@ -10,7 +10,8 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 /// U11a-f's. It reads the session on open and again on every event while the sheet is open (the shell gates that).
 /// </summary>
 /// <param name="api">The API.</param>
-internal sealed partial class SessionSheetViewModel(ISindriApi api) : ObservableObject
+/// <param name="folders">The host's folder launcher, when supported.</param>
+internal sealed partial class SessionSheetViewModel(ISindriApi api, Platform.IFolderLauncher? folders = null) : ObservableObject
 {
     private Uri? _url;
     private int _generation;
@@ -60,7 +61,7 @@ internal sealed partial class SessionSheetViewModel(ISindriApi api) : Observable
     public string DetailsLabel => Labels.SheetDetails;
 
     /// <summary>The Watch the agent button's words.</summary>
-    public string FocusLabel => Labels.FocusLabel;
+    public string FocusLabel => "Focus terminal";
 #pragma warning restore CA1822, MA0041
 
     /// <summary>The provider and the title (or repo and id): "Claude Code private title".</summary>
@@ -136,7 +137,7 @@ internal sealed partial class SessionSheetViewModel(ISindriApi api) : Observable
     public bool HasFocusLine => FocusLine.Length > 0;
 
     /// <summary>True when Focus can run: a live session and a sender (none until U11a-f).</summary>
-    public bool IsFocusEnabled => !IsEnded && Focus?.CanRun == true;
+    public bool IsFocusEnabled => !IsEnded && HostCanFocus && Focus?.CanRun == true;
 
     /// <summary>"Copy", or "Copied" for a moment.</summary>
     public string CopyLabel
@@ -172,6 +173,7 @@ internal sealed partial class SessionSheetViewModel(ISindriApi api) : Observable
     /// <param name="reference">The session's ref, provider/id.</param>
     internal void Show(string reference)
     {
+        ResetDirectoryAction();
         if (string.Equals(reference, Ref, StringComparison.Ordinal))
         {
             return;
@@ -289,6 +291,8 @@ internal sealed partial class SessionSheetViewModel(ISindriApi api) : Observable
         (Sections, IsAsking, InStatusText, RefCopy, StartedText) = ([], false, string.Empty, null, string.Empty);
         EndedResumeText = string.Empty;
         ClearSandbox();
+        (RepoWorktreeSubtitle, WorkingDirectory, DirectoryCopy) = (string.Empty, string.Empty, null);
+        HostCanFocus = false;
         ClearHeader();
     }
 

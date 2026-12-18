@@ -2,9 +2,9 @@ namespace Aw.Sindri.Ui.Navigation;
 
 /// <summary>
 /// A place inside the app (UI spec §3.3): 'home/needs-you', 'needs-you/&lt;rowId&gt;', 'item/&lt;ItemId&gt;',
-/// 'decision/&lt;DecisionId&gt;', 'service/&lt;name&gt;', 'job/&lt;JobId&gt;', 'connection/&lt;name&gt;', 'memory/&lt;name&gt;', and from screens spec §3 'node/&lt;key&gt;', 'session/&lt;provider&gt;/&lt;id&gt;' 'system/&lt;dependency&gt;' and 'project/&lt;escaped id&gt;'. The tray, the palette and a
+/// 'decision/&lt;DecisionId&gt;', 'service/&lt;name&gt;', 'job/&lt;JobId&gt;', 'connection/&lt;name&gt;', 'memory/&lt;name&gt;', 'workflow-run/&lt;run id&gt;', and from screens spec §3 'node/&lt;key&gt;', 'session/&lt;provider&gt;/&lt;id&gt;' 'system/&lt;dependency&gt;' and 'project/&lt;escaped id&gt;'. The tray, the palette and a
 /// second launch use them; a deep link only navigates. Subjects are opaque to the app: one segment of letters, digits and
-/// '-_.:', at most 128 characters.
+/// '-_.:', at most 128 characters; a run id also holds its one '@'.
 /// </summary>
 /// <param name="Kind">What it opens.</param>
 /// <param name="Subject">The row, item, decision, service or job; null for <see cref="DeepLinkKind.HomeNeedsYou"/>.</param>
@@ -139,6 +139,7 @@ internal sealed record DeepLink(DeepLinkKind Kind, string? Subject)
         ("linear", DeepLinkKind.Issue),
         ("connection", DeepLinkKind.Connection),
         ("memory", DeepLinkKind.Memory),
+        ("workflow-run", DeepLinkKind.WorkflowRun),
     ];
 
     // Each kind's own rule for its subject.
@@ -148,6 +149,7 @@ internal sealed record DeepLink(DeepLinkKind Kind, string? Subject)
         DeepLinkKind.Project => IsEscapedId(subject),
         DeepLinkKind.Review => IsPrRef(subject),
         DeepLinkKind.Issue => IsIssueKey(subject),
+        DeepLinkKind.WorkflowRun => IsRunId(subject),
         DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Service or DeepLinkKind.Job or DeepLinkKind.Node or DeepLinkKind.ContextItem or DeepLinkKind.System or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.LibrarySheet or DeepLinkKind.FixTaskSheet or DeepLinkKind.ProjectAdd or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Connection or DeepLinkKind.Memory => IsSubject(subject),
         _ => false,
     };
@@ -160,6 +162,16 @@ internal sealed record DeepLink(DeepLinkKind Kind, string? Subject)
     // A Linear link names the issue by its key: the team key, a dash and the number ('ENG-12').
     private static bool IsIssueKey(string s) =>
         s.Length <= MaxSubject && s.Split('-') is [{ Length: > 0 } team, { Length: > 0 } number] && team.All(char.IsAsciiLetterOrDigit) && number.All(char.IsAsciiDigit);
+
+    // A workflow run link names the run by its id, '<slug>@<revision>:<n>' ('nightly@3:12'), the form Sindri serves in a row's open route (#5368).
+    private static bool IsRunId(string s) =>
+        s.Length <= MaxSubject && s.Split('@') is [var slug, var rest] && IsSlug(slug) && rest.Split(':') is [var revision, var occurrence] && IsCount(revision) && IsCount(occurrence);
+
+    private static bool IsSlug(string s) => s.Length > 0 && s[0] != '-' && s.All(static c => char.IsAsciiDigit(c) || char.IsAsciiLetterLower(c) || c == '-');
+
+    // 1 or more, with no sign and no leading zero.
+    private static bool IsCount(string s) =>
+        s.Length > 0 && s[0] != '0' && int.TryParse(s, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _);
 
     // A session link names the session by its ref, provider/id: two segments, each a subject, neither a dot step.
     private static bool IsSessionRef(string s) =>

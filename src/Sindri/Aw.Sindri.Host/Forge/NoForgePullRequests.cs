@@ -9,6 +9,8 @@ internal sealed class NoForgePullRequests : IPullRequests
 {
     public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken) => None<PullView>();
 
+    public ValueTask<Result<Core.Reviews.Readiness.ObservedPull>> Observe(string link, CancellationToken cancellationToken) => None<Core.Reviews.Readiness.ObservedPull>();
+
     public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken) => None<string>();
 
     public ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken) => None<PullPushOutcome>();

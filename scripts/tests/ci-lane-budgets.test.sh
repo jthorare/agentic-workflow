@@ -268,6 +268,28 @@ $OUT"
   echo "PASS: test_a_listed_test_project_is_its_own_row_outside_the_package_sum"
 }
 
+test_frame_suites_have_separate_90_second_rows() {
+  local d="$WORK/frames" p
+  make_fixture "$d"
+  local projects=(Aw.Sindri.Ui.Frames.Tests Aw.Sindri.Ui.Frames.Panels.Tests Aw.Sindri.Ui.Frames.Home.Tests
+                  Aw.Sindri.Ui.Frames.Pages.Tests Aw.Sindri.Ui.Frames.Workflows.Tests Aw.Sindri.Ui.Frames.Shell.Tests)
+  printf '  - id: SindriUi\n    kind: package\n    tier: 4\n    projectPrefix: Aw.Sindri.Ui\n' >> "$d/deps.yaml"
+  for p in Aw.Sindri.Ui.Tests "${projects[@]}"; do
+    grep -Fq "Path=\"tests/$p/$p.csproj\"" "$ROOT/AgenticWorkflow.slnx" || fail "CI does not run $p from the solution"
+    mkdir -p "$d/tests/$p"; echo '<Project />' > "$d/tests/$p/$p.csproj"
+    perl -pi -e 's#^(\s*)</Folder>#$1  <Project Path="tests/'"$p"'/'"$p"'.csproj" />\n$1</Folder>#' "$d/AgenticWorkflow.slnx"
+  done
+  run_check "$d"
+  [ "$RC" -eq 0 ] || fail "frame fixture failed: $OUT"
+  for p in "${projects[@]}"; do
+    printf '%s\n' "$OUT" | has -E "^ok +${p//./[.]} +integration +[0-9.]+ s +limit 90 s +\\(1 project\\)" || fail "missing separate 90 s row for $p: $OUT"
+  done
+  printf '%s\n' "$OUT" | has -E '^ok +SindriUi +integration +[0-9.]+ s +limit 130 s +\(1 project\)' || fail "frame tests counted twice: $OUT"
+  echo "PASS: test_frame_suites_have_separate_90_second_rows"
+}
+
+test_frame_suites_have_separate_90_second_rows
+
 test_sums_each_package_and_passes_under_budget
 test_sindri_ui_budgets_are_130_s_and_17_s
 test_sindri_budgets_are_195_s_and_37_s

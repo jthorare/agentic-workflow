@@ -13,7 +13,7 @@ internal static class SessionChips
         "running" => new("●", "Working", "working"),
         "asking" => new("●", "Waiting on you", "waiting"),
         "idle" => new("●", "Idle"),
-        "unknown" => new("●", "Unknown"),
+        "unknown" => new("●", "No status"),
         "starting" => new("○", "Starting"),
         _ => new("●", state),
     };

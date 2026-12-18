@@ -120,6 +120,12 @@ internal sealed partial class HealthViewModel
     /// <summary>True when any problem is listed.</summary>
     public bool HasProblemLines => ProblemLines.Count > 0;
 
+    /// <summary>For lag, replace the second global warning with a count and the actual diagnostic rows.</summary>
+    public bool LeadWithIndex => State == ShellState.Normal && ToneWarn && ProblemLines.Any(static p => p.IsIndexBehind);
+
+    /// <summary>The number of current problems.</summary>
+    public string ProblemCount => Count(ProblemLines.Count);
+
     /// <summary>The headline is amber: something needs a look, or the profile needs approval.</summary>
     public bool ToneWarn { get; private set => Set(ref field, value); }
 
@@ -165,7 +171,10 @@ internal sealed partial class HealthViewModel
         Sentence = SentenceFor(new SentenceInputs(State, _health is not null, Pill.IsHealthy || (IsProfileUnreadable && string.Equals(_health?.Word, "healthy", StringComparison.Ordinal)), Pill.Problems, _health?.Sentence, look));
         (ToneWarn, ToneError) = ToneFor(State, _health?.Word, look.Length > 0);
         ProblemLines = [.. (_health?.Problems ?? []).Select(p => HealthProblemLine.From(p, _health?.Word))];
+        CodeIndex.ShowDiagnostics(ProblemLines);
         OnChanged(nameof(HasProblemLines));
+        OnChanged(nameof(LeadWithIndex));
+        OnChanged(nameof(ProblemCount));
         ShowAgentsCard();
         ShowViewsCard();
         ShowStateBox();
