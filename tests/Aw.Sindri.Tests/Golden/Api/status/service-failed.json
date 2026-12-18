@@ -124,6 +124,11 @@
       "lastRun": null
     },
     {
+      "name": "board-linear-sync",
+      "every": "2m",
+      "lastRun": null
+    },
+    {
       "name": "board-pr-sweep",
       "every": "5m",
       "lastRun": null

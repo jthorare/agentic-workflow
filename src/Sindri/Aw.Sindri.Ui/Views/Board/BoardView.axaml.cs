@@ -170,6 +170,20 @@ internal sealed partial class BoardView : UserControl
     }
 
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
+    private async void OnToggleSettings(object? sender, RoutedEventArgs e)
+    {
+        if (Hub is not { } hub)
+        {
+            return;
+        }
+
+        await hub.ToggleSettingsAsync(CancellationToken.None).ConfigureAwait(true);
+        if (sender is ToggleButton toggle)
+        {
+            toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, hub.IsSettingsOpen);
+        }
+    }
+
     private async void OnSidebarBoard(object? sender, RoutedEventArgs e)
     {
         if (sender is StyledElement { DataContext: BoardChoice choice } && Hub is { } hub)
@@ -183,6 +197,14 @@ internal sealed partial class BoardView : UserControl
         if (Hub is { } hub)
         {
             await hub.SubmitAddBoard(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnSyncLinear(object? sender, RoutedEventArgs e)
+    {
+        if (Hub is { } hub)
+        {
+            await hub.SyncLinear(CancellationToken.None).ConfigureAwait(true);
         }
     }
 

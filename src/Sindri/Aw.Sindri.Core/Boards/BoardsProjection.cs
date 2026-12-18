@@ -31,7 +31,7 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
         var at = recorded.Envelope.OccurredAt;
         return recorded.Envelope.Type switch
         {
-            EventTypes.BoardCreated => Put<BoardCreated, BoardRow>(recorded, rows, ViewNames.Boards, p => (p.Board.Value, new BoardRow(p.Board, p.Name, p.Columns, p.Repo, at)), cancellationToken),
+            EventTypes.BoardCreated => Put<BoardCreated, BoardRow>(recorded, rows, ViewNames.Boards, p => (p.Board.Value, new BoardRow(p.Board, p.Name, p.Columns, p.Repo, at, AutoMove: false, ProjectKey: p.ProjectKey)), cancellationToken),
             EventTypes.BoardSettingsUpdated => Edit<BoardSettingsUpdated, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { AutoMove = p.AutoMove }, cancellationToken),
             EventTypes.BoardBindingSaved => SavedBinding(recorded, rows, at, cancellationToken),
             EventTypes.BoardBindingStateSet => Edit<BoardBindingStateSet, BoardBindingRow>(recorded, rows, static p => (ViewNames.BoardBindings, p.Id.Value), (b, p) => b with { Paused = p.Paused, Disabled = p.Disabled, Revision = Math.Max(b.Revision, p.Revision), UpdatedAt = at }, cancellationToken),

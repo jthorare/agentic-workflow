@@ -89,11 +89,16 @@ public sealed class McpSurfaceTests
         // why: boards Ph3d (owner parity decision): agents get full parity with humans to create boards and manage cards via board_* MCP tools; all six are Desk class with SessionOk,
         // attribute writes to the real session actor, fence every untrusted text response, and leave background automation blocked on hands_off (SND-BOARD-003)
         "Aw.Sindri.Features.Boards.CreateBoardRequest",
+        "Aw.Sindri.Features.Boards.SyncBoardLinearRequest",
         "Aw.Sindri.Features.Boards.UpsertBoardCardRequest",
         "Aw.Sindri.Features.Boards.LinkBoardCardRequest",
         "Aw.Sindri.Features.Boards.MoveBoardCardRequest",
         "Aw.Sindri.Features.Boards.ReopenBoardCardRequest",
         "Aw.Sindri.Features.Boards.SetBoardCardHandsOffRequest",
+        // why: issue 5524 (Board Settings & Stage-to-Workflow Bindings): full human/agent parity for configuring stage workflow bindings and board auto-move via board_binding_* and board_settings_update MCP tools
+        "Aw.Sindri.Features.Boards.SaveBoardBindingRequest",
+        "Aw.Sindri.Features.Boards.SetBoardBindingStateRequest",
+        "Aw.Sindri.Features.Boards.SetBoardSettingsRequest",
     };
 
     private static readonly string[] _launchSecretMarkers = ["LAUNCH_SECRET", "Launch-Secret", "LaunchSecret"];

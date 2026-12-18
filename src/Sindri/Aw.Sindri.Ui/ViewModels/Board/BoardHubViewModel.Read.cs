@@ -56,6 +56,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         Show(composed);
+        await LoadBoardBindingsAsync(url, board, read, cancellationToken).ConfigureAwait(true);
     }
 
     // The last good board stays under the failed text; with none drawn, or another board's cards drawn, the failure is the page.
@@ -80,8 +81,10 @@ internal sealed partial class BoardHubViewModel
     {
         (_drawn, _shown) = (null, null);
         RepoPillText = string.Empty;
+        ClearActiveProjectKey();
         CloseDetail();
         ClosePeek();
+        ClearSettings();
         _cards.Clear();
         Columns.Clear();
         AvailableColumns.Clear();
@@ -109,12 +112,13 @@ internal sealed partial class BoardHubViewModel
         }
 
         (_drawn, _shown) = (composed.Board.Id, signature);
+        BoardAutoMove = composed.Board.AutoMove;
         RepoPillText = BoardText.Clean(composed.Board.Repo);
+        SetActiveProjectKey(composed.Board.ProjectKey);
         var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
         var sessionOnly = (composed.SessionOnly ?? []).Select(Card).ToList();
         List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly];
-        DropGone(cards);
-
+        PruneRemovedCards(cards);
         ShowSource(composed.Github);
         ShowColumns(composed.Board.Columns ?? [], cards);
         ShowBuckets(cards);
@@ -125,7 +129,7 @@ internal sealed partial class BoardHubViewModel
         Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
     }
 
-    private void DropGone(List<BoardCardViewModel> cards)
+    private void PruneRemovedCards(List<BoardCardViewModel> cards)
     {
         foreach (var gone in _cards.Values.Except(cards).ToList())
         {
@@ -190,6 +194,8 @@ internal sealed partial class BoardHubViewModel
 
         Patch.To(Columns, columns);
         Patch.To(AvailableColumns, [.. columns.Select(static c => c.Key)]);
+        SyncOutcomeChoices();
+        ApplyColumnBadges();
     }
 
     // The buckets that hold a PR the radar counts, in the buckets' own order; a bucket this build doesn't know comes last, named by its word.

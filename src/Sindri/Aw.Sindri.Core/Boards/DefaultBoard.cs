@@ -50,6 +50,33 @@ public static class DefaultBoard
         return string.Equals(board.Repo, repo, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>The prefix of a Linear project key ('linear:project/&lt;id&gt;').</summary>
+    public const string LinearProjectPrefix = "linear:project/";
+
+    /// <summary>Extracts the Linear project key suffix from a 'linear:project/&lt;key&gt;' string when well-formed.</summary>
+    /// <param name="key">The candidate key.</param>
+    /// <param name="suffix">The Linear project key suffix without the prefix when valid.</param>
+    /// <returns>True when <paramref name="key"/> is a valid Linear project key.</returns>
+    public static bool TryLinearProjectKey(string? key, out string suffix)
+    {
+        var text = key?.Trim() ?? string.Empty;
+        if (!text.StartsWith(LinearProjectPrefix, StringComparison.Ordinal) || text.Length <= LinearProjectPrefix.Length || text.Length > 128)
+        {
+            suffix = string.Empty;
+            return false;
+        }
+
+        var raw = text[LinearProjectPrefix.Length..];
+        if (!char.IsAsciiLetterOrDigit(raw[0]) || raw.Any(static c => !(char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_')))
+        {
+            suffix = string.Empty;
+            return false;
+        }
+
+        suffix = raw;
+        return true;
+    }
+
     /// <summary>The board name in <paramref name="typed"/>.</summary>
     /// <param name="typed">What was typed.</param>
     /// <returns>The name with the outer spaces dropped; null when it is empty, longer than <see cref="MaxName"/> or holds a control character (a line break among them).</returns>

@@ -126,6 +126,11 @@
         "lastRun": null
       },
       {
+        "name": "board-linear-sync",
+        "every": "2m",
+        "lastRun": null
+      },
+      {
         "name": "board-pr-sweep",
         "every": "5m",
         "lastRun": null
@@ -161,13 +166,13 @@
       "more": false,
       "lists": {
         "services": {
-          "total": 23,
+          "total": 24,
           "more": false
         }
       }
     }
   },
   "content": [
-    "sindri <build>, port <port>: running, health healthy, views fresh, 23 services"
+    "sindri <build>, port <port>: running, health healthy, views fresh, 24 services"
   ]
 }

@@ -1,0 +1,72 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Aw.Sindri.Ui.ViewModels.Board;
+
+namespace Aw.Sindri.Ui.Views.Board;
+
+/// <summary>The right-side Board Settings &amp; Stage Workflows panel (issue 5524): Auto-move toggle, quick-add column-to-workflow form, and Pause/Resume/Remove controls.</summary>
+internal sealed partial class BoardSettingsPanel : UserControl
+{
+    public BoardSettingsPanel()
+    {
+        InitializeComponent();
+    }
+
+    private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;
+
+    private static BoardBindingItemViewModel? BindingItem(object? sender) =>
+        sender is StyledElement { DataContext: BoardBindingItemViewModel item } ? item : null;
+
+    private void OnClose(object? sender, RoutedEventArgs e) => Hub?.CloseSettings();
+
+#pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
+    private async void OnAutoMoveChanged(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleSwitch toggle && Hub is { } hub)
+        {
+            var desired = toggle.IsChecked == true;
+            if (hub.BoardAutoMove != desired)
+            {
+                await hub.SetAutoMoveAsync(desired, CancellationToken.None).ConfigureAwait(true);
+                toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, hub.BoardAutoMove);
+            }
+        }
+    }
+
+    private async void OnSaveBinding(object? sender, RoutedEventArgs e)
+    {
+        if (Hub is { } hub)
+        {
+            await hub.SaveBindingAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnWorkflowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && Hub is { CanSaveBinding: true } hub)
+        {
+            e.Handled = true;
+            await hub.SaveBindingAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnToggleBindingState(object? sender, RoutedEventArgs e)
+    {
+        if (BindingItem(sender) is { } item && Hub is { } hub)
+        {
+            await hub.ToggleBindingPausedAsync(item, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnRemoveBinding(object? sender, RoutedEventArgs e)
+    {
+        if (BindingItem(sender) is { } item && Hub is { } hub)
+        {
+            await hub.RemoveBindingAsync(item, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+#pragma warning restore MA0155
+}

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
@@ -113,6 +114,12 @@ internal sealed class BoardColumnViewModel : ObservableObject
     /// <summary>The cards shown, PR-only cards after the stored ones.</summary>
     public ObservableCollection<BoardCardViewModel> Cards { get; } = [];
 
+    /// <summary>Active workflow binding badges attached to this column (issue 5524).</summary>
+    public ObservableCollection<BoardColumnBindingBadge> WorkflowBadges { get; } = [];
+
+    /// <summary>True when at least one active workflow binding is attached to this column.</summary>
+    public bool HasWorkflowBadges => WorkflowBadges.Count > 0;
+
     /// <summary>How many cards the column shows, as text.</summary>
     public string CountText { get; private set => Set(ref field, value); } = "0";
 
@@ -151,6 +158,33 @@ internal sealed class BoardColumnViewModel : ObservableObject
     {
         NewCardTitle = string.Empty;
         IsAddingCard = false;
+    }
+
+    /// <summary>Updates the column header's active workflow binding badges (issue 5524).</summary>
+    /// <param name="bindings">Every binding on the board; only active (not paused, not disabled) bindings matching this column are shown.</param>
+    internal void SetWorkflowBadges(IEnumerable<BoardBindingRowView> bindings)
+    {
+        var badges = bindings
+            .Where(b => !b.Disabled && !b.Paused && string.Equals(b.Column, Key, StringComparison.OrdinalIgnoreCase))
+            .Select(static b =>
+            {
+                var slug = BoardText.Clean(b.Workflow);
+                var label = string.Equals(b.Event, "exit", StringComparison.OrdinalIgnoreCase)
+                    ? $"⚡ {slug} (exit)"
+                    : $"⚡ {slug}";
+                var trigger = string.Equals(b.Event, "exit", StringComparison.OrdinalIgnoreCase)
+                    ? Labels.BoardTriggerExit
+                    : string.Equals(b.Event, "enter", StringComparison.OrdinalIgnoreCase)
+                        ? Labels.BoardTriggerEnter
+                        : b.Event;
+                var tip = b.OutcomeDestination is { Length: > 0 } dest
+                    ? $"{trigger} → {slug} (moves to {BoardText.Clean(dest)} on success)"
+                    : $"{trigger} → {slug}";
+                return new BoardColumnBindingBadge(label, tip);
+            })
+            .ToList();
+        Patch.To(WorkflowBadges, badges);
+        OnChanged(nameof(HasWorkflowBadges));
     }
 
     /// <summary>Replaces the column's cards and shows the ones the filters let through.</summary>

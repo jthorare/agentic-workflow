@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 
 namespace Aw.Sindri.Features.Boards;
@@ -12,4 +13,4 @@ internal sealed record SaveBoardBindingRequest(
     BoardBindingFilter? Filter = null,
     IReadOnlyDictionary<string, string>? InputMap = null,
     string? OutcomeDestination = null,
-    string? Id = null);
+    string? Id = null) : ICommand<BoardBindingResponse>;

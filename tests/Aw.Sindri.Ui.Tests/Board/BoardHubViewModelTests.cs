@@ -120,7 +120,7 @@ public sealed class BoardHubViewModelTests
         Assert.Equal(["Backlog", "In Progress", "In Review", "Done", "Drafts"], hub.Columns.Select(c => c.Name), StringComparer.Ordinal);
         Assert.Equal(["1", "1", "6", "0", "1"], hub.Columns.Select(c => c.CountText), StringComparer.Ordinal);
         Assert.Equal((true, false, false, "Engineering", "9 cards", "7 PR only"), (hub.HasBoard, hub.IsEmpty, hub.IsReading, hub.BoardName, hub.CardsText, hub.PrOnlyText));
-        Assert.Equal(["list", "get brd_1"], _server.BoardCallLog);
+        Assert.Equal(["list", "get brd_1", "list-bindings brd_1"], _server.BoardCallLog);
     }
 
     [Fact]

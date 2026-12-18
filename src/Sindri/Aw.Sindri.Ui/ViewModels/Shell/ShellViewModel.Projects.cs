@@ -62,6 +62,7 @@ internal sealed partial class ShellViewModel
             OpenerProject = Uri.UnescapeDataString(e.Link.Subject ?? string.Empty);   // Esc comes back to this card, after the sheet's own opening cleared it
         };
         ProjectSheet.Done += OnProjectDone;
+        ProjectSheet.BoardCreated += OnProjectBoardCreated;
         Projects.Laid += OnProjectsLaid;
         WireProjectAdd();
         ProjectSheet.PropertyChanged += OnProjectSheetChanged;
@@ -146,5 +147,17 @@ internal sealed partial class ShellViewModel
         SheetLink = null;
         Changed(nameof(SheetLink), nameof(SheetSubject), nameof(HasEdgeTab), nameof(IsEdgeTabShown), nameof(IsProjectSheet), nameof(IsProjectAddSheet), nameof(SheetTitleIsMono), nameof(SheetTitle), nameof(SheetName), nameof(EdgeTabName), nameof(EdgeTabText));
         _ = Projects.Settled(e, CancellationToken.None);
+    }
+
+    // Creating a project-backed board closes the sheet and navigates straight to Work -> Board on the new board.
+    private void OnProjectBoardCreated(object? sender, ProjectBoardCreatedEventArgs e)
+    {
+        CloseSheet();
+        SheetLink = null;
+        Changed(nameof(SheetLink), nameof(SheetSubject), nameof(HasEdgeTab), nameof(IsEdgeTabShown), nameof(IsProjectSheet), nameof(IsProjectAddSheet), nameof(SheetTitleIsMono), nameof(SheetTitle), nameof(SheetName), nameof(EdgeTabName), nameof(EdgeTabText));
+        if (OpenBoard() && e.BoardId.Length > 0)
+        {
+            _ = Board.OpenCreatedBoard(e.BoardId, CancellationToken.None);
+        }
     }
 }

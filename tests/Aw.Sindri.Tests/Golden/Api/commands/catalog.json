@@ -554,7 +554,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards",
-      "cli": "sindri board create <name> [--repo <repo>]",
+      "cli": "sindri board create <name> [--repo <repo>] [--project <key>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -2316,6 +2316,24 @@
       "confirm": null
     },
     {
+      "action": "SaveBoardBinding",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/bindings",
+      "cli": "sindri board binding save <board> --column <column> --event <event> --workflow <slug> [--outcome <column>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SaveLinearConnection",
       "class": "desk",
       "allowedCallers": [
@@ -2407,6 +2425,24 @@
       "confirm": null
     },
     {
+      "action": "SetBoardBindingState",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/bindings/{binding}/state",
+      "cli": "sindri board binding state <board> <binding> [--paused] [--disabled]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SetBoardCardHandsOff",
       "class": "desk",
       "allowedCallers": [
@@ -2418,6 +2454,24 @@
       "method": "POST",
       "route": "/sindri/board-cards/hands-off",
       "cli": "sindri board card hands-off <card> [--on] [--off] [--version <n>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetBoardSettings",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/settings",
+      "cli": "sindri board settings <board> --auto-move <enabled>",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -2655,6 +2709,24 @@
       "ui": "ready",
       "destructive": true,
       "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SyncBoardLinear",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/sync-linear",
+      "cli": "sindri board sync <board> [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

@@ -38,9 +38,17 @@ internal partial interface ISindriApi
     /// <param name="api">The base URL.</param>
     /// <param name="name">The board's name.</param>
     /// <param name="repo">The GitHub repo, or null.</param>
+    /// <param name="projectKey">Optional Linear project key ('linear:project/&lt;id&gt;' or 'prj_...') to sync issues from.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The created board or an error.</returns>
-    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, CancellationToken cancellationToken);
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/sync-linear: pulls issues from the board's linked Linear project.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Sync counts or an error.</returns>
+    public Task<Result<SyncBoardLinearResult>> SyncBoardLinear(Uri api, string board, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/board-cards: adds a card to a board.</summary>
     /// <param name="api">The base URL.</param>
@@ -68,4 +76,36 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The updated card or an error.</returns>
     public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/boards/{board}/bindings: reads a board's auto-move flag and column-to-workflow bindings.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The board's settings and bindings or an error.</returns>
+    public Task<Result<BoardBindingsListView>> ListBoardBindings(Uri api, string board, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/bindings: saves or updates a column-to-workflow binding.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="body">The binding definition.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The saved binding or an error.</returns>
+    public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/bindings/{binding}/state: pauses, resumes or disables a binding.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="binding">The binding's id.</param>
+    /// <param name="body">Desired paused and disabled state.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated binding or an error.</returns>
+    public Task<Result<BoardBindingResult>> SetBoardBindingState(Uri api, string board, string binding, SetBoardBindingStateBody body, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/settings: updates a board's auto-move setting.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="autoMove">Whether bound workflows may automatically move cards on success.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated board row or an error.</returns>
+    public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken);
 }

@@ -12,6 +12,7 @@ public sealed class BoardCreateBlock(IBoardWritePort boards) : IGraphBlock
         ["boardId"] = "string",
         ["name"] = "string",
         ["repo"] = "string?",
+        ["projectKey"] = "string?",
     });
 
     /// <inheritdoc />
@@ -30,6 +31,7 @@ public sealed class BoardCreateBlock(IBoardWritePort boards) : IGraphBlock
     public BlockSchema Config { get; } = new([
         new("name", BlockFieldType.Text, Caption: "Name"),
         new("repo", BlockFieldType.Text, Required: false, Caption: "Repository"),
+        new("projectKey", BlockFieldType.Text, Required: false, Caption: "Linear project"),
     ]);
 
     /// <inheritdoc />
@@ -49,7 +51,13 @@ public sealed class BoardCreateBlock(IBoardWritePort boards) : IGraphBlock
         }
 
         var repo = ConfigValues.Text(context.Config["repo"]);
-        var made = await boards.CreateBoard(new BoardToCreate(name, string.IsNullOrWhiteSpace(repo) ? null : repo.Trim()), cancellationToken).ConfigureAwait(false);
+        var projectKey = ConfigValues.Text(context.Config["projectKey"]);
+        var made = await boards.CreateBoard(
+            new BoardToCreate(
+                name,
+                string.IsNullOrWhiteSpace(repo) ? null : repo.Trim(),
+                string.IsNullOrWhiteSpace(projectKey) ? null : projectKey.Trim()),
+            cancellationToken).ConfigureAwait(false);
         if (made.IsError)
         {
             return made.Error;
@@ -60,6 +68,7 @@ public sealed class BoardCreateBlock(IBoardWritePort boards) : IGraphBlock
             ["boardId"] = made.Value.BoardId.Value,
             ["name"] = made.Value.Name,
             ["repo"] = made.Value.Repo,
+            ["projectKey"] = made.Value.ProjectKey,
         });
     }
 }

@@ -123,7 +123,9 @@ internal sealed partial class BoardHubViewModel
     internal void BeginAddBoard()
     {
         AddBoardError = string.Empty;
+        SelectedNewBoardProject = BoardProjectChoice.None;
         IsAddingBoard = true;
+        _ = LoadLinearProjects(CancellationToken.None);
     }
 
     /// <summary>Cancels the inline "+ Add board" form.</summary>
@@ -131,6 +133,7 @@ internal sealed partial class BoardHubViewModel
     {
         NewBoardName = string.Empty;
         NewBoardRepo = string.Empty;
+        SelectedNewBoardProject = BoardProjectChoice.None;
         AddBoardError = string.Empty;
         IsAddingBoard = false;
     }
@@ -147,11 +150,12 @@ internal sealed partial class BoardHubViewModel
         }
 
         var repo = BoardText.Clean(NewBoardRepo);
+        var projectKey = SelectedNewBoardProject?.Key;
         _creatingBoard = true;
         AddBoardError = string.Empty;
         try
         {
-            var created = await _api.CreateBoard(url, name, repo.Length > 0 ? repo : null, cancellationToken).ConfigureAwait(true);
+            var created = await _api.CreateBoard(url, name, repo.Length > 0 ? repo : null, projectKey, cancellationToken).ConfigureAwait(true);
             if (created.IsError)
             {
                 AddBoardError = Labels.BoardActionFailed("create the board", created.Error);
