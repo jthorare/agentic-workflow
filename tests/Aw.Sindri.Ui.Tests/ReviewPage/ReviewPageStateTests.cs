@@ -77,6 +77,18 @@ public sealed class ReviewPageStateTests
     }
 
     [Fact]
+    public async Task No_forge_configured_shows_a_clear_heading_and_actionable_guidance()
+    {
+        _f.Server.ReviewPageAnswer = RouteAnswer.Problem(HttpStatusCode.Conflict, "SND-FORGE-001", "No forge is configured");
+
+        var page = await _f.Opened(Token);
+
+        Assert.Equal((ReviewPageState.Failed, Labels.ReviewNoForgeHeading, Labels.ReviewNoForgeText, true), (page.State, page.StateHeading, page.StateText, page.ShowsTryAgain));
+        Assert.Equal("https://github.com/acme/api/pull/2071", page.PrUrl);
+        Assert.Empty(page.Panels);
+    }
+
+    [Fact]
     public async Task A_Sindri_that_is_down_is_a_failed_page_with_words()
     {
         _f.Server.GoDown();

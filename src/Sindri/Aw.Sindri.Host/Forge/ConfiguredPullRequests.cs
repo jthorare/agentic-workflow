@@ -1,25 +1,21 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Forge;
-using Aw.Sindri.Core.Profile;
 using Results = Aw.Kernel.Results;
 
 namespace Aw.Sindri.Host.Forge;
 
 /// <summary>
-/// The <see cref="IPullRequests"/> Sindri registers: each call reads the approved profile's 'workflow.forge' block and goes to the adapter it names
-/// (<see cref="ForgePullRequests"/>). When the profile names no forge adapter but a connected GitHub connection exists, it defaults to GitHub on
-/// github.com using that connection's token (via <see cref="ForgeEnvironment"/>); otherwise it falls back to <see cref="NoForgePullRequests"/>.
-/// Approving a profile or connecting GitHub switches the forge without a restart, and the adapter is built once per distinct block.
+/// The <see cref="IPullRequests"/> Sindri registers: each call asks <see cref="EffectiveForge"/> for the approved profile's 'workflow.forge' block
+/// (falling back to GitHub on github.com when a GitHub connection exists) and goes to the adapter it names (<see cref="ForgePullRequests"/>);
+/// otherwise it falls back to <see cref="NoForgePullRequests"/>. Approving a profile or connecting GitHub switches the forge without a restart,
+/// and the adapter is built once per distinct block.
 /// </summary>
-/// <param name="approved">The approved profile.</param>
+/// <param name="effective">Resolves the effective forge configuration.</param>
 /// <param name="environment">Reads an environment variable.</param>
 /// <param name="clock">The clock.</param>
-/// <param name="connections">Connected credentials used to fall back to GitHub when no forge adapter is configured.</param>
-internal sealed class ConfiguredPullRequests(IApprovedProfile approved, Func<string, string?> environment, TimeProvider clock, IConnectionCredentials? connections = null) : IPullRequests
+internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<string, string?> environment, TimeProvider clock) : IPullRequests
 {
     private static readonly NoForgePullRequests _none = new();
-    private static readonly ForgeSettings _connectedGitHub = new(Adapter: "github", Hosts: ["github.com"]);
 
     private readonly Lock _gate = new();
     private (string Key, IPullRequests Adapter)? _built;
@@ -89,14 +85,13 @@ internal sealed class ConfiguredPullRequests(IApprovedProfile approved, Func<str
 
     private async ValueTask<Result<IPullRequests>> Resolve(CancellationToken cancellationToken)
     {
-        var latest = await approved.Latest(cancellationToken).ConfigureAwait(false);
-        if (latest.IsError)
+        var resolved = await effective.Current(cancellationToken).ConfigureAwait(false);
+        if (resolved.IsError)
         {
-            return latest.Error;
+            return resolved.Error;
         }
 
-        var settings = EffectiveSettings(latest.Value?.Profile.Workflow?.Forge);
-        if (settings is null)
+        if (resolved.Value is not { } settings)
         {
             return _none;
         }
@@ -124,9 +119,4 @@ internal sealed class ConfiguredPullRequests(IApprovedProfile approved, Func<str
 
         return Results.Success(adapter);
     }
-
-    private ForgeSettings? EffectiveSettings(ForgeSettings? configured) =>
-        configured is { Adapter: not null } ? configured
-        : connections?.TokenFor("github", profilePointer: null) is { Length: > 0 } ? _connectedGitHub
-        : null;
 }

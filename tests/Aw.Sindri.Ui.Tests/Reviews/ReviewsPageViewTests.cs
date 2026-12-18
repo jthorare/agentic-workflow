@@ -1,4 +1,8 @@
+using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -119,18 +123,47 @@ public sealed class ReviewsPageViewTests : FrameHost
     });
 
     [Fact]
-    public Task Clicking_a_PR_row_opens_its_review_page_and_right_click_does_not() => OnUi(async () =>
+    public Task Clicking_a_PR_row_opens_on_left_release_and_not_on_down_drag_off_or_right_click() => OnUi(async () =>
     {
         var (window, shell) = await OnReviews();
+        Settle(window);
         var row = window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ReviewRowFrame" && b.IsEffectivelyVisible);
         var model = (ViewModels.Reviews.ReviewRowViewModel)row.DataContext!;
-        var pointer = new Pointer(0, PointerType.Mouse, isPrimary: true);
+        var center = row.TranslatePoint(new Avalonia.Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
 
-        row.RaiseEvent(new PointerPressedEventArgs(row, pointer, row, default, 0, new PointerPointProperties(RawInputModifiers.RightMouseButton, PointerUpdateKind.RightButtonPressed), KeyModifiers.None));
+        window.MouseDown(center, MouseButton.Right);
+        window.MouseUp(center, MouseButton.Right);
+        Settle(window);
         Assert.False(shell.IsReviewPageShown);
 
-        row.RaiseEvent(new PointerPressedEventArgs(row, pointer, row, default, 0, new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+        window.MouseDown(center, MouseButton.Left);
+        Settle(window);
+        Assert.False(shell.IsReviewPageShown);
+
+        window.MouseMove(new Avalonia.Point(1, 1));
+        window.MouseUp(new Avalonia.Point(1, 1), MouseButton.Left);
+        Settle(window);
+        Assert.False(shell.IsReviewPageShown);
+
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
         await Until(window, () => shell.IsReviewPageShown, "clicking the PR row never opened the review page");
+
+        Assert.Equal(model.Ref, shell.ReviewPage.Ref);
+    });
+
+    [Fact]
+    public Task Each_PR_row_exposes_an_invocable_button_that_opens_its_review_page() => OnUi(async () =>
+    {
+        var (window, shell) = await OnReviews();
+        var button = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ReviewRowOpen" && b.IsEffectivelyVisible);
+        var model = (ViewModels.Reviews.ReviewRowViewModel)button.DataContext!;
+        Assert.False(button.Focusable);   // the row Border remains the single keyboard focus stop
+
+        var peer = ControlAutomationPeer.CreatePeerForElement(button);
+        var invoke = Assert.IsType<IInvokeProvider>(peer, exactMatch: false);
+        invoke.Invoke();
+        await Until(window, () => shell.IsReviewPageShown, "invoking the PR row button never opened the review page");
 
         Assert.Equal(model.Ref, shell.ReviewPage.Ref);
     });

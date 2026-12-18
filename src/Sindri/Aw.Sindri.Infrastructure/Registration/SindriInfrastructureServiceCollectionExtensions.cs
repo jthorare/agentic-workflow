@@ -135,7 +135,7 @@ public static class SindriInfrastructureServiceCollectionExtensions
         services.AddSingleton<IMetaTeamReader>(_ => new Meta.MetaDbReader(SettingsFromEnvironment.StateRoot(environment), new Home.AwMetaTeamReader(new ProcessToolRunner(), environment)));
 
     private static IServiceCollection AddScopingInfrastructure(this IServiceCollection services) =>
-        services.AddSingleton<IForgeRepos>(sp => new GitForgeRepos(new ProcessToolRunner(), sp.GetRequiredService<IApprovedProfile>()))
+        services.AddSingleton<IForgeRepos>(sp => new GitForgeRepos(new ProcessToolRunner(), sp.GetRequiredService<EffectiveForge>()))
             .AddSingleton<IRunArea, DiskRunArea>();
 
     /// <summary>The secret pointers, the worktree and tracked-file adapters, and the workflow graph store.</summary>

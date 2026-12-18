@@ -27216,3 +27216,6 @@ static Aw.Sindri.Core.Boards.WorktreeTrackingRules.PrFor(Aw.Sindri.Core.Boards.W
 Aw.Sindri.Core.Worktrees.IWorktreeTracking
 Aw.Sindri.Core.Worktrees.IWorktreeTracking.Release(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Worktrees.IWorktreeTracking.Track(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Forge.EffectiveForge
+Aw.Sindri.Core.Forge.EffectiveForge.Current(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Profile.ForgeSettings?>!>
+Aw.Sindri.Core.Forge.EffectiveForge.EffectiveForge(Aw.Sindri.Core.Profile.IApprovedProfile! approved, Aw.Sindri.Core.Connections.IConnectionStore? connections, System.TimeProvider! clock) -> void

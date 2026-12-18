@@ -10,6 +10,9 @@
   <UserControl.Styles>
     <Style Selector="TextBlock.waiting"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
     <Style Selector="Border.review-row:focus-within, Border.review-row:focus"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
+    <Style Selector="Border.review-row Button.row-title:pointerover /template/ ContentPresenter#PART_ContentPresenter, Border.review-row Button.row-title:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
   </UserControl.Styles>
   <StackPanel x:Name="ReviewsRoot" Spacing="{StaticResource Size.PanelGap}">
     <Grid ColumnDefinitions="*,Auto">
@@ -109,30 +112,33 @@
                         <ItemsControl ItemsSource="{Binding Rows}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="rvm:ReviewRowViewModel">
-                              <Border x:Name="ReviewRowFrame" Classes="review-row clickable" Focusable="True" BorderThickness="1" Padding="16,8" PointerPressed="OnRowPressed"
+                              <Border x:Name="ReviewRowFrame" Classes="review-row clickable" Focusable="True" BorderThickness="1" Padding="16,8" PointerReleased="OnRowReleased"
                                       AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
-                                <Grid ColumnDefinitions="*,140,70,120,160,140" AutomationProperties.AccessibilityView="Raw">
-                                  <StackPanel>
-                                    <WrapPanel Orientation="Horizontal" ItemSpacing="{StaticResource Space.SM}" LineSpacing="{StaticResource Space.XS}" Margin="0,0,8,0">
-                                      <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" />
-                                      <Border Classes="status-chip waiting" IsVisible="{Binding HasWaitingChip}">
-                                        <TextBlock Text="{Binding WaitingChip}" />
-                                      </Border>
-                                      <Border Classes="status-chip draft" IsVisible="{Binding IsDraft}">
-                                        <TextBlock Text="{Binding DraftText}" />
-                                      </Border>
-                                    </WrapPanel>
-                                    <TextBlock Classes="caption mono subtle" Text="{Binding Ref}" />
-                                  </StackPanel>
-                                  <TextBlock Grid.Column="1" Classes="body" VerticalAlignment="Center" Text="{Binding Author}" />
-                                  <TextBlock Grid.Column="2" Classes="body muted" VerticalAlignment="Center" Text="{Binding Age}" />
-                                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" VerticalAlignment="Center">
-                                    <icons:StateIcon Glyph="{Binding CiGlyph}" VerticalAlignment="Center" IsVisible="{Binding HasCiGlyph}" />
-                                    <TextBlock Classes="body" Text="{Binding Ci}" />
-                                  </StackPanel>
-                                  <TextBlock Grid.Column="4" Classes="body" VerticalAlignment="Center" Text="{Binding Required}" />
-                                  <TextBlock Grid.Column="5" Classes="body muted" VerticalAlignment="Center" Text="{Binding Doc}" />
-                                </Grid>
+                                <Button x:Name="ReviewRowOpen" Classes="row-title" Focusable="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                        Click="OnRowClick" AutomationProperties.Name="{Binding AutomationName}">
+                                  <Grid ColumnDefinitions="*,140,70,120,160,140" AutomationProperties.AccessibilityView="Raw">
+                                    <StackPanel>
+                                      <WrapPanel Orientation="Horizontal" ItemSpacing="{StaticResource Space.SM}" LineSpacing="{StaticResource Space.XS}" Margin="0,0,8,0">
+                                        <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" />
+                                        <Border Classes="status-chip waiting" IsVisible="{Binding HasWaitingChip}">
+                                          <TextBlock Text="{Binding WaitingChip}" />
+                                        </Border>
+                                        <Border Classes="status-chip draft" IsVisible="{Binding IsDraft}">
+                                          <TextBlock Text="{Binding DraftText}" />
+                                        </Border>
+                                      </WrapPanel>
+                                      <TextBlock Classes="caption mono subtle" Text="{Binding Ref}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Classes="body" VerticalAlignment="Center" Text="{Binding Author}" />
+                                    <TextBlock Grid.Column="2" Classes="body muted" VerticalAlignment="Center" Text="{Binding Age}" />
+                                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" VerticalAlignment="Center">
+                                      <icons:StateIcon Glyph="{Binding CiGlyph}" VerticalAlignment="Center" IsVisible="{Binding HasCiGlyph}" />
+                                      <TextBlock Classes="body" Text="{Binding Ci}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="4" Classes="body" VerticalAlignment="Center" Text="{Binding Required}" />
+                                    <TextBlock Grid.Column="5" Classes="body muted" VerticalAlignment="Center" Text="{Binding Doc}" />
+                                  </Grid>
+                                </Button>
                               </Border>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
