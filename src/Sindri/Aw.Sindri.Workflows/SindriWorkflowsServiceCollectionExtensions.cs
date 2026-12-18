@@ -89,6 +89,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
              .. GraphBlockRegistry.CodeBlocks(provider.GetRequiredService<ICodeRunPort>()),   // 'code' (PR 9c): C# in the sandboxed sindri-code-runner
              .. GraphBlockRegistry.TranscriptBlocks(provider.GetRequiredService<IGraphTranscriptPort>(), provider.GetRequiredService<TimeProvider>()),   // 'transcript_turns' and 'transcript_batch' (issue 3787): read-only, so no fence
              new BoardCardBlock(provider.GetRequiredService<IViewReader>(), provider.GetRequiredService<ILedgerReader>(), provider.GetRequiredService<IProjectorStatus>()),
+             .. GraphBlockRegistry.BoardWriteBlocks(GraphFence.BoardWrites(provider.GetRequiredService<IBoardWritePort>())),
              .. GraphBlockRegistry.SkillBlocks(provider.GetRequiredService<ISkillCatalogPort>()),   // 'skill_catalog' (issue 3787, piece 4): the toolkit's skills; read-only, so no fence
              .. GraphBlockRegistry.RunSkillBlocks(provider.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance)]);   // 'run_skill' (#4915): reads the loaded skill blocks; its session runs in the agent loop
 

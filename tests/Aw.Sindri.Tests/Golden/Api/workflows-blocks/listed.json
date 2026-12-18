@@ -2281,6 +2281,63 @@
           }
         },
         {
+          "type": "board_create",
+          "title": "Create board",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "name",
+              "type": "text",
+              "required": true,
+              "caption": "Name",
+              "advanced": false
+            },
+            {
+              "name": "repo",
+              "type": "text",
+              "required": false,
+              "caption": "Repository",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "boardId": "string",
+            "name": "string",
+            "repo": "string?"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "name": "Release board"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Create release board",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "make_board",
+                "type": "board_create",
+                "config": {
+                  "name": "Release {{trigger.payload.release}}",
+                  "repo": "web"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "make_board"
+              }
+            ]
+          }
+        },
+        {
           "type": "create_item",
           "title": "Create item",
           "isTrigger": false,
@@ -2426,6 +2483,114 @@
               {
                 "from": "summarize",
                 "to": "tell"
+              }
+            ]
+          }
+        },
+        {
+          "type": "board_card_upsert",
+          "title": "Upsert board card",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "board",
+              "type": "text",
+              "required": true,
+              "caption": "Board ID",
+              "advanced": false
+            },
+            {
+              "name": "title",
+              "type": "text",
+              "required": true,
+              "caption": "Title",
+              "advanced": false
+            },
+            {
+              "name": "column",
+              "type": "text",
+              "required": false,
+              "caption": "Column",
+              "advanced": false
+            },
+            {
+              "name": "linearIssue",
+              "type": "text",
+              "required": false,
+              "caption": "Linear issue ID",
+              "advanced": false
+            },
+            {
+              "name": "issueKey",
+              "type": "text",
+              "required": false,
+              "caption": "Issue key",
+              "advanced": false
+            },
+            {
+              "name": "workspace",
+              "type": "text",
+              "required": false,
+              "caption": "Workspace",
+              "advanced": false
+            },
+            {
+              "name": "localKey",
+              "type": "text",
+              "required": false,
+              "caption": "Local key",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "cardId": "string",
+            "boardId": "string",
+            "column": "string",
+            "version": "number",
+            "changed": "boolean"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "board": "{{trigger.payload.boardId}}",
+            "title": "Track {{trigger.payload.title}}"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Populate release board",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "make_board",
+                "type": "board_create",
+                "config": {
+                  "name": "Release board"
+                }
+              },
+              {
+                "id": "add_card",
+                "type": "board_card_upsert",
+                "config": {
+                  "board": "{{make_board.boardId}}",
+                  "title": "Ship {{trigger.payload.title}}",
+                  "column": "To Do",
+                  "localKey": "{{trigger.payload.key}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "make_board"
+              },
+              {
+                "from": "make_board",
+                "to": "add_card"
               }
             ]
           }

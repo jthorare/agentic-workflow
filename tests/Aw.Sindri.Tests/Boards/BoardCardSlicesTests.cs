@@ -9,7 +9,7 @@ using Aw.Sindri.Testing;
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>
-/// The card slices (issue 5247): the writes are the owner's, so an agent session and no caller get SND-AUTH-002 while a session may read a card; work with no ticket gets one
+/// The card slices (issue 5247; agent parity Ph3d): an authenticated caller (owner or agent session) may run every card write and read while no caller gets SND-AUTH-002; work with no ticket gets one
 /// card per local key, and one per command without a key; a Linear issue is named by its id, never by its key.
 /// </summary>
 public sealed class BoardCardSlicesTests
@@ -70,39 +70,40 @@ public sealed class BoardCardSlicesTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task An_agent_session_and_no_caller_are_refused_every_write_and_a_session_may_read()
+    public async Task An_agent_session_may_run_every_card_write_with_its_own_actor_and_no_caller_is_refused()
     {
         var h = await BoardCardsHarness.Start();
-        BoardCardResponse made;
-        using (h.Boards.Human())
-        {
-            made = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k"), Token)).Value;
-        }
+        var before = h.Boards.Slice.Store.Events.Count;
+        var nobody = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k-nobody"), Token);
+        var nobodyEvents = h.Boards.Slice.Store.Events.Count;
 
-        var card = made.Card.Id.Value;
-        await h.Boards.CatchUp();
-        var events = h.Boards.Slice.Store.Events.Count;
-        var nobody = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k2"), Token);
         using var session = h.Boards.Session();
-        var add = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k2"), Token);
+        var add = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k-session"), Token);
+        Assert.True(add.IsSuccess, add.IsError ? add.Error.ToString() : null);
+        var card = add.Value.Card.Id.Value;
         var link = await new LinkBoardCardService(h.Cards(), h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
         var reopen = await new ReopenBoardCardService(h.Cards(), h.Boards.Slice.Callers).Handle(new ReopenBoardCardRequest(card, "again"), Token);
+        await h.Boards.CatchUp();
         var read = await Read(h).Handle(new GetBoardCardRequest(card), Token);
         var missing = await Read(h).Handle(new GetBoardCardRequest("crd_none"), Token);
 
-        Assert.All([nobody, add, link, reopen], static r => Assert.Equal((SindriErrors.AuthRefused.Code, "SND-AUTH-002"), (r.Error.Code, SindriErrors.AuthRefused.Code)));
-        Assert.Equal(events, h.Boards.Slice.Store.Events.Count);
+        Assert.Equal((SindriErrors.AuthRefused.Code, "SND-AUTH-002"), (nobody.Error.Code, SindriErrors.AuthRefused.Code));
+        Assert.Equal(before, nobodyEvents);
+        Assert.True(link.IsSuccess, link.IsError ? link.Error.ToString() : null);
+        Assert.True(reopen.IsSuccess, reopen.IsError ? reopen.Error.ToString() : null);
         Assert.True(read.IsSuccess, read.IsError ? read.Error.ToString() : null);
-        Assert.Equal((made.Card.Id, BoardCardChange.Added), (read.Value.Card.Id, Assert.Single(read.Value.History).Change));
+        Assert.Equal((add.Value.Card.Id, 3), (read.Value.Card.Id, read.Value.History.Count));
+        Assert.All(h.Boards.Slice.Store.Events.Where(static e => e.Envelope.Type.StartsWith("board.card.", StringComparison.Ordinal)),
+            static e => Assert.StartsWith("session:", e.Envelope.Actor, StringComparison.Ordinal));
         Assert.Equal(SindriErrors.CardNotFound.Code, missing.Error.Code);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void The_card_writes_are_desk_rows_a_session_may_not_run()
+    public void The_card_writes_are_desk_rows_a_session_may_run()
     {
         var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true).ToList();
 
         Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "SetBoardCardHandsOff", "MoveBoardCard"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
-        Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, false, true), (r.Class, r.SessionOk, r.ReadsViews)));
+        Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));
     }
 }

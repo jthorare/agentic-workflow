@@ -132,14 +132,18 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>memory_create: the new store's description.</summary>
     internal static FencePlan MemoryStore { get; } = new("sindri:memory", [new("store.description")]);
 
-    /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, and the issue keys and PR refs of cards and session links.</summary>
+    /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, and the issue keys, reopen reasons, conflict notes and PR refs of cards and session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
-        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
+        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].card.issueKey"), new("board.cards[].card.reopened.reason"),
+        new("board.cards[].card.conflicts[].from"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
         new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"), new("sessions[].issueKey"), new("sessions[].primaryPr"),
     ]);
 
-    /// <summary>GET /sindri/board-cards/{card} for a fenced caller (issue 5247): the card's title, issue key and reopen reason, and the text of each link, conflict and history line.</summary>
+    /// <summary>board_create for a fenced caller: the new board's name.</summary>
+    internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name")]);
+
+    /// <summary>GET /sindri/board-cards/{card} and board_card_* answers for a fenced caller (issue 5247): the card's title, issue key and reopen reason, and the text of each link, conflict and history line.</summary>
     internal static FencePlan BoardCard { get; } = new("sindri:board",
     [
         new("card.title"), new("card.issueKey"), new("card.reopened.reason"), new("card.conflicts[].from"), new("links[].reference"), new("links[].from"),

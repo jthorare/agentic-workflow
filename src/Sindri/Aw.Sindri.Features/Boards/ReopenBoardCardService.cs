@@ -13,15 +13,15 @@ internal sealed class ReopenBoardCardService(IBoardCards cards, ICallerContextAc
     public async ValueTask<Result<BoardCardResponse>> Handle(ReopenBoardCardRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var owner = BoardCardCalls.Owner(callers, "ReopenBoardCard");
-        if (owner.IsError)
+        var caller = BoardCardCalls.Caller(callers, "ReopenBoardCard");
+        if (caller.IsError)
         {
-            return owner.Error;
+            return caller.Error;
         }
 
         var card = BoardCardCalls.Card(request.Card);
         return card.IsError
             ? card.Error
-            : BoardCardCalls.Answer(owner.Value, await cards.Reopen(new BoardCardReopening(card.Value, request.Reason ?? string.Empty, request.RevertPr, request.Version), cancellationToken).ConfigureAwait(false));
+            : BoardCardCalls.Answer(caller.Value, await cards.Reopen(new BoardCardReopening(card.Value, request.Reason ?? string.Empty, request.RevertPr, request.Version), cancellationToken).ConfigureAwait(false));
     }
 }

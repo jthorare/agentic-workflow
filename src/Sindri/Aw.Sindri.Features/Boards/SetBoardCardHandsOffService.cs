@@ -24,16 +24,16 @@ internal sealed class SetBoardCardHandsOffService(ICardAutomationGate gate, IBoa
     public async ValueTask<Result<BoardCardHandsOffResponse>> Handle(SetBoardCardHandsOffRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var owner = BoardCardCalls.Owner(callers, "SetBoardCardHandsOff");
-        if (owner.IsError)
+        var caller = BoardCardCalls.Caller(callers, "SetBoardCardHandsOff");
+        if (caller.IsError)
         {
-            return owner.Error;
+            return caller.Error;
         }
 
         var card = BoardCardCalls.Card(request.Card);
         return card.IsError
             ? card.Error
-            : await gate.Owner(card.Value, ct => Write(owner.Value, card.Value, request, ct), cancellationToken).ConfigureAwait(false);
+            : await gate.Owner(card.Value, ct => Write(caller.Value, card.Value, request, ct), cancellationToken).ConfigureAwait(false);
     }
 
     // with the lock held: the flag, then the cancels
@@ -45,7 +45,8 @@ internal sealed class SetBoardCardHandsOffService(ICardAutomationGate gate, IBoa
             return written.Error;
         }
 
-        var stopped = request.On ? await runs.Stop(card, By, cancellationToken).ConfigureAwait(false) : new BoardCardRunsStopped([], []);
+        var by = caller.Class == CallerClass.Session ? caller.Actor : By;
+        var stopped = request.On ? await runs.Stop(card, by, cancellationToken).ConfigureAwait(false) : new BoardCardRunsStopped([], []);
         return new BoardCardHandsOffResponse(new CommandAccepted(caller.CommandId, written.Value.Sequence ?? 0), written.Value.Card, written.Value.Changed, stopped.Cancelled, stopped.StillRunning, stopped.Unread);
     }
 }

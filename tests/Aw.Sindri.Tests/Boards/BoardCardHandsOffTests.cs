@@ -8,8 +8,9 @@ using Aw.Sindri.Features.Boards;
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>
-/// Hands-off on a card (boards spec REQ-9): the flag is recorded first, then the card's runs in flight are cancelled through the cancel 'sindri wf cancel' uses; a cancel that
-/// fails leaves the card hands-off and its run named; the write is the owner's and refuses a stale version.
+/// Hands-off on a card (boards spec REQ-9; agent parity Ph3d): the flag is recorded first, then the card's runs in flight are cancelled through the cancel 'sindri wf cancel' uses; a cancel that
+/// fails leaves the card hands-off and its run named; an authenticated owner or agent session may toggle hands-off or move a card (no caller gets SND-AUTH-002) and refuses a stale version,
+/// while background automation still blocks on hands-off (SND-BOARD-003).
 /// </summary>
 public sealed class BoardCardHandsOffTests
 {
@@ -89,23 +90,35 @@ public sealed class BoardCardHandsOffTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Hands_off_and_a_move_are_the_owners_so_a_session_and_no_caller_get_snd_auth_002_and_nothing_is_recorded()
+    public async Task No_caller_gets_snd_auth_002_while_an_agent_session_may_set_hands_off_and_move_with_its_own_actor()
     {
         var rig = await CardGateRig.Start();
         var card = await rig.Card("a");
-        _ = (await rig.Fire(card, 1)).Value;
+        var run = (await rig.Fire(card, 1)).Value;
         var events = rig.H.Boards.Slice.Store.Events.Count;
 
         var nobodyFlag = await rig.HandsOff().Handle(new SetBoardCardHandsOffRequest(card.Value, On: true), Token);
         var nobodyMove = await rig.Move().Handle(new MoveBoardCardRequest(card.Value, "Done"), Token);
-        using var session = rig.H.Boards.Session();
-        var flag = await rig.HandsOff().Handle(new SetBoardCardHandsOffRequest(card.Value, On: true), Token);
-        var move = await rig.Move().Handle(new MoveBoardCardRequest(card.Value, "Done"), Token);
-
-        Assert.All([nobodyFlag.Error, nobodyMove.Error, flag.Error, move.Error], static e => Assert.Equal("SND-AUTH-002", e.Code));
+        Assert.All([nobodyFlag.Error, nobodyMove.Error], static e => Assert.Equal("SND-AUTH-002", e.Code));
         Assert.Equal(events, rig.H.Boards.Slice.Store.Events.Count);
         Assert.Empty(rig.Canceller.Cancelled);
-        Assert.Equal((false, "To Do", 1L), ((await rig.Row(card)).HandsOff, (await rig.Row(card)).Column, (await rig.Row(card)).Version));
+
+        using var session = rig.H.Boards.Session();
+        var flag = await rig.HandsOff().Handle(new SetBoardCardHandsOffRequest(card.Value, On: true), Token);
+        var blocked = await rig.Fire(card, 2);   // background automation is still blocked by hands_off (SND-BOARD-003)
+        var move = await rig.Move().Handle(new MoveBoardCardRequest(card.Value, "Done"), Token);
+
+        Assert.True(flag.IsSuccess, flag.IsError ? flag.Error.ToString() : null);
+        Assert.True(move.IsSuccess, move.IsError ? move.Error.ToString() : null);
+        Assert.Equal(SindriErrors.CardHandsOff.Code, blocked.Error.Code);
+        Assert.Equal([run.RunId], flag.Value.Cancelled);
+        Assert.Equal([run.RunId], rig.Canceller.Cancelled);
+        Assert.Equal((true, "Done", 3L), ((await rig.Row(card)).HandsOff, (await rig.Row(card)).Column, (await rig.Row(card)).Version));
+        var recorded = rig.H.Boards.Slice.Store.Events.Skip(events)
+            .Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardCardFlagsSet, StringComparison.Ordinal) || string.Equals(e.Envelope.Type, EventTypes.BoardCardMoved, StringComparison.Ordinal))
+            .ToList();
+        Assert.Equal(2, recorded.Count);
+        Assert.All(recorded, static e => Assert.StartsWith("session:", e.Envelope.Actor, StringComparison.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]

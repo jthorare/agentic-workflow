@@ -1,0 +1,65 @@
+using System.Text.Json.Nodes;
+using Aw.Kernel;
+
+namespace Aw.Sindri.Core.Graph.Blocks;
+
+/// <summary>The 'board_create' block: creates a Sindri board through the same handler as 'sindri board create' and exposes its id, name and repo.</summary>
+/// <param name="boards">The board write port (fenced by <see cref="GraphFence.BoardWrites"/> during test runs).</param>
+public sealed class BoardCreateBlock(IBoardWritePort boards) : IGraphBlock
+{
+    private static readonly BlockOutputs _outputs = new(new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["boardId"] = "string",
+        ["name"] = "string",
+        ["repo"] = "string?",
+    });
+
+    /// <inheritdoc />
+    public string Type => "board_create";
+
+    /// <inheritdoc />
+    public string Title => "Create board";
+
+    /// <inheritdoc />
+    public BlockGroup Group => BlockGroup.Outputs;
+
+    /// <inheritdoc />
+    public bool IsTrigger => false;
+
+    /// <inheritdoc />
+    public BlockSchema Config { get; } = new([
+        new("name", BlockFieldType.Text, Caption: "Name"),
+        new("repo", BlockFieldType.Text, Required: false, Caption: "Repository"),
+    ]);
+
+    /// <inheritdoc />
+    public string Example => """{"name":"Release board"}""";
+
+    /// <inheritdoc />
+    public BlockOutputs OutputsFor(JsonObject config) => _outputs;
+
+    /// <inheritdoc />
+    public async ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var name = ConfigValues.Text(context.Config["name"])?.Trim();
+        if (string.IsNullOrEmpty(name))
+        {
+            return SindriErrors.GraphBlockFailed.With("board_create needs a non-empty 'name'");
+        }
+
+        var repo = ConfigValues.Text(context.Config["repo"]);
+        var made = await boards.CreateBoard(new BoardToCreate(context.RunId, name, string.IsNullOrWhiteSpace(repo) ? null : repo.Trim()), cancellationToken).ConfigureAwait(false);
+        if (made.IsError)
+        {
+            return made.Error;
+        }
+
+        return new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+        {
+            ["boardId"] = made.Value.BoardId.Value,
+            ["name"] = made.Value.Name,
+            ["repo"] = made.Value.Repo,
+        });
+    }
+}

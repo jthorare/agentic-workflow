@@ -86,6 +86,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> RunSkillBlocks(Skills.ISkillBlocks skills) => [new RunSkillBlock(skills)];
 
+    /// <summary>The board write blocks (Ph3d): board_create and board_card_upsert.</summary>
+    /// <param name="boards">Where the blocks create boards and upsert cards (fenced by <see cref="GraphFence.BoardWrites"/> during test runs).</param>
+    /// <returns>The two blocks.</returns>
+    public static IReadOnlyList<IGraphBlock> BoardWriteBlocks(IBoardWritePort boards) => [new BoardCreateBlock(boards), new BoardCardUpsertBlock(boards)];
+
     /// <summary>Finds the block of a type.</summary>
     /// <param name="type">The type name, such as 'condition'.</param>
     /// <returns>The block, or null when this build has no such block.</returns>

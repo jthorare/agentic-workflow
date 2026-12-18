@@ -12,11 +12,10 @@ internal static class BoardCardCalls
     /// <summary>The caller of a card write.</summary>
     /// <param name="callers">The caller.</param>
     /// <param name="action">The write, for the message.</param>
-    /// <returns>The caller; SND-AUTH-002 for none and for an agent session (a card write is the owner's; code in this process calls <see cref="IBoardCards"/>).</returns>
-    public static Result<CallerContext> Owner(ICallerContextAccessor callers, string action) => callers.Current switch
+    /// <returns>The caller; SND-AUTH-002 only when no caller is present. Authenticated agent sessions have human parity on explicit card writes while background automation stays behind <see cref="ICardAutomationGate"/>.</returns>
+    public static Result<CallerContext> Caller(ICallerContextAccessor callers, string action) => callers.Current switch
     {
         null => SindriErrors.AuthRefused.With(action + " needs a caller"),
-        { Class: CallerClass.Session } => SindriErrors.AuthRefused.With(action + " is the owner's: an agent session may read a card (sindri board card show <card>) and not write one"),
         { } caller => caller,
     };
 
