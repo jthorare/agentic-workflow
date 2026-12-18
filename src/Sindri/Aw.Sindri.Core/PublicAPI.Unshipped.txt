@@ -14166,11 +14166,13 @@ Aw.Sindri.Core.Projects.Cards.ProjectHealth.OffTrack = 2 -> Aw.Sindri.Core.Proje
 Aw.Sindri.Core.Projects.Cards.ProjectHealth.OnTrack = 0 -> Aw.Sindri.Core.Projects.Cards.ProjectHealth
 Aw.Sindri.Core.Projects.Cards.ProjectLead
 Aw.Sindri.Core.Projects.Cards.ProjectLead.<Clone>$() -> Aw.Sindri.Core.Projects.Cards.ProjectLead!
-Aw.Sindri.Core.Projects.Cards.ProjectLead.Deconstruct(out bool You, out string? Name) -> void
+Aw.Sindri.Core.Projects.Cards.ProjectLead.Deconstruct(out bool You, out string? Name, out string? Uuid) -> void
 Aw.Sindri.Core.Projects.Cards.ProjectLead.Equals(Aw.Sindri.Core.Projects.Cards.ProjectLead? other) -> bool
 Aw.Sindri.Core.Projects.Cards.ProjectLead.Name.get -> string?
 Aw.Sindri.Core.Projects.Cards.ProjectLead.Name.init -> void
-Aw.Sindri.Core.Projects.Cards.ProjectLead.ProjectLead(bool You, string? Name) -> void
+Aw.Sindri.Core.Projects.Cards.ProjectLead.ProjectLead(bool You, string? Name, string? Uuid = null) -> void
+Aw.Sindri.Core.Projects.Cards.ProjectLead.Uuid.get -> string?
+Aw.Sindri.Core.Projects.Cards.ProjectLead.Uuid.init -> void
 Aw.Sindri.Core.Projects.Cards.ProjectLead.You.get -> bool
 Aw.Sindri.Core.Projects.Cards.ProjectLead.You.init -> void
 Aw.Sindri.Core.Projects.Cards.ProjectLink
@@ -22050,6 +22052,23 @@ static Aw.Sindri.Core.Events.LinearWriteRecorded.operator ==(Aw.Sindri.Core.Even
 const Aw.Sindri.Core.Events.EventTypes.LinearIssueCreated = "linear.issue.created" -> string!
 const Aw.Sindri.Core.Events.EventTypes.LinearCommentPosted = "linear.comment.posted" -> string!
 const Aw.Sindri.Core.Events.EventTypes.LinearIssueChanged = "linear.issue.changed" -> string!
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.<Clone>$() -> Aw.Sindri.Core.Events.LinearProjectWriteRecorded!
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Deconstruct(out string! Project, out string? Fields) -> void
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Equals(Aw.Sindri.Core.Events.LinearProjectWriteRecorded? other) -> bool
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Fields.get -> string?
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Fields.init -> void
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.LinearProjectWriteRecorded(string! Project, string? Fields) -> void
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Project.get -> string!
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Project.init -> void
+override Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.LinearProjectWriteRecorded.GetHashCode() -> int
+override Aw.Sindri.Core.Events.LinearProjectWriteRecorded.ToString() -> string!
+static Aw.Sindri.Core.Events.LinearProjectWriteRecorded.operator !=(Aw.Sindri.Core.Events.LinearProjectWriteRecorded? left, Aw.Sindri.Core.Events.LinearProjectWriteRecorded? right) -> bool
+static Aw.Sindri.Core.Events.LinearProjectWriteRecorded.operator ==(Aw.Sindri.Core.Events.LinearProjectWriteRecorded? left, Aw.Sindri.Core.Events.LinearProjectWriteRecorded? right) -> bool
+const Aw.Sindri.Core.Events.EventTypes.LinearProjectChanged = "linear.project.changed" -> string!
+const Aw.Sindri.Core.Events.EventTypes.LinearProjectCreated = "linear.project.created" -> string!
+const Aw.Sindri.Core.Events.EventTypes.LinearProjectUpdatePosted = "linear.project.update.posted" -> string!
 Aw.Sindri.Core.Linear.ILinearSideFacts.LookupsForWrite(string! team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Linear.LinearLookupsResponse?>!>
 Aw.Sindri.Core.Graph.Blocks.ItemMade
 Aw.Sindri.Core.Graph.Blocks.ItemMade.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.ItemMade!

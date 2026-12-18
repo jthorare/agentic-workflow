@@ -12,7 +12,7 @@ internal static class LinearRows
         Row("ChangeLinearIssue", typeof(ChangeLinearIssueRequest), "/sindri/linear/issues/{key}/change", "sindri linear edit <issue> [--title <text>] [--state <state>] [--assignee <person>] [--priority <level>]"),
     ];
 
-    private static CommandRow Row(string action, Type request, string route, string cli) =>
+    internal static CommandRow Row(string action, Type request, string route, string cli) =>
         new(ActionId.From(action), request, Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", route, ShellRows.Form(cli), "ready");

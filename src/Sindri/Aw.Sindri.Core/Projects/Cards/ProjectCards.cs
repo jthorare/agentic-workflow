@@ -135,7 +135,7 @@ public static class ProjectCards
     {
         var state = StateOf(fact.StateRaw);
         return new ProjectCard(
-            fact.Key, ProjectOrigin.Led, fact.Title, fact.Description, state, StateSetByOwner: false, MapHealth(fact.Health), new ProjectLead(You: true, Name: null),
+            fact.Key, ProjectOrigin.Led, fact.Title, fact.Description, state, StateSetByOwner: false, MapHealth(fact.Health), new ProjectLead(You: true, Name: null, ProjectLead.IdOf(fact.Lead)),
             Date(fact.DueAt), fact.OpenIssues, fact.Counting, fact.OpenPrs, PrScope(fact), fact.LastActivity, LinearFinished(state, fact), fact.Repos ?? [],
             LinearLinks(fact, []), notes, Synced: true, version);
     }
@@ -169,7 +169,7 @@ public static class ProjectCards
         var linearFinished = LinearFinished(linearState, fact);
         return Typed(new ProjectCard(
             row.Id.Value, ProjectOrigin.Attached, fact.Title, fact.Description, row.State ?? linearState, byOwner, MapHealth(fact.Health),
-            fact.Lead is null ? null : new ProjectLead(fact.LeadIsOwner, fact.LeadIsOwner ? null : fact.Lead.Name),
+            fact.Lead is null ? null : new ProjectLead(fact.LeadIsOwner, fact.LeadIsOwner ? null : fact.Lead.Name, ProjectLead.IdOf(fact.Lead)),
             Date(fact.DueAt) ?? row.Target, fact.OpenIssues, fact.Counting, fact.OpenPrs, PrScope(fact), fact.LastActivity,
             byOwner ? row.FinishedAt ?? linearFinished : linearFinished ?? row.FinishedAt,
             fact.Repos ?? [], LinearLinks(fact, OwnerLinks(row)), row.Notes, Synced: true, row.Version), row);
