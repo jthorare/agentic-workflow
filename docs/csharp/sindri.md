@@ -988,6 +988,13 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-SVC-404` | No service of the live profile, and no built-in, has that name (404; API P6) |
 | `SND-OBS-004` | An outcome result payload carries a contract version this build does not read (`OutcomeCohort.Read`; issue 5262). The payload is refused whole |
 | `SND-OBS-005` | An outcome metric definition or its bounds can't be counted (`OutcomeCohort.Count`): the numerator is not success or failure, the version is below 1, the minimum sample is below 0, the horizon is not above zero, the window or cutoff time is not UTC, the window ends at or before its start, or the cutoff is below 0 |
+| `SND-GRAPH-140` | `POST /sindri/workflow-runs/{run}/nodes/{node}/resume` saw a stale or missing `questionSequence` compared to the open `workflow.question` in the ledger (409; issue 5252) |
+| `SND-GRAPH-141` | The open `workflow.question` already expired (`timeoutAt` passed or node timed out); nothing was delivered and prior evidence was preserved (409; issue 5252) |
+| `SND-GRAPH-142` | The tracked worktree's branch changed (or became detached/missing) compared to `expectedBranch`; nothing was delivered and prior evidence was preserved (409; issue 5252) |
+| `SND-GRAPH-143` | The bound or item-linked board card is paused (`handsOff`), missing, or moved from `expectedCardVersion`; nothing was delivered (409; issue 5252) |
+| `SND-GRAPH-144` | The workflow was archived, paused, or replaced by another revision, or the run/node attempt changed; nothing was delivered and prior evidence was preserved (409; issue 5252) |
+| `SND-GRAPH-145` | Another client already claimed (`workflow.resume.requested`) or answered (`workflow.answered`) this question version; zero duplicate continuation (409; issue 5252) |
+| `SND-GRAPH-146` | Exact-once workflow resume is turned off via `AW_SINDRI_NO_WORKFLOW_RESUME=1`; existing cards, decisions and history are untouched (503; issue 5252) |
 
 ### Workflow errors (`WorkflowErrors`)
 

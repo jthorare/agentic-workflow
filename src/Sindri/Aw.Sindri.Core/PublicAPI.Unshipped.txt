@@ -28303,3 +28303,106 @@ static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptKeysUnreadable -> Aw.Ker
 static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptRefused -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts
 static Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts.Seal(Aw.Sindri.Core.Reviews.Readiness.ObservedPullTarget! target, string! mergeBase, string! diffDigest, string! reviewerSession) -> Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt!
+Aw.Sindri.Core.Graph.Runs.GraphAnswer.DeliveryKey.get -> string?
+Aw.Sindri.Core.Graph.Runs.GraphAnswer.DeliveryKey.init -> void
+const Aw.Sindri.Core.Events.EventTypes.WorkflowResumeRequested = "workflow.resume.requested" -> string!
+const Aw.Sindri.Core.Events.EventTypes.WorkflowResumeStopped = "workflow.resume.stopped" -> string!
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.<Clone>$() -> Aw.Sindri.Core.Events.WorkflowResumeIntentPayload!
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.BatchWorkflow.get -> string?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.BatchWorkflow.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.By.get -> string!
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.By.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Card.get -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Card.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Choice.get -> string?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Choice.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out long QuestionSequence, out string? Text, out string? Choice, out string! By, out string! DeliveryKey) -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.DeliveryKey.get -> string!
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.DeliveryKey.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Equals(Aw.Sindri.Core.Events.WorkflowResumeIntentPayload? other) -> bool
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ExpectedAttempt.get -> int?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ExpectedAttempt.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ExpectedBranch.get -> string?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ExpectedBranch.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ExpectedCardVersion.get -> long?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ExpectedCardVersion.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Item.get -> int?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Item.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Node.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.QuestionSequence.get -> long
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.QuestionSequence.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Run.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Text.get -> string?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Text.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.WorkflowResumeIntentPayload(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, long QuestionSequence, string? Text, string? Choice, string! By, string! DeliveryKey) -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Worktree.get -> Aw.Sindri.Core.Ids.WorktreeId?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Worktree.init -> void
+override Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.GetHashCode() -> int
+override Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ToString() -> string!
+static Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.operator !=(Aw.Sindri.Core.Events.WorkflowResumeIntentPayload? left, Aw.Sindri.Core.Events.WorkflowResumeIntentPayload? right) -> bool
+static Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.operator ==(Aw.Sindri.Core.Events.WorkflowResumeIntentPayload? left, Aw.Sindri.Core.Events.WorkflowResumeIntentPayload? right) -> bool
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.<Clone>$() -> Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload!
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.By.get -> string!
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.By.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Code.get -> string!
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Code.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out long QuestionSequence, out string! Code, out string! Reason, out string! By) -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Equals(Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload? other) -> bool
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Item.get -> int?
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Item.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Node.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.QuestionSequence.get -> long
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.QuestionSequence.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Reason.get -> string!
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Reason.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Run.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.WorkflowResumeStoppedPayload(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, long QuestionSequence, string! Code, string! Reason, string! By) -> void
+override Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.GetHashCode() -> int
+override Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.ToString() -> string!
+static Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.operator !=(Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload? left, Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload? right) -> bool
+static Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.operator ==(Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload? left, Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.GraphQuestionVersionMismatch -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphQuestionExpired -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphResumeBranchChanged -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphResumeCardPaused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphWorkflowReplaced -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphResumeAlreadyClaimed -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphResumeDisabled -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.Answered(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item) -> string!
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.DeliveryKey(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, long questionSequence) -> string!
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.Intent(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, long questionSequence) -> string!
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.Question(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item) -> string!
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.Stopped(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, long questionSequence) -> string!
+Aw.Sindri.Core.Graph.Resume.IWorkflowResumeSwitch
+Aw.Sindri.Core.Graph.Resume.IWorkflowResumeSwitch.Off.get -> bool
+Aw.Sindri.Core.Graph.Resume.IWorktreeBranchReader
+Aw.Sindri.Core.Graph.Resume.IWorktreeBranchReader.CurrentBranch(Aw.Sindri.Core.Boards.WorktreeRow! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Graph.Resume.IWorkflowResumeReconciler
+Aw.Sindri.Core.Graph.Resume.IWorkflowResumeReconciler.Reconcile(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary!>!>
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.<Clone>$() -> Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary!
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.AlreadyDelivered.get -> int
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.AlreadyDelivered.init -> void
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Deconstruct(out int Resumed, out int AlreadyDelivered, out int Stopped, out int Deferred) -> void
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Deferred.get -> int
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Deferred.init -> void
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Equals(Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? other) -> bool
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Resumed.get -> int
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Resumed.init -> void
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Stopped.get -> int
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Stopped.init -> void
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.WorkflowResumeReconcileSummary(int Resumed, int AlreadyDelivered, int Stopped, int Deferred) -> void
+override Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.ToString() -> string!
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.operator !=(Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? left, Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? right) -> bool
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.operator ==(Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? left, Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? right) -> bool
