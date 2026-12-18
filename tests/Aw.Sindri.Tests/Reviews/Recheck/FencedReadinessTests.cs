@@ -147,6 +147,8 @@ public sealed class FencedReadinessTests
     private sealed class NoReceipts : IReviewReceipts
     {
         public ValueTask<Result<ReviewReceipt?>> Newest(long repoId, int number, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewReceipt?>(value: null));
+
+        public ValueTask<Result<bool>> Append(ReviewReceipt receipt, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class ScopeProof : IProjectProofReader
