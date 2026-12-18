@@ -80,7 +80,7 @@ internal sealed partial class OnCallTriageIntake(
         }
 
         var now = runtime.Clock.GetUtcNow();
-        if (!PollConnectionsService.IsDue(saved.Value, step.CatchUp, PollInterval(step.Profile.Workflow?.Poll), now))
+        if (!PollConnectionsService.IsDue(saved.Value, step.CatchUp, PollSettings.Interval(step.Profile.Workflow?.Poll), now))
         {
             return 0;
         }
@@ -253,9 +253,6 @@ internal sealed partial class OnCallTriageIntake(
 
     private static PollCursor CursorOrEmpty(PollCursor? saved, ConnectionName connection, EventKind cursorKind) =>
         saved ?? new PollCursor(connection, cursorKind, Value: null, UpdatedAt: null, LastPollAt: null, BackoffUntil: null, Failures: 0);
-
-    private static TimeSpan PollInterval(PollSettings? settings) =>
-        TimeSpan.FromSeconds(settings?.IntervalSeconds is > 0 ? settings.IntervalSeconds.Value : PollSettings.DefaultIntervalSeconds);
 
     private static IReadOnlyList<EventKind> EventKinds(BoardTriageSettings settings) =>
         string.IsNullOrWhiteSpace(settings.BugLabel)

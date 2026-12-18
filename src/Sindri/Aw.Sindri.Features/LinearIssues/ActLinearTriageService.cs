@@ -103,8 +103,11 @@ internal sealed class ActLinearTriageService(
         }
 
         var priorStatus = state.Receipts.Values
-            .FirstOrDefault(r => string.Equals(r.IssueKey, issueKey, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(r.Action, LinearTriageActionKind.AcceptAndStart, StringComparison.Ordinal))
+            .Where(r => string.Equals(r.IssueKey, issueKey, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(r.Action, LinearTriageActionKind.AcceptAndStart, StringComparison.Ordinal)
+                && string.Equals(r.RunRef, decision.RunRef, StringComparison.Ordinal))
+            .OrderByDescending(static r => r.RecordedAt)
+            .FirstOrDefault()
             ?.WorkflowStatus;
         var status = priorStatus ?? (decision.RunRef is not null ? "started" : PendingStatus);
         return new ActLinearTriageResponse("replayed", decision.IssueKey, decision.Action, clientId, decision.SyncedToLinear, decision.RunRef, status, decision.Message);

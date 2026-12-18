@@ -2,8 +2,6 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Core.Linear;
-using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
 
 namespace Aw.Sindri.Tests.LinearTriage;
@@ -38,21 +36,5 @@ internal static class LinearTriageFakes
             Started.Add(request);
             return ValueTask.FromResult<Result<GraphStart>>(new GraphStart(GraphStartKind.Started, WorkflowRunId.Of(request.Slug, request.Revision, request.Occurrence)));
         }
-    }
-
-    internal sealed class MemoryTriageStore : ILinearTriageStore
-    {
-        private readonly FakeLinearTriageStore _inner = new();
-
-        public ValueTask<Result<LinearTriageStateSnapshot>> Read(CancellationToken cancellationToken) => _inner.Read(cancellationToken);
-
-        public ValueTask<Result<Unit>> RecordAction(LinearTriageRecord record, LinearTriageReceipt receipt, CancellationToken cancellationToken) =>
-            _inner.RecordAction(record, receipt, cancellationToken);
-
-        public ValueTask<Result<Unit>> MarkOnCallBaseline(DateTimeOffset at, CancellationToken cancellationToken) =>
-            _inner.MarkOnCallBaseline(at, cancellationToken);
-
-        public ValueTask<Result<Unit>> RecordOnCallDelivery(string deliveryKey, CancellationToken cancellationToken) =>
-            _inner.RecordOnCallDelivery(deliveryKey, cancellationToken);
     }
 }

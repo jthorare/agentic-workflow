@@ -211,7 +211,7 @@ public sealed class OnCallTriageIntakeTests
     {
         var provider = new FakeProvider();
         provider.SetLinearViewer("usr-joi");
-        var flakyStore = new FailOnceDeliveryStore(new LinearTriageFakes.MemoryTriageStore());
+        var flakyStore = new FailOnceDeliveryStore(new FakeLinearTriageStore());
         using var harness = await IntakeRig.Create(provider, MultiRepoProfile(), flakyStore);
         var ct = TestContext.Current.CancellationToken;
         var grant = await harness.AcquireGrant();
@@ -295,7 +295,7 @@ public sealed class OnCallTriageIntakeTests
             var connections = new InMemoryConnectionStore();
             var poller = PollerHarness.For("linear", provider);
             _ = await connections.Upsert(poller.Connection, CancellationToken.None);
-            return new IntakeRig(poller, clock, await LinearTriageFakes.ActiveBugToPr(clock), connections, profile ?? _defaultProfile, store ?? new LinearTriageFakes.MemoryTriageStore());
+            return new IntakeRig(poller, clock, await LinearTriageFakes.ActiveBugToPr(clock), connections, profile ?? _defaultProfile, store ?? new FakeLinearTriageStore());
         }
 
         internal Task<LeaseGrant> AcquireGrant() => Slice.HoldLease();
