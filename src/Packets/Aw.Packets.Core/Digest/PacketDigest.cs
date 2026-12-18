@@ -1,6 +1,4 @@
-using System.Buffers;
 using System.Security.Cryptography;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
@@ -29,7 +27,6 @@ public static class PacketDigest
 
     private const string ManifestFile = "packet.json";
     private static readonly JsonDocumentOptions _strict = new() { AllowDuplicateProperties = false };
-    private static readonly JsonWriterOptions _writer = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, Indented = false };
 
     /// <summary>Computes the hash of a loaded packet.</summary>
     /// <param name="loaded">The packet and its files.</param>
@@ -110,20 +107,10 @@ public static class PacketDigest
         return PacketHash.From(Hex(Canonical(document)));
     }
 
-    /// <summary>The canonical bytes of a JSON node: keys sorted by ordinal, no whitespace.</summary>
+    /// <summary>The canonical bytes of a JSON node: keys sorted by ordinal, no whitespace (<see cref="CanonicalJson.Bytes"/>).</summary>
     /// <param name="node">The node.</param>
     /// <returns>UTF-8 bytes.</returns>
-    public static byte[] Canonical(JsonNode node)
-    {
-        ArgumentNullException.ThrowIfNull(node);
-        var buffer = new ArrayBufferWriter<byte>();
-        using (var writer = new Utf8JsonWriter(buffer, _writer))
-        {
-            Write(writer, node);
-        }
-
-        return buffer.WrittenSpan.ToArray();
-    }
+    public static byte[] Canonical(JsonNode node) => CanonicalJson.Bytes(node);
 
     private static Result<JsonNode?> Parse(string path, ReadOnlyMemory<byte> bytes)
     {
@@ -145,38 +132,6 @@ public static class PacketDigest
         catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException)
         {
             return PacketsErrors.Malformed.With($"{path} has no canonical form: {ex.Message}");
-        }
-    }
-
-    private static void Write(Utf8JsonWriter writer, JsonNode? node)
-    {
-        switch (node)
-        {
-            case null:
-                writer.WriteNullValue();
-                break;
-            case JsonObject obj:
-                writer.WriteStartObject();
-                foreach (var (key, value) in obj.OrderBy(static p => p.Key, StringComparer.Ordinal))
-                {
-                    writer.WritePropertyName(key);
-                    Write(writer, value);
-                }
-
-                writer.WriteEndObject();
-                break;
-            case JsonArray array:
-                writer.WriteStartArray();
-                foreach (var item in array)
-                {
-                    Write(writer, item);
-                }
-
-                writer.WriteEndArray();
-                break;
-            default:
-                node.WriteTo(writer);
-                break;
         }
     }
 
