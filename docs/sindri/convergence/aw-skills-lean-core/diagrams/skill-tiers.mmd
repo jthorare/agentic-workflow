@@ -1,0 +1,9 @@
+flowchart TB
+  NOW["Today Default Install\n36 CORE_SKILLS + bootstrap = 37"] --> SPLIT["PR 5 Pack Boundary\n39 native skills partitioned"]
+  ADD["PR 2 Native Additions\n+3: simplify · split-to-prs · attach-diagram"] --> SPLIT
+  SPLIT --> LEAN["core (18 default skills)\nDaily spec -> code -> PR -> deploy"]
+  SPLIT --> PLAN["planning (--with-planning, 9)\nautoplan · system-design · formal-verify"]
+  SPLIT --> SCAF["scaffolds (--with-scaffolds, 3)\nnew-package · new-slice · new-toolkit"]
+  SPLIT --> DES["design (--with-design, 16)\n+clickable-prototype · verify-desktop"]
+  SPLIT --> EXT["extra (--with-all, 9)\nmeta · judge · testAudit · ui-before-after"]
+  NOW --> BOOT["bootstrap (always linked)\nRepo docs & AGENTS.md init"]

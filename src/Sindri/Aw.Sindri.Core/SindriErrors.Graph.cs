@@ -131,4 +131,25 @@ public static partial class SindriErrors
 
     /// <summary>SND-GRAPH-127: every step the chosen one reads from was skipped in the source run, because the branch that leads to it was not taken, so a re-run from the chosen step would run it on nothing.</summary>
     public static readonly ErrorDefinition GraphRerunBranchNotTaken = new("SND-GRAPH-127", ErrorKind.Conflict, "Every step before the chosen one was skipped");
+
+    /// <summary>SND-GRAPH-140: the question version no longer matches the open question in the ledger (issue 5252).</summary>
+    public static readonly ErrorDefinition GraphQuestionVersionMismatch = new("SND-GRAPH-140", ErrorKind.Conflict, "That question changed since you read it; reload and try again");
+
+    /// <summary>SND-GRAPH-141: the question already expired before the workflow could resume (issue 5252).</summary>
+    public static readonly ErrorDefinition GraphQuestionExpired = new("SND-GRAPH-141", ErrorKind.Conflict, "That question expired; nothing was sent and prior evidence was preserved");
+
+    /// <summary>SND-GRAPH-142: the tracked worktree's branch changed since the question was read (issue 5252).</summary>
+    public static readonly ErrorDefinition GraphResumeBranchChanged = new("SND-GRAPH-142", ErrorKind.Conflict, "The branch changed since this question was asked; nothing was sent");
+
+    /// <summary>SND-GRAPH-143: the board card is paused (hands-off), missing, or moved to another version (issue 5252).</summary>
+    public static readonly ErrorDefinition GraphResumeCardPaused = new("SND-GRAPH-143", ErrorKind.Conflict, "The board card is paused or changed; unpause or reload it before resuming");
+
+    /// <summary>SND-GRAPH-144: the workflow was archived, paused, or replaced by another revision, or the run/node attempt changed (issue 5252).</summary>
+    public static readonly ErrorDefinition GraphWorkflowReplaced = new("SND-GRAPH-144", ErrorKind.Conflict, "The workflow or run attempt was replaced; nothing was sent");
+
+    /// <summary>SND-GRAPH-145: another client already claimed or answered this question version (issue 5252).</summary>
+    public static readonly ErrorDefinition GraphResumeAlreadyClaimed = new("SND-GRAPH-145", ErrorKind.Conflict, "This question already has a recorded answer; nothing else was sent");
+
+    /// <summary>SND-GRAPH-146: exact-once workflow resume is turned off (AW_SINDRI_NO_WORKFLOW_RESUME=1); existing cards, decisions and history are untouched (issue 5252).</summary>
+    public static readonly ErrorDefinition GraphResumeDisabled = new("SND-GRAPH-146", ErrorKind.Unavailable, "Workflow resume is turned off by AW_SINDRI_NO_WORKFLOW_RESUME=1");
 }

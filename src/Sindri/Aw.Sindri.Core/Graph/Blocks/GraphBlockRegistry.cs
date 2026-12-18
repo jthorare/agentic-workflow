@@ -95,7 +95,6 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <param name="gates">Where the block reaches aw-meta.</param>
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> MetaGateBlocks(IMetaGatePort gates) => [new MetaGateRunBlock(gates)];
-
     /// <summary>The 'board_settle' block (boards spec REQ-10): removes a merged card's worktrees and moves the card to its board's last column.</summary>
     /// <param name="boards">Settles the card.</param>
     /// <returns>The block.</returns>

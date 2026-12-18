@@ -67,6 +67,7 @@ internal static partial class Labels
         ["SetLinearTriageOnCall"] = "Toggle on-call auto-triage",
         ["FocusRexSession"] = "Open in Rex",
         ["BindAgent"] = "Bind this agent to its work",
+        ["SyncRexWall"] = "Sync to Rex",
         ["SendReviewFix"] = "Send review fix",
         ["CommentLinearIssue"] = "Comment on Linear issue",
         ["CreateLinearIssue"] = "Create Linear issue",

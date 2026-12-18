@@ -27749,6 +27749,7 @@ Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.Group.get -> Aw.Sindri.Core.Gra
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.IsTrigger.get -> bool
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.LinearMoveStateBlock(Aw.Sindri.Core.Graph.Blocks.ILinearStatePort! linear) -> void
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.Type.get -> string!
 static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.LinearStateBlocks(Aw.Sindri.Core.Graph.Blocks.ILinearStatePort! linear) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
@@ -29532,6 +29533,211 @@ static readonly Aw.Sindri.Core.SindriErrors.BoardBindingNotFound -> Aw.Kernel.Er
 static readonly Aw.Sindri.Core.SindriErrors.BoardBindingStale -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Graph.IYamlToJson
 Aw.Sindri.Core.Graph.IYamlToJson.Convert(string! yaml) -> Aw.Kernel.Result<string!>!
+Aw.Sindri.Core.Graph.Runs.GraphAnswer.DeliveryKey.get -> string?
+Aw.Sindri.Core.Graph.Runs.GraphAnswer.DeliveryKey.init -> void
+const Aw.Sindri.Core.Events.EventTypes.WorkflowResumeRequested = "workflow.resume.requested" -> string!
+const Aw.Sindri.Core.Events.EventTypes.WorkflowResumeStopped = "workflow.resume.stopped" -> string!
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.<Clone>$() -> Aw.Sindri.Core.Events.WorkflowResumeIntentPayload!
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.BatchWorkflow.get -> string?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.BatchWorkflow.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.By.get -> string!
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.By.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Card.get -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Card.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Choice.get -> string?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Choice.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out long QuestionSequence, out string? Text, out string? Choice, out string! By, out string! DeliveryKey) -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.DeliveryKey.get -> string!
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.DeliveryKey.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Equals(Aw.Sindri.Core.Events.WorkflowResumeIntentPayload? other) -> bool
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ExpectedAttempt.get -> int?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ExpectedAttempt.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ExpectedBranch.get -> string?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ExpectedBranch.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ExpectedCardVersion.get -> long?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ExpectedCardVersion.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Item.get -> int?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Item.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Node.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.QuestionSequence.get -> long
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.QuestionSequence.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Run.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Text.get -> string?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Text.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.WorkflowResumeIntentPayload(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, long QuestionSequence, string? Text, string? Choice, string! By, string! DeliveryKey) -> void
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Worktree.get -> Aw.Sindri.Core.Ids.WorktreeId?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Worktree.init -> void
+override Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.GetHashCode() -> int
+override Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ToString() -> string!
+static Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.operator !=(Aw.Sindri.Core.Events.WorkflowResumeIntentPayload? left, Aw.Sindri.Core.Events.WorkflowResumeIntentPayload? right) -> bool
+static Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.operator ==(Aw.Sindri.Core.Events.WorkflowResumeIntentPayload? left, Aw.Sindri.Core.Events.WorkflowResumeIntentPayload? right) -> bool
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.<Clone>$() -> Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload!
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.By.get -> string!
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.By.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Code.get -> string!
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Code.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out long QuestionSequence, out string! Code, out string! Reason, out string! By) -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Equals(Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload? other) -> bool
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Item.get -> int?
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Item.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Node.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.QuestionSequence.get -> long
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.QuestionSequence.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Reason.get -> string!
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Reason.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Run.init -> void
+Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.WorkflowResumeStoppedPayload(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, long QuestionSequence, string! Code, string! Reason, string! By) -> void
+override Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.GetHashCode() -> int
+override Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.ToString() -> string!
+static Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.operator !=(Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload? left, Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload? right) -> bool
+static Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload.operator ==(Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload? left, Aw.Sindri.Core.Events.WorkflowResumeStoppedPayload? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.GraphQuestionVersionMismatch -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphQuestionExpired -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphResumeBranchChanged -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphResumeCardPaused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphWorkflowReplaced -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphResumeAlreadyClaimed -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphResumeDisabled -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.Answered(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item) -> string!
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.DeliveryKey(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, long questionSequence) -> string!
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.Intent(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, long questionSequence) -> string!
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.Question(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item) -> string!
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.Stopped(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, long questionSequence) -> string!
+Aw.Sindri.Core.Graph.Resume.IWorkflowResumeSwitch
+Aw.Sindri.Core.Graph.Resume.IWorkflowResumeSwitch.Off.get -> bool
+Aw.Sindri.Core.Graph.Resume.IWorktreeBranchReader
+Aw.Sindri.Core.Graph.Resume.IWorktreeBranchReader.CurrentBranch(Aw.Sindri.Core.Boards.WorktreeRow! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Graph.Resume.IWorkflowResumeReconciler
+Aw.Sindri.Core.Graph.Resume.IWorkflowResumeReconciler.Reconcile(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary!>!>
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.<Clone>$() -> Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary!
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.AlreadyDelivered.get -> int
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.AlreadyDelivered.init -> void
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Deconstruct(out int Resumed, out int AlreadyDelivered, out int Stopped, out int Deferred) -> void
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Deferred.get -> int
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Deferred.init -> void
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Equals(Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? other) -> bool
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Resumed.get -> int
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Resumed.init -> void
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Stopped.get -> int
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Stopped.init -> void
+Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.WorkflowResumeReconcileSummary(int Resumed, int AlreadyDelivered, int Stopped, int Deferred) -> void
+override Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.ToString() -> string!
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.operator !=(Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? left, Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? right) -> bool
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.operator ==(Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? left, Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? right) -> bool
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ClaimAttempt.get -> int?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ClaimAttempt.init -> void
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.Intent(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, long questionSequence, int attempt) -> string!
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.Stopped(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, long questionSequence, int attempt) -> string!
+Aw.Sindri.Core.Events.RexWallSynced
+Aw.Sindri.Core.Events.RexWallSynced.<Clone>$() -> Aw.Sindri.Core.Events.RexWallSynced!
+Aw.Sindri.Core.Events.RexWallSynced.Code.get -> string!
+Aw.Sindri.Core.Events.RexWallSynced.Code.init -> void
+Aw.Sindri.Core.Events.RexWallSynced.Deconstruct(out string! Target, out string! Code, out int TiledCount, out int ExternalCount) -> void
+Aw.Sindri.Core.Events.RexWallSynced.Equals(Aw.Sindri.Core.Events.RexWallSynced? other) -> bool
+Aw.Sindri.Core.Events.RexWallSynced.ExternalCount.get -> int
+Aw.Sindri.Core.Events.RexWallSynced.ExternalCount.init -> void
+Aw.Sindri.Core.Events.RexWallSynced.RexWallSynced(string! Target, string! Code, int TiledCount, int ExternalCount) -> void
+Aw.Sindri.Core.Events.RexWallSynced.Target.get -> string!
+Aw.Sindri.Core.Events.RexWallSynced.Target.init -> void
+Aw.Sindri.Core.Events.RexWallSynced.TiledCount.get -> int
+Aw.Sindri.Core.Events.RexWallSynced.TiledCount.init -> void
+Aw.Sindri.Core.Launch.TerminalTarget.IsRex.get -> bool
+Aw.Sindri.Core.Launch.TerminalTarget.IsRex.init -> void
+Aw.Sindri.Core.Sessions.HostInfo.RexBlock.get -> string?
+Aw.Sindri.Core.Sessions.HostInfo.RexBlock.init -> void
+Aw.Sindri.Core.Sessions.IRexWallSync
+Aw.Sindri.Core.Sessions.IRexWallSync.Sync(Aw.Sindri.Core.Sessions.RexWallSyncPlan! plan, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Sessions.RexWallSyncOutcome!>!>
+Aw.Sindri.Core.Sessions.RexWallPane
+Aw.Sindri.Core.Sessions.RexWallPane.<Clone>$() -> Aw.Sindri.Core.Sessions.RexWallPane!
+Aw.Sindri.Core.Sessions.RexWallPane.Cwd.get -> string?
+Aw.Sindri.Core.Sessions.RexWallPane.Cwd.init -> void
+Aw.Sindri.Core.Sessions.RexWallPane.Deconstruct(out string! Target, out string? TmuxSocket, out string? TmuxSession, out string? RexBlock, out string? Cwd) -> void
+Aw.Sindri.Core.Sessions.RexWallPane.Equals(Aw.Sindri.Core.Sessions.RexWallPane? other) -> bool
+Aw.Sindri.Core.Sessions.RexWallPane.IsExternalRex.get -> bool
+Aw.Sindri.Core.Sessions.RexWallPane.IsTmuxBacked.get -> bool
+Aw.Sindri.Core.Sessions.RexWallPane.RexBlock.get -> string?
+Aw.Sindri.Core.Sessions.RexWallPane.RexBlock.init -> void
+Aw.Sindri.Core.Sessions.RexWallPane.RexWallPane(string! Target, string? TmuxSocket, string? TmuxSession, string? RexBlock, string? Cwd = null) -> void
+Aw.Sindri.Core.Sessions.RexWallPane.Target.get -> string!
+Aw.Sindri.Core.Sessions.RexWallPane.Target.init -> void
+Aw.Sindri.Core.Sessions.RexWallPane.TmuxSession.get -> string?
+Aw.Sindri.Core.Sessions.RexWallPane.TmuxSession.init -> void
+Aw.Sindri.Core.Sessions.RexWallPane.TmuxSocket.get -> string?
+Aw.Sindri.Core.Sessions.RexWallPane.TmuxSocket.init -> void
+Aw.Sindri.Core.Sessions.RexWallRatios
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.<Clone>$() -> Aw.Sindri.Core.Sessions.RexWallSyncOutcome!
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.Deconstruct(out string! SessionName, out System.Collections.Generic.IReadOnlyList<string!>! TiledTargets, out System.Collections.Generic.IReadOnlyList<string!>! ExternalRexBlocks, out System.Collections.Generic.IReadOnlyList<int>! SplitRatios, out string? WarningCode, out string? WarningDetail) -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.Equals(Aw.Sindri.Core.Sessions.RexWallSyncOutcome? other) -> bool
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.ExternalRexBlocks.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.ExternalRexBlocks.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.RexWallSyncOutcome(string! SessionName, System.Collections.Generic.IReadOnlyList<string!>! TiledTargets, System.Collections.Generic.IReadOnlyList<string!>! ExternalRexBlocks, System.Collections.Generic.IReadOnlyList<int>! SplitRatios, string? WarningCode = null, string? WarningDetail = null) -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.SessionName.get -> string!
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.SessionName.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.SplitRatios.get -> System.Collections.Generic.IReadOnlyList<int>!
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.SplitRatios.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.TiledTargets.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.TiledTargets.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.WarningCode.get -> string?
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.WarningCode.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.WarningDetail.get -> string?
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.WarningDetail.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.<Clone>$() -> Aw.Sindri.Core.Sessions.RexWallSyncPlan!
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.Cwd.get -> string!
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.Cwd.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.Deconstruct(out string! SessionName, out string! Cwd, out bool Rebuild, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallPane!>! TmuxPanes, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallPane!>! ExternalRexPanes) -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.Equals(Aw.Sindri.Core.Sessions.RexWallSyncPlan? other) -> bool
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.ExternalRexPanes.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallPane!>!
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.ExternalRexPanes.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.Rebuild.get -> bool
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.Rebuild.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.RexWallSyncPlan(string! SessionName, string! Cwd, bool Rebuild, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallPane!>! TmuxPanes, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallPane!>! ExternalRexPanes) -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.SessionName.get -> string!
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.SessionName.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.TmuxPanes.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallPane!>!
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.TmuxPanes.init -> void
+Aw.Sindri.Core.Sessions.SessionHostRow.RexBlock.get -> string?
+Aw.Sindri.Core.Sessions.SessionHostRow.RexBlock.init -> void
+const Aw.Sindri.Core.Events.EventTypes.RexWallSynced = "rex.wall.synced" -> string!
+override Aw.Sindri.Core.Events.RexWallSynced.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.RexWallSynced.GetHashCode() -> int
+override Aw.Sindri.Core.Events.RexWallSynced.ToString() -> string!
+override Aw.Sindri.Core.Sessions.RexWallPane.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.RexWallPane.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.RexWallPane.ToString() -> string!
+override Aw.Sindri.Core.Sessions.RexWallSyncOutcome.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.RexWallSyncOutcome.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.RexWallSyncOutcome.ToString() -> string!
+override Aw.Sindri.Core.Sessions.RexWallSyncPlan.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.RexWallSyncPlan.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.RexWallSyncPlan.ToString() -> string!
+static Aw.Sindri.Core.Events.RexWallSynced.operator !=(Aw.Sindri.Core.Events.RexWallSynced? left, Aw.Sindri.Core.Events.RexWallSynced? right) -> bool
+static Aw.Sindri.Core.Events.RexWallSynced.operator ==(Aw.Sindri.Core.Events.RexWallSynced? left, Aw.Sindri.Core.Events.RexWallSynced? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallPane.operator !=(Aw.Sindri.Core.Sessions.RexWallPane? left, Aw.Sindri.Core.Sessions.RexWallPane? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallPane.operator ==(Aw.Sindri.Core.Sessions.RexWallPane? left, Aw.Sindri.Core.Sessions.RexWallPane? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallRatios.HorizontalSplits(int paneCount) -> System.Collections.Generic.IReadOnlyList<int>!
+static Aw.Sindri.Core.Sessions.RexWallRatios.SessionNameFor(string? board) -> string?
+static Aw.Sindri.Core.Sessions.RexWallSyncOutcome.operator !=(Aw.Sindri.Core.Sessions.RexWallSyncOutcome? left, Aw.Sindri.Core.Sessions.RexWallSyncOutcome? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallSyncOutcome.operator ==(Aw.Sindri.Core.Sessions.RexWallSyncOutcome? left, Aw.Sindri.Core.Sessions.RexWallSyncOutcome? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallSyncPlan.operator !=(Aw.Sindri.Core.Sessions.RexWallSyncPlan? left, Aw.Sindri.Core.Sessions.RexWallSyncPlan? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallSyncPlan.operator ==(Aw.Sindri.Core.Sessions.RexWallSyncPlan? left, Aw.Sindri.Core.Sessions.RexWallSyncPlan? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.AgentTerminalLimitReached -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.RexWallPartialSync -> Aw.Kernel.ErrorDefinition!
+static Aw.Sindri.Core.Sessions.TmuxAttachLine.DefaultArgv(string! session) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Sessions.TmuxAttachLine.NamedArgv(string! server, string! session) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Linear.ILinearTriageStore
 Aw.Sindri.Core.Linear.ILinearTriageStore.MarkOnCallBaseline(System.DateTimeOffset at, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Linear.ILinearTriageStore.Read(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Linear.LinearTriageStateSnapshot!>!>

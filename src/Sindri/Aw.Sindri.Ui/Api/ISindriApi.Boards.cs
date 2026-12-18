@@ -26,6 +26,14 @@ internal partial interface ISindriApi
     /// <returns>The block and its session, the API's refusal (SND-BOARD-005 when Rex can't), or SND-UI-002/003.</returns>
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/boards/{board}/wall: syncs the board's live panes horizontally into a Rex Wall session.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board id.</param>
+    /// <param name="rebuild">True to kill and recreate an existing wall session.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The sync outcome (with optional partial-sync SND-BOARD-006 warning) or an error.</returns>
+    public Task<Result<SyncRexWallResult>> SyncRexWall(Uri api, string board, bool rebuild, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/boards: creates a board.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="name">The board's name.</param>

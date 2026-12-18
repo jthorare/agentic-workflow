@@ -153,7 +153,6 @@ One node run hands a pull request's local gate to the aw-meta team that gates th
 **Trust.** `merge-run` merges, so `RunSkillStartGuard` refuses a session or a service starting a revision that is not active when it holds a `meta_gate_run` node that may merge (`MetaGateRunBlock.MayMerge`: `merge`, or anything but a literal `check` or `gate`). The human may start any revision. An active revision was activated by the owner (`wf activate` is the owner's), so its triggers and sessions may run it. aw-meta's own merge checks still decide whether the merge happens.
 
 **Test runs.** `IMetaGatePort` is in `GraphTestBindings.Bound`: `GraphFence.MetaGate` runs a `check` for real (it only reads) and records `gate` and `merge` as `would have: aw-meta gate-run <pr> for '<repo>'`, answering `passed`.
-
 ## The `board_settle` block (boards REQ-9, REQ-10)
 
 One node run settles one card whose pull request merged; the page is [`board_settle`](../workflows/blocks/board_settle.md). `BoardSettleBlock` (Core) reads `cardId` and calls `IBoardSettlePort`. The live port is `BoardSettler` (`Features/Boards`), behind `ScopedBoardSettlePort`, which opens a scope per call.

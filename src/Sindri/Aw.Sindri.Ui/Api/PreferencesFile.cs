@@ -20,7 +20,9 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="HomeLayout">What Home shows: panels or rows.</param>
 /// <param name="LinearUpdatesCollapsed">True when the Linear updates panel is folded.</param>
 /// <param name="BoardHubEnabled">The Work page's Board | List switcher; false turns it off.</param>
-/// <param name="WorkLayout">The Work page's last pick on the Board | List switcher.</param>
+/// <param name="WorkLayout">The Work page's last pick on the Board | List | Wall switcher.</param>
+/// <param name="WallViewEnabled">The Work page's Wall segment; false hides it and disables G L.</param>
+/// <param name="WallDisplayMode">The Live Wall layout mode: grid or columns.</param>
 internal sealed record PreferencesFile(
     int Version,
     WindowBounds? Window = null,
@@ -36,4 +38,6 @@ internal sealed record PreferencesFile(
     string? HomeLayout = null,
     bool? LinearUpdatesCollapsed = null,
     bool? BoardHubEnabled = null,
-    string? WorkLayout = null);
+    string? WorkLayout = null,
+    bool? WallViewEnabled = null,
+    string? WallDisplayMode = null);

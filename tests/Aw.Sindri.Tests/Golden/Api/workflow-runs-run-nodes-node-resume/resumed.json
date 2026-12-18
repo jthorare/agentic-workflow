@@ -1,0 +1,9 @@
+{
+  "run": "morning-check@1:1",
+  "node": "ask",
+  "questionSequence": 2,
+  "answer": "yes",
+  "answeredBy": "human:cli",
+  "status": "resumed",
+  "intentSequence": 3
+}

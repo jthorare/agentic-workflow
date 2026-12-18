@@ -1,0 +1,305 @@
+using System.Globalization;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.TerminalSocket;
+using Aw.Sindri.Host.Catalog;
+using Aw.Sindri.Infrastructure.Boards;
+using Aw.Sindri.Infrastructure.Processes;
+using Aw.Sindri.Testing;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>
+/// Direct horizontal Rex Wall sync and 12-WS terminal cap (boards spec PR 12, TP-34):
+/// proves `round(100 * remaining / (remaining + 1))` produces `[75, 67, 50]` for 4 equal columns,
+/// `--rebuild`, partial-sync `SND-BOARD-006`, `(actor, target, code)` audit events, rejection of `-S`/`-C`/`..`,
+/// and the server-side 12-stream WebSocket concurrency cap.
+/// </summary>
+public sealed class DirectHorizontalRexWallSyncTests : IDisposable
+{
+    private readonly string _binDir;
+    private readonly RecordingToolRunner _runner = new();
+
+    public DirectHorizontalRexWallSyncTests()
+    {
+        _binDir = Path.Combine(Path.GetTempPath(), "aw-rex-wall-" + RealTime.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(_binDir);
+        File.WriteAllText(Path.Combine(_binDir, "rex"), "#!/bin/sh\nexit 0\n");
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_binDir))
+        {
+            Directory.Delete(_binDir, recursive: true);
+        }
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(1, new int[0])]
+    [InlineData(2, new[] { 50 })]
+    [InlineData(3, new[] { 67, 50 })]
+    [InlineData(4, new[] { 75, 67, 50 })]
+    [InlineData(6, new[] { 83, 80, 75, 67, 50 })]
+    [InlineData(8, new[] { 88, 86, 83, 80, 75, 67, 50 })]
+    public void Horizontal_split_ratios_follow_round_100_remaining_over_remaining_plus_one(int panes, int[] expected) =>
+        Assert.Equal(expected, RexWallRatios.HorizontalSplits(panes));
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Sync_creates_four_equal_horizontal_columns_with_ratios_75_67_50_and_never_calls_meta_launch()
+    {
+        var sync = new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []);
+        var plan = new RexWallSyncPlan(
+            "brd-1-wall",
+            "/work/agentic-workflow",
+            Rebuild: false,
+            [
+                new("claude-code/s1", "sindri", "s1", RexBlock: null),
+                new("antigravity/s2", "sindri", "s2", RexBlock: null),
+                new("codex/s3", "sindri", "s3", RexBlock: null),
+                new("cursor/s4", "sindri", "s4", RexBlock: null),
+            ],
+            []);
+
+        var result = await sync.Sync(plan, Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal([75, 67, 50], result.Value.SplitRatios);
+        Assert.Equal(4, result.Value.TiledTargets.Count);
+        Assert.Null(result.Value.WarningCode);
+        Assert.DoesNotContain(_runner.Calls, c => c.File.Contains("meta-launch", StringComparison.OrdinalIgnoreCase));
+
+        var splitRatios = _runner.Calls
+            .Where(static c => c.Args.Contains("split", StringComparer.Ordinal))
+            .Select(static c =>
+            {
+                var idx = Array.IndexOf(c.Args, "--ratio");
+                return int.Parse(c.Args[idx + 1], CultureInfo.InvariantCulture);
+            })
+            .ToList();
+        Assert.Equal([75, 67, 50], splitRatios);
+        Assert.All(_runner.Calls, c =>
+        {
+            Assert.Contains("--autostart=false", c.Args, StringComparer.Ordinal);
+            Assert.Contains("--timeout", c.Args, StringComparer.Ordinal);
+        });
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Rebuild_kills_existing_wall_session_before_recreating_it()
+    {
+        _runner.ExistingSessionId = "rex-old-1";
+        var sync = new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []);
+        var plan = new RexWallSyncPlan("brd-1-wall", "/work/agentic-workflow", Rebuild: true, [new("claude-code/s1", "sindri", "s1", RexBlock: null)], []);
+
+        var result = await sync.Sync(plan, Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Contains(_runner.Calls, c => c.Args.Contains("kill", StringComparer.Ordinal) && c.Args.Contains("rex-old-1", StringComparer.Ordinal));
+        Assert.Contains(_runner.Calls, c => c.Args.Contains("new", StringComparer.Ordinal) && c.Args.Contains("brd-1-wall", StringComparer.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task External_non_tmux_rex_panes_are_focused_separately_and_surface_partial_sync_snd_board_006()
+    {
+        var sync = new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []);
+        var plan = new RexWallSyncPlan(
+            "brd-1-wall",
+            "/work/agentic-workflow",
+            Rebuild: false,
+            [new("claude-code/s1", "sindri", "s1", RexBlock: null), new("codex/s2", "sindri", "s2", RexBlock: null)],
+            [new("antigravity/s3", TmuxSocket: null, TmuxSession: null, RexBlock: "blk-ext-9")]);
+
+        var result = await sync.Sync(plan, Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal(SindriErrors.RexWallPartialSync.Code, result.Value.WarningCode);
+        Assert.Equal(["blk-ext-9"], result.Value.ExternalRexBlocks);
+        Assert.Equal([50], result.Value.SplitRatios);
+        Assert.Contains(_runner.Calls, c => c.Args.Contains("focus", StringComparer.Ordinal) && c.Args.Contains("blk-ext-9", StringComparer.Ordinal));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("-S")]
+    [InlineData("-C")]
+    [InlineData("..")]
+    [InlineData("a..b")]
+    [InlineData("../evil")]
+    public async Task Sync_rejects_flag_injection_and_traversal_in_session_and_block_ids(string bad)
+    {
+        var sync = new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []);
+        var badSession = await sync.Sync(new RexWallSyncPlan(bad, "/work", Rebuild: false, [], []), Token);
+        var badBlock = await sync.Sync(new RexWallSyncPlan("good-wall", "/work", Rebuild: false, [], [new("agy/1", TmuxSocket: null, TmuxSession: null, RexBlock: bad)]), Token);
+        var badTmux = await sync.Sync(new RexWallSyncPlan("good-wall", "/work", Rebuild: false, [new("claude/1", "sindri", bad, RexBlock: null)], []), Token);
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, badSession.Error.Code);
+        Assert.Equal(SindriErrors.InvalidInput.Code, badBlock.Error.Code);
+        Assert.Equal(SindriErrors.InvalidInput.Code, badTmux.Error.Code);
+        Assert.Empty(_runner.Calls);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task SyncRexWallService_audits_actor_target_code_and_blocks_session_callers()
+    {
+        var h = await BoardsHarness.Start();
+        using (h.Human())
+        {
+            var created = await h.Create().Handle(new CreateBoardRequest("WallBoard", "agentic-workflow"), Token);
+            Assert.True(created.IsSuccess);
+            await h.CatchUp();
+            var boardId = created.Value.Board.Id.Value;
+
+            var now = h.Slice.Clock.GetUtcNow();
+            var snapshot = new InMemorySessionSnapshot();
+            snapshot.Publish(new SessionSnapshot(
+                [
+                    Observed("claude-code", "s1", new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts("sindri", "sindri", "s1", "%1") }, now),
+                    Observed("antigravity", "s2", new HostInfo("rex", "Rex") { RexBlock = "blk-ext-2" }, now),
+                ],
+                [],
+                [],
+                now));
+
+            var collector = new BoardWallCollector(h.Views.Views, snapshot, new FakeFleetStates(), h.Slice.Profiles);
+            var audit = new BoardWallAudit(h.Slice.Callers, h.Slice.Held, h.Slice.Store, h.Slice.Events);
+            var service = new SyncRexWallService(h.Slice.Callers, collector, new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []), audit);
+
+            var synced = await service.Handle(new SyncRexWallRequest(boardId, Rebuild: false), Token);
+            Assert.True(synced.IsSuccess, synced.IsError ? synced.Error.ToString() : null);
+            Assert.Equal("SND-BOARD-006", synced.Value.WarningCode);
+
+            var auditEvent = h.Slice.Store.Events.Last(e => string.Equals(e.Envelope.Type, EventTypes.RexWallSynced, StringComparison.Ordinal));
+            Assert.StartsWith("human:", auditEvent.Envelope.Actor, StringComparison.Ordinal);
+            var payload = h.Slice.Events.Payload<RexWallSynced>(auditEvent).Value;
+            Assert.Equal((boardId, "SND-BOARD-006", 1, 1), (payload.Target, payload.Code, payload.TiledCount, payload.ExternalCount));
+
+            using (h.Session())
+            {
+                var denied = await service.Handle(new SyncRexWallRequest(boardId, Rebuild: false), Token);
+                Assert.Equal(SindriErrors.AuthRefused.Code, denied.Error.Code);
+            }
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void TerminalSocketLimiter_allows_12_concurrent_streams_and_refuses_the_13th()
+    {
+        var limiter = new TerminalSocketLimiter();
+        Assert.Equal(12, limiter.MaxConcurrent);
+
+        var leases = new List<IDisposable>();
+        for (var i = 0; i < 12; i++)
+        {
+            var lease = limiter.TryAcquire();
+            Assert.NotNull(lease);
+            leases.Add(lease);
+        }
+
+        Assert.Null(limiter.TryAcquire());
+
+        leases[0].Dispose();
+        using var reopened = limiter.TryAcquire();
+        Assert.NotNull(reopened);
+
+        foreach (var lease in leases.Skip(1))
+        {
+            lease.Dispose();
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void SyncRexWall_is_registered_in_the_host_command_catalog_for_the_owner()
+    {
+        var row = Assert.Single(BoardRows.All, static r => r.Action == ActionId.From("SyncRexWall"));
+        Assert.Equal(typeof(SyncRexWallRequest), row.CommandType);
+        Assert.Equal("POST", row.Method);
+        Assert.Equal("/sindri/boards/{board}/wall", row.Route);
+        Assert.True(row.ReadsViews);
+        Assert.False(row.SessionOk);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Rejects_dash_prefixed_pane_cwd()
+    {
+        var sync = new RexCliWallSync(_runner, _ => _binDir, [_binDir]);
+        var plan = new RexWallSyncPlan(
+            "brd-1-wall",
+            "/tmp/repo",
+            Rebuild: false,
+            [new RexWallPane("claude-code/s1", TmuxSocket: null, "snd-1", RexBlock: null, "-bad")],
+            []);
+
+        var bad = await sync.Sync(plan, Token);
+
+        Assert.True(bad.IsError);
+        Assert.Equal(SindriErrors.InvalidInput.Code, bad.Error.Code);
+    }
+
+    private static ObservedSession Observed(string provider, string id, HostInfo host, DateTimeOffset since) =>
+        new(
+            new SessionRef(AgentId.From(provider), SessionId.From(id)),
+            Pid: 1000,
+            StartTicks: 1,
+            SessionState.Running,
+            StateSource.Hook,
+            since)
+        {
+            IdKnown = true,
+            Host = host,
+            Repo = RepoName.From("agentic-workflow"),
+            Cwd = BoardsHarness.Aw,
+        };
+
+    private sealed class RecordingToolRunner : IToolRunner
+    {
+        private int _splits;
+
+        internal string? ExistingSessionId { get; set; }
+
+        internal List<(string File, string[] Args)> Calls { get; } = [];
+
+        public ToolRun Run(string file, IReadOnlyList<string> arguments, TimeSpan timeout, ToolRunOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            var args = arguments.ToArray();
+            Calls.Add((file, args));
+
+            if (args.Contains("version", StringComparer.Ordinal))
+            {
+                return new(ToolOutcome.Exited, 0, "rex 1.0.2-preview.2\n", string.Empty);
+            }
+
+            if (args.Contains("ls", StringComparer.Ordinal))
+            {
+                var body = ExistingSessionId is { } sid
+                    ? $$"""{"sessions":[{"session_id":"{{sid}}","label":"brd-1-wall"}]}"""
+                    : """{"sessions":[]}""";
+                return new(ToolOutcome.Exited, 0, body, string.Empty);
+            }
+
+            if (args.Contains("new", StringComparer.Ordinal))
+            {
+                return new(ToolOutcome.Exited, 0, """{"session_id":"rex-wall-1","block_ids":["blk-0"]}""", string.Empty);
+            }
+
+            if (args.Contains("split", StringComparer.Ordinal))
+            {
+                _splits++;
+                return new(ToolOutcome.Exited, 0, string.Create(CultureInfo.InvariantCulture, $"{{\"block_ids\":[\"blk-{_splits}\"]}}"), string.Empty);
+            }
+
+            if (args.Contains("inspect", StringComparer.Ordinal))
+            {
+                return new(ToolOutcome.Exited, 0, """{"session_id":"rex-ext","can_attach":true}""", string.Empty);
+            }
+
+            return new(ToolOutcome.Exited, 0, "ok\n", string.Empty);
+        }
+    }
+}

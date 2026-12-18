@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -56,15 +55,39 @@ internal static class LinearSeenStates
     private static Result<string?> Unread(Error error) =>
         string.Equals(error.Code, SindriErrors.GraphRunNotFound.Code, StringComparison.Ordinal) ? Results.Success<string?>(value: null) : Results.Failure<string?>(error);
 
-    private static WorkflowRunId? Repeats(string trigger) =>
-        Parsed(trigger) is { } parsed && string.Equals(Text(parsed, "kind"), WorkflowRunNumbers.Rerun, StringComparison.Ordinal) && Text(parsed, "of") is { } of && WorkflowRunId.TryFrom(of, out var source) ? source : null;
+    private static WorkflowRunId? Repeats(string trigger)
+    {
+        using var document = Parse(trigger);
+        if (document is not { RootElement: { ValueKind: JsonValueKind.Object } root })
+        {
+            return null;
+        }
 
-    private static string? Seen(string? output, string issue) =>
-        Parsed(output) is { } parsed && string.Equals(Text(parsed, LinearStateMoved.IssueField), issue, StringComparison.Ordinal) ? Text(parsed, LinearStateMoved.SeenField) : null;
+        return root.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String
+            && string.Equals(kind.GetString(), WorkflowRunNumbers.Rerun, StringComparison.Ordinal)
+            && root.TryGetProperty("of", out var of) && of.ValueKind == JsonValueKind.String
+            && WorkflowRunId.TryFrom(of.GetString(), out var source)
+            ? source
+            : null;
+    }
 
-    private static string? Text(JsonObject holder, string field) => holder[field] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    private static string? Seen(string? output, string issue)
+    {
+        using var document = Parse(output);
+        if (document is not { RootElement: { ValueKind: JsonValueKind.Object } root })
+        {
+            return null;
+        }
 
-    private static JsonObject? Parsed(string? json)
+        return root.TryGetProperty(LinearStateMoved.IssueField, out var key) && key.ValueKind == JsonValueKind.String
+            && string.Equals(key.GetString(), issue, StringComparison.Ordinal)
+            && root.TryGetProperty(LinearStateMoved.SeenField, out var state) && state.ValueKind == JsonValueKind.String
+            && state.GetString() is { Length: > 0 } seen
+            ? seen
+            : null;
+    }
+
+    private static JsonDocument? Parse(string? json)
     {
         if (string.IsNullOrEmpty(json))
         {
@@ -73,7 +96,7 @@ internal static class LinearSeenStates
 
         try
         {
-            return JsonNode.Parse(json) as JsonObject;
+            return JsonDocument.Parse(json);
         }
         catch (JsonException)   // boundary: a stored output that was cut is not JSON and names no state
         {

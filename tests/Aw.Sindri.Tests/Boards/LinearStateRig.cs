@@ -34,9 +34,10 @@ internal sealed class LinearStateRig
     private static readonly NodeId _node = NodeId.From("move");
     private static readonly LinearStateOption[] _states = [new(Todo, "Todo", "unstarted", 1), new(Progress, "In Progress", "started", 2), new(Review, "In Review", "started", 3), new(Done, "Done", "completed", 4)];
 
-    private readonly FakeLinearSideFacts _side = new FakeLinearSideFacts().WithTeamsPicked(picked: true)
+    private FakeLinearSideFacts _side = new FakeLinearSideFacts().WithTeamsPicked(picked: true)
         .WithTeam(new LinearLookupsResponse(new LinearTeamRef(EngId, "ENG", "Engineering"), KnownInstants.Epoch, _states, [], [], []));
     private readonly FakeLinearIssueFacts _facts = new FakeLinearIssueFacts().WithSource(Connected(Viewer));
+    private Error? _recordFailure;
 
     private int _seenCalls;
 
@@ -84,6 +85,13 @@ internal sealed class LinearStateRig
     internal void RemovedInLinear() =>
         _ = _facts.WithDetails(new LinearIssueDetailFacts(Row("ENG-12", Viewer), "The description", Removed: true, []));
 
+    internal void WithTeamUnpicked() => _side = new FakeLinearSideFacts().WithTeamsPicked(picked: true);
+
+    internal void WithEmptyStates() => _side = new FakeLinearSideFacts().WithTeamsPicked(picked: true)
+        .WithTeam(new LinearLookupsResponse(new LinearTeamRef(EngId, "ENG", "Engineering"), KnownInstants.Epoch, [], [], [], []));
+
+    internal void FailRecording(Error? error) => _recordFailure = error;
+
     /// <summary>The card of a Linear issue on the Work board.</summary>
     internal async Task<BoardCardId> Card(string issue = Issue, string? key = "ENG-12")
     {
@@ -112,8 +120,15 @@ internal sealed class LinearStateRig
 
     internal LinearStateMover Mover() => new(
         Cards.Runs, Cards.Gate, _facts, _side,
-        new ChangeLinearIssueService(Grant, new FakeLinearWriteScope(), _side, _facts, Writes, new GetLinearIssueService(_facts, new FakeLinearItemLinks(), new FakeLinearWriteGate()), new FakeLinearWriteRecorder()),
+        new ChangeLinearIssueService(Grant, new FakeLinearWriteScope(), _side, _facts, Writes, new GetLinearIssueService(_facts, new FakeLinearItemLinks(), new FakeLinearWriteGate()), new FailingWriteRecorder(() => _recordFailure)),
         Cards.H.Boards.Slice.Callers);
+
+    private sealed class FailingWriteRecorder(Func<Error?> failure) : ILinearWriteRecorder
+    {
+        public ValueTask<Error?> Record(LinearWrite write, CancellationToken cancellationToken) => ValueTask.FromResult(failure());
+
+        public ValueTask<Error?> RecordProject(LinearProjectWrite write, CancellationToken cancellationToken) => ValueTask.FromResult(failure());
+    }
 
     internal ValueTask<Result<LinearStateMoved>> Move(WorkflowRunId run, string state) => Mover().Move(new LinearStateMove(run, _node, Item: 0, state), Token);
 

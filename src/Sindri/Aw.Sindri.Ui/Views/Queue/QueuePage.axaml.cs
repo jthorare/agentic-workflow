@@ -120,9 +120,11 @@ internal sealed partial class QueuePage : UserControl
 
     private void OnListLayout(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.Board.Choose(board: false);
 
-    // Left and Right move between Board and List, Home and End to the first and the last; focus follows the pick.
+    private void OnWallLayout(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.Board.ChooseWall();
+
+    // Left and Right move between Board, List and Wall, Home and End to the first and the last; focus follows the pick.
     private void OnLayoutKey(object? sender, KeyEventArgs e) =>
-        HandleTabKey(e, static (shell, name) => shell.Board.MoveTab(name), shell => this.FindControl<Button>(shell.Board.IsBoard ? "WorkLayoutBoard" : "WorkLayoutList"));
+        HandleTabKey(e, static (shell, name) => shell.Board.MoveTab(name), shell => this.FindControl<Button>(shell.Board.IsBoard ? "WorkLayoutBoard" : shell.Board.IsWall ? "WorkLayoutWall" : "WorkLayoutList"));
 
     // Left and Right move between the two tabs, Home and End to the first and the last; focus follows the pick.
     private void OnSwitchKey(object? sender, KeyEventArgs e) =>

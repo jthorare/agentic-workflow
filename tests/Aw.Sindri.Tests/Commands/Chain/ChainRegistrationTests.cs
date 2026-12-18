@@ -31,7 +31,7 @@ public sealed class ChainRegistrationTests : IDisposable
             var commands = Registered(services, typeof(ICommand<>));
 
             Assert.NotEmpty(commands);
-            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type)), type => Assert.Equal(
+            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type)), type => Assert.Equal(
                 [typeof(CommandGate<,>), typeof(AuditingService<,>), typeof(AuthorizingService<,>), typeof(ValidatingService<,>), typeof(AwaitingViews<,>), null],
                 Chain(scope.ServiceProvider.GetRequiredService(type))));
         }
@@ -114,19 +114,30 @@ public sealed class ChainRegistrationTests : IDisposable
 
     // A create, an edit and a replace validate the whole graph before they write, and the draft check compiles code nodes (4.3 s cold): they take the gate around the write only (#3571).
     [Fact, Trait("Lane", "unit")]
-    public void The_workflow_writes_are_audited_and_authorized_but_do_not_hold_the_gate_while_they_check_the_graph()
+    public void The_workflow_writes_are_audited_and_authorized_but_do_not_hold_the_gate_while_they_check_the_graph() =>
+        AssertUngatedCommands(IsWorkflowWrite, expectedCount: 3);
+
+    // Board hands-off and move wait on per-card ICardAutomationGate.Owner (which LinearStateMover holds across Linear HTTPS writes); holding the 5 s process-wide CommandGateLock while waiting would fail unrelated commands with SND-API-009.
+    [Fact, Trait("Lane", "unit")]
+    public void The_board_card_gate_writes_are_audited_and_authorized_but_do_not_hold_the_command_gate_while_waiting_on_a_card() =>
+        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 2);
+
+    private void AssertUngatedCommands(Func<Type, bool> match, int expectedCount)
     {
         var (services, scope) = Composed();
         using (scope)
         {
-            var writes = Registered(services, typeof(ICommand<>)).Where(IsWorkflowWrite).ToList();
+            var writes = Registered(services, typeof(ICommand<>)).Where(match).ToList();
 
-            Assert.Equal(3, writes.Count);
+            Assert.Equal(expectedCount, writes.Count);
             Assert.All(writes, type => Assert.Equal(
                 [typeof(AuditingService<,>), typeof(AuthorizingService<,>), typeof(ValidatingService<,>), typeof(AwaitingViews<,>), null],
                 Chain(scope.ServiceProvider.GetRequiredService(type))));
         }
     }
+
+    private static bool IsBoardCardGateCommand(Type service) => service.GenericTypeArguments[0] == typeof(Features.Boards.SetBoardCardHandsOffRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.Boards.MoveBoardCardRequest);
 
     private static bool IsWorkflowWrite(Type service) => service.GenericTypeArguments[0] == typeof(Features.CreateWorkflow.CreateWorkflowRequest)
         || service.GenericTypeArguments[0] == typeof(Features.ApplyWorkflowOps.ApplyWorkflowOpsRequest)

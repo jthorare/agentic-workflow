@@ -11,7 +11,7 @@ namespace Aw.Sindri.Tests.Boards;
 /// <param name="callers">Says who is asking.</param>
 internal sealed class PausingLinearWriteGate(ICallerContextAccessor callers) : ILinearWriteGate
 {
-    private readonly FakeLinearWriteGate _grant = new();
+    private FakeLinearWriteGate _grant = new();
     private (TaskCompletionSource Entered, TaskCompletionSource Release)? _next;
 
     /// <summary>The class of each caller that asked, in order.</summary>
@@ -19,6 +19,9 @@ internal sealed class PausingLinearWriteGate(ICallerContextAccessor callers) : I
 
     /// <summary>Turns writes off with <paramref name="code"/>.</summary>
     internal void Off(string code) => _ = _grant.Off(code);
+
+    /// <summary>Turns writes back on.</summary>
+    internal void On() => _grant = new();
 
     /// <summary>Holds the next write open.</summary>
     /// <returns>A task that ends when the write began, and the call that lets it go on.</returns>

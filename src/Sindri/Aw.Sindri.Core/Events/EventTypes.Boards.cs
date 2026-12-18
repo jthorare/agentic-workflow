@@ -54,6 +54,9 @@ public static partial class EventTypes
     /// <summary>The owner asked to focus a Rex block, and it did or did not work (audit row, not public).</summary>
     public const string RexFocusAttempted = "rex.focus.attempted";
 
+    /// <summary>The owner asked to sync a board's live wall to Rex (audit row, not public).</summary>
+    public const string RexWallSynced = "rex.wall.synced";
+
     /// <summary>A board's settings changed (such as `auto_move`; issue 5248).</summary>
     public const string BoardSettingsUpdated = "board.settings.updated";
 

@@ -25,5 +25,8 @@ public static partial class SindriErrors
     /// <summary>SND-AGENT-016: the tmux server or the session is gone (agents spec §15.8). The spec says HTTP 410; ErrorKind has no gone kind, so it answers 404 until one is added.</summary>
     public static readonly ErrorDefinition AgentPaneGone = new("SND-AGENT-016", ErrorKind.NotFound, "The tmux server or session is gone");
 
-    private static ErrorDefinition[] EveryAgentStart() => [AgentRepoUnusable, AgentNoPane, AgentPaneGone, AgentNotReady, AgentStartFailed, AgentPromptTooLong, AgentWorktreeKept];
+    /// <summary>SND-AGENT-019: the server-enforced limit of simultaneous live terminal WebSocket streams (12) has been reached (boards spec PR 12).</summary>
+    public static readonly ErrorDefinition AgentTerminalLimitReached = new("SND-AGENT-019", ErrorKind.Conflict, "Too many simultaneous live terminal streams are open");
+
+    private static ErrorDefinition[] EveryAgentStart() => [AgentRepoUnusable, AgentNoPane, AgentPaneGone, AgentNotReady, AgentStartFailed, AgentPromptTooLong, AgentWorktreeKept, AgentTerminalLimitReached];
 }

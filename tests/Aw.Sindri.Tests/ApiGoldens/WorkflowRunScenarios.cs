@@ -69,7 +69,7 @@ internal static class WorkflowRunScenarios
     /// <param name="slug">The route.</param>
     /// <param name="scenario">The scenario.</param>
     /// <returns>True when it does.</returns>
-    public static bool Handles(string slug, string scenario) => All.Contains((slug, scenario));
+    public static bool Handles(string slug, string scenario) => All.Contains((slug, scenario)) || WorkflowResumeScenarios.Handles(slug, scenario);
 
     /// <summary>Runs the scenario against <paramref name="host"/> and returns the answer's body.</summary>
     /// <param name="host">The golden host.</param>
@@ -140,6 +140,7 @@ internal static class WorkflowRunScenarios
     {
         AnswerSlug => Answer,
         RerunSlug => Rerun,
+        WorkflowResumeScenarios.Slug => static (host, scenario, _, ct) => WorkflowResumeScenarios.Body(host, scenario, ct),
         _ => null,
     };
 

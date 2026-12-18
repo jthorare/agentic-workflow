@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sindri &amp; Agentic Workflow Convergence Roadmap</title>
+<style>
+  :root {
+    --bg: #08090a; --surface: #141516; --surface-2: #1c1d1f; --line: #27292d;
+    --ink: #f7f8f8; --muted: #8a8f98; --accent: #828fff; --green: #27a644; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 48px 24px 72px; }
+  .eyebrow { color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  h1 { margin: 8px 0 12px; font-size: 32px; line-height: 1.15; letter-spacing: -.02em; }
+  .lede { color: var(--muted); max-width: 72ch; margin: 0 0 28px; }
+  .roadmaps { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 36px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 13px; }
+  .chip:hover { border-color: var(--accent); }
+  h2 { font-size: 18px; margin: 36px 0 14px; letter-spacing: -.01em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .tag { font-size: 12px; font-weight: 600; color: var(--accent); background: #1d2036; padding: 3px 8px; border-radius: 6px; text-decoration: none; }
+  .tag.v { color: var(--violet); background: #170f2a; }
+  .meta { font-size: 12px; color: var(--muted); }
+  .card h3 { margin: 0; font-size: 16px; line-height: 1.3; }
+  .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
+  .links a { font-size: 12.5px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); padding: 5px 10px; border-radius: 6px; text-decoration: none; }
+  .links a:hover { border-color: var(--accent); color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  tr:last-child td { border-bottom: 0; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: var(--accent); }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <span class="eyebrow">jthorare/agentic-workflow · Unified Roadmap Hub</span>
+  <h1>Sindri &amp; Agentic Workflow Convergence</h1>
+  <p class="lede">One entry point connecting six verified /system-design packets (#5510–#5515) and six Sindri stock workflow templates (#5516–#5521) directly into the Post-Boards Roadmap (#5261), Sindri Boards (#4912), and PR Readiness (#5222).</p>
+  <div class="roadmaps">
+    <a class="chip" href="https://github.com/jthorare/agentic-workflow/issues/5261">Post-Boards Roadmap (#5261)</a>
+    <a class="chip" href="https://github.com/jthorare/agentic-workflow/issues/4912">Sindri Boards (#4912)</a>
+    <a class="chip" href="https://github.com/jthorare/agentic-workflow/issues/5222">PR Readiness (#5222)</a>
+    <a class="chip" href="../../superpowers/specs/2026-12-15-sindri-clawban-boards-design.md">Boards Spec</a>
+    <a class="chip" href="../../superpowers/specs/2026-12-16-pr-readiness-design.md">PR Readiness Spec</a>
+    <a class="chip" href="./README.md">README.md</a>
+  </div>
+
+  <h2>Six Project Packets (#5510–#5515)</h2>
+  <div class="grid">
+    <article class="card">
+      <div class="card-top"><a class="tag" href="https://github.com/jthorare/agentic-workflow/issues/5510">#5510</a><span class="meta">4 PRs · aligns #4920 PR 11 &amp; D11, #4239</span></div>
+      <h3>Executor MCP Layer, Compact Sindri Facade &amp; Boot Diet</h3>
+      <p>Loopback Executor gateway (:4312/mcp), 8-tool Sindri facade + worktree locator, zero-restart stdio reconnect, 2 KB pointer MEMORY.md, shell hygiene.</p>
+      <div class="links">
+        <a href="./executor-mcp-layer/tdd-share.html">Share TDD</a>
+        <a href="./executor-mcp-layer/tdd.html">Working TDD</a>
+        <a href="./executor-mcp-layer/deck.html">Deck</a>
+        <a href="./executor-mcp-layer/doc.md">doc.md</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="card-top"><a class="tag" href="https://github.com/jthorare/agentic-workflow/issues/5511">#5511</a><span class="meta">6 PRs · aligns #4917, #4918, #4920 PR 10, #5264</span></div>
+      <h3>Sindri Control Plane Hardening</h3>
+      <p>Filtered PR watch + pr_wait, Owner/Minion split + SQLite single-use apr_&lt;ulid&gt;, origin/main reuse-clean + 5/7 WIP caps, Layer-0 collision radar, 50k cache guard, DecisionSheet previews.</p>
+      <div class="links">
+        <a href="./sindri-control-plane-hardening/tdd-share.html">Share TDD</a>
+        <a href="./sindri-control-plane-hardening/tdd.html">Working TDD</a>
+        <a href="./sindri-control-plane-hardening/deck.html">Deck</a>
+        <a href="./sindri-control-plane-hardening/doc.md">doc.md</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="card-top"><a class="tag" href="https://github.com/jthorare/agentic-workflow/issues/5512">#5512</a><span class="meta">5 PRs · aligns #4040, #5249, #5267, #3787</span></div>
+      <h3>Agentic Workflow Lean Core (37→18) &amp; Skill Convergence</h3>
+      <p>Fix zsh locks &amp; ui-before-after, add native simplify / split-to-prs / attach-diagram-to-pr, upgrade rootCause --linear &amp; 1-Q grill, slim CORE_SKILLS to 18 + 6-Line Turn-0 Contract.</p>
+      <div class="links">
+        <a href="./aw-skills-lean-core/tdd-share.html">Share TDD</a>
+        <a href="./aw-skills-lean-core/tdd.html">Working TDD</a>
+        <a href="./aw-skills-lean-core/deck.html">Deck</a>
+        <a href="./aw-skills-lean-core/doc.md">doc.md</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="card-top"><a class="tag" href="https://github.com/jthorare/agentic-workflow/issues/5513">#5513</a><span class="meta">4 PRs · aligns #4248, #4257, #5266</span></div>
+      <h3>Judge Gate Calibration</h3>
+      <p>Sanitized transcript replay CI suite, wake-gate BotNoise + 90s debounce, ask-check saved-brief forwarding + opt-in brief-scope, trait-check Bash guard + oxlint dedup + 0.8 MinProb.</p>
+      <div class="links">
+        <a href="./judge-gate-calibration/tdd-share.html">Share TDD</a>
+        <a href="./judge-gate-calibration/tdd.html">Working TDD</a>
+        <a href="./judge-gate-calibration/deck.html">Deck</a>
+        <a href="./judge-gate-calibration/doc.md">doc.md</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="card-top"><a class="tag" href="https://github.com/jthorare/agentic-workflow/issues/5514">#5514</a><span class="meta">5 PRs · aligns #5263, #5265, #5267, #5222 Ph16–17</span></div>
+      <h3>Sindri Orchestration Primitives &amp; 6 Stock Templates</h3>
+      <p>Deterministic invariant_gate, single-attempt command_gate with human apr_&lt;ulid&gt;, durable schedule_once timers + MCP verb, and six ready-to-activate GraphSpec v1 stock templates.</p>
+      <div class="links">
+        <a href="./sindri-orchestration-templates/tdd-share.html">Share TDD</a>
+        <a href="./sindri-orchestration-templates/tdd.html">Working TDD</a>
+        <a href="./sindri-orchestration-templates/deck.html">Deck</a>
+        <a href="./sindri-orchestration-templates/doc.md">doc.md</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="card-top"><a class="tag v" href="https://github.com/jthorare/agentic-workflow/issues/5515">#5515</a><span class="meta">4 PRs · voice, skills &amp; system-design</span></div>
+      <h3>Tldraw 15-Format Registry &amp; DBChart-Grade ER Schemas</h3>
+      <p>15 non-flowchart visual formats, modular .diagram.json tldraw renderers, DBChart-grade ER schema diagrams replacing cramped HTML model boxes, and updated voice/skill guidance.</p>
+      <div class="links">
+        <a href="./tldraw-diagram-format-registry/tdd-share.html">Share TDD</a>
+        <a href="./tldraw-diagram-format-registry/tdd.html">Working TDD</a>
+        <a href="./tldraw-diagram-format-registry/deck.html">Deck</a>
+        <a href="./tldraw-diagram-format-registry/doc.md">doc.md</a>
+      </div>
+    </article>
+  </div>
+
+  <h2>Six Sindri Stock Workflow Templates (#5516–#5521)</h2>
+  <table>
+    <thead><tr><th>Issue</th><th>Template ID</th><th>Trigger</th><th>Owner Touchpoint</th></tr></thead>
+    <tbody>
+      <tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5516">#5516</a></td><td><code>linear-triage-to-spec-v1</code></td><td><code>linear.issue.labeled</code> / manual</td><td>1-Q clickable grill before Linear Spec publish</td></tr>
+      <tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5517">#5517</a></td><td><code>pr-babysitter-filtered-v1</code></td><td>Filtered <code>github.pr.activity</code></td><td>Single 3-rule merge-ready notify</td></tr>
+      <tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5518">#5518</a></td><td><code>campaign-coordinator-v1</code></td><td>Campaign manifest + merges</td><td>50-PR digest roll-up (5-agent / 7-PR cap)</td></tr>
+      <tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5519">#5519</a></td><td><code>infra-gated-apply-v1</code></td><td><code>apply-manually</code> / manual</td><td>Single-use <code>apr_&lt;ulid&gt;</code> after 0-destroy gate</td></tr>
+      <tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5520">#5520</a></td><td><code>post-deploy-verify-v1</code></td><td><code>github.pr.merged</code></td><td>Green receipt or rollback <code>ask_owner</code> (+10m/+3h)</td></tr>
+      <tr><td><a href="https://github.com/jthorare/agentic-workflow/issues/5521">#5521</a></td><td><code>weekly-prompt-convergence-v1</code></td><td>Weekly cron (Mon 08:00)</td><td>Monday digest + staged local proposals</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>
