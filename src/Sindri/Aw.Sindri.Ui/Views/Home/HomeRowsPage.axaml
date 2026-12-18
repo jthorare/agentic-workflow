@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:hvm="using:Aw.Sindri.Ui.ViewModels.Home"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              xmlns:rows="using:Aw.Sindri.Ui.Views.Controls.Rows"
              x:Class="Aw.Sindri.Ui.Views.Home.HomeRowsPage"
@@ -69,7 +70,7 @@
               <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected, Mode=TwoWay}" IsVisible="{Binding IsOffered}" MinWidth="110" MaxWidth="240" Height="28" Margin="0,0,8,0"
                         AutomationProperties.Name="{Binding Name}">
                 <ComboBox.ItemTemplate>
-                  <DataTemplate x:DataType="hvm:HomeFilterChoice"><TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+                  <DataTemplate x:DataType="vm:FilterChoice"><TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" /></DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
             </DataTemplate>

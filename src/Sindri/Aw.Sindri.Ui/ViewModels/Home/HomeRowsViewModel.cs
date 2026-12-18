@@ -105,17 +105,23 @@ internal sealed class HomeRowsViewModel : ObservableObject
     /// <summary>Raised when J or K is pressed outside the list: the page focuses its first row.</summary>
     internal event EventHandler? RowsFocusRequested;
 
-    /// <summary>Raised once the filters are off and before the page shows it, so the page can move focus off the button that goes with them.</summary>
-    internal event EventHandler? Clearing;
+    /// <summary>Raised before filters or Clear filters hide, carrying the filters that will stay offered so the page can hand keyboard focus off first.</summary>
+    internal event EventHandler<HomeFiltersHidingEventArgs>? FiltersHiding;
 
     /// <summary>Shows one read of Home in place of what the page held; the split and the filters stay. A row in two pages is listed once.</summary>
     /// <param name="pages">Every page of the read, in order.</param>
     /// <param name="now">The time the ages count to, in the owner's time zone.</param>
-    internal void Show(IReadOnlyList<HomeView> pages, DateTimeOffset now)
+    /// <param name="zone">The owner's time zone for formatting historical last-read times across DST; null falls back to <paramref name="now"/>'s offset.</param>
+    internal void Show(IReadOnlyList<HomeView> pages, DateTimeOffset now, TimeZoneInfo? zone = null)
     {
         ArgumentNullException.ThrowIfNull(pages);
         _open = [.. pages.SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now))];
-        SourceLine = Behind(pages.Count == 0 ? [] : pages[^1].Sources ?? [], now);
+        SourceLine = Behind(pages.Count == 0 ? [] : pages[^1].Sources ?? [], now, zone);
+        if (Filters.Any(f => f.IsOffered && !f.WouldOffer(_open)))
+        {
+            FiltersHiding?.Invoke(this, new HomeFiltersHidingEventArgs([.. Filters.Where(f => f.WouldOffer(_open))]));
+        }
+
         foreach (var filter in Filters)
         {
             filter.Offer(_open);
@@ -141,13 +147,13 @@ internal sealed class HomeRowsViewModel : ObservableObject
             return false;
         }
 
+        FiltersHiding?.Invoke(this, new HomeFiltersHidingEventArgs([.. Filters.Where(f => f.WouldOffer(_open, clearing: true))]));
         foreach (var filter in Filters)
         {
             filter.Reset();
             filter.Offer(_open);   // why: a value kept only because it was picked goes with the pick
         }
 
-        Clearing?.Invoke(this, EventArgs.Empty);
         Fill();
         return true;
     }
@@ -169,14 +175,14 @@ internal sealed class HomeRowsViewModel : ObservableObject
 
     private static string? Known(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
-    private static string? Behind(IReadOnlyList<HomeSourceHealthView> sources, DateTimeOffset now)
+    private static string? Behind(IReadOnlyList<HomeSourceHealthView> sources, DateTimeOffset now, TimeZoneInfo? zone)
     {
         // A source that is not set up on this box has nothing to read. A state this app does not know counts as behind, so the page never claims more than was read.
         // Sources with the same reason share one entry: both aw-meta sources fail together, and after a start every source is not read yet.
         var behind = sources
             .Where(static s => s.State is not ("ok" or "not-set-up"))
             .GroupBy(ReasonOf, StringComparer.Ordinal)
-            .Select(g => Labels.HomeSourcesFor(g.Select(s => Named(s, now)).Distinct(StringComparer.Ordinal), g.Key))
+            .Select(g => Labels.HomeSourcesFor(g.Select(s => Named(s, now, zone)).Distinct(StringComparer.Ordinal), g.Key))
             .ToList();
         return behind.Count == 0 ? null : Labels.HomeSourcesBehind(behind);
     }
@@ -186,8 +192,8 @@ internal sealed class HomeRowsViewModel : ObservableObject
         source.Reason is null || string.Equals(source.State, "stale", StringComparison.Ordinal) ? string.Empty : string.Join(' ', source.Reason.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     // A reason already says that the source was not read, so only a source without one says "(not read yet)".
-    private static string Named(HomeSourceHealthView source, DateTimeOffset now) =>
-        source.LastGoodRead is null && ReasonOf(source).Length > 0 ? Labels.HomeSource(source.Name) : Labels.HomeSourceRead(source.Name, source.LastGoodRead, now);
+    private static string Named(HomeSourceHealthView source, DateTimeOffset now, TimeZoneInfo? zone) =>
+        source.LastGoodRead is null && ReasonOf(source).Length > 0 ? Labels.HomeSource(source.Name) : Labels.HomeSourceRead(source.Name, source.LastGoodRead, now, zone);
 
     private void Fill()
     {

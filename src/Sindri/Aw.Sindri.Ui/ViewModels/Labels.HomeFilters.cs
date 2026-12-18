@@ -64,16 +64,18 @@ internal static partial class Labels
     /// <param name="name">The source's name.</param>
     /// <param name="at">The last good read, or null for none since Sindri started.</param>
     /// <param name="now">The time now, in the owner's time zone; a read on another day names the day.</param>
+    /// <param name="zone">The owner's time zone for DST-accurate conversion; null falls back to <paramref name="now"/>'s offset.</param>
     /// <returns>"workflow questions (last read 14:02)".</returns>
-    internal static string HomeSourceRead(string name, DateTimeOffset? at, DateTimeOffset now)
+    internal static string HomeSourceRead(string name, DateTimeOffset? at, DateTimeOffset now, TimeZoneInfo? zone = null)
     {
         if (at is not { } read)
         {
             return HomeSource(name) + " (not read yet)";
         }
 
-        var local = read.ToOffset(now.Offset);
-        return $"{HomeSource(name)} (last read {local.ToString(local.Date == now.Date ? "HH:mm" : "d MMM HH:mm", CultureInfo.InvariantCulture)})";
+        var local = zone is null ? read.ToOffset(now.Offset) : TimeZoneInfo.ConvertTime(read, zone);
+        var localNow = zone is null ? now : TimeZoneInfo.ConvertTime(now, zone);
+        return $"{HomeSource(name)} (last read {local.ToString(local.Date == localNow.Date ? "HH:mm" : "d MMM HH:mm", CultureInfo.InvariantCulture)})";
     }
 
     /// <summary>The sources that could not be read for one reason.</summary>

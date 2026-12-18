@@ -303,4 +303,23 @@ public sealed class HomeRowsFilterTests
         Assert.Null(page.NeedsYou[1].Decision);
         Assert.Equal("blocking", page.NeedsYou[0].Urgency);
     }
+
+    [Fact]
+    public void Last_good_read_across_a_DST_transition_converts_in_the_owners_time_zone()
+    {
+        var dst = TimeZoneInfo.AdjustmentRule.CreateAdjustmentRule(
+            DateTime.MinValue.Date,
+            DateTime.MaxValue.Date,
+            TimeSpan.FromHours(1),
+            TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 2, 0, 0), month: 3, week: 2, DayOfWeek.Sunday),
+            TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 2, 0, 0), month: 11, week: 1, DayOfWeek.Sunday));
+        var eastern = TimeZoneInfo.CreateCustomTimeZone("TestEastern", TimeSpan.FromHours(-5), "TestEastern", "EST", "EDT", [dst]);
+        var lastReadUtc = new DateTimeOffset(2026, 3, 8, 4, 30, 0, TimeSpan.Zero); // 2026-03-07 23:30 EST (before spring-forward)
+        var nowEdt = new DateTimeOffset(2026, 3, 8, 9, 0, 0, TimeSpan.FromHours(-4)); // 2026-03-08 09:00 EDT (after spring-forward)
+
+        var home = new HomeRowsViewModel();
+        home.Show([HomePages.Of(HomePages.Row("gh:a")) with { Sources = [Down("reviews", lastReadUtc)] }], nowEdt, eastern);
+
+        Assert.Equal("Not up to date: reviews (last read 7 Mar 23:30)", home.SourceLine);
+    }
 }

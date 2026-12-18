@@ -31,7 +31,7 @@ internal sealed partial class HomeRowsPage : UserControl
         {
             old.FiltersFocusRequested -= OnFiltersFocus;
             old.RowsFocusRequested -= OnRowsFocus;
-            old.Clearing -= OnClearing;
+            old.FiltersHiding -= OnFiltersHiding;
         }
 
         _followed = DataContext as HomeRowsViewModel;
@@ -39,7 +39,7 @@ internal sealed partial class HomeRowsPage : UserControl
         {
             home.FiltersFocusRequested += OnFiltersFocus;
             home.RowsFocusRequested += OnRowsFocus;
-            home.Clearing += OnClearing;
+            home.FiltersHiding += OnFiltersHiding;
         }
     }
 
@@ -58,8 +58,17 @@ internal sealed partial class HomeRowsPage : UserControl
         }
     }
 
-    // Clear filters hides itself: focus on it goes to the first filter, not to nothing.
-    private void OnClearing(object? sender, EventArgs e) => FocusHandOff.Before(HomeClearFilters, FirstFilter() ?? (Control)HomeRowList);
+    // A filter ComboBox or Clear filters that is about to hide hands focus to the first filter that stays visible, or the row list when none stay.
+    private void OnFiltersHiding(object? sender, HomeFiltersHidingEventArgs e)
+    {
+        var combos = HomeFilters.GetVisualDescendants().OfType<ComboBox>().ToList();
+        var next = combos.FirstOrDefault(c => c.DataContext is HomeRowFilter f && e.Staying.Contains(f)) ?? (Control)HomeRowList;
+        FocusHandOff.Before(HomeClearFilters, next);
+        foreach (var combo in combos.Where(c => c.DataContext is not HomeRowFilter f || !e.Staying.Contains(f)))
+        {
+            FocusHandOff.Before(combo, next);
+        }
+    }
 
     // Esc on a row, or in the empty list.
     private void OnBack(object? sender, RowRequestEventArgs e) => _ = _followed?.ClearFilters();

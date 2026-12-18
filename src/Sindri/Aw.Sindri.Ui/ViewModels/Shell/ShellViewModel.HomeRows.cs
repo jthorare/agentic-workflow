@@ -65,7 +65,7 @@ internal sealed partial class ShellViewModel
         }
         while (after is not null && pages.Count < MaxHomePages);
 
-        HomeRows.Show(pages, _clock.GetLocalNow());
+        HomeRows.Show(pages, _clock.GetLocalNow(), _clock.LocalTimeZone);
         ShowHomeCounts();
     }
 
