@@ -1322,6 +1322,10 @@
                 {
                   "value": "codex",
                   "label": "Codex"
+                },
+                {
+                  "value": "antigravity",
+                  "label": "Antigravity"
                 }
               ],
               "advanced": false

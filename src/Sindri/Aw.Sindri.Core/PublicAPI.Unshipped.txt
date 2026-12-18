@@ -15123,6 +15123,7 @@ Aw.Sindri.Core.Skills.SkillResultKind.StillWaiting = 2 -> Aw.Sindri.Core.Skills.
 Aw.Sindri.Core.Skills.SkillResultReader
 Aw.Sindri.Core.Skills.SkillSeed
 Aw.Sindri.Core.Skills.SkillTarget
+Aw.Sindri.Core.Skills.SkillTarget.Antigravity = 2 -> Aw.Sindri.Core.Skills.SkillTarget
 Aw.Sindri.Core.Skills.SkillTarget.ClaudeCode = 0 -> Aw.Sindri.Core.Skills.SkillTarget
 Aw.Sindri.Core.Skills.SkillTarget.Codex = 1 -> Aw.Sindri.Core.Skills.SkillTarget
 Aw.Sindri.Core.Skills.SkillValueType

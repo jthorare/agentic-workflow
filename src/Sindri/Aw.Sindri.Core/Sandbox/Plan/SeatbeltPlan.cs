@@ -158,17 +158,27 @@ internal static class SeatbeltPlan
                 return;
             }
 
-            var logins = c.Request.Login?.Mounts.Select(x => x.SandboxPath) ?? [];
-            if (logins.Any(r => Under(m.Path, r) && !string.Equals(m.Path, r, StringComparison.Ordinal)) && !_linked.Exists(l => Under(m.Path, l)))
-            {
-                _linked.Add(m.Path);
-                _out.Add(new PlanMount(Rebase(m.Path), PlanMountKind.Link, real, Reason: m.Reason));   // the CLI writes under its config directory, so that folder is a link into the owner's
-            }
+            AddRemappedLoginLink(m, real);
 
             _rebase.Add((m.Path, real));
             var host = m with { Path = real, Source = null };
             _ = _moved.Add(host);
             _out.Add(host);
+        }
+
+        private void AddRemappedLoginLink(PlanMount m, string real)
+        {
+            var logins = c.Request.Login?.Mounts.Select(x => x.SandboxPath).ToList() ?? [];
+            if (logins.Exists(r => Under(m.Path, r) && !string.Equals(m.Path, r, StringComparison.Ordinal)) && !_linked.Exists(l => Under(m.Path, l)))
+            {
+                _linked.Add(m.Path);
+                _out.Add(new PlanMount(Rebase(m.Path), PlanMountKind.Link, real, Reason: m.Reason));   // the CLI writes under its config directory, so that folder is a link into the owner's
+            }
+            else if (c.Request.Login is { Environment.Count: 0 } && m.Path.StartsWith(c.Home + "/", StringComparison.Ordinal) && logins.Contains(m.Path, StringComparer.Ordinal))
+            {
+                // why: Antigravity reads $HOME/.gemini with no config-dir override env var, so the run's HOME needs a link to its staged login directory
+                _out.Add(new PlanMount($"{_homeDir}/{m.Path[(c.Home.Length + 1)..]}", PlanMountKind.Link, real, Reason: m.Reason));
+            }
         }
 
         private void AddHomeLink(PlanMount m, int index)

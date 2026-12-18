@@ -8,8 +8,8 @@ Group: AI. Type: `run_agent`. Start one agent session that works in a repo and r
 |---|---|---|---|
 | `repo` | text | yes | The profile repo the agent works in. |
 | `prompt` | text | yes | What to do. It may hold references. |
-| `readOnlyRepos` | list of text | no | Repos the agent may read and never write. Not with agent `codex`. |
-| `agent` | text | no | `claude-code`, `codex` or `cursor`. Left out: the profile's `workflow.agent.target`. |
+| `readOnlyRepos` | list of text | no | Repos the agent may read and never write. Not with agent `codex`, `antigravity` or `agy`. |
+| `agent` | text | no | `claude-code`, `codex`, `cursor`, `antigravity` or `agy` (alias for `antigravity`). Left out: the profile's `workflow.agent.target`. |
 | `outputs` | object | no | The fields the agent reports, by name, each with a type. |
 | `timeout` | text | no | How long the node may run, such as `45m`. A whole number and `m`, `h` or `d`. Default `2h`. |
 | `connections` | list of text | no | The connections the agent may reach. Each one opens its hosts in the sandbox. |
