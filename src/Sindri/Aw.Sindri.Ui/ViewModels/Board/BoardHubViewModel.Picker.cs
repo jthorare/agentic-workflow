@@ -77,7 +77,7 @@ internal sealed partial class BoardHubViewModel
     private static string ChoiceName(BoardRowView board, IReadOnlyList<BoardRowView> boards)
     {
         var name = BoardText.Clean(board.Name) is { Length: > 0 } clean ? clean : board.Id;
-        var shared = boards.Count(b => string.Equals(b.Name, board.Name, StringComparison.Ordinal)) > 1;
+        var shared = boards.Where(b => string.Equals(b.Name, board.Name, StringComparison.Ordinal)).Skip(1).Any();
         return shared && board.Repo is { Length: > 0 } repo ? name + " · " + BoardText.Clean(repo) : name;
     }
 }

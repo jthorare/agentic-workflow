@@ -68,8 +68,8 @@ public sealed class BoardHubRefreshTests
         Assert.Same(card, hub.Columns[1].Cards.Single());
         Assert.Equal((true, false), (card.IsFailed, card.IsActive));
         Assert.Contains(card.Chips, c => string.Equals(c.Text, "CI failing", StringComparison.Ordinal));
-        Assert.Contains(nameof(BoardCardViewModel.Chips), raised);
-        Assert.Contains(nameof(BoardCardViewModel.IsFailed), raised);
+        Assert.Contains(nameof(BoardCardViewModel.Chips), raised, StringComparer.Ordinal);
+        Assert.Contains(nameof(BoardCardViewModel.IsFailed), raised, StringComparer.Ordinal);
     }
 
     [Fact]
