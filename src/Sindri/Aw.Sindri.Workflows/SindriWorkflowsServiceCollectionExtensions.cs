@@ -91,7 +91,8 @@ public static class SindriWorkflowsServiceCollectionExtensions
              new BoardCardBlock(provider.GetRequiredService<IViewReader>(), provider.GetRequiredService<ILedgerReader>(), provider.GetRequiredService<IProjectorStatus>()),
              .. GraphBlockRegistry.SkillBlocks(provider.GetRequiredService<ISkillCatalogPort>()),   // 'skill_catalog' (issue 3787, piece 4): the toolkit's skills; read-only, so no fence
              .. GraphBlockRegistry.LinearStateBlocks(GraphFence.LinearState(provider.GetRequiredService<ILinearStatePort>())),   // 'linear_move_state' (boards REQ-9, REQ-10): behind the card's gate
-             .. GraphBlockRegistry.RunSkillBlocks(provider.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance)]);   // 'run_skill' (#4915): reads the loaded skill blocks; its session runs in the agent loop
+             .. GraphBlockRegistry.RunSkillBlocks(provider.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance),   // 'run_skill' (#4915): reads the loaded skill blocks; its session runs in the agent loop
+             .. GraphBlockRegistry.MetaGateBlocks(GraphFence.MetaGate(provider.GetRequiredService<IMetaGatePort>()))]);   // 'meta_gate_run' (D12): a test run records gate-run and merge-run
 
     // Engine P8 U3: LaunchAgentStep, WatchAgentStep, CloseAgentStep and what they use, and the worker's set of activity classes.
     private static IServiceCollection AddAgentRuntime(this IServiceCollection services)
