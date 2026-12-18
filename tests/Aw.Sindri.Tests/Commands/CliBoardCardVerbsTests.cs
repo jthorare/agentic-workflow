@@ -11,6 +11,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;
@@ -42,10 +43,12 @@ public sealed class CliBoardCardVerbsTests : IDisposable
 
     private static string Json<T>(T value) => Encoding.UTF8.GetString(AwJson.Serialize(value, SliceHarness.Json));
 
-    private async Task<int> Run(RoutedApi api, params string[] args)
+    private Task<int> Run(RoutedApi api, params string[] args) => Run(api, terminal: true, args);
+
+    private async Task<int> Run(RoutedApi api, bool terminal, params string[] args)
     {
         using var client = new ControlPlaneClient(_probe, SliceHarness.Json, handler: api);
-        return await new BoardVerbs(client, new Output(_out, _error, SliceHarness.Json), stdoutIsTerminal: static () => true).Run(args, Token);
+        return await new BoardVerbs(client, new Output(_out, _error, SliceHarness.Json), stdoutIsTerminal: () => terminal).Run(args, Token);
     }
 
     private string Out => _out.ToString().ReplaceLineEndings("\n");
@@ -104,6 +107,47 @@ public sealed class CliBoardCardVerbsTests : IDisposable
         Assert.Contains($"links (1)\n  pr {Pr}  primary", Out, StringComparison.Ordinal);
         Assert.Contains("history (3)", Out, StringComparison.Ordinal);
         Assert.Contains($"linked pr:{Pr} from run:r1  by service:host", Out, StringComparison.Ordinal);
+        Assert.Contains($"primary PR {Pr}  by service:host", Out, StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false, null, "?fence=1")]          // a pipe: fenced
+    [InlineData(true, null, "")]                   // a terminal: plain
+    [InlineData(false, "--no-fence", "")]          // the owner's own pipe
+    [InlineData(true, "--fence", "?fence=1")]
+    public async Task Show_asks_for_the_fence_whenever_stdout_is_not_a_terminal(bool terminal, string? flag, string query)
+    {
+        var detail = BoardCardDetail.Of(_row, [new(_row.Id, _row.Board, 3, KnownInstants.Epoch, "human:cli", BoardCardChange.Added) { Title = _row.Title, Column = _row.Column }]);
+        var body = Json(new GetBoardCardResponse(new AsOf(3, 3, KnownInstants.Epoch, Rebuilding: false, Stalled: false), _row, detail.Links, detail.History));
+        var api = new RoutedApi().OnRaw("/sindri/board-cards/" + Card, HttpStatusCode.OK, body);
+        string[] args = flag is null ? ["card", "show", Card] : ["card", "show", Card, flag];
+
+        var code = await Run(api, terminal, args);
+
+        Assert.Equal((0, string.Empty), (code, Err));
+        var read = api.Calls[^1];
+        Assert.Equal(("GET", "/sindri/board-cards/" + Card, query), (read.Method, read.Path, read.Query));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Show_keeps_a_fenced_primary_pr_target_intact_in_history()
+    {
+        BoardCardHistoryRow[] history =
+        [
+            new(_row.Id, _row.Board, 3, KnownInstants.Epoch, "human:cli", BoardCardChange.Added) { Title = _row.Title, Column = _row.Column },
+            new(_row.Id, _row.Board, 4, KnownInstants.Epoch, "service:host", BoardCardChange.Linked, "pr:" + Pr, "run:r1"),
+            new(_row.Id, _row.Board, 5, KnownInstants.Epoch, "service:host", BoardCardChange.Primary, "pr:" + Pr),
+        ];
+        var detail = BoardCardDetail.Of(_row, history);
+        using var plain = JsonDocument.Parse(Json(new GetBoardCardResponse(new AsOf(5, 5, KnownInstants.Epoch, Rebuilding: false, Stalled: false), _row, detail.Links, detail.History)));
+        var fenced = McpFencing.Apply(plain.RootElement, FencePlan.BoardCard).GetRawText();
+        var api = new RoutedApi().OnRaw("/sindri/board-cards/" + Card, HttpStatusCode.OK, fenced);
+
+        var code = await Run(api, terminal: false, "card", "show", Card);
+
+        Assert.Equal((0, string.Empty, "?fence=1"), (code, Err, api.Calls[^1].Query));
+        Assert.Contains($"primary PR <untrusted source=\"sindri:board\">pr:{Pr}</untrusted>  by service:host", Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("primary PR board\">pr:", Out, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -126,6 +170,7 @@ public sealed class CliBoardCardVerbsTests : IDisposable
     [InlineData("card", "reopen", "crd_1")]
     [InlineData("card", "show")]
     [InlineData("card", "show", "crd_1", "--primary")]
+    [InlineData("card", "show", "crd_1", "--fence", "--no-fence")]
     [InlineData("card", "drop", "crd_1")]
     public async Task A_bad_shape_is_the_usage_and_sends_nothing(params string[] args)
     {

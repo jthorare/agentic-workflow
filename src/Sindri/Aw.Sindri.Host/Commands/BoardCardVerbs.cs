@@ -149,11 +149,15 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         BoardCardChange.Added => $"added in {line.Column}: {line.Title}",
         BoardCardChange.Updated => $"title or key changed: {line.Title}{Opt(" ", line.IssueKey)}",
         BoardCardChange.Linked => $"linked {line.Target}{Opt(" from ", line.From)}",
-        BoardCardChange.Primary => $"primary PR {Opt(string.Empty, line.Target is null ? null : BoardCardTarget.Reference(line.Target))}{Opt(line.Target is null ? "taken away, was " : ", replaced ", line.Replaced)}",
+        BoardCardChange.Primary => $"primary PR {Opt(string.Empty, PrimaryTarget(line.Target))}{Opt(line.Target is null ? "taken away, was " : ", replaced ", line.Replaced)}",
         BoardCardChange.LinkConflict => $"link refused: {line.Target} is held by the card {line.HeldBy?.Value}",
         BoardCardChange.Reopened => $"reopened in {line.Column}: {line.Reason}",
         BoardCardChange.Moved => $"moved to {line.Column}",
         BoardCardChange.HandsOff => "hands-off " + line.HandsOff,
         _ => throw new ArgumentOutOfRangeException(nameof(line), line.Change, "not a card change"),
     };
+
+    // an unfenced PR target strips its 'pr:' prefix; a fenced value (<untrusted ...>pr:...</untrusted>) stays intact so the fence tag is never sliced
+    private static string? PrimaryTarget(string? target) =>
+        target is null ? null : target.StartsWith("pr:", StringComparison.Ordinal) ? BoardCardTarget.Reference(target) : target;
 }
