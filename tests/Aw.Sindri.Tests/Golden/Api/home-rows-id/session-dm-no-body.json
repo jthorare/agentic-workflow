@@ -35,6 +35,7 @@
       "readAt": "2026-11-12T09:10:00.0000000Z",
       "connection": "work-slack"
     },
-    "repo": null
+    "repo": null,
+    "urgency": "waiting"
   }
 }

@@ -13,4 +13,6 @@ namespace Aw.Sindri.Infrastructure.Evolve;
 /// <param name="Sessions">The source sessions as a JSON array, or null.</param>
 /// <param name="DraftBranch">The draft's local branch, or null.</param>
 /// <param name="DraftCommit">The draft's commit, or null.</param>
-internal sealed record ProposalRow(string Id, string State, string Tier, int Attempts, string? HeldBy, string Body, string Origin, string CreatedAt, string UpdatedAt, string? Sessions, string? DraftBranch, string? DraftCommit);
+/// <param name="ReleasedBy">Who last released it, or null.</param>
+/// <param name="ReleasedAt">When it was last released, ISO 8601, or null.</param>
+internal sealed record ProposalRow(string Id, string State, string Tier, int Attempts, string? HeldBy, string Body, string Origin, string CreatedAt, string UpdatedAt, string? Sessions, string? DraftBranch, string? DraftCommit, string? ReleasedBy, string? ReleasedAt);
