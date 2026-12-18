@@ -67,23 +67,11 @@ public sealed class ProductHostSandboxTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
-    public void On_macOS_the_product_container_resolves_the_sandbox_step_the_launcher_is_given()
-    {
-        Assert.SkipUnless(OperatingSystem.IsMacOS(), "the Seatbelt sandbox step is registered on macOS only");
-        using var provider = Compose().BuildServiceProvider();
-
-        var step = provider.GetService<ISandboxLaunch>();
-
-        _ = Assert.IsType<SandboxLaunch>(step);
-        _ = provider.GetRequiredService<ILauncher>();
-    }
-
-    [Fact, Trait("Lane", "unit")]
     [System.Runtime.Versioning.SupportedOSPlatform("linux")]
-    public void On_Linux_the_product_container_resolves_the_sandbox_step_the_launcher_is_given()
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    public void On_sandboxed_platforms_the_product_container_resolves_the_sandbox_step_the_launcher_is_given()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "the sandbox step is registered on Linux only");
+        Assert.SkipUnless(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS(), "the sandbox step is registered on Linux and macOS only");
         using var provider = Compose().BuildServiceProvider();
 
         // LauncherParts is private to the launcher registration, which reads exactly this: Sandbox = sp.GetService<ISandboxLaunch>().
