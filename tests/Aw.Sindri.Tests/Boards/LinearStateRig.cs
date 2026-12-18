@@ -126,6 +126,8 @@ internal sealed class LinearStateRig
     private sealed class FailingWriteRecorder(Func<Error?> failure) : ILinearWriteRecorder
     {
         public ValueTask<Error?> Record(LinearWrite write, CancellationToken cancellationToken) => ValueTask.FromResult(failure());
+
+        public ValueTask<Error?> RecordProject(LinearProjectWrite write, CancellationToken cancellationToken) => ValueTask.FromResult(failure());
     }
 
     internal ValueTask<Result<LinearStateMoved>> Move(WorkflowRunId run, string state) => Mover().Move(new LinearStateMove(run, _node, Item: 0, state), Token);

@@ -58,10 +58,15 @@ internal static class LinearSeenStates
     private static WorkflowRunId? Repeats(string trigger)
     {
         using var document = Parse(trigger);
-        return document is not null
-            && string.Equals(Field(document.RootElement, "kind"), WorkflowRunNumbers.Rerun, StringComparison.Ordinal)
-            && Field(document.RootElement, "of") is { } of
-            && WorkflowRunId.TryFrom(of, out var source)
+        if (document is not { RootElement: { ValueKind: JsonValueKind.Object } root })
+        {
+            return null;
+        }
+
+        return root.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String
+            && string.Equals(kind.GetString(), WorkflowRunNumbers.Rerun, StringComparison.Ordinal)
+            && root.TryGetProperty("of", out var of) && of.ValueKind == JsonValueKind.String
+            && WorkflowRunId.TryFrom(of.GetString(), out var source)
             ? source
             : null;
     }
@@ -69,15 +74,18 @@ internal static class LinearSeenStates
     private static string? Seen(string? output, string issue)
     {
         using var document = Parse(output);
-        return document is not null
-            && string.Equals(Field(document.RootElement, LinearStateMoved.IssueField), issue, StringComparison.Ordinal)
-            && Field(document.RootElement, LinearStateMoved.SeenField) is { Length: > 0 } seen
+        if (document is not { RootElement: { ValueKind: JsonValueKind.Object } root })
+        {
+            return null;
+        }
+
+        return root.TryGetProperty(LinearStateMoved.IssueField, out var key) && key.ValueKind == JsonValueKind.String
+            && string.Equals(key.GetString(), issue, StringComparison.Ordinal)
+            && root.TryGetProperty(LinearStateMoved.SeenField, out var state) && state.ValueKind == JsonValueKind.String
+            && state.GetString() is { Length: > 0 } seen
             ? seen
             : null;
     }
-
-    private static string? Field(JsonElement root, string name) =>
-        root.ValueKind == JsonValueKind.Object && root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private static JsonDocument? Parse(string? json)
     {
