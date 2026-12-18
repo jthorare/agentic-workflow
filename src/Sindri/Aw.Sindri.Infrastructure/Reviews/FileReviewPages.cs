@@ -23,6 +23,18 @@ internal sealed class FileReviewPages(ISindriHome home, TimeProvider clock) : IR
 
     private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(ReviewPageJsonContext.Default);
 
+    public ValueTask<Result<CachedReviewPage?>> Read(ReviewPullRef pull, string sha, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pull);
+        ArgumentNullException.ThrowIfNull(sha);
+        if (!pull.IsValid || !ReviewPullRef.IsSha(sha))
+        {
+            return ValueTask.FromResult<Result<CachedReviewPage?>>(BadName(Name(pull) + "@" + sha));
+        }
+
+        return ValueTask.FromResult(Results.Success(Load(Path.Combine(PullFolder(pull), sha.ToLowerInvariant(), FileName))));
+    }
+
     public ValueTask<Result<CachedReviewPage?>> Newest(ReviewPullRef pull, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pull);

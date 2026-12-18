@@ -529,7 +529,7 @@ edges:
     to: Meta
     kind: cli
     status: planned
-    note: "the home-lanes collector (home spec §3.3, E1) runs `aw-meta lanes-context|status|usage|team-list --json`, read-only, through the IMetaTeamReader port and its CLI adapter (AW_SINDRI_AW_META, else aw-meta on the PATH); it never runs merge-run, gate-run or lane-recycle; Boards' reads (`owner`, `status --json --team <team>`) are the fallback of the db edge below"
+    note: "the home-lanes collector (home spec §3.3, E1) runs `aw-meta lanes-context|status|usage|team-list --json`, read-only, through the IMetaTeamReader port and its CLI adapter (AW_SINDRI_AW_META, else aw-meta on the PATH); Boards' reads (`owner`, `status --json --team <team>`) are the fallback of the db edge below; the `meta_gate_run` workflow block (Boards M3, D12) runs `team-list`, `merge-check`, `gate-run`, and `merge-run` through IMetaGatePort / AwMetaGateRunner (never lane-recycle)"
   - from: Sindri
     to: Meta
     kind: db

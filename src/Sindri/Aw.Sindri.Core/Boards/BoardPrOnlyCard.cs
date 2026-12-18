@@ -12,4 +12,7 @@ public sealed record BoardPrOnlyCard(BoardPrStatus Pr, string Column, IReadOnlyL
 
     /// <summary>The column of a draft PR.</summary>
     public const string Drafts = "Drafts";
+
+    /// <summary>The Rex blocks the PR's live linked sessions run in (their aw:fleet REX_BLOCK), distinct and sorted; empty when none runs in Rex.</summary>
+    public IReadOnlyList<string> RexBlocks { get; init; } = [];
 }

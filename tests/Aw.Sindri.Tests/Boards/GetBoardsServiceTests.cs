@@ -4,9 +4,11 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
@@ -20,11 +22,13 @@ public sealed class GetBoardsServiceTests
 
     private readonly ViewsHarness _h = new();
     private readonly FakeReviewFacts _facts = new();
+    private readonly InMemorySessionSnapshot _snapshot = new();
+    private readonly FakeFleetStates _fleet = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private GetBoardsService Service(bool caller = true) => new(
-        _h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock),
+        _h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, _fleet, _snapshot),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()), _h.Progress,
         new FixedCallerContextAccessor(caller ? A.Caller().Human().Build() : null));
 
@@ -78,6 +82,59 @@ public sealed class GetBoardsServiceTests
 
         Assert.Equal(SindriErrors.AuthRefused.Code, read.Error.Code);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task With_no_linked_sessions_GetBoardsService_skips_reading_fleet_state_files()
+    {
+        await Board();
+        _snapshot.Publish(new SessionSnapshot([], [], [], KnownInstants.Epoch));
+
+        var read = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+
+        Assert.True(read.IsSuccess);
+        Assert.Equal(0, _fleet.ReadCalls);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task GetBoardsService_enforces_rex_block_liveness_and_fleet_error_guards()
+    {
+        await Board();
+        var card = BoardCardId.From("crd-1");
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(card, _board, "In Progress", "Work", IssueKey: null, PrimaryPr: null));
+        await _h.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From("sess-live"), ProjectId: null, IssueKey: null, PrimaryPr: null, card));
+        await _h.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From("sess-ended"), ProjectId: null, IssueKey: null, PrimaryPr: null, card));
+        await _h.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From("sess-dead"), ProjectId: null, IssueKey: null, PrimaryPr: null, card));
+        _ = _fleet
+            .With(FleetFile("sess-live", "blk-live", HookState.Running))
+            .With(FleetFile("sess-ended", "blk-ended", HookState.Ended))
+            .With(FleetFile("sess-dead", "blk-dead", HookState.Running));
+
+        // Guard 1: before first collector pass (null snapshot) -> empty rexBlocks, never fails
+        var beforeSnapshot = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        Assert.Empty(Assert.Single(beforeSnapshot.Value.Board!.Cards).RexBlocks);
+
+        // Guard 2: collector sees only sess-live and sess-ended -> Ended and non-live sessions are excluded
+        _snapshot.Publish(new SessionSnapshot(
+            [
+                new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("sess-live")), 1, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch),
+                new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("sess-ended")), 2, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch),
+            ],
+            [], [], KnownInstants.Epoch));
+        var live = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        Assert.Equal(["blk-live"], Assert.Single(live.Value.Board!.Cards).RexBlocks);
+
+        // Guard 3: fleet.Read returns an error -> empty rexBlocks, board read still succeeds
+        _ = _fleet.Fail(SindriErrors.ServiceFailed.With("fleet dir unreadable"));
+        var onError = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        Assert.True(onError.IsSuccess);
+        Assert.Empty(Assert.Single(onError.Value.Board!.Cards).RexBlocks);
+    }
+
+    private static FleetStateFile FleetFile(string session, string block, HookState state) =>
+        new(AgentId.From("claude-code"), SessionId.From(session), state, KnownInstants.Epoch)
+        {
+            Env = new Dictionary<string, string>(StringComparer.Ordinal) { ["REX_BLOCK"] = block },
+        };
 
     private sealed class NoSummaries : IReviewSummaries
     {

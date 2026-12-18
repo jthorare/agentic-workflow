@@ -44,6 +44,7 @@ internal sealed class ViewsHarness
             new TodosProjection(Slice.Events),
             new HomeProjection(Slice.Events),
             new BoardsProjection(Slice.Events),
+            new BoardCardsProjection(Slice.Events),
         ];
     }
 

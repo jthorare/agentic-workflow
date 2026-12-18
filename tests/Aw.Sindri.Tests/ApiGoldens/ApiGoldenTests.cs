@@ -140,6 +140,7 @@ public sealed class ApiGoldenTests
 
     private static bool IsStillOwnerOnly(string slug) =>
         slug.StartsWith("profile", StringComparison.Ordinal) || slug.StartsWith("linear-connect", StringComparison.Ordinal) || slug.StartsWith("linear-disconnect", StringComparison.Ordinal)
+        || slug.StartsWith("linear-project-", StringComparison.Ordinal)   // why: the Linear project writes are the owner's (boards spec D5, #4980): a session gets SND-AUTH-002
         || _ownerOnlySlugs.Contains(slug);
 
     private static string HumanGolden((string Slug, string Scenario) row) =>

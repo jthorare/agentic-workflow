@@ -21,7 +21,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="workflows">Where the run's spec is read from.</param>
 /// <param name="provisioner">Creates the workflow's declared resources before a node runs; null on a build with none.</param>
 /// <param name="redactor">Scrubs a block's output, error and raw model text before they are cut and stored; null uses the default rules.</param>
-internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowRunStore runs, IWorkflowStore workflows, IResourceProvisioner? provisioner = null, IRedactor? redactor = null)
+/// <param name="clock">Drives the activity heartbeat timer while a block runs; null uses <see cref="TimeProvider.System"/>.</param>
+internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowRunStore runs, IWorkflowStore workflows, IResourceProvisioner? provisioner = null, IRedactor? redactor = null, TimeProvider? clock = null)
 {
     private readonly GraphResourceEnsurer _resources = new(provisioner, workflows);
 
@@ -84,7 +85,7 @@ internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowR
             Item = itemIndex > 0 ? itemIndex : null,
             BatchWorkflow = itemIndex > 0 ? ActivityExecutionContext.Current.Info.WorkflowId : null,
         };
-        var result = await GraphTestWalk.Execute(block, context, test, cancel).ConfigureAwait(false);   // a condition reads its references inside Execute
+        var result = await ActivityHeartbeat.Run(ct => GraphTestWalk.Execute(block, context, test, ct).AsTask(), cancel, clock).ConfigureAwait(false);   // a condition reads its references inside Execute
         if (Cut(scope, config) is { } cutAfter)
         {
             return cutAfter;

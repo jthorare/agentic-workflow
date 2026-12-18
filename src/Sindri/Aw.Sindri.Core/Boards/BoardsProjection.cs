@@ -7,19 +7,19 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>
-/// Folds the board, session-link and worktree events into the views.db 0018 views (boards spec, D13, D14): a pure fold a 'views rebuild' reproduces. An event for a card or
-/// worktree the view doesn't hold is skipped. Nothing here reads Context: the open-PR radar and the PR-only cards are composed at read time.
+/// Folds the board, session-link and worktree events into the views.db 0018 views (boards spec, D13, D14): a pure fold a 'views rebuild' reproduces. An event for a
+/// worktree the view doesn't hold is skipped. The cards and their history are <see cref="BoardCardsProjection"/>'s. Nothing here reads Context: the open-PR radar and the
+/// PR-only cards are composed at read time.
 /// </summary>
 /// <param name="events">Reads the payloads through the package's AwJson options.</param>
 internal sealed class BoardsProjection(EventFactory events) : IProjection
 {
     private static readonly HashSet<string> _types =
     [
-        EventTypes.BoardCreated, EventTypes.BoardCardAdded, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved,
-        EventTypes.BoardPrClosed, EventTypes.SessionLinked, EventTypes.SessionUnlinked, EventTypes.WorktreeTracked, EventTypes.WorktreePrBound, EventTypes.WorktreeReleased,
+        EventTypes.BoardCreated, EventTypes.BoardPrClosed, EventTypes.SessionLinked, EventTypes.SessionUnlinked, EventTypes.WorktreeTracked, EventTypes.WorktreePrBound, EventTypes.WorktreeReleased,
     ];
 
-    public IReadOnlyList<string> Views => [ViewNames.Boards, ViewNames.BoardCards, ViewNames.SessionLinks, ViewNames.Worktrees];
+    public IReadOnlyList<string> Views => [ViewNames.Boards, ViewNames.SessionLinks, ViewNames.Worktrees];
 
     public bool Handles(string eventType) => _types.Contains(eventType);
 
@@ -31,12 +31,6 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
         return recorded.Envelope.Type switch
         {
             EventTypes.BoardCreated => Put<BoardCreated, BoardRow>(recorded, rows, ViewNames.Boards, p => (p.Board.Value, new BoardRow(p.Board, p.Name, p.Columns, p.Repo, at)), cancellationToken),
-            EventTypes.BoardCardAdded => Put<BoardCardAdded, BoardCardRow>(recorded, rows, ViewNames.BoardCards,
-                p => (p.Card.Value, new BoardCardRow(p.Card, p.Board, p.Column, p.Title, p.IssueKey, p.PrimaryPr, HandsOff: false, Version: 1, at)), cancellationToken),
-            EventTypes.BoardCardMoved => Edit<BoardCardMoved, BoardCardRow>(recorded, rows, static p => Card(p.Card), (c, p) => c with { Column = p.Column, Version = p.Version, UpdatedAt = at }, cancellationToken),
-            EventTypes.BoardCardPrBound => Edit<BoardCardPrBound, BoardCardRow>(recorded, rows, static p => Card(p.Card), (c, p) => c with { PrimaryPr = p.PrimaryPr, Version = p.Version, UpdatedAt = at }, cancellationToken),
-            EventTypes.BoardCardFlagsSet => Edit<BoardCardFlagsSet, BoardCardRow>(recorded, rows, static p => Card(p.Card), (c, p) => c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at }, cancellationToken),
-            EventTypes.BoardCardRemoved => Delete<BoardCardRemoved>(recorded, rows, static p => Card(p.Card), cancellationToken),
             EventTypes.SessionLinked => Put<SessionLinked, SessionLinkRow>(recorded, rows, ViewNames.SessionLinks,
                 p => (p.Session.Value, new SessionLinkRow(p.Session, p.ProjectId, p.IssueKey, p.PrimaryPr, p.Card, at)), cancellationToken),
             EventTypes.SessionUnlinked => Delete<SessionUnlinked>(recorded, rows, static p => (ViewNames.SessionLinks, p.Session.Value), cancellationToken),
@@ -49,8 +43,6 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
             _ => ValueTask.FromResult<Result<Unit>>(Unit.Value),
         };
     }
-
-    private static (string View, string Key) Card(BoardCardId card) => (ViewNames.BoardCards, card.Value);
 
     private static (string View, string Key) Worktree(WorktreeId worktree) => (ViewNames.Worktrees, worktree.Value);
 
