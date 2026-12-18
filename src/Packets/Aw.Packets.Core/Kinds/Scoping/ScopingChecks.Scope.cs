@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Packets.Core.Checks;
-using Aw.Packets.Core.Digest;
+using Aw.Packets.Core.Model;
 
 namespace Aw.Packets.Core.Kinds.Scoping;
 
@@ -17,7 +17,7 @@ public static partial class ScopingChecks
     private const string ScopeFile = "scope.json";
 
     /// <summary>
-    /// Computes a scope digest: 'sha256:' and the lowercase hex of the canonical JSON (<see cref="PacketDigest.Canonical"/>)
+    /// Computes a scope digest: 'sha256:' and the lowercase hex of the canonical JSON (<see cref="CanonicalJson.Bytes"/>)
     /// of '{"exclusions":[...],"requirements":[{"id","text"}...]}'.
     /// </summary>
     /// <param name="requirements">The requirements, in order, as (id, text).</param>
@@ -32,7 +32,7 @@ public static partial class ScopingChecks
             ["exclusions"] = new JsonArray([.. exclusions.Select(static e => (JsonNode?)JsonValue.Create(e))]),
             ["requirements"] = new JsonArray([.. requirements.Select(static r => (JsonNode?)new JsonObject { ["id"] = r.Id, ["text"] = r.Text })]),
         };
-        return "sha256:" + Convert.ToHexStringLower(SHA256.HashData(PacketDigest.Canonical(document)));
+        return "sha256:" + Convert.ToHexStringLower(SHA256.HashData(CanonicalJson.Bytes(document)));
     }
 
     private static void ScopeChecks(ScopingFiles files, HashSet<string> malformed, CheckList checks)
