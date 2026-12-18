@@ -73,6 +73,11 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
             var kept = apply ? await Remove(worktree, cancellationToken).ConfigureAwait(false) : null;
             if (kept is null)
             {
+                if (apply && await Forget(worktree, cancellationToken).ConfigureAwait(false) is { } dropped)
+                {
+                    return dropped;
+                }
+
                 reclaimed.Add(WorktreeAccess.View(worktree, state));
             }
             else
@@ -97,12 +102,7 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
         }
 
         var removed = await worktrees.Remove(worktree.Path, cancellationToken).ConfigureAwait(false);
-        if (removed.IsError)
-        {
-            return removed.Error;
-        }
-
-        return await Forget(worktree, cancellationToken).ConfigureAwait(false);
+        return removed.IsError ? removed.Error : null;
     }
 
     private async ValueTask<Error?> Forget(ManagedWorktree worktree, CancellationToken cancellationToken)
