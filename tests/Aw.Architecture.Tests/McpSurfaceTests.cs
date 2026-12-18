@@ -95,6 +95,10 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.Boards.MoveBoardCardRequest",
         "Aw.Sindri.Features.Boards.ReopenBoardCardRequest",
         "Aw.Sindri.Features.Boards.SetBoardCardHandsOffRequest",
+        // why: issue 5524 (Board Settings & Stage-to-Workflow Bindings): full human/agent parity for configuring stage workflow bindings and board auto-move via board_binding_* and board_settings_update MCP tools
+        "Aw.Sindri.Features.Boards.SaveBoardBindingRequest",
+        "Aw.Sindri.Features.Boards.SetBoardBindingStateRequest",
+        "Aw.Sindri.Features.Boards.SetBoardSettingsRequest",
     };
 
     private static readonly string[] _launchSecretMarkers = ["LAUNCH_SECRET", "Launch-Secret", "LaunchSecret"];

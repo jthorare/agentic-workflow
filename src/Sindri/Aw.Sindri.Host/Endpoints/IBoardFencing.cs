@@ -34,4 +34,19 @@ internal interface IBoardFencing
     /// <param name="synced">The Linear project sync answer.</param>
     /// <returns>The JSON answer with the project key fenced.</returns>
     public IResult LinearSynced(SyncBoardLinearResponse synced);
+
+    /// <summary>A board bindings list answer as a fenced caller reads it.</summary>
+    /// <param name="bindings">The board bindings answer.</param>
+    /// <returns>The JSON answer with untrusted free text in bindings fenced.</returns>
+    public IResult Bindings(ListBoardBindingsResponse bindings);
+
+    /// <summary>A board binding write answer as a fenced caller reads it.</summary>
+    /// <param name="binding">The board binding write answer.</param>
+    /// <returns>The JSON answer with untrusted free text in the binding fenced.</returns>
+    public IResult BindingWritten(BoardBindingResponse binding);
+
+    /// <summary>A board settings write answer as a fenced caller reads it.</summary>
+    /// <param name="settings">The board settings write answer.</param>
+    /// <returns>The JSON answer with the board's name fenced.</returns>
+    public IResult BoardSettings(BoardSettingsResponse settings);
 }

@@ -55,6 +55,78 @@ internal static partial class Labels
     /// <summary>Auto-move indicator chip in the stats strip.</summary>
     internal const string BoardAutoMove = "auto-move";
 
+    /// <summary>Board strip Workflows/Settings toggle button label.</summary>
+    internal const string BoardWorkflowsButton = "Workflows";
+
+    /// <summary>Board strip Workflows/Settings toggle button accessible name.</summary>
+    internal const string BoardWorkflowsButtonName = "Board workflows and settings";
+
+    /// <summary>Board settings panel heading.</summary>
+    internal const string BoardSettingsTitle = "Board settings";
+
+    /// <summary>Board settings close button accessible name.</summary>
+    internal const string BoardSettingsClose = "Close board settings";
+
+    /// <summary>Board settings Auto-move switch title.</summary>
+    internal const string BoardSettingsAutoMoveTitle = "Auto-move";
+
+    /// <summary>Board settings Auto-move explanation.</summary>
+    internal const string BoardSettingsAutoMoveHelp = "Auto-move cards when a bound workflow succeeds.";
+
+    /// <summary>Board settings Add Stage Workflow heading.</summary>
+    internal const string BoardSettingsAddTitle = "ADD STAGE WORKFLOW";
+
+    /// <summary>Board settings Stage/Column field label.</summary>
+    internal const string BoardSettingsColumnLabel = "Stage";
+
+    /// <summary>Board settings Trigger field label.</summary>
+    internal const string BoardSettingsTriggerLabel = "Trigger";
+
+    /// <summary>Board settings Workflow field label.</summary>
+    internal const string BoardSettingsWorkflowLabel = "Workflow";
+
+    /// <summary>Board settings Workflow slug input placeholder.</summary>
+    internal const string BoardSettingsWorkflowPrompt = "Workflow slug (e.g. bug-to-pr)";
+
+    /// <summary>Board settings Workflow picker accessible name.</summary>
+    internal const string BoardSettingsWorkflowPickerName = "Pick a workflow";
+
+    /// <summary>Board settings Move-to-column field label.</summary>
+    internal const string BoardSettingsOutcomeLabel = "On success";
+
+    /// <summary>Board settings optional empty destination choice.</summary>
+    internal const string BoardSettingsNoOutcome = "(Keep column)";
+
+    /// <summary>Board settings Add/Save binding button text.</summary>
+    internal const string BoardSettingsSaveBinding = "Save binding";
+
+    /// <summary>Board settings existing bindings section heading.</summary>
+    internal const string BoardSettingsBindingsTitle = "STAGE WORKFLOWS";
+
+    /// <summary>Board settings empty bindings state.</summary>
+    internal const string BoardSettingsNoBindings = "No stage workflows configured yet.";
+
+    /// <summary>Trigger label for enter event.</summary>
+    internal const string BoardTriggerEnter = "On enter";
+
+    /// <summary>Trigger label for exit event.</summary>
+    internal const string BoardTriggerExit = "On exit";
+
+    /// <summary>Binding active badge text.</summary>
+    internal const string BoardBindingActive = "Active";
+
+    /// <summary>Binding paused badge text.</summary>
+    internal const string BoardBindingPaused = "Paused";
+
+    /// <summary>Binding pause action text.</summary>
+    internal const string BoardBindingPause = "Pause";
+
+    /// <summary>Binding resume action text.</summary>
+    internal const string BoardBindingResume = "Resume";
+
+    /// <summary>Binding remove action text.</summary>
+    internal const string BoardBindingRemove = "Remove";
+
     /// <summary>Column bottom quick-add button.</summary>
     internal const string BoardAddCard = "+ Add card";
 

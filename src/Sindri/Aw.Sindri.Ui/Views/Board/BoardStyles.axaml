@@ -143,6 +143,16 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
+  <Style Selector="Border.board-wf-badge">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.XS}" />
+    <Setter Property="Padding" Value="5,1" />
+  </Style>
+  <Style Selector="Border.board-wf-badge TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Area1}" />
+  </Style>
   <Style Selector="Button.board-col-icon">
     <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Rest}" />
     <Setter Property="BorderThickness" Value="0" />

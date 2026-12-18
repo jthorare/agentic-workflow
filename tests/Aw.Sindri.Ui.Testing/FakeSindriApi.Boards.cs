@@ -8,10 +8,12 @@ namespace Aw.Sindri.Ui.Testing;
 internal sealed partial class FakeSindriApi
 {
     private readonly List<ComposedBoardView> _boards = [];
+    private readonly Dictionary<string, List<BoardBindingRowView>> _boardBindings = new(StringComparer.Ordinal);
     private readonly List<string> _boardCalls = [];
     private readonly Dictionary<string, Task> _boardHolds = new(StringComparer.Ordinal);
     private int _createdBoards;
     private int _createdCards;
+    private int _createdBindings;
 
     /// <summary>When set, ListBoards and GetBoard answer this error.</summary>
     public Error? BoardsError { get; set; }
@@ -25,7 +27,7 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, SyncRexWall answers this result instead of the default one.</summary>
     public SyncRexWallResult? SyncWallResult { get; set; }
 
-    /// <summary>When set, CreateBoard, AddBoardCard, MoveBoardCard and SetBoardCardHandsOff answer this refusal.</summary>
+    /// <summary>When set, CreateBoard, AddBoardCard, MoveBoardCard, SetBoardCardHandsOff, SaveBoardBinding, SetBoardBindingState and SetBoardSettings answer this refusal.</summary>
     public Error? BoardWriteError { get; set; }
 
     /// <summary>When set, SyncBoardLinear answers this refusal.</summary>
@@ -33,6 +35,21 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>When set, SyncBoardLinear answers this result instead of the default one.</summary>
     public SyncBoardLinearResult? SyncLinearResult { get; set; }
+
+    /// <summary>When set, ListBoardBindings answers this error.</summary>
+    public Error? BoardBindingsError { get; set; }
+
+    /// <summary>Seeds column-to-workflow bindings for one board, replacing any prior ones.</summary>
+    /// <param name="board">The board id.</param>
+    /// <param name="bindings">The seeded bindings.</param>
+    public void SeedBoardBindings(string board, params BoardBindingRowView[] bindings)
+    {
+        ArgumentNullException.ThrowIfNull(bindings);
+        lock (_gate)
+        {
+            _boardBindings[board] = [.. bindings];
+        }
+    }
 
     /// <summary>Every board call, as 'list', 'get id', 'focus block', 'wall board', 'create-board name', 'add-card board|column|title', 'move-card card|column' or 'hands-off card|on'.</summary>
     public IReadOnlyList<string> BoardCallLog { get { lock (_gate) { return [.. _boardCalls]; } } }
@@ -263,6 +280,177 @@ internal sealed partial class FakeSindriApi
         }
 
         return Held<BoardCardChangedResult>(call, new Error("SND-CARD-404", ErrorKind.NotFound, "no such card"));
+    }
+
+    public Task<Result<BoardBindingsListView>> ListBoardBindings(Uri api, string board, CancellationToken cancellationToken)
+    {
+        var call = "list-bindings " + board;
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (BoardBindingsError is { } failed)
+        {
+            return Held<BoardBindingsListView>(call, failed);
+        }
+
+        if (NotReceived<BoardBindingsListView>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        lock (_gate)
+        {
+            var found = _boards.FirstOrDefault(b => string.Equals(b.Board.Id, board, StringComparison.Ordinal));
+            if (found is null)
+            {
+                return Held<BoardBindingsListView>(call, new Error("SND-BOARD-404", ErrorKind.NotFound, "no such board"));
+            }
+
+            var list = _boardBindings.TryGetValue(board, out var rows) ? [.. rows] : new List<BoardBindingRowView>();
+            return Held<BoardBindingsListView>(call, new BoardBindingsListView(board, found.Board.AutoMove, list));
+        }
+    }
+
+    public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var call = $"save-binding {board}|{body.Column}|{body.Event}|{body.Workflow}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<BoardBindingResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        if (BoardWriteError is { } refused)
+        {
+            return Held<BoardBindingResult>(call, refused);
+        }
+
+        lock (_gate)
+        {
+            return Held(call, UpsertFakeBinding(board, body));
+        }
+    }
+
+    private Result<BoardBindingResult> UpsertFakeBinding(string board, SaveBoardBindingBody body)
+    {
+        var found = _boards.FirstOrDefault(b => string.Equals(b.Board.Id, board, StringComparison.Ordinal));
+        if (found is null)
+        {
+            return new Error("SND-BOARD-404", ErrorKind.NotFound, "no such board");
+        }
+
+        if (string.Equals(body.Event, "enter", StringComparison.OrdinalIgnoreCase) && string.Equals(body.Column, body.OutcomeDestination, StringComparison.OrdinalIgnoreCase))
+        {
+            return new Error("SND-BOARD-008", ErrorKind.Invalid, "self-trigger loop refused");
+        }
+
+        if (!_boardBindings.TryGetValue(board, out var rows))
+        {
+            rows = [];
+            _boardBindings[board] = rows;
+        }
+
+        var idx = FindBindingIndex(rows, body);
+        var id = idx >= 0 ? rows[idx].Id : "bnd_" + (++_createdBindings).ToString("x16", CultureInfo.InvariantCulture);
+        var nextRev = idx >= 0 ? rows[idx].Revision + 1 : 1;
+        var row = new BoardBindingRowView(
+            id, board, body.Column, body.Event.ToLowerInvariant(), body.ActionName, body.Filter, body.Workflow,
+            WorkflowRevision: 1, SpecHash: "sha256:fake", found.Board.Repo, body.InputMap, body.OutcomeDestination,
+            Paused: false, Disabled: false, Revision: nextRev, UpdatedAt: A.Noon);
+        if (idx >= 0)
+        {
+            rows[idx] = row;
+        }
+        else
+        {
+            rows.Add(row);
+        }
+
+        return new BoardBindingResult(row, Sequence: nextRev);
+    }
+
+    private static int FindBindingIndex(List<BoardBindingRowView> rows, SaveBoardBindingBody body) =>
+        rows.FindIndex(r =>
+            (!string.IsNullOrWhiteSpace(body.Id) && string.Equals(r.Id, body.Id, StringComparison.Ordinal))
+            || (string.Equals(r.Column, body.Column, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(r.Event, body.Event, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(r.Workflow, body.Workflow, StringComparison.OrdinalIgnoreCase)));
+
+    public Task<Result<BoardBindingResult>> SetBoardBindingState(Uri api, string board, string binding, SetBoardBindingStateBody body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var call = $"binding-state {board}|{binding}|{(body.Paused ? "paused" : "active")}|{(body.Disabled ? "disabled" : "enabled")}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<BoardBindingResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        if (BoardWriteError is { } refused)
+        {
+            return Held<BoardBindingResult>(call, refused);
+        }
+
+        lock (_gate)
+        {
+            if (!_boardBindings.TryGetValue(board, out var rows))
+            {
+                return Held<BoardBindingResult>(call, new Error("SND-BOARD-010", ErrorKind.NotFound, "no such binding"));
+            }
+
+            var idx = rows.FindIndex(r => string.Equals(r.Id, binding, StringComparison.Ordinal));
+            if (idx < 0)
+            {
+                return Held<BoardBindingResult>(call, new Error("SND-BOARD-010", ErrorKind.NotFound, "no such binding"));
+            }
+
+            var updated = rows[idx] with { Paused = body.Paused, Disabled = body.Disabled, Revision = rows[idx].Revision + 1, UpdatedAt = A.Noon };
+            rows[idx] = updated;
+            return Held<BoardBindingResult>(call, new BoardBindingResult(updated, Sequence: updated.Revision));
+        }
+    }
+
+    public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken)
+    {
+        var call = $"board-settings {board}|{(autoMove ? "on" : "off")}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<BoardSettingsResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        if (BoardWriteError is { } refused)
+        {
+            return Held<BoardSettingsResult>(call, refused);
+        }
+
+        lock (_gate)
+        {
+            var idx = _boards.FindIndex(b => string.Equals(b.Board.Id, board, StringComparison.Ordinal));
+            if (idx < 0)
+            {
+                return Held<BoardSettingsResult>(call, new Error("SND-BOARD-404", ErrorKind.NotFound, "no such board"));
+            }
+
+            var updated = _boards[idx].Board with { AutoMove = autoMove };
+            _boards[idx] = _boards[idx] with { Board = updated };
+            return Held<BoardSettingsResult>(call, new BoardSettingsResult(updated, Sequence: 1));
+        }
     }
 
     private async Task<Result<T>> Held<T>(string call, Result<T> answer)

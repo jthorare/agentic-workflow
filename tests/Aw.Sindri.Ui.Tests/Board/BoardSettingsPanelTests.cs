@@ -1,0 +1,153 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.Views.Board;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>
+/// Issue #5524 Slice 2 UI proof: Board Settings / Stage Workflows panel toggles cleanly with Card Detail Panel,
+/// updates board Auto-move, binds workflows to columns, updates column header workflow badges live, pauses/resumes/removes bindings,
+/// and surfaces self-trigger loop refusals inline.
+/// </summary>
+[Lane(TestLane.Integration)]
+[Collection(HeadlessWindows.Name)]
+public sealed class BoardSettingsPanelTests
+{
+    private static readonly Uri _url = new("http://127.0.0.1:7410/");
+
+    private readonly FakeSindriApi _server = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private async Task OnBoard(Func<Window, BoardHubViewModel, Task> body, params ComposedBoardView[] boards) =>
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardSettingsPanelTests).Assembly).Dispatch(async () =>
+        {
+            _server.SeedBoards(boards);
+            var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+            await hub.Refresh(_url, Token);
+            var window = new Window { Content = new BoardView { DataContext = hub }, Width = 1440, Height = 860 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                await body(window, hub);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, Token);
+
+    private static void Settle(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task Workflows_drawer_toggles_auto_move_binds_stage_workflow_and_renders_column_header_badge_live() => OnBoard(async (window, hub) =>
+    {
+        var settingsPanel = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "BoardSettingsRoot", StringComparison.Ordinal));
+        var autoMovePill = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "BoardAutoMovePill", StringComparison.Ordinal));
+        Assert.False(settingsPanel.IsEffectivelyVisible);
+        Assert.False(autoMovePill.IsEffectivelyVisible);
+
+        hub.SelectCard(hub.Columns[0].Cards[0]);
+        await hub.OpenSettingsAsync(Token);
+        Settle(window);
+        Assert.Equal((false, true, true, "In Progress"), (hub.HasSelectedCard, hub.IsSettingsOpen, settingsPanel.IsEffectivelyVisible, hub.DraftColumn));
+        Assert.NotEmpty(hub.AvailableWorkflowSlugs);
+
+        await hub.SetAutoMoveAsync(enabled: true, Token);
+        Settle(window);
+        Assert.True(hub.BoardAutoMove && autoMovePill.IsEffectivelyVisible);
+        Assert.Contains("board-settings brd_1|on", _server.BoardCallLog, StringComparer.Ordinal);
+
+        await BindStage(hub, window, "In Progress", "bug-to-pr", "In Review");
+        var inProgressCol = hub.Columns.Single(c => string.Equals(c.Key, "In Progress", StringComparison.Ordinal));
+        Assert.Equal("⚡ bug-to-pr", Assert.Single(inProgressCol.WorkflowBadges).Label);
+        Assert.Contains(window.GetVisualDescendants().OfType<Border>(),
+            b => b.Classes.Contains("board-wf-badge") && b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), "⚡ bug-to-pr", StringComparison.Ordinal));
+        Assert.Equal("Workflows (1)", hub.WorkflowsButtonText);
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task Pause_resume_remove_and_escape_update_bindings_and_column_badges() => OnBoard(async (window, hub) =>
+    {
+        await hub.OpenSettingsAsync(Token);
+        await BindStage(hub, window, "In Progress", "bug-to-pr", "In Review");
+        var inProgressCol = hub.Columns.Single(c => string.Equals(c.Key, "In Progress", StringComparison.Ordinal));
+
+        await hub.ToggleBindingPausedAsync(hub.Bindings[0], Token);
+        Settle(window);
+        Assert.True(Assert.Single(hub.Bindings).Paused);
+        Assert.Empty(inProgressCol.WorkflowBadges);
+        Assert.Equal("Workflows", hub.WorkflowsButtonText);
+
+        await hub.ToggleBindingPausedAsync(hub.Bindings[0], Token);
+        Settle(window);
+        _ = Assert.Single(inProgressCol.WorkflowBadges);
+
+        await hub.RemoveBindingAsync(hub.Bindings[0], Token);
+        Settle(window);
+        Assert.Empty(hub.Bindings);
+        Assert.Empty(inProgressCol.WorkflowBadges);
+
+        Assert.True(hub.HandleEscape());
+        Settle(window);
+        Assert.False(hub.IsSettingsOpen);
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task Self_trigger_loop_refusal_surfaces_inline_in_settings_drawer() => OnBoard(async (window, hub) =>
+    {
+        await hub.OpenSettingsAsync(Token);
+        await BindStage(hub, window, "In Progress", "bug-to-pr", "In Progress");
+
+        Assert.True(hub.HasSettingsError);
+        Assert.Contains("SND-BOARD-008", hub.SettingsError, StringComparison.Ordinal);
+        Assert.Empty(hub.Bindings);
+        var err = window.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "SettingsErrorText", StringComparison.Ordinal));
+        Assert.True(err.IsEffectivelyVisible);
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task Clicking_a_card_closes_settings_panel_and_opens_card_detail() => OnBoard(async (window, hub) =>
+    {
+        await hub.OpenSettingsAsync(Token);
+        Settle(window);
+        Assert.True(hub.IsSettingsOpen);
+
+        hub.SelectCard(hub.Columns[0].Cards[0]);
+        Settle(window);
+
+        Assert.False(hub.IsSettingsOpen);
+        Assert.True(hub.HasSelectedCard);
+        var toggle = window.GetVisualDescendants().OfType<ToggleButton>().Single(b => string.Equals(b.Name, "BoardSettingsButton", StringComparison.Ordinal));
+        Assert.False(toggle.IsChecked == true);
+    }, BoardSamples.Typical);
+
+    private static async Task BindStage(BoardHubViewModel hub, Window window, string column, string workflow, string outcome)
+    {
+        hub.DraftColumn = column;
+        hub.DraftTrigger = Labels.BoardTriggerEnter;
+        hub.DraftWorkflowSlug = workflow;
+        hub.DraftOutcomeColumn = outcome;
+        await hub.SaveBindingAsync(Token);
+        Settle(window);
+    }
+}

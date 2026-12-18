@@ -1119,6 +1119,178 @@
     }
   },
   {
+    "name": "board_bindings_list",
+    "description": "List a Sindri board's auto-move setting and its configured column-to-workflow bindings. Filter and input template strings are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_binding_save",
+    "description": "Create or update a board column-to-workflow binding, pinning the workflow's active revision and spec hash. Self-trigger loops and inactive workflows are refused.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "column": {
+          "type": "string",
+          "description": "Board column name to watch (case-insensitive match)"
+        },
+        "event": {
+          "type": "string",
+          "description": "Trigger event kind: 'enter', 'exit' or 'action'",
+          "enum": [
+            "enter",
+            "exit",
+            "action"
+          ]
+        },
+        "workflow": {
+          "type": "string",
+          "description": "Active workflow slug to dispatch, e.g. bug-to-pr"
+        },
+        "actionName": {
+          "type": "string",
+          "description": "Required action name when event is 'action'"
+        },
+        "outcomeDestination": {
+          "type": "string",
+          "description": "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled"
+        },
+        "id": {
+          "type": "string",
+          "description": "Optional existing binding id ('bnd_...') to update in place"
+        },
+        "hasIssue": {
+          "type": "boolean",
+          "description": "Optional filter: require cards with (true) or without (false) a linked issue key"
+        },
+        "hasPr": {
+          "type": "boolean",
+          "description": "Optional filter: require cards with (true) or without (false) a linked primary PR"
+        },
+        "issueKeyPrefix": {
+          "type": "string",
+          "description": "Optional filter: require issue key starting with this prefix, e.g. ENG-"
+        },
+        "sourceKind": {
+          "type": "string",
+          "description": "Optional filter: require card source kind ('linear' or 'local')"
+        },
+        "titleContains": {
+          "type": "string",
+          "description": "Optional filter: require card title containing this substring"
+        }
+      },
+      "required": [
+        "board",
+        "column",
+        "event",
+        "workflow"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_binding_set_state",
+    "description": "Pause, resume or disable (remove) a board column-to-workflow binding. Disabling preserves all cards, decisions and history.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "binding": {
+          "type": "string",
+          "description": "The binding's id, e.g. bnd_0123456789abcdef"
+        },
+        "paused": {
+          "type": "boolean",
+          "description": "True pauses automatic dispatch; false resumes"
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "True disables (removes) the binding; false keeps it enabled"
+        }
+      },
+      "required": [
+        "board",
+        "binding"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_settings_update",
+    "description": "Update board-level automation settings, such as turning auto-move on or off when bound workflows succeed.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "autoMove": {
+          "type": "boolean",
+          "description": "True lets bound workflows move cards to their outcome destination on success; false disables auto-move"
+        }
+      },
+      "required": [
+        "board",
+        "autoMove"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "connection_list",
     "description": "Every connection: its name, kind, preset, status and whether a secret is stored. Never a token.",
     "inputSchema": {

@@ -56,6 +56,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         Show(composed);
+        await LoadBoardBindingsAsync(url, board, read, cancellationToken).ConfigureAwait(true);
     }
 
     // The last good board stays under the failed text; with none drawn, or another board's cards drawn, the failure is the page.
@@ -83,6 +84,7 @@ internal sealed partial class BoardHubViewModel
         ClearActiveProjectKey();
         CloseDetail();
         ClosePeek();
+        ClearSettings();
         _cards.Clear();
         Columns.Clear();
         AvailableColumns.Clear();
@@ -110,6 +112,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         (_drawn, _shown) = (composed.Board.Id, signature);
+        BoardAutoMove = composed.Board.AutoMove;
         RepoPillText = BoardText.Clean(composed.Board.Repo);
         SetActiveProjectKey(composed.Board.ProjectKey);
         var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
@@ -179,6 +182,8 @@ internal sealed partial class BoardHubViewModel
 
         Patch.To(Columns, columns);
         Patch.To(AvailableColumns, [.. columns.Select(static c => c.Key)]);
+        SyncOutcomeChoices();
+        ApplyColumnBadges();
     }
 
     // The buckets that hold a PR the radar counts, in the buckets' own order; a bucket this build doesn't know comes last, named by its word.
