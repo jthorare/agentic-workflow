@@ -96,7 +96,7 @@ internal sealed partial class TerminalView : UserControl
                 break;
             case TerminalKeyRoute.Pane:
                 e.Handled = true;
-                PaneKey(name, e.KeySymbol);
+                PaneKey(vm, name, e.KeySymbol);
                 break;
             case TerminalKeyRoute.Page:
             default:
@@ -106,7 +106,7 @@ internal sealed partial class TerminalView : UserControl
 
     // A key in the pane: Shift+PageUp and Shift+PageDown ask for one screen of tmux history further back or towards live and send no key; a paste
     // sends the clipboard's text as one paste; any other key goes to the agent (Serve puts the pane back on live for it).
-    private void PaneKey(string name, string? symbol)
+    private void PaneKey(TerminalViewViewModel vm, string name, string? symbol)
     {
         if (string.Equals(name, "Shift+PageUp", StringComparison.Ordinal))
         {
@@ -118,7 +118,7 @@ internal sealed partial class TerminalView : UserControl
         }
         else if (TerminalKeyNames.IsPaste(name))
         {
-            _ = PasteClipboard();
+            _ = PasteClipboard(vm);
         }
         else
         {
@@ -126,16 +126,25 @@ internal sealed partial class TerminalView : UserControl
         }
     }
 
-    private bool IsSamePasteTarget(TerminalViewViewModel? vm, string? target, long version) =>
-        vm is null || (ReferenceEquals(DataContext, vm) && vm.TargetVersion == version && string.Equals(vm.Target?.Key, target, StringComparison.Ordinal) && vm.Side == TerminalSide.Pane);
+    private bool IsSamePasteTarget(TerminalViewViewModel vm, long version) =>
+        IsEffectivelyVisible && ReferenceEquals(DataContext, vm) && vm.TargetVersion == version && vm.Side == TerminalSide.Pane;
 
-    private async Task PasteClipboard()
+    private async Task PasteClipboard(TerminalViewViewModel vm)
     {
-        var vm = DataContext as TerminalViewViewModel;
-        var target = vm?.Target?.Key;
-        var version = vm?.TargetVersion ?? 0;
-        var text = await ReadClipboard().ConfigureAwait(true);
-        if (!string.IsNullOrEmpty(text) && IsSamePasteTarget(vm, target, version))
+        var target = vm.Target?.Key;
+        var version = vm.TargetVersion;
+        string? text;
+        try
+        {
+            text = await ReadClipboard().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is TimeoutException or System.Runtime.InteropServices.ExternalException or IOException or InvalidOperationException or ObjectDisposedException or OperationCanceledException)
+        {
+            // clipboard unavailable, locked, or window closed mid-read: drop cleanly rather than faulting a discarded task
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(text) && IsSamePasteTarget(vm, version))
         {
             PanePasted?.Invoke(this, new TerminalPasteEventArgs(text, target));
         }

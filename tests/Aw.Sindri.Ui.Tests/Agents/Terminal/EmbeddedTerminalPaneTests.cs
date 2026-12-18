@@ -182,11 +182,12 @@ public sealed class EmbeddedTerminalPaneTests
                 Assert.Equal("Read-only preview. Sindri can't type into this Rex block.", text.Text);
                 Assert.Equal(["blk_1"], asked);
 
-                // #5452: ReadOnlyStrip sits in its own row above Pane so it never covers the top rows of a Rex preview.
+                // #5452: ReadOnlyStrip sits in its own row above Pane so it never covers the top rows of a Rex preview, and the footer drops typing hints.
                 var screen = pane.FindControl<TerminalPaneControl>("Pane") ?? throw new InvalidOperationException("no Pane");
                 var stripBottom = strip.TranslatePoint(new Point(0, strip.Bounds.Height), pane)!.Value.Y;
                 var screenTop = screen.TranslatePoint(new Point(0, 0), pane)!.Value.Y;
                 Assert.True(screenTop >= stripBottom, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Pane top {screenTop} overlaps ReadOnlyStrip bottom {stripBottom}"));
+                Assert.Equal("Esc close · n new", f.View.FooterText);
             }
             finally
             {
@@ -199,8 +200,14 @@ public sealed class EmbeddedTerminalPaneTests
     }
 
     // The headless platform has no window manager, so window activation/deactivation fires through the platform callback.
-    private static void RaiseWindow(Window window, string callback) =>
-        ((Action?)window.PlatformImpl!.GetType().GetProperty(callback, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(window.PlatformImpl))?.Invoke();
+    private static void RaiseWindow(Window window, string callback)
+    {
+        var impl = window.PlatformImpl ?? throw new InvalidOperationException("no PlatformImpl");
+        var prop = impl.GetType().GetProperty(callback, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("no platform callback " + callback);
+        var action = prop.GetValue(impl) as Action ?? throw new InvalidOperationException("platform callback is null: " + callback);
+        action();
+    }
 
     // #5452: Window.Activated, Window.Deactivated, Window.WindowState and initial Window.IsActive on attach drive Attention directly.
     [Fact]

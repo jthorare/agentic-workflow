@@ -31,6 +31,7 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
         AvaloniaProperty.Register<TerminalPaneControl, int>(nameof(ScrollOffset));
 
     private readonly TerminalBrushCache _brushes = new();
+    private TerminalGrid? _grid;
     private (int Columns, int Rows) _fit;
 
     static TerminalPaneControl()
@@ -82,20 +83,17 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
     /// <summary>Gets the size of one cell in px (0 before the first measure).</summary>
     internal Size CellSize { get; private set; }
 
-    /// <summary>Gets the frame currently drawn in the pane, or null when cleared (a test seam).</summary>
-    internal TerminalGrid? DrawnGrid { get; private set; }
-
     /// <inheritdoc/>
     public void Draw(TerminalGrid? grid)
     {
-        DrawnGrid = grid;
+        _grid = grid;
         InvalidateVisual();
     }
 
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
-        if (DrawnGrid is not { } grid)
+        if (_grid is not { } grid)
         {
             return;
         }

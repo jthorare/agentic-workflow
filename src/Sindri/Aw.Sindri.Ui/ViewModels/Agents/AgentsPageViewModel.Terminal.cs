@@ -30,15 +30,41 @@ internal sealed partial class AgentsPageViewModel
     /// <returns>What became of the paste.</returns>
     internal async Task<TerminalKeyFate> SendPanePaste(string text, string? targetKey = null)
     {
-        if (targetKey is not null && (!IsTerminalOpen || !string.Equals(TerminalKey, targetKey, StringComparison.Ordinal)))
+        if (!IsPasteTarget(targetKey))
         {
             return TerminalKeyFate.Dropped;
         }
 
-        var fate = _session is null ? TerminalKeyFate.Dropped : await _session.SendPaste(text, CancellationToken.None).ConfigureAwait(true);
-        Terminal.NoteFate(fate);
+        if (_session is not { } session)
+        {
+            Terminal.NoteFate(TerminalKeyFate.Dropped);
+            return TerminalKeyFate.Dropped;
+        }
+
+        var token = _sessionEnds?.Token ?? CancellationToken.None;
+        TerminalKeyFate fate;
+        try
+        {
+            fate = await session.SendPaste(text, token).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (IsSessionClosed(ex))
+        {
+            return TerminalKeyFate.Dropped;
+        }
+
+        if (ReferenceEquals(_session, session) && IsPasteTarget(targetKey))
+        {
+            Terminal.NoteFate(fate);
+        }
+
         return fate;
     }
+
+    private bool IsPasteTarget(string? targetKey) =>
+        targetKey is null || (IsTerminalOpen && string.Equals(TerminalKey, targetKey, StringComparison.Ordinal));
+
+    private static bool IsSessionClosed(Exception ex) =>
+        ex is OperationCanceledException or ObjectDisposedException or InvalidOperationException or IOException or System.Net.WebSockets.WebSocketException;
 
     /// <summary>Shift+PageUp or Shift+PageDown in the pane: one screen of tmux history further back or towards live, through the session's socket (#3730).</summary>
     /// <param name="pages">Screens to move: positive back, negative towards live.</param>
@@ -63,10 +89,23 @@ internal sealed partial class AgentsPageViewModel
     /// <summary>The pane got or lost the keys, showed or hid: the open socket gets it as an `attention` message, and a later socket starts with it (boards spec PR 4).</summary>
     /// <param name="attention">Focused, visible or hidden.</param>
     /// <returns>True when an attention message went out.</returns>
-    internal Task<bool> AttendPane(TerminalAttention attention)
+    internal async Task<bool> AttendPane(TerminalAttention attention)
     {
         _attention = attention;
-        return _session?.Attend(attention, CancellationToken.None) ?? Task.FromResult(false);
+        if (_session is not { } session)
+        {
+            return false;
+        }
+
+        var token = _sessionEnds?.Token ?? CancellationToken.None;
+        try
+        {
+            return await session.Attend(attention, token).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (IsSessionClosed(ex))
+        {
+            return false;
+        }
     }
 
     /// <summary>The terminal view's state.</summary>

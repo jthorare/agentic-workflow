@@ -7,14 +7,15 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Agents.Page;
+using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.Views.Agents;
-using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Tests.Agents.Terminal;
 
 /// <summary>The Agents page draws the terminal view after Enter, takes it away on Esc, clears stale frames on switch, guards async paste and wires attention (agents spec §15.3, #5449, #5460, #5452).</summary>
 [Lane(TestLane.Integration)]
+[Collection(HeadlessWindows.Name)]
 public sealed class AgentsPageTerminalViewTests
 {
     private const string ReadyJson = "{\"t\":\"ready\",\"v\":1,\"host\":{\"socket\":\"s\",\"session\":\"x\",\"pane\":\"%3\"}}";
@@ -128,29 +129,35 @@ public sealed class AgentsPageTerminalViewTests
         var (page, socket) = await ConnectedPage(ReadyJson, FrameAJson);
         _ = await RunInWindow(page, async window =>
         {
+            var drawn = page.DrawFrame ?? throw new InvalidOperationException("AgentsPage did not wire DrawFrame");
+            TerminalGrid? lastGrid = null;
+            page.DrawFrame = grid =>
+            {
+                lastGrid = grid;
+                drawn(grid);
+            };
             var rows = page.Groups.SelectMany(g => g.Rows).ToList();
             var tmuxRows = rows.Where(r => r.Row.Host.Pane is { Length: > 0 }).ToList();
             var warpRow = rows.First(r => r.Row.Host.Pane is not { Length: > 0 });
 
             Assert.True(page.OpenTerminalByKey(tmuxRows[0].Ref));
             Settle(window);
-            var paneControl = window.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
-            await Until(window, () => paneControl.DrawnGrid is { } g && g.RowText(0).Contains("SECRET FROM SESSION A", StringComparison.Ordinal));
+            await Until(window, () => lastGrid is { } g && g.RowText(0).Contains("SECRET FROM SESSION A", StringComparison.Ordinal));
 
             Assert.True(page.Select(warpRow.Ref));
             Settle(window);
             Assert.Equal(TerminalState.CantAttach, page.Terminal.State);
-            Assert.Null(paneControl.DrawnGrid);
+            Assert.Null(lastGrid);
 
             socket.Script = [ReadyJson];
             Assert.True(page.Select(tmuxRows[0].Ref));
             Settle(window);
             Assert.True(page.Terminal.IsDimmed);
-            Assert.Contains("SECRET FROM SESSION A", paneControl.DrawnGrid!.RowText(0), StringComparison.Ordinal);
+            Assert.Contains("SECRET FROM SESSION A", lastGrid!.RowText(0), StringComparison.Ordinal);
 
             Assert.True(page.Select(tmuxRows[1].Ref));
             Settle(window);
-            Assert.Null(paneControl.DrawnGrid);
+            Assert.Null(lastGrid);
         });
     }
 
@@ -161,9 +168,10 @@ public sealed class AgentsPageTerminalViewTests
         var (page, socket) = await ConnectedPage(ReadyJson, FrameBJson);
         _ = await RunInWindow(page, async window =>
         {
-            var clipboard = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var staleClipboard = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var reads = 0;
             var terminalView = window.GetVisualDescendants().OfType<TerminalView>().Single();
-            terminalView.ReadClipboard = () => clipboard.Task;
+            terminalView.ReadClipboard = () => ++reads == 1 ? staleClipboard.Task : Task.FromResult<string?>("valid-second-session-payload");
             var tmuxRows = page.Groups.SelectMany(g => g.Rows).Where(r => r.Row.Host.Pane is { Length: > 0 }).ToList();
             Assert.True(tmuxRows.Count >= 2);
 
@@ -173,13 +181,18 @@ public sealed class AgentsPageTerminalViewTests
             Settle(window);
 
             window.KeyPress(Key.V, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.V, keySymbol: null);
+            Assert.Equal(1, reads);
             Assert.True(page.Select(tmuxRows[1].Ref));
             await Until(window, () => socket.Connected.Count == 2 && page.Terminal.State == TerminalState.Attached);
 
-            clipboard.SetResult("wrong-session-payload");
+            staleClipboard.SetResult("wrong-session-payload");
             Settle(window);
-            await Task.Delay(30, Token);
+            page.Terminal.ClickPane();
+            _ = terminalView.Focus();
             Settle(window);
+            window.KeyPress(Key.V, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.V, keySymbol: null);
+            await Until(window, () => socket.Sent.Contains(TerminalSocketMessages.Paste("valid-second-session-payload"), StringComparer.Ordinal));
+            Assert.Equal(2, reads);
             Assert.DoesNotContain(socket.Sent, static m => m.Contains("wrong-session-payload", StringComparison.Ordinal));
         });
     }

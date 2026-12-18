@@ -61,7 +61,7 @@
       </Border>
       <Grid Grid.Row="1">
         <ctl:TerminalPaneControl x:Name="Pane" Margin="12" HasPaneFocus="{Binding IsPaneAccented}" Dimmed="{Binding IsDimmed}" />
-        <Border x:Name="Card" IsVisible="{Binding HasCard}" Width="420" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,304,0,0" Padding="16"
+        <Border x:Name="Card" IsVisible="{Binding HasCard}" MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" Padding="16"
                 Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="8">
           <StackPanel Spacing="4">
             <TextBlock x:Name="CardTitle" FontSize="15" LineHeight="22" FontWeight="SemiBold" Text="{Binding CardTitle}" />
