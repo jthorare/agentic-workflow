@@ -19,7 +19,8 @@ namespace Aw.Sindri.Features.GetReviewPage;
 /// <param name="facts">The facts the page is built from.</param>
 /// <param name="cache">The page snapshots and list summaries.</param>
 /// <param name="account">The GitHub connection, whose login stands in when 'review.login' is not set.</param>
-internal sealed class GetReviewPageService(IApprovedProfile approvals, IReviewPageStore store, ReviewPageReader reader, ReviewPageFactsReader facts, ReviewPageCache cache, IGitHubAccount account) : IService<GetReviewPageRequest, ReviewPageModel>
+/// <param name="guide">Optional Jev-backed importance classifier for the guided review breakdown.</param>
+internal sealed class GetReviewPageService(IApprovedProfile approvals, IReviewPageStore store, ReviewPageReader reader, ReviewPageFactsReader facts, ReviewPageCache cache, IGitHubAccount account, IReviewGuideClassifier? guide = null) : IService<GetReviewPageRequest, ReviewPageModel>
 {
     public async ValueTask<Result<ReviewPageModel>> Handle(GetReviewPageRequest request, CancellationToken cancellationToken)
     {
@@ -77,7 +78,20 @@ internal sealed class GetReviewPageService(IApprovedProfile approvals, IReviewPa
 
         var made = await facts.Read(ask, read.Value, cancellationToken).ConfigureAwait(false);
         var page = ReviewPageBuilder.Build(made);
+        page = await WithGuide(ask.Pull, page, made, cancellationToken).ConfigureAwait(false);
         await cache.Save(ask.Pull, page, made, cancellationToken).ConfigureAwait(false);
         return page;
+    }
+
+    private async ValueTask<ReviewPageModel> WithGuide(ReviewPullRef pull, ReviewPageModel page, ReviewPageFacts made, CancellationToken cancellationToken)
+    {
+        if (guide is null || !made.Files.Ok || made.Files.Value.Files.Count == 0)
+        {
+            return page;
+        }
+
+        var classified = await cache.GuideForHead(pull, made.Pr.HeadSha, cancellationToken).ConfigureAwait(false)
+            ?? await guide.Classify(new ReviewGuideInput(made.Pr.Title, made.Pr.Body, made.Files.Value.Files), cancellationToken).ConfigureAwait(false);
+        return ReviewGuideBuilder.ApplyToPage(page, classified, made.Settings.Resolved.Groups.Count > 0);
     }
 }

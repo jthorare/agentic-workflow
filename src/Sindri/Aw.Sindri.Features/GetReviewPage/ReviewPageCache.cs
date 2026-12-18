@@ -30,6 +30,14 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
     private static ReviewSummary KeepFirstSeen(ReviewSummary? before, ReviewSummary summary) =>
         before is not null && before.Ci == summary.Ci ? summary with { At = before.At, FailedAt = summary.FailedAt ?? before.FailedAt } : summary;
 
+    internal async ValueTask<ReviewGuide?> GuideForHead(ReviewPullRef pull, string headSha, CancellationToken cancellationToken)
+    {
+        var cached = await pages.Newest(pull, cancellationToken).ConfigureAwait(false);
+        return cached.IsSuccess && cached.Value is { Page: { Guide: { } guide, Pr.Head.Sha: var sha } } && string.Equals(sha, headSha, StringComparison.OrdinalIgnoreCase)
+            ? guide
+            : null;
+    }
+
     internal async ValueTask<Result<ReviewPageModel>> Offline(ReviewPullRef pull, string? refusedCode, CancellationToken cancellationToken)
     {
         var refused = refusedCode is null ? string.Empty : $". GitHub refused: {refusedCode}";

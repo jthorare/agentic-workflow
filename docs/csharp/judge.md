@@ -335,9 +335,9 @@ undeclared fields dropped.
 
 ### Jev
 
-`POST https://api.typesafe.ai/v1/systemone` with `{state: <input, redacted and capped at Jev's cap>, model: "jev-1.13.0", questions: {decision:
+`POST https://api.typesafe.ai/v1/systemone` (or `https://api.us.typesafe.ai/v1/systemone` when `AW_JUDGE_JEV_REGION=us`) with `{state: <input, redacted and capped at Jev's cap>, model: "jev-1.16.0", questions: {decision:
 {type: "choice", instructions: <prompt, redacted and capped>, criteria: {<output>: <criterion or the output>}}}}` and
-`Authorization: Bearer <key>`; every class (`JevProvider.Classes` is `ContentClasses.All`). The key comes from `ISecretSource` (`TYPESAFE_API_KEY`, else the
+`Authorization: Bearer <key>`; every class (`JevProvider.Classes` is `ContentClasses.All`). `jev-1.16.0` is TypeSafe's first LTSafe model (24-month guaranteed support through December 2028) and supports `choice`, `noul`, `score`, and `box` batched questions plus 262k-token long context (`TypeSafe-Danger-Zone-Long-Context: true`, sent automatically when the serialized request exceeds `ProvidersConfig.LongContextThresholdChars` = 180,000 chars; `providers.inputCapChars` accepts up to 640,000). The key comes from `ISecretSource` (`TYPESAFE_API_KEY`, else the
 keychain), read inside the question's budget: a keychain that sits on its unlock prompt ends as `timeout`, not as
 latency added in front of the call. Jev is the one provider that sends the input to a third party on the judge's own key, so `JevProvider`
 redacts (then caps at the question's own `InputCapChars` (`model-pick` sends a whole pack), else at `providers.inputCapChars`, else at 160,000 characters) both the state and the prompt, which embeds input fields word for word
