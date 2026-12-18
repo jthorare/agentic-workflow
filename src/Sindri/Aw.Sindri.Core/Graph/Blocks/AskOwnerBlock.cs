@@ -17,6 +17,9 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         new Dictionary<string, string>(StringComparer.Ordinal) { ["answer"] = "string", ["answeredBy"] = "string" },
         ["answered", "timeout"]);
 
+    // The fields that must hold one of the choices when there are any.
+    private static readonly string[] _amongChoices = ["default", "recommended"];
+
     /// <inheritdoc />
     public string Type => "ask_owner";
 
@@ -35,6 +38,10 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         new("choices", BlockFieldType.TextList, Required: false, Caption: "Answers to offer"),
         new("timeout", BlockFieldType.Text, Required: false, Caption: "Stop waiting after"),
         new("default", BlockFieldType.Text, Required: false, Caption: "Answer if nobody replies"),
+        new("observed", BlockFieldType.Text, Required: false, Caption: "What was seen"),
+        new("recommended", BlockFieldType.Text, Required: false, Caption: "Answer you recommend"),
+        new("tradeoff", BlockFieldType.Text, Required: false, Caption: "What that answer costs"),
+        new("proof", BlockFieldType.TextList, Required: false, Caption: "Links that back it up"),
     ]);
 
     /// <inheritdoc />
@@ -54,9 +61,12 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         }
 
         var choices = ChoicesOf(config);
-        if (Text(config["default"]) is { } fallback && !IsReference(fallback) && choices.Count > 0 && !choices.Contains(fallback, StringComparer.Ordinal))
+        foreach (var field in _amongChoices)
         {
-            problems.Add(("default", $"must be one of the choices ({string.Join(", ", choices)}); change it"));
+            if (Picked(config, field) is { } picked && !IsReference(picked) && choices.Count > 0 && !choices.Contains(picked, StringComparer.Ordinal))
+            {
+                problems.Add((field, $"must be one of the choices ({string.Join(", ", choices)}); change it"));
+            }
         }
 
         return problems;
@@ -134,17 +144,35 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
             return bad.Error;
         }
 
-        // why: a 'default' written as a reference had no value when the config was checked
+        // why: a 'default' or 'recommended' written as a reference had no value when the config was checked
         var choices = ChoicesOf(context.Config);
-        if (Text(context.Config["default"]) is { } fallback && choices.Count > 0 && !choices.Contains(fallback, StringComparer.Ordinal))
+        if (choices.Count > 0 && _amongChoices.FirstOrDefault(f => Picked(context.Config, f) is { } picked && !choices.Contains(picked, StringComparer.Ordinal)) is { } field)
         {
-            return SindriErrors.GraphBlockFailed.With($"'default' is '{fallback}', which is not one of the choices ({string.Join(", ", choices)}); change it");
+            return SindriErrors.GraphBlockFailed.With($"'{field}' is '{Text(context.Config[field])}', which is not one of the choices ({string.Join(", ", choices)}); change it");
         }
 
         var timeoutAt = TimeoutOf(context.Config) is { } wait ? clock.GetUtcNow() + wait : (DateTimeOffset?)null;
-        var posted = await questions.Post(new QuestionAsk(context.RunId, context.Node, question, choices, Text(context.Config["default"]), timeoutAt) { Item = context.Item, BatchWorkflow = context.BatchWorkflow }, cancellationToken).ConfigureAwait(false);
+        var ask = new QuestionAsk(context.RunId, context.Node, question, choices, Text(context.Config["default"]), timeoutAt)
+        {
+            Item = context.Item,
+            BatchWorkflow = context.BatchWorkflow,
+            Observed = Filled(context.Config["observed"]),
+            Recommended = Filled(context.Config["recommended"]),
+            Tradeoff = Filled(context.Config["tradeoff"]),
+            Proof = ProofOf(context.Config),
+        };
+        var posted = await questions.Post(ask, cancellationToken).ConfigureAwait(false);
         return posted.IsError ? posted.Error : new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal));
     }
+
+    // why: a reference that resolved to nothing leaves empty text, which is no observation, recommendation or tradeoff
+    private static string? Filled(JsonNode? node) => Text(node) is { } text && !string.IsNullOrWhiteSpace(text) ? text : null;
+
+    // why: an empty 'default' is a wrong default, as it always was; an empty recommendation is none
+    private static string? Picked(JsonObject config, string field) => string.Equals(field, "recommended", StringComparison.Ordinal) ? Filled(config[field]) : Text(config[field]);
+
+    private static List<string>? ProofOf(JsonObject config) =>
+        config["proof"] is JsonArray list && list.Select(Filled).OfType<string>().ToList() is { Count: > 0 } proof ? proof : null;
 
     private static bool IsReference(string text) => text.Contains("{{", StringComparison.Ordinal);
 
