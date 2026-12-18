@@ -24,19 +24,9 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
-        if (args is ["create", .. var rest])
+        if (await Subcommand(args, ct).ConfigureAwait(false) is { } sub)
         {
-            return await new BoardCreateVerb(client, output, ensureRunning).Run(rest, ct).ConfigureAwait(false);
-        }
-
-        if (args is ["wall", .. var wallRest])
-        {
-            return await new BoardWallCommand(client, output, ensureRunning).Run(wallRest, ct).ConfigureAwait(false);
-        }
-
-        if (args is ["card", .. var card])
-        {
-            return await new BoardCardVerbs(client, output, ensureRunning, stdoutIsTerminal).Run(card, ct).ConfigureAwait(false);
+            return sub;
         }
 
         var parsed = Parse(args);
@@ -64,6 +54,14 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
             ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false)
             : await output.Text(Text(command, read) + "\n", code).ConfigureAwait(false);
     }
+
+    private async Task<int?> Subcommand(string[] args, CancellationToken ct) => args switch
+    {
+        ["create", .. var rest] => await new BoardCreateVerb(client, output, ensureRunning).Run(rest, ct).ConfigureAwait(false),
+        ["wall", .. var wallRest] => await new BoardWallCommand(client, output, ensureRunning).Run(wallRest, ct).ConfigureAwait(false),
+        ["card", .. var card] => await new BoardCardVerbs(client, output, ensureRunning, stdoutIsTerminal).Run(card, ct).ConfigureAwait(false),
+        _ => null,
+    };
 
     private string Route(Parsed command)
     {
