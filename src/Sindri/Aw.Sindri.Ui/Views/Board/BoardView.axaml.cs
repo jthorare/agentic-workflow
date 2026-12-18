@@ -11,21 +11,26 @@ namespace Aw.Sindri.Ui.Views.Board;
 /// <summary>Work's board (boards spec PR 4 + Ph4b Clawban UI parity): left sidebar, stats strip + live filter, 5 color-accented columns with drag/drop + Move menu + inline quick-add, card actions, inline Peek pane, and right Card Detail Panel.</summary>
 internal sealed partial class BoardView : UserControl
 {
-    private const string DragCardFormat = "aw.sindri.board.card";
-
-    private Point? _dragStart;
-    private BoardCardViewModel? _dragCandidate;
-    private PointerPressedEventArgs? _dragPressed;
+    private BoardHubViewModel? _wiredHub;
 
     public BoardView()
     {
         InitializeComponent();
+        DataContextChanged += OnBoardDataContextChanged;
         SizeChanged += OnViewportSizeChanged;
         KeyDown += OnBoardKeyDown;
         AddHandler(DragDrop.DragOverEvent, OnColumnDragOver);
         AddHandler(DragDrop.DropEvent, OnColumnDrop);
         AddHandler(PointerMovedEvent, OnBoardPointerMoved);
-        AddHandler(PointerReleasedEvent, OnBoardPointerReleased);
+        AddHandler(PointerReleasedEvent, OnBoardPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerCaptureLostEvent, OnBoardPointerCaptureLost);
+    }
+
+    private void OnBoardDataContextChanged(object? sender, EventArgs e)
+    {
+        _wiredHub?.DrawPeekFrame = null;
+        _wiredHub = Hub;
+        _wiredHub?.DrawPeekFrame = grid => BoardPeekTerminal.PaneDrawing.Draw(grid);
     }
 
     private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;
@@ -63,9 +68,17 @@ internal sealed partial class BoardView : UserControl
 
     private void OnNeedsYou(object? sender, RoutedEventArgs e) => Hub?.JumpToFirstNeedsYou();
 
-    private void OnBeginAddBoard(object? sender, RoutedEventArgs e) => Hub?.BeginAddBoard();
+    private void OnBeginAddBoard(object? sender, RoutedEventArgs e)
+    {
+        Hub?.BeginAddBoard();
+        _ = BoardNewNameBox.Focus();
+    }
 
-    private void OnCancelAddBoard(object? sender, RoutedEventArgs e) => Hub?.CancelAddBoard();
+    private void OnCancelAddBoard(object? sender, RoutedEventArgs e)
+    {
+        Hub?.CancelAddBoard();
+        _ = BoardAddButton.Focus();
+    }
 
     private void OnSidebarAgent(object? sender, RoutedEventArgs e)
     {
@@ -128,69 +141,6 @@ internal sealed partial class BoardView : UserControl
         }
 
         menu.Open(button);
-    }
-
-    private void OnBoardPointerReleased(object? sender, PointerReleasedEventArgs e) => (_dragCandidate, _dragStart, _dragPressed) = (null, null, null);
-
-    private void OnColumnDragOver(object? sender, DragEventArgs e) =>
-        e.DragEffects = e.DataTransfer.Contains(DataFormat.Text) ? DragDropEffects.Move : DragDropEffects.None;
-
-    private void OnBoardPointerMoved(object? sender, PointerEventArgs e)
-    {
-        if (_dragCandidate is not { } card || _dragStart is not { } start || _dragPressed is not { } pressed)
-        {
-            return;
-        }
-
-        var pos = e.GetPosition(this);
-        if (Math.Abs(pos.X - start.X) < 8 && Math.Abs(pos.Y - start.Y) < 8)
-        {
-            return;
-        }
-
-        (_dragCandidate, _dragStart, _dragPressed) = (null, null, null);
-        _ = StartDragAsync(pressed, card);
-    }
-
-    private void OnColumnDrop(object? sender, DragEventArgs e) => _ = HandleDropAsync(e);
-
-    private static async Task StartDragAsync(PointerPressedEventArgs pressed, BoardCardViewModel card)
-    {
-        using var transfer = new DataTransfer();
-        transfer.Add(DataTransferItem.CreateText(DragCardFormat + ":" + card.Id));
-        _ = await DragDrop.DoDragDropAsync(pressed, transfer, DragDropEffects.Move).ConfigureAwait(true);
-    }
-
-    private async Task HandleDropAsync(DragEventArgs e)
-    {
-        if (Hub is not { } hub || e.Source is not Control control)
-        {
-            return;
-        }
-
-        var columnBorder = control.FindAncestorOfType<Border>(includeSelf: true);
-        while (columnBorder is not null && columnBorder.DataContext is not BoardColumnViewModel)
-        {
-            columnBorder = columnBorder.FindAncestorOfType<Border>();
-        }
-
-        if (columnBorder?.DataContext is not BoardColumnViewModel targetColumn)
-        {
-            return;
-        }
-
-        var text = e.DataTransfer.TryGetText();
-        if (text is null || !text.StartsWith(DragCardFormat + ":", StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        var cardId = text[(DragCardFormat.Length + 1)..];
-        var card = hub.Columns.SelectMany(static c => c.All).FirstOrDefault(c => string.Equals(c.Id, cardId, StringComparison.Ordinal));
-        if (card is { IsDraggable: true })
-        {
-            await card.MoveTo(targetColumn.Key, CancellationToken.None).ConfigureAwait(true);
-        }
     }
 
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void

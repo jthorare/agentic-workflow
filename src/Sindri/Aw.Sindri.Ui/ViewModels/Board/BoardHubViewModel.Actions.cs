@@ -110,11 +110,10 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        column.NewCardTitle = string.Empty;
-        column.IsAddingCard = false;
-
         if (_url is not { } url)
         {
+            column.NewCardTitle = string.Empty;
+            column.IsAddingCard = false;
             AddLocalCard(column, title);
             return;
         }
@@ -122,8 +121,10 @@ internal sealed partial class BoardHubViewModel
         var added = await _api.AddBoardCard(url, boardId, title, column.Key, cancellationToken).ConfigureAwait(true);
         if (added.IsError)
         {
-            if (IsRouteNotMapped(added.Error))
+            if (added.Error.IsNotFound())
             {
+                column.NewCardTitle = string.Empty;
+                column.IsAddingCard = false;
                 AddLocalCard(column, title);   // server predates POST /sindri/board-cards (#5465): keep responsive in-session
                 return;
             }
@@ -132,6 +133,8 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
+        column.NewCardTitle = string.Empty;
+        column.IsAddingCard = false;
         await Refresh(url, cancellationToken).ConfigureAwait(true);
     }
 
@@ -160,7 +163,7 @@ internal sealed partial class BoardHubViewModel
         var moved = await _api.MoveBoardCard(url, card.Id, targetColumn, card.Version > 0 ? card.Version : null, cancellationToken).ConfigureAwait(true);
         if (moved.IsError)
         {
-            if (IsRouteNotMapped(moved.Error))
+            if (moved.Error.IsNotFound())
             {
                 ApplyLocalMove(card, targetColumn);
                 return null;
@@ -169,14 +172,14 @@ internal sealed partial class BoardHubViewModel
             return moved.Error;
         }
 
-        ApplyLocalMove(card, targetColumn);
+        ApplyLocalMove(card, targetColumn, moved.Value.Card?.Version);
         await Refresh(url, cancellationToken).ConfigureAwait(true);
         return null;
     }
 
-    private void ApplyLocalMove(BoardCardViewModel card, string targetColumn)
+    private void ApplyLocalMove(BoardCardViewModel card, string targetColumn, long? version = null)
     {
-        card.ApplyColumn(targetColumn);
+        card.ApplyColumn(targetColumn, version);
         var all = Columns.SelectMany(static c => c.All).ToList();
         foreach (var col in Columns)
         {
@@ -203,7 +206,7 @@ internal sealed partial class BoardHubViewModel
         var changed = await _api.SetBoardCardHandsOff(url, card.Id, on, card.Version > 0 ? card.Version : null, cancellationToken).ConfigureAwait(true);
         if (changed.IsError)
         {
-            if (IsRouteNotMapped(changed.Error))
+            if (changed.Error.IsNotFound())
             {
                 card.ApplyHandsOff(on);
                 RecomputeStripMetrics();
@@ -213,7 +216,7 @@ internal sealed partial class BoardHubViewModel
             return changed.Error;
         }
 
-        card.ApplyHandsOff(on);
+        card.ApplyHandsOff(on, changed.Value.Card?.Version);
         RecomputeStripMetrics();
         await Refresh(url, cancellationToken).ConfigureAwait(true);
         return null;
@@ -226,9 +229,14 @@ internal sealed partial class BoardHubViewModel
             return null;
         }
 
+        // Board.Repo is a GitHub owner/name slug (not a local profile RepoName) and IssueKey is a short key (not a RecordKey);
+        // keep the issue key in the item body so POST /sindri/items accepts every card without HTTP 400 validation failure.
+        var body = card.HasIssue
+            ? (card.HasNotes ? $"[{card.IssueKey}] {card.Notes}" : $"[{card.IssueKey}]")
+            : (card.HasNotes ? card.Notes : null);
         var created = await _api.CreateItem(
             url,
-            new CreateItemRequest(card.Title, HasRepoPill ? RepoPillText : null, card.HasNotes ? card.Notes : null, card.HasIssue ? card.IssueKey : null),
+            new CreateItemRequest(card.Title, Repo: null, Body: body, Link: null),
             cancellationToken).ConfigureAwait(true);
         if (created.IsError)
         {
@@ -238,16 +246,11 @@ internal sealed partial class BoardHubViewModel
         var progress = Columns.FirstOrDefault(static c => c.IsInProgress);
         if (progress is not null && !string.Equals(card.Column, progress.Key, StringComparison.OrdinalIgnoreCase))
         {
-            _ = await MoveCardAsync(card, progress.Key, cancellationToken).ConfigureAwait(true);
+            return await MoveCardAsync(card, progress.Key, cancellationToken).ConfigureAwait(true);
         }
 
         return null;
     }
-
-    private static bool IsRouteNotMapped(Error error) =>
-        error.Kind == ErrorKind.NotFound
-        || (string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal)
-            && error.Message.Contains("answered 404", StringComparison.Ordinal));
 
     private void ApplyFilters()
     {

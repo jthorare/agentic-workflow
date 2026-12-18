@@ -9,11 +9,11 @@ internal sealed partial class SindriApiClient
 {
     /// <inheritdoc />
     public Task<Result<BoardsView>> ListBoards(Uri api, CancellationToken cancellationToken) =>
-        Get<BoardsView>(api, BoardRoutes.Root, cancellationToken);
+        Get<BoardsView>(api, BoardRoutes.Root, cancellationToken, view: true);
 
     /// <inheritdoc />
     public Task<Result<BoardsView>> GetBoard(Uri api, string board, CancellationToken cancellationToken) =>
-        Get<BoardsView>(api, BoardRoutes.One(board), cancellationToken);
+        Get<BoardsView>(api, BoardRoutes.One(board), cancellationToken, view: true);
 
     /// <inheritdoc />
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken) =>

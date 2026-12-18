@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
@@ -15,6 +16,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject
 
     private readonly ISindriApi _api;
     private readonly Preferences _preferences;
+    private readonly ITerminalConnector? _connector;
     private readonly BoardCardPorts _ports;
     private readonly Dictionary<(bool PrOnly, string Id), BoardCardViewModel> _cards = [];
     private Uri? _url;
@@ -28,9 +30,10 @@ internal sealed partial class BoardHubViewModel : ObservableObject
     /// <param name="api">The API.</param>
     /// <param name="preferences">The app's local preferences: the rollback flag and the switcher's pick.</param>
     /// <param name="launcher">Opens a PR's link; none opens nothing.</param>
-    internal BoardHubViewModel(ISindriApi api, Preferences preferences, ILauncher? launcher = null)
+    /// <param name="connector">Opens a live terminal stream for inline Peek; none shows an honest unavailable status.</param>
+    internal BoardHubViewModel(ISindriApi api, Preferences preferences, ILauncher? launcher = null, ITerminalConnector? connector = null)
     {
-        (_api, _preferences) = (api, preferences);
+        (_api, _preferences, _connector) = (api, preferences, connector);
         LinkLaunch = new LinkLaunch(launcher ?? NullLauncher.Instance);
         _ports = new BoardCardPorts(
             FocusRex,
@@ -40,6 +43,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject
             SetCardHandsOffAsync,
             SelectCard,
             OpenPeek);
+        WirePeekTerminal();
     }
 
     /// <summary>Opens a card's PR link and keeps the system's answer; <see cref="LinkLaunch.FailedText"/> is the line the board shows after a refusal.</summary>

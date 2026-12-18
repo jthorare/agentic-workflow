@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -6,6 +7,14 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>The right Card Detail Panel and inline terminal Peek overlay (<see cref="BoardHubViewModel"/>, continued).</summary>
 internal sealed partial class BoardHubViewModel
 {
+    private const int PeekDefaultCols = 120;
+    private const int PeekDefaultRows = 24;
+
+    private CancellationTokenSource? _peekSessionEnds;
+
+    /// <summary>Draws a live terminal frame into the inline Peek pane when wired by the view.</summary>
+    internal Action<TerminalGrid>? DrawPeekFrame { get; set; }
+
     /// <summary>Columns available on the current board (for the Detail Panel Status picker and Move menu).</summary>
     public ObservableCollection<string> AvailableColumns { get; } = [];
 
@@ -52,6 +61,28 @@ internal sealed partial class BoardHubViewModel
 
     /// <summary>View model backing the inline EmbeddedTerminalPane when peeking a card's session.</summary>
     public TerminalViewViewModel PeekTerminal { get; } = new(TimeProvider.System, OperatingSystem.IsMacOS());
+
+    /// <summary>Compact inline status bar text for the Peek pane (always visible inside the 240 px overlay).</summary>
+    public string PeekStatusText =>
+        PeekCard is null ? string.Empty
+        : PeekTerminal is { HasCard: true, CardBody.Length: > 0 } ? PeekTerminal.CardBody
+        : PeekTerminal is { HasBanner: true, EndedText.Length: > 0 } ? PeekTerminal.EndedText
+        : PeekTerminal.State switch
+        {
+            TerminalState.Attached => "Live terminal stream connected",
+            TerminalState.Connecting => "Connecting to live terminal stream…",
+            TerminalState.Reconnecting => "Reconnecting terminal stream…",
+            TerminalState.Starting => "Starting agent terminal…",
+            TerminalState.CantReachSindri => "Cannot reach Sindri terminal stream.",
+            TerminalState.TakenOver => "Terminal opened in another view.",
+            TerminalState.CantAttach => "Live terminal stream unavailable — use Open in Rex to attach.",
+            TerminalState.Gone => "Terminal session ended or gone.",
+            TerminalState.Ended => "Agent exited; terminal session ended.",
+            _ => string.Empty,
+        };
+
+    /// <summary>True when the Peek status strip has text to show.</summary>
+    public bool HasPeekStatus => PeekStatusText.Length > 0;
 
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>Priority choices for the Detail Panel Priority picker.</summary>
@@ -130,24 +161,101 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
+        StopPeekSession();
         PeekCard = card;
-        var key = card.RexBlock ?? card.PrimarySessionId ?? card.Id;
-        var name = card.HasIssue ? $"{card.IssueKey} ({key})" : card.Title;
-        PeekTerminal.Open(
-            new TerminalTarget
-            {
-                Key = key,
-                Name = name,
-                Kind = TerminalKind.Listed,
-                SocketKind = card.RexBlock is not null ? "rex" : "tmux",
-                RexBlock = card.RexBlock ?? string.Empty,
-                CanAttach = true,
-            },
-            TerminalOpenIntent.Look);
+        var canStream = CanStreamPeek(card);
+        PeekTerminal.Open(BuildPeekTarget(card, canStream), TerminalOpenIntent.Look);
+        if (canStream)
+        {
+            StartPeekSession(card);
+        }
+
+        Changed(nameof(PeekStatusText), nameof(HasPeekStatus));
     }
 
-    /// <summary>Closes the inline Peek overlay.</summary>
-    internal void ClosePeek() => PeekCard = null;
+    private bool CanStreamPeek(BoardCardViewModel card) =>
+        _connector is not null && _url is not null && !string.IsNullOrWhiteSpace(card.PrimarySessionId ?? card.RexBlock);
+
+    private static TerminalTarget BuildPeekTarget(BoardCardViewModel card, bool canStream)
+    {
+        var key = card.RexBlock ?? card.PrimarySessionId ?? card.Id;
+        var name = card.HasIssue ? $"{card.IssueKey} ({key})" : card.Title;
+        return new TerminalTarget
+        {
+            Key = key,
+            Name = name,
+            Kind = TerminalKind.Listed,
+            SocketKind = card.RexBlock is not null ? "rex" : "tmux",
+            RexBlock = card.RexBlock ?? string.Empty,
+            CanAttach = canStream,
+            CantAttachReason = canStream ? string.Empty : "Live terminal stream unavailable — use Open in Rex to attach.",
+        };
+    }
+
+    /// <summary>Closes the inline Peek overlay and stops any active stream.</summary>
+    internal void ClosePeek()
+    {
+        if (PeekCard is null)
+        {
+            StopPeekSession();
+            return;
+        }
+
+        PeekCard = null;
+        StopPeekSession();
+        PeekTerminal.Close();
+        Changed(nameof(PeekStatusText), nameof(HasPeekStatus));
+    }
+
+    private void WirePeekTerminal()
+    {
+        PeekTerminal.CloseRequested += (_, _) => ClosePeek();
+        PeekTerminal.SocketRequested += (_, _) =>
+        {
+            if (PeekCard is { } card)
+            {
+                StartPeekSession(card);
+            }
+        };
+        PeekTerminal.PropertyChanged += (_, _) => Changed(nameof(PeekStatusText), nameof(HasPeekStatus));
+    }
+
+    private void StartPeekSession(BoardCardViewModel card)
+    {
+        StopPeekSession();
+        var sessionId = card.PrimarySessionId ?? card.RexBlock;
+        if (_connector is null || _url is not { } api || string.IsNullOrWhiteSpace(sessionId))
+        {
+            return;
+        }
+
+#pragma warning disable CA2000 // StopPeekSession cancels and disposes _peekSessionEnds
+        var ends = new CancellationTokenSource();
+#pragma warning restore CA2000
+        _peekSessionEnds = ends;
+        var session = new TerminalSession(_connector, PeekTerminal, grid => DrawPeekFrame?.Invoke(grid));
+        var provider = card.RexBlock is not null ? "rex" : "claude-code";
+        _ = PumpPeekSession(session, new TerminalOpen(api, provider, sessionId, PeekDefaultCols, PeekDefaultRows), ends.Token);
+    }
+
+    private static async Task PumpPeekSession(TerminalSession session, TerminalOpen open, CancellationToken token)
+    {
+        try
+        {
+            await session.Run(open, token).ConfigureAwait(true);
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or System.Net.WebSockets.WebSocketException or HttpRequestException)
+        {
+            // socket errors are surfaced by TerminalViewViewModel state
+        }
+    }
+
+    private void StopPeekSession()
+    {
+        _peekSessionEnds?.Cancel();
+        _peekSessionEnds?.Dispose();
+        _peekSessionEnds = null;
+    }
 
     /// <summary>Handles Escape on the board: closes Peek first, then Detail Panel, then inline add forms.</summary>
     /// <returns>True when Escape closed something on the board.</returns>

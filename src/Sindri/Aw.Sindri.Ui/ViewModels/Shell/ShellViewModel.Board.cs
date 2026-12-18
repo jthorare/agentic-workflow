@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
@@ -18,9 +19,9 @@ internal sealed partial class ShellViewModel
     public bool IsBoardShown => IsWork && Board.IsBoard;
 
     [MemberNotNull(nameof(Board))]
-    private void InitBoard(ILauncher launcher)
+    private void InitBoard(ILauncher launcher, ITerminalConnector? terminal = null)
     {
-        Board = new BoardHubViewModel(_api, _store, launcher);
+        Board = new BoardHubViewModel(_api, _store, launcher, terminal);
         Health.Follow(Board.Connected);
         Board.PropertyChanged += (_, e) =>
         {

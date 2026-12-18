@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -127,27 +128,31 @@ public sealed class BoardCardDetailPanelTests
         Assert.Contains(todo.Cards, static c => string.Equals(c.Title, "Packing checklist", StringComparison.Ordinal));
         Assert.Contains("add-card brd_trailhead|To Do|Packing checklist", _server.BoardCallLog, StringComparer.Ordinal);
 
-        // When server predates POST /sindri/board-cards (NotFound or SND-UI-003 404), card still appears optimistically
-        _server.BoardWriteError = new Error("SND-API-404", ErrorKind.NotFound, "not found");
-        todo.BeginAddCard();
-        todo.NewCardTitle = "Offline fallback card";
-        await hub.SubmitAddCard(todo, Token);
-        Assert.Contains(todo.Cards, static c => string.Equals(c.Title, "Offline fallback card", StringComparison.Ordinal));
-
-        _server.BoardWriteError = new Error("SND-UI-003", ErrorKind.Invalid, "/sindri/board-cards answered 404");
+        // Bare HTTP 404 (SindriUiErrors.BadStatus "... answered 404") when server predates #5465/#5466 falls back optimistically
+        _server.BoardWriteError = SindriUiErrors.BadStatus.With("/sindri/board-cards answered 404");
         todo.BeginAddCard();
         todo.NewCardTitle = "Unmapped route fallback card";
         await hub.SubmitAddCard(todo, Token);
         Assert.Contains(todo.Cards, static c => string.Equals(c.Title, "Unmapped route fallback card", StringComparison.Ordinal));
+        Assert.False(todo.IsAddingCard);
 
         var added = todo.Cards.Single(static c => string.Equals(c.Title, "Unmapped route fallback card", StringComparison.Ordinal));
-        _server.BoardWriteError = new Error("SND-UI-003", ErrorKind.Invalid, "/sindri/board-cards/move answered 404");
+        _server.BoardWriteError = SindriUiErrors.BadStatus.With("/sindri/board-cards/move answered 404");
         await added.MoveTo("In Progress", Token);
         Assert.Equal("In Progress", added.Column);
 
-        _server.BoardWriteError = new Error("SND-UI-003", ErrorKind.Invalid, "/sindri/board-cards/hands-off answered 404");
+        _server.BoardWriteError = SindriUiErrors.BadStatus.With("/sindri/board-cards/hands-off answered 404");
         await added.SetHandsOff(on: true, Token);
         Assert.True(added.IsHandsOff);
+
+        // Structured server 404 (ErrorKind.NotFound, e.g. SND-BOARD-404) is NOT swallowed and preserves the draft title
+        _server.BoardWriteError = new Error("SND-BOARD-404", ErrorKind.NotFound, "no such board");
+        todo.BeginAddCard();
+        todo.NewCardTitle = "Keep my draft";
+        await hub.SubmitAddCard(todo, Token);
+        Assert.True(todo.IsAddingCard);
+        Assert.Equal("Keep my draft", todo.NewCardTitle);
+        Assert.DoesNotContain(todo.Cards, static c => string.Equals(c.Title, "Keep my draft", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -208,5 +213,44 @@ public sealed class BoardCardDetailPanelTests
 
         Assert.NotNull(hub.SelectedCard);
         Assert.True(hub.SelectedCard.IsWaiting || hub.SelectedCard.IsFailed || hub.SelectedCard.IsLeftBehind);
+    }
+
+    [Fact]
+    public async Task Start_card_sends_valid_CreateItem_fields_and_surfaces_move_failures()
+    {
+        var hub = await Shown();
+        var card = hub.Columns[1].Cards.Single();   // crd_todo (TRL-9) on acme/trailhead
+        card.Notes = "Check timezone edge case";
+
+        await card.Start(Token);
+
+        var created = Assert.Single(_server.Created);
+        Assert.Equal("Trip planner dates and route", created.Title);
+        Assert.Null(created.Repo);
+        Assert.Null(created.Link);
+        Assert.Equal("[TRL-9] Check timezone edge case", created.Body);
+        Assert.Equal("In Progress", card.Column);
+
+        // A non-404 move failure after CreateItem succeeds must surface on the card instead of being swallowed
+        var backlog = hub.Columns[0].Cards.Single();
+        _server.BoardWriteError = new Error("SND-CARD-409", ErrorKind.Conflict, "stale card version");
+        await backlog.Start(Token);
+        Assert.Contains("SND-CARD-409", backlog.NoteText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BoardSignature_changes_when_repo_version_diff_stats_or_worktree_names_change()
+    {
+        var baseSig = BoardSignature.Of(_clawbanBoard);
+        Assert.NotEqual(baseSig, BoardSignature.Of(_clawbanBoard with { Board = _clawbanBoard.Board with { Repo = "acme/other" } }), StringComparer.Ordinal);
+
+        var bumpedCard = _clawbanBoard.Cards![3] with { Card = _clawbanBoard.Cards[3].Card with { Version = 9 } };
+        Assert.NotEqual(baseSig, BoardSignature.Of(_clawbanBoard with { Cards = [.. _clawbanBoard.Cards.Select((c, i) => i == 3 ? bumpedCard : c)] }), StringComparer.Ordinal);
+
+        var updatedPr = _clawbanBoard.Cards[3] with { Pr = _clawbanBoard.Cards[3].Pr! with { Additions = 999 } };
+        Assert.NotEqual(baseSig, BoardSignature.Of(_clawbanBoard with { Cards = [.. _clawbanBoard.Cards.Select((c, i) => i == 3 ? updatedPr : c)] }), StringComparer.Ordinal);
+
+        var renamedWt = _clawbanBoard.Cards[2] with { Worktrees = ["wt_renamed"] };
+        Assert.NotEqual(baseSig, BoardSignature.Of(_clawbanBoard with { Cards = [.. _clawbanBoard.Cards.Select((c, i) => i == 2 ? renamedWt : c)] }), StringComparer.Ordinal);
     }
 }

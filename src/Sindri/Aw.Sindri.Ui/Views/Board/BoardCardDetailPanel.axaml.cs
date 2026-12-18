@@ -23,9 +23,13 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnStatusChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is ComboBox { SelectedItem: string target } && CurrentCard is { } card && !string.Equals(card.Column, target, StringComparison.OrdinalIgnoreCase))
+        if (sender is ComboBox { SelectedItem: string target } combo && CurrentCard is { } card && !string.Equals(card.Column, target, StringComparison.OrdinalIgnoreCase))
         {
             await card.MoveTo(target, CancellationToken.None).ConfigureAwait(true);
+            if (ReferenceEquals(CurrentCard, card))
+            {
+                combo.SetCurrentValue(Avalonia.Controls.Primitives.SelectingItemsControl.SelectedItemProperty, card.Column);
+            }
         }
     }
 
@@ -37,7 +41,10 @@ internal sealed partial class BoardCardDetailPanel : UserControl
             if (card.IsHandsOff != desired)
             {
                 await card.SetHandsOff(desired, CancellationToken.None).ConfigureAwait(true);
-                toggle.SetCurrentValue(Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, card.IsHandsOff);
+                if (ReferenceEquals(CurrentCard, card))
+                {
+                    toggle.SetCurrentValue(Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, card.IsHandsOff);
+                }
             }
         }
     }

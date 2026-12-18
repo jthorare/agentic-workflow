@@ -10,8 +10,6 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// </summary>
 internal sealed partial class BoardCardViewModel : ObservableObject
 {
-    private static readonly string[] _doneColumns = ["Done", "Merged", "Shipped", "Closed"];
-
     private static readonly string[] _computed =
     [
         nameof(HasIssue), nameof(HasPr), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel),
@@ -60,7 +58,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public string Column { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>True when this card sits in a Done column.</summary>
-    public bool IsDoneColumn => _doneColumns.Contains(Column, StringComparer.OrdinalIgnoreCase);
+    public bool IsDoneColumn => BoardColumnViewModel.IsDoneName(Column);
 
     /// <summary>The title, cleaned.</summary>
     public string Title { get; private set => Set(ref field, value); } = string.Empty;

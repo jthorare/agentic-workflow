@@ -26,15 +26,25 @@ internal sealed partial class BoardCardViewModel
     }
 
     /// <summary>Applies an optimistic or confirmed column move in place.</summary>
-    internal void ApplyColumn(string column)
+    internal void ApplyColumn(string column, long? version = null)
     {
+        if (version is > 0)
+        {
+            Version = version.Value;
+        }
+
         Column = column;
         RebuildVisualDerived();
     }
 
     /// <summary>Applies an optimistic or confirmed hands-off toggle in place.</summary>
-    internal void ApplyHandsOff(bool on)
+    internal void ApplyHandsOff(bool on, long? version = null)
     {
+        if (version is > 0)
+        {
+            Version = version.Value;
+        }
+
         IsHandsOff = on;
         RebuildVisualDerived();
     }

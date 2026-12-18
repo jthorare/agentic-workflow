@@ -39,7 +39,12 @@ internal sealed class BoardColumnViewModel : ObservableObject
     public bool IsDrafts => string.Equals(Key, "Drafts", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>True for a column of finished work (green accent bar and dot).</summary>
-    public bool IsDone => _done.Contains(Key, StringComparer.OrdinalIgnoreCase);
+    public bool IsDone => IsDoneName(Key);
+
+    /// <summary>True when a column name represents finished work.</summary>
+    /// <param name="column">The column name.</param>
+    /// <returns>True for Done / Merged / Shipped / Closed.</returns>
+    internal static bool IsDoneName(string? column) => column is not null && _done.Contains(column, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>True when this column is collapsed to a narrow strip.</summary>
     public bool IsCollapsed
@@ -65,8 +70,11 @@ internal sealed class BoardColumnViewModel : ObservableObject
     /// <summary>The collapse/expand header toggle glyph.</summary>
     public string CollapseGlyph => IsCollapsed ? "↔" : "→|←";
 
-    /// <summary>Accessible name and tooltip for the column collapse button.</summary>
-    public string CollapseTip => IsCollapsed ? Labels.BoardExpandColumn : Labels.BoardCollapseColumn;
+    /// <summary>Accessible name and tooltip for the column collapse button, naming the column.</summary>
+    public string CollapseTip => IsCollapsed ? $"{Labels.BoardExpandColumn}: {Name}" : $"{Labels.BoardCollapseColumn}: {Name}";
+
+    /// <summary>Compact 3-character column badge shown inside the narrow collapsed strip.</summary>
+    public string ShortLabel => Name.Length <= 4 ? Name : Name[..3];
 
     /// <summary>True while the inline "+ Add card" box at the bottom of this column is open.</summary>
     public bool IsAddingCard

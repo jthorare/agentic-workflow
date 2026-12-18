@@ -213,12 +213,13 @@
                     </Grid>
                   </Border>
 
-                  <!-- Collapsed Column Strip: centered expand button + colored dot + count -->
+                  <!-- Collapsed Column Strip: centered expand button + colored dot + short label + count -->
                   <StackPanel Grid.RowSpan="2" Spacing="8" HorizontalAlignment="Center" Margin="0,10,0,0" IsVisible="{Binding IsCollapsed}">
                     <Button Classes="board-col-icon" Content="{Binding CollapseGlyph}" Click="OnToggleColumnCollapse" HorizontalAlignment="Center"
                             ToolTip.Tip="{Binding CollapseTip}" AutomationProperties.Name="{Binding CollapseTip}" />
                     <Ellipse Classes="board-col-dot" Classes.todo="{Binding IsTodo}" Classes.progress="{Binding IsInProgress}"
                              Classes.review="{Binding IsReview}" Classes.done="{Binding IsDone}" HorizontalAlignment="Center" />
+                    <TextBlock Classes="eyebrow subtle" Text="{Binding ShortLabel}" HorizontalAlignment="Center" />
                     <TextBlock Classes="caption subtle" Text="{Binding CountText}" HorizontalAlignment="Center" />
                   </StackPanel>
 
@@ -355,13 +356,14 @@
       <!-- Inline >_ Peek EmbeddedTerminalPane Preview -->
       <Border x:Name="BoardPeekOverlay" Grid.Row="3" Classes="board-peek-pane" IsVisible="{Binding HasPeek}"
               AutomationProperties.Name="{Binding PeekTitle}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Pane">
-        <Grid RowDefinitions="Auto,*" RowSpacing="6">
+        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Classes="caption mono" Text="{Binding PeekTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <Button x:Name="BoardPeekCloseButton" Grid.Column="1" Content="{Binding PeekCloseText}" Click="OnClosePeek"
                     AutomationProperties.Name="{Binding PeekCloseText}" />
           </Grid>
-          <term:EmbeddedTerminalPane x:Name="BoardPeekTerminal" Grid.Row="1" DataContext="{Binding PeekTerminal}" />
+          <TextBlock x:Name="BoardPeekStatus" Grid.Row="1" Classes="caption subtle" Text="{Binding PeekStatusText}" IsVisible="{Binding HasPeekStatus}" TextTrimming="CharacterEllipsis" />
+          <term:EmbeddedTerminalPane x:Name="BoardPeekTerminal" Grid.Row="2" DataContext="{Binding PeekTerminal}" />
         </Grid>
       </Border>
     </Grid>
