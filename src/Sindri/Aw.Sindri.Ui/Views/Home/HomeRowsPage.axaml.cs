@@ -58,12 +58,16 @@ internal sealed partial class HomeRowsPage : UserControl
         }
     }
 
-    // A filter ComboBox or Clear filters that is about to hide hands focus to the first filter that stays visible, or the row list when none stay.
+    // A filter ComboBox (or Clear filters when clearing) that is about to hide hands focus to the first currently-visible filter that stays, or the row list when none stay.
     private void OnFiltersHiding(object? sender, HomeFiltersHidingEventArgs e)
     {
         var combos = HomeFilters.GetVisualDescendants().OfType<ComboBox>().ToList();
-        var next = combos.FirstOrDefault(c => c.DataContext is HomeRowFilter f && e.Staying.Contains(f)) ?? (Control)HomeRowList;
-        FocusHandOff.Before(HomeClearFilters, next);
+        var next = combos.FirstOrDefault(c => c.IsEffectivelyVisible && c.DataContext is HomeRowFilter f && e.Staying.Contains(f)) ?? (Control)HomeRowList;
+        if (e.Clearing)
+        {
+            FocusHandOff.Before(HomeClearFilters, next);
+        }
+
         foreach (var combo in combos.Where(c => c.DataContext is not HomeRowFilter f || !e.Staying.Contains(f)))
         {
             FocusHandOff.Before(combo, next);

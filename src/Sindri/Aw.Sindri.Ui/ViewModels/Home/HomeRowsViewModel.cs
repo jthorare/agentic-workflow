@@ -119,7 +119,7 @@ internal sealed class HomeRowsViewModel : ObservableObject
         SourceLine = Behind(pages.Count == 0 ? [] : pages[^1].Sources ?? [], now, zone);
         if (Filters.Any(f => f.IsOffered && !f.WouldOffer(_open)))
         {
-            FiltersHiding?.Invoke(this, new HomeFiltersHidingEventArgs([.. Filters.Where(f => f.WouldOffer(_open))]));
+            FiltersHiding?.Invoke(this, new HomeFiltersHidingEventArgs([.. Filters.Where(f => f.WouldOffer(_open))], clearing: false));
         }
 
         foreach (var filter in Filters)
@@ -147,7 +147,7 @@ internal sealed class HomeRowsViewModel : ObservableObject
             return false;
         }
 
-        FiltersHiding?.Invoke(this, new HomeFiltersHidingEventArgs([.. Filters.Where(f => f.WouldOffer(_open, clearing: true))]));
+        FiltersHiding?.Invoke(this, new HomeFiltersHidingEventArgs([.. Filters.Where(f => f.WouldOffer(_open, clearing: true))], clearing: true));
         foreach (var filter in Filters)
         {
             filter.Reset();

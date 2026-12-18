@@ -201,6 +201,38 @@ public sealed class HomeRowsPageTests
     });
 
     [Fact]
+    public Task A_refresh_that_swaps_offered_filters_hands_focus_to_the_list_instead_of_an_invisible_combo() => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of(HomePages.Row("a", repo: "api"), HomePages.Row("b", repo: "web")), HomePages.Now);
+        Assert.True(home.FocusFilters());
+        Settle(_windows[0]);
+        Assert.Same(Offered(page)[0], Focused());
+
+        home.Show([HomePages.Of(HomePages.Decision("a", repo: "web", project: "Alpha"), HomePages.Decision("b", repo: "web", project: "Beta"))], HomePages.Now);
+        Settle(_windows[0]);
+
+        Assert.Same(Named<RowList>(page, "HomeRowList"), Focused());
+    });
+
+    [Fact]
+    public Task A_refresh_that_hides_an_unpicked_filter_keeps_focus_on_Clear_filters() => OnUi(() =>
+    {
+        var (page, home) = Show(Filterable("a", "b"), HomePages.Now);
+        home.Filters[2].Pick("blocking");
+        Settle(_windows[0]);
+        var clear = Named<Button>(page, "HomeClearFilters");
+        _ = clear.Focus(NavigationMethod.Tab);
+        Settle(_windows[0]);
+        Assert.Same(clear, Focused());
+
+        home.Show([HomePages.Of(HomePages.Decision("a", repo: "web"), HomePages.Row("b", repo: "web"))], HomePages.Now);
+        Settle(_windows[0]);
+
+        Assert.True(home.IsFiltered);
+        Assert.Same(clear, Focused());
+    });
+
+    [Fact]
     public Task The_source_line_shows_over_the_list_only_while_a_source_is_behind() => OnUi(() =>
     {
         var (page, home) = Show(HomePages.Of() with { Sources = [new("workflow-questions", "unavailable", HomePages.Now.AddMinutes(-18))] }, HomePages.Now, width: 1000);
