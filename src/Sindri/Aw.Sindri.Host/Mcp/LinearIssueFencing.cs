@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Aw.Sindri.Host.Mcp;
 
-/// <summary>The Linear issue answers' fencing for a session (<see cref="McpFencing"/> with the Linear plans of <see cref="FencePlan"/>).</summary>
+/// <summary>The Linear issue and triage answers' fencing for a session (<see cref="McpFencing"/> with the Linear plans of <see cref="FencePlan"/>).</summary>
 /// <param name="json">The host's JSON options.</param>
 internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIssueFencing
 {
@@ -16,6 +16,8 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
     public IResult List(ListLinearIssuesResponse list) => Fenced(list, FencePlan.LinearIssues);
 
     public IResult One(GetLinearIssueResponse issue) => Fenced(issue, FencePlan.LinearIssue);
+
+    public IResult Triage(GetLinearTriageResponse triage) => Fenced(triage, FencePlan.LinearTriage);
 
     public IResult Changed(LinearChangeApplied change) => Fenced(change, FencePlan.LinearIssueChanged);
 
