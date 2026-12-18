@@ -1,14 +1,15 @@
 using System.Text;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Worktrees;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
 /// <summary>
-/// Issue #5476: only a missing registry file is empty. A damaged or unreadable file, or one missing its 'worktrees' array ('{}'), must never be overwritten by Add or Remove, and '{}' must never throw on read.
+/// Issue #5476: only a missing registry file is empty. A damaged or unreadable file, or one missing its 'worktrees' array ('{}'), must never be overwritten by Add or Remove (refused with SND-WT-009 naming the file), and '{}' must never throw on read.
 /// </summary>
-[Lane(TestLane.Unit)]
+[Lane(TestLane.Integration)]
 public sealed class FileWorktreeRegistryTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("aw-wt-reg-").FullName;
@@ -49,32 +50,35 @@ public sealed class FileWorktreeRegistryTests : IDisposable
 
         Assert.Null(await registry.Known(Token));
         Assert.Empty(await registry.List(Token));
+        var preflight = await registry.ReadForWrite(Token);
+        Assert.True(preflight.IsSuccess);
+        Assert.Empty(preflight.Value);
 
-        await registry.Add(item, Token);
+        Assert.True((await registry.Add(item, Token)).IsSuccess);
         Assert.Equal([item], await registry.Known(Token));
 
-        await registry.Remove(item, Token);
+        Assert.True((await registry.Remove(item, Token)).IsSuccess);
         Assert.Empty(await registry.Known(Token) ?? [item]);
     }
 
     [Fact]
-    public async Task Remove_on_a_missing_file_writes_an_empty_registry()
+    public async Task Remove_on_a_missing_file_is_a_noop_and_keeps_known_unknown()
     {
         using var registry = new FileWorktreeRegistry(RegistryPath);
 
-        await registry.Remove(Sample(), Token);
+        Assert.True((await registry.Remove(Sample(), Token)).IsSuccess);
 
-        var known = await registry.Known(Token);
-        Assert.NotNull(known);
-        Assert.Empty(known);
+        Assert.False(File.Exists(RegistryPath));
+        Assert.Null(await registry.Known(Token));
     }
 
     [Theory]
     [InlineData("{ not json")]
+    [InlineData("null")]
     [InlineData("{}")]
     [InlineData("""{"worktrees": null}""")]
     [InlineData("""{"worktrees": [null]}""")]
-    public async Task Damaged_or_shape_missing_file_reads_without_throwing_and_refuses_add_and_remove_without_changing_bytes(string raw)
+    public async Task Damaged_or_shape_missing_file_reads_without_throwing_and_refuses_writes_without_changing_bytes(string raw)
     {
         var original = WriteRaw(raw);
         using var registry = new FileWorktreeRegistry(RegistryPath);
@@ -83,23 +87,32 @@ public sealed class FileWorktreeRegistryTests : IDisposable
         Assert.Null(await registry.Known(Token));
         Assert.Empty(await registry.List(Token));
 
-        var addError = await Assert.ThrowsAsync<InvalidDataException>(async () => await registry.Add(item, Token));
-        Assert.Contains(RegistryPath, addError.Message, StringComparison.Ordinal);
+        var preflight = await registry.ReadForWrite(Token);
+        Assert.True(preflight.IsError);
+        Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, preflight.Error.Code);
+        Assert.Contains(RegistryPath, preflight.Error.Message, StringComparison.Ordinal);
+
+        var add = await registry.Add(item, Token);
+        Assert.True(add.IsError);
+        Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, add.Error.Code);
+        Assert.Contains(RegistryPath, add.Error.Message, StringComparison.Ordinal);
         Assert.Equal(original, await File.ReadAllBytesAsync(RegistryPath, Token));
 
-        var removeError = await Assert.ThrowsAsync<InvalidDataException>(async () => await registry.Remove(item, Token));
-        Assert.Contains(RegistryPath, removeError.Message, StringComparison.Ordinal);
+        var remove = await registry.Remove(item, Token);
+        Assert.True(remove.IsError);
+        Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, remove.Error.Code);
+        Assert.Contains(RegistryPath, remove.Error.Message, StringComparison.Ordinal);
         Assert.Equal(original, await File.ReadAllBytesAsync(RegistryPath, Token));
     }
 
     [Fact]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    public async Task Unreadable_file_refuses_add_and_remove_without_changing_bytes()
+    public async Task Unreadable_file_refuses_writes_without_changing_bytes()
     {
         Assert.SkipWhen(Environment.IsPrivilegedProcess, "root ignores file permissions");
         using var registry = new FileWorktreeRegistry(RegistryPath);
         var kept = Sample();
-        await registry.Add(kept, Token);
+        Assert.True((await registry.Add(kept, Token)).IsSuccess);
         var original = await File.ReadAllBytesAsync(RegistryPath, Token);
         File.SetUnixFileMode(RegistryPath, UnixFileMode.None);
         try
@@ -107,11 +120,20 @@ public sealed class FileWorktreeRegistryTests : IDisposable
             Assert.Null(await registry.Known(Token));
             Assert.Empty(await registry.List(Token));
 
-            var addError = await Assert.ThrowsAsync<IOException>(async () => await registry.Add(Sample("wt_fedcba987654", "feat/y"), Token));
-            Assert.Contains(RegistryPath, addError.Message, StringComparison.Ordinal);
+            var preflight = await registry.ReadForWrite(Token);
+            Assert.True(preflight.IsError);
+            Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, preflight.Error.Code);
+            Assert.Contains(RegistryPath, preflight.Error.Message, StringComparison.Ordinal);
 
-            var removeError = await Assert.ThrowsAsync<IOException>(async () => await registry.Remove(kept, Token));
-            Assert.Contains(RegistryPath, removeError.Message, StringComparison.Ordinal);
+            var add = await registry.Add(Sample("wt_fedcba987654", "feat/y"), Token);
+            Assert.True(add.IsError);
+            Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, add.Error.Code);
+            Assert.Contains(RegistryPath, add.Error.Message, StringComparison.Ordinal);
+
+            var remove = await registry.Remove(kept, Token);
+            Assert.True(remove.IsError);
+            Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, remove.Error.Code);
+            Assert.Contains(RegistryPath, remove.Error.Message, StringComparison.Ordinal);
         }
         finally
         {

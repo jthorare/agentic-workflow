@@ -1,3 +1,5 @@
+using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -14,16 +16,31 @@ internal sealed class SetRegistry : IWorktreeRegistry
 
     public ValueTask<IReadOnlyList<ManagedWorktree>> List(CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<ManagedWorktree>>(Unreadable ? [] : [.. Held]);
 
-    public ValueTask Add(ManagedWorktree worktree, CancellationToken cancellationToken)
+    public ValueTask<Result<IReadOnlyList<ManagedWorktree>>> ReadForWrite(CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Unreadable
+            ? Results.Failure<IReadOnlyList<ManagedWorktree>>(SindriErrors.WorktreeRegistryUnusable.With("The test worktree registry is unreadable"))
+            : Results.Success<IReadOnlyList<ManagedWorktree>>([.. Held]));
+
+    public ValueTask<Result<Unit>> Add(ManagedWorktree worktree, CancellationToken cancellationToken)
     {
+        if (Unreadable)
+        {
+            return ValueTask.FromResult<Result<Unit>>(SindriErrors.WorktreeRegistryUnusable.With("The test worktree registry is unreadable"));
+        }
+
         _ = Held.RemoveAll(w => string.Equals(w.Ref, worktree.Ref, StringComparison.Ordinal));
         Held.Add(worktree);
-        return ValueTask.CompletedTask;
+        return ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 
-    public ValueTask Remove(ManagedWorktree worktree, CancellationToken cancellationToken)
+    public ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, CancellationToken cancellationToken)
     {
+        if (Unreadable)
+        {
+            return ValueTask.FromResult<Result<Unit>>(SindriErrors.WorktreeRegistryUnusable.With("The test worktree registry is unreadable"));
+        }
+
         _ = Held.RemoveAll(w => string.Equals(w.Ref, worktree.Ref, StringComparison.Ordinal));
-        return ValueTask.CompletedTask;
+        return ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 }
