@@ -82,4 +82,52 @@ internal sealed partial class ReviewPageViewModel
             "success" or "skipped" or "neutral" => StateGlyph.Ok,
             _ => StateGlyph.Down,
         };
+
+    /// <summary>Cancels any in-flight review page read (leaving Reviews, closing the review page, or switching PRs).</summary>
+    internal void Cancel()
+    {
+        _reads++;
+        Dispose();
+    }
+
+    /// <summary>Disposes the active load cancellation source.</summary>
+    public void Dispose()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        _load = null;
+    }
+
+    private async Task Read(CancellationToken cancellationToken)
+    {
+        if (_url is not { } url)
+        {
+            return;
+        }
+
+        Dispose();
+        var read = ++_reads;
+        var load = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _load = load;
+        try
+        {
+            var answer = await _api.ReadReviewPage(url, _repo, _number, load.Token).ConfigureAwait(true);
+            if (read != _reads)
+            {
+                return;   // a newer read or leave happened: drop the stale answer
+            }
+
+            if (answer.IsSuccess)
+            {
+                Show(answer.Value);
+                return;
+            }
+
+            Fail(answer.Error);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // superseded by a newer Open/Reload or cancelled on navigation away
+        }
+    }
 }

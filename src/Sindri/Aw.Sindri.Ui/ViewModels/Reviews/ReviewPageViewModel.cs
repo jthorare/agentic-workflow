@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// One PR's review page (review page spec §6.2-6.4, §16): the header, the summary strip, the panels in settings order and the diff, in every state of §6.3.
 /// Release 1 posts nothing: the review buttons open GitHub.
 /// </summary>
-internal sealed partial class ReviewPageViewModel : ObservableObject
+internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposable
 {
     private readonly ISindriApi _api;
     private readonly ReviewPanelMemory _memory;
@@ -15,6 +15,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
     private string _repo = string.Empty;
     private int _number;
     private int _reads;
+    private CancellationTokenSource? _load;
     private string _settings = string.Empty;
     private ReviewFocus _seen = ReviewFocus.None;   // where focus really is: o and Enter act on it, not on the last place the page asked for
 
@@ -193,29 +194,6 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
 
         target.IsCollapsed = false;
         Focus = new ReviewFocus(ReviewFocusRegion.Panel, panel);
-    }
-
-    private async Task Read(CancellationToken cancellationToken)
-    {
-        if (_url is not { } url)
-        {
-            return;
-        }
-
-        var read = ++_reads;
-        var answer = await _api.ReadReviewPage(url, _repo, _number, cancellationToken).ConfigureAwait(true);
-        if (read != _reads)
-        {
-            return;   // a newer read was asked for: its answer is the one to show
-        }
-
-        if (answer.IsSuccess)
-        {
-            Show(answer.Value);
-            return;
-        }
-
-        Fail(answer.Error);
     }
 
     private void Fail(Kernel.Error error)

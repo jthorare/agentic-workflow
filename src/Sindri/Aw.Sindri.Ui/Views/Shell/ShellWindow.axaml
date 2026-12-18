@@ -336,7 +336,13 @@
             </Panel>
             <!-- One PR's review page (review page spec §6.2): over the Reviews list, in place of it. -->
             <ScrollViewer x:Name="ReviewPageLayer" IsVisible="{Binding IsReviewPageShown}">
-              <Panel Classes="page-content"><rwv:ReviewPageView x:Name="ReviewPageContent" DataContext="{Binding ReviewPage}" /></Panel>
+              <Panel Classes="page-content">
+                <controls:Deferred DataContext="{Binding ReviewPage}">
+                  <controls:Deferred.Template>
+                    <DataTemplate><rwv:ReviewPageView x:Name="ReviewPageContent" /></DataTemplate>
+                  </controls:Deferred.Template>
+                </controls:Deferred>
+              </Panel>
             </ScrollViewer>
           </Panel>
         </Border>
