@@ -1,6 +1,6 @@
 # `run_skill`
 
-Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent session in a repo, and goes on by the outcome the skill's result names. The session's first prompt is the skill's invocation alone (`/review 42` for Claude Code, `$review 42` for Codex), as a recipe's skill Step gets it.
+Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent session in a repo, and goes on by the outcome the skill's result names. The session's first prompt is the skill's invocation alone (`/review 42` for Claude Code and Antigravity, `$review 42` for Codex), as a recipe's skill Step gets it.
 
 | Config | Type | Meaning |
 |---|---|---|
@@ -8,7 +8,7 @@ Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent se
 | `repo` | text | The repo name in the profile. The session works in its own worktree of it. |
 | `inputs` | object, optional | One text per block input, keyed by input name. A required input must be set; an input with fixed values takes one of them. A value may read upstream outputs (`{{trigger.payload.number}}`). |
 | `timeout` | text | Required. How long the session may run before the node fails: `30m`, `2h`, `1d`, at most `48h`. A literal: a reference is refused. |
-| `agent` | text, optional | `claude-code` or `codex`. Default: the profile's `workflow.agent.target`. |
+| `agent` | text, optional | `claude-code`, `codex`, `antigravity` or `agy` (alias for `antigravity`). Default: the profile's `workflow.agent.target`. |
 | `connections` | list, optional | The connections the session may use, as for `run_agent`. |
 
 | Output | Type | Meaning |

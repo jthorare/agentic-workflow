@@ -55,9 +55,16 @@ internal static class SkillLaunches
             }
         }
 
-        var target = agent.Value.StartsWith("codex", StringComparison.Ordinal) ? SkillTarget.Codex : SkillTarget.ClaudeCode;
-        return loaded.LaunchWith(target, values, trial) with { TrialSkillsDirectory = trialFolder };
+        return loaded.LaunchWith(TargetOf(agent), values, trial) with { TrialSkillsDirectory = trialFolder };
     }
+
+    /// <summary>Maps an agent id to whose skill invocation form and home layout it uses.</summary>
+    /// <param name="agent">The resolved agent id.</param>
+    /// <returns>The skill target.</returns>
+    internal static SkillTarget TargetOf(AgentId agent) =>
+        agent.Value.StartsWith("codex", StringComparison.Ordinal) ? SkillTarget.Codex
+        : string.Equals(agent.Value, "antigravity", StringComparison.Ordinal) || string.Equals(agent.Value, "agy", StringComparison.Ordinal) ? SkillTarget.Antigravity
+        : SkillTarget.ClaudeCode;
 
     // A literal as the text it prints; a fact as its stored text (a JSON string unwrapped), scrubbed; a profile value is no input.
     private static async ValueTask<Result<string?>> ValueOf(Core.Workflow.Engine.WithValue given, AgentLaunchRun run, AgentLaunchInputs inputs, CancellationToken cancellationToken)

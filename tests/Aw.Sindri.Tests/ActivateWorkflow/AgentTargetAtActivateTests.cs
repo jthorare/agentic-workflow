@@ -96,11 +96,13 @@ public sealed class AgentTargetAtActivateTests : IDisposable
         Assert.True(result.IsSuccess);
     }
 
-    [Fact]
-    public async Task Activate_passes_when_the_profile_has_a_target()
+    [Theory]
+    [InlineData("claude-code")]
+    [InlineData("antigravity")]
+    public async Task Activate_passes_when_the_profile_has_a_target(string target)
     {
         var revision = await StoreRevision(AgentGraph(agent: null));
-        var service = new ActivateWorkflowService(_rig.Workflows, Checker(target: "claude-code"), _rig.Log, _rig.Harness.Callers);
+        var service = new ActivateWorkflowService(_rig.Workflows, Checker(target: target), _rig.Log, _rig.Harness.Callers);
 
         var result = await service.Handle(new ActivateWorkflowRequest(Slug, revision, "owner"), Token);
 

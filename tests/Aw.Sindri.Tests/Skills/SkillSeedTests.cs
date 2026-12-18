@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
+using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing.Skills;
 
 namespace Aw.Sindri.Tests.Skills;
@@ -24,6 +25,18 @@ public sealed class SkillSeedTests
 
     [Fact]
     public void Codex_gets_a_dollar_skill() => Match(Seed("review", SkillTarget.Codex, SkillFixtures.Review, ("pr", "42")), "seed-codex");
+
+    [Fact]
+    public void Antigravity_gets_a_slash_command() => Assert.Equal("/review 42", Seed("review", SkillTarget.Antigravity, SkillFixtures.Review, ("pr", "42")));
+
+    [Theory]
+    [InlineData("claude-code", SkillTarget.ClaudeCode)]
+    [InlineData("codex", SkillTarget.Codex)]
+    [InlineData("codex-mini", SkillTarget.Codex)]
+    [InlineData("antigravity", SkillTarget.Antigravity)]
+    [InlineData("agy", SkillTarget.Antigravity)]
+    public void SkillLaunches_maps_each_agent_id_to_its_skill_target(string agent, SkillTarget expected) =>
+        Assert.Equal(expected, SkillLaunches.TargetOf(AgentId.From(agent)));
 
     [Fact]
     public void An_optional_fragment_with_no_value_is_dropped_whole() =>
@@ -76,6 +89,7 @@ public sealed class SkillSeedTests
     [Theory]
     [InlineData(SkillTarget.ClaudeCode, "seed-trial-claude-code")]
     [InlineData(SkillTarget.Codex, "seed-trial-codex")]
+    [InlineData(SkillTarget.Antigravity, "seed-trial-claude-code")]
     public void A_trial_reads_the_skill_by_path_for_every_target(SkillTarget target, string golden)
     {
         var launch = new SkillLaunch("review", target, SkillFixtures.Review, new Dictionary<string, string>(StringComparer.Ordinal) { ["pr"] = "42" }) { TrialSkillsDirectory = "/home/u/skills-trial/" };

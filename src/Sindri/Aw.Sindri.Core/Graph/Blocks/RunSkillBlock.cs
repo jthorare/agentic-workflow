@@ -42,7 +42,7 @@ public sealed class RunSkillBlock(ISkillBlocks skills) : IGraphBlock
         new("repo", BlockFieldType.Text, Caption: "Repository"),
         new("inputs", BlockFieldType.Map, Required: false, Caption: "What the skill gets"),
         new("timeout", BlockFieldType.Text, Caption: "Stop after (at most 48h)"),
-        new("agent", BlockFieldType.Text, Required: false, Caption: "Agent", Choices: [new("claude-code", "Claude Code"), new("codex", "Codex")]),
+        new("agent", BlockFieldType.Text, Required: false, Caption: "Agent", Choices: [new("claude-code", "Claude Code"), new("codex", "Codex"), new("antigravity", "Antigravity")]),
         new("connections", BlockFieldType.TextList, Required: false, Caption: "Connections it can use", Advanced: true),
     ]);
 
@@ -109,7 +109,7 @@ public sealed class RunSkillBlock(ISkillBlocks skills) : IGraphBlock
 
         if (Text(config["agent"]) is { } agent && !agent.Contains("{{", StringComparison.Ordinal) && !RunSkillConfig.Agents.Contains(agent, StringComparer.Ordinal))
         {
-            problems.Add(("agent", $"is '{agent}'; use one of {string.Join(", ", RunSkillConfig.Agents)} (a skill's invocation is '/skill' for Claude Code and '$skill' for Codex)"));
+            problems.Add(("agent", $"is '{agent}'; use one of {string.Join(", ", RunSkillConfig.Agents)} (a skill's invocation is '/skill' for Claude Code and Antigravity, and '$skill' for Codex)"));
         }
 
         return problems;

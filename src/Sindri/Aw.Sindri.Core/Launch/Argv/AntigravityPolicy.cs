@@ -8,10 +8,10 @@ internal static class AntigravityPolicy
 {
     internal static Result<IReadOnlyList<string>> Arguments(StepPolicy policy, string? workDir)
     {
-        if (policy.Mode != StepPermissionMode.Default || policy.TurnMarkers || workDir is null ||
+        if (policy.Mode != StepPermissionMode.Default || workDir is null ||
             !Placeholders.IsAbsolute(workDir) || !string.Equals(policy.WritablePath, workDir, StringComparison.Ordinal))
         {
-            return SindriErrors.LaunchFormUnsupported.With("agy-print requires a default-mode worktree Step without skill turn markers");
+            return SindriErrors.LaunchFormUnsupported.With("agy-print requires a default-mode worktree Step");
         }
 
         var allow = new JsonArray();
@@ -31,7 +31,9 @@ internal static class AntigravityPolicy
             ["allowNonWorkspaceAccess"] = false,
             ["trustedWorkspaces"] = new JsonArray(workDir),
         };
-        return Results.Success<IReadOnlyList<string>>(["--settings", settings.ToJsonString(), "--disable-slash-commands"]);
+        return Results.Success<IReadOnlyList<string>>(policy.TurnMarkers
+            ? ["--settings", settings.ToJsonString()]
+            : ["--settings", settings.ToJsonString(), "--disable-slash-commands"]);
     }
 
     private static string? Permission(string tool) => tool switch

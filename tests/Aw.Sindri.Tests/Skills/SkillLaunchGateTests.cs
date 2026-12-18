@@ -177,6 +177,31 @@ public sealed class SkillLaunchGateTests : IDisposable
     }
 
     [Fact]
+    public void An_antigravity_home_reads_mcp_config_json_skills_and_agents_in_config_or_gemini_agents()
+    {
+        var ownerHome = Path.Combine(_root.Path, "home");
+        var agyConfig = Path.Combine(ownerHome, ".gemini", "config");
+        _ = Directory.CreateDirectory(Path.Combine(agyConfig, "agents"));
+        _ = Directory.CreateDirectory(Path.Combine(ownerHome, ".gemini", "agents"));
+        _ = Directory.CreateDirectory(Path.Combine(agyConfig, "skills"));
+        _ = Directory.CreateSymbolicLink(Path.Combine(agyConfig, "skills", "review"), Path.Combine(_toolkit, "review"));
+        File.WriteAllText(Path.Combine(agyConfig, "mcp_config.json"), """{"mcpServers":{"sindri":{"url":"http://127.0.0.1:7480/sindri/mcp"}}}""");
+        File.WriteAllText(Path.Combine(agyConfig, "agents", "qa-runner.md"), "x");
+        File.WriteAllText(Path.Combine(ownerHome, ".gemini", "agents", "lean-coder.md"), "x");
+        Requires("mcp: [sindri]\nagents: [qa-runner, lean-coder]\n");
+        var home = new FileAgentHome(agyConfig, SkillTarget.Antigravity, ownerHome, _bin);
+        var launch = Launch() with { Target = SkillTarget.Antigravity };
+
+        Assert.True(home.HasMcp("sindri"));
+        Assert.False(home.HasMcp("github"));
+        Assert.True(home.HasAgent("qa-runner"));
+        Assert.True(home.HasAgent("lean-coder"));
+        Assert.False(home.HasAgent("unknown"));
+        Assert.True(home.HasSkill("review"));
+        Assert.Null(SkillLaunchGate.Check(launch, home));
+    }
+
+    [Fact]
     public void A_requires_file_that_does_not_parse_fails_with_the_reason()
     {
         Requires("bins: gh\n");

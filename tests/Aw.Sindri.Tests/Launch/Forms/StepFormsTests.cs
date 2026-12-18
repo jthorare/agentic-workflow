@@ -34,9 +34,26 @@ public sealed class StepFormsTests
         Assert.Equal(Inputs().Seed, args[^1]);
         Assert.Contains("model-id", args, StringComparer.Ordinal);
         Assert.Contains(args, static a => a.Contains("command(sindri workflow complete)", StringComparison.Ordinal));
+        Assert.Contains("--disable-slash-commands", args, StringComparer.Ordinal);
         Assert.DoesNotContain("--prompt-interactive", args, StringComparer.Ordinal);
         Assert.True(ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(step with { Policy = policy with { AllowedTools = ["Bash(*)"] } })).IsError);
-        Assert.True(ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(step with { Policy = policy with { TurnMarkers = true } })).IsError);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Antigravity_allows_turn_markers_and_omits_disable_slash_commands()
+    {
+        var entry = Config.LauncherText.Entry(Config.LauncherText.Strict("""{ "schema": 1 }"""), "antigravity");
+        var policy = new StepPolicy(["Bash(sindri workflow complete:*)", "mcp__sindri"], StepPermissionMode.Default, "/work/repo", TurnMarkers: true);
+        var step = new StepArgs(Model: null, policy, _ref);
+
+        var built = ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(step));
+
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : null);
+        Assert.Equal("agy", built.Value[0]);
+        Assert.Equal("--settings", built.Value[1]);
+        Assert.Contains("mcp(sindri/*)", built.Value[2], StringComparison.Ordinal);
+        Assert.DoesNotContain("--disable-slash-commands", built.Value, StringComparer.Ordinal);
+        Assert.Equal("--print", built.Value[^2]);
     }
 
     [Fact, Trait("Lane", "unit")]
