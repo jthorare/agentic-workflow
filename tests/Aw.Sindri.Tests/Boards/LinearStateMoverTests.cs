@@ -184,4 +184,25 @@ public sealed class LinearStateMoverTests
         Assert.Contains("In Progress", rerun.Error.Message, StringComparison.Ordinal);
         Assert.Equal((LinearStateRig.Progress, 1), (rig.InLinear, rig.Sent));
     }
+
+    [Fact]
+    public async Task A_pr_merged_trigger_resolves_its_bound_card_by_primary_pr_and_still_honours_hands_off()
+    {
+        var rig = await LinearStateRig.Start();
+        var card = await rig.Card();
+        _ = (await rig.Cards.H.Cards().Link(new Aw.Sindri.Core.Boards.BoardCardLinking(card, Aw.Sindri.Core.Events.BoardCardLinkKind.Pr, "jthorare/agentic-workflow#5526", Primary: true), TestContext.Current.CancellationToken)).Value;
+        await rig.Cards.H.Boards.CatchUp();
+
+        const string prMergedTrigger = """{"kind":"connection_event","event":"github.pr.merged","repo":"jthorare/agentic-workflow","number":5526}""";
+        var run = await rig.Run(1, prMergedTrigger);
+        var moved = await rig.Move(run, "Done");
+
+        Assert.True(moved.IsSuccess, moved.IsError ? moved.Error.ToString() : null);
+        Assert.Equal((LinearStateRig.Done, 1), (rig.InLinear, rig.Sent));
+
+        _ = (await rig.HandsOff(card)).Value;
+        var blocked = await rig.Move(await rig.Run(2, prMergedTrigger), "In Review");
+        Assert.Equal(SindriErrors.CardHandsOff.Code, blocked.Error.Code);
+        Assert.Equal(1, rig.Sent);
+    }
 }

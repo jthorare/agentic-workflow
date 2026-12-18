@@ -178,5 +178,9 @@ public static class EventCatalog
         new(EventTypes.WorktreeReleased, Public: true, typeof(BoardEventPublic), "worktree.released:<worktree>:<trackedAtTicks>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.RexFocusAttempted, Public: false, PublicPayload: null, "rex.focus.attempted:<commandId>"),
         new(EventTypes.RexWallSynced, Public: false, PublicPayload: null, "rex.wall.synced:<commandId>"),
+        new(EventTypes.BoardSettingsUpdated, Public: true, typeof(BoardEventPublic), "board.settings.updated:<board>:<autoMove>:<atTicks>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardBindingSaved, Public: true, typeof(BoardEventPublic), "board.binding.saved:<binding>:r<revision>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardBindingStateSet, Public: true, typeof(BoardEventPublic), "board.binding.state:<binding>:r<revision>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardBindingDispatched, Public: false, PublicPayload: null, "board.binding.dispatch:<binding>:r<revision>:<card>:v<version>:<event>:<column>"),
     ];
 }

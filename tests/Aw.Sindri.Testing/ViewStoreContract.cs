@@ -2,6 +2,7 @@ using Aw.Kernel.Events;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items.Vocabulary;
@@ -411,7 +412,7 @@ public abstract class ViewStoreContract
         Expect.Sequence([view switch { ViewNames.Requests => _hitRequest.Value, ViewNames.Decisions => _hitDecision.Value, ViewNames.Items => _hitItem.Value, ViewNames.HomeRows => HitHomeRow, ViewNames.HomeLinks => "hit|other", _ => _hitNeedsYou.Value }], found);
     }
 
-    private static readonly HashSet<string> _boardViews = [ViewNames.BoardCards, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory];
+    private static readonly HashSet<string> _boardViews = [ViewNames.BoardCards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory];
 
     // the views.db 0018 views: the 'hit' row matches every column's value (a boolean column as 1), the 'miss' row none
     private static async Task<IEnumerable<string>> BoardHits(IViewReader reader, string view, ViewColumn column)
@@ -432,6 +433,7 @@ public abstract class ViewStoreContract
         return view switch
         {
             ViewNames.BoardCards => (await reader.Where<BoardCardRow>(view, column, value, Token)).Value.Select(static r => r.Id.Value),
+            ViewNames.BoardBindings => (await reader.Where<BoardBindingRow>(view, column, value, Token)).Value.Select(static r => r.Id.Value),
             ViewNames.SessionLinks => (await reader.Where<SessionLinkRow>(view, column, value, Token)).Value.Select(static r => r.Session.Value),
             ViewNames.BoardCardHistory => (await reader.Where<BoardCardHistoryRow>(view, column, value, Token)).Value.Select(static r => r.Card.Value),
             _ => (await reader.Where<WorktreeRow>(view, column, value, Token)).Value.Select(static r => r.Path["/w/".Length..]),   // the id is A.Worktree(name); the path keeps the name
@@ -456,6 +458,8 @@ public abstract class ViewStoreContract
         [
         (ViewNames.BoardCards, "hit", new BoardCardRow(BoardCardId.From("hit"), BoardId.From("hit-board"), "Todo", "t", HitIssue, HitPr, HandsOff: true, 1, KnownInstants.Epoch)),
         (ViewNames.BoardCards, "miss", new BoardCardRow(BoardCardId.From("miss"), BoardId.From("miss-board"), "Todo", "t", "ENG-2", "miss/repo#2", HandsOff: false, 1, KnownInstants.Epoch)),
+        (ViewNames.BoardBindings, "hit", new BoardBindingRow(BoardBindingId.From("hit"), BoardId.From("hit-board"), "Todo", BoardBindingRules.EventEnter, ActionName: null, Filter: null, WorkflowSlug.From("bug-to-pr"), WorkflowRevision: 1, SpecHash: "sha256:00", Repo: null, InputMap: null, OutcomeDestination: null, Paused: false, Disabled: false, Revision: 1, KnownInstants.Epoch)),
+        (ViewNames.BoardBindings, "miss", new BoardBindingRow(BoardBindingId.From("miss"), BoardId.From("miss-board"), "Todo", BoardBindingRules.EventEnter, ActionName: null, Filter: null, WorkflowSlug.From("bug-to-pr"), WorkflowRevision: 1, SpecHash: "sha256:00", Repo: null, InputMap: null, OutcomeDestination: null, Paused: false, Disabled: false, Revision: 1, KnownInstants.Epoch)),
         (ViewNames.SessionLinks, "hit", new SessionLinkRow(SessionId.From("hit"), _hitProject, HitIssue, HitPr, Card: null, KnownInstants.Epoch)),
         (ViewNames.SessionLinks, "miss", new SessionLinkRow(SessionId.From("miss"), ProjectId: null, "ENG-2", "miss/repo#2", Card: null, KnownInstants.Epoch)),
         (ViewNames.Worktrees, "hit", new WorktreeRow(A.Worktree("hit"), HitRepo, "/w/hit", "b", Session: null, Card: null, HitPr, Reclaimable: true, KnownInstants.Epoch)),
@@ -464,7 +468,7 @@ public abstract class ViewStoreContract
         (ViewNames.Worktrees, "miss", new WorktreeRow(A.Worktree("miss"), "miss-repo", "/w/miss", "b", Session: null, Card: null, "miss/repo#2", Reclaimable: false, KnownInstants.Epoch)),
         ];
 
-        public IReadOnlyList<string> Views => [ViewNames.Requests, ViewNames.Decisions, ViewNames.NeedsYou, ViewNames.Items, ViewNames.HomeRows, ViewNames.HomeLinks, ViewNames.BoardCards, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory];
+        public IReadOnlyList<string> Views => [ViewNames.Requests, ViewNames.Decisions, ViewNames.NeedsYou, ViewNames.Items, ViewNames.HomeRows, ViewNames.HomeLinks, ViewNames.BoardCards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory];
 
         public bool Handles(string eventType) => string.Equals(eventType, PutRows, StringComparison.Ordinal);
 
@@ -499,18 +503,24 @@ public abstract class ViewStoreContract
             return Kernel.Unit.Value;
         }
 
-        private static async ValueTask<Kernel.Result<Kernel.Unit>> PutRow(IViewRows target, string view, string key, object row, CancellationToken cancellationToken) => row switch
+        private static ValueTask<Kernel.Result<Kernel.Unit>> PutRow(IViewRows target, string view, string key, object row, CancellationToken cancellationToken) => row switch
         {
-            RequestRow r => await target.Put(view, key, r, cancellationToken).ConfigureAwait(false),
-            HumanDecisionRow d => await target.Put(view, key, d, cancellationToken).ConfigureAwait(false),
-            NeedsYouRowRecord n => await target.Put(view, key, n, cancellationToken).ConfigureAwait(false),
-            ItemRow i => await target.Put(view, key, i, cancellationToken).ConfigureAwait(false),
-            HomeRow h => await target.Put(view, key, h, cancellationToken).ConfigureAwait(false),
-            HomeEdge e => await target.Put(view, key, e, cancellationToken).ConfigureAwait(false),
-            BoardCardRow c => await target.Put(view, key, c, cancellationToken).ConfigureAwait(false),
-            SessionLinkRow l => await target.Put(view, key, l, cancellationToken).ConfigureAwait(false),
-            WorktreeRow w => await target.Put(view, key, w, cancellationToken).ConfigureAwait(false),
-            BoardCardHistoryRow b => await target.Put(view, key, b, cancellationToken).ConfigureAwait(false),
+            RequestRow r => target.Put(view, key, r, cancellationToken),
+            HumanDecisionRow d => target.Put(view, key, d, cancellationToken),
+            NeedsYouRowRecord n => target.Put(view, key, n, cancellationToken),
+            ItemRow i => target.Put(view, key, i, cancellationToken),
+            HomeRow h => target.Put(view, key, h, cancellationToken),
+            HomeEdge e => target.Put(view, key, e, cancellationToken),
+            _ => PutBoardRow(target, view, key, row, cancellationToken),
+        };
+
+        private static ValueTask<Kernel.Result<Kernel.Unit>> PutBoardRow(IViewRows target, string view, string key, object row, CancellationToken cancellationToken) => row switch
+        {
+            BoardCardRow c => target.Put(view, key, c, cancellationToken),
+            BoardBindingRow bb => target.Put(view, key, bb, cancellationToken),
+            SessionLinkRow l => target.Put(view, key, l, cancellationToken),
+            WorktreeRow w => target.Put(view, key, w, cancellationToken),
+            BoardCardHistoryRow b => target.Put(view, key, b, cancellationToken),
             _ => throw new InvalidOperationException("not a row of these views"),
         };
     }

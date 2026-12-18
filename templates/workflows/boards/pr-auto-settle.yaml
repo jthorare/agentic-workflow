@@ -1,0 +1,55 @@
+version: 1
+name: PR Auto-Settle
+description: Single-trigger graph on github.pr.merged that runs an optional aw-meta post-merge check, settles the card and removes worktrees (never forced) via board_settle, and moves Linear to Done.
+concurrency: queue
+nodes:
+  - id: pr_merged
+    type: connection_event
+    title: PR merged
+    config:
+      connection: "github:work"
+      event: "github.pr.merged"
+  - id: read_card
+    type: board_card
+    title: Read bound board card
+    config:
+      pr: "{{pr_merged.repo}}#{{pr_merged.number}}"
+  - id: post_merge_check
+    type: meta_gate_run
+    title: Run aw-meta post-merge check
+    config:
+      repo: "{{pr_merged.repo}}"
+      pr: "{{pr_merged.number}}"
+      action: check
+  - id: settle_card
+    type: board_settle
+    title: Settle board card and clean worktrees
+    config:
+      cardId: "{{read_card.cardId}}"
+  - id: move_done
+    type: linear_move_state
+    title: Move Linear issue to Done
+    config:
+      state: Done
+  - id: notify_failed
+    type: notify
+    title: Post-merge check failed
+    config:
+      title: "Post-merge check failed for PR #{{pr_merged.number}}"
+      body: "aw-meta check reported: {{post_merge_check.detail}}"
+edges:
+  - from: pr_merged
+    to: read_card
+  - from: read_card
+    to: post_merge_check
+  - from: post_merge_check
+    to: settle_card
+    output: passed
+  - from: post_merge_check
+    to: settle_card
+    output: no_team
+  - from: post_merge_check
+    to: notify_failed
+    output: failed
+  - from: settle_card
+    to: move_done

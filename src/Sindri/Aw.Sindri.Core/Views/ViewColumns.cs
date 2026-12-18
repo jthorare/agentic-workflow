@@ -52,7 +52,7 @@ public static class ViewColumns
     // the views.db 0018 views (boards, session links, worktrees) and 0019 (card history): each column's JSON property is its camel-case name
     private static IReadOnlyList<string>? BoardPath(string view, ViewColumn column) => (view, column) switch
     {
-        (ViewNames.BoardCards, ViewColumn.Board) => ["board"],
+        (ViewNames.BoardCards or ViewNames.BoardBindings, ViewColumn.Board) => ["board"],
         (ViewNames.BoardCards, ViewColumn.HandsOff) => ["handsOff"],
         (ViewNames.BoardCards or ViewNames.SessionLinks or ViewNames.Worktrees, ViewColumn.PrimaryPr) => ["primaryPr"],
         (ViewNames.BoardCards or ViewNames.SessionLinks, ViewColumn.IssueKey) => ["issueKey"],

@@ -1,6 +1,20 @@
 {
   "types": [
     {
+      "type": "board.binding.saved",
+      "keyShape": "board.binding.saved:<binding>:r<revision>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.binding.state.set",
+      "keyShape": "board.binding.state:<binding>:r<revision>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.added",
       "keyShape": "board.card.added:<card>",
       "invalidates": [
@@ -73,6 +87,13 @@
     {
       "type": "board.pr.closed",
       "keyShape": "board.pr.closed:<owner/name#number>:<slot>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.settings.updated",
+      "keyShape": "board.settings.updated:<board>:<autoMove>:<atTicks>",
       "invalidates": [
         "boards"
       ]

@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Aw.Context.Core.Linear;
 using Aw.Kernel;
 using Aw.Sindri.Core;
@@ -6,8 +9,10 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Features;
@@ -23,8 +28,9 @@ namespace Aw.Sindri.Features;
 /// <param name="lookups">The team's stored states.</param>
 /// <param name="change">The edit handler: the write grant, the conflict check against Linear's live issue, the write and its ledger record.</param>
 /// <param name="callers">Enters 'service:workflow' for the handler.</param>
+/// <param name="views">Optional view reader to resolve PR-triggered runs (e.g. github.pr.merged) to their uniquely bound board card.</param>
 internal sealed class LinearStateMover(
-    IWorkflowRunStore runs, ICardAutomationGate gate, ILinearIssueFacts issues, ILinearSideFacts lookups, ChangeLinearIssueService change, ICallerContextAccessor callers) : ILinearStatePort
+    IWorkflowRunStore runs, ICardAutomationGate gate, ILinearIssueFacts issues, ILinearSideFacts lookups, ChangeLinearIssueService change, ICallerContextAccessor callers, IViewReader? views = null) : ILinearStatePort
 {
     private const int NameLength = 60;
 
@@ -38,14 +44,75 @@ internal sealed class LinearStateMover(
         }
 
         // why: with no card there is no hands-off flag to check, so a run that names none is refused instead of writing unchecked
-        if (CardBoundRun.CardOf(run.Value.Trigger) is not { } card)
+        var resolvedCard = await ResolveCard(run.Value.Trigger, cancellationToken).ConfigureAwait(false);
+        if (resolvedCard.IsError)
         {
-            return SindriErrors.GraphBlockFailed.With("this run is bound to no board card, so it has no Linear issue to move; nothing was sent (fix: start the workflow with the card's id as 'cardId' in its payload)");
+            return resolvedCard.Error;
         }
 
         using var entered = callers.EnterService("workflow");
-        return await gate.Automated(card, (row, ct) => MoveIssue(move, run.Value, row, ct), cancellationToken).ConfigureAwait(false);
+        return await gate.Automated(resolvedCard.Value, (row, ct) => MoveIssue(move, run.Value, row, ct), cancellationToken).ConfigureAwait(false);
     }
+
+    private async ValueTask<Result<BoardCardId>> ResolveCard(string? trigger, CancellationToken cancellationToken)
+    {
+        if (CardBoundRun.CardOf(trigger) is { } card)
+        {
+            return card;
+        }
+
+        if (views is not null && PrimaryPrOf(trigger) is { } pr)
+        {
+            var rows = await views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.PrimaryPr, pr, cancellationToken).ConfigureAwait(false);
+            if (rows.IsError)
+            {
+                return rows.Error;
+            }
+
+            if (rows.Value.Count == 1)
+            {
+                return rows.Value[0].Id;
+            }
+
+            if (rows.Value.Count > 1)
+            {
+                return SindriErrors.GraphBlockFailed.With($"multiple board cards are bound to pull request '{pr}'; refusing to move a Linear issue");
+            }
+        }
+
+        return SindriErrors.GraphBlockFailed.With("this run is bound to no board card, so it has no Linear issue to move; nothing was sent (fix: start the workflow with the card's id as 'cardId' in its payload)");
+    }
+
+    private static string? PrimaryPrOf(string? trigger)
+    {
+        if (string.IsNullOrWhiteSpace(trigger))
+        {
+            return null;
+        }
+
+        try
+        {
+            var json = JsonNode.Parse(trigger) as JsonObject;
+            var repo = TextValue(json?["repo"]);
+            var number = NumberValue(json?["number"]);
+            return repo is not null && number is not null && BoardPr.TryParse($"{repo}#{number}", out var parsedRepo, out var parsedNum)
+                ? BoardPr.Format(parsedRepo, parsedNum)
+                : null;
+        }
+        catch (JsonException)   // boundary: a stored trigger that is not JSON names no pull request
+        {
+            return null;
+        }
+    }
+
+    private static string? TextValue(JsonNode? node) =>
+        node is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s : null;
+
+    private static string? NumberValue(JsonNode? node) =>
+        node is not JsonValue v ? null
+        : v.TryGetValue<long>(out var n) ? n.ToString(CultureInfo.InvariantCulture)
+        : v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s
+        : null;
 
     private async ValueTask<Result<LinearStateMoved>> MoveIssue(LinearStateMove move, WorkflowRun run, BoardCardRow card, CancellationToken cancellationToken)
     {

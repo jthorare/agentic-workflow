@@ -105,19 +105,19 @@ public sealed class BoardEndpointsSecurityTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void BoardCardCalls_Owner_refuses_service_session_and_null_callers()
+    public void BoardCardCalls_Caller_refuses_null_and_allows_authenticated_callers()
     {
         var callers = new AsyncLocalCallerContextAccessor(new SequentialIdGenerator());
-        Assert.Equal(SindriErrors.AuthRefused.Code, BoardCardCalls.Owner(callers, "MoveBoardCard").Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, BoardCardCalls.Caller(callers, "MoveBoardCard").Error.Code);
 
         using (callers.Enter(A.Caller().Service("sweep").Build()))
         {
-            Assert.Equal(SindriErrors.AuthRefused.Code, BoardCardCalls.Owner(callers, "MoveBoardCard").Error.Code);
+            Assert.True(BoardCardCalls.Caller(callers, "MoveBoardCard").IsSuccess);
         }
 
         using (callers.Enter(A.Caller().Build()))
         {
-            Assert.Equal(SindriErrors.AuthRefused.Code, BoardCardCalls.Owner(callers, "MoveBoardCard").Error.Code);
+            Assert.True(BoardCardCalls.Caller(callers, "MoveBoardCard").IsSuccess);
         }
     }
 

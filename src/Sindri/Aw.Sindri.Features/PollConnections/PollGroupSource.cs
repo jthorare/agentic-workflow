@@ -36,7 +36,7 @@ internal sealed class PollGroupSource(IWorkflowStore workflows)
 
             var (connection, kind) = watched;
 
-            var trigger = new PollTrigger(record.Id, record.Slug, revision.Value.Revision, Concurrency(revision.Value.Spec.Concurrency), Text(node.Config, "filter"));
+            var trigger = new PollTrigger(record.Id, record.Slug, revision.Value.Revision, GraphConcurrencyParser.Parse(revision.Value.Spec.Concurrency), Text(node.Config, "filter"));
             if (!found.TryGetValue((connection, kind.Key), out var group))
             {
                 group = (kind, []);
@@ -63,11 +63,4 @@ internal sealed class PollGroupSource(IWorkflowStore workflows)
     }
 
     private static string? Text(JsonObject config, string name) => config[name] is JsonValue value && value.TryGetValue<string>(out var text) && text.Length > 0 ? text : null;
-
-    private static GraphConcurrency Concurrency(string? mode) => mode switch
-    {
-        "queue" => GraphConcurrency.Queue,
-        "unlimited" => GraphConcurrency.Unlimited,
-        _ => GraphConcurrency.OnePerWorkflow,
-    };
 }
