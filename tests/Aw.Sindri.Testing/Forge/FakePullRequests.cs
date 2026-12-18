@@ -459,6 +459,18 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         pull.Checks = new PullChecks(state, pull.HeadSha, failing, passed, pending, runs);
     }
 
+    /// <summary>The strict readings Observe returns, by link; a seeded pull with none is not found.</summary>
+    public IDictionary<string, Aw.Sindri.Core.Reviews.Readiness.ObservedPull> Observations { get; } = new Dictionary<string, Aw.Sindri.Core.Reviews.Readiness.ObservedPull>(StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public ValueTask<Result<Aw.Sindri.Core.Reviews.Readiness.ObservedPull>> Observe(string link, CancellationToken cancellationToken)
+    {
+        Calls.Add("Observe");
+        return Done(Locate(link).Bind(p => Observations.TryGetValue(link, out var seen)
+            ? Results.Success(seen)
+            : Results.Failure<Aw.Sindri.Core.Reviews.Readiness.ObservedPull>(SindriErrors.ForgeNotFound.With("no strict reading seeded for " + link))));
+    }
+
     /// <inheritdoc />
     public ValueTask<Result<PullFiles>> Files(string link, CancellationToken cancellationToken)
     {

@@ -37,6 +37,12 @@ internal static partial class BoardPipeline
         "    throw new InvalidOperationException(\"Supply the original acceptance criteria and their revision\");\n" +
         "string task;";
 
+    // The frozen brief's effective digest (the scoping packet's scope.json): every project and plan run is bound to it.
+    private const string Scope =
+        "var scope = request[\"scopeDigest\"]?.GetValue<string>() ?? \"\";\n" +
+        "if (!Regex.IsMatch(scope, @\"\\Asha256:[0-9a-f]{64}\\z\"))\n" +
+        "    throw new InvalidOperationException(\"Supply the frozen brief's scope digest (sha256 and 64 hex digits)\");";
+
     private const string Stage =
         "task = request[\"stage\"]?.GetValue<string>() switch\n" +
         "{\n" +
@@ -48,11 +54,15 @@ internal static partial class BoardPipeline
         "    _ => throw new InvalidOperationException(\"Unknown stage\")\n" +
         "};\n" +
         "if (request[\"stage\"]?.GetValue<string>() != \"scope\" && string.IsNullOrWhiteSpace(request[\"prior\"]?.GetValue<string>()))\n" +
-        "    throw new InvalidOperationException(\"Supply the approved previous deliverable\");";
+        "    throw new InvalidOperationException(\"Supply the approved previous deliverable\");\n" +
+        "if (task != \"scope\" && request[\"priorScopeDigest\"]?.GetValue<string>() != scope)\n" +
+        "    throw new InvalidOperationException(\"Scope changed since the previous deliverable was approved. Approve it again under the new scope, then rerun\");";
 
     private const string Planning =
         "if (string.IsNullOrWhiteSpace(card[\"issueKey\"]?.GetValue<string>()))\n" +
         "    throw new InvalidOperationException(\"Bind a tracker issue before planning\");\n" +
+        "var draft = card[\"primaryPr\"]?.GetValue<string>();\n" +
+        "if (!string.IsNullOrWhiteSpace(draft)) return new JsonObject { [\"act\"] = false, [\"draft\"] = draft };\n" +
         "task = \"plan\";";
 
     private const string Feedback =
@@ -85,11 +95,12 @@ internal static partial class BoardPipeline
     {
         var task = kind switch
         {
-            Project => Stage,
-            Plan => Planning,
+            Project => Scope + "\n" + Stage,
+            Plan => Scope + "\n" + Planning,
             FollowUp => Feedback,
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
-        return Binding + "\n" + task + "\nreturn new JsonObject { [\"act\"] = true, [\"repo\"] = profile, [\"task\"] = task, [\"context\"] = data };";
+        var bound = kind == FollowUp ? string.Empty : ", [\"scopeDigest\"] = scope";
+        return Binding + "\n" + task + "\nreturn new JsonObject { [\"act\"] = true, [\"repo\"] = profile, [\"task\"] = task, [\"context\"] = data" + bound + " };";
     }
 }

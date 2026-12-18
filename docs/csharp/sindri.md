@@ -536,6 +536,43 @@ on the four carve-out routes with `issue` rows; queries are GET or QUERY, a comm
 `ILedgerStore`, `ILease` or `IApprovals`, also through a handler's own Features helpers, followed one level; `GetStatusService` and `StreamEventsService` are allowlisted until P2's
 `ILedgerReader`; the read-only approvals port is `IApprovedProfile`, which the context query handlers already take) and `ARCH-CQRS-003` (every command and issue has its row; a classified command has variant rows).
 
+## Review readiness
+
+`sindri review readiness <link> [--json]` gives the one readiness decision for a pull request (issue 5222). It runs in
+the CLI's own process and never starts serve. It has no catalog row, route or MCP tool yet. Nothing acts on the decision:
+drafts stay drafts until enforcement turns on.
+
+The command does these steps:
+
+1. Read the forge strictly (`IPullRequests.Observe`) and read the changed files. A reading that fails is an error.
+2. Read the policy file `$AW_SINDRI_HOME/reviews/readiness-policy.json`. A missing file is revision 0 with no bot configured.
+3. Read the newest review receipt and the project proof. Until their stores ship, each one is a hold.
+4. Decide (`ReviewReadiness.Decide`). Ready means no hold.
+5. Append the decision to `$AW_SINDRI_HOME/reviews/readiness/decisions.jsonl` (mode 0600), once per input digest.
+
+Text output prints `ready:` or `held:`, then one line per hold: the code, who acts next, what they do and what Sindri saw.
+The last line is `recorded: new` or `recorded: already`. The decision drops control and format characters from a
+check name the forge sent and keeps at most 60 characters of it. `--json` prints `{decision, recorded}`.
+
+Exit codes: 0 ready, 1 held, 2 a forge error or bad arguments.
+
+### Review receipts
+
+A receipt records that a reviewer session reviewed a pull request's exact diff (issue 5222). The review skill writes one
+at the end of a run with `sindri review receipt write <link> [--json]`. Only a session Sindri launched may write one.
+
+The command posts the link only, to `POST /sindri/reviews/receipts`. Serve then does these steps:
+
+1. Refuse a caller that isn't a session with a launch (`SND-READY-006`). Serve already refuses an `X-Sindri-Launch` that names no open launch.
+2. Take the reviewer id from the session id the host reported for that launch. Serve refuses a launch with none (`SND-READY-006`).
+3. Read the target and the diff from the forge. An unreadable merge base or diff writes nothing (`SND-READY-007`).
+4. Append the receipt to `$AW_SINDRI_HOME/reviews/receipts/<repoId>/<number>.jsonl` (mode 0600), once per receipt digest.
+
+No commit names its session yet, so nothing proves the reviewer authored no commit in the diff. Every receipt therefore
+has `authorsVerified: false`, and the readiness decision holds with `REVIEW-AUTHORS-UNVERIFIED`. The owner picks how
+commits name their session (question q8). The command never starts serve. Exit codes: 0 recorded or already recorded,
+1 serve not running, 2 refused or bad arguments.
+
 ## Transcripts
 
 `sindri transcripts list` and `sindri transcripts show <ref>` read the local agent transcripts through `Aw.Transcripts`
@@ -648,7 +685,9 @@ Issue 3787, piece 3. A proposal is a typed request to change the toolkit (a skil
 - **Draft.** A skill-edit proposal's real edit lives only on the local branch the workflow's agent step left, `wf/<slug>/<run>/work`. The row points at it by branch and commit; the store never reads the branch.
 - **Reads.** `GET /sindri/proposals[?state=]` lists summaries, newest change first; `GET /sindri/proposals/{id}` adds the rationale, change, files, evidence refs, session refs, origin and `draft {branch, commit}` (null when absent). The source turns are in no response. A bad id or state is 400 `SND-CLI-003`; an unknown id is 404 `SND-PROP-001`.
 - **Reject.** `POST /sindri/proposals/{id}/reject` is the owner's desk command (a session gets `SND-AUTH-002`), so no agent decides which of its own proposals live. A proposal that is published, merged or rejected is 409 `SND-PROP-002`.
-- **CLI.** `sindri proposals [--state S]`, `sindri proposal show <id>` and `sindri proposal reject <id>`, each with `--json`. The reads never start the control plane; reject may. A proposal's text is model output over transcript text: it is escaped always and fenced as untrusted when stdout isn't a terminal (override with `--fence` or `--no-fence`). Exit 0 ok, 1 not running, 2 refused or invalid.
+- **Release.** A held proposal whose attempts are used up (or that a contradiction parked) waits for the owner. `POST /sindri/proposals/{id}/release` is the owner's desk command too (a session gets `SND-AUTH-002`): `IProposalStore.Release` sets `held` to `proposed`, `attempts` to 0, clears `held_by` and records `released_by` (the caller's actor, such as `human:cli`) and `released_at` (migration 26), so the gate may stage it again. A proposal that is not held is 409 `SND-PROP-003`; an unknown id is 404 `SND-PROP-001`.
+- **Stage.** `IProposalStore.Stage` is the write the stage step calls after a gate run. It updates the row only while it still has the state, attempts and `updated_at` the gate read, so a hold or reject that landed in between wins: the call returns `StageResult(Applied: false, <current row>)` and writes nothing. Only a proposed row, or a held one with attempts left (`ProposalStates.CanStage`), may be staged; anything else is `SND-CLI-003`.
+- **CLI.** `sindri proposals [--state S]`, `sindri proposal show <id>`, `sindri proposal reject <id>` and `sindri proposal release <id>`, each with `--json`. The reads never start the control plane; reject and release may. A proposal's text is model output over transcript text: it is escaped always and fenced as untrusted when stdout isn't a terminal (override with `--fence` or `--no-fence`). Exit 0 ok, 1 not running, 2 refused or invalid.
 
 ## Session collector (collector spec; CO-2a)
 
@@ -969,6 +1008,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-WT-006` | No tracked worktree has that id; a release takes the `wt_` id from `sindri worktree list`, never a path (404; D13) |
 | `SND-WT-007` | A process still works in the worktree (Linux `/proc` scan), so it is not removed (409; D13) |
 | `SND-WT-008` | The base of `sindri worktree create --base` (MCP `base`) is not a commit of the repo as it is now. Nothing is fetched and nothing is made: fetch it first, or name a commit sha, a branch or `origin/<branch>` (404; #5154) |
+| `SND-WT-009` | The worktree registry file (`<home>/worktrees/registry.json`) is damaged or cannot be read: no worktree write (`create`, `remove`, `sweep`) runs, the file is left untouched, and the detail names its path (503; #5476) |
 | `SND-SECRET-001` | A secret pointer is malformed: no scheme, an unknown scheme, or a bad target. Expected `env:NAME`, `file:/absolute/path`, `keychain:<service>/<account>` or `op:<vault>/<item>/<field>`; the message names only the scheme, never the text after it (it may be a secret pasted by mistake) |
 | `SND-SECRET-002` | A secret pointer doesn't resolve: the variable is unset or empty, the file is missing or empty, the keychain (macOS `security`, Linux `secret-tool`) or 1Password entry is missing, `security`, `secret-tool` or `op` isn't on PATH or ran past its timeout (5 s, 30 s), or `keychain:` is used on any other OS. On Linux `secret-tool` exits 1 both for a missing entry and when no D-Bus session or keyring is reachable, so `sindri serve` must run in the login session. The message names the pointer and the fix, never a value |
 | `SND-SECRET-003` | A `file:` pointer is unsafe: the file has group or other permission bits (it must be 0600 or stricter) or isn't a regular file (a symbolic link, even to a 0600 file, or a directory; only the last path segment is checked) |

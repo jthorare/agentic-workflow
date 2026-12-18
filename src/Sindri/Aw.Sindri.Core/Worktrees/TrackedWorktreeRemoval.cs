@@ -37,7 +37,12 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
             return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}") : removed.Error;
         }
 
-        await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
+        var dropped = await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
+        if (dropped.IsError)
+        {
+            return dropped.Error;
+        }
+
         await tracking.Release(worktree, cancellationToken).ConfigureAwait(false);
         return Unit.Value;
     }

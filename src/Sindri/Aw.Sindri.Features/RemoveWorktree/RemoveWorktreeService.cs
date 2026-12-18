@@ -28,7 +28,13 @@ internal sealed class RemoveWorktreeService(WorktreeAccess access, IWorktreeRegi
             return SindriErrors.WorktreeInvalid.With("a worktree is named by its id ('wt_' and hex, from 'sindri worktree list'), never by a path");
         }
 
-        var worktree = (await registry.List(cancellationToken).ConfigureAwait(false)).FirstOrDefault(w => string.Equals(w.Ref, request.WorktreeId, StringComparison.Ordinal));
+        var loaded = await registry.ReadForWrite(cancellationToken).ConfigureAwait(false);
+        if (loaded.IsError)
+        {
+            return loaded.Error;
+        }
+
+        var worktree = loaded.Value.FirstOrDefault(w => string.Equals(w.Ref, request.WorktreeId, StringComparison.Ordinal));
         if (worktree is null)
         {
             return SindriErrors.WorktreeUnknown.With($"{request.WorktreeId} is not a tracked worktree (fix: sindri worktree list)");
