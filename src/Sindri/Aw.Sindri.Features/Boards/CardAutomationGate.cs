@@ -29,7 +29,7 @@ internal sealed class CardAutomationGate(IViewReader views, ILedgerStore ledger,
         await held.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var read = await Fresh(card, cancellationToken).ConfigureAwait(false);
+            var read = await Fresh(views, ledger, progress, card, cancellationToken).ConfigureAwait(false);
             if (read.IsError)
             {
                 return read.Error;
@@ -79,41 +79,52 @@ internal sealed class CardAutomationGate(IViewReader views, ILedgerStore ledger,
 
     private SemaphoreSlim Lock(BoardCardId card) => _locks.GetOrAdd(card.Value, static _ => new SemaphoreSlim(1, 1));
 
-    // the card once the views hold every recorded event; answers SND-API-010 while rebuilding or SND-VIEW-001 while stalled
-    private async ValueTask<Result<BoardCardRow?>> Fresh(BoardCardId card, CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads the card and the projector state from one consistent view snapshot once the views hold every recorded event.
+    /// Answers SND-API-010 while rebuilding, SND-VIEW-001 while stalled, or SND-API-011 if the snapshot is still behind the ledger head.
+    /// </summary>
+    internal static async ValueTask<Result<BoardCardRow?>> Fresh(
+        IViewReader views, ILedgerStore ledger, IProjectorStatus progress, BoardCardId card, CancellationToken cancellationToken)
     {
-        var ready = await ViewsReady.Wait(progress, ledger, "the card wasn't checked", cancellationToken).ConfigureAwait(false);
+        const string NotDone = "the card wasn't checked";
+        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
+        if (head.IsError)
+        {
+            return head.Error;
+        }
+
+        var ready = await ViewsReady.Wait(progress, ledger, NotDone, cancellationToken).ConfigureAwait(false);
         if (ready.IsError)
         {
             return ready.Error;
         }
 
-        var row = await views.Get<BoardCardRow>(ViewNames.BoardCards, card.Value, cancellationToken).ConfigureAwait(false);
-        return row.IsError || row.Value is not null ? row : await ConfirmAbsent(cancellationToken).ConfigureAwait(false);
+        var snapshot = await views.GetSnapshot<BoardCardRow>(ViewNames.BoardCards, card.Value, cancellationToken).ConfigureAwait(false);
+        if (snapshot.IsError)
+        {
+            return snapshot.Error;
+        }
+
+        return Verified(snapshot.Value, head.Value, NotDone);
     }
 
-    // a rebuild or stall that began between Wait and Get can wipe view_board_cards before the cursor resets: never turn it into SND-CARD-404
-    private async ValueTask<Result<BoardCardRow?>> ConfirmAbsent(CancellationToken cancellationToken)
+    private static Result<BoardCardRow?> Verified(ViewRowSnapshot<BoardCardRow> snapshot, long head, string notDone)
     {
-        var after = await ViewsReady.Wait(progress, ledger, "the card wasn't checked", cancellationToken).ConfigureAwait(false);
-        if (after.IsError)
+        if (snapshot.State is { StalledAt: not null })
         {
-            return after.Error;
+            return SindriErrors.ViewsStalled.With($"views stalled; {notDone}");
         }
 
-        var state = await views.State(cancellationToken).ConfigureAwait(false);
-        if (state.IsError)
+        if (snapshot.State is { Rebuilding: true })
         {
-            return state.Error;
+            return SindriErrors.ViewsRebuilding.With($"views are rebuilding; {notDone}, retry in a moment");
         }
 
-        if (state.Value is { StalledAt: not null })
+        if (head > 0 && (snapshot.State is null || snapshot.State.Cursor < head))
         {
-            return SindriErrors.ViewsStalled.With("views stalled; the card wasn't checked");
+            return SindriErrors.ViewsBehind.With($"views haven't caught up; {notDone}, retry in a moment");
         }
 
-        return state.Value is { Rebuilding: true }
-            ? SindriErrors.ViewsRebuilding.With("views are rebuilding; the card wasn't checked, retry in a moment")
-            : Results.Success<BoardCardRow?>(value: null);
+        return Results.Success(snapshot.Row);
     }
 }

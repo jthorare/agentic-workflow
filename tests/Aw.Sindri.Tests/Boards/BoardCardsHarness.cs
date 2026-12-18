@@ -71,6 +71,7 @@ internal sealed class BoardCardsHarness
     {
         _ = (await Boards.Views.Views.Reset(_cardViews, ViewSchema.Version, Boards.Slice.Clock.GetUtcNow(), 0, Token)).Value;
         await Boards.CatchUp();
+        _ = (await Boards.Views.Views.FinishRebuild(Token)).Value;
     }
 
     internal async Task<IReadOnlyList<BoardCardRow>> AllCards()
@@ -90,7 +91,7 @@ internal sealed class BoardCardsHarness
 
     internal static string Json<T>(T value) => System.Text.Encoding.UTF8.GetString(AwJson.Serialize(value, SliceHarness.Json));
 
-    private sealed class Folding(BoardCardsHarness harness, int lag) : IProjectorStatus
+    internal sealed class Folding(BoardCardsHarness harness, int lag) : IProjectorStatus
     {
         private int _left = lag;
 

@@ -40,7 +40,7 @@ internal sealed partial class GraphRunStarter
         catch (OperationCanceledException) when (!enteredLaunch)
         {
             // why: Promote already moved the row to Running; cancelling while waiting for the card lock or views must return it to Queued so the workflow queue is not stranded
-            _ = await Requeue(run.Id).ConfigureAwait(false);
+            await Requeue(run.Id).ConfigureAwait(false);
             throw;
         }
         finally
@@ -64,13 +64,19 @@ internal sealed partial class GraphRunStarter
         }
 
         // why: the card could not be read (the views are behind, the store is busy), so nothing is decided: the run keeps its place in the queue and the sweep tries again
-        _ = await Requeue(run.Id).ConfigureAwait(false);
+        await Requeue(run.Id).ConfigureAwait(false);
         return asked.Error;
     }
 
     // why: a promoted run returning to the queue already committed Running; requeueing passes CancellationToken.None so an expiring or cancelled caller token cannot strand it
-    private ValueTask<Result<WorkflowRun>> Requeue(WorkflowRunId id) =>
-        _runs.SetStatus(id, WorkflowRunStatus.Queued, outputs: null, error: null, CancellationToken.None);
+    private async ValueTask Requeue(WorkflowRunId id)
+    {
+        var requeued = await _runs.SetStatus(id, WorkflowRunStatus.Queued, outputs: null, error: null, CancellationToken.None).ConfigureAwait(false);
+        if (requeued.IsError)
+        {
+            RequeueFailed(_logger, id.Value, requeued.Error.Message);
+        }
+    }
 
     private static bool Refused(Error error) =>
         string.Equals(error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriErrors.CardNotFound.Code, StringComparison.Ordinal);

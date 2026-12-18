@@ -48,16 +48,10 @@ internal sealed class BoardHandsOffSweep(IViewReader views, ILedgerStore ledger,
         return (cancelled, left);
     }
 
-    // with the lock held: wait for the views to hold every recorded event, then read the card as it is now; one the owner turned back on keeps its runs
+    // with the lock held: wait for the views to hold every recorded event, then read the card and projector state in one snapshot; one the owner turned back on keeps its runs
     private async ValueTask<Result<BoardCardRunsStopped>> Stop(BoardCardRow listed, CancellationToken cancellationToken)
     {
-        var ready = await ViewsReady.Wait(progress, ledger, "the card's runs weren't checked", cancellationToken).ConfigureAwait(false);
-        if (ready.IsError)
-        {
-            return ready.Error;
-        }
-
-        var now = await views.Get<BoardCardRow>(ViewNames.BoardCards, listed.Id.Value, cancellationToken).ConfigureAwait(false);
+        var now = await CardAutomationGate.Fresh(views, ledger, progress, listed.Id, cancellationToken).ConfigureAwait(false);
         if (now.IsError)
         {
             return now.Error;

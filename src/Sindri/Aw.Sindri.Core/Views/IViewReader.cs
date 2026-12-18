@@ -14,6 +14,15 @@ public interface IViewReader
     public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
         where TRow : class;
 
+    /// <summary>The row under <paramref name="key"/> in <paramref name="view"/> together with <see cref="State"/> from the same read snapshot.</summary>
+    /// <typeparam name="TRow">The row record.</typeparam>
+    /// <param name="view">A <see cref="ViewNames"/> name.</param>
+    /// <param name="key">The row's key.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>The row (if any) and the projector state from one consistent read transaction.</returns>
+    public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
+        where TRow : class;
+
     /// <summary>Every row in <paramref name="view"/>, ordered by key.</summary>
     /// <typeparam name="TRow">The row record.</typeparam>
     /// <param name="view">A <see cref="ViewNames"/> name.</param>

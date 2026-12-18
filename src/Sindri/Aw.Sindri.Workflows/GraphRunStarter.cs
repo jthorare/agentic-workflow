@@ -288,6 +288,9 @@ internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunL
     [LoggerMessage(Level = LogLevel.Warning, Message = "Run {Run} failed to launch and its events could not be appended: {Reason}")]
     private static partial void LedgerMissed(ILogger logger, string run, string reason);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Promoted run {Run} could not be returned to queued: {Reason}")]
+    private static partial void RequeueFailed(ILogger logger, string run, string reason);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Run {Run} of workflow {Slug} skipped: another run is in flight and the workflow runs one at a time")]
     private static partial void Skipped(ILogger logger, string run, string slug);
 }
