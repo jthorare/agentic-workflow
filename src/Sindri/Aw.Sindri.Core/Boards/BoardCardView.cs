@@ -13,4 +13,7 @@ public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOn
     /// <summary>The Home rows of the open decisions that wait on the owner for this card (issue 5251), joined at read time from the same view Home reads, so an answer takes one off both; left out when there is none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<HomeRowId>? Decisions { get; init; }
+
+    /// <summary>The Rex blocks the card's live linked sessions run in (their aw:fleet REX_BLOCK), distinct and sorted; empty when none runs in Rex.</summary>
+    public IReadOnlyList<string> RexBlocks { get; init; } = [];
 }

@@ -9,21 +9,35 @@
     },
     {
       "type": "board.card.flags.set",
-      "keyShape": "board.card.flags.set:<card>:v<version>",
+      "keyShape": "board.card:<card>:v<version>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.link.conflicted",
+      "keyShape": "board.card.link.conflicted:<card>:<kind>:<refHash>:<heldBy>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.linked",
+      "keyShape": "board.card.linked:<card>:<kind>:<refHash>",
       "invalidates": [
         "boards"
       ]
     },
     {
       "type": "board.card.moved",
-      "keyShape": "board.card.moved:<card>:v<version>",
+      "keyShape": "board.card:<card>:v<version>",
       "invalidates": [
         "boards"
       ]
     },
     {
       "type": "board.card.pr.bound",
-      "keyShape": "board.card.pr.bound:<card>:v<version>",
+      "keyShape": "board.card:<card>:v<version>",
       "invalidates": [
         "boards"
       ]
@@ -31,6 +45,20 @@
     {
       "type": "board.card.removed",
       "keyShape": "board.card.removed:<card>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.reopened",
+      "keyShape": "board.card.reopened:<card>:<revertHash> | board.card:<card>:v<version>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.updated",
+      "keyShape": "board.card.updated:<card>:<textHash>:<afterSeq>",
       "invalidates": [
         "boards"
       ]

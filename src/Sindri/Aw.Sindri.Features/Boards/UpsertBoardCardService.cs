@@ -1,0 +1,62 @@
+using Aw.Kernel;
+using Aw.Kernel.Services;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>
+/// Adds a card or updates the one the same work has (issue 5247; desk, the owner's): names the work's source (a Linear issue by its immutable id, or a local id minted from the
+/// request's key, else from this command's id) and hands it to <see cref="IBoardCards.Upsert"/>.
+/// </summary>
+/// <param name="cards">The card writer.</param>
+/// <param name="callers">The caller.</param>
+internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAccessor callers) : IService<UpsertBoardCardRequest, BoardCardResponse>
+{
+    public async ValueTask<Result<BoardCardResponse>> Handle(UpsertBoardCardRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var owner = BoardCardCalls.Owner(callers, "UpsertBoardCard");
+        if (owner.IsError)
+        {
+            return owner.Error;
+        }
+
+        if (!BoardId.TryFrom(request.Board?.Trim() ?? string.Empty, out var board))
+        {
+            return SindriErrors.InvalidInput.With("that is not a board id (sindri board list shows them)");
+        }
+
+        var source = Source(request, owner.Value);
+        return source.IsError
+            ? source.Error
+            : BoardCardCalls.Answer(owner.Value, await cards.Upsert(new BoardCardUpsert(board, source.Value, request.Title ?? string.Empty, request.IssueKey, request.Column), cancellationToken).ConfigureAwait(false));
+    }
+
+    private static Result<BoardCardSource> Source(UpsertBoardCardRequest request, CallerContext caller)
+    {
+        if (request.LinearIssue is null)
+        {
+            return request.LocalKey is { } key && string.IsNullOrWhiteSpace(key)
+                ? SindriErrors.InvalidInput.With("a local key is not empty")
+                : BoardCardIds.Local(request.LocalKey?.Trim() ?? caller.CommandId.Value.ToString("N", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (request.LocalKey is not null)
+        {
+            return SindriErrors.InvalidInput.With("a card stands for a Linear issue or for local work, not both");
+        }
+
+        if (!BoardCardRules.TryWorkspace(request.Workspace, out _))
+        {
+            return SindriErrors.InvalidInput.With($"a workspace is 1 to {BoardCardRules.MaxWorkspace} characters on one line");
+        }
+
+        return BoardCardIds.Linear(request.LinearIssue, request.Workspace) is { } linear
+            ? linear
+            : SindriErrors.InvalidInput.With("a Linear issue is named by its id (a uuid, or linear:issue/<uuid>), not by its key: a key like AW-12 changes when the issue moves teams");
+    }
+}

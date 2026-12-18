@@ -9,6 +9,8 @@ internal sealed class NoForgePullRequests : IPullRequests
 {
     public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken) => None<PullView>();
 
+    public ValueTask<Result<Core.Reviews.Readiness.ObservedPull>> Observe(string link, CancellationToken cancellationToken) => None<Core.Reviews.Readiness.ObservedPull>();
+
     public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken) => None<string>();
 
     public ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken) => None<PullPushOutcome>();
@@ -39,7 +41,7 @@ internal sealed class NoForgePullRequests : IPullRequests
 
     public ValueTask<Result<IReadOnlyList<PullDigest>>> Digest(IReadOnlyList<string> links, CancellationToken cancellationToken) => None<IReadOnlyList<PullDigest>>();
 
-    private static ValueTask<Result<T>> None<T>() => ValueTask.FromResult<Result<T>>(SindriErrors.NoForge.With("the profile has no workflow.forge.adapter"));
+    private static ValueTask<Result<T>> None<T>() => ValueTask.FromResult<Result<T>>(SindriErrors.NoForge.With("No forge is configured (fix: connect GitHub in Connections or set workflow.forge.adapter in the profile)"));
 
     public ValueTask<Result<PullFiles>> Files(string link, CancellationToken cancellationToken) => None<PullFiles>();
 

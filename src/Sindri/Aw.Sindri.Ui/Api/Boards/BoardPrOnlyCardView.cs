@@ -1,0 +1,9 @@
+namespace Aw.Sindri.Ui.Api.Boards;
+
+/// <summary>An open PR no card is bound to, as a PR-only card: never stored, and pinned to its column by the PR's state.</summary>
+/// <param name="Pr">The PR's live state.</param>
+/// <param name="Column">Its column ("In Review", or "Drafts" for a draft).</param>
+/// <param name="Worktrees">The tracked worktrees of the PR.</param>
+/// <param name="Sessions">The sessions linked to the PR.</param>
+/// <param name="RexBlocks">The Rex blocks those sessions run in; null or empty when none runs in Rex, and Open in Rex stays off.</param>
+internal sealed record BoardPrOnlyCardView(BoardPrStatusView Pr, string Column, IReadOnlyList<string>? Worktrees = null, IReadOnlyList<string>? Sessions = null, IReadOnlyList<string>? RexBlocks = null);

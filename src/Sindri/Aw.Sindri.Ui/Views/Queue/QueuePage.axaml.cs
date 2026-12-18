@@ -116,17 +116,28 @@ internal sealed partial class QueuePage : UserControl
         }
     }
 
+    private void OnBoardLayout(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.Board.Choose(board: true);
+
+    private void OnListLayout(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.Board.Choose(board: false);
+
+    // Left and Right move between Board and List, Home and End to the first and the last; focus follows the pick.
+    private void OnLayoutKey(object? sender, KeyEventArgs e) =>
+        HandleTabKey(e, static (shell, name) => shell.Board.MoveTab(name), shell => this.FindControl<Button>(shell.Board.IsBoard ? "WorkLayoutBoard" : "WorkLayoutList"));
+
     // Left and Right move between the two tabs, Home and End to the first and the last; focus follows the pick.
-    private void OnSwitchKey(object? sender, KeyEventArgs e)
+    private void OnSwitchKey(object? sender, KeyEventArgs e) =>
+        HandleTabKey(e, static (shell, name) => shell.Linear.MoveTab(name), shell => this.FindControl<ToggleButton>(shell.Linear.IsLinear ? "WorkTabLinear" : "WorkTabSindri"));
+
+    private void HandleTabKey(KeyEventArgs e, Func<ShellViewModel, string, bool> move, Func<ShellViewModel, Control?> target)
     {
         var name = TabKeyName(e.Key);
-        if (name is null || e.KeyModifiers != KeyModifiers.None || DataContext is not ShellViewModel shell || !shell.Linear.MoveTab(name))
+        if (name is null || e.KeyModifiers != KeyModifiers.None || DataContext is not ShellViewModel shell || !move(shell, name))
         {
             return;
         }
 
         e.Handled = true;
-        _ = this.FindControl<ToggleButton>(shell.Linear.IsLinear ? "WorkTabLinear" : "WorkTabSindri")?.Focus(NavigationMethod.Directional);
+        _ = target(shell)?.Focus(NavigationMethod.Directional);
     }
 
     private static string? TabKeyName(Key key)
@@ -147,7 +158,7 @@ internal sealed partial class QueuePage : UserControl
             return;
         }
 
-        if (shell.Linear.IsLinear)
+        if (shell.Board.IsList && shell.Linear.IsLinear)
         {
             shell.OpenNewIssue();   // the button reads "New issue" on the Linear view
         }

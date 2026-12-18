@@ -44,6 +44,7 @@ internal sealed partial class HealthViewModel
     /// <param name="shown">True while the cards are on screen.</param>
     internal void FollowCards(Func<bool> shown)
     {
+        _cardsShown = shown;
         Follow((url, token) => shown() ? CodeIndex.Refresh(url, token) : Task.CompletedTask);
         Follow((url, token) => shown() ? ContextIndex.Refresh(url, token) : Task.CompletedTask);
     }
@@ -70,6 +71,7 @@ internal sealed partial class HealthViewModel
         };
         _ = CodeIndex.Refresh(url, read.Token);
         _ = ContextIndex.Refresh(url, read.Token);
+        _ = ContextMap.Refresh(url, read.Token);
     }
 
     /// <summary>Cancels the cards' read in flight (the page they are on was left, or a newer read starts).</summary>
