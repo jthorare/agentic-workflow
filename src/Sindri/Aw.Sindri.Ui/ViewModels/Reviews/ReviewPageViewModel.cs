@@ -222,6 +222,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
     {
         Strip.Clear();
         Panels.Clear();
+        ClearGuide();
         (StateHeading, StateText) = error.Code switch
         {
             "SND-REVIEW-404" => (Labels.ReviewNotFoundHeading, error.Message),
@@ -253,6 +254,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
             new ReviewStripSegmentViewModel(string.Empty, Labels.ReviewStripReadingCi, StateGlyph.None, isLoading: true),
         ]);
         Patch(Panels, [.. _defaultOrder.Select(id => new ReviewPanelViewModel(id, ReviewPanelState.Loading, Labels.ReviewPanelReading, string.Empty, collapsed: false))]);
+        ClearGuide();
         Diff.ShowLoading();
     }
 
@@ -284,6 +286,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
         ReviewUrl = pr.Url + "/files";
         FixTarget = new ReviewFixTarget(pr.Repo, pr.Number, pr.Head.Sha, pr.Head.Sha7, pr.Head.Branch, pr.Author, pr.PostsFixThreads, DocIdOf(page));
         ShowPanels(page);
+        ShowGuide(page.Guide);
         Diff.Show(page.Diff);
     }
 

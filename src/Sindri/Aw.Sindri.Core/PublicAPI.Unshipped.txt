@@ -16669,6 +16669,7 @@ Aw.Sindri.Core.Reviews.IReviewPageStore
 Aw.Sindri.Core.Reviews.IReviewPageStore.Read(Aw.Sindri.Core.Reviews.ReviewPullRef! pull, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Reviews.ReviewPageStored!>!>
 Aw.Sindri.Core.Reviews.IReviewPages
 Aw.Sindri.Core.Reviews.IReviewPages.Newest(Aw.Sindri.Core.Reviews.ReviewPullRef! pull, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Reviews.CachedReviewPage?>!>
+Aw.Sindri.Core.Reviews.IReviewPages.Read(Aw.Sindri.Core.Reviews.ReviewPullRef! pull, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Reviews.CachedReviewPage?>!>
 Aw.Sindri.Core.Reviews.IReviewPages.Write(Aw.Sindri.Core.Reviews.ReviewPullRef! pull, Aw.Sindri.Core.Reviews.ReviewPageModel! page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Reviews.RequiredChecksData
 Aw.Sindri.Core.Reviews.RequiredChecksData.Checks.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewPageCheck!>!
@@ -27538,6 +27539,99 @@ static Aw.Sindri.Core.Boards.WorktreeTrackingRules.PrFor(Aw.Sindri.Core.Boards.W
 Aw.Sindri.Core.Worktrees.IWorktreeTracking
 Aw.Sindri.Core.Worktrees.IWorktreeTracking.Release(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Worktrees.IWorktreeTracking.Track(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Reviews.IReviewGuideClassifier
+Aw.Sindri.Core.Reviews.IReviewGuideClassifier.Classify(Aw.Sindri.Core.Reviews.ReviewGuideInput! input, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Reviews.ReviewGuide?>
+Aw.Sindri.Core.Reviews.ReviewGuide
+Aw.Sindri.Core.Reviews.ReviewGuide.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewGuide!
+Aw.Sindri.Core.Reviews.ReviewGuide.Deconstruct(out string! Source, out string? Model, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewGuideSection!>! Sections, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewGuideFile!>! Files) -> void
+Aw.Sindri.Core.Reviews.ReviewGuide.Equals(Aw.Sindri.Core.Reviews.ReviewGuide? other) -> bool
+Aw.Sindri.Core.Reviews.ReviewGuide.Files.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewGuideFile!>!
+Aw.Sindri.Core.Reviews.ReviewGuide.Files.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuide.Model.get -> string?
+Aw.Sindri.Core.Reviews.ReviewGuide.Model.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuide.ReviewGuide(string! Source, string? Model, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewGuideSection!>! Sections, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewGuideFile!>! Files) -> void
+Aw.Sindri.Core.Reviews.ReviewGuide.Sections.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewGuideSection!>!
+Aw.Sindri.Core.Reviews.ReviewGuide.Sections.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuide.Source.get -> string!
+Aw.Sindri.Core.Reviews.ReviewGuide.Source.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideBuilder
+Aw.Sindri.Core.Reviews.ReviewGuideFile
+Aw.Sindri.Core.Reviews.ReviewGuideFile.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewGuideFile!
+Aw.Sindri.Core.Reviews.ReviewGuideFile.Deconstruct(out string! Path, out string! Priority, out double Score, out string! Role, out System.Collections.Generic.IReadOnlyList<string!>! Risks) -> void
+Aw.Sindri.Core.Reviews.ReviewGuideFile.Equals(Aw.Sindri.Core.Reviews.ReviewGuideFile? other) -> bool
+Aw.Sindri.Core.Reviews.ReviewGuideFile.Path.get -> string!
+Aw.Sindri.Core.Reviews.ReviewGuideFile.Path.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideFile.Priority.get -> string!
+Aw.Sindri.Core.Reviews.ReviewGuideFile.Priority.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideFile.ReviewGuideFile(string! Path, string! Priority, double Score, string! Role, System.Collections.Generic.IReadOnlyList<string!>! Risks) -> void
+Aw.Sindri.Core.Reviews.ReviewGuideFile.Risks.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Reviews.ReviewGuideFile.Risks.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideFile.Role.get -> string!
+Aw.Sindri.Core.Reviews.ReviewGuideFile.Role.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideFile.Score.get -> double
+Aw.Sindri.Core.Reviews.ReviewGuideFile.Score.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideInput
+Aw.Sindri.Core.Reviews.ReviewGuideInput.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewGuideInput!
+Aw.Sindri.Core.Reviews.ReviewGuideInput.Body.get -> string?
+Aw.Sindri.Core.Reviews.ReviewGuideInput.Body.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideInput.Deconstruct(out string! Title, out string? Body, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullFile!>! Files) -> void
+Aw.Sindri.Core.Reviews.ReviewGuideInput.Equals(Aw.Sindri.Core.Reviews.ReviewGuideInput? other) -> bool
+Aw.Sindri.Core.Reviews.ReviewGuideInput.Files.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullFile!>!
+Aw.Sindri.Core.Reviews.ReviewGuideInput.Files.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideInput.ReviewGuideInput(string! Title, string? Body, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullFile!>! Files) -> void
+Aw.Sindri.Core.Reviews.ReviewGuideInput.Title.get -> string!
+Aw.Sindri.Core.Reviews.ReviewGuideInput.Title.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideSection
+Aw.Sindri.Core.Reviews.ReviewGuideSection.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewGuideSection!
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Deconstruct(out string! Key, out string! Title, out string! Priority, out string! Summary, out bool Folded, out System.Collections.Generic.IReadOnlyList<string!>! Paths, out System.Collections.Generic.IReadOnlyList<string!>! Risks) -> void
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Equals(Aw.Sindri.Core.Reviews.ReviewGuideSection? other) -> bool
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Folded.get -> bool
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Folded.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Key.get -> string!
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Key.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Paths.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Priority.get -> string!
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Priority.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideSection.ReviewGuideSection(string! Key, string! Title, string! Priority, string! Summary, bool Folded, System.Collections.Generic.IReadOnlyList<string!>! Paths, System.Collections.Generic.IReadOnlyList<string!>! Risks) -> void
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Risks.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Risks.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Summary.get -> string!
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Summary.init -> void
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Title.get -> string!
+Aw.Sindri.Core.Reviews.ReviewGuideSection.Title.init -> void
+Aw.Sindri.Core.Reviews.ReviewPageModel.Guide.get -> Aw.Sindri.Core.Reviews.ReviewGuide?
+Aw.Sindri.Core.Reviews.ReviewPageModel.Guide.init -> void
+const Aw.Sindri.Core.Reviews.ReviewGuideBuilder.LowKey = "low" -> string!
+const Aw.Sindri.Core.Reviews.ReviewGuideBuilder.MustReviewKey = "mustReview" -> string!
+const Aw.Sindri.Core.Reviews.ReviewGuideBuilder.SkimKey = "skim" -> string!
+const Aw.Sindri.Core.Reviews.ReviewGuideBuilder.TestsKey = "tests" -> string!
+override Aw.Sindri.Core.Reviews.ReviewGuide.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Reviews.ReviewGuide.GetHashCode() -> int
+override Aw.Sindri.Core.Reviews.ReviewGuide.ToString() -> string!
+override Aw.Sindri.Core.Reviews.ReviewGuideFile.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Reviews.ReviewGuideFile.GetHashCode() -> int
+override Aw.Sindri.Core.Reviews.ReviewGuideFile.ToString() -> string!
+override Aw.Sindri.Core.Reviews.ReviewGuideInput.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Reviews.ReviewGuideInput.GetHashCode() -> int
+override Aw.Sindri.Core.Reviews.ReviewGuideInput.ToString() -> string!
+override Aw.Sindri.Core.Reviews.ReviewGuideSection.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Reviews.ReviewGuideSection.GetHashCode() -> int
+override Aw.Sindri.Core.Reviews.ReviewGuideSection.ToString() -> string!
+static Aw.Sindri.Core.Reviews.ReviewGuide.operator !=(Aw.Sindri.Core.Reviews.ReviewGuide? left, Aw.Sindri.Core.Reviews.ReviewGuide? right) -> bool
+static Aw.Sindri.Core.Reviews.ReviewGuide.operator ==(Aw.Sindri.Core.Reviews.ReviewGuide? left, Aw.Sindri.Core.Reviews.ReviewGuide? right) -> bool
+Aw.Sindri.Core.Reviews.IReviewGuideClassifier.Model.get -> string?
+static Aw.Sindri.Core.Reviews.ReviewGuideBuilder.ApplyToPage(Aw.Sindri.Core.Reviews.ReviewPageModel! page, Aw.Sindri.Core.Reviews.ReviewGuide? guide, bool hasCustomGroups, System.Collections.Generic.IReadOnlyList<string!>? collapseGlobs = null) -> Aw.Sindri.Core.Reviews.ReviewPageModel!
+static Aw.Sindri.Core.Reviews.ReviewGuideBuilder.BucketFor(double score, string! role) -> string!
+static Aw.Sindri.Core.Reviews.ReviewGuideBuilder.BuildHeuristic(Aw.Sindri.Core.Reviews.ReviewGuideInput! input) -> Aw.Sindri.Core.Reviews.ReviewGuide?
+static Aw.Sindri.Core.Reviews.ReviewGuideBuilder.FromScores(Aw.Sindri.Core.Reviews.ReviewGuideInput! input, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Reviews.ReviewGuideFile!>! scored, string! model) -> Aw.Sindri.Core.Reviews.ReviewGuide?
+static Aw.Sindri.Core.Reviews.ReviewGuideBuilder.IsMechanical(Aw.Sindri.Core.Forge.PullFile! file) -> bool
+static Aw.Sindri.Core.Reviews.ReviewGuideFile.operator !=(Aw.Sindri.Core.Reviews.ReviewGuideFile? left, Aw.Sindri.Core.Reviews.ReviewGuideFile? right) -> bool
+static Aw.Sindri.Core.Reviews.ReviewGuideFile.operator ==(Aw.Sindri.Core.Reviews.ReviewGuideFile? left, Aw.Sindri.Core.Reviews.ReviewGuideFile? right) -> bool
+static Aw.Sindri.Core.Reviews.ReviewGuideInput.operator !=(Aw.Sindri.Core.Reviews.ReviewGuideInput? left, Aw.Sindri.Core.Reviews.ReviewGuideInput? right) -> bool
+static Aw.Sindri.Core.Reviews.ReviewGuideInput.operator ==(Aw.Sindri.Core.Reviews.ReviewGuideInput? left, Aw.Sindri.Core.Reviews.ReviewGuideInput? right) -> bool
+static Aw.Sindri.Core.Reviews.ReviewGuideSection.operator !=(Aw.Sindri.Core.Reviews.ReviewGuideSection? left, Aw.Sindri.Core.Reviews.ReviewGuideSection? right) -> bool
+static Aw.Sindri.Core.Reviews.ReviewGuideSection.operator ==(Aw.Sindri.Core.Reviews.ReviewGuideSection? left, Aw.Sindri.Core.Reviews.ReviewGuideSection? right) -> bool
 Aw.Sindri.Core.Forge.EffectiveForge
 Aw.Sindri.Core.Forge.EffectiveForge.Current(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Profile.ForgeSettings?>!>
 Aw.Sindri.Core.Forge.EffectiveForge.EffectiveForge(Aw.Sindri.Core.Profile.IApprovedProfile! approved, Aw.Sindri.Core.Connections.IConnectionStore? connections, System.TimeProvider! clock) -> void
