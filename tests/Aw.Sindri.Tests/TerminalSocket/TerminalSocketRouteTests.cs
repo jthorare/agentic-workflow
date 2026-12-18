@@ -3,8 +3,10 @@ using System.Net.WebSockets;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Features.TerminalSocket;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ApiGoldens;
 using Microsoft.Extensions.DependencyInjection;
@@ -77,9 +79,52 @@ public sealed class TerminalSocketRouteTests
         Assert.Equal((WebSocketCloseStatus.PolicyViolation, SindriErrors.AuthRefused.Code), (received.CloseStatus, received.CloseStatusDescription));
     }
 
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task Limiter_runs_after_hello_auth_and_closes_excess_authenticated_stream_with_4019()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var limiter = new TerminalSocketLimiter(maxConcurrent: 1);
+        await using var host = await GoldenHost.Start(temporary: true, ct, extra: services =>
+        {
+            _ = services.Replace(ServiceDescriptor.Singleton<ITerminalPaneLocator>(new LivePane()));
+            _ = services.Replace(ServiceDescriptor.Singleton<ITerminalPaneSource>(FakeTerminalPaneSource.FromFixture()));
+            _ = services.Replace(ServiceDescriptor.Singleton<IHumanTokenStore>(new FixedTokenStore()));
+            _ = services.Replace(ServiceDescriptor.Singleton(limiter));
+        });
+
+        using var bad = new ClientWebSocket();
+        await bad.ConnectAsync(new Uri(new UriBuilder(host.Http.BaseAddress!) { Scheme = "ws", Path = Route }.ToString()), ct);
+        await bad.SendAsync(Encoding.UTF8.GetBytes("""{"t":"hello","v":1,"token":"wrong","cols":120,"rows":36}"""), WebSocketMessageType.Text, endOfMessage: true, ct);
+        var buf = new byte[4096];
+        WebSocketReceiveResult r;
+        do { r = await bad.ReceiveAsync(buf, ct); } while (r.MessageType != WebSocketMessageType.Close);
+        Assert.Equal(WebSocketCloseStatus.PolicyViolation, r.CloseStatus);
+
+        using var held = limiter.TryAcquire();
+        Assert.NotNull(held);
+
+        using var over = new ClientWebSocket();
+        await over.ConnectAsync(new Uri(new UriBuilder(host.Http.BaseAddress!) { Scheme = "ws", Path = Route }.ToString()), ct);
+        await over.SendAsync(Encoding.UTF8.GetBytes($$"""{"t":"hello","v":1,"token":"{{host.Token.Value}}","cols":120,"rows":36}"""), WebSocketMessageType.Text, endOfMessage: true, ct);
+        do { r = await over.ReceiveAsync(buf, ct); } while (r.MessageType != WebSocketMessageType.Close);
+        Assert.Equal(((WebSocketCloseStatus)4019, SindriErrors.AgentTerminalLimitReached.Code), (r.CloseStatus, r.CloseStatusDescription));
+    }
+
     private sealed class LivePane : ITerminalPaneLocator
     {
         public ValueTask<Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<TerminalTarget>>(new TerminalTarget("sindri-launch", SocketIsPath: false, "live", "%0", Foreign: false));
+    }
+
+    private sealed class FixedTokenStore : IHumanTokenStore
+    {
+        public ValueTask<Result<HumanToken?>> Read(CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<HumanToken?>>(new HumanToken("golden-human-token"));
+
+        public ValueTask<Result<HumanToken>> Mint(CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<HumanToken>>(new HumanToken("golden-human-token"));
+
+        public ValueTask<Result<Unit>> Remove(HumanToken token, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 }

@@ -30,6 +30,9 @@ internal static class BoardRows
         new(ActionId.From("BindAgent"), typeof(BindAgentRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/agents/bind", ShellRows.Form("sindri session bind [--issue <key>] [--pr <pr>] [--card <id>] [--rex-block <id>] [--json] [--no-start]"), "ready", SessionOk: true),
+        new(ActionId.From("SyncRexWall"), typeof(SyncRexWallRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
+            "POST", "/sindri/boards/{board}/wall", ShellRows.Form("sindri board wall <board> [--rebuild] [--json] [--no-start]"), "ready"),
     ];
 
     // the card writes (issue 5247): desk class and the owner's, so an agent session is refused (SND-AUTH-002); each reads the card through the views

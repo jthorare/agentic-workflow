@@ -19,7 +19,9 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="HomeLayout">What Home shows: <see cref="HomePanels"/> or <see cref="HomeRows"/> (home spec §7.1, U1).</param>
 /// <param name="LinearUpdatesCollapsed">True when the Work page's Linear updates panel is folded to its header (#5256).</param>
 /// <param name="BoardHubEnabled">The Work page's Board | List switcher (boards spec PR 4). False is the rollback: Work shows the list only, and G B does nothing.</param>
-/// <param name="WorkLayout">The Work page's last pick on the Board | List switcher: <see cref="ListLayout"/> or <see cref="BoardLayout"/>.</param>
+/// <param name="WorkLayout">The Work page's last pick on the Board | List | Wall switcher: <see cref="ListLayout"/>, <see cref="BoardLayout"/>, or <see cref="WallLayout"/>.</param>
+/// <param name="WallViewEnabled">The Work page's Wall segment (boards spec PR 12). False is the rollback: hides Wall and disables G L.</param>
+/// <param name="WallDisplayMode">The Live Wall layout mode: <see cref="WallModeGrid"/> or <see cref="WallModeColumns"/>.</param>
 internal sealed record UiPreferences(
     int Version,
     WindowBounds? Window,
@@ -35,13 +37,24 @@ internal sealed record UiPreferences(
     string HomeLayout = UiPreferences.HomePanels,
     bool LinearUpdatesCollapsed = false,
     bool BoardHubEnabled = true,
-    string WorkLayout = UiPreferences.ListLayout)
+    string WorkLayout = UiPreferences.ListLayout,
+    bool WallViewEnabled = true,
+    string WallDisplayMode = UiPreferences.WallModeGrid)
 {
     /// <summary>Work as its list: the layout a first run shows.</summary>
     internal const string ListLayout = "list";
 
     /// <summary>Work as the board.</summary>
     internal const string BoardLayout = "board";
+
+    /// <summary>Work as the multi-pane live Rex/tmux wall (boards spec PR 12).</summary>
+    internal const string WallLayout = "wall";
+
+    /// <summary>Wall tiled in a responsive 2-row grid (2x2 narrow, 3x2 wide, 4x2 ultrawide).</summary>
+    internal const string WallModeGrid = "grid";
+
+    /// <summary>Wall arranged as full-height side-by-side horizontal columns.</summary>
+    internal const string WallModeColumns = "columns";
 
     /// <summary>Home as its panels: the layout a first run shows.</summary>
     internal const string HomePanels = "panels";
@@ -123,7 +136,9 @@ internal sealed record UiPreferences(
         ClampHome(HomeLayout),
         LinearUpdatesCollapsed,
         BoardHubEnabled,
-        ClampLayout(WorkLayout));
+        ClampLayout(WorkLayout, WallViewEnabled),
+        WallViewEnabled,
+        ClampWallMode(WallDisplayMode));
 
     // The non-blank concept keys with their non-blank page keys (each once, the newest 200); the newest 2000 concepts.
     private static Dictionary<string, IReadOnlyList<string>> ClampSeenPages(IReadOnlyDictionary<string, IReadOnlyList<string>>? seen)
@@ -171,13 +186,20 @@ internal sealed record UiPreferences(
     private bool SameRest(UiPreferences other) =>
         SameSeenPages(SeenPages, other.SeenPages) && string.Equals(WorkView, other.WorkView, StringComparison.Ordinal) && string.Equals(LinearSince, other.LinearSince, StringComparison.Ordinal) && string.Equals(HomeLayout, other.HomeLayout, StringComparison.Ordinal)
         && LinearUpdatesCollapsed == other.LinearUpdatesCollapsed
-        && BoardHubEnabled == other.BoardHubEnabled && string.Equals(WorkLayout, other.WorkLayout, StringComparison.Ordinal);
+        && BoardHubEnabled == other.BoardHubEnabled && string.Equals(WorkLayout, other.WorkLayout, StringComparison.Ordinal)
+        && WallViewEnabled == other.WallViewEnabled && string.Equals(WallDisplayMode, other.WallDisplayMode, StringComparison.Ordinal);
 
     private static string ClampView(string view) => string.Equals(view, LinearView, StringComparison.Ordinal) ? LinearView : SindriView;
 
     private static string ClampHome(string layout) => string.Equals(layout, HomeRows, StringComparison.Ordinal) ? HomeRows : HomePanels;
 
-    private static string ClampLayout(string layout) => string.Equals(layout, BoardLayout, StringComparison.Ordinal) ? BoardLayout : ListLayout;
+    private static string ClampLayout(string layout, bool wallEnabled) =>
+        string.Equals(layout, BoardLayout, StringComparison.Ordinal) ? BoardLayout
+        : wallEnabled && string.Equals(layout, WallLayout, StringComparison.Ordinal) ? WallLayout
+        : ListLayout;
+
+    private static string ClampWallMode(string mode) =>
+        string.Equals(mode, WallModeColumns, StringComparison.Ordinal) ? WallModeColumns : WallModeGrid;
 
     private static string? NonBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
 

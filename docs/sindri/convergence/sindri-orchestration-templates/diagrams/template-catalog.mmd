@@ -1,0 +1,28 @@
+flowchart LR
+    EV_ISS["Linear & GitHub Events<br/>issue.labeled, pr.opened, pr.merged"]
+    EV_MAN["Manual & Dispatch<br/>campaign manifest, infra PR"]
+    EV_CRON["Weekly Schedule<br/>cron in local IANA zone"]
+
+    T_TRIAGE["linear-triage-to-spec-v1<br/>rootCause -> 1-Q grill -> Spec"]
+    T_PR["pr-babysitter-filtered-v1<br/>conflicts -> threads -> CI -> ready"]
+    T_CAMP["campaign-coordinator-v1<br/>WIP-capped fan-out -> 50-PR digest"]
+    T_INFRA["infra-gated-apply-v1<br/>plan -> invariant -> token -> apply"]
+    T_POST["post-deploy-verify-v1<br/>+10m/+3h probes -> verify/rollback"]
+    T_WEEK["weekly-prompt-convergence-v1<br/>session miners -> hygiene PRs"]
+
+    OWN_ASK["Owner Decision (ask_owner)<br/>1-Q spec, apr_token, rollback"]
+    OWN_NOT["Owner Digest (notify)<br/>Merge-ready, 50-PR & weekly"]
+
+    EV_ISS --> T_TRIAGE
+    EV_ISS --> T_PR
+    EV_ISS --> T_POST
+    EV_MAN --> T_CAMP
+    EV_MAN --> T_INFRA
+    EV_CRON --> T_WEEK
+
+    T_TRIAGE --> OWN_ASK
+    T_INFRA --> OWN_ASK
+    T_POST --> OWN_ASK
+    T_PR --> OWN_NOT
+    T_CAMP --> OWN_NOT
+    T_WEEK --> OWN_NOT

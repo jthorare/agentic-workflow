@@ -86,6 +86,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> RunSkillBlocks(Skills.ISkillBlocks skills) => [new RunSkillBlock(skills)];
 
+    /// <summary>The 'linear_move_state' block (boards spec REQ-9, REQ-10): moves the Linear issue of the run's card to a named state.</summary>
+    /// <param name="linear">Where the move goes.</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> LinearStateBlocks(ILinearStatePort linear) => [new LinearMoveStateBlock(linear)];
+
     /// <summary>The 'meta_gate_run' block (D12): a pull request's local gate handed to the aw-meta team that gates the repo.</summary>
     /// <param name="gates">Where the block reaches aw-meta.</param>
     /// <returns>The block.</returns>

@@ -1,0 +1,88 @@
+{
+  "slug": "aw-skills-lean-core",
+  "title": "Agentic Workflow Lean Core, Skill Refinements & Prompting Convergence",
+  "personas": {
+    "engineering": {
+      "page": "tdd.html"
+    }
+  },
+  "status": "status.md",
+  "share": "tdd-share.html",
+  "deck": "deck.html",
+  "story": "share/story.json",
+  "diagrams": {
+    "delivery-loop": {
+      "mmd": "diagrams/delivery-loop.mmd",
+      "svg": "diagrams/delivery-loop.svg"
+    },
+    "overview": {
+      "mmd": "diagrams/overview.mmd",
+      "svg": "diagrams/overview.svg"
+    },
+    "pr-dag": {
+      "mmd": "diagrams/pr-dag.mmd",
+      "svg": "diagrams/pr-dag.svg"
+    },
+    "skill-tiers": {
+      "mmd": "diagrams/skill-tiers.mmd",
+      "svg": "diagrams/skill-tiers.svg"
+    }
+  },
+  "sections": [
+    {
+      "id": "roi",
+      "title": "ROI &amp; Data-Analysis Plan",
+      "anchor": "#roi",
+      "diagrams": []
+    },
+    {
+      "id": "architecture",
+      "title": "Lean Core Cuts Default Skills From 37 to 18 Without Breaking Power Users",
+      "anchor": "#architecture",
+      "diagrams": [
+        "skill-tiers"
+      ]
+    },
+    {
+      "id": "design",
+      "title": "Unified Ticket-to-Canary Loop Fixes Five High-Frequency Friction Points",
+      "anchor": "#design",
+      "diagrams": [
+        "delivery-loop"
+      ]
+    },
+    {
+      "id": "requirements",
+      "title": "Requirements",
+      "anchor": "#requirements",
+      "diagrams": []
+    },
+    {
+      "id": "prs",
+      "title": "Five Ordered PRs and Two Closing Sweeps",
+      "anchor": "#prs",
+      "diagrams": [
+        "pr-dag"
+      ]
+    },
+    {
+      "id": "questions",
+      "title": "Questions",
+      "anchor": "#questions",
+      "diagrams": []
+    },
+    {
+      "id": "decisions",
+      "title": "Decisions",
+      "anchor": "#decisions",
+      "diagrams": []
+    }
+  ],
+  "prs": [
+    "prs/pr-01.md",
+    "prs/pr-02.md",
+    "prs/pr-03.md",
+    "prs/pr-04.md",
+    "prs/pr-05.md"
+  ]
+}

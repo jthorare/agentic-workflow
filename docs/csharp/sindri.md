@@ -778,6 +778,7 @@ While a card is hands-off, Sindri starts no run bound to it and moves it nowhere
 A cancel that fails doesn't stop the others. The card stays hands-off, the verb prints each run that is left and exits 1. Run the verb again to retry. The `board-pr-sweep` service also retries on every tick.
 
 - **Starts.** Every trigger goes through `GraphRunStarter.Start`: `wf run`, a re-run, a test, a schedule, a poll and a workflow call. For a bound run it checks the flag, records the run and launches it with the lock held. A queued run is checked again when its turn comes, and a refused one ends cancelled.
+- **Linear moves.** A `linear_move_state` step moves the card's Linear issue with the lock held, so a hands-off card's issue stays where it is.
 - **Reverts.** A merged revert reopens its card, but not while the card is hands-off. The sweep reopens it after `--off`.
 - **Restart.** The lock is process memory, so a restart frees it. The flag is a ledger event, so a hands-off card still refuses after a restart.
 - **Called runs.** `run_workflow` writes the calling run's card as `cardId` beside `parentRun` in the new run's trigger. So hands-off refuses and cancels called runs too, at any depth. A card in the call's own payload wins. When Sindri can't read the calling run, the step fails and starts nothing.

@@ -1,0 +1,10 @@
+flowchart LR
+  gh["GitHub PR & Comment Events"] --> filter["PR 1 · PrWatchEventFilter & 90s Debounce"]
+  filter --> prwait["PR 1 · pr_wait Durable Park"]
+  prwait --> inbox["PR 2 · Owner/Minion Inbox & apr_ Token"]
+  inbox --> ui["PR 6 · DecisionSheet Previews & LivingDocs"]
+  wt["PR 3 · OneOffWorktrees & WIP Caps (5/7)"] --> radar["PR 4 · Layer-0 File & TF Collision Radar"]
+  radar --> router["PR 5 · ModelPicker & 50k Cache Guard"]
+  router --> ledger["SQLite Ledger & Views"]
+  inbox --> ledger
+  ui --> ledger

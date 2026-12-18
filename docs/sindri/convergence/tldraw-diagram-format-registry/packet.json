@@ -1,0 +1,93 @@
+{
+  "slug": "tldraw-diagram-format-registry",
+  "title": "Tldraw Diagram Format Registry & DBChart-Grade ER Schema Diagrams",
+  "personas": {
+    "engineering": {
+      "page": "tdd.html"
+    }
+  },
+  "status": "status.md",
+  "share": "tdd-share.html",
+  "deck": "deck.html",
+  "story": "share/story.json",
+  "diagrams": {
+    "format-dispatch": {
+      "mmd": "diagrams/format-dispatch.mmd",
+      "svg": "diagrams/format-dispatch.svg"
+    },
+    "overview": {
+      "mmd": "diagrams/overview.mmd",
+      "svg": "diagrams/overview.svg"
+    },
+    "pr-dag": {
+      "mmd": "diagrams/pr-dag.mmd",
+      "svg": "diagrams/pr-dag.svg"
+    },
+    "render-pipeline": {
+      "mmd": "diagrams/render-pipeline.mmd",
+      "svg": "diagrams/render-pipeline.svg"
+    }
+  },
+  "sections": [
+    {
+      "id": "roi",
+      "title": "ROI and data-analysis plan",
+      "anchor": "#roi",
+      "diagrams": []
+    },
+    {
+      "id": "problem",
+      "title": "Two coupled bottlenecks force flowcharts and cramped HTML schemas",
+      "anchor": "#problem",
+      "diagrams": []
+    },
+    {
+      "id": "registry",
+      "title": "Fifteen visual formats and the No Default Flowchart rule",
+      "anchor": "#registry",
+      "diagrams": [
+        "format-dispatch"
+      ]
+    },
+    {
+      "id": "er-schema",
+      "title": "DBChart-grade ER schema diagrams replace inline HTML tables",
+      "anchor": "#er-schema",
+      "diagrams": []
+    },
+    {
+      "id": "pipeline",
+      "title": "Native spec rendering and zero-lint pipeline",
+      "anchor": "#pipeline",
+      "diagrams": [
+        "render-pipeline"
+      ]
+    },
+    {
+      "id": "requirements",
+      "title": "Acceptance criteria and guidance rollout",
+      "anchor": "#requirements",
+      "diagrams": []
+    },
+    {
+      "id": "prs",
+      "title": "PR order and closing sweeps",
+      "anchor": "#prs",
+      "diagrams": [
+        "pr-dag"
+      ]
+    },
+    {
+      "id": "questions",
+      "title": "Open questions and locked decisions",
+      "anchor": "#questions",
+      "diagrams": []
+    }
+  ],
+  "prs": [
+    "prs/pr-01.md",
+    "prs/pr-02.md",
+    "prs/pr-03.md",
+    "prs/pr-04.md"
+  ]
+}
