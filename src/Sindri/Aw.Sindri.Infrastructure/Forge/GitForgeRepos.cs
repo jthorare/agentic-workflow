@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
-using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Forge;
@@ -11,8 +10,8 @@ namespace Aw.Sindri.Infrastructure.Forge;
 /// ('https://github.com/owner/name.git', 'git@github.com:owner/name.git').
 /// </summary>
 /// <param name="runner">Runs git.</param>
-/// <param name="profile">The profile: only its 'workflow.forge.hosts' are named.</param>
-internal sealed class GitForgeRepos(IToolRunner runner, IApprovedProfile profile) : IForgeRepos
+/// <param name="forge">The effective forge configuration: explicit 'workflow.forge.hosts' or the connected GitHub fallback.</param>
+internal sealed class GitForgeRepos(IToolRunner runner, EffectiveForge forge) : IForgeRepos
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(15);
 
@@ -25,13 +24,13 @@ internal sealed class GitForgeRepos(IToolRunner runner, IApprovedProfile profile
             return SindriErrors.NoForge.With($"{workspace} has no 'origin' remote that names a forge repository (fix: git remote add origin <url>)");
         }
 
-        var approved = await profile.Latest(cancellationToken).ConfigureAwait(false);
-        if (approved.IsError)
+        var effective = await forge.Current(cancellationToken).ConfigureAwait(false);
+        if (effective.IsError)
         {
-            return approved.Error;
+            return effective.Error;
         }
 
-        var hosts = approved.Value?.Profile.Workflow?.Forge?.Hosts ?? [];
+        var hosts = effective.Value?.Hosts ?? [];
         return hosts.Contains(repo.Host, StringComparer.OrdinalIgnoreCase)
             ? repo
             : SindriErrors.ForgeRefused.With($"{repo.Host} is not on the profile's workflow.forge.hosts (fix: add it)");

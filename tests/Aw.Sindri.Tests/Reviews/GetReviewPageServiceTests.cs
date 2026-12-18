@@ -230,6 +230,17 @@ public sealed class GetReviewPageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task When_no_forge_is_configured_the_page_surfaces_no_forge_instead_of_offline()
+    {
+        await Approve();
+        _forge.GetFailure = SindriErrors.NoForge.With("the profile has no workflow.forge.adapter");
+
+        var error = (await Read()).Error;
+
+        Assert.Equal(SindriErrors.NoForge.Code, error.Code);
+    }
+
+    [Fact]
     public async Task A_failed_files_read_makes_error_panels_not_a_failed_page()
     {
         await Approve();
