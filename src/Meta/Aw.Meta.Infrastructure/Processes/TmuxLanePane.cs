@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Meta.Core;
 using Aw.Meta.Core.Commands;
+using Aw.Meta.Core.Coordination;
 using Aw.Meta.Core.Lanes;
 using Aw.Meta.Core.Ports;
 
@@ -14,11 +15,11 @@ namespace Aw.Meta.Infrastructure.Processes;
 /// <param name="tmux">The tmux program (AW_TMUX, default tmux).</param>
 /// <param name="socket">The tmux socket name (AW_META_TMUX_SOCKET), passed as "-L"; null means the team's own socket, "-L" plus the team name, where the launcher starts every lane.</param>
 /// <param name="config">The team config, read for the team name when no socket is set.</param>
-/// <param name="delay">Waits between the wake line and its Enter.</param>
+/// <param name="delay">Waits between the wake line and its Enter, and between the two keys of a clear.</param>
 internal sealed class TmuxLanePane(ICommandRunner runner, string tmux, string? socket, IMetaConfig config, IDelay delay) : ILanePane
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan _enterPause = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan _keyPause = TimeSpan.FromMilliseconds(300);
 
     public async ValueTask<Result<PaneState?>> Probe(string session, CancellationToken cancellationToken)
     {
@@ -47,12 +48,22 @@ internal sealed class TmuxLanePane(ICommandRunner runner, string tmux, string? s
         var name = await SocketName(cancellationToken).ConfigureAwait(false);
         if (name.IsError)
         {
-            return Results.Success<int?>(value: null);
+            return name.Error;
         }
 
         var shown = await Run(name.Value, ["display-message", "-p", "-t", Target(session), "#{pane_pid}"], cancellationToken).ConfigureAwait(false);
+        if (shown.IsError)
+        {
+            return shown.Error;
+        }
+
+        if (shown.Value.TimedOut)
+        {
+            return MetaErrors.CommandFailed.With($"tmux display-message did not answer in time for {session}");
+        }
+
         return Results.Success<int?>(
-            shown.IsSuccess && shown.Value.ExitCode == 0 && int.TryParse(shown.Value.Stdout.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var pid) ? pid : null);
+            shown.Value.ExitCode == 0 && int.TryParse(shown.Value.Stdout.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var pid) ? pid : null);
     }
 
     public async ValueTask<Result<int?>> Width(string session, CancellationToken cancellationToken)
@@ -83,8 +94,19 @@ internal sealed class TmuxLanePane(ICommandRunner runner, string tmux, string? s
     public async ValueTask<Result<Unit>> PressEscape(string session, CancellationToken cancellationToken) =>
         await Keys(session, ["send-keys", "-t", Target(session), "Escape"], cancellationToken).ConfigureAwait(false);
 
-    public async ValueTask<Result<Unit>> ClearInput(string session, CancellationToken cancellationToken) =>
-        await Keys(session, ["send-keys", "-t", Target(session), "C-u"], cancellationToken).ConfigureAwait(false);
+    // Ctrl+U clears back to the start of the row; the Backspace takes the row's break, so the cursor is on the row above. In an empty box it does
+    // nothing. Two keys sent at once can arrive as one piece of text, hence the pause.
+    public async ValueTask<Result<Unit>> ClearInput(string session, CancellationToken cancellationToken)
+    {
+        var cleared = await Keys(session, ["send-keys", "-t", Target(session), "C-u"], cancellationToken).ConfigureAwait(false);
+        if (cleared.IsError)
+        {
+            return cleared;
+        }
+
+        await delay.Wait(_keyPause, cancellationToken).ConfigureAwait(false);
+        return await Keys(session, ["send-keys", "-t", Target(session), "BSpace"], cancellationToken).ConfigureAwait(false);
+    }
 
     public async ValueTask<Result<string>> Capture(string session, CancellationToken cancellationToken)
     {
@@ -94,10 +116,10 @@ internal sealed class TmuxLanePane(ICommandRunner runner, string tmux, string? s
             return name.Error;
         }
 
-        var shown = await Run(name.Value, ["capture-pane", "-p", "-t", Target(session)], cancellationToken).ConfigureAwait(false);
+        var shown = await Run(name.Value, ["capture-pane", "-e", "-p", "-t", Target(session)], cancellationToken).ConfigureAwait(false);
         return shown.IsError
             ? shown.Error
-            : shown.Value.ExitCode == 0 ? shown.Value.Stdout : MetaErrors.CommandFailed.With("tmux capture-pane exited " + shown.Value.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + shown.Value.Stderr.Trim());
+            : shown.Value.ExitCode == 0 ? StyledCapture.Plain(shown.Value.Stdout) : MetaErrors.CommandFailed.With("tmux capture-pane exited " + shown.Value.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + shown.Value.Stderr.Trim());
     }
 
     private async ValueTask<Result<Unit>> Keys(string session, string[] arguments, CancellationToken cancellationToken)
@@ -127,7 +149,7 @@ internal sealed class TmuxLanePane(ICommandRunner runner, string tmux, string? s
         if (typed.IsSuccess && typed.Value.ExitCode == 0)
         {
             // Codex's input box swallows an Enter that follows the typed characters at once (it reads the burst as a paste).
-            await delay.Wait(_enterPause, cancellationToken).ConfigureAwait(false);
+            await delay.Wait(_keyPause, cancellationToken).ConfigureAwait(false);
         }
 
         var entered = typed.IsError || typed.Value.ExitCode != 0 ? typed : await Run(name.Value, ["send-keys", "-t", target, "Enter"], cancellationToken).ConfigureAwait(false);

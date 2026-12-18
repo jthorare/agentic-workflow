@@ -36,7 +36,7 @@ contract. The table under [Scratch files](#scratch-files-in-aw_dirreviews) fixes
 | `lenses` | Every subagent that ran: lens names, `formal-check` and `verifier` | `review` | No skill |
 | `reviewed_at` | ISO timestamp of the review run. `null` in a file that `addressReview` created | `review`; `addressReview` | No skill |
 | `posted` | `false` until `postReview` posts once, then `true` | `review` and `addressReview` write `false`; `postReview` writes `true` | No skill branches on it. `postReview` skips by finding, not by this flag |
-| `posted_at` | ISO timestamp of the last post, or `null` | `review` writes `null`; `postReview` | No skill |
+| `posted_at` | ISO timestamp of the last post, or `null` | `review` writes `null`; `postReview` | `postReview` (a finding with `reopened_at` goes up again only when the last post is older) |
 | `human_comments_fetched_at` | Time of the last read of the PR's top-level comments | `addressReview` | `addressReview` (the next run reads only newer comments) |
 | `last_addressed_at` | Time of the last `addressReview` run | `addressReview` | No skill |
 | `reviewers` | A list with one entry per lens, below | `review`; `addressReview` adds the `github` entry | all three |
@@ -70,7 +70,7 @@ contract. The table under [Scratch files](#scratch-files-in-aw_dirreviews) fixes
 | `body` | The full markdown comment. `postReview` posts it as written | `review`; `addressReview` | `postReview`; `addressReview` |
 | `type` | `inline` (a path and a line) or `general` | `review`; `addressReview` | `postReview` |
 | `addressed` | `false` until the finding has a verified fix, an answer or a rejection | `review` writes `false`; `addressReview` writes `true` | `postReview` (never posts an addressed finding); `addressReview` (takes `false`; `true` with an open thread goes by its Step 4.3); `review` (a full re-run keeps an addressed finding) |
-| `posted_comment_id` | The REST id of the finding's GitHub comment, or `null` | `review` writes `null`; `postReview` after it posts; `addressReview` for a `github` entry | `postReview` (never posts it twice); `addressReview` (the reply); `review` (a full re-run keeps a posted finding) |
+| `posted_comment_id` | The REST id of the finding's GitHub comment, or `null` | `review` writes `null`; `postReview` after it posts; `addressReview` for a `github` entry | `postReview` (never posts it twice, except after a reopen: `reopened_at`); `addressReview` (the reply); `review` (a full re-run keeps a posted finding) |
 | `thread_id` | The GraphQL node id of the review thread, or `null` | `review` writes `null`; `postReview` after it posts; `addressReview` for every GitHub thread it reads | `addressReview` (the resolve); `review` (as for `posted_comment_id`) |
 | `source` | `review` (a local `review` finding) or `github` (a thread or comment read from the PR) | `review`; `addressReview` | `addressReview` (only `review` findings get a learnings line) |
 | `author` | The GitHub login, for `source: github`. Absent for `source: review` | `addressReview` | `addressReview` |
@@ -79,15 +79,17 @@ Optional fields, present only when their writer had a reason:
 
 | Field | Value | Written by | Read by |
 |-------|-------|------------|---------|
+| `stale` | `true` on an open finding that the last `full` review run did not find again. Most of them were fixed by hand. The finding keeps `addressed: false`: it is still open, and it shows as open. Absent on every other finding and in a file older than this field. An `incremental` run never sets it, and neither does a `full` run that misses a lens output or a lens of the run before. A `source: github` entry never has it | `review` (a later finding that gets the `id` drops it) | `review` (passes the id to `finding-id.sh` in `--addressed`, so only a finding on the exact line gets it back). `postReview` and `addressReview` don't read it |
 | `investigation_needed`, `investigation_error` | `true` and the error text, on a blocking finding with an error message or a stack trace | a `review` lens | `review` (offers a `rootCause` run) |
 | `investigation` | The path of the `rootCause` investigation file | `review` | No skill |
-| `gate` | `proof`, `regression`, `sprawl` or `performance` on a gate finding (`_shared/review-proof-gates.md`). Absent on every other finding, whatever its title says. A file older than this field has none: there a finding of the `proof-and-performance` lens counts as a gate item | a `review` lens | `review` (the merge, the cap order and the id's fixed problem slug); `addressReview` (`scripts/gate-items.sh` lists gate items by it) |
+| `gate` | `proof`, `regression`, `sprawl` or `performance` on a gate finding (`_shared/review-proof-gates.md`). Absent on every other finding, whatever its title says. A file older than this field has none: there a finding of the `proof-and-performance` lens counts as a gate item, and so does a carried one whose text says "performance gate", "regression gate" or "proof gate" | a `review` lens | `review` (the merge, the cap order and the id's fixed problem slug); `addressReview` (`scripts/gate-items.sh` lists gate items by it) |
 | `from_index` | `true` on a duplicate that came from the code index | a `review` lens | `review` (the merge keeps this finding's `id` and location) |
 | `addressed_at`, `addressed_by` | The time, and the module whose implementer did the work | `addressReview` | No skill |
 | `fix_commit` | The sha of the fix. `null` for an answer, for a proof gate finding that closed on its evidence alone, and under `AW_GIT_MODE=readonly`. A gate finding that `review` reopened keeps it | `addressReview` | `addressReview` (the reply on a still-open thread whose finding has a fix, and the commit of an item with nothing new to commit); `review` (`gate-reopen.sh`, for an entry with no `closed_head_sha`) |
 | `closed_head_sha` | The newest commit that `addressReview`'s checkout and the PR shared when a proof gate finding closed, read after the push (`gate-close.sh head`). After a push that landed, that is the PR's head. Absent for other findings, under `AW_GIT_MODE=readonly` and in a file older than this field | `addressReview` | `addressReview` (`gate-items.sh --evidence-only`: a `fixed` gate finding with this field and no `fix_commit` closed on evidence, and one without it is a `readonly` leftover); `review` (`gate-reopen.sh`: a closed gate finding reopens only when its code changed since this sha; `_shared/review-proof-gates.md`, "Closed gate findings") |
 | `evidence` | Path of the evidence file for a proof gate item (`_shared/review-proof-gates.md`): backtest output, regression diff, dedupe search or the measurement of the new path. An absolute path. It is the implementer's `<id>.md`, never the baseline file `<id>-baseline.md`. Absent for other findings, and for a gate item closed as `rejected` or `n/a` | `addressReview` | `addressReview` (the reply); `review` (the `CLOSED_GATE` line its lenses read) |
 | `outcome` | The result of an addressed item: `fixed`, `answered`, `rejected` or `n/a` (a proof gate that does not apply) | `addressReview` | `review` (a gate finding closed with any of `fixed`, `rejected` or `n/a` stays closed until its code changes; `_shared/review-proof-gates.md`, "Closed gate findings") |
+| `reopened_at` | The time `review` reopened a closed gate finding, as `date -u +%Y-%m-%dT%H:%M:%SZ` prints it. It stays after the next close, and the next reopen writes over it | `review` | `postReview` (posts the finding again when no review that lists its `id` is newer, and neither is `posted_at`) |
 | `reply_body` | The reply text of an `answered`, `rejected` or `n/a` item, and of a proof gate finding that closed on its evidence alone | `addressReview` | `addressReview` (posts it when `replied_at` is unset) |
 | `replied_at` | The time the reply went out on GitHub. A `readonly` run never writes it, and neither does a failed reply call. A missing value means the reply may not be on GitHub | `addressReview` | `addressReview` (an `answered` or `rejected` thread is `resolve_only` only with this field) |
 | `rejected_reason` | Why a rejected finding was wrong | `addressReview` | No skill |
@@ -121,18 +123,25 @@ A GitHub thread that matches a local finding by `thread_id` or `posted_comment_i
 ## What a `review` re-run keeps
 
 `review` writes the file in full on every run. These fields of an old finding survive: `addressed`,
-`posted_comment_id`, `thread_id`, `fix_commit`, `closed_head_sha`, `evidence`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`. Without the
-last three, a rejection that only got printed would be replied to as ``Not changed:`` with no reason. A new finding with an old `id` replaces the text, the severity, the `line` and the `lens_id`, and drops `line_gone`:
+`posted_comment_id`, `thread_id`, `fix_commit`, `closed_head_sha`, `evidence`, `outcome`, `rejected_reason`, `reply_body`, `replied_at` and `reopened_at`. Without
+`rejected_reason`, `reply_body` and `replied_at`, a rejection that only got printed would be replied to as ``Not changed:`` with no reason. A new finding with an old `id` replaces the text, the severity, the `line` and the `lens_id`, and drops `line_gone` and `stale`:
 it has a live line again.
 
 A closed gate finding is the exception. When `gate-reopen.sh` prints `reopen` and a lens raises the finding again, it
-keeps only `posted_comment_id`, `thread_id` and `fix_commit` of these fields, and `addressed` is `false`
+keeps only `posted_comment_id`, `thread_id` and `fix_commit` of these fields, `addressed` is `false` and `reopened_at` is new
 (`_shared/review-proof-gates.md`, "Closed gate findings").
 
-- Diff unchanged: every old finding stays as it is.
-- New commits: every old finding stays.
+- Diff unchanged: every old finding stays as it is, `stale` too.
+- New commits: every old finding stays, and so does its `stale` flag.
 - A full review: an old finding stays only when it is `addressed`, or has a `posted_comment_id`, a `thread_id` or a
-  `fix_commit`.
+  `fix_commit`. It gets `stale: true` when it is still open and no finding of the run has its `id`. The run sets no flag when a lens
+  output is missing, or when a lens in the old file's `lenses` did not run. A `source: github` entry never gets one.
+
+On the first run after a fix by hand, the old entry has no flag yet, and a new finding near it can get its `id`.
+`near-pairs.sh` prints such pairs, and `review` compares the texts. For a different problem it runs `finding-id.sh`
+once more for that finding only, with the old entry as `<id>=<lens_id>@-`. Every other finding keeps its `id`.
+When the new answer is a saved finding with a different problem too, `review` takes that entry out and makes the call
+again. An answer that is already in `--seen` ends it: `review` merges the two findings.
 
 ## `$AW_DIR/reviews/learnings.md`
 
@@ -182,6 +191,7 @@ its row here in the same PR. `{n}` is the PR number.
 | `{n}-worklist.json` | `addressReview` | The merged work list with each item's full `body` |
 | `{n}-triage.json` | the `addressReview` triage subagent | An array of groups, one per module |
 | `{n}-result-<module-slug>.json` | an `addressReview` implementer | One group's result per item |
+| `{n}-result-orchestrator.json` | `addressReview` | The same shape, for the gate items `addressReview` gave `n/a` itself. Each run deletes the old one before it writes |
 | `{n}-verify.md` | the `addressReview` verify subagent | The full test and flow output |
 
 `prChampion` writes under `$AW_DIR/pr-champion/`, never here.

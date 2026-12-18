@@ -64,17 +64,22 @@ public sealed class CardGateSessionTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_card_the_sessions_payload_names_wins_over_the_launching_runs()
+    public async Task A_session_bound_to_one_card_cannot_start_a_run_for_another_card_even_when_its_own_is_hands_off()
     {
         var rig = await CardGateRig.Start();
+        var own = await rig.Card("a");
         var other = await rig.Card("b");
-        _ = await rig.Callable(Child, 2);
-        _launches.Run = (await rig.Fire(await rig.Card("a"), 1)).Value.RunId;
+        var workflow = await rig.Callable(Child, 2);
+        _launches.Run = (await rig.Fire(own, 1)).Value.RunId;
+        _ = (await rig.H.Cards(rig.Gate).SetHandsOff(new BoardCardFlagging(own, HandsOff: true), Token)).Value;
         using var session = Session(rig);
 
         var started = await Run(rig, new JsonObject { ["cardId"] = other.Value }.ToJsonString());
 
-        Assert.Equal(other, CardBoundRun.CardOf(await Trigger(rig, started.Value.Run)));
+        Assert.Equal(SindriErrors.CardHandsOff.Code, started.Error.Code);
+        Assert.Contains(own.Value, started.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(other.Value, started.Error.Message, StringComparison.Ordinal);
+        Assert.Empty((await rig.Runs.InFlight(workflow, Token)).Value);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -149,17 +154,28 @@ public sealed class CardGateSessionTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_re_run_keeps_the_source_runs_card_whoever_asks()
+    public async Task A_session_bound_to_one_card_cannot_re_run_another_cards_run_while_the_owner_still_keeps_the_source_card()
     {
         var rig = await CardGateRig.Start();
-        var own = await rig.Card("b");
-        var source = await Ended(rig, own, 1);
-        _launches.Run = (await rig.Fire(await rig.Card("a"), 2)).Value.RunId;
-        using var session = Session(rig);
+        var own = await rig.Card("a");
+        var other = await rig.Card("b");
+        var source = await Ended(rig, other, 1);
+        _launches.Run = (await rig.Fire(own, 2)).Value.RunId;
+        _ = (await rig.H.Cards(rig.Gate).SetHandsOff(new BoardCardFlagging(own, HandsOff: true), Token)).Value;
 
-        var again = await Rerun(rig, source);
+        Result<RerunWorkflowRunResponse> bySession;
+        using (Session(rig))
+        {
+            bySession = await Rerun(rig, source);
+        }
 
-        Assert.Equal(own, CardBoundRun.CardOf(await Trigger(rig, again.Value.Run)));
+        using var human = rig.H.Boards.Human();
+        var byOwner = await Rerun(rig, source);
+
+        Assert.Equal(SindriErrors.CardHandsOff.Code, bySession.Error.Code);
+        Assert.Contains(own.Value, bySession.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(other.Value, bySession.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(other, CardBoundRun.CardOf(await Trigger(rig, byOwner.Value.Run)));
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Testing;
@@ -13,6 +14,13 @@ namespace Aw.Sindri.Testing;
 /// <param name="unreadable">When given, a stored row that can't be deserialized reads as absent and is counted here; when null it is an error.</param>
 internal sealed class InMemoryViewRows(Dictionary<string, SortedDictionary<string, string>> tables, JsonSerializerOptions options, UnreadableRows? unreadable = null) : IViewRows
 {
+    private readonly List<ViewSkip> _skipped = [];
+
+    /// <summary>The events the projections passed over through these rows.</summary>
+    public IReadOnlyList<ViewSkip> Skipped => _skipped;
+
+    public void PassOver(LedgerEvent recorded, string detail) => _skipped.Add(new ViewSkip(recorded.Sequence, recorded.Envelope.Type, detail));
+
     /// <summary>Empty tables for every view.</summary>
     /// <returns>The tables.</returns>
     public static Dictionary<string, SortedDictionary<string, string>> Empty() =>

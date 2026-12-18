@@ -15,6 +15,12 @@ public sealed partial class WorktreeInspector
 
         internal WorktreeScope Scope { get; init; } = WorktreeScope.All;
 
+        // The one tree a --path scope looks at; null for any other scope, or when the path names none.
+        internal WorktreeEntry? Named { get; init; }
+
+        // The team's shared checkout as the config spells it, and with its links followed.
+        internal IReadOnlyList<string> SharedCheckout { get; init; } = [];
+
         internal CancellationToken Cancellation { get; } = cancellation;
 
         internal TeamConfig Team { get; } = team;

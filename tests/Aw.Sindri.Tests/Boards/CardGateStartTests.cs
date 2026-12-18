@@ -131,7 +131,7 @@ public sealed class CardGateStartTests
 
         Assert.Equal(SindriErrors.CardHandsOff.Code, refused.Error.Code);
         Assert.Equal((1, 0), swept.Value);
-        Assert.Equal([CardGateRig.Run(1)], rig.Canceller.Cancelled);
+        Assert.Equal([CardGateRig.Run(1), CardGateRig.Run(1)], rig.Canceller.Cancelled);
         Assert.Equal(1, again.Value.Cancelled);   // the fake canceller ends no run, so the row is still in flight and the pass asks again: a cancel is safe to repeat
         Assert.Equal(CardGateRig.Run(1), Assert.Single(rig.Launcher.Launched).Id);
     }

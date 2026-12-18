@@ -221,9 +221,11 @@ internal static class WorkflowRunScenarios
             case "marked":
                 var failed = new WorkflowRun(_failed, _id, 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Failed, Outputs: null, Error: "node 'start' failed", ItemId: null, host.Now(), host.Now());
                 _ = (await host.App.Services.GetRequiredService<IWorkflowRunStore>().Insert(failed, ct)).Value;
+                await ViewScenarios.CatchUp(host, ct);   // marking seen reads the run's notes from the views: they must have reached the head
                 return await Ask(host, Post(SeenRoute(_failed), json: null, human));
             case "not-failed":
                 await EndedRun(host, ct);
+                await ViewScenarios.CatchUp(host, ct);   // marking seen reads the run's notes from the views: they must have reached the head
                 return await Ask(host, Post(SeenRoute(_ended), json: null, human));
             case "session-refused":
                 return await Ask(host, Post(SeenRoute(_failed), json: null, ItemScenarios.Session("demo")));

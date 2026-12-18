@@ -52,11 +52,11 @@ internal static partial class SteeringMiner
             .. Source(fromTranscripts),
             Node("shape", "code", "Check and cut the batch", new JsonObject { ["input"] = fromTranscripts ? "{{load.turns}}" : "{{item}}", ["code"] = ShapeCode, ["timeout"] = "10s" }),
             Node("label", "prompt", "Label each turn", new JsonObject { ["prompt"] = LabelPrompt, ["output"] = Answer("labels", LabelRow()) }),
-            Node("keep", "code", "Keep the corrections", new JsonObject { ["input"] = """{"refs":{{shape.result.refs}},"labels":{{label.labels}}}""", ["code"] = KeepCode, ["timeout"] = "10s" }),
+            Node("keep", "code", "Keep the corrections", new JsonObject { ["input"] = """{"refs":{{shape.result.refs}},"labels":{{label.labels}},"cut":"{{shape.result.dropped}}"}""", ["code"] = KeepCode, ["timeout"] = "10s" }),
             Node("gather", "collect", "Gather the corrections", new JsonObject { ["value"] = "{{keep.result}}" }),
             Node("group", "code", "Group the same mistake", new JsonObject { ["input"] = "{{gather.items}}", ["code"] = GroupCode, ["timeout"] = "10s" }),
             Node("merge", "prompt", "Say which phrases mean the same", new JsonObject { ["prompt"] = MergePrompt, ["output"] = Answer("merges", MergeRow()) }),
-            Node("rank", "code", "Rank the findings", new JsonObject { ["input"] = """{"batches":{{gather.items}},"merges":{{merge.merges}}}""", ["code"] = RankCode, ["timeout"] = "10s" }),
+            Node("rank", "code", "Rank the findings", new JsonObject { ["input"] = "{\"batches\":{{gather.items}},\"merges\":{{merge.merges}},\"source\":" + (fromTranscripts ? """{"truncated":{{turns.truncated}},"missing":{{turns.missing}}}""" : """{"truncated":false,"missing":[]}""") + "}", ["code"] = RankCode, ["timeout"] = "10s" }),
             Node("tell", "notify", "Tell me", new JsonObject { ["title"] = "Steering miner: {{rank.result.count}} findings", ["body"] = "{{rank.result.summary}}" }),
         ];
 
@@ -75,7 +75,7 @@ internal static partial class SteeringMiner
         ?
         [
             Node("start", "manual", "Run now", []),
-            Node("turns", "transcript_turns", "Read the newest human turns", new JsonObject { ["since"] = "7d", ["batchSize"] = TurnsPerBatch, ["maxTurns"] = MaxBatches * TurnsPerBatch }),
+            Node("turns", "transcript_turns", "Read the newest human turns", new JsonObject { ["since"] = "7d", ["providers"] = new JsonArray("claude-code", "codex", "cursor", "antigravity"), ["batchSize"] = TurnsPerBatch, ["maxTurns"] = MaxBatches * TurnsPerBatch }),
             Node("each", "for_each", "Each batch of turns", new JsonObject { ["items"] = "{{turns.batches}}", ["maxItems"] = MaxBatches }),
             Node("load", "transcript_batch", "Read the batch's text", new JsonObject { ["refs"] = "{{item}}", ["before"] = true }),
         ]

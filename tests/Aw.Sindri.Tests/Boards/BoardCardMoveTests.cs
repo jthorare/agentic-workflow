@@ -1,4 +1,3 @@
-using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -123,10 +122,8 @@ public sealed class BoardCardMoveTests
     [InlineData("Shipped", null)]
     [InlineData("", null)]
     [InlineData(null, null)]
-    public void The_column_rule_matches_a_board_column_ignoring_case_and_outer_spaces(string? typed, string? expected)
-    {
+    public void The_column_rule_matches_a_board_column_ignoring_case_and_outer_spaces(string? typed, string? expected) =>
         Assert.Equal(expected, BoardCardRules.Column(DefaultBoard.Columns, typed));
-    }
 
     [Fact, Trait("Lane", "unit")]
     public async Task Without_the_lease_nothing_is_written()
@@ -135,8 +132,8 @@ public sealed class BoardCardMoveTests
         var card = (await h.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Local("a"), "Card a"), Token)).Value.Card.Id;
         h.Boards.Slice.Held.Clear();
 
-        Result<BoardCardWritten> flag = await h.Cards().SetHandsOff(new BoardCardFlagging(card, HandsOff: true), Token);
-        Result<BoardCardWritten> move = await h.Cards().Move(new BoardCardMoving(card, "Done"), Token);
+        var flag = await h.Cards().SetHandsOff(new BoardCardFlagging(card, HandsOff: true), Token);
+        var move = await h.Cards().Move(new BoardCardMoving(card, "Done"), Token);
 
         Assert.Equal((SindriErrors.NotRunning.Code, SindriErrors.NotRunning.Code), (flag.Error.Code, move.Error.Code));
     }

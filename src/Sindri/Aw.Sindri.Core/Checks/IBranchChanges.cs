@@ -3,8 +3,8 @@ using Aw.Kernel;
 namespace Aw.Sindri.Core.Checks;
 
 /// <summary>
-/// Reads what a branch changed (line spec §7.2, the BLD-* rules): measured from the repository, never reported by the builder. The build checks read the paths for the scope gate
-/// (BLD-SCOPE-001, BLD-TEST-001), the added lines for the secret scan (BLD-SECRET-001) and the commits for BLD-COMMIT-001; the ship GREEN gate scans the same lines again.
+/// Reads what a branch changed, measured from the repository and never reported by the builder: the changed files, the added lines and the commits. Nothing in Sindri calls it today; the build and ship gates
+/// that read it are gone. A push is scanned through <see cref="IOutgoingCommits"/> instead.
 /// </summary>
 public interface IBranchChanges
 {

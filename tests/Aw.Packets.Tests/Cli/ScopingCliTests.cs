@@ -8,7 +8,7 @@ namespace Aw.Packets.Tests.Cli;
 [Lane(TestLane.Integration)]
 public sealed class ScopingCliTests : IDisposable
 {
-    private static readonly string[] _rules = ["PKT-SCP-001", "PKT-SCP-002", "PKT-SCP-003", "PKT-SCP-004", "PKT-SCP-005", "PKT-SCP-006"];
+    private static readonly string[] _rules = ["PKT-SCP-001", "PKT-SCP-002", "PKT-SCP-003", "PKT-SCP-004", "PKT-SCP-005", "PKT-SCP-006", "PKT-SCP-007", "PKT-SCP-008"];
 
     private readonly CliWorkspace _work = new();
 
@@ -17,7 +17,7 @@ public sealed class ScopingCliTests : IDisposable
     [Fact]
     public void Validate_passes_the_gold_scope_packet_names_every_rule_and_writes_nothing()
     {
-        var packet = _work.WriteScopingPacket(A.ScopingPacket());
+        var packet = _work.WriteScopingPacket(A.ScopingPacket().With("scope.json", ScopeFixtures.Amended));
 
         var (exit, output, error) = _work.Run("validate", "--kind", "scoping", packet);
 
@@ -25,6 +25,19 @@ public sealed class ScopingCliTests : IDisposable
         Assert.StartsWith("aw-packets validate: scoping packet — PASS (0 failed, 0 unchecked)\n", output, StringComparison.Ordinal);
         Assert.All(_rules, rule => Assert.Contains("pass      " + rule + " ", output, StringComparison.Ordinal));
         Assert.Empty(_work.StateFiles());
+    }
+
+    [Fact]
+    public void Validate_a_packet_from_before_scope_json_passes_with_the_two_scope_rules_unchecked()
+    {
+        var packet = _work.WriteScopingPacket(A.ScopingPacket());
+
+        var (exit, output, _) = _work.Run("validate", "--kind", "scoping", packet);
+
+        Assert.Equal(0, exit);
+        Assert.StartsWith("aw-packets validate: scoping packet — PASS (0 failed, 2 unchecked)\n", output, StringComparison.Ordinal);
+        Assert.Contains("unchecked PKT-SCP-007 ", output, StringComparison.Ordinal);
+        Assert.Contains("unchecked PKT-SCP-008 ", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -103,7 +116,7 @@ public sealed class ScopingCliTests : IDisposable
         var (exit, output, _) = _work.Run("freeze", "--kind", "scoping", packet, "--repo-slug", "example/repo", "--instance", "idea-1");
 
         Assert.Equal(1, exit);
-        Assert.StartsWith("aw-packets freeze: scoping packet idea-1 — not frozen: FAIL (1 failed, 0 unchecked)", output, StringComparison.Ordinal);
+        Assert.StartsWith("aw-packets freeze: scoping packet idea-1 — not frozen: FAIL (1 failed, 2 unchecked)", output, StringComparison.Ordinal);
         Assert.Empty(_work.StateFiles());
     }
 

@@ -52,7 +52,7 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
     /// <summary>The text of the page's tab count; empty before the first status. The counts partial fills it.</summary>
     public string NavCount { get; private set => Set(ref field, value); } = string.Empty;
 
-    /// <summary>The groups: "Started by Sindri" when Sindri launched any, then "Not part of a workflow".</summary>
+    /// <summary>The groups: "Started by Sindri" when Sindri launched any, then "Started by you".</summary>
     public ObservableCollection<SessionGroupViewModel> Groups { get; } = [];
 
     /// <summary>The recently ended sessions, under the fold.</summary>

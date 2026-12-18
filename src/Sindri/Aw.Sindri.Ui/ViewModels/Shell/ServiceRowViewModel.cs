@@ -52,6 +52,9 @@ internal sealed class ServiceRowViewModel(string name) : ObservableObject
     /// <summary>"last run 12:01:30" or "not run yet".</summary>
     public string LastRun { get; private set => Set(ref field, value); } = Labels.ServiceNotRun;
 
+    /// <summary>One tick for the one run returned by the service, none before its first run.</summary>
+    public bool HasLastRun { get; private set => Set(ref field, value); }
+
     /// <summary>True while the service is paused.</summary>
     public bool IsPaused { get; private set => Set(ref field, value); }
 
@@ -167,6 +170,7 @@ internal sealed class ServiceRowViewModel(string name) : ObservableObject
         var missed = IsPaused ? null : view.OverdueSince;
         IsOverdue = missed is not null;
         OverdueDetail = missed is { } slot ? Labels.ServiceMissed(StatusText.Clock(slot)) : string.Empty;
+        HasLastRun = view.LastRun is not null;
         LastRun = view.LastRun is { } last ? "last run " + StatusText.Time(last.RanAt) : Labels.ServiceNotRun;
         What = string.IsNullOrWhiteSpace(view.Description) ? Labels.ServiceWhat(Name) : view.Description;
         Why = WhyOf(view);
@@ -180,13 +184,14 @@ internal sealed class ServiceRowViewModel(string name) : ObservableObject
         };
     }
 
-    private static string WhyOf(ServiceRowView view)
+    private string WhyOf(ServiceRowView view)
     {
         if (view.Paused)
         {
-            return Labels.ServicePausedBy(view.PausedBy, view.PausedAt is { } at ? StatusText.Clock(at) : string.Empty);
+            var pause = Labels.ServicePausedBy(view.PausedBy, view.PausedAt is { } at ? StatusText.Clock(at) : string.Empty);
+            return HasFailed ? pause + ". " + Labels.ServiceLastRunFailed + "." : pause;
         }
 
-        return view.LastRun is { } run && string.Equals(run.Outcome, "failed", StringComparison.Ordinal) ? Labels.ServiceFailedWhy(run.Detail) : string.Empty;
+        return HasFailed ? Labels.ServiceFailedWhy(view.LastRun?.Detail) : string.Empty;
     }
 }

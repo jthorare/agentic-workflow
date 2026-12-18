@@ -1,3 +1,4 @@
+using Aw.Meta.Core.Commands;
 using Aw.Meta.Core.Config;
 using Aw.Meta.Infrastructure.Processes;
 using Aw.Meta.Testing;
@@ -62,6 +63,18 @@ public sealed class TmuxLanePaneTests
         Assert.Equal(["tmux -L t1 display-message -p -t =t1-api: #{pane_pid}"], _runner.Lines);
     }
 
+    // A lane whose pid can't be asked for is not a lane that is down (#5400): the recycle would launch a second agent into it.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_tmux_that_does_not_answer_in_time_is_an_error_not_a_missing_session()
+    {
+        _ = _runner.When("display-message", static _ => new CommandResult(-1, string.Empty, string.Empty, TimedOut: true));
+
+        var pid = await (await TeamPane()).PanePid("t1-api", CancellationToken.None);
+
+        Assert.True(pid.IsError);
+        Assert.Contains("t1-api", pid.Error.Message, StringComparison.Ordinal);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Type_sends_the_text_literally_without_Enter_and_PressEnter_sends_only_Enter()
     {
@@ -75,6 +88,20 @@ public sealed class TmuxLanePaneTests
         Assert.Equal(["tmux -L t1 send-keys -t =t1-api: -l Read and continue from /x -y; $(date)", "tmux -L t1 send-keys -t =t1-api: Enter"], _runner.Lines);
     }
 
+    // #5410: Ctrl+U clears only the row the cursor is on; the Backspace joins it to the row above, where the next clear goes on. Sent in one burst
+    // the two keys can reach Claude Code as one piece of text, so they go one at a time.
+    [Fact, Trait("Lane", "unit")]
+    public async Task Clearing_sends_Ctrl_U_and_then_after_a_pause_a_Backspace()
+    {
+        _ = _runner.When("send-keys");
+
+        var cleared = await (await TeamPane()).ClearInput("t1-api", CancellationToken.None);
+
+        Assert.True(cleared.IsSuccess);
+        Assert.Equal(["tmux -L t1 send-keys -t =t1-api: C-u", "tmux -L t1 send-keys -t =t1-api: BSpace"], _runner.Lines);
+        _ = Assert.Single(_delay.Waits);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Capture_reads_the_visible_pane_of_the_exact_session()
     {
@@ -83,7 +110,18 @@ public sealed class TmuxLanePaneTests
         var shown = await (await TeamPane()).Capture("t1-api", CancellationToken.None);
 
         Assert.Equal("screen\n", shown.Value);
-        Assert.Equal(["tmux -L t1 capture-pane -p -t =t1-api:"], _runner.Lines);
+        Assert.Equal(["tmux -L t1 capture-pane -e -p -t =t1-api:"], _runner.Lines);
+    }
+
+    // #5440: without the styles a suggestion Claude draws in an empty box looks like text somebody typed.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_styled_capture_comes_back_as_plain_text_without_the_suggestion_in_the_box()
+    {
+        _ = _runner.When("capture-pane", "\u001b[1mdone\u001b[0m\n\u001b[38;5;244m────\u001b[39m\n❯\u00a0\u001b[2mrun the tests now\u001b[0m\n────\n");
+
+        var shown = await (await TeamPane()).Capture("t1-api", CancellationToken.None);
+
+        Assert.Equal("done\n────\n❯\u00a0\n────\n", shown.Value);
     }
 
     [Fact, Trait("Lane", "unit")]

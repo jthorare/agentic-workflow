@@ -213,11 +213,11 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         return SindriErrors.GraphRunIdTaken.With("no free run number after 50 tries");
     }
 
-    // why: a session of a card-bound run may re-run a run that has no card of its own; the new run then takes the session's card (boards spec REQ-9), as a run it starts does. The source run's card wins.
+    // why: a session of a card-bound run takes that card (boards spec REQ-9), so it cannot re-run a run bound to another card; the owner and an unbound session keep the source run's card.
     private async ValueTask<Result<string>> Bound(JsonObject trigger, CancellationToken cancellationToken)
     {
         var json = trigger.ToJsonString();
-        if (launches is null || callers?.Current?.Launch is not { } launch || CardBoundRun.CardOf(json) is not null)
+        if (launches is null || callers?.Current?.Launch is not { } launch)
         {
             return json;
         }
@@ -229,12 +229,17 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         }
 
         var parent = await runs.Get(run, cancellationToken).ConfigureAwait(false);
-        if (parent.IsError)
+        return parent.IsError ? parent.Error : ApplySessionCard(trigger, json, parent.Value);
+    }
+
+    private static Result<string> ApplySessionCard(JsonObject trigger, string json, WorkflowRun parent)
+    {
+        if (CardBoundRun.CardOf(parent.Trigger) is { } own && CardBoundRun.CardOf(json) is { } asked && asked != own)
         {
-            return parent.Error;
+            return SindriErrors.CardHandsOff.With($"This session belongs to the card {own.Value} and cannot re-run a run of another card ({asked.Value}).");
         }
 
-        CardBoundRun.Inherit(trigger, parent.Value);
+        CardBoundRun.Inherit(trigger, parent);
         return trigger.ToJsonString();
     }
 

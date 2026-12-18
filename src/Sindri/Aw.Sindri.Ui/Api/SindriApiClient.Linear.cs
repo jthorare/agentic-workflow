@@ -33,6 +33,10 @@ internal sealed partial class SindriApiClient
         LinearWriteOutcomes.Of(await Post<LinearCommentPosted>(api, LinearRoutes.Comments(key), AwJson.Serialize(new LinearCommentBody(clientId, body), Json), cancellationToken).ConfigureAwait(false), Json);
 
     /// <inheritdoc />
+    public async Task<Result<LinearWriteOutcome>> LinearReply(Uri api, string key, LinearCommentBody reply, CancellationToken cancellationToken) =>
+        LinearWriteOutcomes.Of(await Post<LinearCommentPosted>(api, LinearRoutes.Comments(key), AwJson.Serialize(reply, Json), cancellationToken).ConfigureAwait(false), Json);
+
+    /// <inheritdoc />
     public async Task<Result<LinearWriteOutcome>> LinearCreate(Uri api, LinearCreateBody body, CancellationToken cancellationToken) =>
         LinearWriteOutcomes.Of(await Post<LinearCreated>(api, LinearRoutes.Issues, AwJson.Serialize(body, Json), cancellationToken).ConfigureAwait(false), Json);
 

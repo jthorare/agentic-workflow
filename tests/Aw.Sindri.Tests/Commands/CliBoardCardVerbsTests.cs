@@ -6,6 +6,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
@@ -188,8 +189,17 @@ public sealed class CliBoardCardVerbsTests : IDisposable
         Assert.Contains("usage: sindri board card add <board> --title <text>", Err, StringComparison.Ordinal);
     }
 
+    private static readonly string[] _usageForms =
+    [
+        "sindri board card add <board> --title <text>",
+        "sindri board card link <card>",
+        "sindri board card reopen <card> --reason <text>",
+        "sindri board card hands-off <card> (--on | --off)",
+        "sindri board card move <card> --column <column>",
+        "sindri board card show <card>",
+    ];
+
     [Fact, Trait("Lane", "unit")]
     public void Usage_names_the_card_verbs() =>
-        Assert.All(new[] { "sindri board card add <board> --title <text>", "sindri board card link <card>", "sindri board card reopen <card> --reason <text>", "sindri board card hands-off <card> (--on | --off)", "sindri board card move <card> --column <column>", "sindri board card show <card>" },
-            static form => Assert.Contains(form, Usage.Text, StringComparison.Ordinal));
+        Assert.All(_usageForms, static form => Assert.Contains(form, Usage.Text, StringComparison.Ordinal));
 }

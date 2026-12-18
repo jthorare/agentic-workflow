@@ -29,7 +29,7 @@ internal sealed class PausingRunLauncher : IGraphRunLauncher
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _next = (entered, release);
-        return (entered.Task, () => release.SetResult());
+        return (entered.Task, release.SetResult);
     }
 
     public async ValueTask<Result<bool>> Launch(WorkflowRun run, CancellationToken cancellationToken)

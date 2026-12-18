@@ -15,6 +15,12 @@ public sealed record PacketKind(string Name, IReadOnlyList<PacketFileSpec> Files
     /// <summary>The sub-directories the kind allows beside its files (a proof pack's 'app-run/' and 'evidence/').</summary>
     public IReadOnlyList<PacketLinkedDirectory> Directories { get; init; } = [];
 
+    /// <summary>
+    /// Files the kind reads, checks and hashes when they exist but doesn't require, so a packet written before the file
+    /// was added keeps its file list and its hash (the scoping kind's 'scope.json').
+    /// </summary>
+    public IReadOnlyList<PacketFileSpec> OptionalFiles { get; init; } = [];
+
     /// <summary>True when 'packet.json' links the files (the build kind); false when the kind lists them.</summary>
     public bool IsManifestDriven => Files.Count == 0;
 

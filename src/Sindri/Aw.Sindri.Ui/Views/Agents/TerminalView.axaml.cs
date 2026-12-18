@@ -24,12 +24,12 @@ internal sealed partial class TerminalView : UserControl
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         DataContextChanged += (_, _) => FollowStopAsk();
-        Pane.FitChanged += (_, e) => PaneFitChanged?.Invoke(this, e);
-        PaneFrame.AddHandler(PointerPressedEvent, OnPanePressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Embedded.FitChanged += (_, e) => PaneFitChanged?.Invoke(this, e);
+        Embedded.AttentionChanged += (_, e) => PaneAttentionChanged?.Invoke(this, e);
     }
 
-    // A press in the pane (or on its card) gives it the keys; the page then moves keyboard focus here.
-    private void OnPanePressed(object? sender, PointerPressedEventArgs e) => (DataContext as TerminalViewViewModel)?.ClickPane();
+    /// <summary>Raised when the pane gets or loses the keys, shows or hides: the page sends it to the socket, and Serve captures the pane at that rate (boards spec PR 4).</summary>
+    internal event EventHandler<TerminalAttentionEventArgs>? PaneAttentionChanged;
 
     /// <summary>Raised for a key that goes to the agent (the pane has focus and the key is not a chord).</summary>
     internal event EventHandler<TerminalKeyEventArgs>? PaneKeyPressed;
@@ -54,7 +54,7 @@ internal sealed partial class TerminalView : UserControl
     internal event EventHandler? TranscriptRequested;
 
     /// <summary>The pane the socket's frames are drawn into.</summary>
-    internal ITerminalPane PaneDrawing => Pane;
+    internal ITerminalPane PaneDrawing => Embedded.PaneDrawing;
 
     /// <summary>The list column's content (the page's row list).</summary>
     internal object? ListContent
@@ -137,14 +137,6 @@ internal sealed partial class TerminalView : UserControl
 
     private async Task<string?> ReadWindowClipboard() =>
         TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync().ConfigureAwait(true) : null;
-
-    private void OnCardButton(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { DataContext: TerminalCardButtonItem item } && DataContext is TerminalViewViewModel vm)
-        {
-            vm.Press(item.Button);
-        }
-    }
 
     private void OnClose(object? sender, RoutedEventArgs e) => (DataContext as TerminalViewViewModel)?.Close();
 

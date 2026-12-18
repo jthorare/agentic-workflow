@@ -30,4 +30,12 @@ public interface IWorktreeFiles
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The time, or null when there is no such file or it can't be read (the caller then prints no age).</returns>
     public ValueTask<DateTimeOffset?> LockSetAt(string gitDirectory, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The physical spelling of an absolute path: every segment that is a symbolic link is followed, not only the last one, so "/tmp/x" on
+    /// macOS gives "/private/tmp/x", the way git lists a worktree (#5353). Segments that do not exist stay as they are.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The physical path; the path as given when it is not absolute, its links run in a circle or a segment can't be read.</returns>
+    public string Resolve(string path);
 }

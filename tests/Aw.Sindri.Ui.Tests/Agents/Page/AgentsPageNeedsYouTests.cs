@@ -42,7 +42,7 @@ public sealed class AgentsPageNeedsYouTests
 
     private static List<string> Titles(SessionGroupViewModel group) => [.. group.Rows.Select(r => r.TitleText)];
 
-    private static SessionGroupViewModel Outside(AgentsPageViewModel page) => page.Groups.Single(g => g.Name == "Not part of a workflow");
+    private static SessionGroupViewModel Outside(AgentsPageViewModel page) => page.Groups.Single(g => g.Name == "Started by you");
 
     [Fact]
     public async Task The_asking_rows_are_a_pinned_Needs_you_group_on_top_and_no_other_group_repeats_them_3082()
@@ -148,7 +148,7 @@ public sealed class AgentsPageNeedsYouTests
 
         var page = await _f.Shown(Token);
 
-        Assert.Equal("web feat-x", Row(page, Claude).TitleText);
+        Assert.StartsWith("web feat-x · ", Row(page, Claude).TitleText, StringComparison.Ordinal);
         Assert.DoesNotContain("pid-333", Row(page, "cursor/").TitleText, StringComparison.Ordinal);
         Assert.DoesNotContain("bbbbbbbb", Row(page, Codex).TitleText, StringComparison.Ordinal);
     }

@@ -20,13 +20,15 @@ public sealed class BoardRevertWatchTests
     private const string Fix = Repo + "#101";
     private const string Revert = Repo + "#109";
     private const string RevertOfRevert = Repo + "#115";
+    private const string SecondFix = Repo + "#120";
+    private const string SecondRevert = Repo + "#121";
 
     private readonly Facts _facts = new();
     private readonly Index _index = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task<(BoardCardsHarness H, BoardCardId Card)> Fixed()
+    private static async Task<(BoardCardsHarness H, BoardCardId Card)> Fixed()
     {
         var h = await BoardCardsHarness.Start();
         // why: the harness's issue ids are uuids
@@ -36,8 +38,26 @@ public sealed class BoardRevertWatchTests
         return (h, card);
     }
 
-    private async Task<int> Tick(BoardCardsHarness h) =>
-        (await new BoardRevertWatch(_facts, _index, h.Cards(), h.Boards.Views.Views).Run(Token)).Value;
+    private async Task<int> Tick(BoardCardsHarness h) => (await Run(h)).Value;
+
+    // one tick, five minutes after what the last one wrote was folded
+    private async Task<Result<int>> Run(BoardCardsHarness h)
+    {
+        await h.Boards.CatchUp();
+        return await new BoardRevertWatch(_facts, _index, h.Cards(), h.Boards.Views.Views).Run(Token);
+    }
+
+    // a card whose fix #101 was reverted by #109: the tick after the merge reopened it
+    private async Task<(BoardCardsHarness H, BoardCardId Card)> Reverted()
+    {
+        var (h, card) = await Fixed();
+        _facts.Open(Repo, 109, "revert-101-fix/login");
+        _ = await Tick(h);
+        _facts.Open();
+        _index.Answer(Revert, merged: true);
+        Assert.Equal(1, await Tick(h));
+        return (h, card);
+    }
 
     [Fact]
     public async Task A_merged_revert_reopens_the_card_that_holds_the_fix_once()
@@ -111,6 +131,53 @@ public sealed class BoardRevertWatchTests
 
         Assert.Equal(0, reopened);
         Assert.Equal(("Done", 1), ((await h.Detail(card)).Card.Column, h.Count(EventTypes.BoardCardReopened)));
+    }
+
+    [Fact]
+    public async Task Two_reverted_fixes_reopen_the_card_once_each_and_a_later_tick_reopens_nothing()
+    {
+        var (h, card) = await Reverted();
+        _ = (await h.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, SecondFix, Primary: true), Token)).Value;
+        _facts.Open(Repo, 121, "revert-120-fix/login-again");
+        _ = await Tick(h);
+        _facts.Open();
+        _index.Answer((Revert, true), (SecondRevert, true));
+
+        var second = await Tick(h);
+        await h.Record(EventTypes.BoardCardMoved, new BoardCardMoved(card, "Done", Version: 7), "done-again");
+        var third = await Tick(h);
+        var detail = await h.Detail(card);
+
+        Assert.Equal((1, 0), (second, third));
+        Assert.Equal(("Done", SecondRevert, 2), (detail.Card.Column, detail.Card.Reopened?.RevertPr, h.Count(EventTypes.BoardCardReopened)));
+    }
+
+    [Fact]
+    public async Task A_reopen_by_hand_after_a_revert_does_not_make_the_revert_new_again()
+    {
+        var (h, card) = await Reverted();
+        _ = (await h.Cards().Reopen(new BoardCardReopening(card, "QA found it again"), Token)).Value;
+        await h.Record(EventTypes.BoardCardMoved, new BoardCardMoved(card, "Done", Version: 6), "done-again");
+
+        var reopened = await Tick(h);
+        var detail = await h.Detail(card);
+
+        Assert.Equal(0, reopened);
+        Assert.Equal(("Done", "QA found it again", 2), (detail.Card.Column, detail.Card.Reopened?.Reason, h.Count(EventTypes.BoardCardReopened)));
+    }
+
+    [Fact]
+    public async Task A_link_whose_note_says_revert_of_something_that_is_no_pr_name_is_skipped()
+    {
+        var (h, card) = await Fixed();
+        _ = (await h.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, Revert, Primary: false, "revert of #101"), Token)).Value;   // typed by the owner
+        _index.Answer(Revert, merged: true);
+
+        var run = await Run(h);
+
+        Assert.True(run.IsSuccess, run.IsError ? run.Error.Message : null);
+        Assert.Equal(0, run.Value);
+        Assert.Equal(("Done", 0), ((await h.Detail(card)).Card.Column, h.Count(EventTypes.BoardCardReopened)));
     }
 
     [Fact]
