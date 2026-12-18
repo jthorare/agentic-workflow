@@ -326,19 +326,28 @@
   <x:Double x:Key="Size.BoardMin">1230</x:Double>
   <x:Double x:Key="Size.LaneMin">200</x:Double>
   <x:Double x:Key="Size.LaneMinLast">150</x:Double>
-  <!-- Work's board (boards spec PR 4, the Clawban look): a column is at least Size.Board.Column wide and at most Size.Board.ColumnMax, under a 3 px accent bar in the colour of what the
-       column is for (any column grey, In Review the primary, Drafts the strong hairline, a done column green). A card's border says its state beside its chips, never alone: a session
-       at work, waiting on a person, or broken (a failing check or a conflict). No new colour: every brush is over a Color token above. -->
-  <x:Double x:Key="Size.Board.Column">260</x:Double>
-  <x:Double x:Key="Size.Board.ColumnMax">340</x:Double>
+  <!-- Work's board (boards spec PR 4 + Ph4b Clawban UI parity): a column is at least Size.Board.Column wide and at most Size.Board.ColumnMax, under a 3 px accent bar in the colour of what the
+       column is for (Backlog grey, To Do blue, In Progress amber, In Review violet, Drafts strong hairline, Done green). A card's border says its state beside its chips and lifecycle rail,
+       never alone: a session at work (blue), waiting on a person (amber), or broken (red). No new colour: every brush is over a Color token above. -->
+  <x:Double x:Key="Size.Board.Sidebar">196</x:Double>
+  <x:Double x:Key="Size.Board.SidebarCollapseBelow">1200</x:Double>
+  <x:Double x:Key="Size.Board.Column">228</x:Double>
+  <x:Double x:Key="Size.Board.ColumnMax">228</x:Double>
+  <x:Double x:Key="Size.Board.ColumnCollapsed">48</x:Double>
+  <x:Double x:Key="Size.Board.DetailPanel">344</x:Double>
   <Thickness x:Key="Size.Board.AccentBar">0,3,0,0</Thickness>
   <SolidColorBrush x:Key="Brush.Board.Accent" Color="{StaticResource Color.HairlineTertiary}" />
-  <SolidColorBrush x:Key="Brush.Board.Accent.Review" Color="{StaticResource Color.Primary}" />
+  <SolidColorBrush x:Key="Brush.Board.Accent.Todo" Color="{StaticResource Color.Area1}" />
+  <SolidColorBrush x:Key="Brush.Board.Accent.Progress" Color="{StaticResource Color.Attention}" />
+  <SolidColorBrush x:Key="Brush.Board.Accent.Review" Color="{StaticResource Color.Violet}" />
   <SolidColorBrush x:Key="Brush.Board.Accent.Drafts" Color="{StaticResource Color.HairlineStrong}" />
   <SolidColorBrush x:Key="Brush.Board.Accent.Done" Color="{StaticResource Color.Success}" />
   <SolidColorBrush x:Key="Brush.Board.Card.Active" Color="{StaticResource Color.Area1}" />
+  <SolidColorBrush x:Key="Brush.Board.Card.ActiveBg" Color="{StaticResource Color.Primary}" Opacity="0.08" />
   <SolidColorBrush x:Key="Brush.Board.Card.Waiting" Color="{StaticResource Color.Attention}" />
+  <SolidColorBrush x:Key="Brush.Board.Card.WaitingBg" Color="{StaticResource Color.Attention}" Opacity="0.07" />
   <SolidColorBrush x:Key="Brush.Board.Card.Failed" Color="{StaticResource Color.Error}" />
+  <SolidColorBrush x:Key="Brush.Board.Card.FailedBg" Color="{StaticResource Color.Error}" Opacity="0.07" />
 
   <!-- §14.3 Motion. Every duration becomes 0 under reduced motion (§11.4, the OS setting or the in-app switch); no motion
        carries information on its own. -->

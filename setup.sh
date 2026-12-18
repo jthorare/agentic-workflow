@@ -36,6 +36,8 @@
 #   ~/.agentic-workflow/toolkit    → this repo (skills read _shared via it)
 #   ~/.agentic-workflow/providers  → "<name> <skills-dir>" per installed provider
 set -euo pipefail
+trap '[ -z "${AW_META_NOTE_FILE:-}" ] || rm -f "$AW_META_NOTE_FILE" 2>/dev/null; exit 130' INT
+trap '[ -z "${AW_META_NOTE_FILE:-}" ] || rm -f "$AW_META_NOTE_FILE" 2>/dev/null; exit 143' TERM
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TOOLKIT_DIR="$SCRIPT_DIR"
@@ -294,7 +296,13 @@ bash "$SCRIPT_DIR/scripts/install-deps.sh" || { echo "FATAL: external tools miss
 # cutover-clean-ts.sh exits 1 (refused, nothing changed) or 3 (stopped partway): setup stops and no lever installer runs.
 echo ""
 echo "=== The C# toolkit ==="
-bash "$SCRIPT_DIR/scripts/install-cs.sh" --publish $(aw_dry && echo --dry-run) || { echo "FATAL: the C# publish failed (see above); nothing on PATH changed. Fix, then re-run setup.sh."; exit 1; }
+_cs_rc=0
+bash "$SCRIPT_DIR/scripts/install-cs.sh" --publish $(aw_dry && echo --dry-run) || _cs_rc=$?
+if [ "$_cs_rc" = 130 ] || [ "$_cs_rc" = 143 ]; then exit "$_cs_rc"; fi
+if [ "$_cs_rc" != 0 ]; then
+  echo "FATAL: the C# publish failed (see above); nothing on PATH changed. Fix, then re-run setup.sh."
+  exit 1
+fi
 aw_cutover() { # <--pre-link|--post-link>
   local flag="$1" rc=0
   if [ ! -f "$SCRIPT_DIR/scripts/cutover-clean-ts.sh" ] && aw_dry; then
@@ -308,7 +316,13 @@ aw_cutover() { # <--pre-link|--post-link>
   fi
 }
 aw_cutover --pre-link
-bash "$SCRIPT_DIR/scripts/install-cs.sh" --link $(aw_dry && echo --dry-run) || { echo "FATAL: linking the C# wrappers failed (see above). Re-run ./setup.sh."; exit 1; }
+_cs_rc=0
+bash "$SCRIPT_DIR/scripts/install-cs.sh" --link $(aw_dry && echo --dry-run) || _cs_rc=$?
+if [ "$_cs_rc" = 130 ] || [ "$_cs_rc" = 143 ]; then exit "$_cs_rc"; fi
+if [ "$_cs_rc" != 0 ]; then
+  echo "FATAL: linking the C# wrappers failed (see above). Re-run ./setup.sh."
+  exit 1
+fi
 aw_cutover --post-link
 
 # --- Serena MCP (Docker image + wrapper) ---
@@ -606,6 +620,7 @@ if [ "$WITH_META" = "1" ]; then
     # binary in place without saying so (#2283)
     # (set -e must not end setup here: the rc is kept, the rest of setup runs, and the exit code and message come last)
     aw_setup_meta_step "$SCRIPT_DIR" $LEVER_PROVIDERS || META_RC=$?
+    if [ "$META_RC" = 130 ] || [ "$META_RC" = 143 ]; then exit "$META_RC"; fi
   fi
   aw_lever_skip_note meta
 fi

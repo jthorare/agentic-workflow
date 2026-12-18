@@ -26821,6 +26821,91 @@ const Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingSuffix = ".owner-waiting" ->
 static Aw.Sindri.Core.Graph.Blocks.RunSkillLaunches.RequestFor(Aw.Sindri.Core.Launch.NodeRunAddress! address, Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget! target, Aw.Sindri.Core.Graph.Blocks.RunAgentConfig! config, Aw.Sindri.Core.Skills.SkillLaunch! launch, bool pushApproved) -> Aw.Sindri.Core.Launch.LaunchRequest!
 static Aw.Sindri.Core.Graph.Blocks.RunSkillStartGuard.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Commands.CallerClass? caller, bool draft, System.Func<string!, bool>! pushes) -> string?
 static Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Graph.Blocks.IMetaGatePort
+Aw.Sindri.Core.Graph.Blocks.IMetaGatePort.Run(Aw.Sindri.Core.Graph.Blocks.MetaGateAsk! ask, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict!>!>
+Aw.Sindri.Core.Graph.Blocks.MetaGateAction
+Aw.Sindri.Core.Graph.Blocks.MetaGateAction.Check = 1 -> Aw.Sindri.Core.Graph.Blocks.MetaGateAction
+Aw.Sindri.Core.Graph.Blocks.MetaGateAction.Gate = 2 -> Aw.Sindri.Core.Graph.Blocks.MetaGateAction
+Aw.Sindri.Core.Graph.Blocks.MetaGateAction.Merge = 3 -> Aw.Sindri.Core.Graph.Blocks.MetaGateAction
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.Action.get -> Aw.Sindri.Core.Graph.Blocks.MetaGateAction
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.Action.init -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.MetaGateAsk!
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId RunId, out string! Repo, out int Pr, out Aw.Sindri.Core.Graph.Blocks.MetaGateAction Action, out string? Team) -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.Equals(Aw.Sindri.Core.Graph.Blocks.MetaGateAsk? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.MetaGateAsk(Aw.Sindri.Core.Graph.Ids.WorkflowRunId RunId, string! Repo, int Pr, Aw.Sindri.Core.Graph.Blocks.MetaGateAction Action, string? Team) -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.Pr.get -> int
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.Pr.init -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.Repo.get -> string!
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.Repo.init -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.RunId.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.RunId.init -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.Team.get -> string?
+Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.Team.init -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateCheck
+Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.MetaGateCheck!
+Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.Deconstruct(out string! Name, out bool Ok, out string! Detail) -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.Detail.get -> string!
+Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.Detail.init -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.Equals(Aw.Sindri.Core.Graph.Blocks.MetaGateCheck? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.MetaGateCheck(string! Name, bool Ok, string! Detail) -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.Name.get -> string!
+Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.Name.init -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.Ok.get -> bool
+Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.Ok.init -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateOutcome
+Aw.Sindri.Core.Graph.Blocks.MetaGateOutcome.Failed = 2 -> Aw.Sindri.Core.Graph.Blocks.MetaGateOutcome
+Aw.Sindri.Core.Graph.Blocks.MetaGateOutcome.NoTeam = 3 -> Aw.Sindri.Core.Graph.Blocks.MetaGateOutcome
+Aw.Sindri.Core.Graph.Blocks.MetaGateOutcome.Passed = 1 -> Aw.Sindri.Core.Graph.Blocks.MetaGateOutcome
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.MetaGateRunBlock(Aw.Sindri.Core.Graph.Blocks.IMetaGatePort! gates) -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.Type.get -> string!
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Checks.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.MetaGateCheck!>!
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Checks.init -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict!
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Deconstruct(out Aw.Sindri.Core.Graph.Blocks.MetaGateOutcome Outcome, out string? Team, out string! Detail, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.MetaGateCheck!>! Checks, out string? Sha) -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Detail.get -> string!
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Detail.init -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Equals(Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.MetaGateVerdict(Aw.Sindri.Core.Graph.Blocks.MetaGateOutcome Outcome, string? Team, string! Detail, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.MetaGateCheck!>! Checks, string? Sha = null) -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Outcome.get -> Aw.Sindri.Core.Graph.Blocks.MetaGateOutcome
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Outcome.init -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Sha.get -> string?
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Sha.init -> void
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Team.get -> string?
+Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Team.init -> void
+const Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.FailedBranch = "failed" -> string!
+const Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.NoTeamBranch = "no_team" -> string!
+const Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.PassedBranch = "passed" -> string!
+const Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.TypeName = "meta_gate_run" -> string!
+override Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.ToString() -> string!
+override Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.ToString() -> string!
+override Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.MetaGateBlocks(Aw.Sindri.Core.Graph.Blocks.IMetaGatePort! gates) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
+static Aw.Sindri.Core.Graph.Blocks.GraphFence.MetaGate(Aw.Sindri.Core.Graph.Blocks.IMetaGatePort! live) -> Aw.Sindri.Core.Graph.Blocks.IMetaGatePort!
+static Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.operator !=(Aw.Sindri.Core.Graph.Blocks.MetaGateAsk? left, Aw.Sindri.Core.Graph.Blocks.MetaGateAsk? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.MetaGateAsk.operator ==(Aw.Sindri.Core.Graph.Blocks.MetaGateAsk? left, Aw.Sindri.Core.Graph.Blocks.MetaGateAsk? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.operator !=(Aw.Sindri.Core.Graph.Blocks.MetaGateCheck? left, Aw.Sindri.Core.Graph.Blocks.MetaGateCheck? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.MetaGateCheck.operator ==(Aw.Sindri.Core.Graph.Blocks.MetaGateCheck? left, Aw.Sindri.Core.Graph.Blocks.MetaGateCheck? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.MayMerge(System.Text.Json.Nodes.JsonObject! config) -> bool
+static Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.NoTeam(string! why) -> Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict!
+static Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.operator !=(Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict? left, Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.operator ==(Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict? left, Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict? right) -> bool
 Aw.Sindri.Core.Sessions.FleetStateFile.Env.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Aw.Sindri.Core.Sessions.FleetStateFile.Env.init -> void
 Aw.Sindri.Core.Sessions.RexBlockId

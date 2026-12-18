@@ -16,17 +16,17 @@ internal static class BoardSignature
     internal static string Of(ComposedBoardView board)
     {
         var text = new StringBuilder();
-        _ = text.Append(CultureInfo.InvariantCulture, $"{board.Board.Id}\n{board.Board.Name}\n{Joined(board.Board.Columns)}\n{board.LeftBehind}\n");
+        _ = text.Append(CultureInfo.InvariantCulture, $"{board.Board.Id}\n{board.Board.Name}\n{board.Board.Repo}\n{Joined(board.Board.Columns)}\n{board.LeftBehind}\n");
         Source(text, board.Github);
         foreach (var card in board.Cards ?? [])
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"c\t{card.Card.Id}\t{card.Card.Column}\t{card.Card.Title}\t{card.Card.IssueKey}\t{card.Card.HandsOff}\t{Count(card.Sessions)}\t{Count(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
+            _ = text.Append(CultureInfo.InvariantCulture, $"c\t{card.Card.Id}\t{card.Card.Column}\t{card.Card.Title}\t{card.Card.IssueKey}\t{card.Card.HandsOff}\t{card.Card.Version}\t{Count(card.Sessions)}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
             Pr(text, card.Pr);
         }
 
         foreach (var card in board.PrOnly ?? [])
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"p\t{card.Column}\t{Count(card.Sessions)}\t{Count(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
+            _ = text.Append(CultureInfo.InvariantCulture, $"p\t{card.Column}\t{Count(card.Sessions)}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
             Pr(text, card.Pr);
         }
 
@@ -37,7 +37,7 @@ internal static class BoardSignature
         _ = source is null ? text.Append("-\n") : text.Append(CultureInfo.InvariantCulture, $"{source.Usable}\t{source.LastCode}\n");
 
     private static void Pr(StringBuilder text, BoardPrStatusView? pr) =>
-        _ = pr is null ? text.Append('\n') : text.Append(CultureInfo.InvariantCulture, $"{pr.Pr}\t{pr.Title}\t{pr.Author}\t{pr.Url}\t{pr.Draft}\t{pr.Review}\t{pr.Ci}\t{pr.Conflict}\t{pr.Radar}\n");
+        _ = pr is null ? text.Append('\n') : text.Append(CultureInfo.InvariantCulture, $"{pr.Pr}\t{pr.Title}\t{pr.Author}\t{pr.Url}\t{pr.Draft}\t{pr.Review}\t{pr.Ci}\t{pr.Conflict}\t{pr.Radar}\t{pr.Additions}\t{pr.Deletions}\n");
 
     private static int Count(IReadOnlyList<string>? list) => list?.Count ?? 0;
 
