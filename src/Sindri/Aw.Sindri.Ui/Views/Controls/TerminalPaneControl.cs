@@ -84,7 +84,7 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
     internal Size CellSize { get; private set; }
 
     /// <inheritdoc/>
-    public void Draw(TerminalGrid grid)
+    public void Draw(TerminalGrid? grid)
     {
         _grid = grid;
         InvalidateVisual();
@@ -93,7 +93,7 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
-        if (_grid is null)
+        if (_grid is not { } grid)
         {
             return;
         }
@@ -101,7 +101,7 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
         EnsureCell();
         using var opacity = context.PushOpacity(Dimmed ? 0.5 : 1);
         var painter = new TerminalPainter(context, CellSize, Typeface(), TerminalFontSize, Brush("Brush.Ink"), Brush("Brush.Canvas"), _brushes);
-        painter.Paint(_grid, ScrollOffset, HasPaneFocus);
+        painter.Paint(grid, ScrollOffset, HasPaneFocus);
     }
 
     /// <inheritdoc/>

@@ -174,6 +174,15 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("ask.target.cardTitle"), new("ask.effects[].option"), new("ask.effects[].effect"), new("ask.clarification.text"),
     ]);
 
+    /// <summary>GET /sindri/digest for a fenced caller (issue 5255): each project heading and each entry's title (decision, failure, recovery).</summary>
+    internal static FencePlan Digest { get; } = new("sindri:digest",
+    [
+        new("latest.groups[].project"),
+        new("latest.groups[].decisions[].title"),
+        new("latest.groups[].failures[].title"),
+        new("latest.groups[].recoveries[].title"),
+    ]);
+
     /// <summary>GET /sindri/board-cards/{card} and board_card_* answers for a fenced caller (issue 5247): the card's title, issue key, workspace, PR refs and reopen reason, and the text of each link, conflict and history line.</summary>
     internal static FencePlan BoardCard { get; } = new("sindri:board",
     [

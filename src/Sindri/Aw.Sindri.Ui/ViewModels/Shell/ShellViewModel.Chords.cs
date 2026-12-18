@@ -48,15 +48,9 @@ internal sealed partial class ShellViewModel
         }
 
         CancelChord();
-        if (string.Equals(key, "T", StringComparison.OrdinalIgnoreCase))
+        if (SpecialChord(key) is { } handled)
         {
-            OpenTodo();   // G T: Home with focus on the Todo panel (todo spec §3.3)
-            return true;
-        }
-
-        if (string.Equals(key, "B", StringComparison.OrdinalIgnoreCase))
-        {
-            return OpenBoard();   // G B: Work on the board (boards spec PR 4); nothing with the board hub's flag off
+            return handled;
         }
 
         if (SecondKey(key) is not { } target)
@@ -65,6 +59,20 @@ internal sealed partial class ShellViewModel
         }
 
         GoTo(target.Page, target.Filter);
+        return true;
+    }
+
+    private bool? SpecialChord(string key) => key.ToUpperInvariant() switch
+    {
+        "T" => OpenTodoChord(),   // G T: Home with focus on the Todo panel (todo spec §3.3)
+        "B" => OpenBoard(),       // G B: Work on the board (boards spec PR 4); nothing with the board hub's flag off
+        "L" => OpenWall(),        // G L: Work on the live Wall (boards spec PR 12); keeps G U on Setup
+        _ => null,
+    };
+
+    private bool OpenTodoChord()
+    {
+        OpenTodo();
         return true;
     }
 

@@ -60,6 +60,7 @@ internal static class EndpointTable
         _ = queries.MapWorktreeReads();
         _ = queries.MapToolkitReads();
         _ = queries.MapProposalReads();
+        _ = queries.MapGetDigest();
         _ = queries.MapListLinearProjects();
         _ = queries.MapGetProject();
         _ = queries.MapTodoReads();
@@ -129,7 +130,7 @@ internal static class EndpointTable
     {
         // ---- commands: one line per slice, sorted ----
         _ = commands.MapApproveProfile();
-        _ = commands.MapCancelJob().MapRunWorkflow().MapCancelWorkflowRun().MapRerunWorkflowRun().MapMarkWorkflowRunSeen().MapWorkflowWrites().MapAgentNodeControl().MapAnswerQuestion();
+        _ = commands.MapCancelJob().MapRunWorkflow().MapCancelWorkflowRun().MapRerunWorkflowRun().MapMarkWorkflowRunSeen().MapWorkflowWrites().MapAgentNodeControl().MapAnswerQuestion().MapResumeWorkflow();
         _ = commands.MapResumeJob();
         _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapProposalWrites().MapChangeLinearIssue().MapLinearTriageWrites().MapTodoWrites().MapBoardWrites().MapFocusRexSession().MapBindAgent().MapHomeWrites();
         _ = commands.MapEndLearnMode().MapAllowDenial();

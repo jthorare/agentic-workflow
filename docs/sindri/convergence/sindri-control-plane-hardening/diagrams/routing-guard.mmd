@@ -1,0 +1,11 @@
+flowchart TB
+  node["GraphWorkflow Agent Node"] --> risk{"Risk Tag? iac:terraform / prod:destroy / security:auth"}
+  risk -->|Yes| floor["Force Strong Tier Floor (Opus)"]
+  risk -->|No| cache{"Cached Prefix >= 50k Tokens?"}
+  floor --> cache
+  cache -->|Yes & downgrade requested| hold["PromptCacheSwitchGuard: Hold Model"]
+  cache -->|No or upgrade| pick["ModelPicker: Rules + Judge"]
+  hold --> launch["AgentNodeLaunching.Start()"]
+  pick --> launch
+  launch --> usage["SessionUsage: 0.10x Cache-Read Weight"]
+  usage --> budget["GraphTokenBudget & Daily Spend"]

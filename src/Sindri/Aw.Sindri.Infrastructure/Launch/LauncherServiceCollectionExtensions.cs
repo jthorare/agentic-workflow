@@ -69,7 +69,7 @@ internal static class LauncherServiceCollectionExtensions
     /// <summary>The terminal WebSocket's pane locator and tmux pane source (A8, agents spec §15.7).</summary>
     private static IServiceCollection AddTerminalPanes(IServiceCollection services) => services
         .AddSingleton<ITerminalPaneLocator>(static sp => new SnapshotTerminalPaneLocator(sp.GetRequiredService<ISessionSnapshot>(), new TmuxHostOptions()))
-        .AddSingleton<ITerminalPaneSource>(static sp => new TmuxTerminalPaneSource(new TmuxHostOptions(), sp.GetRequiredService<ITerminalPaneLocator>()));
+        .AddSingleton(static sp => new TmuxTerminalPaneSource(new TmuxHostOptions(), sp.GetRequiredService<ITerminalPaneLocator>()));
 
     private static LauncherOptions Options(Func<string, string?> environment, SindriSettings settings) => new(settings.Home)
     {

@@ -36,6 +36,12 @@ public static partial class EventTypes
     /// <summary>An 'ask_owner' node's question was answered, by the owner or by a session (issue 2258, PR 9).</summary>
     public const string WorkflowAnswered = "workflow.answered";
 
+    /// <summary>The owner's answer and exact-once resume intent were persisted before delivering to the waiting workflow (issue 5252).</summary>
+    public const string WorkflowResumeRequested = "workflow.resume.requested";
+
+    /// <summary>A persisted workflow resume intent stopped cleanly without delivering because a guard tripped (changed branch, expired question, paused card, replaced workflow; issue 5252).</summary>
+    public const string WorkflowResumeStopped = "workflow.resume.stopped";
+
     /// <summary>A person or an agent session took a 'run_agent' node over (#2497).</summary>
     public const string WorkflowNodeTakenOver = "workflow.node.taken-over";
 

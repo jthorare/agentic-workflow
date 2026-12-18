@@ -2440,6 +2440,70 @@
           }
         },
         {
+          "type": "linear_move_state",
+          "title": "Move Linear issue",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "state",
+              "type": "text",
+              "required": true,
+              "caption": "Move to",
+              "presets": [
+                {
+                  "value": "In Progress",
+                  "label": "In Progress"
+                },
+                {
+                  "value": "In Review",
+                  "label": "In Review"
+                },
+                {
+                  "value": "Done",
+                  "label": "Done"
+                }
+              ],
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "issueKey": "string",
+            "state": "string",
+            "moved": "boolean",
+            "seenStateId": "string"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "state": "In Review"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Move the ticket to review",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "move",
+                "type": "linear_move_state",
+                "config": {
+                  "state": "In Review"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "move"
+              }
+            ]
+          }
+        },
+        {
           "type": "meta_gate_run",
           "title": "Run the team's gate",
           "isTrigger": false,

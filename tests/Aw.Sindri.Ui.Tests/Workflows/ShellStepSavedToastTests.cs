@@ -60,7 +60,7 @@ public sealed class ShellStepSavedToastTests
         var shell = await SavedStep();
 
         Assert.Equal((true, "Step saved.", true), (shell.Toast.IsShown, shell.Toast.Text, shell.Toast.HasUndo));
-        Assert.Equal("Undo (Ctrl+Z)", shell.Toast.UndoLabel);
+        Assert.Equal(OperatingSystem.IsMacOS() ? "Undo (⌘Z)" : "Undo (Ctrl+Z)", shell.Toast.UndoLabel);
     }, Token);
 
     [Fact]

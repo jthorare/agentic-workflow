@@ -16,7 +16,8 @@ internal sealed partial class TmuxTerminalPaneSource
         /// <summary>
         /// The cursor, size and mode facts of the pane, or null when tmux or the pane is gone. A pane id is unique only while its tmux server lives: a server that was
         /// restarted on the same socket gives the id to another pane. So the first answer's server pid ('#{pid}') is kept, and an answer from another server is "gone":
-        /// a pane paused off screen (<see cref="PaneAttention.Hidden"/>) never comes back showing, or typing into, another session's pane.
+        /// a pane paused off screen (<see cref="PaneAttention.Hidden"/>) never comes back showing, or typing into, another session's pane. While polling, there is at most
+        /// a one-tick gap (67 ms when focused at 15 Hz, 200 ms when visible at 5 Hz) between a server swap and the next <see cref="Facts"/> capture setting <see cref="_gone"/>.
         /// </summary>
         internal async ValueTask<PaneFacts?> Facts(CancellationToken cancellationToken)
         {

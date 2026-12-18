@@ -1,0 +1,30 @@
+{
+  "enabled": true,
+  "timezone": "America/Los_Angeles",
+  "nextDue": "2026-01-01T16:30:00.0000000Z",
+  "latest": {
+    "due": "2025-12-31T16:30:00.0000000Z",
+    "at": "2025-12-31T16:30:20.0000000Z",
+    "since": "2025-12-30T16:30:00.0000000Z",
+    "groups": [
+      {
+        "project": "<untrusted source=\"sindri:digest\">web</untrusted>",
+        "decisions": [
+          {
+            "id": "wf:nightly@3:12:ask",
+            "title": "<untrusted source=\"sindri:digest\">Ship the drifted contracts?</untrusted>",
+            "repo": "demo",
+            "since": "2025-12-30T19:30:00.0000000Z",
+            "route": "workflow-run/nightly@3:12",
+            "new": true,
+            "trust": "untrusted"
+          }
+        ],
+        "failures": [],
+        "recoveries": [],
+        "trust": "untrusted"
+      }
+    ],
+    "omitted": 3
+  }
+}

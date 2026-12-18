@@ -121,6 +121,11 @@
         "lastRun": null
       },
       {
+        "name": "digest",
+        "every": "1m",
+        "lastRun": null
+      },
+      {
         "name": "board-pr-sweep",
         "every": "5m",
         "lastRun": null
@@ -156,13 +161,13 @@
       "more": false,
       "lists": {
         "services": {
-          "total": 22,
+          "total": 23,
           "more": false
         }
       }
     }
   },
   "content": [
-    "sindri <build>, port <port>: running, health healthy, views fresh, 22 services"
+    "sindri <build>, port <port>: running, health healthy, views fresh, 23 services"
   ]
 }

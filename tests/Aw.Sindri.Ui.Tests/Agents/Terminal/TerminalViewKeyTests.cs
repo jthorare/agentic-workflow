@@ -234,4 +234,50 @@ public sealed class TerminalViewKeyTests
             return true;
         }, TestContext.Current.CancellationToken);
     }
+
+    // #5449: switching rows (or leaving and returning to the same row) before the async clipboard read finishes must drop the paste.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_paste_whose_clipboard_read_finishes_after_switching_sessions_is_dropped(bool revisitSame)
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(TerminalViewKeyTests).Assembly).Dispatch(() =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane("ideas"), TerminalOpenIntent.Type);
+            var clipboard = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var reads = 0;
+            var pasted = new List<string>();
+            var view = new TerminalView { DataContext = f.View, ReadClipboard = () => { reads++; return clipboard.Task; } };
+            view.PanePasted += (_, e) => pasted.Add(e.Text);
+            var window = new Window { Content = view, Width = 1440, Height = 900 };
+            try
+            {
+                window.Show();
+                _ = view.Focus();
+                Settle(window);
+
+                window.KeyPress(Key.V, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.V, keySymbol: null);
+                Assert.Equal(1, reads);
+                f.View.SwitchTo(TerminalFixture.Lane("qa"));
+                if (revisitSame)
+                {
+                    f.View.SwitchTo(TerminalFixture.Lane("ideas"));
+                }
+
+                _ = f.View.Ready();
+                f.View.ClickPane();
+                clipboard.SetResult("rm -rf /tmp/oops");
+                Settle(window);
+
+                Assert.Empty(pasted);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
 }

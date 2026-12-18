@@ -1,0 +1,9 @@
+flowchart TB
+    CWD["Agent cwd in worktree\nor CoW clone"] --> COMMON["git rev-parse\n--git-common-dir"]
+    COMMON --> ABS["Normalize path +\nRealPath symlink check"]
+    ABS --> MAIN["Resolve MainCheckout\n.git file or worktree list"]
+    MAIN --> PREFIX["RepoScope.Longest match\nagainst profile repos"]
+    PREFIX -->|match| FOUND["Resolved RepoName\nX-Sindri-Repo set"]
+    PREFIX -->|no match| ORIGIN["Unique origin remote\nURL fallback match"]
+    ORIGIN -->|unique match| FOUND
+    ORIGIN -->|none or ambiguous| NOTFOUND["Outside profile\nactionable error"]

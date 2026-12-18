@@ -16,4 +16,7 @@ public sealed record HostInfo(string Kind, string Label)
 
     /// <summary>The IDE's id, for 'ide'.</summary>
     public string? Ide { get; init; }
+
+    /// <summary>The validated Rex block id from REX_BLOCK when the session runs inside Rex, or null.</summary>
+    public string? RexBlock { get; init; }
 }

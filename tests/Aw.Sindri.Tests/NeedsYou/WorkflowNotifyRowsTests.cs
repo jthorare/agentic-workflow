@@ -56,6 +56,17 @@ public sealed class WorkflowNotifyRowsTests
         Assert.Equal("Done", row.Row.Title);
     }
 
+    [Fact]
+    public async Task A_quiet_note_raises_no_row_and_another_note_of_the_same_run_still_does()
+    {
+        var quiet = Event(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(_run, NodeId.From("say_done"), "Nothing drifted", Body: null, "service:workflow", Quiet: true));
+        await _v.Apply([quiet, Notify(_run)]);
+
+        var row = Assert.Single(await Rows());
+
+        Assert.Equal("workflow-notify:nightly@3:12:notify", row.Row.Id.Value);
+    }
+
     private LedgerEvent Finished(WorkflowRunId run, string status = "succeeded") =>
         Event(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, status, Error: null, "service:workflow", WorkflowRunMode.Live));
 

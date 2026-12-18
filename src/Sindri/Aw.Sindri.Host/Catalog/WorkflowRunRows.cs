@@ -6,6 +6,7 @@ using Aw.Sindri.Features.CancelWorkflowRun;
 using Aw.Sindri.Features.MarkWorkflowRunSeen;
 using Aw.Sindri.Features.RerunWorkflowRun;
 using Aw.Sindri.Features.RunWorkflow;
+using Aw.Sindri.Features.WorkflowResume;
 
 namespace Aw.Sindri.Host.Catalog;
 
@@ -29,6 +30,9 @@ internal static class WorkflowRunRows
         new(ActionId.From("AnswerQuestion"), typeof(AnswerQuestionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/workflow-runs/{run}/nodes/{node}/answer", ShellRows.Form("sindri answer <question> [--text <text>] [--choice <choice>] [--item <index>]"), "ready", SessionOk: true),
+        new(ActionId.From("ResumeWorkflow"), typeof(ResumeWorkflowRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
+            "POST", "/sindri/workflow-runs/{run}/nodes/{node}/resume", ShellRows.Form("sindri answer <question> [--text <text>] [--choice <choice>] [--item <index>]"), "ready"),
         new(ActionId.From("TakeOverAgentNode"), typeof(TakeOverAgentNodeRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/workflow-runs/{run}/nodes/{node}/takeover", ShellRows.Form("sindri wf takeover <run> <node> [--item <index>]"), "ready"),

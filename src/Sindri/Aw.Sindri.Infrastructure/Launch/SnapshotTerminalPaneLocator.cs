@@ -29,6 +29,11 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
 
         if (found.Host.Tmux is not { Socket: { Length: > 0 } socket, Session: { Length: > 0 } name, Pane: { Length: > 0 } pane })
         {
+            if (found.Host.RexBlock is { Length: > 0 } block && RexBlockId.IsValid(block))
+            {
+                return ValueTask.FromResult<Result<TerminalTarget>>(new TerminalTarget("rex", SocketIsPath: false, block, block, Foreign: true) { IsRex = true });
+            }
+
             return ValueTask.FromResult<Result<TerminalTarget>>(SindriErrors.AgentNoPane.With($"the session runs in {found.Host.Label} ({found.Host.Kind}), not in a tmux pane"));
         }
 

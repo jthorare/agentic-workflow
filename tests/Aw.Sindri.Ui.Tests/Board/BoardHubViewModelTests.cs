@@ -55,18 +55,21 @@ public sealed class BoardHubViewModelTests
     }
 
     [Theory]
-    [InlineData("Right", false, true)]
-    [InlineData("Left", true, false)]
-    [InlineData("Home", false, true)]
-    [InlineData("End", true, false)]
-    public void The_arrow_keys_Home_and_End_move_between_Board_and_List(string key, bool startsOnBoard, bool endsOnBoard)
+    [InlineData("Right", UiPreferences.BoardLayout, UiPreferences.ListLayout)]
+    [InlineData("Right", UiPreferences.ListLayout, UiPreferences.WallLayout)]
+    [InlineData("Right", UiPreferences.WallLayout, UiPreferences.BoardLayout)]
+    [InlineData("Left", UiPreferences.BoardLayout, UiPreferences.WallLayout)]
+    [InlineData("Home", UiPreferences.WallLayout, UiPreferences.BoardLayout)]
+    [InlineData("End", UiPreferences.BoardLayout, UiPreferences.WallLayout)]
+    public void The_arrow_keys_Home_and_End_move_between_Board_List_and_Wall(string key, string startsOn, string endsOn)
     {
         var hub = Hub();
-        hub.Choose(startsOnBoard);
+        hub.ChooseLayout(startsOn);
 
         var handled = hub.MoveTab(key);
+        var actual = hub.IsBoard ? UiPreferences.BoardLayout : hub.IsWall ? UiPreferences.WallLayout : UiPreferences.ListLayout;
 
-        Assert.Equal((true, endsOnBoard), (handled, hub.IsBoard));
+        Assert.Equal((true, endsOn), (handled, actual));
     }
 
     [Fact]
@@ -98,7 +101,9 @@ public sealed class BoardHubViewModelTests
     [Theory]
     [InlineData("""{"version":1}""", true, UiPreferences.ListLayout)]                                     // a file from before the board: the flag is on
     [InlineData("""{"version":1,"boardHubEnabled":false,"workLayout":"board"}""", false, UiPreferences.BoardLayout)]
-    [InlineData("""{"version":1,"workLayout":"wall"}""", true, UiPreferences.ListLayout)]                 // a layout this build doesn't have reads as the list
+    [InlineData("""{"version":1,"workLayout":"wall"}""", true, UiPreferences.WallLayout)]                 // Live Wall is remembered when enabled
+    [InlineData("""{"version":1,"wallViewEnabled":false,"workLayout":"wall"}""", true, UiPreferences.ListLayout)]   // rollback flag off falls back to list
+    [InlineData("""{"version":1,"workLayout":"unknown"}""", true, UiPreferences.ListLayout)]              // an unknown layout reads as the list
     public void The_flag_and_the_pick_are_kept_in_preferences_json(string file, bool enabled, string layout)
     {
         var read = PreferencesJson.Read(System.Text.Encoding.UTF8.GetBytes(file));

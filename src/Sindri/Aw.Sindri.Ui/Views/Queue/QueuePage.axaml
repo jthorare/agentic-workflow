@@ -7,6 +7,7 @@
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              xmlns:linear="using:Aw.Sindri.Ui.Views.Linear"
              xmlns:board="using:Aw.Sindri.Ui.Views.Board"
+             xmlns:work="using:Aw.Sindri.Ui.Views.Work"
              x:Class="Aw.Sindri.Ui.Views.Queue.QueuePage"
              x:DataType="shell:ShellViewModel">
   <!-- The Queue page (UI spec §4.5, queue.html): the API's groups in its order, each a collapsible section with its
@@ -22,12 +23,14 @@
     <Grid ColumnDefinitions="Auto,*,Auto">
       <TextBlock Classes="page-title" Text="{Binding Text.Work}" AutomationProperties.Name="{Binding Text.Work}" VerticalAlignment="Center" />
       <StackPanel x:Name="WorkLayoutSwitch" Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="16,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
-                  IsVisible="{Binding Board.IsEnabled}" KeyDown="OnLayoutKey" AutomationProperties.Name="{Binding Board.SwitchName}"
+                  IsVisible="{Binding Board.IsSwitcherVisible}" KeyDown="OnLayoutKey" AutomationProperties.Name="{Binding Board.SwitchName}"
                   AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Tab">
-        <Button x:Name="WorkLayoutBoard" Classes="segment" Classes.selected="{Binding Board.IsBoard}" Content="{Binding Board.BoardTabText}" Click="OnBoardLayout"
+        <Button x:Name="WorkLayoutBoard" Classes="segment" Classes.selected="{Binding Board.IsBoard}" IsVisible="{Binding Board.IsEnabled}" Content="{Binding Board.BoardTabText}" Click="OnBoardLayout"
                 AutomationProperties.Name="{Binding Board.BoardTabText}" AutomationProperties.ControlTypeOverride="TabItem" />
         <Button x:Name="WorkLayoutList" Classes="segment" Classes.selected="{Binding Board.IsList}" Content="{Binding Board.ListTabText}" Click="OnListLayout"
                 AutomationProperties.Name="{Binding Board.ListTabText}" AutomationProperties.ControlTypeOverride="TabItem" />
+        <Button x:Name="WorkLayoutWall" Classes="segment" Classes.selected="{Binding Board.IsWall}" IsVisible="{Binding Board.IsWallEnabled}" Content="{Binding Board.WallTabText}" Click="OnWallLayout"
+                AutomationProperties.Name="{Binding Board.WallTabText}" AutomationProperties.ControlTypeOverride="TabItem" />
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <Button x:Name="CreateButton" Classes="command-control" Click="OnCreate" IsEnabled="{Binding CanWorkCreate}" ToolTip.Tip="{Binding WorkCreateTip}" AutomationProperties.Name="{Binding WorkCreateText}">
@@ -40,6 +43,10 @@
     </Grid>
 
     <board:BoardView x:Name="WorkBoard" Grid.Row="1" DataContext="{Binding Board}" IsVisible="{Binding IsBoard}" />
+
+    <Grid x:Name="WorkWallHost" Grid.Row="1" IsVisible="{Binding IsWallShown}">
+      <work:LiveWallView x:Name="WorkWall" DataContext="{Binding Wall}" />
+    </Grid>
 
     <Grid x:Name="WorkList" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="{StaticResource Size.PanelGap}" IsVisible="{Binding Board.IsList}">
     <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Hairline}">

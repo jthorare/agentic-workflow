@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Graph.Expressions;
 using Aw.Sindri.Core.Graph.Schedule;
 using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Infrastructure.WorkflowDocs;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Skills;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Graph.Blocks;
@@ -34,6 +35,7 @@ public sealed class WorkflowDocsTests
             .. GraphBlockRegistry.CodeBlocks(new FlowFakes.ScriptedCodePort()),
             .. GraphBlockRegistry.TranscriptBlocks(new FakeGraphTranscripts([]), new FakeTimeProvider()),
             .. GraphBlockRegistry.SkillBlocks(new FakeSkillCatalog([])),
+            .. GraphBlockRegistry.LinearStateBlocks(new FakeLinearStatePort()),
             .. GraphBlockRegistry.RunSkillBlocks(new SkillBlocksStub(SkillFixtures.Review)),   // as the host composes it, with the page example's 'review' block loaded
             .. GraphBlockRegistry.MetaGateBlocks(FakeMetaGatePort.NoTeam("no team in the docs test"))]);
 
