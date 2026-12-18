@@ -4,12 +4,16 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.RunWorkflow;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Graph;
 using Microsoft.Extensions.Time.Testing;
 using static Aw.Sindri.Tests.WorkflowWrites.WorkflowWriteRig;
 
@@ -120,6 +124,42 @@ public sealed class RunWorkflowRevisionTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(2, Assert.Single(_starter.Requests).Revision);
+    }
+
+    [Fact]
+    public async Task A_session_may_not_run_an_unactivated_revision_with_linear_move_state_but_the_owner_may()
+    {
+        var draftMove = GraphFixtures.Spec(
+            [GraphFixtures.Trigger("daily"), new GraphNode(NodeId.From("move"), LinearMoveStateBlock.TypeName, Title: null, new System.Text.Json.Nodes.JsonObject { ["state"] = "In Review" })],
+            [GraphFixtures.Edge("daily", "move")]);
+        await Live(draftMove);
+        var service = new RunWorkflowService(_workflows, new InMemoryWorkflowRunStore(_clock), _starter, new NoLaunches(), _callers, _clock, new WithLinearMoveChecker());
+
+        using (_callers.Enter(new CallerContext(CallerClass.Session, Terminal: false, "session:s1", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null)))
+        {
+            var refused = await service.Handle(new RunWorkflowRequest(Slug, Payload: null, "session:s1", Revision: 2), Token);
+
+            Assert.True(refused.IsError);
+            Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
+            Assert.Empty(_starter.Requests);
+        }
+
+        using (_callers.Enter(new CallerContext(CallerClass.Human, Terminal: false, "human:cli", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null)))
+        {
+            var allowed = await service.Handle(new RunWorkflowRequest(Slug, Payload: null, "owner", Revision: 2), Token);
+
+            Assert.True(allowed.IsSuccess);
+            Assert.Equal(2, Assert.Single(_starter.Requests).Revision);
+        }
+    }
+
+    private sealed class WithLinearMoveChecker : IWorkflowChecker
+    {
+        public ValueTask<GraphValidator> Validator(CancellationToken cancellationToken)
+        {
+            var blocks = new Dictionary<string, IGraphBlockType>(GraphFixtures.Blocks, StringComparer.Ordinal) { [LinearMoveStateBlock.TypeName] = new LinearMoveStateBlock(new FakeLinearStatePort()) };
+            return ValueTask.FromResult(GraphFixtures.Validator(blocks: blocks));
+        }
     }
 
     // Revision 1 is live; revision 2 (the given spec) is saved and not live.

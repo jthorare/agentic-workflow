@@ -5,7 +5,12 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Validation;
+using Aw.Sindri.Host;
 using Aw.Sindri.Testing.Boards;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Graph.Blocks;
 
@@ -114,5 +119,48 @@ public sealed class LinearMoveStateBlockTests
             [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("move"))]);
 
         Assert.Equal(refused, RunSkillStartGuard.Refusal(spec, caller, draft, static _ => false) is not null);
+    }
+
+    [Fact]
+    public void CheckConfig_rejects_empty_literal_state_and_allows_template_references()
+    {
+        var blocks = new Dictionary<string, IGraphBlockType>(GraphFixtures.Blocks, StringComparer.Ordinal) { [LinearMoveStateBlock.TypeName] = new LinearMoveStateBlock(_port) };
+        var validator = GraphFixtures.Validator(blocks: blocks);
+        var emptySpec = new GraphSpec(Version: 1, "Empty", Description: null, "unlimited", Resources: null,
+            [new GraphNode(NodeId.From("start"), "manual", Title: null, []), new GraphNode(NodeId.From("move"), LinearMoveStateBlock.TypeName, Title: null, To("   "))],
+            [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("move"))]);
+        var refSpec = new GraphSpec(Version: 1, "Template", Description: null, "unlimited", Resources: null,
+            [new GraphNode(NodeId.From("start"), "manual", Title: null, []), new GraphNode(NodeId.From("move"), LinearMoveStateBlock.TypeName, Title: null, To("{{trigger.payload.state}}"))],
+            [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("move"))]);
+
+        var emptyFindings = validator.Validate(emptySpec, GraphMode.Activate).Findings;
+        var refFindings = validator.Validate(refSpec, GraphMode.Activate).Findings;
+
+        Assert.Contains(emptyFindings, static f => f.Code == "GRAPH-CONFIG-001" && f.Field == "config.state");
+        Assert.DoesNotContain(refFindings, static f => f.Code == "GRAPH-CONFIG-001" && f.Field == "config.state");
+    }
+
+    [Fact]
+    public async Task FencedRegistry_in_host_composition_fences_linear_move_state_during_test_runs()
+    {
+        var spy = new FakeLinearStatePort().Bind(_run);
+        var services = Composition.Compose(new ServiceCollection(), static _ => null, new FakeTimeProvider());
+        _ = services.Replace(ServiceDescriptor.Singleton<ILinearStatePort>(spy));
+        await using var provider = services.BuildServiceProvider();
+        var block = Assert.IsType<LinearMoveStateBlock>(provider.GetRequiredService<GraphBlockRegistry>().Find(LinearMoveStateBlock.TypeName));
+
+        var lines = GraphTestRecorder.Begin();
+        try
+        {
+            var result = await block.Execute(BlockFakes.Context(To("In Review")), Token);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal("would have: move the card's Linear issue to 'In Review'", Assert.Single(lines));
+            Assert.Empty(spy.Asked);
+        }
+        finally
+        {
+            GraphTestRecorder.End();
+        }
     }
 }

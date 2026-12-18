@@ -45,6 +45,15 @@ public sealed class LinearMoveStateBlock(ILinearStatePort linear) : IGraphBlock
     public BlockOutputs OutputsFor(JsonObject config) => _outputs;
 
     /// <inheritdoc />
+    public IReadOnlyList<(string Field, string Problem)> CheckConfig(JsonObject config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return ConfigValues.Text(config["state"]) is { } text && !ConfigValues.IsReference(text) && string.IsNullOrWhiteSpace(text)
+            ? [("state", "is empty; write a Linear state name such as 'In Review'")]
+            : [];
+    }
+
+    /// <inheritdoc />
     public async ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);

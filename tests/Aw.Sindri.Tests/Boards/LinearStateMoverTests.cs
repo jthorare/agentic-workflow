@@ -118,4 +118,70 @@ public sealed class LinearStateMoverTests
 
         Assert.Equal(SindriErrors.GraphRunNotFound.Code, refused.Error.Code);
     }
+
+    [Fact]
+    public async Task An_unpicked_team_returns_SND_LINEAR_003_and_empty_states_lists_the_sync_fix()
+    {
+        var unpickedRig = await LinearStateRig.Start();
+        unpickedRig.WithTeamUnpicked();
+        var unpicked = await unpickedRig.Move(await unpickedRig.RunFor(await unpickedRig.Card()), "In Review");
+
+        Assert.Equal("SND-LINEAR-003", unpicked.Error.Code);
+        Assert.Empty(unpickedRig.Writes.Calls);
+
+        var emptyRig = await LinearStateRig.Start();
+        emptyRig.WithEmptyStates();
+        var empty = await emptyRig.Move(await emptyRig.RunFor(await emptyRig.Card()), "In Review");
+
+        Assert.Equal(SindriErrors.GraphBlockFailed.Code, empty.Error.Code);
+        Assert.Contains("no states stored", empty.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(emptyRig.Writes.Calls);
+    }
+
+    [Fact]
+    public async Task Pre_read_errors_leave_no_seenStateId_so_a_rerun_after_sync_does_not_conflict()
+    {
+        var rig = await LinearStateRig.Start();
+        var card = await rig.Card();
+        var first = await rig.RunFor(card, 1);
+        rig.Grant.Off("SND-LINEAR-002");
+
+        var refused = await rig.Step(first, "In Review");
+
+        Assert.Equal("SND-LINEAR-002", refused.Error.Code);
+        Assert.Equal(0, rig.Sent);
+
+        // Linear moves to Todo and Sindri syncs; the pre-read failure left no stale seenStateId so re-run succeeds cleanly
+        rig.Grant.On();
+        rig.ChangedInLinear(LinearStateRig.Todo);
+        rig.Synced(LinearStateRig.Todo);
+        var rerun = await rig.Step(await rig.Rerun(first, card, 2), "In Review");
+
+        Assert.True(rerun.IsSuccess);
+        Assert.Equal((LinearStateRig.Review, 1), (rig.InLinear, rig.Sent));
+    }
+
+    [Fact]
+    public async Task A_post_write_recording_failure_stamps_the_target_state_so_a_human_revert_is_not_overwritten()
+    {
+        var rig = await LinearStateRig.Start();
+        var card = await rig.Card();
+        var first = await rig.RunFor(card, 1);
+        rig.FailRecording(SindriErrors.LeaseLost.With("lease lost"));
+
+        var failed = await rig.Step(first, "In Review");
+
+        Assert.Equal(SindriErrors.LeaseLost.Code, failed.Error.Code);
+        Assert.Equal((LinearStateRig.Review, 1), (rig.InLinear, rig.Sent));
+
+        // A human reverts Linear back to In Progress and Sindri syncs; the re-run compares against target (Review), sees conflict, and does not overwrite
+        rig.FailRecording(error: null);
+        rig.ChangedInLinear(LinearStateRig.Progress);
+        rig.Synced(LinearStateRig.Progress);
+        var rerun = await rig.Step(await rig.Rerun(first, card, 2), "In Review");
+
+        Assert.Equal(SindriErrors.GraphBlockFailed.Code, rerun.Error.Code);
+        Assert.Contains("In Progress", rerun.Error.Message, StringComparison.Ordinal);
+        Assert.Equal((LinearStateRig.Progress, 1), (rig.InLinear, rig.Sent));
+    }
 }

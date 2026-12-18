@@ -27586,6 +27586,7 @@ Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.Group.get -> Aw.Sindri.Core.Gra
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.IsTrigger.get -> bool
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.LinearMoveStateBlock(Aw.Sindri.Core.Graph.Blocks.ILinearStatePort! linear) -> void
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.Type.get -> string!
 static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.LinearStateBlocks(Aw.Sindri.Core.Graph.Blocks.ILinearStatePort! linear) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!

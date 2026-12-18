@@ -1,3 +1,4 @@
+using Aw.Context.Core.Linear;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -25,7 +26,6 @@ namespace Aw.Sindri.Features;
 internal sealed class LinearStateMover(
     IWorkflowRunStore runs, ICardAutomationGate gate, ILinearIssueFacts issues, ILinearSideFacts lookups, ChangeLinearIssueService change, ICallerContextAccessor callers) : ILinearStatePort
 {
-    private const string IssuePrefix = "linear:issue/";
     private const int NameLength = 60;
 
     public async ValueTask<Result<LinearStateMoved>> Move(LinearStateMove move, CancellationToken cancellationToken)
@@ -77,7 +77,10 @@ internal sealed class LinearStateMover(
         var result = await change.Handle(request, cancellationToken).ConfigureAwait(false);
         if (result.IsError)
         {
-            return Seen(result.Error, key, opened);   // why: the write may have landed with no answer; compared with the old state, a re-run finds the issue moved, unmoved, or changed by a person
+            // why: after a write applied (then record/reread failed), Linear holds target; on SND-LINEAR-011 it may still hold opened; pre-read errors never touched Linear
+            return WasApplied(result.Error) ? Seen(result.Error, key, target.Uuid)
+                : string.Equals(result.Error.Code, LinearHubErrors.NoAnswer.Code, StringComparison.Ordinal) && !string.IsNullOrEmpty(opened) ? Seen(result.Error, key, opened)
+                : result.Error;
         }
 
         return result.Value.Conflict is { } conflict
@@ -104,7 +107,7 @@ internal sealed class LinearStateMover(
         }
 
         // why: a key can be given to another issue when Linear moves one between teams; the card's uuid says which issue is meant
-        return card.Source is { } source && string.Equals(source.Kind, BoardCardSource.Linear, StringComparison.Ordinal) && !string.Equals(issue.Row.Record, IssuePrefix + source.Identity, StringComparison.OrdinalIgnoreCase)
+        return card.Source is { } source && string.Equals(source.Kind, BoardCardSource.Linear, StringComparison.Ordinal) && !source.Same(BoardCardIds.Linear(issue.Row.Record))
             ? SindriErrors.GraphBlockFailed.With($"{Clean(key)} is now another Linear issue than the one the card {card.Id.Value} stands for; nothing was sent (fix: link the card to its issue again)")
             : issue.Row;
     }
@@ -131,6 +134,10 @@ internal sealed class LinearStateMover(
 
     private static Error Seen(Error error, string key, string state) =>
         error.WithExtension(LinearStateMoved.IssueField, LinearChangeFields.Text(key)).WithExtension(LinearStateMoved.SeenField, LinearChangeFields.Text(state));
+
+    private static bool WasApplied(Error error) =>
+        error.Extensions?.FirstOrDefault(static m => string.Equals(m.Key, "outcome", StringComparison.Ordinal)).Value is { ValueKind: System.Text.Json.JsonValueKind.String } outcome
+        && string.Equals(outcome.GetString(), "applied", StringComparison.Ordinal);
 
     private static Dictionary<string, System.Text.Json.JsonElement> StateField(string state) => new(StringComparer.Ordinal) { [LinearChangeFields.StateId] = LinearChangeFields.Text(state) };
 
