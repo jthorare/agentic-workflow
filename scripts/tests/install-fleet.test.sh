@@ -105,6 +105,9 @@ check "unknown provider: exit 1" "$RC" "1"
 
 # --- setup.sh: fleet is default-on for every provider; --no-fleet skips it; --with-fleet is still accepted ---
 mkdir -p "$WORK/shome"
+# No published judge exists on a clean install. Use fresh destinations to detect preview writes.
+export AW_HOOKS_DIR="$WORK/preview/hooks" ANTIGRAVITY_HOOKS_FILE="$WORK/preview/agy/hooks.json"
+export AW_JUDGE_BIN="$WORK/missing-judge"
 run_setup() { PATH="$PATH" HOME="$WORK/shome" AW_STATE_DIR="$WORK/sstate" AW_NO_SYSTEM_INSTALL=1 bash "$ROOT/setup.sh" --providers claude,codex,cursor,antigravity --dry-run "$@" 2>&1; }
 OUT="$(run_setup)"; RC=$?
 check "setup.sh --dry-run: exit 0" "$RC" "0"
@@ -115,4 +118,23 @@ check "setup.sh --with-fleet --dry-run: still accepted, same four installs" "$RC
 OUT="$(run_setup --no-fleet)"; RC=$?
 check "setup.sh --no-fleet --dry-run: exit 0, no fleet install" "$RC:$(printf '%s' "$OUT" | grep -c 'install-fleet')" "0:0"
 check "setup.sh --dry-run wrote nothing under the temp HOME" "$([ -e "$WORK/shome/.claude/settings.json" ] && echo written || echo none)" "none"
+check "setup.sh --dry-run: no Antigravity files without judge" "$([ -e "$WORK/preview" ] && echo written || echo none)" "none"
+
+# Use fresh destinations per installer. A real install must still check for judge.
+# The installer uses command -v only. Pass the published judge for integration runs.
+available_judge="${1:-/bin/bash}"
+for hook in done-gate external-write-guard; do
+  export AW_HOOKS_DIR="$WORK/$hook/hooks" ANTIGRAVITY_HOOKS_FILE="$WORK/$hook/agy/hooks.json"
+  installer="$ROOT/scripts/install-$hook.sh"
+  for judge in "$WORK/missing-judge" "$available_judge"; do
+    OUT="$(AW_DRY_RUN=1 AW_JUDGE_BIN="$judge" bash "$installer" --provider antigravity 2>&1)"; RC=$?
+    check "$hook preview with $judge: exit 0" "$RC" "0"
+    check "$hook preview with $judge: no hooks written" "$([ -e "$WORK/$hook" ] && echo written || echo none)" "none"
+  done
+  OUT="$(AW_DRY_RUN=0 bash "$installer" --provider antigravity 2>&1)"; RC=$?
+  check "$hook install without judge: refused" "$RC:$(printf '%s' "$OUT" | grep -c 'judge is not installed')" "1:1"
+  check "$hook refusal: no hooks written" "$([ -e "$WORK/$hook" ] && echo written || echo none)" "none"
+  OUT="$(AW_DRY_RUN=0 AW_JUDGE_BIN="$available_judge" bash "$installer" --provider antigravity 2>&1)"; RC=$?
+  check "$hook install with $available_judge: writes hooks" "$RC:$(jq -r --arg key "aw:$hook" 'has($key)' "$ANTIGRAVITY_HOOKS_FILE")" "0:true"
+done
 exit $fail

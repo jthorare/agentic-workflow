@@ -1,9 +1,11 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.HomeWrites;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.GetHomeRank;
 using Aw.Sindri.Features.GetHomeRow;
+using Aw.Sindri.Features.HomeDecisions;
 using Aw.Sindri.Features.HomeLanes;
 using Aw.Sindri.Features.HomeRuns;
 using Aw.Sindri.Features.ListHome;
@@ -15,7 +17,7 @@ namespace Aw.Sindri.Features;
 /// <summary>Registers the Home slices (home spec §8): the four reads behind the query chain, and the collectors that raise and clear rows (E1).</summary>
 internal static class HomeServiceCollectionExtensions
 {
-    /// <summary>Adds ListHome, GetHomeRow, ListHomeDone, GetHomeRank and the built-in collectors.</summary>
+    /// <summary>Adds ListHome, GetHomeRow, ListHomeDone, GetHomeRank, the built-in collectors and the source board they report to.</summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddHomeSlices(this IServiceCollection services)
@@ -28,6 +30,21 @@ internal static class HomeServiceCollectionExtensions
             .AddScoped<IValidator<GetHomeRankRequest>, AcceptAllValidator<GetHomeRankRequest>>().AddQuery<GetHomeRankRequest, GetHomeRankResponse, GetHomeRankService>()
             .AddScoped<HomeRowWriter>()
             .AddScoped<IScheduledService, HomeRunsService>().AddSingleton(HomeRunsService.BuiltIn)   // 'home-runs' (E1): failed runs the owner has not seen
-            .AddScoped<IScheduledService, HomeLanesService>().AddSingleton(HomeLanesService.BuiltIn);   // 'home-lanes' (E1): lanes, limits and the merge queue from aw-meta
+            .AddScoped<IScheduledService, HomeLanesService>().AddSingleton(HomeLanesService.BuiltIn)   // 'home-lanes' (E1): lanes, limits and the merge queue from aw-meta
+            .AddSingleton(static sp => SourceBoard(sp.GetRequiredService<TimeProvider>()))
+            .AddScoped<IHomeDecisionSource, WorkflowQuestionSource>().AddScoped<IHomeDecisionSource, MetaOwnerQueueSource>()   // the decision sources, in the order their words win (issue 5250)
+            .AddScoped<IScheduledService, HomeDecisionsService>().AddSingleton(HomeDecisionsService.BuiltIn);   // 'home-decisions' (issue 5250): one row per decision across its surfaces
+    }
+
+    // Every source Home reads is named up front, so a source that has not been read yet shows as such and an empty Home never claims more than was read.
+    private static HomeSourceBoard SourceBoard(TimeProvider clock)
+    {
+        var board = new HomeSourceBoard(clock);
+        foreach (var name in (string[])[HomeRunRows.SourceName, HomeLaneRows.SourceName, WorkflowQuestionSource.SourceName, MetaOwnerQueueSource.SourceName])
+        {
+            board.Expect(name);
+        }
+
+        return board;
     }
 }

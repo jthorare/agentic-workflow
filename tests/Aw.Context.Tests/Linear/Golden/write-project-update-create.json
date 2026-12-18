@@ -1,0 +1,11 @@
+{
+  "query": "mutation ProjectUpdateCreate($input: ProjectUpdateCreateInput!) {\n  projectUpdateCreate(input: $input) {\n    success\n    projectUpdate { id health url body createdAt updatedAt user { id name } project { id name } }\n  }\n}\n",
+  "variables": {
+    "input": {
+      "id": "0e5a1b00-0000-4000-8000-000000000006",
+      "projectId": "project-1",
+      "health": "atRisk",
+      "body": "Waiting on the vendor."
+    }
+  }
+}

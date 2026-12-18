@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.ViewModels;
 internal static partial class Labels
 {
     /// <summary>The group of sessions no workflow owns (CO12).</summary>
-    internal const string OutsideWorkflow = "Not part of a workflow";
+    internal const string OutsideWorkflow = "Started by you";
 
     /// <summary>The group of sessions Sindri launched, until recipe states group them (Q1).</summary>
     internal const string StartedBySindri = "Started by Sindri";

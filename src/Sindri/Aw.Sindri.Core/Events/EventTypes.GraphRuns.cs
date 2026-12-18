@@ -27,6 +27,9 @@ public static partial class EventTypes
     /// <summary>A graph 'notify' node posted a note for the owner (issue 2258, PR 6).</summary>
     public const string WorkflowNotify = "workflow.notify";
 
+    /// <summary>The owner opened a run or dismissed its notes, so they leave Needs you (issue 5368).</summary>
+    public const string WorkflowNotesCleared = "workflow.notes.cleared";
+
     /// <summary>A graph 'ask_owner' node asked a question for the owner (issue 2258, PR 9).</summary>
     public const string WorkflowQuestion = "workflow.question";
 

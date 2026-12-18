@@ -7,7 +7,7 @@ using Aw.Packets.Core.Checks;
 namespace Aw.Packets.Core.Kinds.Scoping;
 
 /// <summary>
-/// The scoping kind's schema checks (PKT-SCP-001..006, <see cref="ScopingRules"/>). Pure: the directory's files come in.
+/// The scoping kind's schema checks (PKT-SCP-001..008, <see cref="ScopingRules"/>). Pure: the directory's files come in.
 /// What the files mean, and every check across files (SCP-LENS-001 ties lenses.json to coverage.json), stays in Sindri.
 /// </summary>
 public static partial class ScopingChecks
@@ -47,6 +47,7 @@ public static partial class ScopingChecks
         var bad = malformed.Select(static m => m.Name).ToHashSet(StringComparer.Ordinal);
         LensChecks(files, json, bad, checks);
         GraphChecks(files, bad, checks);
+        ScopeChecks(files, bad, checks);
         return checks.Results;
     }
 
@@ -124,7 +125,7 @@ public static partial class ScopingChecks
 
     private static IEnumerable<(string Name, string Subject, string Message, string Fix)> WellFormed(ScopingFiles files)
     {
-        foreach (var spec in PacketKinds.Scoping.Files)
+        foreach (var spec in PacketKinds.Scoping.Files.Concat(PacketKinds.Scoping.OptionalFiles))
         {
             if (files.Present.TryGetValue(spec.Name, out var bytes) && PacketFileShape.Problem(spec, bytes) is { } message)
             {

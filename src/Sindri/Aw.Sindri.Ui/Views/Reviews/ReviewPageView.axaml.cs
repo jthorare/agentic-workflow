@@ -119,6 +119,14 @@ internal sealed partial class ReviewPageView : UserControl
 
     private void MoveFocus() => MoveFocus(retry: true);
 
+    private void OnGuideSection(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string title })
+        {
+            Page?.JumpToGuideSection(title);
+        }
+    }
+
     // The diff is virtualized (#2776): a line, file header or group header may not be built yet. Scroll its row into view by index first, then focus
     // the control the list built for it; when the scroll's layout pass has not built it yet, try once more after it.
     private void MoveFocus(bool retry)

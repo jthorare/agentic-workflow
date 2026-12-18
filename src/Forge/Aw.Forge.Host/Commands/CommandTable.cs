@@ -13,6 +13,7 @@ internal static class CommandTable
             [OpenCommand.Name] = (OpenCommand.Spec, OpenCommand.Run),
             [PullCommand.Name] = (PullCommand.Spec, PullCommand.Run),
             [ThreadsCommand.Name] = (ThreadsCommand.Spec, ThreadsCommand.Run),
+            [ObserveCommand.Name] = (ObserveCommand.Spec, ObserveCommand.Run),
             [SeedThreadCommand.Name] = (SeedThreadCommand.Spec, SeedThreadCommand.Run),
             [SeedChecksCommand.Name] = (SeedChecksCommand.Spec, SeedChecksCommand.Run),
             [SeedFilesCommand.Name] = (SeedFilesCommand.Spec, SeedFilesCommand.Run),
