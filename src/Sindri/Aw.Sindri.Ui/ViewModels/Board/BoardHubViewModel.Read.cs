@@ -56,6 +56,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         Show(composed);
+        await LoadBoardBindingsAsync(url, board, read, cancellationToken).ConfigureAwait(true);
     }
 
     // The last good board stays under the failed text; with none drawn, or another board's cards drawn, the failure is the page.
@@ -82,6 +83,7 @@ internal sealed partial class BoardHubViewModel
         RepoPillText = string.Empty;
         CloseDetail();
         ClosePeek();
+        ClearSettings();
         _cards.Clear();
         Columns.Clear();
         AvailableColumns.Clear();
@@ -109,9 +111,24 @@ internal sealed partial class BoardHubViewModel
         }
 
         (_drawn, _shown) = (composed.Board.Id, signature);
+        BoardAutoMove = composed.Board.AutoMove;
         RepoPillText = BoardText.Clean(composed.Board.Repo);
         var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
         List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly];
+        PruneRemovedCards(cards);
+
+        ShowSource(composed.Github);
+        ShowColumns(composed.Board.Columns ?? [], cards);
+        ShowBuckets(cards);
+        LeftBehind = composed.LeftBehind;
+        (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
+        HasBoard = true;
+        RecomputeStripMetrics();
+        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
+    }
+
+    private void PruneRemovedCards(List<BoardCardViewModel> cards)
+    {
         foreach (var gone in _cards.Values.Except(cards).ToList())
         {
             if (ReferenceEquals(SelectedCard, gone))
@@ -126,15 +143,6 @@ internal sealed partial class BoardHubViewModel
 
             _ = _cards.Remove((gone.IsPrOnly, gone.Id));
         }
-
-        ShowSource(composed.Github);
-        ShowColumns(composed.Board.Columns ?? [], cards);
-        ShowBuckets(cards);
-        LeftBehind = composed.LeftBehind;
-        (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
-        HasBoard = true;
-        RecomputeStripMetrics();
-        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
     }
 
     // A card already drawn is updated in place, so its note, its focus and an open popover stay when something else on the board changes.
@@ -173,6 +181,8 @@ internal sealed partial class BoardHubViewModel
 
         Patch.To(Columns, columns);
         Patch.To(AvailableColumns, [.. columns.Select(static c => c.Key)]);
+        SyncOutcomeChoices();
+        ApplyColumnBadges();
     }
 
     // The buckets that hold a PR the radar counts, in the buckets' own order; a bucket this build doesn't know comes last, named by its word.

@@ -1,12 +1,14 @@
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// The board routes (boards spec D14): GET /sindri/boards (the list and the session links), GET /sindri/boards/{board} (one board with its cards and the open-PR radar) and
-/// GET /sindri/board-cards/{card} (one card with its links and history, issue 5247). Each binds, calls one service and maps the result.
+/// The board routes (boards spec D14): GET /sindri/boards (the list and the session links), GET /sindri/boards/{board} (one board with its cards and the open-PR radar),
+/// GET /sindri/boards/{board}/bindings (issue 5524: autoMove and stage workflow bindings) and GET /sindri/board-cards/{card} (one card with its links and history, issue 5247).
+/// Each binds, calls one service and maps the result.
 /// A session caller's answer, and any caller's that sends fence=1, has the names, PR titles and authors inside the untrusted fence.
 /// </summary>
 internal static class BoardEndpoints
@@ -23,6 +25,11 @@ internal static class BoardEndpoints
             var read = await service.Handle(new GetBoardsRequest(board), ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Boards(read.Value) : read.ToHttpResult();
         });
+        _ = group.MapGet("/boards/{board}/bindings", static async Task<IResult> (string board, string? fence, IService<ListBoardBindingsRequest, ListBoardBindingsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var read = await service.Handle(new ListBoardBindingsRequest(board), ct).ConfigureAwait(false);
+            return !read.IsError && Fenced(callers, fence) ? fencing.Bindings(read.Value) : read.ToHttpResult();
+        });
         _ = group.MapGet("/board-cards/{card}", static async Task<IResult> (string card, string? fence, IService<GetBoardCardRequest, GetBoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var read = await service.Handle(new GetBoardCardRequest(card), ct).ConfigureAwait(false);
@@ -31,7 +38,7 @@ internal static class BoardEndpoints
         return group;
     }
 
-    /// <summary>POST /sindri/boards (issue 5044): makes a board. POST /sindri/boards/{board}/wall (boards spec PR 12): syncs live panes to Rex wall. POST /sindri/board-cards, /board-cards/link and /board-cards/reopen (issue 5247), /board-cards/hands-off and /board-cards/move (boards spec REQ-9): board and card writes for owner and agent sessions. Each binds, calls one service and fences untrusted text for session callers or fence=1.</summary>
+    /// <summary>POST /sindri/boards (issue 5044): makes a board. POST /sindri/boards/{board}/wall (boards spec PR 12): syncs live panes to Rex wall. POST /sindri/boards/{board}/bindings, /bindings/{binding}/state and /settings (issue 5524): stage-to-workflow bindings and auto-move settings. POST /sindri/board-cards, /board-cards/link and /board-cards/reopen (issue 5247), /board-cards/hands-off and /board-cards/move (boards spec REQ-9): board and card writes for owner and agent sessions. Each binds, calls one service and fences untrusted text for session callers or fence=1.</summary>
     internal static RouteGroupBuilder MapBoardWrites(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/boards", static async Task<IResult> (CreateBoardRequest request, string? fence, IService<CreateBoardRequest, CreateBoardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
@@ -51,7 +58,27 @@ internal static class BoardEndpoints
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
         });
-        return MapCardStateWrites(group);
+        return MapBoardBindingWrites(MapCardStateWrites(group));
+    }
+
+    private static RouteGroupBuilder MapBoardBindingWrites(RouteGroupBuilder group)
+    {
+        _ = group.MapPost("/boards/{board}/bindings", static async Task<IResult> (string board, SaveBoardBindingBody body, string? fence, IService<SaveBoardBindingRequest, BoardBindingResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(new SaveBoardBindingRequest(board, body.Column, body.Event, body.Workflow, body.ActionName, body.Filter, body.InputMap, body.OutcomeDestination, body.Id), ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.BindingWritten(written.Value) : written.ToHttpResult();
+        });
+        _ = group.MapPost("/boards/{board}/bindings/{binding}/state", static async Task<IResult> (string board, string binding, SetBoardBindingStateBody body, string? fence, IService<SetBoardBindingStateRequest, BoardBindingResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(new SetBoardBindingStateRequest(board, binding, body.Paused, body.Disabled), ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.BindingWritten(written.Value) : written.ToHttpResult();
+        });
+        _ = group.MapPost("/boards/{board}/settings", static async Task<IResult> (string board, SetBoardSettingsBody body, string? fence, IService<SetBoardSettingsRequest, BoardSettingsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(new SetBoardSettingsRequest(board, body.AutoMove), ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.BoardSettings(written.Value) : written.ToHttpResult();
+        });
+        return group;
     }
 
     private static RouteGroupBuilder MapCardStateWrites(RouteGroupBuilder group)
@@ -75,6 +102,20 @@ internal static class BoardEndpoints
     }
 
     internal sealed record SyncRexWallBody(bool Rebuild = false);
+
+    internal sealed record SaveBoardBindingBody(
+        string Column,
+        string Event,
+        string Workflow,
+        string? ActionName = null,
+        BoardBindingFilter? Filter = null,
+        IReadOnlyDictionary<string, string>? InputMap = null,
+        string? OutcomeDestination = null,
+        string? Id = null);
+
+    internal sealed record SetBoardBindingStateBody(bool Paused = false, bool Disabled = false);
+
+    internal sealed record SetBoardSettingsBody(bool AutoMove);
 
     // Called from the route lambdas, with ToHttpResult, so Endpoints never names the host namespace's HttpResults from a method of its own (ARCH-CYCLE-001).
     private static bool Fenced(ICallerContextAccessor callers, string? fence) => callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence);

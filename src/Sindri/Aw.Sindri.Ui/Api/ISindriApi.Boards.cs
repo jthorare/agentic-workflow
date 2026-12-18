@@ -68,4 +68,36 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The updated card or an error.</returns>
     public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/boards/{board}/bindings: reads a board's auto-move flag and column-to-workflow bindings.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The board's settings and bindings or an error.</returns>
+    public Task<Result<BoardBindingsListView>> ListBoardBindings(Uri api, string board, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/bindings: saves or updates a column-to-workflow binding.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="body">The binding definition.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The saved binding or an error.</returns>
+    public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/bindings/{binding}/state: pauses, resumes or disables a binding.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="binding">The binding's id.</param>
+    /// <param name="body">Desired paused and disabled state.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated binding or an error.</returns>
+    public Task<Result<BoardBindingResult>> SetBoardBindingState(Uri api, string board, string binding, SetBoardBindingStateBody body, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/settings: updates a board's auto-move setting.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="autoMove">Whether bound workflows may automatically move cards on success.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated board row or an error.</returns>
+    public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken);
 }

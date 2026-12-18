@@ -38,4 +38,20 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken) =>
         Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardHandsOff, cancellationToken, new CallOptions(Content: AwJson.Serialize(new SetBoardCardHandsOffBody(card, on, version), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardBindingsListView>> ListBoardBindings(Uri api, string board, CancellationToken cancellationToken) =>
+        Get<BoardBindingsListView>(api, BoardRoutes.Bindings(board), cancellationToken, view: true);
+
+    /// <inheritdoc />
+    public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken) =>
+        Call<BoardBindingResult>(api, HttpMethod.Post, BoardRoutes.Bindings(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardBindingResult>> SetBoardBindingState(Uri api, string board, string binding, SetBoardBindingStateBody body, CancellationToken cancellationToken) =>
+        Call<BoardBindingResult>(api, HttpMethod.Post, BoardRoutes.BindingState(board, binding), cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken) =>
+        Call<BoardSettingsResult>(api, HttpMethod.Post, BoardRoutes.Settings(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(new SetBoardSettingsBody(autoMove), Json)));
 }
