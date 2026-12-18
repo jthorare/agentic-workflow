@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Events;
+
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>How a card's link names what it points at (issue 5247): '&lt;kind&gt;:&lt;ref&gt;', the one text the history view indexes, so "which card holds this PR" is one lookup.</summary>

@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Core.Boards;
+namespace Aw.Sindri.Core.Events;
 
 /// <summary>
 /// What a card stands for (issue 5247): the identity its id is derived from, so every delivery about the same work lands on the same card. A Linear issue is named by its

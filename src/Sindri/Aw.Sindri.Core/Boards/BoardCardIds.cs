@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Boards;

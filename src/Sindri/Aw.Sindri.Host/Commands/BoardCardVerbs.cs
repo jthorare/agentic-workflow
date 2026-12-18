@@ -3,6 +3,7 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Host.Commands;

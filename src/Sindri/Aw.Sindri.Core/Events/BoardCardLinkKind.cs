@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Aw.Sindri.Core.Boards;
+namespace Aw.Sindri.Core.Events;
 
 /// <summary>What a card can be linked to (issue 5247).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<BoardCardLinkKind>))]
