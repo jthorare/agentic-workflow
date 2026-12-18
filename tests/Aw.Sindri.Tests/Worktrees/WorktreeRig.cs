@@ -101,7 +101,7 @@ internal sealed class WorktreeRig : IDisposable
             var path = Path.Combine(Root, WorktreeNames.Slug(branch));
             _ = Directory.CreateDirectory(path);
             var row = new ManagedWorktree(CreateWorktreeService.IdOf(path), "demo", Repo.Path, branch, path, owner, baseCommit, strategy, DateTimeOffset.UnixEpoch.AddSeconds(i));
-            await _registry.Add(row, token);
+            _ = (await _registry.Add(row, token)).Value;
         }
     }
 

@@ -2,7 +2,7 @@ using Aw.Sindri.Core.Home;
 
 namespace Aw.Sindri.Testing;
 
-/// <summary>Applies a collector's plan to a set of Home rows the way the Home projection folds the plan's events: raise, reopen, change, done, clear.</summary>
+/// <summary>Applies a collector's plan to a set of Home rows the way the Home projection folds the plan's events: raise, reopen, wake, change, done, clear.</summary>
 public static class HomePlanFold
 {
     /// <summary>The rows after <paramref name="plan"/>.</summary>
@@ -22,6 +22,11 @@ public static class HomePlanFold
         foreach (var open in plan.Reopened.Where(o => rows.ContainsKey(o.Id.Value)))
         {
             rows[open.Id.Value] = rows[open.Id.Value] with { Version = open.Version, State = HomeState.Open, DoneAt = null };
+        }
+
+        foreach (var awake in plan.Woke.Where(w => rows.ContainsKey(w.Id.Value)))
+        {
+            rows[awake.Id.Value] = rows[awake.Id.Value] with { Version = awake.Version, State = HomeState.Open, SnoozeUntil = null };
         }
 
         foreach (var change in plan.Changed.Where(c => rows.ContainsKey(c.Row.Id.Value)))
@@ -52,5 +57,6 @@ public static class HomePlanFold
         Actions = change.Actions,
         Source = change.Source,
         Decision = change.Decision ?? row.Decision,
+        Repo = row.Repo ?? change.Repo,
     };
 }

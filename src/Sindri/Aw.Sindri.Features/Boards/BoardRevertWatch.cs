@@ -3,72 +3,86 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Reopens a card when the revert of its fix merges (issue 5247), as part of the 'board-pr-sweep' tick. Two steps. An open PR whose head branch is <c lang="text">revert-&lt;N&gt;-...</c> is
-/// linked to every card that holds #N, with "revert of #N" as where the link came from. A linked revert PR that Context's stored record says Merged reopens those cards, once: a
-/// second tick finds the reopen in the card's history. A revert PR that closed without merging, one with no stored record, and a source that can't be trusted do nothing. A revert of
-/// the revert that reopened a card reopens nothing (the writer checks that).
+/// linked to every card that holds #N, with "revert of #N" as where the link came from. A linked revert PR (including one that recorded a link conflict) that Context's stored record says Merged
+/// reopens those cards, once: a second tick finds the reopen in the card's history and skips both the index lookup and the card writer. A revert PR that closed without merging, one with no
+/// stored record, and a source that can't be trusted do nothing. A revert of the revert that reopened a card reopens nothing.
 /// </summary>
-/// <param name="facts">The open PR records, with their head branches.</param>
+/// <param name="heads">The open PR records, with their head branches, under the same trust check as the closed-PR index.</param>
 /// <param name="index">Which PRs a stored record says closed, and whether they merged.</param>
 /// <param name="cards">The card writer.</param>
 /// <param name="views">The card history.</param>
-internal sealed class BoardRevertWatch(IReviewFacts facts, IOpenPrIndex index, IBoardCards cards, IViewReader views)
+internal sealed class BoardRevertWatch(IOpenPrHeads heads, IOpenPrIndex index, IBoardCards cards, IViewReader views)
 {
     internal const string FromPrefix = "revert of ";
+    private const string PrPrefix = "pr:";
 
     /// <summary>Links the open revert PRs and reopens the cards of the merged ones.</summary>
     /// <param name="cancellationToken">Cancels the tick.</param>
     /// <returns>How many cards it reopened.</returns>
     public async ValueTask<Result<int>> Run(CancellationToken cancellationToken)
     {
+        // why: both steps run whatever the first one met, and the first error is the pass's (as in BoardPrSweepService.Run)
         var linked = await LinkOpen(cancellationToken).ConfigureAwait(false);
-        return linked.IsError ? linked.Error : await ReopenMerged(cancellationToken).ConfigureAwait(false);
+        var reopened = await ReopenMerged(cancellationToken).ConfigureAwait(false);
+        return linked.IsError ? linked.Error : reopened;
     }
 
     private async ValueTask<Result<Unit>> LinkOpen(CancellationToken cancellationToken)
     {
-        var read = await facts.Read(cancellationToken).ConfigureAwait(false);
-        if (read.IsError)
+        var open = await heads.Open(cancellationToken).ConfigureAwait(false);
+        if (open.IsError)
         {
-            return NoProfile(read.Error) ? Unit.Value : read.Error;
+            return open.Error;
         }
 
-        foreach (var pull in read.Value.Pulls)
+        if (open.Value is not { } pulls)
         {
-            if (BoardCardRules.RevertedPr(pull.Repo, pull.HeadRef) is not { } reverted)
-            {
-                continue;
-            }
+            return Unit.Value;
+        }
 
-            var holders = await Holders(reverted, cancellationToken).ConfigureAwait(false);
-            if (holders.IsError)
+        foreach (var pull in pulls)
+        {
+            var linked = await LinkPull(pull, cancellationToken).ConfigureAwait(false);
+            if (linked.IsError)
             {
-                return holders.Error;
-            }
-
-            var revert = BoardPr.Format(pull.Repo, pull.Number);
-            foreach (var card in holders.Value)
-            {
-                var link = await cards.Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, revert, Primary: false, FromPrefix + reverted), cancellationToken).ConfigureAwait(false);
-                if (link.IsError && link.Error.Code != SindriErrors.CardLinkConflict.Code)
-                {
-                    return link.Error;   // why: a revert PR another card holds is that card's conflict to show, not this tick's failure
-                }
+                return linked.Error;
             }
         }
 
         return Unit.Value;
     }
 
-    // why: the sweep runs with no profile entry, so a box with no profile, or an invalid one (doctor names it), has nothing to watch, as in ContextOpenPrIndex
-    private static bool NoProfile(Error error) =>
-        string.Equals(error.Code, SindriErrors.ProfileMissing.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriErrors.ProfileInvalid.Code, StringComparison.Ordinal);
+    private async ValueTask<Result<Unit>> LinkPull(OpenPrHead pull, CancellationToken cancellationToken)
+    {
+        if (BoardCardRules.RevertedPr(pull.Repo, pull.HeadRef) is not { } reverted)
+        {
+            return Unit.Value;
+        }
+
+        var holders = await Holders(reverted, cancellationToken).ConfigureAwait(false);
+        if (holders.IsError)
+        {
+            return holders.Error;
+        }
+
+        var revert = BoardPr.Format(pull.Repo, pull.Number);
+        foreach (var card in holders.Value)
+        {
+            var link = await cards.Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, revert, Primary: false, FromPrefix + reverted), cancellationToken).ConfigureAwait(false);
+            if (link.IsError && !string.Equals(link.Error.Code, SindriErrors.CardLinkConflict.Code, StringComparison.Ordinal))
+            {
+                return link.Error;   // why: a revert PR another card holds is that card's conflict to show, not this tick's failure
+            }
+        }
+
+        return Unit.Value;
+    }
 
     private async ValueTask<Result<IReadOnlyList<BoardCardId>>> Holders(string pr, CancellationToken cancellationToken)
     {
@@ -85,7 +99,7 @@ internal sealed class BoardRevertWatch(IReviewFacts facts, IOpenPrIndex index, I
             return all.Error;
         }
 
-        var pairs = Pairs(all.Value);
+        var pairs = PendingPairs(all.Value);
         if (pairs.Count == 0)
         {
             return 0;
@@ -97,28 +111,125 @@ internal sealed class BoardRevertWatch(IReviewFacts facts, IOpenPrIndex index, I
             return closed.Error;
         }
 
+        return closed.Value is { } answer ? await ReopenPairs(pairs, answer, cancellationToken).ConfigureAwait(false) : 0;
+    }
+
+    private async ValueTask<Result<int>> ReopenPairs(List<(string Revert, string Reverted)> pairs, IReadOnlyDictionary<string, bool> closed, CancellationToken cancellationToken)
+    {
         var reopened = 0;
         foreach (var (revert, reverted) in pairs)
         {
-            if (closed.Value is { } answer && answer.TryGetValue(revert, out var merged) && merged)
+            if (!closed.TryGetValue(revert, out var merged) || !merged)
             {
-                var written = await cards.ReopenReverted(reverted, revert, cancellationToken).ConfigureAwait(false);
-                if (written.IsError)
-                {
-                    return written.Error;
-                }
+                continue;
+            }
 
-                reopened += written.Value.Count(static w => w.Changed);
+            var written = await cards.ReopenReverted(reverted, revert, cancellationToken).ConfigureAwait(false);
+            if (written.IsError)
+            {
+                return written.Error;
+            }
+
+            reopened += written.Value.Count(static w => w.Changed);
+        }
+
+        return reopened;
+    }
+
+    // every linked (or conflicted) revert PR that still has at least one holding card not yet reopened by it
+    private static List<(string Revert, string Reverted)> PendingPairs(IReadOnlyList<BoardCardHistoryRow> lines)
+    {
+        var reopened = ReopenedTargets(lines);
+        var holders = HoldersByTarget(lines);
+        var seen = new HashSet<(string Revert, string Reverted)>();
+        var pairs = new List<(string Revert, string Reverted)>();
+        foreach (var line in lines)
+        {
+            if (RevertPair(line) is { } pair && seen.Add(pair) && NeedsReopen(pair, holders, reopened))
+            {
+                pairs.Add(pair);
+            }
+        }
+
+        return pairs;
+    }
+
+    private static (string Revert, string Reverted)? RevertPair(BoardCardHistoryRow line)
+    {
+        if (!IsRevertLinkChange(line.Change) || !TryPrefix(line.Target, PrPrefix, out var revertRef) || !TryPrefix(line.From, FromPrefix, out var revertedRef))
+        {
+            return null;
+        }
+
+        // why: a person may type 'revert of #101' as a link's note, and that names no PR
+        return BoardPr.TryParse(revertRef, out var rRepo, out var rNum) && BoardPr.TryParse(revertedRef, out var fRepo, out var fNum)
+            ? (BoardPr.Format(rRepo, rNum), BoardPr.Format(fRepo, fNum))
+            : null;
+    }
+
+    private static bool IsRevertLinkChange(BoardCardChange change) => change is BoardCardChange.Linked or BoardCardChange.LinkConflict;
+
+    private static bool TryPrefix(string? value, string prefix, out string rest)
+    {
+        if (value is not null && value.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            rest = value[prefix.Length..];
+            return true;
+        }
+
+        rest = string.Empty;
+        return false;
+    }
+
+    private static HashSet<(BoardCardId Card, string Target)> ReopenedTargets(IReadOnlyList<BoardCardHistoryRow> lines)
+    {
+        var reopened = new HashSet<(BoardCardId Card, string Target)>();
+        foreach (var line in lines)
+        {
+            if (line.Change == BoardCardChange.Reopened && line.Target is { } target)
+            {
+                _ = reopened.Add((line.Card, target));
             }
         }
 
         return reopened;
     }
 
-    // every revert PR the history links, with the PR it reverts
-    private static List<(string Revert, string Reverted)> Pairs(IReadOnlyList<BoardCardHistoryRow> lines) =>
-        [.. lines.Where(static l => l.Change == BoardCardChange.Linked && l.Target is not null && l.From?.StartsWith(FromPrefix, StringComparison.Ordinal) == true)
-            .Select(static l => (Revert: BoardCardTarget.Reference(l.Target!), Reverted: l.From![FromPrefix.Length..]))   // why: the filter keeps only links that have both, and the compiler does not carry that into the Select
-            .Where(static p => BoardPr.TryParse(p.Reverted, out _, out _))   // why: a person may type 'revert of #101' as a link's note, and that names no PR
-            .Distinct()];
+    private static Dictionary<string, HashSet<BoardCardId>> HoldersByTarget(IReadOnlyList<BoardCardHistoryRow> lines)
+    {
+        var holders = new Dictionary<string, HashSet<BoardCardId>>(StringComparer.Ordinal);
+        foreach (var line in lines)
+        {
+            if (!line.IsHold() || line.Target is not { } target)
+            {
+                continue;
+            }
+
+            if (!holders.TryGetValue(target, out var holding))
+            {
+                holding = [];
+                holders[target] = holding;
+            }
+
+            _ = holding.Add(line.Card);
+        }
+
+        return holders;
+    }
+
+    private static bool NeedsReopen(
+        (string Revert, string Reverted) pair,
+        Dictionary<string, HashSet<BoardCardId>> holders,
+        HashSet<(BoardCardId Card, string Target)> reopened)
+    {
+        var revertedTarget = BoardCardTarget.OfPr(pair.Reverted);
+        if (!holders.TryGetValue(revertedTarget, out var holding))
+        {
+            return false;
+        }
+
+        var revertTarget = BoardCardTarget.OfPr(pair.Revert);
+        // why: skip cards already reopened by this revert, and cards where the reverted PR itself reopened the card (a revert of a revert)
+        return holding.Any(c => !reopened.Contains((c, revertTarget)) && !reopened.Contains((c, revertedTarget)));
+    }
 }

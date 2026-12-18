@@ -12,6 +12,9 @@ internal sealed partial class TerminalViewViewModel
     /// <summary>True while the screen is stale: after a drop, from the cache, or frozen after the end.</summary>
     public bool IsDimmed { get; private set; }
 
+    /// <summary>Monotonic counter incremented whenever the pane opens or switches to a target: guards async clipboard pastes from landing in a later session (#5449).</summary>
+    internal long TargetVersion { get; private set; }
+
     /// <summary>The rows of the screen as drawn.</summary>
     public IReadOnlyList<string> Rows { get; private set; } = [];
 
@@ -200,6 +203,7 @@ internal sealed partial class TerminalViewViewModel
     // Resets the connection and the screen for a new target.
     private void Begin(TerminalTarget target)
     {
+        TargetVersion++;
         Target = target;
         (_armedUntil, ControlLine) = (null, string.Empty);
         State = target.CanAttach ? TerminalState.Connecting : TerminalState.CantAttach;

@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -25,34 +26,55 @@ internal sealed partial class GraphRunStarter
     /// <returns>True: launched. False: the run ended (failed, or cancelled because of its card) and the next queued run may have the turn. An error: the run is back in the queue, or its row could not be written.</returns>
     private async ValueTask<Result<bool>> LaunchPromoted(WorkflowRun run, CancellationToken cancellationToken)
     {
+        var enteredLaunch = false;
         try
         {
             // the outer result is the card's answer, the inner one the launch's
-            var asked = await WithCard(run.Trigger, async ct => Results.Success(await Launch(run, fromQueue: true, ct).ConfigureAwait(false)), cancellationToken).ConfigureAwait(false);
-            if (asked.IsSuccess)
+            var asked = await WithCard(run.Trigger, async ct =>
             {
-                var launched = asked.Value;
-                if (launched.IsError && Unreachable(launched.Error))
-                {
-                    return launched.Error;
-                }
-
-                return launched.IsSuccess;
-            }
-
-            if (Refused(asked.Error))
-            {
-                return await EndRefused(run, asked.Error, cancellationToken).ConfigureAwait(false);
-            }
-
-            // why: the card could not be read (the views are behind, the store is busy), so nothing is decided: the run keeps its place in the queue and the sweep tries again
-            _ = await _runs.SetStatus(run.Id, WorkflowRunStatus.Queued, outputs: null, error: null, cancellationToken).ConfigureAwait(false);
-            return asked.Error;
+                enteredLaunch = true;
+                return Results.Success(await Launch(run, fromQueue: true, ct).ConfigureAwait(false));
+            }, cancellationToken).ConfigureAwait(false);
+            return await SettlePromoted(run, asked, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!enteredLaunch)
+        {
+            // why: Promote already moved the row to Running; cancelling while waiting for the card lock or views must return it to Queued so the workflow queue is not stranded
+            await Requeue(run.Id).ConfigureAwait(false);
+            throw;
         }
         finally
         {
-            // why: Launch forgets the run itself; one the card refused never got there
+            // why: Launch forgets the run itself; one the card refused or cancelled never got there
             _ = _launching.TryRemove(run.Id.Value, out _);
+        }
+    }
+
+    private async ValueTask<Result<bool>> SettlePromoted(WorkflowRun run, Result<Result<bool>> asked, CancellationToken cancellationToken)
+    {
+        if (asked.IsSuccess)
+        {
+            var launched = asked.Value;
+            return launched.IsError && Unreachable(launched.Error) ? launched.Error : launched.IsSuccess;
+        }
+
+        if (Refused(asked.Error))
+        {
+            return await EndRefused(run, asked.Error, cancellationToken).ConfigureAwait(false);
+        }
+
+        // why: the card could not be read (the views are behind, the store is busy), so nothing is decided: the run keeps its place in the queue and the sweep tries again
+        await Requeue(run.Id).ConfigureAwait(false);
+        return asked.Error;
+    }
+
+    // why: a promoted run returning to the queue already committed Running; requeueing passes CancellationToken.None so an expiring or cancelled caller token cannot strand it
+    private async ValueTask Requeue(WorkflowRunId id)
+    {
+        var requeued = await _runs.SetStatus(id, WorkflowRunStatus.Queued, outputs: null, error: null, CancellationToken.None).ConfigureAwait(false);
+        if (requeued.IsError)
+        {
+            RequeueFailed(_logger, id.Value, requeued.Error.Message);
         }
     }
 

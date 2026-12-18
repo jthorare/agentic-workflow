@@ -1,4 +1,5 @@
 using Aw.Kernel.Data;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Infrastructure.Views;
@@ -190,6 +191,34 @@ public sealed class ViewsFileTests : IDisposable
         Assert.True(reset is { Cursor: 0, Rebuilding: true, SchemaVersion: ViewSchema.Version });
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task Migration_0019_upgrades_a_schema_44_views_db_and_rebuilds()
+    {
+        var path = Path.Combine(_home.Path, "views.db");
+        var runner = new MigrationRunner(new SqliteConnectionFactory(new SqliteOptions(path)), new FakeTimeProvider(), backupBeforeUpgrade: false);
+        Assert.True((await runner.Migrate([.. ViewsDatabase.Migrations.Take(18)], Token)).IsSuccess);
+        Exec(path, "INSERT INTO projector_state (id, cursor, schema_version, rebuilding) VALUES (1, 7, 44, 0)");
+        Exec(path, """INSERT INTO view_board_cards (key, row_json, seq) VALUES ('crd_legacy', '{"id":"crd_legacy","board":"brd_main","column":"In Progress","title":"Legacy card","issueKey":"ENG-42","primaryPr":"acme/app#42","handsOff":false,"version":1,"updatedAt":"2026-10-01T00:00:00.0000000Z"}', 7)""");
+        Assert.DoesNotContain("view_board_card_history", Tables(path), StringComparer.Ordinal);
+        Assert.Equal(18, Count(path, "schema_version"));
+
+        using var views = new SqliteViews(_home.Path);
+        var opened = (await views.Store.Open(ViewSchema.Version, Token)).Value;
+
+        Assert.Equal(44, opened.SchemaVersion);   // the file's own version: the projector sees it differs and resets
+        Assert.Equal(7, opened.Cursor);
+        Assert.Equal(ViewsDatabase.Migrations.Count, Count(path, "schema_version"));
+        Assert.Contains("view_board_card_history", Tables(path), StringComparer.Ordinal);
+        Assert.Equal(["key", "row_json", "seq", "card", "target"], Columns(path, "view_board_card_history"));
+        Assert.Equal(["view_board_card_history_card", "view_board_card_history_target"], Indexes(path, "view_board_card_history"));
+        Assert.Equal(1, Count(path, "view_board_cards"));   // the migration only adds the history table
+        var legacy = (await views.Reader.Get<BoardCardRow>(ViewNames.BoardCards, "crd_legacy", Token)).Value;
+        Assert.True(legacy is { Source: null, Conflicts: null, Reopened: null } && string.Equals(legacy.Title, "Legacy card", StringComparison.Ordinal));
+        var reset = (await views.Store.Reset(ViewNames.All, ViewSchema.Version, new FakeTimeProvider().GetUtcNow(), 0, Token)).Value;
+        Assert.True(reset is { Cursor: 0, Rebuilding: true, SchemaVersion: ViewSchema.Version });
+        Assert.Equal(0, Count(path, "view_board_cards"));
+    }
+
     private static void Exec(string path, string sql)
     {
         using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
@@ -199,28 +228,21 @@ public sealed class ViewsFileTests : IDisposable
         _ = command.ExecuteNonQuery();
     }
 
-    private static List<string> Columns(string path, string table)
+    private static List<string> Columns(string path, string table) =>
+        Names(path, $"SELECT name FROM pragma_table_xinfo('{table}') ORDER BY cid");
+
+    private static List<string> Indexes(string path, string table) =>
+        Names(path, $"SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = '{table}' AND name NOT LIKE 'sqlite_autoindex_%' ORDER BY name");
+
+    private static List<string> Tables(string path) =>
+        Names(path, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('schema_version', 'sqlite_sequence') ORDER BY name");
+
+    private static List<string> Names(string path, string sql)
     {
         using var connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT name FROM pragma_table_xinfo('{table}') ORDER BY cid";
-        using var reader = command.ExecuteReader();
-        var names = new List<string>();
-        while (reader.Read())
-        {
-            names.Add(reader.GetString(0));
-        }
-
-        return names;
-    }
-
-    private static List<string> Tables(string path)
-    {
-        using var connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
-        connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('schema_version', 'sqlite_sequence') ORDER BY name";
+        command.CommandText = sql;
         using var reader = command.ExecuteReader();
         var names = new List<string>();
         while (reader.Read())

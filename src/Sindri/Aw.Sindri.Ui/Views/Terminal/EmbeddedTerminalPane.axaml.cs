@@ -71,6 +71,7 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
             window.Activated += OnWindowActivated;
             window.Deactivated += OnWindowDeactivated;
             window.PropertyChanged += OnWindowPropertyChanged;
+            _windowActive = window.IsActive;
             _minimized = window.WindowState == WindowState.Minimized;
         }
 

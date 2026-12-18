@@ -5,11 +5,11 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.RerunWorkflowRun;
 using Aw.Sindri.Features.RunWorkflow;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.RunWorkflow;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -22,7 +22,7 @@ public sealed class CardGateSessionTests
 {
     private const string Child = "board-child";
 
-    private readonly FakeLaunches _launches = new();
+    private readonly FakeGraphLaunchRuns _launches = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -32,7 +32,7 @@ public sealed class CardGateSessionTests
         var rig = await CardGateRig.Start();
         var card = await rig.Card("a");
         var workflow = await rig.Callable(Child, 2);
-        _launches.Run = (await rig.Fire(card, 1)).Value.RunId;
+        _launches.Record(A.FirstLaunchId, (await rig.Fire(card, 1)).Value.RunId);
         _ = (await rig.H.Cards().SetHandsOff(new BoardCardFlagging(card, HandsOff: true), Token)).Value;   // the flag alone: the parent's cancel has not landed yet
         using var session = Session(rig);
 
@@ -49,7 +49,7 @@ public sealed class CardGateSessionTests
         var card = await rig.Card("a");
         _ = await rig.Callable(Child, 2);
         var parent = (await rig.Fire(card, 1)).Value.RunId;
-        _launches.Run = parent;
+        _launches.Record(A.FirstLaunchId, parent);
         WorkflowRunId child;
         using (var session = Session(rig))
         {
@@ -70,7 +70,7 @@ public sealed class CardGateSessionTests
         var own = await rig.Card("a");
         var other = await rig.Card("b");
         var workflow = await rig.Callable(Child, 2);
-        _launches.Run = (await rig.Fire(own, 1)).Value.RunId;
+        _launches.Record(A.FirstLaunchId, (await rig.Fire(own, 1)).Value.RunId);
         _ = (await rig.H.Cards(rig.Gate).SetHandsOff(new BoardCardFlagging(own, HandsOff: true), Token)).Value;
         using var session = Session(rig);
 
@@ -87,7 +87,7 @@ public sealed class CardGateSessionTests
     {
         var rig = await CardGateRig.Start();
         _ = await rig.Callable(Child, 2);
-        _launches.Run = (await rig.Fire(card: null, 1)).Value.RunId;
+        _launches.Record(A.FirstLaunchId, (await rig.Fire(card: null, 1)).Value.RunId);
         using var session = Session(rig);
 
         var trigger = await Trigger(rig, (await Run(rig)).Value.Run);
@@ -128,8 +128,11 @@ public sealed class CardGateSessionTests
     {
         var rig = await CardGateRig.Start();
         var workflow = await rig.Callable(Child, 2);
-        _launches.Run = CardGateRig.Run(99);   // no such row
-        _launches.Fault = launchUnknown ? SindriErrors.LaunchNotFound.With("no row yet") : null;
+        if (!launchUnknown)
+        {
+            _launches.Record(A.FirstLaunchId, CardGateRig.Run(99));   // no such row
+        }
+
         using var session = Session(rig);
 
         var started = await Run(rig);
@@ -145,7 +148,7 @@ public sealed class CardGateSessionTests
         var rig = await CardGateRig.Start();
         var card = await rig.Card("a");
         var source = await Ended(rig, card: null, 1);
-        _launches.Run = (await rig.Fire(card, 2)).Value.RunId;
+        _launches.Record(A.FirstLaunchId, (await rig.Fire(card, 2)).Value.RunId);
         using var session = Session(rig);
 
         var again = await Rerun(rig, source);
@@ -160,7 +163,7 @@ public sealed class CardGateSessionTests
         var own = await rig.Card("a");
         var other = await rig.Card("b");
         var source = await Ended(rig, other, 1);
-        _launches.Run = (await rig.Fire(own, 2)).Value.RunId;
+        _launches.Record(A.FirstLaunchId, (await rig.Fire(own, 2)).Value.RunId);
         _ = (await rig.H.Cards(rig.Gate).SetHandsOff(new BoardCardFlagging(own, HandsOff: true), Token)).Value;
 
         Result<RerunWorkflowRunResponse> bySession;
@@ -183,7 +186,7 @@ public sealed class CardGateSessionTests
     {
         var rig = await CardGateRig.Start();
         var source = await Ended(rig, card: null, 1);
-        _launches.Run = CardGateRig.Run(99);   // no such row
+        _launches.Record(A.FirstLaunchId, CardGateRig.Run(99));   // no such row
         using var session = Session(rig);
 
         var again = await Rerun(rig, source);
@@ -211,15 +214,4 @@ public sealed class CardGateSessionTests
     private static async Task<string> Trigger(CardGateRig rig, WorkflowRunId run) => (await rig.Runs.Get(run, Token)).Value.Trigger;
 
     private static List<string> Sorted(IEnumerable<WorkflowRunId> runs) => [.. runs.Select(static r => r.Value).Order(StringComparer.Ordinal)];
-
-    /// <summary>The run that launched the one session of a test.</summary>
-    private sealed class FakeLaunches : IGraphLaunchRuns
-    {
-        public WorkflowRunId? Run { get; set; }
-
-        public Error? Fault { get; set; }
-
-        public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(Fault is { } fault ? fault : (Result<WorkflowRunId?>)Run);
-    }
 }

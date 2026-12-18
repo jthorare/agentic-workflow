@@ -5,6 +5,7 @@ using Aw.Context.Core.Sources;
 using Aw.Context.Testing.Records;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Lease;
@@ -40,9 +41,9 @@ public sealed class ContextOpenPrIndexTests
     private ContextOpenPrIndex Index() => new(_v.Slice.Profiles, EngineProxy.Of(new StoreContext(_store)));
 
     // The profile names one repo, 'api'; 'acme/lib' is listed for the GitHub source with no profile repo of that name.
-    private async Task Approve()
+    private async Task Approve(string context = Context)
     {
-        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("api", "/repos/api")], Context: JsonDocument.Parse(Context).RootElement.Clone())).Value;
+        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("api", "/repos/api")], Context: JsonDocument.Parse(context).RootElement.Clone())).Value;
         _ = await _v.Slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Ct);
     }
 
@@ -189,6 +190,36 @@ public sealed class ContextOpenPrIndexTests
         Assert.True((await _store.Commit(new RecordBatch(RecordSamples.Github, [], [RecordKey.From("github:pr/Acme/api/8")], Position: null, RecordSamples.Now), Ct)).IsSuccess);
 
         Assert.Empty((await Index().Closed(["acme/api#7", "acme/api#8"], Ct)).Value!);
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("invalid-profile")]
+    [InlineData("invalid-context")]
+    public async Task No_profile_an_invalid_profile_or_invalid_context_settings_leave_the_revert_watch_and_sweep_quiet(string kind)
+    {
+        if (string.Equals(kind, "invalid-profile", StringComparison.Ordinal))
+        {
+            _v.Slice.Profiles.Live = SindriErrors.ProfileInvalid.With("bad profile");
+        }
+        else if (string.Equals(kind, "invalid-context", StringComparison.Ordinal))
+        {
+            await Approve("""{"sources":{"github":{"repos":["not-a-repo"]}}}""");
+        }
+
+        var index = Index();
+        var open = await index.Open(Ct);
+        Assert.True(open.IsSuccess, open.IsError ? open.Error.Message : null);
+        Assert.Null(open.Value);
+
+        // why: the index returns null and history is empty, so the watch never calls the card writer
+        var reverts = new BoardRevertWatch(index, index, null!, _v.Views);
+        var service = new BoardPrSweepService(_v.Views, index, _v.Slice.Store, _v.Slice.Events, reverts, _v.Watch(index), BoardSweepParts.NoHandsOff(_v.Views));
+        _grant ??= await _v.Slice.HoldLease();
+        var result = await service.Run(new ScheduledRun(_grant, _v.Slice.Clock.GetUtcNow()), Ct);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+        Assert.True(result.Value.Idle);
     }
 
     private async Task Tick()

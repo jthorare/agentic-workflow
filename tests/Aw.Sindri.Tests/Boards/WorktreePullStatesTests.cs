@@ -1,4 +1,3 @@
-using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -9,6 +8,7 @@ using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -24,7 +24,7 @@ public sealed class WorktreePullStatesTests
 
     private readonly ViewsHarness _h = new();
     private readonly FakeReviewFacts _facts = new();
-    private readonly Index _index = new();
+    private readonly FakeOpenPrIndex _index = new FakeOpenPrIndex().Untrusted();
 
     public WorktreePullStatesTests()
     {
@@ -77,7 +77,7 @@ public sealed class WorktreePullStatesTests
         await Bind("c", BoardPulls.Repo + "#43");
         await Bind("d", BoardPulls.Repo + "#44");
         Open(BoardPulls.Open(7) with { Draft = true, HeadRef = "renamed" }, BoardPulls.Open(8));
-        _index.Answer = Results.Success<IReadOnlyDictionary<string, bool>?>(new Dictionary<string, bool>(StringComparer.Ordinal) { [BoardPulls.Repo + "#42"] = true, [BoardPulls.Repo + "#43"] = false });
+        _ = _index.Answer((BoardPulls.Repo + "#42", true), (BoardPulls.Repo + "#43", false));
 
         Assert.Equal("draft", await State(Tree("a", "feat/8")));
         Assert.Equal("merged", await State(Tree("b", "feat/b")));
@@ -90,7 +90,7 @@ public sealed class WorktreePullStatesTests
     {
         await Bind("b", BoardPulls.Repo + "#42");
         Open(BoardPulls.Open(50) with { HeadRef = "feat/b" });
-        _index.Answer = Results.Success<IReadOnlyDictionary<string, bool>?>(new Dictionary<string, bool>(StringComparer.Ordinal) { [BoardPulls.Repo + "#42"] = true });
+        _ = _index.Answer((BoardPulls.Repo + "#42", true));
 
         Assert.Equal("merged", await State(Tree("b", "feat/b")));
     }
@@ -101,7 +101,7 @@ public sealed class WorktreePullStatesTests
         await Bind("b", BoardPulls.Repo + "#42");
         Assert.Null(await State(Tree("b", "feat/b")));   // the index can't be trusted: null answer
 
-        _index.Answer = SindriErrors.InvalidInput.With("boom");
+        _ = _index.Fail(SindriErrors.InvalidInput.With("boom"));
         Assert.Null(await State(Tree("b", "feat/b")));
 
         _ = _facts.Failing(SindriErrors.InvalidInput.With("boom"));
@@ -117,12 +117,5 @@ public sealed class WorktreePullStatesTests
 
         Assert.Equal("open", await State(Tree("a", "feat/a")));
         Assert.Null(await State(Tree("b", "feat/8")));
-    }
-
-    private sealed class Index : IOpenPrIndex
-    {
-        public Result<IReadOnlyDictionary<string, bool>?> Answer { get; set; } = Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
-
-        public ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken) => ValueTask.FromResult(Answer);
     }
 }

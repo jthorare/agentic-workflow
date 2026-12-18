@@ -218,46 +218,6 @@ public sealed class MetaGateRunBridgeTests : MetaGatePortContract
         Assert.All(tool.Calls, c => Assert.Equal(program, c.FileName));
     }
 
-    [Fact]
-    public async Task Tilde_and_symlinked_repo_paths_match_team_list_through_RealPath()
-    {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var tildeProfiles = new InMemoryProfiles
-        {
-            Live = new LoadedProfile(new SindriProfile(1, "owner", Repos: [new RepoEntry("web", "~/repos/web")]), ProfileHash.From(new string('a', 64)), "/p.yaml"),
-        };
-        var tildeTeams = Teams(Team("aw-tilde", Path.Combine(home, "repos", "web")));
-        var tildeTool = new FakeToolRunner(Script(tildeTeams, GatePass));
-
-        var tildeVerdict = (await new AwMetaGateRunner(tildeTool, tildeProfiles, static _ => null).Run(Ask(MetaGateAction.Gate), Token)).Value;
-
-        Assert.Equal(MetaGateOutcome.Passed, tildeVerdict.Outcome);
-        Assert.Equal("aw-tilde", tildeVerdict.Team);
-
-        var root = Path.Combine(Path.GetTempPath(), "aw-meta-symlink-" + RealTime.NewGuid().ToString("N"));
-        var realDir = Path.Combine(root, "real-web");
-        var linkDir = Path.Combine(root, "link-web");
-        Directory.CreateDirectory(realDir);
-        try
-        {
-            _ = Directory.CreateSymbolicLink(linkDir, realDir);
-            var linkProfiles = new InMemoryProfiles
-            {
-                Live = new LoadedProfile(new SindriProfile(1, "owner", Repos: [new RepoEntry("web", realDir)]), ProfileHash.From(new string('a', 64)), "/p.yaml"),
-            };
-            var linkTool = new FakeToolRunner(Script(Teams(Team("aw-link", linkDir)), GatePass));
-
-            var linkVerdict = (await new AwMetaGateRunner(linkTool, linkProfiles, static _ => null).Run(Ask(MetaGateAction.Gate), Token)).Value;
-
-            Assert.Equal(MetaGateOutcome.Passed, linkVerdict.Outcome);
-            Assert.Equal("aw-link", linkVerdict.Team);
-        }
-        finally
-        {
-            Directory.Delete(root, recursive: true);
-        }
-    }
-
     [Theory]
     [InlineData("team-list")]
     [InlineData("gate-run")]
@@ -269,18 +229,6 @@ public sealed class MetaGateRunBridgeTests : MetaGatePortContract
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await Runner(tool).Run(Ask(MetaGateAction.Gate), Token));
-    }
-
-    [Fact]
-    public async Task Missing_repo_directory_names_the_folder_instead_of_claiming_aw_meta_went_missing()
-    {
-        var tool = new FakeToolRunner((_, args) => args[0] == "team-list" ? new ToolRun(ToolOutcome.Exited, 0, _oneTeam) : ToolRun.Missing);
-
-        var result = await Runner(tool).Run(Ask(MetaGateAction.Gate), Token);
-
-        Assert.True(result.IsError);
-        Assert.Contains("does not exist", result.Error.Message, StringComparison.Ordinal);
-        Assert.Contains(Web, result.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

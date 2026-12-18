@@ -84,6 +84,26 @@
 
       <Grid x:Name="ReviewBody">
         <StackPanel x:Name="ReviewPanelColumn" Spacing="{StaticResource Space.SM}" HorizontalAlignment="Stretch">
+          <Border x:Name="ReviewGuidePanel" IsVisible="{Binding HasGuide}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="6" Margin="0,0,0,8" Padding="12,8">
+            <StackPanel Spacing="{StaticResource Space.XS}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="body-strong" Text="Review guide" />
+                <TextBlock x:Name="ReviewGuideSource" Grid.Column="1" Classes="caption subtle" Text="{Binding GuideSourceText}" VerticalAlignment="Center" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding GuideSections}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="rvm:ReviewGuideSectionViewModel">
+                    <Button x:Name="ReviewGuideSectionButton" Tag="{Binding Title}" Click="OnGuideSection" HorizontalAlignment="Stretch" Margin="0,2" AutomationProperties.Name="{Binding AutomationName}">
+                      <StackPanel Spacing="2">
+                        <TextBlock Classes="body-strong" Text="{Binding Title}" />
+                        <TextBlock Classes="caption subtle" Text="{Binding Summary}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
           <ItemsControl ItemsSource="{Binding Panels}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="rvm:ReviewPanelViewModel">

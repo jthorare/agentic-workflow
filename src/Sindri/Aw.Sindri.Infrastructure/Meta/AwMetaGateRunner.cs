@@ -48,7 +48,7 @@ internal sealed class AwMetaGateRunner(IToolRunner runner, IApprovedProfile prof
             return Failed($"the repo '{ask.Repo}' is not in the profile's repos (fix: add it, or name another)");
         }
 
-        var repo = Normal(path);
+        var repo = RealPath.Normal(path);
         var program = Home.AwMetaTeamReader.Program(environment);
         // why: each aw-meta call blocks until it ends and a gate runs for many minutes, so the calls leave the caller's thread
         var team = await Task.Run(() => FindTeam(program, repo, ask.Team, cancellationToken), cancellationToken).ConfigureAwait(false);
@@ -74,17 +74,12 @@ internal sealed class AwMetaGateRunner(IToolRunner runner, IApprovedProfile prof
         var pr = ask.Pr.ToString(CultureInfo.InvariantCulture);
         string[] arguments = chosen.Legacy ? [verb, pr, "--json"] : [verb, pr, "--json", "--team", chosen.Name];
         var run = runner.Run(program, arguments, timeout, new ToolRunOptions(Environment: _noLaneVariables, WorkingDirectory: repo), cancellationToken);
-        if (run.Outcome == ToolOutcome.Cancelled)
-        {
-            throw new OperationCanceledException(cancellationToken);
-        }
-
         if (run.Outcome == ToolOutcome.Missing && !Directory.Exists(repo))
         {
             return Failed($"the repo folder '{repo}' does not exist, so aw-meta {verb} could not start");
         }
 
-        if (Problem(run, verb) is { } problem)
+        if (Problem(run, verb, cancellationToken) is { } problem)
         {
             return Failed(problem);
         }
@@ -110,17 +105,12 @@ internal sealed class AwMetaGateRunner(IToolRunner runner, IApprovedProfile prof
     private Result<(Chosen? Chosen, string Why)> FindTeam(string program, string repo, string? named, CancellationToken cancellationToken)
     {
         var list = runner.Run(program, ["team-list", "--json"], _listTimeout, new ToolRunOptions(Environment: _noLaneVariables), cancellationToken);
-        if (list.Outcome == ToolOutcome.Cancelled)
-        {
-            throw new OperationCanceledException(cancellationToken);
-        }
-
         if (list.Outcome == ToolOutcome.Missing)
         {
             return (null, $"aw-meta is not installed ({program} is not on the PATH), so no team gates {repo}");
         }
 
-        if (Problem(list, "team-list") is { } problem)
+        if (Problem(list, "team-list", cancellationToken) is { } problem)
         {
             return Failed(problem);
         }
@@ -164,7 +154,7 @@ internal sealed class AwMetaGateRunner(IToolRunner runner, IApprovedProfile prof
     private readonly record struct Chosen(string Name, bool Legacy);
 
     private static bool Gates(JsonElement team, string repo) =>
-        team.TryGetProperty("repo", out var path) && path.GetString() is { } text && Path.IsPathRooted(text) && string.Equals(Normal(text), repo, StringComparison.Ordinal);
+        team.TryGetProperty("repo", out var path) && path.GetString() is { } text && Path.IsPathRooted(text) && string.Equals(RealPath.Normal(text), repo, StringComparison.Ordinal);
 
     private static bool IsLegacy(JsonElement team) =>
         team.TryGetProperty("layout", out var layout) && string.Equals(layout.GetString(), "legacy", StringComparison.Ordinal);
@@ -207,13 +197,13 @@ internal sealed class AwMetaGateRunner(IToolRunner runner, IApprovedProfile prof
             : [];
 
     // why: stderr is never printed whole (ToolRun.Error); aw-meta's first line starts with its error code, which is safe to name
-    private static string? Problem(ToolRun run, string verb) => run.Outcome switch
+    private static string? Problem(ToolRun run, string verb, CancellationToken cancellationToken) => run.Outcome switch
     {
         ToolOutcome.Exited when run.ExitCode is 0 or 1 => null,
         ToolOutcome.Exited => string.Create(CultureInfo.InvariantCulture, $"aw-meta {verb} exited {run.ExitCode}{(ErrorCode(run.Error) is { } code ? $" ({code})" : string.Empty)}"),
         ToolOutcome.Missing => $"aw-meta went missing before {verb} ran",
         ToolOutcome.TimedOut => $"aw-meta {verb} ran past its time limit",
-        ToolOutcome.Cancelled => $"aw-meta {verb} was cancelled",
+        ToolOutcome.Cancelled => throw new OperationCanceledException(cancellationToken),
         _ => $"aw-meta {verb} ended with an outcome this build does not know",
     };
 
@@ -225,8 +215,6 @@ internal sealed class AwMetaGateRunner(IToolRunner runner, IApprovedProfile prof
             ? error[..(Prefix.Length + 3)]
             : null;
     }
-
-    private static string Normal(string path) => Path.TrimEndingDirectorySeparator(RealPath.Of(path) ?? Path.GetFullPath(path));
 
     private static Error Failed(string message) => SindriErrors.GraphBlockFailed.With(message);
 }

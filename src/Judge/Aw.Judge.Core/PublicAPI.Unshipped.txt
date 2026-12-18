@@ -504,7 +504,8 @@ Aw.Judge.Core.Config.ProvidersConfig.InputCapChars.get -> int?
 Aw.Judge.Core.Config.ProvidersConfig.InputCapChars.init -> void
 const Aw.Judge.Core.Config.ProvidersConfig.DefaultInputCapChars = 160000 -> int
 const Aw.Judge.Core.Config.ProvidersConfig.MinInputCapChars = 1000 -> int
-const Aw.Judge.Core.Config.ProvidersConfig.MaxInputCapChars = 256000 -> int
+const Aw.Judge.Core.Config.ProvidersConfig.LongContextThresholdChars = 180000 -> int
+const Aw.Judge.Core.Config.ProvidersConfig.MaxInputCapChars = 640000 -> int
 Aw.Judge.Core.Config.QuestionConfig
 Aw.Judge.Core.Config.QuestionConfig.<Clone>$() -> Aw.Judge.Core.Config.QuestionConfig!
 Aw.Judge.Core.Config.QuestionConfig.Enabled.get -> bool
@@ -984,7 +985,7 @@ Aw.Judge.Core.Questions.ChooseInput.State.init -> void
 Aw.Judge.Core.Questions.ChooseInput.Threshold.get -> double?
 Aw.Judge.Core.Questions.ChooseInput.Threshold.init -> void
 Aw.Judge.Core.Questions.ChooseQuestion
-const Aw.Judge.Core.Batching.JevModel.Id = "jev-1.13.0" -> string!
+const Aw.Judge.Core.Batching.JevModel.Id = "jev-1.16.0" -> string!
 const Aw.Judge.Core.Questions.ChooseQuestion.Name = "choose" -> string!
 override Aw.Judge.Core.Questions.ChoiceInput.Equals(object? obj) -> bool
 override Aw.Judge.Core.Questions.ChoiceInput.GetHashCode() -> int
@@ -2236,3 +2237,35 @@ Aw.Judge.Core.Decisions.DecisionRecord.HookCall.get -> Aw.Judge.Core.Ids.HookCal
 Aw.Judge.Core.Decisions.DecisionRecord.HookCall.init -> void
 Aw.Judge.Core.Evaluation.EvaluationContext.HookCall.get -> Aw.Judge.Core.Ids.HookCall?
 Aw.Judge.Core.Evaluation.EvaluationContext.HookCall.init -> void
+Aw.Judge.Core.Batching.BoxBatchAnswer
+Aw.Judge.Core.Batching.BoxBatchAnswer.Bottom.get -> double
+Aw.Judge.Core.Batching.BoxBatchAnswer.Bottom.init -> void
+Aw.Judge.Core.Batching.BoxBatchAnswer.BoxBatchAnswer(double Top, double Left, double Bottom, double Right, double Confidence) -> void
+Aw.Judge.Core.Batching.BoxBatchAnswer.Confidence.get -> double
+Aw.Judge.Core.Batching.BoxBatchAnswer.Confidence.init -> void
+Aw.Judge.Core.Batching.BoxBatchAnswer.Deconstruct(out double Top, out double Left, out double Bottom, out double Right, out double Confidence) -> void
+Aw.Judge.Core.Batching.BoxBatchAnswer.Equals(Aw.Judge.Core.Batching.BoxBatchAnswer? other) -> bool
+Aw.Judge.Core.Batching.BoxBatchAnswer.Left.get -> double
+Aw.Judge.Core.Batching.BoxBatchAnswer.Left.init -> void
+Aw.Judge.Core.Batching.BoxBatchAnswer.Right.get -> double
+Aw.Judge.Core.Batching.BoxBatchAnswer.Right.init -> void
+Aw.Judge.Core.Batching.BoxBatchAnswer.Top.get -> double
+Aw.Judge.Core.Batching.BoxBatchAnswer.Top.init -> void
+Aw.Judge.Core.Batching.BoxBatchQuestion
+Aw.Judge.Core.Batching.BoxBatchQuestion.BoxBatchQuestion(string! Key, string! Prompt) -> void
+Aw.Judge.Core.Batching.BoxBatchQuestion.Deconstruct(out string! Key, out string! Prompt) -> void
+Aw.Judge.Core.Batching.BoxBatchQuestion.Equals(Aw.Judge.Core.Batching.BoxBatchQuestion? other) -> bool
+override Aw.Judge.Core.Batching.BoxBatchAnswer.<Clone>$() -> Aw.Judge.Core.Batching.BoxBatchAnswer!
+override Aw.Judge.Core.Batching.BoxBatchAnswer.Equals(object? obj) -> bool
+override Aw.Judge.Core.Batching.BoxBatchAnswer.GetHashCode() -> int
+override Aw.Judge.Core.Batching.BoxBatchAnswer.ToString() -> string!
+override Aw.Judge.Core.Batching.BoxBatchQuestion.<Clone>$() -> Aw.Judge.Core.Batching.BoxBatchQuestion!
+override Aw.Judge.Core.Batching.BoxBatchQuestion.Equals(object? obj) -> bool
+override Aw.Judge.Core.Batching.BoxBatchQuestion.GetHashCode() -> int
+override Aw.Judge.Core.Batching.BoxBatchQuestion.ToString() -> string!
+override sealed Aw.Judge.Core.Batching.BoxBatchAnswer.Equals(Aw.Judge.Core.Batching.BatchAnswer? other) -> bool
+override sealed Aw.Judge.Core.Batching.BoxBatchQuestion.Equals(Aw.Judge.Core.Batching.BatchQuestion? other) -> bool
+static Aw.Judge.Core.Batching.BoxBatchAnswer.operator !=(Aw.Judge.Core.Batching.BoxBatchAnswer? left, Aw.Judge.Core.Batching.BoxBatchAnswer? right) -> bool
+static Aw.Judge.Core.Batching.BoxBatchAnswer.operator ==(Aw.Judge.Core.Batching.BoxBatchAnswer? left, Aw.Judge.Core.Batching.BoxBatchAnswer? right) -> bool
+static Aw.Judge.Core.Batching.BoxBatchQuestion.operator !=(Aw.Judge.Core.Batching.BoxBatchQuestion? left, Aw.Judge.Core.Batching.BoxBatchQuestion? right) -> bool
+static Aw.Judge.Core.Batching.BoxBatchQuestion.operator ==(Aw.Judge.Core.Batching.BoxBatchQuestion? left, Aw.Judge.Core.Batching.BoxBatchQuestion? right) -> bool

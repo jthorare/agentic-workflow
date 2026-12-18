@@ -27,6 +27,7 @@ using Aw.Context.Core.Subgraph;
 using Aw.Context.Core.Surfaces;
 using Aw.Context.Core.Symbols;
 using Aw.Context.Core.Sync;
+using Aw.Context.Core.Trust;
 using Aw.Context.Core.Walks;
 using Aw.Context.Core.WholeMap;
 using Aw.Context.Features.ApplyReviewFile;
@@ -121,6 +122,7 @@ public static partial class ContextFeaturesServiceCollectionExtensions
         services.TryAddSingleton<IAsOfDocs>(sp => sp.GetRequiredService<UnconfiguredBacktest>());
         services.TryAddSingleton<IEvalStore>(sp => sp.GetRequiredService<UnconfiguredBacktest>());
         services.TryAddSingleton(LinearWritesOf);   // Linear hub Ph2: not part of IContextEngine, so a caller asks the container for it; real once the host also wires Aw.Context.Infrastructure's Linear ports, in either order
+        services.TryAddSingleton(LinearProjectWritesOf);   // the project writes (issue 4980), chosen the same way
         return services.AddMapHeads().AddRelinkPinAliases().AddProjectFacts().AddLibraryReads().AddIssueReads().AddIndexSync().AddRecordSearch().AddEmbedRecords().AddContextSlices();
     }
 
@@ -130,6 +132,11 @@ public static partial class ContextFeaturesServiceCollectionExtensions
             ? new ContextLinearWrites(writes, reads, services.GetRequiredService<ILinearWriteThrough>())
             : new UnconfiguredContextLinearWrites();
 
+    private static IContextLinearProjectWrites LinearProjectWritesOf(IServiceProvider services) =>
+        services.GetService<ILinearProjectWrites>() is { } writes && services.GetService<ILinearProjectLiveReads>() is { } reads && services.GetService<ILinearProjectUpdateStore>() is { } updates
+            && services.GetService<IScrubberFactory>() is { } scrubbers
+            ? new ContextLinearProjectWrites(writes, reads, updates, scrubbers)
+            : new UnconfiguredContextLinearProjectWrites();
 
     private static IServiceCollection AddMapCaches(this IServiceCollection services) =>
         services.AddSingleton<MapViewCache>().AddSingleton<MapStatusCache>();
