@@ -18,7 +18,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     private readonly Preferences _preferences;
     private readonly ITerminalConnector? _connector;
     private readonly BoardCardPorts _ports;
-    private readonly Dictionary<(bool PrOnly, string Id), BoardCardViewModel> _cards = [];
+    private readonly Dictionary<(int Kind, string Id), BoardCardViewModel> _cards = [];
     private Uri? _url;
     private string? _board;   // the board picked, or the first one
     private string? _drawn;   // the board whose cards are drawn

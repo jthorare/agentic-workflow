@@ -30277,6 +30277,40 @@ static Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser.Parse(string? mode) -> A
 Aw.Sindri.Core.Graph.Runs.GraphOccurrence
 const Aw.Sindri.Core.Graph.Runs.GraphOccurrence.Floor = 100000000 -> int
 static Aw.Sindri.Core.Graph.Runs.GraphOccurrence.Of(string! key) -> int
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.<Clone>$() -> Aw.Sindri.Core.Boards.BoardSessionOnlyCard!
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.BoardSessionOnlyCard(string! Key, string! Column, string! Title, string? IssueKey, string! Provider, Aw.Sindri.Core.Sessions.SessionState State, System.Collections.Generic.IReadOnlyList<string!>! Sessions, System.Collections.Generic.IReadOnlyList<string!>! RexBlocks, bool TmuxBacked = false, string? Worktree = null) -> void
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Column.get -> string!
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Column.init -> void
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Deconstruct(out string! Key, out string! Column, out string! Title, out string? IssueKey, out string! Provider, out Aw.Sindri.Core.Sessions.SessionState State, out System.Collections.Generic.IReadOnlyList<string!>! Sessions, out System.Collections.Generic.IReadOnlyList<string!>! RexBlocks, out bool TmuxBacked, out string? Worktree) -> void
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Equals(Aw.Sindri.Core.Boards.BoardSessionOnlyCard? other) -> bool
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.IssueKey.get -> string?
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.IssueKey.init -> void
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Key.get -> string!
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Key.init -> void
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Provider.get -> string!
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Provider.init -> void
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.RexBlocks.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.RexBlocks.init -> void
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Sessions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Sessions.init -> void
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.State.get -> Aw.Sindri.Core.Sessions.SessionState
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.State.init -> void
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Title.get -> string!
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Title.init -> void
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.TmuxBacked.get -> bool
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.TmuxBacked.init -> void
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Worktree.get -> string?
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Worktree.init -> void
+const Aw.Sindri.Core.Boards.BoardSessionOnlyCard.InProgress = "In Progress" -> string!
+const Aw.Sindri.Core.Boards.BoardSessionOnlyCard.KeyPrefix = "sess:" -> string!
+override Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardSessionOnlyCard.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardSessionOnlyCard.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardSessionOnlyCard.operator !=(Aw.Sindri.Core.Boards.BoardSessionOnlyCard? left, Aw.Sindri.Core.Boards.BoardSessionOnlyCard? right) -> bool
+static Aw.Sindri.Core.Boards.BoardSessionOnlyCard.operator ==(Aw.Sindri.Core.Boards.BoardSessionOnlyCard? left, Aw.Sindri.Core.Boards.BoardSessionOnlyCard? right) -> bool
+Aw.Sindri.Core.Boards.ComposedBoard.SessionOnly.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardSessionOnlyCard!>?
+Aw.Sindri.Core.Boards.ComposedBoard.SessionOnly.init -> void
 Aw.Sindri.Core.Boards.BoardLinearColumnMap
 Aw.Sindri.Core.Boards.BoardRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Id, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out string? Repo, out System.DateTimeOffset CreatedAt, out bool AutoMove, out string? ProjectKey) -> void
 Aw.Sindri.Core.Boards.BoardRow.ProjectKey.get -> string?

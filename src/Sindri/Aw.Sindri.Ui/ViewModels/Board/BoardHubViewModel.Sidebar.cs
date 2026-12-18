@@ -199,13 +199,19 @@ internal sealed partial class BoardHubViewModel
             entry.IsWaiting = card.IsWaiting;
             entry.IsFailed = card.IsFailed;
             entry.IsRunning = card.IsActive;
-            entry.StatusText = card.IsFailed ? "Failed" : card.IsWaiting ? "Waiting · Open Rex" : card.RexBlock is { Length: > 0 } blk ? $"Running · {blk}" : "Running";
+            entry.StatusText = SidebarStatusText(card);
             entries.Add(entry);
         }
 
         Patch.To(SidebarAgents, entries);
         Changed(nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents));
     }
+
+    private static string SidebarStatusText(BoardCardViewModel card) =>
+        card.IsFailed ? "Failed"
+        : card.IsWaiting ? "Waiting · Open Rex"
+        : card.IsSessionOnly && !card.IsActive ? (card.RexBlock is { Length: > 0 } idleBlk ? $"Idle · {idleBlk}" : "Idle")
+        : card.RexBlock is { Length: > 0 } blk ? $"Running · {blk}" : "Running";
 
     private void SyncSidebarBoardSelection(int cardCount, int needsYouCount)
     {

@@ -30,6 +30,11 @@ internal static class BoardSignature
             Pr(text, card.Pr);
         }
 
+        foreach (var card in board.SessionOnly ?? [])
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"s\t{card.Id}\t{card.Column}\t{card.Title}\t{card.IssueKey}\t{card.Provider}\t{card.State}\t{card.TmuxBacked}\t{card.Worktree}\t{Joined(card.Sessions)}\t{Joined(card.RexBlocks)}\n");
+        }
+
         return text.ToString();
     }
 

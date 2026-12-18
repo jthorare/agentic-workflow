@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
@@ -306,5 +307,27 @@ public sealed class BoardCardViewModelTests
         var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42, radar: "ready_merge", review: "approved"), "blk_42"), Ports);
 
         Assert.Equal("Fix the login timeout, acme/app#42 · sam, PR only, Ready to merge, Approved, CI passing, 1 session", card.Name);
+    }
+
+    [Theory]
+    [InlineData("claude-code", "Claude Code", "running", true, false, "Running", false)]
+    [InlineData("antigravity", "Antigravity", "asking", false, true, "Waiting", false)]
+    [InlineData("codex", "Codex", "running", true, false, "Running", true)]
+    [InlineData("cursor", "Cursor", "idle", false, false, "Idle", false)]
+    public async Task A_live_session_card_shows_provider_state_rex_focus_and_tmux_peek_only_when_backed(
+        string provider, string label, string state, bool active, bool waiting, string badge, bool tmux)
+    {
+        const string realBlock = "block:01a285c6-dc87-7b00-937d-435834b3d14d";
+        var card = new BoardCardViewModel(
+            new BoardSessionOnlyCardView(
+                $"sess:{provider}/s1", "In Progress", "census input capped at 100", "FRN-8943", provider, state, [$"{provider}/s1"], [realBlock], tmux, "frn-8943-cap"),
+            Ports);
+
+        await card.OpenInRex(Token);
+
+        Assert.Equal((true, true, false, label, active, waiting, tmux), (card.IsSessionOnly, card.IsPinned, card.IsDraggable, card.ProviderLabel, card.IsActive, card.IsWaiting, card.CanPeek));
+        Assert.Equal(("FRN-8943", "frn-8943-cap", true, realBlock), (card.IssueKey, card.BranchText, card.CanOpenInRex, card.RexBlock));
+        Assert.Equal([badge, label], card.Chips.Select(static c => c.Text), StringComparer.Ordinal);
+        Assert.Equal([realBlock], _focused);
     }
 }

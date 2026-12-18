@@ -10,6 +10,7 @@ public sealed class RexBlockIdTests
     [InlineData("blk_01.ab:c-d")]
     [InlineData("0")]
     [InlineData("sess-1234.5678:blk")]
+    [InlineData("block:01a285c6-dc87-7b00-937d-435834b3d14d")]
     public void A_well_formed_id_passes(string id) => Assert.True(RexBlockId.IsValid(id));
 
     [Theory, Trait("Lane", "unit")]

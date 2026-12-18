@@ -155,13 +155,15 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>memory_create: the new store's description.</summary>
     internal static FencePlan MemoryStore { get; } = new("sindri:memory", [new("store.description")]);
 
-    /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, and the issue keys, workspaces, reopen reasons, conflict notes/targets and PR refs of cards and session links.</summary>
+    /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, the live session titles/issue keys/worktrees, and the issue keys, workspaces, reopen reasons, conflict notes/targets and PR refs of cards and session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
         new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].card.issueKey"), new("board.cards[].card.primaryPr"),
         new("board.cards[].card.source.workspace"), new("board.cards[].card.reopened.reason"), new("board.cards[].card.reopened.revertPr"),
         new("board.cards[].card.conflicts[].target"), new("board.cards[].card.conflicts[].from"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
-        new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"), new("sessions[].issueKey"), new("sessions[].primaryPr"),
+        new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"),
+        new("board.sessionOnly[].title"), new("board.sessionOnly[].issueKey"), new("board.sessionOnly[].worktree"),
+        new("sessions[].issueKey"), new("sessions[].primaryPr"),
     ]);
 
     /// <summary>board_create and board_settings_update for a fenced caller: the board's name.</summary>

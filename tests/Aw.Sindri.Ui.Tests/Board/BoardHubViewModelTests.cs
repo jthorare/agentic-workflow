@@ -330,4 +330,37 @@ public sealed class BoardHubViewModelTests
 
         Assert.Equal([("crd_9", true), ("acme/app#42", false)], review.Select(c => (c.Id, c.IsDraggable)));
     }
+
+    [Fact]
+    public async Task Live_session_cards_render_in_In_Progress_populate_Live_Agents_sidebar_and_select_into_detail()
+    {
+        const string blk1 = "block:01a285c6-dc87-7b00-937d-435834b3d14d";
+        const string blk2 = "block:01a285c6-dc87-7b00-937d-435834b3d14e";
+        const string blk3 = "block:01a285c6-dc87-7b00-937d-435834b3d14f";
+        var board = new ComposedBoardView(
+            BoardSamples.Row,
+            [],
+            [],
+            LeftBehind: 0,
+            BoardSamples.Github,
+            [
+                new BoardSessionOnlyCardView("sess:claude-code/s1", "In Progress", "census input capped at 100", "FRN-8943", "claude-code", "asking", ["claude-code/s1"], [blk1]),
+                new BoardSessionOnlyCardView("sess:antigravity/s2", "In Progress", "fix board sidebar", IssueKey: null, "antigravity", "running", ["antigravity/s2"], [blk2]),
+                new BoardSessionOnlyCardView("sess:cursor/s3", "In Progress", "docs cleanup", IssueKey: null, "cursor", "idle", ["cursor/s3"], [blk3]),
+            ]);
+
+        var hub = await Shown(board);
+
+        var inProgress = hub.Columns.Single(static c => c.IsInProgress).Cards;
+        Assert.Equal(3, inProgress.Count);
+        Assert.All(inProgress, static c => Assert.True(c.IsSessionOnly && !c.IsDraggable && c.CanOpenInRex));
+        Assert.Equal((1, 1, 3, true), (hub.RunningCount, hub.NeedsYouCount, hub.SidebarAgents.Count, hub.HasSidebarAgents));
+        Assert.Equal(
+            [("FRN-8943 census input capped at 100", "Waiting · Open Rex"), ("fix board sidebar", $"Running · {blk2}"), ("docs cleanup", $"Idle · {blk3}")],
+            hub.SidebarAgents.Select(static a => (a.Headline, a.StatusText)));
+
+        hub.SelectAgentEntry(hub.SidebarAgents[0]);
+        Assert.Equal("sess:claude-code/s1", hub.SelectedCard?.Id);
+        Assert.True(hub.HasSelectedCard);
+    }
 }

@@ -271,7 +271,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="board:BoardCardViewModel">
                             <Border Classes="board-card" Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
-                                    Classes.pinned="{Binding IsPrOnly}" Classes.selected="{Binding IsSelected}" Focusable="True"
+                                    Classes.pinned="{Binding IsPinned}" Classes.selected="{Binding IsSelected}" Focusable="True"
                                     PointerPressed="OnCardPressed" KeyDown="OnCardKeyDown"
                                     AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
                               <StackPanel Spacing="6">

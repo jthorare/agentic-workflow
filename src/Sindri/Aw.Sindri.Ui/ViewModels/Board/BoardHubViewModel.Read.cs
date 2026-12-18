@@ -116,7 +116,8 @@ internal sealed partial class BoardHubViewModel
         RepoPillText = BoardText.Clean(composed.Board.Repo);
         SetActiveProjectKey(composed.Board.ProjectKey);
         var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
-        List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly];
+        var sessionOnly = (composed.SessionOnly ?? []).Select(Card).ToList();
+        List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly];
         PruneRemovedCards(cards);
         ShowSource(composed.Github);
         ShowColumns(composed.Board.Columns ?? [], cards);
@@ -142,16 +143,16 @@ internal sealed partial class BoardHubViewModel
                 ClosePeek();
             }
 
-            _ = _cards.Remove((gone.IsPrOnly, gone.Id));
+            _ = _cards.Remove((gone.CardKind, gone.Id));
         }
     }
 
     // A card already drawn is updated in place, so its note, its focus and an open popover stay when something else on the board changes.
     private BoardCardViewModel Card(BoardCardView served)
     {
-        if (!_cards.TryGetValue((false, served.Card.Id), out var card))
+        if (!_cards.TryGetValue((0, served.Card.Id), out var card))
         {
-            return _cards[(false, served.Card.Id)] = new BoardCardViewModel(served, _ports);
+            return _cards[(0, served.Card.Id)] = new BoardCardViewModel(served, _ports);
         }
 
         card.Update(served);
@@ -160,9 +161,20 @@ internal sealed partial class BoardHubViewModel
 
     private BoardCardViewModel Card(BoardPrOnlyCardView served)
     {
-        if (!_cards.TryGetValue((true, served.Pr.Pr), out var card))
+        if (!_cards.TryGetValue((1, served.Pr.Pr), out var card))
         {
-            return _cards[(true, served.Pr.Pr)] = new BoardCardViewModel(served, _ports);
+            return _cards[(1, served.Pr.Pr)] = new BoardCardViewModel(served, _ports);
+        }
+
+        card.Update(served);
+        return card;
+    }
+
+    private BoardCardViewModel Card(BoardSessionOnlyCardView served)
+    {
+        if (!_cards.TryGetValue((2, served.Id), out var card))
+        {
+            return _cards[(2, served.Id)] = new BoardCardViewModel(served, _ports);
         }
 
         card.Update(served);

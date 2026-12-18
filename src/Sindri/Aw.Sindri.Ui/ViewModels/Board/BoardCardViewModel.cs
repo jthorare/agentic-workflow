@@ -48,6 +48,15 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         Update(card);
     }
 
+    /// <summary>A live-session card synthesized from an unbound session on the board's repo.</summary>
+    /// <param name="card">The live session as served.</param>
+    /// <param name="ports">What its actions call.</param>
+    internal BoardCardViewModel(BoardSessionOnlyCardView card, BoardCardPorts ports)
+    {
+        (_ports, Id, IsSessionOnly) = (ports, card.Id, true);
+        Update(card);
+    }
+
     /// <summary>The card's id; a PR-only card's is its PR ('owner/name#42').</summary>
     public string Id { get; }
 
@@ -66,8 +75,23 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True for an open PR no card holds.</summary>
     public bool IsPrOnly { get; }
 
-    /// <summary>False for a PR-only card: GitHub's PR state decides its column.</summary>
-    public bool IsDraggable => !IsPrOnly;
+    /// <summary>True for a live agent session no stored card or PR holds.</summary>
+    public bool IsSessionOnly { get; }
+
+    /// <summary>True when the card is synthesized read-side (PR-only or session-only) and pinned to its column.</summary>
+    public bool IsPinned => IsPrOnly || IsSessionOnly;
+
+    /// <summary>False for a PR-only or live-session card: read-side state decides its column.</summary>
+    public bool IsDraggable => !IsPinned;
+
+    /// <summary>Display label of the live session's provider (e.g. "Claude Code", "Antigravity"), or empty.</summary>
+    public string ProviderLabel { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>Live session state ("running", "asking", "idle", "unknown"), or empty.</summary>
+    public string SessionState { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>Key discriminator for the hub's card cache.</summary>
+    internal int CardKind => IsPrOnly ? 1 : IsSessionOnly ? 2 : 0;
 
     /// <summary>True when the Move menu can move this stored card.</summary>
     public bool ShowMoveMenu => IsDraggable;
@@ -126,11 +150,15 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when the PR is broken: a failing check or a conflict (the red border).</summary>
     public bool IsFailed => _pr is not null && (string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) || _pr.Conflict == true);
 
-    /// <summary>True when the PR waits on a reviewer or on the author after a review (the amber border).</summary>
-    public bool IsWaiting => !IsFailed && _pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal));
+    /// <summary>True when the PR waits on a reviewer or on the author after a review, or a live session is asking (the amber border).</summary>
+    public bool IsWaiting => !IsFailed && (
+        (_pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal)))
+        || (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>True when a session works on it and nothing is in its way (the blue border).</summary>
-    public bool IsActive => !IsFailed && !IsWaiting && (SessionCount > 0 || IsStarting);
+    public bool IsActive => !IsFailed && !IsWaiting && (
+        IsSessionOnly ? string.Equals(SessionState, "running", StringComparison.OrdinalIgnoreCase)
+        : (SessionCount > 0 || IsStarting));
 
     /// <summary>True while a Start action is in flight.</summary>
     public bool IsStarting
@@ -151,8 +179,11 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when the Start button shows on a stored card not yet active or done.</summary>
     public bool ShowStart => IsDraggable && !IsDoneColumn && SessionCount == 0 && !HasPr && !IsStarting;
 
+    /// <summary>True when a live-session card has a tmux host and can stream an inline Peek terminal.</summary>
+    private bool TmuxBacked { get; set; }
+
     /// <summary>True when the inline Peek terminal button is available.</summary>
-    public bool CanPeek => CanOpenInRex || SessionCount > 0;
+    public bool CanPeek => IsSessionOnly ? TmuxBacked : (CanOpenInRex || SessionCount > 0);
 
     /// <summary>How many sessions are linked to the card or its PR.</summary>
     public int SessionCount { get; private set => Set(ref field, value); }
@@ -239,37 +270,11 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 
     /// <summary>Detail panel agent status pill word.</summary>
     public string DetailAgentStatus =>
-        IsFailed ? "Failed" : IsWaiting ? "Waiting" : IsActive ? "Working" : IsDoneColumn ? "Merged" : HasPr ? "PR open" : "Idle";
-
-#pragma warning disable CA1822, MA0041 // fixed words and states are properties because the view binds them
-    /// <summary>The Open in Rex button.</summary>
-    public string OpenInRexText => Labels.BoardOpenInRex;
-
-    /// <summary>The Open PR accessible label.</summary>
-    public string OpenPrText => Labels.BoardOpenPr;
-
-    /// <summary>The popover's link button.</summary>
-    public string OpenLinkText => Labels.BoardOpenOnGithub;
-
-    /// <summary>The Start button label.</summary>
-    public string StartText => Labels.BoardStartCard;
-
-    /// <summary>The Start button accessible name.</summary>
-    public string StartName => Labels.BoardStartCardName;
-
-    /// <summary>The Peek button label.</summary>
-    public string PeekText => Labels.BoardPeek;
-
-    /// <summary>The Peek button accessible name.</summary>
-    public string PeekName => Labels.BoardPeekName;
-
-    /// <summary>The Move menu button label.</summary>
-    public string MoveToText => Labels.BoardMoveTo;
-
-    /// <summary>The Move menu accessible name.</summary>
-    public string MoveToName => Labels.BoardMoveToName;
-
-    /// <summary>Why a PR-only card can't be moved.</summary>
-    public string PinnedTip => Labels.BoardPinnedTip;
-#pragma warning restore CA1822, MA0041
+        IsFailed ? "Failed"
+        : IsWaiting ? "Waiting"
+        : IsSessionOnly ? (IsActive ? "Running" : "Idle")
+        : IsActive ? "Working"
+        : IsDoneColumn ? "Merged"
+        : HasPr ? "PR open"
+        : "Idle";
 }
