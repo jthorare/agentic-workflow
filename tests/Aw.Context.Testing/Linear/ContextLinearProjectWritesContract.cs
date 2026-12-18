@@ -120,6 +120,7 @@ public abstract class ContextLinearProjectWritesContract<TWrites>
         ContractCheck.Fails(_owner, await writes.ChangeProject(project, new LinearProjectChange(), human, Ct), "SND-LINEAR-015");
         ContractCheck.Fails(_owner, await writes.PostProjectUpdate(project, Update(health: "fine"), human, Ct), "SND-LINEAR-015");
         ContractCheck.Fails(_owner, await writes.PostProjectUpdate(project, Update(body: ""), human, Ct), "SND-LINEAR-015");
+        ContractCheck.Fails(_owner, await writes.PostProjectUpdate(project, Update(body: "   "), human, Ct), "SND-LINEAR-015");
         ContractCheck.That(_owner, Sent(writes) == 0, "a refused write sent nothing");
     }
 
