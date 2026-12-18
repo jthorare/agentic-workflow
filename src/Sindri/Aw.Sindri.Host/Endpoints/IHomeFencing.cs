@@ -1,0 +1,12 @@
+using Aw.Sindri.Features.GetHomeRow;
+
+namespace Aw.Sindri.Host.Endpoints;
+
+/// <summary>Writes a Home decision with its free text inside the untrusted fence: for a session caller, and for any caller that sends fence=1 (the Host registers the MCP fence behind this port, as for the boards).</summary>
+internal interface IHomeFencing
+{
+    /// <summary>The row as a fenced caller reads it.</summary>
+    /// <param name="row">The row with its ask.</param>
+    /// <returns>The JSON answer with the title and every text of the ask fenced.</returns>
+    public IResult Decision(GetHomeRowResponse row);
+}
