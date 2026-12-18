@@ -18,6 +18,9 @@ internal static partial class BoardTools
     /// <summary>board_create's name.</summary>
     internal const string Create = "board_create";
 
+    /// <summary>board_sync_linear's name.</summary>
+    internal const string SyncLinear = "board_sync_linear";
+
     /// <summary>board_card_get's name.</summary>
     internal const string CardGet = "board_card_get";
 
@@ -61,13 +64,25 @@ internal static partial class BoardTools
     private static Tool CreateTool { get; } = new()
     {
         Name = Create,
-        Description = "Create a Sindri board with the default columns (To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo by profile name or owner/name.",
+        Description = "Create a Sindri board with the default columns (To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["name"] = ContextTools.Property("string", "Board name, 1 to 80 characters on one line"),
             ["repo"] = ContextTools.Property("string", "Optional profile repo name or owner/name whose open PRs this board reads"),
+            ["projectKey"] = ContextTools.Property("string", "Optional Linear project key ('linear:project/<id>') or attached project id ('prj_...') to pull Linear issues from"),
         }, required: ["name"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },
+    };
+
+    private static Tool SyncLinearTool { get; } = new()
+    {
+        Name = SyncLinear,
+        Description = "Pull Linear issues from a project-backed Sindri board's linked Linear project onto the board as cards (idempotent; respects hands-off cards).",
+        InputSchema = ContextTools.Schema(new JsonObject
+        {
+            ["board"] = BoardIdProp,
+        }, required: ["board"]),
+        Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
 
     private static Tool CardGetTool { get; } = new()
@@ -159,5 +174,5 @@ internal static partial class BoardTools
 
     /// <summary>Every board_* tool in registration order.</summary>
     internal static IReadOnlyList<Tool> All { get; } =
-        [ListTool, GetTool, CreateTool, CardGetTool, CardUpsertTool, CardLinkTool, CardMoveTool, CardReopenTool, CardHandsOffTool];
+        [ListTool, GetTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardLinkTool, CardMoveTool, CardReopenTool, CardHandsOffTool];
 }

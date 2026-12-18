@@ -31,7 +31,7 @@ internal sealed class WorkflowBoardCreator(CreateBoardService createBoard, ICall
         }
 
         using var entered = callers.EnterService("workflow");
-        var created = await createBoard.Handle(new CreateBoardRequest(board.Name, board.Repo), cancellationToken).ConfigureAwait(false);
-        return created.IsError ? created.Error : new BoardMade(created.Value.Board.Id, created.Value.Board.Name, created.Value.Board.Repo);
+        var created = await createBoard.Handle(new CreateBoardRequest(board.Name, board.Repo, board.ProjectKey), cancellationToken).ConfigureAwait(false);
+        return created.IsError ? created.Error : new BoardMade(created.Value.Board.Id, created.Value.Board.Name, created.Value.Board.Repo, created.Value.Board.ProjectKey);
     }
 }

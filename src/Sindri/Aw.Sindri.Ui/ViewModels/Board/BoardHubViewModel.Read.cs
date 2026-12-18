@@ -80,6 +80,7 @@ internal sealed partial class BoardHubViewModel
     {
         (_drawn, _shown) = (null, null);
         RepoPillText = string.Empty;
+        ClearActiveProjectKey();
         CloseDetail();
         ClosePeek();
         _cards.Clear();
@@ -110,8 +111,22 @@ internal sealed partial class BoardHubViewModel
 
         (_drawn, _shown) = (composed.Board.Id, signature);
         RepoPillText = BoardText.Clean(composed.Board.Repo);
+        SetActiveProjectKey(composed.Board.ProjectKey);
         var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
         List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly];
+        PruneRemovedCards(cards);
+        ShowSource(composed.Github);
+        ShowColumns(composed.Board.Columns ?? [], cards);
+        ShowBuckets(cards);
+        LeftBehind = composed.LeftBehind;
+        (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
+        HasBoard = true;
+        RecomputeStripMetrics();
+        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
+    }
+
+    private void PruneRemovedCards(List<BoardCardViewModel> cards)
+    {
         foreach (var gone in _cards.Values.Except(cards).ToList())
         {
             if (ReferenceEquals(SelectedCard, gone))
@@ -126,15 +141,6 @@ internal sealed partial class BoardHubViewModel
 
             _ = _cards.Remove((gone.IsPrOnly, gone.Id));
         }
-
-        ShowSource(composed.Github);
-        ShowColumns(composed.Board.Columns ?? [], cards);
-        ShowBuckets(cards);
-        LeftBehind = composed.LeftBehind;
-        (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
-        HasBoard = true;
-        RecomputeStripMetrics();
-        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
     }
 
     // A card already drawn is updated in place, so its note, its focus and an open popover stay when something else on the board changes.

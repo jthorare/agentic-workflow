@@ -21,4 +21,6 @@ internal static class BoardRoutes
     internal static string One(string board) => $"{Root}/{Uri.EscapeDataString(board)}";
 
     internal static string Wall(string board) => $"{One(board)}/wall";
+
+    internal static string SyncLinear(string board) => $"{One(board)}/sync-linear";
 }

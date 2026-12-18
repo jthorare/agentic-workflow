@@ -29,4 +29,9 @@ internal interface IBoardFencing
     /// <param name="card">The hands-off write answer.</param>
     /// <returns>The JSON answer with the card's untrusted free text fenced.</returns>
     public IResult CardHandsOff(BoardCardHandsOffResponse card);
+
+    /// <summary>A Linear project sync answer as a fenced caller reads it.</summary>
+    /// <param name="synced">The Linear project sync answer.</param>
+    /// <returns>The JSON answer with the project key fenced.</returns>
+    public IResult LinearSynced(SyncBoardLinearResponse synced);
 }

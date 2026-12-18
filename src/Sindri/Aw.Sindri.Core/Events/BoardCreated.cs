@@ -7,4 +7,5 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="Name">Its name.</param>
 /// <param name="Columns">Its column names, left to right.</param>
 /// <param name="Repo">The repo (owner/name) its open-PR radar reads, or null for every synced repo.</param>
-public sealed record BoardCreated(BoardId Board, string Name, IReadOnlyList<string> Columns, string? Repo);
+/// <param name="ProjectKey">Optional Linear project key ('linear:project/&lt;id&gt;') whose issues sync onto this board.</param>
+public sealed record BoardCreated(BoardId Board, string Name, IReadOnlyList<string> Columns, string? Repo, string? ProjectKey = null);
