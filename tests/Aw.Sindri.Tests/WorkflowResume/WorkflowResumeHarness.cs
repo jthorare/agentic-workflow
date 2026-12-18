@@ -49,6 +49,8 @@ internal sealed class WorkflowResumeHarness
 
     public WorkflowResumeDeliveryGate Gate { get; } = new();
 
+    public WorkflowResumeLedgerCursor Cursor { get; } = new();
+
     public CallerContext OwnerCallerContext { get; } = new CallerContextBuilder().Human().Client(ClientLabel.Cli).Build();
 
     public WorkflowResumeHarness()
@@ -59,16 +61,18 @@ internal sealed class WorkflowResumeHarness
 
     public ResumeWorkflowService CreateService(CallerContext? caller = null, IGraphRunAnswerer? answerer = null)
     {
-        var store = new WorkflowResumeLedger(Slice.Store, Slice.Held, Slice.Events, new RedactingScrubber(Redactor.Default));
+        var store = new WorkflowResumeLedger(Slice.Store, Slice.Held, Slice.Events, new RedactingScrubber(Redactor.Default), Cursor);
         var guards = new WorkflowResumeGuards(Workflows, Runs, Views.Views, store, BranchReader, Clock);
-        return new ResumeWorkflowService(guards, store, answerer ?? Answerer, new FixedCallerContextAccessor(caller ?? OwnerCallerContext), Switch, Gate);
+        var deliverer = new WorkflowResumeDeliverer(guards, store, answerer ?? Answerer);
+        return new ResumeWorkflowService(guards, store, deliverer, new FixedCallerContextAccessor(caller ?? OwnerCallerContext), Switch, Gate);
     }
 
-    public WorkflowResumeReconciler CreateReconciler(IGraphRunAnswerer? answerer = null)
+    public WorkflowResumeReconciler CreateReconciler(IGraphRunAnswerer? answerer = null, Core.Views.IProjectorStatus? projector = null)
     {
-        var store = new WorkflowResumeLedger(Slice.Store, Slice.Held, Slice.Events, new RedactingScrubber(Redactor.Default));
+        var store = new WorkflowResumeLedger(Slice.Store, Slice.Held, Slice.Events, new RedactingScrubber(Redactor.Default), Cursor);
         var guards = new WorkflowResumeGuards(Workflows, Runs, Views.Views, store, BranchReader, Clock);
-        return new WorkflowResumeReconciler(guards, store, answerer ?? Answerer, Switch, Gate, Slice.Held);
+        var deliverer = new WorkflowResumeDeliverer(guards, store, answerer ?? Answerer);
+        return new WorkflowResumeReconciler(guards, store, deliverer, Switch, Gate, projector);
     }
 
     public static GraphSpec SimpleSpec() =>
@@ -87,7 +91,8 @@ internal sealed class WorkflowResumeHarness
         DateTimeOffset? timeoutAt = null,
         ItemId? itemId = null,
         int? loopItem = null,
-        string? batchWorkflow = null)
+        string? batchWorkflow = null,
+        string? triggerJson = null)
     {
         var grant = await Slice.HoldLease();
         if ((await Workflows.Get(Workflow, ct)).IsError)
@@ -96,7 +101,7 @@ internal sealed class WorkflowResumeHarness
             _ = (await Workflows.Activate(Workflow, 1, ct)).Value;
         }
 
-        var run = new WorkflowRun(WorkflowRunId.Of(Slug, 1, occurrence), Workflow, 1, "{\"kind\":\"manual\"}",
+        var run = new WorkflowRun(WorkflowRunId.Of(Slug, 1, occurrence), Workflow, 1, triggerJson ?? "{\"kind\":\"manual\"}",
             WorkflowRunStatus.Running, Outputs: null, Error: null, itemId, Clock.GetUtcNow(), EndedAt: null);
         _ = (await Runs.Insert(run, ct)).Value;
         _ = (await Runs.RecordNodeRun(new NodeRun(run.Id, AskNode, loopItem ?? 0, NodeRunStatus.Running,

@@ -2,11 +2,11 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Resume;
 
-namespace Aw.Sindri.Host.Server;
+namespace Aw.Sindri.Infrastructure.Worktrees;
 
 /// <summary>
-/// Reads the checked-out branch of a tracked worktree directly from its '.git' HEAD file when the folder exists on disk,
-/// falling back to <see cref="WorktreeRow.Branch"/> when the folder is absent (such as synthetic fixtures).
+/// Reads the checked-out branch of a tracked worktree directly from its '.git' HEAD file (supporting both regular '.git' directories and linked worktree '.git' files).
+/// Fails closed (returns null) when the worktree folder, '.git', or HEAD is missing, malformed, detached, or unreadable so the branch guard never accepts a stale cached branch.
 /// </summary>
 internal sealed class GitWorktreeBranchReader : IWorktreeBranchReader
 {
@@ -19,13 +19,13 @@ internal sealed class GitWorktreeBranchReader : IWorktreeBranchReader
         ArgumentNullException.ThrowIfNull(worktree);
         if (string.IsNullOrWhiteSpace(worktree.Path) || !Directory.Exists(worktree.Path))
         {
-            return worktree.Branch;
+            return (string?)null;
         }
 
         var headPath = await ResolveHeadPath(worktree.Path, cancellationToken).ConfigureAwait(false);
         if (headPath is null || !File.Exists(headPath))
         {
-            return worktree.Branch;
+            return (string?)null;
         }
 
         try
@@ -35,27 +35,27 @@ internal sealed class GitWorktreeBranchReader : IWorktreeBranchReader
                 ? head[RefHeadsPrefix.Length..]
                 : null;   // detached HEAD
         }
-        catch (IOException)   // boundary: unreadable HEAD falls back cleanly to tracked branch
+        catch (Exception ex) when (IsPathOrIoError(ex))   // boundary: unreadable/malformed HEAD fails closed
         {
-            return worktree.Branch;
+            return (string?)null;
         }
     }
 
     private static async ValueTask<string?> ResolveHeadPath(string worktreePath, CancellationToken cancellationToken)
     {
-        var dotGit = Path.Combine(worktreePath, ".git");
-        if (Directory.Exists(dotGit))
-        {
-            return Path.Combine(dotGit, "HEAD");
-        }
-
-        if (!File.Exists(dotGit))
-        {
-            return null;
-        }
-
         try
         {
+            var dotGit = Path.Combine(worktreePath, ".git");
+            if (Directory.Exists(dotGit))
+            {
+                return Path.Combine(dotGit, "HEAD");
+            }
+
+            if (!File.Exists(dotGit))
+            {
+                return null;
+            }
+
             var line = (await File.ReadAllTextAsync(dotGit, cancellationToken).ConfigureAwait(false)).Trim();
             if (!line.StartsWith(GitDirPrefix, StringComparison.Ordinal))
             {
@@ -63,12 +63,20 @@ internal sealed class GitWorktreeBranchReader : IWorktreeBranchReader
             }
 
             var target = line[GitDirPrefix.Length..].Trim();
+            if (string.IsNullOrEmpty(target))
+            {
+                return null;
+            }
+
             var resolved = Path.IsPathRooted(target) ? target : Path.GetFullPath(Path.Combine(worktreePath, target));
             return Path.Combine(resolved, "HEAD");
         }
-        catch (IOException)
+        catch (Exception ex) when (IsPathOrIoError(ex))   // boundary: malformed gitdir or unreadable .git fails closed
         {
             return null;
         }
     }
+
+    private static bool IsPathOrIoError(Exception ex) =>
+        ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
 }

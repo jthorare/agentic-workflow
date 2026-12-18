@@ -51,4 +51,8 @@ public sealed record WorkflowResumeIntentPayload(
     /// <summary>The tracked worktree checked for <see cref="ExpectedBranch"/>, or null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WorktreeId? Worktree { get; init; }
+
+    /// <summary>The 1-based claim attempt for this question version (null means 1).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ClaimAttempt { get; init; }
 }

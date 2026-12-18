@@ -16,8 +16,10 @@ internal static class WorkflowResumeServiceCollectionExtensions
     {
         _ = services
             .AddSingleton<WorkflowResumeDeliveryGate>()
+            .AddSingleton<WorkflowResumeLedgerCursor>()
             .AddScoped<WorkflowResumeLedger>()
             .AddScoped<WorkflowResumeGuards>()
+            .AddScoped<WorkflowResumeDeliverer>()
             .AddScoped<IWorkflowResumeReconciler, WorkflowResumeReconciler>()
             .AddScoped<IValidator<ResumeWorkflowRequest>, AcceptAllValidator<ResumeWorkflowRequest>>()
             .AddCommand<ResumeWorkflowRequest, ResumeWorkflowResponse, ResumeWorkflowService>();

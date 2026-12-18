@@ -1970,7 +1970,7 @@
       "cli": "sindri answer <question> [--text <text>] [--choice <choice>] [--item <index>]",
       "ui": "ready",
       "destructive": false,
-      "readsViews": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

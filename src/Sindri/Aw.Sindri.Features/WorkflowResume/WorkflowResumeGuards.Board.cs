@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -12,8 +14,9 @@ internal sealed partial class WorkflowResumeGuards
 {
     private async ValueTask<Result<BoardCardRow?>> ResolveAndCheckCard(WorkflowRun run, BoardCardId? explicitCard, long? expectedCardVersion, CancellationToken cancellationToken)
     {
-        var resolved = explicitCard is { } cardId
-            ? await ExplicitCard(cardId, cancellationToken).ConfigureAwait(false)
+        var cardId = explicitCard ?? TriggerCardId(run.Trigger);
+        var resolved = cardId is { } id
+            ? await ExplicitCard(id, cancellationToken).ConfigureAwait(false)
             : await LinkedCard(run.ItemId, cancellationToken).ConfigureAwait(false);
         if (resolved.IsError)
         {
@@ -22,6 +25,36 @@ internal sealed partial class WorkflowResumeGuards
 
         return ValidateCard(resolved.Value, expectedCardVersion);
     }
+
+    private static BoardCardId? TriggerCardId(string? triggerJson)
+    {
+        if (string.IsNullOrWhiteSpace(triggerJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            if (JsonNode.Parse(triggerJson) is not JsonObject root)
+            {
+                return null;
+            }
+
+            return ReadCardId(root["payload"] as JsonObject)
+                ?? ReadCardId((root["original"] as JsonObject)?["payload"] as JsonObject);
+        }
+        catch (JsonException)   // boundary: non-JSON trigger carries no cardId
+        {
+            return null;
+        }
+    }
+
+    private static BoardCardId? ReadCardId(JsonObject? payload) =>
+        payload?["cardId"] is JsonValue value
+        && value.GetValueKind() == JsonValueKind.String
+        && BoardCardId.TryFrom(value.GetValue<string>().Trim(), out var id)
+            ? id
+            : null;
 
     private async ValueTask<Result<BoardCardRow?>> ExplicitCard(BoardCardId cardId, CancellationToken cancellationToken)
     {
@@ -49,10 +82,10 @@ internal sealed partial class WorkflowResumeGuards
             return item.IsError ? item.Error : (BoardCardRow?)null;
         }
 
-        var cards = await views.List<BoardCardRow>(ViewNames.BoardCards, cancellationToken).ConfigureAwait(false);
+        var cards = await views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.IssueKey, alias.Value, cancellationToken).ConfigureAwait(false);
         return cards.IsError
             ? cards.Error
-            : cards.Value.FirstOrDefault(c => string.Equals(c.IssueKey, alias.Value, StringComparison.Ordinal));
+            : cards.Value.Count > 0 ? cards.Value[0] : null;
     }
 
     private static Result<BoardCardRow?> ValidateCard(BoardCardRow? card, long? expectedCardVersion)
@@ -111,6 +144,16 @@ internal sealed partial class WorkflowResumeGuards
         }
 
         var all = await views.List<WorktreeRow>(ViewNames.Worktrees, cancellationToken).ConfigureAwait(false);
-        return all.IsError ? all.Error : all.Value.FirstOrDefault(w => w.Card == card.Id);
+        if (all.IsError)
+        {
+            return all.Error;
+        }
+
+        var active = all.Value
+            .Where(w => w.Card == card.Id && !w.Reclaimable)
+            .OrderByDescending(static w => w.CreatedAt)
+            .ThenBy(static w => w.Id.Value, StringComparer.Ordinal)
+            .FirstOrDefault();
+        return active ?? all.Value.FirstOrDefault(w => w.Card == card.Id);
     }
 }

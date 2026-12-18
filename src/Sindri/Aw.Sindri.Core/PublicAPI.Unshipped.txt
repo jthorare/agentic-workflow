@@ -28957,3 +28957,7 @@ override Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.GetHashCode(
 override Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.ToString() -> string!
 static Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.operator !=(Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? left, Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? right) -> bool
 static Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary.operator ==(Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? left, Aw.Sindri.Core.Graph.Resume.WorkflowResumeReconcileSummary? right) -> bool
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ClaimAttempt.get -> int?
+Aw.Sindri.Core.Events.WorkflowResumeIntentPayload.ClaimAttempt.init -> void
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.Intent(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, long questionSequence, int attempt) -> string!
+static Aw.Sindri.Core.Graph.Resume.WorkflowResumeKeys.Stopped(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, long questionSequence, int attempt) -> string!

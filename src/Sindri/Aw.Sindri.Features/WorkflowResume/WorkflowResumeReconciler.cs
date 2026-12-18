@@ -2,27 +2,27 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Resume;
-using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.WorkflowResume;
 
 /// <summary>
 /// Reconciles persisted 'workflow.resume.requested' intents that have neither 'workflow.answered' nor 'workflow.resume.stopped' (issue 5252).
-/// Handles crash-before-delivery (deliver once + settle), crash-after-delivery-before-answered (detect completed node + settle with zero duplicate delivery),
-/// transient engine outages (defer), and guard trips while crashed (record 'workflow.resume.stopped' with zero delivery).
+/// Waits for projector catch-up before checking board/worktree guards, re-checks the held lease on every intent, isolates per-intent failures,
+/// and delegates Phase 2 delivery + settlement to <see cref="WorkflowResumeDeliverer"/>.
 /// </summary>
 internal sealed class WorkflowResumeReconciler(
     WorkflowResumeGuards guards,
     WorkflowResumeLedger store,
-    IGraphRunAnswerer answerer,
+    WorkflowResumeDeliverer deliverer,
     IWorkflowResumeSwitch resumeSwitch,
     WorkflowResumeDeliveryGate gate,
-    HeldLease held) : IWorkflowResumeReconciler
+    IProjectorStatus? views = null) : IWorkflowResumeReconciler
 {
     public async ValueTask<Result<WorkflowResumeReconcileSummary>> Reconcile(CancellationToken cancellationToken)
     {
-        if (resumeSwitch.Off || held.Current is not { } grant)
+        if (resumeSwitch.Off || store.Lease().IsError)
         {
             return new WorkflowResumeReconcileSummary(Resumed: 0, AlreadyDelivered: 0, Stopped: 0, Deferred: 0);
         }
@@ -33,13 +33,41 @@ internal sealed class WorkflowResumeReconciler(
             return pending.Error;
         }
 
-        var counts = new Counters();
-        foreach (var intent in pending.Value)
+        if (pending.Value.Count == 0)
         {
-            var outcome = await ReconcileOne(intent, grant, cancellationToken).ConfigureAwait(false);
+            return new WorkflowResumeReconcileSummary(Resumed: 0, AlreadyDelivered: 0, Stopped: 0, Deferred: 0);
+        }
+
+        if (views is not null && (await store.WaitForViews(views, cancellationToken).ConfigureAwait(false)).IsError)
+        {
+            return new WorkflowResumeReconcileSummary(Resumed: 0, AlreadyDelivered: 0, Stopped: 0, Deferred: pending.Value.Count);
+        }
+
+        return await ReconcileBatch(pending.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<WorkflowResumeReconcileSummary>> ReconcileBatch(IReadOnlyList<WorkflowResumeIntentPayload> intents, CancellationToken cancellationToken)
+    {
+        var counts = new Counters();
+        foreach (var intent in intents)
+        {
+            var lease = store.Lease();
+            if (lease.IsError)
+            {
+                counts.Add(Outcome.Deferred);
+                break;
+            }
+
+            var outcome = await ReconcileOne(intent, lease.Value, cancellationToken).ConfigureAwait(false);
             if (outcome.IsError)
             {
-                return outcome.Error;
+                if (IsHostLevelStop(outcome.Error))
+                {
+                    return outcome.Error;
+                }
+
+                counts.Add(Outcome.Deferred);
+                continue;
             }
 
             counts.Add(outcome.Value);
@@ -83,8 +111,8 @@ internal sealed class WorkflowResumeReconciler(
 
     private async ValueTask<Result<Outcome>> ReconcileOne(WorkflowResumeIntentPayload intent, LeaseGrant grant, CancellationToken cancellationToken)
     {
-        var key = WorkflowResumeKeys.Intent(intent.Run, intent.Node, intent.Item, intent.QuestionSequence);
-        using var owned = gate.TryAcquire(key);
+        var gateKey = WorkflowResumeKeys.Intent(intent.Run, intent.Node, intent.Item, intent.QuestionSequence);
+        using var owned = gate.TryAcquire(gateKey);
         if (owned is null)
         {
             return Outcome.Deferred;   // live Phase 2 delivery is actively running in this process
@@ -117,20 +145,21 @@ internal sealed class WorkflowResumeReconciler(
 
     private async ValueTask<Result<Outcome>> CheckPreCrashSettlement(WorkflowResumeIntentPayload intent, LeaseGrant grant, CancellationToken cancellationToken)
     {
-        var nodeState = await guards.InspectNodeSettlement(intent.Run, intent.Node, intent.Item, intent.By, cancellationToken).ConfigureAwait(false);
-        if (nodeState.IsError)
+        var inspected = await guards.InspectNodeSettlement(intent.Run, intent.Node, intent.Item, intent.By, cancellationToken).ConfigureAwait(false);
+        if (inspected.IsError)
         {
-            return nodeState.Error;
+            return inspected.Error;
         }
 
-        if (nodeState.Value == WorkflowResumeGuards.NodeSettlement.AlreadyDelivered)
+        if (inspected.Value.State == WorkflowResumeGuards.NodeSettlement.AlreadyDelivered)
         {
-            var answer = intent.Text ?? intent.Choice ?? string.Empty;
+            var (_, _, normalizedAnswer) = WorkflowResumeDeliverer.NormalizeAnswer(intent.Text, intent.Choice);
+            var answer = string.IsNullOrWhiteSpace(inspected.Value.DeliveredAnswer) ? normalizedAnswer : inspected.Value.DeliveredAnswer;
             var recorded = await store.RecordAnswered(intent, answer, grant, cancellationToken).ConfigureAwait(false);
             return recorded.IsError ? recorded.Error : Outcome.AlreadyDelivered;
         }
 
-        if (nodeState.Value == WorkflowResumeGuards.NodeSettlement.TimedOut)
+        if (inspected.Value.State == WorkflowResumeGuards.NodeSettlement.TimedOut)
         {
             var expired = SindriErrors.GraphQuestionExpired.With($"question at '{intent.Node.Value}' of run '{intent.Run.Value}' timed out before delivery; prior evidence was preserved");
             var recorded = await store.RecordStopped(intent, expired, grant, cancellationToken).ConfigureAwait(false);
@@ -142,46 +171,38 @@ internal sealed class WorkflowResumeReconciler(
 
     private async ValueTask<Result<Outcome>> GuardAndDeliver(WorkflowResumeIntentPayload intent, LeaseGrant grant, CancellationToken cancellationToken)
     {
-        var checkedGuard = await guards.Check(WorkflowResumeTarget.From(intent), cancellationToken).ConfigureAwait(false);
+        var (text, choice, _) = WorkflowResumeDeliverer.NormalizeAnswer(intent.Text, intent.Choice);
+        var target = WorkflowResumeTarget.From(intent) with { Text = text, Choice = choice };
+        var checkedGuard = await guards.Check(target, cancellationToken).ConfigureAwait(false);
         if (checkedGuard.IsError)
         {
+            if (!WorkflowResumeGuards.IsTerminalGuardError(checkedGuard.Error))
+            {
+                return Outcome.Deferred;   // transient storage/view error: keep intent pending
+            }
+
             var stopped = await store.RecordStopped(intent, checkedGuard.Error, grant, cancellationToken).ConfigureAwait(false);
             return stopped.IsError ? stopped.Error : Outcome.Stopped;
         }
 
-        var answerText = intent.Text ?? intent.Choice ?? string.Empty;
-        var graphAnswer = new GraphAnswer(intent.Run, intent.Node, intent.Text, intent.Choice, intent.By)
+        var work = new WorkflowResumeDeliverer.DeliveryWork(intent, text, choice, intent.BatchWorkflow ?? checkedGuard.Value.BatchWorkflow);
+        var delivered = await deliverer.DeliverAndSettle(work, grant, cancellationToken).ConfigureAwait(false);
+        if (delivered.IsError)
         {
-            Item = intent.Item,
-            BatchWorkflow = intent.BatchWorkflow ?? checkedGuard.Value.BatchWorkflow,
-            DeliveryKey = intent.DeliveryKey,
+            return delivered.Error;
+        }
+
+        return delivered.Value.Outcome switch
+        {
+            WorkflowResumeDeliverer.DeliveryOutcome.Resumed => Outcome.Resumed,
+            WorkflowResumeDeliverer.DeliveryOutcome.AlreadyDelivered => Outcome.AlreadyDelivered,
+            WorkflowResumeDeliverer.DeliveryOutcome.Stopped => Outcome.Stopped,
+            WorkflowResumeDeliverer.DeliveryOutcome.Deferred => Outcome.Deferred,
+            _ => Outcome.Deferred,
         };
-        var delivered = await answerer.Answer(graphAnswer, cancellationToken).ConfigureAwait(false);
-        if (delivered.IsSuccess)
-        {
-            var recorded = await store.RecordAnswered(intent, answerText, grant, cancellationToken).ConfigureAwait(false);
-            return recorded.IsError ? recorded.Error : Outcome.Resumed;
-        }
-
-        return await SettleFailedDelivery(intent, answerText, delivered.Error, grant, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<Outcome>> SettleFailedDelivery(WorkflowResumeIntentPayload intent, string answerText, Error failure, LeaseGrant grant, CancellationToken cancellationToken)
-    {
-        if (string.Equals(failure.Code, SindriErrors.EngineUnavailable.Code, StringComparison.Ordinal)
-            || string.Equals(failure.Code, SindriErrors.ApiTimeout.Code, StringComparison.Ordinal))
-        {
-            return Outcome.Deferred;
-        }
-
-        var nodeState = await guards.InspectNodeSettlement(intent.Run, intent.Node, intent.Item, intent.By, cancellationToken).ConfigureAwait(false);
-        if (nodeState.IsSuccess && nodeState.Value == WorkflowResumeGuards.NodeSettlement.AlreadyDelivered)
-        {
-            var recorded = await store.RecordAnswered(intent, answerText, grant, cancellationToken).ConfigureAwait(false);
-            return recorded.IsError ? recorded.Error : Outcome.AlreadyDelivered;
-        }
-
-        var stopped = await store.RecordStopped(intent, failure, grant, cancellationToken).ConfigureAwait(false);
-        return stopped.IsError ? stopped.Error : Outcome.Stopped;
-    }
+    private static bool IsHostLevelStop(Error error) =>
+        string.Equals(error.Code, SindriErrors.LeaseStale.Code, StringComparison.Ordinal)
+        || string.Equals(error.Code, SindriErrors.NotRunning.Code, StringComparison.Ordinal);
 }

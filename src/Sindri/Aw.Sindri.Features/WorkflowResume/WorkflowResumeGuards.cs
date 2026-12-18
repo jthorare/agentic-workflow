@@ -26,11 +26,10 @@ internal sealed partial class WorkflowResumeGuards(
     IWorktreeBranchReader branchReader,
     TimeProvider clock)
 {
-    /// <summary>Validated question context returned when every guard holds.</summary>
-    internal sealed record GuardedQuestion(WorkflowQuestionPayload Question, string? BatchWorkflow);
+    private const string TimeoutActor = "timeout";
 
     /// <summary>Checks every guard for a resume target; returns the open question payload or one actionable refusal.</summary>
-    public async ValueTask<Result<GuardedQuestion>> Check(WorkflowResumeTarget target, CancellationToken cancellationToken)
+    public async ValueTask<Result<WorkflowQuestionPayload>> Check(WorkflowResumeTarget target, CancellationToken cancellationToken)
     {
         var run = await runs.Get(target.Run, cancellationToken).ConfigureAwait(false);
         if (run.IsError)
@@ -70,11 +69,66 @@ internal sealed partial class WorkflowResumeGuards(
             return branchRefused;
         }
 
-        return new GuardedQuestion(question.Value, question.Value.BatchWorkflow);
+        return question.Value;
     }
 
     /// <summary>Inspects the node's stored run row to detect whether a pre-crash delivery already resumed the node (or whether it timed out).</summary>
-    public async ValueTask<Result<NodeSettlement>> InspectNodeSettlement(WorkflowRunId runId, NodeId nodeId, int? item, string expectedBy, CancellationToken cancellationToken)
+    public async ValueTask<Result<NodeSettlementResult>> InspectNodeSettlement(WorkflowRunId runId, NodeId nodeId, int? item, string expectedBy, CancellationToken cancellationToken)
+    {
+        var found = await FindNodeRun(runId, nodeId, item, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        var row = found.Value;
+        if (row is null || row.Status != NodeRunStatus.Succeeded || string.IsNullOrWhiteSpace(row.Output))
+        {
+            return new NodeSettlementResult(NodeSettlement.None, DeliveredAnswer: null);
+        }
+
+        var (answeredBy, deliveredAnswer) = ReadAnswerOutput(row.Output);
+        if (string.Equals(answeredBy, expectedBy, StringComparison.Ordinal))
+        {
+            return new NodeSettlementResult(NodeSettlement.AlreadyDelivered, deliveredAnswer);
+        }
+
+        return string.Equals(answeredBy, TimeoutActor, StringComparison.Ordinal)
+            ? new NodeSettlementResult(NodeSettlement.TimedOut, DeliveredAnswer: null)
+            : new NodeSettlementResult(NodeSettlement.None, DeliveredAnswer: null);
+    }
+
+    private static readonly HashSet<string> _terminalGuardCodes = new(StringComparer.Ordinal)
+    {
+        SindriErrors.GraphQuestionVersionMismatch.Code,
+        SindriErrors.GraphQuestionExpired.Code,
+        SindriErrors.GraphResumeBranchChanged.Code,
+        SindriErrors.GraphResumeCardPaused.Code,
+        SindriErrors.GraphWorkflowReplaced.Code,
+        SindriErrors.GraphResumeAlreadyClaimed.Code,
+        SindriErrors.GraphNotFound.Code,
+        SindriErrors.GraphRunEnded.Code,
+        SindriErrors.GraphNotWaiting.Code,
+        SindriErrors.InvalidInput.Code,
+        SindriErrors.AuthRefused.Code,
+    };
+
+    /// <summary>
+    /// True when <paramref name="error"/> is a deterministic guard or domain refusal that should settle as 'workflow.resume.stopped'.
+    /// False for transient infrastructure/view/ledger/lease errors that must defer and retry cleanly without stopping the intent.
+    /// </summary>
+    public static bool IsTerminalGuardError(Error error) => _terminalGuardCodes.Contains(error.Code);
+
+    internal enum NodeSettlement
+    {
+        None = 0,
+        AlreadyDelivered = 1,
+        TimedOut = 2,
+    }
+
+    internal sealed record NodeSettlementResult(NodeSettlement State, string? DeliveredAnswer);
+
+    private async ValueTask<Result<NodeRun?>> FindNodeRun(WorkflowRunId runId, NodeId nodeId, int? item, CancellationToken cancellationToken)
     {
         var nodes = await runs.NodeRuns(runId, cancellationToken).ConfigureAwait(false);
         if (nodes.IsError)
@@ -83,26 +137,7 @@ internal sealed partial class WorkflowResumeGuards(
         }
 
         var targetItem = item ?? 0;
-        var row = nodes.Value.FirstOrDefault(n => n.NodeId == nodeId && n.ItemIndex == targetItem);
-        if (row is null || row.Status != NodeRunStatus.Succeeded || string.IsNullOrWhiteSpace(row.Output))
-        {
-            return NodeSettlement.None;
-        }
-
-        var answeredBy = ReadAnsweredBy(row.Output);
-        if (string.Equals(answeredBy, expectedBy, StringComparison.Ordinal))
-        {
-            return NodeSettlement.AlreadyDelivered;
-        }
-
-        return string.Equals(answeredBy, "timeout", StringComparison.Ordinal) ? NodeSettlement.TimedOut : NodeSettlement.None;
-    }
-
-    internal enum NodeSettlement
-    {
-        None = 0,
-        AlreadyDelivered = 1,
-        TimedOut = 2,
+        return nodes.Value.FirstOrDefault(n => n.NodeId == nodeId && n.ItemIndex == targetItem);
     }
 
     private static Error? RunProblem(WorkflowRun run, int? expectedAttempt)
@@ -154,20 +189,19 @@ internal sealed partial class WorkflowResumeGuards(
 
     private async ValueTask<Error?> NodeProblem(WorkflowRunId runId, NodeId nodeId, int? item, CancellationToken cancellationToken)
     {
-        var nodes = await runs.NodeRuns(runId, cancellationToken).ConfigureAwait(false);
-        if (nodes.IsError)
+        var found = await FindNodeRun(runId, nodeId, item, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
         {
-            return nodes.Error;
+            return found.Error;
         }
 
-        var targetItem = item ?? 0;
-        var row = nodes.Value.FirstOrDefault(n => n.NodeId == nodeId && n.ItemIndex == targetItem);
+        var row = found.Value;
         if (row is null || row.Status == NodeRunStatus.Running)
         {
             return null;
         }
 
-        if (row.Status == NodeRunStatus.Succeeded && string.Equals(ReadAnsweredBy(row.Output), "timeout", StringComparison.Ordinal))
+        if (row.Status == NodeRunStatus.Succeeded && string.Equals(ReadAnswerOutput(row.Output).AnsweredBy, TimeoutActor, StringComparison.Ordinal))
         {
             return SindriErrors.GraphQuestionExpired.With($"node '{nodeId.Value}' of run '{runId.Value}' already timed out; nothing was sent and prior evidence was preserved");
         }
@@ -203,21 +237,27 @@ internal sealed partial class WorkflowResumeGuards(
             : question.Payload;
     }
 
-    private static string? ReadAnsweredBy(string? output)
+    private static (string? AnsweredBy, string? Answer) ReadAnswerOutput(string? output)
     {
         if (string.IsNullOrWhiteSpace(output))
         {
-            return null;
+            return (null, null);
         }
 
         try
         {
-            var node = JsonNode.Parse(output) as JsonObject;
-            return node?["answeredBy"] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
+            if (JsonNode.Parse(output) is not JsonObject node)
+            {
+                return (null, null);
+            }
+
+            var by = node["answeredBy"] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
+            var answer = node["answer"] is JsonValue a && a.GetValueKind() == JsonValueKind.String ? a.GetValue<string>() : null;
+            return (by, answer);
         }
         catch (JsonException)   // boundary: malformed output cannot confirm pre-crash delivery
         {
-            return null;
+            return (null, null);
         }
     }
 }

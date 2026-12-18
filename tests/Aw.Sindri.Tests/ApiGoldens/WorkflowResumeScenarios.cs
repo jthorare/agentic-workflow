@@ -34,6 +34,7 @@ internal static class WorkflowResumeScenarios
 
     public static async Task<string> Body(GoldenHost host, string scenario, CancellationToken ct)
     {
+        await ViewScenarios.CatchUp(host, ct);
         var human = Human(host.Token.Value);
         var route = $"/sindri/workflow-runs/{Uri.EscapeDataString(_run.Value)}/nodes/{_ask.Value}/resume";
         switch (scenario)

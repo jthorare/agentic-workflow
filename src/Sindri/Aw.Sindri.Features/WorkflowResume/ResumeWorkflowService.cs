@@ -5,27 +5,29 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Resume;
-using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Lease;
 
 namespace Aw.Sindri.Features.WorkflowResume;
 
 /// <summary>
 /// Exact-once owner resume of a waiting workflow node (POST /sindri/workflow-runs/{run}/nodes/{node}/resume, issue 5252):
-/// enforces owner actor, validates all guards, acquires the in-process single-flight gate, atomically persists 'workflow.resume.requested'
-/// (so two racing clients cannot both proceed), re-checks guards before Phase 2 delivery, delivers with deterministic DeliveryKey, and settles 'workflow.answered'.
+/// enforces owner actor, normalizes text/choice, acquires the in-process single-flight gate, checks guards before claiming,
+/// atomically persists 'workflow.resume.requested' under an attempt-scoped unique key, re-checks guards before Phase 2 delivery,
+/// and delegates delivery + settlement to <see cref="WorkflowResumeDeliverer"/>.
 /// </summary>
 internal sealed class ResumeWorkflowService(
     WorkflowResumeGuards guards,
     WorkflowResumeLedger store,
-    IGraphRunAnswerer answerer,
+    WorkflowResumeDeliverer deliverer,
     ICallerContextAccessor callers,
     IWorkflowResumeSwitch resumeSwitch,
     WorkflowResumeDeliveryGate gate) : IService<ResumeWorkflowRequest, ResumeWorkflowResponse>
 {
     private const int AnswerMax = 4000;
 
-    private sealed record ClaimedIntent(WorkflowResumeIntentPayload Intent, string RawAnswer, LeaseGrant Grant, long IntentSequence);
+    private sealed record NormalizedInput(string? Text, string? Choice, string RawAnswer);
+
+    private sealed record ClaimedWork(WorkflowResumeIntentPayload Intent, ResumeWorkflowRequest Request, NormalizedInput Input, LeaseGrant Grant, long IntentSequence);
 
     public async ValueTask<Result<ResumeWorkflowResponse>> Handle(ResumeWorkflowRequest request, CancellationToken cancellationToken)
     {
@@ -40,10 +42,10 @@ internal sealed class ResumeWorkflowService(
             return SindriErrors.GraphResumeDisabled.With("exact-once workflow resume is turned off (AW_SINDRI_NO_WORKFLOW_RESUME=1); existing cards, decisions and history are untouched");
         }
 
-        var answer = AnswerOf(request);
-        if (answer.IsError)
+        var normalized = AnswerOf(request);
+        if (normalized.IsError)
         {
-            return answer.Error;
+            return normalized.Error;
         }
 
         var lease = store.Lease();
@@ -52,33 +54,42 @@ internal sealed class ResumeWorkflowService(
             return lease.Error;
         }
 
+        return await ClaimAndDeliver(request, normalized.Value, lease.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<ResumeWorkflowResponse>> ClaimAndDeliver(
+        ResumeWorkflowRequest request,
+        NormalizedInput input,
+        LeaseGrant grant,
+        CancellationToken cancellationToken)
+    {
+        var gateKey = WorkflowResumeKeys.Intent(request.Run, request.Node, request.Item, request.ExpectedQuestionSequence);
+        using var held = await gate.Acquire(gateKey, cancellationToken).ConfigureAwait(false);
+
         if (await AlreadyAnswered(request, cancellationToken).ConfigureAwait(false) is { } answeredRefused)
         {
             return answeredRefused;
         }
 
-        var checkedBefore = await guards.Check(WorkflowResumeTarget.From(request), cancellationToken).ConfigureAwait(false);
+        var slot = await store.NextAttempt(request.Run, request.Node, request.Item, request.ExpectedQuestionSequence, cancellationToken).ConfigureAwait(false);
+        if (slot.IsError)
+        {
+            return slot.Error;
+        }
+
+        if (slot.Value.AlreadyClaimed)
+        {
+            return ClaimedConflict(request);
+        }
+
+        var checkedBefore = await guards.Check(TargetFor(request, input), cancellationToken).ConfigureAwait(false);
         if (checkedBefore.IsError)
         {
             return checkedBefore.Error;
         }
 
         var actor = callers.Current?.Actor ?? "human:http";
-        var intent = BuildIntent(request, actor, checkedBefore.Value.BatchWorkflow);
-        return await ClaimAndDeliver(intent, request, answer.Value, lease.Value, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async ValueTask<Result<ResumeWorkflowResponse>> ClaimAndDeliver(
-        WorkflowResumeIntentPayload intent,
-        ResumeWorkflowRequest request,
-        string rawAnswer,
-        LeaseGrant grant,
-        CancellationToken cancellationToken)
-    {
-        var intentKey = WorkflowResumeKeys.Intent(intent.Run, intent.Node, intent.Item, intent.QuestionSequence);
-        using var held = await gate.Acquire(intentKey, cancellationToken).ConfigureAwait(false);
-
-        // Phase 1: atomic unique-index claim in ledger. Only one racing client gets AlreadyRecorded = false.
+        var intent = BuildIntent(request, input, actor, checkedBefore.Value.BatchWorkflow, slot.Value.Attempt);
         var claimed = await store.ClaimIntent(intent, grant, cancellationToken).ConfigureAwait(false);
         if (claimed.IsError)
         {
@@ -87,64 +98,41 @@ internal sealed class ResumeWorkflowService(
 
         if (claimed.Value.AlreadyRecorded)
         {
-            return SindriErrors.GraphResumeAlreadyClaimed.With($"question at '{intent.Node.Value}' of run '{intent.Run.Value}' (seq {intent.QuestionSequence.ToString(CultureInfo.InvariantCulture)}) was already claimed by another client; nothing else was sent");
+            return ClaimedConflict(request);
         }
 
-        // Re-check guards right before Phase 2 delivery (matches formal model ClientStopOnGuard).
-        var checkedAfter = await guards.Check(WorkflowResumeTarget.From(request), cancellationToken).ConfigureAwait(false);
+        return await VerifyAndDeliver(new ClaimedWork(intent, request, input, grant, claimed.Value.Sequence), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<ResumeWorkflowResponse>> VerifyAndDeliver(
+        ClaimedWork claimed,
+        CancellationToken cancellationToken)
+    {
+        var (intent, request, input, grant, intentSequence) = claimed;
+        var checkedAfter = await guards.Check(TargetFor(request, input), cancellationToken).ConfigureAwait(false);
         if (checkedAfter.IsError)
         {
-            _ = await store.RecordStopped(intent, checkedAfter.Error, grant, cancellationToken).ConfigureAwait(false);
-            return checkedAfter.Error;
+            if (!WorkflowResumeGuards.IsTerminalGuardError(checkedAfter.Error))
+            {
+                return checkedAfter.Error;   // transient storage/view error: leave intent pending for reconciler
+            }
+
+            var stopped = await store.RecordStopped(intent, checkedAfter.Error, grant, cancellationToken).ConfigureAwait(false);
+            return stopped.IsError
+                ? SindriErrors.ServiceFailed.With($"guard refused ({checkedAfter.Error.Code}) and the ledger could not mark the intent stopped: {stopped.Error.Message}")
+                : checkedAfter.Error;
         }
 
-        return await DeliverAndSettle(new ClaimedIntent(intent, rawAnswer, grant, claimed.Value.Sequence), request, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async ValueTask<Result<ResumeWorkflowResponse>> DeliverAndSettle(
-        ClaimedIntent claimed,
-        ResumeWorkflowRequest request,
-        CancellationToken cancellationToken)
-    {
-        var intent = claimed.Intent;
-        var graphAnswer = new GraphAnswer(intent.Run, intent.Node, request.Text, request.Choice, intent.By)
+        var work = new WorkflowResumeDeliverer.DeliveryWork(intent, input.Text, input.Choice, intent.BatchWorkflow);
+        var outcome = await deliverer.DeliverAndSettle(work, grant, cancellationToken).ConfigureAwait(false);
+        if (outcome.IsError)
         {
-            Item = intent.Item,
-            BatchWorkflow = intent.BatchWorkflow,
-            DeliveryKey = intent.DeliveryKey,
-        };
-        var delivered = await answerer.Answer(graphAnswer, cancellationToken).ConfigureAwait(false);
-        if (delivered.IsError)
-        {
-            return await HandleDeliveryFailure(claimed, delivered.Error, cancellationToken).ConfigureAwait(false);
+            return outcome.Error;
         }
 
-        var settled = await store.RecordAnswered(intent, claimed.RawAnswer, claimed.Grant, cancellationToken).ConfigureAwait(false);
-        return settled.IsError
-            ? SindriErrors.ServiceFailed.With($"the workflow resumed, but the ledger could not record 'workflow.answered': {settled.Error.Message}")
-            : new ResumeWorkflowResponse(intent.Run, intent.Node, intent.QuestionSequence, claimed.RawAnswer, intent.By, "resumed", claimed.IntentSequence) { Item = intent.Item };
-    }
-
-    private async ValueTask<Result<ResumeWorkflowResponse>> HandleDeliveryFailure(
-        ClaimedIntent claimed,
-        Error failure,
-        CancellationToken cancellationToken)
-    {
-        if (IsTransient(failure))
-        {
-            return failure;   // intent remains durably pending in the ledger for WorkflowResumeReconciler
-        }
-
-        var intent = claimed.Intent;
-        var settled = await guards.InspectNodeSettlement(intent.Run, intent.Node, intent.Item, intent.By, cancellationToken).ConfigureAwait(false);
-        if (settled.IsSuccess && settled.Value == WorkflowResumeGuards.NodeSettlement.AlreadyDelivered)
-        {
-            _ = await store.RecordAnswered(intent, claimed.RawAnswer, claimed.Grant, cancellationToken).ConfigureAwait(false);
-            return new ResumeWorkflowResponse(intent.Run, intent.Node, intent.QuestionSequence, claimed.RawAnswer, intent.By, "resumed", claimed.IntentSequence) { Item = intent.Item };
-        }
-
-        _ = await store.RecordStopped(intent, failure, claimed.Grant, cancellationToken).ConfigureAwait(false);
-        return failure;
+        return outcome.Value.Outcome is WorkflowResumeDeliverer.DeliveryOutcome.Resumed or WorkflowResumeDeliverer.DeliveryOutcome.AlreadyDelivered
+            ? new ResumeWorkflowResponse(intent.Run, intent.Node, intent.QuestionSequence, outcome.Value.Answer ?? input.RawAnswer, intent.By, "resumed", intentSequence) { Item = intent.Item }
+            : outcome.Value.Error ?? SindriErrors.ServiceFailed.With("workflow resume did not deliver");
     }
 
     private Error? ActorRefusal(ResumeWorkflowRequest request)
@@ -173,23 +161,25 @@ internal sealed class ResumeWorkflowService(
             : null;
     }
 
-    private static Result<string> AnswerOf(ResumeWorkflowRequest request)
+    private static Error ClaimedConflict(ResumeWorkflowRequest request) =>
+        SindriErrors.GraphResumeAlreadyClaimed.With($"question at '{request.Node.Value}' of run '{request.Run.Value}' (seq {request.ExpectedQuestionSequence.ToString(CultureInfo.InvariantCulture)}) was already claimed by another client; nothing else was sent");
+
+    private static Result<NormalizedInput> AnswerOf(ResumeWorkflowRequest request)
     {
         if (IndexProblem(request) is { } indexError)
         {
             return indexError;
         }
 
-        var text = string.IsNullOrWhiteSpace(request.Text) ? null : request.Text;
-        var choice = string.IsNullOrWhiteSpace(request.Choice) ? null : request.Choice;
-        if ((text ?? choice) is not { } given || (text is not null && choice is not null))
+        var (text, choice, answer) = WorkflowResumeDeliverer.NormalizeAnswer(request.Text, request.Choice);
+        if (string.IsNullOrEmpty(answer) || (text is not null && choice is not null))
         {
             return SindriErrors.InvalidInput.With("an answer is exactly one of text and choice");
         }
 
-        return given.Length > AnswerMax
-            ? SindriErrors.InvalidInput.With($"the answer is {given.Length.ToString(CultureInfo.InvariantCulture)} characters long; the most is {AnswerMax.ToString(CultureInfo.InvariantCulture)}")
-            : given;
+        return answer.Length > AnswerMax
+            ? SindriErrors.InvalidInput.With($"the answer is {answer.Length.ToString(CultureInfo.InvariantCulture)} characters long; the most is {AnswerMax.ToString(CultureInfo.InvariantCulture)}")
+            : new NormalizedInput(text, choice, answer);
     }
 
     private static Error? IndexProblem(ResumeWorkflowRequest request) =>
@@ -199,8 +189,11 @@ internal sealed class ResumeWorkflowService(
                 ? SindriErrors.InvalidInput.With("loop item index must be 1 or more")
                 : null;
 
-    private static WorkflowResumeIntentPayload BuildIntent(ResumeWorkflowRequest request, string actor, string? batchWorkflow) =>
-        new(request.Run, request.Node, request.ExpectedQuestionSequence, request.Text, request.Choice, actor,
+    private static WorkflowResumeTarget TargetFor(ResumeWorkflowRequest request, NormalizedInput input) =>
+        WorkflowResumeTarget.From(request) with { Text = input.Text, Choice = input.Choice };
+
+    private static WorkflowResumeIntentPayload BuildIntent(ResumeWorkflowRequest request, NormalizedInput input, string actor, string? batchWorkflow, int attempt) =>
+        new(request.Run, request.Node, request.ExpectedQuestionSequence, input.Text, input.Choice, actor,
             WorkflowResumeKeys.DeliveryKey(request.Run, request.Node, request.Item, request.ExpectedQuestionSequence))
         {
             Item = request.Item,
@@ -210,9 +203,6 @@ internal sealed class ResumeWorkflowService(
             ExpectedCardVersion = request.ExpectedCardVersion,
             ExpectedBranch = request.ExpectedBranch,
             Worktree = request.Worktree,
+            ClaimAttempt = attempt > 1 ? attempt : null,
         };
-
-    private static bool IsTransient(Error error) =>
-        string.Equals(error.Code, SindriErrors.EngineUnavailable.Code, StringComparison.Ordinal)
-        || string.Equals(error.Code, SindriErrors.ApiTimeout.Code, StringComparison.Ordinal);
 }
