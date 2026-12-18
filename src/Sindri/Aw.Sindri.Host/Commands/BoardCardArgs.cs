@@ -10,7 +10,7 @@ internal sealed record BoardCardArgs(IReadOnlyList<string> Words, IReadOnlyDicti
         ["--title", "--linear-issue", "--key", "--workspace", "--local-key", "--column", "--pr", "--run", "--session", "--branch", "--evidence", "--from", "--version", "--reason", "--revert-pr"],
         StringComparer.Ordinal);
 
-    private static readonly HashSet<string> _switches = new(["--primary", "--json", "--no-start", "--fence", "--no-fence"], StringComparer.Ordinal);
+    private static readonly HashSet<string> _switches = new(["--primary", "--json", "--no-start", "--fence", "--no-fence", "--on", "--off"], StringComparer.Ordinal);
 
     /// <summary>Reads <paramref name="args"/>.</summary>
     /// <param name="args">The words after the verb.</param>

@@ -12,6 +12,10 @@ public sealed class BoardEventCatalogTests
         "board.card.updated", "board.card.linked", "board.card.link.conflicted", "board.card.reopened",
     ];
 
+    // the writes that only bump a card's version share one key per version, so two of them at one version can't both be recorded (boards spec REQ-9);
+    // board.card.reopened carries the revert key for automated reopens (#5247) and the shared version key for manual reopens
+    private static readonly string[] _versioned = ["board.card.moved", "board.card.pr.bound", "board.card.flags.set"];
+
     /// <summary>The sixteen type names.</summary>
     public static TheoryData<string> Types => [.. _types];
 
@@ -24,10 +28,11 @@ public sealed class BoardEventCatalogTests
         Assert.True(entry.Public);   // the public form carries the board and card ids; titles, paths and branches stay in the ledger
         Assert.Equal(typeof(BoardEventPublic), entry.PublicPayload);
         Assert.Equal([ApiViews.Boards], entry.Invalidates);
-        var sharedVersion = string.Equals(type, EventTypes.BoardCardMoved, StringComparison.Ordinal)
-            || string.Equals(type, EventTypes.BoardCardPrBound, StringComparison.Ordinal)
-            || string.Equals(type, EventTypes.BoardCardFlagsSet, StringComparison.Ordinal);
-        Assert.StartsWith(sharedVersion ? "board.card:" : type + ":", entry.KeyShape, StringComparison.Ordinal);
+        Assert.StartsWith(_versioned.Contains(type, StringComparer.Ordinal) ? "board.card:<card>:v" : type + ":", entry.KeyShape, StringComparison.Ordinal);
+        if (string.Equals(type, EventTypes.BoardCardReopened, StringComparison.Ordinal))
+        {
+            Assert.Contains("board.card:<card>:v", entry.KeyShape, StringComparison.Ordinal);
+        }
     }
 
     [Fact, Trait("Lane", "unit")]

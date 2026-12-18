@@ -30,6 +30,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/board-cards"] = "the owner's (#5247): a launched session gets SND-AUTH-002 and appends nothing; BoardCardSlicesTests covers the owner's upsert",
         ["POST /sindri/board-cards/link"] = "the owner's (#5247): a launched session gets SND-AUTH-002 and appends nothing; BoardCardSlicesTests covers the owner's link",
         ["POST /sindri/board-cards/reopen"] = "the owner's (#5247): a launched session gets SND-AUTH-002 and appends nothing; BoardCardSlicesTests covers the owner's reopen",
+        ["POST /sindri/board-cards/hands-off"] = "the owner's (boards spec REQ-9): a launched session gets SND-AUTH-002 and appends nothing; BoardCardHandsOffTests covers the owner's hands-off",
+        ["POST /sindri/board-cards/move"] = "the owner's (boards spec REQ-9): a launched session gets SND-AUTH-002 and appends nothing; BoardCardHandsOffTests covers the owner's move",
         ["POST /sindri/stop"] = "stops the host, so the ledger can't be read after it; its actor is covered by the stop tests",
         ["POST /sindri/sessions"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; StartSessionTests covers the person's agent.op",
         ["DELETE /sindri/sessions/{actId}/worktree"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; RemoveSessionWorktreeTests covers the person's agent.op",

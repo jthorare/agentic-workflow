@@ -99,7 +99,7 @@ internal sealed class TrackingRig
     {
         var index = new ContextOpenPrIndex(Slice.Profiles, EngineProxy.Of(new StoreContext(_records)));
         var reverts = revertsFail is null ? BoardSweepParts.NoReverts(index, _v.Views) : BoardSweepParts.FailingReverts(revertsFail, index, _v.Views);
-        var service = new BoardPrSweepService(_v.Views, index, Slice.Store, Slice.Events, reverts, _v.Watch(index, _registry, _origins));
+        var service = new BoardPrSweepService(_v.Views, index, Slice.Store, Slice.Events, reverts, _v.Watch(index, _registry, _origins), BoardSweepParts.NoHandsOff(_v.Views));
         return await service.Run(new ScheduledRun(_grant!, Slice.Clock.GetUtcNow()), Ct);   // why: a test that runs the service holds the lease
     }
 
