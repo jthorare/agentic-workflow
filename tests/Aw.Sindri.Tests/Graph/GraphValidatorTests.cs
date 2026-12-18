@@ -436,6 +436,19 @@ public sealed class GraphValidatorTests
     }
 
     [Fact]
+    public void A_nested_field_of_an_object_payload_fits_a_number_field_while_the_whole_object_does_not()
+    {
+        var blocks = new Dictionary<string, Core.Graph.Blocks.IGraphBlockType>(GraphFixtures.Blocks, StringComparer.Ordinal) { ["manual"] = new Core.Graph.Blocks.ManualBlock() };
+        var validator = Validator(blocks: blocks);
+        var manual = new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null);
+        var nested = Spec([manual, Limit("cap", new JsonObject { ["count"] = "{{trigger.payload.pr}}" })], [Edge("start", "cap")]);
+        var whole = Spec([manual, Limit("cap", new JsonObject { ["count"] = "{{trigger.payload}}" })], [Edge("start", "cap")]);
+
+        Assert.DoesNotContain(validator.Validate(nested, GraphMode.Activate).Findings, static f => f.Code == "GRAPH-REF-005");
+        Assert.Contains(validator.Validate(whole, GraphMode.Activate).Findings, static f => f.Code == "GRAPH-REF-005");
+    }
+
+    [Fact]
     public void A_trigger_reference_is_checked_against_the_trigger_blocks_outputs()
     {
         var spec = Spec(

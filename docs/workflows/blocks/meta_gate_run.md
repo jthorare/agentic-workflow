@@ -5,7 +5,7 @@ Hands a pull request's local gate to the aw-meta team that gates the repo (`/met
 | Config | Type | Meaning |
 |---|---|---|
 | `repo` | text | The profile repo's name. The step finds the team whose aw-meta config names that repo's folder. |
-| `pr` | number | The pull request number, such as `42`, `"#42"` or `"{{trigger.pr}}"`. |
+| `pr` | number | The pull request number, such as `42`, `"#42"` or `"{{trigger.payload.pr}}"`. |
 | `action` | text | `check`, `gate` or `merge`, written as a literal word. A reference is refused: a start must see a merge before it runs. |
 | `team` | text, optional | The team to use when several teams gate the repo. Leave it out when one team does. |
 
@@ -31,9 +31,9 @@ Hands a pull request's local gate to the aw-meta team that gates the repo (`/met
   "version": 1, "name": "Gate a pull request",
   "nodes": [
     { "id": "start", "type": "manual", "config": {} },
-    { "id": "gate", "type": "meta_gate_run", "config": { "repo": "web", "pr": "{{trigger.pr}}", "action": "gate" } },
-    { "id": "green", "type": "notify", "config": { "title": "#{{trigger.pr}}: {{gate.detail}}" } },
-    { "id": "red", "type": "notify", "config": { "title": "#{{trigger.pr}} is red: {{gate.detail}}" } }
+    { "id": "gate", "type": "meta_gate_run", "config": { "repo": "web", "pr": "{{trigger.payload.pr}}", "action": "gate" } },
+    { "id": "green", "type": "notify", "config": { "title": "#{{trigger.payload.pr}}: {{gate.detail}}" } },
+    { "id": "red", "type": "notify", "config": { "title": "#{{trigger.payload.pr}} is red: {{gate.detail}}" } }
   ],
   "edges": [
     { "from": "start", "to": "gate" },

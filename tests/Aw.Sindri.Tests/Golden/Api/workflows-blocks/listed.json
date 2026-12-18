@@ -2416,7 +2416,7 @@
           ],
           "exampleConfig": {
             "repo": "web",
-            "pr": "{{trigger.pr}}",
+            "pr": 42,
             "action": "gate"
           },
           "exampleSpec": {
@@ -2433,7 +2433,7 @@
                 "type": "meta_gate_run",
                 "config": {
                   "repo": "web",
-                  "pr": "{{trigger.pr}}",
+                  "pr": "{{trigger.payload.pr}}",
                   "action": "gate"
                 }
               },
@@ -2441,14 +2441,14 @@
                 "id": "green",
                 "type": "notify",
                 "config": {
-                  "title": "#{{trigger.pr}}: {{gate.detail}}"
+                  "title": "#{{trigger.payload.pr}}: {{gate.detail}}"
                 }
               },
               {
                 "id": "red",
                 "type": "notify",
                 "config": {
-                  "title": "#{{trigger.pr}} is red: {{gate.detail}}"
+                  "title": "#{{trigger.payload.pr}} is red: {{gate.detail}}"
                 }
               }
             ],

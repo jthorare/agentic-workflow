@@ -57,7 +57,7 @@ public sealed class MetaGateRunBlock(IMetaGatePort gates) : IGraphBlock
     ]);
 
     /// <inheritdoc />
-    public string Example => """{"repo":"web","pr":"{{trigger.pr}}","action":"gate"}""";
+    public string Example => """{"repo":"web","pr":42,"action":"gate"}""";
 
     /// <inheritdoc />
     public BlockOutputs OutputsFor(JsonObject config) => _outputs;
