@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -7,7 +6,6 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Validation;
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Testing.Workflow;
@@ -25,11 +23,11 @@ public sealed class BoardWriteBlocksTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static WorkflowBoardWriter Writer(BoardCardsHarness h, ICardAutomationGate? gate = null)
+    internal static WorkflowBoardWriter Writer(BoardCardsHarness h, ICardAutomationGate? gate = null)
     {
-        var cardGate = gate ?? new CardAutomationGate(h.Boards.Views.Reader, h.Boards.Slice.Store, h.Boards.Views.Progress);
+        var cardGate = gate ?? new CardAutomationGate(h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
         var creator = new WorkflowBoardCreator(h.Boards.Create(), h.Boards.Slice.Callers, new CommandGateAccess(new CommandGateLock(), TimeProvider.System), h.Boards.Slice.Store, h.Boards.Views.Progress);
-        var upserter = new WorkflowBoardCardUpserter(new UpsertBoardCardService(h.Cards(cardGate), h.Boards.Slice.Callers), h.Boards.Slice.Callers, cardGate, h.Boards.Views.Reader, h.Boards.Slice.Store, h.Boards.Views.Progress);
+        var upserter = new WorkflowBoardCardUpserter(new UpsertBoardCardService(h.Cards(cardGate), h.Boards.Slice.Callers), h.Boards.Slice.Callers, cardGate, h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
         return new WorkflowBoardWriter(creator, upserter);
     }
 
@@ -58,7 +56,7 @@ public sealed class BoardWriteBlocksTests
 
         var emptyName = await createBlock.Execute(BlockFakes.Context(new JsonObject { ["name"] = "   " }), Token);
         var missingBoard = await cardBlock.Execute(BlockFakes.Context(new JsonObject { ["board"] = "   ", ["title"] = "X" }), Token);
-        var invalidBoard = await cardBlock.Execute(BlockFakes.Context(new JsonObject { ["board"] = "not-a-board", ["title"] = "X" }), Token);
+        var invalidBoard = await cardBlock.Execute(BlockFakes.Context(new JsonObject { ["board"] = "not a board", ["title"] = "X" }), Token);
         var emptyTitle = await cardBlock.Execute(BlockFakes.Context(new JsonObject { ["board"] = "brd_0000000000000001", ["title"] = "   " }), Token);
 
         Assert.All([emptyName, missingBoard, invalidBoard, emptyTitle], static r => Assert.Equal(SindriErrors.GraphBlockFailed.Code, r.Error.Code));
@@ -67,7 +65,7 @@ public sealed class BoardWriteBlocksTests
     }
 
     [Fact]
-    public async Task Board_card_upsert_writes_through_the_port_and_validates_config_through_graph_validator()
+    public async Task Board_card_upsert_writes_through_the_port()
     {
         var port = new FakeBoardWritePort();
         var board = (await port.CreateBoard(new BoardToCreate("Work"), Token)).Value.BoardId;
@@ -87,11 +85,16 @@ public sealed class BoardWriteBlocksTests
         Assert.Equal("In Progress", ok.Value.Outputs["column"]!.GetValue<string>());
         Assert.Equal(1L, ok.Value.Outputs["version"]!.GetValue<long>());
         Assert.True(ok.Value.Outputs["changed"]!.GetValue<bool>());
+    }
 
+    [Fact]
+    public void Graph_validator_rejects_invalid_board_create_and_board_card_upsert_configs()
+    {
+        var port = new FakeBoardWritePort();
         var blocks = new Dictionary<string, IGraphBlockType>(GraphFixtures.Blocks, StringComparer.Ordinal)
         {
             ["board_create"] = new BoardCreateBlock(port),
-            ["board_card_upsert"] = block,
+            ["board_card_upsert"] = new BoardCardUpsertBlock(port),
         };
         var validator = GraphFixtures.Validator(blocks: blocks);
 
@@ -99,10 +102,10 @@ public sealed class BoardWriteBlocksTests
             [GraphFixtures.Trigger("start"), new(NodeId.From("add"), "board_card_upsert", Title: null, new JsonObject { ["board"] = "not a board", ["title"] = "x" })],
             [GraphFixtures.Edge("start", "add")]);
         var bothKeysSpec = GraphFixtures.Spec(
-            [GraphFixtures.Trigger("start"), new(NodeId.From("add"), "board_card_upsert", Title: null, new JsonObject { ["board"] = board.Value, ["title"] = "x", ["linearIssue"] = "abc", ["localKey"] = "k" })],
+            [GraphFixtures.Trigger("start"), new(NodeId.From("add"), "board_card_upsert", Title: null, new JsonObject { ["board"] = "brd_0000000000000001", ["title"] = "x", ["linearIssue"] = "abc", ["localKey"] = "k" })],
             [GraphFixtures.Edge("start", "add")]);
         var missingNameSpec = GraphFixtures.Spec(
-            [GraphFixtures.Trigger("start"), new(NodeId.From("mk"), "board_create", Title: null, new JsonObject())],
+            [GraphFixtures.Trigger("start"), new(NodeId.From("mk"), "board_create", Title: null, [])],
             [GraphFixtures.Edge("start", "mk")]);
 
         var badBoardResult = validator.Validate(badBoardSpec, GraphMode.Activate);
@@ -194,60 +197,5 @@ public sealed class BoardWriteBlocksTests
         var validated = GraphFixtures.Validator(blocks: blocks).Validate(spec, GraphMode.Activate);
 
         Assert.True(validated.Passed, string.Join("; ", validated.Findings));
-    }
-
-    /// <summary>Runs <see cref="BoardWritePortContract"/> against <see cref="FakeBoardWritePort"/>.</summary>
-    [Lane(TestLane.Unit)]
-    public sealed class FakeBoardWritePortContractTests : BoardWritePortContract
-    {
-        protected override ValueTask<(IBoardWritePort Port, Func<BoardCardId, ValueTask> MarkHandsOff)> Create()
-        {
-            var fake = new FakeBoardWritePort();
-            return ValueTask.FromResult<(IBoardWritePort, Func<BoardCardId, ValueTask>)>((fake, card =>
-            {
-                fake.SetHandsOff(card, handsOff: true);
-                return ValueTask.CompletedTask;
-            }));
-        }
-    }
-
-    /// <summary>Runs <see cref="BoardWritePortContract"/> against the real <see cref="WorkflowBoardWriter"/>.</summary>
-    [Lane(TestLane.Unit)]
-    public sealed class WorkflowBoardWriterContractTests : BoardWritePortContract
-    {
-        protected override async ValueTask<(IBoardWritePort Port, Func<BoardCardId, ValueTask> MarkHandsOff)> Create()
-        {
-            var h = await BoardCardsHarness.Start();
-            var gate = new CardAutomationGate(h.Boards.Views.Reader, h.Boards.Slice.Store, h.Boards.Views.Progress);
-            var inner = Writer(h, gate);
-            var catchingUp = new CatchingUpPort(inner, h);
-            return (catchingUp, async card =>
-            {
-                using (h.Boards.Human())
-                {
-                    _ = (await h.Cards(gate).SetHandsOff(new BoardCardFlagging(card, HandsOff: true), TestContext.Current.CancellationToken)).Value;
-                }
-
-                await h.Boards.CatchUp();
-            });
-        }
-
-        // why: BoardCardsHarness uses a manual projector, so contract calls catch up views between sequential calls as the live projector does
-        private sealed class CatchingUpPort(IBoardWritePort inner, BoardCardsHarness harness) : IBoardWritePort
-        {
-            public async ValueTask<Result<BoardMade>> CreateBoard(BoardToCreate board, CancellationToken cancellationToken)
-            {
-                var result = await inner.CreateBoard(board, cancellationToken);
-                await harness.Boards.CatchUp();
-                return result;
-            }
-
-            public async ValueTask<Result<BoardCardMade>> UpsertCard(BoardCardToUpsert card, CancellationToken cancellationToken)
-            {
-                var result = await inner.UpsertCard(card, cancellationToken);
-                await harness.Boards.CatchUp();
-                return result;
-            }
-        }
     }
 }

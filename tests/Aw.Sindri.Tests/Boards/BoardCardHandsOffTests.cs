@@ -121,7 +121,7 @@ public sealed class BoardCardHandsOffTests
         Assert.Equal(2, recorded.Count);
         Assert.All(recorded, static e => Assert.StartsWith("session:", e.Envelope.Actor, StringComparison.Ordinal));
         var cancelEvent = Assert.Single(rig.H.Boards.Slice.Store.Events.Skip(events), static e => string.Equals(e.Envelope.Type, EventTypes.WorkflowRunCancelled, StringComparison.Ordinal));
-        Assert.Contains("\"by\":\"session:", cancelEvent.PayloadJson, StringComparison.Ordinal);
+        Assert.Contains("\"by\":\"session:", cancelEvent.Envelope.Payload, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]

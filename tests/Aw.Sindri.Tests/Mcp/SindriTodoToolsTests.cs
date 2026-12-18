@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.McpGoldens;
+using ModelContextProtocol.Protocol;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 using static Aw.Sindri.Tests.Mcp.McpFenceAssertions;
 

@@ -166,6 +166,6 @@ public sealed class BoardToolsTests
         Assert.Equal("SND-CARD-001", Code(conflictingUpsert));
 
         var gotBoard = await mcp.Call("board_get", $$"""{"board":"{{boardId}}"}""", ct);
-        Assert.Single(gotBoard.StructuredContent!.Value.GetProperty("board").GetProperty("cards").EnumerateArray());
+        _ = Assert.Single(gotBoard.StructuredContent!.Value.GetProperty("board").GetProperty("cards").EnumerateArray());
     }
 }
