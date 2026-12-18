@@ -126,12 +126,18 @@ internal sealed partial class TerminalView : UserControl
         }
     }
 
+    private bool IsSamePasteTarget(TerminalViewViewModel? vm, string? target, long version) =>
+        vm is null || (ReferenceEquals(DataContext, vm) && vm.TargetVersion == version && string.Equals(vm.Target?.Key, target, StringComparison.Ordinal) && vm.Side == TerminalSide.Pane);
+
     private async Task PasteClipboard()
     {
+        var vm = DataContext as TerminalViewViewModel;
+        var target = vm?.Target?.Key;
+        var version = vm?.TargetVersion ?? 0;
         var text = await ReadClipboard().ConfigureAwait(true);
-        if (!string.IsNullOrEmpty(text))
+        if (!string.IsNullOrEmpty(text) && IsSamePasteTarget(vm, target, version))
         {
-            PanePasted?.Invoke(this, new TerminalPasteEventArgs(text));
+            PanePasted?.Invoke(this, new TerminalPasteEventArgs(text, target));
         }
     }
 

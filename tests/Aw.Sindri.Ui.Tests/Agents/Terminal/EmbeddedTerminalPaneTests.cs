@@ -8,6 +8,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.Views.Agents;
+using Aw.Sindri.Ui.Views.Controls;
 using Aw.Sindri.Ui.Views.Terminal;
 
 namespace Aw.Sindri.Ui.Tests.Agents.Terminal;
@@ -180,6 +181,60 @@ public sealed class EmbeddedTerminalPaneTests
                 Assert.Equal((false, true, true, "Open in Rex"), (attached, strip.IsVisible, button.IsVisible, button.Content as string));
                 Assert.Equal("Read-only preview. Sindri can't type into this Rex block.", text.Text);
                 Assert.Equal(["blk_1"], asked);
+
+                // #5452: ReadOnlyStrip sits in its own row above Pane so it never covers the top rows of a Rex preview.
+                var screen = pane.FindControl<TerminalPaneControl>("Pane") ?? throw new InvalidOperationException("no Pane");
+                var stripBottom = strip.TranslatePoint(new Point(0, strip.Bounds.Height), pane)!.Value.Y;
+                var screenTop = screen.TranslatePoint(new Point(0, 0), pane)!.Value.Y;
+                Assert.True(screenTop >= stripBottom, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Pane top {screenTop} overlaps ReadOnlyStrip bottom {stripBottom}"));
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
+    // The headless platform has no window manager, so window activation/deactivation fires through the platform callback.
+    private static void RaiseWindow(Window window, string callback) =>
+        ((Action?)window.PlatformImpl!.GetType().GetProperty(callback, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(window.PlatformImpl))?.Invoke();
+
+    // #5452: Window.Activated, Window.Deactivated, Window.WindowState and initial Window.IsActive on attach drive Attention directly.
+    [Fact]
+    public async Task Window_deactivation_minimization_and_attaching_inactive_drive_attention()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(() =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane(), TerminalOpenIntent.Type);
+            var host = new Border();
+            var window = new Window { Content = host, Width = 900, Height = 600 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                RaiseWindow(window, "Deactivated");
+                Settle(window);
+                Assert.False(window.IsActive);
+
+                var pane = new EmbeddedTerminalPane { DataContext = f.View };
+                TerminalAttention Step(Action action)
+                {
+                    action();
+                    Settle(window);
+                    return pane.Attention;
+                }
+
+                var attachedInactive = Step(() => host.Child = pane);
+                var activated = Step(() => RaiseWindow(window, "Activated"));
+                var minimized = Step(() => window.WindowState = WindowState.Minimized);
+                var restored = Step(() => window.WindowState = WindowState.Normal);
+                var deactivated = Step(() => RaiseWindow(window, "Deactivated"));
+                Assert.Equal(
+                    (TerminalAttention.Visible, TerminalAttention.Focused, TerminalAttention.Hidden, TerminalAttention.Focused, TerminalAttention.Visible),
+                    (attachedInactive, activated, minimized, restored, deactivated));
             }
             finally
             {

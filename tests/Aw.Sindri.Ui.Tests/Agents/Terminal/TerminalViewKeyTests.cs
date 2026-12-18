@@ -234,4 +234,41 @@ public sealed class TerminalViewKeyTests
             return true;
         }, TestContext.Current.CancellationToken);
     }
+
+    // #5449: switching rows before the async clipboard read finishes must drop the paste instead of sending it into the new pane.
+    [Fact]
+    public async Task A_paste_whose_clipboard_read_finishes_after_switching_sessions_is_dropped()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(TerminalViewKeyTests).Assembly).Dispatch(() =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane("ideas"), TerminalOpenIntent.Type);
+            var clipboard = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pasted = new List<string>();
+            var view = new TerminalView { DataContext = f.View, ReadClipboard = () => clipboard.Task };
+            view.PanePasted += (_, e) => pasted.Add(e.Text);
+            var window = new Window { Content = view, Width = 1440, Height = 900 };
+            try
+            {
+                window.Show();
+                _ = view.Focus();
+                Settle(window);
+
+                window.KeyPress(Key.V, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.V, keySymbol: null);
+                f.View.SwitchTo(TerminalFixture.Lane("qa"));
+                _ = f.View.Ready();
+                f.View.ClickPane();
+                clipboard.SetResult("rm -rf /tmp/oops");
+                Settle(window);
+
+                Assert.Empty(pasted);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
 }

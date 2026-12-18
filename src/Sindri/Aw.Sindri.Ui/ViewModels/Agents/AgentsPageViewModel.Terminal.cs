@@ -15,8 +15,8 @@ internal sealed partial class AgentsPageViewModel
     private const int DefaultCols = 120;
     private const int DefaultRows = 36;
 
-    /// <summary>Draws a parsed frame into the pane; the view sets it.</summary>
-    internal Action<TerminalGrid>? DrawFrame { get; set; }
+    /// <summary>Draws a parsed frame into the pane, or clears it on null; the view sets it.</summary>
+    internal Action<TerminalGrid?>? DrawFrame { get; set; }
 
     /// <summary>A key the person typed in the pane goes to the session's socket.</summary>
     /// <param name="name">The route name.</param>
@@ -24,11 +24,17 @@ internal sealed partial class AgentsPageViewModel
     /// <returns>What became of the key.</returns>
     internal Task<TerminalKeyFate> SendPaneKey(string name, string? text) => _session?.SendKey(name, text, CancellationToken.None) ?? Task.FromResult(TerminalKeyFate.Dropped);
 
-    /// <summary>Text pasted into the pane goes to the session's socket as one paste.</summary>
+    /// <summary>Text pasted into the pane goes to the session's socket as one paste; dropped when the target changed before the clipboard read finished (#5449).</summary>
     /// <param name="text">The clipboard's text.</param>
+    /// <param name="targetKey">The session key open when the paste started, or null.</param>
     /// <returns>What became of the paste.</returns>
-    internal async Task<TerminalKeyFate> SendPanePaste(string text)
+    internal async Task<TerminalKeyFate> SendPanePaste(string text, string? targetKey = null)
     {
+        if (targetKey is not null && (!IsTerminalOpen || !string.Equals(TerminalKey, targetKey, StringComparison.Ordinal)))
+        {
+            return TerminalKeyFate.Dropped;
+        }
+
         var fate = _session is null ? TerminalKeyFate.Dropped : await _session.SendPaste(text, CancellationToken.None).ConfigureAwait(true);
         Terminal.NoteFate(fate);
         return fate;
@@ -95,6 +101,7 @@ internal sealed partial class AgentsPageViewModel
         }
 
         (TerminalKey, IsTerminalOpen) = (row.Ref, true);
+        SyncPane();
         StartSession(row);
     }
 
@@ -122,6 +129,7 @@ internal sealed partial class AgentsPageViewModel
 
         (TerminalKey, IsTerminalOpen) = (null, false);
         StopSession();
+        SyncPane();
         if (SelectedKey is { } key)
         {
             RequestFocus(new AgentFocusEventArgs(key, toFocusLine: false, onlyIfLost: false));
@@ -144,6 +152,7 @@ internal sealed partial class AgentsPageViewModel
         {
             Terminal.SwitchTo(TargetOf(row));
             TerminalKey = row.Ref;
+            SyncPane();
             StartSession(row);
         }
     }
@@ -177,6 +186,13 @@ internal sealed partial class AgentsPageViewModel
             CantAttachReason = canAttach ? string.Empty : host.Label + ": " + Labels.TerminalNoPane,
         };
     }
+
+    // Replaces the drawn screen on open, switch or close: a cached attachable session paints dimmed at once, and a no-pane or uncached session clears the old screen (#5460).
+    private void SyncPane() =>
+        DrawFrame?.Invoke(
+            IsTerminalOpen && Terminal.Rows.Count > 0
+                ? TerminalFrameParser.Parse(Terminal.Rows, new TerminalStatus { Dead = true })
+                : null);
 
     // Opens the row's terminal socket (and drops the last one): frames draw into the pane, keys go out through it.
     private void StartSession(SessionRowViewModel row)
