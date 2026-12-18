@@ -14,4 +14,19 @@ internal interface IBoardFencing
     /// <param name="card">The card answer.</param>
     /// <returns>The JSON answer with the card's title, issue key, reopen reason and conflict notes, and each link's and history line's text, fenced.</returns>
     public IResult Card(GetBoardCardResponse card);
+
+    /// <summary>A created board's answer as a fenced caller reads it.</summary>
+    /// <param name="board">The created board answer.</param>
+    /// <returns>The JSON answer with the board's name fenced.</returns>
+    public IResult BoardCreated(CreateBoardResponse board);
+
+    /// <summary>A card write's answer as a fenced caller reads it.</summary>
+    /// <param name="card">The card write answer.</param>
+    /// <returns>The JSON answer with the card's untrusted free text fenced.</returns>
+    public IResult CardWritten(BoardCardResponse card);
+
+    /// <summary>A hands-off write's answer as a fenced caller reads it.</summary>
+    /// <param name="card">The hands-off write answer.</param>
+    /// <returns>The JSON answer with the card's untrusted free text fenced.</returns>
+    public IResult CardHandsOff(BoardCardHandsOffResponse card);
 }

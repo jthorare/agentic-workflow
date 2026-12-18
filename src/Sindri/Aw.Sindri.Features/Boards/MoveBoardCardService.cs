@@ -20,10 +20,10 @@ internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards
     public async ValueTask<Result<BoardCardResponse>> Handle(MoveBoardCardRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var owner = BoardCardCalls.Owner(callers, "MoveBoardCard");
-        if (owner.IsError)
+        var caller = BoardCardCalls.Caller(callers, "MoveBoardCard");
+        if (caller.IsError)
         {
-            return owner.Error;
+            return caller.Error;
         }
 
         var card = BoardCardCalls.Card(request.Card);
@@ -48,7 +48,7 @@ internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards
             }
         }
 
-        return BoardCardCalls.Answer(owner.Value, Results.Success(moved.Value.Written));
+        return BoardCardCalls.Answer(caller.Value, Results.Success(moved.Value.Written));
     }
 
     private async ValueTask<Result<(string? PriorColumn, BoardCardWritten Written)>> MoveCapturingPrior(BoardCardId card, BoardCardMoving move, CancellationToken ct)

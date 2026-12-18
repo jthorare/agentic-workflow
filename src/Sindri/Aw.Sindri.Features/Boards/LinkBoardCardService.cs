@@ -14,17 +14,17 @@ internal sealed class LinkBoardCardService(IBoardCards cards, ICardAutomationGat
     public async ValueTask<Result<BoardCardResponse>> Handle(LinkBoardCardRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var owner = BoardCardCalls.Owner(callers, "LinkBoardCard");
-        if (owner.IsError)
+        var caller = BoardCardCalls.Caller(callers, "LinkBoardCard");
+        if (caller.IsError)
         {
-            return owner.Error;
+            return caller.Error;
         }
 
         var card = BoardCardCalls.Card(request.Card);
         return card.IsError
             ? card.Error
             : BoardCardCalls.Answer(
-                owner.Value,
+                caller.Value,
                 await gate.Owner(card.Value, ct => cards.Link(new BoardCardLinking(card.Value, request.Kind, request.Reference ?? string.Empty, request.Primary, request.From, request.Version), ct), cancellationToken).ConfigureAwait(false));
     }
 }

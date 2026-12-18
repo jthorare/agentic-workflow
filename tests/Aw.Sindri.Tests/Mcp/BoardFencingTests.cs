@@ -55,13 +55,15 @@ public sealed class BoardFencingTests
         var card = root.GetProperty("card");
         AssertFenced(card.GetProperty("title").GetString());
         AssertFenced(card.GetProperty("issueKey").GetString());
+        AssertFenced(card.GetProperty("primaryPr").GetString());
         AssertFenced(card.GetProperty("reopened").GetProperty("reason").GetString());
+        AssertFenced(card.GetProperty("reopened").GetProperty("revertPr").GetString());
         AssertFenced(card.GetProperty("source").GetProperty("workspace").GetString());
         AssertFenced(card.GetProperty("conflicts")[0].GetProperty("target").GetString());
         AssertFenced(card.GetProperty("conflicts")[0].GetProperty("from").GetString());
-        Assert.Equal(("crd-1", "brd-1", "linear", "a/b#9", "crd-other"),
+        Assert.Equal(("crd-1", "brd-1", "linear", "crd-other"),
             (card.GetProperty("id").GetString(), card.GetProperty("board").GetString(), card.GetProperty("source").GetProperty("kind").GetString(),
-                card.GetProperty("reopened").GetProperty("revertPr").GetString(), card.GetProperty("conflicts")[0].GetProperty("heldBy").GetString()));
+                card.GetProperty("conflicts")[0].GetProperty("heldBy").GetString()));
         var link = root.GetProperty("links")[0];
         AssertFenced(link.GetProperty("reference").GetString());
         AssertFenced(link.GetProperty("from").GetString());

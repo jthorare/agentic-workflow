@@ -22,9 +22,9 @@ using static Aw.Sindri.Tests.Callers.CallerRequests;
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>
-/// Real-host HTTP coverage for the board card endpoints (issue 5247, boards spec REQ-9): launched sessions are refused all five card writes with 403 SND-AUTH-002 and append no card events;
-/// the owner's writes map 200/409/404; GET /sindri/board-cards/{card} fences every free-text field for a session and for the owner with ?fence=1; GetBoardCardService
-/// refuses when no caller context is entered; and launched-session workflow run/rerun calls enforce the DI-wired LedgerGraphLaunchRuns and hands-off gate.
+/// Real-host HTTP coverage for the board card endpoints (issue 5247, boards spec REQ-9, agent parity Ph3d): launched sessions have full write parity across all five card writes with
+/// session:launch:* ledger attribution while unknown launches fail 403 SND-AUTH-003 and no-caller service calls fail SND-AUTH-002; the owner's writes map 200/409/404;
+/// GET /sindri/board-cards/{card} fences every free-text field for a session and for the owner with ?fence=1; and launched-session workflow run/rerun calls enforce LedgerGraphLaunchRuns and hands-off gate.
 /// </summary>
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 [Lane(TestLane.Integration)]
@@ -34,29 +34,39 @@ public sealed class BoardCardHttpHostTests
     private const string Issue = "6f1c2a34-0b5d-4c8e-9a71-2d3e4f5a6b7c";
 
     [Fact(Timeout = 60_000)]
-    public async Task Card_writes_refuse_a_launched_session_with_403_SND_AUTH_002_and_append_no_card_events()
+    public async Task Card_writes_allow_a_launched_session_with_session_attribution_and_refuse_unknown_launch()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await JobHost.Start(ct);
         var board = await CreateBoard(host, "Sprint");
         var card = await CreateCard(host, new UpsertBoardCardRequest(board, "Login times out", LocalKey: "login"));
         var launch = await WrapSessionScenarios.StartLaunch(host, ct);
+        await ViewScenarios.CatchUp(host, ct);
         var headBefore = (await host.App.Services.GetRequiredService<ILedgerStore>().Head(ct)).Value;
 
+        var forged = await host.Http.Ask(Post("/sindri/board-cards", $$"""{"board":"{{board}}","title":"Forged","localKey":"forged"}""",
+            (Host.SindriHeaders.Caller, "session"), (Host.SindriHeaders.Launch, "LCH-0000000000000000000000000000dead")));
+        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-003"), (forged.Status, forged.Code));
+
         using var launched = AsLaunchedSession(launch.Value);
-        var add = await host.Http.Ask(Post("/sindri/board-cards", $$"""{"board":"{{board}}","title":"Rogue","localKey":"rogue"}""", JobHost.Human(host)));
+        var mkBoard = await host.Http.Ask(Post("/sindri/boards", """{"name":"Agent Board"}""", JobHost.Human(host)));
+        var add = await host.Http.Ask(Post("/sindri/board-cards", $$"""{"board":"{{board}}","title":"Agent card","localKey":"agent-1"}""", JobHost.Human(host)));
         var link = await host.Http.Ask(Post("/sindri/board-cards/link", $$"""{"card":"{{card}}","kind":"run","reference":"r1"}""", JobHost.Human(host)));
-        var reopen = await host.Http.Ask(Post("/sindri/board-cards/reopen", $$"""{"card":"{{card}}","reason":"rogue"}""", JobHost.Human(host)));
+        var reopen = await host.Http.Ask(Post("/sindri/board-cards/reopen", $$"""{"card":"{{card}}","reason":"Follow-up"}""", JobHost.Human(host)));
         var handsOff = await host.Http.Ask(Post("/sindri/board-cards/hands-off", $$"""{"card":"{{card}}","on":true}""", JobHost.Human(host)));
         var move = await host.Http.Ask(Post("/sindri/board-cards/move", $$"""{"card":"{{card}}","column":"Done"}""", JobHost.Human(host)));
 
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (add.Status, add.Code));
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (link.Status, link.Code));
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (reopen.Status, reopen.Code));
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (handsOff.Status, handsOff.Code));
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (move.Status, move.Code));
-        var appended = (await host.App.Services.GetRequiredService<ILedgerStore>().ReadAfter(headBefore, 100, ct)).Value;
-        Assert.DoesNotContain(appended, static e => e.Envelope.Type.StartsWith("board.card.", StringComparison.Ordinal));
+        Assert.All([mkBoard, add, link, reopen, handsOff, move], static r => Assert.Equal(HttpStatusCode.OK, r.Status));
+        Assert.Contains(Fence + "Agent Board</untrusted>", JsonDocument.Parse(mkBoard.Body).RootElement.GetProperty("board").GetProperty("name").GetString(), StringComparison.Ordinal);
+        Assert.All([add, link, reopen, handsOff, move], static r =>
+            Assert.StartsWith(Fence, JsonDocument.Parse(r.Body).RootElement.GetProperty("card").GetProperty("title").GetString(), StringComparison.Ordinal));
+        Assert.Equal(Fence + "Follow-up</untrusted>", JsonDocument.Parse(reopen.Body).RootElement.GetProperty("card").GetProperty("reopened").GetProperty("reason").GetString());
+
+        var appended = (await host.App.Services.GetRequiredService<ILedgerStore>().ReadAfter(headBefore, 100, ct)).Value
+            .Where(static e => e.Envelope.Type.StartsWith("board.", StringComparison.Ordinal))
+            .ToList();
+        Assert.Equal(6, appended.Count);
+        Assert.All(appended, e => Assert.Equal("session:launch:" + launch.Value, e.Envelope.Actor));
     }
 
     [Fact(Timeout = 60_000)]
@@ -233,7 +243,9 @@ public sealed class BoardCardHttpHostTests
         Assert.Equal(cardId, card.GetProperty("id").GetString());
         AssertFenced(card.GetProperty("title").GetString());
         AssertFenced(card.GetProperty("issueKey").GetString());
+        AssertFenced(card.GetProperty("primaryPr").GetString());
         AssertFenced(card.GetProperty("reopened").GetProperty("reason").GetString());
+        AssertFenced(card.GetProperty("reopened").GetProperty("revertPr").GetString());
         AssertFenced(card.GetProperty("source").GetProperty("workspace").GetString());
         AssertFenced(card.GetProperty("conflicts")[0].GetProperty("target").GetString());
         AssertFenced(card.GetProperty("conflicts")[0].GetProperty("from").GetString());
@@ -256,6 +268,7 @@ public sealed class BoardCardHttpHostTests
     {
         var answer = await host.Http.Ask(Post("/sindri/boards", $$"""{"name":"{{name}}"}""", JobHost.Human(host)));
         Assert.Equal(HttpStatusCode.OK, answer.Status);
+        await ViewScenarios.CatchUp(host, TestContext.Current.CancellationToken);
         using var doc = JsonDocument.Parse(answer.Body);
         return doc.RootElement.GetProperty("board").GetProperty("id").GetString()!;   // why: a created board always carries board.id
     }

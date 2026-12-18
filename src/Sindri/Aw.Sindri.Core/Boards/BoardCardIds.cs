@@ -46,5 +46,23 @@ public static class BoardCardIds
         return new BoardCardSource(BoardCardSource.Local, LocalPrefix + Hex(key));
     }
 
+    /// <summary>The deterministic card id when the caller gave a valid Linear issue id or non-empty local key (not both), or null otherwise.</summary>
+    /// <param name="board">The target board.</param>
+    /// <param name="linearIssue">Linear issue UUID or 'linear:issue/&lt;uuid&gt;', or null.</param>
+    /// <param name="workspace">Optional Linear workspace slug.</param>
+    /// <param name="localKey">Stable caller key for local work, or null.</param>
+    /// <returns>The derived card id, or null when the card uses a per-command id or invalid source combination.</returns>
+    public static BoardCardId? TryDeterministic(BoardId board, string? linearIssue, string? workspace, string? localKey)
+    {
+        if (linearIssue is not null && localKey is null && Linear(linearIssue, workspace) is { } linear)
+        {
+            return For(board, linear);
+        }
+
+        return linearIssue is null && !string.IsNullOrWhiteSpace(localKey)
+            ? For(board, Local(localKey.Trim()))
+            : null;
+    }
+
     private static string Hex(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..32];
 }

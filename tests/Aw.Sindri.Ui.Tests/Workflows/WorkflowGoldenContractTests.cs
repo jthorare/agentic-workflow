@@ -170,7 +170,7 @@ public sealed class WorkflowGoldenContractTests
         Assert.Equal("Summarize {{search.facts}}", prompt.ExampleConfig!.Value.GetProperty("prompt").GetString());
         Assert.Equal(["board_card", "http", "memory_search", "skill_catalog", "call_tool", "transcript_batch", "transcript_turns", "workflow_result"], read.Groups[1].Blocks.Select(b => b.Type), StringComparer.Ordinal);
         Assert.Equal(["code", "collect", "for_each", "memory_forget", "condition", "only_new", "memory_write", "run_workflow", "wait"], read.Groups[3].Blocks.Select(b => b.Type), StringComparer.Ordinal);
-        Assert.Equal(["ask_owner", "create_item", "linear_move_state", "meta_gate_run", "notify", "board_settle"], read.Groups[4].Blocks.Select(b => b.Type), StringComparer.Ordinal);
+        Assert.Equal(["ask_owner", "board_create", "create_item", "linear_move_state", "meta_gate_run", "notify", "board_settle", "board_card_upsert"], read.Groups[4].Blocks.Select(b => b.Type), StringComparer.Ordinal);
     }
 
     [Fact]

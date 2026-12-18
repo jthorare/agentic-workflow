@@ -186,5 +186,37 @@ internal sealed partial class BoardCards
         return BoardCardRules.Holder(card, lines, cards, long.MaxValue);
     }
 
+    // pre-checks whether another work's card already holds 'pr' before Upsert writes, returning the target's history lines for AttachPrimaryPr
+    private async ValueTask<Result<IReadOnlyList<BoardCardHistoryRow>>> CheckPrimaryPrFree(BoardCardRow candidate, string pr, CancellationToken cancellationToken)
+    {
+        var target = BoardCardTarget.OfPr(pr);
+        var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Target, target, cancellationToken).ConfigureAwait(false);
+        if (lines.IsError)
+        {
+            return lines.Error;
+        }
+
+        var holder = await Holder(candidate, lines.Value, cancellationToken).ConfigureAwait(false);
+        if (holder.IsError)
+        {
+            return holder.Error;
+        }
+
+        return holder.Value is { } other
+            ? SindriErrors.CardLinkConflict.With($"{target} is linked to the card {other.Value}, which is other work. Nothing was created or merged.")
+            : Results.Success(lines.Value);
+    }
+
+    // binds 'pr' as the card's primary PR after Upsert writes, preserving Upsert's Changed and Sequence when 'pr' was already primary
+    private async ValueTask<Result<BoardCardWritten?>> AttachPrimaryPr(BoardCardWritten written, string pr, IReadOnlyList<BoardCardHistoryRow> lines, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        var target = BoardCardTarget.OfPr(pr);
+        var write = new LinkTarget(new BoardCardLinking(written.Card.Id, BoardCardLinkKind.Pr, pr, Primary: true), target, grant);
+        var linked = await LinkPrimary(written.Card, write, AlreadyLinked(lines, written.Card.Id, from: null), cancellationToken).ConfigureAwait(false);
+        return linked.IsError || linked.Value is not { } done
+            ? linked
+            : done with { Sequence = done.Sequence ?? written.Sequence, Changed = written.Changed || done.Changed };
+    }
+
     private readonly record struct LinkTarget(BoardCardLinking Link, string Target, LeaseGrant Grant);
 }

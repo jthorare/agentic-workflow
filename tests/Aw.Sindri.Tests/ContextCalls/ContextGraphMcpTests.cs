@@ -12,6 +12,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using ModelContextProtocol.Protocol;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 
+using static Aw.Sindri.Tests.Mcp.McpFenceAssertions;
+
 namespace Aw.Sindri.Tests.ContextCalls;
 
 /// <summary>MCP's context_node and context_neighbors (context spec §8.5, S-3M): the services HTTP uses, under the session caller, on a small imported map.</summary>
@@ -173,9 +175,6 @@ public sealed class ContextGraphMcpTests : IDisposable
             Assert.Contains("fix:", r.StructuredContent!.Value.GetRawText(), StringComparison.Ordinal);
         });
     }
-
-    private static string? Code(CallToolResult result) =>
-        result.StructuredContent is { } s && s.TryGetProperty("code", out var code) ? code.GetString() : null;
 
     // why: the MCP answer carries the window it was cut with ('page'); the HTTP body has none
     private static JsonObject WithoutPage(CallToolResult result)

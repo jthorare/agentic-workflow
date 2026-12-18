@@ -751,6 +751,347 @@
     }
   },
   {
+    "name": "board_list",
+    "description": "List Sindri boards with their ids, names, columns, repos and active session links. Names and PR text are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_get",
+    "description": "Read one Sindri board composed with its stored cards, live open-PR radar and session links. Board names, card titles and PR text are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_create",
+    "description": "Create a Sindri board with the default columns (To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo by profile name or owner/name.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Board name, 1 to 80 characters on one line"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Optional profile repo name or owner/name whose open PRs this board reads"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_get",
+    "description": "Read one Sindri board card with its links, conflicts and history. Titles, issue keys, reasons and link notes are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "card"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_upsert",
+    "description": "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). Optionally link a primary PR in the same call.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "title": {
+          "type": "string",
+          "description": "Card title, 1 to 300 characters on one line"
+        },
+        "column": {
+          "type": "string",
+          "description": "Initial column for a new card; existing cards keep their column"
+        },
+        "source": {
+          "type": "string",
+          "description": "Work source kind: 'linear' (requires linearIssue) or 'local'",
+          "enum": [
+            "linear",
+            "local"
+          ]
+        },
+        "linearIssue": {
+          "type": "string",
+          "description": "Linear issue immutable UUID or 'linear:issue/<uuid>' (never the issue key)"
+        },
+        "workspace": {
+          "type": "string",
+          "description": "Linear workspace slug for display"
+        },
+        "localKey": {
+          "type": "string",
+          "description": "Stable caller key for local work without a Linear issue"
+        },
+        "issueKey": {
+          "type": "string",
+          "description": "Display issue key, e.g. AW-4916"
+        },
+        "pr": {
+          "type": "string",
+          "description": "Optional PR reference ('owner/name#42') to link as the card's primary PR"
+        }
+      },
+      "required": [
+        "board",
+        "title"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_link",
+    "description": "Link a Sindri board card to a PR, workflow run, session, branch or evidence reference. Pass exactly one of pr, run, session, branch or evidence.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "pr": {
+          "type": "string",
+          "description": "PR reference in owner/name#number form"
+        },
+        "run": {
+          "type": "string",
+          "description": "Workflow run id"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id"
+        },
+        "branch": {
+          "type": "string",
+          "description": "Branch reference in owner/name:branch form"
+        },
+        "evidence": {
+          "type": "string",
+          "description": "Evidence link or file path"
+        },
+        "primary": {
+          "type": "boolean",
+          "description": "Mark a linked PR as the card's primary PR"
+        },
+        "from": {
+          "type": "string",
+          "description": "One-line note describing what created the link"
+        },
+        "version": {
+          "type": "integer",
+          "description": "Expected card version for optimistic concurrency; omit to skip check",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "card"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_move",
+    "description": "Move a Sindri board card to another column on its board (case-insensitive match).",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "column": {
+          "type": "string",
+          "description": "Target column name on the card's board"
+        },
+        "version": {
+          "type": "integer",
+          "description": "Expected card version for optimistic concurrency; omit to skip check",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "card",
+        "column"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_reopen",
+    "description": "Reopen a Sindri board card with a reason and optional reverting PR reference.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why the card is reopened, 1 to 300 characters on one line"
+        },
+        "revertPr": {
+          "type": "string",
+          "description": "Optional PR that reverted the fix, in owner/name#number form"
+        },
+        "version": {
+          "type": "integer",
+          "description": "Expected card version for optimistic concurrency; omit to skip check",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "card",
+        "reason"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_hands_off",
+    "description": "Turn a Sindri board card's hands-off flag on (pauses background automation and cancels in-flight automated runs) or off. Pass on (true/false) or off (true).",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "on": {
+          "type": "boolean",
+          "description": "True turns hands-off on; false turns it off"
+        },
+        "off": {
+          "type": "boolean",
+          "description": "True turns hands-off off (alternative to on: false)"
+        },
+        "version": {
+          "type": "integer",
+          "description": "Expected card version for optimistic concurrency; omit to skip check",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "card"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "connection_list",
     "description": "Every connection: its name, kind, preset, status and whether a secret is stored. Never a token.",
     "inputSchema": {

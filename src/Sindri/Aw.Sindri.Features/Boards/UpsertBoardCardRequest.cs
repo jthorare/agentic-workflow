@@ -13,5 +13,6 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Workspace">The Linear workspace, for display, or null.</param>
 /// <param name="LocalKey">For work with no ticket: the caller's key for it, sent again on a retry. Null makes a new card for this call.</param>
 /// <param name="Column">The column of a new card; null is the board's first. A card that exists keeps its column.</param>
-public sealed record UpsertBoardCardRequest(string Board, string Title, string? LinearIssue = null, string? IssueKey = null, string? Workspace = null, string? LocalKey = null, string? Column = null)
+/// <param name="PrimaryPr">Optional primary PR ('owner/name#42') to bind on the same call; checked for conflicts before the card is written.</param>
+public sealed record UpsertBoardCardRequest(string Board, string Title, string? LinearIssue = null, string? IssueKey = null, string? Workspace = null, string? LocalKey = null, string? Column = null, string? PrimaryPr = null)
     : ICommand<BoardCardResponse>;

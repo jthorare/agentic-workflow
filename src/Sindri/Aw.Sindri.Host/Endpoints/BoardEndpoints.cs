@@ -31,23 +31,46 @@ internal static class BoardEndpoints
         return group;
     }
 
-    /// <summary>POST /sindri/boards (issue 5044): makes a board. POST /sindri/boards/{board}/wall (boards spec PR 12): syncs live panes to Rex wall. POST /sindri/board-cards, /board-cards/link and /board-cards/reopen (issue 5247), /board-cards/hands-off and /board-cards/move (boards spec REQ-9): the owner's card writes. Each binds, calls one service and maps the result.</summary>
+    /// <summary>POST /sindri/boards (issue 5044): makes a board. POST /sindri/boards/{board}/wall (boards spec PR 12): syncs live panes to Rex wall. POST /sindri/board-cards, /board-cards/link and /board-cards/reopen (issue 5247), /board-cards/hands-off and /board-cards/move (boards spec REQ-9): board and card writes for owner and agent sessions. Each binds, calls one service and fences untrusted text for session callers or fence=1.</summary>
     internal static RouteGroupBuilder MapBoardWrites(this RouteGroupBuilder group)
     {
-        _ = group.MapPost("/boards", static async (CreateBoardRequest request, IService<CreateBoardRequest, CreateBoardResponse> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/boards", static async Task<IResult> (CreateBoardRequest request, string? fence, IService<CreateBoardRequest, CreateBoardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(request, ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.BoardCreated(written.Value) : written.ToHttpResult();
+        });
         _ = group.MapPost("/boards/{board}/wall", static async (string board, SyncRexWallBody? body, IService<SyncRexWallRequest, SyncRexWallResponse> service, CancellationToken ct)
             => (await service.Handle(new SyncRexWallRequest(board, body?.Rebuild ?? false), ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapPost("/board-cards", static async (UpsertBoardCardRequest request, IService<UpsertBoardCardRequest, BoardCardResponse> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapPost("/board-cards/link", static async (LinkBoardCardRequest request, IService<LinkBoardCardRequest, BoardCardResponse> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapPost("/board-cards/reopen", static async (ReopenBoardCardRequest request, IService<ReopenBoardCardRequest, BoardCardResponse> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapPost("/board-cards/hands-off", static async (SetBoardCardHandsOffRequest request, IService<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapPost("/board-cards/move", static async (MoveBoardCardRequest request, IService<MoveBoardCardRequest, BoardCardResponse> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/board-cards", static async Task<IResult> (UpsertBoardCardRequest request, string? fence, IService<UpsertBoardCardRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(request, ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
+        });
+        _ = group.MapPost("/board-cards/link", static async Task<IResult> (LinkBoardCardRequest request, string? fence, IService<LinkBoardCardRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(request, ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
+        });
+        return MapCardStateWrites(group);
+    }
+
+    private static RouteGroupBuilder MapCardStateWrites(RouteGroupBuilder group)
+    {
+        _ = group.MapPost("/board-cards/reopen", static async Task<IResult> (ReopenBoardCardRequest request, string? fence, IService<ReopenBoardCardRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(request, ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
+        });
+        _ = group.MapPost("/board-cards/hands-off", static async Task<IResult> (SetBoardCardHandsOffRequest request, string? fence, IService<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(request, ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.CardHandsOff(written.Value) : written.ToHttpResult();
+        });
+        _ = group.MapPost("/board-cards/move", static async Task<IResult> (MoveBoardCardRequest request, string? fence, IService<MoveBoardCardRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(request, ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
+        });
         return group;
     }
 

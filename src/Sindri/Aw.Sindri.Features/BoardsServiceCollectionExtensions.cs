@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -11,6 +12,7 @@ using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.FocusRexSession;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Aw.Sindri.Features;
 
@@ -23,6 +25,8 @@ internal static class BoardsServiceCollectionExtensions
     internal static IServiceCollection AddBoardSlices(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton<CommandGateLock>();
+        services.TryAddSingleton<ICommandGate, CommandGateAccess>();
         return services
             .AddScoped<IOpenPrHeads, ContextOpenPrIndex>().AddScoped<WorktreeEvents>().AddScoped<BoardWorktreeWatch>()   // issue 5328: the 'worktree.*' events the sweep reads its worktrees from
             .AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
@@ -40,10 +44,32 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<BoardBindings>().AddScoped<BoardBindingDispatcher>().AddScoped<IBoardBindingDispatcher>(static sp => sp.GetRequiredService<BoardBindingDispatcher>())   // column-to-workflow bindings (issue 5248)
             .AddScoped<IValidator<MoveBoardCardRequest>, AcceptAllValidator<MoveBoardCardRequest>>().AddUngatedCommand<MoveBoardCardRequest, BoardCardResponse, MoveBoardCardService>()
             .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
+            .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardWriter>()
+            .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort(
+                (board, ct) => CreateBoardScoped(sp, board, ct),
+                (card, ct) => UpsertCardScoped(sp, card, ct)))
             .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleWorktrees>().AddScoped<BoardSettler>()
             .AddSingleton<IBoardSettlePort>(static sp => new ScopedBoardSettlePort((run, card, ct) => SettleScoped(sp, run, card, ct)))   // 'board_settle' (REQ-10)
             .AddScoped<LinearStateMover>().AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))   // 'linear_move_state' (REQ-9, REQ-10)
             .AddScoped<IScheduledService, BoardPrSweepService>().AddSingleton(BoardPrSweepService.BuiltIn);   // 'board-pr-sweep' (D14): a closed PR's bound worktrees turn reclaimable
+    }
+
+    private static async ValueTask<Result<BoardMade>> CreateBoardScoped(IServiceProvider provider, BoardToCreate board, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<WorkflowBoardWriter>().CreateBoard(board, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async ValueTask<Result<BoardCardMade>> UpsertCardScoped(IServiceProvider provider, BoardCardToUpsert card, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<WorkflowBoardWriter>().UpsertCard(card, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private static async ValueTask<Result<BoardSettled>> SettleScoped(IServiceProvider provider, WorkflowRunId run, BoardCardId card, CancellationToken cancellationToken)

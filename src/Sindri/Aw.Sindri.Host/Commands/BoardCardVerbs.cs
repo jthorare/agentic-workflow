@@ -9,9 +9,9 @@ using Aw.Sindri.Features.Boards;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri board card add|link|reopen|hands-off|move|show' (issue 5247; hands-off and move: boards spec REQ-9): clients of POST /sindri/board-cards, /board-cards/link,
-/// /board-cards/reopen, /board-cards/hands-off, /board-cards/move and GET /sindri/board-cards/{card}. 'hands-off --on' exits 1 when a run of the card could not be cancelled. The
-/// writes are the owner's (an agent session gets SND-AUTH-002); 'show' is a read an agent session may run, fenced when stdout isn't a terminal unless --no-fence. They start the
+/// 'sindri board card add|link|reopen|hands-off|move|show' (issue 5247; hands-off and move: boards spec REQ-9; agent parity Ph3d): clients of POST /sindri/board-cards, /board-cards/link,
+/// /board-cards/reopen, /board-cards/hands-off, /board-cards/move and GET /sindri/board-cards/{card}. 'hands-off --on' exits 1 when a run of the card could not be cancelled. Both the owner
+/// and an authenticated agent session may run every card verb (no caller gets SND-AUTH-002); 'show' is fenced when stdout isn't a terminal unless --no-fence. They start the
 /// control plane unless --no-start; inside an agent session they never do. A write prints the card's line; --json prints the answer. Exit 0 ok, 1 not running, 2 refused.
 /// </summary>
 /// <param name="client">The API client.</param>

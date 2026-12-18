@@ -6453,7 +6453,7 @@ static Aw.Sindri.Features.Boards.ReopenBoardCardRequest.operator !=(Aw.Sindri.Fe
 static Aw.Sindri.Features.Boards.ReopenBoardCardRequest.operator ==(Aw.Sindri.Features.Boards.ReopenBoardCardRequest? left, Aw.Sindri.Features.Boards.ReopenBoardCardRequest? right) -> bool
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest.<Clone>$() -> Aw.Sindri.Features.Boards.UpsertBoardCardRequest!
-Aw.Sindri.Features.Boards.UpsertBoardCardRequest.UpsertBoardCardRequest(string! Board, string! Title, string? LinearIssue = null, string? IssueKey = null, string? Workspace = null, string? LocalKey = null, string? Column = null) -> void
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.UpsertBoardCardRequest(string! Board, string! Title, string? LinearIssue = null, string? IssueKey = null, string? Workspace = null, string? LocalKey = null, string? Column = null, string? PrimaryPr = null) -> void
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest.Board.get -> string!
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest.Board.init -> void
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest.Title.get -> string!
@@ -6468,7 +6468,9 @@ Aw.Sindri.Features.Boards.UpsertBoardCardRequest.LocalKey.get -> string?
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest.LocalKey.init -> void
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest.Column.get -> string?
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest.Column.init -> void
-Aw.Sindri.Features.Boards.UpsertBoardCardRequest.Deconstruct(out string! Board, out string! Title, out string? LinearIssue, out string? IssueKey, out string? Workspace, out string? LocalKey, out string? Column) -> void
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.PrimaryPr.get -> string?
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.PrimaryPr.init -> void
+Aw.Sindri.Features.Boards.UpsertBoardCardRequest.Deconstruct(out string! Board, out string! Title, out string? LinearIssue, out string? IssueKey, out string? Workspace, out string? LocalKey, out string? Column, out string? PrimaryPr) -> void
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest.Equals(Aw.Sindri.Features.Boards.UpsertBoardCardRequest? other) -> bool
 override Aw.Sindri.Features.Boards.UpsertBoardCardRequest.Equals(object? obj) -> bool
 override Aw.Sindri.Features.Boards.UpsertBoardCardRequest.GetHashCode() -> int

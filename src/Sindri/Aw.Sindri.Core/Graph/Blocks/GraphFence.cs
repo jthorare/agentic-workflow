@@ -9,7 +9,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// The test versions of the write ports (spec 2026-11-12 §5.1). Each wrapper passes every call to the live port, unless a test run's recorder is open
 /// (<see cref="GraphTestRecorder.Active"/>): then a write is recorded as a "would have" row and nothing is sent. Reads still run for real.
 /// </summary>
-public static class GraphFence
+public static partial class GraphFence
 {
     /// <summary>Wraps the notify port.</summary>
     /// <param name="live">The live port.</param>

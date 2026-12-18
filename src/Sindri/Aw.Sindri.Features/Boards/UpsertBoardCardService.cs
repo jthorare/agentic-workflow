@@ -19,10 +19,10 @@ internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAc
     public async ValueTask<Result<BoardCardResponse>> Handle(UpsertBoardCardRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var owner = BoardCardCalls.Owner(callers, "UpsertBoardCard");
-        if (owner.IsError)
+        var caller = BoardCardCalls.Caller(callers, "UpsertBoardCard");
+        if (caller.IsError)
         {
-            return owner.Error;
+            return caller.Error;
         }
 
         if (!BoardId.TryFrom(request.Board?.Trim() ?? string.Empty, out var board))
@@ -30,10 +30,10 @@ internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAc
             return SindriErrors.InvalidInput.With("that is not a board id (sindri board list shows them)");
         }
 
-        var source = Source(request, owner.Value);
+        var source = Source(request, caller.Value);
         return source.IsError
             ? source.Error
-            : BoardCardCalls.Answer(owner.Value, await cards.Upsert(new BoardCardUpsert(board, source.Value, request.Title ?? string.Empty, request.IssueKey, request.Column), cancellationToken).ConfigureAwait(false));
+            : BoardCardCalls.Answer(caller.Value, await cards.Upsert(new BoardCardUpsert(board, source.Value, request.Title ?? string.Empty, request.IssueKey, request.Column, request.PrimaryPr), cancellationToken).ConfigureAwait(false));
     }
 
     private static Result<BoardCardSource> Source(UpsertBoardCardRequest request, CallerContext caller)

@@ -10,7 +10,7 @@ namespace Aw.Sindri.Host.Catalog;
 /// The boards' writes. Make a board (issue 5044): Desk class like the item writes, but an agent session may run it too (SessionOk), as it may make a memory: a new board removes
 /// and changes nothing. It reads the views (the name check), so it waits for them. The reads (list, show) are queries and have no row. Open in Rex (boards spec D6; Desk class;
 /// the service refuses a caller that isn't the owner, SND-AUTH-002, OwnerCaller) and agent_bind (Desk class with SessionOk: a session binds itself, and only itself).
-/// The card writes (add or update, link, reopen; issue 5247; hands-off and move, boards spec REQ-9) are the owner's.
+/// The card writes (add or update, link, reopen; issue 5247; hands-off and move, boards spec REQ-9) have human/agent parity (SessionOk: true) while background automation stays behind ICardAutomationGate.
 /// </summary>
 internal static class BoardRows
 {
@@ -35,9 +35,9 @@ internal static class BoardRows
             "POST", "/sindri/boards/{board}/wall", ShellRows.Form("sindri board wall <board> [--rebuild] [--json] [--no-start]"), "ready"),
     ];
 
-    // the card writes (issue 5247): desk class and the owner's, so an agent session is refused (SND-AUTH-002); each reads the card through the views
+    // the card writes: desk class with SessionOk so authenticated agent sessions have full parity with the owner; each reads the card through the views
     private static CommandRow Card(string action, Type request, string route, string cli) =>
         new(ActionId.From(action), request, Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
-            "POST", route, ShellRows.Form(cli), "ready");
+            "POST", route, ShellRows.Form(cli), "ready", SessionOk: true);
 }

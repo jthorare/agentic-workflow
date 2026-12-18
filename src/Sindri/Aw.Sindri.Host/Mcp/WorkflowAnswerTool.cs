@@ -49,7 +49,7 @@ internal static class WorkflowAnswerTool
         var text = McpArguments.OptionalString(Name, arguments, "text");
         var choice = McpArguments.OptionalString(Name, arguments, "choice");
         var item = McpArguments.OptionalLong(Name, arguments, "item", min: 1, max: int.MaxValue);
-        if (FirstError(refused, run.E(), node.E(), text.E(), choice.E(), item.E()) is { } error)
+        if (McpArguments.FirstError(refused, McpArguments.Failed(run), McpArguments.Failed(node), McpArguments.Failed(text), McpArguments.Failed(choice), McpArguments.Failed(item)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
@@ -66,8 +66,6 @@ internal static class WorkflowAnswerTool
         return McpResults.From(services, answer, static a => $"answered {a.Run.Value}/{a.Node.Value} as {a.AnsweredBy}");
     }
 
-    private static Error? FirstError(params Error?[] errors) => errors.FirstOrDefault(static e => e is not null);
-
     private static Result<(WorkflowRunId Run, NodeId Node)> Ids(string run, string node)
     {
         if (!WorkflowRunId.TryFrom(run, out var parsedRun))
@@ -79,6 +77,4 @@ internal static class WorkflowAnswerTool
             ? (parsedRun, parsedNode)
             : SindriErrors.InvalidInput.With($"'{node}' is not a node id (a lowercase letter, then lowercase letters, digits and '_')");
     }
-
-    private static Error? E<T>(this Result<T> result) => result.IsError ? result.Error : null;
 }
