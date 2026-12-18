@@ -48,8 +48,17 @@ internal sealed class RexCliSessions(IToolRunner runner, Func<string, string?> e
             return Unavailable("Rex gave no session for that block");
         }
 
-        return _cli.Call(rex, RexArgv.Focus(facts.Session, block), standardInput: null, cancellationToken) is null
-            ? Unavailable("Rex could not focus that block")
-            : facts.Session;
+        if (_cli.Call(rex, RexArgv.Focus(facts.Session, block), standardInput: null, cancellationToken) is null)
+        {
+            return Unavailable("Rex could not focus that block");
+        }
+
+        // Best-effort: switch the Rex desktop client to the block's session/window so Open in Rex actually jumps there.
+        if (facts.Owner is { Length: > 0 } owner)
+        {
+            _ = _cli.Call(rex, RexArgv.SelectSession(owner, facts.Session, facts.Window), standardInput: null, cancellationToken);
+        }
+
+        return facts.Session;
     }
 }

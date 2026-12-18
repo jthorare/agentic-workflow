@@ -19,6 +19,7 @@ namespace Aw.Sindri.Infrastructure.Boards;
 internal sealed class RexCliWallSync(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null) : IRexWallSync
 {
     private readonly RexCli _cli = new(runner, environment, systemFolders);
+    private readonly RexNativeWallTiler _nativeTiler = new(new RexCli(runner, environment, systemFolders));
 
     /// <inheritdoc/>
     public ValueTask<Result<RexWallSyncOutcome>> Sync(RexWallSyncPlan plan, CancellationToken cancellationToken)
@@ -47,7 +48,7 @@ internal sealed class RexCliWallSync(IToolRunner runner, Func<string, string?> e
     {
         var existingId = FindSessionId(rex, plan.SessionName, cancellationToken);
         var ratios = RexWallRatios.HorizontalSplits(plan.TmuxPanes.Count);
-        var tiled = new List<string>(plan.TmuxPanes.Count);
+        var tiled = new List<string>(plan.TmuxPanes.Count + plan.ExternalRexPanes.Count);
 
         if (plan.TmuxPanes.Count > 0)
         {
@@ -58,18 +59,21 @@ internal sealed class RexCliWallSync(IToolRunner runner, Func<string, string?> e
             }
 
             tiled.AddRange(buildResult.Value);
+            existingId ??= FindSessionId(rex, plan.SessionName, cancellationToken);
         }
 
-        var external = FocusExternalBlocks(rex, plan.ExternalRexPanes, cancellationToken);
+        var native = _nativeTiler.Tile(rex, plan, existingId, cancellationToken);
+        tiled.AddRange(native.Tiled);
+        var finalRatios = plan.TmuxPanes.Count > 1 ? ratios : native.Ratios;
         string? warnCode = null;
         string? warnDetail = null;
-        if (external.Count > 0)
+        if (native.External.Count > 0)
         {
             warnCode = SindriErrors.RexWallPartialSync.Code;
-            warnDetail = $"External non-tmux Rex block(s) cannot be tiled into {plan.SessionName}: {string.Join(", ", external)}";
+            warnDetail = $"External non-tmux Rex block(s) cannot be tiled into {plan.SessionName}: {string.Join(", ", native.External)}";
         }
 
-        return new RexWallSyncOutcome(plan.SessionName, tiled, external, tiled.Count > 1 ? ratios : [], warnCode, warnDetail);
+        return new RexWallSyncOutcome(plan.SessionName, tiled, native.External, finalRatios, warnCode, warnDetail);
     }
 
     private Result<List<string>> BuildHorizontalWall(RexBinary rex, RexWallSyncPlan plan, string? existingId, CancellationToken cancellationToken)
@@ -114,26 +118,6 @@ internal sealed class RexCliWallSync(IToolRunner runner, Func<string, string?> e
         }
 
         return tiled;
-    }
-
-    private List<string> FocusExternalBlocks(RexBinary rex, IReadOnlyList<RexWallPane> externalPanes, CancellationToken cancellationToken)
-    {
-        var blocks = new List<string>(externalPanes.Count);
-        foreach (var pane in externalPanes)
-        {
-            if (pane.RexBlock is not { Length: > 0 } block)
-            {
-                continue;
-            }
-
-            blocks.Add(block);
-            if (_cli.Inspect(rex, block, cancellationToken) is { } facts)
-            {
-                _ = _cli.Call(rex, RexArgv.Focus(facts.Session, block), standardInput: null, cancellationToken);
-            }
-        }
-
-        return blocks;
     }
 
     private string? FindSessionId(RexBinary rex, string label, CancellationToken cancellationToken)

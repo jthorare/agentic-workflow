@@ -42,14 +42,15 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
             return SindriErrors.AgentPaneGone.With("Rex did not answer, or it does not know that block");
         }
 
-        return new BlockStream(_cli, rex, block, facts, size?.Cols ?? 120);
+        return new BlockStream(_cli, rex, block, facts, size?.Cols ?? 120, size?.Rows ?? 40);
     }
 
-    private sealed class BlockStream(RexCli cli, RexBinary rex, string block, RexBlockFacts facts, int cols) : IOpenTerminalPane
+    private sealed class BlockStream(RexCli cli, RexBinary rex, string block, RexBlockFacts facts, int cols, int visibleRows) : IOpenTerminalPane
     {
         private readonly SemaphoreSlim _kick = new(0);
         private int _attention = (int)PaneAttention.Focused;
         private int _cols = cols;
+        private int _rows = visibleRows;
         private long _seq;
 
         public TerminalHost Host { get; } = new("rex", facts.Session, block);
@@ -69,7 +70,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
             string? last = null;   // a new reader gets the current screen at once
             while (!cancellationToken.IsCancellationRequested)
             {
-                var captured = await Task.Run(() => cli.Call(rex, RexArgv.Capture(block), standardInput: null, cancellationToken), cancellationToken).ConfigureAwait(false);
+                var captured = await Task.Run(() => cli.Call(rex, RexArgv.Capture(facts.Session, block), standardInput: null, cancellationToken), cancellationToken).ConfigureAwait(false);
                 if (captured is null)
                 {
                     yield break;   // Rex or the block went away: the socket closes with 4016
@@ -79,9 +80,9 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                 if (step.Emit)
                 {
                     last = captured;
-                    var rows = Rows(captured);
+                    var rows = Rows(captured, Volatile.Read(ref _rows));
 
-                    // `rex capture` names no cursor and no size: the frame is as tall as the capture, as wide as the view asked, with the cursor on the last row.
+                    // `rex capture` returns full scrollback: slice to the live bottom viewport so the pane shows the active screen.
                     yield return new TerminalFrame(Interlocked.Increment(ref _seq), rows, CursorX: 0, CursorY: rows.Count - 1, Volatile.Read(ref _cols), rows.Count, Alt: false, InMode: false, Dead: false);
                 }
 
@@ -92,7 +93,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
         public async ValueTask<Result<Unit>> SendKey(string key, CancellationToken cancellationToken)
         {
             var named = TerminalKeys.Check(key);
-            return named.IsError ? named : await Typed(RexArgv.SendKey(block, key), standardInput: null, cancellationToken).ConfigureAwait(false);
+            return named.IsError ? named : await Typed(RexArgv.SendKey(facts.Session, block, key), standardInput: null, cancellationToken).ConfigureAwait(false);
         }
 
         public async ValueTask<Result<Unit>> SendText(string text, CancellationToken cancellationToken)
@@ -102,7 +103,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                 return SindriErrors.InvalidInput.With("Typed text is over 4 KiB");
             }
 
-            return text.Length == 0 && !ReadOnly ? Unit.Value : await Typed(RexArgv.Send(block), text, cancellationToken).ConfigureAwait(false);
+            return text.Length == 0 && !ReadOnly ? Unit.Value : await Typed(RexArgv.Send(facts.Session, block), text, cancellationToken).ConfigureAwait(false);
         }
 
         public async ValueTask<Result<Unit>> Paste(string text, CancellationToken cancellationToken)
@@ -112,7 +113,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                 return SindriErrors.InvalidInput.With("A paste is over 256 KiB");
             }
 
-            return await Typed(RexArgv.Send(block), text, cancellationToken).ConfigureAwait(false);   // `rex send` has no bracketed paste: a paste is typed text
+            return await Typed(RexArgv.Send(facts.Session, block), text, cancellationToken).ConfigureAwait(false);   // `rex send` has no bracketed paste: a paste is typed text
         }
 
         public ValueTask<Result<Unit>> Resize(HostSize newSize, CancellationToken cancellationToken)
@@ -123,6 +124,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
             }
 
             _ = Interlocked.Exchange(ref _cols, newSize.Cols);   // only how Sindri draws changes: Rex owns the block's size
+            _ = Interlocked.Exchange(ref _rows, newSize.Rows);
             return ValueTask.FromResult<Result<Unit>>(Unit.Value);
         }
 
@@ -152,12 +154,17 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
             return Unit.Value;
         }
 
-        private static List<string> Rows(string output)
+        private static List<string> Rows(string output, int maxRows)
         {
             var rows = output.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
             while (rows.Count > 1 && rows[^1].Length == 0)
             {
                 rows.RemoveAt(rows.Count - 1);
+            }
+
+            if (maxRows > 0 && rows.Count > maxRows)
+            {
+                return rows.GetRange(rows.Count - maxRows, maxRows);
             }
 
             return rows;

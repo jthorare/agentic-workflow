@@ -33,11 +33,38 @@ public sealed class RexCliSessionsTests : IDisposable
             [
                 "--autostart=false --timeout 3s version",
                 "--autostart=false --timeout 3s block inspect blk_1 --json",
-                "--autostart=false --timeout 3s focus -s sess-9 -b blk_1",
+                "--autostart=false --timeout 3s focus -s sess-9 blk_1",
             ],
             _runner.Calls.Select(static c => string.Join(' ', c.Arguments)),
             StringComparer.Ordinal);
         Assert.All(_runner.Calls, c => Assert.Equal(Path.Combine(_bin, "rex"), c.File));   // run by full path, never looked up again by name
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Headless_focus_resolves_session_via_block_ls_all_and_selects_session_on_owner_client()
+    {
+        var listing = string.Join('\n', [
+            "SESSION                     WINDOW  ID                                          FLAVOR                           LABEL  PLACEMENT  OWNER",
+            "frn-8938-dup-nights         1       block:01a28a5d-7139-7bb8-aecb-8a98c28e06e5  com.superlogical.terminal.shell  shell  placed     client:01a285c5-6fe2-70a7-afa5-5bdacce4a9c2",
+        ]);
+        var inspectJson = """{"session_id":"session:01a28a5d-7139-79b4-aa99-b2ae335b5d8c","block":{"block_id":"block:01a28a5d-7139-7bb8-aecb-8a98c28e06e5","flavor":"com.superlogical.terminal.shell","placement":"placed","window_id":"window:01a28a5d-7172-7586-b06e-c297a1d576d3","owner":"client:01a285c5-6fe2-70a7-afa5-5bdacce4a9c2"}}""";
+        _runner.Answers = ["rex 1.0.1", null, listing, inspectJson, string.Empty, string.Empty];
+
+        var result = await Rex().Focus("block:01a28a5d-7139-7bb8-aecb-8a98c28e06e5", Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal("session:01a28a5d-7139-79b4-aa99-b2ae335b5d8c", result.Value);
+        Assert.Equal(
+            [
+                "--autostart=false --timeout 3s version",
+                "--autostart=false --timeout 3s block inspect block:01a28a5d-7139-7bb8-aecb-8a98c28e06e5 --json",
+                "--autostart=false --timeout 3s block ls -A --short=false",
+                "--autostart=false --timeout 3s block inspect -s frn-8938-dup-nights block:01a28a5d-7139-7bb8-aecb-8a98c28e06e5 --json",
+                "--autostart=false --timeout 3s focus -s session:01a28a5d-7139-79b4-aa99-b2ae335b5d8c block:01a28a5d-7139-7bb8-aecb-8a98c28e06e5",
+                "--autostart=false --timeout 3s -C client:01a285c5-6fe2-70a7-afa5-5bdacce4a9c2 do session.select session_id=session:01a28a5d-7139-79b4-aa99-b2ae335b5d8c window_id=window:01a28a5d-7172-7586-b06e-c297a1d576d3",
+            ],
+            _runner.Calls.Select(static c => string.Join(' ', c.Arguments)),
+            StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -107,7 +134,7 @@ public sealed class RexCliSessionsTests : IDisposable
     {
         private int _next;
 
-        public string[] Answers { get; set; } = [];
+        public string?[] Answers { get; set; } = [];
 
         public bool Fail { get; set; }
 
@@ -121,7 +148,10 @@ public sealed class RexCliSessionsTests : IDisposable
                 return new ToolRun(ToolOutcome.Exited, ExitCode: 1, Output: string.Empty);
             }
 
-            return new ToolRun(ToolOutcome.Exited, ExitCode: 0, Output: Answers[_next++]);
+            var next = Answers[_next++];
+            return next is null
+                ? new ToolRun(ToolOutcome.Exited, ExitCode: 3, Output: string.Empty)
+                : new ToolRun(ToolOutcome.Exited, ExitCode: 0, Output: next);
         }
     }
 }
