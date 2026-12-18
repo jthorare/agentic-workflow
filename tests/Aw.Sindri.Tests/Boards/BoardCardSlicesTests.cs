@@ -74,7 +74,8 @@ public sealed class BoardCardSlicesTests
     {
         var h = await BoardCardsHarness.Start();
         var before = h.Boards.Slice.Store.Events.Count;
-        var nobody = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k-nobody"), Token);
+        var nobodyWrite = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k-nobody"), Token);
+        var nobodyRead = await Read(h).Handle(new GetBoardCardRequest("crd_nobody"), Token);
         var nobodyEvents = h.Boards.Slice.Store.Events.Count;
 
         using var session = h.Boards.Session();
@@ -87,7 +88,8 @@ public sealed class BoardCardSlicesTests
         var read = await Read(h).Handle(new GetBoardCardRequest(card), Token);
         var missing = await Read(h).Handle(new GetBoardCardRequest("crd_none"), Token);
 
-        Assert.Equal((SindriErrors.AuthRefused.Code, "SND-AUTH-002"), (nobody.Error.Code, SindriErrors.AuthRefused.Code));
+        Assert.Equal((SindriErrors.AuthRefused.Code, "SND-AUTH-002"), (nobodyWrite.Error.Code, SindriErrors.AuthRefused.Code));
+        Assert.Equal(SindriErrors.AuthRefused.Code, nobodyRead.Error.Code);
         Assert.Equal(before, nobodyEvents);
         Assert.True(link.IsSuccess, link.IsError ? link.Error.ToString() : null);
         Assert.True(reopen.IsSuccess, reopen.IsError ? reopen.Error.ToString() : null);
@@ -96,6 +98,28 @@ public sealed class BoardCardSlicesTests
         Assert.All(h.Boards.Slice.Store.Events.Where(static e => e.Envelope.Type.StartsWith("board.card.", StringComparison.Ordinal)),
             static e => Assert.StartsWith("session:", e.Envelope.Actor, StringComparison.Ordinal));
         Assert.Equal(SindriErrors.CardNotFound.Code, missing.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_owner_can_upsert_link_and_reopen_a_card_and_every_event_carries_the_human_actor()
+    {
+        var h = await BoardCardsHarness.Start();
+        var before = h.Boards.Slice.Store.Events.Count;
+        using var human = h.Boards.Human();
+
+        var added = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "owner-card"), Token);
+        var card = added.Value.Card.Id.Value;
+        var linked = await new LinkBoardCardService(h.Cards(), h.Boards.Slice.Callers)
+            .Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Pr, "jthorare/agentic-workflow#101", Primary: true, From: "run:r1"), Token);
+        var reopened = await new ReopenBoardCardService(h.Cards(), h.Boards.Slice.Callers)
+            .Handle(new ReopenBoardCardRequest(card, "QA regression"), Token);
+
+        var written = h.Boards.Slice.Store.Events.Skip(before).ToList();
+        Assert.All([added, linked, reopened], static r => Assert.True(r.IsSuccess && r.Value.Changed, r.IsError ? r.Error.ToString() : "not changed"));
+        Assert.Equal(
+            [EventTypes.BoardCardAdded, EventTypes.BoardCardPrBound, EventTypes.BoardCardLinked, EventTypes.BoardCardReopened],
+            written.Select(static e => e.Envelope.Type), StringComparer.Ordinal);
+        Assert.All(written, static e => Assert.StartsWith("human:", e.Envelope.Actor, StringComparison.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -119,6 +119,29 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("comments[].author.name"), new("comments[].body"),
     ]);
 
+    /// <summary>GET /sindri/linear/triage for a session (#5249): viewer/assignee names and each triage item's title and Linear-typed names.</summary>
+    internal static FencePlan LinearTriage { get; } = new("sindri:linear",
+    [
+        new("viewer.name"), new("onCall.assigneeName", Mark: false), new("items[].title"),
+        new("items[].state.name", Mark: false), new("items[].assignee.name", Mark: false), new("items[].project.name", Mark: false),
+        new("items[].cycle.name", Mark: false), new("items[].labels[].name", Mark: false),
+    ]);
+
+    /// <summary>POST /sindri/linear/issues/{key}/change for a session: the re-read issue, fenced as GET serves it.</summary>
+    internal static FencePlan LinearIssueChanged { get; } = new("sindri:linear", [.. LinearIssue.Fields.Select(static f => f with { Path = "issue." + f.Path })]);
+
+    /// <summary>One differing title or description of the change route's 409 for a session: Linear's value (the opened one is the session's own text).</summary>
+    internal static FencePlan LinearConflictField { get; } = new("sindri:linear", [new("linear")]);
+
+    /// <summary>POST /sindri/linear/issues for a session: the new issue's row, fenced as the list serves it.</summary>
+    internal static FencePlan LinearIssueCreated { get; } = new("sindri:linear",
+    [
+        new("issue.title"), new("issue.state.name", Mark: false), new("issue.assignee.name", Mark: false), new("issue.project.name", Mark: false),
+        new("issue.cycle.name", Mark: false), new("issue.labels[].name", Mark: false),
+    ]);
+
+    /// <summary>POST /sindri/linear/issues/{key}/comments for a session: the comment's text and its author's name.</summary>
+    internal static FencePlan LinearCommentWritten { get; } = new("sindri:linear", [new("comment.author.name"), new("comment.body")]);
     /// <summary>memory_search: each recalled fact's text and tags and where it came from (an agent wrote them, perhaps from a connection), and the note.</summary>
     internal static FencePlan MemoryFacts { get; } = new("sindri:memory",
     [
@@ -143,6 +166,13 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
 
     /// <summary>board_create for a fenced caller: the new board's name.</summary>
     internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name")]);
+
+    /// <summary>GET /sindri/home/rows/{id} of a decision for a fenced caller: the title and every text the asker or a person wrote (issue 5251).</summary>
+    internal static FencePlan HomeDecision { get; } = new("sindri:decision",
+    [
+        new("row.title"), new("ask.decision"), new("ask.observed"), new("ask.options[]"), new("ask.recommended"), new("ask.tradeoff"), new("ask.proof[]"), new("ask.default"),
+        new("ask.target.cardTitle"), new("ask.effects[].option"), new("ask.effects[].effect"), new("ask.clarification.text"),
+    ]);
 
     /// <summary>GET /sindri/board-cards/{card} and board_card_* answers for a fenced caller (issue 5247): the card's title, issue key, workspace, PR refs and reopen reason, and the text of each link, conflict and history line.</summary>
     internal static FencePlan BoardCard { get; } = new("sindri:board",

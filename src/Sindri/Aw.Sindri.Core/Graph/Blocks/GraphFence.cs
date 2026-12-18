@@ -66,6 +66,11 @@ public static class GraphFence
     /// <returns>The fenced port.</returns>
     public static IBoardWritePort BoardWrites(IBoardWritePort live) => new FencedBoardWrites(live);
 
+    /// <summary>Wraps the aw-meta gate port: a merge-check runs for real (it only reads), a gate-run and a merge-run are recorded and answer a pass.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static IMetaGatePort MetaGate(IMetaGatePort live) => new FencedMetaGate(live);
+
     private static ValueTask<Result<T>> Done<T>(T value) => ValueTask.FromResult<Result<T>>(value);
 
     private static ItemId MadeUp(string title)
@@ -285,6 +290,22 @@ public static class GraphFence
             GraphTestRecorder.Record($"would have: upsert board card '{card.Title}' on '{card.Board.Value}'");
             var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(card.Board.Value + "\n" + card.Title + "\n" + card.LinearIssue + "\n" + card.LocalKey));
             return Done(new BoardCardMade(BoardCardId.From("crd_" + Convert.ToHexStringLower(hash)[..16]), card.Board, card.Column ?? Boards.DefaultBoard.Columns[0], Version: 1, Changed: true));
+        }
+    }
+
+    private sealed class FencedMetaGate(IMetaGatePort live) : IMetaGatePort
+    {
+        public ValueTask<Result<MetaGateVerdict>> Run(MetaGateAsk ask, CancellationToken cancellationToken)
+        {
+            if (!GraphTestRecorder.Active || ask.Action == MetaGateAction.Check)
+            {
+                return live.Run(ask, cancellationToken);
+            }
+
+            var verb = ask.Action == MetaGateAction.Gate ? "gate-run" : "merge-run";
+            var line = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"would have: aw-meta {verb} {ask.Pr} for '{ask.Repo}'");
+            GraphTestRecorder.Record(line);
+            return Done(new MetaGateVerdict(MetaGateOutcome.Passed, Team: null, line, []));
         }
     }
 }

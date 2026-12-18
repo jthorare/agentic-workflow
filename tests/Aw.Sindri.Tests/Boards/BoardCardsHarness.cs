@@ -3,6 +3,7 @@ using Aw.Kernel.Json;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
@@ -46,7 +47,10 @@ internal sealed class BoardCardsHarness
     }
 
     /// <summary>The writer; its wait folds the ledger into the views.</summary>
-    internal BoardCards Cards(ICardAutomationGate? gate = null) => new(Boards.Views.Views, Boards.Slice.Store, Boards.Slice.Held, Boards.Slice.Events, new Folding(this, lag: 0), new PassThroughScrubber(), gate ?? Gate());
+    internal BoardCards Cards(ICardAutomationGate? gate = null) => Cards(new PassThroughScrubber(), gate);
+
+    /// <summary>The writer with a custom scrubber; its wait folds the ledger into the views.</summary>
+    internal BoardCards Cards(ITextScrubber scrubber, ICardAutomationGate? gate = null) => new(Boards.Views.Views, Boards.Slice.Store, Boards.Slice.Held, Boards.Slice.Events, new Folding(this, lag: 0), scrubber, gate ?? Gate());
 
     /// <summary>A writer whose first <paramref name="waits"/> waits leave the views where they were: what a second writer sees while the first one's event is not folded yet.</summary>
     internal BoardCards Lagging(int waits, ICardAutomationGate? gate = null) => new(Boards.Views.Views, Boards.Slice.Store, Boards.Slice.Held, Boards.Slice.Events, new Folding(this, waits), new PassThroughScrubber(), gate ?? Gate());
@@ -67,6 +71,7 @@ internal sealed class BoardCardsHarness
     {
         _ = (await Boards.Views.Views.Reset(_cardViews, ViewSchema.Version, Boards.Slice.Clock.GetUtcNow(), 0, Token)).Value;
         await Boards.CatchUp();
+        _ = (await Boards.Views.Views.FinishRebuild(Token)).Value;
     }
 
     internal async Task<IReadOnlyList<BoardCardRow>> AllCards()
@@ -86,7 +91,7 @@ internal sealed class BoardCardsHarness
 
     internal static string Json<T>(T value) => System.Text.Encoding.UTF8.GetString(AwJson.Serialize(value, SliceHarness.Json));
 
-    private sealed class Folding(BoardCardsHarness harness, int lag) : IProjectorStatus
+    internal sealed class Folding(BoardCardsHarness harness, int lag) : IProjectorStatus
     {
         private int _left = lag;
 

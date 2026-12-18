@@ -23,6 +23,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Leftovers;
+using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Core.Locks;
 using Aw.Sindri.Core.Mcp;
 using Aw.Sindri.Core.Memory;
@@ -93,7 +94,7 @@ public static class SindriInfrastructureServiceCollectionExtensions
     public static IServiceCollection AddSindriInfrastructure(this IServiceCollection services, Func<string, string?> environment)
     {
         var settings = SettingsFromEnvironment.Read(environment);
-        return services.AddSingleton(settings).AddSindriSessions(environment, settings).AddSindriLauncher(environment, settings).AddSindriAdapters(environment).AddAgentRuntimeAdapters().AddSindriMcp(environment).AddSecretInfrastructure().AddProfileEditing(environment).AddLeftoverInfrastructure().AddScopingInfrastructure().AddJudgeInfrastructure(environment).AddHomeReaders(environment).AddScopeWatch().AddSkillBlocks(environment).AddSingleton<Core.Reviews.IReviewSummaries, Reviews.FileReviewSummaries>().AddSingleton<Core.Reviews.IFixTaskFiles, Reviews.FixTaskFiles>().AddSingleton<Core.Reviews.IFixSessions>(sp => new Reviews.GitFixSessions(sp.GetRequiredService<Core.Sessions.ISessionSnapshot>(), new ProcessToolRunner())).AddSingleton<Core.Reviews.IReviewPages, Reviews.FileReviewPages>().AddSingleton<Core.Reviews.IReviewEvidence>(_ => new Reviews.FileReviewEvidence(environment)).AddSingleton(_ => new Todos.NoteLinkCounter(new SandboxProcesses())).AddSingleton<Core.Todos.Note.ITodoNoteDisk>(sp => new Todos.FileTodoNoteDisk(sp.GetRequiredService<Todos.NoteLinkCounter>())).AddSingleton<Core.Todos.Note.ITodoNoteFiles>(sp => new Todos.FileTodoNoteFiles(sp.GetRequiredService<ISindriHome>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<Todos.NoteLinkCounter>()));
+        return services.AddSingleton(settings).AddSindriSessions(environment, settings).AddSindriLauncher(environment, settings).AddSindriAdapters(environment).AddAgentRuntimeAdapters().AddSindriMcp(environment).AddSecretInfrastructure().AddProfileEditing(environment).AddLeftoverInfrastructure().AddScopingInfrastructure().AddJudgeInfrastructure(environment).AddHomeReaders(environment).AddScopeWatch().AddSkillBlocks(environment).AddSingleton<Core.Reviews.IReviewSummaries, Reviews.FileReviewSummaries>().AddReadiness().AddSingleton<Core.Reviews.IFixTaskFiles, Reviews.FixTaskFiles>().AddSingleton<Core.Reviews.IFixSessions>(sp => new Reviews.GitFixSessions(sp.GetRequiredService<Core.Sessions.ISessionSnapshot>(), new ProcessToolRunner())).AddSingleton<Core.Reviews.IReviewPages, Reviews.FileReviewPages>().AddSingleton<Core.Reviews.IReviewEvidence>(_ => new Reviews.FileReviewEvidence(environment)).AddSingleton(_ => new Todos.NoteLinkCounter(new SandboxProcesses())).AddSingleton<Core.Todos.Note.ITodoNoteDisk>(sp => new Todos.FileTodoNoteDisk(sp.GetRequiredService<Todos.NoteLinkCounter>())).AddSingleton<Core.Todos.Note.ITodoNoteFiles>(sp => new Todos.FileTodoNoteFiles(sp.GetRequiredService<ISindriHome>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<Todos.NoteLinkCounter>()));
     }
 
     /// <summary>SB-3a: what 'session wrap --limits' watches a session's systemd scope through (systemctl --user and the cgroup files).</summary>
@@ -130,12 +131,16 @@ public static class SindriInfrastructureServiceCollectionExtensions
         services.AddSingleton<IJudgeChoice>(sp => new JudgeCliChoice(new ProcessToolRunner(), environment, Path.Combine(sp.GetRequiredService<SindriSettings>().Home, "judge")))
             .AddSingleton<IModelPickJudge>(sp => new JudgeCliModelPick(new ProcessToolRunner(), environment, Path.Combine(sp.GetRequiredService<SindriSettings>().Home, "judge")));
 
-    /// <summary>The read of the box's aw-meta team: the home-lanes collector's program reads (home spec §3.3; deps.yaml Sindri to Meta, kind cli), with Boards' reads of meta.db opened read-only in front (D12; kind db), the program as their fallback.</summary>
+    /// <summary>
+    /// The read of the box's aw-meta team: the home-lanes collector's program reads (home spec §3.3; deps.yaml Sindri to Meta, kind cli), with Boards' reads of meta.db opened read-only in front (D12; kind db), the program as their fallback.
+    /// Also the aw-meta gate bridge of the 'meta_gate_run' block (D12): merge-check, gate-run and merge-run through the same program.
+    /// </summary>
     private static IServiceCollection AddHomeReaders(this IServiceCollection services, Func<string, string?> environment) =>
-        services.AddSingleton<IMetaTeamReader>(_ => new Meta.MetaDbReader(SettingsFromEnvironment.StateRoot(environment), new Home.AwMetaTeamReader(new ProcessToolRunner(), environment)));
+        services.AddSingleton<IMetaTeamReader>(_ => new Meta.MetaDbReader(SettingsFromEnvironment.StateRoot(environment), new Home.AwMetaTeamReader(new ProcessToolRunner(), environment)))
+            .AddSingleton<IMetaGatePort>(sp => new Meta.AwMetaGateRunner(new ProcessToolRunner(), sp.GetRequiredService<IApprovedProfile>(), environment));
 
     private static IServiceCollection AddScopingInfrastructure(this IServiceCollection services) =>
-        services.AddSingleton<IForgeRepos>(sp => new GitForgeRepos(new ProcessToolRunner(), sp.GetRequiredService<IApprovedProfile>()))
+        services.AddSingleton<IForgeRepos>(sp => new GitForgeRepos(new ProcessToolRunner(), sp.GetRequiredService<EffectiveForge>()))
             .AddSingleton<IRunArea, DiskRunArea>();
 
     /// <summary>The secret pointers, the worktree and tracked-file adapters, and the workflow graph store.</summary>
@@ -144,6 +149,7 @@ public static class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<ITrackedFiles, GitTrackedFiles>()
             .AddSingleton<IWorktrees, GitWorktrees>()               // per-run worktrees (engine spec §6.5)
             .AddSingleton<IWorktreeRegistry>(static sp => new FileWorktreeRegistry(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "worktrees", "registry.json")))   // D13: the worktrees 'sindri worktree' made, a file under <home>/worktrees
+            .AddSingleton<ILinearTriageStore>(static sp => new Linear.FileLinearTriageStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "linear", "triage-state.json")))   // #5249: local triage decisions, clientId receipts and on-call intake baseline/dedup
             .AddSingleton<IWorktreeSizes>(static sp => new WorktreeSizeCache(sp.GetRequiredService<TimeProvider>()))   // issue 5042: folder sizes measured in the background, in memory
             .AddSingleton<IWorktreeInspector, GitWorktreeInspector>()   // D13: git status, merged branches, orphans and the process scan, read-only
             .AddSingleton<IWorkflowStore, SqliteWorkflowStore>()    // workflow graphs and their revisions (#2258, PR 5): workflow and workflow_revision in ledger.db
@@ -233,7 +239,7 @@ public static class SindriInfrastructureServiceCollectionExtensions
         .AddSingleton<IPurgeDocker>(static _ => new ToolPurgeDocker(new ProcessToolRunner()))
         .AddSingleton<IPurgeKeychain>(static _ => new ToolPurgeKeychain(new ProcessToolRunner()))
         .AddSingleton<ILeftoverFiles, DiskLeftoverFiles>()
-        .AddSingleton<Core.Linear.ILinearCheckStore, Linear.FileLinearCheckStore>();   // what the last save found out about each Linear key, so Settings' read needs no key lookup
+        .AddSingleton<ILinearCheckStore, Linear.FileLinearCheckStore>();   // what the last save found out about each Linear key, so Settings' read needs no key lookup
 
     // 'profile set' (#1740): the in-place key writer and the reader that checks its result before it is written.
     private static IServiceCollection AddProfileEditing(this IServiceCollection services, Func<string, string?> environment)

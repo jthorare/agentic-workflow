@@ -15,6 +15,9 @@ public static class BoardCardRules
     /// <summary>The longest reopen reason and link note.</summary>
     public const int MaxNote = 300;
 
+    /// <summary>The longest display workspace name on a Linear card source.</summary>
+    public const int MaxWorkspace = 100;
+
     private const string InProgress = "In Progress";
 
     /// <summary>One line of text a card stores: a title, a reason, a note, a column.</summary>
@@ -25,6 +28,32 @@ public static class BoardCardRules
     {
         var text = typed?.Trim();
         return text is { Length: > 0 } && text.Length <= max && !text.Any(char.IsControl) ? text : null;
+    }
+
+    /// <summary>Validates and normalizes an optional Linear workspace name: null or whitespace-only becomes null; control characters or names over <see cref="MaxWorkspace"/> fail.</summary>
+    /// <param name="workspace">The workspace text sent, or null.</param>
+    /// <param name="clean">The trimmed workspace name, or null when omitted or whitespace-only.</param>
+    /// <returns>True when valid; false when it contains a control character or exceeds <see cref="MaxWorkspace"/>.</returns>
+    public static bool TryWorkspace(string? workspace, out string? clean)
+    {
+        clean = null;
+        if (workspace is null)
+        {
+            return true;
+        }
+
+        if (workspace.Any(char.IsControl))
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(workspace))
+        {
+            return true;
+        }
+
+        clean = Line(workspace, MaxWorkspace);
+        return clean is not null;
     }
 
     /// <summary>What an upsert changes on a card that exists: only its title and its issue key, and only when one of them differs.</summary>

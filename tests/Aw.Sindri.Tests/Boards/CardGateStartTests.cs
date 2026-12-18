@@ -1,8 +1,10 @@
+using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing.Boards;
 
@@ -209,5 +211,63 @@ public sealed class CardGateStartTests
 
         Assert.Equal((0, 0), swept.Value);
         Assert.Empty(rig.Canceller.Cancelled);
+    }
+
+    /// <summary>Queued runs are cancelled before running ones, so a finishing running run cannot promote a queued run of the same card during hands-off.</summary>
+    [Fact, Trait("Lane", "unit")]
+    public async Task Hands_off_cancels_queued_runs_before_running_runs_on_the_same_card()
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        _ = (await rig.Fire(card, 1)).Value;
+        rig.H.Boards.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
+        var queued = await rig.Queued(card, 2);
+        using var human = rig.H.Boards.Human();
+
+        var off = await rig.HandsOff().Handle(new SetBoardCardHandsOffRequest(card.Value, On: true), Token);
+
+        Assert.True(off.IsSuccess, off.IsError ? off.Error.Message : null);
+        Assert.Equal([queued, CardGateRig.Run(1)], off.Value.Cancelled);
+        Assert.Empty(off.Value.StillRunning);
+        Assert.Equal(WorkflowRunStatus.Cancelled, (await rig.Runs.Get(queued, Token)).Value.Status);
+        Assert.Equal([CardGateRig.Run(1)], rig.Canceller.Cancelled);
+    }
+
+    /// <summary>The sweep waits for the ledger under the card's lock before re-reading hands-off, so a card taken off hands-off after the scan keeps its runs.</summary>
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_sweep_waits_for_the_ledger_under_the_lock_and_keeps_runs_when_hands_off_turned_off_in_between()
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        using var human = rig.H.Boards.Human();
+        _ = (await rig.HandsOff().Handle(new SetBoardCardHandsOffRequest(card.Value, On: true), Token)).Value;
+        _ = await rig.Row(card);   // views.Where(HandsOff="1") lists the card
+        var staleBeforeStop = false;
+        var run = CardGateRig.Run(1);
+        var racing = new BeforeOwnerGate(rig.Gate, async () =>
+        {
+            _ = (await rig.HandsOff().Handle(new SetBoardCardHandsOffRequest(card.Value, On: false), Token)).Value;
+            _ = (await rig.Runs.Insert(new WorkflowRun(run, CardGateRig.Workflow, 1, CardGateRig.Trigger(card), WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, rig.H.Boards.Slice.Clock.GetUtcNow(), EndedAt: null), Token)).Value;
+            staleBeforeStop = (await rig.H.Boards.Views.Views.Get<BoardCardRow>(ViewNames.BoardCards, card.Value, Token)).Value is { HandsOff: true };
+        });
+
+        var swept = await rig.Sweep(gate: racing).Run(Token);
+
+        Assert.True(staleBeforeStop);
+        Assert.Equal((0, 0), swept.Value);
+        Assert.Empty(rig.Canceller.Cancelled);
+        Assert.Equal(WorkflowRunStatus.Running, (await rig.Runs.Get(run, Token)).Value.Status);
+    }
+
+    private sealed class BeforeOwnerGate(ICardAutomationGate inner, Func<Task> before) : ICardAutomationGate
+    {
+        public ValueTask<Result<T>> Automated<T>(BoardCardId card, Func<BoardCardRow, CancellationToken, ValueTask<Result<T>>> act, CancellationToken cancellationToken) =>
+            inner.Automated(card, act, cancellationToken);
+
+        public async ValueTask<Result<T>> Owner<T>(BoardCardId card, Func<CancellationToken, ValueTask<Result<T>>> write, CancellationToken cancellationToken)
+        {
+            await before();
+            return await inner.Owner(card, write, cancellationToken);
+        }
     }
 }

@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+  "title": "SND-PROP-003",
+  "status": 409,
+  "detail": "prp_00000000000000000000000000000004 is proposed",
+  "traceId": "<trace>"
+}

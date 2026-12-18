@@ -20,6 +20,39 @@ internal sealed class SqliteViewReader(ViewsDatabase database, JsonSerializerOpt
             ? await Read(view, Results.Success<TRow?>(value: null), rows => rows.Get<TRow>(view, key, cancellationToken), cancellationToken).ConfigureAwait(false)
             : Results.Success<TRow?>(value: null);
 
+    public async ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
+        where TRow : class
+    {
+        if (!database.Exists)
+        {
+            return new ViewRowSnapshot<TRow>(Row: null, State: null);
+        }
+
+        var read = await database.Sessions.BeginRead(cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return ViewsDatabase.Translate(read.Error);
+        }
+
+        await using (read.Value.ConfigureAwait(false))
+        {
+            var present = await Ready(read.Value, ViewSql.Table(view)?.Name, cancellationToken).ConfigureAwait(false);
+            if (present.IsError || !present.Value)
+            {
+                return present.IsError ? ViewsDatabase.Translate(present.Error) : new ViewRowSnapshot<TRow>(Row: null, State: null);
+            }
+
+            var state = await ReadState(read.Value, cancellationToken).ConfigureAwait(false);
+            if (state.IsError)
+            {
+                return state.Error;
+            }
+
+            var row = await new SqliteViewRows(read.Value, 0, options).Get<TRow>(view, key, cancellationToken).ConfigureAwait(false);
+            return row.IsError ? row.Error : new ViewRowSnapshot<TRow>(row.Value, state.Value);
+        }
+    }
+
     public async ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
         where TRow : class =>
         database.Exists
@@ -59,15 +92,17 @@ internal sealed class SqliteViewReader(ViewsDatabase database, JsonSerializerOpt
         await using (read.Value.ConfigureAwait(false))
         {
             var present = await Ready(read.Value, ViewSql.StateTable, cancellationToken).ConfigureAwait(false);
-            if (present.IsError || !present.Value)
-            {
-                return present.IsError ? ViewsDatabase.Translate(present.Error) : Results.Success<ProjectorState?>(value: null);
-            }
-
-            var state = await SqliteQueries.List(read.Value, new SqlStatement(ViewSql.SelectState), ProjectorStateMapper.Instance, cancellationToken)
-                .ConfigureAwait(false);
-            return state.IsError ? ViewsDatabase.Translate(state.Error) : Results.Success(state.Value.Count == 0 ? null : state.Value[0]);
+            return present.IsError || !present.Value
+                ? present.IsError ? ViewsDatabase.Translate(present.Error) : Results.Success<ProjectorState?>(value: null)
+                : await ReadState(read.Value, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private static async ValueTask<Result<ProjectorState?>> ReadState(ISqliteSession session, CancellationToken cancellationToken)
+    {
+        var state = await SqliteQueries.List(session, new SqlStatement(ViewSql.SelectState), ProjectorStateMapper.Instance, cancellationToken)
+            .ConfigureAwait(false);
+        return state.IsError ? ViewsDatabase.Translate(state.Error) : Results.Success(state.Value.Count == 0 ? null : state.Value[0]);
     }
 
     private static async ValueTask<Result<bool>> HasTable(ISqliteSession session, string name, CancellationToken cancellationToken) =>

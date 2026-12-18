@@ -19,4 +19,20 @@ public sealed record WorkflowQuestionPayload(WorkflowRunId Run, NodeId Node, str
     /// <summary>The id of the workflow that waits for the answer when it is not the run's own (a loop batch's child); null otherwise.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? BatchWorkflow { get; init; }
+
+    /// <summary>The behaviour that was seen and led to the question (issue 5251), or null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Observed { get; init; }
+
+    /// <summary>The answer the asker recommends, or null. It is shown, never picked for the owner.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Recommended { get; init; }
+
+    /// <summary>What the recommended answer costs, or null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Tradeoff { get; init; }
+
+    /// <summary>The links and references behind the question, or null when it has none.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Proof { get; init; }
 }

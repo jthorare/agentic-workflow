@@ -128,6 +128,9 @@ public sealed class GetItemTests
         public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
             where TRow : class => view == ViewNames.ItemLinks ? ValueTask.FromResult(Fail<TRow?>()) : inner.Get<TRow>(view, key, cancellationToken);
 
+        public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
+            where TRow : class => view == ViewNames.ItemLinks ? ValueTask.FromResult(Fail<ViewRowSnapshot<TRow>>()) : inner.GetSnapshot<TRow>(view, key, cancellationToken);
+
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class => view == ViewNames.ItemLinks ? ValueTask.FromResult(Fail<IReadOnlyList<TRow>>()) : inner.List<TRow>(view, cancellationToken);
 

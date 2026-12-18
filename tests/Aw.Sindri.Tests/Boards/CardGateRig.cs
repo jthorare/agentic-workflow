@@ -84,13 +84,14 @@ internal sealed class CardGateRig
         Starter.Start(new GraphStartRequest(Workflow, Slug, Revision: 1, occurrence, Trigger(card), mode), Token);
 
     internal CardRunsPort CardRuns() =>
-        new(Workflows, Runs, new CancelWorkflowRunService(Runs, Canceller, H.Boards.Slice.Store, H.Boards.Slice.Held, H.Boards.Slice.Events));
+        new(Runs, new CancelWorkflowRunService(Runs, Canceller, H.Boards.Slice.Store, H.Boards.Slice.Held, H.Boards.Slice.Events));
 
     internal SetBoardCardHandsOffService HandsOff() => new(Gate, H.Cards(Gate), new BoardCardRunStop(CardRuns()), H.Boards.Slice.Callers);
 
     internal MoveBoardCardService Move() => new(Gate, H.Cards(Gate), H.Boards.Slice.Callers);
 
-    internal BoardHandsOffSweep Sweep() => new(H.Boards.Views.Views, Gate, new BoardCardRunStop(CardRuns()));
+    internal BoardHandsOffSweep Sweep(ICardAutomationGate? gate = null) =>
+        new(H.Boards.Views.Views, H.Boards.Slice.Store, new BoardCardsHarness.Folding(H, lag: 0), gate ?? Gate, new BoardCardRunStop(CardRuns()));
 
     /// <summary>A queued run of the workflow, put in the queue without a trigger.</summary>
     internal async Task<WorkflowRunId> Queued(BoardCardId? card, int occurrence)

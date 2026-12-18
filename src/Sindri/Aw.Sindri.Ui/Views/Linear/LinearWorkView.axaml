@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:lvm="using:Aw.Sindri.Ui.ViewModels.Linear"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              x:Class="Aw.Sindri.Ui.Views.Linear.LinearWorkView"
              x:DataType="lvm:LinearWorkViewModel">
@@ -52,7 +53,7 @@
           <DataTemplate x:DataType="lvm:LinearFilterViewModel">
             <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected, Mode=TwoWay}" MinWidth="110" Height="28" AutomationProperties.Name="{Binding Label}">
               <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="lvm:LinearFilterChoice"><TextBlock Text="{Binding Text}" /></DataTemplate>
+                <DataTemplate x:DataType="vm:FilterChoice"><TextBlock Text="{Binding Text}" /></DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
           </DataTemplate>

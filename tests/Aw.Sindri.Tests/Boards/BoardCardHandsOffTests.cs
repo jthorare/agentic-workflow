@@ -78,7 +78,7 @@ public sealed class BoardCardHandsOffTests
     {
         var rig = await CardGateRig.Start();
         var card = await rig.Card("a");
-        rig.Workflows.ListFault = static () => SindriErrors.ServiceFailed.With("the store is busy");
+        rig.Runs.InFlightFault = SindriErrors.ServiceFailed.With("the store is busy");
         using var human = rig.H.Boards.Human();
 
         var on = await rig.HandsOff().Handle(new SetBoardCardHandsOffRequest(card.Value, On: true), Token);

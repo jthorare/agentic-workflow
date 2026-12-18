@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Redaction;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -31,7 +32,7 @@ public sealed class AnswerQuestionServiceTests
     public AnswerQuestionServiceTests()
     {
         _runs = new InMemoryWorkflowRunStore(_clock);
-        _service = new AnswerQuestionService(_runs, _v.Views, _answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default));
+        _service = new AnswerQuestionService(new QuestionDelivery(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), _answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default)));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -211,6 +212,55 @@ public sealed class AnswerQuestionServiceTests
 
         Assert.Equal(SindriErrors.NotRunning.Code, result.Error.Code);
         Assert.Empty(_answerer.Answers);
+    }
+
+    [Fact]
+    public async Task An_answer_to_the_very_question_the_caller_saw_is_delivered()
+    {
+        var run = await Insert(11, WorkflowRunStatus.Running);
+        var asked = await Asked(run);
+
+        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: asked), Token);
+
+        Assert.True(result.IsSuccess);
+        _ = Assert.Single(_answerer.Answers);
+    }
+
+    [Fact]
+    public async Task An_answer_to_a_question_that_was_answered_or_replaced_since_is_refused_right_before_it_is_sent()
+    {
+        var run = await Insert(12, WorkflowRunStatus.Running);
+        var asked = await Asked(run);
+
+        var replaced = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: asked + 5), Token);
+        _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(run.Id, _ask, "no", "owner"), $"workflow.answered:{run.Id.Value}:ask"), _h.Held.Current!, Token);   // why: Asked took the lease
+        var answered = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: asked), Token);
+
+        Assert.Equal(("SND-HOME-018", "SND-HOME-017"), (replaced.Error.Code, answered.Error.Code));
+        Assert.Empty(_answerer.Answers);
+    }
+
+    [Fact]
+    public async Task A_loop_item_with_expected_ask_returns_SND_HOME_017_or_018_after_its_needs_you_row_is_gone()
+    {
+        var grant = await _h.HoldLease();
+        var run = await Insert(13, WorkflowRunStatus.Running);
+        var asked = (await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Ship b?", [], Default: null, TimeoutAt: null, "service:workflow") { Item = 2, BatchWorkflow = $"{run.Id.Value}/each/1" }, $"workflow.question:{run.Id.Value}:ask:2"), grant, Token)).Value.Sequence;
+
+        var replaced = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 2, Ask: asked + 5), Token);
+        _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(run.Id, _ask, "no", "owner") { Item = 2 }, $"workflow.answered:{run.Id.Value}:ask:2"), grant, Token);
+        var answered = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 2, Ask: asked), Token);
+
+        Assert.Equal(("SND-HOME-018", "SND-HOME-017"), (replaced.Error.Code, answered.Error.Code));
+        Assert.Empty(_answerer.Answers);
+    }
+
+    // The run's question in the ledger, and its version.
+    private async Task<long> Asked(WorkflowRun run)
+    {
+        var grant = await _h.HoldLease();
+        var question = new WorkflowQuestionPayload(run.Id, _ask, "Ship?", [], Default: null, TimeoutAt: null, "service:workflow");
+        return (await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, question, $"workflow.question:{run.Id.Value}:ask"), grant, Token)).Value.Sequence;
     }
 
     private async Task<WorkflowRun> Insert(int occurrence, WorkflowRunStatus status)

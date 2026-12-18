@@ -164,23 +164,7 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
     /// <summary>A key on a tab: Left and Right move to the other tab, Home to the first, End to the last.</summary>
     /// <param name="key">Left, Right, Home or End.</param>
     /// <returns>True when it is a tab key.</returns>
-    internal bool MoveTab(string key)
-    {
-        switch (key)
-        {
-            case "Left" or "Right":
-                Toggle();
-                return true;
-            case "Home":
-                Choose(linear: false);
-                return true;
-            case "End":
-                Choose(linear: true);
-                return true;
-            default:
-                return false;
-        }
-    }
+    internal bool MoveTab(string key) => TwoTabKeys.Move(key, Toggle, () => Choose(linear: false), () => Choose(linear: true));
 
     /// <summary>Reads the remembered pick and the strip's marker.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>

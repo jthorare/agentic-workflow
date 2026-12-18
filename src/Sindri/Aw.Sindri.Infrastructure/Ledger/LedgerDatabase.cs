@@ -168,6 +168,12 @@ internal sealed class LedgerDatabase : IDisposable
     /// <summary>The first migration with 'workflow_run.token_budget' (#4550); the frozen-budget store reads and writes it, and a file from before it answers "not recorded".</summary>
     internal const int RunTokenBudgetVersion = 25;
 
+    /// <summary>The first migration with 'proposal.released_by' and 'released_at' (the owner's release of a held proposal); a file from before it reads them as null.</summary>
+    internal const int ProposalReleaseVersion = 26;
+
+    /// <summary>The first migration with the 'workflow_run_in_flight' partial index (boards REQ-9); an older file still answers cross-workflow in-flight reads via table scan.</summary>
+    internal const int WorkflowRunInFlightVersion = 27;
+
     private static IReadOnlyList<Migration> LoadMigrations()
     {
         var own = EmbeddedMigrations.Load(typeof(LedgerDatabase).Assembly, "Aw.Sindri.Infrastructure.Ledger.Migrations.").Value;

@@ -99,6 +99,17 @@ public sealed class InMemoryViewStore(JsonSerializerOptions options) : IViewStor
     }
 
     /// <inheritdoc/>
+    public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
+        where TRow : class
+    {
+        lock (_gate)
+        {
+            var row = new InMemoryViewRows(_tables, options).GetRow<TRow>(view, key);
+            return ValueTask.FromResult<Result<ViewRowSnapshot<TRow>>>(row.IsError ? row.Error : new ViewRowSnapshot<TRow>(row.Value, _state));
+        }
+    }
+
+    /// <inheritdoc/>
     public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
         where TRow : class
     {

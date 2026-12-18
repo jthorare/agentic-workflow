@@ -27,13 +27,13 @@ public static class BoardCardIds
     /// <summary>The source of a Linear issue.</summary>
     /// <param name="issue">The issue's immutable id: its uuid, or Context's record key 'linear:issue/&lt;uuid&gt;'.</param>
     /// <param name="workspace">The workspace, for display, or null.</param>
-    /// <returns>The source; null when <paramref name="issue"/> is not a uuid (an issue key like 'AW-12' is not an identity).</returns>
+    /// <returns>The source; null when <paramref name="issue"/> is not a uuid (an issue key like 'AW-12' is not an identity) or <paramref name="workspace"/> is over 100 characters or holds a control character.</returns>
     public static BoardCardSource? Linear(string? issue, string? workspace = null)
     {
         var text = issue?.Trim() ?? string.Empty;
         var id = text.StartsWith(RecordPrefix, StringComparison.Ordinal) ? text[RecordPrefix.Length..] : text;
-        return Guid.TryParseExact(id, "D", out var uuid)
-            ? new BoardCardSource(BoardCardSource.Linear, uuid.ToString("D", System.Globalization.CultureInfo.InvariantCulture), string.IsNullOrWhiteSpace(workspace) ? null : workspace.Trim())
+        return Guid.TryParseExact(id, "D", out var uuid) && BoardCardRules.TryWorkspace(workspace, out var clean)
+            ? new BoardCardSource(BoardCardSource.Linear, uuid.ToString("D", System.Globalization.CultureInfo.InvariantCulture), clean)
             : null;
     }
 

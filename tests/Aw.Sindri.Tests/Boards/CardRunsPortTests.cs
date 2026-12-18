@@ -1,5 +1,4 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
@@ -25,12 +24,8 @@ public sealed class CardRunsPortTests : CardRunsContract
     protected override async ValueTask<ICardRuns> Create()
     {
         _ = await _h.HoldLease();
-        var workflows = new InMemoryWorkflowStore(_h.Clock);
-        var spec = new GraphSpec(Version: 1, Name: "Board plan", Description: null, Concurrency: "unlimited", Resources: null,
-            Nodes: [new GraphNode(NodeId.From("start"), "manual", Title: null, [])], Edges: []);
-        _ = (await workflows.Create(_workflow, _slug, spec, "owner", Token)).Value;
         _runs = new InMemoryWorkflowRunStore(_h.Clock);
-        return new CardRunsPort(workflows, _runs, new CancelWorkflowRunService(_runs, new FakeGraphRunCanceller(), _h.Store, _h.Held, _h.Events));
+        return new CardRunsPort(_runs, new CancelWorkflowRunService(_runs, new FakeGraphRunCanceller(), _h.Store, _h.Held, _h.Events));
     }
 
     protected override async ValueTask<WorkflowRun> Record(int occurrence, BoardCardId? card, WorkflowRunStatus status)
@@ -39,5 +34,32 @@ public sealed class CardRunsPortTests : CardRunsContract
         var runs = _runs!;
         var run = new WorkflowRun(WorkflowRunId.Of(_slug, 1, occurrence), _workflow, 1, Trigger(card), status, Outputs: null, Error: null, ItemId: null, _h.Clock.GetUtcNow(), EndedAt: null);
         return (await runs.Insert(run, Token)).Value;
+    }
+
+    /// <summary>Active finds a card's runs across multiple workflows in one InFlight read, with no workflow store.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task Active_finds_runs_across_multiple_workflows_without_listing_workflows()
+    {
+        var port = await Create();
+        var first = await Record(1, Card, WorkflowRunStatus.Running);
+        var otherWorkflow = WorkflowId.From("WF-00000000000000000000000000000002");
+        var second = new WorkflowRun(
+            WorkflowRunId.Of(WorkflowSlug.From("board-ship"), 1, 1),
+            otherWorkflow,
+            1,
+            Trigger(Card),
+            WorkflowRunStatus.Queued,
+            Outputs: null,
+            Error: null,
+            ItemId: null,
+            _h.Clock.GetUtcNow().AddSeconds(1),
+            EndedAt: null);
+        // why: Create always sets _runs before returning
+        _ = (await _runs!.Insert(second, Token)).Value;
+
+        var active = (await port.Active(Card, Token)).Value;
+
+        Assert.Equal([first.Id, second.Id], active.Select(static r => r.Id));
     }
 }

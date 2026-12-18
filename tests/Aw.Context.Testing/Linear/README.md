@@ -22,15 +22,15 @@ await using var linear = await FakeLinear.Start(seed => seed
 
 - Queries (answered from state): `viewer`, `organization` (`urlKey` "fixture"), `issues` (filter, first, after, orderBy, includeArchived; newest first, archived
   issues hidden unless `includeArchived: true`), `comment(id:)` (by id; null-and-error "Entity not found" when there is none), `issue(id:)` (by id, identifier, or an identifier the issue had before a team
-  move), `comments` (newest first; filter by `issue: { team: { key } }`), `teams` (each with `states`, `cycles`, `members` and `labels` connections, for the lookups step), `users`, `issueLabels` (each with its `team`, null for a workspace label), `workflowStates`, `cycles`, `projects`, empty `documents` and `projectUpdates`.
+  move), `comments` (newest first; filter by `issue: { team: { key } }`), `teams` (each with `states`, `cycles`, `members` and `labels` connections, for the lookups step), `users`, `issueLabels` (each with its `team`, null for a workspace label), `workflowStates`, `cycles`, `projects`, `project(id:)` (by id or the 8 characters at the end of its url), `projectUpdates` (filter by the project's teams), `projectUpdate(id:)` and empty `documents`.
   A field the fake doesn't have is a 400 that names it.
 - A comment's and an attachment's `issue` is the whole issue (without its own comments and attachments), so a mutation can ask for `comment { issue { ... } }` as the write client does.
 - `IssueCreateInput` and `IssueUpdateInput` accept `parentId`, but the fake does not apply it: an issue's `parent` is always null.
 - Mutations: `issueCreate`, `issueUpdate`, `commentCreate`, `commentUpdate`, `attachmentLinkURL`, `issueArchive`,
-  `issueLabelCreate`. Each answers `{ success, lastSyncId, <entity> }`: `issue`, `comment`, `attachment`, `issueLabel`, and
-  `entity` for `issueArchive`. Inputs may come through variables or inline.
+  `issueLabelCreate`, `projectCreate`, `projectUpdate`, `projectUpdateCreate`. Each answers `{ success, lastSyncId, <entity> }`: `issue`, `comment`, `attachment`, `issueLabel`,
+  `project`, `projectUpdate`, and `entity` for `issueArchive`. Inputs may come through variables or inline.
 - Introspection: `__type(name:)` for `IssueCreateInput`, `IssueUpdateInput`, `CommentCreateInput`, `CommentUpdateInput`,
-  `IssueLabelCreateInput` (`inputFields { name type { name kind ofType { name kind } } }`), and
+  `IssueLabelCreateInput`, `ProjectCreateInput`, `ProjectUpdateInput`, `ProjectUpdateCreateInput` (`inputFields { name type { name kind ofType { name kind } } }`), and
   `__type(name: "Query")` and `__type(name: "Mutation")` (`fields { name }`), and `__schema { queryType { fields { name } } mutationType { fields { name } } }`. The input types live in `LinearSchema.cs`;
   the same table refuses unknown input fields. (Ph0 checks: `id` exists on `IssueCreateInput` and `CommentCreateInput`.)
 - Rate-limit headers on every answer: `x-ratelimit-requests-limit` (5000), `x-ratelimit-requests-remaining`,
@@ -38,7 +38,7 @@ await using var linear = await FakeLinear.Start(seed => seed
 
 ## Repeated client id (Ph0 checks)
 
-A client `id` on `issueCreate` or `commentCreate` that is already used is refused inside an HTTP 200 answer, the field's data
+A client `id` on `issueCreate`, `commentCreate`, `projectCreate` or `projectUpdateCreate` that is already used is refused inside an HTTP 200 answer, the field's data
 is `null`, and nothing is created. The shape lives in `LinearErrors.DuplicateId`, nowhere else:
 
 ```json
@@ -64,6 +64,7 @@ something on to the fake's clock (one second per write, from 2026-01-01).
 | `attachmentLinkURL` | yes (a repeat link for the same url on the same issue renames the attachment, adds none) |
 | `issueArchive` | yes |
 | `issueLabelCreate` | no (labels aren't on an issue yet) |
+| `projectCreate`, `projectUpdate`, `projectUpdateCreate` | no (a project and its status updates are not on an issue; the first two move the project's own `updatedAt`) |
 
 ## Switches
 
@@ -92,6 +93,11 @@ something on to the fake's clock (one second per write, from 2026-01-01).
 - The fake gives every team all members, its own states, and its own labels plus the workspace ones; a cycle seeded without a team belongs to every team. Whether `team.labels` includes workspace labels, and `team.members` includes users who left (`active: false`), is unverified.
 - A cycle has `number`, `name`, `startsAt` and `endsAt`; the adapter picks the current, the next and the last three by those times. The fake seeds two-week cycles from 2026-01-01 unless given times.
 - An issue also serves `dueDate` (null) and `sortOrder` (-1000 per position); the feed asks for `state.id`, `assignee.id`, `cycle.id` and `labels.nodes.id` too.
+
+## Project writes (issue 4980, checked against Linear's published schema, not the probe)
+
+- `ProjectCreateInput`, `ProjectUpdateInput` and `ProjectUpdateCreateInput` hold only the fields Sindri sends. A project needs a name and one team. `description: null` is refused (the schema says an empty string clears it); `leadId`, `startDate` and `targetDate` take null.
+- `linear.WrittenProjects` and `linear.ProjectUpdates` are the read-only views. A seeded project is in every team with no lead and no dates.
 
 ## Not probed, unverified
 

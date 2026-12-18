@@ -34,8 +34,9 @@ public sealed class ExecTemplateViewerTests : TerminalViewerContract, IDisposabl
         await _f.StartSession();
         var token = "gh" + "p_" + new string('a', 36);   // looks like a GitHub token, is not one
         var viewer = Viewer(_f.Script("fail.sh", $"echo 'no display; token {token}' >&2; exit 1"));
+        var started = TimeProvider.System.GetTimestamp();
 
-        var outcome = await _f.Drive(viewer.Open(_f.Request(), TestContext.Current.CancellationToken));
+        var outcome = await _f.Drive(viewer.Open(_f.Request(), TestContext.Current.CancellationToken), hold: () => TimeProvider.System.GetElapsedTime(started) < TimeSpan.FromSeconds(10));
 
         Expect.Equal(ViewerOutcomeKind.Failed, outcome.Kind);
         Expect.Equal(SindriErrors.LaunchViewerFailed.Code, outcome.Code);
@@ -72,8 +73,9 @@ public sealed class ExecTemplateViewerTests : TerminalViewerContract, IDisposabl
     {
         await _f.StartSession();
         var viewer = Viewer(_f.Script("noisy.sh", "head -c 20000 /dev/zero | tr '\\0' 'x' >&2; exit 2"));
+        var started = TimeProvider.System.GetTimestamp();
 
-        var outcome = await _f.Drive(viewer.Open(_f.Request(), TestContext.Current.CancellationToken));
+        var outcome = await _f.Drive(viewer.Open(_f.Request(), TestContext.Current.CancellationToken), hold: () => TimeProvider.System.GetElapsedTime(started) < TimeSpan.FromSeconds(10));
 
         Expect.Equal(ViewerOutcomeKind.Failed, outcome.Kind);
         Expect.True(outcome.Detail!.Length is > 0 and <= 2048);

@@ -91,6 +91,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The two blocks.</returns>
     public static IReadOnlyList<IGraphBlock> BoardWriteBlocks(IBoardWritePort boards) => [new BoardCreateBlock(boards), new BoardCardUpsertBlock(boards)];
 
+    /// <summary>The 'meta_gate_run' block (D12): a pull request's local gate handed to the aw-meta team that gates the repo.</summary>
+    /// <param name="gates">Where the block reaches aw-meta.</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> MetaGateBlocks(IMetaGatePort gates) => [new MetaGateRunBlock(gates)];
+
     /// <summary>Finds the block of a type.</summary>
     /// <param name="type">The type name, such as 'condition'.</param>
     /// <returns>The block, or null when this build has no such block.</returns>

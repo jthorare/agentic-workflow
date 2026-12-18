@@ -1,0 +1,129 @@
+{
+  "asOf": {
+    "cursor": 1,
+    "ledgerHead": 1,
+    "projectedAt": "2026-01-01T00:00:00.0000000Z",
+    "rebuilding": false,
+    "stalled": false
+  },
+  "row": {
+    "id": "need:meta:default/q7",
+    "version": 1,
+    "kind": "review-requested",
+    "group": "needs-you",
+    "title": "<untrusted source=\"sindri:decision\">Which port should the second instance use?</untrusted>",
+    "facts": [
+      {
+        "kind": "why",
+        "text": "why"
+      },
+      {
+        "kind": "object",
+        "text": "need:meta:default/q7"
+      },
+      {
+        "kind": "from",
+        "text": "Sam"
+      }
+    ],
+    "waitsOn": "you",
+    "since": "2026-11-12T08:09:00.0000000Z",
+    "rank": {
+      "blocks": 0,
+      "weight": 5,
+      "sinceRank": 9,
+      "position": 9
+    },
+    "blocksList": [
+      {
+        "id": "gh:pr:a/b#1",
+        "title": "PR 1",
+        "via": "closes"
+      }
+    ],
+    "links": [
+      {
+        "kind": "pr",
+        "id": "gh:pr:a/b#1",
+        "title": "PR 1"
+      }
+    ],
+    "state": "open",
+    "snoozeUntil": null,
+    "doneAt": null,
+    "actions": [
+      "open"
+    ],
+    "source": {
+      "name": "github",
+      "readAt": "2026-11-12T08:00:00.0000000Z",
+      "connection": null
+    },
+    "repo": "demo",
+    "decision": {
+      "key": "meta:default/q7",
+      "digest": "0123456789abcdef",
+      "facts": {
+        "version": "1790000000",
+        "head": null,
+        "options": null
+      },
+      "surfaces": [
+        {
+          "source": "aw-meta-owner",
+          "ref": "q7"
+        }
+      ],
+      "seen": [],
+      "urgency": "blocking",
+      "nextAction": "Answer the lane's question"
+    },
+    "urgency": "blocking",
+    "trust": "untrusted"
+  },
+  "ask": {
+    "decision": "<untrusted source=\"sindri:decision\">Which port should the second instance use?</untrusted>",
+    "observed": null,
+    "options": [],
+    "takesText": false,
+    "recommended": null,
+    "tradeoff": null,
+    "proof": [],
+    "log": null,
+    "default": null,
+    "expiresAt": null,
+    "target": {
+      "source": "aw-meta-owner",
+      "ref": "q7",
+      "run": null,
+      "workflow": null,
+      "node": null,
+      "loopItem": null,
+      "workItem": null,
+      "branch": null,
+      "card": null,
+      "cardTitle": null
+    },
+    "effects": [
+      {
+        "action": "clarify",
+        "option": null,
+        "effect": "<untrusted source=\"sindri:decision\">Keeps what you ask with this decision. Nothing is sent to question q7 of aw-meta-owner, and the question stays open.</untrusted>",
+        "trust": "untrusted"
+      },
+      {
+        "action": "defer",
+        "option": null,
+        "effect": "<untrusted source=\"sindri:decision\">Takes this decision off Home until the time you pick. Nothing is sent to question q7 of aw-meta-owner.</untrusted>",
+        "trust": "untrusted"
+      }
+    ],
+    "expect": {
+      "ask": "1790000000",
+      "evidence": "3814d210398f08f3",
+      "card": null
+    },
+    "cannotAnswer": "Sindri can't answer an aw-meta question yet (fix: aw-meta owner-answer q7 --answer \"<text>\").",
+    "trust": "untrusted"
+  }
+}
