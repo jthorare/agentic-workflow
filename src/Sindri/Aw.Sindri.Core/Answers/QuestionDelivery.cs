@@ -49,17 +49,9 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
-        // why: a loop item's question waits in its batch's child workflow, whose id only the question knows (the batch size is known at run time)
-        var batch = await asks.Batch(answer, cancellationToken).ConfigureAwait(false);
+        var batch = await ResolveBatch(answer, expected, cancellationToken).ConfigureAwait(false);
         if (batch.IsError)
         {
-            // why: when the caller named the question version it saw and the loop item is no longer waiting, surface SND-HOME-017/018 rather than masking it as SND-GRAPH-130
-            if (batch.Error.Code == SindriErrors.GraphNotWaiting.Code && expected is { } expectedVersion
-                && await asks.Moved(answer, expectedVersion, cancellationToken).ConfigureAwait(false) is { } stale)
-            {
-                return stale;
-            }
-
             return batch.Error;
         }
 
@@ -73,6 +65,22 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
         return delivered.IsError
             ? delivered.Error
             : await Record(answer, given.Value, grant).ConfigureAwait(false);
+    }
+
+    // why: a loop item's question waits in its batch's child workflow, whose id only the question knows (the batch size is known at run time)
+    private async ValueTask<Result<string?>> ResolveBatch(GraphAnswer answer, long? expected, CancellationToken cancellationToken)
+    {
+        var batch = await asks.Batch(answer, cancellationToken).ConfigureAwait(false);
+        if (!batch.IsError)
+        {
+            return batch;
+        }
+
+        // why: when the caller named the question version it saw and the loop item is no longer waiting, surface SND-HOME-017/018 rather than masking it as SND-GRAPH-130
+        return batch.Error.Code == SindriErrors.GraphNotWaiting.Code && expected is { } expectedVersion
+            && await asks.Moved(answer, expectedVersion, cancellationToken).ConfigureAwait(false) is { } stale
+            ? stale
+            : batch.Error;
     }
 
     private async ValueTask<Result<string>> Record(GraphAnswer answer, string given, LeaseGrant grant)

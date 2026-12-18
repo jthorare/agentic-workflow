@@ -56,7 +56,7 @@ internal sealed class WorkflowQuestionSource(IViewReader views, IWorkflowRunStor
 
     private static HomeSighting Sighting(NeedsYouRowRecord question, QuestionRef ask, ItemRow? item, DateTimeOffset now) =>
         new(
-            HomeDecisionIdentity.RunNode(ask.Run, ask.Node, ask.Item),
+            HomeDecisionIdentity.RunNode(ask.Run.Value, ask.Node.Value, ask.Item),
             new HomeSurface(SourceName, question.Row.Id.Value),
             Row(question.Row, ask, item, now),
             new HomeDecisionFacts(Version: question.Sequence.ToString(CultureInfo.InvariantCulture)),
@@ -72,12 +72,12 @@ internal sealed class WorkflowQuestionSource(IViewReader views, IWorkflowRunStor
             HomeKind.Question,
             HomeGroup.NeedsYou,
             asked.Title,
-            [new HomeFact(HomeFactKind.Why, "question"), new HomeFact(HomeFactKind.Ref, ask.Run), new HomeFact(HomeFactKind.From, "workflow " + ask.Workflow)],
+            [new HomeFact(HomeFactKind.Why, "question"), new HomeFact(HomeFactKind.Ref, ask.Run.Value), new HomeFact(HomeFactKind.From, "workflow " + ask.Workflow.Value)],
             WaitsOn: "you",
             asked.Since,
             new HomeRank(Blocks: 0, Weight, SinceRank: 0, Position: 0),
             BlocksList: [],
-            HomeRowId.TryFrom("sindri:run:" + ask.Run, out var runLink) ? [new HomeLink("run", runLink, Title: null)] : [],
+            HomeRowId.TryFrom("sindri:run:" + ask.Run.Value, out var runLink) ? [new HomeLink("run", runLink, Title: null)] : [],
             HomeState.Open,
             SnoozeUntil: null,
             DoneAt: null,

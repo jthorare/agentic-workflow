@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
@@ -28,7 +29,7 @@ public sealed class GetBoardsServiceTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private GetBoardsService Service(bool caller = true, Aw.Sindri.Core.Commands.CallerContext? who = null) => new(
+    private GetBoardsService Service(bool caller = true, CallerContext? who = null) => new(
         _h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, _fleet, _snapshot),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()), _h.Progress,
         new FixedCallerContextAccessor(who ?? (caller ? A.Caller().Human().Build() : null)));
@@ -93,9 +94,9 @@ public sealed class GetBoardsServiceTests
         var ownId = HomeRowId.From("need:meta:default/own");
         var otherId = HomeRowId.From("need:meta:default/other");
         var dmId = HomeRowId.From("need:dm:slack/1");
-        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(ownId.Value, repo: "demo") with { Decision = new HomeDecision("meta:default/own", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
-        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(otherId.Value, repo: "other") with { Decision = new HomeDecision("meta:default/other", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
-        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(dmId.Value, kind: HomeKind.Dm) with { Repo = null, Decision = new HomeDecision("dm:slack/1", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(ownId.Value) with { Repo = RepoName.From("demo"), Decision = new HomeDecision("meta:default/own", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(otherId.Value) with { Repo = RepoName.From("other"), Decision = new HomeDecision("meta:default/other", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(dmId.Value) with { Kind = HomeKind.Dm, Repo = null, Decision = new HomeDecision("dm:slack/1", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
 
         var session = await Service(who: A.Caller().Session().InRepo("demo").Build()).Handle(new GetBoardsRequest("brd-1"), Token);
 

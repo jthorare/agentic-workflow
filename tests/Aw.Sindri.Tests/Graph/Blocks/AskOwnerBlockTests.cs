@@ -46,7 +46,7 @@ public sealed class AskOwnerBlockTests
 
         var posted = Assert.Single(port.Posted);
         Assert.Equal(("Two tests fail.", "no", "A day later."), (posted.Observed, posted.Recommended, posted.Tradeoff));
-        Assert.Equal(["https://ci.example/run/7"], posted.Proof!);   // why: the config has one filled entry
+        Assert.Equal(["https://ci.example/run/7"], posted.Proof);   // why: the config has one filled entry
     }
 
     [Fact]
