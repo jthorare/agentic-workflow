@@ -172,7 +172,7 @@
         </Border>
         <StackPanel x:Name="BoardFailed" Spacing="8" IsVisible="{Binding IsFailed}">
           <Border AutomationProperties.Name="{Binding FailedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-            <TextBlock x:Name="BoardFailedText" Classes="caption quiet" Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock x:Name="BoardFailedText" Classes="caption subtle" Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
           </Border>
           <Button x:Name="BoardRetry" Content="{Binding RetryText}" Click="OnRetry" HorizontalAlignment="Left" AutomationProperties.Name="{Binding RetryText}" />
         </StackPanel>

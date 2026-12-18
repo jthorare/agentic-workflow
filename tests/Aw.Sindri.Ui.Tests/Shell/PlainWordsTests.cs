@@ -18,7 +18,7 @@ public sealed class PlainWordsTests
     [Fact]
     public void The_agents_page_words_are_plain() =>
         Assert.Equal(
-            ("Not part of a workflow", "Agent session", "Any status", "Watch the agent", "Coming soon", "3 agents · 1 asking you", "1 agent · 0 asking you", "Lane sindri/ideas"),
+            ("Started by you", "Agent session", "Any status", "Watch the agent", "Coming soon", "3 agents · 1 asking you", "1 agent · 0 asking you", "Lane sindri/ideas"),
             (Labels.OutsideWorkflow, Labels.LaunchLine, Labels.AllStates, Labels.FocusLabel, Labels.FocusSoon, Labels.AgentsHead(3, 1), Labels.AgentsHead(1, 0), Labels.LaneLine("sindri", "ideas")));
 
     [Fact]

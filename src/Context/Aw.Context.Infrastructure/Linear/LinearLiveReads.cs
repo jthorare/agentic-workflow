@@ -17,7 +17,7 @@ internal sealed class LinearLiveReads(LinearSources linear) : ILinearLiveReads
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentException.ThrowIfNullOrWhiteSpace(idOrKey);
-        var data = await Read(settings, "LiveIssue", idOrKey, new LinearIssueData(), cancellationToken).ConfigureAwait(false);
+        var data = await linear.QueryById(settings, "LiveIssue", idOrKey, new LinearIssueData(), cancellationToken).ConfigureAwait(false);
         if (data.IsError)
         {
             return data.Error;
@@ -37,7 +37,7 @@ internal sealed class LinearLiveReads(LinearSources linear) : ILinearLiveReads
     public async ValueTask<Result<LinearCommentView?>> Comment(LinearSettings settings, ExternalId commentId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var data = await Read(settings, "LiveComment", commentId.Value, new LinearCommentData(), cancellationToken).ConfigureAwait(false);
+        var data = await linear.QueryById(settings, "LiveComment", commentId.Value, new LinearCommentData(), cancellationToken).ConfigureAwait(false);
         if (data.IsError)
         {
             return data.Error;
@@ -53,7 +53,7 @@ internal sealed class LinearLiveReads(LinearSources linear) : ILinearLiveReads
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(url);
-        var data = await Read(settings, "LiveAttachments", issueId.Value, new LinearIssueData(), cancellationToken).ConfigureAwait(false);
+        var data = await linear.QueryById(settings, "LiveAttachments", issueId.Value, new LinearIssueData(), cancellationToken).ConfigureAwait(false);
         if (data.IsError)
         {
             return data.Error;
@@ -68,11 +68,4 @@ internal sealed class LinearLiveReads(LinearSources linear) : ILinearLiveReads
 
     private static bool Listed(LinearSettings settings, LinearIssue issue) =>
         settings.Teams.Count == 0 || (issue.Team?.Key is { } key && settings.Teams.Contains(key, StringComparer.Ordinal));
-
-    // why: Linear answers a missing record with a GraphQL error, which the client maps to 073; here that is an answer ('none'), not a failure
-    private async ValueTask<Result<T>> Read<T>(LinearSettings settings, string operation, string id, T none, CancellationToken cancellationToken)
-    {
-        var data = await linear.CreateClient(settings).Query<T>(operation, LinearFilters.ById(id), linear.Deadline(), cancellationToken).ConfigureAwait(false);
-        return data.IsError && data.Error.Code == ContextErrors.LinearRecordNotFound.Code ? none : data;
-    }
 }

@@ -122,6 +122,55 @@ public sealed class RunWorkflowRevisionTests
         Assert.Equal(2, Assert.Single(_starter.Requests).Revision);
     }
 
+    [Fact]
+    public async Task A_session_may_not_start_an_inactive_draft_revision_with_meta_gate_run_merge_while_the_human_may()
+    {
+        var blocks = new Dictionary<string, Core.Graph.Blocks.IGraphBlockType>(Graph.GraphFixtures.Blocks, StringComparer.Ordinal)
+        {
+            [Core.Graph.Blocks.MetaGateRunBlock.TypeName] = new Core.Graph.Blocks.MetaGateRunBlock(FakeMetaGatePort.NoTeam()),
+        };
+        var service = new RunWorkflowService(_workflows, new InMemoryWorkflowRunStore(_clock), _starter, new NoLaunches(), _callers, _clock, new CustomChecker(blocks));
+        var mergeSpec = MetaGateSpec("merge");
+        await Live(mergeSpec);
+
+        using (_callers.Enter(new CallerContext(CallerClass.Session, Terminal: false, "session:s1", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null)))
+        {
+            var refused = await service.Handle(new RunWorkflowRequest(Slug, Payload: null, "session:s1", Revision: 2), Token);
+            Assert.True(refused.IsError);
+            Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
+            Assert.Empty(_starter.Requests);
+        }
+
+        using (_callers.Enter(new CallerContext(CallerClass.Human, Terminal: true, "human:cli", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null)))
+        {
+            var human = await service.Handle(new RunWorkflowRequest(Slug, Payload: null, "human:cli", Revision: 2), Token);
+            Assert.True(human.IsSuccess);
+            Assert.Equal(2, Assert.Single(_starter.Requests).Revision);
+        }
+
+        _ = (await _workflows.Activate(Id, 2, Token)).Value;
+        using (_callers.Enter(new CallerContext(CallerClass.Session, Terminal: false, "session:s1", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null)))
+        {
+            var active = await service.Handle(new RunWorkflowRequest(Slug, Payload: null, "session:s1", Revision: 2), Token);
+            Assert.True(active.IsSuccess);
+            Assert.Equal(2, _starter.Requests.Count);
+        }
+    }
+
+    private static GraphSpec MetaGateSpec(string action) => new(Version: 1, Name: "Gate", Description: null, Concurrency: null, Resources: null,
+        Nodes:
+        [
+            Graph.GraphFixtures.Trigger("start"),
+            new GraphNode(NodeId.From("gate"), Core.Graph.Blocks.MetaGateRunBlock.TypeName, Title: null, new System.Text.Json.Nodes.JsonObject { ["repo"] = "web", ["pr"] = 42, ["action"] = action }),
+        ],
+        Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("gate"))]);
+
+    private sealed class CustomChecker(IReadOnlyDictionary<string, Core.Graph.Blocks.IGraphBlockType> blocks) : Core.Graph.Validation.IWorkflowChecker
+    {
+        public ValueTask<Core.Graph.Validation.GraphValidator> Validator(CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Graph.GraphFixtures.Validator(blocks: blocks));
+    }
+
     // Revision 1 is live; revision 2 (the given spec) is saved and not live.
     private async Task Live(GraphSpec second)
     {

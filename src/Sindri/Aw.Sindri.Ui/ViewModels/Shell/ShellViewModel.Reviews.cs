@@ -108,7 +108,7 @@ internal sealed partial class ShellViewModel
         Reviews.OpenRequested += (_, e) => Navigate(e.Link);
         Reviews.ConnectRequested += (_, e) => Navigate(e.Link);
         Reviews.ConnectionsRequested += (_, _) => GoTo(PageId.Connections);
-        Health.Follow(Reviews.Refresh);   // every read, whichever page is shown: the badge and Home's line need the count
+        FollowReviews();
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(IsReviews), StringComparison.Ordinal))
@@ -124,6 +124,47 @@ internal sealed partial class ShellViewModel
             }
         };
     }
+
+    // Background badge refresh cap (#2775): when Reviews is not the open tab and no review/connection/profile/repo event
+    // arrived, wait at least 60 s between background reads so service.ran and fleet.changed bursts don't storm GET /sindri/reviews.
+    private static readonly TimeSpan _reviewsBackgroundEvery = TimeSpan.FromSeconds(60);
+
+    private bool _reviewsInitialized;
+    private long _reviewsSeen;
+    private DateTimeOffset _reviewsLastRead = DateTimeOffset.MinValue;
+    private Uri? _reviewsUrl;
+    private int _reviewsConnection = -1;
+
+    private void FollowReviews() => Health.Follow(RefreshReviews);
+
+    private async Task RefreshReviews(Uri url, CancellationToken cancellationToken)
+    {
+        var connection = Health.ConnectionEpoch;
+        if (!url.Equals(_reviewsUrl) || connection != _reviewsConnection)
+        {
+            _reviewsInitialized = false;
+            Reviews.SetUrl(url);
+        }
+
+        var heard = Health.ReviewEvents;
+        var moved = heard != _reviewsSeen;
+        if (!IsReviewsDue(moved))
+        {
+            return;
+        }
+
+        if (await Reviews.TryRefresh(url, cancellationToken).ConfigureAwait(true))
+        {
+            _reviewsInitialized = true;
+            _reviewsSeen = heard;
+            _reviewsLastRead = _clock.GetUtcNow();
+            _reviewsUrl = url;
+            _reviewsConnection = connection;
+        }
+    }
+
+    private bool IsReviewsDue(bool moved) =>
+        !_reviewsInitialized || IsReviews || moved || _clock.GetUtcNow() - _reviewsLastRead >= _reviewsBackgroundEvery;
 
     // The tab's badge and Home's line follow the waiting count: empty and gone at 0.
     private void ShowWaiting(int count)

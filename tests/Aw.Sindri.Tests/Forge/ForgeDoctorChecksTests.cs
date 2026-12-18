@@ -1,11 +1,15 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Doctor;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Host.Forge;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Testing.Forge;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Forge;
 
@@ -26,6 +30,33 @@ public sealed class ForgeDoctorChecksTests
         var check = await Run(new ForgeSettings(Adapter: "file", Hosts: ["forge.test"]));
 
         Assert.Equal((CheckState.Ok, "forge forge.test as sindri"), (check.State, check.Detail));
+    }
+
+    [Fact]
+    public async Task Connected_github_fallback_probes_self_instead_of_claiming_no_forge_configured()
+    {
+        var store = new InMemoryConnectionStore();
+        _ = (await store.Insert(ConnectionSamples.Oauth(ConnectionSamples.Name("github", "work")), TestContext.Current.CancellationToken)).Value;
+        var fake = new FakePullRequests(["github.com"]);
+
+        var check = await Run(forge: null, fake, name => name == "AW_FORGE_TOKEN" ? "gho_connected" : null, store: store);
+
+        Assert.Equal((CheckState.Ok, "forge github.com as sindri"), (check.State, check.Detail));
+        Assert.Contains("Self", fake.Calls, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Connected_github_fallback_with_missing_token_fails_instead_of_claiming_no_forge_configured()
+    {
+        var store = new InMemoryConnectionStore();
+        _ = (await store.Insert(ConnectionSamples.Oauth(ConnectionSamples.Name("github", "work"), ConnectionStatus.NeedsSignIn), TestContext.Current.CancellationToken)).Value;
+        var fake = new FakePullRequests(["github.com"]);
+
+        var check = await Run(forge: null, fake, _ => null, store: store);
+
+        Assert.Equal(CheckState.Fail, check.State);
+        Assert.Contains("env:AW_FORGE_TOKEN", check.Detail, StringComparison.Ordinal);
+        Assert.Empty(fake.Calls);
     }
 
     [Fact]
@@ -85,12 +116,13 @@ public sealed class ForgeDoctorChecksTests
         Assert.Contains("did not answer", check.Detail, StringComparison.Ordinal);
     }
 
-    private static async Task<DoctorCheck> Run(ForgeSettings? forge, FakePullRequests? fake = null, Func<string, string?>? environment = null, TimeSpan? limit = null)
+    private static async Task<DoctorCheck> Run(ForgeSettings? forge, FakePullRequests? fake = null, Func<string, string?>? environment = null, TimeSpan? limit = null, IConnectionStore? store = null)
     {
         var profiles = new InMemoryProfiles();
         var profile = new SindriProfile(1, "thor", Workflow: forge is null ? null : new WorkflowSettings(Forge: forge));
         _ = await profiles.Save(new LoadedProfile(profile, ProfileHash.From(new string('b', 64)), "/home/profile.yaml"), TestContext.Current.CancellationToken);
-        var checks = new ForgeDoctorChecks(profiles, fake ?? new FakePullRequests(["forge.test"]), environment ?? (_ => null), limit ?? TimeSpan.FromSeconds(5));
+        var effective = new EffectiveForge(profiles, store, new FakeTimeProvider(KnownInstants.Epoch));
+        var checks = new ForgeDoctorChecks(effective, fake ?? new FakePullRequests(["forge.test"]), environment ?? (_ => null), limit ?? TimeSpan.FromSeconds(5));
         return Assert.Single(await checks.Run(TestContext.Current.CancellationToken));
     }
 }

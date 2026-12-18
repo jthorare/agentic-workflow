@@ -563,6 +563,7 @@ U3'.
 - **Deep links.** `node/<key>`, `session/<id>`
   and `system/<dependency>` go to Context, Agents and System; `item/`, `decision/`, `service/` and
   `job/` open their sheet over the page shown; `needs-you/<row>` (the row's item, decision, service or job) opens that row's sheet;
+  `workflow-run/<run id>` opens that run's page on Workflows (a workflow's note and failed-run rows open it; a question row opens itself in the Needs-you inbox, where its `sindri answer` command is);
   `home/needs-you` is Home. `ShellViewModel.Navigate` routes them and the
   sheet and its subject live in `ShellViewModel.Sheet.cs`.
 
@@ -922,6 +923,26 @@ Beside the Work title sits a **Board / List** switcher (`ViewModels/Board/BoardH
 **States.** "Reading the board…" before the first answer, "No board yet" with no board, the reason with Try again when there are no cards of that board to show, and the last cards with the reason above them when a later read fails.
 
 **Tests.** `tests/Aw.Sindri.Ui.Tests/Board/`.
+
+## Home as rows: decisions, filters and sources (issue 5250)
+
+The rows page (`Views/Home/HomeRowsPage`) shows while Settings' "Home as rows" is on. The default panels and the Needs you inbox are unchanged.
+
+**Decision rows.** A row with `decision` shows its next action after the title, then its project when a source knows one. The why cell says "3 places ask" when more than one place asks. The object cell names the repo when the row has one. The app has no board card page, so a row with `card` has no link yet.
+
+**Filters.** A 40 px bar under the tabs holds three drop-downs: repo, project and urgency. Each offers only values the open rows have, and one that could not hide a row is left out. The app filters the rows it already holds (it reads every page of `/sindri/home`), so a pick shows at once. The tab counts and the top bar's count stay whole. While a filter is on, the bar says "2 of 6 shown" and shows Clear filters. A picked value stays picked when its last row leaves. Urgency is the `urgency` each row is served with. Only for an older Sindri that sends none does the app work it out: a decision's own word, else Blocking when something waits behind the row, else Waiting.
+
+**The quiet line.** A source that is `stale` or `unavailable` is named over the list in plain words (`Labels.HomeSource`) with its last good read. So is one in a state the app does not know. An `unavailable` source also says why, in the server's words: "reviews (last read 08:52): your GitHub login is not set (review.login in the profile)". Sources with the same reason share one entry. Two or more entries go on a line each. A source with no reason (`stale`, or a read by an agent session) shows only its time, or "(not read yet)". A source that is `not-set-up` (a box without aw-meta) is left out, and an empty list then says "Nothing needs you." The three empty lists read differently:
+
+| The list is empty because | Its line |
+|---|---|
+| nothing is there | "Nothing needs you." on All, "Nothing in Work" on a tab |
+| the filters hide every row | "No match: the filters hide 4 rows" |
+| a source could not be read | "Nothing waiting in what Sindri could read" |
+
+A Sindri that serves no `sources` and no `decision` gets the page as it was: no quiet line, no next action.
+
+**Keys.** `/` focuses the first filter. J or K focuses the first row; in the list, the list's own keys walk it. Esc clears the filters, as the last Esc layer, after an open sheet. Focus stays on the same row when a refresh reorders the list. The panels' row keys (A, X, Y, Enter) do nothing while the rows show, so they never act on a hidden row.
 
 ## PR 18a: the Connections and Memory pages
 

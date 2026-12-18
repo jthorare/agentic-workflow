@@ -69,6 +69,9 @@ public static class ViewNames
     /// <summary>The cards on the boards (views.db 0018), keyed by card id, folded from the 'board.card.*' events.</summary>
     public const string BoardCards = "board-cards";
 
+    /// <summary>Each card's history (views.db 0019, issue 5247), keyed '&lt;card&gt;/&lt;sequence:D19&gt;', folded from the 'board.card.*' events: its links and every change.</summary>
+    public const string BoardCardHistory = "board-card-history";
+
     /// <summary>What each agent session works on (views.db 0018), keyed by session id, folded from 'session.linked' and 'session.unlinked'.</summary>
     public const string SessionLinks = "session-links";
 
@@ -76,5 +79,5 @@ public static class ViewNames
     public const string Worktrees = "worktrees";
 
     /// <summary>Every view that has a table.</summary>
-    public static IReadOnlyList<string> All { get; } = [CodeIndex, Services, Profile, Items, ItemAliases, ItemTimeline, Requests, Decisions, NeedsYou, Jobs, Launches, ModelHistory, ModelRuns, ProjectAttached, ProjectHidden, WorkflowRuns, ItemLinks, Todo, HomeRows, HomeLinks, Boards, BoardCards, SessionLinks, Worktrees];
+    public static IReadOnlyList<string> All { get; } = [CodeIndex, Services, Profile, Items, ItemAliases, ItemTimeline, Requests, Decisions, NeedsYou, Jobs, Launches, ModelHistory, ModelRuns, ProjectAttached, ProjectHidden, WorkflowRuns, ItemLinks, Todo, HomeRows, HomeLinks, Boards, BoardCards, SessionLinks, Worktrees, BoardCardHistory];
 }

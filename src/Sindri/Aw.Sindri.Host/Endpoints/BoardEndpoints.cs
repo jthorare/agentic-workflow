@@ -5,7 +5,8 @@ using Aw.Sindri.Features.Boards;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// The board routes (boards spec D14): GET /sindri/boards (the list and the session links) and GET /sindri/boards/{board} (one board with its cards and the open-PR radar). Each binds, calls one service and maps the result.
+/// The board routes (boards spec D14): GET /sindri/boards (the list and the session links), GET /sindri/boards/{board} (one board with its cards and the open-PR radar) and
+/// GET /sindri/board-cards/{card} (one card with its links and history, issue 5247). Each binds, calls one service and maps the result.
 /// A session caller's answer, and any caller's that sends fence=1, has the names, PR titles and authors inside the untrusted fence.
 /// </summary>
 internal static class BoardEndpoints
@@ -22,13 +23,24 @@ internal static class BoardEndpoints
             var read = await service.Handle(new GetBoardsRequest(board), ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Boards(read.Value) : read.ToHttpResult();
         });
+        _ = group.MapGet("/board-cards/{card}", static async Task<IResult> (string card, string? fence, IService<GetBoardCardRequest, GetBoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var read = await service.Handle(new GetBoardCardRequest(card), ct).ConfigureAwait(false);
+            return !read.IsError && Fenced(callers, fence) ? fencing.Card(read.Value) : read.ToHttpResult();
+        });
         return group;
     }
 
-    /// <summary>POST /sindri/boards (issue 5044): makes a board. It binds, calls one service and maps the result.</summary>
+    /// <summary>POST /sindri/boards (issue 5044): makes a board. POST /sindri/board-cards, /board-cards/link and /board-cards/reopen (issue 5247): the owner's card writes. Each binds, calls one service and maps the result.</summary>
     internal static RouteGroupBuilder MapBoardWrites(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/boards", static async (CreateBoardRequest request, IService<CreateBoardRequest, CreateBoardResponse> service, CancellationToken ct)
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/board-cards", static async (UpsertBoardCardRequest request, IService<UpsertBoardCardRequest, BoardCardResponse> service, CancellationToken ct)
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/board-cards/link", static async (LinkBoardCardRequest request, IService<LinkBoardCardRequest, BoardCardResponse> service, CancellationToken ct)
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/board-cards/reopen", static async (ReopenBoardCardRequest request, IService<ReopenBoardCardRequest, BoardCardResponse> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }

@@ -5,7 +5,7 @@ These three starters run on demand. Each needs a stored card on a board scoped t
 | Template | When to run | Result |
 |---|---|---|
 | `board-project-stage` | Start a project or continue after accepting the last deliverable. | One local report for scope, technical design, system design, ticket breakdown or integrated QA. |
-| `board-plan-build` | Plan a tracker issue with a versioned brief. | A question in Needs-you. Build starts a local implementation and independent review. Revise returns another proposal. Stop ends the run. So does a day without an answer. |
+| `board-plan-build` | Plan a tracker issue with a versioned brief. | A question in Needs-you. Build starts a local implementation and independent review. Revise returns another proposal. Stop ends the run. A timeout sends a note and ends the run. |
 | `board-pr-follow-up` | Bring a failed check, conflict, queue ejection, written review or merged PR to the bound card. | A local diagnosis or a candidate regression test. An ignored event stops before the agent. |
 
 ## Bind a revision
@@ -27,15 +27,15 @@ Review the saved prompt, repository mapping and agent settings before activation
 
 ## Give the workflow a card
 
-Use the stored card ID and current numeric version. Copy the original acceptance criteria into `spec` and identify the source version in `revision`. Include accepted amendments and their sources. These are caller-supplied records. Verify their provenance yourself. The workflow does not fetch a Linear project or certify that its content is original.
+Use the stored card ID and current numeric version. Copy the original acceptance criteria into `spec` and identify the source version in `revision`. Include accepted amendments and their sources. These are caller-supplied records. Verify their provenance yourself. Add `scopeDigest`, the frozen brief's effective digest from the scoping packet's `scope.json` (`sha256:` and 64 hex digits). A project or plan run without it stops. Every agent, the plan question and the report name it, and an agent stops when the work needs a requirement outside it. The workflow does not fetch a Linear project or certify that its content is original.
 
 ```bash
-sindri wf run app-plan --payload '{"cardId":"crd-1","version":2,"revision":"brief-v3","spec":"A stale tab must never erase an unrelated field saved in another tab."}'
+sindri wf run app-plan --payload '{"cardId":"crd-1","version":2,"revision":"brief-v3","scopeDigest":"sha256:<64 hex>","spec":"A stale tab must never erase an unrelated field saved in another tab."}'
 ```
 
-The card must have an issue key. Read the plan and source revision in Needs-you. Choose `build`, `revise` or `stop`. Only an answer attributed to a human can proceed.
+The card must have an issue key. A card that already has a draft PR (`primaryPr`) doesn't build again: a repeated plan run returns that draft and stops. Use `board-pr-follow-up` for changes to it. Start one plan run per card at a time until board intake dedupes deliveries (plan position 14): two runs started at the same card version before any draft exists both build. The build and review steps report a summary only. They record no evidence pack (no preconditions, regression rows or kinds), so `/review` on a draft they made holds with `no-preconditions` until someone runs the repository's verify skill and records the pack. Read the plan and source revision in Needs-you. Choose `build`, `revise` or `stop`. Only an answer attributed to a human can proceed. A one-day timeout has no build edge.
 
-After one day with no answer the run ends and builds nothing. No note tells you so yet. Start a new plan run to continue.
+After one day with no answer the run ends and builds nothing. A note on the Needs-you page says so. It stays until you open the run or dismiss the note. The row cuts its title at 120 characters and its body at 300, so read the full plan in the run, not in the note. Start a new plan run to continue.
 
 The workflow reads the card again before building. A version change, a different binding or hands-off stops it. A column move also raises the card version. Dragging the card to another column while the plan waits cancels the build. If an external source changes without a card update, stop and start again with the accepted brief. There is no automatic cancellation after launch.
 
@@ -43,7 +43,7 @@ The implementation agent commits in its assigned worktree. The second agent chec
 
 ## Project stages and feedback
 
-For `board-project-stage`, add `stage` to the same payload. Use `scope` with the initial problem statement. Then use `tdd`, `design`, `tickets` and `alpha` in separate runs. Supply the accepted previous deliverable as `prior` after scope. Each stage produces a report. A heading or tracker update never approves the next step.
+For `board-project-stage`, add `stage` to the same payload. Use `scope` with the initial problem statement. Then use `tdd`, `design`, `tickets` and `alpha` in separate runs. Supply the accepted previous deliverable as `prior` after scope, and the digest the owner approved it under as `priorScopeDigest`. When an amendment changes `scopeDigest`, a later stage stops until the owner approves its previous deliverable again under the new digest. Each stage produces a report. A heading or tracker update never approves the next step.
 
 For `board-pr-follow-up`, supply the bound PR and a freshly fetched full head SHA. Fetch the PR ref into the local repository first. Example input follows.
 

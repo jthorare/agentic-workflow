@@ -46,12 +46,12 @@ internal sealed class ListHomeDoneService(IHomeViewReader view, IProjectorStatus
         while (after is not null);
 
         var since = clock.GetUtcNow().AddDays(-KeepDays);
-        HomeRow[] rows =
+        HomeServedRow[] rows =
         [
             .. done.Where(r => r.DoneAt is { } at && at >= since)
                 .OrderByDescending(static r => r.DoneAt)
                 .ThenBy(static r => r.Id.Value, StringComparer.Ordinal)
-                .Select(r => HomeSessionCut.For(caller, r)),
+                .Select(r => HomeServedRow.Of(HomeSessionCut.For(caller, r))),
         ];
         return new ListHomeDoneResponse(status.Current.AsOf, KeepDays, rows);
     }

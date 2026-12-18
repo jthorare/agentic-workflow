@@ -25,6 +25,8 @@ public sealed class TranscriptTurnsBlock(IGraphTranscriptPort transcripts, TimeP
         ["sessions"] = "number",
         ["turns"] = "number",
         ["truncated"] = "boolean",
+        ["providers"] = "object",
+        ["missing"] = "array",
     });
 
     /// <inheritdoc />
@@ -98,7 +100,33 @@ public sealed class TranscriptTurnsBlock(IGraphTranscriptPort transcripts, TimeP
             ["sessions"] = taken.Select(static t => t.Session).Distinct(StringComparer.Ordinal).Count(),
             ["turns"] = taken.Count,
             ["truncated"] = listed.Value.Count > taken.Count,
+            ["providers"] = Counts(listed.Value),
+            ["missing"] = Missing(providers, listed.Value),
         });
+    }
+
+    // why: turns per provider before the cut, so a run can say which agents it read at all
+    private static JsonObject Counts(IReadOnlyList<HumanTurnRef> turns)
+    {
+        var counts = new JsonObject();
+        foreach (var group in turns.GroupBy(static t => t.Provider ?? "unknown", StringComparer.Ordinal).OrderBy(static g => g.Key, StringComparer.Ordinal))
+        {
+            counts[group.Key] = group.Count();
+        }
+
+        return counts;
+    }
+
+    // why: a provider the run asked for that gave no turn at all; the run can't claim it covered that agent
+    private static JsonArray Missing(IReadOnlyList<string> requested, IReadOnlyList<HumanTurnRef> turns)
+    {
+        var missing = new JsonArray();
+        foreach (var provider in requested.Where(p => !turns.Any(t => string.Equals(t.Provider, p, StringComparison.Ordinal))))
+        {
+            missing.Add((JsonNode)provider);
+        }
+
+        return missing;
     }
 
     private sealed record Settings(TimeSpan Since, IReadOnlyList<string> Providers, string? Repo, int BatchSize, int MaxTurns)

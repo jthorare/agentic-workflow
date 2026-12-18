@@ -119,6 +119,22 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("comments[].author.name"), new("comments[].body"),
     ]);
 
+    /// <summary>POST /sindri/linear/issues/{key}/change for a session: the re-read issue, fenced as GET serves it.</summary>
+    internal static FencePlan LinearIssueChanged { get; } = new("sindri:linear", [.. LinearIssue.Fields.Select(static f => f with { Path = "issue." + f.Path })]);
+
+    /// <summary>One differing title or description of the change route's 409 for a session: Linear's value (the opened one is the session's own text).</summary>
+    internal static FencePlan LinearConflictField { get; } = new("sindri:linear", [new("linear")]);
+
+    /// <summary>POST /sindri/linear/issues for a session: the new issue's row, fenced as the list serves it.</summary>
+    internal static FencePlan LinearIssueCreated { get; } = new("sindri:linear",
+    [
+        new("issue.title"), new("issue.state.name", Mark: false), new("issue.assignee.name", Mark: false), new("issue.project.name", Mark: false),
+        new("issue.cycle.name", Mark: false), new("issue.labels[].name", Mark: false),
+    ]);
+
+    /// <summary>POST /sindri/linear/issues/{key}/comments for a session: the comment's text and its author's name.</summary>
+    internal static FencePlan LinearCommentWritten { get; } = new("sindri:linear", [new("comment.author.name"), new("comment.body")]);
+
     /// <summary>memory_search: each recalled fact's text and tags and where it came from (an agent wrote them, perhaps from a connection), and the note.</summary>
     internal static FencePlan MemoryFacts { get; } = new("sindri:memory",
     [
@@ -132,11 +148,21 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>memory_create: the new store's description.</summary>
     internal static FencePlan MemoryStore { get; } = new("sindri:memory", [new("store.description")]);
 
-    /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, and the issue keys and PR refs of cards and session links.</summary>
+    /// <summary>GET /sindri/boards for a fenced caller: board and card names, card reopen reasons, conflict targets and notes, source workspaces, the PR titles and authors Context stored from GitHub, and the issue keys and PR refs of session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
-        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
+        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].card.issueKey"),
+        new("board.cards[].card.reopened.reason"), new("board.cards[].card.conflicts[].target"), new("board.cards[].card.conflicts[].from"), new("board.cards[].card.source.workspace"),
+        new("board.cards[].pr.title"), new("board.cards[].pr.author"),
         new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"), new("sessions[].issueKey"), new("sessions[].primaryPr"),
+    ]);
+
+    /// <summary>GET /sindri/board-cards/{card} for a fenced caller (issue 5247): the card's title, issue key, reopen reason and source workspace, and the text of each link, conflict and history line.</summary>
+    internal static FencePlan BoardCard { get; } = new("sindri:board",
+    [
+        new("card.title"), new("card.issueKey"), new("card.reopened.reason"), new("card.source.workspace"),
+        new("card.conflicts[].target"), new("card.conflicts[].from"), new("links[].reference"), new("links[].from"),
+        new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"),
     ]);
 
     /// <summary>GET /sindri/todos for a fenced caller: each todo's text (by its last writer) and the two texts of an open conflict.</summary>
