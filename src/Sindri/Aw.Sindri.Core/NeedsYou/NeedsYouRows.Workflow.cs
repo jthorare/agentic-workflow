@@ -10,7 +10,9 @@ namespace Aw.Sindri.Core.NeedsYou;
 
 public static partial class NeedsYouRows
 {
-    /// <summary>The row for a graph 'notify' node's note: information, so it has no action; it waits until its run ends.</summary>
+    private static readonly ActionId _markRunSeen = ActionId.From("MarkWorkflowRunSeen");
+
+    /// <summary>The row for a graph 'notify' node's note: its one action dismisses it. It stays after its run finishes, until the owner opens the run or dismisses it (issue 5368).</summary>
     /// <param name="note">The 'workflow.notify' payload.</param>
     /// <param name="since">When the note was recorded.</param>
     /// <param name="scrubber">Scrubs the text.</param>
@@ -19,7 +21,7 @@ public static partial class NeedsYouRows
     {
         ArgumentNullException.ThrowIfNull(note);
         ArgumentNullException.ThrowIfNull(scrubber);
-        var cli = CliForm.Parse("sindri ledger");   // why: no verb shows one graph run until PR 8, and a form takes no bare value after a flag, so the row points at the ledger read
+        var cli = CliForm.Parse("sindri wf seen <run>").Bind(form => form.Fill("run", note.Run));
         if (cli.IsError)
         {
             return cli.Error;
@@ -39,8 +41,8 @@ public static partial class NeedsYouRows
             RecordedOnly: false,
             Notice: null,
             AnswerKind: null,
-            PrimaryAction: null,
-            [],
+            _markRunSeen,
+            [_markRunSeen],
             cli.Value.Text,
             new NeedsYouOpen(NeedsYouRoutes.WorkflowRun(note.Run), "Open the run"));
     }

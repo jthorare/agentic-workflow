@@ -8,10 +8,12 @@ using Aw.Sindri.Features.ListWorktrees;
 using Aw.Sindri.Features.RemoveWorktree;
 using Aw.Sindri.Features.SweepWorktrees;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Workflow.Effects;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -33,8 +35,10 @@ internal sealed class WorktreeRig : IDisposable
         Repo = repo;
         Other = other;
         Root = Path.Combine(_home.Path, "aw-wt", "demo");
-        _registry = new FileWorktreeRegistry(Path.Combine(_home.Path, "worktrees", "registry.json"));
+        RegistryFile = Path.Combine(_home.Path, "worktrees", "registry.json");
+        _registry = new FileWorktreeRegistry(RegistryFile);
         var git = new GitWorktrees();
+        SizeSource = new SetSizes(Sizes);
         _worktrees = new LaunchWorktrees(git, git, static _ => ValueTask.FromResult<WorktreeSettings?>(null), name => name == "AW_WORKTREE_ROOT" ? Path.Combine(_home.Path, "aw-wt", "demo") : null);
     }
 
@@ -52,7 +56,34 @@ internal sealed class WorktreeRig : IDisposable
     internal IWorktreeRegistry Registry => _registry;
 
     /// <summary>The one removal 'sindri worktree remove' and 'board_settle' share, over the rig's git repos.</summary>
-    internal TrackedWorktreeRemoval Removal => new(_worktrees, _registry, Inspector);
+    internal TrackedWorktreeRemoval Removal => new(_worktrees, _registry, Inspector, Tracking);
+
+    /// <summary>The folder sizes the list reads (issue 5042): the set ones of <see cref="Sizes"/> unless a test puts the real cache here.</summary>
+    internal IWorktreeSizes SizeSource { get; set; }
+
+    /// <summary>The sizes a test set, by path; a path that is not here has no size.</summary>
+    internal Dictionary<string, long> Sizes { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The PR states a test set, by worktree path.</summary>
+    internal Dictionary<string, string> PrStates { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The PR states' source when a test replaces <see cref="PrStates"/>, or null.</summary>
+    internal IWorktreePulls? PullSource { get; set; }
+
+    /// <summary>The tracked worktrees' file.</summary>
+    internal IWorktreeRegistry Registry => _registry;
+
+    /// <summary>Where <see cref="Registry"/> keeps its records.</summary>
+    internal string RegistryFile { get; }
+
+    /// <summary>The time a new record gets.</summary>
+    internal TimeProvider Clock { get; set; } = TimeProvider.System;
+
+    /// <summary>What create, remove and sweep tell about a tree (issue 5328): nothing is listening until a test puts the real one here.</summary>
+    internal IWorktreeTracking Tracking { get; set; } = new NoTracking();
+
+    /// <summary>The collector's snapshot the list reads; nothing is published until a test does.</summary>
+    internal InMemorySessionSnapshot Sessions { get; } = new();
 
     internal static async Task<WorktreeRig> Create() => new(await TempGitRepo.Create(), await TempGitRepo.Create());
 
@@ -60,8 +91,27 @@ internal sealed class WorktreeRig : IDisposable
 
     internal static CallerContext Session(string launch = Launch1, string repo = "demo") => new CallerContextBuilder().Launched(launch).InRepo(repo).Build();
 
+    /// <summary>Quota checks folder existence, so empty directories suffice for the seeded records.</summary>
+    internal async Task SeedTrackedWorktrees(int count)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var baseCommit = await Repo.Git("rev-parse", "HEAD");
+        var strategy = await _worktrees.Strategy(token);
+        var owner = Human().Actor;
+        for (var i = 1; i <= count; i++)
+        {
+            var branch = "feat/seed-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var path = Path.Combine(Root, WorktreeNames.Slug(branch));
+            _ = Directory.CreateDirectory(path);
+            var row = new ManagedWorktree(CreateWorktreeService.IdOf(path), "demo", Repo.Path, branch, path, owner, baseCommit, strategy, DateTimeOffset.UnixEpoch.AddSeconds(i));
+            await _registry.Add(row, token);
+        }
+    }
+
+    internal ValueTask<IReadOnlyList<ManagedWorktree>> Tracked() => _registry.List(TestContext.Current.CancellationToken);
+
     internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null, string? repo = null, string? from = null) =>
-        new CreateWorktreeService(Access(caller), _worktrees, _registry, Inspector, TimeProvider.System).Handle(new CreateWorktreeRequest(branch, repo, issue, from), TestContext.Current.CancellationToken);
+        new CreateWorktreeService(Access(caller), _worktrees, _registry, Inspector, Clock, Tracking).Handle(new CreateWorktreeRequest(branch, repo, issue, from), TestContext.Current.CancellationToken);
 
     /// <summary>Commits an empty commit on the repo's checked-out branch and answers its sha.</summary>
     internal async Task<string> CommitOnMain(string message)
@@ -71,13 +121,13 @@ internal sealed class WorktreeRig : IDisposable
     }
 
     internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
-        new ListWorktreesService(Access(caller), _registry, Inspector).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
+        new ListWorktreesService(Access(caller), _registry, Inspector, SizeSource, PullSource ?? new SetPulls(PrStates), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path)), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
         new RemoveWorktreeService(Access(caller), _registry, Removal).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<SweepWorktreesResponse>> Sweep(CallerContext caller, bool apply = false) =>
-        new SweepWorktreesService(Access(caller), _worktrees, _registry, Inspector).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
+        new SweepWorktreesService(Access(caller), _worktrees, _registry, Inspector, Tracking).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
 
     /// <summary>Commits an empty commit in a worktree.</summary>
     internal static Task Commit(string worktree) =>
@@ -93,6 +143,26 @@ internal sealed class WorktreeRig : IDisposable
 
     private WorktreeAccess Access(CallerContext caller) => new(new FixedCallerContextAccessor(caller), new Approved(new LoadedProfile(
         new SindriProfile(1, "thor", Repos: [new RepoEntry("demo", Repo.Path), new RepoEntry("other", Other.Path)]), ProfileHash.From(new string('a', 64)), "/home/profile.yaml")));
+
+    private sealed class SetSizes(Dictionary<string, long> sizes) : IWorktreeSizes
+    {
+        public long? Read(string path) => sizes.TryGetValue(path, out var bytes) ? bytes : null;
+
+        public ValueTask MeasureNext(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    }
+
+    private sealed class SetPulls(Dictionary<string, string> states) : IWorktreePulls
+    {
+        public ValueTask<IReadOnlyDictionary<string, string>> States(IReadOnlyList<WorktreeView> worktrees, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<IReadOnlyDictionary<string, string>>(states);
+    }
+
+    private sealed class NoTracking : IWorktreeTracking
+    {
+        public ValueTask Track(ManagedWorktree worktree, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask Release(ManagedWorktree worktree, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    }
 
     private sealed class Approved(LoadedProfile profile) : IApprovedProfile
     {

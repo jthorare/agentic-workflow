@@ -75,6 +75,8 @@ internal sealed class SqliteLedger(LedgerDatabase database, ILedgerSignal signal
 
     public ValueTask<Result<LedgerEvent?>> Latest(string type, CancellationToken cancellationToken) => _reads.Latest(type, cancellationToken);
 
+    public ValueTask<Result<LedgerEvent?>> ByKey(string idempotencyKey, CancellationToken cancellationToken) => _reads.ByKey(idempotencyKey, cancellationToken);
+
     public ValueTask<Result<long>> Head(CancellationToken cancellationToken) => _reads.Head(cancellationToken);
 
     public ValueTask<Result<SchemaStatus>> Schema(CancellationToken cancellationToken) => database.Schema(cancellationToken);

@@ -24,6 +24,7 @@ public abstract class ViewStoreContract
     private const string Put = "fixture.put";
     private const string Fail = "fixture.fail";
     private const string Throw = "fixture.throw";
+    private const string PassOver = "fixture.pass-over";
     private const string PutRows = "fixture.rows";
     private const string HitRepo = "hit-repo";
     private static readonly ItemId _hitItem = ItemId.From("ITM-00000000000000000000000000000002");
@@ -98,6 +99,25 @@ public abstract class ViewStoreContract
         Expect.Equal(2L, state?.StalledAt);
         Expect.Equal(Fail, state?.StalledType);
         Expect.Sequence(["alpha"], (await reader.List<ServiceRow>(ViewNames.Services, Token)).Value.Select(r => r.Name.Value));
+    }
+
+    /// <summary>An event a projection passes over moves the cursor and is reported; one that also fails stalls the page and is not, while the ones before it still are.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_passed_over_event_is_reported_and_the_page_goes_on_but_a_failed_one_is_not()
+    {
+        var (store, _) = Create();
+        _ = await store.Open(ViewSchema.Version, Token);
+        IReadOnlyList<IProjection> projections = [new PassingOver(), .. Projections()];
+
+        var clean = (await store.Apply([Event(1, PassOver, "a"), Event(2, Put, "alpha")], projections, Clock.GetUtcNow(), Token)).Value;
+        var stalled = (await store.Apply([Event(3, PassOver, "b"), Event(4, Fail, "bad")], projections, Clock.GetUtcNow(), Token)).Value;
+
+        Expect.True(clean.Stall is null);
+        Expect.Equal(2L, clean.State.Cursor);
+        Expect.Sequence([new ViewSkip(1, PassOver, "fixture: a")], clean.Skipped ?? []);
+        Expect.Equal(4L, stalled.Stall?.Sequence);
+        Expect.Sequence([new ViewSkip(3, PassOver, "fixture: b")], stalled.Skipped ?? []);
     }
 
     /// <summary>A reset empties the named views, sets the cursor to 0, clears the stall and marks rebuilding until FinishRebuild.</summary>
@@ -348,7 +368,7 @@ public abstract class ViewStoreContract
             ViewColumn.Kind => string.Equals(view, ViewNames.HomeRows, StringComparison.Ordinal) ? "run-failed" : "failure",
             ViewColumn.State => view switch { ViewNames.Requests => "accepted", ViewNames.Items => "running", ViewNames.HomeRows => "done", _ => "decided" },
             ViewColumn.Reason or ViewColumn.Instance => throw new InvalidOperationException("the launches view's columns are pinned by SqliteLaunchViewsTests"),
-            ViewColumn.Board or ViewColumn.HandsOff or ViewColumn.PrimaryPr or ViewColumn.IssueKey or ViewColumn.ProjectId or ViewColumn.Reclaimable => throw new InvalidOperationException("only the views.db 0018 views index these"),
+            ViewColumn.Board or ViewColumn.HandsOff or ViewColumn.PrimaryPr or ViewColumn.IssueKey or ViewColumn.ProjectId or ViewColumn.Reclaimable or ViewColumn.Card or ViewColumn.Target => throw new InvalidOperationException("only the views.db 0018 and 0019 views index these"),
             _ => throw new ArgumentOutOfRangeException(nameof(column), column, "not a view column"),
         };
         var found = view switch
@@ -442,20 +462,7 @@ public abstract class ViewStoreContract
             ];
             foreach (var (view, key, row) in rows)
             {
-                var put = row switch
-                {
-                    RequestRow r => await target.Put(view, key, r, cancellationToken).ConfigureAwait(false),
-                    HumanDecisionRow d => await target.Put(view, key, d, cancellationToken).ConfigureAwait(false),
-                    NeedsYouRowRecord n => await target.Put(view, key, n, cancellationToken).ConfigureAwait(false),
-                    ItemRow i => await target.Put(view, key, i, cancellationToken).ConfigureAwait(false),
-                    HomeRow h => await target.Put(view, key, h, cancellationToken).ConfigureAwait(false),
-                    HomeEdge e => await target.Put(view, key, e, cancellationToken).ConfigureAwait(false),
-                    BoardCardRow c => await target.Put(view, key, c, cancellationToken).ConfigureAwait(false),
-                    SessionLinkRow l => await target.Put(view, key, l, cancellationToken).ConfigureAwait(false),
-                    WorktreeRow w => await target.Put(view, key, w, cancellationToken).ConfigureAwait(false),
-                    BoardCardHistoryRow b => await target.Put(view, key, b, cancellationToken).ConfigureAwait(false),
-                    _ => throw new InvalidOperationException("not a row of these views"),
-                };
+                var put = await PutRow(target, view, key, row, cancellationToken).ConfigureAwait(false);
                 if (put.IsError)
                 {
                     return put.Error;
@@ -464,6 +471,21 @@ public abstract class ViewStoreContract
 
             return Kernel.Unit.Value;
         }
+
+        private static async ValueTask<Kernel.Result<Kernel.Unit>> PutRow(IViewRows target, string view, string key, object row, CancellationToken cancellationToken) => row switch
+        {
+            RequestRow r => await target.Put(view, key, r, cancellationToken).ConfigureAwait(false),
+            HumanDecisionRow d => await target.Put(view, key, d, cancellationToken).ConfigureAwait(false),
+            NeedsYouRowRecord n => await target.Put(view, key, n, cancellationToken).ConfigureAwait(false),
+            ItemRow i => await target.Put(view, key, i, cancellationToken).ConfigureAwait(false),
+            HomeRow h => await target.Put(view, key, h, cancellationToken).ConfigureAwait(false),
+            HomeEdge e => await target.Put(view, key, e, cancellationToken).ConfigureAwait(false),
+            BoardCardRow c => await target.Put(view, key, c, cancellationToken).ConfigureAwait(false),
+            SessionLinkRow l => await target.Put(view, key, l, cancellationToken).ConfigureAwait(false),
+            WorktreeRow w => await target.Put(view, key, w, cancellationToken).ConfigureAwait(false),
+            BoardCardHistoryRow b => await target.Put(view, key, b, cancellationToken).ConfigureAwait(false),
+            _ => throw new InvalidOperationException("not a row of these views"),
+        };
     }
 
     private sealed class PutDecisions(Dictionary<string, HumanDecisionRow> rows) : IProjection
@@ -525,6 +547,20 @@ public abstract class ViewStoreContract
             Expect.True(done.IsSuccess && (after is null) == (before is not null));
             seen.Add($"{key}:{(before is null ? "absent" : "present")}:{(before is null ? "put" : "delete")}");
             return Kernel.Unit.Value;
+        }
+    }
+
+    /// <summary>Passes over the 'fixture.pass-over' events, and over the failing ones too, which the next projection then fails.</summary>
+    private sealed class PassingOver : IProjection
+    {
+        public IReadOnlyList<string> Views => [];
+
+        public bool Handles(string eventType) => string.Equals(eventType, PassOver, StringComparison.Ordinal) || string.Equals(eventType, Fail, StringComparison.Ordinal);
+
+        public ValueTask<Kernel.Result<Kernel.Unit>> Apply(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
+        {
+            rows.PassOver(recorded, $"fixture: {recorded.IdempotencyKey}");
+            return ValueTask.FromResult<Kernel.Result<Kernel.Unit>>(Kernel.Unit.Value);
         }
     }
 

@@ -28,6 +28,9 @@ public static class LineRules
     /// <summary>Design 007 / proof 007: acceptance.json matches its schema (008 is its chain rules); phase uses <see cref="PhaseAcceptanceSchema"/>.</summary>
     public const int AcceptanceSchema = 7;
 
+    /// <summary>Proof 009: every evidence ref inside the pack ('app-run/', 'evidence/') names a file of the pack whose bytes hash to its sha256.</summary>
+    public const int ProofEvidence = 9;
+
     /// <summary>Plan 007: tasks.json matches the task-plan schema (the build kind's), so PKT's task rules run on it.</summary>
     public const int TasksSchema = 7;
 

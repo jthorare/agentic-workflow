@@ -18,7 +18,7 @@ public sealed class FakeGraphTranscripts(IReadOnlyList<TranscriptSeed> sessions)
         [
             .. sessions
                 .Where(s => !s.IsSubagent && (query.Providers.Count == 0 || query.Providers.Contains(s.Provider, StringComparer.Ordinal)) && (query.Repo is null || string.Equals(s.Repo, query.Repo, StringComparison.Ordinal)))
-                .SelectMany(static s => s.Turns.Where(static t => t.Human).Select(t => new HumanTurnRef(RefOf(s, t), s.Session, t.At)))
+                .SelectMany(static s => s.Turns.Where(static t => t.Human).Select(t => new HumanTurnRef(RefOf(s, t), s.Session, t.At, s.Provider)))
                 .Where(t => t.At >= query.Since)
                 .OrderByDescending(static t => t.At),
         ];

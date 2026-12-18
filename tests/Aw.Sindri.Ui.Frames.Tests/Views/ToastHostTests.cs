@@ -89,7 +89,7 @@ public sealed class ToastHostTests : IDisposable
         Assert.True(host.IsEffectivelyVisible);
         Assert.Equal("Done.", Named<TextBlock>(window, "ToastText").Text);
         Assert.True(Named<Button>(window, "ToastUndo").IsEffectivelyVisible);
-        Assert.Equal("Done. Undo with Control Z", live.Text);
+        Assert.Equal(OperatingSystem.IsMacOS() ? "Done. Undo with Command Z" : "Done. Undo with Control Z", live.Text);
         Assert.Equal(Avalonia.Automation.AutomationLiveSetting.Polite, Avalonia.Automation.AutomationProperties.GetLiveSetting(live));
         Assert.True(host.Bounds.Height > 0 && host.Bounds.Bottom <= window.Bounds.Height);   // drawn inside the window, at the bottom of the page
 

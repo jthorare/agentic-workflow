@@ -100,11 +100,11 @@ internal partial interface ISindriApi
     /// <returns>What the re-run became, a refusal as served (SND-GRAPH-125 for a run not ended, 126 when an earlier step failed, 108 when an output was cut), or SND-UI-002/003.</returns>
     public Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, CancellationToken cancellationToken);
 
-    /// <summary>POST /sindri/workflow-runs/{run}/seen: the owner opened a failed live run, so its Home row clears. Sent once per open of the run page.</summary>
+    /// <summary>POST /sindri/workflow-runs/{run}/seen: the owner opened an ended run or dismissed its note, so a failed run leaves Home and the run's notes leave Needs you. Sent once per open of the run page and once per Dismiss.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="runId">The run.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>Whether the run was marked (false for a run that did not fail, a test run or one already seen), a refusal as served, or SND-UI-002/003.</returns>
+    /// <returns>Whether the run was marked (false for a run that has no notes and did not fail live), a refusal as served, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowRunSeen>> MarkWorkflowRunSeen(Uri api, string runId, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/workflow-runs/{run}/nodes/{node}/takeover: the human takes a waiting agent node's agent over. Sent once, never retried.</summary>

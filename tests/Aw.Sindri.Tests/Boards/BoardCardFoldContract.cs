@@ -4,7 +4,6 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -54,9 +53,9 @@ public abstract class BoardCardFoldContract
         Assert.Equal(before, await Snapshot(reader, card));
         var row = (await reader.Get<BoardCardRow>(ViewNames.BoardCards, card.Value, Token)).Value!;
         var history = (await reader.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Value, Token)).Value;
-        Assert.Equal((Pr2, "In Progress", 5L, source.Id), (row.PrimaryPr, row.Column, row.Version, row.Source?.Id));
+        Assert.Equal((Pr2, "In Progress", 5L, source.Identity), (row.PrimaryPr, row.Column, row.Version, row.Source?.Identity));
         Assert.Equal([2L, 3L, 4L, 5L, 6L, 7L, 8L], history.Select(static l => l.Sequence));   // keyed '<card>/<sequence:D19>', so they read in order
-        Assert.Equal([Pr1, "r1", Pr2], BoardCardDetail.Of(row, history).Links.Select(static l => l.Reference));
+        Assert.Equal([Pr1, "r1", Pr2], BoardCardDetail.Of(row, history).Links.Select(static l => l.Reference), StringComparer.Ordinal);
         var holders = (await reader.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Target, "pr:" + Pr2, Token)).Value;
         Assert.Equal([card], holders.Where(static l => l.IsHold()).Select(static l => l.Card).Distinct());
         Assert.Equal(card, Assert.Single((await reader.Get<BoardCardRow>(ViewNames.BoardCards, _other.Value, Token)).Value!.Conflicts ?? []).HeldBy);

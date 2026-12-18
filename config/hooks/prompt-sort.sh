@@ -34,19 +34,42 @@ if [ -z "${AW_HOOK_WD_INNER:-}" ] && [ -z "${AW_JUDGE_CHILD:-}" ]; then
     if [ -f "$_aw_f" ]; then . "$_aw_f" 2> /dev/null && break; fi
   done
   type _aw_kill_tree > /dev/null 2>&1 || _aw_kill_tree() { local _c _k; kill -STOP "$1" 2> /dev/null; _k="$(pgrep -P "$1" 2> /dev/null)"; kill -9 "$1" 2> /dev/null; for _c in $_k; do _aw_kill_tree "$_c"; done; return 0; }
+  # The trap is set before anything it cleans up exists: a TERM right after the script starts must find it (#5391).
+  _aw_tmp=""; _aw_child=""; _aw_wd=""
+  # End everything this wrapper started, then the wrapper. bash sets $! at the fork, one command before _aw_child or _aw_wd has it,
+  # so a signal between the two takes the pid from $! (set +u: bash 3.2 stops on an unset $!). Before the second fork $! is still the
+  # script, not the watchdog. stderr is closed for good: bash prints a "Killed" notice for a job that ends in here.
+  _aw_end() {
+    exec 2> /dev/null; set +u
+    [ -n "$_aw_child" ] || _aw_child="$!"
+    [ -n "$_aw_wd" ] || [ "$!" = "$_aw_child" ] || _aw_wd="$!"
+    [ -z "$_aw_child" ] || _aw_kill_tree "$_aw_child"
+    [ -z "$_aw_wd" ] || _aw_kill_tree "$_aw_wd"
+    [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"
+    exit 0
+  }
+  trap '_aw_end' TERM INT
+  # No command substitution from here to the wrapper's end: bash 5.2 runs a trap inside its parser when the signal lands as it reads
+  # one to expand it, the trap dies on "unexpected EOF" and the signal is lost (#5391).
   # The script's temp files go in a dir this bash owns and removes on every path: a killed script runs no EXIT trap.
-  _aw_tmp="$(mktemp -d 2> /dev/null)" || _aw_tmp=""
+  # The braces hold bash's own "Terminated" notice too, when the host's group TERM ends the mkdir.
+  _aw_tmp="${TMPDIR:-/tmp}/aw-hook.$$.$RANDOM$RANDOM"; { mkdir -m 700 "$_aw_tmp"; } 2> /dev/null || _aw_tmp=""
   AW_HOOK_WD_INNER=1 AW_HOOK_WD_TMP="$_aw_tmp" "$BASH" "${BASH_SOURCE[0]}" "$@" 0<&0 &
   _aw_child=$!
+  # The watchdog ignores TERM and says so with .wd-up. One group TERM can be lost twice: in the script, which has the wrapper's handler
+  # for a moment after the fork, and here, when bash 3.2 blocks in wait with its trap pending. The watchdog then still ends the script.
   (
-    set +eu
-    sleep "$((_aw_ms / 1000)).$(printf '%03d' "$((_aw_ms % 1000))")" 2> /dev/null || exit 0
+    trap '' TERM; set +eu
+    [ -z "$_aw_tmp" ] || : > "$_aw_tmp/.wd-up"
+    printf -v _aw_s '%d.%03d' "$((_aw_ms / 1000))" "$((_aw_ms % 1000))"; sleep "$_aw_s" || exit 0
     [ -z "$_aw_tmp" ] || : > "$_aw_tmp/.wd-fired"
     failopen timeout
     _aw_kill_tree "$_aw_child"
   ) > /dev/null 2>&1 < /dev/null &
   _aw_wd=$!
-  trap '_aw_kill_tree "$_aw_child"; kill -9 "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM INT
+  # Don't wait before the watchdog is up: until then a TERM ends it. Builtins only, under 1 ms on an idle box, and with a limit.
+  _aw_n=0
+  while [ -n "$_aw_tmp" ] && [ ! -e "$_aw_tmp/.wd-up" ] && [ "$_aw_n" -lt 20000 ] && kill -0 "$_aw_wd" 2> /dev/null; do _aw_n=$((_aw_n + 1)); done
   _aw_rc=0
   { wait "$_aw_child"; } 2> /dev/null || _aw_rc=$?
   # A watchdog that fired is left to finish killing the tree under the script; any other is ended here.

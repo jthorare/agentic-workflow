@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Workflow and context pages. -->
+  <Import Project="../Aw.Sindri.Ui.Frames.props" />
+  <ItemGroup>
+    <Compile Include="../Aw.Sindri.Ui.Tests/Views/Heard.cs" Link="Shared/Heard.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/Workflows/WorkflowsFixture.cs" Link="Shared/WorkflowsFixture.cs" />
+  </ItemGroup>
+</Project>

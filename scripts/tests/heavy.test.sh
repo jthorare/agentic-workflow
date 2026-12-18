@@ -334,7 +334,9 @@ if [ "$have_meminfo" = 1 ]; then
   check "reserved: the note names the MB available (#3907)" "$(grep -cE 'held or under its memory floor; [0-9]+ MB available$' "$WORK/res.err")" "1"
   check "reserved: one note in 2 s, the next is due at 300 s (#3907)" "$(notes "$WORK/res.err")" "1"
   echo 0 > "$STATE/heavy-meta-reserve"
-  wait "$rp"; rc=$?
+  # 60 s at most: a heavy that doesn't read the reserve file again would wait here for ever
+  end=$((SECONDS + 60)); while kill -0 "$rp" 2> /dev/null && [ "$SECONDS" -lt "$end" ]; do sleep 0.1; done
+  kill "$rp" 2> /dev/null; wait "$rp"; rc=$?
   check "reserve drained: the waiting job runs on slot 1 and exits 0" "$rc" "0"
   check "...and printed its output" "$(cat "$WORK/res.out")" "ran"
   # #3907: the reserve-wait note repeats on its interval (a copy with HOLD_NOTE_EVERY=1), comes back at once when a wait that

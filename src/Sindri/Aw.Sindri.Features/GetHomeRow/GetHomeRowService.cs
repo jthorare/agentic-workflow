@@ -29,7 +29,7 @@ internal sealed class GetHomeRowService(IHomeViewReader view, IProjectorStatus s
         }
 
         return row.Value is { } found && HomeSessionCut.Sees(caller, found)
-            ? new GetHomeRowResponse(status.Current.AsOf, HomeSessionCut.For(caller, found))
+            ? new GetHomeRowResponse(status.Current.AsOf, HomeServedRow.Of(HomeSessionCut.For(caller, found)))
             : SindriErrors.HomeNotFound.With($"No Home row {request.Id.Value}.");
     }
 }

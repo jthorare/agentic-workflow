@@ -18,8 +18,11 @@ internal sealed class SessionGroupViewModel(string name) : ObservableObject
     /// <summary>The header: the name and the row count.</summary>
     public string Header => Labels.GroupHeader(Name, Rows.Count);
 
+    /// <summary>One visible note per group, including groups with a mix of known and missing locations.</summary>
+    public string LocationHint { get; private set => Set(ref field, value); } = string.Empty;
+
     /// <summary>The header button's name: the header and whether the rows show.</summary>
-    public string ToggleName => Header + ", " + (IsExpanded ? Labels.GroupExpanded : Labels.GroupCollapsed);
+    public string ToggleName => Header + (LocationHint.Length > 0 ? ", " + LocationHint : string.Empty) + ", " + (IsExpanded ? Labels.GroupExpanded : Labels.GroupCollapsed);
 
     /// <summary>Collapses the group to its header, or shows its rows again.</summary>
     internal void Toggle()
@@ -34,6 +37,14 @@ internal sealed class SessionGroupViewModel(string name) : ObservableObject
     {
         Patch.To(Rows, rows);
         OnChanged(nameof(Header));
+        var missing = Rows.Count(r => !r.HasWhereValue);
+        LocationHint = missing switch
+        {
+            0 => string.Empty,
+            _ when missing == Rows.Count => "Session locations unavailable",
+            1 => "1 location unavailable",
+            _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{missing} locations unavailable"),
+        };
         OnChanged(nameof(ToggleName));
     }
 }

@@ -10,7 +10,8 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <param name="worktrees">Removes through the strategy that made it.</param>
 /// <param name="registry">The tracked worktrees.</param>
 /// <param name="inspector">The live-process scan, the unpushed commits and the status lines.</param>
-public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector)
+/// <param name="tracking">Tells the boards; it never fails the call.</param>
+public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking)
 {
     /// <summary>Removes <paramref name="worktree"/> and its record.</summary>
     /// <param name="worktree">The tracked record.</param>
@@ -37,6 +38,7 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
         }
 
         await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
+        await tracking.Release(worktree, cancellationToken).ConfigureAwait(false);
         return Unit.Value;
     }
 }

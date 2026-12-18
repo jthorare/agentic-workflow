@@ -189,6 +189,20 @@ internal sealed partial class FakeSindriApi
         return LinearWriteOutcomes.Of(Answer<LinearCommentPosted>(api, LinearRoutes.Comments(key), answer), SindriApiClient.Json);
     }
 
+    /// <summary>A reply is a comment with a parent: recorded in <see cref="LinearComments"/> and answered from the comment queue and gate.</summary>
+    public async Task<Result<LinearWriteOutcome>> LinearReply(Uri api, string key, LinearCommentBody reply, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(reply);
+        lock (_gate)
+        {
+            _linearComments.Add(new LinearCommentSent(key, reply.ClientId, reply.Body, reply.ParentId));
+        }
+
+        var answer = Next(_linearCommentQueue, LinearCommentAnswer);
+        await WaitFor(LinearCommentGate, cancellationToken).ConfigureAwait(false);
+        return LinearWriteOutcomes.Of(Answer<LinearCommentPosted>(api, LinearRoutes.Comments(key), answer), SindriApiClient.Json);
+    }
+
     public async Task<Result<LinearWriteOutcome>> LinearCreate(Uri api, LinearCreateBody body, CancellationToken cancellationToken)
     {
         lock (_gate)

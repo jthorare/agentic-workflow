@@ -35,8 +35,8 @@ internal sealed class ConceptTileViewModel
     /// <summary>Whether the row shows a change date.</summary>
     public bool HasChanged => LastChanged is not null;
 
-    /// <summary>What the row's tooltip says: the summary, the terms and the new suggested pages, so the row itself stays one line.</summary>
-    public string Tip => string.Join(Environment.NewLine, new[] { Summary, TermsText, NewSuggestedText }.Where(l => l.Length > 0));
+    /// <summary>What the row's tooltip says: the full name, source, summary, terms and new suggested pages, so the row itself stays one line.</summary>
+    public string Tip => string.Join(Environment.NewLine, new[] { Name, MarkText, Summary, TermsText, NewSuggestedText }.Where(l => l.Length > 0));
 
     /// <summary>The concept's id: the value of the map read's concept parameter.</summary>
     public string Id { get; }

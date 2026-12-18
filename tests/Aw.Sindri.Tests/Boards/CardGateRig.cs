@@ -86,9 +86,9 @@ internal sealed class CardGateRig
     internal CardRunsPort CardRuns() =>
         new(Workflows, Runs, new CancelWorkflowRunService(Runs, Canceller, H.Boards.Slice.Store, H.Boards.Slice.Held, H.Boards.Slice.Events));
 
-    internal SetBoardCardHandsOffService HandsOff() => new(Gate, H.Cards(), new BoardCardRunStop(CardRuns()), H.Boards.Slice.Callers);
+    internal SetBoardCardHandsOffService HandsOff() => new(Gate, H.Cards(Gate), new BoardCardRunStop(CardRuns()), H.Boards.Slice.Callers);
 
-    internal MoveBoardCardService Move() => new(Gate, H.Cards(), H.Boards.Slice.Callers);
+    internal MoveBoardCardService Move() => new(Gate, H.Cards(Gate), H.Boards.Slice.Callers);
 
     internal BoardHandsOffSweep Sweep() => new(H.Boards.Views.Views, Gate, new BoardCardRunStop(CardRuns()));
 

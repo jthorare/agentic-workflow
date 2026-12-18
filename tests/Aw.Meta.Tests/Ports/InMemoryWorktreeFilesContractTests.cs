@@ -35,6 +35,12 @@ public sealed class InMemoryWorktreeFilesContractTests : WorktreeFilesContract
         return gitDirectory;
     }
 
+    protected override (string ThroughLink, string Direct) ArrangeLinkedParent()
+    {
+        _fake.Link("/fake/short", "/fake/real/trees");
+        return ("/fake/short/lane", "/fake/real/trees/lane");
+    }
+
     protected override string Arrange(IReadOnlyDictionary<string, DateTimeOffset> entries)
     {
         var directory = "/fake/tree-" + (++_directories).ToString(System.Globalization.CultureInfo.InvariantCulture);

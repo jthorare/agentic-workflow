@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -20,7 +21,7 @@ public sealed class BoardCardRulesTests
         Assert.Matches("^crd_[0-9a-f]{32}$", id.Value);
         Assert.NotEqual(id, BoardCardIds.For(BoardId.From("brd-2"), source));
         Assert.NotEqual(id, BoardCardIds.For(_board, BoardCardIds.Local(Issue)));
-        Assert.Equal(Issue.ToLowerInvariant(), source.Id);
+        Assert.Equal(Issue.ToLowerInvariant(), source.Identity);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -36,8 +37,8 @@ public sealed class BoardCardRulesTests
         var first = BoardCardIds.Local("cmd-1");
 
         Assert.Equal(first, BoardCardIds.Local("cmd-1"));
-        Assert.NotEqual(first.Id, BoardCardIds.Local("cmd-2").Id);
-        Assert.Matches("^loc_[0-9a-f]{32}$", first.Id);
+        Assert.NotEqual(first.Identity, BoardCardIds.Local("cmd-2").Identity, StringComparer.Ordinal);
+        Assert.Matches("^loc_[0-9a-f]{32}$", first.Identity);
         Assert.Equal(BoardCardSource.Local, first.Kind);
     }
 

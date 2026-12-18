@@ -50,4 +50,7 @@ public static partial class EventTypes
 
     /// <summary>A tracked worktree was removed.</summary>
     public const string WorktreeReleased = "worktree.released";
+
+    /// <summary>The owner asked to focus a Rex block, and it did or did not work (audit row, not public).</summary>
+    public const string RexFocusAttempted = "rex.focus.attempted";
 }

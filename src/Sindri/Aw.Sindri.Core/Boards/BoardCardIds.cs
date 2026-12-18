@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Boards;
@@ -16,11 +17,11 @@ public static class BoardCardIds
     /// <summary>The id of the card for <paramref name="source"/> on <paramref name="board"/>.</summary>
     /// <param name="board">The board.</param>
     /// <param name="source">What the card stands for.</param>
-    /// <returns>'crd_' and 32 hex digits of the SHA-256 of the board, the source's kind and its id.</returns>
+    /// <returns>'crd_' and 32 hex digits of the SHA-256 of the board, the source's kind and its identity.</returns>
     public static BoardCardId For(BoardId board, BoardCardSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return BoardCardId.From("crd_" + Hex($"{board.Value}\n{source.Kind}\n{source.Id}"));
+        return BoardCardId.From("crd_" + Hex($"{board.Value}\n{source.Kind}\n{source.Identity}"));
     }
 
     /// <summary>The source of a Linear issue.</summary>

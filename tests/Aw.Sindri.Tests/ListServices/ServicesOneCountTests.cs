@@ -76,7 +76,7 @@ public sealed class ServicesOneCountTests
 
     private async Task<(GetStatusResponse Status, ListServicesResponse List)> Both(LiveSchedule live)
     {
-        var status = new GetStatusService(_v.Slice.Held, new ProfileReads(_v.Slice.Profiles, _v.Slice.Profiles), _v.Slice.Store, _v.Progress, new HealthServiceRows(_v.Views, _builtIns), new InMemorySessionSnapshot(), live);
+        var status = new GetStatusService(_v.Slice.Held, new ProfileReads(_v.Slice.Profiles, _v.Slice.Profiles), _v.Slice.Store, _v.Progress, new HealthServiceRows(_v.Views, _builtIns), new InMemorySessionSnapshot(), new StatusSideReads(live));
         var list = new ListServicesService(_v.Slice.Profiles, _v.Views, _v.Progress, new InMemoryJobViews(), _builtIns, live, _v.Slice.Clock);
         return ((await status.Handle(new GetStatusRequest(), Token)).Value, (await list.Handle(new ListServicesRequest(), Token)).Value);
     }
@@ -89,5 +89,5 @@ public sealed class ServicesOneCountTests
 
     private ListServicesService ListService() => new(_v.Slice.Profiles, _v.Views, _v.Progress, new InMemoryJobViews(), _builtIns, _live, _v.Slice.Clock);
 
-    private GetStatusService StatusService() => new(_v.Slice.Held, new ProfileReads(_v.Slice.Profiles, _v.Slice.Profiles), _v.Slice.Store, _v.Progress, new HealthServiceRows(_v.Views, []), new InMemorySessionSnapshot(), _live);
+    private GetStatusService StatusService() => new(_v.Slice.Held, new ProfileReads(_v.Slice.Profiles, _v.Slice.Profiles), _v.Slice.Store, _v.Progress, new HealthServiceRows(_v.Views, []), new InMemorySessionSnapshot(), new StatusSideReads(_live));
 }

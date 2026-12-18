@@ -9,7 +9,6 @@
        the groups. A row's CI is a glyph and its word, never color alone (§6.4). J and K move the row focus (ReviewsPage.axaml.cs). -->
   <UserControl.Styles>
     <Style Selector="TextBlock.waiting"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
-    <Style Selector="TextBlock.warns"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
     <Style Selector="Border.review-row:focus-within, Border.review-row:focus"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
   </UserControl.Styles>
   <StackPanel x:Name="ReviewsRoot" Spacing="{StaticResource Size.PanelGap}">
@@ -22,7 +21,7 @@
               IsVisible="{Binding ShowLibrary}">
         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
           <icons:StateIcon Glyph="Warning" IsVisible="{Binding LibraryWarns}" VerticalAlignment="Center" />
-          <TextBlock Classes="body" Classes.warns="{Binding LibraryWarns}" Text="{Binding LibraryText}" VerticalAlignment="Center" />
+          <TextBlock Classes="caption subtle" Text="{Binding LibraryText}" VerticalAlignment="Center" />
         </StackPanel>
       </Button>
     </Grid>
@@ -32,11 +31,11 @@
       <Button x:Name="ReviewsRetry" Grid.Column="1" Click="OnRetry" Content="{Binding RetryText}" AutomationProperties.Name="{Binding RetryText}" />
     </Grid>
     <TextBlock x:Name="ReviewsNotice" Classes="caption subtle" Text="{Binding Notice}" TextWrapping="Wrap" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding Notice}" />
-    <StackPanel x:Name="ReviewsStale" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" IsVisible="{Binding StaleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+    <Grid x:Name="ReviewsStale" ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="Left" ColumnSpacing="{StaticResource Space.XS}" IsVisible="{Binding StaleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
-      <TextBlock Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding StaleText}" ToolTip.Tip="{Binding StaleDetail}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding StaleText}" />
-      <Button x:Name="ReviewsStaleRetry" Click="OnRetry" Content="{Binding RetryText}" AutomationProperties.Name="{Binding RetryText}" />
-    </StackPanel>
+      <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding StaleText}" ToolTip.Tip="{Binding StaleDetail}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding StaleText}" />
+      <Button Grid.Column="2" x:Name="ReviewsStaleRetry" Click="OnRetry" Content="{Binding RetryText}" AutomationProperties.Name="{Binding RetryText}" />
+    </Grid>
 
     <StackPanel x:Name="ReviewsLoading" Spacing="8" IsVisible="{Binding IsLoading}" AutomationProperties.AccessibilityView="Raw">
       <Border Classes="panel" Height="64" Opacity="0.6" />
@@ -114,15 +113,15 @@
                                       AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
                                 <Grid ColumnDefinitions="*,140,70,120,160,140" AutomationProperties.AccessibilityView="Raw">
                                   <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
-                                      <TextBlock Classes="body-strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    <WrapPanel Orientation="Horizontal" ItemSpacing="{StaticResource Space.SM}" LineSpacing="{StaticResource Space.XS}" Margin="0,0,8,0">
+                                      <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" />
                                       <Border Classes="status-chip waiting" IsVisible="{Binding HasWaitingChip}">
                                         <TextBlock Text="{Binding WaitingChip}" />
                                       </Border>
                                       <Border Classes="status-chip draft" IsVisible="{Binding IsDraft}">
                                         <TextBlock Text="{Binding DraftText}" />
                                       </Border>
-                                    </StackPanel>
+                                    </WrapPanel>
                                     <TextBlock Classes="caption mono subtle" Text="{Binding Ref}" />
                                   </StackPanel>
                                   <TextBlock Grid.Column="1" Classes="body" VerticalAlignment="Center" Text="{Binding Author}" />

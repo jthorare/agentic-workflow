@@ -7,6 +7,7 @@
 #                          [--threshold T] [--max-cost-usd N] [--jobs N] [--gate warn|block]
 #                          [--family a,b] [--family-max-cost-usd N] [--preamble on|off] [--lane NAME] [--keep-temp] [--root DIR]
 #                          [--dry-run | --selftest | --lint-descriptions | --status]
+#   scripts/skill-evals.sh --matrix-plan PLAN | --matrix-check PLAN LEDGER
 #
 # Lane leads and the owner run the real thing; builders run --selftest, --dry-run and --lint-descriptions only (they call no
 # model and cost nothing). A hand-typed `claude plugin eval` skips the tally and the environment below.
@@ -65,6 +66,22 @@
 # a partial run. A case is never started when the money left is less than the costliest call so far ("stopped before"); one CLI
 # call can still pass its cap, since the CLI checks it only between its runs: that is "over the ceiling by", not PARTIAL, and not exit 2.
 # A --dry-run prints FAMILY SKIPPED when the family would be refused but exits 0.
+# The paired provider matrix (issue 5222, plan position 10): before a shared skill change is adopted, a frozen plan replays the
+# held-out cases on every provider, baseline against candidate, three repeats each (ten cases are 240 runs). Both modes read
+# JSON only: no model, no network, no spend.
+#   --matrix-plan PLAN           the plan's shape, lineage split and cost: exit 1 MATRIX-INVALID (providers not exactly
+#                                claude-code, codex, cursor and antigravity, arms not exactly baseline and candidate, no evaluation case, repeats
+#                                not a whole number of 1 or more, est_cost_per_run_usd or budget_usd not above 0) or
+#                                MATRIX-LINEAGE (one lineage sits in both the discovery and the evaluation split), exit 2
+#                                MATRIX-BUDGET when cells x est_cost_per_run_usd passes budget_usd (refused before launch);
+#                                names the providers with no adapter yet
+#   --matrix-check PLAN LEDGER   the run ledger (one JSON row per run) against the plan: exit 1 on MATRIX-INVALID (as above)
+#                                or any MATRIX-MISSING, -DUPLICATE, -UNKNOWN (a row that is no plan cell: an unplanned case,
+#                                provider, arm or repeat), -LEAK (a discovery case was run), -OUTCOME (not "pass" or "fail"),
+#                                -COST (cost_usd missing or below 0), -MODEL (not the pinned model), -OVER (spend passed the
+#                                budget), -VIOLATION (readiness, privacy or write), -REGRESSION (more candidate failures than
+#                                baseline on one provider) or -NO-GAIN (no fewer candidate failures overall). Failures count
+#                                over plan cells only. Exit 3 when the plan or the ledger isn't readable JSON
 # Bash 3.2 compatible.
 set -uo pipefail
 
@@ -107,6 +124,10 @@ while [ $# -gt 0 ]; do
     --selftest) ACTION=selftest; shift ;;
     --lint-descriptions) ACTION=lint; shift ;;
     --status) ACTION=status; shift ;;
+    --matrix-plan) ACTION=matrix-plan; MATRIX_PLAN="${2:?--matrix-plan needs a plan file}"; shift 2 ;;
+    --matrix-check) ACTION=matrix-check; MATRIX_PLAN="${2:-}"; MATRIX_LEDGER="${3:-}"
+      { [ -n "$MATRIX_PLAN" ] && [ -n "$MATRIX_LEDGER" ]; } || { echo "skill-evals: --matrix-check needs a plan and a ledger" >&2; exit 64; }
+      shift 3 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "skill-evals: unknown argument: $1" >&2; usage; exit 64 ;;
   esac
@@ -1244,7 +1265,98 @@ do_run() {
   exit 0
 }
 
+# why: the providers whose eval adapter exists; a provider outside it has no runs, so its cells show up as MATRIX-MISSING
+MATRIX_ADAPTERS="claude-code"
+
+# why: the gate is every provider on both arms; a plan naming fewer would pass with the rest never run (scope review, #5370)
+MATRIX_PROVIDERS="claude-code codex cursor antigravity"
+
+# why: one shape check for both modes, so a plan --matrix-plan refuses can't pass --matrix-check (0 repeats is 0 cells and "0 of 0")
+MATRIX_JQ_DEFS='
+  def money: (. * 100 | round) / 100;
+  def cap($tag): .[0:20] + (if length > 20 then ["\($tag) and \(length - 20) more"] else [] end);
+  def invalid: [
+    (($providers | split(" ")) as $all
+     | if (.providers | type) != "array" or (.providers | sort) != ($all | sort)
+       then "MATRIX-INVALID providers must be exactly \($all | join(", ")), got \(.providers | tojson)" else empty end),
+    (if .arms != ["baseline", "candidate"]
+       then "MATRIX-INVALID arms must be exactly [\"baseline\",\"candidate\"], got \(.arms | tojson)" else empty end),
+    (if ([.cases[]? | select(.split == "evaluation")] | length) == 0 then "MATRIX-INVALID no evaluation cases" else empty end),
+    (if (.repeats | type) != "number" or .repeats < 1 or (.repeats | floor) != .repeats
+       then "MATRIX-INVALID repeats must be a whole number of 1 or more, got \(.repeats | tojson)" else empty end),
+    (if (.est_cost_per_run_usd | type) != "number" or .est_cost_per_run_usd <= 0
+       then "MATRIX-INVALID est_cost_per_run_usd must be above 0, got \(.est_cost_per_run_usd | tojson)" else empty end),
+    (if (.budget_usd | type) != "number" or .budget_usd <= 0
+       then "MATRIX-INVALID budget_usd must be above 0, got \(.budget_usd | tojson)" else empty end)];'
+
+matrix_plan() {
+  need jq
+  local out rc
+  out="$(jq -r --arg adapters "$MATRIX_ADAPTERS" --arg providers "$MATRIX_PROVIDERS" "$MATRIX_JQ_DEFS"'
+    invalid as $bad
+    | ([.cases | group_by(.lineage)[] | select((map(.split) | unique | length) > 1) | "MATRIX-LINEAGE \(.[0].lineage): \(map(.id) | join(", ")) cross the discovery and evaluation split"]) as $lin
+    | if ($bad + $lin | length) > 0 then ($bad[], $lin[], "EXIT 1") else
+      ([.cases[] | select(.split == "evaluation")] | length) as $n
+      | ($n * (.providers | length) * (.arms | length) * .repeats) as $cells
+      | ($cells * .est_cost_per_run_usd) as $need
+      | ([.providers[] | select(. as $p | ($adapters | split(" ")) | index($p) | not)]) as $todo
+      | if $need > .budget_usd then "MATRIX-BUDGET \($cells) runs need \($need | money) USD, over the plan budget of \(.budget_usd) USD", "EXIT 2"
+        else "matrix: \($n) cases x \(.providers | length) providers x \(.arms | length) arms x \(.repeats) repeats = \($cells) runs, about \($need | money) of \(.budget_usd) USD",
+             (if ($todo | length) > 0 then "matrix: no adapter yet for \($todo | join(", ")); their cells stay missing and the check holds" else empty end),
+             "EXIT 0" end end' "$MATRIX_PLAN")" || die 3 "--matrix-plan: $MATRIX_PLAN is not a readable plan"
+  rc="$(tail -1 <<<"$out" | sed 's/^EXIT //')"
+  sed '$d' <<<"$out"
+  return "$rc"
+}
+
+matrix_check() {
+  need jq
+  local out rc
+  # why: a row counts only when its key is a plan cell; keying on case alone let repeat 9 or "01" add baseline failures
+  out="$(jq -rs --slurpfile plan "$MATRIX_PLAN" --arg providers "$MATRIX_PROVIDERS" "$MATRIX_JQ_DEFS"'
+    def key: "\(.case)/\(.provider)/\(.arm)/\(.repeat | tojson)";
+    $plan[0] as $p | . as $rows | ($p | invalid) as $bad
+    | if ($bad | length) > 0 then ($bad[], "EXIT 1") else
+      ([$p.cases[] | select(.split == "evaluation") | .id]) as $eval
+      | ([$p.cases[] | select(.split != "evaluation") | .id]) as $held
+      | ([$eval[] as $c | $p.providers[] as $v | $p.arms[] as $a | range(1; $p.repeats + 1) as $r | "\($c)/\($v)/\($a)/\($r)"]) as $want
+      | (reduce $want[] as $k ({}; .[$k] = true)) as $isCell
+      | ($rows | map(select($isCell[key] == true))) as $in
+      | (reduce $in[] as $r ({}; .[$r | key] = true)) as $have
+      | ([$want[] | select($have[.] != true)]) as $missing
+      | ([$in | group_by(key)[] | select(length > 1) | .[0] | key]) as $dups
+      | ([$rows[] | select(.case as $c | $held | index($c)) | .case] | unique) as $leak
+      | ([$rows[] | select(.case as $c | ($eval + $held) | index($c) | not) | "\(.case) is not in the plan"] | unique) as $strangers
+      | ([$rows[] | select((.case as $c | $eval | index($c)) and $isCell[key] != true) | "\(key) is not a plan cell"] | unique) as $offcell
+      | ([$in[] | select(.outcome != "pass" and .outcome != "fail") | "\(key) \(.outcome | tojson)"]) as $outcomes
+      | ([$rows[] | select((.cost_usd | type) != "number" or .cost_usd < 0) | "\(key) cost_usd \(.cost_usd | tojson)"]) as $costs
+      | ([$in[] | select(.model != $p.models[.provider]) | "\(.provider) wants \($p.models[.provider]) got \(.model)"] | unique) as $models
+      | ([$rows[] | .cost_usd | select(type == "number" and . >= 0)] | add // 0) as $spent
+      | ([$in[] | ((.violations // []) | if type == "array" then map(tostring) else [tojson] end) as $v
+         | select($v | length > 0) | "\(.case)/\(.provider): \($v | join(","))"] | unique) as $viol
+      | def fails($arm; $prov): [$in[] | select(.arm == $arm and (.provider == $prov or $prov == null) and .outcome == "fail")] | length;
+        ([$p.providers[] as $v | select(fails("candidate"; $v) > fails("baseline"; $v)) | "\($v) baseline \(fails("baseline"; $v)) candidate \(fails("candidate"; $v))"]) as $regress
+      | fails("baseline"; null) as $fb | fails("candidate"; null) as $fc
+      | (([$missing[] | "MATRIX-MISSING \(.)"] | cap("MATRIX-MISSING"))
+         + [$dups[] | "MATRIX-DUPLICATE \(.)"] + [$leak[] | "MATRIX-LEAK \(.) is a discovery case"]
+         + ([($strangers + $offcell)[] | "MATRIX-UNKNOWN \(.)"] | cap("MATRIX-UNKNOWN"))
+         + ([$outcomes[] | "MATRIX-OUTCOME \(.), want \"pass\" or \"fail\""] | cap("MATRIX-OUTCOME"))
+         + ([$costs[] | "MATRIX-COST \(.), want a number of 0 or more"] | cap("MATRIX-COST"))
+         + [$models[] | "MATRIX-MODEL \(.)"]
+         + (if $spent > $p.budget_usd then ["MATRIX-OVER spent \($spent | money) USD of a \($p.budget_usd) USD budget"] else [] end)
+         + [$viol[] | "MATRIX-VIOLATION \(.)"] + [$regress[] | "MATRIX-REGRESSION \(.)"]
+         + (if $fc >= $fb then ["MATRIX-NO-GAIN baseline \($fb) failures, candidate \($fc)"] else [] end)) as $findings
+      | "matrix: \(($want | length) - ($missing | length)) of \($want | length) cells, baseline \($fb) failures, candidate \($fc), spent \($spent | money) of \($p.budget_usd) USD",
+        $findings[], (if ($findings | length) > 0 then "EXIT 1" else "EXIT 0" end) end' "$MATRIX_LEDGER")" \
+    || die 3 "--matrix-check: $MATRIX_PLAN or $MATRIX_LEDGER is not readable JSON"
+  rc="$(tail -1 <<<"$out" | sed 's/^EXIT //')"
+  sed '$d' <<<"$out"
+  return "$rc"
+}
+
 case "$ACTION" in
+  matrix-plan) matrix_plan; exit $? ;;
+  matrix-check) matrix_check; exit $? ;;
   selftest) do_selftest; exit $? ;;
   lint) do_lint; exit $? ;;
   status) do_status; exit $? ;;
