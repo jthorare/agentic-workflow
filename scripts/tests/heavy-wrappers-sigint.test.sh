@@ -215,9 +215,186 @@ for bad_fd in "abc" "0" "-1" "99"; do
     "$berr" "Bad file descriptor"
 done
 
+# Read-only AW_HEAVY_STATUS_FD (3</dev/null) also falls back safely to fd 2 without Bad file descriptor.
+AW_STATE_DIR="$H_STATE" AW_HEAVY_SLOTS=1 AW_HEAVY_STATUS_FD=3 \
+  bash "$FAST_HEAVY" --expensive true 3< /dev/null > "$WORK/ro.out" 2> "$WORK/ro.err" < /dev/null
+rorc=$?
+roerr="$(cat "$WORK/ro.err")"
+check "heavy.sh read-only AW_HEAVY_STATUS_FD=3: exits 75 (timeout, no crash)" "$rorc" "75"
+has "heavy.sh read-only AW_HEAVY_STATUS_FD=3: wait notice falls back to stderr" \
+  "$roerr" "heavy: waiting for the box-wide lock"
+lacks "heavy.sh read-only AW_HEAVY_STATUS_FD=3: no Bad file descriptor error" \
+  "$roerr" "Bad file descriptor"
+
 rm -rf "$H_LOCKS/heavy-job.lock"
 kill -TERM "$h_holder" 2>/dev/null || true
 wait "$h_holder" 2>/dev/null || true
+
+# =============================================================================
+# Case 1b: AW_HEAVY_STATUS_FD (> 2) must NOT leak to launched job or nested exec
+# =============================================================================
+FD3_LEAK_OUT="$WORK/fd3-leak.out"
+FD3_LEAK_LOG="$WORK/fd3-leak.log"
+GRANDCHILD_PID_FILE="$WORK/grandchild.pid"
+: > "$FD3_LEAK_OUT"; : > "$FD3_LEAK_LOG"
+t_pipe0=$SECONDS
+# Simulate a caller with stderr piped (`3>&2 > log 2>&1` inside `2>&1 | cat`):
+# a background grandchild with stdout/stderr redirected to /dev/null must NOT keep fd 3 open
+# and block the pipe, and writes to >&3 inside the job must NOT reach the pipe.
+pipe_out="$(
+  {
+    AW_STATE_DIR="$H_STATE" AW_HEAVY_SLOTS=1 AW_HEAVY_STATUS_FD=3 \
+      bash "$HEAVY" --light bash -c '
+        echo LEAKED_FD3 >&3 2>/dev/null || true
+        (sleep 4 >/dev/null 2>&1 </dev/null & echo $! > "$1")
+        echo job-done
+      ' _ "$GRANDCHILD_PID_FILE" 3>&2 > "$FD3_LEAK_LOG" 2>&1 < /dev/null
+  } 2>&1 | cat
+)"
+pipe_elapsed=$((SECONDS - t_pipe0))
+if [ -s "$GRANDCHILD_PID_FILE" ]; then
+  gc_pid="$(cat "$GRANDCHILD_PID_FILE" 2>/dev/null || true)"
+  [ -n "$gc_pid" ] && kill -TERM "$gc_pid" 2>/dev/null || true
+fi
+lacks "heavy.sh FD=3 no-leak: child write to >&3 does not reach caller status pipe" "$pipe_out" "LEAKED_FD3"
+has "heavy.sh FD=3 no-leak: child stdout still reaches log" "$(cat "$FD3_LEAK_LOG")" "job-done"
+check "heavy.sh FD=3 no-leak: background grandchild does not block status pipe" \
+  "$([ "$pipe_elapsed" -lt 3 ] && echo fast || echo slow:${pipe_elapsed}s)" "fast"
+
+# Nested heavy (AW_HEAVY_LOCK_HELD=1) must also close AW_HEAVY_STATUS_FD before exec "$@".
+NEST_FD3="$WORK/nest-fd3.out"
+NEST_LOG="$WORK/nest.log"
+: > "$NEST_FD3"; : > "$NEST_LOG"
+AW_STATE_DIR="$H_STATE" AW_HEAVY_LOCK_HELD=1 AW_HEAVY_STATUS_FD=3 \
+  bash "$HEAVY" --light bash -c 'echo LEAKED_NESTED >&3 2>/dev/null || true; echo nested-ok' \
+  3> "$NEST_FD3" > "$NEST_LOG" 2>&1 < /dev/null
+lacks "heavy.sh nested FD=3 no-leak: child write to >&3 does not reach fd 3" "$(cat "$NEST_FD3")" "LEAKED_NESTED"
+has "heavy.sh nested FD=3 no-leak: child stdout reaches log" "$(cat "$NEST_LOG")" "nested-ok"
+
+# =============================================================================
+# Case 1c: INT/TERM trap must run release() once so a waiting job's new lock survives EXIT
+# =============================================================================
+DR_STATE="$WORK/dr-state"
+DR_LOCKS="$DR_STATE/locks"
+DR_STUB="$WORK/dr-stub"
+DR_REAL_RMDIR="$(command -v rmdir)"
+DR_FLAG="$WORK/dr-reacquired"
+DR_JOB_PID="$WORK/dr-job.pid"
+mkdir -p "$DR_LOCKS" "$DR_STUB"
+rm -f "$DR_FLAG" "$DR_JOB_PID"
+
+# Stub rmdir: the first time heavy-job.lock is removed, immediately simulate a waiting job
+# taking heavy-job.lock with a live owner. If heavy.sh's EXIT trap runs release() a second time
+# with stale HELD entries, it will unlink owner and rmdir the new holder's live lock.
+cat > "$DR_STUB/rmdir" <<STUB
+#!/usr/bin/env bash
+"$DR_REAL_RMDIR" "\$@"
+rc=\$?
+if [ "\$rc" -eq 0 ] && [ "\${1:-}" = "$DR_LOCKS/heavy-job.lock" ] && [ ! -e "$DR_FLAG" ]; then
+  : > "$DR_FLAG"
+  mkdir -p "$DR_LOCKS/heavy-job.lock"
+  echo "$$ 2026-01-01T00:00:00Z session=next-holder" > "$DR_LOCKS/heavy-job.lock/owner"
+fi
+exit \$rc
+STUB
+chmod +x "$DR_STUB/rmdir"
+
+perl -e '$SIG{INT}="DEFAULT"; $SIG{TERM}="DEFAULT"; exec @ARGV' \
+  env AW_STATE_DIR="$DR_STATE" AW_HEAVY_SLOTS=1 AW_HEAVY_TEST_PATH="$DR_STUB" \
+  bash "$HEAVY" --expensive bash -c 'echo $$ > "$1"; exec sleep 60' _ "$DR_JOB_PID" \
+  > /dev/null 2>&1 < /dev/null &
+dr_hp=$!
+bgpids+=("$dr_hp")
+
+dr_started=no
+for _i in $(seq 1 60); do
+  if [ -s "$DR_JOB_PID" ] && [ -f "$DR_LOCKS/heavy-job.lock/owner" ]; then dr_started=yes; break; fi
+  sleep 0.05
+done
+check "heavy.sh double-release: job acquired box-wide lock" "$dr_started" "yes"
+kill -INT "$dr_hp" 2>/dev/null || true
+wait "$dr_hp"; dr_rc=$?
+check "heavy.sh double-release: SIGINT exits 130" "$dr_rc" "130"
+check "heavy.sh double-release: stub simulated next holder taking lock" \
+  "$([ -f "$DR_FLAG" ] && echo yes || echo no)" "yes"
+check "heavy.sh double-release: next holder's lock dir survives EXIT trap" \
+  "$([ -d "$DR_LOCKS/heavy-job.lock" ] && echo kept || echo destroyed)" "kept"
+has "heavy.sh double-release: next holder's owner file survives EXIT trap" \
+  "$(cat "$DR_LOCKS/heavy-job.lock/owner" 2>/dev/null || true)" "session=next-holder"
+rm -rf "$DR_LOCKS/heavy-job.lock"
+
+# =============================================================================
+# Case 1d: stop_job() waits for SIGTERM-catching child (and kills SIGTERM-ignoring child)
+# before releasing locks and exiting 130
+# =============================================================================
+SJ_STATE="$WORK/sj-state"
+SJ_LOCKS="$SJ_STATE/locks"
+SJ_PID="$WORK/sj-job.pid"
+SJ_DONE="$WORK/sj-job.done"
+mkdir -p "$SJ_LOCKS"
+rm -f "$SJ_PID" "$SJ_DONE"
+
+perl -e '$SIG{INT}="DEFAULT"; $SIG{TERM}="DEFAULT"; exec @ARGV' \
+  env AW_STATE_DIR="$SJ_STATE" AW_HEAVY_SLOTS=1 \
+  bash "$HEAVY" --expensive perl -e '
+    open my $pf, ">", $ARGV[0] or die $!; print $pf "$$\n"; close $pf;
+    $SIG{TERM} = sub {
+      select(undef, undef, undef, 0.6);
+      open my $df, ">", $ARGV[1] or die $!; print $df "cleaned\n"; close $df;
+      exit 0;
+    };
+    sleep 60;
+  ' "$SJ_PID" "$SJ_DONE" > /dev/null 2>&1 < /dev/null &
+sj_hp=$!
+bgpids+=("$sj_hp")
+
+sj_started=no
+for _i in $(seq 1 60); do
+  if [ -s "$SJ_PID" ] && [ -d "$SJ_LOCKS/heavy-job.lock" ]; then sj_started=yes; break; fi
+  sleep 0.05
+done
+check "heavy.sh stop_job (TERM-catching): job started and holds box-wide lock" "$sj_started" "yes"
+sj_jp="$(cat "$SJ_PID" 2>/dev/null || true)"
+kill -INT "$sj_hp" 2>/dev/null || true
+sleep 0.2
+check "heavy.sh stop_job (TERM-catching): lock stays held while child is still stopping" \
+  "$([ -d "$SJ_LOCKS/heavy-job.lock" ] && echo held || echo released-early)" "held"
+wait "$sj_hp"; sj_rc=$?
+check "heavy.sh stop_job (TERM-catching): exits 130" "$sj_rc" "130"
+check "heavy.sh stop_job (TERM-catching): child is already gone when heavy exits" \
+  "$(kill -0 "${sj_jp:-0}" 2>/dev/null && echo alive || echo gone)" "gone"
+check "heavy.sh stop_job (TERM-catching): child finished its TERM cleanup" \
+  "$(cat "$SJ_DONE" 2>/dev/null || true)" "cleaned"
+check "heavy.sh stop_job (TERM-catching): locks released after child stopped" \
+  "$(find "$SJ_LOCKS" -name '*.lock*' -type d 2>/dev/null | wc -l | tr -d ' ')" "0"
+
+# SIGTERM-ignoring child: stop_job escalates to SIGKILL after grace window and releases locks only after child dies.
+SJK_PID="$WORK/sjk-job.pid"
+rm -f "$SJK_PID"
+perl -e '$SIG{INT}="DEFAULT"; $SIG{TERM}="DEFAULT"; exec @ARGV' \
+  env AW_STATE_DIR="$SJ_STATE" AW_HEAVY_SLOTS=1 \
+  bash "$HEAVY" --expensive perl -e '
+    open my $pf, ">", $ARGV[0] or die $!; print $pf "$$\n"; close $pf;
+    $SIG{TERM} = "IGNORE";
+    sleep 60;
+  ' "$SJK_PID" > /dev/null 2>&1 < /dev/null &
+sjk_hp=$!
+bgpids+=("$sjk_hp")
+
+sjk_started=no
+for _i in $(seq 1 60); do
+  if [ -s "$SJK_PID" ] && [ -d "$SJ_LOCKS/heavy-job.lock" ]; then sjk_started=yes; break; fi
+  sleep 0.05
+done
+check "heavy.sh stop_job (TERM-ignoring): job started and holds box-wide lock" "$sjk_started" "yes"
+sjk_jp="$(cat "$SJK_PID" 2>/dev/null || true)"
+kill -INT "$sjk_hp" 2>/dev/null || true
+wait "$sjk_hp"; sjk_rc=$?
+check "heavy.sh stop_job (TERM-ignoring): exits 130 after SIGKILL escalation" "$sjk_rc" "130"
+check "heavy.sh stop_job (TERM-ignoring): child is gone when heavy exits" \
+  "$(kill -0 "${sjk_jp:-0}" 2>/dev/null && echo alive || echo gone)" "gone"
+check "heavy.sh stop_job (TERM-ignoring): locks released after SIGKILL" \
+  "$(find "$SJ_LOCKS" -name '*.lock*' -type d 2>/dev/null | wc -l | tr -d ' ')" "0"
 
 # =============================================================================
 # Case 2: scripts/install-meta.sh live wait notice + clean SIGINT exit 130

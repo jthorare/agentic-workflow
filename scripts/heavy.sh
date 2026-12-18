@@ -112,15 +112,29 @@ HOLD_NOTE_EVERY=300
 STATUS_FD="${AW_HEAVY_STATUS_FD:-2}"
 unset AW_HEAVY_STATUS_FD
 case "$STATUS_FD" in ""|0*|*[!0-9]*) STATUS_FD=2 ;; esac
-if [ "$STATUS_FD" != 2 ]; then { : >&"$STATUS_FD"; } 2>/dev/null || STATUS_FD=2; fi
-status_say() { printf '%s\n' "$*" >&"$STATUS_FD"; }
+if [ "$STATUS_FD" != 2 ]; then
+  if ! { : >&"$STATUS_FD"; } 2>/dev/null; then
+    STATUS_FD=2
+  elif command -v perl >/dev/null 2>&1; then
+    # Check open-file access mode via F_GETFL so a read-only FD (e.g. 3</dev/null) falls back to stderr instead of failing printf.
+    perl -MFcntl -e 'open my $fh, ">&=", $ARGV[0] or exit 1; my $fl = fcntl($fh, F_GETFL, 0); exit((defined($fl) && (($fl & O_ACCMODE) == O_WRONLY || ($fl & O_ACCMODE) == O_RDWR)) ? 0 : 1)' "$STATUS_FD" 2>/dev/null || STATUS_FD=2
+  fi
+fi
+status_say() {
+  if [ "$STATUS_FD" = 2 ]; then
+    printf '%s\n' "$*" >&2
+  else
+    printf '%s\n' "$*" >&"$STATUS_FD" 2>/dev/null || printf '%s\n' "$*" >&2
+  fi
+}
+close_status_fd() { [ "$STATUS_FD" -gt 2 ] && eval "exec ${STATUS_FD}>&-"; return 0; }
 
 mode=auto
 case "${1:-}" in --expensive) mode=expensive; shift ;; --light) mode=light; shift ;; esac
 [ "$#" -ge 1 ] || { echo "usage: heavy [--expensive|--light] <cmd...>" >&2; exit 2; }
 # Nested call (a heavy job running heavy again): the outer job already holds this session's slot, so waiting on it
-# again would deadlock. Run straight through.
-if [ "${AW_HEAVY_LOCK_HELD:-}" = 1 ]; then exec "$@"; fi
+# again would deadlock. Run straight through (closing any extra status FD so it cannot leak into the child).
+if [ "${AW_HEAVY_LOCK_HELD:-}" = 1 ]; then close_status_fd; exec "$@"; fi
 
 # compiles: the command runs a dotnet step that compiles. In auto mode that makes the job expensive; under --light it takes
 # a light slot (rule 3). The words are matched in CMDLINE, the args joined by spaces with every "/dotnet " turned into
@@ -205,15 +219,57 @@ write_wait() {
       "$$" "$session" "$label" "$WAIT_SINCE" "$MY_START" "$argv" "$(json_str "$PWD")" "$meta" > "$WAITFILE.tmp.$$" && mv -f "$WAITFILE.tmp.$$" "$WAITFILE"; } 2>/dev/null || true
 }
 HELD=(); reason=""
-release() { [ -z "$reason" ] || rm -f "$reason" 2>/dev/null; rm_wait; rm -f "$WAITFILE.tmp.$$" 2>/dev/null; local d; for d in "${HELD[@]+"${HELD[@]}"}"; do unlink "$d/owner" 2>/dev/null; rmdir "$d" 2>/dev/null || true; done; }
+release() {
+  local held=("${HELD[@]+"${HELD[@]}"}") d
+  HELD=()
+  if [ -n "$reason" ]; then rm -f "$reason" 2>/dev/null; reason=""; fi
+  rm_wait
+  rm -f "$WAITFILE.tmp.$$" 2>/dev/null
+  for d in "${held[@]+"${held[@]}"}"; do
+    unlink "$d/owner" 2>/dev/null
+    rmdir "$d" 2>/dev/null || true
+  done
+}
 trap release EXIT
 job=""; dog=""
 # signal_job <SIG>: the job's process group, or its pid while the group doesn't exist yet (setsid or perl hasn't made it, #2799).
 signal_job() { kill "-$1" -- "-$job" 2>/dev/null || kill "-$1" "$job" 2>/dev/null; }
 # job_alive: the group (test hosts outlive the job's own pid) or the pid (no group yet) is still there.
 job_alive() { kill -0 -- "-$job" 2>/dev/null || kill -0 "$job" 2>/dev/null; }
-stop_job() { [ -n "$job" ] && signal_job TERM; [ -n "$dog" ] && kill "$dog" 2>/dev/null; return 0; }
-trap 'stop_job; release; exit 130' INT TERM
+job_reap_if_zombie() {
+  case "$(ps -o stat= -p "$job" 2>/dev/null | tr -d ' ')" in
+    Z*) wait "$job" 2>/dev/null || true ;;
+  esac
+}
+stop_job() {
+  if [ -n "$dog" ]; then
+    kill "$dog" 2>/dev/null || true
+    wait "$dog" 2>/dev/null || true
+    dog=""
+  fi
+  if [ -n "$job" ]; then
+    signal_job TERM
+    local i
+    # Wait for the job's process group to exit (up to 5 s grace, then SIGKILL) before releasing locks and exiting 130.
+    for i in $(seq 1 50); do
+      job_reap_if_zombie
+      job_alive || break
+      sleep 0.1
+    done
+    if job_alive; then
+      signal_job KILL
+      for i in $(seq 1 20); do
+        job_reap_if_zombie
+        job_alive || break
+        sleep 0.1
+      done
+    fi
+    wait "$job" 2>/dev/null || true
+    job=""
+  fi
+  return 0
+}
+trap 'trap "" INT TERM; stop_job; release; exit 130' INT TERM
 
 # reclaim_slot <dir>: free a slot whose holder pid is dead. The holder file is <dir>/owner (this wrapper, ui-evidence), else
 # <dir>/pid (config/lib/locks.sh); the first word of the line is the pid in both. The file is moved aside first (only one
@@ -483,16 +539,21 @@ if command -v systemd-run >/dev/null 2>&1; then
   # A wedged user bus under memory pressure would hang every heavy call while it holds a slot, so the probe gets a timeout.
   probe=()
   if command -v timeout >/dev/null 2>&1; then probe=(timeout 10); fi
-  if "${probe[@]+"${probe[@]}"}" "${cand[@]}" true >/dev/null 2>&1; then scope=("${cand[@]}"); fi
+  if ( close_status_fd; exec "${probe[@]+"${probe[@]}"}" "${cand[@]}" true ) >/dev/null 2>&1; then scope=("${cand[@]}"); fi
 fi
 # This relies on job control being off (non-interactive bash): the background child is not a group leader, so setsid
 # execs in place, $! is the job's pid and its group id. Under job control setsid would fork and $! would exit at once.
 # macOS has no setsid: perl does the same. Its `--` stops perl from reading a command word that starts with - as a perl switch.
-if command -v setsid >/dev/null 2>&1; then setsid "${scope[@]+"${scope[@]}"}" "$@" & else perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' -- "${scope[@]+"${scope[@]}"}" "$@" & fi
+# Close any extra status FD inside the child subshell before exec so the wrapped job and its descendants never inherit it.
+if command -v setsid >/dev/null 2>&1; then
+  ( close_status_fd; exec setsid "${scope[@]+"${scope[@]}"}" "$@" ) &
+else
+  ( close_status_fd; exec perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' -- "${scope[@]+"${scope[@]}"}" "$@" ) &
+fi
 job=$!
 reason="$(mktemp "${TMPDIR:-/tmp}/heavy-reason.XXXXXX")"
 (
-  [ "$STATUS_FD" -gt 2 ] && eval "exec ${STATUS_FD}>&-"
+  close_status_fd
   start=$SECONDS
   # Arm only once the job's group exists (#2799): setsid or perl makes it some time after the fork, and a kill sent to "-$job"
   # before then reaches nothing. Wait up to ~5 s in 0.05 s steps, or until the job is gone; past that, signal_job falls back to
