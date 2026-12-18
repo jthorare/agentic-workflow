@@ -1,0 +1,117 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.Views.Board;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>The board's view: a card takes keyboard focus with the app's ring, its actions show with or without a PR, focus stays through another card's change, and the picker shows with two boards.</summary>
+[Lane(TestLane.Integration)]
+[Collection(HeadlessWindows.Name)]
+public sealed class BoardViewTests
+{
+    private static readonly Uri _url = new("http://127.0.0.1:7410/");
+
+    private static readonly BoardCardView _withoutPr = BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", sessions: 1, rexBlocks: ["blk_40"]);
+
+    private readonly FakeSindriApi _server = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private async Task OnBoard(Func<Window, BoardHubViewModel, Task> body, params ComposedBoardView[] boards) =>
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardViewTests).Assembly).Dispatch(async () =>
+        {
+            _server.SeedBoards(boards);
+            var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+            await hub.Refresh(_url, Token);
+            var window = new Window { Content = new BoardView { DataContext = hub }, Width = 1400, Height = 800 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                await body(window, hub);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, Token);
+
+    private static void Settle(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static Border Card(Window window, string id) =>
+        window.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("board-card") && b.DataContext is BoardCardViewModel card && string.Equals(card.Id, id, StringComparison.Ordinal));
+
+    private static List<Button> Actions(Border card) => [.. card.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible)];
+
+    private static Button Action(Border card, string name) => Actions(card).Single(b => string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal));
+
+    [Fact]
+    public Task A_card_without_a_PR_shows_every_action_but_Open_PR() => OnBoard((window, _) =>
+    {
+        var card = Card(window, "crd_1");
+
+        Assert.Equal([Labels.BoardOpenInRex, Labels.BoardStartBabysitter, Labels.BoardHandsOff], Actions(card).Select(AutomationProperties.GetName), StringComparer.Ordinal);
+        Assert.True(Action(card, Labels.BoardOpenInRex).IsEffectivelyEnabled);
+        return Task.CompletedTask;
+    }, BoardSamples.Board([_withoutPr], [], leftBehind: 0, BoardSamples.Github));
+
+    [Fact]
+    public Task A_card_takes_keyboard_focus_and_draws_the_focus_ring_over_its_state_border() => OnBoard((window, _) =>
+    {
+        var card = Card(window, "acme/app#44");   // failing CI: the card has a red border at rest
+
+        Assert.True(card.Focus(NavigationMethod.Tab));
+        Settle(window);
+
+        Assert.Equal(new Thickness(2), card.BorderThickness);
+        Assert.Equal(Assert.IsType<ISolidColorBrush>(Application.Current!.FindResource("Brush.PrimaryHover"), exactMatch: false).Color, Assert.IsType<ISolidColorBrush>(card.BorderBrush, exactMatch: false).Color);
+        return Task.CompletedTask;
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task Focus_stays_on_a_cards_button_while_another_card_changes() => OnBoard(async (window, hub) =>
+    {
+        var button = Action(Card(window, "acme/app#42"), Labels.BoardOpenInRex);
+        Assert.True(button.Focus(NavigationMethod.Tab));
+
+        _server.SeedBoards(BoardSamples.Typical with { Cards = [BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", BoardSamples.Pr(40, ci: "pass"), sessions: 1), BoardSamples.Typical.Cards![1]] });
+        await hub.Refresh(_url, Token);
+        Settle(window);
+
+        Assert.Same(button, window.FocusManager?.GetFocusedElement());
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task With_two_boards_the_picker_shows_the_other_one() => OnBoard(async (window, hub) =>
+    {
+        var picker = Assert.Single(window.GetVisualDescendants().OfType<ComboBox>(), static c => c.IsEffectivelyVisible);
+        Assert.Equal((2, 0), (picker.ItemCount, picker.SelectedIndex));
+        Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(picker)));
+
+        picker.SelectedIndex = 1;
+        await hub.CatchUp;
+        Settle(window);
+
+        Assert.Equal(("Billing", 1), (hub.BoardName, picker.SelectedIndex));
+    }, BoardSamples.Typical, BoardSamples.Typical with { Board = new BoardRowView("brd_2", "Billing", ["To Do"], "acme/billing") });
+}

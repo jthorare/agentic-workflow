@@ -89,6 +89,9 @@ public sealed class EventCatalogTests
     [InlineData("linear.issue.created", "linear.issue.created:<clientId>")]
     [InlineData("linear.comment.posted", "linear.comment.posted:<clientId>")]
     [InlineData("linear.issue.changed", "linear.issue.changed:<issue key>:<commandId>")]
+    [InlineData("linear.project.created", "linear.project.created:<clientId>")]
+    [InlineData("linear.project.changed", "linear.project.changed:<project key>:<commandId>")]
+    [InlineData("linear.project.update.posted", "linear.project.update.posted:<clientId>")]
     public void Each_linear_write_event_is_catalogued_privately_under_its_name_and_key_shape(string type, string keyShape)
     {
         var entry = Assert.Single(EventCatalog.All, e => e.Type == type);

@@ -189,6 +189,8 @@ public sealed class GoldenHost : IAsyncDisposable
         {
             // why: the dense leg of a context query embeds the query through Ollama on 127.0.0.1:11434; a box without it reports 'records-dense' degraded (CI), a box with it does not, so every golden would depend on the machine; a test that needs the model down sets Failure on a fake of its own in 'extra'
             _ = services.Replace(ServiceDescriptor.Singleton<Context.Core.Vectors.IQueryEmbedder>(new Context.Testing.Vectors.FakeQueryEmbedder()));
+            // why: JevReviewGuideClassifier reads Judge's config and shells out to Keychain / calls TypeSafe API; goldens stay offline and deterministic
+            _ = services.Replace(ServiceDescriptor.Singleton<Core.Reviews.IReviewGuideClassifier>(new FakeReviewGuideClassifier()));
             _ = services.Replace(ServiceDescriptor.Singleton<Core.Health.ISelfHealDrafts>(new Infrastructure.Health.FileSelfHealDrafts(SelfHealDrafts)));
             _extra?.Invoke(services);
             _ = services.Replace(ServiceDescriptor.Singleton<IIdGenerator>(_ids));

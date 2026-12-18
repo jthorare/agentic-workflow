@@ -22,6 +22,11 @@ internal sealed class LinearStore
 
     public List<LinearRow> Projects { get; } = [];
 
+    /// <summary>What a project mutation wrote, by project id; a seeded project nobody wrote has only its row in <see cref="Projects"/>.</summary>
+    public Dictionary<string, FakeLinearProject> WrittenProjects { get; } = new(StringComparer.Ordinal);
+
+    public List<FakeLinearProjectUpdate> ProjectUpdates { get; } = [];
+
     public List<FakeLinearIssue> Issues { get; } = [];
 
     public List<FakeLinearComment> Comments { get; } = [];
@@ -57,6 +62,28 @@ internal sealed class LinearStore
     {
         Issues[Issues.FindIndex(i => i.Id == issue.Id)] = issue;
         LastWrittenIssue = issue.Id;
+    }
+
+    /// <summary>A project by its id or the slug id at the end of its url. A seeded one nobody wrote is in every team, has no lead or dates, and last changed at the fake's start.</summary>
+    public FakeLinearProject? FindProject(string idOrSlug) =>
+        Projects.Find(p => p.Id == idOrSlug || p.Id[..8] == idOrSlug) is not { } row
+            ? null
+            : WrittenProjects.GetValueOrDefault(row.Id) ?? new FakeLinearProject(row.Id, row.Name, Description: "", Lead: null, StartDate: null, TargetDate: null, [.. Teams.Select(static t => t.Key).OfType<string>()], "2026-01-01T00:00:00.000Z");
+
+    public void Save(FakeLinearProject project)
+    {
+        var at = Projects.FindIndex(p => p.Id == project.Id);
+        var row = new LinearRow(project.Id, project.Name);
+        if (at >= 0)
+        {
+            Projects[at] = row;
+        }
+        else
+        {
+            Projects.Add(row);
+        }
+
+        WrittenProjects[project.Id] = project;
     }
 
     public static LinearRow? FindRow(List<LinearRow> rows, string? name) => rows.Find(r => r.Name == name);

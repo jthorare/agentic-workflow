@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Context;
 
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <param name="api">Its API.</param>
 internal sealed class ContextMapCardViewModel(ISindriApi api) : ObservableObject
 {
+    private int _reads;
     /// <summary>True once a read answered: the card shows nothing before that.</summary>
     public bool IsVisible { get; private set => Set(ref field, value); }
 
@@ -30,16 +32,29 @@ internal sealed class ContextMapCardViewModel(ISindriApi api) : ObservableObject
     /// <param name="url">The API's base URL.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that completes when the answer is shown.</returns>
-    internal async Task Refresh(Uri url, CancellationToken cancellationToken)
+    internal Task Refresh(Uri url, CancellationToken cancellationToken) => TryRefresh(url, cancellationToken);
+
+    /// <summary>Reads the publish state, shows it, and reports whether the read settled.</summary>
+    /// <param name="url">The API's base URL.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True when the read settled (published or confirmed not found); false on transient failure or when superseded.</returns>
+    internal async Task<bool> TryRefresh(Uri url, CancellationToken cancellationToken)
     {
+        var generation = ++_reads;
         var read = await api.MapPublish(url, cancellationToken).ConfigureAwait(true);
+        if (generation != _reads)
+        {
+            return false;
+        }
+
         if (read.IsError)
         {
             Hide();
-            return;
+            return read.Error.Kind == ErrorKind.NotFound;
         }
 
         Show(read.Value);
+        return true;
     }
 
     private void Show(MapPublishView view)

@@ -1,0 +1,65 @@
+namespace Aw.Sindri.Ui.ViewModels.Home;
+
+/// <summary>One drop-down of Home's filters (issue 5250): it offers only values the open rows have, and the picked value stays a choice when its last row leaves, so a refresh never drops a filter by itself.</summary>
+internal sealed class HomeRowFilter : ChoiceFilter
+{
+    private readonly string _noun;
+    private readonly Func<HomeRowItem, string?> _valueOf;
+    private readonly Func<string, string> _textOf;
+    private readonly List<string> _order;
+
+    /// <summary>Initializes a new instance of the <see cref="HomeRowFilter"/> class.</summary>
+    /// <param name="any">The words of the choice that leaves the filter off.</param>
+    /// <param name="noun">What it narrows by ("repo"), for its accessible name.</param>
+    /// <param name="valueOf">A row's value, or null when it has none.</param>
+    /// <param name="textOf">The words of a value.</param>
+    /// <param name="order">Values that come first, in this order; the rest follow by their words.</param>
+    internal HomeRowFilter(string any, string noun, Func<HomeRowItem, string?> valueOf, Func<string, string> textOf, IReadOnlyList<string>? order = null)
+        : base(any, StringComparer.OrdinalIgnoreCase)
+    {
+        (_noun, _valueOf, _textOf, _order) = (noun, valueOf, textOf, [.. order ?? []]);
+    }
+
+    /// <summary>True while the filter could hide a row, or is on: a drop-down every row would pass is left out.</summary>
+    public bool IsOffered
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+
+    /// <summary>What a screen reader says: the shown choice, then what it filters by.</summary>
+    public string Name => NameFor(Selected.Text);
+
+    /// <summary>Whether a row passes: always while the filter is off; a row with no value never passes one that is on.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>True when it passes.</returns>
+    internal bool Passes(HomeRowItem row) => Value is null || string.Equals(_valueOf(row), Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether this filter will be offered for <paramref name="rows"/> (taking <paramref name="clearing"/> into account).</summary>
+    /// <param name="rows">Every open row.</param>
+    /// <param name="clearing">True when <see cref="ChoiceFilter.Reset"/> is about to clear the pick.</param>
+    /// <returns>True when the filter will be offered.</returns>
+    internal bool WouldOffer(IReadOnlyList<HomeRowItem> rows, bool clearing = false) =>
+        (!clearing && Value is not null) || rows.Select(_valueOf).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any();
+
+    /// <summary>Picks the choice with this value; a value that is not offered picks nothing.</summary>
+    /// <param name="value">The value.</param>
+    internal void Pick(string value) => Selected = Choices.FirstOrDefault(c => string.Equals(c.Value, value, StringComparison.OrdinalIgnoreCase)) ?? Selected;
+
+    /// <summary>Offers the values of these rows.</summary>
+    /// <param name="rows">Every open row, whatever the tab and the filters.</param>
+    internal void Offer(IReadOnlyList<HomeRowItem> rows)
+    {
+        var values = rows.Select(_valueOf).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var offered = values.Append(Value).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Select(v => GetOrAddChoice(v, _textOf)).OrderBy(c => Rank(c.Value)).ThenBy(c => c.Text, StringComparer.OrdinalIgnoreCase);
+        Patch.To(Choices, [Off, .. offered]);
+        IsOffered = Value is not null || values.Count > 1;
+    }
+
+    /// <inheritdoc />
+    protected override void OnSelectedChanged() => OnChanged(nameof(Name));
+
+    private int Rank(string? value) => value is not null && _order.IndexOf(value) is var at and >= 0 ? at : int.MaxValue;
+
+    private string NameFor(string text) => Labels.FilterName(text, _noun);
+}

@@ -278,6 +278,24 @@
       "confirm": null
     },
     {
+      "action": "ChangeLinearProject",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/linear/projects/{project}/change",
+      "cli": "sindri linear project edit <project> [--name <text>] [--description <text>] [--lead <person>] [--start <day>] [--target <day>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ChangeProject",
       "class": "desk",
       "allowedCallers": [
@@ -555,6 +573,24 @@
       "method": "POST",
       "route": "/sindri/linear/issues",
       "cli": "sindri linear create <team> <title>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "CreateLinearProject",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/linear/projects",
+      "cli": "sindri linear project create <name> --team <key>",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
@@ -1429,6 +1465,24 @@
       "confirm": null
     },
     {
+      "action": "PostLinearProjectUpdate",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/linear/projects/{project}/updates",
+      "cli": "sindri linear project update <project> <text> --health <health>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ProbeLaunchTargets",
       "class": "job",
       "allowedCallers": [
@@ -1576,6 +1630,24 @@
       "confirm": null
     },
     {
+      "action": "RecordReviewReceipt",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/reviews/receipts",
+      "cli": "sindri review receipt write <pr>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RefreshContextMap",
       "class": "job",
       "allowedCallers": [
@@ -1625,6 +1697,24 @@
       "method": "POST",
       "route": "/sindri/proposals/{id}/reject",
       "cli": "sindri proposal reject <id>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "ReleaseProposal",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/proposals/{id}/release",
+      "cli": "sindri proposal release <id>",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,

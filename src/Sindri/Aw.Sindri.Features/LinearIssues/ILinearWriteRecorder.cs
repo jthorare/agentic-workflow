@@ -10,4 +10,10 @@ internal interface ILinearWriteRecorder
     /// <param name="cancellationToken">Cancels the append.</param>
     /// <returns>SND-API-001 when the control plane doesn't hold the lease, or the ledger's error; null when it is recorded.</returns>
     public ValueTask<Error?> Record(LinearWrite write, CancellationToken cancellationToken);
+
+    /// <summary>Appends the event of a project write Linear applied.</summary>
+    /// <param name="write">The write.</param>
+    /// <param name="cancellationToken">Cancels the append.</param>
+    /// <returns>SND-API-001 when the control plane doesn't hold the lease, or the ledger's error; null when it is recorded.</returns>
+    public ValueTask<Error?> RecordProject(LinearProjectWrite write, CancellationToken cancellationToken);
 }

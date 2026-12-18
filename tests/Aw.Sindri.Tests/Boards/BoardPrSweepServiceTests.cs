@@ -150,14 +150,10 @@ public sealed class BoardPrSweepServiceTests
         Assert.Equal(Core.SindriErrors.InvalidInput.Code, result.Error.Code);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_box_with_no_profile_or_an_invalid_one_is_a_quiet_pass(bool invalid)
+    [Fact]
+    public async Task An_untrusted_open_pr_source_for_reverts_is_a_quiet_pass()
     {
-        var error = invalid ? Core.SindriErrors.ProfileInvalid.With("bad") : Core.SindriErrors.ProfileMissing.With("none");
-
-        var result = await Service(BoardSweepParts.FailingReverts(error, _index, _v.Views)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
+        var result = await Service(BoardSweepParts.NoReverts(_index, _v.Views)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
         Assert.True(result.Value.Idle);

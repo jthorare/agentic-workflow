@@ -157,6 +157,7 @@ Unless the run has `--no-champion`, **Spawn a subagent** (tier: default) whose b
 
 - A PR opened as a draft under the draft-only rule (Step 6) gets no `--ready`. It stays a draft, and the subagent reports `held as draft`. Say why in the report.
 - The subagent answers with one line: `merge-ready at <sha>`, `held as draft at <sha>`, or a blocker with what is open. Read nothing else from it.
+- Then read Sindri's readiness decision once and put its line in the report: `bash "$SHARED_DIR/scripts/readiness-observe.sh" "<pr url>" "$AW_DIR/releases/<pr>-readiness.json"`. It prints `readiness (observe): held at <sha>: <codes>`, `ready at <sha>` or `unavailable (...)`. It is observe only. It never changes the draft-only rule, the champion's `--ready` or the go-on rule below. Acting on it waits for the project proof reader and a pilot (issue 5222).
 - Go on to Step 7 only after `merge-ready at <sha>` (or `held as draft`). A blocker or a timeout stops the release here: report the subagent's lines and skip Step 7.
 
 `/landAndDeploy --wait` waits for the human merge, so the two do not fight.

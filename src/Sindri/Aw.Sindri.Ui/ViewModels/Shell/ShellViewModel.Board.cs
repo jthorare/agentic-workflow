@@ -1,0 +1,98 @@
+using System.Diagnostics.CodeAnalysis;
+using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.ViewModels.Board;
+
+namespace Aw.Sindri.Ui.ViewModels.Shell;
+
+/// <summary>
+/// The Work page's board in the shell (<see cref="ShellViewModel"/>, continued; boards spec PR 4): Work hosts a Board | List switcher, G B opens Work on the board and V flips it.
+/// The board reads only while Work shows it, and while it shows, the pages' scroller stands still so each column scrolls its own cards (ShellWindow fixed-page).
+/// </summary>
+internal sealed partial class ShellViewModel
+{
+    /// <summary>The Work page's board: its switcher, columns and open-PR radar.</summary>
+    public BoardHubViewModel Board { get; private set; }
+
+    /// <summary>True while Work shows the board.</summary>
+    public bool IsBoardShown => IsWork && Board.IsBoard;
+
+    /// <summary>True while Work's Create button targets Linear (Work -> List -> Linear); on Board or Sindri queue it always creates a Sindri item.</summary>
+    private bool UsesLinearCreate => Board.IsList && Linear.IsLinear;
+
+    /// <summary>The Work header Create button's label ("New issue" only on Work -> List -> Linear; otherwise "Create item").</summary>
+    public string WorkCreateText => UsesLinearCreate ? Linear.CreateText : Labels.Action("CreateItem");
+
+    /// <summary>True when the Work header Create button is enabled.</summary>
+    public bool CanWorkCreate => !UsesLinearCreate || Linear.CanCreate;
+
+    /// <summary>Tooltip for the Work header Create button when disabled on Linear; null otherwise.</summary>
+    public string? WorkCreateTip => UsesLinearCreate ? Linear.CreateTip : null;
+
+    [MemberNotNull(nameof(Board))]
+    private void InitBoard(ILauncher launcher)
+    {
+        Board = new BoardHubViewModel(_api, _store, launcher);
+        Health.Follow(Board.Connected);
+        Board.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.IsBoard), StringComparison.Ordinal))
+            {
+                BoardShownChanged();
+            }
+        };
+        PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(IsWork), StringComparison.Ordinal))
+            {
+                Board.SetShown(IsBoardShown);
+            }
+        };
+        Board.ConnectRequested += (_, _) => GoTo(PageId.Connections);   // Connect GitHub for PR Radar opens the Connections page
+    }
+
+    /// <summary>G B: Work, on the board. Nothing with the board hub's flag off.</summary>
+    /// <returns>True when the board was opened.</returns>
+    internal bool OpenBoard()
+    {
+        if (!Board.IsEnabled)
+        {
+            return false;
+        }
+
+        Board.Choose(board: true);   // pick Board before navigating so Work never transiently enters List/Linear
+        GoTo(PageId.Work);
+        return true;
+    }
+
+    // V flips Work between the board and the list (outside a sheet). On the board the list's keys (J, K, Enter, /, Y and the Sindri / Linear switch's L)
+    // have no row to act on, so they are swallowed even when focus is in a side sheet (so / never opens the hidden Queue filter and L never flips the hidden Linear switch).
+    private bool BoardKeyPressed(string key, bool inSheet)
+    {
+        if (!IsWork || !Board.IsEnabled)
+        {
+            return false;
+        }
+
+        if (!inSheet && string.Equals(key, "V", StringComparison.Ordinal))
+        {
+            Board.Toggle();
+            return true;
+        }
+
+        return Board.IsBoard && IsListKey(key);
+    }
+
+    private static bool IsListKey(string key) => key switch
+    {
+        "J" or "K" or "Enter" or "/" or "Y" or "L" => true,
+        _ => false,
+    };
+
+    private void BoardShownChanged()
+    {
+        Changed(nameof(IsBoardShown), nameof(IsFixedPage), nameof(WorkCreateText), nameof(CanWorkCreate), nameof(WorkCreateTip));
+        Board.SetShown(IsBoardShown);
+        Linear.SetShown(IsWork && Board.IsList);
+    }
+}

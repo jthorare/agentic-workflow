@@ -58,7 +58,7 @@
     },
     {
       "type": "board.card.updated",
-      "keyShape": "board.card.updated:<card>:<textHash>:<cardUpdatedAtTicks>",
+      "keyShape": "board.card.updated:<card>:<textHash>:<afterSeq>",
       "invalidates": [
         "boards"
       ]

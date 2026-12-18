@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Core.Reviews;
@@ -19,4 +20,9 @@ public sealed record ReviewPageModel(
     ReviewPageOffline? Offline,
     IReadOnlyList<ReviewPageStrip> Strip,
     IReadOnlyList<ReviewPagePanel> Panels,
-    ReviewPageDiff Diff);
+    ReviewPageDiff Diff)
+{
+    /// <summary>Optional importance-ordered review guide (triaged by Jev 1.16 or heuristic fallback).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ReviewGuide? Guide { get; init; }
+}
