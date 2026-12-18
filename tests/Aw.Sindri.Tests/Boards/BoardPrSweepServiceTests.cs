@@ -1,4 +1,3 @@
-using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -7,6 +6,7 @@ using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -22,7 +22,7 @@ public sealed class BoardPrSweepServiceTests
     private const string Pr = "jthorare/agentic-workflow#42";
 
     private readonly ViewsHarness _v = new();
-    private readonly Index _index = new();
+    private readonly FakeOpenPrIndex _index = new FakeOpenPrIndex().Untrusted();
     private LeaseGrant? _grant;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -39,7 +39,7 @@ public sealed class BoardPrSweepServiceTests
         await Track("a", Pr);
         await Track("b", "jthorare/agentic-workflow#43");
         await Track("c", pr: null);
-        _index.Answer((Pr, Merged: true));
+        _ = _index.Answer((Pr, Merged: true));
 
         var first = await Tick();
         var askedFirst = _index.Asked.Order(StringComparer.Ordinal).ToList();   // why: the fake keeps only the last read's keys
@@ -61,7 +61,7 @@ public sealed class BoardPrSweepServiceTests
     {
         await Track("a", "someone/else#1", repo: "someone/else");
         await Track("b", Pr);
-        _index.Answer();
+        _ = _index.Answer();
 
         _ = await Tick();
 
@@ -76,7 +76,7 @@ public sealed class BoardPrSweepServiceTests
         Assert.Equal(0, _index.Reads);   // nothing bound: Context isn't read at all
 
         await Track("a", Pr);
-        _index.Untrusted();
+        _ = _index.Untrusted();
         var quiet = await Tick();
 
         Assert.True(quiet.Idle);
@@ -87,7 +87,7 @@ public sealed class BoardPrSweepServiceTests
     public async Task A_failed_read_is_the_passes_error()
     {
         await Track("a", Pr);
-        _index.Fail(Core.SindriErrors.InvalidInput.With("boom"));
+        _ = _index.Fail(Core.SindriErrors.InvalidInput.With("boom"));
 
         var result = await Service().Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
 
@@ -98,7 +98,7 @@ public sealed class BoardPrSweepServiceTests
     public async Task A_failed_revert_watch_is_the_passes_error_and_the_worktrees_are_still_released()
     {
         await Track("a", Pr);
-        _index.Answer((Pr, Merged: true));
+        _ = _index.Answer((Pr, Merged: true));
 
         var result = await Service(BoardSweepParts.FailingReverts(Core.SindriErrors.InvalidInput.With("boom"), _index, _v.Views)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
 
@@ -136,27 +136,4 @@ public sealed class BoardPrSweepServiceTests
 
     private async Task<IReadOnlyList<BoardPrClosed>> Closed() =>
         [.. (await _v.Slice.Store.ReadAfter(0, 1000, Token)).Value.Where(static e => e.Envelope.Type == EventTypes.BoardPrClosed).Select(e => _v.Slice.Events.Payload<BoardPrClosed>(e).Value)];
-
-    private sealed class Index : IOpenPrIndex
-    {
-        private Result<IReadOnlyDictionary<string, bool>?> _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
-
-        public int Reads { get; private set; }
-
-        public IReadOnlyList<string> Asked { get; private set; } = [];
-
-        public void Answer(params (string Pr, bool Merged)[] closed) =>
-            _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(closed.ToDictionary(static c => c.Pr, static c => c.Merged, StringComparer.Ordinal));
-
-        public void Untrusted() => _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
-
-        public void Fail(Error error) => _answer = error;
-
-        public ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
-        {
-            Reads++;
-            Asked = prs;
-            return ValueTask.FromResult(_answer);
-        }
-    }
 }

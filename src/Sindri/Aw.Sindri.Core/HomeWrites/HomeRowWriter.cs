@@ -49,5 +49,5 @@ public sealed class HomeRowWriter(ILedgerStore ledger, EventFactory events)
 
     // why: a change carries the source's fields only; the rank and blocks list are the ranker's (A1), so they stay null and the view keeps what it has
     private static HomeRowChanged Changed(HomeRaise change) =>
-        new(change.Row.Id, change.Row.Version, change.Row.Title, change.Row.Facts, change.Row.WaitsOn, Rank: null, BlocksList: null, change.Row.Links, change.Row.Actions, change.Row.Source, change.Edges, change.Row.Decision);
+        new(change.Row.Id, change.Row.Version, change.Row.Title, change.Row.Facts, change.Row.WaitsOn, Rank: null, BlocksList: null, change.Row.Links, change.Row.Actions, change.Row.Source, change.Edges, change.Row.Decision, change.Row.Repo);
 }

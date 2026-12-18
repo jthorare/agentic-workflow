@@ -92,6 +92,16 @@
       "lastGoodRead": "2026-01-01T00:00:00.0000000Z"
     },
     {
+      "name": "reviews",
+      "state": "ok",
+      "lastGoodRead": "2026-01-01T00:00:00.0000000Z"
+    },
+    {
+      "name": "skill-sessions",
+      "state": "ok",
+      "lastGoodRead": "2026-01-01T00:00:00.0000000Z"
+    },
+    {
       "name": "workflow-questions",
       "state": "ok",
       "lastGoodRead": "2026-01-01T00:00:00.0000000Z"
