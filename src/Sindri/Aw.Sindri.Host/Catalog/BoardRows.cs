@@ -10,7 +10,7 @@ namespace Aw.Sindri.Host.Catalog;
 /// The boards' writes. Make a board (issue 5044): Desk class like the item writes, but an agent session may run it too (SessionOk), as it may make a memory: a new board removes
 /// and changes nothing. It reads the views (the name check), so it waits for them. The reads (list, show) are queries and have no row. Open in Rex (boards spec D6; Desk class;
 /// the service refuses a caller that isn't the owner, SND-AUTH-002, OwnerCaller) and agent_bind (Desk class with SessionOk: a session binds itself, and only itself).
-/// The card writes (add or update, link, reopen; issue 5247) are the owner's.
+/// The card writes (add or update, link, reopen; issue 5247; hands-off and move, boards spec REQ-9) are the owner's.
 /// </summary>
 internal static class BoardRows
 {
@@ -22,12 +22,17 @@ internal static class BoardRows
         Card("UpsertBoardCard", typeof(UpsertBoardCardRequest), "/sindri/board-cards", "sindri board card add <board> --title <text> [--linear-issue <id>] [--key <issueKey>] [--workspace <name>] [--local-key <key>] [--column <column>]"),
         Card("LinkBoardCard", typeof(LinkBoardCardRequest), "/sindri/board-cards/link", "sindri board card link <card> [--pr <pr>] [--run <id>] [--session <id>] [--branch <branch>] [--evidence <ref>] [--primary] [--from <text>] [--version <n>]"),
         Card("ReopenBoardCard", typeof(ReopenBoardCardRequest), "/sindri/board-cards/reopen", "sindri board card reopen <card> --reason <text> [--revert-pr <pr>] [--version <n>]"),
+        Card("SetBoardCardHandsOff", typeof(SetBoardCardHandsOffRequest), "/sindri/board-cards/hands-off", "sindri board card hands-off <card> [--on] [--off] [--version <n>]"),
+        Card("MoveBoardCard", typeof(MoveBoardCardRequest), "/sindri/board-cards/move", "sindri board card move <card> --column <column> [--version <n>]"),
         new(ActionId.From("FocusRexSession"), typeof(FocusRexSessionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/rex/focus", ShellRows.Form("sindri session focus-rex <block> [--json] [--no-start]"), "ready"),
         new(ActionId.From("BindAgent"), typeof(BindAgentRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/agents/bind", ShellRows.Form("sindri session bind [--issue <key>] [--pr <pr>] [--card <id>] [--rex-block <id>] [--json] [--no-start]"), "ready", SessionOk: true),
+        new(ActionId.From("SyncRexWall"), typeof(SyncRexWallRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
+            "POST", "/sindri/boards/{board}/wall", ShellRows.Form("sindri board wall <board> [--rebuild] [--json] [--no-start]"), "ready"),
     ];
 
     // the card writes (issue 5247): desk class and the owner's, so an agent session is refused (SND-AUTH-002); each reads the card through the views

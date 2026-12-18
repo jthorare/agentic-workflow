@@ -1,12 +1,14 @@
-using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -22,13 +24,15 @@ public sealed class BoardPrSweepServiceTests
     private const string Pr = "jthorare/agentic-workflow#42";
 
     private readonly ViewsHarness _v = new();
-    private readonly Index _index = new();
+    private readonly FakeOpenPrIndex _index = new FakeOpenPrIndex().Untrusted();
+    private readonly FakeCardRuns _runs = new();
     private LeaseGrant? _grant;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private BoardPrSweepService Service(BoardRevertWatch? reverts = null) =>
-        new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, reverts ?? BoardSweepParts.NoReverts(_index, _v.Views), _v.Watch());
+        new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, reverts ?? BoardSweepParts.NoReverts(_index, _v.Views), _v.Watch(),
+            new BoardHandsOffSweep(_v.Views, _v.Slice.Store, _v.Progress, new FakeCardAutomationGate(), new BoardCardRunStop(_runs)));
 
     private Task Track(string id, string? pr, string repo = BoardPulls.Repo) =>
         _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(A.Worktree(id), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
@@ -39,7 +43,7 @@ public sealed class BoardPrSweepServiceTests
         await Track("a", Pr);
         await Track("b", "jthorare/agentic-workflow#43");
         await Track("c", pr: null);
-        _index.Answer((Pr, Merged: true));
+        _ = _index.Answer((Pr, Merged: true));
 
         var first = await Tick();
         var askedFirst = _index.Asked.Order(StringComparer.Ordinal).ToList();   // why: the fake keeps only the last read's keys
@@ -61,7 +65,7 @@ public sealed class BoardPrSweepServiceTests
     {
         await Track("a", "someone/else#1", repo: "someone/else");
         await Track("b", Pr);
-        _index.Answer();
+        _ = _index.Answer();
 
         _ = await Tick();
 
@@ -76,18 +80,41 @@ public sealed class BoardPrSweepServiceTests
         Assert.Equal(0, _index.Reads);   // nothing bound: Context isn't read at all
 
         await Track("a", Pr);
-        _index.Untrusted();
+        _ = _index.Untrusted();
         var quiet = await Tick();
 
         Assert.True(quiet.Idle);
         Assert.Empty(await Closed());
     }
 
+    /// <summary>The tick finishes what hands-off on could not (boards spec REQ-9): the runs still in flight on a hands-off card are cancelled, another card's are not.</summary>
+    [Fact]
+    public async Task A_tick_cancels_the_runs_left_on_hands_off_cards_and_says_so()
+    {
+        var off = BoardCardId.From("crd_off");
+        var on = BoardCardId.From("crd_on");
+        await _v.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(off, BoardId.From("brd_1"), "To Do", "Off", IssueKey: null, PrimaryPr: null));
+        await _v.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(on, BoardId.From("brd_1"), "To Do", "On", IssueKey: null, PrimaryPr: null));
+        await _v.Fold(EventTypes.BoardCardFlagsSet, new BoardCardFlagsSet(off, HandsOff: true, Version: 2));
+        _runs.Add(RunOf(off, 1));
+        _runs.Add(RunOf(on, 2));
+
+        var first = await Tick();
+        var second = await Tick();
+
+        Assert.Equal((CardGateRig.Run(1), "service:board-pr-sweep"), Assert.Single(_runs.Cancelled));
+        Assert.Equal((false, true), (first.Idle, second.Idle));
+        Assert.Contains("1 run(s) of hands-off cards cancelled", first.Summary, StringComparison.Ordinal);
+    }
+
+    private static WorkflowRun RunOf(BoardCardId card, int occurrence) =>
+        new(CardGateRig.Run(occurrence), CardGateRig.Workflow, 1, CardGateRig.Trigger(card), WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, KnownInstants.Epoch, EndedAt: null);
+
     [Fact]
     public async Task A_failed_read_is_the_passes_error()
     {
         await Track("a", Pr);
-        _index.Fail(Core.SindriErrors.InvalidInput.With("boom"));
+        _ = _index.Fail(Core.SindriErrors.InvalidInput.With("boom"));
 
         var result = await Service().Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
 
@@ -98,11 +125,26 @@ public sealed class BoardPrSweepServiceTests
     public async Task A_failed_revert_watch_is_the_passes_error_and_the_worktrees_are_still_released()
     {
         await Track("a", Pr);
-        _index.Answer((Pr, Merged: true));
+        _ = _index.Answer((Pr, Merged: true));
 
         var result = await Service(BoardSweepParts.FailingReverts(Core.SindriErrors.InvalidInput.With("boom"), _index, _v.Views)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
 
         Assert.Equal([Pr], (await Closed()).Select(static c => c.Pr), StringComparer.Ordinal);
+        Assert.True(result.IsError);
+        Assert.Equal(Core.SindriErrors.InvalidInput.Code, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task A_failed_revert_watch_is_the_passes_error_and_hands_off_runs_are_still_cancelled()
+    {
+        var off = BoardCardId.From("crd_off");
+        await _v.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(off, BoardId.From("brd_1"), "To Do", "Off", IssueKey: null, PrimaryPr: null));
+        await _v.Fold(EventTypes.BoardCardFlagsSet, new BoardCardFlagsSet(off, HandsOff: true, Version: 2));
+        _runs.Add(RunOf(off, 1));
+
+        var result = await Service(BoardSweepParts.FailingReverts(Core.SindriErrors.InvalidInput.With("boom"), _index, _v.Views)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
+
+        Assert.Equal((CardGateRig.Run(1), "service:board-pr-sweep"), Assert.Single(_runs.Cancelled));
         Assert.True(result.IsError);
         Assert.Equal(Core.SindriErrors.InvalidInput.Code, result.Error.Code);
     }
@@ -136,27 +178,4 @@ public sealed class BoardPrSweepServiceTests
 
     private async Task<IReadOnlyList<BoardPrClosed>> Closed() =>
         [.. (await _v.Slice.Store.ReadAfter(0, 1000, Token)).Value.Where(static e => e.Envelope.Type == EventTypes.BoardPrClosed).Select(e => _v.Slice.Events.Payload<BoardPrClosed>(e).Value)];
-
-    private sealed class Index : IOpenPrIndex
-    {
-        private Result<IReadOnlyDictionary<string, bool>?> _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
-
-        public int Reads { get; private set; }
-
-        public IReadOnlyList<string> Asked { get; private set; } = [];
-
-        public void Answer(params (string Pr, bool Merged)[] closed) =>
-            _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(closed.ToDictionary(static c => c.Pr, static c => c.Merged, StringComparer.Ordinal));
-
-        public void Untrusted() => _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
-
-        public void Fail(Error error) => _answer = error;
-
-        public ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
-        {
-            Reads++;
-            Asked = prs;
-            return ValueTask.FromResult(_answer);
-        }
-    }
 }

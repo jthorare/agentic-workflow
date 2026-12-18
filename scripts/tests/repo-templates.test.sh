@@ -87,7 +87,7 @@ echo "PR template"
 PT=.github/pull_request_template.md
 check "PR template exists" "[ -f $PT ]"
 check "PR template has the pr-body sections in order" \
-  "awk '/^## /{print}' $PT | tr '\n' '|' | has '^## Summary|## Key decisions|## Evidence|## Tests|## Coverage|## Review resolution|'"
+  "awk '/^## /{print}' $PT | tr '\n' '|' | has '^## What|## Why|## How|## Media|## Links|'"
 
 echo "labels"
 LB=.github/labels.yml

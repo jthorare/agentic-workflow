@@ -1,0 +1,158 @@
+{
+  "title": "Tldraw Diagram Format Registry",
+  "eyebrow": "TDD · Agentic Workflow · 4 PRs",
+  "headline": "Fifteen native tldraw formats,",
+  "headline_em": "zero default flowcharts.",
+  "lede": "A canonical registry, zero-lint tldraw renderers, and DBChart-grade ER schema diagrams replace box-and-arrow Mermaid habits and cramped HTML schema cards across every skill.",
+  "user_facing": false,
+  "notes": "Walk through the two bottlenecks, the 15-format registry, the DBChart ER schema upgrade, and the 4-PR rollout. End on the three owner decisions.",
+  "chips": [
+    { "text": "Repo: agentic-workflow" },
+    { "text": "4 PRs + 2 closing sweeps" },
+    { "text": "15 non-flowchart formats" }
+  ],
+  "stats": [
+    { "value": "15", "label": "non-flowchart visual primitives in the registry" },
+    { "value": "100%", "label": "zero-lint dark Sindri SVG export gate" },
+    { "value": "9", "label": "voice and skill docs migrated off flowcharts" },
+    { "value": "0", "label": "hand-rolled x/y scripts or static HTML schema tables", "goal": true }
+  ],
+  "chapters": [
+    {
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Agents force every picture into a flowchart or cramped HTML card",
+          "lede": "Voice rules name four visuals, the runner only parses Mermaid graphs, and schema sections draw static HTML lists.",
+          "pains": [
+            { "title": "Wrong visual for the question", "text": "Calendars, queues, charts, and coverage grids get crammed into awkward box-and-arrow flowcharts." },
+            { "title": "Brittle hand-rolled canvas scripts", "text": "Ad-hoc tldraw coordinate scripts routinely trip text-overflow and overlapping-label lints." },
+            { "title": "Weak embedded HTML schemas", "text": "Share pages draw two static HTML columns with one generic arrow and zero foreign-key routing or cardinality." }
+          ],
+          "image": {
+            "src": "diagrams/overview.svg",
+            "alt": "Voice and skills route through the 15-format registry into diagram specs, modular renderers, zero-lint Sindri dark SVGs, and TDD/share/deck pages",
+            "caption": "Target flow: declarative specs replace ad-hoc flowcharts and static HTML tables."
+          }
+        },
+        {
+          "type": "whys",
+          "title": "Why flowcharts and static schema boxes keep winning",
+          "rows": [
+            { "text": "Agent replies and system designs default to Mermaid box-and-arrow graphs.", "evidence": "Observed across design packets and PR summaries" },
+            { "text": "Global voice and plain-style docs only name four diagram types and route everything to one script.", "evidence": "`config/voice/reply.md:39-40` and `config/packs/style/plain/voice.md:18-22`" },
+            { "text": "The diagram runner only reads Mermaid flowchart and state files, and packet indexing only scans Mermaid files.", "evidence": "`draw_diagrams.mjs:7,91-94` and `write_packet.py:34-40`" },
+            { "text": "**Share pages draw schema models as plain HTML boxes with one generic arrow because no native ER renderer or format registry exists.**", "evidence": "`build_share.py:253-274` (`table_html` and `model_html`)" }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "One 15-format registry, modular renderers, and DBChart ER schemas",
+          "thesis": "Treat flowcharts as format zero. Give agents ==15 declarative visual formats== and ==zero-lint tldraw renderers== including DBChart-grade ER diagrams.",
+          "pieces": [
+            { "label": "1 · Registry", "title": "15 formats + JSON Schema", "text": "Markdown guide, JSON catalog, and Draft 2020-12 schema with No Default Flowchart rule.", "where": "PR 1 · shared docs & schema" },
+            { "label": "2 · Renderers", "title": "14 native spec renderers", "text": "Calendar, queue, bar/line/pie charts, matrices, timelines, and structures with auto-fit.", "where": "PR 2 · draw_diagrams.mjs" },
+            { "label": "3 · DBChart ER", "title": "Routed ER schema cards", "text": "Colored headers, constraint badges, row-anchored crow's-foot elbows, and SVG model embed.", "where": "PR 3 · er-schema & build_share.py" },
+            { "label": "4 · Rollout", "title": "Voice, 7 skills & CI guard", "text": "Tight <=3-line voice rule, skill migrations, and CI link check across the toolkit.", "where": "PR 4 · config & skills" }
+          ],
+          "not_building": [
+            "A custom browser chart library or HTML canvas runtime",
+            "Breaking changes to existing Mermaid packets or table-only stories",
+            "Bloated system prompts (voice delta capped at +3 lines)"
+          ],
+          "building": [
+            "Declarative diagram specs validated offline with Ajv",
+            "Zero-lint Sindri dark tldraw renderers with growY auto-fit",
+            "DBChart-grade ER SVGs replacing static HTML schema cards"
+          ],
+          "building_note": "Mermaid stays supported strictly for branching control flow and offline fallback."
+        },
+        {
+          "type": "diagram",
+          "title": "Every question shape picks a dedicated visual primitive",
+          "src": "diagrams/format-dispatch.svg",
+          "alt": "Question shape dispatches into time, flow, quantitative charts, matrix, structure, or DBChart ER-schema formats, reserving Mermaid for branching logic",
+          "caption": "Fifteen non-flowchart formats across six categories; flowcharts stay reserved for branching logic."
+        },
+        {
+          "type": "compare",
+          "title": "Database schemas in system designs: static HTML vs DBChart ER",
+          "before_label": "Today (inline HTML)",
+          "after_label": "With er-schema SVG",
+          "before": [
+            { "name": "Static two-column HTML boxes", "sub": "No table-to-table foreign-key lines or domain frames" },
+            { "name": "Single generic center arrow", "sub": "No crow's-foot cardinality or row-level anchoring" },
+            { "name": "Plain column text only", "sub": "Missing PK, FK, UK, NN, and IDX constraint pills" }
+          ],
+          "after": [
+            { "name": "DBChart table cards in tldraw", "sub": "Colored status headers, zebra rows, aligned types & diff highlights", "hi": true },
+            { "name": "Row-anchored crow's-foot elbows", "sub": "Orthogonal 1:1, 1:N, 0..1:N, and M:N links with Sugiyama layout", "hi": true },
+            { "name": "Full-width ER SVG in share & deck", "sub": "Compact JSON or DBML-lite input, zero lints, dark Sindri tokens", "hi": true }
+          ],
+          "side": [
+            { "title": "Zero overlap guarantee", "sub": "Dedicated routing gutters between ranked columns" },
+            { "title": "Backward compatible", "sub": "Legacy table-only stories keep building byte-identically" }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "Offline schema check, zero-lint tldraw render, and dark remap",
+          "src": "diagrams/render-pipeline.svg",
+          "alt": "Diagram specs and Mermaid files pass Ajv schema checks, dispatch to renderers, enforce growY auto-fit and zero lints, remap to Sindri dark tokens, and export clean SVGs",
+          "caption": "Check mode runs offline with Ajv; live renders assert zero lints before exporting SVGs."
+        },
+        {
+          "type": "decisions",
+          "title": "Locked design choices",
+          "items": [
+            { "q": "Format catalog scope", "a": "15 non-flowchart formats", "text": "Covers calendar, queue, bar/line/pie charts, ER schema, plus 9 high-leverage engineering formats (D1)." },
+            { "q": "Schema visuals", "a": "DBChart-grade ER SVGs", "text": "Colored headers, constraint badges, and row-anchored crow's-foot connectors replace HTML boxes (D2)." },
+            { "q": "Validation engine", "a": "Offline Ajv2020 check", "text": "Reuses pinned Ajv in scripts dependencies so CI catches bad specs without tldraw." },
+            { "q": "Prompt budget", "a": "Max +3 lines in reply voice", "text": "Compact picker rule points to shared registry doc; enforced by CI." }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Four reviewable PRs plus two closing sweeps",
+          "dag": {
+            "src": "diagrams/pr-dag.svg",
+            "alt": "PR 1 feeds PR 2, which feeds PR 3 and PR 4, followed by performance and bug sweeps",
+            "caption": "Schema first, then standard renderers, DBChart ER upgrade, and guidance rollout."
+          },
+          "items": [
+            { "title": "PR 1: 15-Format Registry & Schema", "text": "Markdown guide, JSON catalog, Draft 2020-12 schema, and 19 fixtures.", "tags": ["schema", "docs"] },
+            { "title": "PR 2: Native Spec Renderers & Packet", "text": "14 tldraw renderers, growY auto-fit, Ajv check, and packet indexing.", "tags": ["renderers", "cli"] },
+            { "title": "PR 3: DBChart ER & Model Upgrade", "text": "ER table cards, crow's-foot routing, DBML-lite, and share SVG embed.", "tags": ["er-schema", "share"] },
+            { "title": "PR 4: Voice, Skills & CI Guard", "text": "Migrate 9 voice and skill docs plus CI link and line-cap check.", "tags": ["skills", "ci"] }
+          ],
+          "done": [
+            "All 15 format fixtures pass offline check and render with zero lints.",
+            "6-table ER diagram renders crisp badges and crow's-foot links in share and deck.",
+            "Closing performance sweep (<500 ms check, <3 s ER render) and bug sweep pass."
+          ],
+          "questions": [
+            "Ship DBML-lite shorthand inside PR 3 or start JSON-only?",
+            "Auto-retry once with +20% spacing on a render lint or hard-fail immediately?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Ship DBML-lite shorthand inside PR 3?",
+      "options": ["Yes, ship JSON and DBML-lite together", "Start JSON-only in PR 3"],
+      "notes": "Recommend shipping both: the DBML-lite parser is small and lets agents write a 6-table schema in ~15 lines."
+    },
+    {
+      "q": "Retry once with +20% spacing when a live render hits a lint?",
+      "options": ["Auto-retry once then fail exit 1", "Fail exit 1 immediately on first lint"],
+      "notes": "Recommend one +20% spacing retry to absorb minor OS font metric variance before hard-failing."
+    },
+    {
+      "q": "Keep legacy HTML table fallback in build_share.py?",
+      "options": ["Keep fallback, require ER SVG for new runs", "Warn on stderr when diagram is omitted"],
+      "notes": "Recommend keeping clean fallback so shipped example tests stay byte-identical while new runs always use ER SVGs."
+    }
+  ]
+}

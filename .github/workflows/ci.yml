@@ -400,9 +400,32 @@ jobs:
         if: env.CHANGED == 'true'
         run: bash scripts/tlc-check.sh --witnesses
 
+  pr-description:
+    name: PR description
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: No-op outside pull_request and merge_group
+        if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+        run: |
+          echo "no-op: PR description check runs on pull_request and merge_group only"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        with:
+          node-version-file: .nvmrc
+      - name: Check PR description format
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/check-pr-description.mjs
+
   ci-result:
     name: CI result
-    needs: [changes, bash-tests, gate, dotnet, scaffold, tla]
+    needs: [changes, bash-tests, gate, dotnet, scaffold, tla, pr-description]
     # The one job-level `if:` in this file: it must run (and fail) even when a need
     # failed or was skipped, since GitHub counts a skipped required check as passing.
     if: always()

@@ -1,0 +1,15 @@
+stateDiagram-v2
+    [*] --> PlanReady
+    PlanReady --> InvariantCheck : parse structured output
+    InvariantCheck --> Halted : mismatch or parse error
+    InvariantCheck --> AwaitOwner : invariant holds
+    AwaitOwner --> Halted : rejected or timeout
+    AwaitOwner --> TokenIssued : human approves
+    TokenIssued --> CommandExec : consume apr_token
+    CommandExec --> ReceiptLogged : exit 0
+    CommandExec --> Escalated : non-zero (no retry)
+    ReceiptLogged --> TimerArmed : schedule_once +10m / +3h
+    TimerArmed --> Escalated : metric regression
+    TimerArmed --> [*] : checks green
+    Halted --> [*]
+    Escalated --> [*]

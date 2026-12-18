@@ -42,13 +42,15 @@ internal static class TerminalSocketEndpoint
             return Refused(SindriErrors.InvalidInput.With("This route is a WebSocket: connect with ws://"));
         }
 
-        // The pane source and the clock come from the container like the event stream's opener does, to stay inside AW1006's five parameters.
+        // The pane source, limiter and clock come from the container like the event stream's opener does, to stay inside AW1006's five parameters.
+        // The 12-stream limiter slot is acquired inside TerminalSocketSession AFTER hello token authentication so unauthenticated connections cannot exhaust the cap.
+        var limiter = context.RequestServices.GetRequiredService<TerminalSocketLimiter>();
         var source = context.RequestServices.GetRequiredService<ITerminalPaneSource>();
         var time = context.RequestServices.GetRequiredService<TimeProvider>();
         var held = (await tokens.Read(context.RequestAborted).ConfigureAwait(false)).Match(static token => token, static _ => null);
         using var socket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
         using var channel = new WebSocketTerminalChannel(socket);
-        var terminal = new TerminalSocketSession(source, token => held?.Matches(token) == true, time);
+        var terminal = new TerminalSocketSession(source, token => held?.Matches(token) == true, time, limiter);
         await terminal.Run(session.Value, channel, context.RequestAborted).ConfigureAwait(false);
         return TypedResults.Empty;
     }

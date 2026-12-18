@@ -48,7 +48,7 @@ internal static class ApiScenarios
         ["ConnectionSignIn"] = ConnectionSignInScenarios.All,
         ["Connections"] = ConnectionScenarios.All,
         ["Memories"] = MemoryScenarios.All,
-        ["WorkflowRuns"] = WorkflowRunScenarios.All,
+        ["WorkflowRuns"] = [.. WorkflowRunScenarios.All, .. WorkflowResumeScenarios.All],
         ["WorkflowReads"] = WorkflowReadScenarios.All,
         ["Resources"] = ResourceScenarios.All,
         ["AgentStarts"] = AgentStartScenarios.All,
@@ -93,7 +93,7 @@ internal static class ApiScenarios
     private static async Task<GoldenHost> StartLaunchOrLater(string slug, string scenario, CancellationToken ct) =>
         HomeScenarios.Handles(slug, scenario)
             ? await HomeScenarios.Start(scenario, ct)
-            : WorkflowRunScenarios.NeedsHost(slug, scenario)
+            : WorkflowRunScenarios.NeedsHost(slug, scenario) || WorkflowResumeScenarios.Handles(slug, scenario)
             ? await WorkflowRunScenarios.Start(ct)
             : IsSkillOrLinear(slug, scenario)
             ? await StartSkillOrLinear(slug, scenario, ct)

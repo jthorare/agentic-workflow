@@ -9,8 +9,11 @@ internal static partial class Labels
     /// <summary>The Board | List switcher's Board side.</summary>
     internal const string BoardLayout = "Board";
 
-    /// <summary>The Board | List switcher's List side.</summary>
+    /// <summary>The Board | List | Wall switcher's List side.</summary>
     internal const string ListLayout = "List";
+
+    /// <summary>The Board | List | Wall switcher's Wall side (boards spec PR 12).</summary>
+    internal const string WallLayout = "Wall";
 
     /// <summary>The switcher's accessible name.</summary>
     internal const string WorkLayoutSwitch = "Work layout";

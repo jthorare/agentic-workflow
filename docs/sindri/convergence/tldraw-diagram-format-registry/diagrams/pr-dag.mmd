@@ -1,0 +1,7 @@
+flowchart LR
+  PR1["PR 1: 15-Format Registry & Schema"] --> PR2["PR 2: .diagram.json Renderers & Packet"]
+  PR2 --> PR3["PR 3: DBChart ER-Schema & Model View"]
+  PR2 --> PR4["PR 4: Voice, Skills & CI Check"]
+  PR3 --> PR4
+  PR4 --> SW1["Closing: Performance Sweep"]
+  SW1 --> SW2["Closing: Bug Sweep"]

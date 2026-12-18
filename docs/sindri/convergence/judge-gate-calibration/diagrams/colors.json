@@ -1,0 +1,37 @@
+{
+  "overview": [
+    ["Telemetry", "grey"],
+    ["PR 1", "violet"],
+    ["CI Matrix", "green"],
+    ["PR 2", "blue"],
+    ["PR 3", "blue"],
+    ["PR 4", "blue"]
+  ],
+  "gate-pipeline": [
+    ["Hook Event", "grey"],
+    ["Shell Fast", "blue"],
+    ["Context Loader", "blue"],
+    ["C# PreRules", "violet"],
+    ["Judge Classifier", "grey"],
+    ["Calibrated Fallback", "violet"],
+    ["No LLM", "green"],
+    ["Outcome", "green"]
+  ],
+  "replay-loop": [
+    ["Local Judge", "grey"],
+    ["Sanitizer", "violet"],
+    ["Golden Fixtures", "blue"],
+    ["Offline Replay", "blue"],
+    ["Confusion Matrix", "blue"],
+    ["Latency", "blue"],
+    ["CI Threshold", "green"]
+  ],
+  "pr-dag": [
+    ["PR 1", "violet"],
+    ["PR 2", "blue"],
+    ["PR 3", "blue"],
+    ["PR 4", "blue"],
+    ["Ph5", "green"],
+    ["Ph6", "green"]
+  ]
+}

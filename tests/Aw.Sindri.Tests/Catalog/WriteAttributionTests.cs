@@ -30,6 +30,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/board-cards"] = "the owner's (#5247): a launched session gets SND-AUTH-002 and appends nothing; BoardCardSlicesTests covers the owner's upsert",
         ["POST /sindri/board-cards/link"] = "the owner's (#5247): a launched session gets SND-AUTH-002 and appends nothing; BoardCardSlicesTests covers the owner's link",
         ["POST /sindri/board-cards/reopen"] = "the owner's (#5247): a launched session gets SND-AUTH-002 and appends nothing; BoardCardSlicesTests covers the owner's reopen",
+        ["POST /sindri/board-cards/hands-off"] = "the owner's (boards spec REQ-9): a launched session gets SND-AUTH-002 and appends nothing; BoardCardHandsOffTests covers the owner's hands-off",
+        ["POST /sindri/board-cards/move"] = "the owner's (boards spec REQ-9): a launched session gets SND-AUTH-002 and appends nothing; BoardCardHandsOffTests covers the owner's move",
         ["POST /sindri/stop"] = "stops the host, so the ledger can't be read after it; its actor is covered by the stop tests",
         ["POST /sindri/sessions"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; StartSessionTests covers the person's agent.op",
         ["DELETE /sindri/sessions/{actId}/worktree"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; RemoveSessionWorktreeTests covers the person's agent.op",
@@ -48,6 +50,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/workflow/challenges/app"] = "refuses every text (IssueAppChallengeService.cs:17, no ports) and its endpoint appends nothing: writes no event",
         ["POST /sindri/workflows/{slug}/pause"] = "a session is refused (#3199): the owner's, so no launched session appends its event",
         ["POST /sindri/workflow-runs/{run}/seen"] = "the owner's (#3733): a launched session gets SND-AUTH-002 and appends nothing; MarkWorkflowRunSeenServiceTests covers the owner's workflow.notes.cleared (#5368)",
+        ["POST /sindri/workflow-runs/{run}/nodes/{node}/resume"] = "the owner's (#5252): a launched session gets SND-AUTH-002 and appends nothing; WorkflowResumeServiceTests covers the owner's exact-once resume",
         ["POST /sindri/proposals/{id}/reject"] = "the owner's (#3787): a launched session gets SND-AUTH-002, and the owner's reject sets proposal.state and writes no ledger event (#4400)",
         ["POST /sindri/proposals/{id}/release"] = "the owner's (#3787): a launched session gets SND-AUTH-002, and the owner's release sets proposal.state and records released_by and released_at, writing no ledger event",
         ["POST /sindri/workflows/{slug}/test"] = "a Workflows page P0 stub (#3191): refuses SND-GRAPH-119 and writes no event until the test phase builds it",
@@ -80,6 +83,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/toolkits/{name}/pause"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/resume"] = AuditOnlyReason,
         ["POST /sindri/rex/focus"] = "the owner's (boards spec D6, OwnerCaller): a launched session gets SND-AUTH-002 before Rex runs, and the owner's click appends 'rex.focus.attempted' as the owner; both proven by FocusRexSessionSecurityTests",
+        ["POST /sindri/boards/{board}/wall"] = "the owner's (boards spec PR 12, OwnerCaller): a launched session gets SND-AUTH-002 before Rex runs, and the owner's sync appends 'rex.wall.synced' as the owner; both proven by DirectHorizontalRexWallSyncTests",
         ["POST /sindri/handoff"] = "the golden scenarios send it as the human; a launched session's handoff is proven by HandoffEndpointTests.A_launched_session_hands_off_without_the_human_token_and_keeps_its_actor (item.handoff's actor is session:launch:<id>)",
     };
 

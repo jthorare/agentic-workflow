@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Executor MCP Layer, Compact Sindri Facade &amp; Boot Diet · Engineering TDD</title>
+<!-- DOC-STYLE:START -->
+<style>
+/* generated from sindri-tokens.json by tokens_to_css.py */
+/* Base layout for /system-design pages. Colors, fonts and radius come from the :root block tokens_to_css.py puts above this;
+   the fallbacks here are the Sindri tokens (assets/sindri-tokens.json) and apply to any token the project does not define. Dark. */
+:root {
+  --bg: #010102; --surface: #0f1011; --ink: #f7f8f8; --muted: #8a8f98; --line: #34343a;
+  --accent: #5e6ad2; --secondary: #a78bfa; --good: #27a644; --warn: #f2994a; --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --accent-ink: color-mix(in srgb, var(--accent) 55%, #ffffff);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-left, 0px)) 72px; display: grid; gap: 48px; }
+h1, h2, h3 { margin: 0; color: var(--ink); text-wrap: balance; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
+h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
+h3 { font-size: 1.0625rem; line-height: 1.3; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+b, strong { font-weight: 600; }
+a { color: var(--accent-ink); }
+.eyebrow { font: 500 0.75rem/1.2 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--f-mono); font-size: 0.85em; }
+section { display: grid; gap: 16px; min-width: 0; }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; min-width: 0; overflow-wrap: anywhere; }
+.plate table { border-collapse: collapse; width: 100%; overflow-wrap: normal; }
+.plate th, .plate td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+.shot { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.shot img { width: 100%; display: block; }
+.shot figcaption { padding: 8px 16px; font-size: 0.8125rem; color: var(--muted); border-top: 1px solid var(--line); }
+.shot.diagram img { width: auto; max-width: 100%; max-height: 1400px; margin: 0 auto; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.q { background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface)); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; }
+.q .id { font-size: 0.75rem; color: var(--warn); }
+.q .ex { font-size: 0.8125rem; color: var(--muted); }
+.q ol { margin: 0; padding-left: 1.25rem; }
+.dd { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.dd .id { font-size: 0.75rem; color: var(--muted); }
+.tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+code { font-family: var(--f-mono); font-size: 0.85em; }
+/* Sticky section nav: a sidebar beside the page on desktop, a jump bar on top under 960px. Wrap the page in .doc:
+   <div class="doc"><nav class="toc" aria-label="Sections">...</nav><main class="wrap">...</main></div> */
+.doc { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 40px; max-width: 1320px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+.doc > .wrap { margin: 0; padding-left: 0; padding-right: 0; }
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 40px 0 24px; display: grid; gap: 2px; font-size: 0.8125rem; }
+.toc .eyebrow { padding: 0 10px 8px; }
+.toc a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 8px; }
+.toc a:hover, .toc a:focus-visible { color: var(--ink); background: var(--surface); }
+section[id], header[id] { scroll-margin-top: 64px; }
+
+/* Executive summary: the first screen of tdd.html. Problem in 2 sentences, the thesis, 3-4 stats, one overview diagram,
+   the open decisions. */
+.exec { display: grid; gap: 20px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.exec .problem { color: var(--muted); }
+.exec .thesis { font-size: 1.125rem; line-height: 1.45; font-weight: 500; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.stat b { font-size: 1.5rem; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.8125rem; color: var(--muted); }
+.stat.goal b { color: var(--good); }
+.open-decisions { border-left: 3px solid var(--warn); padding: 12px 16px; background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border-radius: 0 var(--radius) var(--radius) 0; display: grid; gap: 6px; }
+.open-decisions ul { margin: 0; padding-left: 1.25rem; }
+
+/* Review banner: what changed since the last review, at most 10 bullets (Revision mode). */
+.review-banner { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: var(--radius); }
+.review-banner > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; }
+.review-banner > ul { margin: 0; padding: 0 16px 16px 2.25rem; display: grid; gap: 4px; }
+
+/* Deep reference: dense code-level spec (path:line lists, full DDL, raw queries, invariant tables), closed by default. */
+details.deep-ref { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+details.deep-ref > summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: baseline; padding: 12px 16px; font-weight: 500; color: var(--muted); }
+details.deep-ref > summary::-webkit-details-marker { display: none; }
+details.deep-ref > summary::before { content: "\25B8"; display: inline-block; transition: transform 0.15s ease-out; }
+details.deep-ref > summary:hover, details.deep-ref[open] > summary { color: var(--ink); }
+details.deep-ref[open] > summary { border-bottom: 1px solid var(--line); }
+details.deep-ref[open] > summary::before { transform: rotate(90deg); }
+details.deep-ref > summary .hint { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
+details.deep-ref > .body { padding: 16px; display: grid; gap: 12px; overflow-x: auto; }
+details.deep-ref pre { margin: 0; font: 0.8125rem/1.5 var(--f-mono); white-space: pre; }
+@media (prefers-reduced-motion: reduce) { details.deep-ref > summary::before { transition: none; } }
+
+@media (max-width: 960px) {
+  .doc { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .doc > .wrap { padding: 24px max(16px, env(safe-area-inset-left, 0px)) 72px; }
+  .toc { z-index: 5; max-height: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .toc .eyebrow { display: none; }
+  .toc a { white-space: nowrap; }
+}
+@media (max-width: 640px) { .wrap { gap: 32px; padding-top: 24px; } h1 { font-size: 1.6rem; } .plate { padding: 16px; } }
+
+/* tokens */
+:root {
+  --bg: #010102;
+  --surface: #0f1011;
+  --ink: #f7f8f8;
+  --muted: #8a8f98;
+  --line: #34343a;
+  --accent: #5e6ad2;
+  --secondary: #a78bfa;
+  --good: #27a644;
+  --warn: #f2994a;
+  --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --color-background: #010102;
+  --color-surface: #0f1011;
+  --color-surface-raised: #141516;
+  --color-surface-overlay: #18191a;
+  --color-text: #f7f8f8;
+  --color-text-muted: #8a8f98;
+  --color-text-soft: #d0d6e0;
+  --color-border: #34343a;
+  --color-border-soft: #23252a;
+  --color-accent: #5e6ad2;
+  --color-accent-text: #828fff;
+  --color-secondary: #a78bfa;
+  --color-success: #27a644;
+  --color-warning: #f2994a;
+  --color-danger: #eb5757;
+}
+</style>
+<!-- DOC-STYLE:END -->
+</head>
+<body>
+<div class="doc">
+<nav class="toc" aria-label="Sections">
+  <span class="eyebrow">On this page</span>
+  <a href="#summary">Summary</a>
+  <a href="#roi">ROI &amp; Metrics</a>
+  <a href="#architecture">Executor Gateway</a>
+  <a href="#design">Sindri &amp; Boot Diet</a>
+  <a href="#requirements">Requirements</a>
+  <a href="#prs">PR Order</a>
+  <a href="#questions">Questions</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+<main class="wrap">
+  <header id="summary" class="exec">
+    <span class="eyebrow">executor-mcp-layer · Engineering TDD · aligns #4920 &amp; #4239</span>
+    <h1>Executor MCP Layer, Compact Sindri Facade &amp; Boot Diet</h1>
+    <p class="problem">Every coding session starts by burning about 58,000 prompt tokens on eager MCP tool schemas and oversized memory files before the agent reads a single line of code. Meanwhile, teammates recorded zero Sindri MCP calls because 47 eager tools clog context, linked worktrees fail repo lookup, and adding toolkits forces session restarts.</p>
+    <p class="thesis">We route upstream MCPs through Executor on loopback with six lazy discovery tools, shrink Sindri's direct surface to eight core tools, add a zero-restart stdio gateway with live tool refresh, fix worktree repo resolution, and enforce a compact memory pointer plus shell hygiene rules across all four providers.</p>
+    <div class="stats" role="list">
+      <div class="stat goal" role="listitem"><b>58k → &lt;12k</b><span>Turn-0 prompt tokens per session</span></div>
+      <div class="stat goal" role="listitem"><b>20 KB → &lt;2 KB</b><span>MEMORY.md pointer file size</span></div>
+      <div class="stat goal" role="listitem"><b>47 → 8</b><span>eager Sindri direct MCP tools</span></div>
+      <div class="stat goal" role="listitem"><b>0</b><span>session restarts on toolkit reload</span></div>
+    </div>
+    <figure class="shot diagram">
+      <img src="diagrams/overview.svg" alt="Four agent providers connect to Executor on loopback port 4312 for lazy upstream tools and to the persistent Sindri stdio gateway for eight compact core tools">
+      <figcaption class="muted">System overview: Executor handles lazy discovery for upstream MCPs, OpenAPI, GraphQL, and long-tail Sindri toolkits; the persistent Sindri stdio gateway keeps eight core tools live with zero restarts.</figcaption>
+    </figure>
+    <div class="open-decisions"><b>Open decisions</b>
+      <ul>
+        <li><a href="#questions">Q1: Should Executor install by default with opt-out, or opt-in first?</a></li>
+        <li><a href="#questions">Q2: Should unique origin-remote fallback run automatically for standalone CoW clones?</a></li>
+        <li><a href="#questions">Q3: Should memory compaction run automatically during setup or only on explicit flag?</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <section id="roi">
+    <h2>ROI &amp; Data-Analysis Plan</h2>
+    <p>Team session mining across Claude Code, Codex, Cursor, and Antigravity showed two measurable drains: Turn-0 context tax and broken Sindri tool adoption. Cutting eager schemas and oversized memory files pays back on every single turn of every session, not just once at startup.</p>
+    <p>Worked example: a 25-turn coding session with 58,000 Turn-0 tokens pays roughly 1.45 million cumulative cached input tokens for unused tool schemas and prose memory. Dropping Turn-0 overhead below 12,000 tokens saves over 1.15 million input tokens per session and prevents premature context compaction.</p>
+    <div class="plate scroll">
+<table>
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>Baseline</th>
+          <th>Target (14d post-rollout)</th>
+          <th>Instrumentation</th>
+          <th>Owner</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Median Turn-0 prompt tokens</td>
+          <td>~58,000 tokens</td>
+          <td>&lt; 12,000 tokens</td>
+          <td>Session transcript Turn-0 usage telemetry</td>
+          <td>Toolkit eng</td>
+        </tr>
+        <tr>
+          <td>Per-project MEMORY.md size</td>
+          <td>Up to 20,178 bytes</td>
+          <td>&le; 2,048 bytes (p95)</td>
+          <td><code>sync-memories.sh</code> byte-count summary</td>
+          <td>Toolkit eng</td>
+        </tr>
+        <tr>
+          <td>Eager Sindri MCP tools listed</td>
+          <td>47+ tools</td>
+          <td>8 core tools</td>
+          <td><code>tools/list</code> count check in doctor</td>
+          <td>Sindri eng</td>
+        </tr>
+        <tr>
+          <td>Worktree repo resolution errors</td>
+          <td>0 teammate Sindri calls</td>
+          <td>&lt; 1% lookup failures</td>
+          <td><code>GitRepoLocator</code> miss counter in logs</td>
+          <td>Sindri eng</td>
+        </tr>
+        <tr>
+          <td>Restarts required on tool reload</td>
+          <td>1 per toolkit edit</td>
+          <td>0 restarts</td>
+          <td><code>list_changed</code> ack counter in gateway</td>
+          <td>Sindri eng</td>
+        </tr>
+      </tbody>
+    </table>
+</div>
+    <p><strong>Decision rule:</strong> After 14 days of daily use by three or more engineers, keep compact mode and Executor as defaults if median Turn-0 tokens stay below 15,000 and worktree lookup failure rate stays below 2%. If lazy discovery adds more than 2 seconds of median first-tool latency or breaks an active provider, keep the opt-out flag default until fixed.</p>
+  </section>
+
+  <section id="architecture">
+    <h2>Unified Lazy MCP Gateway Across All Four Providers</h2>
+    <p>Today, each provider registers upstream MCP servers independently, dumping dozens of schemas for Linear, Slack, Grafana, PostHog, PlanetScale, Jam, and Buildkite into every session prompt. Most sessions use zero or one of those integrations, yet every turn pays the full token bill.</p>
+    <p>PR 1 wires Executor as the single loopback MCP gateway on port 4312. Instead of exposing hundreds of upstream tools up front, Executor advertises six compact tools: search, describe, call, execute, resume, and skills. Upstream MCP servers, OpenAPI specs, and GraphQL endpoints load only when the agent searches for a capability.</p>
+    <p>Security stays strict by construction. The installer stores the local bearer token in the OS keychain or a user-only state file, writes only environment variable references into provider configs, and routes all diagnostic logs through Sindri's redaction layer so secrets never land on disk in plaintext.</p>
+    <div class="plate scroll">
+<table>
+      <thead>
+        <tr>
+          <th>Provider</th>
+          <th>Config Target</th>
+          <th>Executor Transport</th>
+          <th>Auth Binding</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Claude Code</td>
+          <td><code>~/.claude.json</code> (user scope)</td>
+          <td>Streamable HTTP <code>:4312/mcp</code></td>
+          <td><code>Authorization: Bearer ${AW_EXECUTOR_TOKEN}</code></td>
+        </tr>
+        <tr>
+          <td>Codex CLI</td>
+          <td><code>~/.codex/config.toml</code></td>
+          <td>Streamable HTTP <code>:4312/mcp</code></td>
+          <td><code>bearer_token_env_var = "AW_EXECUTOR_TOKEN"</code></td>
+        </tr>
+        <tr>
+          <td>Cursor</td>
+          <td><code>~/.cursor/mcp.json</code> (mode 0600)</td>
+          <td>Streamable HTTP <code>:4312/mcp</code></td>
+          <td><code>Authorization: Bearer ${env:AW_EXECUTOR_TOKEN}</code></td>
+        </tr>
+        <tr>
+          <td>Antigravity</td>
+          <td><code>~/.gemini/config/mcp_config.json</code></td>
+          <td>Stdio shim <code>aw-executor-stdio</code></td>
+          <td>Runtime env / keychain lookup (no config secret)</td>
+        </tr>
+      </tbody>
+    </table>
+</div>
+    <figure class="shot diagram">
+      <img src="diagrams/boot-flow.svg" alt="Turn-0 token budget drops from 58k to under 12k with lazy Executor discovery, while Sindri stdio gateway reconnects with bounded backoff and emits tools list changed">
+      <figcaption class="muted">Turn-0 lazy discovery flow (top) paired with zero-restart reconnect and live tool refresh (bottom).</figcaption>
+    </figure>
+    <details class="deep-ref">
+      <summary>Code-level spec <span class="hint">setup.sh, providers/lib.sh, provider installers, and DoctorRules.Executor</span></summary>
+      <div class="body">
+        <pre>Installer &amp; catalog touchpoints (verified file:line):
+- setup.sh:153-193           Add WITH_EXECUTOR=1 and --no-executor flag
+- setup.sh:553-571           Run scripts/install-executor.sh before aw_set_mcp_catalog
+- providers/lib.sh:559-575   Extend aw_set_mcp_catalog with HTTP transport spec + retired cleanup
+- providers/lib.sh:598-611   Unpack AW_MCP_TRANSPORT, AW_MCP_URL, AW_MCP_HEADERS (bash 3.2 safe)
+- providers/claude/install.sh:250-255      claude mcp add --transport http --scope user
+- providers/codex/install.sh:26-31         codex HTTP [mcp_servers.executor] + bearer_token_env_var
+- providers/cursor/install.sh:31-74        jq upsert {url, headers} with ${env:AW_EXECUTOR_TOKEN}
+- providers/antigravity/install.sh:25-65   register ~/.local/bin/aw-executor-stdio shim
+- src/Sindri/Aw.Sindri.Core/Doctor/DoctorRules.cs:110-154     DoctorRules.Executor(ExecutorFacts)
+- src/Sindri/Aw.Sindri.Features/RunDoctor/RunDoctorService.cs:20-31   Include Executor check
+
+Health probe:
+  GET http://127.0.0.1:${AW_EXECUTOR_PORT:-4312}/health  (timeout 2s, loopback only)
+  200 OK -&gt; CheckState.Ok ("127.0.0.1:4312 answers, 6 lazy tools")
+  401    -&gt; CheckState.Fail ("bearer token rejected", fix: "scripts/install-executor.sh --rotate-token")
+  down   -&gt; CheckState.Warn ("not running", fix: "scripts/install-executor.sh --start")</pre>
+      </div>
+    </details>
+  </section>
+
+  <section id="design">
+    <h2>Compact Sindri Facade, Worktree Resolution &amp; Zero-Restart Gateway</h2>
+    <p><strong>Compact 8-tool facade (PR 2):</strong> Sindri's tool table currently advertises dozens of static tools plus every running toolkit tool on every prompt. We split the listing into an eight-tool direct facade for high-frequency actions, while Executor indexes long-tail Sindri and toolkit operations lazily. Setting the profile surface flag back to full restores all direct tools immediately on save.</p>
+    <p><strong>Worktree repo resolution (PR 2):</strong> Agents working inside linked worktrees, bare-repo checkouts, or copy-on-write clones hit "not in profile" errors because existing path matching expects the main checkout path directly. We harden the git repo locator with a four-step fallback chain so worktrees from T3, clove, and git resolve reliably to the profiled repo root.</p>
+    <figure class="shot diagram">
+      <img src="diagrams/worktree-resolve.svg" alt="GitRepoLocator resolves agent working directories through git-common-dir normalization, MainCheckout resolution, RepoScope longest prefix match, and unique origin URL fallback">
+      <figcaption class="muted">GitRepoLocator resolution chain: resolves linked worktrees, bare-repo worktrees, symlinks, and standalone CoW clones without false cross-repo matches.</figcaption>
+    </figure>
+    <p><strong>Zero-restart stdio gateway (PR 3, aligns #4920 PR 11):</strong> A thin stdio bridge process proxies MCP traffic to Sindri's stateless HTTP endpoint and subscribes to catalog change events. When Sindri restarts or a toolkit starts or stops, the bridge reconnects with bounded exponential backoff and emits a tool-list-changed notification so active sessions refresh without restarting.</p>
+    <p><strong>Boot diet &amp; shell hygiene (PR 4, aligns #4920 D11 &amp; #4239):</strong> The memory sync script enforces a 2 KB pointer index in each project's memory file after extracting unindexed prose and saving a backup. Alongside it, a short global shell-hygiene rule stops command-wrapper thrash across all providers, and a dedicated Cursor rule grants elevated permissions on the first attempt for GitHub CLI and git push commands.</p>
+    <details class="deep-ref">
+      <summary>Code-level spec <span class="hint">8-tool facade, GitRepoLocator fallback, stdio backoff schedule, pointer MEMORY.md</span></summary>
+      <div class="body">
+        <pre>1. Compact 8-tool Sindri direct facade (src/Sindri/Aw.Sindri.Host/Mcp/McpToolTable.cs:19-33):
+   - sindri_status        (SindriTools.cs:23)
+   - sindri_queue         (SindriTools.cs:26)
+   - sindri_item          (SindriTools.cs:29)
+   - sindri_request       (SindriTools.cs:44)
+   - sindri_handoff       (SindriTools.Handoff.cs:9)
+   - agent_bind           (BindAgentTool.cs:17)
+   - worktree_create      (WorktreeTools.cs:21)
+   - workflow_run         (WorkflowTools.cs:34)
+   Profile schema (src/Sindri/Aw.Sindri.Core/Profile/SindriProfile.cs:35-52):
+     mcp:
+       surface: compact | full   # default compact; null omitted from canonical JSON hash
+   McpToolTable.Call (lines 38-59) continues dispatching all tools regardless of surface mode so
+   Executor lazy calls always succeed.
+
+2. GitRepoLocator chain (src/Sindri/Aw.Sindri.Infrastructure/Control/GitRepoLocator.cs:19-68):
+   Step 1: git -C &lt;dir&gt; rev-parse --path-format=absolute --git-common-dir
+           Fallback on git &lt; 2.31: --git-common-dir resolved relative to &lt;dir&gt; + RealPath.Of()
+   Step 2: MainCheckout: direct .git match, else first worktree entry from
+           `git -C &lt;dir&gt; worktree list --porcelain` (handles bare repos and separate git dirs)
+   Step 3: RepoScope.Longest(realCheckout, realProfileRepos) (RepoScope.cs:16-39)
+   Step 4: If Step 3 returns null, read `git -C &lt;dir&gt; remote get-url origin`, normalize to
+           host/owner/repo, and match ONLY if exactly one profiled repo shares that canonical URL.
+
+3. sindri gateway stdio (Aw.Sindri.Host/Commands/GatewayVerbs.cs + Mcp/McpGatewayBridge.cs):
+   - Composition: CliComposition.Client (CliCompositions.cs:14-32), &lt;50 ms cold start
+   - Backoff schedule on transient upstream failure: 100ms, 200ms, 400ms, 800ms, 1.6s, 3.2s, 5s cap
+   - Per-call deadline: 30s -&gt; returns JSON-RPC error -32001 (SND-GW-002) if Sindri stays down
+   - Catalog SSE stream: GET /sindri/mcp/catalog-stream triggered by ToolkitSupervisor.cs:29-80
+     Start/Stop/Pause/Resume and new serve epoch -&gt; emits {"jsonrpc":"2.0","method":"notifications/tools/list_changed"}
+
+4. Boot diet &amp; rules (scripts/sync-memories.sh:28-130, config/shell-hygiene.md, config/cursor/aw-gh-elevated.mdc):
+   - MEMORY.md &gt; 2048 bytes: copy to MEMORY.md.aw-bak.&lt;epoch&gt;, extract unindexed inline prose to
+     legacy-notes-&lt;date&gt;.md, write compact pointer list &lt;= 2048 bytes; --dry-run prints unified diff.
+   - aw:shell-hygiene managed block (~12 lines, &lt;= 600 bytes) installed via providers/lib.sh:477-483.
+   - ~/.cursor/rules/aw-gh-elevated.mdc (alwaysApply: true) requests required_permissions: ["all"]
+     for gh and git push/fetch on first call.</pre>
+      </div>
+    </details>
+  </section>
+
+  <section id="requirements">
+    <h2>Requirements</h2>
+    <ul>
+      <li>When a user runs setup without the opt-out flag, the installer shall register Executor on loopback for Claude Code, Codex, Cursor, and Antigravity without writing plaintext bearer tokens into provider config files.</li>
+      <li>When a user runs setup with the no-executor flag, the installer shall remove the executor MCP registration from every selected provider and leave all user-owned MCP entries unchanged.</li>
+      <li>Where the profile omits the MCP surface setting or sets it to compact, Sindri's tool listing shall return exactly the eight core direct tools while still allowing direct or proxied execution of long-tail tools.</li>
+      <li>When the profile sets the MCP surface to full, Sindri's tool listing shall return all static tools plus every running toolkit tool on save without requiring a rebuild.</li>
+      <li>When an agent runs inside a sibling linked worktree, a bare-repo worktree, or a copy-on-write clone with a unique matching origin remote, the git repo locator shall resolve that directory to the profiled repository name.</li>
+      <li>If two profiled repositories share the same normalized origin remote URL, the git repo locator shall refuse ambiguous remote matching and return no repository rather than guessing.</li>
+      <li>When Sindri restarts or a toolkit starts, stops, pauses, or resumes, the stdio gateway shall reconnect using bounded exponential backoff and emit a tools list changed notification to active clients within 500 milliseconds of recovery.</li>
+      <li>While Sindri remains unreachable beyond the 30-second call deadline, the stdio gateway shall return a structured JSON-RPC error instead of hanging indefinitely.</li>
+      <li>When memory compaction runs on a project memory index larger than 2,048 bytes, the sync script shall save a timestamped backup, preserve unindexed prose in a topic file, and write a pointer index of 2,048 bytes or fewer.</li>
+      <li>When setup installs provider rules, the installer shall write the shell-hygiene rule block for all four providers and install the elevated GitHub rule for Cursor without altering unrelated user rules.</li>
+    </ul>
+  </section>
+
+  <section id="prs">
+    <h2>PR Order &amp; Closing Sweeps</h2>
+    <p>Four focused PRs ship the architecture incrementally. PR 1 establishes the Executor gateway and provider plumbing; PR 2 and PR 4 can proceed in parallel immediately after PR 1; PR 3 builds on PR 2's compact facade and locator fixes.</p>
+    <figure class="shot diagram">
+      <img src="diagrams/pr-dag.svg" alt="PR 1 feeds PR 2 and PR 4 in parallel, PR 2 feeds PR 3, and both tracks converge on the Performance sweep and Bug sweep">
+      <figcaption class="muted">Delivery DAG: four reviewable PRs followed by the two mandatory closing sweeps.</figcaption>
+    </figure>
+    <!-- PR-CARDS:START -->
+<div class="milestones">
+<div class="ms"><div class="ms-head"><h3>M1 · Unified Lazy MCP Layer</h3><span class="tag">opt-out via --no-executor</span></div><div class="prs">
+<div class="pr" data-pr="1" tabindex="0" role="button" aria-label="Open PR 1 deep dive"><span class="k">1</span><div class="t"><b>Wire Executor as the unified lazy MCP gateway across setup.sh and all four providers</b><span>Install and configure Executor on loopback 127.0.0.1:4312/mcp with bearer auth for Claude, Codex, Cursor, and a stdio bridge shim for Antigravity.</span></div><div class="rb"><b>Rollback</b>Run ./setup.sh --no-executor to unregister the executor entry and stop the local daemon without touching user-owned MCP servers.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M2 · Compact Sindri &amp; Zero-Restart Gateway</h3><span class="tag">profile flag mcp.surface</span></div><div class="prs">
+<div class="pr" data-pr="2" tabindex="0" role="button" aria-label="Open PR 2 deep dive"><span class="k">2</span><div class="t"><b>Compact 8-tool Sindri direct facade and GitRepoLocator worktree resolution fix</b><span>Cut Sindri eager tools/list from 47+ tools to 8 core tools via mcp.surface=compact and fix GitRepoLocator to resolve linked, bare, and CoW worktrees via git-common-dir and origin fallback.</span></div><div class="rb"><b>Rollback</b>Set mcp.surface: full in profile.yaml (applies on save) to restore all direct Sindri MCP tools immediately; revert GitRepoLocator independently if needed.</div></div>
+<div class="pr" data-pr="3" tabindex="0" role="button" aria-label="Open PR 3 deep dive"><span class="k">3</span><div class="t"><b>Zero-restart sindri gateway stdio reconnect and notifications/tools/list_changed</b><span>Add persistent sindri gateway stdio proxy with bounded exponential backoff reconnect and MCP notifications/tools/list_changed emission on Sindri restart or toolkit reload.</span></div><div class="rb"><b>Rollback</b>Re-run sindri mcp register --apply --transport http to point providers back to direct stateless HTTP /sindri/mcp without the stdio gateway.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M3 · Boot Diet &amp; Shell Hygiene</h3><span class="tag">aligns</span></div><div class="prs">
+<div class="pr" data-pr="4" tabindex="0" role="button" aria-label="Open PR 4 deep dive"><span class="k">4</span><div class="t"><b>Boot diet pointer MEMORY.md, aw:shell-hygiene global rule, and Cursor aw-gh-elevated.mdc</b><span>Enforce &lt;= 2 KB pointer MEMORY.md in scripts/sync-memories.sh with dry-run diff and backup, add aw:shell-hygiene rule to all four providers, and ship Cursor aw-gh-elevated.mdc.</span></div><div class="rb"><b>Rollback</b>Restore MEMORY.md from its timestamped .aw-bak backup and revert the aw:shell-hygiene managed block and aw-gh-elevated.mdc file.</div></div>
+</div></div>
+</div>
+<!-- PR-CARDS:END -->
+    <p><strong>Closing sweeps (required after PR 4):</strong> Phase 5 runs the <em>Performance sweep</em> verifying Turn-0 token counts under 12,000, stdio gateway cold start under 50 ms, and reconnect notification latency under 500 ms. Phase 6 runs the <em>Bug sweep</em> walking all four providers end to end and filing or fixing every issue before sign-off.</p>
+  </section>
+
+  <section id="questions">
+    <h2>Questions</h2>
+    <div class="q">
+      <span class="id">Question 1 · owner: Joi</span>
+      <b class="title">Should Executor register by default in setup, or behind an opt-in flag first?</b>
+      <p>Making Executor default-on immediately drops Turn-0 tokens across new installs, while an opt-in flag reduces surprise for teammates who still keep direct upstream MCP entries.</p>
+      <p class="ex">Example: On a box with Linear, Slack, and Grafana registered directly, default-on Executor adds six tools (~900 tokens) until the user prunes their legacy entries, then drops total Turn-0 load from 58,000 to under 12,000 tokens.</p>
+      <ol>
+        <li>Default-on with an opt-out flag (matches clove and fleet hooks; fastest team adoption).</li>
+        <li>Opt-in flag for one sprint, then flip to default-on after three teammates confirm zero regressions.</li>
+      </ol>
+    </div>
+    <div class="q">
+      <span class="id">Question 2 · owner: Joi</span>
+      <b class="title">Should standalone CoW clones match by unique origin remote URL in GitRepoLocator?</b>
+      <p>Standard linked worktrees resolve cleanly through git common dir. Standalone copy-on-write clones created by external tools do not share a common git directory, so they only resolve if we allow a unique origin remote fallback.</p>
+      <p class="ex">Example: A clove clone of the web app at a sibling directory has its own git directory, but its origin URL uniquely matches the single profiled checkout; a second clone of the same repo in the profile causes the fallback to refuse cleanly.</p>
+      <ol>
+        <li>Enable unique-origin fallback (fixes standalone CoW clones with zero ambiguity risk).</li>
+        <li>Restrict lookup strictly to git common dir and worktree list; require explicit registration for CoW clones.</li>
+      </ol>
+    </div>
+    <div class="q">
+      <span class="id">Question 3 · owner: Joi</span>
+      <b class="title">Should pointer MEMORY.md compaction run during setup memory sync or only via an explicit compaction flag?</b>
+      <p>Compacting oversized Claude memory files delivers an immediate 18 KB reduction per project, but rewriting a user's Claude memory file during setup can surprise someone who did not expect edits to their source directory.</p>
+      <p class="ex">Example: Tanner's 20,178-byte file drops to 194 bytes of pointers while saving a backup and moving inline notes to a dated topic file.</p>
+      <ol>
+        <li>Keep compaction explicit via a dedicated flag with dry-run diff preview; setup warns when a file exceeds 2 KB.</li>
+        <li>Run compaction automatically whenever the user passes the memory-sync flag to setup.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="decisions">
+    <h2>Decisions</h2>
+    <div class="dd"><span class="id">D1</span>Reconciles Boards M6 PR 11 (#4920): the persistent stdio reconnect and live tool refresh live in <code>sindri gateway stdio</code> (PR 3) so every provider shares one implementation.</div>
+    <div class="dd"><span class="id">D2</span>Reconciles Boards M6 D11 (#4920) and boot-diet tracking (#4239): pointer-style memory indexes are capped at 2,048 bytes with mandatory backup and dry-run diff before rewriting.</div>
+    <div class="dd"><span class="id">D3</span>Loopback auth hygiene: bearer tokens stay in the OS keychain or a user-only state file and are referenced via environment variables in provider configs, never written in plaintext.</div>
+    <div class="dd"><span class="id">D4</span>Backward compatibility for Sindri MCP: omitting the MCP surface key in the profile preserves the exact canonical profile hash, and direct tool calls keep working in compact mode.</div>
+  </section>
+</main>
+</div>
+<!-- PR-DETAIL:START -->
+<style>
+/* PR cards + deep-dive dialog. build_prs.py inlines this between the PR-DETAIL markers; it uses the semantic variables from doc-base.css. */
+.ms { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+.ms > * { min-width: 0; }
+.ms-head { display: grid; gap: 6px; align-content: start; }
+.ms-head .tag { justify-self: start; }
+.prs { display: grid; gap: 8px; }
+.milestones { display: grid; gap: 24px; }
+.pr { display: grid; grid-template-columns: 32px 1fr minmax(0, 220px); gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.pr > * { min-width: 0; }
+.pr:hover, .pr:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
+.pr .k { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); font: 600 0.8125rem/1 var(--f-body); font-variant-numeric: tabular-nums; }
+.pr .t b { display: block; }
+.pr .t span { font-size: 0.8125rem; color: var(--muted); }
+.pr .t::after { content: "Open the deep dive \2192"; display: block; font: 500 0.75rem var(--f-body); color: var(--accent-ink); margin-top: 4px; }
+.pr .rb { font-size: 0.8125rem; background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+.pr .rb b { display: block; font: 500 0.6875rem/1.5 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+dialog.prd { width: min(1100px, 100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--ink); }
+dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
+.prd-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 1; }
+.prd-head button { font: 500 0.875rem var(--f-body); height: 34px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 0 14px; cursor: pointer; }
+.prd-body { padding: 20px 24px 32px; font-size: 0.9375rem; }
+.prd-body h1 { font-size: 1.375rem; margin: 0 0 10px; }
+.prd-body h2 { font-size: 1.0625rem; margin: 28px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.prd-body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.prd-body h3 { font-size: 0.9375rem; margin: 18px 0 6px; }
+.prd-body p, .prd-body li { max-width: 80ch; } .prd-body p { margin: 0 0 10px; }
+.prd-body ul, .prd-body ol { padding-left: 22px; }
+.prd-body table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.8125rem; margin: 8px 0 16px; display: block; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.prd-body th, .prd-body td { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+.prd-body th { background: var(--bg); font-weight: 500; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.prd-body tr:last-child td { border-bottom: 0; }
+.prd-body code { font-family: var(--f-mono); font-size: 0.85em; background: var(--bg); border-radius: 4px; padding: 1px 4px; overflow-wrap: anywhere; }
+.prd-body pre { background: var(--bg); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; }
+.prd-body pre code { background: none; padding: 0; }
+@media (max-width: 760px) {
+  .ms { grid-template-columns: 1fr; }
+  .pr { grid-template-columns: 32px 1fr; }
+  .pr .rb { grid-column: 2; }
+  .prd-body { padding: 16px; }
+}
+
+</style>
+<template id="pr-1" data-title="PR 1 · Wire Executor as the unified lazy MCP gateway across setup.sh and all four providers"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p>Install Executor (<code>executor.sh</code>) as a loopback MCP gateway (<code>http://127.0.0.1:4312/mcp</code>) exposing only six lazy discovery and execution tools (<code>search</code>, <code>describe</code>, <code>call</code>, <code>execute</code>, <code>resume</code>, <code>skills</code>) so upstream MCPs, OpenAPI specs, and GraphQL endpoints stop bloating Turn-0 context. Rollback: Run <code>./setup.sh --no-executor</code> to unregister the <code>executor</code> MCP entry from all four providers and skip the health check while leaving user-managed servers intact.</p>
+<h2>Goal</h2>
+<p>Replace eager per-provider registration of multi-dozen-tool MCP servers (Linear, Slack, Grafana, PostHog, PlanetScale, Jam, Buildkite) with a single loopback lazy discovery gateway, cutting Turn-0 MCP schema overhead from ~58,000 tokens to under 4,000 tokens for the gateway surface while preserving zero-plaintext secret hygiene.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>setup.sh:153-193</code></td><td>Add <code>WITH_EXECUTOR=1</code> default flag and <code>--no-executor</code> opt-out parser arm; export <code>AW_WITH_EXECUTOR</code>.</td></tr><tr><td><code>setup.sh:553-571</code></td><td>Invoke <code>scripts/install-executor.sh</code> before <code>aw_set_mcp_catalog</code> (fail-open warning on offline box, fatal only when explicitly requested) and pass <code>WITH_EXECUTOR</code> into <code>aw_set_mcp_catalog</code>.</td></tr><tr><td><code>scripts/install-executor.sh</code> (new)</td><td>Install pinned Executor binary/wrapper, initialize bearer token in OS keychain or <code>0600</code> <code>$AW_STATE_DIR/executor/token</code> (never committed), write <code>~/.local/bin/aw-executor-stdio</code> shim for Antigravity, and verify <code>GET http://127.0.0.1:4312/health</code>.</td></tr><tr><td><code>providers/lib.sh:559-575</code></td><td>Extend <code>aw_set_mcp_catalog</code> to include <code>{name: "executor", transport: "http", url: "http://127.0.0.1:4312/mcp", headers: {"Authorization": "Bearer ${AW_EXECUTOR_TOKEN}"}}</code> when <code>WITH_EXECUTOR=1</code>, and move <code>"executor"</code> into <code>AW_MCP_RETIRED</code> when <code>--no-executor</code> is passed.</td></tr><tr><td><code>providers/lib.sh:598-611</code></td><td>Extend <code>aw_mcp_unpack</code> to unpack <code>AW_MCP_TRANSPORT</code> (<code>stdio</code> default or <code>http</code>), <code>AW_MCP_URL</code>, and <code>AW_MCP_HEADERS</code> array safely on macOS bash 3.2.</td></tr><tr><td><code>providers/claude/install.sh:250-255</code></td><td>Branch <code>claude_mcp_add</code> on <code>AW_MCP_TRANSPORT=http</code> to run <code>claude mcp add --transport http --scope user executor http://127.0.0.1:4312/mcp --header "Authorization: Bearer \${AW_EXECUTOR_TOKEN}"</code>.</td></tr><tr><td><code>providers/codex/install.sh:26-31</code></td><td>Branch <code>codex_mcp_add</code> on <code>AW_MCP_TRANSPORT=http</code> to register <code>[mcp_servers.executor]</code> with <code>url</code> and <code>bearer_token_env_var = "AW_EXECUTOR_TOKEN"</code> (never writing literal token bytes).</td></tr><tr><td><code>providers/cursor/install.sh:31-74</code></td><td>Update <code>cursor_register_mcp</code> jq transform to emit <code>{url, headers}</code> for HTTP specs with <code>${env:AW_EXECUTOR_TOKEN}</code> reference while preserving <code>chmod 600</code> and all non-toolkit entries.</td></tr><tr><td><code>providers/antigravity/install.sh:25-65</code></td><td>Register <code>executor</code> in <code>~/.gemini/config/mcp_config.json</code> via the stdio bridge shim <code>aw-executor-stdio</code>, which reads the bearer token from env/keychain at runtime and forwards JSON-RPC to <code>http://127.0.0.1:4312/mcp</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Doctor/DoctorRules.cs:110-154</code></td><td>Add <code>DoctorRules.Executor(ExecutorFacts)</code> pure rule returning <code>Ok</code> (reachable + 6 lazy tools), <code>Warn</code> (unreachable with <code>fix: scripts/install-executor.sh --start</code>), or <code>Ok</code> ("opted out") when disabled.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Features/RunDoctor/RunDoctorService.cs:20-31</code></td><td>Include <code>DoctorRules.Executor(...)</code> in <code>RunDoctorService.Handle</code> output array and wire redaction through <code>Aw.Redaction</code> so bearer tokens never appear in logs or doctor output.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<ul><li><code>setup.sh:562</code> calls <code>aw_set_mcp_catalog</code>, whose exported <code>AW_MCP_SERVERS</code> and <code>AW_MCP_RETIRED</code> are consumed by <code>claude_register_mcp</code> (<code>providers/claude/install.sh:300</code>), <code>codex_register_mcp</code> (<code>providers/codex/install.sh:35</code>), <code>cursor_register_mcp</code> (<code>providers/cursor/install.sh:31</code>), and <code>antigravity_register_mcp</code> (<code>providers/antigravity/install.sh:25</code>).</li><li><code>RunDoctorService.Handle</code> (<code>src/Sindri/Aw.Sindri.Features/RunDoctor/RunDoctorService.cs:12</code>) aggregates all <code>DoctorRules.*</code> checks consumed by <code>sindri doctor [--json]</code> (<code>src/Sindri/Aw.Sindri.Host/Commands/CommandTable.cs:170</code>).</li></ul>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk: Token leakage into provider configs or logs.</b> Mitigated by storing the token in OS keychain / <code>0600</code> state file, writing only env-var references (<code>${AW_EXECUTOR_TOKEN}</code>, <code>bearer_token_env_var</code>, <code>${env:AW_EXECUTOR_TOKEN}</code>) into config files, and scrubbing headers via <code>Aw.Redaction</code>.</li><li><b>Risk: Port 4312 collision on a developer machine.</b> Mitigated by supporting <code>AW_EXECUTOR_PORT</code> override (default <code>4312</code>) and checking loopback listener identity on <code>/health</code>.</li><li><b>Rollback:</b> Re-run <code>./setup.sh --no-executor</code>; <code>aw_set_mcp_catalog</code> adds <code>executor</code> to <code>AW_MCP_RETIRED</code> so every provider cleanly removes only the <code>executor</code> entry while leaving <code>serena</code> and user-configured servers untouched.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>executor_setup_dry_run</code>: running <code>./setup.sh --dry-run --providers claude,codex,cursor,antigravity</code> prints Executor registration steps for all four providers and writes zero files.</li><li><code>executor_opt_out_retires_cleanly</code>: running <code>./setup.sh --no-executor</code> against temp <code>HOME</code>/<code>CODEX_HOME</code>/<code>CURSOR_DIR</code>/<code>ANTIGRAVITY_CONFIG_DIR</code> removes an existing <code>executor</code> entry while preserving user-defined MCP entries.</li><li><code>executor_no_plaintext_secret_in_configs</code>: grep across generated <code>~/.claude.json</code>, <code>~/.codex/config.toml</code>, <code>~/.cursor/mcp.json</code>, and <code>~/.gemini/config/mcp_config.json</code> confirms the bearer token value never appears in plaintext.</li><li><code>executor_stdio_shim_forwards_auth</code>: invoking <code>aw-executor-stdio</code> against a mock loopback HTTP MCP server forwards <code>initialize</code> and <code>tools/list</code> with <code>Authorization: Bearer &lt;token&gt;</code> and fails fast on 401 without echoing the token to stderr.</li><li><code>doctor_executor_rules_unit</code>: <code>DoctorRules.Executor</code> unit tests cover reachable (<code>Ok</code>), opted-out (<code>Ok</code>), port-down (<code>Warn</code> with start fix), and unauthorized (<code>Fail</code> with token rotation fix).</li></ul></template>
+<template id="pr-2" data-title="PR 2 · Compact 8-tool Sindri direct facade and GitRepoLocator worktree resolution fix"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p>Trim Sindri's eager <code>tools/list</code> response to eight high-frequency direct tools (<code>sindri_status</code>, <code>sindri_queue</code>, <code>sindri_item</code>, <code>sindri_request</code>, <code>sindri_handoff</code>, <code>agent_bind</code>, <code>worktree_create</code>, <code>workflow_run</code>) under <code>mcp.surface: compact</code> while routing long-tail Sindri and toolkit operations behind Executor lazy discovery, and fix <code>GitRepoLocator</code> so linked, bare-repo, and CoW worktrees resolve to their profiled repo root. Rollback: Set <code>mcp.surface: full</code> in <code>profile.yaml</code> (edits apply on save with zero approval friction) to expose the entire direct tool table immediately.</p>
+<h2>Goal</h2>
+<p>Eliminate the two blockers behind zero teammate adoption of Sindri MCP: bloated 47-tool eager schemas in every prompt, and "not in profile" rejections whenever an agent runs inside a T3, <code>clove</code>, or linked <code>git worktree add</code> checkout.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Core/Profile/McpProfileSettings.cs</code> (new)</td><td>Add <code>[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]</code> record <code>McpProfileSettings(string Surface = "compact")</code> with constants <code>Compact = "compact"</code> and <code>Full = "full"</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Profile/SindriProfile.cs:35-52</code></td><td>Add optional <code>McpProfileSettings? Mcp = null</code> property annotated with <code>[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]</code> so existing profiles without <code>mcp:</code> preserve their canonical hash.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Profile/ProfileRules.cs:49-53</code></td><td>Validate <code>profile.Mcp?.Surface</code> is <code>compact</code> or <code>full</code>, returning <code>SND-PROFILE-002</code> with actionable fix on invalid values.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Mcp/McpToolTable.cs:19-33</code></td><td>Define <code>_compactTools</code> (8 core tools: <code>sindri_status</code>, <code>sindri_queue</code>, <code>sindri_item</code>, <code>sindri_request</code>, <code>sindri_handoff</code>, <code>agent_bind</code>, <code>worktree_create</code>, <code>workflow_run</code>). Update <code>List(...)</code> to return <code>_compactTools</code> when <code>mcp.surface</code> is <code>compact</code> (default), or full <code>_tools</code> + <code>ToolkitTools.Running(...)</code> when <code>full</code> or when requested by Executor (<code>X-Sindri-Catalog: full</code> loopback header).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Mcp/McpToolTable.cs:38-59</code></td><td>Keep <code>Call(...)</code> able to dispatch every tool in <code>_tools</code> and <code>ToolkitTools</code> even in <code>compact</code> mode so Executor <code>call</code>/<code>execute</code> invocations succeed without requiring <code>full</code> eager listing.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Mcp/McpEndpoint.cs:64-79</code></td><td>Allow <code>X-Sindri-Catalog</code> in <code>_kept</code> headers only for verified loopback Executor requests so Executor can index long-tail Sindri and toolkit schemas on demand.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Infrastructure/Control/GitRepoLocator.cs:19-68</code></td><td>Harden <code>Locate</code>, <code>Place</code>, and <code>MainCheckout</code>: (1) normalize relative <code>--git-common-dir</code> output against <code>directory</code> when older git lacks <code>--path-format=absolute</code>; (2) fall back to <code>git worktree list --porcelain</code> primary worktree when <code>candidate/.git != commonReal</code> (bare or separate-git-dir worktrees); (3) add unique normalized <code>origin</code> remote URL fallback against profiled repos when path prefix fails (covering <code>clove</code> CoW clones and detached T3 trees); (4) enforce the existing 5 s timeout budget.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Control/RepoScope.cs:16-39</code></td><td>Add pure <code>RepoScope.ByNormalizedRemote(string remoteUrl, IReadOnlyList&lt;(RepoName Name, string RemoteUrl)&gt; profiled)</code> helper that returns a match only when exactly one profiled repo shares the canonical host/owner/repo tuple (ambiguous duplicates return <code>null</code>).</td></tr><tr><td><code>tests/Aw.Sindri.Tests/Commands/GitRepoLocatorContractTests.cs:16-54</code></td><td>Add integration test cases for sibling linked worktrees, bare-repo worktrees, symlinked worktree paths, and CoW clones matching a unique <code>origin</code> remote.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<ul><li><code>McpToolTable.List</code> and <code>McpToolTable.Call</code> are registered in <code>McpEndpoint.AddSindriMcp</code> (<code>src/Sindri/Aw.Sindri.Host/Mcp/McpEndpoint.cs:28-36</code>).</li><li><code>IRepoLocator</code> (<code>GitRepoLocator</code>) is called by <code>CallerHeaders.RepoOf</code> (<code>src/Sindri/Aw.Sindri.Host/Commands/CallerHeaders.cs:115-121</code>), <code>RegisterMcpService.Entry</code> (<code>src/Sindri/Aw.Sindri.Features/RegisterMcp/RegisterMcpService.cs:194-207</code>), <code>GetRepoStatusService.Handle</code> (<code>src/Sindri/Aw.Sindri.Features/GetRepoStatus/GetRepoStatusService.cs:16</code>), and <code>SessionRepos.Resolve</code> (<code>src/Sindri/Aw.Sindri.Features/Sessions/SessionRepos.cs:49</code>).</li></ul>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk: Existing prompt or skill calls a long-tail Sindri tool directly by name.</b> Mitigated because <code>McpToolTable.Call</code> still accepts and dispatches all 47+ tools even when <code>List</code> advertises only the 8 core tools; only Turn-0 schema injection shrinks.</li><li><b>Risk: Ambiguous remote URL match across two local clones of the same repository.</b> Mitigated by <code>RepoScope.ByNormalizedRemote</code> returning <code>null</code> whenever more than one profiled repo has the same normalized remote URL, preventing silent cross-repo writes.</li><li><b>Rollback:</b> Set <code>mcp.surface: full</code> in <code>profile.yaml</code> (<code>sindri profile set mcp.surface full</code>) for instant full-table restoration without restarting or rebuilding.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>mcp_tool_table_compact_lists_eight_tools</code>: with <code>mcp.surface: compact</code> (and when <code>mcp:</code> is omitted), <code>McpToolTable.List</code> returns exactly the 8 core tools in deterministic order.</li><li><code>mcp_tool_table_full_and_executor_catalog</code>: with <code>mcp.surface: full</code> or <code>X-Sindri-Catalog: full</code>, <code>McpToolTable.List</code> returns all static tools plus running toolkit tools, and <code>McpToolTable.Call</code> dispatches long-tail tools in both modes.</li><li><code>profile_hash_unchanged_without_mcp_block</code>: serializing a <code>SindriProfile</code> with <code>Mcp = null</code> produces the exact canonical JSON hash of the previous schema version 1 profile.</li><li><code>git_repo_locator_linked_and_bare_worktrees</code>: <code>GitRepoLocator.Locate</code> and <code>Place</code> resolve sibling linked worktrees, bare-repo worktrees, and symlinked subdirectories to the profiled <code>RepoName</code>.</li><li><code>git_repo_locator_cow_clone_unique_origin</code>: <code>GitRepoLocator</code> resolves a <code>clove</code>-style standalone clone whose <code>origin</code> matches a unique profiled repo, and returns <code>null</code> when two profiled repos share the same <code>origin</code>.</li></ul></template>
+<template id="pr-3" data-title="PR 3 · Zero-restart sindri gateway stdio reconnect and notifications/tools/list_changed"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p>Ship <code>sindri gateway stdio</code>, a lightweight persistent stdio-to-HTTP MCP proxy that survives Sindri restarts with bounded exponential backoff (100 ms to 5 s, 30 s total call deadline) and emits MCP <code>notifications/tools/list_changed</code> whenever toolkits start, stop, pause, resume, or Executor reloads its source catalog. Rollback: Run <code>sindri mcp register --apply --transport http</code> to revert provider registrations to direct stateless HTTP <code>/sindri/mcp</code>.</p>
+<h2>Goal</h2>
+<p>Align with Boards M6 PR 11 (<code>#4920</code>) so running Claude Code, Codex, Cursor, and Antigravity sessions immediately discover newly built toolkits or restarted Sindri servers with zero conversation restarts and zero hung tool calls.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Host/Commands/CommandTable.cs:117-120</code></td><td>Route <code>["gateway", "stdio", .. var rest]</code> to <code>GatewayVerbs.Run</code>, passing <code>--repo</code>, <code>--surface</code>, and cancellation token wired to stdin EOF and SIGTERM.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Commands/CliCompositions.cs:14-32</code></td><td>Map <code>["gateway", "stdio", ..]</code> to <code>CliComposition.Client</code> so the gateway boots in &lt; 50 ms without initializing SQLite stores or Temporal workers.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Commands/GatewayVerbs.cs</code> (new)</td><td>Parse <code>--repo NAME</code>, resolve repo via <code>GitRepoLocator</code> when omitted, and launch <code>McpGatewayBridge</code> reading newline-delimited JSON-RPC from stdin and writing strictly valid JSON-RPC frames to stdout (all diagnostics on stderr via <code>Aw.Kernel.Telemetry</code>).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Mcp/McpGatewayBridge.cs</code> (new)</td><td>Maintain upstream connection to <code>/sindri/mcp</code> (re-reading <code>$AW_SINDRI_HOME/endpoint.json</code> on reconnect in case the port changed), serialize stdout writes behind a single <code>SemaphoreSlim</code>, retry transient connection errors with bounded exponential backoff (<code>100ms, 200ms, 400ms, 800ms, 1.6s, 3.2s, 5s</code> cap; never exceeding 30 s per request), and return structured JSON-RPC error <code>-32001</code> (<code>SND-GW-002</code>) if deadline expires.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Mcp/McpCatalogEvents.cs</code> (new)</td><td>Expose <code>GET /sindri/mcp/catalog-stream</code> (loopback SSE) emitting <code>{revision, reason}</code> whenever <code>ToolkitSupervisor</code> changes toolkit state, <code>profile.yaml</code> <code>mcp.surface</code> changes, or Sindri boots a new epoch.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Infrastructure/Toolkits/ToolkitSupervisor.cs:29-80</code></td><td>Publish a monotonic catalog revision bump after <code>Start</code>, <code>Stop</code>, <code>Pause</code>, <code>Resume</code>, and crash give-up transitions so SSE subscribers are notified within 250 ms.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Mcp/McpRegistration.cs:16-38</code></td><td>Support <code>--transport stdio</code> (default for new registrations) emitting <code>sindri gateway stdio --repo &lt;name&gt;</code> alongside <code>--transport http</code> legacy fallback.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Features/RegisterMcp/ProviderPlans.cs:28-146</code></td><td>Extend <code>Claude</code>, <code>Cursor</code>, and <code>Codex</code> registration plans to recognize and upsert <code>sindri gateway stdio --repo &lt;name&gt;</code> cleanly while keeping existing user entries untouched.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<ul><li><code>ToolkitSupervisor</code> (<code>src/Sindri/Aw.Sindri.Infrastructure/Toolkits/ToolkitSupervisor.cs:15</code>) owns toolkit process lifecycles and feeds <code>RunningToolkits</code> (<code>src/Sindri/Aw.Sindri.Infrastructure/Toolkits/RunningToolkits.cs:12</code>).</li><li><code>McpEndpoint</code> (<code>src/Sindri/Aw.Sindri.Host/Mcp/McpEndpoint.cs:28-88</code>) remains stateless Streamable HTTP so <code>McpGatewayBridge</code> can reconnect across Sindri restarts without losing MCP session handshake state.</li><li><code>RegisterMcpService</code> (<code>src/Sindri/Aw.Sindri.Features/RegisterMcp/RegisterMcpService.cs:57-85</code>) consumes <code>McpRegistration</code> and <code>ProviderPlans</code> for all provider config updates.</li></ul>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk: Stdout corruption breaking JSON-RPC framing in MCP clients.</b> Mitigated by forcing <code>Console.Out</code> writes exclusively through <code>McpGatewayBridge</code>'s locked frame writer and routing all .NET host/telemetry logs to stderr.</li><li><b>Risk: Reconnect loop spinning or hanging when Sindri is intentionally stopped.</b> Mitigated by capping backoff at 5 s on the background SSE watcher and failing in-flight <code>tools/call</code> requests cleanly at the 30 s budget with actionable error <code>SND-GW-002</code> ("Sindri is not running; run sindri").</li><li><b>Rollback:</b> Run <code>sindri mcp register --apply --transport http</code> to restore direct HTTP registration; running stdio gateways exit cleanly on stdin EOF.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>gateway_stdio_survives_sindri_restart</code>: start <code>sindri gateway stdio</code> against a test server, stop and restart the server on a new loopback port, verify the next <code>tools/call</code> succeeds automatically after backoff and emits <code>notifications/tools/list_changed</code>.</li><li><code>gateway_stdio_emits_list_changed_on_toolkit_start_stop</code>: trigger a toolkit <code>Start</code> and <code>Stop</code> in <code>ToolkitSupervisor</code> and assert the stdio stdout stream receives two valid JSON-RPC <code>notifications/tools/list_changed</code> frames within 500 ms.</li><li><code>gateway_stdio_bounded_backoff_never_hangs</code>: with the upstream server permanently down, verify an in-flight <code>tools/call</code> returns JSON-RPC error <code>-32001</code> (<code>SND-GW-002</code>) within the configured timeout budget (tested with fake <code>TimeProvider</code>).</li><li><code>gateway_stdio_exits_cleanly_on_stdin_eof</code>: closing stdin terminates <code>sindri gateway stdio</code> with exit code 0 within 1 s and leaves zero orphaned background tasks.</li><li><code>gateway_stdio_stdout_frame_purity</code>: inject warning logs and transient HTTP 503 responses and assert every line written to stdout parses as valid JSON-RPC 2.0.</li></ul></template>
+<template id="pr-4" data-title="PR 4 · Boot diet pointer MEMORY.md, aw:shell-hygiene global rule, and Cursor aw-gh-elevated.mdc"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p>Add pointer-index enforcement (<code>&lt;= 2,048</code> bytes) with <code>--dry-run</code> unified diff and timestamped backup to <code>scripts/sync-memories.sh</code> (aligning <code>#4920</code> D11 and <code>#4239</code>), install a compact <code>aw:shell-hygiene</code> managed rule block across all four providers, and ship Cursor's <code>~/.cursor/rules/aw-gh-elevated.mdc</code> rule to stop <code>gh</code> and <code>git push</code> sandbox retry loops. Rollback: Copy <code>MEMORY.md.aw-bak.&lt;timestamp&gt;</code> back over <code>MEMORY.md</code>, remove <code>~/.cursor/rules/aw-gh-elevated.mdc</code>, and drop the <code>aw:shell-hygiene</code> block via <code>setup.sh</code>.</p>
+<h2>Goal</h2>
+<p>Replicate Tanner's measured 20,178 B to 194 B <code>MEMORY.md</code> boot savings across the whole team without losing topic details, and eliminate the two highest-frequency agent shell friction patterns observed in session mining (<code>bash -c</code> / chained mutation calls and Cursor sandbox rejections on <code>gh</code> / <code>git push</code>).</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>scripts/sync-memories.sh:28-48</code></td><td>Add <code>--pointer-budget &lt;bytes&gt;</code> (default <code>2048</code>), <code>--compact-claude-memory</code> (rewrite oversized <code>MEMORY.md</code> into a pointer index of topic files with 1-line descriptions), and <code>--diff</code> preview output under <code>--dry-run</code>.</td></tr><tr><td><code>scripts/sync-memories.sh:73-130</code></td><td>When <code>--compact-claude-memory</code> is set and a project's <code>MEMORY.md</code> exceeds <code>POINTER_BUDGET</code>, preserve any prose sections not yet extracted into a dated topic file (<code>legacy-notes-&lt;date&gt;.md</code>), write a timestamped backup <code>MEMORY.md.aw-bak.&lt;epoch&gt;</code>, and emit a compact pointer <code>MEMORY.md</code> capped at <code>&lt;= 2,048</code> bytes; also cap per-provider mirrored indexes (<code>aw:memory</code> block) to a concise pointer list.</td></tr><tr><td><code>setup.sh:702-719</code></td><td>Pass <code>--pointer-budget 2048</code> when <code>--with-memory-sync</code> runs and log before/after byte counts for each synced project.</td></tr><tr><td><code>config/shell-hygiene.md</code> (new)</td><td>Author concise (~12 lines) <code>aw:shell-hygiene</code> rule forbidding <code>bash -c</code> / <code>sh -c</code> wrapping, forbidding <code>;</code> and <code>&amp;&amp;</code> chaining across unrelated state-mutating commands, and directing agents to prefer native file/search tools over shell one-liners.</td></tr><tr><td><code>config/cursor/aw-gh-elevated.mdc</code> (new)</td><td>Author Cursor rule with <code>alwaysApply: true</code> instructing Cursor agents to pass <code>required_permissions: ["all"]</code> on first invocation for <code>gh</code> CLI commands and <code>git push</code> / <code>git fetch</code> to avoid sandbox-rejection retry thrash.</td></tr><tr><td><code>providers/lib.sh:477-483</code></td><td>Add <code>aw_install_shell_hygiene_rule &lt;file&gt;</code> wrapping <code>aw_write_managed_block "$1" shell-hygiene "$TOOLKIT_DIR/config/shell-hygiene.md"</code>.</td></tr><tr><td><code>providers/claude/install.sh:477</code></td><td>Call <code>aw_install_shell_hygiene_rule "$CLAUDE_DIR/CLAUDE.md"</code> inside <code>claude_install_voice</code>.</td></tr><tr><td><code>providers/codex/install.sh:85</code></td><td>Call <code>aw_install_shell_hygiene_rule "$CODEX_HOME_DIR/AGENTS.md"</code> inside <code>codex_install_voice</code>.</td></tr><tr><td><code>providers/antigravity/install.sh:84-88</code></td><td>Call <code>aw_install_shell_hygiene_rule "$ANTIGRAVITY_RULES_FILE"</code> inside <code>antigravity_install_voice</code>.</td></tr><tr><td><code>providers/cursor/install.sh:138-145</code></td><td>Install <code>config/cursor/aw-gh-elevated.mdc</code> and rendered <code>aw-shell-hygiene.mdc</code> into <code>$CURSOR_DIR/rules/</code> (idempotent, respects <code>AW_DRY_RUN=1</code>, preserves unrelated user <code>.mdc</code> rules).</td></tr></tbody></table>
+<h2>Graph context</h2>
+<ul><li><code>aw_write_managed_block</code> (<code>providers/lib.sh:291-318</code>) already manages <code>aw:voice</code>, <code>aw:worktree</code>, and <code>aw:memory</code> blocks across Claude (<code>~/.claude/CLAUDE.md</code>), Codex (<code>~/.codex/AGENTS.md</code>), and Antigravity (<code>~/.gemini/GEMINI.md</code>) without modifying text outside markers.</li><li><code>scripts/sync-memories.sh</code> is invoked by <code>setup.sh:713-715</code> under <code>--with-memory-sync</code> and can also be run standalone by engineers or a scheduled workflow.</li></ul>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk: Compaction accidentally drops unique facts written directly in <code>MEMORY.md</code>.</b> Mitigated by three safeguards: (1) extracting unindexed inline prose into <code>legacy-notes-&lt;date&gt;.md</code> before rewriting, (2) writing an untouched <code>MEMORY.md.aw-bak.&lt;epoch&gt;</code> backup first, and (3) printing a full unified diff in <code>--dry-run</code> mode before any write.</li><li><b>Risk: <code>aw:shell-hygiene</code> rule adds noticeable boot tokens itself.</b> Mitigated by capping <code>config/shell-hygiene.md</code> at &lt;= 600 bytes (~150 tokens), well under 1% of the Turn-0 savings.</li><li><b>Rollback:</b> Copy <code>MEMORY.md.aw-bak.&lt;epoch&gt;</code> back over <code>MEMORY.md</code>; delete <code>~/.cursor/rules/aw-gh-elevated.mdc</code> and <code>~/.cursor/rules/aw-shell-hygiene.mdc</code>; remove the <code>aw:shell-hygiene</code> marker block from global instruction files.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>sync_memories_pointer_under_2kb</code>: given a 20 KB fixture <code>MEMORY.md</code> plus 12 topic files, <code>sync-memories.sh --compact-claude-memory</code> creates a backup, extracts inline prose to <code>legacy-notes-*.md</code>, and writes a pointer <code>MEMORY.md</code> strictly <code>&lt;= 2048</code> bytes.</li><li><code>sync_memories_dry_run_shows_diff_no_writes</code>: running <code>sync-memories.sh --dry-run --compact-claude-memory</code> prints a unified diff and leaves fixture files byte-for-byte identical.</li><li><code>sync_memories_idempotent_rerun</code>: running <code>sync-memories.sh --compact-claude-memory</code> twice produces zero changes and creates no duplicate backups on the second run.</li><li><code>shell_hygiene_installed_all_four_providers</code>: running provider install helpers against temp homes writes the <code>aw:shell-hygiene</code> block into Claude <code>CLAUDE.md</code>, Codex <code>AGENTS.md</code>, Antigravity <code>GEMINI.md</code>, and Cursor <code>~/.cursor/rules/aw-shell-hygiene.mdc</code> without touching surrounding text.</li><li><code>cursor_gh_elevated_rule_installed</code>: <code>cursor_install_voice</code> writes <code>~/.cursor/rules/aw-gh-elevated.mdc</code> with valid YAML frontmatter (<code>alwaysApply: true</code>) and leaves existing user <code>.mdc</code> files untouched.</li></ul></template>
+<dialog class="prd" id="prd"><div class="prd-head"><b id="prd-title">PR</b><button type="button" id="prd-close">Close</button></div><div class="prd-body" id="prd-body"></div></dialog>
+<script>
+(function () {
+  const dlg = document.getElementById("prd"), body = document.getElementById("prd-body"), title = document.getElementById("prd-title");
+  function open(n) {
+    const t = document.getElementById("pr-" + n);
+    if (!t) return;
+    body.innerHTML = t.innerHTML; title.textContent = t.dataset.title;
+    dlg.showModal(); body.scrollTop = 0; history.replaceState(null, "", "#pr-" + n);
+  }
+  document.querySelectorAll(".pr").forEach(card => {
+    const n = card.dataset.pr;
+    card.addEventListener("click", () => open(n));
+    card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(n); } });
+  });
+  document.getElementById("prd-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => history.replaceState(null, "", location.pathname));
+  const m = location.hash.match(/^#pr-(\d+)$/); if (m) open(m[1]);
+})();
+</script>
+<!-- PR-DETAIL:END -->
+</body>
+</html>

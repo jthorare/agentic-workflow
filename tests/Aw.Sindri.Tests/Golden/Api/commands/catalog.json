@@ -1245,6 +1245,24 @@
       "confirm": null
     },
     {
+      "action": "MoveBoardCard",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/move",
+      "cli": "sindri board card move <card> --column <column> [--version <n>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "MoveReadPointer:read",
       "class": "desk",
       "allowedCallers": [
@@ -1993,6 +2011,24 @@
       "confirm": null
     },
     {
+      "action": "ResumeWorkflow",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workflow-runs/{run}/nodes/{node}/resume",
+      "cli": "sindri answer <question> [--text <text>] [--choice <choice>] [--item <index>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ReviewContextMap:accept",
       "class": "desk",
       "allowedCallers": [
@@ -2371,6 +2407,24 @@
       "confirm": null
     },
     {
+      "action": "SetBoardCardHandsOff",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/hands-off",
+      "cli": "sindri board card hands-off <card> [--on] [--off] [--version <n>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SetLinearTriageOnCall",
       "class": "desk",
       "allowedCallers": [
@@ -2620,6 +2674,24 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SyncRexWall",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/wall",
+      "cli": "sindri board wall <board> [--rebuild] [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

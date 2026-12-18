@@ -17,7 +17,7 @@ internal sealed partial class ShellViewModel
     /// True while the page shown pins its own head and scrolls its own rows, so the shell's page scroller stands still: Projects, Work on the board, and Work on the
     /// Linear view, whose filter row stays under the tabs while the updates and the issues scroll (#5256). Work's Sindri view scrolls with the page as before.
     /// </summary>
-    public bool IsFixedPage => IsProjects || IsBoardShown || (IsWork && Board.IsList && Linear.IsLinear);
+    public bool IsFixedPage => IsProjects || IsBoardShown || IsWallShown || (IsWork && Board.IsList && Linear.IsLinear);
 
     [MemberNotNull(nameof(Linear), nameof(NewIssue))]
     private void InitLinear()
@@ -54,7 +54,7 @@ internal sealed partial class ShellViewModel
     // The row keys belong to the Linear rows on the Linear view (J / K select, Enter opens, / focuses the filter bar), never to the hidden queue; Y has no action there. In a sheet J, K and Enter go to the sheet.
     private bool LinearKeyPressed(string key, bool inSheet)
     {
-        if (!IsWork || Board.IsBoard)
+        if (!IsWork || !Board.IsList)
         {
             return false;
         }

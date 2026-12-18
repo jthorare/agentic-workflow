@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tldraw Diagram Format Registry — Engineering TDD</title>
+<!-- DOC-STYLE:START -->
+<style>
+/* generated from sindri-tokens.json by tokens_to_css.py */
+/* Base layout for /system-design pages. Colors, fonts and radius come from the :root block tokens_to_css.py puts above this;
+   the fallbacks here are the Sindri tokens (assets/sindri-tokens.json) and apply to any token the project does not define. Dark. */
+:root {
+  --bg: #010102; --surface: #0f1011; --ink: #f7f8f8; --muted: #8a8f98; --line: #34343a;
+  --accent: #5e6ad2; --secondary: #a78bfa; --good: #27a644; --warn: #f2994a; --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --accent-ink: color-mix(in srgb, var(--accent) 55%, #ffffff);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-left, 0px)) 72px; display: grid; gap: 48px; }
+h1, h2, h3 { margin: 0; color: var(--ink); text-wrap: balance; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
+h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
+h3 { font-size: 1.0625rem; line-height: 1.3; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+b, strong { font-weight: 600; }
+a { color: var(--accent-ink); }
+.eyebrow { font: 500 0.75rem/1.2 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--f-mono); font-size: 0.85em; }
+section { display: grid; gap: 16px; min-width: 0; }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; min-width: 0; overflow-wrap: anywhere; }
+.plate table { border-collapse: collapse; width: 100%; overflow-wrap: normal; }
+.plate th, .plate td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+.shot { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.shot img { width: 100%; display: block; }
+.shot figcaption { padding: 8px 16px; font-size: 0.8125rem; color: var(--muted); border-top: 1px solid var(--line); }
+.shot.diagram img { width: auto; max-width: 100%; max-height: 1400px; margin: 0 auto; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.q { background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface)); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; }
+.q .id { font-size: 0.75rem; color: var(--warn); }
+.q .ex { font-size: 0.8125rem; color: var(--muted); }
+.q ol { margin: 0; padding-left: 1.25rem; }
+.dd { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.dd .id { font-size: 0.75rem; color: var(--muted); }
+.tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+code { font-family: var(--f-mono); font-size: 0.85em; }
+/* Sticky section nav: a sidebar beside the page on desktop, a jump bar on top under 960px. Wrap the page in .doc:
+   <div class="doc"><nav class="toc" aria-label="Sections">...</nav><main class="wrap">...</main></div> */
+.doc { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 40px; max-width: 1320px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+.doc > .wrap { margin: 0; padding-left: 0; padding-right: 0; }
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 40px 0 24px; display: grid; gap: 2px; font-size: 0.8125rem; }
+.toc .eyebrow { padding: 0 10px 8px; }
+.toc a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 8px; }
+.toc a:hover, .toc a:focus-visible { color: var(--ink); background: var(--surface); }
+section[id], header[id] { scroll-margin-top: 64px; }
+
+/* Executive summary: the first screen of tdd.html. Problem in 2 sentences, the thesis, 3-4 stats, one overview diagram,
+   the open decisions. */
+.exec { display: grid; gap: 20px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.exec .problem { color: var(--muted); }
+.exec .thesis { font-size: 1.125rem; line-height: 1.45; font-weight: 500; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.stat b { font-size: 1.5rem; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.8125rem; color: var(--muted); }
+.stat.goal b { color: var(--good); }
+.open-decisions { border-left: 3px solid var(--warn); padding: 12px 16px; background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border-radius: 0 var(--radius) var(--radius) 0; display: grid; gap: 6px; }
+.open-decisions ul { margin: 0; padding-left: 1.25rem; }
+
+/* Review banner: what changed since the last review, at most 10 bullets (Revision mode). */
+.review-banner { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: var(--radius); }
+.review-banner > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; }
+.review-banner > ul { margin: 0; padding: 0 16px 16px 2.25rem; display: grid; gap: 4px; }
+
+/* Deep reference: dense code-level spec (path:line lists, full DDL, raw queries, invariant tables), closed by default. */
+details.deep-ref { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+details.deep-ref > summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: baseline; padding: 12px 16px; font-weight: 500; color: var(--muted); }
+details.deep-ref > summary::-webkit-details-marker { display: none; }
+details.deep-ref > summary::before { content: "\25B8"; display: inline-block; transition: transform 0.15s ease-out; }
+details.deep-ref > summary:hover, details.deep-ref[open] > summary { color: var(--ink); }
+details.deep-ref[open] > summary { border-bottom: 1px solid var(--line); }
+details.deep-ref[open] > summary::before { transform: rotate(90deg); }
+details.deep-ref > summary .hint { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
+details.deep-ref > .body { padding: 16px; display: grid; gap: 12px; overflow-x: auto; }
+details.deep-ref pre { margin: 0; font: 0.8125rem/1.5 var(--f-mono); white-space: pre; }
+@media (prefers-reduced-motion: reduce) { details.deep-ref > summary::before { transition: none; } }
+
+@media (max-width: 960px) {
+  .doc { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .doc > .wrap { padding: 24px max(16px, env(safe-area-inset-left, 0px)) 72px; }
+  .toc { z-index: 5; max-height: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .toc .eyebrow { display: none; }
+  .toc a { white-space: nowrap; }
+}
+@media (max-width: 640px) { .wrap { gap: 32px; padding-top: 24px; } h1 { font-size: 1.6rem; } .plate { padding: 16px; } }
+
+/* tokens */
+:root {
+  --bg: #010102;
+  --surface: #0f1011;
+  --ink: #f7f8f8;
+  --muted: #8a8f98;
+  --line: #34343a;
+  --accent: #5e6ad2;
+  --secondary: #a78bfa;
+  --good: #27a644;
+  --warn: #f2994a;
+  --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --color-background: #010102;
+  --color-surface: #0f1011;
+  --color-surface-raised: #141516;
+  --color-surface-overlay: #18191a;
+  --color-text: #f7f8f8;
+  --color-text-muted: #8a8f98;
+  --color-text-soft: #d0d6e0;
+  --color-border: #34343a;
+  --color-border-soft: #23252a;
+  --color-accent: #5e6ad2;
+  --color-accent-text: #828fff;
+  --color-secondary: #a78bfa;
+  --color-success: #27a644;
+  --color-warning: #f2994a;
+  --color-danger: #eb5757;
+}
+</style>
+<!-- DOC-STYLE:END -->
+</head>
+<body>
+<div class="doc">
+<nav class="toc" aria-label="Sections">
+  <span class="eyebrow">On this page</span>
+  <a href="#summary">Summary</a>
+  <a href="#roi">ROI plan</a>
+  <a href="#problem">Problem</a>
+  <a href="#registry">15-Format Registry</a>
+  <a href="#er-schema">DBChart ER Schema</a>
+  <a href="#pipeline">Render Pipeline</a>
+  <a href="#requirements">Requirements &amp; Rollout</a>
+  <a href="#prs">PR Order &amp; Sweeps</a>
+  <a href="#questions">Questions &amp; Decisions</a>
+</nav>
+<main class="wrap">
+  <header id="summary" class="exec">
+    <span class="eyebrow">agentic-workflow · Engineering TDD · 4 PRs</span>
+    <h1>Tldraw Diagram Format Registry: 15 Visual Primitives Beyond Flowcharts</h1>
+    <p class="problem">Agents default to box-and-arrow Mermaid flowcharts because toolkit voice rules only mention four diagram kinds and the diagram script only parses Mermaid flowcharts and state graphs. Meanwhile, database schema sections in share pages render cramped static HTML cards with one generic arrow and zero foreign-key routing.</p>
+    <p class="thesis">Ship a canonical 15-format visual registry, a strict JSON spec schema, modular zero-lint tldraw renderers including a DBChart-grade ER schema renderer, and coordinated updates across all nine voice and skill documents so every visual matches its question shape automatically.</p>
+    <div class="stats" role="list">
+      <div class="stat" role="listitem"><b>15</b><span>non-flowchart visual formats in the registry</span></div>
+      <div class="stat" role="listitem"><b>100%</b><span>zero-lint dark Sindri SVG export gate</span></div>
+      <div class="stat" role="listitem"><b>9</b><span>voice and skill docs migrated off default flowcharts</span></div>
+      <div class="stat goal" role="listitem"><b>0</b><span>hand-rolled x/y scripts or static HTML schema tables</span></div>
+    </div>
+    <figure class="shot diagram">
+      <img src="diagrams/overview.svg" alt="Voice and skills route through the 15-format registry into diagram.json specs, modular tldraw renderers, zero-lint Sindri dark export, and clean SVGs for TDD, share, and deck pages">
+    </figure>
+    <div class="open-decisions">
+      <b>Open decisions</b>
+      <ul>
+        <li><a href="#questions">Q1: Should DBML-lite shorthand ship in PR 3 or stay JSON-only first?</a></li>
+        <li><a href="#questions">Q2: Should render lint failures retry once with +20% spacing or hard-fail immediately?</a></li>
+        <li><a href="#questions">Q3: Should legacy tables-only story models auto-render via ER fallback or stay opt-in?</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <section id="roi">
+    <h2>ROI and data-analysis plan</h2>
+    <p><strong>The bet.</strong> Replacing default flowcharts and inline HTML schema cards with a 15-format native tldraw registry raises non-flowchart diagram share in new packets from 0% to at least 65%, cuts diagram lint rework from manual coordinate edits to 0% unresolved lints, and upgrades 100% of new data-model sections to DBChart-grade ER SVGs (targets: agent default).</p>
+    <div class="plate scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th>Why it proves return</th>
+            <th>Source</th>
+            <th>Baseline</th>
+            <th>Target</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Non-flowchart diagram share</td>
+            <td>Proves agents stop forcing calendars, queues, charts, and schemas into flowcharts.</td>
+            <td>Local packet audit across <code>$AW_DIR/system-design/*/packet.json</code></td>
+            <td>0% (only <code>.mmd</code> supported today)</td>
+            <td>&ge;65% of diagrams use <code>.diagram.json</code> (agent default)</td>
+          </tr>
+          <tr>
+            <td>First-pass zero-lint SVG rate</td>
+            <td>Measures elimination of brittle hand-written tldraw coordinate scripts.</td>
+            <td>CLI output of <code>draw_diagrams.mjs</code> lint gate</td>
+            <td>Untracked; manual scripts fail <code>growY</code> and overlap lints</td>
+            <td>100% zero lints on exported SVGs (agent default)</td>
+          </tr>
+          <tr>
+            <td>DBChart ER adoption on schema TDDs</td>
+            <td>Confirms data-model sections drop cramped HTML cards for routed ER diagrams.</td>
+            <td>Scan of <code>share/story.json</code> <code>model.diagram</code> fields</td>
+            <td>0% (HTML-only cards today)</td>
+            <td>100% of new schema packets (owner goal, D2)</td>
+          </tr>
+          <tr>
+            <td>Voice prompt line delta</td>
+            <td>Ensures global reply instructions stay lean across all four providers.</td>
+            <td>CI check <code>scripts/check-diagram-registry.sh</code></td>
+            <td>57 lines in <code>config/voice/reply.md</code></td>
+            <td>&le;60 lines (+3 lines max, agent default)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Sources and dashboard shape.</strong> Every metric uses read-only local repository and packet audits (no production database access required). Track them in four single-panel views over a 30-day rolling window: a stacked proportion bar for format mix, a line trend for zero-lint pass rate, a single-number tile for ER adoption, and a CI pass counter for voice budget compliance.</p>
+    <p><strong>Where the numbers live.</strong> Store local readings in <code>$AW_DIR/roi/tldraw-diagram-format-registry/metrics.jsonl</code> alongside the read-only audit script. Never commit local readings or transmit them externally.</p>
+  </section>
+
+  <section id="problem">
+    <h2>Two coupled bottlenecks force flowcharts and cramped HTML schemas</h2>
+    <p>Agents reach for box-and-arrow Mermaid diagrams on nearly every prompt because guidance and tooling reinforce each other. First, reply voice instructions and plain-style docs only name four visuals: flow, architecture, state, and before/after. Second, the diagram runner only discovers Mermaid files and rejects every other diagram format before tldraw even opens.</p>
+    <p>When a question calls for a release calendar, a retry queue, a token reduction bar chart, or a database schema, agents hit a wall. They either cram structured data into awkward Mermaid boxes or write ad-hoc tldraw JavaScript coordinates that trigger text overflow and overlapping label lints.</p>
+    <p>Database schemas suffer an extra failure mode in share pages and review decks. Today, the share builder renders static HTML boxes in two columns with one decorative arrow between them. There are no table-to-table foreign-key connectors, no crow's-foot cardinality markers, no constraint pills, and no domain grouping.</p>
+    <p><strong>Worked example.</strong> Explaining a 6-table scheduling schema with 8 foreign keys currently produces two disconnected columns of plain HTML lists and one centered arrow. Under this design, one declarative ER spec renders aligned table cards with column badges and row-anchored orthogonal crow's-foot lines in a single zero-lint SVG.</p>
+  </section>
+
+  <section id="registry">
+    <h2>Fifteen visual formats and the No Default Flowchart rule</h2>
+    <p>PR 1 introduces a canonical registry in markdown and JSON paired with a strict Draft 2020-12 JSON Schema. The registry establishes the <strong>No Default Flowchart</strong> rule: flowcharts become format zero, reserved strictly for branching control flow. Every other question shape picks its matching primitive from the fifteen formats below.</p>
+    <div class="plate scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Format</th>
+            <th>Best question shape</th>
+            <th>Avoid when</th>
+            <th>Key tldraw primitives</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1. <code>calendar</code></td>
+            <td>Release cadences, soak windows, on-call rotations, cron schedules.</td>
+            <td>Unbounded event logs without fixed time buckets.</td>
+            <td>Aligned grid frames, shaded window bars, milestone pills.</td>
+          </tr>
+          <tr>
+            <td>2. <code>queue</code></td>
+            <td>FIFO or priority queues, WIP cap slots, retry and dead-letter depth.</td>
+            <td>Cyclic state machines or branching workflows.</td>
+            <td>Lane containers, fixed slot cards, depth badge, side-track arrows.</td>
+          </tr>
+          <tr>
+            <td>3. <code>bar-chart</code></td>
+            <td>Categorical counts, before/after token or latency reductions.</td>
+            <td>Continuous high-frequency time series.</td>
+            <td>Axis lines, proportional bars via <code>compressLegacySegments</code>, value labels.</td>
+          </tr>
+          <tr>
+            <td>4. <code>line-chart</code></td>
+            <td>Latency or error trends over time, p50/p95 bands, deploy soaks.</td>
+            <td>Unordered categories with no continuous axis.</td>
+            <td>Grid ticks, polyline strokes, shaded band polygon, legend pins.</td>
+          </tr>
+          <tr>
+            <td>5. <code>pie-chart</code></td>
+            <td>Model spend mix, active vs unused skill share, traffic splits.</td>
+            <td>More than 6 slices or close values needing exact comparison.</td>
+            <td>Arc segments or stacked 100% proportion bar with callout labels.</td>
+          </tr>
+          <tr>
+            <td>6. <code>quadrant</code></td>
+            <td>2&times;2 matrices: effort vs impact, risk vs autonomy, failure rate.</td>
+            <td>Single-axis rankings or ordered sequences.</td>
+            <td>Crosshair axes, 4 tinted quadrant frames, non-overlapping point cards.</td>
+          </tr>
+          <tr>
+            <td>7. <code>swimlane-timeline</code></td>
+            <td>Parallel agent worktrees, PR waves, async handoffs across actors.</td>
+            <td>Fine-grained millisecond RPC interleavings.</td>
+            <td>Horizontal actor lanes, vertical time ticks, spanned duration bars.</td>
+          </tr>
+          <tr>
+            <td>8. <code>sequence-rail</code></td>
+            <td>RPC and webhook ordering, debounce windows, race interleavings.</td>
+            <td>Static module dependencies with no time ordering.</td>
+            <td>Vertical lifelines, ordered message arrows, shaded wait windows.</td>
+          </tr>
+          <tr>
+            <td>9. <code>before-after-split</code></td>
+            <td>Old vs new behavior, UI or prompt changes, config migrations.</td>
+            <td>Multi-step pipelines with more than two states.</td>
+            <td>Two paired frames (red/grey vs blue/green), aligned delta callouts.</td>
+          </tr>
+          <tr>
+            <td>10. <code>layered-stack</code></td>
+            <td>C4 containment stacks: clients, gateway, control plane, stores.</td>
+            <td>Dense peer-to-peer mesh graphs.</td>
+            <td>Nested frames with uniform padding, zero arrow spaghetti.</td>
+          </tr>
+          <tr>
+            <td>11. <code>er-schema</code></td>
+            <td>Database tables, column types, constraints, and FK cardinality.</td>
+            <td>Non-relational message flows without persistent tables.</td>
+            <td>DBChart table cards, zebra rows, badge pills, elbow crow's-foot refs.</td>
+          </tr>
+          <tr>
+            <td>12. <code>concentric-rings</code></td>
+            <td>Trust boundaries, security perimeters, cache tiers, rollout rings.</td>
+            <td>Flat comparisons without nested containment.</td>
+            <td>Centered nested ellipses or rounded rings with radial label pins.</td>
+          </tr>
+          <tr>
+            <td>13. <code>funnel</code></td>
+            <td>Triage-to-merge attrition, filter cascades, PreRule drop-offs.</td>
+            <td>Bidirectional workflows where items re-enter earlier stages.</td>
+            <td>Proportional tapered stage bars, conversion percentage callouts.</td>
+          </tr>
+          <tr>
+            <td>14. <code>heatmap-matrix</code></td>
+            <td>Surface &times; state coverage, test matrices, worktree file collisions.</td>
+            <td>Continuous numeric curves or sparse graphs.</td>
+            <td>Row/column headers, color-coded intensity cells, compact legend.</td>
+          </tr>
+          <tr>
+            <td>15. <code>anatomy-callout</code></td>
+            <td>Single artifact, payload, or UI screen with numbered annotations.</td>
+            <td>Multi-actor interactions over time.</td>
+            <td>Hero frame card, numbered badge pins, non-crossing leader lines.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <figure class="shot diagram">
+      <img src="diagrams/format-dispatch.svg" alt="Question shape dispatches into time, flow, quantitative, matrix, structure, or DBChart ER-schema formats, reserving Mermaid flowcharts strictly for branching logic">
+      <figcaption>Every question shape maps to a first-class declarative spec; branching logic stays on Mermaid.</figcaption>
+    </figure>
+    <details class="deep-ref">
+      <summary>Code-level spec <span class="hint">schemas/diagram-spec.schema.json structure &amp; sample .diagram.json payloads</span></summary>
+      <div class="body">
+        <pre>{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-workflow.local/schemas/diagram-spec.schema.json",
+  "type": "object",
+  "required": ["format", "title", "data"],
+  "properties": {
+    "format": {
+      "enum": [
+        "calendar", "queue", "bar-chart", "line-chart", "pie-chart",
+        "quadrant", "swimlane-timeline", "sequence-rail", "before-after-split",
+        "layered-stack", "er-schema", "concentric-rings", "funnel",
+        "heatmap-matrix", "anatomy-callout"
+      ]
+    },
+    "title": { "type": "string", "minLength": 1, "maxLength": 90 },
+    "subtitle": { "type": "string", "maxLength": 140 },
+    "theme": { "enum": ["dark", "light"], "default": "dark" },
+    "data": { "type": "object" }
+  }
+}</pre>
+        <pre>// Example 1: calendar.diagram.json
+{
+  "format": "calendar",
+  "title": "Release Soak & Rollout Window",
+  "data": {
+    "unit": "day",
+    "columns": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    "rows": ["Canary 5%", "Prod 50%", "Prod 100%"],
+    "events": [
+      { "row": 0, "start": 0, "span": 2, "label": "PR 2 soak (48h)", "role": "blue" },
+      { "row": 1, "start": 2, "span": 2, "label": "ER rollout", "role": "violet" },
+      { "row": 2, "start": 4, "span": 1, "label": "Full cutover", "role": "green" }
+    ]
+  }
+}
+
+// Example 2: queue.diagram.json
+{
+  "format": "queue",
+  "title": "Worker Queue & Dead-Letter Lane",
+  "data": {
+    "lanes": [
+      { "name": "Ready (WIP 4)", "capacity": 4, "items": ["job-18", "job-19", "job-20"], "role": "blue" },
+      { "name": "Retry Backoff", "capacity": 3, "items": ["job-12 (2/3)"], "role": "violet" },
+      { "name": "Dead-Letter", "capacity": 3, "items": ["job-04"], "role": "red" }
+    ]
+  }
+}</pre>
+      </div>
+    </details>
+  </section>
+
+  <section id="er-schema">
+    <h2>DBChart-grade ER schema diagrams replace inline HTML tables</h2>
+    <p>Schema diagrams are one of the highest-signal visuals in an engineering design, yet they are the weakest visual in packets today. The current share builder renders static HTML cards split into two columns with a single generic arrow, hiding which columns reference which keys and dropping cardinality altogether.</p>
+    <p>PR 3 builds a dedicated DBChart-grade ER renderer inside tldraw. Each table renders as a crisp card with a role-colored header strip (blue for new, violet for changed, grey for existing), zebra-striped column rows, aligned name and type columns, compact constraint pills (PK, FK, UK, NN, IDX), and soft row tints on newly added columns.</p>
+    <p>Relationships route as orthogonal elbow connectors anchored directly to the exact foreign-key row and target primary-key row. Endpoints draw standard crow's-foot, single-bar, and optional-circle glyphs for 1:1, 1:N, 0..1:N, and M:N links. Tables are placed in Sugiyama column ranks inside optional domain frames so connectors route cleanly through dedicated gutters without crossing text.</p>
+    <p>Authors can write either structured JSON or compact DBML-lite shorthand inside the spec file. Simultaneously, the share builder upgrades its model section to embed the full-width rendered ER SVG above schema rules in both the share page and the review deck, while preserving backward compatibility for older table-only stories.</p>
+    <details class="deep-ref">
+      <summary>Code-level spec <span class="hint">er-schema JSON payload, DBML-lite syntax, and build_share.py model upgrade</span></summary>
+      <div class="body">
+        <pre>// Structured er-schema.diagram.json
+{
+  "format": "er-schema",
+  "title": "Rebalance Plan Schema",
+  "data": {
+    "max_tables": 12,
+    "groups": [
+      { "id": "planning", "label": "Planning Domain", "tables": ["rebalance_plan", "rebalance_move"] },
+      { "id": "fleet", "label": "Fleet Core", "tables": ["dock", "van_run"] }
+    ],
+    "tables": [
+      {
+        "name": "rebalance_plan",
+        "status": "new",
+        "cols": [
+          { "name": "id", "type": "uuid", "badges": ["PK", "NN"] },
+          { "name": "service_day", "type": "date", "badges": ["UK", "NN"] },
+          { "name": "built_at", "type": "timestamptz", "badges": ["NN"] }
+        ]
+      },
+      {
+        "name": "rebalance_move",
+        "status": "new",
+        "cols": [
+          { "name": "id", "type": "uuid", "badges": ["PK"] },
+          { "name": "plan_id", "type": "uuid", "badges": ["FK", "IDX"] },
+          { "name": "from_dock_id", "type": "uuid", "badges": ["FK"] },
+          { "name": "bikes", "type": "int", "badges": ["NN"] }
+        ]
+      },
+      {
+        "name": "van_run",
+        "status": "changed",
+        "cols": [
+          { "name": "id", "type": "uuid", "badges": ["PK"] },
+          { "name": "move_id", "type": "uuid", "badges": ["FK"], "added": true }
+        ]
+      }
+    ],
+    "refs": [
+      { "from": "rebalance_move.plan_id", "to": "rebalance_plan.id", "cardinality": "1:N" },
+      { "from": "van_run.move_id", "to": "rebalance_move.id", "cardinality": "0..1:1" }
+    ]
+  }
+}
+
+// Equivalent DBML-lite shorthand inside data.dbml:
+// Table rebalance_plan [new] { id uuid [pk, nn]; service_day date [uk, nn]; built_at timestamptz [nn] }
+// Table rebalance_move [new] { id uuid [pk]; plan_id uuid [fk, idx]; from_dock_id uuid [fk]; bikes int [nn] }
+// Ref: rebalance_move.plan_id &gt; rebalance_plan.id
+
+// build_share.py upgrade (skills/system-design/scripts/build_share.py:48,264-274,366-368,515-519):
+// - TYPES["model"] accepts either "diagram" ({src, alt, caption?}) or legacy "tables"
+// - When model.diagram is present (or diagrams/schema.svg exists and tables is omitted),
+//   model_html renders &lt;figure class="figure er-diagram"&gt;&lt;img src="..."&gt;&lt;/figure&gt; above rules.
+// - Deck renders the ER figure as a full-bleed visual slide (counts toward legibility.mjs 1-in-4 floor).</pre>
+      </div>
+    </details>
+  </section>
+
+  <section id="pipeline">
+    <h2>Native spec rendering and zero-lint pipeline</h2>
+    <p>PR 2 extends the diagram runner with a modular renderer directory while keeping existing Mermaid workflows intact. During check mode, the script runs completely offline: it counts Mermaid nodes against the 12-node cap and validates every diagram spec against the JSON Schema using Ajv from the existing scripts dependencies, exiting 2 on any schema or referential violation.</p>
+    <p>During live rendering, each spec draws onto its own clean tldraw page via shared layout helpers. Every renderer measures post-render text bounds so card heights expand cleanly until text overflow equals zero, draws proportional chart segments and orthogonal elbows via compressed point segments, and asserts zero canvas lints before remapping dark colors to Sindri tokens.</p>
+    <figure class="shot diagram">
+      <img src="diagrams/render-pipeline.svg" alt="Diagram specs and Mermaid files pass Ajv schema validation, dispatch to standard or DBChart ER renderers, run growY auto-fit and zero-lint gating, remap to Sindri dark tokens, and export clean SVGs into packet.json">
+      <figcaption>One deterministic pipeline enforces schema validity, zero canvas lints, and Sindri dark tokens across all 15 formats.</figcaption>
+    </figure>
+    <p>Packet indexing stays backward-compatible with downstream consumers such as the whiteboard video storyboard generator. Mermaid files keep their existing manifest shape, while spec-backed diagrams record their source spec path, format name, a null Mermaid field, and their exported SVG path so section matching works seamlessly for both.</p>
+    <div class="plate scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Failure mode</th>
+            <th>Detection point</th>
+            <th>Deterministic response</th>
+            <th>Exit code</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Unknown format or malformed payload</td>
+            <td>Ajv schema check in <code>--check</code></td>
+            <td>Print exact JSON pointer error; draw nothing.</td>
+            <td>Exit 2</td>
+          </tr>
+          <tr>
+            <td>Duplicate <code>&lt;key&gt;.mmd</code> and <code>&lt;key&gt;.diagram.json</code></td>
+            <td>Discovery phase in <code>draw_diagrams.mjs</code></td>
+            <td>Refuse ambiguous key before calling tldraw.</td>
+            <td>Exit 2</td>
+          </tr>
+          <tr>
+            <td>Dangling ER foreign-key reference or &gt;12 tables</td>
+            <td>ER referential check in <code>--check</code></td>
+            <td>Name missing table/column or ask to split by domain.</td>
+            <td>Exit 2 / 3</td>
+          </tr>
+          <tr>
+            <td><code>overlapping-text</code> or <code>shape-outside-frame</code> lint</td>
+            <td>Post-render <code>helpers.getLints()</code> gate</td>
+            <td>Retry once with +20% gutter spacing; if still non-empty, fail loudly without writing stale SVG.</td>
+            <td>Exit 1</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="requirements">
+    <h2>Acceptance criteria and guidance rollout</h2>
+    <p>The four pull requests satisfy these verifiable requirements before the closing sweeps begin:</p>
+    <ul>
+      <li>The registry shall define exactly 15 non-flowchart visual formats with matching IDs across markdown documentation, JSON catalog, and JSON Schema.</li>
+      <li>When <code>draw_diagrams.mjs --check</code> validates a malformed <code>.diagram.json</code> spec or a dangling ER foreign key, the script shall exit with code 2 without requiring a running tldraw instance.</li>
+      <li>When <code>draw_diagrams.mjs</code> renders any of the 15 registered formats against tldraw, the layout engine shall enforce <code>growY == 0</code> and zero <code>helpers.getLints()</code> findings before exporting the SVG.</li>
+      <li>Where dark mode is selected (the default), <code>draw_diagrams.mjs</code> shall remap tldraw role strokes and semi-fills to Sindri dark tokens identically for both <code>.mmd</code> and <code>.diagram.json</code> diagrams.</li>
+      <li>When an <code>er-schema</code> spec declares tables, column badges, and foreign-key refs, the renderer shall anchor orthogonal crow's-foot connectors directly to the source FK row and target PK row without overlapping table text.</li>
+      <li>When a <code>share/story.json</code> <code>model</code> section provides a <code>diagram</code> object, <code>build_share.py</code> shall inline the rendered ER SVG into both <code>tdd-share.html</code> and <code>deck.html</code> while preserving byte-identical builds for legacy <code>tables</code>-only stories.</li>
+      <li>When <code>write_packet.py</code> indexes a packet containing mixed <code>.mmd</code> and <code>.diagram.json</code> files, the manifest shall record every diagram and map its exported SVG into the matching section entry.</li>
+      <li>If any skill or voice file references <code>draw_diagrams.mjs</code> without linking to <code>skills/_shared/diagram-formats.md</code>, or if <code>config/voice/reply.md</code> exceeds 60 lines, CI shall fail with exit code 1.</li>
+    </ul>
+    <p>PR 4 rolls the registry out to all nine guidance files—reply voice, plain style, six skills, and the shared PR body template—while aligning directly with the planned PR diagram attachment skill so every visual workflow shares one spec contract.</p>
+    <details class="deep-ref">
+      <summary>Code-level spec <span class="hint">Exact file:line edit map for all 9 guidance &amp; skill files (PR 4)</span></summary>
+      <div class="body">
+        <pre>1. config/voice/reply.md:39-40            Replace 4-format list with compact &lt;=3-line registry picker + link to skills/_shared/diagram-formats.md
+2. config/packs/style/plain/voice.md:18-22 Replace narrow Diagrams rule with 15-format registry picker + "No Default Flowchart" rule
+3. skills/system-design/SKILL.md:11,135-151 Require .diagram.json from diagram-formats.md (and DBChart er-schema for schemas); reserve .mmd for flow/state
+4. skills/officeHours/SKILL.md:15          Link plain style diagram guidance to skills/_shared/diagram-formats.md
+5. skills/syncDocs/SKILL.md:16             Link architecture/ERD doc refresh visuals to skills/_shared/diagram-formats.md
+6. skills/bugFixOrchestrator/SKILL.md:118  Prefer before-after-split or sequence-rail from diagram-formats.md in Phase 2 Step 6
+7. skills/archReview/SKILL.md:3,10,57-72,189 Replace Mermaid-only Step 4 mandate with layered-stack / queue / sequence-rail / er-schema (Mermaid fallback offline)
+8. skills/_shared/pr-body.md:6             Link PR evidence diagrams to skills/_shared/diagram-formats.md (shared with attach-diagram-to-pr)
+9. scripts/check-diagram-registry.sh (new) CI guard enforcing link parity and config/voice/reply.md &lt;= 60 lines</pre>
+      </div>
+    </details>
+  </section>
+
+  <section id="prs">
+    <h2>PR order and closing sweeps</h2>
+    <p>The build splits into four reviewable pull requests ordered by schema-first dependency. PR 1 lands the registry and fixtures with zero runtime blast radius; PR 2 ships the 14 standard renderers and packet indexing; PR 3 ships the DBChart ER renderer and share model upgrade; PR 4 migrates guidance and enforces CI links.</p>
+    <figure class="shot diagram">
+      <img src="diagrams/pr-dag.svg" alt="PR 1 feeds PR 2, which feeds PR 3 and PR 4, followed by the closing performance sweep and bug sweep">
+      <figcaption>Four incremental PRs followed by the two mandatory closing sweeps.</figcaption>
+    </figure>
+    <!-- PR-CARDS:START -->
+<div class="milestones">
+<div class="ms"><div class="ms-head"><h3>M1 · Format Registry &amp; Schema</h3><span class="tag">docs &amp; JSON schema only, no runtime behavior change</span></div><div class="prs">
+<div class="pr" data-pr="1" tabindex="0" role="button" aria-label="Open PR 1 deep dive"><span class="k">1</span><div class="t"><b>Canonical 15-format diagram registry and JSON schema</b><span>Adds skills/_shared/diagram-formats.{md,json}, schemas/diagram-spec.schema.json, and 19 validation fixtures.</span></div><div class="rb"><b>Rollback</b>Delete the new registry, schema, checker script, and fixture files; zero existing callers are touched.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M2 · Native .diagram.json Renderer Pipeline</h3><span class="tag">backward-compatible with existing .mmd flows</span></div><div class="prs">
+<div class="pr" data-pr="2" tabindex="0" role="button" aria-label="Open PR 2 deep dive"><span class="k">2</span><div class="t"><b>Modular .diagram.json renderers in draw_diagrams.mjs and write_packet.py</b><span>Adds skills/system-design/scripts/renderers/ (layout + 6 renderer modules), dual-source discovery in draw_diagrams.mjs, and .diagram.json support in write_packet.py.</span></div><div class="rb"><b>Rollback</b>Revert draw_diagrams.mjs and write_packet.py to .mmd-only discovery and delete skills/system-design/scripts/renderers/; all existing .mmd packets keep working unchanged.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M3 · DBChart-Grade ER Schema Diagrams</h3><span class="tag">upgrades system-design &amp; build_share.py data models</span></div><div class="prs">
+<div class="pr" data-pr="3" tabindex="0" role="button" aria-label="Open PR 3 deep dive"><span class="k">3</span><div class="t"><b>DBChart-grade er-schema renderer and build_share.py model upgrade</b><span>Adds renderers/er-schema.mjs + dbml-lite.mjs, upgrades build_share.py model sections to render diagrams/&lt;key&gt;.svg, and updates share-story.md and system-design/SKILL.md.</span></div><div class="rb"><b>Rollback</b>Revert build_share.py to render HTML table cards when no diagram key is present and remove renderers/er-schema.mjs; existing story.json files with tables only keep building cleanly.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M4 · Guidance &amp; Skills Rollout</h3><span class="tag">all 9 voice/skill docs + CI link guard</span></div><div class="prs">
+<div class="pr" data-pr="4" tabindex="0" role="button" aria-label="Open PR 4 deep dive"><span class="k">4</span><div class="t"><b>Update agent voice, skills, and CI guard to use the 15-format registry</b><span>Updates config/voice/reply.md, config/packs/style/plain/voice.md, 6 existing skills + pr-body.md (plus alignment notes for attach-diagram-to-pr), and adds scripts/check-diagram-registry.sh.</span></div><div class="rb"><b>Rollback</b>Revert the 9 markdown edits and delete scripts/check-diagram-registry.sh; renderers from PR 2-3 remain harmlessly available.</div></div>
+</div></div>
+</div>
+<!-- PR-CARDS:END -->
+    <h3>Closing Phase 5: Performance sweep</h3>
+    <p>Run one profiling pass in the real app and CLI on realistic fixtures before closing the project. Budgets (agent default): <code>draw_diagrams.mjs --check</code> across all 15 fixtures completes in under 500 ms; rendering one standard <code>.diagram.json</code> in tldraw finishes in under 2 s; rendering a 10-table <code>er-schema</code> with 14 foreign keys finishes in under 3 s; <code>build_share.py</code> completes in under 500 ms.</p>
+    <p><strong>Exit check:</strong> every data or interactive surface has a measured time in the real app at or under its budget. A miss passes only when the owner accepts it in writing (a D-number).</p>
+    <h3>Closing Phase 6: Bug sweep</h3>
+    <p>Walk every touched surface after the performance sweep: all 15 format renders in dark and light themes, narrow 390 px phone viewports, empty or boundary payloads, malformed specs, and offline tldraw fallback behavior. File every finding in the tracker and fix via a failing test first.</p>
+    <p><strong>Exit check:</strong> every finding is an issue in the repo's tracker, and a merged fix or a written reason closes each one. A second walk of every surface finds nothing new.</p>
+  </section>
+
+  <section id="questions">
+    <h2>Open questions and locked decisions</h2>
+    <div class="q">
+      <span class="id">Question 1 · owner: Joi</span>
+      <b class="title">Should DBML-lite shorthand ship inside PR 3 or start JSON-only?</b>
+      <p>Structured JSON is strict and easy to Ajv-validate, while DBML-lite lets agents write a 6-table schema in ~15 compact lines before compiling to the same canonical JSON structure.</p>
+      <p class="ex">Example: A single line declaring an orders table with primary and foreign keys expands into 28 lines of canonical JSON.</p>
+      <ol>
+        <li>Ship both JSON and DBML-lite in PR 3 (recommended: tiny parser, huge authoring ergonomics for agents).</li>
+        <li>Ship JSON-only in PR 3 and defer DBML-lite until real usage asks for it.</li>
+      </ol>
+    </div>
+    <div class="q">
+      <span class="id">Question 2 · owner: Joi</span>
+      <b class="title">When a live tldraw render reports a canvas lint, retry once with +20% spacing or fail immediately?</b>
+      <p>Font-width variance across macOS and Linux can occasionally push a dense card label 2–4 px into an adjacent gutter.</p>
+      <p class="ex">Example: A 6-bar horizontal chart whose label clips at 16 px gutter passes cleanly at 20 px gutter.</p>
+      <ol>
+        <li>Auto-retry once with +20% spacing, then hard-fail exit 1 if any lint remains (recommended).</li>
+        <li>Hard-fail exit 1 immediately on first lint with no retry.</li>
+      </ol>
+    </div>
+    <div class="q">
+      <span class="id">Question 3 · owner: Joi</span>
+      <b class="title">Should build_share.py keep legacy HTML tables as fallback or require an ER SVG on all new models?</b>
+      <p>Existing packets and tests rely on legacy table-only stories, whereas new designs should always render a DBChart ER SVG.</p>
+      <p class="ex">Example: <code>share-story.example.json</code> has 4 tables and no <code>schema.svg</code>; keeping fallback keeps existing tests green.</p>
+      <ol>
+        <li>Keep HTML fallback when <code>model.diagram</code> is absent, and instruct <code>/system-design</code> to always emit <code>er-schema</code> for new packets (recommended).</li>
+        <li>Warn on stderr whenever <code>model</code> omits <code>diagram</code>, still rendering HTML fallback.</li>
+      </ol>
+    </div>
+    <div class="dd"><span class="id">D1</span>Include 15 non-flowchart visual primitives in the canonical registry (the 5 requested formats—calendar, queue, bar chart, line chart, pie chart—plus 10 high-leverage engineering/product formats) and enforce a No Default Flowchart rule.</div>
+    <div class="dd"><span class="id">D2</span>Upgrade system-design schema visuals to DBChart/dbdiagram.io-grade ER diagrams rendered natively in tldraw (colored headers, aligned column types and constraint badges, row-anchored crow's-foot connectors, domain frames) replacing cramped static HTML schema cards.</div>
+  </section>
+</main>
+</div>
+<!-- PR-DETAIL:START -->
+<style>
+/* PR cards + deep-dive dialog. build_prs.py inlines this between the PR-DETAIL markers; it uses the semantic variables from doc-base.css. */
+.ms { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+.ms > * { min-width: 0; }
+.ms-head { display: grid; gap: 6px; align-content: start; }
+.ms-head .tag { justify-self: start; }
+.prs { display: grid; gap: 8px; }
+.milestones { display: grid; gap: 24px; }
+.pr { display: grid; grid-template-columns: 32px 1fr minmax(0, 220px); gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.pr > * { min-width: 0; }
+.pr:hover, .pr:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
+.pr .k { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); font: 600 0.8125rem/1 var(--f-body); font-variant-numeric: tabular-nums; }
+.pr .t b { display: block; }
+.pr .t span { font-size: 0.8125rem; color: var(--muted); }
+.pr .t::after { content: "Open the deep dive \2192"; display: block; font: 500 0.75rem var(--f-body); color: var(--accent-ink); margin-top: 4px; }
+.pr .rb { font-size: 0.8125rem; background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+.pr .rb b { display: block; font: 500 0.6875rem/1.5 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+dialog.prd { width: min(1100px, 100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--ink); }
+dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
+.prd-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 1; }
+.prd-head button { font: 500 0.875rem var(--f-body); height: 34px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 0 14px; cursor: pointer; }
+.prd-body { padding: 20px 24px 32px; font-size: 0.9375rem; }
+.prd-body h1 { font-size: 1.375rem; margin: 0 0 10px; }
+.prd-body h2 { font-size: 1.0625rem; margin: 28px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.prd-body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.prd-body h3 { font-size: 0.9375rem; margin: 18px 0 6px; }
+.prd-body p, .prd-body li { max-width: 80ch; } .prd-body p { margin: 0 0 10px; }
+.prd-body ul, .prd-body ol { padding-left: 22px; }
+.prd-body table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.8125rem; margin: 8px 0 16px; display: block; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.prd-body th, .prd-body td { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+.prd-body th { background: var(--bg); font-weight: 500; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.prd-body tr:last-child td { border-bottom: 0; }
+.prd-body code { font-family: var(--f-mono); font-size: 0.85em; background: var(--bg); border-radius: 4px; padding: 1px 4px; overflow-wrap: anywhere; }
+.prd-body pre { background: var(--bg); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; }
+.prd-body pre code { background: none; padding: 0; }
+@media (max-width: 760px) {
+  .ms { grid-template-columns: 1fr; }
+  .pr { grid-template-columns: 32px 1fr; }
+  .pr .rb { grid-column: 2; }
+  .prd-body { padding: 16px; }
+}
+
+</style>
+<template id="pr-1" data-title="PR 1 · Canonical 15-format diagram registry and JSON schema"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Give every agent and renderer one machine-readable source of truth for the 15 non-flowchart diagram formats (<code>calendar</code>, <code>queue</code>, <code>bar-chart</code>, <code>line-chart</code>, <code>pie-chart</code>, <code>quadrant</code>, <code>swimlane-timeline</code>, <code>sequence-rail</code>, <code>before-after-split</code>, <code>layered-stack</code>, <code>er-schema</code>, <code>concentric-rings</code>, <code>funnel</code>, <code>heatmap-matrix</code>, <code>anatomy-callout</code>) plus the explicit "No Default Flowchart" rule.</p>
+<h2>Summary</h2>
+<p>Adds <code>skills/_shared/diagram-formats.md</code> (human/agent picker guide), <code>skills/_shared/diagram-formats.json</code> (machine-readable catalog with question shapes, data contracts, tldraw primitives, and lint invariants), <code>schemas/diagram-spec.schema.json</code> (JSON Schema Draft 2020-12 discriminated union on <code>format</code>), and <code>scripts/check-diagram-specs.mjs</code> validated by Ajv 8 (<code>scripts/package.json:8</code>). Rollback: delete the added files; no existing script or skill reads them until PR 2–4.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>skills/_shared/diagram-formats.md</code> (new)</td><td>Authoritative picker guide: "No Default Flowchart" rule (format #0 reserved strictly for branching control flow), decision table mapping question shape to the 15 formats, <code>avoid_when</code> guardrails, and lint invariants (<code>growY == 0</code>, zero <code>overlapping-text</code>, zero <code>shape-outside-frame</code>).</td></tr><tr><td><code>skills/_shared/diagram-formats.json</code> (new)</td><td>Machine-readable array of all 15 format definitions (<code>id</code>, <code>category</code>, <code>when_to_use</code>, <code>avoid_when</code>, <code>data_shape</code>, <code>tldraw_primitives</code>, <code>lint_invariants</code>) kept in lockstep with <code>schemas/diagram-spec.schema.json</code>.</td></tr><tr><td><code>schemas/diagram-spec.schema.json</code> (new)</td><td>Draft 2020-12 schema validating <code>$schema</code>, <code>format</code> (enum of 15 ids), <code>title</code>, optional <code>subtitle</code>, <code>theme</code>, and <code>oneOf</code> per-format payload blocks (including DBChart <code>er-schema</code> <code>tables</code>, <code>refs</code>, <code>groups</code>, and optional <code>dbml</code> string).</td></tr><tr><td><code>scripts/check-diagram-specs.mjs</code> (new)</td><td>Follows <code>scripts/check-launcher.mjs:34-67</code> (Ajv2020) to verify <code>schemas/diagram-spec.schema.json</code> compiles, <code>diagram-formats.json</code> IDs match the schema enum 1:1, and every fixture in <code>tests/fixtures/diagram-specs/</code> matches its expected verdict.</td></tr><tr><td><code>tests/fixtures/diagram-specs/</code> (new)</td><td>15 valid reference <code>.diagram.json</code> fixtures (one per format) plus 4 invalid fixtures (unknown format, missing required payload field, negative bar value, invalid <code>er-schema</code> ref target) and <code>manifest.json</code>.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<ul><li><code>scripts/package.json:8</code> already pins <code>"ajv": "8.20.0"</code>, reused via <code>createRequire</code> as in <code>scripts/check-launcher.mjs:36</code>.</li><li>No existing skills, hooks, or C# packages reference <code>diagram-formats.{md,json}</code> or <code>diagram-spec.schema.json</code> yet; PR 2 wires <code>draw_diagrams.mjs</code> to the schema and PR 4 links all skills to <code>diagram-formats.md</code>.</li></ul>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk:</b> Drift between the prose table in <code>diagram-formats.md</code>, <code>diagram-formats.json</code>, and <code>diagram-spec.schema.json</code>. <b>Mitigation:</b> <code>scripts/check-diagram-specs.mjs</code> asserts 1:1 format ID parity across all three files in CI.</li><li><b>Rollback:</b> <code>git revert</code> this commit; purely additive files with zero runtime callers.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>node scripts/check-diagram-specs.mjs</code> validates <code>schemas/diagram-spec.schema.json</code> compiles under Ajv2020 with zero schema errors.</li><li><code>check-diagram-specs.mjs</code> confirms all 15 valid format fixtures pass schema validation and all 4 malformed fixtures fail with exit 1 when expected verdict is inverted.</li><li><code>check-diagram-specs.mjs</code> confirms <code>skills/_shared/diagram-formats.json</code> and <code>skills/_shared/diagram-formats.md</code> declare the exact same 15 format IDs as <code>schemas/diagram-spec.schema.json</code>.</li></ul></template>
+<template id="pr-2" data-title="PR 2 · Modular .diagram.json renderers in draw_diagrams.mjs and write_packet.py"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Eliminate hand-written tldraw coordinate scripts by teaching <code>draw_diagrams.mjs</code> to validate and natively render <code>.diagram.json</code> specs across 14 non-flowchart formats with guaranteed <code>growY == 0</code>, zero lints, and Sindri dark palette parity, while updating <code>write_packet.py</code> so packets index both <code>.mmd</code> and <code>.diagram.json</code> diagrams cleanly.</p>
+<h2>Summary</h2>
+<p>Extends <code>draw_diagrams.mjs</code> (<code>skills/system-design/scripts/draw_diagrams.mjs:91-174</code>) to discover both <code>&lt;key&gt;.mmd</code> and <code>&lt;key&gt;.diagram.json</code>, run Ajv validation against <code>schemas/diagram-spec.schema.json</code> during <code>--check</code> (no tldraw needed, exit 2 on schema failure), dispatch each format to its renderer module under <code>skills/system-design/scripts/renderers/</code>, enforce <code>helpers.getLints()</code> == <code>[]</code>, and remap dark colors to Sindri tokens. Updates <code>write_packet.py:34-40</code> to record <code>.diagram.json</code> entries in <code>packet.json</code> without breaking <code>/system-design-video</code>. Rollback: revert the two script edits and delete <code>renderers/</code>.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>skills/system-design/scripts/renderers/layout.mjs</code> (new)</td><td>Shared tldraw canvas builder: deterministic grid helpers, text-width / <code>growY</code> auto-fit measurement pass, <code>compressLegacySegments</code> helper for proportional bars/arcs/polylines, Sindri role color map (<code>blue</code>, <code>violet</code>, <code>green</code>, <code>red</code>, <code>grey</code>), and post-render <code>helpers.getLints()</code> == <code>[]</code> assertion (retries once with +20% spacing before failing exit 1).</td></tr><tr><td><code>skills/system-design/scripts/renderers/calendar.mjs</code> (new)</td><td>Renders <code>calendar</code> format (day/week/month schedule grids, shaded soak windows, milestone pills, cron markers).</td></tr><tr><td><code>skills/system-design/scripts/renderers/queue.mjs</code> (new)</td><td>Renders <code>queue</code> format (FIFO/priority lanes, WIP cap slots, depth counters, retry/dead-letter side-tracks).</td></tr><tr><td><code>skills/system-design/scripts/renderers/charts.mjs</code> (new)</td><td>Renders <code>bar-chart</code>, <code>line-chart</code> (using <code>compressLegacySegments</code> polylines + p50/p95 bands), and <code>pie-chart</code> (donut/pie arcs or stacked proportion bar with legend callouts).</td></tr><tr><td><code>skills/system-design/scripts/renderers/matrix.mjs</code> (new)</td><td>Renders <code>quadrant</code> (2x2 axes, labeled quadrants, plotted cards) and <code>heatmap-matrix</code> (row x column colored cells with coverage legend).</td></tr><tr><td><code>skills/system-design/scripts/renderers/timeline.mjs</code> (new)</td><td>Renders <code>swimlane-timeline</code> (actor rows, time ticks, parallel worktree/wave bars) and <code>sequence-rail</code> (lifelines, timed RPC/event messages, debounce windows).</td></tr><tr><td><code>skills/system-design/scripts/renderers/structure.mjs</code> (new)</td><td>Renders <code>before-after-split</code>, <code>layered-stack</code>, <code>concentric-rings</code>, <code>funnel</code>, and <code>anatomy-callout</code> (numbered pin callouts around one artifact card).</td></tr><tr><td><code>skills/system-design/scripts/draw_diagrams.mjs:1-18,91-174</code></td><td>Discover both <code>.mmd</code> and <code>.diagram.json</code> (fail exit 2 on duplicate <code>&lt;key&gt;</code> collision); validate <code>.diagram.json</code> via Ajv in <code>--check</code> mode (exit 2 on invalid spec); dispatch <code>.diagram.json</code> to <code>renderers/</code> while keeping <code>.mmd</code> on <code>helpers.mermaid()</code>; share dark palette remap (<code>remapPalette</code> at lines 69-78) and <code>getLints()</code> gate across both paths.</td></tr><tr><td><code>skills/system-design/scripts/write_packet.py:34-40</code></td><td>Scan both <code>*.mmd</code> and <code>*.diagram.json</code> in <code>diagrams/</code>: <code>.mmd</code> keeps <code>{"mmd": ..., "svg": ...}</code>; <code>.diagram.json</code> writes <code>{"spec": "diagrams/&lt;key&gt;.diagram.json", "format": "&lt;fmt&gt;", "mmd": null, "svg": ...}</code> so <code>packet.json["sections"][i]["diagrams"]</code> matches SVGs from either source and <code>packet-to-storyboard.ts:5</code> never crashes on missing keys.</td></tr><tr><td><code>scripts/tests/system-design-diagrams.test.sh</code></td><td>Extend stub-server test suite with <code>--check</code> pass for all 14 standard fixtures, exit-2 refusal on malformed <code>.diagram.json</code>, duplicate key collision refusal, and stub-server render + Sindri dark remap verification.</td></tr><tr><td><code>scripts/tests/system-design-packet.test.sh</code></td><td>Add test asserting <code>write_packet.py</code> indexes mixed <code>.mmd</code> + <code>.diagram.json</code> diagrams and links their SVGs inside <code>sections[].diagrams</code>.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<ul><li><code>draw_diagrams.mjs</code> is invoked by <code>skills/system-design/SKILL.md:143</code> and tested by <code>scripts/tests/system-design-diagrams.test.sh:9</code>.</li><li><code>write_packet.py</code> writes <code>packet.json</code> and <code>doc.md</code>, consumed by <code>skills/system-design-video/scripts/packet-to-storyboard.ts:5</code> and <code>scripts/tests/system-design-packet.test.sh:7</code>.</li><li>Keeping <code>"mmd": null</code> on <code>.diagram.json</code> entries preserves schema shape for downstream readers while advertising <code>"spec"</code> and <code>"format"</code>.</li></ul>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk:</b> tldraw text wrapping varies slightly by OS font metrics, risking <code>overlapping-text</code> or <code>growY &gt; 0</code> lints on dense charts. <b>Mitigation:</b> <code>layout.mjs</code> queries post-create <code>editor.getShapePageBounds(id)</code> inside <code>/exec</code>, expands containers when <code>growY &gt; 0</code>, and re-runs <code>helpers.getLints()</code>.</li><li><b>Risk:</b> Ajv missing in a fresh clone where <code>npm ci --prefix scripts</code> was not run. <b>Mitigation:</b> Exit 2 with the exact actionable hint from <code>scripts/check-launcher.mjs:38</code>.</li><li><b>Rollback:</b> Revert <code>draw_diagrams.mjs</code> and <code>write_packet.py</code> and delete <code>skills/system-design/scripts/renderers/</code>.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>bash scripts/tests/system-design-diagrams.test.sh</code> passes all existing <code>.mmd</code> tests plus new <code>.diagram.json</code> <code>--check</code> and stub-server dark remap tests.</li><li><code>node skills/system-design/scripts/draw_diagrams.mjs --spec tests/fixtures/diagram-specs --check</code> exits 0 for all valid fixtures and exits 2 for every malformed fixture.</li><li><code>bash scripts/tests/system-design-packet.test.sh</code> confirms <code>write_packet.py</code> populates <code>packet.json["diagrams"]</code> and <code>sections[].diagrams</code> for mixed <code>.mmd</code> and <code>.diagram.json</code> packets.</li><li>Live tldraw smoke check renders 1 fixture per renderer module and confirms <code>lints: []</code> and <code>growY == 0</code> on every shape.</li></ul></template>
+<template id="pr-3" data-title="PR 3 · DBChart-grade er-schema renderer and build_share.py model upgrade"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Replace cramped, static inline HTML schema boxes (<code>build_share.py:253-274</code>) with DBChart / dbdiagram.io-grade ER schema diagrams rendered natively in tldraw: colored table header strips, zebra-striped column rows with aligned name/type/constraint badges (<code>PK</code>, <code>FK</code>, <code>UK</code>, <code>NN</code>, <code>IDX</code>), highlighted diff rows, domain group frames, and row-anchored orthogonal elbow crow's-foot cardinality connectors (<code>1:1</code>, <code>1:N</code>, <code>0..1:N</code>, <code>M:N</code>).</p>
+<h2>Summary</h2>
+<p>Implements <code>renderers/er-schema.mjs</code> and <code>renderers/dbml-lite.mjs</code> inside <code>skills/system-design/scripts/renderers/</code>, registers <code>"er-schema"</code> in <code>draw_diagrams.mjs</code>, and upgrades <code>build_share.py</code> (<code>model_html</code> at lines 264-274, <code>page_section</code> at lines 366-368, deck slide at lines 515-519) so a <code>model</code> section can embed a crisp, full-width <code>diagrams/&lt;key&gt;.svg</code> ER diagram (via <code>diagram: {src, alt, caption}</code> or auto-detected <code>diagrams/schema.svg</code>) alongside its rules, with graceful backward compatibility for legacy <code>tables</code>-only stories. Rollback: remove <code>er-schema.mjs</code> and revert <code>build_share.py</code> <code>model</code> rendering.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>skills/system-design/scripts/renderers/er-schema.mjs</code> (new)</td><td>Builds DBChart-grade ER diagrams on tldraw: table cards with role-colored header strips (<code>new</code>=blue, <code>changed</code>=violet, <code>existing</code>=grey) + status badge; zebra-striped rows with fixed-column alignment (<code>column_name</code>, <code>sql_type</code>, compact badge pills <code>PK</code>, <code>FK</code>, <code>UK</code>, <code>NN</code>, <code>IDX</code>); subtle highlight tint on <code>added: true</code> / <code>changed: true</code> rows; optional domain frames (<code>groups[]</code>); Sugiyama / column-ranked table placement to minimize crossings; and row-level orthogonal elbow connectors using <code>compressLegacySegments</code> with crow's-foot / bar / circle endpoint glyphs for <code>1:1</code>, <code>1:N</code>, <code>0..1:N</code>, and <code>M:N</code> anchored to the exact FK row and target PK row.</td></tr><tr><td><code>skills/system-design/scripts/renderers/dbml-lite.mjs</code> (new)</td><td>Zero-dependency parser for optional DBML-lite shorthand (`Table name [new</td><td>changed</td><td>existing] { id uuid [pk] ... }<code>, </code>Ref: a.b &gt; c.d<code>, </code>TableGroup name { ... }<code>) compiling to the canonical </code>er-schema` JSON structure before layout.</td></tr><tr><td><code>skills/system-design/scripts/draw_diagrams.mjs:91-174</code></td><td>Wire <code>"er-schema"</code> format dispatch to <code>renderers/er-schema.mjs</code> (supporting either structured <code>tables</code>/<code>refs</code>/<code>groups</code> or <code>dbml</code> string validated in <code>--check</code> mode with referential integrity check that every <code>ref</code> table and column exists).</td></tr><tr><td><code>skills/system-design/scripts/build_share.py:48,253-274,366-368,515-519</code></td><td>Allow <code>model</code> section to accept <code>diagram: {src, alt, caption?}</code> (making <code>tables</code> optional when <code>diagram</code> is provided, while keeping legacy <code>tables</code>-only stories valid); render the inlined full-width ER SVG above <code>rules</code> on both <code>tdd-share.html</code> and <code>deck.html</code> (giving the <code>model</code> slide a real visual counted by <code>legibility.mjs</code>!).</td></tr><tr><td><code>skills/system-design/templates/share-story.md:62</code></td><td>Document <code>model.diagram</code> alongside <code>tables</code> and recommend <code>diagrams/schema.diagram.json</code> (<code>format: "er-schema"</code>) for every data-model section.</td></tr><tr><td><code>skills/system-design/SKILL.md:72-73,139,179-180</code></td><td>Direct <code>/system-design</code> runs to author <code>diagrams/schema.diagram.json</code> (<code>format: "er-schema"</code>) for database schemas and embed <code>diagrams/schema.svg</code> in both <code>tdd.html</code> and <code>share/story.json</code> <code>model</code> sections instead of static HTML boxes.</td></tr><tr><td><code>scripts/tests/system-design-share.test.sh</code></td><td>Add test verifying <code>model</code> section with <code>diagram</code> embeds the base64 ER SVG in <code>tdd-share.html</code> and <code>deck.html</code>, while legacy <code>tables</code>-only stories remain byte-compatible.</td></tr><tr><td><code>scripts/tests/system-design-diagrams.test.sh</code></td><td>Add unit tests for DBML-lite parsing, dangling FK ref rejection (exit 2 in <code>--check</code>), Sugiyama rank ordering, and row-anchor Y-coordinate calculation.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<ul><li><code>build_share.py:48</code> currently requires <code>model</code> sections to define <code>tables</code> (<code>"model": ["tables"]</code>) and renders two static HTML columns with one generic <code>ARROW</code> SVG (<code>build_share.py:262-270</code>).</li><li><code>legibility.mjs:17-18</code> counts <code>&lt;figure&gt;</code> / <code>&lt;img&gt;</code> / <code>&lt;svg&gt;</code> as visuals; upgrading <code>model</code> to embed <code>diagrams/schema.svg</code> also improves deck visual density automatically.</li><li><code>tests/fixtures/diagram-specs/er-schema.diagram.json</code> (from PR 1) exercises multi-table foreign keys, <code>new</code>/<code>changed</code>/<code>existing</code> status badges, and domain frames.</li></ul>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk:</b> Wide schemas (10+ tables) could crowd orthogonal routing channels and trigger <code>overlapping-text</code> lints. <b>Mitigation:</b> Enforce an explicit <code>--max-tables 12</code> cap (matching the 12-node cap in <code>draw_diagrams.mjs:13</code>), allocate dedicated horizontal/vertical routing tracks between column ranks, and fail <code>--check</code> on oversized schemas with a split hint.</li><li><b>Risk:</b> Breaking existing packets whose <code>story.json</code> uses legacy <code>model.tables</code> without <code>diagram</code>. <b>Mitigation:</b> Keep <code>model_html</code> fallback intact when <code>diagram</code> is omitted; <code>system-design-share.test.sh</code> proves the shipped <code>share-story.example.json</code> builds byte-identically.</li><li><b>Rollback:</b> Revert <code>build_share.py</code>, <code>share-story.md</code>, and <code>SKILL.md</code> edits and remove <code>er-schema.mjs</code> + <code>dbml-lite.mjs</code>.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>bash scripts/tests/system-design-diagrams.test.sh</code> verifies DBML-lite parser round-trip, <code>--check</code> rejection of dangling <code>ref</code> columns (exit 2), and stub-server <code>er-schema</code> rendering with zero lints.</li><li><code>bash scripts/tests/system-design-share.test.sh</code> verifies <code>model</code> with <code>diagram</code> inlines <code>diagrams/schema.svg</code> in <code>tdd-share.html</code> and <code>deck.html</code> and keeps legacy <code>share-story.example.json</code> green.</li><li>Visual review on a 6-table live tldraw ER diagram confirms aligned <code>PK</code>/<code>FK</code>/<code>UK</code>/<code>NN</code>/<code>IDX</code> pills, zero connector crossings over text, <code>growY == 0</code>, and crisp legibility at both 1280 px desktop and 390 px phone viewports.</li></ul></template>
+<template id="pr-4" data-title="PR 4 · Update agent voice, skills, and CI guard to use the 15-format registry"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Remove the guidance bottleneck across the toolkit so every agent reply, system design, spec, architecture review, bug explanation, doc sync, and PR body selects the matching visual format from <code>skills/_shared/diagram-formats.md</code> instead of defaulting to Mermaid flowcharts.</p>
+<h2>Summary</h2>
+<p>Updates <code>config/voice/reply.md:39-40</code> (keeping the reply voice delta at &lt;= +3 lines to protect prompt token budget), <code>config/packs/style/plain/voice.md:18-22</code>, <code>skills/system-design/SKILL.md:11,135-151</code>, <code>skills/officeHours/SKILL.md:15</code>, <code>skills/syncDocs/SKILL.md:16</code>, <code>skills/bugFixOrchestrator/SKILL.md:118</code>, <code>skills/archReview/SKILL.md:3,10,57-72,189</code>, and <code>skills/_shared/pr-body.md:6</code> (with compatibility alignment for the planned <code>skills/attach-diagram-to-pr</code> skill from <code>aw-skills-lean-core</code>). Adds <code>scripts/check-diagram-registry.sh</code> to enforce that every skill citing <code>draw_diagrams.mjs</code> links to <code>skills/_shared/diagram-formats.md</code>. Rollback: <code>git revert</code> this commit.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>config/voice/reply.md:39-40</code></td><td>Replace the 4-type list ("flow, architecture, state or before / after") with a compact &lt;= 3-line picker rule pointing to <code>skills/_shared/diagram-formats.md</code> (calendar, queue, bar/line/pie chart, ER schema, matrix, timeline, split, rings, funnel, anatomy; flowchart only for branching control flow) via <code>draw_diagrams.mjs</code>.</td></tr><tr><td><code>config/packs/style/plain/voice.md:18-22</code></td><td>Replace the narrow 4-format Diagrams paragraph with the 15-format registry picker and explicit "No Default Flowchart" rule; keep Mermaid fallback strictly for when tldraw is not running.</td></tr><tr><td><code>skills/system-design/SKILL.md:11,135-151</code></td><td>Update Writing rules and <code>## Diagrams</code> to direct agents to author <code>.diagram.json</code> specs from <code>skills/_shared/diagram-formats.md</code> (including DBChart <code>er-schema</code> for data models) and reserve <code>.mmd</code> for branching flowcharts and state machines.</td></tr><tr><td><code>skills/officeHours/SKILL.md:15</code></td><td>Point Writing rules diagram guidance to <code>skills/_shared/diagram-formats.md</code> (e.g., <code>funnel</code>, <code>quadrant</code>, <code>before-after-split</code>, <code>er-schema</code>) alongside <code>plain/voice.md</code>.</td></tr><tr><td><code>skills/syncDocs/SKILL.md:16</code></td><td>Point Writing rules diagram guidance to <code>skills/_shared/diagram-formats.md</code> so architecture and doc updates pick <code>layered-stack</code>, <code>er-schema</code>, or <code>swimlane-timeline</code> when refreshing <code>ARCHITECTURE.md</code> / <code>ERD.md</code>.</td></tr><tr><td><code>skills/bugFixOrchestrator/SKILL.md:118</code></td><td>Update Phase 2 Step 6 ("Explain it in product words") to pick <code>before-after-split</code> or <code>sequence-rail</code> from <code>skills/_shared/diagram-formats.md</code> instead of generic flowcharts when explaining multi-step bugs.</td></tr><tr><td><code>skills/archReview/SKILL.md:3,10,21,57-72,134-142,189</code></td><td>Replace mandatory Mermaid-only requirement in Step 4 with registry-selected formats (<code>layered-stack</code> for 4a component, <code>queue</code>/<code>funnel</code>/flow for 4b data flow, <code>sequence-rail</code> for 4c sequence, <code>er-schema</code> when schema changes), with Mermaid fallback only when tldraw is offline.</td></tr><tr><td><code>skills/_shared/pr-body.md:6</code></td><td>Link to <code>skills/_shared/diagram-formats.md</code> for PR evidence visuals (aligning with <code>skills/attach-diagram-to-pr</code> from <code>aw-skills-lean-core</code> so PR diagrams share the exact same <code>.diagram.json</code> contract).</td></tr><tr><td><code>scripts/check-diagram-registry.sh</code> (new)</td><td>CI guard scanning <code>skills/</code> and <code>config/</code>: fails exit 1 if any file referencing <code>draw_diagrams.mjs</code> omits a link to <code>skills/_shared/diagram-formats.md</code>, or if <code>config/voice/reply.md</code> grows by more than 3 lines over its baseline cap.</td></tr><tr><td><code>scripts/tests/check-diagram-registry.test.sh</code> (new)</td><td>Bash unit test covering pass on compliant skills and failure on an unlinked <code>draw_diagrams.mjs</code> mention.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<ul><li><code>config/voice/reply.md</code> is inlined into global instructions for Claude Code, Codex, Cursor, and Antigravity by <code>setup.sh</code> (<code>providers/*</code>). Keeping the diff &lt;= +3 lines avoids bloating every conversation's system prompt.</li><li><code>scripts/check-skills-toolkit.sh</code> and <code>scripts/check-skill-requires.sh</code> run in <code>scripts/ci/bash-tests.sh</code>; <code>scripts/check-diagram-registry.sh</code> plugs into the same CI lane.</li><li><code>skills/attach-diagram-to-pr</code> (tracked in <code>aw-skills-lean-core</code>) consumes <code>skills/_shared/diagram-formats.md</code> and <code>draw_diagrams.mjs --spec</code> with zero duplicate format definitions.</li></ul>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk:</b> Existing <code>archReview</code> skill evals (<code>evals/archReview/</code>) may grep for <code>mermaid</code> code blocks in review outputs. <b>Mitigation:</b> Run <code>scripts/skill-evals.sh archReview</code> before merge; keep Mermaid fallback documented for headless eval environments where tldraw is not running.</li><li><b>Risk:</b> Prompt token growth in <code>config/voice/reply.md</code>. <b>Mitigation:</b> Enforced by <code>scripts/check-diagram-registry.sh</code> (&lt;= +3 lines over the 57-line baseline in <code>config/voice/reply.md</code>).</li><li><b>Rollback:</b> <code>git revert</code> this commit; zero impact on PR 1–3 code.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>bash scripts/check-diagram-registry.sh</code> exits 0 across the entire repo and confirms <code>config/voice/reply.md</code> line count &lt;= 60 lines.</li><li><code>bash scripts/tests/check-diagram-registry.test.sh</code> verifies both passing and failing fixtures.</li><li><code>bash scripts/check-skills-toolkit.sh &amp;&amp; bash scripts/check-skill-requires.sh</code> pass with zero regressions after editing the 7 skill/shared files.</li><li><code>scripts/ci/bash-tests.sh</code> passes end to end.</li></ul></template>
+<dialog class="prd" id="prd"><div class="prd-head"><b id="prd-title">PR</b><button type="button" id="prd-close">Close</button></div><div class="prd-body" id="prd-body"></div></dialog>
+<script>
+(function () {
+  const dlg = document.getElementById("prd"), body = document.getElementById("prd-body"), title = document.getElementById("prd-title");
+  function open(n) {
+    const t = document.getElementById("pr-" + n);
+    if (!t) return;
+    body.innerHTML = t.innerHTML; title.textContent = t.dataset.title;
+    dlg.showModal(); body.scrollTop = 0; history.replaceState(null, "", "#pr-" + n);
+  }
+  document.querySelectorAll(".pr").forEach(card => {
+    const n = card.dataset.pr;
+    card.addEventListener("click", () => open(n));
+    card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(n); } });
+  });
+  document.getElementById("prd-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => history.replaceState(null, "", location.pathname));
+  const m = location.hash.match(/^#pr-(\d+)$/); if (m) open(m[1]);
+})();
+</script>
+<!-- PR-DETAIL:END -->
+</body>
+</html>

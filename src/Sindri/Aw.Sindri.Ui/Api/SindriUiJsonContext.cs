@@ -240,4 +240,5 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Sandbox.DenialOverflowView))]
 [JsonSerializable(typeof(Sandbox.AllowRequest))]
 [JsonSerializable(typeof(Sandbox.AllowView))]
+[JsonSerializable(typeof(Boards.SyncRexWallBody)), JsonSerializable(typeof(Boards.SyncRexWallResult))]
 internal sealed partial class SindriUiJsonContext : JsonSerializerContext;
