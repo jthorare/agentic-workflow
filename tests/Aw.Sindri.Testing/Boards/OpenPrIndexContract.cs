@@ -36,10 +36,10 @@ public abstract class OpenPrIndexContract
         var map = result.Value;
         Expect.True(map is not null);
         Expect.Equal(2, map!.Count);
-        Expect.Equal(false, map[Repo + "#7"]);
-        Expect.Equal(true, map[Repo + "#8"]);
-        Expect.False(map.ContainsKey(Repo + "#9"));
-        Expect.False(map.ContainsKey(Repo + "#99"));
+        Expect.True(!map[Repo + "#7"]);
+        Expect.True(map[Repo + "#8"]);
+        Expect.True(!map.ContainsKey(Repo + "#9"));
+        Expect.True(!map.ContainsKey(Repo + "#99"));
     }
 
     /// <summary>An empty request against a trusted source returns an empty map; against an untrusted source it returns null.</summary>

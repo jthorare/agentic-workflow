@@ -185,7 +185,7 @@ public sealed class SkillSessionSourceTests
         Assert.False(read.Read.Ok);
         Assert.False(read.Read.NotSetUp);
         Assert.Empty(read.Sightings);
-        Assert.Contains("launch files could not be listed", read.Read.Reason, StringComparison.Ordinal);
+        Assert.Contains("the launch files could not be read", read.Read.Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -221,29 +221,29 @@ public sealed class SkillSessionSourceTests
 
     private sealed class ThrowingLaunchFiles(Exception exception) : ILaunchFiles
     {
+        public Result<Unit> Verify(LaunchId launch, LaunchSecret secret) => throw exception;
+
+        public DateTimeOffset? TurnEndedAt(LaunchId launch) => null;
+
+        public DateTimeOffset? TurnFailedAt(LaunchId launch) => null;
+
+        public bool ToolRunning(LaunchId launch) => false;
+
+        public DateTimeOffset? NudgedAt(LaunchId launch) => null;
+
+        public void MarkNudged(LaunchId launch, DateTimeOffset at)
+        {
+        }
+
+        public void Forget(LaunchId launch)
+        {
+        }
+
         public IReadOnlyList<LaunchId> Launches() => throw exception;
 
-        public bool HasSecret(LaunchId launch) => false;
+        public IReadOnlyList<LaunchId> SessionHomeLaunches() => [];
 
-        public bool Verify(LaunchId launch, string presented) => false;
-
-        public Result<string> WriteSecret(LaunchId launch) => throw exception;
-
-        public Result<Unit> DeleteSecret(LaunchId launch) => throw exception;
-
-        public Result<string> WritePolicy(LaunchId launch, string json) => throw exception;
-
-        public Result<Unit> DeletePolicy(LaunchId launch) => throw exception;
-
-        public string PolicyPath(LaunchId launch) => string.Empty;
-
-        public Result<Unit> Mark(LaunchId launch, string name, bool present) => throw exception;
-
-        public DateTimeOffset? MarkAt(LaunchId launch, string name) => null;
-
-        public bool HasMark(LaunchId launch, string name) => false;
-
-        public Result<Unit> Purge(LaunchId launch) => throw exception;
+        public int SweepStale(DateTimeOffset now, TimeSpan olderThan, Func<LaunchId, bool> live) => 0;
     }
 
     private sealed class BrokenLaunches : ILaunchViews

@@ -1,0 +1,28 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Boards;
+
+namespace Aw.Sindri.Ui.Api;
+
+/// <summary>The board calls (<see cref="ISindriApi"/>, continued; boards spec D14, D6).</summary>
+internal partial interface ISindriApi
+{
+    /// <summary>GET /sindri/boards.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Every board, the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<BoardsView>> ListBoards(Uri api, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/boards/{board}.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The board with its cards and open-PR radar, the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<BoardsView>> GetBoard(Uri api, string board, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/rex/focus: asks the Rex app to bring one block forward. Sent once.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="block">The Rex block.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The block and its session, the API's refusal (SND-BOARD-005 when Rex can't), or SND-UI-002/003.</returns>
+    public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken);
+}

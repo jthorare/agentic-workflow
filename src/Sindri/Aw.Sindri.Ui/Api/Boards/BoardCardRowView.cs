@@ -1,0 +1,10 @@
+namespace Aw.Sindri.Ui.Api.Boards;
+
+/// <summary>A stored card.</summary>
+/// <param name="Id">Its id.</param>
+/// <param name="Column">Its column.</param>
+/// <param name="Title">Its title, as served (the app strips control and direction characters before it draws it).</param>
+/// <param name="IssueKey">The tracker issue it stands for, or null.</param>
+/// <param name="PrimaryPr">The PR it is bound to ('owner/name#42'), or null.</param>
+/// <param name="HandsOff">Whether the owner took the card out of automation.</param>
+internal sealed record BoardCardRowView(string Id, string Column, string Title, string? IssueKey = null, string? PrimaryPr = null, bool HandsOff = false);

@@ -8,7 +8,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Views;
 using Aw.Sindri.Tests.Workflow.Blocks.Input;
