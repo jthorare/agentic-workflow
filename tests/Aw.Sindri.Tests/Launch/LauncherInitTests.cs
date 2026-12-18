@@ -27,7 +27,7 @@ public sealed class LauncherInitTests : IDisposable
     private ReloadingAgentCatalog Catalog() => LauncherStartup.Catalog(name => name == "AW_LAUNCHER_CONFIG" ? FilePath : null, new SindriSettings(_home, Path.Combine(_home, "profile.yaml")) { StateDirectory = _home });
 
     private static DetectionInputs Detection(Dictionary<string, string> env, params string[] onPath) =>
-        new(name => env.GetValueOrDefault(name), (program, _) => ValueTask.FromResult(onPath.Contains(program, StringComparer.Ordinal)), _ => ValueTask.FromResult(false), TerminalTemplates.Load());
+        new(name => env.GetValueOrDefault(name), (program, _) => ValueTask.FromResult(onPath.Contains(program, StringComparer.Ordinal)), _ => ValueTask.FromResult(false), TerminalTemplates.Load()) { IsMac = false };
 
     private static readonly Dictionary<string, string> _gui = new(StringComparer.Ordinal) { ["DISPLAY"] = ":97" };
 
@@ -43,7 +43,7 @@ public sealed class LauncherInitTests : IDisposable
     public async Task Detection_under_fake_PATH_and_TERM_PROGRAM_and_no_gui()
     {
         var no_gui = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(StringComparer.Ordinal) { ["TERM_PROGRAM"] = "kitty" }, "kitty") with { IsMac = false }, CancellationToken.None);
-        var term = await TerminalDetection.Detect(new DetectionInputs(n => n == "DISPLAY" ? ":97" : n == "TERM_PROGRAM" ? "kitty" : null, (_, _) => ValueTask.FromResult(false), _ => ValueTask.FromResult(false), TerminalTemplates.Load()), CancellationToken.None);
+        var term = await TerminalDetection.Detect(new DetectionInputs(n => n == "DISPLAY" ? ":97" : n == "TERM_PROGRAM" ? "kitty" : null, (_, _) => ValueTask.FromResult(false), _ => ValueTask.FromResult(false), TerminalTemplates.Load()) { IsMac = false }, CancellationToken.None);
         var warp = await TerminalDetection.Detect(Detection(_gui) with { WarpPresent = _ => ValueTask.FromResult(true) }, CancellationToken.None);
         var first = await TerminalDetection.Detect(Detection(_gui, "xterm", "kitty"), CancellationToken.None);
         var macNoDisplay = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(StringComparer.Ordinal), "kitty") with { IsMac = true }, CancellationToken.None);

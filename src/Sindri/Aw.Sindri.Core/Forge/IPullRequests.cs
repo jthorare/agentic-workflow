@@ -139,4 +139,14 @@ public interface IPullRequests
 
     /// <summary>The most pull requests one forge call carries in <see cref="Digest"/>.</summary>
     public const int DigestBatchSize = 20;
+
+    /// <summary>
+    /// Reads a pull request strictly for a readiness decision (issue 5222): every page of every source at the pinned head, the
+    /// base branch's required checks, and the target read before and after. Read-only. An incomplete reading is a success whose
+    /// gaps say why; an error means nothing usable was read.
+    /// </summary>
+    /// <param name="link">The pull request's link.</param>
+    /// <param name="cancellationToken">Cancels the reading; a cancelled reading never returns a result.</param>
+    /// <returns>The reading, or the error.</returns>
+    public ValueTask<Result<Reviews.Readiness.ObservedPull>> Observe(string link, CancellationToken cancellationToken);
 }

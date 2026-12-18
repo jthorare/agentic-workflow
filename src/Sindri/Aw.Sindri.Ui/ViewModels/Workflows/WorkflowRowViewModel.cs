@@ -20,10 +20,12 @@ internal sealed class WorkflowRowViewModel : ObservableObject
         TriggerText = row.Trigger ?? string.Empty;
         IsPaused = row.Paused == true;
         StateText = IsArchived ? "Archived" : StateOf(IsPaused, IsActive);
-        NeedsLook = NeedsLookOf(row, IsPaused, TriggerText);
-        (LastRunText, LastRunToneWord) = LastRunOf(row, IsPaused, clock);
+        var last = LatestRun(row);
+        HistoryNote = HistoryNoteOf(row, last);
+        NeedsLook = NeedsLookOf(last, IsPaused, TriggerText);
+        (LastRunText, LastRunToneWord) = LastRunOf(last, IsPaused, clock);
         NextRunText = NextRunOf(row, IsPaused, clock);
-        Activity = row.LastRun?.At ?? row.ChangedAt;
+        Activity = last?.At ?? row.ChangedAt;
         Strip = StripOf(row, clock);
         Name = Labels.WfRowName(NameText, word.ToLowerInvariant(), RevisionText.ToLowerInvariant(), ChangedText.ToLowerInvariant());
     }
@@ -43,13 +45,19 @@ internal sealed class WorkflowRowViewModel : ObservableObject
     /// <summary>True when the Last run cell has a chip.</summary>
     public bool ShowsLastRun => LastRunText.Length > 0;
 
+    /// <summary>True when there are runs to draw in the history strip.</summary>
+    public bool HasHistory => HistoryNote.Length == 0;
+
+    /// <summary>Explains a missing strip in Last run, or beside the chip when it already gives a result.</summary>
+    public string HistoryNote { get; }
+
     /// <summary>True when the workflow was on once and is off now, as served (#3683).</summary>
     public bool IsPaused { get; }
 
     /// <summary>"Active", "Paused" or "Off".</summary>
     public string StateText { get; }
 
-    /// <summary>"11:00", "Mon 7:00", "-" for a paused one, or empty.</summary>
+    /// <summary>"11:00", "Mon 7:00", "-" for a paused one, or why no time is shown.</summary>
     public string NextRunText { get; }
 
     /// <summary>True when the last run failed or the workflow is paused.</summary>
@@ -141,14 +149,25 @@ internal sealed class WorkflowRowViewModel : ObservableObject
     public bool IsError => false;
 #pragma warning restore CA1822, MA0041
 
-    private static (string Text, string Tone) LastRunOf(WorkflowRowView row, bool paused, TimeProvider clock)
+    // A response can supply only the strip. Its first entry is the newest run.
+    private static WorkflowLastRunView? LatestRun(WorkflowRowView row) =>
+        row.LastRun ?? (row.Recent is [var newest, ..] ? new WorkflowLastRunView(newest.Run, newest.Status, newest.StartedAt) : null);
+
+    private static string HistoryNoteOf(WorkflowRowView row, WorkflowLastRunView? last) => row.Recent switch
+    {
+        { Count: > 0 } => string.Empty,
+        [] when last is null => "Never run",
+        _ => "Unavailable",
+    };
+
+    private static (string Text, string Tone) LastRunOf(WorkflowLastRunView? last, bool paused, TimeProvider clock)
     {
         if (paused)
         {
             return ("Paused", "attention");   // never drops: when the State column goes, this chip still says it
         }
 
-        if (row.LastRun is not { } last)
+        if (last is null)
         {
             return (string.Empty, "neutral");
         }
@@ -168,8 +187,8 @@ internal sealed class WorkflowRowViewModel : ObservableObject
     private static string StateOf(bool paused, bool active) => paused ? "Paused" : active ? "Active" : "Off";
 
     // Served paused = on once, off now, any trigger: only a held schedule is missed work (#3683). A failed last run always needs a look.
-    private static bool NeedsLookOf(WorkflowRowView row, bool paused, string trigger) =>
-        (paused && IsSchedule(trigger)) || string.Equals(row.LastRun?.Status, "failed", StringComparison.Ordinal);
+    private static bool NeedsLookOf(WorkflowLastRunView? last, bool paused, string trigger) =>
+        (paused && IsSchedule(trigger)) || string.Equals(last?.Status, "failed", StringComparison.Ordinal);
 
     // The served trigger words name a schedule unless they are the by-hand words, empty (no trigger node) or another trigger's node type (TriggerWords.Of on the server).
     private static bool IsSchedule(string trigger) => trigger is not ("" or "By hand" or "connection_event" or "workflow_call");
@@ -183,7 +202,17 @@ internal sealed class WorkflowRowViewModel : ObservableObject
 
         if (row.NextRunAt is not { } next)
         {
-            return string.Empty;
+            if (row.ActiveRevision is null)
+            {
+                return "Not scheduled";
+            }
+
+            return row.Trigger switch
+            {
+                null => "Unavailable",
+                var trigger when IsSchedule(trigger) => "Time unknown",
+                _ => "Not scheduled",
+            };
         }
 
         var (nowLocal, nextLocal) = (clock.GetLocalNow(), TimeZoneInfo.ConvertTime(next, clock.LocalTimeZone));

@@ -89,7 +89,7 @@ public sealed class BoardCardBlockTests
     public async Task Invalid_unknown_or_orphaned_cards_stop_the_step()
     {
         var block = new BoardCardBlock(_h.Views, _h.Slice.Store, _h.Progress);
-        Assert.Empty(block.CheckConfig(new JsonObject { ["cardId"] = "{{start.payload.cardId}}" }));
+        Assert.Empty(block.CheckConfig(new JsonObject { ["cardId"] = "{{trigger.payload.cardId}}" }));
         Assert.NotEmpty(block.CheckConfig(new JsonObject { ["cardId"] = "../invalid" }));
         await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "Private", IssueKey: null, PrimaryPr: null));
         foreach (var id in new[] { "../invalid", "missing", _card.Value })

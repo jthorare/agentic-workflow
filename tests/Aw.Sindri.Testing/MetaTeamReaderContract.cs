@@ -27,7 +27,7 @@ public abstract class MetaTeamReaderContract
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    /// <summary>A reader that reads <paramref name="team"/>; for <see cref="MetaTeamRead.NotAvailable"/>, a box with no aw-meta.</summary>
+    /// <summary>A reader that reads <paramref name="team"/>; for <see cref="MetaTeamRead.NoTeam"/>, a box with no aw-meta, and for <see cref="MetaTeamRead.NotAvailable"/>, one whose aw-meta does not answer.</summary>
     /// <param name="team">What the box holds.</param>
     /// <returns>The reader.</returns>
     protected abstract IMetaTeamReader Create(MetaTeamRead team);
@@ -82,14 +82,18 @@ public abstract class MetaTeamReaderContract
         Expect.Equal(pr, gate.Pr);
     }
 
-    /// <summary>No team: unavailable, with a reason and nothing else.</summary>
+    /// <summary>No aw-meta, or an aw-meta that does not answer: unavailable, with a reason and nothing else. Only the first is not set up.</summary>
+    /// <param name="setUp">Whether the box has aw-meta.</param>
     /// <returns>The test.</returns>
-    [Fact]
-    public async Task A_box_with_no_team_reads_as_unavailable_and_empty()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_box_with_no_answer_reads_as_unavailable_and_empty_and_only_one_without_aw_meta_as_not_set_up(bool setUp)
     {
-        var read = await Create(MetaTeamRead.NotAvailable("no aw-meta")).Read(Token);
+        var read = await Create(setUp ? MetaTeamRead.NotAvailable("aw-meta did not answer") : MetaTeamRead.NoTeam("no aw-meta")).Read(Token);
 
         Expect.True(!string.IsNullOrWhiteSpace(read.Unavailable));
+        Expect.Equal(!setUp, read.NotSetUp);
         Expect.Equal(0, read.Lanes.Count);
         Expect.Equal(0, read.MergeQueue.Count);
         Expect.Equal(0, read.Usage.Count);

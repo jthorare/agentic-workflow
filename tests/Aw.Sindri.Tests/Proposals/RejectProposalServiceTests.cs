@@ -25,6 +25,12 @@ public sealed class RejectProposalServiceTests
 
         public ValueTask<Result<StoredProposal?>> Find(ProposalId id, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public ValueTask<Result<StoredProposal?>> Hold(string target, string title, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<StoredProposal>> Release(ProposalId id, string actor, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<StageResult>> Stage(ProposalId id, StoredProposal readAs, StageOutcome outcome, LeakLayer? heldBy, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public ValueTask<Result<StoredProposal>> Reject(ProposalId id, CancellationToken cancellationToken)
         {
             Rejects++;

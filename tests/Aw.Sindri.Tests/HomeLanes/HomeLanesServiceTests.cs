@@ -26,13 +26,15 @@ public sealed class HomeLanesServiceTests
     private readonly FakeForgeRepos _repos = new FakeForgeRepos().Put(RepoDirectory, new PullRepo("github.com", "jthorare", "agentic-workflow"));
     private readonly InMemoryHomeView _view = new();
     private readonly HomeLanesService _service;
+    private readonly HomeSourceBoard _board;
     private LeaseGrant? _grant;
     private long _projected;
 
     public HomeLanesServiceTests()
     {
         _team = new FakeMetaTeamReader(Box(recycle: true, queue: [3099]));
-        _service = new HomeLanesService(_team, _repos, _view, new HomeRowWriter(_h.Store, _h.Events), new PassThroughScrubber(), _h.Clock);
+        _board = new HomeSourceBoard(_h.Clock);
+        _service = new HomeLanesService(_team, _repos, _view, new HomeRowWriter(_h.Store, _h.Events), new PassThroughScrubber(), _h.Clock, _board);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -92,16 +94,19 @@ public sealed class HomeLanesServiceTests
         Assert.Equal((2L, "meta: at 212k, recycle from a digest"), (payload.Version, payload.Title));
     }
 
-    [Fact]
-    public async Task A_box_with_no_team_is_an_ok_pass_that_keeps_the_rows_it_raised()
+    [Theory]
+    [InlineData(true, HomeSourceState.NotSetUp)]
+    [InlineData(false, HomeSourceState.Unavailable)]
+    public async Task A_box_with_no_team_to_read_is_an_ok_pass_that_keeps_the_rows_it_raised(bool notSetUp, HomeSourceState state)
     {
         _ = await Tick();
-        _team.Team = MetaTeamRead.NotAvailable("aw-meta is not on the PATH");
+        _team.Team = MetaTeamRead.NotAvailable("aw-meta is not on the PATH") with { NotSetUp = notSetUp };
 
         var pass = await Tick();
 
         Assert.True(pass.Idle);
         Assert.StartsWith("ok: lanes-unavailable: aw-meta is not on the PATH", pass.Summary, StringComparison.Ordinal);
+        Assert.Equal(state, Assert.Single(_board.Current()).State);
         Assert.Equal(2, (await Events()).Count);
         Assert.NotNull((await _view.Get(HomeRowId.From("lane:recycle:meta"), Token)).Value);
     }

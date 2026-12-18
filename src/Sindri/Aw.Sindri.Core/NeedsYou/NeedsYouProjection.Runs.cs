@@ -1,0 +1,56 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Views;
+
+namespace Aw.Sindri.Core.NeedsYou;
+
+/// <summary>When a workflow run's rows leave the list (issue 5368): its questions when it ends, its notes when it is cancelled or the owner clears them.</summary>
+internal sealed partial class NeedsYouProjection
+{
+    private const string NoteKind = "workflow-notify";
+    private const string QuestionKind = "question";
+
+    /// <summary>A finished run can't take an answer, so its questions go. Its notes are what it has to say, so they stay until the owner clears them.</summary>
+    private async ValueTask<Result<Unit>> RunFinished(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
+    {
+        var finished = events.Payload<WorkflowRunFinishedPayload>(recorded);
+        return finished.IsError
+            ? finished.Error
+            : await DeleteOfRun(rows, QuestionKind, finished.Value.RunId, long.MaxValue, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>A cancelled run takes its notes and its questions with it.</summary>
+    private async ValueTask<Result<Unit>> RunCancelled(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
+    {
+        var cancelled = events.Payload<WorkflowRunCancelledPayload>(recorded);
+        if (cancelled.IsError)
+        {
+            return cancelled.Error;
+        }
+
+        var notes = await DeleteOfRun(rows, NoteKind, cancelled.Value.RunId, long.MaxValue, cancellationToken).ConfigureAwait(false);
+        return notes.IsError
+            ? notes
+            : await DeleteOfRun(rows, QuestionKind, cancelled.Value.RunId, long.MaxValue, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The owner opened the run or dismissed its notes: the notes they could see go, one posted after that stays.</summary>
+    private async ValueTask<Result<Unit>> NotesCleared(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
+    {
+        var cleared = events.Payload<WorkflowNotesClearedPayload>(recorded);
+        return cleared.IsError
+            ? cleared.Error
+            : await DeleteOfRun(rows, NoteKind, cleared.Value.Run, cleared.Value.Through, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Deletes one run's rows of a kind that were recorded at or before a ledger sequence; other runs' rows stay.</summary>
+    private static async ValueTask<Result<Unit>> DeleteOfRun(IViewRows rows, string kind, WorkflowRunId run, long through, CancellationToken cancellationToken)
+    {
+        var held = await rows.Where<NeedsYouRowRecord>(ViewNames.NeedsYou, ViewColumn.Kind, kind, cancellationToken).ConfigureAwait(false);
+        return held.IsError
+            ? held.Error
+            : await DeleteAll(rows, held.Value.Where(r => r.Row.Subject.Id == NeedsYouRows.RunSubject(run) && r.Sequence <= through), cancellationToken).ConfigureAwait(false);
+    }
+}
