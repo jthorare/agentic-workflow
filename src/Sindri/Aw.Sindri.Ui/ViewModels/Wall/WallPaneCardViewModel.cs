@@ -59,8 +59,12 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     /// <summary>Unregisters a previously registered frame sink.</summary>
     internal void RemoveFrameSink(Action<TerminalGrid> sink) => _ = _frameSinks.Remove(sink);
 
+    /// <summary>Most recently drawn terminal frame, replayed immediately when zoom/unzoom or layout switches re-show a card.</summary>
+    internal TerminalGrid? LastGrid { get; private set; }
+
     private void RaiseFrameDrawn(TerminalGrid grid)
     {
+        LastGrid = grid;
         foreach (var sink in _frameSinks)
         {
             sink(grid);
@@ -197,8 +201,14 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     /// <summary>The embedded terminal view model driving <c lang="text">EmbeddedTerminalPane</c>.</summary>
     public TerminalViewViewModel Terminal { get; }
 
-    /// <summary>Latest repo name for filtering.</summary>
+    /// <summary>Latest repo name for filtering and header display.</summary>
     public string? Repo { get; private set; }
+
+    /// <summary>True when this session is associated with a repo/project.</summary>
+    public bool HasRepo => !string.IsNullOrWhiteSpace(Repo);
+
+    /// <summary>Short sanitized repo badge shown in the pane header (e.g. "web-app").</summary>
+    public string RepoBadge => Repo is { Length: > 0 } r ? WallSanitizer.Clean(r.Contains('/', StringComparison.Ordinal) ? r[(r.LastIndexOf('/') + 1)..] : r) : string.Empty;
 
     /// <summary>True when a live WebSocket stream is currently attached.</summary>
     internal bool IsConnected => _socket is not null;
@@ -215,7 +225,7 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         SourceBadge = CanOpenInRex && !IsTmuxBacked ? "Rex" : IsTmuxBacked && CanOpenInRex ? "Rex · tmux" : "tmux";
         ProviderBadge = FormatProvider(row.Provider, row.ProviderLabel);
         Title = ComputeTitle(row);
-        Changed(nameof(IsWaiting), nameof(CanOpenInRex), nameof(StateLabel), nameof(AccessibleGroupName));
+        Changed(nameof(Repo), nameof(HasRepo), nameof(RepoBadge), nameof(IsWaiting), nameof(CanOpenInRex), nameof(StateLabel), nameof(AccessibleGroupName));
     }
 
     /// <inheritdoc/>

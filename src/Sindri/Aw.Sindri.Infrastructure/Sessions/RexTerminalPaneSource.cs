@@ -76,7 +76,8 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                     yield break;   // Rex or the block went away: the socket closes with 4016
                 }
 
-                var step = TerminalPoll.Next((PaneAttention)Volatile.Read(ref _attention), changed: !string.Equals(captured, last, StringComparison.Ordinal));
+                var attention = (PaneAttention)Volatile.Read(ref _attention);
+                var step = TerminalPoll.Next(attention, changed: !string.Equals(captured, last, StringComparison.Ordinal));
                 if (step.Emit)
                 {
                     last = captured;
@@ -86,7 +87,9 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                     yield return new TerminalFrame(Interlocked.Increment(ref _seq), rows, CursorX: 0, CursorY: rows.Count - 1, Volatile.Read(ref _cols), rows.Count, Alt: false, InMode: false, Dead: false);
                 }
 
-                _ = await _kick.WaitAsync(step.Wait ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+                // Cap subprocess-based Rex polling (350ms focused, 1500ms visible) so a multi-pane wall doesn't fork 45+ rex processes/sec.
+                var wait = RexWait(attention, step.Wait);
+                _ = await _kick.WaitAsync(wait ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -153,6 +156,13 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
             _ = _kick.Release();   // capture right away instead of waiting for the next tick
             return Unit.Value;
         }
+
+        private static TimeSpan? RexWait(PaneAttention attention, TimeSpan? baseWait) => (attention, baseWait) switch
+        {
+            (_, null) => null,
+            (PaneAttention.Focused, { } w) => w < TimeSpan.FromMilliseconds(350) ? TimeSpan.FromMilliseconds(350) : w,
+            (_, { } w) => w < TimeSpan.FromMilliseconds(1500) ? TimeSpan.FromMilliseconds(1500) : w,
+        };
 
         private static List<string> Rows(string output, int maxRows)
         {

@@ -77,7 +77,7 @@ internal sealed partial class BoardHubViewModel
             choice.IsSelected = string.Equals(choice.Id, _board, StringComparison.Ordinal);
         }
 
-        Changed(nameof(ShowsPicker), nameof(ShowsCompactPicker), nameof(SelectedBoard));
+        Changed(nameof(ShowsPicker), nameof(ShowsCompactPicker), nameof(SelectedBoard), nameof(CanMakeRexWall));
         return _board;
     }
 

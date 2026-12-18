@@ -35,7 +35,7 @@ internal sealed partial class LiveWallView : UserControl
     /// <summary>Handles a collision-free Wall chord routed from the shell window or tunnel.</summary>
     internal bool HandleChord(KeyEventArgs e)
     {
-        if (_vm is null)
+        if (e.Handled || _vm is null)
         {
             return false;
         }
@@ -67,6 +67,7 @@ internal sealed partial class LiveWallView : UserControl
             _vm.BringIntoViewRequested -= OnBringIntoView;
             _vm.EscapeFocusRequested -= OnEscapeFocus;
             _vm.RestoreFocusRequested -= OnRestoreFocus;
+            _vm.ZoomedFocusRequested -= OnZoomedFocus;
         }
 
         _vm = DataContext as LiveWallViewModel;
@@ -75,6 +76,7 @@ internal sealed partial class LiveWallView : UserControl
             _vm.BringIntoViewRequested += OnBringIntoView;
             _vm.EscapeFocusRequested += OnEscapeFocus;
             _vm.RestoreFocusRequested += OnRestoreFocus;
+            _vm.ZoomedFocusRequested += OnZoomedFocus;
             if (Bounds.Width > 0)
             {
                 _vm.UpdateViewportWidth(Bounds.Width);
@@ -87,6 +89,10 @@ internal sealed partial class LiveWallView : UserControl
     private void OnGridMode(object? sender, RoutedEventArgs e) => _vm?.SetLayoutMode(grid: true);
 
     private void OnColumnsMode(object? sender, RoutedEventArgs e) => _vm?.SetLayoutMode(grid: false);
+
+    private void OnShrinkPanes(object? sender, RoutedEventArgs e) => _vm?.AdjustPaneSize(larger: false);
+
+    private void OnGrowPanes(object? sender, RoutedEventArgs e) => _vm?.AdjustPaneSize(larger: true);
 
     private void OnSortNow(object? sender, RoutedEventArgs e) => _vm?.SortNow();
 
@@ -120,13 +126,25 @@ internal sealed partial class LiveWallView : UserControl
         control?.FocusCard();
     }
 
+    private void OnZoomedFocus(object? sender, WallPaneEventArgs e) =>
+        Dispatcher.UIThread.Post(WallZoomedCard.FocusCard, DispatcherPriority.Loaded);
+
     private void OnRestoreFocus(object? sender, WallPaneEventArgs e) =>
-        FindCard(e.Pane)?.FocusCard();
+        Dispatcher.UIThread.Post(() =>
+        {
+            foreach (var card in WallGridItems.GetVisualDescendants().OfType<WallPaneCard>())
+            {
+                card.ReplayCachedFrame();
+            }
+
+            FindCard(e.Pane)?.FocusCard();
+        }, DispatcherPriority.Loaded);
 
     private void OnEscapeFocus(object? sender, EventArgs e) =>
         _ = WallGridModeButton.Focus(NavigationMethod.Tab);
 
     private WallPaneCard? FindCard(WallPaneCardViewModel card) =>
-        this.GetVisualDescendants().OfType<WallPaneCard>().FirstOrDefault(c => ReferenceEquals(c.DataContext, card));
+        this.GetVisualDescendants().OfType<WallPaneCard>().FirstOrDefault(c => c.IsEffectivelyVisible && ReferenceEquals(c.DataContext, card))
+        ?? this.GetVisualDescendants().OfType<WallPaneCard>().FirstOrDefault(c => ReferenceEquals(c.DataContext, card));
 }
 #pragma warning restore MA0182

@@ -14,7 +14,7 @@
           AutomationProperties.ControlTypeOverride="Group">
     <Grid RowDefinitions="Auto,Auto,*">
       <Border x:Name="PaneHeader" Classes="wall-head">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="6">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
           <Border x:Name="SlotBadge" Grid.Column="0" Classes="wall-slot"
                   AutomationProperties.Name="{Binding SlotBadgeText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption mono" Text="{Binding SlotBadgeText}" AutomationProperties.AccessibilityView="Raw" />
@@ -28,17 +28,22 @@
           <TextBlock x:Name="PaneTitle" Grid.Column="2" Classes="body-strong" Text="{Binding Title}"
                      VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1"
                      ToolTip.Tip="{Binding Title}" />
-          <Border x:Name="ProviderChip" Grid.Column="3" Classes="wall-badge"
+          <Border x:Name="RepoChip" Grid.Column="3" Classes="wall-badge" IsVisible="{Binding HasRepo}"
+                  ToolTip.Tip="{Binding Repo}"
+                  AutomationProperties.Name="{Binding RepoBadge}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption mono" Text="{Binding RepoBadge}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Border x:Name="ProviderChip" Grid.Column="4" Classes="wall-badge"
                   ToolTip.Tip="{Binding SourceBadge}"
                   AutomationProperties.Name="{Binding ProviderBadge}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption subtle" Text="{Binding ProviderBadge}" AutomationProperties.AccessibilityView="Raw" />
           </Border>
-          <Border x:Name="QuotaAlertChip" Grid.Column="4" Classes="wall-alert" Classes.error="{Binding IsQuotaError}"
+          <Border x:Name="QuotaAlertChip" Grid.Column="5" Classes="wall-alert" Classes.error="{Binding IsQuotaError}"
                   IsVisible="{Binding HasQuotaAlert}"
                   AutomationProperties.Name="{Binding QuotaAlertText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock x:Name="QuotaAlertText" Classes="caption" Text="{Binding QuotaAlertText}" AutomationProperties.AccessibilityView="Raw" />
           </Border>
-          <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
             <Button x:Name="PaneOpenInRex" Content="Rex" Click="OnOpenInRex" IsVisible="{Binding CanOpenInRex}"
                     ToolTip.Tip="Open in Rex" AutomationProperties.Name="Open in Rex" />
             <Button x:Name="PaneZoomButton" Content="{Binding ZoomButtonText}" Click="OnToggleZoom"

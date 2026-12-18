@@ -169,14 +169,7 @@ internal sealed partial class LiveWallViewModel : ObservableObject, IDisposable
         ApplyMode(grid ? UiPreferences.WallModeGrid : UiPreferences.WallModeColumns, persist: true);
 
     /// <summary>Updates responsive column count from the view's viewport width.</summary>
-    internal void UpdateViewportWidth(double width)
-    {
-        var cols = WallLayoutStore.GridColumnsForWidth(width);
-        if (cols != GridColumns)
-        {
-            GridColumns = cols;
-        }
-    }
+    internal void UpdateViewportWidth(double width) => ApplyViewportWidth(width);
 
     /// <summary>Updates whether Work -&gt; Wall is shown; connects or disconnects live WebSockets.</summary>
     internal void SetShown(bool shown)
@@ -274,6 +267,10 @@ internal sealed partial class LiveWallViewModel : ObservableObject, IDisposable
 
         ZoomedPane = pane;
         Changed(nameof(IsZoomed), nameof(ShowsGrid), nameof(ShowsColumns));
+        if (pane is not null)
+        {
+            ZoomedFocusRequested?.Invoke(this, new WallPaneEventArgs(pane));
+        }
     }
 
     private static string FormatSyncResult(SyncRexWallResult res)

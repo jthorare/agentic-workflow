@@ -60,7 +60,13 @@
 
           <!-- Live Agents (Rex) Section -->
           <StackPanel Spacing="6">
-            <TextBlock Classes="eyebrow subtle" Text="{Binding SidebarAgentsTitle}" Margin="4,0" />
+            <Grid ColumnDefinitions="*,Auto" Margin="4,0">
+              <TextBlock Classes="eyebrow subtle" Text="{Binding SidebarAgentsTitle}" VerticalAlignment="Center" />
+              <Button x:Name="SidebarMakeRexWallButton" Grid.Column="1" Classes="accent-link" Content="Make Wall" Click="OnMakeRexWall"
+                      IsVisible="{Binding HasSidebarAgents}" IsEnabled="{Binding CanMakeRexWall}" Padding="4,0"
+                      ToolTip.Tip="Consolidate and tile this board's live Rex sessions in Rex.app"
+                      AutomationProperties.Name="Make Rex Wall for this board" />
+            </Grid>
             <TextBlock Classes="caption quiet" Text="{Binding NoLiveAgentsText}" IsVisible="{Binding ShowsNoLiveAgents}" TextWrapping="Wrap" Margin="4,0" />
             <ItemsControl x:Name="BoardSidebarAgents" ItemsSource="{Binding SidebarAgents}" IsVisible="{Binding HasSidebarAgents}">
               <ItemsControl.ItemTemplate>
@@ -143,10 +149,14 @@
                 <TextBlock Text="{Binding AutoMoveText}" />
               </Border>
               <ToggleButton x:Name="BoardSettingsButton" Classes="toggle-chip interactive board-workflows-btn"
-                            IsChecked="{Binding IsSettingsOpen, Mode=OneWay}" Click="OnToggleSettings" Margin="0,2,10,2"
+                            IsChecked="{Binding IsSettingsOpen, Mode=OneWay}" Click="OnToggleSettings" Margin="0,2,6,2"
                             AutomationProperties.Name="{Binding WorkflowsButtonName}">
                 <TextBlock Text="{Binding WorkflowsButtonText}" />
               </ToggleButton>
+              <Button x:Name="BoardMakeRexWallButton" Content="{Binding MakeRexWallText}" Click="OnMakeRexWall"
+                      IsEnabled="{Binding CanMakeRexWall}" VerticalAlignment="Center" Margin="0,2,10,2"
+                      ToolTip.Tip="Consolidate and tile this board's live Rex sessions into one native Rex.app wall"
+                      AutomationProperties.Name="{Binding MakeRexWallText}" />
 
               <!-- Linear project badge pill + Sync Linear button -->
               <Border x:Name="BoardProjectPill" Classes="status-chip running" IsVisible="{Binding HasProjectLink}" VerticalAlignment="Center" Margin="0,2,6,2"

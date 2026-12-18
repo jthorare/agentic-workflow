@@ -20,6 +20,10 @@
           <Button x:Name="WallColumnsModeButton" Classes="segment" Classes.selected="{Binding IsColumnsMode}"
                   Content="Columns" Click="OnColumnsMode" AutomationProperties.Name="Columns layout" />
         </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,2,12,2" VerticalAlignment="Center">
+          <Button x:Name="WallShrinkButton" Content="−" Click="OnShrinkPanes" ToolTip.Tip="Smaller panes / more columns" AutomationProperties.Name="Smaller panes" />
+          <Button x:Name="WallGrowButton" Content="+" Click="OnGrowPanes" ToolTip.Tip="Larger panes / fewer columns" AutomationProperties.Name="Larger panes" />
+        </StackPanel>
         <TextBox x:Name="WallFilterBox" Text="{Binding FilterText}" PlaceholderText="Filter panes..." Width="190" Margin="0,2,8,2"
                  VerticalAlignment="Center" AutomationProperties.Name="Filter live wall panes" />
         <ToggleButton x:Name="WallWaitingToggle" Classes="toggle-chip" Content="Waiting only" IsChecked="{Binding WaitingOnly, Mode=TwoWay}"
@@ -66,7 +70,7 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="wall:WallPaneCardViewModel">
-              <work:WallPaneCard />
+              <work:WallPaneCard Height="{Binding #WallRoot.((wall:LiveWallViewModel)DataContext).PaneHeight}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -81,7 +85,7 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="wall:WallPaneCardViewModel">
-              <work:WallPaneCard MinWidth="340" />
+              <work:WallPaneCard Width="{Binding #WallRoot.((wall:LiveWallViewModel)DataContext).ColumnPaneWidth}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

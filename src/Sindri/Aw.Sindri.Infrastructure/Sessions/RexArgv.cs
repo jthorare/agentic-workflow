@@ -29,8 +29,8 @@ internal static class RexArgv
             ? [.. _common, "-C", client, "do", "session.select", "session_id=" + session, "window_id=" + window]
             : [.. _common, "-C", client, "do", "session.select", "session_id=" + session];
 
-    /// <summary>`rex capture -s &lt;session&gt; -b &lt;block&gt; --trim`: captures the live terminal screen and scrollback for that block.</summary>
-    internal static string[] Capture(string session, string block) => [.. _common, "capture", "-s", session, "-b", block, "--trim"];
+    /// <summary>`rex capture -s &lt;session&gt; -b &lt;block&gt; --format=vt --trim`: captures the live terminal screen with ANSI SGR colors preserved.</summary>
+    internal static string[] Capture(string session, string block) => [.. _common, "capture", "-s", session, "-b", block, "--format=vt", "--trim"];
 
     /// <summary>`rex send -s &lt;session&gt; -b &lt;block&gt;`: types text from standard input, so typed text is never an argument and can't be read as a flag.</summary>
     internal static string[] Send(string session, string block) => [.. _common, "send", "-s", session, "-b", block];
