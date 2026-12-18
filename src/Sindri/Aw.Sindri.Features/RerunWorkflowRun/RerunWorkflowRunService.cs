@@ -229,17 +229,17 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         }
 
         var parent = await runs.Get(run, cancellationToken).ConfigureAwait(false);
-        if (parent.IsError)
-        {
-            return parent.Error;
-        }
+        return parent.IsError ? parent.Error : ApplySessionCard(trigger, json, parent.Value);
+    }
 
-        if (CardBoundRun.CardOf(parent.Value.Trigger) is { } own && CardBoundRun.CardOf(json) is { } asked && asked != own)
+    private static Result<string> ApplySessionCard(JsonObject trigger, string json, WorkflowRun parent)
+    {
+        if (CardBoundRun.CardOf(parent.Trigger) is { } own && CardBoundRun.CardOf(json) is { } asked && asked != own)
         {
             return SindriErrors.CardHandsOff.With($"This session belongs to the card {own.Value} and cannot re-run a run of another card ({asked.Value}).");
         }
 
-        CardBoundRun.Inherit(trigger, parent.Value);
+        CardBoundRun.Inherit(trigger, parent);
         return trigger.ToJsonString();
     }
 

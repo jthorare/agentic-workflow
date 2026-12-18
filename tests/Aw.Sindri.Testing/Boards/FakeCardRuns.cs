@@ -26,7 +26,7 @@ public sealed class FakeCardRuns : ICardRuns
     }
 
     /// <summary>Gets the runs whose cancel fails, with the error it fails with.</summary>
-    public Dictionary<WorkflowRunId, Error> Failing { get; } = [];
+    public IDictionary<WorkflowRunId, Error> Failing { get; } = new Dictionary<WorkflowRunId, Error>();
 
     /// <summary>Gets or sets an error <see cref="Active"/> answers with instead of the runs; null lists them.</summary>
     public Error? ActiveFault { get; set; }

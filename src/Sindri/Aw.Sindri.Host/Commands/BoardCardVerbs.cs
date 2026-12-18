@@ -61,14 +61,23 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     private static bool Shaped(string verb, BoardCardArgs parsed) => verb switch
     {
         "add" => parsed.Only("--title", "--linear-issue", "--key", "--workspace", "--local-key", "--column", "--json", "--no-start") && parsed.Value("--title") is not null,
-        "link" => parsed.Only("--pr", "--run", "--session", "--branch", "--evidence", "--primary", "--from", "--version", "--json", "--no-start")
-            && _kinds.Where(k => parsed.Value(k.Flag) is not null).Take(2).Count() == 1 && VersionOk(parsed),
+        "link" => LinkShaped(parsed),
         "reopen" => parsed.Only("--reason", "--revert-pr", "--version", "--json", "--no-start") && parsed.Value("--reason") is not null && VersionOk(parsed),
-        "hands-off" => parsed.Only("--on", "--off", "--version", "--json", "--no-start") && parsed.Has("--on") != parsed.Has("--off") && VersionOk(parsed),
+        "hands-off" => HandsOffShaped(parsed),
         "move" => parsed.Only("--column", "--version", "--json", "--no-start") && parsed.Value("--column") is not null && VersionOk(parsed),
-        "show" => parsed.Only("--json", "--no-start", "--fence", "--no-fence") && !(parsed.Has("--fence") && parsed.Has("--no-fence")),
+        "show" => ShowShaped(parsed),
         _ => false,
     };
+
+    private static bool LinkShaped(BoardCardArgs parsed) =>
+        parsed.Only("--pr", "--run", "--session", "--branch", "--evidence", "--primary", "--from", "--version", "--json", "--no-start")
+        && _kinds.Where(k => parsed.Value(k.Flag) is not null).Take(2).Count() == 1 && VersionOk(parsed);
+
+    private static bool HandsOffShaped(BoardCardArgs parsed) =>
+        parsed.Only("--on", "--off", "--version", "--json", "--no-start") && parsed.Has("--on") != parsed.Has("--off") && VersionOk(parsed);
+
+    private static bool ShowShaped(BoardCardArgs parsed) =>
+        parsed.Only("--json", "--no-start", "--fence", "--no-fence") && !(parsed.Has("--fence") && parsed.Has("--no-fence"));
 
     private static bool VersionOk(BoardCardArgs parsed) => parsed.Value("--version") is null || Version(parsed) is > 0;
 
