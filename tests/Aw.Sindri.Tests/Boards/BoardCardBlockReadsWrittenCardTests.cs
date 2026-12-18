@@ -1,0 +1,35 @@
+using System.Text.Json.Nodes;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Tests.Graph.Blocks;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>The workflow block board_card (PR 5272) reads a card the new writer made, not only the cards its own tests fold by hand (issue 5247).</summary>
+[Lane(TestLane.Unit)]
+public sealed class BoardCardBlockReadsWrittenCardTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task The_block_reads_the_card_the_writer_made_and_what_a_link_changes()
+    {
+        var h = await BoardCardsHarness.Start();
+        // why: the harness's issue ids are uuids
+        var written = (await h.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Linear(BoardCardsHarness.Issue, "acme")!, "Login times out", "AW-12"), Token)).Value;
+        await h.Boards.CatchUp();
+        var block = new BoardCardBlock(h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
+        var context = BlockFakes.Context(new JsonObject { ["cardId"] = written.Card.Id.Value });
+
+        var first = (await block.Execute(context, Token)).Value.Outputs;
+        _ = (await h.Cards().Link(new BoardCardLinking(written.Card.Id, BoardCardLinkKind.Pr, "jthorare/agentic-workflow#101", Primary: true), Token)).Value;
+        await h.Boards.CatchUp();
+        var linked = (await block.Execute(context, Token)).Value.Outputs;
+
+        Assert.Equal((written.Card.Id.Value, BoardCardsHarness.Work.Value, "AW-12", 1L), (first["cardId"]!.GetValue<string>(), first["boardId"]!.GetValue<string>(), first["issueKey"]!.GetValue<string>(), first["version"]!.GetValue<long>()));
+        Assert.Null(first["primaryPr"]);
+        Assert.Equal(("jthorare/agentic-workflow#101", 2L, written.Card.Column), (linked["primaryPr"]!.GetValue<string>(), linked["version"]!.GetValue<long>(), linked["column"]!.GetValue<string>()));
+    }
+}

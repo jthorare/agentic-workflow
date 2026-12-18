@@ -25950,29 +25950,6 @@ static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! sett
 Aw.Sindri.Core.Graph.Triggers.ManualTrigger
 static Aw.Sindri.Core.Graph.Triggers.ManualTrigger.Build(Aw.Sindri.Core.Graph.WorkflowRevision! revision, System.Text.Json.Nodes.JsonObject? payload, string! by, System.DateTimeOffset now) -> System.Text.Json.Nodes.JsonObject!
 static Aw.Sindri.Core.Graph.Triggers.ManualTrigger.Payload(string? text) -> Aw.Kernel.Result<System.Text.Json.Nodes.JsonObject?>!
-Aw.Sindri.Core.Boards.BoardCardRow
-Aw.Sindri.Core.Boards.BoardCardRow.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardRow!
-Aw.Sindri.Core.Boards.BoardCardRow.Board.get -> Aw.Sindri.Core.Ids.BoardId
-Aw.Sindri.Core.Boards.BoardCardRow.Board.init -> void
-Aw.Sindri.Core.Boards.BoardCardRow.BoardCardRow(Aw.Sindri.Core.Ids.BoardCardId Id, Aw.Sindri.Core.Ids.BoardId Board, string! Column, string! Title, string? IssueKey, string? PrimaryPr, bool HandsOff, long Version, System.DateTimeOffset UpdatedAt) -> void
-Aw.Sindri.Core.Boards.BoardCardRow.Column.get -> string!
-Aw.Sindri.Core.Boards.BoardCardRow.Column.init -> void
-Aw.Sindri.Core.Boards.BoardCardRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Id, out Aw.Sindri.Core.Ids.BoardId Board, out string! Column, out string! Title, out string? IssueKey, out string? PrimaryPr, out bool HandsOff, out long Version, out System.DateTimeOffset UpdatedAt) -> void
-Aw.Sindri.Core.Boards.BoardCardRow.Equals(Aw.Sindri.Core.Boards.BoardCardRow? other) -> bool
-Aw.Sindri.Core.Boards.BoardCardRow.HandsOff.get -> bool
-Aw.Sindri.Core.Boards.BoardCardRow.HandsOff.init -> void
-Aw.Sindri.Core.Boards.BoardCardRow.Id.get -> Aw.Sindri.Core.Ids.BoardCardId
-Aw.Sindri.Core.Boards.BoardCardRow.Id.init -> void
-Aw.Sindri.Core.Boards.BoardCardRow.IssueKey.get -> string?
-Aw.Sindri.Core.Boards.BoardCardRow.IssueKey.init -> void
-Aw.Sindri.Core.Boards.BoardCardRow.PrimaryPr.get -> string?
-Aw.Sindri.Core.Boards.BoardCardRow.PrimaryPr.init -> void
-Aw.Sindri.Core.Boards.BoardCardRow.Title.get -> string!
-Aw.Sindri.Core.Boards.BoardCardRow.Title.init -> void
-Aw.Sindri.Core.Boards.BoardCardRow.UpdatedAt.get -> System.DateTimeOffset
-Aw.Sindri.Core.Boards.BoardCardRow.UpdatedAt.init -> void
-Aw.Sindri.Core.Boards.BoardCardRow.Version.get -> long
-Aw.Sindri.Core.Boards.BoardCardRow.Version.init -> void
 Aw.Sindri.Core.Boards.BoardCardView
 Aw.Sindri.Core.Boards.BoardCardView.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardView!
 Aw.Sindri.Core.Boards.BoardCardView.BoardCardView(Aw.Sindri.Core.Boards.BoardCardRow! Card, Aw.Sindri.Core.Boards.BoardPrStatus? Pr, System.Collections.Generic.IReadOnlyList<string!>! Worktrees, System.Collections.Generic.IReadOnlyList<string!>! Sessions) -> void
@@ -26115,23 +26092,6 @@ Aw.Sindri.Core.Boards.WorktreeRow.Repo.init -> void
 Aw.Sindri.Core.Boards.WorktreeRow.Session.get -> Aw.Sindri.Core.Ids.SessionId?
 Aw.Sindri.Core.Boards.WorktreeRow.Session.init -> void
 Aw.Sindri.Core.Boards.WorktreeRow.WorktreeRow(Aw.Sindri.Core.Ids.WorktreeId Id, string! Repo, string! Path, string! Branch, Aw.Sindri.Core.Ids.SessionId? Session, Aw.Sindri.Core.Ids.BoardCardId? Card, string? PrimaryPr, bool Reclaimable, System.DateTimeOffset CreatedAt) -> void
-Aw.Sindri.Core.Events.BoardCardAdded
-Aw.Sindri.Core.Events.BoardCardAdded.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardAdded!
-Aw.Sindri.Core.Events.BoardCardAdded.Board.get -> Aw.Sindri.Core.Ids.BoardId
-Aw.Sindri.Core.Events.BoardCardAdded.Board.init -> void
-Aw.Sindri.Core.Events.BoardCardAdded.BoardCardAdded(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Ids.BoardId Board, string! Column, string! Title, string? IssueKey, string? PrimaryPr) -> void
-Aw.Sindri.Core.Events.BoardCardAdded.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
-Aw.Sindri.Core.Events.BoardCardAdded.Card.init -> void
-Aw.Sindri.Core.Events.BoardCardAdded.Column.get -> string!
-Aw.Sindri.Core.Events.BoardCardAdded.Column.init -> void
-Aw.Sindri.Core.Events.BoardCardAdded.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Ids.BoardId Board, out string! Column, out string! Title, out string? IssueKey, out string? PrimaryPr) -> void
-Aw.Sindri.Core.Events.BoardCardAdded.Equals(Aw.Sindri.Core.Events.BoardCardAdded? other) -> bool
-Aw.Sindri.Core.Events.BoardCardAdded.IssueKey.get -> string?
-Aw.Sindri.Core.Events.BoardCardAdded.IssueKey.init -> void
-Aw.Sindri.Core.Events.BoardCardAdded.PrimaryPr.get -> string?
-Aw.Sindri.Core.Events.BoardCardAdded.PrimaryPr.init -> void
-Aw.Sindri.Core.Events.BoardCardAdded.Title.get -> string!
-Aw.Sindri.Core.Events.BoardCardAdded.Title.init -> void
 Aw.Sindri.Core.Events.BoardCardFlagsSet
 Aw.Sindri.Core.Events.BoardCardFlagsSet.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardFlagsSet!
 Aw.Sindri.Core.Events.BoardCardFlagsSet.BoardCardFlagsSet(Aw.Sindri.Core.Ids.BoardCardId Card, bool HandsOff, long Version) -> void
@@ -26338,10 +26298,7 @@ const Aw.Sindri.Core.Views.ViewNames.BoardCards = "board-cards" -> string!
 const Aw.Sindri.Core.Views.ViewNames.Boards = "boards" -> string!
 const Aw.Sindri.Core.Views.ViewNames.SessionLinks = "session-links" -> string!
 const Aw.Sindri.Core.Views.ViewNames.Worktrees = "worktrees" -> string!
-const Aw.Sindri.Core.Views.ViewSchema.Version = 44 -> int
-override Aw.Sindri.Core.Boards.BoardCardRow.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Boards.BoardCardRow.GetHashCode() -> int
-override Aw.Sindri.Core.Boards.BoardCardRow.ToString() -> string!
+const Aw.Sindri.Core.Views.ViewSchema.Version = 45 -> int
 override Aw.Sindri.Core.Boards.BoardCardView.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Boards.BoardCardView.GetHashCode() -> int
 override Aw.Sindri.Core.Boards.BoardCardView.ToString() -> string!
@@ -26363,9 +26320,6 @@ override Aw.Sindri.Core.Boards.SessionLinkRow.ToString() -> string!
 override Aw.Sindri.Core.Boards.WorktreeRow.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Boards.WorktreeRow.GetHashCode() -> int
 override Aw.Sindri.Core.Boards.WorktreeRow.ToString() -> string!
-override Aw.Sindri.Core.Events.BoardCardAdded.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Events.BoardCardAdded.GetHashCode() -> int
-override Aw.Sindri.Core.Events.BoardCardAdded.ToString() -> string!
 override Aw.Sindri.Core.Events.BoardCardFlagsSet.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.BoardCardFlagsSet.GetHashCode() -> int
 override Aw.Sindri.Core.Events.BoardCardFlagsSet.ToString() -> string!
@@ -26417,8 +26371,6 @@ override Aw.Sindri.Core.Profile.BoardPrSyncSettings.ToString() -> string!
 override Aw.Sindri.Core.Profile.BoardSettings.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Profile.BoardSettings.GetHashCode() -> int
 override Aw.Sindri.Core.Profile.BoardSettings.ToString() -> string!
-static Aw.Sindri.Core.Boards.BoardCardRow.operator !=(Aw.Sindri.Core.Boards.BoardCardRow? left, Aw.Sindri.Core.Boards.BoardCardRow? right) -> bool
-static Aw.Sindri.Core.Boards.BoardCardRow.operator ==(Aw.Sindri.Core.Boards.BoardCardRow? left, Aw.Sindri.Core.Boards.BoardCardRow? right) -> bool
 static Aw.Sindri.Core.Boards.BoardCardView.operator !=(Aw.Sindri.Core.Boards.BoardCardView? left, Aw.Sindri.Core.Boards.BoardCardView? right) -> bool
 static Aw.Sindri.Core.Boards.BoardCardView.operator ==(Aw.Sindri.Core.Boards.BoardCardView? left, Aw.Sindri.Core.Boards.BoardCardView? right) -> bool
 static Aw.Sindri.Core.Boards.BoardPr.Format(string! repo, int number) -> string!
@@ -26439,8 +26391,6 @@ static Aw.Sindri.Core.Boards.SessionLinkRow.operator !=(Aw.Sindri.Core.Boards.Se
 static Aw.Sindri.Core.Boards.SessionLinkRow.operator ==(Aw.Sindri.Core.Boards.SessionLinkRow? left, Aw.Sindri.Core.Boards.SessionLinkRow? right) -> bool
 static Aw.Sindri.Core.Boards.WorktreeRow.operator !=(Aw.Sindri.Core.Boards.WorktreeRow? left, Aw.Sindri.Core.Boards.WorktreeRow? right) -> bool
 static Aw.Sindri.Core.Boards.WorktreeRow.operator ==(Aw.Sindri.Core.Boards.WorktreeRow? left, Aw.Sindri.Core.Boards.WorktreeRow? right) -> bool
-static Aw.Sindri.Core.Events.BoardCardAdded.operator !=(Aw.Sindri.Core.Events.BoardCardAdded? left, Aw.Sindri.Core.Events.BoardCardAdded? right) -> bool
-static Aw.Sindri.Core.Events.BoardCardAdded.operator ==(Aw.Sindri.Core.Events.BoardCardAdded? left, Aw.Sindri.Core.Events.BoardCardAdded? right) -> bool
 static Aw.Sindri.Core.Events.BoardCardFlagsSet.operator !=(Aw.Sindri.Core.Events.BoardCardFlagsSet? left, Aw.Sindri.Core.Events.BoardCardFlagsSet? right) -> bool
 static Aw.Sindri.Core.Events.BoardCardFlagsSet.operator ==(Aw.Sindri.Core.Events.BoardCardFlagsSet? left, Aw.Sindri.Core.Events.BoardCardFlagsSet? right) -> bool
 static Aw.Sindri.Core.Events.BoardCardMoved.operator !=(Aw.Sindri.Core.Events.BoardCardMoved? left, Aw.Sindri.Core.Events.BoardCardMoved? right) -> bool
@@ -27175,6 +27125,399 @@ Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.OutputsFor(System.Text.Json.Nodes.Jso
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.BoardCardBlock(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Views.IProjectorStatus! progress) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Type.get -> string!
+Aw.Sindri.Core.Boards.BoardCardConflict
+Aw.Sindri.Core.Boards.BoardCardConflict.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardConflict!
+Aw.Sindri.Core.Boards.BoardCardConflict.BoardCardConflict(string! Target, Aw.Sindri.Core.Ids.BoardCardId HeldBy, System.DateTimeOffset At, string? From) -> void
+Aw.Sindri.Core.Boards.BoardCardConflict.Target.get -> string!
+Aw.Sindri.Core.Boards.BoardCardConflict.Target.init -> void
+Aw.Sindri.Core.Boards.BoardCardConflict.HeldBy.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.BoardCardConflict.HeldBy.init -> void
+Aw.Sindri.Core.Boards.BoardCardConflict.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.BoardCardConflict.At.init -> void
+Aw.Sindri.Core.Boards.BoardCardConflict.From.get -> string?
+Aw.Sindri.Core.Boards.BoardCardConflict.From.init -> void
+Aw.Sindri.Core.Boards.BoardCardConflict.Deconstruct(out string! Target, out Aw.Sindri.Core.Ids.BoardCardId HeldBy, out System.DateTimeOffset At, out string? From) -> void
+Aw.Sindri.Core.Boards.BoardCardConflict.Equals(Aw.Sindri.Core.Boards.BoardCardConflict? other) -> bool
+override Aw.Sindri.Core.Boards.BoardCardConflict.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardConflict.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardConflict.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardConflict.operator !=(Aw.Sindri.Core.Boards.BoardCardConflict? left, Aw.Sindri.Core.Boards.BoardCardConflict? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardConflict.operator ==(Aw.Sindri.Core.Boards.BoardCardConflict? left, Aw.Sindri.Core.Boards.BoardCardConflict? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardDetail
+Aw.Sindri.Core.Boards.BoardCardDetail.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardDetail!
+Aw.Sindri.Core.Boards.BoardCardDetail.BoardCardDetail(Aw.Sindri.Core.Boards.BoardCardRow! Card, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardLinkView!>! Links, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardHistoryRow!>! History) -> void
+Aw.Sindri.Core.Boards.BoardCardDetail.Card.get -> Aw.Sindri.Core.Boards.BoardCardRow!
+Aw.Sindri.Core.Boards.BoardCardDetail.Card.init -> void
+Aw.Sindri.Core.Boards.BoardCardDetail.Links.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardLinkView!>!
+Aw.Sindri.Core.Boards.BoardCardDetail.Links.init -> void
+Aw.Sindri.Core.Boards.BoardCardDetail.History.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardHistoryRow!>!
+Aw.Sindri.Core.Boards.BoardCardDetail.History.init -> void
+Aw.Sindri.Core.Boards.BoardCardDetail.Deconstruct(out Aw.Sindri.Core.Boards.BoardCardRow! Card, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardLinkView!>! Links, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardHistoryRow!>! History) -> void
+Aw.Sindri.Core.Boards.BoardCardDetail.Equals(Aw.Sindri.Core.Boards.BoardCardDetail? other) -> bool
+override Aw.Sindri.Core.Boards.BoardCardDetail.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardDetail.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardDetail.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardDetail.operator !=(Aw.Sindri.Core.Boards.BoardCardDetail? left, Aw.Sindri.Core.Boards.BoardCardDetail? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardDetail.operator ==(Aw.Sindri.Core.Boards.BoardCardDetail? left, Aw.Sindri.Core.Boards.BoardCardDetail? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardHistoryRow
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardHistoryRow!
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.BoardCardHistoryRow(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Ids.BoardId Board, long Sequence, System.DateTimeOffset At, string! Actor, Aw.Sindri.Core.Boards.BoardCardChange Change, string? Target = null, string? From = null, string? Replaced = null, Aw.Sindri.Core.Ids.BoardCardId? HeldBy = null, string? Title = null, string? IssueKey = null, string? Column = null, string? Reason = null, bool? HandsOff = null) -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Card.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Board.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Sequence.get -> long
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Sequence.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.At.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Actor.get -> string!
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Actor.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Change.get -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Change.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Target.get -> string?
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Target.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.From.get -> string?
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.From.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Replaced.get -> string?
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Replaced.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.HeldBy.get -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.HeldBy.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Title.get -> string?
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Title.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.IssueKey.get -> string?
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.IssueKey.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Column.get -> string?
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Column.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Reason.get -> string?
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Reason.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.HandsOff.get -> bool?
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.HandsOff.init -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Ids.BoardId Board, out long Sequence, out System.DateTimeOffset At, out string! Actor, out Aw.Sindri.Core.Boards.BoardCardChange Change, out string? Target, out string? From, out string? Replaced, out Aw.Sindri.Core.Ids.BoardCardId? HeldBy, out string? Title, out string? IssueKey, out string? Column, out string? Reason, out bool? HandsOff) -> void
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.Equals(Aw.Sindri.Core.Boards.BoardCardHistoryRow? other) -> bool
+override Aw.Sindri.Core.Boards.BoardCardHistoryRow.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardHistoryRow.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardHistoryRow.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardHistoryRow.operator !=(Aw.Sindri.Core.Boards.BoardCardHistoryRow? left, Aw.Sindri.Core.Boards.BoardCardHistoryRow? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardHistoryRow.operator ==(Aw.Sindri.Core.Boards.BoardCardHistoryRow? left, Aw.Sindri.Core.Boards.BoardCardHistoryRow? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardLinkView
+Aw.Sindri.Core.Boards.BoardCardLinkView.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardLinkView!
+Aw.Sindri.Core.Boards.BoardCardLinkView.BoardCardLinkView(string! Kind, string! Reference, System.DateTimeOffset At, string? From, bool Primary) -> void
+Aw.Sindri.Core.Boards.BoardCardLinkView.Kind.get -> string!
+Aw.Sindri.Core.Boards.BoardCardLinkView.Kind.init -> void
+Aw.Sindri.Core.Boards.BoardCardLinkView.Reference.get -> string!
+Aw.Sindri.Core.Boards.BoardCardLinkView.Reference.init -> void
+Aw.Sindri.Core.Boards.BoardCardLinkView.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.BoardCardLinkView.At.init -> void
+Aw.Sindri.Core.Boards.BoardCardLinkView.From.get -> string?
+Aw.Sindri.Core.Boards.BoardCardLinkView.From.init -> void
+Aw.Sindri.Core.Boards.BoardCardLinkView.Primary.get -> bool
+Aw.Sindri.Core.Boards.BoardCardLinkView.Primary.init -> void
+Aw.Sindri.Core.Boards.BoardCardLinkView.Deconstruct(out string! Kind, out string! Reference, out System.DateTimeOffset At, out string? From, out bool Primary) -> void
+Aw.Sindri.Core.Boards.BoardCardLinkView.Equals(Aw.Sindri.Core.Boards.BoardCardLinkView? other) -> bool
+override Aw.Sindri.Core.Boards.BoardCardLinkView.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardLinkView.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardLinkView.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardLinkView.operator !=(Aw.Sindri.Core.Boards.BoardCardLinkView? left, Aw.Sindri.Core.Boards.BoardCardLinkView? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardLinkView.operator ==(Aw.Sindri.Core.Boards.BoardCardLinkView? left, Aw.Sindri.Core.Boards.BoardCardLinkView? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardLinking
+Aw.Sindri.Core.Boards.BoardCardLinking.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardLinking!
+Aw.Sindri.Core.Boards.BoardCardLinking.BoardCardLinking(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Events.BoardCardLinkKind Kind, string! Reference, bool Primary = false, string? From = null, long? Version = null) -> void
+Aw.Sindri.Core.Boards.BoardCardLinking.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.BoardCardLinking.Card.init -> void
+Aw.Sindri.Core.Boards.BoardCardLinking.Kind.get -> Aw.Sindri.Core.Events.BoardCardLinkKind
+Aw.Sindri.Core.Boards.BoardCardLinking.Kind.init -> void
+Aw.Sindri.Core.Boards.BoardCardLinking.Reference.get -> string!
+Aw.Sindri.Core.Boards.BoardCardLinking.Reference.init -> void
+Aw.Sindri.Core.Boards.BoardCardLinking.Primary.get -> bool
+Aw.Sindri.Core.Boards.BoardCardLinking.Primary.init -> void
+Aw.Sindri.Core.Boards.BoardCardLinking.From.get -> string?
+Aw.Sindri.Core.Boards.BoardCardLinking.From.init -> void
+Aw.Sindri.Core.Boards.BoardCardLinking.Version.get -> long?
+Aw.Sindri.Core.Boards.BoardCardLinking.Version.init -> void
+Aw.Sindri.Core.Boards.BoardCardLinking.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Events.BoardCardLinkKind Kind, out string! Reference, out bool Primary, out string? From, out long? Version) -> void
+Aw.Sindri.Core.Boards.BoardCardLinking.Equals(Aw.Sindri.Core.Boards.BoardCardLinking? other) -> bool
+override Aw.Sindri.Core.Boards.BoardCardLinking.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardLinking.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardLinking.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardLinking.operator !=(Aw.Sindri.Core.Boards.BoardCardLinking? left, Aw.Sindri.Core.Boards.BoardCardLinking? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardLinking.operator ==(Aw.Sindri.Core.Boards.BoardCardLinking? left, Aw.Sindri.Core.Boards.BoardCardLinking? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardReopen
+Aw.Sindri.Core.Boards.BoardCardReopen.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardReopen!
+Aw.Sindri.Core.Boards.BoardCardReopen.BoardCardReopen(string! Reason, string? RevertPr, System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Boards.BoardCardReopen.Reason.get -> string!
+Aw.Sindri.Core.Boards.BoardCardReopen.Reason.init -> void
+Aw.Sindri.Core.Boards.BoardCardReopen.RevertPr.get -> string?
+Aw.Sindri.Core.Boards.BoardCardReopen.RevertPr.init -> void
+Aw.Sindri.Core.Boards.BoardCardReopen.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.BoardCardReopen.At.init -> void
+Aw.Sindri.Core.Boards.BoardCardReopen.Deconstruct(out string! Reason, out string? RevertPr, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Boards.BoardCardReopen.Equals(Aw.Sindri.Core.Boards.BoardCardReopen? other) -> bool
+override Aw.Sindri.Core.Boards.BoardCardReopen.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardReopen.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardReopen.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardReopen.operator !=(Aw.Sindri.Core.Boards.BoardCardReopen? left, Aw.Sindri.Core.Boards.BoardCardReopen? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardReopen.operator ==(Aw.Sindri.Core.Boards.BoardCardReopen? left, Aw.Sindri.Core.Boards.BoardCardReopen? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardReopening
+Aw.Sindri.Core.Boards.BoardCardReopening.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardReopening!
+Aw.Sindri.Core.Boards.BoardCardReopening.BoardCardReopening(Aw.Sindri.Core.Ids.BoardCardId Card, string! Reason, string? RevertPr = null, long? Version = null) -> void
+Aw.Sindri.Core.Boards.BoardCardReopening.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.BoardCardReopening.Card.init -> void
+Aw.Sindri.Core.Boards.BoardCardReopening.Reason.get -> string!
+Aw.Sindri.Core.Boards.BoardCardReopening.Reason.init -> void
+Aw.Sindri.Core.Boards.BoardCardReopening.RevertPr.get -> string?
+Aw.Sindri.Core.Boards.BoardCardReopening.RevertPr.init -> void
+Aw.Sindri.Core.Boards.BoardCardReopening.Version.get -> long?
+Aw.Sindri.Core.Boards.BoardCardReopening.Version.init -> void
+Aw.Sindri.Core.Boards.BoardCardReopening.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Reason, out string? RevertPr, out long? Version) -> void
+Aw.Sindri.Core.Boards.BoardCardReopening.Equals(Aw.Sindri.Core.Boards.BoardCardReopening? other) -> bool
+override Aw.Sindri.Core.Boards.BoardCardReopening.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardReopening.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardReopening.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardReopening.operator !=(Aw.Sindri.Core.Boards.BoardCardReopening? left, Aw.Sindri.Core.Boards.BoardCardReopening? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardReopening.operator ==(Aw.Sindri.Core.Boards.BoardCardReopening? left, Aw.Sindri.Core.Boards.BoardCardReopening? right) -> bool
+Aw.Sindri.Core.Events.BoardCardSource
+Aw.Sindri.Core.Events.BoardCardSource.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardSource!
+Aw.Sindri.Core.Events.BoardCardSource.BoardCardSource(string! Kind, string! Identity, string? Workspace = null) -> void
+Aw.Sindri.Core.Events.BoardCardSource.Kind.get -> string!
+Aw.Sindri.Core.Events.BoardCardSource.Kind.init -> void
+Aw.Sindri.Core.Events.BoardCardSource.Identity.get -> string!
+Aw.Sindri.Core.Events.BoardCardSource.Identity.init -> void
+Aw.Sindri.Core.Events.BoardCardSource.Workspace.get -> string?
+Aw.Sindri.Core.Events.BoardCardSource.Workspace.init -> void
+Aw.Sindri.Core.Events.BoardCardSource.Deconstruct(out string! Kind, out string! Identity, out string? Workspace) -> void
+Aw.Sindri.Core.Events.BoardCardSource.Equals(Aw.Sindri.Core.Events.BoardCardSource? other) -> bool
+override Aw.Sindri.Core.Events.BoardCardSource.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardSource.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardSource.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardSource.operator !=(Aw.Sindri.Core.Events.BoardCardSource? left, Aw.Sindri.Core.Events.BoardCardSource? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardSource.operator ==(Aw.Sindri.Core.Events.BoardCardSource? left, Aw.Sindri.Core.Events.BoardCardSource? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardUpsert
+Aw.Sindri.Core.Boards.BoardCardUpsert.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardUpsert!
+Aw.Sindri.Core.Boards.BoardCardUpsert.BoardCardUpsert(Aw.Sindri.Core.Ids.BoardId Board, Aw.Sindri.Core.Events.BoardCardSource! Source, string! Title, string? IssueKey = null, string? Column = null) -> void
+Aw.Sindri.Core.Boards.BoardCardUpsert.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Boards.BoardCardUpsert.Board.init -> void
+Aw.Sindri.Core.Boards.BoardCardUpsert.Source.get -> Aw.Sindri.Core.Events.BoardCardSource!
+Aw.Sindri.Core.Boards.BoardCardUpsert.Source.init -> void
+Aw.Sindri.Core.Boards.BoardCardUpsert.Title.get -> string!
+Aw.Sindri.Core.Boards.BoardCardUpsert.Title.init -> void
+Aw.Sindri.Core.Boards.BoardCardUpsert.IssueKey.get -> string?
+Aw.Sindri.Core.Boards.BoardCardUpsert.IssueKey.init -> void
+Aw.Sindri.Core.Boards.BoardCardUpsert.Column.get -> string?
+Aw.Sindri.Core.Boards.BoardCardUpsert.Column.init -> void
+Aw.Sindri.Core.Boards.BoardCardUpsert.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out Aw.Sindri.Core.Events.BoardCardSource! Source, out string! Title, out string? IssueKey, out string? Column) -> void
+Aw.Sindri.Core.Boards.BoardCardUpsert.Equals(Aw.Sindri.Core.Boards.BoardCardUpsert? other) -> bool
+override Aw.Sindri.Core.Boards.BoardCardUpsert.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardUpsert.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardUpsert.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardUpsert.operator !=(Aw.Sindri.Core.Boards.BoardCardUpsert? left, Aw.Sindri.Core.Boards.BoardCardUpsert? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardUpsert.operator ==(Aw.Sindri.Core.Boards.BoardCardUpsert? left, Aw.Sindri.Core.Boards.BoardCardUpsert? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardWritten
+Aw.Sindri.Core.Boards.BoardCardWritten.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardWritten!
+Aw.Sindri.Core.Boards.BoardCardWritten.BoardCardWritten(Aw.Sindri.Core.Boards.BoardCardRow! Card, long? Sequence, bool Changed) -> void
+Aw.Sindri.Core.Boards.BoardCardWritten.Card.get -> Aw.Sindri.Core.Boards.BoardCardRow!
+Aw.Sindri.Core.Boards.BoardCardWritten.Card.init -> void
+Aw.Sindri.Core.Boards.BoardCardWritten.Sequence.get -> long?
+Aw.Sindri.Core.Boards.BoardCardWritten.Sequence.init -> void
+Aw.Sindri.Core.Boards.BoardCardWritten.Changed.get -> bool
+Aw.Sindri.Core.Boards.BoardCardWritten.Changed.init -> void
+Aw.Sindri.Core.Boards.BoardCardWritten.Deconstruct(out Aw.Sindri.Core.Boards.BoardCardRow! Card, out long? Sequence, out bool Changed) -> void
+Aw.Sindri.Core.Boards.BoardCardWritten.Equals(Aw.Sindri.Core.Boards.BoardCardWritten? other) -> bool
+override Aw.Sindri.Core.Boards.BoardCardWritten.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardWritten.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardWritten.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardWritten.operator !=(Aw.Sindri.Core.Boards.BoardCardWritten? left, Aw.Sindri.Core.Boards.BoardCardWritten? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardWritten.operator ==(Aw.Sindri.Core.Boards.BoardCardWritten? left, Aw.Sindri.Core.Boards.BoardCardWritten? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardRow
+Aw.Sindri.Core.Boards.BoardCardRow.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardRow!
+Aw.Sindri.Core.Boards.BoardCardRow.BoardCardRow(Aw.Sindri.Core.Ids.BoardCardId Id, Aw.Sindri.Core.Ids.BoardId Board, string! Column, string! Title, string? IssueKey, string? PrimaryPr, bool HandsOff, long Version, System.DateTimeOffset UpdatedAt, Aw.Sindri.Core.Events.BoardCardSource? Source = null, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardConflict!>? Conflicts = null, Aw.Sindri.Core.Boards.BoardCardReopen? Reopened = null) -> void
+Aw.Sindri.Core.Boards.BoardCardRow.Id.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.BoardCardRow.Id.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Boards.BoardCardRow.Board.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.Column.get -> string!
+Aw.Sindri.Core.Boards.BoardCardRow.Column.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.Title.get -> string!
+Aw.Sindri.Core.Boards.BoardCardRow.Title.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.IssueKey.get -> string?
+Aw.Sindri.Core.Boards.BoardCardRow.IssueKey.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.PrimaryPr.get -> string?
+Aw.Sindri.Core.Boards.BoardCardRow.PrimaryPr.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.HandsOff.get -> bool
+Aw.Sindri.Core.Boards.BoardCardRow.HandsOff.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.Version.get -> long
+Aw.Sindri.Core.Boards.BoardCardRow.Version.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.UpdatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.BoardCardRow.UpdatedAt.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.Source.get -> Aw.Sindri.Core.Events.BoardCardSource?
+Aw.Sindri.Core.Boards.BoardCardRow.Source.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.Conflicts.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardConflict!>?
+Aw.Sindri.Core.Boards.BoardCardRow.Conflicts.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.Reopened.get -> Aw.Sindri.Core.Boards.BoardCardReopen?
+Aw.Sindri.Core.Boards.BoardCardRow.Reopened.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Id, out Aw.Sindri.Core.Ids.BoardId Board, out string! Column, out string! Title, out string? IssueKey, out string? PrimaryPr, out bool HandsOff, out long Version, out System.DateTimeOffset UpdatedAt, out Aw.Sindri.Core.Events.BoardCardSource? Source, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardConflict!>? Conflicts, out Aw.Sindri.Core.Boards.BoardCardReopen? Reopened) -> void
+Aw.Sindri.Core.Boards.BoardCardRow.Equals(Aw.Sindri.Core.Boards.BoardCardRow? other) -> bool
+override Aw.Sindri.Core.Boards.BoardCardRow.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardRow.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardRow.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardRow.operator !=(Aw.Sindri.Core.Boards.BoardCardRow? left, Aw.Sindri.Core.Boards.BoardCardRow? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardRow.operator ==(Aw.Sindri.Core.Boards.BoardCardRow? left, Aw.Sindri.Core.Boards.BoardCardRow? right) -> bool
+Aw.Sindri.Core.Events.BoardCardLinkConflicted
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardLinkConflicted!
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.BoardCardLinkConflicted(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Events.BoardCardLinkKind Kind, string! Reference, Aw.Sindri.Core.Ids.BoardCardId HeldBy, string? From) -> void
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.Kind.get -> Aw.Sindri.Core.Events.BoardCardLinkKind
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.Kind.init -> void
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.Reference.get -> string!
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.Reference.init -> void
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.HeldBy.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.HeldBy.init -> void
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.From.get -> string?
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.From.init -> void
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Events.BoardCardLinkKind Kind, out string! Reference, out Aw.Sindri.Core.Ids.BoardCardId HeldBy, out string? From) -> void
+Aw.Sindri.Core.Events.BoardCardLinkConflicted.Equals(Aw.Sindri.Core.Events.BoardCardLinkConflicted? other) -> bool
+override Aw.Sindri.Core.Events.BoardCardLinkConflicted.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardLinkConflicted.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardLinkConflicted.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardLinkConflicted.operator !=(Aw.Sindri.Core.Events.BoardCardLinkConflicted? left, Aw.Sindri.Core.Events.BoardCardLinkConflicted? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardLinkConflicted.operator ==(Aw.Sindri.Core.Events.BoardCardLinkConflicted? left, Aw.Sindri.Core.Events.BoardCardLinkConflicted? right) -> bool
+Aw.Sindri.Core.Events.BoardCardLinked
+Aw.Sindri.Core.Events.BoardCardLinked.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardLinked!
+Aw.Sindri.Core.Events.BoardCardLinked.BoardCardLinked(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Events.BoardCardLinkKind Kind, string! Reference, string? From) -> void
+Aw.Sindri.Core.Events.BoardCardLinked.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardLinked.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardLinked.Kind.get -> Aw.Sindri.Core.Events.BoardCardLinkKind
+Aw.Sindri.Core.Events.BoardCardLinked.Kind.init -> void
+Aw.Sindri.Core.Events.BoardCardLinked.Reference.get -> string!
+Aw.Sindri.Core.Events.BoardCardLinked.Reference.init -> void
+Aw.Sindri.Core.Events.BoardCardLinked.From.get -> string?
+Aw.Sindri.Core.Events.BoardCardLinked.From.init -> void
+Aw.Sindri.Core.Events.BoardCardLinked.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Events.BoardCardLinkKind Kind, out string! Reference, out string? From) -> void
+Aw.Sindri.Core.Events.BoardCardLinked.Equals(Aw.Sindri.Core.Events.BoardCardLinked? other) -> bool
+override Aw.Sindri.Core.Events.BoardCardLinked.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardLinked.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardLinked.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardLinked.operator !=(Aw.Sindri.Core.Events.BoardCardLinked? left, Aw.Sindri.Core.Events.BoardCardLinked? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardLinked.operator ==(Aw.Sindri.Core.Events.BoardCardLinked? left, Aw.Sindri.Core.Events.BoardCardLinked? right) -> bool
+Aw.Sindri.Core.Events.BoardCardReopened
+Aw.Sindri.Core.Events.BoardCardReopened.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardReopened!
+Aw.Sindri.Core.Events.BoardCardReopened.BoardCardReopened(Aw.Sindri.Core.Ids.BoardCardId Card, string! Column, string! Reason, string? RevertPr, long Version) -> void
+Aw.Sindri.Core.Events.BoardCardReopened.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardReopened.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardReopened.Column.get -> string!
+Aw.Sindri.Core.Events.BoardCardReopened.Column.init -> void
+Aw.Sindri.Core.Events.BoardCardReopened.Reason.get -> string!
+Aw.Sindri.Core.Events.BoardCardReopened.Reason.init -> void
+Aw.Sindri.Core.Events.BoardCardReopened.RevertPr.get -> string?
+Aw.Sindri.Core.Events.BoardCardReopened.RevertPr.init -> void
+Aw.Sindri.Core.Events.BoardCardReopened.Version.get -> long
+Aw.Sindri.Core.Events.BoardCardReopened.Version.init -> void
+Aw.Sindri.Core.Events.BoardCardReopened.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Column, out string! Reason, out string? RevertPr, out long Version) -> void
+Aw.Sindri.Core.Events.BoardCardReopened.Equals(Aw.Sindri.Core.Events.BoardCardReopened? other) -> bool
+override Aw.Sindri.Core.Events.BoardCardReopened.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardReopened.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardReopened.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardReopened.operator !=(Aw.Sindri.Core.Events.BoardCardReopened? left, Aw.Sindri.Core.Events.BoardCardReopened? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardReopened.operator ==(Aw.Sindri.Core.Events.BoardCardReopened? left, Aw.Sindri.Core.Events.BoardCardReopened? right) -> bool
+Aw.Sindri.Core.Events.BoardCardUpdated
+Aw.Sindri.Core.Events.BoardCardUpdated.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardUpdated!
+Aw.Sindri.Core.Events.BoardCardUpdated.BoardCardUpdated(Aw.Sindri.Core.Ids.BoardCardId Card, string! Title, string? IssueKey, long Version) -> void
+Aw.Sindri.Core.Events.BoardCardUpdated.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardUpdated.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardUpdated.Title.get -> string!
+Aw.Sindri.Core.Events.BoardCardUpdated.Title.init -> void
+Aw.Sindri.Core.Events.BoardCardUpdated.IssueKey.get -> string?
+Aw.Sindri.Core.Events.BoardCardUpdated.IssueKey.init -> void
+Aw.Sindri.Core.Events.BoardCardUpdated.Version.get -> long
+Aw.Sindri.Core.Events.BoardCardUpdated.Version.init -> void
+Aw.Sindri.Core.Events.BoardCardUpdated.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Title, out string? IssueKey, out long Version) -> void
+Aw.Sindri.Core.Events.BoardCardUpdated.Equals(Aw.Sindri.Core.Events.BoardCardUpdated? other) -> bool
+override Aw.Sindri.Core.Events.BoardCardUpdated.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardUpdated.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardUpdated.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardUpdated.operator !=(Aw.Sindri.Core.Events.BoardCardUpdated? left, Aw.Sindri.Core.Events.BoardCardUpdated? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardUpdated.operator ==(Aw.Sindri.Core.Events.BoardCardUpdated? left, Aw.Sindri.Core.Events.BoardCardUpdated? right) -> bool
+Aw.Sindri.Core.Events.BoardCardAdded
+Aw.Sindri.Core.Events.BoardCardAdded.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardAdded!
+Aw.Sindri.Core.Events.BoardCardAdded.BoardCardAdded(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Ids.BoardId Board, string! Column, string! Title, string? IssueKey, string? PrimaryPr, Aw.Sindri.Core.Events.BoardCardSource? Source = null) -> void
+Aw.Sindri.Core.Events.BoardCardAdded.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardAdded.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardAdded.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Events.BoardCardAdded.Board.init -> void
+Aw.Sindri.Core.Events.BoardCardAdded.Column.get -> string!
+Aw.Sindri.Core.Events.BoardCardAdded.Column.init -> void
+Aw.Sindri.Core.Events.BoardCardAdded.Title.get -> string!
+Aw.Sindri.Core.Events.BoardCardAdded.Title.init -> void
+Aw.Sindri.Core.Events.BoardCardAdded.IssueKey.get -> string?
+Aw.Sindri.Core.Events.BoardCardAdded.IssueKey.init -> void
+Aw.Sindri.Core.Events.BoardCardAdded.PrimaryPr.get -> string?
+Aw.Sindri.Core.Events.BoardCardAdded.PrimaryPr.init -> void
+Aw.Sindri.Core.Events.BoardCardAdded.Source.get -> Aw.Sindri.Core.Events.BoardCardSource?
+Aw.Sindri.Core.Events.BoardCardAdded.Source.init -> void
+Aw.Sindri.Core.Events.BoardCardAdded.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Ids.BoardId Board, out string! Column, out string! Title, out string? IssueKey, out string? PrimaryPr, out Aw.Sindri.Core.Events.BoardCardSource? Source) -> void
+Aw.Sindri.Core.Events.BoardCardAdded.Equals(Aw.Sindri.Core.Events.BoardCardAdded? other) -> bool
+override Aw.Sindri.Core.Events.BoardCardAdded.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardAdded.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardAdded.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardAdded.operator !=(Aw.Sindri.Core.Events.BoardCardAdded? left, Aw.Sindri.Core.Events.BoardCardAdded? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardAdded.operator ==(Aw.Sindri.Core.Events.BoardCardAdded? left, Aw.Sindri.Core.Events.BoardCardAdded? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardChange.Added = 0 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardChange.Updated = 1 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardChange.Linked = 2 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardChange.Primary = 3 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardChange.LinkConflict = 4 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardChange.Reopened = 5 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardChange.Moved = 6 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardChange.HandsOff = 7 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Events.BoardCardLinkKind
+Aw.Sindri.Core.Events.BoardCardLinkKind.Pr = 0 -> Aw.Sindri.Core.Events.BoardCardLinkKind
+Aw.Sindri.Core.Events.BoardCardLinkKind.Run = 1 -> Aw.Sindri.Core.Events.BoardCardLinkKind
+Aw.Sindri.Core.Events.BoardCardLinkKind.Session = 2 -> Aw.Sindri.Core.Events.BoardCardLinkKind
+Aw.Sindri.Core.Events.BoardCardLinkKind.Branch = 3 -> Aw.Sindri.Core.Events.BoardCardLinkKind
+Aw.Sindri.Core.Events.BoardCardLinkKind.Evidence = 4 -> Aw.Sindri.Core.Events.BoardCardLinkKind
+const Aw.Sindri.Core.Events.BoardCardSource.Linear = "linear" -> string!
+const Aw.Sindri.Core.Events.BoardCardSource.Local = "local" -> string!
+Aw.Sindri.Core.Events.BoardCardSource.Same(Aw.Sindri.Core.Events.BoardCardSource? other) -> bool
+static Aw.Sindri.Core.Boards.BoardCardHistoryRow.Key(Aw.Sindri.Core.Ids.BoardCardId card, long sequence) -> string!
+Aw.Sindri.Core.Boards.BoardCardHistoryRow.IsHold() -> bool
+static Aw.Sindri.Core.Boards.BoardCardDetail.Of(Aw.Sindri.Core.Boards.BoardCardRow! card, System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardCardHistoryRow!>! lines) -> Aw.Sindri.Core.Boards.BoardCardDetail!
+Aw.Sindri.Core.Boards.BoardCardIds
+static Aw.Sindri.Core.Boards.BoardCardIds.For(Aw.Sindri.Core.Ids.BoardId board, Aw.Sindri.Core.Events.BoardCardSource! source) -> Aw.Sindri.Core.Ids.BoardCardId
+static Aw.Sindri.Core.Boards.BoardCardIds.Linear(string? issue, string? workspace = null) -> Aw.Sindri.Core.Events.BoardCardSource?
+static Aw.Sindri.Core.Boards.BoardCardIds.Local(string! key) -> Aw.Sindri.Core.Events.BoardCardSource!
+Aw.Sindri.Core.Boards.BoardCardRules
+const Aw.Sindri.Core.Boards.BoardCardRules.MaxTitle = 300 -> int
+const Aw.Sindri.Core.Boards.BoardCardRules.MaxNote = 300 -> int
+const Aw.Sindri.Core.Boards.BoardCardRules.MaxWorkspace = 100 -> int
+static Aw.Sindri.Core.Boards.BoardCardRules.Line(string? typed, int max) -> string?
+static Aw.Sindri.Core.Boards.BoardCardRules.TryWorkspace(string? workspace, out string? clean) -> bool
+static Aw.Sindri.Core.Boards.BoardCardRules.Update(Aw.Sindri.Core.Boards.BoardCardRow! card, string! title, string? issueKey) -> Aw.Sindri.Core.Events.BoardCardUpdated?
+static Aw.Sindri.Core.Boards.BoardCardRules.Holder(Aw.Sindri.Core.Boards.BoardCardRow! card, System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardCardHistoryRow!>! lines, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Boards.BoardCardRow!>! cards, long before) -> Aw.Sindri.Core.Ids.BoardCardId?
+static Aw.Sindri.Core.Boards.BoardCardRules.ReopenColumn(System.Collections.Generic.IReadOnlyList<string!>! columns, string! current) -> string!
+static Aw.Sindri.Core.Boards.BoardCardRules.RevertedPr(string! repo, string? headRef) -> string?
+Aw.Sindri.Core.Boards.BoardCardTarget
+const Aw.Sindri.Core.Boards.BoardCardTarget.MaxRef = 300 -> int
+static Aw.Sindri.Core.Boards.BoardCardTarget.Of(Aw.Sindri.Core.Events.BoardCardLinkKind kind, string? reference) -> string?
+static Aw.Sindri.Core.Boards.BoardCardTarget.OfPr(string! pr) -> string!
+static Aw.Sindri.Core.Boards.BoardCardTarget.Reference(string! target) -> string!
+static Aw.Sindri.Core.Boards.BoardCardTarget.Kind(string! target) -> string!
+Aw.Sindri.Core.Boards.IBoardCards
+Aw.Sindri.Core.Boards.IBoardCards.Upsert(Aw.Sindri.Core.Boards.BoardCardUpsert! upsert, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.BoardCardWritten!>!>
+Aw.Sindri.Core.Boards.IBoardCards.Link(Aw.Sindri.Core.Boards.BoardCardLinking! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.BoardCardWritten!>!>
+Aw.Sindri.Core.Boards.IBoardCards.Reopen(Aw.Sindri.Core.Boards.BoardCardReopening! reopen, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.BoardCardWritten!>!>
+Aw.Sindri.Core.Boards.IBoardCards.ReopenReverted(string! revertedPr, string! revertPr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardWritten!>!>!>
+Aw.Sindri.Core.Boards.IBoardCards.Get(Aw.Sindri.Core.Ids.BoardCardId card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.BoardCardDetail?>!>
+const Aw.Sindri.Core.Events.EventTypes.BoardCardUpdated = "board.card.updated" -> string!
+const Aw.Sindri.Core.Events.EventTypes.BoardCardLinked = "board.card.linked" -> string!
+const Aw.Sindri.Core.Events.EventTypes.BoardCardLinkConflicted = "board.card.link.conflicted" -> string!
+const Aw.Sindri.Core.Events.EventTypes.BoardCardReopened = "board.card.reopened" -> string!
+const Aw.Sindri.Core.Views.ViewNames.BoardCardHistory = "board-card-history" -> string!
+Aw.Sindri.Core.Views.ViewColumn.Card = 12 -> Aw.Sindri.Core.Views.ViewColumn
+Aw.Sindri.Core.Views.ViewColumn.Target = 13 -> Aw.Sindri.Core.Views.ViewColumn
+static readonly Aw.Sindri.Core.SindriErrors.CardNotFound -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.CardConflict -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.CardLinkConflict -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Home.HomeUrgency
 Aw.Sindri.Core.Home.HomeUrgency.Blocking = 0 -> Aw.Sindri.Core.Home.HomeUrgency
 Aw.Sindri.Core.Home.HomeUrgency.Waiting = 1 -> Aw.Sindri.Core.Home.HomeUrgency

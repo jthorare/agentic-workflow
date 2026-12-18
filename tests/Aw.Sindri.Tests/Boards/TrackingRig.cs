@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Context.Core.Records;
 using Aw.Context.Core.Sources;
 using Aw.Context.Testing.Records;
+using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Lease;
@@ -88,11 +89,18 @@ internal sealed class TrackingRig
     /// <summary>One run with nothing folded after it.</summary>
     internal async Task<ScheduledResult> Run()
     {
-        var index = new ContextOpenPrIndex(Slice.Profiles, EngineProxy.Of(new StoreContext(_records)));
-        var service = new BoardPrSweepService(_v.Views, index, Slice.Store, Slice.Events, _v.Watch(index, _registry, _origins));
-        var result = await service.Run(new ScheduledRun(_grant!, Slice.Clock.GetUtcNow()), Ct);   // why: a test that runs the service holds the lease
+        var result = await Run(revertsFail: null);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
         return result.Value;
+    }
+
+    /// <summary>One run whose revert watch fails with the error given, or sees no open PR when it is null; nothing is folded after it.</summary>
+    internal async Task<Result<ScheduledResult>> Run(Error? revertsFail)
+    {
+        var index = new ContextOpenPrIndex(Slice.Profiles, EngineProxy.Of(new StoreContext(_records)));
+        var reverts = revertsFail is null ? BoardSweepParts.NoReverts(index, _v.Views) : BoardSweepParts.FailingReverts(revertsFail, index, _v.Views);
+        var service = new BoardPrSweepService(_v.Views, index, Slice.Store, Slice.Events, reverts, _v.Watch(index, _registry, _origins));
+        return await service.Run(new ScheduledRun(_grant!, Slice.Clock.GetUtcNow()), Ct);   // why: a test that runs the service holds the lease
     }
 
     /// <summary>Folds the ledger events the views don't have yet.</summary>
