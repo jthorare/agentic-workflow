@@ -27504,10 +27504,10 @@ Aw.Sindri.Core.Events.WorkflowNotifyPayload.Quiet.get -> bool
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.Quiet.init -> void
 Aw.Sindri.Core.Digests.DigestEntry
 Aw.Sindri.Core.Digests.DigestEntry.<Clone>$() -> Aw.Sindri.Core.Digests.DigestEntry!
-Aw.Sindri.Core.Digests.DigestEntry.Deconstruct(out string! Id, out string! Title, out Aw.Sindri.Core.Ids.RepoName? Repo, out System.DateTimeOffset Since, out string! Route, out bool New, out int Failures) -> void
+Aw.Sindri.Core.Digests.DigestEntry.Deconstruct(out string! Key, out string! Title, out Aw.Sindri.Core.Ids.RepoName? Repo, out System.DateTimeOffset Since, out string! Route, out bool New, out int Failures) -> void
 Aw.Sindri.Core.Digests.DigestEntry.Equals(Aw.Sindri.Core.Digests.DigestEntry? other) -> bool
-Aw.Sindri.Core.Digests.DigestEntry.Id.get -> string!
-Aw.Sindri.Core.Digests.DigestEntry.Id.init -> void
+Aw.Sindri.Core.Digests.DigestEntry.Key.get -> string!
+Aw.Sindri.Core.Digests.DigestEntry.Key.init -> void
 Aw.Sindri.Core.Digests.DigestEntry.Title.get -> string!
 Aw.Sindri.Core.Digests.DigestEntry.Title.init -> void
 Aw.Sindri.Core.Digests.DigestEntry.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
@@ -27520,7 +27520,7 @@ Aw.Sindri.Core.Digests.DigestEntry.New.get -> bool
 Aw.Sindri.Core.Digests.DigestEntry.New.init -> void
 Aw.Sindri.Core.Digests.DigestEntry.Failures.get -> int
 Aw.Sindri.Core.Digests.DigestEntry.Failures.init -> void
-Aw.Sindri.Core.Digests.DigestEntry.DigestEntry(string! Id, string! Title, Aw.Sindri.Core.Ids.RepoName? Repo, System.DateTimeOffset Since, string! Route, bool New, int Failures = 0) -> void
+Aw.Sindri.Core.Digests.DigestEntry.DigestEntry(string! Key, string! Title, Aw.Sindri.Core.Ids.RepoName? Repo, System.DateTimeOffset Since, string! Route, bool New, int Failures = 0) -> void
 override Aw.Sindri.Core.Digests.DigestEntry.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Digests.DigestEntry.GetHashCode() -> int
 override Aw.Sindri.Core.Digests.DigestEntry.ToString() -> string!
@@ -27616,10 +27616,10 @@ Aw.Sindri.Core.DigestPlans.DigestRuns.Add(Aw.Sindri.Core.DigestPlans.DigestOutco
 Aw.Sindri.Core.DigestPlans.DigestRuns.FailuresOf(string? key) -> int
 Aw.Sindri.Core.DigestPlans.DigestOpen
 Aw.Sindri.Core.DigestPlans.DigestOpen.<Clone>$() -> Aw.Sindri.Core.DigestPlans.DigestOpen!
-Aw.Sindri.Core.DigestPlans.DigestOpen.Deconstruct(out string! Id, out string! Mark, out string? FailureOf, out string! Title, out Aw.Sindri.Core.Ids.RepoName? Repo, out string? Project, out System.DateTimeOffset Since, out string! Route) -> void
+Aw.Sindri.Core.DigestPlans.DigestOpen.Deconstruct(out string! Key, out string! Mark, out string? FailureOf, out string! Title, out Aw.Sindri.Core.Ids.RepoName? Repo, out string? Project, out System.DateTimeOffset Since, out string! Route) -> void
 Aw.Sindri.Core.DigestPlans.DigestOpen.Equals(Aw.Sindri.Core.DigestPlans.DigestOpen? other) -> bool
-Aw.Sindri.Core.DigestPlans.DigestOpen.Id.get -> string!
-Aw.Sindri.Core.DigestPlans.DigestOpen.Id.init -> void
+Aw.Sindri.Core.DigestPlans.DigestOpen.Key.get -> string!
+Aw.Sindri.Core.DigestPlans.DigestOpen.Key.init -> void
 Aw.Sindri.Core.DigestPlans.DigestOpen.Mark.get -> string!
 Aw.Sindri.Core.DigestPlans.DigestOpen.Mark.init -> void
 Aw.Sindri.Core.DigestPlans.DigestOpen.FailureOf.get -> string?
@@ -27634,7 +27634,7 @@ Aw.Sindri.Core.DigestPlans.DigestOpen.Since.get -> System.DateTimeOffset
 Aw.Sindri.Core.DigestPlans.DigestOpen.Since.init -> void
 Aw.Sindri.Core.DigestPlans.DigestOpen.Route.get -> string!
 Aw.Sindri.Core.DigestPlans.DigestOpen.Route.init -> void
-Aw.Sindri.Core.DigestPlans.DigestOpen.DigestOpen(string! Id, string! Mark, string? FailureOf, string! Title, Aw.Sindri.Core.Ids.RepoName? Repo, string? Project, System.DateTimeOffset Since, string! Route) -> void
+Aw.Sindri.Core.DigestPlans.DigestOpen.DigestOpen(string! Key, string! Mark, string? FailureOf, string! Title, Aw.Sindri.Core.Ids.RepoName? Repo, string? Project, System.DateTimeOffset Since, string! Route) -> void
 override Aw.Sindri.Core.DigestPlans.DigestOpen.Equals(object? obj) -> bool
 override Aw.Sindri.Core.DigestPlans.DigestOpen.GetHashCode() -> int
 override Aw.Sindri.Core.DigestPlans.DigestOpen.ToString() -> string!

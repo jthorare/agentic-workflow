@@ -207,7 +207,7 @@ internal static class ApiScenarios
         };
     }
 
-    /// <summary>The scenario's body when the workflow-run class owns it, else <see cref="Delegated"/>'s.</summary>
+    /// <summary>The scenario's body when the workflow-run class owns it, else <see cref="DelegatedHomeOrOther"/>'s.</summary>
     private static Func<Task<string>>? DelegatedOrWorkflow(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
         WorkflowRunScenarios.Handles(slug, scenario) ? () => WorkflowRunScenarios.Body(host, slug, scenario, ct)
         : WorkflowReadScenarios.Handles(slug, scenario) ? () => WorkflowReadScenarios.Body(host, slug, scenario, ct)
@@ -215,7 +215,10 @@ internal static class ApiScenarios
         : ResourceScenarios.Handles(slug, scenario) ? () => ResourceScenarios.Body(host, slug, scenario, ct)
         : ToolkitScenarios.Handles(slug, scenario) ? () => ToolkitScenarios.Body(host, slug, scenario, ct)
         : ProposalScenarios.Handles(slug, scenario) ? () => ProposalScenarios.Body(host, slug, scenario, ct)
-        : MessageScenarios.Handles(slug, scenario) ? () => MessageScenarios.Body(host, slug, scenario, ct)
+        : DelegatedHomeOrOther(host, slug, scenario, ct);
+
+    private static Func<Task<string>>? DelegatedHomeOrOther(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
+        MessageScenarios.Handles(slug, scenario) ? () => MessageScenarios.Body(host, slug, scenario, ct)
         : DigestScenarios.Handles(slug, scenario) ? () => DigestScenarios.Body(host, scenario, ct)
         : HomeScenarios.Handles(slug, scenario) ? () => HomeScenarios.Body(host, slug, scenario, ct)
         : WorkflowWriteScenarios.Handles(slug, scenario) ? () => WorkflowWriteScenarios.Body(host, slug, scenario, ct)

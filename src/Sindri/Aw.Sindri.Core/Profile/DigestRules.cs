@@ -20,11 +20,14 @@ internal static class DigestRules
             return schedule.Error;
         }
 
-        for (var i = 0; i < (digest.Quiet?.Count ?? 0); i++)
+        if (digest.Quiet is { } quiet)
         {
-            if (!QuietNotices.IsEntry(digest.Quiet![i]))
+            for (var i = 0; i < quiet.Count; i++)
             {
-                return SindriErrors.ProfileInvalid.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"digest.quiet[{i}]: '{digest.Quiet[i]}' is not '<workflow>/<notify node>', such as nightly/notify"));
+                if (!QuietNotices.IsEntry(quiet[i]))
+                {
+                    return SindriErrors.ProfileInvalid.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"digest.quiet[{i}]: '{quiet[i]}' is not '<workflow>/<notify node>', such as nightly/notify"));
+                }
             }
         }
 

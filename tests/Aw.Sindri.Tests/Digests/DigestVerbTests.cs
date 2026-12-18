@@ -12,9 +12,9 @@ public sealed class DigestVerbTests
     [Fact]
     public void The_flags_parse_and_anything_else_does_not()
     {
-        Assert.Equal((false, (bool?)null), DigestVerb.Parse(["digest"]));
-        Assert.Equal((true, (bool?)true), DigestVerb.Parse(["digest", "--json", "--fence"]));
-        Assert.Equal((false, (bool?)false), DigestVerb.Parse(["digest", "--no-fence"]));
+        Assert.Equal((false, null), DigestVerb.Parse(["digest"]));
+        Assert.Equal((true, true), DigestVerb.Parse(["digest", "--json", "--fence"]));
+        Assert.Equal((false, false), DigestVerb.Parse(["digest", "--no-fence"]));
         Assert.Null(DigestVerb.Parse(["digest", "today"]));
     }
 
@@ -25,17 +25,16 @@ public sealed class DigestVerbTests
     [Fact]
     public void A_digest_prints_its_lines_by_project_with_their_links() =>
         Assert.Equal(
-            """
-            digest on, next 2026-06-02 09:00 UTC (America/Los_Angeles)
-            delivered 2026-06-01 09:00 UTC, since 2026-05-31 09:00 UTC
-            web
-              decision  Which one?  (new)  item/ITM-1
-            no project
-              failure   index-sync failed  (3 times)  service/index-sync
-              recovered Workflow nightly works again  (new)  workflow/nightly
-            2 more not shown
-
-            """.ReplaceLineEndings("\n"),
+            string.Join('\n',
+                "digest on, next 2026-06-02 09:00 UTC (America/Los_Angeles)",
+                "delivered 2026-06-01 09:00 UTC, since 2026-05-31 09:00 UTC",
+                "web",
+                "  decision  Which one?  (new)  item/ITM-1",
+                "no project",
+                "  failure   index-sync failed  (3 times)  service/index-sync",
+                "  recovered Workflow nightly works again  (new)  workflow/nightly",
+                "2 more not shown",
+                string.Empty),
             DigestVerb.Text(Delivered(), fence: false));
 
     [Fact]

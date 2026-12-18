@@ -78,7 +78,7 @@ public sealed class DigestServiceTests
 
         Assert.Equal(2, delivered.Count);
         _ = Assert.Single(Only(delivered[0]).Failures);
-        Assert.Equal("workflow:nightly", Assert.Single(Only(delivered[1]).Recoveries).Id);
+        Assert.Equal("workflow:nightly", Assert.Single(Only(delivered[1]).Recoveries).Key);
         Assert.Empty(Only(delivered[1]).Failures);
     }
 
@@ -112,7 +112,7 @@ public sealed class DigestServiceTests
 
         _ = await rig.Pass("2026-06-01T09:00:00Z");
 
-        Assert.Equal(["workflow-run/board-pipeline@1:1", "workflow-run/board-pipeline@1:2"], Only(Assert.Single(rig.Delivered())).Failures.Select(static f => f.Route));
+        Assert.Equal(["workflow-run/board-pipeline@1:1", "workflow-run/board-pipeline@1:2"], Only(Assert.Single(rig.Delivered())).Failures.Select(static f => f.Route), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class DigestServiceTests
         _ = await rig.Pass("2026-06-01T09:00:00Z");
 
         var digest = Only(Assert.Single(rig.Delivered()));
-        Assert.Equal("sindri:run-failed:board-pipeline@1:1", Assert.Single(digest.Failures).Id);
+        Assert.Equal("sindri:run-failed:board-pipeline@1:1", Assert.Single(digest.Failures).Key);
         Assert.Empty(digest.Recoveries);
     }
 
@@ -184,7 +184,7 @@ public sealed class DigestServiceTests
         Assert.Equal(2, delivered.Count);
         var catchUp = delivered[1];
         Assert.Equal((At("2026-06-06T09:00:00Z"), At("2026-06-01T09:00:00Z")), (catchUp.Due, catchUp.Since));
-        Assert.Equal(["web", null], catchUp.Digest!.Groups.Select(static g => g.Project));
+        Assert.Equal(["web", null], catchUp.Digest!.Groups.Select(static g => g.Project), StringComparer.Ordinal);
         Assert.Equal(2, catchUp.Digest.Groups[1].Failures.Count);   // the workflow's old one and the service's new one
     }
 
@@ -204,7 +204,7 @@ public sealed class DigestServiceTests
         Assert.True(lost.IsError);
         var delivered = Assert.Single(rig.Delivered());
         Assert.Equal((At("2026-06-01T09:00:00Z"), At("2026-06-01T09:01:00Z")), (delivered.Due, delivered.At));
-        Assert.Equal("need:a", Assert.Single(Only(delivered).Decisions).Id);
+        Assert.Equal("need:a", Assert.Single(Only(delivered).Decisions).Key);
     }
 
     [Fact]

@@ -18,6 +18,15 @@ internal static class DigestDiff
             ("digest.quietHours", digest.QuietHours),
             ("digest.quiet", digest.Quiet is { } quiet ? string.Join(',', quiet) : null),
         ];
-        return [.. keys.Where(static k => k.Value is not null).Select(static k => (k.Key, k.Value!))];
+        List<(string Key, string Value)> present = [];
+        foreach (var (key, value) in keys)
+        {
+            if (value is not null)
+            {
+                present.Add((key, value));
+            }
+        }
+
+        return present;
     }
 }

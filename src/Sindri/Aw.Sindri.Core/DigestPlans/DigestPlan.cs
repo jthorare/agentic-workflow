@@ -51,14 +51,16 @@ public static class DigestPlan
     {
         var known = last.Known.ToHashSet(StringComparer.Ordinal);
         var recovered = runs.Recovered.ToHashSet(StringComparer.Ordinal);
-        var failures = open.Where(o => o.FailureOf is { } of && !recovered.Contains(of))
-            .GroupBy(static o => o.FailureOf!, StringComparer.Ordinal)
+        var failures = open
+            .Select(static o => (Open: o, Key: o.FailureOf))
+            .Where(x => x.Key is { } of && !recovered.Contains(of))
+            .GroupBy(static x => x.Key ?? string.Empty, static x => x.Open, StringComparer.Ordinal)
             .Select(g => Failure([.. g], known, runs.FailuresOf(g.Key)));
         var decisions = open.Where(static o => o.FailureOf is null)
             .Select(o => new Line(Part.Decision, o.Project, Entry(o, !known.Contains(o.Mark), failures: 0)));
         return
         [
-            .. failures.Concat(decisions).OrderBy(static l => l.Part).ThenByDescending(static l => l.Entry.New).ThenBy(static l => l.Entry.Since).ThenBy(static l => l.Entry.Id, StringComparer.Ordinal),
+            .. failures.Concat(decisions).OrderBy(static l => l.Part).ThenByDescending(static l => l.Entry.New).ThenBy(static l => l.Entry.Since).ThenBy(static l => l.Entry.Key, StringComparer.Ordinal),
             .. runs.Back.Select(static o => new Line(Part.Recovery, Project: null, new DigestEntry(o.Key, WorksAgain(o.Key), Repo: null, o.At, o.Route, New: true))),
         ];
     }
@@ -66,11 +68,11 @@ public static class DigestPlan
     // One line for everything that failed the same way: the newest row, new when any of them is.
     private static Line Failure(List<DigestOpen> rows, HashSet<string> known, int failures)
     {
-        var newest = rows.MaxBy(static r => r.Since)!;
+        var newest = rows.MaxBy(static r => r.Since) ?? rows[0];
         return new Line(Part.Failure, newest.Project, Entry(newest, rows.Exists(r => !known.Contains(r.Mark)), failures));
     }
 
-    private static DigestEntry Entry(DigestOpen open, bool isNew, int failures) => new(open.Id, open.Title, open.Repo, open.Since, open.Route, isNew, failures);
+    private static DigestEntry Entry(DigestOpen open, bool isNew, int failures) => new(open.Key, open.Title, open.Repo, open.Since, open.Route, isNew, failures);
 
     // 'service:index-sync' -> 'Service index-sync works again': the two words before ':' are the ones DigestOutcome writes
     private static string WorksAgain(string key)

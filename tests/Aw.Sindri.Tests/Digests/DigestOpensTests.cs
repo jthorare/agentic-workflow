@@ -19,7 +19,7 @@ public sealed class DigestOpensTests
     {
         var open = Assert.Single(DigestOpens.Of([Decision("need:q", new HomeSurface("workflow-questions", Asked))], [Listed(Asked, NeedsYouKind.Question, "workflow-run/nightly@3:12")]));
 
-        Assert.Equal(("need:q", null, "workflow-run/nightly@3:12"), (open.Id, open.FailureOf, open.Route));
+        Assert.Equal(("need:q", null, "workflow-run/nightly@3:12"), (open.Key, open.FailureOf, open.Route));
         Assert.Equal("billing", open.Project);
     }
 
@@ -28,7 +28,7 @@ public sealed class DigestOpensTests
     {
         var open = Assert.Single(DigestOpens.Of([], [Listed(Asked, NeedsYouKind.Question, "workflow-run/nightly@3:12")]));
 
-        Assert.Equal((Asked, null), (open.Id, open.FailureOf));
+        Assert.Equal((Asked, null), (open.Key, open.FailureOf));
     }
 
     [Fact]

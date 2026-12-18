@@ -34,7 +34,7 @@ internal static class DigestScenarios
     public static async Task<string> Body(GoldenHost host, string scenario, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(host);
-        if (scenario is "delivered" or "session-other-repo")
+        if (string.Equals(scenario, "delivered", StringComparison.Ordinal) || string.Equals(scenario, "session-other-repo", StringComparison.Ordinal))
         {
             var record = Record();
             await ViewScenarios.AppendMany(host, EventTypes.DigestDelivered, [(record, record.Key())], ct);

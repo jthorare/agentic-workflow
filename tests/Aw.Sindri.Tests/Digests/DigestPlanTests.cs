@@ -51,7 +51,7 @@ public sealed class DigestPlanTests
         var next = DigestPlan.At(quiet, Moment(day: 3), Runs(quiet), [old, Question("q2")]);
 
         Assert.Null(quiet.Digest);
-        Assert.Equal([("q2", true), ("q1", false)], Only(next).Decisions.Select(static d => (d.Id, d.New)));
+        Assert.Equal([("q2", true), ("q1", false)], Only(next).Decisions.Select(static d => (d.Key, d.New)));
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class DigestPlanTests
 
         var plan = DigestPlan.At(opened, Moment(day: 1), Runs(opened), open);
 
-        Assert.Equal(["api", "web", null], plan.Digest!.Groups.Select(static g => g.Project));
+        Assert.Equal(["api", "web", null], plan.Digest!.Groups.Select(static g => g.Project), StringComparer.Ordinal);
     }
 
     [Fact]

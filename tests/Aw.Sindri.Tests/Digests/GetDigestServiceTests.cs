@@ -45,7 +45,7 @@ public sealed class GetDigestServiceTests
 
         Assert.False(read.Enabled);
         Assert.Equal(DigestRig.At("2026-06-01T09:00:00Z"), read.Latest!.Due);
-        Assert.Equal("a", Assert.Single(Assert.Single(read.Latest.Groups).Decisions).Id);
+        Assert.Equal("a", Assert.Single(Assert.Single(read.Latest.Groups).Decisions).Key);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class GetDigestServiceTests
 
         var latest = (await Service().Handle(new GetDigestRequest(), Token)).Value.Latest!;
 
-        Assert.Equal("a", Assert.Single(Assert.Single(latest.Groups).Decisions).Id);
+        Assert.Equal("a", Assert.Single(Assert.Single(latest.Groups).Decisions).Key);
         Assert.Equal(2, latest.Omitted);
     }
 
