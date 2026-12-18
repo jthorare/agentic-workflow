@@ -73,7 +73,7 @@
     </Border>
 
     <!-- 2. Main Board Column (Stats Strip + States + 5 Columns + Inline Peek Pane) -->
-    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10" Margin="10,0,0,0">
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
       <!-- Clawban Top Stats Strip + Filter Bar -->
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
         <ComboBox x:Name="BoardPicker" ItemsSource="{Binding Boards}" SelectedItem="{Binding SelectedBoard, Mode=TwoWay}" IsVisible="{Binding ShowsCompactPicker}"
@@ -201,22 +201,31 @@
                       DragDrop.AllowDrop="True"
                       AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
                 <Grid RowDefinitions="Auto,*">
-                  <!-- Column Header: colored dot + name + count + collapse toggle -->
-                  <Border Classes="board-column-head">
+                  <!-- Expanded Column Header: colored dot + name + count + collapse toggle -->
+                  <Border Classes="board-column-head" IsVisible="{Binding IsExpanded}">
                     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
                       <Ellipse Classes="board-col-dot" Classes.todo="{Binding IsTodo}" Classes.progress="{Binding IsInProgress}"
                                Classes.review="{Binding IsReview}" Classes.done="{Binding IsDone}" />
-                      <TextBlock Grid.Column="1" Classes="body-strong" Text="{Binding Name}" IsVisible="{Binding IsExpanded}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Classes="body-strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="2" Classes="caption subtle" Text="{Binding CountText}" VerticalAlignment="Center" />
                       <Button Grid.Column="3" Classes="board-col-icon" Content="{Binding CollapseGlyph}" Click="OnToggleColumnCollapse"
                               ToolTip.Tip="{Binding CollapseTip}" AutomationProperties.Name="{Binding CollapseTip}" />
                     </Grid>
                   </Border>
 
+                  <!-- Collapsed Column Strip: centered expand button + colored dot + count -->
+                  <StackPanel Grid.RowSpan="2" Spacing="8" HorizontalAlignment="Center" Margin="0,10,0,0" IsVisible="{Binding IsCollapsed}">
+                    <Button Classes="board-col-icon" Content="{Binding CollapseGlyph}" Click="OnToggleColumnCollapse" HorizontalAlignment="Center"
+                            ToolTip.Tip="{Binding CollapseTip}" AutomationProperties.Name="{Binding CollapseTip}" />
+                    <Ellipse Classes="board-col-dot" Classes.todo="{Binding IsTodo}" Classes.progress="{Binding IsInProgress}"
+                             Classes.review="{Binding IsReview}" Classes.done="{Binding IsDone}" HorizontalAlignment="Center" />
+                    <TextBlock Classes="caption subtle" Text="{Binding CountText}" HorizontalAlignment="Center" />
+                  </StackPanel>
+
                   <!-- Expanded Column Body: Cards + Inline "+ Add card" -->
                   <ScrollViewer Grid.Row="1" IsVisible="{Binding IsExpanded}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,0,0,10">
-                      <TextBlock Classes="caption quiet" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" Margin="12,12,12,4" />
+                      <TextBlock Classes="caption quiet" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Left" Margin="12,12,12,4" />
                       <ItemsControl ItemsSource="{Binding Cards}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="board:BoardCardViewModel">
@@ -262,8 +271,8 @@
                                   </ItemsControl.ItemsPanel>
                                   <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="board:BoardLifecycleStage">
-                                      <StackPanel Orientation="Horizontal" Spacing="3" Margin="0,0,4,0">
-                                        <TextBlock Classes="eyebrow subtle" Text="·" IsVisible="{Binding ShowSeparator}" Margin="0,0,2,0" />
+                                      <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,3,0">
+                                        <TextBlock Classes="eyebrow subtle" Text="·" IsVisible="{Binding ShowSeparator}" Margin="0,0,1,0" />
                                         <TextBlock Classes="board-rail-step" Classes.done="{Binding IsDone}" Classes.open="{Binding IsOpen}"
                                                    Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
                                                    Classes.merged="{Binding IsMerged}" Text="{Binding Glyph}" />
@@ -312,8 +321,10 @@
                                   <Button Classes="board-btn-rex" Classes.board-btn-amber="{Binding IsWaiting}" Content="{Binding OpenInRexText}" Click="OnOpenInRex"
                                           IsEnabled="{Binding CanOpenInRex}" ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True"
                                           AutomationProperties.HelpText="{Binding RexTip}" AutomationProperties.Name="{Binding OpenInRexText}" />
-                                  <Button Classes="board-btn-rex" Content="{Binding PeekText}" Click="OnPeekCard" IsVisible="{Binding CanPeek}"
-                                          AutomationProperties.Name="{Binding PeekName}" />
+                                  <Button Classes="board-btn-rex" Click="OnPeekCard" IsVisible="{Binding CanPeek}"
+                                          AutomationProperties.Name="{Binding PeekName}">
+                                    <TextBlock Text="{Binding PeekText}" />
+                                  </Button>
                                   <Button Content="{Binding MoveToText}" IsVisible="{Binding ShowMoveMenu}" Click="OnMoveMenuClick"
                                           AutomationProperties.Name="{Binding MoveToName}" />
                                 </WrapPanel>

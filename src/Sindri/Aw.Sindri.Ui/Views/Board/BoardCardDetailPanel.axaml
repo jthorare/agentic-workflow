@@ -101,7 +101,7 @@
                     <StackPanel Spacing="2">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="caption mono" Text="{Binding PrNumberText}" />
-                        <TextBlock Classes="caption" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxWidth="150" />
+                        <TextBlock Classes="caption" Text="{Binding PrTitle}" TextTrimming="CharacterEllipsis" MaxWidth="150" />
                       </StackPanel>
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="caption subtle" Text="{Binding PrReviewLabel}" IsVisible="{Binding HasPrReview}" />
@@ -119,8 +119,10 @@
               <WrapPanel Orientation="Horizontal">
                 <Button Classes="board-btn-primary" Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}" Margin="0,0,6,4"
                         ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding OpenInRexText}" />
-                <Button Classes="board-btn-rex" Content="{Binding PeekText}" Click="OnPeek" IsVisible="{Binding CanPeek}" Margin="0,0,6,4"
-                        AutomationProperties.Name="{Binding PeekName}" />
+                <Button Classes="board-btn-rex" Click="OnPeek" IsVisible="{Binding CanPeek}" Margin="0,0,6,4"
+                        AutomationProperties.Name="{Binding PeekName}">
+                  <TextBlock Text="{Binding PeekText}" />
+                </Button>
                 <Button Classes="board-btn-primary" Content="{Binding StartText}" Click="OnStart" IsVisible="{Binding ShowStart}" Margin="0,0,6,4"
                         AutomationProperties.Name="{Binding StartName}" />
               </WrapPanel>

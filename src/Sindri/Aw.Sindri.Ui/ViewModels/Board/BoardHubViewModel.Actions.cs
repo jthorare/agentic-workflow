@@ -122,7 +122,7 @@ internal sealed partial class BoardHubViewModel
         var added = await _api.AddBoardCard(url, boardId, title, column.Key, cancellationToken).ConfigureAwait(true);
         if (added.IsError)
         {
-            if (added.Error.Kind == ErrorKind.NotFound)
+            if (IsRouteNotMapped(added.Error))
             {
                 AddLocalCard(column, title);   // server predates POST /sindri/board-cards (#5465): keep responsive in-session
                 return;
@@ -160,7 +160,7 @@ internal sealed partial class BoardHubViewModel
         var moved = await _api.MoveBoardCard(url, card.Id, targetColumn, card.Version > 0 ? card.Version : null, cancellationToken).ConfigureAwait(true);
         if (moved.IsError)
         {
-            if (moved.Error.Kind == ErrorKind.NotFound)
+            if (IsRouteNotMapped(moved.Error))
             {
                 ApplyLocalMove(card, targetColumn);
                 return null;
@@ -203,7 +203,7 @@ internal sealed partial class BoardHubViewModel
         var changed = await _api.SetBoardCardHandsOff(url, card.Id, on, card.Version > 0 ? card.Version : null, cancellationToken).ConfigureAwait(true);
         if (changed.IsError)
         {
-            if (changed.Error.Kind == ErrorKind.NotFound)
+            if (IsRouteNotMapped(changed.Error))
             {
                 card.ApplyHandsOff(on);
                 RecomputeStripMetrics();
@@ -243,6 +243,11 @@ internal sealed partial class BoardHubViewModel
 
         return null;
     }
+
+    private static bool IsRouteNotMapped(Error error) =>
+        error.Kind == ErrorKind.NotFound
+        || (string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal)
+            && error.Message.Contains("answered 404", StringComparison.Ordinal));
 
     private void ApplyFilters()
     {

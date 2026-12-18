@@ -127,12 +127,27 @@ public sealed class BoardCardDetailPanelTests
         Assert.Contains(todo.Cards, static c => string.Equals(c.Title, "Packing checklist", StringComparison.Ordinal));
         Assert.Contains("add-card brd_trailhead|To Do|Packing checklist", _server.BoardCallLog, StringComparer.Ordinal);
 
-        // When server predates POST /sindri/board-cards (NotFound), card still appears optimistically
+        // When server predates POST /sindri/board-cards (NotFound or SND-UI-003 404), card still appears optimistically
         _server.BoardWriteError = new Error("SND-API-404", ErrorKind.NotFound, "not found");
         todo.BeginAddCard();
         todo.NewCardTitle = "Offline fallback card";
         await hub.SubmitAddCard(todo, Token);
         Assert.Contains(todo.Cards, static c => string.Equals(c.Title, "Offline fallback card", StringComparison.Ordinal));
+
+        _server.BoardWriteError = new Error("SND-UI-003", ErrorKind.Invalid, "/sindri/board-cards answered 404");
+        todo.BeginAddCard();
+        todo.NewCardTitle = "Unmapped route fallback card";
+        await hub.SubmitAddCard(todo, Token);
+        Assert.Contains(todo.Cards, static c => string.Equals(c.Title, "Unmapped route fallback card", StringComparison.Ordinal));
+
+        var added = todo.Cards.Single(static c => string.Equals(c.Title, "Unmapped route fallback card", StringComparison.Ordinal));
+        _server.BoardWriteError = new Error("SND-UI-003", ErrorKind.Invalid, "/sindri/board-cards/move answered 404");
+        await added.MoveTo("In Progress", Token);
+        Assert.Equal("In Progress", added.Column);
+
+        _server.BoardWriteError = new Error("SND-UI-003", ErrorKind.Invalid, "/sindri/board-cards/hands-off answered 404");
+        await added.SetHandsOff(on: true, Token);
+        Assert.True(added.IsHandsOff);
     }
 
     [Fact]

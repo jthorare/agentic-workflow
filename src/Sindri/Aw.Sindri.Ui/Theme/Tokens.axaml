@@ -329,12 +329,12 @@
   <!-- Work's board (boards spec PR 4 + Ph4b Clawban UI parity): a column is at least Size.Board.Column wide and at most Size.Board.ColumnMax, under a 3 px accent bar in the colour of what the
        column is for (Backlog grey, To Do blue, In Progress amber, In Review violet, Drafts strong hairline, Done green). A card's border says its state beside its chips and lifecycle rail,
        never alone: a session at work (blue), waiting on a person (amber), or broken (red). No new colour: every brush is over a Color token above. -->
-  <x:Double x:Key="Size.Board.Sidebar">212</x:Double>
+  <x:Double x:Key="Size.Board.Sidebar">196</x:Double>
   <x:Double x:Key="Size.Board.SidebarCollapseBelow">1200</x:Double>
-  <x:Double x:Key="Size.Board.Column">260</x:Double>
-  <x:Double x:Key="Size.Board.ColumnMax">340</x:Double>
-  <x:Double x:Key="Size.Board.ColumnCollapsed">44</x:Double>
-  <x:Double x:Key="Size.Board.DetailPanel">352</x:Double>
+  <x:Double x:Key="Size.Board.Column">228</x:Double>
+  <x:Double x:Key="Size.Board.ColumnMax">228</x:Double>
+  <x:Double x:Key="Size.Board.ColumnCollapsed">48</x:Double>
+  <x:Double x:Key="Size.Board.DetailPanel">344</x:Double>
   <Thickness x:Key="Size.Board.AccentBar">0,3,0,0</Thickness>
   <SolidColorBrush x:Key="Brush.Board.Accent" Color="{StaticResource Color.HairlineTertiary}" />
   <SolidColorBrush x:Key="Brush.Board.Accent.Todo" Color="{StaticResource Color.Area1}" />

@@ -1659,7 +1659,11 @@ fx-chores|fx-chore-1|To Do|Rotate staging tokens||
 fx-chores|fx-chore-2|Done|Clean old release archives||
 CARDS
   boards_event flags:fx-card-2 board.card.flags.set \
-    "$(jq -cn '{card: "fx-card-2", handsOff: false}')" || return
+    "$(jq -cn '{card: "fx-card-2", handsOff: false, version: 2}')" || return
+  boards_event session:fx-sess-1 session.linked \
+    "$(jq -cn '{session: "fx-sess-1", projectId: null, issueKey: "ENG-102", primaryPr: null, card: "fx-card-2"}')" || return
+  boards_event wt:fx-wt-2 worktree.tracked \
+    "$(jq -cn '{worktree: "wt_000000000102", repo: "acme/api", path: "/tmp/wt-sync-depth", branch: "feat/sync-queue-depth", session: "fx-sess-1", card: "fx-card-2", primaryPr: null}')" || return
   printf '2 board.created and %s board.card.added event(s) in the ledger\n' "$n"
 }
 

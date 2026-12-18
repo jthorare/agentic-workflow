@@ -14,7 +14,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 
     private static readonly string[] _computed =
     [
-        nameof(HasIssue), nameof(HasPr), nameof(PrText), nameof(PrNumberText), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel),
+        nameof(HasIssue), nameof(HasPr), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
         nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(LinkText), nameof(CanOpenInRex), nameof(RexTip),
         nameof(ShowStart), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
@@ -94,6 +94,9 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 
     /// <summary>Short PR number label ("#42"), or empty without a PR.</summary>
     public string PrNumberText => _pr is null ? string.Empty : ExtractPrNumber(_pr.Pr);
+
+    /// <summary>The PR's own title, or the card title when the PR title is empty.</summary>
+    public string PrTitle => _pr is null ? string.Empty : BoardText.Clean(_pr.Title) is { Length: > 0 } clean ? clean : Title;
 
     /// <summary>Formatted PR diff stats ("+342 -51"), or empty when not served.</summary>
     public string PrDiffText => _pr is { Additions: { } add, Deletions: { } del } ? string.Create(CultureInfo.InvariantCulture, $"+{add} -{del}") : string.Empty;

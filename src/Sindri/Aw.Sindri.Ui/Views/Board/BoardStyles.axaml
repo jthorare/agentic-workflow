@@ -11,6 +11,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
     <Setter Property="BorderThickness" Value="0,0,1,0" />
     <Setter Property="Padding" Value="10,10" />
+    <Setter Property="Margin" Value="0,0,10,0" />
   </Style>
   <Style Selector="Button.board-side-item">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -93,9 +94,10 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Accent}" />
     <Setter Property="BorderThickness" Value="{StaticResource Size.Board.AccentBar}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
+    <Setter Property="Width" Value="{StaticResource Size.Board.Column}" />
     <Setter Property="MinWidth" Value="{StaticResource Size.Board.Column}" />
     <Setter Property="MaxWidth" Value="{StaticResource Size.Board.ColumnMax}" />
-    <Setter Property="Margin" Value="0,0,10,0" />
+    <Setter Property="Margin" Value="0,0,8,0" />
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
   <Style Selector="Border.board-column.todo">
@@ -173,8 +175,8 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
-    <Setter Property="Padding" Value="12,10" />
-    <Setter Property="Margin" Value="8,8,8,0" />
+    <Setter Property="Padding" Value="10,9" />
+    <Setter Property="Margin" Value="6,6,6,0" />
     <Setter Property="FocusAdorner" Value="{x:Null}" />
   </Style>
   <Style Selector="Border.board-card.active">
@@ -197,7 +199,7 @@
   <Style Selector="Border.board-card:focus-visible">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
     <Setter Property="BorderThickness" Value="2" />
-    <Setter Property="Padding" Value="11,9" />
+    <Setter Property="Padding" Value="9,8" />
   </Style>
   <Style Selector="Border.board-card Button">
     <Setter Property="Padding" Value="8,3" />
@@ -290,6 +292,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     <Setter Property="BorderThickness" Value="1,0,0,0" />
     <Setter Property="Padding" Value="14,12" />
+    <Setter Property="Margin" Value="10,0,0,0" />
   </Style>
   <Style Selector="Border.board-detail-section">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
