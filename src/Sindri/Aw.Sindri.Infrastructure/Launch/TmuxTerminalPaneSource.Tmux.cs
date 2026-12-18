@@ -13,10 +13,14 @@ internal sealed partial class TmuxTerminalPaneSource
 {
     private sealed partial class PaneStream
     {
-        /// <summary>The cursor, size and mode facts of the pane, or null when tmux or the pane is gone.</summary>
+        /// <summary>
+        /// The cursor, size and mode facts of the pane, or null when tmux or the pane is gone. A pane id is unique only while its tmux server lives: a server that was
+        /// restarted on the same socket gives the id to another pane. So the first answer's server pid ('#{pid}') is kept, and an answer from another server is "gone":
+        /// a pane paused off screen (<see cref="PaneAttention.Hidden"/>) never comes back showing, or typing into, another session's pane.
+        /// </summary>
         internal async ValueTask<PaneFacts?> Facts(CancellationToken cancellationToken)
         {
-            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit}";
+            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid}";
             var run = await Call(["display-message", "-p", "-t", target.Pane, format], stdin: null, cancellationToken).ConfigureAwait(false);
             if (run.ExitCode != 0)
             {
@@ -24,12 +28,19 @@ internal sealed partial class TmuxTerminalPaneSource
             }
 
             var parts = run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 9 || !parts.All(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
+            if (parts.Length < 10 || !parts.All(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
             {
                 return null;
             }
 
             var n = parts.Select(p => int.Parse(p, CultureInfo.InvariantCulture)).ToArray();
+            var first = Interlocked.CompareExchange(ref _server, n[9], 0);
+            if (first != 0 && first != n[9])
+            {
+                Volatile.Write(ref _gone, true);   // and no key, text or paste goes to that server either
+                return null;   // another tmux server answers on this socket: the pane this stream opened is gone
+            }
+
             return new PaneFacts(n[0], n[1], n[2], n[3], n[4] == 1, n[5] == 1, n[6] == 1, n[7], n[8]);
         }
 
@@ -51,6 +62,11 @@ internal sealed partial class TmuxTerminalPaneSource
 
         private async ValueTask<Result<Unit>> Typed(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
+            if (Volatile.Read(ref _gone))
+            {
+                return SindriErrors.AgentPaneGone.With("another tmux server answers on the pane's socket");
+            }
+
             var run = await Call(args, stdin, cancellationToken).ConfigureAwait(false);
             if (run.ExitCode != 0)
             {

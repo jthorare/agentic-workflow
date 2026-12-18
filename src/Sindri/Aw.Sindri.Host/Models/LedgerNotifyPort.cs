@@ -11,7 +11,7 @@ using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Host.Models;
 
-/// <summary>Posts a 'notify' node's note as a 'workflow.notify' event, which the needs-you view shows until the run ends. The key is the run and node, so posting the same note again adds nothing. A note the owner opted in to quiet is recorded as such and raises no row (issue 5255).</summary>
+/// <summary>Posts a 'notify' node's note as a 'workflow.notify' event, which the needs-you view shows until the owner opens the run or dismisses it, or the run is cancelled. The key is the run and node, so posting the same note again adds nothing. A note the owner opted in to quiet is recorded as such and raises no row (issue 5255).</summary>
 /// <param name="ledger">Appends the event.</param>
 /// <param name="held">The lease this process holds.</param>
 /// <param name="events">Builds the entry.</param>

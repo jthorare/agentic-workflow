@@ -3,7 +3,7 @@ using Aw.Sindri.Core.Graph.Ids;
 
 namespace Aw.Sindri.Core.Events;
 
-/// <summary>The 'workflow.notify' payload (issue 2258, PR 6): a 'notify' node posted a note, which waits as a needs-you row until its run ends.</summary>
+/// <summary>The 'workflow.notify' payload (issue 2258, PR 6): a 'notify' node posted a note, which waits as a needs-you row until the owner opens the run or dismisses it, or the run is cancelled.</summary>
 /// <param name="Run">The run.</param>
 /// <param name="Node">The notify node.</param>
 /// <param name="Title">What the row says.</param>

@@ -112,6 +112,18 @@
       "pausedAt": "2026-01-01T00:00:00.0000000Z"
     },
     {
+      "name": "home-decisions",
+      "every": "1m",
+      "paused": false,
+      "lastRun": null,
+      "nextSlot": null,
+      "job": null,
+      "actions": [
+        "run"
+      ],
+      "description": "Puts each decision that waits on the owner on Home once, whatever the number of places that ask for it, and takes it off when it is answered."
+    },
+    {
       "name": "home-lanes",
       "every": "1m",
       "paused": false,

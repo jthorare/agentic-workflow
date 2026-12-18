@@ -42,6 +42,7 @@ public static class EventCatalog
         new(EventTypes.WorkflowNodeTakenOver, Public: false, PublicPayload: null, "workflow.node.taken-over:<run id>:<node id>:<item index>:<command id>") { Invalidates = [ApiViews.Timeline] },
         new(EventTypes.WorkflowNodeHandedBack, Public: false, PublicPayload: null, "workflow.node.handed-back:<run id>:<node id>:<item index>:<command id>") { Invalidates = [ApiViews.Timeline] },
         new(EventTypes.WorkflowNotify, Public: false, PublicPayload: null, "workflow.notify:<run id>:<node id>"),
+        new(EventTypes.WorkflowNotesCleared, Public: true, typeof(WorkflowNotesClearedPublic), "workflow.notes.cleared:<run id>:<note sequence>") { Invalidates = [ApiViews.NeedsYou] },
         new(EventTypes.WorkflowQuestion, Public: true, typeof(WorkflowQuestionPublic), "workflow.question:<run id>:<node id>[:<item index>]") { Invalidates = [ApiViews.NeedsYou] },
         new(EventTypes.WorkflowAnswered, Public: true, typeof(WorkflowAnsweredPublic), "workflow.answered:<run id>:<node id>[:<item index>]") { Invalidates = [ApiViews.NeedsYou] },
         new(EventTypes.CommandHandled, Public: false, PublicPayload: null, "command.handled:<commandId>[:final]"),
@@ -162,8 +163,9 @@ public static class EventCatalog
         new(EventTypes.BoardPrClosed, Public: true, typeof(BoardEventPublic), "board.pr.closed:<owner/name#number>:<slot>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.SessionLinked, Public: true, typeof(BoardEventPublic), "session.linked:<session>:<ulid>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.SessionUnlinked, Public: true, typeof(BoardEventPublic), "session.unlinked:<session>:<ulid>") { Invalidates = [ApiViews.Boards] },
-        new(EventTypes.WorktreeTracked, Public: true, typeof(BoardEventPublic), "worktree.tracked:<worktree>") { Invalidates = [ApiViews.Boards] },
-        new(EventTypes.WorktreePrBound, Public: true, typeof(BoardEventPublic), "worktree.pr.bound:<worktree>:<ulid>") { Invalidates = [ApiViews.Boards] },
-        new(EventTypes.WorktreeReleased, Public: true, typeof(BoardEventPublic), "worktree.released:<worktree>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.WorktreeTracked, Public: true, typeof(BoardEventPublic), "worktree.tracked:<worktree>:<madeAtTicks>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.WorktreePrBound, Public: true, typeof(BoardEventPublic), "worktree.pr.bound:<worktree>:<slotTicks>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.WorktreeReleased, Public: true, typeof(BoardEventPublic), "worktree.released:<worktree>:<trackedAtTicks>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.RexFocusAttempted, Public: false, PublicPayload: null, "rex.focus.attempted:<commandId>"),
     ];
 }

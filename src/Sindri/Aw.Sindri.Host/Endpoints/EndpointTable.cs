@@ -132,11 +132,11 @@ internal static class EndpointTable
         _ = commands.MapApproveProfile();
         _ = commands.MapCancelJob().MapRunWorkflow().MapCancelWorkflowRun().MapRerunWorkflowRun().MapMarkWorkflowRunSeen().MapWorkflowWrites().MapAgentNodeControl().MapAnswerQuestion();
         _ = commands.MapResumeJob();
-        _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapProposalWrites().MapChangeLinearIssue().MapTodoWrites().MapBoardWrites();
+        _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapProposalWrites().MapChangeLinearIssue().MapTodoWrites().MapBoardWrites().MapFocusRexSession().MapBindAgent();
         _ = commands.MapEndLearnMode().MapAllowDenial();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();
-        _ = commands.MapSetReviewLogin().MapSendReviewFix().MapLinearConnectionWrites();
+        _ = commands.MapSetReviewLogin().MapSendReviewFix().MapRecordReviewReceipt().MapLinearConnectionWrites();
         _ = commands.MapResumeService();
         _ = commands.MapRunService();
         _ = commands.MapSessionStarts();

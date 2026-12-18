@@ -148,6 +148,24 @@
       "confirm": null
     },
     {
+      "action": "BindAgent",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/agents/bind",
+      "cli": "sindri session bind [--issue <key>] [--pr <pr>] [--card <id>] [--rex-block <id>] [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "BuildCodeIndex",
       "class": "job",
       "allowedCallers": [
@@ -610,7 +628,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/worktrees",
-      "cli": "sindri worktree create <branch> [--repo <r>] [--issue <key>]",
+      "cli": "sindri worktree create <branch> [--base <ref>] [--repo <r>] [--issue <key>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
@@ -742,6 +760,24 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "FocusRexSession",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/rex/focus",
+      "cli": "sindri session focus-rex <block> [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
       "shortcut": null,
       "confirm": null
     },
@@ -1504,6 +1540,24 @@
       "confirm": null
     },
     {
+      "action": "RecordReviewReceipt",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/reviews/receipts",
+      "cli": "sindri review receipt write <pr>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RefreshContextMap",
       "class": "job",
       "allowedCallers": [
@@ -1553,6 +1607,24 @@
       "method": "POST",
       "route": "/sindri/proposals/{id}/reject",
       "cli": "sindri proposal reject <id>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "ReleaseProposal",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/proposals/{id}/release",
+      "cli": "sindri proposal release <id>",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,

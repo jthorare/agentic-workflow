@@ -61,7 +61,8 @@
         "readAt": "2026-11-12T08:00:00.0000000Z",
         "connection": null
       },
-      "repo": "demo"
+      "repo": "demo",
+      "urgency": "waiting"
     }
   ]
 }

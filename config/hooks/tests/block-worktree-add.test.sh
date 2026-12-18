@@ -180,43 +180,48 @@ check "cd ~ then git -C <profiled>: denied" "$RC" "2"
 run_in "$FLOW" 'git worktree add ../wt'
 check "flow-mapping profile item (path with a space): denied" "$RC" "2"
 
-# 12b. sindri worktree create takes no start point (it always branches from origin/main), so an add that names one
-# still passes in a profiled repo until sindri grows --base; an add without one stays denied.
-run_in "$PROFILED" 'git worktree add ../wt 1a2b3c4'
-check "profiled: git worktree add <path> <commit-ish> allowed" "$RC" "0"
+# 12b. A start point is no exception (#5154): `sindri worktree create --base <ref>` makes a baseline or PR-head tree,
+# so every raw add is denied in a profiled repo, whatever follows the path.
+for cmd in 'git worktree add ../wt 1a2b3c4' 'git worktree add -b bugfix/x-a1 ../wt 1a2b3c4' \
+  'git worktree add -B bugfix/x-a1 ../wt origin/release' 'git worktree add --detach ../wt v1.2.0' \
+  'git worktree add --lock --reason "bug fix" -bbugfix/x ../wt HEAD~1' 'git worktree add ../wt feat/pr-head' \
+  'git worktree add -- ../wt HEAD' 'git worktree add ../wt HEAD >/dev/null 2>&1 && cd ../wt' \
+  'git worktree add -b feat/x ../wt' 'git worktree add -B feat/x ../wt' 'git worktree add --detach ../wt' \
+  'git worktree add --reason x --lock ../wt'; do
+  run_in "$PROFILED" "$cmd"
+  check "profiled: $cmd denied" "$RC" "2"
+done
 run_in "$PROFILED" 'git worktree add -b bugfix/x-a1 ../wt 1a2b3c4'
-check "profiled: git worktree add -b x <path> <base> allowed" "$RC" "0"
-run_in "$PROFILED" 'git worktree add -B bugfix/x-a1 ../wt origin/release'
-check "profiled: git worktree add -B x <path> <base> allowed" "$RC" "0"
-run_in "$PROFILED" 'git worktree add --detach ../wt v1.2.0'
-check "profiled: git worktree add --detach <path> <ref> allowed" "$RC" "0"
-run_in "$PROFILED" 'git worktree add --lock --reason "bug fix" -bbugfix/x ../wt HEAD~1'
-check "profiled: --lock --reason <text> and sticked -b<branch> with a base allowed" "$RC" "0"
-run_in "$PROFILED" 'git worktree add -b feat/x ../wt'
-check "profiled: git worktree add -b x <path> (no base) denied" "$RC" "2"
-run_in "$PROFILED" 'git worktree add -B feat/x ../wt'
-check "profiled: git worktree add -B x <path> (no base) denied" "$RC" "2"
-run_in "$PROFILED" 'git worktree add --detach ../wt'
-check "profiled: git worktree add --detach <path> (no ref) denied" "$RC" "2"
-run_in "$PROFILED" 'git worktree add --reason x --lock ../wt'
-check "profiled: --reason value is not read as the path (denied)" "$RC" "2"
-# A profiled clove repo: clove new is denied there, so a start-commit add must pass the clove rule too (#5160).
+check "profiled, start point: stderr names --base <ref>" "$(printf '%s' "$ERR" | grep -c -- '--base <ref>')" "1"
+check "profiled, start point: stderr names the MCP base argument" "$(printf '%s' "$ERR" | grep -c 'MCP `base`')" "1"
+check "profiled, start point: stderr says to pass the sha of HEAD" "$(printf '%s' "$ERR" | grep -cF -- '--base "$(git rev-parse HEAD)"')" "1"
+check "profiled, start point: stderr says what to do when sindri has no --base" "$(printf '%s' "$ERR" | grep -c 'setup\.sh')" "1"
+# A profiled clove repo: the Sindri rule wins for a start-point add too (#5160 let it through before --base existed).
 run_in "$PROFILED_CLOVE" 'git worktree add -b x ../wt 1a2b3c4'
-check "profiled clove repo: git worktree add -b x <path> <sha> allowed" "$RC" "0"
+check "profiled clove repo: git worktree add -b x <path> <sha> denied" "$RC" "2"
+check "profiled clove repo, start point: stderr names sindri, not clove new" "$(printf '%s' "$ERR" | grep -c 'sindri worktree create'),$(printf '%s' "$ERR" | grep -c 'clove new <branch>')" "1,0"
 run_in "$PROFILED_CLOVE" 'git worktree add ../wt HEAD'
-check "profiled clove repo: git worktree add <path> HEAD allowed" "$RC" "0"
+check "profiled clove repo: git worktree add <path> HEAD denied" "$RC" "2"
+# Outside a profiled repo a start-point add is still git's business (no clove here), and the two switches still apply.
+run_in "$OUTSIDE" 'git worktree add -b bugfix/x-a1 ../wt 1a2b3c4'
+check "non-profiled repo: git worktree add with a start point allowed" "$RC" "0"
+BASED="$(jq -nc '{tool_name:"Bash",tool_input:{command:"git worktree add -b bugfix/x-a1 ../wt 1a2b3c4"}}')"
+run_tool "$PROFILED" "$BASED" AW_SINDRI_DISABLE=1
+check "profiled, AW_SINDRI_DISABLE=1: start-point add allowed" "$RC" "0"
+run_tool "$PROFILED" "$BASED" AW_ALLOW_RAW_WORKTREE=1
+check "profiled, AW_ALLOW_RAW_WORKTREE=1 in the hook's environment: start-point add allowed" "$RC" "0"
+run_in "$PROFILED" 'AW_ALLOW_RAW_WORKTREE=1 git worktree add -b bugfix/x-a1 ../wt 1a2b3c4'
+check "profiled: a VAR=1 prefix inside the command changes nothing for a start-point add" "$RC" "2"
 
-# 12c. Empty words and redirections after the path are not a start point: these name none and stay denied.
+# 12c. Chained commands and redirections after the path: denied like the rest.
 for cmd in 'git worktree add ../wt && cd ../wt' 'git worktree add ../wt 2>&1 | tail -1' 'git worktree add ../wt >/dev/null' \
   'git worktree add ../wt > /dev/null' 'git worktree add ../wt 2>err.log' 'git worktree add ../wt 2> err.log' \
   'git worktree add ../wt >>out.log' 'git worktree add ../wt >> out.log' 'git worktree add ../wt </dev/null' \
   'git worktree add ../wt < /dev/null' 'git worktree add ../wt &>/dev/null' 'git worktree add -b x ../wt ; echo done' \
   'git worktree add -b x ../wt || true'; do
   run_in "$PROFILED" "$cmd"
-  check "profiled, no start point: $cmd denied" "$RC" "2"
+  check "profiled: $cmd denied" "$RC" "2"
 done
-run_in "$PROFILED" 'git worktree add ../wt HEAD >/dev/null 2>&1 && cd ../wt'
-check "profiled: start point then redirections and && allowed" "$RC" "0"
 
 # 13. Profiled and clove-managed: the Sindri redirect wins over the clove one.
 run_in "$PROFILED_CLOVE" 'git worktree add -b feat/x ../wt'
@@ -304,7 +309,50 @@ run_tool "$PROFILED" "$(jq -nc '{tool_name:"Agent",tool_input:{prompt:"x",isolat
 check "Agent isolation, no payload cwd: the hook cwd decides (denied)" "$RC" "2"
 check "tool payloads never log a fail-open" "$(grep -c '"hook":"block-worktree-add"' "$AW_STATE_DIR/logs/failopen.log" 2>/dev/null || echo 0)" "1"
 
-# 20. The whole hook stays under its 500 ms budget (config/policy/hook-budgets.json) with a profile to read.
+# 20. The worktree blocks of the skills, as an agent runs them (#5154). The hook judges the whole text of a Bash call, so
+# a block that asks Sindri first and falls back to git in the same call is denied before Sindri is ever asked.
+SKILLS="$(cd "$DIR/../../.." && pwd)/skills"
+# Prints the ```bash block of a Markdown file that holds <needle>; fails unless there is exactly one.
+skill_block() { # skill_block <file> <needle>
+  awk -v needle="$2" '
+    /^[ \t]*```bash[ \t]*$/ { inb = 1; block = ""; next }
+    inb && /^[ \t]*```[ \t]*$/ { inb = 0; if (index(block, needle)) { found++; out = block }; next }
+    inb { block = block $0 "\n" }
+    END { if (found != 1) exit 1; printf "%s", out }' "$1"
+}
+# Real values for the <placeholders> the skills use.
+fill() {
+  sed -e 's|<branch with each / as ->|bugfix-x-a1|g' -e 's|<branch>|bugfix/x-a1|g' -e 's|<baseline-commit>|1a2b3c4|g' \
+    -e 's|<head>|feat/pr|g' -e 's|<n>|12|g'
+}
+# Drops comments, so an apostrophe or a quote in one can never hide a command from the hook.
+uncomment() { sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]][[:space:]]*#.*$//'; }
+for skill in bugFixOrchestrator prChampion; do
+  md="$SKILLS/$skill/SKILL.md"
+  helper="$(skill_block "$md" 'sindri-worktree.sh" create')" || helper=""
+  gitadd="$(skill_block "$md" 'worktree-path.sh"')" || gitadd=""
+  check "$skill: one block asks Sindri and one runs git" "$([ -n "$helper" ] && [ -n "$gitadd" ] && echo found || echo missing)" "found"
+  [ -n "$helper" ] && [ -n "$gitadd" ] || continue
+  helper="$(printf '%s\n' "$helper" | fill)"; gitadd="$(printf '%s\n' "$gitadd" | fill)"
+  check "$skill: no placeholder is left in the blocks" "$(printf '%s\n%s\n' "$helper" "$gitadd" | grep -cE '<[A-Za-z]')" "0"
+  check "$skill: the git block is the one with git worktree add" "$(printf '%s\n' "$gitadd" | uncomment | grep -c 'git worktree add')" "1"
+  for form in "as written" "without comments"; do
+    h="$helper"; g="$gitadd"
+    if [ "$form" = "without comments" ]; then h="$(printf '%s\n' "$helper" | uncomment)"; g="$(printf '%s\n' "$gitadd" | uncomment)"; fi
+    run_in "$PROFILED" "$h"
+    check "$skill, $form: the Sindri block passes in a profiled repo" "$RC" "0"
+    run_in "$PROFILED" "$g"
+    check "$skill, $form: the git block is denied in a profiled repo" "$RC,$(printf '%s' "$ERR" | grep -c 'sindri worktree create')" "2,1"
+    run_in "$UNMANAGED" "$h"
+    check "$skill, $form: the Sindri block passes in a plain repo" "$RC" "0"
+    run_in "$UNMANAGED" "$g"
+    check "$skill, $form: the git block passes in a plain repo" "$RC" "0"
+    run_in "$MANAGED" "$g"
+    check "$skill, $form: the git block is denied in a clove repo that isn't profiled" "$RC,$(printf '%s' "$ERR" | grep -c 'clove new')" "2,1"
+  done
+done
+
+# 21. The whole hook stays under its 500 ms budget (config/policy/hook-budgets.json) with a profile to read.
 BUDGET_MS="$(jq -r '.hooks["block-worktree-add"].durationMs // empty' "$DIR/../../policy/hook-budgets.json" 2>/dev/null)"
 [ -n "$BUDGET_MS" ] || BUDGET_MS=500
 worst=0

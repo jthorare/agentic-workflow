@@ -19,6 +19,7 @@ internal sealed partial class TerminalViewViewModel : ObservableObject
         nameof(CanCopyResume), nameof(CanJump), nameof(CardReason), nameof(CardTail), nameof(IsCardAccented), nameof(CardButtons),
         nameof(FocusedButton), nameof(ShowStop), nameof(CardButtonItems), nameof(HasCard), nameof(HasBanner), nameof(CardTitle), nameof(CardBody), nameof(CanStop), nameof(CanInterrupt), nameof(IsStopArmed), nameof(StopLabel), nameof(StopAutomationId),
         nameof(HeaderStateWord), nameof(IsStateAttention), nameof(IsStateError), nameof(IsStateEnded), nameof(HasCardTail), nameof(FooterParts),
+        nameof(IsReadOnly), nameof(ReadOnlyText), nameof(CanOpenInRex),
     ];
 
     private readonly ISessionControl? _control;
@@ -106,7 +107,7 @@ internal sealed partial class TerminalViewViewModel : ObservableObject
         Refresh();
     }
 
-    private bool CanTakeFocus => State is TerminalState.Attached or TerminalState.Starting;
+    private bool CanTakeFocus => State is TerminalState.Attached or TerminalState.Starting && !IsReadOnly;
 
     /// <summary>False in Can't reach Sindri, Gone and a Can't attach card: there is no process Sindri can stop from here. Take it back keeps Stop (#3400).</summary>
     public bool ShowStop => State is not (TerminalState.CantReachSindri or TerminalState.CantAttach or TerminalState.Gone);

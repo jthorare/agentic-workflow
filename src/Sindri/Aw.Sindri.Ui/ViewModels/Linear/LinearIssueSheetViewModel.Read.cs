@@ -40,7 +40,8 @@ internal sealed partial class LinearIssueSheetViewModel
 
     private void Draw(LinearIssueOne issue, bool keepEdits)
     {
-        Title = issue.Title;
+        // The title and the field values are Linear's text: drawn plain (the edit boxes keep the text as Linear holds it).
+        Title = UntrustedText.Line(issue.Title);
         Fields =
         [
             Field("state", issue.State.Name),
@@ -53,15 +54,15 @@ internal sealed partial class LinearIssueSheetViewModel
         (PrText, _pr) = issue.Pr is { } pr ? (Labels.LinearPrChip(pr.Number, pr.Review), GitHubPr(pr.Url)) : (string.Empty, null);
         CanOpenPr = _pr is not null;
         Description = string.IsNullOrWhiteSpace(issue.Description) ? [] : LinearText.Lines(issue.Description, Open);
-        var now = _clock.GetUtcNow();
-        Comments = [.. issue.Comments.Select(c => new LinearCommentViewModel(c.Author.Name, Labels.AgoWords(now - c.CreatedAt), LinearText.Lines(c.Body, Open), c.Sindri))];
+        _comments = issue.Comments;
+        DrawComments(issue.Team.Key);
         RemovedNote = issue.Removed ? Labels.LinearIssueRemoved(issue.Key) : string.Empty;
         (ProblemText, Note) = (string.Empty, string.Empty);
         DrawEdit(issue, keepEdits);
         Phase = FramePhase.Shown;
     }
 
-    private static LinearIssueFieldViewModel Field(string field, string? value) => new(Labels.LinearIssueField(field), value ?? Labels.LinearFieldNone);
+    private static LinearIssueFieldViewModel Field(string field, string? value) => new(Labels.LinearIssueField(field), value is null ? Labels.LinearFieldNone : UntrustedText.Line(value));
 
     // https://github.com/owner/repo/pull/N is a PR the Reviews tab can open; any other address is shown as text.
     private static (string Repo, int Number)? GitHubPr(string url) =>
@@ -96,7 +97,8 @@ internal sealed partial class LinearIssueSheetViewModel
     private void Clear()
     {
         (Title, ProblemText, Note, RemovedNote, PrText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
-        (Fields, Description, Comments, _pr, CanOpenPr) = ([], [], [], null, false);
+        (Fields, Description, Comments, _comments, _pr, CanOpenPr) = ([], [], [], [], null, false);
+        Threads.Clear();
         _linearAddress = null;
         ClearEdit();
     }

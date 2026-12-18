@@ -151,6 +151,7 @@ public sealed class GoldenContractTests
         ["memories-id-facts"] = As<MemoryFactWritten>,   // POST /sindri/memories/{name}/facts; the forgot* scenarios are DELETE's MemoryForgotten (_readByScenario)
         ["resources"] = As<ResourceList>,   // GET /sindri/resources: the Resources page's rows (#2258 PR18b); bad-owner is a ProblemDetails
         ["resources-purge"] = As<PurgeResourcesResult>,   // POST /sindri/resources/purge: the purged count; the 409 SND-RES-003 and 400 SND-RES-006 bodies are ProblemDetails
+        ["worktrees"] = As<Ui.Api.Worktrees.WorktreeList>,   // GET /sindri/worktrees: the Worktrees page's rows and cap (#5042)
     };
 
     // A scenario of a slug that holds files of another shape than the rest of its folder (todos-note/conflict.json is the TodoItem GET /todos/{id} serves).
@@ -192,6 +193,7 @@ public sealed class GoldenContractTests
         "handoff",   // POST /sindri/handoff (#2258 PR 12): a local app or script's call; the CLI's `handoff send`, never the app's
         "ledger",   // API P5: the audit read is the CLI's; the app follows the stream and re-queries
         "services-name-run", "services-name-pause", "services-name-resume",   // API P6: the services calls are U4's (Services); the job calls are read below
+        "agents-bind",   // POST /sindri/agents/bind (boards spec D6): a session's own call (MCP agent_bind, `sindri session bind`), never the app's
         "sessions-id-heartbeat", "sessions-id-exit", "sessions-start", "sessions-worktree", "sessions-last-start", "sessions-id-id-terminal", "launch-targets", "launch-targets-probe",   // API P10a (U8): U10's session wrap's own calls and the launch-target reads, never the app's
         "workflow-instance-scoping",   // API2 (SC-K2): the scoping stop view; the app reads it in SC-U (U2)
         "workflow-instance-line",   // LN-API1 (LN-L): the line board of a workflow.line instance; the app reads it in LN-U (LN-UI1)
@@ -280,6 +282,16 @@ public sealed class GoldenContractTests
     }
 
     [Fact]
+    public void The_self_heal_status_golden_carries_the_count_the_newest_time_and_the_folder()
+    {
+        var drafts = Read<StatusView>("status", "self-heal-drafts").SelfHeal;
+
+        Assert.Equal((2, DateTimeOffset.Parse("2026-01-02T03:04:05Z", CultureInfo.InvariantCulture), false), (drafts!.Count, drafts.NewestAt, drafts.Unreadable));
+        Assert.EndsWith("/self-heal/drafts", drafts.Folder, StringComparison.Ordinal);
+        Assert.Null(Read<StatusView>("status", "running-unapproved").SelfHeal);
+    }
+
+    [Fact]
     public void The_code_index_status_golden_carries_each_repos_health()
     {
         var status = Read<CodeIndexStatusView>("code-index-status", "all-repos");
@@ -313,7 +325,7 @@ public sealed class GoldenContractTests
     [Fact]
     public void The_fake_handler_writes_the_goldens_status_ping_and_event_shapes()
     {
-        foreach (var scenario in (string[])["running-unapproved"])
+        foreach (var scenario in (string[])["running-unapproved", "self-heal-drafts"])
         {
             var golden = GoldenFiles.Api("status", scenario);
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(golden), JsonNode.Parse(FakeSindriHandler.Status(Read<StatusView>("status", scenario)))), scenario);
@@ -406,6 +418,20 @@ public sealed class GoldenContractTests
         Assert.Equal([("auth", "Sign in", 2), (null, null, 1)], [.. moved.To.Select(t => (t.Id, t.Name, t.Features))]);
         Assert.Null(pins.Pins[1].Moved);
         Assert.All(Read<PinsView>("context-pins", "approved").Pins, p => Assert.Null(p.Moved));
+    }
+
+    // Every optional field is asserted by value: a renamed one would still read, as null.
+    [Fact]
+    public void The_worktrees_golden_carries_the_cap_and_each_rows_size_pr_state_and_session()
+    {
+        var list = Read<Ui.Api.Worktrees.WorktreeList>("worktrees", "listed");
+
+        Assert.Equal(64, list.Cap);
+        Assert.Equal(["wt_00000000000a", "wt_00000000000b", null], list.Worktrees.Select(static w => w.WorktreeId), StringComparer.Ordinal);
+        Assert.Equal([true, true, false], list.Worktrees.Select(static w => w.Tracked));
+        Assert.Equal((long?[])[4_294_967_296L, null, null], list.Worktrees.Select(static w => w.DiskBytes));
+        Assert.Equal(["open", null, null], list.Worktrees.Select(static w => w.PrState), StringComparer.Ordinal);
+        Assert.Equal(["claude-code/s-1", null, null], list.Worktrees.Select(static w => w.Session), StringComparer.Ordinal);
     }
 
     // A refusal's ProblemDetails names its SND code in title; any other body has none.

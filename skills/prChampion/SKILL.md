@@ -2,7 +2,7 @@
 name: prChampion
 description: "Use when an open pull request has to reach merge-ready: get CI green on GitHub Actions or Buildkite, clear merge conflicts, wait for review bots on the latest commit, close every open thread, then report merge-ready at the head sha. Never merges. Not for opening the PR (shipRelease), only fixing saved review findings (addressReview), or deploying after the merge (landAndDeploy)."
 argument-hint: "[pr-number-or-url] [--ready] [--label <csv>] [--skip-initial-review] [--interval <sec>] [--max-hours <n>]"
-allowed-tools: Bash(git *), Bash(gh *), Bash(aw-pr-watch *), Bash(aw-run *), Bash(bk *), Bash(curl *), Bash(jq *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Bash(test *), Bash(date *), Bash(sleep *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, Monitor
+allowed-tools: Bash(git *), Bash(gh *), Bash(bash *), Bash(aw-pr-watch *), Bash(aw-run *), Bash(bk *), Bash(curl *), Bash(jq *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Bash(test *), Bash(date *), Bash(sleep *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, Monitor
 ---
 <!-- MEMORY: SKIP -->
 
@@ -54,7 +54,29 @@ git worktree list --porcelain                          # the worktree whose bran
 
 1. The PR's `state` is `MERGED` or `CLOSED`: report that and stop.
 2. Set `WT` to the worktree that has the head branch checked out. Use the current directory when it is on that branch.
-3. No worktree holds the branch (`full` mode only): take the path from `"$SHARED_DIR/worktree-path.sh" pr-<n>`. Then run `git fetch origin <head>` and `git worktree add <that path> <head>`. Under `readonly`, use the current directory and say so.
+3. No worktree holds the branch (`full` mode only): run `git fetch origin <head>`, then make the tree with the two blocks below. Under `readonly`, use the current directory and say so.
+
+   Ask Sindri first, in a Bash call of its own:
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+# The base is the tip of the branch itself, so Sindri checks the PR branch out as it is: the local branch when there is one, else the fetched one.
+BASE=origin/<head>; git show-ref --verify --quiet refs/heads/<head> && BASE=<head>
+"$SHARED_DIR/sindri-worktree.sh" create <head> "$BASE"; echo "exit $?"
+```
+
+   - `exit 0`: the printed path is `WT`. When Sindri made the local branch from `origin/<head>`, set its upstream: `git -C <WT> branch --set-upstream-to=origin/<head>`.
+   - `exit 3`: the repo is not Sindri-profiled and nothing was made. Run the second block.
+   - Any other exit: report the message and stop.
+
+   Only after `exit 3`, run the git fallback as a **separate** Bash call. Never join the two blocks: the worktree hook reads the whole text of a Bash call before it runs. In a profiled repo it denies a call that holds a `git worktree add` anywhere, so the helper would never start. Shell variables don't survive between calls, so this block sets its own:
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+WT=$("$SHARED_DIR/worktree-path.sh" pr-<n>) && git worktree add "$WT" <head> && echo "$WT"
+```
+
+   It prints the path, which is `WT`.
 4. Read or create the state file `$OUT/<n>.json`: `started_at`, `last_head`, `initial_review` (`done` or `skipped`), and `attempts` (a count per item, such as `check:e2e`, `conflict` or `thread:<id>`). A resumed run keeps its `started_at`, so the time cap counts from the first pass.
 
 ## Repo config
@@ -101,7 +123,8 @@ if [ -x "$RC" ]; then BOTS="$("$RC" get repo reviewBots 2>/dev/null)"; else BOTS
 gh pr checks "$PR" --json name,state,bucket,link,workflow > "$OUT/$PR-checks.json"   # exit 8 means a check is pending; the JSON is still written
 gh pr checks "$PR" --required --json name,bucket > "$OUT/$PR-required.json" 2>/dev/null || echo '[]' > "$OUT/$PR-required.json"
 gh api "repos/$OWNER_NAME/pulls/$PR/reviews" --paginate --jq '.[] | {login: .user.login, state, commit_id}' | jq -s . > "$OUT/$PR-reviews.json"
-gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved isOutdated path line comments(first:1){nodes{author{login}}}}}}}}' -f o="${OWNER_NAME%/*}" -f r="${OWNER_NAME#*/}" -F n="$PR" > "$OUT/$PR-threads.json"
+bash "$SHARED_DIR/scripts/review-threads.sh" "$OWNER_NAME" "$PR" > "$OUT/$PR-threads.json" || rm -f "$OUT/$PR-threads.json"   # every page; a failed read leaves no file
+bash "$SHARED_DIR/scripts/readiness-observe.sh" "$(jq -r .url "$OUT/$PR-view.json")" "$OUT/$PR-readiness.json" > "$OUT/$PR-readiness.txt"   # observe only
 ```
 
 First check the head. `HEAD` is `headRefOid` from the view. Every gate holds only when `LOCAL_HEAD` equals `HEAD`.
@@ -114,7 +137,7 @@ Then the four gates, all on `HEAD`:
 
 1. **Checks done and green.** Every check sits in the `pass` or `skipping` bucket; none is `pending`, `fail` or `cancel`. Every required check is in the list. Zero checks is never green when CI exists for the repo: `.github/workflows/`, `.buildkite/` or a required check, or a check seen on an earlier pass. Zero checks counts as pending. Still zero 30 minutes after the push: stop as a blocker ("CI never started on `<sha>`").
 2. **Review bots fresh on HEAD.** For each bot in the list, its latest review that is not `PENDING` has `commit_id` equal to `HEAD` and a state other than `CHANGES_REQUESTED`. A bot that reviewed an older commit and is silent on `HEAD` has not passed. Silence is not clean.
-3. **No open threads.** Zero review threads with `isResolved == false`, from people and bots alike.
+3. **No open threads.** Zero review threads with `isResolved == false` in `$OUT/$PR-threads.json`, from people and bots alike. The file holds every page, past the first 100. No file means the read failed: this gate fails the pass.
 4. **No conflict.** `mergeable` is `MERGEABLE`. `UNKNOWN` means GitHub is still computing: read it again after 10 seconds, up to 3 times. Still `UNKNOWN` fails this pass.
 
 These `jq` lines print the check gate and the bot gate:
@@ -129,7 +152,9 @@ jq -r --arg head "$HEAD" --argjson bots "$BOTS" '$bots[] as $b | ([.[] | select(
     else "bot \($b): \($r.state) on head" end' "$OUT/$PR-reviews.json"
 ```
 
-Write the five lines (head match, checks, bots, threads, mergeable) to `$OUT/<n>-gates.txt` and set `last_head` in the state file. A merged or closed `state` ends the run here.
+Write the five lines (head match, checks, bots, threads, mergeable) to `$OUT/<n>-gates.txt`, then the line in `$OUT/<n>-readiness.txt`, and set `last_head` in the state file. A merged or closed `state` ends the run here.
+
+The readiness line is Sindri's decision (`readiness (observe): held at <sha>: <codes>`, `ready at <sha>` or `unavailable (...)`). It is observe only. It never changes a gate, Step 2's ready step or the report's verdict. Acting on it waits for the project proof reader and a pilot (issue 5222).
 
 ## Step 4: Fix what failed, in subagents
 
@@ -192,7 +217,7 @@ Stop only for one of these:
 
 Read the sha from git at report time, never from memory: `git -C "$WT" rev-parse HEAD`. It must equal `headRefOid`.
 
-The `merge-ready` report has the PR link, `merge-ready at <full sha>` and the check counts (`14 green, 0 pending, 0 red`). It also lists each bot with the sha it reviewed, the threads resolved during the run, and the fixes pushed. Then stop for the human merge. A push after the report makes it stale: run Step 3 first.
+The `merge-ready` report has the PR link, `merge-ready at <full sha>` and the check counts (`14 green, 0 pending, 0 red`). It also lists each bot with the sha it reviewed, the threads resolved during the run and the fixes pushed. It ends with the readiness line as it reads (observe only). Then stop for the human merge. A push after the report makes it stale: run Step 3 first.
 
 ## Git mode
 

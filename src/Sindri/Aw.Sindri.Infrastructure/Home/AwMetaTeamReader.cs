@@ -12,6 +12,7 @@ namespace Aw.Sindri.Infrastructure.Home;
 /// A missing program, and a command that exits otherwise on a box whose 'team-list' is empty, also say that aw-meta is not set up (issue 5250).
 /// 'team-list' is optional: without it the read has no repository directory. For Boards (D12) it is the fallback of the meta.db reader: 'owner --json --all' for the open
 /// and the answered questions and 'status --json' for one pull request's gate, each with '--team &lt;team&gt;' when a team is named (checked by <see cref="MetaQueryRules"/> first).
+/// 'owner' does not print its team, so a board read that names none asks 'team-list' which team is selected and then reads that one by name.
 /// </summary>
 /// <param name="runner">Runs aw-meta.</param>
 /// <param name="environment">Reads AW_SINDRI_AW_META.</param>
@@ -61,8 +62,9 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
 
     private MetaBoardRead ReadBoardBlocking(string? team, CancellationToken cancellationToken)
     {
-        string[] arguments = [.. WithTeam("owner", team), "--all"];
-        var answer = team is null ? RunForTeam(Program(), arguments, cancellationToken) : Run(Program(), arguments, cancellationToken);
+        var name = team ?? Selected(cancellationToken);
+        string[] arguments = [.. WithTeam("owner", name), "--all"];
+        var answer = name is null ? RunForTeam(Program(), arguments, cancellationToken) : Run(Program(), arguments, cancellationToken);
         if (answer.Problem is { } problem)
         {
             return MetaBoardRead.Empty(team, answer.NotSetUp ? MetaReadOutcome.NotSetUp : MetaReadOutcome.Unavailable, problem);
@@ -71,7 +73,7 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
         try
         {
             var questions = AwMetaJson.OwnerQuestions(answer.Output);
-            return new MetaBoardRead(team, MetaReadOutcome.Cli, [.. questions.Where(static q => q.Answer is null)], [], [], Problem: null)
+            return new MetaBoardRead(name, MetaReadOutcome.Cli, [.. questions.Where(static q => q.Answer is null)], [], [], Problem: null)
             {
                 AnsweredQuestions = [.. questions.Where(static q => q.Answer is not null).OrderBy(static q => q.Number).TakeLast(MetaBoardRead.MaxAnswered)],
             };
@@ -80,6 +82,13 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
         {
             return MetaBoardRead.Empty(team, MetaReadOutcome.Unavailable, $"aw-meta printed JSON this build can't read ({e.GetType().Name})");
         }
+    }
+
+    // The team a command without '--team' acts on, or null when aw-meta doesn't say.
+    private string? Selected(CancellationToken cancellationToken)
+    {
+        var teams = Run(Program(), _teamList, cancellationToken);
+        return teams.Problem is null ? AwMetaJson.SelectedName(teams.Output) : null;
     }
 
     private MetaPrGate ReadPrGateBlocking(string? team, int pr, CancellationToken cancellationToken)

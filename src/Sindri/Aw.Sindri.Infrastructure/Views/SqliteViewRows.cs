@@ -4,6 +4,7 @@ using Aw.Kernel;
 using Aw.Kernel.Data;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Infrastructure.Views;
@@ -189,6 +190,8 @@ internal sealed class SqliteViewRows(ISqliteSession session, long sequence, Json
     /// <returns>Unit, or the store error.</returns>
     public ValueTask<Result<Unit>> Clear(string view, CancellationToken cancellationToken) =>
         page is null ? Write(view, t => new SqlStatement(t.Clear), cancellationToken) : throw new InvalidOperationException("A projector page never clears a view");
+
+    public void PassOver(LedgerEvent recorded, string detail) => page?.PassOver(new ViewSkip(recorded.Sequence, recorded.Envelope.Type, detail));
 
     /// <summary>Stages the write in the page; it reaches views.db when the page ends or a Where query on the view needs it.</summary>
     private ValueTask<Result<Unit>> Stage(PageRows rows, string view, string key, string? text)

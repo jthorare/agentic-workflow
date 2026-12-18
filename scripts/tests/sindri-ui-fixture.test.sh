@@ -654,6 +654,11 @@ contains "linear-catchup gives Linear a token pointer and a dead loopback url, s
 check "typical: no marker is stored" "$(test -f "$LC/ui/preferences.json" && jq -r '.linearSince // "none"' "$LC/ui/preferences.json" || echo none)" "none"
 lcatch typical >/dev/null 2>&1; check "a second typical exits 0" "$?" "0"
 check "a second typical replaces the rows" "$(sqlq "$LCDB" "$LCN") $(sqlq "$LCDB" "SELECT COUNT(*) FROM linear_issue")" "37 25"
+lcatch many >/dev/null 2>&1; check "linear-catchup many exits 0" "$?" "0"
+check "many: 320 issues, each with a strip row" "$(sqlq "$LCDB" "SELECT COUNT(*) FROM linear_issue") $(sqlq "$LCDB" "SELECT COUNT(DISTINCT issue_key) FROM (SELECT issue_key FROM linear_issue_change UNION ALL SELECT issue_key FROM linear_comment)")" "320 320"
+check "many: no marker is stored" "$(test -f "$LC/ui/preferences.json" && jq -r '.linearSince // "none"' "$LC/ui/preferences.json" || echo none)" "none"
+lcatch typical >/dev/null 2>&1; check "typical after many exits 0" "$?" "0"
+check "typical after many is 25 issues again" "$(sqlq "$LCDB" "$LCN") $(sqlq "$LCDB" "SELECT COUNT(*) FROM linear_issue")" "37 25"
 lcatch empty >/dev/null 2>&1; check "linear-catchup empty exits 0" "$?" "0"
 check "empty: the marker is a lin_ marker newer than every change" "$(jq -r '.linearSince' "$LC/ui/preferences.json" | grep -Ec '^lin_[0-9a-f]{16}$')" "1"
 check "empty: the preferences file keeps its version" "$(jq -r .version "$LC/ui/preferences.json")" "1"
@@ -669,6 +674,26 @@ check "read-error: the changes table is gone for the strip's read" "$(sqlq "$LCD
 check "read-error: the marker is cleared" "$(jq -r '.linearSince // "none"' "$LC/ui/preferences.json")" "none"
 lcatch typical >/dev/null 2>&1; check "typical after error exits 0" "$?" "0"
 check "typical after error has put the table back with its rows" "$(sqlq "$LCDB" "$LCN")" "37"
+# --- linear-thread: the issue sheet's comment threads (#4916) ---
+contains "the usage lists linear-thread" "$(bash "$FIXTURE" --help 2>&1)" "sindri-ui-fixture.sh linear-thread"
+lthread() { AW_SINDRI_HOME="$LC" SINDRI="$STUB" bash "$FIXTURE" linear-thread "$@"; }
+lthread nope >/dev/null 2>&1; check "linear-thread refuses an unknown state (exit 2)" "$?" "2"
+out="$(lthread 2>&1)"; check "linear-thread (typical) exits 0" "$?" "0"
+contains "typical says how many comments SPL-208 has and that the write key is named" "$out" "6 comment(s) on SPL-208"
+contains "typical names the env var sindri starts with" "$out" "FIXTURE_LINEAR_WRITE_KEY"
+check "typical: two replies sit under Dana's mention, the second through the first" "$(sqlq "$LCDB" "SELECT group_concat(id || '>' || parent_id, ' ') FROM (SELECT id, parent_id FROM linear_comment WHERE id IN ('fxt-1', 'fxt-2') ORDER BY id)")" "fxt-1>fxc-c-8 fxt-2>fxt-1"
+check "typical: one comment is Sindri's and one reply's parent was not read" "$(sqlq "$LCDB" "SELECT (SELECT COUNT(*) FROM linear_comment WHERE id LIKE 'fxt-%' AND sindri = 1) || '|' || (SELECT COUNT(*) FROM linear_comment c WHERE c.id LIKE 'fxt-%' AND c.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM linear_comment p WHERE p.id = c.parent_id))")" "1|1"
+check "typical: the strip's mentions stay 5 (no thread body has an @)" "$(sqlq "$LCDB" "SELECT COUNT(*) FROM linear_comment WHERE body LIKE '%@%'")" "5"
+contains "typical names a write key on the Linear line" "$(cat "$LC/profile/profile.yaml")" 'url: "http://127.0.0.1:9/graphql", writeToken: "env:FIXTURE_LINEAR_WRITE_KEY" }'
+lthread typical >/dev/null 2>&1; check "a second typical replaces the rows and keeps one write key" "$(sqlq "$LCDB" "SELECT COUNT(*) FROM linear_comment WHERE id LIKE 'fxt-%'") $(grep -c 'writeToken' "$LC/profile/profile.yaml")" "5 1"
+lthread read-only >/dev/null 2>&1; check "linear-thread read-only exits 0" "$?" "0"
+check "read-only keeps the comments and takes the write key off" "$(sqlq "$LCDB" "SELECT COUNT(*) FROM linear_comment WHERE id LIKE 'fxt-%'") $(grep -c 'writeToken' "$LC/profile/profile.yaml")" "5 0"
+contains "read-only leaves the Linear line as linear-catchup wrote it" "$(cat "$LC/profile/profile.yaml")" 'linear: { teams: [SPL], token: "env:FIXTURE_LINEAR_KEY", url: "http://127.0.0.1:9/graphql" }'
+lthread empty >/dev/null 2>&1; check "linear-thread empty exits 0" "$?" "0"
+check "empty removes the thread rows and leaves the mention" "$(sqlq "$LCDB" "SELECT COUNT(*) FROM linear_comment WHERE issue_key = 'linear:issue/fxc-8'")" "1"
+check "empty: SPL-203 has no comments" "$(sqlq "$LCDB" "SELECT COUNT(*) FROM linear_comment c JOIN linear_issue i ON i.key = c.issue_key WHERE i.identifier = 'SPL-203'")" "0"
+lcatch typical >/dev/null 2>&1; lthread typical >/dev/null 2>&1; lcatch typical >/dev/null 2>&1
+check "linear-catchup after linear-thread is back at its 37 rows" "$(sqlq "$LCDB" "$LCN")" "37"
 
 # --- context sources: the node panel's source links (#1702) ---
 contains "the usage lists context sources" "$(bash "$FIXTURE" --help 2>&1)" "sindri-ui-fixture.sh context sources"

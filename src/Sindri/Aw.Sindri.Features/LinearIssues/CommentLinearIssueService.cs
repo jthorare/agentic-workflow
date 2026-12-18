@@ -89,7 +89,7 @@ internal sealed class CommentLinearIssueService(LinearScopes scopes, IContextLin
         var sheet = read.IsSuccess ? read.Value : null;
         var held = sheet?.Comments.FirstOrDefault(c => string.Equals(c.Id, client.Value, StringComparison.Ordinal))
             ?? sheet?.Comments.FirstOrDefault(c => c.Sindri && string.Equals(c.Body, request.Body, StringComparison.Ordinal));
-        var comment = held ?? new LinearCommentView(client.Value, sheet?.Viewer ?? new LinearPersonView(string.Empty, "You"), clock.GetUtcNow(), request.Body, Sindri: true);
+        var comment = held ?? new LinearCommentView(client.Value, sheet?.Viewer ?? new LinearPersonView(string.Empty, "You"), clock.GetUtcNow(), request.Body, Sindri: true, request.ParentId);
         return new CommentLinearIssueResponse("applied", client.Value, comment, Slow: slow, warning);
     }
 }

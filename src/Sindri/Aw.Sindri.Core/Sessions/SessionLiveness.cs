@@ -11,4 +11,28 @@ public static class SessionLiveness
     /// <returns>False for a missing, unparsable or different value: a recycled pid must not show a ghost.</returns>
     public static bool Matches(string? procStart, long actualTicks) =>
         (long.TryParse(procStart, NumberStyles.None, CultureInfo.InvariantCulture, out var recorded) ? recorded : PsStartTime.ToEpochSeconds(procStart)) == actualTicks;
+
+    /// <summary>True when <paramref name="process"/> is the agent the hook's state file names: the same pid and the same start ticks. The one rule for "this state file's agent still runs": the collector joins a process to its hook file with it, and agent_bind tells a live session's file from a dead one's with it.</summary>
+    /// <param name="file">The state file.</param>
+    /// <param name="process">A process of the table.</param>
+    /// <returns>False for another pid, other start ticks (a recycled pid) and a file that records no agent pid.</returns>
+    public static bool Runs(FleetStateFile file, ProcessEntry process)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(process);
+        return file.AgentPid == process.Pid && file.AgentStartTicks == process.StartTicks;
+    }
+
+    /// <summary>
+    /// The state file of the session <paramref name="process"/> runs now. One process can own several files: '/new' in Codex starts a session in the same process, and Codex has no SessionEnd, so the
+    /// replaced session's file stays 'idle'. The newest file is the running one; an ended file counts only when the process has no other.
+    /// </summary>
+    /// <param name="files">State files of any process.</param>
+    /// <param name="process">A process of the table.</param>
+    /// <returns>The file, or null when none names the process.</returns>
+    public static FleetStateFile? Current(IEnumerable<FleetStateFile> files, ProcessEntry process)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        return files.Where(f => Runs(f, process)).OrderBy(static f => f.State == HookState.Ended).ThenByDescending(static f => f.At).FirstOrDefault();
+    }
 }

@@ -8,4 +8,7 @@ public sealed record HomeSourceRead(string Name, bool Ok, string? Reason = null)
 {
     /// <summary>True when <see cref="Ok"/> is false because the source is not set up on this box: nothing failed, and its rows still stay as they were.</summary>
     public bool NotSetUp { get; init; }
+
+    /// <summary>What the keys of the decisions this read covered start with, when the source read only a part of what it can report (one aw-meta team of several); null for a read of everything. The source counts as not read for a decision with any other key.</summary>
+    public string? KeyPrefix { get; init; }
 }

@@ -29,7 +29,7 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
     {
         EventTypes.RequestFiled, EventTypes.DecisionRecorded, EventTypes.ItemStateChanged, EventTypes.ServiceRan, EventTypes.ProfileChecked,
         EventTypes.ConnectionNeedsSignIn, EventTypes.ConnectionSignedIn,
-        EventTypes.WorkflowNotify, EventTypes.WorkflowRunFinished, EventTypes.WorkflowRunCancelled,
+        EventTypes.WorkflowNotify, EventTypes.WorkflowNotesCleared, EventTypes.WorkflowRunFinished, EventTypes.WorkflowRunCancelled,
         EventTypes.WorkflowQuestion, EventTypes.WorkflowAnswered, EventTypes.WorkflowNodeFinished, EventTypes.WorkflowNodeFailed,
     };
 
@@ -52,7 +52,9 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
             EventTypes.WorkflowQuestion => await Asked(recorded, rows, cancellationToken).ConfigureAwait(false),
             EventTypes.WorkflowAnswered => await Answered(recorded, rows, cancellationToken).ConfigureAwait(false),
             EventTypes.WorkflowNodeFinished or EventTypes.WorkflowNodeFailed => await NodeEnded(recorded, rows, cancellationToken).ConfigureAwait(false),
-            EventTypes.WorkflowRunFinished or EventTypes.WorkflowRunCancelled => await RunEnded(recorded, rows, cancellationToken).ConfigureAwait(false),
+            EventTypes.WorkflowNotesCleared => await NotesCleared(recorded, rows, cancellationToken).ConfigureAwait(false),
+            EventTypes.WorkflowRunFinished => await RunFinished(recorded, rows, cancellationToken).ConfigureAwait(false),
+            EventTypes.WorkflowRunCancelled => await RunCancelled(recorded, rows, cancellationToken).ConfigureAwait(false),
             _ => Results.Success(Unit.Value),
         };
     }
@@ -162,49 +164,6 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
         }
 
         return await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowQuestion(run, node, item > 0 ? item : null).Value, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>A run that ended (finished or cancelled) takes its notes and questions with it; other runs' rows stay.</summary>
-    private async ValueTask<Result<Unit>> RunEnded(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
-    {
-        Graph.Ids.WorkflowRunId run;
-        if (string.Equals(recorded.Envelope.Type, EventTypes.WorkflowRunFinished, StringComparison.Ordinal))
-        {
-            var finished = events.Payload<WorkflowRunFinishedPayload>(recorded);
-            if (finished.IsError)
-            {
-                return finished.Error;
-            }
-
-            run = finished.Value.RunId;
-        }
-        else
-        {
-            var cancelled = events.Payload<WorkflowRunCancelledPayload>(recorded);
-            if (cancelled.IsError)
-            {
-                return cancelled.Error;
-            }
-
-            run = cancelled.Value.RunId;
-        }
-
-        foreach (var kind in new[] { "workflow-notify", "question" })
-        {
-            var held = await rows.Where<NeedsYouRowRecord>(ViewNames.NeedsYou, ViewColumn.Kind, kind, cancellationToken).ConfigureAwait(false);
-            if (held.IsError)
-            {
-                return held.Error;
-            }
-
-            var deleted = await DeleteAll(rows, held.Value.Where(r => r.Row.Subject.Id == NeedsYouRows.RunSubject(run)), cancellationToken).ConfigureAwait(false);
-            if (deleted.IsError)
-            {
-                return deleted;
-            }
-        }
-
-        return Unit.Value;
     }
 
     private async ValueTask<Result<Unit>> Ran(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)

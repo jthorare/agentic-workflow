@@ -15,8 +15,13 @@ internal static partial class BoardPipeline
         + "Card and source data: {{route.result.context}}. Use only this action key to select a task below: {{route.result.task}}. "
         + "Report summary (string) with requirement IDs, source locations, decisions, tests, gaps and next step. ";
 
+    private const string Brief =
+        "The frozen brief's scope digest is {{route.result.scopeDigest}}. Name it in your report. "
+        + "Work only to the requirements under that digest; if the work needs one outside it, stop and report the gap for an owner-approved amendment. ";
+
     private const string Proof =
-        "Use skills/_shared/review-prevention.md in the toolkit. Check shared owners, duplicate calculations, deployment order, denied requests, stale writes and actual production entry points. "
+        "Apply the checks that fit the change: one owner per shared rule with no duplicate calculation, deployment order and rollback, stale writes, "
+        + "denied and mixed-role requests, a cancel or retry during a write, a query per row and the actual production entry point. "
         + "Show before/after evidence for changed behavior. Identify anything you could not run. ";
 
     internal static string Json(string kind)
@@ -37,7 +42,7 @@ internal static partial class BoardPipeline
         Step("card", "board_card", "Read the board binding", Card());
         Step("route", "code", "Check the binding and select work", Code(Route(kind), """{"card":{{card.snapshot}},"request":{{trigger.payload}}}"""));
         Step("act", "condition", "Actionable event?", new JsonObject { ["when"] = "route.result.act" });
-        Step("work", "run_agent", "Prepare the local report", Agent(Context + Instructions(kind) + Proof), "true");
+        Step("work", "run_agent", "Prepare the local report", Agent(Context + Scoped(kind) + Instructions(kind) + Proof), "true");
         if (kind == Plan)
         {
             Step("decision", "ask_owner", "Review the plan", Approval());
@@ -46,18 +51,21 @@ internal static partial class BoardPipeline
             Step("approved", "condition", "Approved for local implementation?", new JsonObject { ["when"] = "decision.answer == \"build\"" });
             Step("fresh", "board_card", "Re-read after approval", Card(), "true");
             Step("verify", "code", "Reject a changed or paused card", Code(Verify, """{"before":{{card.snapshot}},"after":{{fresh.snapshot}}}"""));
-            Step("build", "run_agent", "Implement the approved plan locally", Agent(Build + Proof));
-            Step("review", "run_agent", "Review the local commit independently", Agent(Review + Proof));
+            Step("build", "run_agent", "Implement the approved plan locally", Agent(Build + Brief + Proof));
+            Step("review", "run_agent", "Review the local commit independently", Agent(Review + Brief + Proof));
         }
 
         Step("tell", "notify", "Report to the owner", Report(kind));
         if (kind == Plan)
         {
             AddRevision(nodes, edges);
+            AddTimeout(nodes, edges);
         }
 
         return new JsonObject { ["version"] = 1, ["name"] = kind, ["nodes"] = nodes, ["edges"] = edges }.ToJsonString();
     }
+
+    private static string Scoped(string kind) => kind == FollowUp ? string.Empty : Brief;
 
     private static string Instructions(string kind) => kind switch
     {
@@ -100,7 +108,7 @@ internal static partial class BoardPipeline
 
     private static JsonObject Approval() => new()
     {
-        ["question"] = "Card {{card.cardId}} v{{card.version}} • {{card.issueKey}} • {{card.boardRepo}}. Spec {{trigger.payload.revision}}. Build this exact local plan? {{work.summary}}",
+        ["question"] = "Card {{card.cardId}} v{{card.version}} • {{card.issueKey}} • {{card.boardRepo}}. Spec {{trigger.payload.revision}}, scope {{route.result.scopeDigest}}. Build this exact local plan? {{work.summary}}",
         ["choices"] = new JsonArray("build", "revise", "stop"),
         ["timeout"] = "1d",
         ["default"] = "stop",
@@ -109,7 +117,12 @@ internal static partial class BoardPipeline
     private static JsonObject Report(string kind) => new()
     {
         ["title"] = "Card {{card.cardId}} v{{card.version}} • " + kind,
-        ["body"] = kind == Plan ? "{{build.branch}} {{build.commit}} — {{build.summary}} / Independent review: {{review.summary}}" : "{{work.summary}}",
+        ["body"] = kind switch
+        {
+            Plan => "{{build.branch}} {{build.commit}} — {{build.summary}} / Independent review: {{review.summary}} / Scope {{route.result.scopeDigest}}",
+            Project => "{{work.summary}} / Scope {{route.result.scopeDigest}}",
+            _ => "{{work.summary}}",
+        },
     };
 
     private static void AddRevision(JsonArray nodes, JsonArray edges)
@@ -126,7 +139,7 @@ internal static partial class BoardPipeline
             ["id"] = "replan",
             ["type"] = "run_agent",
             ["title"] = "Propose an alternative for a new approval",
-            ["config"] = Agent(Context + "The owner rejected this proposal: {{work.summary}}. Give a revised plan and tradeoffs. No implementation."),
+            ["config"] = Agent(Context + Brief + Instructions(Plan) + "The owner rejected this proposal: {{work.summary}}. Give a revised plan and tradeoffs. No implementation."),
         });
         nodes.Add((JsonNode)new JsonObject
         {
@@ -138,5 +151,18 @@ internal static partial class BoardPipeline
         edges.Add((JsonNode)new JsonObject { ["from"] = "approved", ["output"] = "false", ["to"] = "revise" });
         edges.Add((JsonNode)new JsonObject { ["from"] = "revise", ["output"] = "true", ["to"] = "replan" });
         edges.Add((JsonNode)new JsonObject { ["from"] = "replan", ["to"] = "revised" });
+    }
+
+    // why: without this edge the run ended in silence a day later and the owner never learned the plan had lapsed.
+    private static void AddTimeout(JsonArray nodes, JsonArray edges)
+    {
+        nodes.Add((JsonNode)new JsonObject
+        {
+            ["id"] = "expired",
+            ["type"] = "notify",
+            ["title"] = "Report the unanswered plan",
+            ["config"] = new JsonObject { ["title"] = "No answer for card {{card.cardId}} v{{card.version}} in one day. Nothing was built. Start a new plan run.", ["body"] = "{{work.summary}}" },
+        });
+        edges.Add((JsonNode)new JsonObject { ["from"] = "decision", ["output"] = "timeout", ["to"] = "expired" });
     }
 }
