@@ -1133,18 +1133,27 @@ linear_triage() {
 DELETE FROM source_record WHERE key LIKE 'linear:issue/fxtr-%';
 "
   if [ "$mode" = disconnected ]; then
+    profile="$(profile_path)"
+    if [ -f "$profile" ] && grep -q 'linear:' "$profile"; then
+      grep -v 'linear:' "$profile" > "$profile.tmp" && mv "$profile.tmp" "$profile" \
+        || die "linear-triage: can't remove linear source from $profile"
+    fi
     ltriage_sql+="DELETE FROM source_cursor WHERE source = 'linear';
 DELETE FROM source_identity WHERE source = 'linear';
 UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
 "
     sql_on "$db" "$ltriage_sql" >/dev/null || die "linear-triage: can't clear Linear rows in $db"
-    printf 'linear-triage disconnected: cleared Linear cursor in %s. Open Projects > Triage to see Connect Linear.\n' "$db"
+    printf 'linear-triage disconnected: cleared Linear source and cursor in %s. Open Projects > Triage to see Connect Linear.\n' "$db"
     return 0
   fi
 
+  profile="$(profile_path)"
+  if [ -f "$profile" ] && grep -q '^context:' "$profile" && ! grep -q "teams: \[$PROJECTS_TEAM\]" "$profile"; then
+    awk -v e="    linear: { teams: [$PROJECTS_TEAM] }" '{print} /^  sources:/ && !done {print e; done=1}' "$profile" > "$profile.tmp" && mv "$profile.tmp" "$profile" \
+      || die "linear-triage: can't restore linear source in $profile"
+  fi
   projects_profile || return
   lc_connect
-  profile="$(profile_path)"
   if ! grep -q '^boards:' "$profile"; then
     printf '\nboards:\n  triage:\n    enabled: false\n    bugLabelId: lbl-bug\n    workflowSlug: bug-to-pr\n' >> "$profile" \
       || die "linear-triage: can't add boards.triage to $profile"

@@ -102,9 +102,27 @@ public sealed class ProjectsTriageTests
         Assert.True(page.Triage.ShowDisconnected);
         Assert.False(page.Triage.ShowClearEmpty);
         Assert.Equal("Connect Linear to triage issues", page.Triage.DisconnectedTitle);
+        Assert.Equal(string.Empty, page.Triage.Notice);
 
         page.Triage.RequestConnect();
         Assert.Equal(1, connectClicks);
+    }
+
+    [Fact]
+    public async Task Disconnecting_linear_clears_stale_action_notice()
+    {
+        var f = new ProjectsFixture();
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, PopulatedTriageJson);
+        var page = await f.Shown(Token);
+        page.SetView(ProjectView.Triage);
+        await page.Triage.Act(page.Triage.Rows[0], "accept", Token);
+        Assert.NotEmpty(page.Triage.Notice);
+
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, DisconnectedTriageJson);
+        await page.Refresh(ProjectsFixture.Url, Token);
+
+        Assert.True(page.Triage.ShowDisconnected);
+        Assert.Equal(string.Empty, page.Triage.Notice);
     }
 
     [Fact]

@@ -201,6 +201,11 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
     {
         Loaded = true;
         Error = string.Empty;
+        if (!queue.Connected)
+        {
+            Notice = string.Empty;
+        }
+
         Connected = queue.Connected;
         ApplyOnCall(queue.OnCall);
         SnoozedText = queue.SnoozedCount > 0 ? string.Create(CultureInfo.InvariantCulture, $"{queue.SnoozedCount} snoozed") : string.Empty;
