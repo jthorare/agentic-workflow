@@ -13,11 +13,12 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// The card writer (issue 5247), the first production writer of the 'board.card.*' events. Every write waits for the views to reach the ledger's head (up to
-/// <see cref="Wait"/>), reads the card and decides on what it read (<see cref="BoardCardRules"/>). A primary PR change and a reopen by hand are keyed by the version they move to, so of
-/// two writers one wins and the other reads again (<see cref="Tries"/> times, then SND-CARD-409). A title or key edit keeps the version and is keyed by its text and when the card
-/// it read last changed. An add is keyed by the card's id (the loser reads the card again and updates it), a link by the card and the target, and a reopen by a revert PR by the
-/// card and that PR: a second delivery of any of them writes nothing. Titles, reasons and notes are scrubbed.
+/// The card writer (issue 5247), the first production writer of the 'board.card.*' events. Every write waits for the views to reach the ledger's head through
+/// <see cref="ViewsReady.Wait"/>, reads the card and decides on what it read (<see cref="BoardCardRules"/>). A primary PR change and a reopen by hand share the card's version
+/// slot (<c lang="text">board.card:&lt;card&gt;:v&lt;version&gt;</c>), so of two writers one wins and the other reads again (<see cref="Tries"/> times, then SND-CARD-409). A title or key edit
+/// keeps the version and is keyed by its text and the card's last history sequence. An add is keyed by the card's id (the loser reads the card again and updates it), a link by
+/// the card and the target, and a reopen by a revert PR by the card and that PR: a second delivery of any of them writes nothing. Titles, workspaces, reasons and notes are
+/// scrubbed.
 /// </summary>
 /// <param name="views">The boards, the cards and their history.</param>
 /// <param name="ledger">Appends the events.</param>
@@ -27,13 +28,11 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="scrubber">Redacts the text a card stores.</param>
 internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger, HeldLease held, EventFactory events, IProjectorStatus progress, ITextScrubber scrubber) : IBoardCards
 {
-    /// <summary>How long a write waits for the views to reach the ledger's head.</summary>
-    internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
-
     /// <summary>How many times a write that lost a race reads the card again.</summary>
     internal const int Tries = 3;
 
     private const int MaxIssueKey = 40;
+    private const int MaxWorkspace = 100;
 
     public async ValueTask<Result<BoardCardWritten>> Upsert(BoardCardUpsert upsert, CancellationToken cancellationToken)
     {
@@ -43,21 +42,16 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return NotRunning();
         }
 
-        if (Text(upsert.Title, BoardCardRules.MaxTitle) is not { } title)
+        var wanted = Wanted(upsert);
+        if (wanted.IsError)
         {
-            return SindriErrors.InvalidInput.With($"a card title is 1 to {BoardCardRules.MaxTitle} characters on one line");
+            return wanted.Error;
         }
 
-        if (upsert.IssueKey is not null && BoardCardRules.Line(upsert.IssueKey, MaxIssueKey) is null)
-        {
-            return SindriErrors.InvalidInput.With($"an issue key is 1 to {MaxIssueKey} characters on one line");
-        }
-
-        var wanted = upsert with { Title = title, IssueKey = upsert.IssueKey?.Trim() };
-        var id = BoardCardIds.For(upsert.Board, upsert.Source);
+        var id = BoardCardIds.For(upsert.Board, wanted.Value.Source);
         for (var attempt = 0; attempt < Tries; attempt++)
         {
-            var written = await UpsertOnce(wanted, id, grant, cancellationToken).ConfigureAwait(false);
+            var written = await UpsertOnce(wanted.Value, id, grant, cancellationToken).ConfigureAwait(false);
             if (written.IsError)
             {
                 return written.Error;
@@ -84,6 +78,27 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
         return lines.IsError ? lines.Error : BoardCardDetail.Of(row.Value, lines.Value);
     }
 
+    private Result<BoardCardUpsert> Wanted(BoardCardUpsert upsert)
+    {
+        if (Text(upsert.Title, BoardCardRules.MaxTitle) is not { } title)
+        {
+            return SindriErrors.InvalidInput.With($"a card title is 1 to {BoardCardRules.MaxTitle} characters on one line");
+        }
+
+        if (upsert.IssueKey is not null && BoardCardRules.Line(upsert.IssueKey, MaxIssueKey) is null)
+        {
+            return SindriErrors.InvalidInput.With($"an issue key is 1 to {MaxIssueKey} characters on one line");
+        }
+
+        var workspace = upsert.Source.Workspace is null ? null : Text(upsert.Source.Workspace, MaxWorkspace);
+        if (upsert.Source.Workspace is not null && workspace is null)
+        {
+            return SindriErrors.InvalidInput.With($"a workspace is 1 to {MaxWorkspace} characters on one line");
+        }
+
+        return upsert with { Title = title, IssueKey = upsert.IssueKey?.Trim(), Source = upsert.Source with { Workspace = workspace } };
+    }
+
     // one read and one decision: the card, or null when another writer recorded the add or the update first
     private async ValueTask<Result<BoardCardWritten?>> UpsertOnce(BoardCardUpsert upsert, BoardCardId id, LeaseGrant grant, CancellationToken cancellationToken)
     {
@@ -104,16 +119,26 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return await Add(upsert, id, board.Value, grant, cancellationToken).ConfigureAwait(false);
         }
 
-        if (BoardCardRules.Update(card.Value, upsert.Title, upsert.IssueKey) is not { } update)
+        return BoardCardRules.Update(card.Value, upsert.Title, upsert.IssueKey) is { } update
+            ? await UpdateCard(card.Value, update, grant, cancellationToken).ConfigureAwait(false)
+            : new BoardCardWritten(card.Value, Sequence: null, Changed: false);
+    }
+
+    // keyed by the card's text and its latest history sequence (strictly monotonic), so toggling titles within one clock tick never collides
+    private async ValueTask<Result<BoardCardWritten?>> UpdateCard(BoardCardRow card, BoardCardUpdated update, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
+        if (lines.IsError)
         {
-            return new BoardCardWritten(card.Value, Sequence: null, Changed: false);
+            return lines.Error;
         }
 
-        var entry = events.Entry(EventTypes.BoardCardUpdated, update, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{EventTypes.BoardCardUpdated}:{id.Value}:{Hash(update.Title + "\n" + update.IssueKey)}:{card.Value.UpdatedAt.UtcTicks}"));
+        var after = lines.Value.Count > 0 ? lines.Value.Max(static l => l.Sequence) : 0L;
+        var entry = events.Entry(EventTypes.BoardCardUpdated, update, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{EventTypes.BoardCardUpdated}:{card.Id.Value}:{Hash(update.Title + "\n" + update.IssueKey)}:{after}"));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error
             : appended.Value.AlreadyRecorded ? Results.Success<BoardCardWritten?>(value: null)
-            : new BoardCardWritten(card.Value with { Title = update.Title, IssueKey = update.IssueKey, Version = update.Version, UpdatedAt = entry.Envelope.OccurredAt }, appended.Value.Sequence, Changed: true);
+            : new BoardCardWritten(card with { Title = update.Title, IssueKey = update.IssueKey, Version = update.Version, UpdatedAt = entry.Envelope.OccurredAt }, appended.Value.Sequence, Changed: true);
     }
 
     // the add is keyed by the card's id alone: a delivery that finds it recorded is null, so the caller reads the card that won and updates it
@@ -135,18 +160,16 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
                 appended.Value.Sequence, Changed: true);
     }
 
+    // waits for the views to hold every recorded event; answers immediately when they stall or rebuild
+    private ValueTask<Result<Unit>> Ready(CancellationToken cancellationToken) =>
+        ViewsReady.Wait(progress, ledger, "the card wasn't changed", cancellationToken);
+
     // waits for the views to hold every recorded event, then reads one row
     private async ValueTask<Result<TRow?>> Fresh<TRow>(string view, string key, CancellationToken cancellationToken)
         where TRow : class
     {
-        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
-        if (head.IsError)
-        {
-            return head.Error;
-        }
-
-        var reached = await progress.WaitFor(head.Value, Wait, cancellationToken).ConfigureAwait(false);
-        return reached.IsError ? reached.Error : await views.Get<TRow>(view, key, cancellationToken).ConfigureAwait(false);
+        var ready = await Ready(cancellationToken).ConfigureAwait(false);
+        return ready.IsError ? ready.Error : await views.Get<TRow>(view, key, cancellationToken).ConfigureAwait(false);
     }
 
     // the card a write is about, once the views hold every recorded event: SND-CARD-404 for none, SND-CARD-409 when the caller saw another version
@@ -168,7 +191,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
 
     private string? Text(string? typed, int max) => BoardCardRules.Line(typed, max) is { } line ? BoardCardRules.Line(scrubber.Scrub(line), max) : null;
 
-    private static string Versioned(string type, BoardCardId card, long version) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{type}:{card.Value}:v{version}");
+    private static string Versioned(BoardCardId card, long version) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"board.card:{card.Value}:v{version}");
 
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
 

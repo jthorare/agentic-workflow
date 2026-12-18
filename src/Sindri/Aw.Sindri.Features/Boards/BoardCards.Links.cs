@@ -88,13 +88,45 @@ internal sealed partial class BoardCards
             return await Conflict(link, target, other, grant, cancellationToken).ConfigureAwait(false);
         }
 
-        var linked = lines.Value.Any(l => l.Card == card.Id && l.IsHold()) ? Results.Success<long?>(value: null) : await Record(link, target, grant, cancellationToken).ConfigureAwait(false);
-        if (linked.IsError)
+        var write = new LinkTarget(link, target, grant);
+        var alreadyLinked = AlreadyLinked(lines.Value, card.Id, link.From);
+        return link.Primary
+            ? await LinkPrimary(card, write, alreadyLinked, cancellationToken).ConfigureAwait(false)
+            : await LinkOnly(card, write, alreadyLinked, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool AlreadyLinked(IReadOnlyList<BoardCardHistoryRow> lines, BoardCardId card, string? from) =>
+        lines.Any(l => l.Card == card && (from is null ? l.IsHold() : l.Change == BoardCardChange.Linked));
+
+    // claims the next version with the primary PR first so a stale Version or lost race leaves no orphaned link behind
+    private async ValueTask<Result<BoardCardWritten?>> LinkPrimary(BoardCardRow card, LinkTarget write, bool alreadyLinked, CancellationToken cancellationToken)
+    {
+        var primary = await MakePrimary(card, write.Link.Reference, write.Grant, cancellationToken).ConfigureAwait(false);
+        if (primary.IsError || primary.Value is not { } bound)
         {
-            return linked.Error;
+            return primary;
         }
 
-        return link.Primary ? await MakePrimary(card, link.Reference, linked.Value, grant, cancellationToken).ConfigureAwait(false) : new BoardCardWritten(card, linked.Value, linked.Value is not null);
+        if (alreadyLinked)
+        {
+            return bound;
+        }
+
+        var linked = await Record(write.Link, write.Target, write.Grant, cancellationToken).ConfigureAwait(false);
+        return linked.IsError
+            ? linked.Error
+            : bound with { Sequence = linked.Value ?? bound.Sequence, Changed = bound.Changed || linked.Value is not null };
+    }
+
+    private async ValueTask<Result<BoardCardWritten?>> LinkOnly(BoardCardRow card, LinkTarget write, bool alreadyLinked, CancellationToken cancellationToken)
+    {
+        if (alreadyLinked)
+        {
+            return new BoardCardWritten(card, Sequence: null, Changed: false);
+        }
+
+        var linked = await Record(write.Link, write.Target, write.Grant, cancellationToken).ConfigureAwait(false);
+        return linked.IsError ? linked.Error : new BoardCardWritten(card, linked.Value, linked.Value is not null);
     }
 
     // the link, keyed by the card and the target: the sequence it was recorded at, or null when an earlier delivery recorded it
@@ -106,15 +138,15 @@ internal sealed partial class BoardCards
     }
 
     // the PR becomes the card's primary PR at the next version; the PR it replaces stays in the history
-    private async ValueTask<Result<BoardCardWritten?>> MakePrimary(BoardCardRow card, string pr, long? linked, LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask<Result<BoardCardWritten?>> MakePrimary(BoardCardRow card, string pr, LeaseGrant grant, CancellationToken cancellationToken)
     {
         if (string.Equals(card.PrimaryPr, pr, StringComparison.Ordinal))
         {
-            return new BoardCardWritten(card, linked, linked is not null);
+            return new BoardCardWritten(card, Sequence: null, Changed: false);
         }
 
         var bound = new BoardCardPrBound(card.Id, pr, card.Version + 1);
-        var entry = events.Entry(EventTypes.BoardCardPrBound, bound, Versioned(EventTypes.BoardCardPrBound, card.Id, bound.Version));
+        var entry = events.Entry(EventTypes.BoardCardPrBound, bound, Versioned(card.Id, bound.Version));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error
             : appended.Value.AlreadyRecorded ? Results.Success<BoardCardWritten?>(value: null)
@@ -153,4 +185,6 @@ internal sealed partial class BoardCards
 
         return BoardCardRules.Holder(card, lines, cards, long.MaxValue);
     }
+
+    private readonly record struct LinkTarget(BoardCardLinking Link, string Target, LeaseGrant Grant);
 }

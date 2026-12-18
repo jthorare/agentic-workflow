@@ -2,6 +2,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Tests.Sessions;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -53,9 +54,9 @@ public sealed class BoardCardsTests
             after.Links.Select(static l => (l.Kind, l.Reference, l.Primary)));
         Assert.Equal("run:r1", after.Links[0].From);
         Assert.Equal(
-            [BoardCardChange.Added, BoardCardChange.Linked, BoardCardChange.Primary, BoardCardChange.Linked, BoardCardChange.Linked, BoardCardChange.Linked, BoardCardChange.Linked, BoardCardChange.Linked, BoardCardChange.Primary],
+            [BoardCardChange.Added, BoardCardChange.Primary, BoardCardChange.Linked, BoardCardChange.Linked, BoardCardChange.Linked, BoardCardChange.Linked, BoardCardChange.Linked, BoardCardChange.Primary, BoardCardChange.Linked],
             after.History.Select(static l => l.Change));
-        Assert.Equal(("pr:" + Pr2, Pr1), (after.History[^1].Target, after.History[^1].Replaced));   // the PR it replaced stays named
+        Assert.Equal(("pr:" + Pr2, Pr1), (after.History[^2].Target, after.History[^2].Replaced));   // the PR it replaced stays named
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -272,5 +273,120 @@ public sealed class BoardCardsTests
         var written = await h.Cards().Upsert(Linear(BoardCardsHarness.Work), Token);
 
         Assert.Equal(SindriErrors.NotRunning.Code, written.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Views_stalled_or_rebuilding_refuse_fresh_and_holding_writes_at_once()
+    {
+        var rebuilding = await BoardCardsHarness.Start();
+        rebuilding.Boards.Views.Progress.RequestRebuild();
+
+        var upsertRebuilding = await rebuilding.Cards().Upsert(Linear(BoardCardsHarness.Work), Token);
+        var reopenRebuilding = await rebuilding.Cards().ReopenReverted(Pr1, Revert, Token);
+
+        var stalled = await BoardCardsHarness.Start();
+        stalled.Boards.Views.Publish(stalledAt: 1);
+
+        var upsertStalled = await stalled.Cards().Upsert(Linear(BoardCardsHarness.Work), Token);
+        var reopenStalled = await stalled.Cards().ReopenReverted(Pr1, Revert, Token);
+
+        Assert.All([upsertRebuilding, upsertStalled], static r => Assert.True(r.IsError));
+        Assert.Equal((SindriErrors.ViewsRebuilding.Code, SindriErrors.ViewsRebuilding.Code), (upsertRebuilding.Error.Code, reopenRebuilding.Error.Code));
+        Assert.Equal((SindriErrors.ViewsStalled.Code, SindriErrors.ViewsStalled.Code), (upsertStalled.Error.Code, reopenStalled.Error.Code));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stale_primary_link_race_refuses_409_without_leaving_an_orphaned_link()
+    {
+        var h = await BoardCardsHarness.Start();
+        var cardA = (await h.Cards().Upsert(Linear(BoardCardsHarness.Work), Token)).Value.Card.Id;
+        var cardB = (await h.Cards().Upsert(Linear(BoardCardsHarness.Work, BoardCardsHarness.OtherIssue, key: "AW-13"), Token)).Value.Card.Id;
+        await h.Boards.CatchUp();
+
+        var winner = await h.Cards().Link(new BoardCardLinking(cardA, BoardCardLinkKind.Pr, Pr1, Primary: true, Version: 1), Token);
+        var loser = await h.Lagging(waits: 1).Link(new BoardCardLinking(cardA, BoardCardLinkKind.Pr, Pr2, Primary: true, Version: 1), Token);
+        var other = await h.Cards().Link(new BoardCardLinking(cardB, BoardCardLinkKind.Pr, Pr2, Primary: true), Token);
+
+        Assert.True(winner.IsSuccess, winner.IsError ? winner.Error.ToString() : null);
+        Assert.Equal(SindriErrors.CardConflict.Code, loser.Error.Code);
+        Assert.True(other.IsSuccess, other.IsError ? other.Error.ToString() : null);
+        Assert.Equal(Pr1, (await h.Detail(cardA)).Card.PrimaryPr);
+        Assert.Equal([Pr1], (await h.Detail(cardA)).Links.Select(static l => l.Reference), StringComparer.Ordinal);
+        Assert.Equal(Pr2, (await h.Detail(cardB)).Card.PrimaryPr);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Concurrent_primary_pr_and_hand_reopen_serialize_on_the_shared_version_key()
+    {
+        var h = await BoardCardsHarness.Start();
+        var card = (await h.Cards().Upsert(Linear(BoardCardsHarness.Work) with { Column = "Done" }, Token)).Value.Card.Id;
+        await h.Boards.CatchUp();
+
+        var primary = await h.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, Pr1, Primary: true, Version: 1), Token);
+        var staleReopen = await h.Lagging(waits: 1).Reopen(new BoardCardReopening(card, "QA regression", Version: 1), Token);
+        var replaced = await h.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, Pr2, Primary: true, Version: 2), Token);
+        var retryReopen = await h.Lagging(waits: 1).Reopen(new BoardCardReopening(card, "QA regression"), Token);
+        var detail = await h.Detail(card);
+
+        Assert.True(primary.IsSuccess, primary.IsError ? primary.Error.ToString() : null);
+        Assert.Equal(SindriErrors.CardConflict.Code, staleReopen.Error.Code);
+        Assert.True(replaced.IsSuccess, replaced.IsError ? replaced.Error.ToString() : null);
+        Assert.True(retryReopen.IsSuccess, retryReopen.IsError ? retryReopen.Error.ToString() : null);
+        Assert.Equal((4L, Pr2, "In Progress", "QA regression"), (detail.Card.Version, detail.Card.PrimaryPr, detail.Card.Column, detail.Card.Reopened?.Reason));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Retrying_a_revert_reopen_after_reopened_committed_without_its_link_links_the_revert_pr()
+    {
+        var h = await BoardCardsHarness.Start();
+        var card = (await h.Cards().Upsert(Linear(BoardCardsHarness.Work), Token)).Value.Card.Id;
+        _ = (await h.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, Pr1, Primary: true), Token)).Value;
+        await h.Record(EventTypes.BoardCardMoved, new BoardCardMoved(card, "Done", Version: 3), "done");
+        await h.Record(EventTypes.BoardCardReopened, new BoardCardReopened(card, "In Progress", "Reverted by " + Revert, Revert, Version: 4), "board.card.reopened:partial");
+        await h.Boards.CatchUp();
+
+        var retry = (await h.Cards().Reopen(new BoardCardReopening(card, "Reverted by " + Revert, Revert), Token)).Value;
+        var again = (await h.Cards().Reopen(new BoardCardReopening(card, "Reverted by " + Revert, Revert), Token)).Value;
+        var detail = await h.Detail(card);
+
+        Assert.Equal((true, false), (retry.Changed, again.Changed));
+        Assert.Equal(1, h.Count(EventTypes.BoardCardReopened));
+        Assert.Equal([Pr1, Revert], detail.Links.Select(static l => l.Reference), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Toggling_a_card_title_within_one_clock_tick_succeeds_without_stale_key_collision()
+    {
+        var h = await BoardCardsHarness.Start();
+        var added = await h.Cards().Upsert(Linear(BoardCardsHarness.Work, title: "Title A"), Token);
+        var toB = await h.Cards().Upsert(Linear(BoardCardsHarness.Work, title: "Title B"), Token);
+        var backToA = await h.Cards().Upsert(Linear(BoardCardsHarness.Work, title: "Title A"), Token);
+        var backToB = await h.Cards().Upsert(Linear(BoardCardsHarness.Work, title: "Title B"), Token);
+        var detail = await h.Detail(added.Value.Card.Id);
+
+        Assert.All([added, toB, backToA, backToB], static r => Assert.True(r.IsSuccess && r.Value.Changed, r.IsError ? r.Error.ToString() : "not changed"));
+        Assert.Equal(("Title B", 3), (detail.Card.Title, h.Count(EventTypes.BoardCardUpdated)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Invalid_workspace_is_refused_and_valid_workspace_is_scrubbed()
+    {
+        var h = await BoardCardsHarness.Start();
+        var before = h.Boards.Slice.Store.Events.Count;
+
+        Assert.Null(BoardCardIds.Linear(BoardCardsHarness.Issue, "acme\nreopened 2026-01-01 00:00:00Z  fake"));
+        Assert.Null(BoardCardIds.Linear(BoardCardsHarness.Issue, new string('a', 101)));
+
+        var newline = await h.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, new BoardCardSource(BoardCardSource.Linear, BoardCardsHarness.Issue, "acme\nfake"), "Login"), Token);
+        var tooLong = await h.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, new BoardCardSource(BoardCardSource.Linear, BoardCardsHarness.Issue, new string('a', 101)), "Login"), Token);
+        Assert.All([newline, tooLong], static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
+        Assert.Equal(before, h.Boards.Slice.Store.Events.Count);
+
+        var scrubbed = await h.Cards(new ReplacingScrubber("ghp_secret", "[REDACTED]"))
+            .Upsert(new BoardCardUpsert(BoardCardsHarness.Work, new BoardCardSource(BoardCardSource.Linear, BoardCardsHarness.Issue, "acme ghp_secret"), "Login"), Token);
+
+        Assert.True(scrubbed.IsSuccess, scrubbed.IsError ? scrubbed.Error.ToString() : null);
+        Assert.Equal("acme [REDACTED]", scrubbed.Value.Card.Source?.Workspace);
+        Assert.Equal("acme [REDACTED]", (await h.Detail(scrubbed.Value.Card.Id)).Card.Source?.Workspace);
     }
 }

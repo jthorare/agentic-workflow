@@ -24,7 +24,10 @@ public sealed class BoardEventCatalogTests
         Assert.True(entry.Public);   // the public form carries the board and card ids; titles, paths and branches stay in the ledger
         Assert.Equal(typeof(BoardEventPublic), entry.PublicPayload);
         Assert.Equal([ApiViews.Boards], entry.Invalidates);
-        Assert.StartsWith(type + ":", entry.KeyShape, StringComparison.Ordinal);
+        var sharedVersion = string.Equals(type, EventTypes.BoardCardMoved, StringComparison.Ordinal)
+            || string.Equals(type, EventTypes.BoardCardPrBound, StringComparison.Ordinal)
+            || string.Equals(type, EventTypes.BoardCardFlagsSet, StringComparison.Ordinal);
+        Assert.StartsWith(sharedVersion ? "board.card:" : type + ":", entry.KeyShape, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]

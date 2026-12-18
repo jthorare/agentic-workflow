@@ -3,6 +3,7 @@ using Aw.Kernel.Json;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
@@ -46,7 +47,10 @@ internal sealed class BoardCardsHarness
     }
 
     /// <summary>The writer; its wait folds the ledger into the views.</summary>
-    internal BoardCards Cards() => new(Boards.Views.Views, Boards.Slice.Store, Boards.Slice.Held, Boards.Slice.Events, new Folding(this, lag: 0), new PassThroughScrubber());
+    internal BoardCards Cards() => Cards(new PassThroughScrubber());
+
+    /// <summary>The writer with a custom scrubber; its wait folds the ledger into the views.</summary>
+    internal BoardCards Cards(ITextScrubber scrubber) => new(Boards.Views.Views, Boards.Slice.Store, Boards.Slice.Held, Boards.Slice.Events, new Folding(this, lag: 0), scrubber);
 
     /// <summary>A writer whose first <paramref name="waits"/> waits leave the views where they were: what a second writer sees while the first one's event is not folded yet.</summary>
     internal BoardCards Lagging(int waits) => new(Boards.Views.Views, Boards.Slice.Store, Boards.Slice.Held, Boards.Slice.Events, new Folding(this, waits), new PassThroughScrubber());
