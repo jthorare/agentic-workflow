@@ -46,8 +46,11 @@ internal sealed class LaunchWorktrees(IWorktrees git, IWorktrees clove, Func<Can
             : SindriErrors.WorktreeGitFailed.With($"{reference} is not a commit of {repoRoot} (nothing is fetched)");
     }
 
-    public async ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken) =>
-        await (await Pick(cancellationToken).ConfigureAwait(false)).Remove(path, cancellationToken).ConfigureAwait(false);
+    public ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken) =>
+        Remove(path, allowUnpushed: false, cancellationToken);
+
+    public async ValueTask<Result<Unit>> Remove(string path, bool allowUnpushed, CancellationToken cancellationToken) =>
+        await (await Pick(cancellationToken).ConfigureAwait(false)).Remove(path, allowUnpushed, cancellationToken).ConfigureAwait(false);
 
     public async ValueTask<Result<string>> Root(string repoRoot, CancellationToken cancellationToken)
     {

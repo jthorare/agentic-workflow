@@ -45,7 +45,7 @@ internal sealed partial class ListWorktreesService(
     // the three fields the registry and git don't know: each from its own source, null when the source has nothing
     private async ValueTask<List<WorktreeView>> Filled(List<WorktreeView> views, CancellationToken cancellationToken)
     {
-        var states = await PrStates(views, cancellationToken).ConfigureAwait(false);
+        var states = await ReadPullMap(ct => pulls.States(views, ct), cancellationToken).ConfigureAwait(false);
         var live = folders.Sessions(views);
         return [.. views.Select(v => v with
         {
@@ -55,13 +55,15 @@ internal sealed partial class ListWorktreesService(
         })];
     }
 
-    private async ValueTask<IReadOnlyDictionary<string, string>> PrStates(List<WorktreeView> views, CancellationToken cancellationToken)
+    private async ValueTask<IReadOnlyDictionary<string, string>> ReadPullMap(
+        Func<CancellationToken, ValueTask<IReadOnlyDictionary<string, string>>> read,
+        CancellationToken cancellationToken)
     {
         try
         {
-            return await pulls.States(views, cancellationToken).ConfigureAwait(false);
+            return await read(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is not OperationCanceledException && !cancellationToken.IsCancellationRequested)   // boundary: a PR read that throws costs the PR states, never the list
+        catch (Exception e) when (e is not OperationCanceledException && !cancellationToken.IsCancellationRequested)   // boundary: a PR read that throws costs PR metadata, never the list
         {
             LogNoPrStates(logger, e.GetType().Name, e.Message);
             return new Dictionary<string, string>(StringComparer.Ordinal);
@@ -74,10 +76,12 @@ internal sealed partial class ListWorktreesService(
     private async ValueTask<List<WorktreeView>> Collect((string Name, string Root)? repo, bool stale, CancellationToken cancellationToken)
     {
         var tracked = (await registry.List(cancellationToken).ConfigureAwait(false)).Where(w => repo is not { } one || string.Equals(w.Repo, one.Name, StringComparison.Ordinal)).ToList();
+        var mergedHeads = await ReadPullMap(ct => pulls.MergedHeads(tracked, ct), cancellationToken).ConfigureAwait(false);
         var views = new List<WorktreeView>();
         foreach (var worktree in tracked)
         {
-            views.Add(WorktreeAccess.View(worktree, await inspector.Inspect(worktree, cancellationToken).ConfigureAwait(false)));
+            var state = await WorktreeMergedHead.Inspect(inspector, worktree, mergedHeads.GetValueOrDefault(worktree.Ref), cancellationToken).ConfigureAwait(false);
+            views.Add(WorktreeAccess.View(worktree, state));
         }
 
         List<(string Name, string Root)> roots = repo is { } named ? [named] : [.. tracked.Select(static w => (Name: w.Repo, Root: w.RepoRoot)).Distinct()];

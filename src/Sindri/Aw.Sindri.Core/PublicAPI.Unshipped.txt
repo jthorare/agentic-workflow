@@ -8839,6 +8839,7 @@ Aw.Sindri.Core.Worktrees.IWorktrees
 Aw.Sindri.Core.Worktrees.IWorktrees.Create(Aw.Sindri.Core.Worktrees.WorktreeRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Worktrees.WorktreeCheckout!>!>
 Aw.Sindri.Core.Worktrees.IWorktrees.Resolve(string! repoRoot, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Worktrees.IWorktrees.Remove(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Worktrees.IWorktrees.Remove(string! path, bool allowUnpushed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.WorktreeCheckout.<Clone>$() -> Aw.Sindri.Core.Worktrees.WorktreeCheckout!
 Aw.Sindri.Core.Worktrees.WorktreeCheckout.Deconstruct(out string! Path, out string! Head, out string! Branch) -> void
 Aw.Sindri.Core.Worktrees.WorktreeCheckout.Equals(Aw.Sindri.Core.Worktrees.WorktreeCheckout? other) -> bool
@@ -26624,6 +26625,7 @@ Aw.Sindri.Core.Worktrees.ILaunchWorktrees
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.BaseOf(string! repoRoot, string! reference, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Ensure(Aw.Sindri.Core.Worktrees.WorktreeRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Worktrees.WorktreeCheckout!>!>
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Remove(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Remove(string! path, bool allowUnpushed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Root(string! repoRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Strategy(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
 const Aw.Sindri.Core.Profile.WorktreeSettings.Clove = "clove" -> string!
@@ -26665,6 +26667,7 @@ Aw.Sindri.Core.Worktrees.IWorktreeInspector.HeldBy(string! path, System.Threadin
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.Inspect(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Worktrees.WorktreeState!>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.IsBranchName(string! repoRoot, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.IsContained(string! root, string! path) -> bool
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.HeadCommit(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.StatusSummary(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.Unpushed(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.Untracked(string! repoRoot, System.Collections.Generic.IReadOnlySet<string!>! tracked, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.UntrackedWorktree!>!>
@@ -27032,6 +27035,44 @@ Aw.Sindri.Core.Reviews.RequiredChecksKnown.NoneNamed = 0 -> Aw.Sindri.Core.Revie
 Aw.Sindri.Core.Reviews.RequiredChecksKnown.Decided = 1 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
 Aw.Sindri.Core.Reviews.RequiredChecksKnown.Undecided = 2 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
 static Aw.Sindri.Core.Reviews.ReviewSummary.RequiredOpenFor(Aw.Sindri.Core.Reviews.RequiredChecksKnown known, int open, int? kept) -> int?
+Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort
+Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort.Settle(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Ids.BoardCardId card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardSettled!>!>
+Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock
+Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.BoardSettleBlock(Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort! boards) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.Type.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardSettled
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardSettled!
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.BoardSettled(Aw.Sindri.Core.Ids.BoardCardId Card, string! Column, System.Collections.Generic.IReadOnlyList<string!>! Removed, bool Changed) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Card.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Changed.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Changed.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Column.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Column.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Column, out System.Collections.Generic.IReadOnlyList<string!>! Removed, out bool Changed) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Equals(Aw.Sindri.Core.Graph.Blocks.BoardSettled? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Removed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Removed.init -> void
+Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval
+Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.Remove(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.TrackedWorktreeRemoval(Aw.Sindri.Core.Worktrees.ILaunchWorktrees! worktrees, Aw.Sindri.Core.Worktrees.IWorktreeRegistry! registry, Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, Aw.Sindri.Core.Worktrees.IWorktreeTracking! tracking) -> void
+const Aw.Sindri.Core.Graph.Blocks.BoardSettleBlock.TypeName = "board_settle" -> string!
+override Aw.Sindri.Core.Graph.Blocks.BoardSettled.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardSettled.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.BoardSettled.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.BoardSettleBlocks(Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort! boards) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
+static Aw.Sindri.Core.Graph.Blocks.GraphFence.BoardSettle(Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort! live) -> Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort!
+static Aw.Sindri.Core.Graph.Blocks.BoardSettled.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardSettled? left, Aw.Sindri.Core.Graph.Blocks.BoardSettled? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.BoardSettled.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardSettled? left, Aw.Sindri.Core.Graph.Blocks.BoardSettled? right) -> bool
 Aw.Sindri.Core.Health.ISelfHealDrafts.Status(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Health.SelfHealDraftsStatus!>
 Aw.Sindri.Core.Health.SelfHealDraftsStatus
 Aw.Sindri.Core.Health.SelfHealDraftsStatus.<Clone>$() -> Aw.Sindri.Core.Health.SelfHealDraftsStatus!
@@ -28006,8 +28047,22 @@ static Aw.Sindri.Core.Launches.LaunchOwnerWait.operator !=(Aw.Sindri.Core.Launch
 static Aw.Sindri.Core.Launches.LaunchOwnerWait.operator ==(Aw.Sindri.Core.Launches.LaunchOwnerWait? left, Aw.Sindri.Core.Launches.LaunchOwnerWait? right) -> bool
 Aw.Sindri.Core.Launches.LaunchRow.OwnerWait.get -> Aw.Sindri.Core.Launches.LaunchOwnerWait?
 Aw.Sindri.Core.Launches.LaunchRow.OwnerWait.init -> void
+Aw.Sindri.Core.Boards.ClosedPull
+Aw.Sindri.Core.Boards.ClosedPull.<Clone>$() -> Aw.Sindri.Core.Boards.ClosedPull!
+Aw.Sindri.Core.Boards.ClosedPull.ClosedPull(bool Merged, string? HeadSha = null) -> void
+Aw.Sindri.Core.Boards.ClosedPull.Deconstruct(out bool Merged, out string? HeadSha) -> void
+Aw.Sindri.Core.Boards.ClosedPull.Equals(Aw.Sindri.Core.Boards.ClosedPull? other) -> bool
+Aw.Sindri.Core.Boards.ClosedPull.HeadSha.get -> string?
+Aw.Sindri.Core.Boards.ClosedPull.HeadSha.init -> void
+Aw.Sindri.Core.Boards.ClosedPull.Merged.get -> bool
+Aw.Sindri.Core.Boards.ClosedPull.Merged.init -> void
+override Aw.Sindri.Core.Boards.ClosedPull.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.ClosedPull.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.ClosedPull.ToString() -> string!
+static Aw.Sindri.Core.Boards.ClosedPull.operator !=(Aw.Sindri.Core.Boards.ClosedPull? left, Aw.Sindri.Core.Boards.ClosedPull? right) -> bool
+static Aw.Sindri.Core.Boards.ClosedPull.operator ==(Aw.Sindri.Core.Boards.ClosedPull? left, Aw.Sindri.Core.Boards.ClosedPull? right) -> bool
 Aw.Sindri.Core.Boards.IOpenPrIndex
-Aw.Sindri.Core.Boards.IOpenPrIndex.Closed(System.Collections.Generic.IReadOnlyList<string!>! prs, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyDictionary<string!, bool>?>!>
+Aw.Sindri.Core.Boards.IOpenPrIndex.Closed(System.Collections.Generic.IReadOnlyList<string!>! prs, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Boards.ClosedPull!>?>!>
 Aw.Sindri.Core.Reviews.ReviewPull.ProfileRepo.get -> Aw.Sindri.Core.Ids.RepoName?
 Aw.Sindri.Core.Reviews.ReviewPull.ProfileRepo.init -> void
 Aw.Sindri.Core.HomeReads.HomeServedRow
@@ -28488,7 +28543,15 @@ Aw.Sindri.Core.Worktrees.IWorktreeSizes
 Aw.Sindri.Core.Worktrees.IWorktreeSizes.Read(string! path) -> long?
 Aw.Sindri.Core.Worktrees.IWorktreeSizes.MeasureNext(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Worktrees.IWorktreePulls
+Aw.Sindri.Core.Worktrees.IWorktreePulls.MergedHeads(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.ManagedWorktree!>! worktrees, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
 Aw.Sindri.Core.Worktrees.IWorktreePulls.States(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.WorktreeView!>! worktrees, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
+Aw.Sindri.Core.Json.JsonObjects
+static Aw.Sindri.Core.Json.JsonObjects.Text(System.Text.Json.Nodes.JsonNode! holder, string! field) -> string?
+static Aw.Sindri.Core.Json.JsonObjects.TryParse(string? text) -> System.Text.Json.Nodes.JsonObject?
+Aw.Sindri.Core.Worktrees.WorktreeMergedHead
+static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.Inspect(Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Worktrees.WorktreeState!>
+static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.IsFullSha(string? sha) -> bool
+static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.Matches(Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, string! path, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Views.ViewsReady
 static Aw.Sindri.Core.Views.ViewsReady.Wait(Aw.Sindri.Core.Views.IProjectorStatus! views, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, string! notDone, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static readonly Aw.Sindri.Core.Views.ViewsReady.Limit -> System.TimeSpan

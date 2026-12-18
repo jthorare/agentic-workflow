@@ -11,4 +11,13 @@ public interface IWorktreePulls
     /// out: the answer is never an error.
     /// </returns>
     public ValueTask<IReadOnlyDictionary<string, string>> States(IReadOnlyList<WorktreeView> worktrees, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The head commit sha (40 hex digits) of the merged PR each worktree is bound to, from stored PR records (issue 5336). A worktree whose bound PR is not recorded as merged,
+    /// whose stored record has no head sha, or whose tracked row names another branch is not in the answer; a source that fails or is untrusted answers empty, never an error.
+    /// </summary>
+    /// <param name="worktrees">The tracked worktrees.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The merged PR head commit sha by worktree id (<c language="text">ManagedWorktree.Ref</c>).</returns>
+    public ValueTask<IReadOnlyDictionary<string, string>> MergedHeads(IReadOnlyList<ManagedWorktree> worktrees, CancellationToken cancellationToken);
 }

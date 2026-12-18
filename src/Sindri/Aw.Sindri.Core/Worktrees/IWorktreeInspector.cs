@@ -54,4 +54,10 @@ public interface IWorktreeInspector
     /// <param name="cancellationToken">Cancels the git call.</param>
     /// <returns>At most 10 lines.</returns>
     public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken);
+
+    /// <summary>The commit the worktree's HEAD sits on (40 hex digits), or null when the folder is gone or git cannot read it.</summary>
+    /// <param name="path">The worktree's folder.</param>
+    /// <param name="cancellationToken">Cancels the git call.</param>
+    /// <returns>The 40-char commit sha, or null.</returns>
+    public ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken);
 }

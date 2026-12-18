@@ -9,8 +9,8 @@ public interface IOpenPrIndex
     /// <param name="prs">The PRs to ask about ('owner/name#42').</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>
-    /// The closed PRs ('owner/name#42', the repo in lower case), each with whether it merged; null when the GitHub source can't be trusted to say a PR closed (none, not usable, no full
+    /// The closed PRs ('owner/name#42', the repo in lower case), each with whether it merged and its head commit sha when merged; null when the GitHub source can't be trusted to say a PR closed (none, not usable, no full
     /// read yet, or its last pull failed).
     /// </returns>
-    public ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken);
+    public ValueTask<Result<IReadOnlyDictionary<string, ClosedPull>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken);
 }
