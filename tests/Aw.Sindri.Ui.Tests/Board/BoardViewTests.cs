@@ -13,10 +13,11 @@ using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
 using Aw.Sindri.Ui.Views.Board;
+using Aw.Sindri.Ui.Views.Terminal;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
-/// <summary>The board's view: a card takes keyboard focus with the app's ring, its actions show with or without a PR, focus stays through another card's change, and the picker shows with two boards.</summary>
+/// <summary>The board's view (PR 4 + Ph4b Clawban UI parity): focus ring, working card actions, sidebar and responsive collapse under 1200 px, detail panel, and inline Peek pane.</summary>
 [Lane(TestLane.Integration)]
 [Collection(HeadlessWindows.Name)]
 public sealed class BoardViewTests
@@ -29,13 +30,13 @@ public sealed class BoardViewTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task OnBoard(Func<Window, BoardHubViewModel, Task> body, params ComposedBoardView[] boards) =>
+    private async Task OnBoard(Func<Window, BoardHubViewModel, Task> body, double width, params ComposedBoardView[] boards) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardViewTests).Assembly).Dispatch(async () =>
         {
             _server.SeedBoards(boards);
             var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
             await hub.Refresh(_url, Token);
-            var window = new Window { Content = new BoardView { DataContext = hub }, Width = 1400, Height = 800 };
+            var window = new Window { Content = new BoardView { DataContext = hub }, Width = width, Height = 800 };
             try
             {
                 window.Show();
@@ -50,6 +51,8 @@ public sealed class BoardViewTests
 
             return true;
         }, Token);
+
+    private Task OnBoard(Func<Window, BoardHubViewModel, Task> body, params ComposedBoardView[] boards) => OnBoard(body, width: 1400, boards);
 
     private static void Settle(Window window)
     {
@@ -66,12 +69,13 @@ public sealed class BoardViewTests
     private static Button Action(Border card, string name) => Actions(card).Single(b => string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal));
 
     [Fact]
-    public Task A_card_without_a_PR_shows_every_action_but_Open_PR() => OnBoard((window, _) =>
+    public Task A_card_without_a_PR_shows_working_actions_and_hides_Open_PR() => OnBoard((window, _) =>
     {
         var card = Card(window, "crd_1");
 
-        Assert.Equal([Labels.BoardOpenInRex, Labels.BoardStartBabysitter, Labels.BoardHandsOff], Actions(card).Select(AutomationProperties.GetName), StringComparer.Ordinal);
+        Assert.Equal([Labels.BoardOpenInRex, Labels.BoardPeekName, Labels.BoardMoveToName], Actions(card).Select(AutomationProperties.GetName), StringComparer.Ordinal);
         Assert.True(Action(card, Labels.BoardOpenInRex).IsEffectivelyEnabled);
+        Assert.True(Action(card, Labels.BoardPeekName).IsEffectivelyEnabled);
         return Task.CompletedTask;
     }, BoardSamples.Board([_withoutPr], [], leftBehind: 0, BoardSamples.Github));
 
@@ -102,16 +106,39 @@ public sealed class BoardViewTests
     }, BoardSamples.Typical);
 
     [Fact]
-    public Task With_two_boards_the_picker_shows_the_other_one() => OnBoard(async (window, hub) =>
+    public Task Under_1200px_the_sidebar_collapses_and_the_compact_picker_switches_boards() => OnBoard(async (window, hub) =>
     {
-        var picker = Assert.Single(window.GetVisualDescendants().OfType<ComboBox>(), static c => c.IsEffectivelyVisible);
+        hub.UpdateViewportWidth(1100);
+        Settle(window);
+
+        var sidebar = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "BoardSidebar", StringComparison.Ordinal));
+        var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(c => string.Equals(c.Name, "BoardPicker", StringComparison.Ordinal));
+        Assert.False(sidebar.IsEffectivelyVisible);
+        Assert.True(picker.IsEffectivelyVisible);
         Assert.Equal((2, 0), (picker.ItemCount, picker.SelectedIndex));
-        Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(picker)));
 
         picker.SelectedIndex = 1;
         await hub.CatchUp;
         Settle(window);
 
         Assert.Equal(("Billing", 1), (hub.BoardName, picker.SelectedIndex));
-    }, BoardSamples.Typical, BoardSamples.Typical with { Board = new BoardRowView("brd_2", "Billing", ["To Do"], "acme/billing") });
+    }, width: 1100, BoardSamples.Typical, BoardSamples.Typical with { Board = new BoardRowView("brd_2", "Billing", ["To Do"], "acme/billing") });
+
+    [Fact]
+    public Task At_1400px_the_sidebar_detail_panel_and_inline_peek_pane_render_cleanly() => OnBoard((window, hub) =>
+    {
+        var sidebar = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "BoardSidebar", StringComparison.Ordinal));
+        Assert.True(sidebar.IsEffectivelyVisible);
+
+        var card = hub.Columns.SelectMany(static c => c.Cards).First(static c => c.CanPeek);
+        hub.SelectCard(card);
+        hub.OpenPeek(card);
+        Settle(window);
+
+        var detail = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "BoardCardDetailRoot", StringComparison.Ordinal));
+        var peek = window.GetVisualDescendants().OfType<EmbeddedTerminalPane>().Single();
+        Assert.True(detail.IsEffectivelyVisible);
+        Assert.True(peek.IsEffectivelyVisible);
+        return Task.CompletedTask;
+    }, BoardSamples.Typical);
 }

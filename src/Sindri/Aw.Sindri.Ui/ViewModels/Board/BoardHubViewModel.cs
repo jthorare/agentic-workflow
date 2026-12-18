@@ -32,7 +32,14 @@ internal sealed partial class BoardHubViewModel : ObservableObject
     {
         (_api, _preferences) = (api, preferences);
         LinkLaunch = new LinkLaunch(launcher ?? NullLauncher.Instance);
-        _ports = new BoardCardPorts(FocusRex, (link, ct) => launcher is null ? Task.FromResult(false) : LinkLaunch.Open(link, ct));
+        _ports = new BoardCardPorts(
+            FocusRex,
+            (link, ct) => launcher is null ? Task.FromResult(false) : LinkLaunch.Open(link, ct),
+            StartCardAsync,
+            MoveCardAsync,
+            SetCardHandsOffAsync,
+            SelectCard,
+            OpenPeek);
     }
 
     /// <summary>Opens a card's PR link and keeps the system's answer; <see cref="LinkLaunch.FailedText"/> is the line the board shows after a refusal.</summary>
@@ -174,10 +181,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject
         }
 
         IsRadarOn = on;
-        foreach (var column in Columns)
-        {
-            column.Filter(on);
-        }
+        ApplyFilters();
 
         Changed(nameof(IsRadarOn), nameof(LeftBehindName), nameof(VisibleCards), nameof(ShowsRadarEmpty));
     }

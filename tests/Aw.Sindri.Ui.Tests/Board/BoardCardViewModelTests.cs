@@ -210,11 +210,56 @@ public sealed class BoardCardViewModelTests
     }
 
     [Fact]
-    public void Start_babysitter_and_Hands_off_are_off_until_Sindri_has_a_route_for_them()
+    public async Task A_stored_card_exposes_working_Start_Move_HandsOff_and_four_stage_lifecycle_rail()
     {
-        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42)), Ports);
+        var started = 0;
+        var moved = new List<string>();
+        var handsOffCalls = new List<bool>();
+        var card = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "To Do", "Plan the sprint"),
+            Ports with
+            {
+                StartCard = (_, _) =>
+                {
+                    started++;
+                    return Task.FromResult<Error?>(null);
+                },
+                MoveCard = (c, col, _) =>
+                {
+                    moved.Add(col);
+                    c.ApplyColumn(col);
+                    return Task.FromResult<Error?>(null);
+                },
+                SetHandsOff = (c, on, _) =>
+                {
+                    handsOffCalls.Add(on);
+                    c.ApplyHandsOff(on);
+                    return Task.FromResult<Error?>(null);
+                },
+            });
 
-        Assert.Equal((false, false, "Not available yet."), (card.CanStartBabysitter, card.CanHandsOff, card.NotYetTip));
+        Assert.True(card.ShowStart);
+        Assert.Equal(["Todo", "Agent", "PR", "Merged"], card.Stages.Select(static s => s.Label), StringComparer.Ordinal);
+        await card.Start(Token);
+        await card.MoveTo("In Progress", Token);
+        await card.SetHandsOff(on: true, Token);
+
+        Assert.Equal((1, "In Progress", true), (started, card.Column, card.IsHandsOff));
+        Assert.Equal(["In Progress"], moved, StringComparer.Ordinal);
+        Assert.Equal([true], handsOffCalls);
+    }
+
+    [Fact]
+    public void PR_diff_stats_and_status_line_render_for_open_and_failing_PRs()
+    {
+        var openPr = BoardSamples.Pr(42, "Trail page", ci: "pass") with { Additions = 288, Deletions = 14 };
+        var failPr = BoardSamples.Pr(44, "Fix CI", ci: "fail") with { Additions = 342, Deletions = 51 };
+
+        var openCard = new BoardCardViewModel(BoardSamples.PrOnly(openPr), Ports);
+        var failCard = new BoardCardViewModel(BoardSamples.PrOnly(failPr), Ports);
+
+        Assert.Equal(("+288 -14", "PR #42 open", true, "Review"), (openCard.PrDiffText, openCard.StatusLine, openCard.IsStatusOk, openCard.ReviewText));
+        Assert.Equal(("+342 -51", "CI failing · #44", true), (failCard.PrDiffText, failCard.StatusLine, failCard.IsStatusFailed));
     }
 
     [Theory]

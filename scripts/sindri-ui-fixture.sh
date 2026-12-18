@@ -1631,7 +1631,7 @@ home() {
   printf '%s home.row.raised event(s) in the ledger\n' "$n"
 }
 
-# --- boards: the board hub's board (boards packet PR 4) ---
+# --- boards: the board hub's Clawban boards (boards packet PR 4 + Ph4b parity) ---
 boards() {
   need jq
   need_sql
@@ -1641,19 +1641,26 @@ boards() {
   fi
 
   boards_event created:fx-board board.created \
-    "$(jq -cn '{board: "fx-board", name: "Fixture board", columns: ["Todo", "In Progress", "In Review", "Done"], repo: "acme/api"}')" || return
-  local card column title issue pr n=0
-  while IFS='|' read -r card column title issue pr; do
-    boards_event "card:$card" board.card.added "$(jq -cn --arg c "$card" --arg col "$column" --arg t "$title" --arg i "$issue" --arg p "$pr" \
-      '{card: $c, board: "fx-board", column: $col, title: $t, issueKey: (if $i == "" then null else $i end), primaryPr: (if $p == "" then null else $p end)}')" || return
+    "$(jq -cn '{board: "fx-board", name: "Fixture board", columns: ["Backlog", "To Do", "In Progress", "In Review", "Done"], repo: "acme/api"}')" || return
+  boards_event created:fx-chores board.created \
+    "$(jq -cn '{board: "fx-chores", name: "Chores", columns: ["To Do", "In Progress", "Done"], repo: null}')" || return
+  local board card column title issue pr n=0
+  while IFS='|' read -r board card column title issue pr; do
+    boards_event "card:$card" board.card.added "$(jq -cn --arg b "$board" --arg c "$card" --arg col "$column" --arg t "$title" --arg i "$issue" --arg p "$pr" \
+      '{card: $c, board: $b, column: $col, title: $t, issueKey: (if $i == "" then null else $i end), primaryPr: (if $p == "" then null else $p end)}')" || return
     n=$((n + 1))
   done <<'CARDS'
-fx-card-1|Todo|Retry budget per sync job|ENG-101|
-fx-card-2|In Progress|Show the sync queue depth on Health|ENG-102|
-fx-card-3|In Review|Cap sync retries at the budget|ENG-103|acme/api#1
-fx-card-4|Done|Drop the old sync cron||
+fx-board|fx-card-0|Backlog|Write the sync setup guide|ENG-100|
+fx-board|fx-card-1|To Do|Retry budget per sync job|ENG-101|
+fx-board|fx-card-2|In Progress|Show the sync queue depth on Health|ENG-102|
+fx-board|fx-card-3|In Review|Cap sync retries at the budget|ENG-103|acme/api#1
+fx-board|fx-card-4|Done|Drop the old sync cron|ENG-104|
+fx-chores|fx-chore-1|To Do|Rotate staging tokens||
+fx-chores|fx-chore-2|Done|Clean old release archives||
 CARDS
-  printf '1 board.created and %s board.card.added event(s) in the ledger\n' "$n"
+  boards_event flags:fx-card-2 board.card.flags.set \
+    "$(jq -cn '{card: "fx-card-2", handsOff: false}')" || return
+  printf '2 board.created and %s board.card.added event(s) in the ledger\n' "$n"
 }
 
 # $1 key suffix, $2 type, $3 payload JSON: one fixed-id board row, like home_event.

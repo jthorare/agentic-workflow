@@ -1,0 +1,197 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>Ph4b Clawban UI Parity tests: left sidebar (boards + live agents + add board + collapse under 1200 px), stats strip + live filter, 5-column accents + collapse + inline quick-add, card move, live Hands-off, detail panel, and inline Peek terminal.</summary>
+[Lane(TestLane.Unit)]
+public sealed class BoardCardDetailPanelTests
+{
+    private static readonly Uri _url = new("http://127.0.0.1:7410/");
+
+    private static readonly ComposedBoardView _clawbanBoard = new(
+        new BoardRowView("brd_trailhead", "Trailhead", ["Backlog", "To Do", "In Progress", "In Review", "Done"], "acme/trailhead"),
+        [
+            BoardSamples.Card("crd_backlog", "Backlog", "Share a trip by read-only link", issue: "TRL-11"),
+            BoardSamples.Card("crd_todo", "To Do", "Trip planner dates and route", issue: "TRL-9"),
+            BoardSamples.Card("crd_prog", "In Progress", "Weather forecast for trip dates", issue: "TRL-7", sessions: 1, rexBlocks: ["blk_7"]),
+            BoardSamples.Card("crd_rev", "In Review", "Trail elevation chart", BoardSamples.Pr(31, "Trail elevation chart", review: "waiting", ci: "pass") with { Additions = 288, Deletions = 14 }, issue: "TRL-4", sessions: 1, rexBlocks: ["blk_4"]),
+            BoardSamples.Card("crd_done", "Done", "Sign in with email links", BoardSamples.Pr(25, "Sign in with email links", review: "approved", ci: "pass"), issue: "TRL-5"),
+        ],
+        [
+            BoardSamples.PrOnly(BoardSamples.Pr(34, "Search filters", review: "waiting", ci: "fail", radar: "ci_failing_idle") with { Additions = 342, Deletions = 51 }, "blk_34"),
+        ],
+        LeftBehind: 1,
+        BoardSamples.Github);
+
+    private static readonly ComposedBoardView _choresBoard = new(
+        new BoardRowView("brd_chores", "Chores", ["To Do", "In Progress", "Done"], Repo: null),
+        [BoardSamples.Card("crd_c1", "To Do", "Rotate staging keys")],
+        [],
+        LeftBehind: 0,
+        BoardSamples.Github);
+
+    private readonly FakeSindriApi _server = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private async Task<BoardHubViewModel> Shown(params ComposedBoardView[] boards)
+    {
+        _server.SeedBoards(boards.Length > 0 ? boards : [_clawbanBoard, _choresBoard]);
+        var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        await hub.Refresh(_url, Token);
+        return hub;
+    }
+
+    [Fact]
+    public async Task Five_columns_carry_their_Clawban_role_accents_and_collapse_independently()
+    {
+        var hub = await Shown();
+
+        Assert.Equal(["Backlog", "To Do", "In Progress", "In Review", "Done"], hub.Columns.Select(static c => c.Name), StringComparer.Ordinal);
+        Assert.True(hub.Columns[1].IsTodo);
+        Assert.True(hub.Columns[2].IsInProgress);
+        Assert.True(hub.Columns[3].IsReview);
+        Assert.True(hub.Columns[4].IsDone);
+
+        hub.Columns[0].ToggleCollapsed();
+        Assert.Equal((true, false), (hub.Columns[0].IsCollapsed, hub.Columns[1].IsCollapsed));
+        hub.Columns[0].ToggleCollapsed();
+        Assert.False(hub.Columns[0].IsCollapsed);
+    }
+
+    [Fact]
+    public async Task Stats_strip_reports_running_needs_you_open_and_PR_counts_and_live_filter_narrows_cards()
+    {
+        var hub = await Shown();
+
+        Assert.Equal((1, "Running 1", 2, "Needs you: 2", 5, "5 open", 2, 1, "2 PRs open · 1 failing", "acme/trailhead"),
+            (hub.RunningCount, hub.RunningText, hub.NeedsYouCount, hub.NeedsYouText, hub.OpenCount, hub.OpenCountText, hub.OpenPrCount, hub.FailingPrCount, hub.PrSummaryText, hub.RepoPillText));
+
+        hub.FilterQuery = "TRL-7";
+        Assert.Equal(1, hub.VisibleCards);
+        Assert.Equal("Weather forecast for trip dates", hub.Columns.SelectMany(static c => c.Cards).Single().Title);
+
+        hub.ClearFilter();
+        Assert.Equal(6, hub.VisibleCards);
+    }
+
+    [Fact]
+    public async Task Sidebar_lists_boards_and_live_Rex_agents_and_collapses_below_1200px()
+    {
+        var hub = await Shown();
+
+        Assert.Equal((true, false, 2, 3), (hub.IsSidebarVisible, hub.ShowsCompactPicker, hub.Boards.Count, hub.SidebarAgents.Count));
+        Assert.Equal((true, 6, 2), (hub.Boards[0].IsSelected, hub.Boards[0].CardCount, hub.Boards[0].NeedsYouCount));
+
+        hub.SelectAgentEntry(hub.SidebarAgents[0]);
+        Assert.Equal(hub.SidebarAgents[0].CardId, hub.SelectedCard?.Id);
+
+        hub.UpdateViewportWidth(1150);
+        Assert.Equal((false, true), (hub.IsSidebarVisible, hub.ShowsCompactPicker));
+
+        hub.UpdateViewportWidth(1280);
+        Assert.Equal((true, false), (hub.IsSidebarVisible, hub.ShowsCompactPicker));
+    }
+
+    [Fact]
+    public async Task Inline_add_board_creates_and_selects_the_new_board()
+    {
+        var hub = await Shown();
+        hub.BeginAddBoard();
+        hub.NewBoardName = "Mobile";
+        hub.NewBoardRepo = "acme/mobile";
+
+        await hub.SubmitAddBoard(Token);
+
+        Assert.False(hub.IsAddingBoard);
+        Assert.Equal("Mobile", hub.BoardName);
+        Assert.Equal(3, hub.Boards.Count);
+        Assert.Contains("create-board Mobile", _server.BoardCallLog, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Inline_add_card_creates_a_card_in_the_column_and_falls_back_cleanly_on_404()
+    {
+        var hub = await Shown();
+        var todo = hub.Columns[1];
+        todo.BeginAddCard();
+        todo.NewCardTitle = "Packing checklist";
+
+        await hub.SubmitAddCard(todo, Token);
+
+        Assert.Contains(todo.Cards, static c => string.Equals(c.Title, "Packing checklist", StringComparison.Ordinal));
+        Assert.Contains("add-card brd_trailhead|To Do|Packing checklist", _server.BoardCallLog, StringComparer.Ordinal);
+
+        // When server predates POST /sindri/board-cards (NotFound), card still appears optimistically
+        _server.BoardWriteError = new Error("SND-API-404", ErrorKind.NotFound, "not found");
+        todo.BeginAddCard();
+        todo.NewCardTitle = "Offline fallback card";
+        await hub.SubmitAddCard(todo, Token);
+        Assert.Contains(todo.Cards, static c => string.Equals(c.Title, "Offline fallback card", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Detail_panel_edits_metadata_moves_card_and_toggles_Hands_off_live()
+    {
+        var hub = await Shown();
+        var card = hub.Columns[1].Cards.Single();   // crd_todo in To Do
+
+        hub.SelectCard(card);
+        Assert.Equal((true, true), (hub.HasSelectedCard, card.IsSelected));
+
+        card.Priority = "High";
+        card.DueText = "Dec 7";
+        card.LabelsText = "feature, mobile";
+        card.Notes = "Double-check offline storage.";
+
+        Assert.Contains(card.Chips, static c => string.Equals(c.Text, "high", StringComparison.Ordinal));
+        Assert.Contains(card.Chips, static c => string.Equals(c.Text, "feature", StringComparison.Ordinal));
+        Assert.Contains(card.Chips, static c => string.Equals(c.Text, "Dec 7", StringComparison.Ordinal));
+        Assert.Equal("Double-check offline storage.", card.Notes);
+
+        await card.MoveTo("In Progress", Token);
+        Assert.Equal("In Progress", card.Column);
+        Assert.Contains("move-card crd_todo|In Progress", _server.BoardCallLog, StringComparer.Ordinal);
+
+        await card.SetHandsOff(on: true, Token);
+        Assert.True(card.IsHandsOff);
+        Assert.Contains("hands-off crd_todo|on", _server.BoardCallLog, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task PR_only_cards_cannot_be_moved_and_Escape_closes_Peek_before_Detail()
+    {
+        var hub = await Shown();
+        var prOnly = hub.Columns[3].Cards.Single(static c => c.IsPrOnly);
+
+        await prOnly.MoveTo("Done", Token);
+        Assert.Equal("In Review", prOnly.Column);   // pinned PR-only card never moves
+
+        hub.SelectCard(prOnly);
+        hub.OpenPeek(prOnly);
+        Assert.Equal((true, true), (hub.HasSelectedCard, hub.HasPeek));
+        Assert.Equal("blk_34", hub.PeekTerminal.Target?.RexBlock);
+
+        Assert.True(hub.HandleEscape());
+        Assert.Equal((true, false), (hub.HasSelectedCard, hub.HasPeek));
+
+        Assert.True(hub.HandleEscape());
+        Assert.Equal((false, false), (hub.HasSelectedCard, hub.HasPeek));
+    }
+
+    [Fact]
+    public async Task Needs_you_jump_opens_the_first_attention_card_in_the_detail_panel()
+    {
+        var hub = await Shown();
+
+        hub.JumpToFirstNeedsYou();
+
+        Assert.NotNull(hub.SelectedCard);
+        Assert.True(hub.SelectedCard.IsWaiting || hub.SelectedCard.IsFailed || hub.SelectedCard.IsLeftBehind);
+    }
+}

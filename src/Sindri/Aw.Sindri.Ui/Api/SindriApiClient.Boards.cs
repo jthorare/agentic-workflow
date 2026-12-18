@@ -18,4 +18,20 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken) =>
         Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken, new CallOptions(Content: AwJson.Serialize(new FocusRexBody(block), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, CancellationToken cancellationToken) =>
+        Call<BoardCreatedResult>(api, HttpMethod.Post, BoardRoutes.Root, cancellationToken, new CallOptions(Content: AwJson.Serialize(new CreateBoardBody(name, repo), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, string board, string title, string? column, CancellationToken cancellationToken) =>
+        Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.Cards, cancellationToken, new CallOptions(Content: AwJson.Serialize(new AddBoardCardBody(board, title, column), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardCardChangedResult>> MoveBoardCard(Uri api, string card, string column, long? version, CancellationToken cancellationToken) =>
+        Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardMove, cancellationToken, new CallOptions(Content: AwJson.Serialize(new MoveBoardCardBody(card, column, version), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken) =>
+        Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardHandsOff, cancellationToken, new CallOptions(Content: AwJson.Serialize(new SetBoardCardHandsOffBody(card, on, version), Json)));
 }

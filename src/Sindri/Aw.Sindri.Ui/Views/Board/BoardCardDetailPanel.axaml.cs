@@ -1,0 +1,69 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Aw.Sindri.Ui.ViewModels.Board;
+
+namespace Aw.Sindri.Ui.Views.Board;
+
+/// <summary>The right Card Detail Panel (Ph4b Clawban UI parity): editable Status, Priority, Due, Labels, live Hands-off switch, Notes, and Agent · Rex section.</summary>
+internal sealed partial class BoardCardDetailPanel : UserControl
+{
+    public BoardCardDetailPanel()
+    {
+        InitializeComponent();
+    }
+
+    private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;
+
+    private BoardCardViewModel? CurrentCard => Hub?.SelectedCard;
+
+    private void OnClose(object? sender, RoutedEventArgs e) => Hub?.CloseDetail();
+
+    private void OnPeek(object? sender, RoutedEventArgs e) => CurrentCard?.Peek();
+
+#pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
+    private async void OnStatusChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ComboBox { SelectedItem: string target } && CurrentCard is { } card && !string.Equals(card.Column, target, StringComparison.OrdinalIgnoreCase))
+        {
+            await card.MoveTo(target, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnHandsOffChanged(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleSwitch toggle && CurrentCard is { } card)
+        {
+            var desired = toggle.IsChecked == true;
+            if (card.IsHandsOff != desired)
+            {
+                await card.SetHandsOff(desired, CancellationToken.None).ConfigureAwait(true);
+                toggle.SetCurrentValue(Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, card.IsHandsOff);
+            }
+        }
+    }
+
+    private async void OnOpenInRex(object? sender, RoutedEventArgs e)
+    {
+        if (CurrentCard is { } card)
+        {
+            await card.OpenInRex(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnOpenLink(object? sender, RoutedEventArgs e)
+    {
+        if (CurrentCard is { } card)
+        {
+            _ = await card.OpenLink(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnStart(object? sender, RoutedEventArgs e)
+    {
+        if (CurrentCard is { } card)
+        {
+            await card.Start(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+#pragma warning restore MA0155
+}

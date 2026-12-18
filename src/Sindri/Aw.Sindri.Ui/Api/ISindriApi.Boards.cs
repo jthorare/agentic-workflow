@@ -25,4 +25,39 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The block and its session, the API's refusal (SND-BOARD-005 when Rex can't), or SND-UI-002/003.</returns>
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards: creates a board.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="name">The board's name.</param>
+    /// <param name="repo">The GitHub repo, or null.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The created board or an error.</returns>
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/board-cards: adds a card to a board.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="title">The card's title.</param>
+    /// <param name="column">The column to add into, or null.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The created card or an error.</returns>
+    public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, string board, string title, string? column, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/board-cards/move: moves a card to another column.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="column">The target column name.</param>
+    /// <param name="version">The card's version, or null.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated card or an error.</returns>
+    public Task<Result<BoardCardChangedResult>> MoveBoardCard(Uri api, string card, string column, long? version, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/board-cards/hands-off: sets a card's hands-off flag.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="on">Whether hands-off is on.</param>
+    /// <param name="version">The card's version, or null.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated card or an error.</returns>
+    public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken);
 }

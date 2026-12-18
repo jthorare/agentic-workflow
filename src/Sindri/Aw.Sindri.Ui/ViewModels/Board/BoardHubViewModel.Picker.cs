@@ -60,6 +60,7 @@ internal sealed partial class BoardHubViewModel
         {
             var choice = Boards.FirstOrDefault(b => string.Equals(b.Id, board.Id, StringComparison.Ordinal)) ?? new BoardChoice(board.Id);
             choice.Name = ChoiceName(board, boards);
+            choice.Repo = BoardText.Clean(board.Repo);
             choices.Add(choice);
         }
 
@@ -69,7 +70,12 @@ internal sealed partial class BoardHubViewModel
             _board = boards.Count > 0 ? boards[0].Id : null;
         }
 
-        Changed(nameof(ShowsPicker), nameof(SelectedBoard));
+        foreach (var choice in Boards)
+        {
+            choice.IsSelected = string.Equals(choice.Id, _board, StringComparison.Ordinal);
+        }
+
+        Changed(nameof(ShowsPicker), nameof(ShowsCompactPicker), nameof(SelectedBoard));
         return _board;
     }
 
