@@ -2011,6 +2011,24 @@
       "confirm": null
     },
     {
+      "action": "ResumeWorkflow",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workflow-runs/{run}/nodes/{node}/resume",
+      "cli": "sindri answer <question> [--text <text>] [--choice <choice>] [--item <index>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ReviewContextMap:accept",
       "class": "desk",
       "allowedCallers": [

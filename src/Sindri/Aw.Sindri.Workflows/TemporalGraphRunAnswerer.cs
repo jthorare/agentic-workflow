@@ -34,7 +34,7 @@ internal sealed class TemporalGraphRunAnswerer(Func<CancellationToken, ValueTask
         limit.CancelAfter(UpdateLimit);
         try
         {
-            var options = new WorkflowUpdateOptions { Rpc = new RpcOptions { CancellationToken = limit.Token } };
+            var options = new WorkflowUpdateOptions { Id = answer.DeliveryKey, Rpc = new RpcOptions { CancellationToken = limit.Token } };
             _ = await client.Value.GetWorkflowHandle(answer.BatchWorkflow ?? answer.Run.Value).ExecuteUpdateAsync<string>("Answer", [new GraphAnswerInput(answer.Node.Value, answer.Text, answer.Choice, answer.By) { Item = answer.Item ?? 0 }], options).ConfigureAwait(false);
             return Unit.Value;
         }
