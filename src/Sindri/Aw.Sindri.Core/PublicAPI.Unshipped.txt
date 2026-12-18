@@ -27255,7 +27255,6 @@ static Aw.Sindri.Core.Outcomes.OutcomeResult.operator ==(Aw.Sindri.Core.Outcomes
 static readonly Aw.Sindri.Core.SindriErrors.OutcomeContractUnsupported -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.OutcomeDefinitionInvalid -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ConnectionSsoRequired -> Aw.Kernel.ErrorDefinition!
-Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.TrackedWorktreeRemoval(Aw.Sindri.Core.Worktrees.ILaunchWorktrees! worktrees, Aw.Sindri.Core.Worktrees.IWorktreeRegistry! registry, Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
