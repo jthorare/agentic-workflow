@@ -122,4 +122,30 @@ public sealed class ShellReviewsTests
 
         Assert.Equal(("1 PR waiting on you", "Reviews, 1 waiting on you"), (shell.ReviewsWaitingLine, Tab(shell).AccessibleName));
     }, Token);
+
+    [Fact]
+    public Task Switching_away_from_an_open_review_hides_the_review_overlay_and_cancels_its_inflight_read() => UiThread.Run(async () =>
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.ReviewPageGate = gate;
+        var shell = await Shell();
+        var changed = new List<string?>();
+        shell.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Assert.True(DeepLink.TryParse("reviews/acme/api/2071", out var link));
+        shell.Navigate(link);
+        Assert.True(shell.IsReviewPageShown);
+        Assert.Equal(ViewModels.Reviews.ReviewPageState.Loading, shell.ReviewPage.State);
+
+        changed.Clear();
+        shell.GoTo(PageId.Work);
+
+        Assert.False(shell.IsReviewPageShown);
+        Assert.True(shell.IsPagesShown);
+        Assert.Contains(nameof(ShellViewModel.IsReviewPageShown), changed, StringComparer.Ordinal);
+
+        _ = gate.TrySetResult();
+        await Task.Yield();
+        Assert.Equal(ViewModels.Reviews.ReviewPageState.Loading, shell.ReviewPage.State);
+    }, Token);
 }

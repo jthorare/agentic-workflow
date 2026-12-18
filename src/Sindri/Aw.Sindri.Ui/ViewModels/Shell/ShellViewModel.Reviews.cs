@@ -20,7 +20,7 @@ internal sealed partial class ShellViewModel
     public bool IsFixTaskSheet => SheetLink?.Kind == DeepLinkKind.FixTaskSheet;
 
     /// <summary>True while the review page shows over the Reviews list.</summary>
-    public bool IsReviewPageShown => ReviewPageOpen && IsReviews;
+    public bool IsReviewPageShown => IsPageVisible && ReviewPageOpen && IsReviews;
 
     private bool ReviewPageOpen { get; set; }
 
@@ -44,6 +44,7 @@ internal sealed partial class ShellViewModel
     /// <summary>Closes the review page; the Reviews list shows again.</summary>
     internal void CloseReviewPage()
     {
+        ReviewPage.Cancel();
         ReviewPageOpen = false;
         Changed(nameof(IsReviewPageShown), nameof(IsPagesShown));
     }

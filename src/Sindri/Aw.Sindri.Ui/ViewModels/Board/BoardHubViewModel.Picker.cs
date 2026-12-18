@@ -46,7 +46,9 @@ internal sealed partial class BoardHubViewModel
         OnChanged(nameof(SelectedBoard));
         if (_url is { } url)
         {
-            CatchUp = Refresh(url, cancellationToken);
+            CancelShown();
+            _shownCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            CatchUp = CatchUpRead(url, _shownCts.Token);
         }
 
         return CatchUp;

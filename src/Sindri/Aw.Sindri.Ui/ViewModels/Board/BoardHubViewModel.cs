@@ -10,7 +10,7 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// composes them, and the metrics strip with the "PRs left behind (N)" pill that filters the board to the open-PR radar. The count is the served one; the buckets beside it
 /// are counted from the cards shown. The board is read only while Work shows it. <see cref="UiPreferences.BoardHubEnabled"/> off is the rollback: no switcher, the list only.
 /// </summary>
-internal sealed partial class BoardHubViewModel : ObservableObject
+internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
 {
     private static readonly string[] _layoutProperties = [nameof(IsBoard), nameof(IsList), nameof(IsWall), nameof(IsEnabled), nameof(IsWallEnabled), nameof(IsSwitcherVisible)];
 
@@ -25,6 +25,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject
     private string? _shown;   // the signature of the board last drawn: an event that changed nothing on it redraws nothing, so an open popover and the focus stay
     private string _layout = UiPreferences.ListLayout;
     private int _reads;   // counts the reads asked for, so a slow older answer is dropped
+    private CancellationTokenSource? _shownCts;
 
     /// <summary>The board over its ports.</summary>
     /// <param name="api">The API.</param>
@@ -218,7 +219,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject
         return IsActive ? Refresh(url, cancellationToken) : Task.CompletedTask;
     }
 
-    /// <summary>The board was shown or hidden. Becoming shown reads at once.</summary>
+    /// <summary>The board was shown or hidden. Becoming shown reads at once; leaving cancels any in-flight read.</summary>
     /// <param name="shown">True while Work shows the board.</param>
     internal void SetShown(bool shown)
     {
@@ -226,7 +227,44 @@ internal sealed partial class BoardHubViewModel : ObservableObject
         IsActive = shown;
         if (shown && !was && _url is { } url)
         {
-            CatchUp = Refresh(url, CancellationToken.None);
+            CancelShown();
+            _shownCts = new CancellationTokenSource();
+            CatchUp = CatchUpRead(url, _shownCts.Token);
+        }
+        else if (!shown)
+        {
+            _reads++;
+            CancelShown();
+        }
+    }
+
+    /// <summary>Cancels any in-flight board read and inline peek terminal session.</summary>
+    public void Dispose()
+    {
+        _shownCts?.Cancel();
+        _shownCts?.Dispose();
+        _shownCts = null;
+        _peekSessionEnds?.Cancel();
+        _peekSessionEnds?.Dispose();
+        _peekSessionEnds = null;
+    }
+
+    private void CancelShown()
+    {
+        _shownCts?.Cancel();
+        _shownCts?.Dispose();
+        _shownCts = null;
+    }
+
+    private async Task CatchUpRead(Uri url, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Refresh(url, cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            // navigated away or picked another board
         }
     }
 
