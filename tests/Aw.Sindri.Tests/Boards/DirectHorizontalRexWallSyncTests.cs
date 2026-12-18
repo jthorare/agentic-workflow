@@ -225,6 +225,23 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
         Assert.False(row.SessionOk);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Rejects_dash_prefixed_pane_cwd()
+    {
+        var sync = new RexCliWallSync(_runner, _ => _binDir, [_binDir]);
+        var plan = new RexWallSyncPlan(
+            "brd-1-wall",
+            "/tmp/repo",
+            Rebuild: false,
+            [new RexWallPane("claude-code/s1", TmuxSocket: null, "snd-1", RexBlock: null, "-bad")],
+            []);
+
+        var bad = await sync.Sync(plan, Token);
+
+        Assert.True(bad.IsError);
+        Assert.Equal(SindriErrors.InvalidInput.Code, bad.Error.Code);
+    }
+
     private static ObservedSession Observed(string provider, string id, HostInfo host, DateTimeOffset since) =>
         new(
             new SessionRef(AgentId.From(provider), SessionId.From(id)),

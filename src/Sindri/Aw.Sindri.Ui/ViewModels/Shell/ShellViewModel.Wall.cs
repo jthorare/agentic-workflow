@@ -54,8 +54,8 @@ internal sealed partial class ShellViewModel
             return false;
         }
 
-        GoTo(PageId.Work);
         Board.ChooseWall();
+        GoTo(PageId.Work);
         return true;
     }
 

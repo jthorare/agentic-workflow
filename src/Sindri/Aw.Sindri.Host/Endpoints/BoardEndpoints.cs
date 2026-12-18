@@ -30,10 +30,12 @@ internal static class BoardEndpoints
     {
         _ = group.MapPost("/boards", static async (CreateBoardRequest request, IService<CreateBoardRequest, CreateBoardResponse> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapPost("/boards/{board}/wall", static async (string board, SyncRexWallRequest? body, IService<SyncRexWallRequest, SyncRexWallResponse> service, CancellationToken ct)
+        _ = group.MapPost("/boards/{board}/wall", static async (string board, SyncRexWallBody? body, IService<SyncRexWallRequest, SyncRexWallResponse> service, CancellationToken ct)
             => (await service.Handle(new SyncRexWallRequest(board, body?.Rebuild ?? false), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
+
+    internal sealed record SyncRexWallBody(bool Rebuild = false);
 
     // Called from the route lambdas, with ToHttpResult, so Endpoints never names the host namespace's HttpResults from a method of its own (ARCH-CYCLE-001).
     private static bool Fenced(ICallerContextAccessor callers, string? fence) => callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence);

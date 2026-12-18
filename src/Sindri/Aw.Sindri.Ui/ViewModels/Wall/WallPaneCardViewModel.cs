@@ -45,8 +45,27 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         OpenTerminalTarget();
     }
 
-    /// <summary>Draws a parsed terminal frame into this card's embedded pane; set by <c lang="text">WallPaneCard</c>.</summary>
-    internal Action<TerminalGrid>? DrawFrame { get; set; }
+    private readonly List<Action<TerminalGrid>> _frameSinks = [];
+
+    /// <summary>Registers a frame sink so Grid, Columns, and Zoom cards never overwrite each other's draw hook.</summary>
+    internal void AddFrameSink(Action<TerminalGrid> sink)
+    {
+        if (!_frameSinks.Contains(sink))
+        {
+            _frameSinks.Add(sink);
+        }
+    }
+
+    /// <summary>Unregisters a previously registered frame sink.</summary>
+    internal void RemoveFrameSink(Action<TerminalGrid> sink) => _ = _frameSinks.Remove(sink);
+
+    private void RaiseFrameDrawn(TerminalGrid grid)
+    {
+        foreach (var sink in _frameSinks)
+        {
+            sink(grid);
+        }
+    }
 
     /// <summary>Unique session ref ("provider/id").</summary>
     public string SessionRef { get; }
@@ -130,7 +149,23 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     public bool IsActive { get; internal set => Set(ref field, value); }
 
     /// <summary>True when this pane is currently zoomed full-bleed.</summary>
-    public bool IsZoomed { get; internal set => Set(ref field, value); }
+    public bool IsZoomed
+    {
+        get;
+        internal set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            Set(ref field, value);
+            OnChanged(nameof(ZoomButtonText));
+        }
+    }
+
+    /// <summary>Label for the pane header's zoom toggle button.</summary>
+    public string ZoomButtonText => IsZoomed ? "Unzoom" : "Zoom";
 
     /// <summary>True when the pane's terminal is taken over by another viewer.</summary>
     public bool IsTakenOver => Terminal.State == TerminalState.TakenOver;

@@ -98,6 +98,11 @@ internal sealed partial class LiveWallViewModel
             }
         }
 
+        if (IsShown)
+        {
+            ConnectUpToCap();
+        }
+
         Changed(
             nameof(HasFilter),
             nameof(ShowsEmpty),
@@ -130,6 +135,15 @@ internal sealed partial class LiveWallViewModel
 
     private void ConnectUpToCap()
     {
+        var visible = VisiblePanes.ToHashSet();
+        foreach (var hidden in Panes)
+        {
+            if (!visible.Contains(hidden))
+            {
+                hidden.Disconnect();
+            }
+        }
+
         var open = 0;
         foreach (var pane in VisiblePanes)
         {

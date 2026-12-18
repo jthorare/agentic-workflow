@@ -105,6 +105,7 @@ internal sealed class RexCliWallSync(IToolRunner runner, Func<string, string?> e
             var splitOut = _cli.Call(rex, RexWallArgv.SplitRight(sid, anchor, ratios[i - 1], pane.Cwd ?? plan.Cwd, AttachArgv(pane)), standardInput: null, cancellationToken);
             if (ParseFirstBlockId(splitOut) is not { } blockId)
             {
+                _ = _cli.Call(rex, RexWallArgv.KillSession(sid), standardInput: null, cancellationToken);
                 return Unavailable($"rex split --split=right --ratio {ratios[i - 1].ToString(CultureInfo.InvariantCulture)} failed for {pane.Target}");
             }
 
@@ -188,7 +189,9 @@ internal sealed class RexCliWallSync(IToolRunner runner, Func<string, string?> e
             ? SindriErrors.InvalidInput.With($"invalid tmux session id '{pane.TmuxSession}'")
             : pane.TmuxSocket is { Length: > 0 } socket && !ValidSocket(socket)
                 ? SindriErrors.InvalidInput.With($"invalid tmux socket '{socket}'")
-                : null;
+                : pane.Cwd is not null && (string.IsNullOrWhiteSpace(pane.Cwd) || pane.Cwd.StartsWith('-'))
+                    ? SindriErrors.InvalidInput.With("invalid working directory for Rex wall pane")
+                    : null;
 
     private static Error? ValidateExternalPane(RexWallPane pane) =>
         !RexBlockId.IsValid(pane.RexBlock)

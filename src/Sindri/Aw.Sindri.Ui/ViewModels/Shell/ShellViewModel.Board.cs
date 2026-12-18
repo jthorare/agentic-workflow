@@ -49,20 +49,20 @@ internal sealed partial class ShellViewModel
             return false;
         }
 
-        GoTo(PageId.Work);
         Board.Choose(board: true);
+        GoTo(PageId.Work);
         return true;
     }
 
     // V flips Work between the board and the list. On the board the list's keys (J, K, Enter, /, Y and the Sindri / Linear switch's L) have no row to act on, so they do nothing.
     private bool BoardKeyPressed(string key, bool inSheet)
     {
-        if (!IsWork || !Board.IsEnabled || inSheet)
+        if (!IsWork || inSheet)
         {
             return false;
         }
 
-        if (string.Equals(key, "V", StringComparison.Ordinal))
+        if (Board.IsEnabled && string.Equals(key, "V", StringComparison.Ordinal))
         {
             Board.Toggle();
             return true;

@@ -63,7 +63,7 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
 
         var boardCards = cards.Value.Where(c => c.Board == board.Id).Select(static c => c.Id).ToHashSet();
         var linked = links.Value.Where(l => l.Card is { } cid && boardCards.Contains(cid)).Select(static l => l.Session.Value).ToHashSet(StringComparer.Ordinal);
-        var rexBySession = ReadRexBlocks(current, cancellationToken);
+        var rexBySession = ReadRexBlocks(fleet, current, cancellationToken);
         var sessions = current.Sessions
             .Where(s => MatchesBoard(s, board, linked))
             .OrderBy(static s => s.Ref.ToString(), StringComparer.Ordinal)
@@ -89,9 +89,14 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
         return new RexWallPane(session.Ref.ToString(), tmux?.Socket, tmux?.Session, rex, session.Cwd);
     }
 
-    private Dictionary<string, string> ReadRexBlocks(SessionSnapshot current, CancellationToken cancellationToken)
+    internal static Dictionary<string, string> ReadRexBlocks(IFleetStates fleet, SessionSnapshot? current, CancellationToken cancellationToken)
     {
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (current is null)
+        {
+            return map;
+        }
+
         var read = fleet.Read(cancellationToken);
         if (read.IsError)
         {

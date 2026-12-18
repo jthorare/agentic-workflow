@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Wall;
 using Aw.Sindri.Ui.Views.Agents;
@@ -15,11 +16,15 @@ namespace Aw.Sindri.Ui.Views.Work;
 /// </summary>
 internal sealed partial class LiveWallView : UserControl
 {
+    private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
     private LiveWallViewModel? _vm;
 
     public LiveWallView()
     {
         InitializeComponent();
+        _tick.Tick += (_, _) => _vm?.TickTerminals();
+        AttachedToVisualTree += (_, _) => _tick.Start();
+        DetachedFromVisualTree += (_, _) => _tick.Stop();
         DataContextChanged += (_, _) => Bind();
         SizeChanged += (_, e) => _vm?.UpdateViewportWidth(e.NewSize.Width);
         AddHandler(KeyDownEvent, OnWallKeyDown, RoutingStrategies.Tunnel);
@@ -38,6 +43,11 @@ internal sealed partial class LiveWallView : UserControl
         if (e.Source is TextBox && e.Key == Key.Z)
         {
             return false;   // never intercept TextBox Undo/Redo (Cmd+Shift+Z)
+        }
+
+        if (e.Key == Key.F6 && (e.Source is not Avalonia.Visual visual || visual.FindAncestorOfType<WallPaneCard>(includeSelf: true) is null))
+        {
+            return false;   // only escape PTY focus with F6/Shift+F6 when focus is inside a pane card; keep shell region cycling working outside
         }
 
         var name = TerminalKeyNames.From(e.Key, e.KeyModifiers);

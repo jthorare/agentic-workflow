@@ -34,28 +34,14 @@ internal sealed partial class WallPaneCardViewModel
     }
 
     /// <summary>Forwards fitted terminal size to Serve.</summary>
-    internal Task<bool> Fit(int cols, int rows)
-    {
-        if (TerminalSession.Bounded(cols, rows) is not { } size)
-        {
-            return Task.FromResult(false);
-        }
-
-        _fit = size;
-        return _socket?.FitSize(size.Cols, size.Rows, CancellationToken.None) ?? Task.FromResult(false);
-    }
+    internal Task<bool> Fit(int cols, int rows) => TerminalSocketOps.Fit(cols, rows, ref _fit, _socket);
 
     /// <summary>Sends one key press into this pane's socket.</summary>
     internal Task<TerminalKeyFate> SendKey(string name, string? text) =>
         _socket?.SendKey(name, text, CancellationToken.None) ?? Task.FromResult(TerminalKeyFate.Dropped);
 
     /// <summary>Sends pasted text into this pane's socket.</summary>
-    internal async Task<TerminalKeyFate> SendPaste(string text)
-    {
-        var fate = _socket is null ? TerminalKeyFate.Dropped : await _socket.SendPaste(text, CancellationToken.None).ConfigureAwait(true);
-        Terminal.NoteFate(fate);
-        return fate;
-    }
+    internal Task<TerminalKeyFate> SendPaste(string text) => TerminalSocketOps.SendPaste(text, _socket, Terminal.NoteFate);
 
     /// <summary>Scrolls tmux history for this pane.</summary>
     internal Task<bool> Scroll(int pages) =>
@@ -80,7 +66,7 @@ internal sealed partial class WallPaneCardViewModel
 #pragma warning disable CA2000 // Dispose() and Disconnect() cancel and dispose _socketEnds
         var ends = new CancellationTokenSource();
 #pragma warning restore CA2000
-        var session = new TerminalSession(connector, Terminal, grid => DrawFrame?.Invoke(grid));
+        var session = new TerminalSession(connector, Terminal, RaiseFrameDrawn);
         (_socketEnds, _socket) = (ends, session);
         _ = session.Attend(_attention, CancellationToken.None);
         var (cols, rows) = _fit ?? (DefaultCols, DefaultRows);
@@ -89,7 +75,17 @@ internal sealed partial class WallPaneCardViewModel
             _ = session.FitSize(cols, rows, CancellationToken.None);
         }
 
-        _ = Pump(session, new TerminalOpen(apiUrl, Provider, Id, cols, rows), ends.Token);
+        _ = TerminalSocketOps.Pump(
+            session,
+            new TerminalOpen(apiUrl, Provider, Id, cols, rows),
+            ends.Token,
+            onExit: () =>
+            {
+                if (ReferenceEquals(_socket, session))
+                {
+                    _socket = null;
+                }
+            });
     }
 
     private void OpenTerminalTarget()
@@ -110,17 +106,5 @@ internal sealed partial class WallPaneCardViewModel
     {
         Disconnect();
         Connect(_apiUrl);
-    }
-
-    private static async Task Pump(TerminalSession session, TerminalOpen open, CancellationToken token)
-    {
-        try
-        {
-            await session.Run(open, token).ConfigureAwait(true);
-        }
-        catch (Exception e) when (e is IOException or InvalidOperationException or System.Net.WebSockets.WebSocketException or HttpRequestException)
-        {
-            // socket drop is already surfaced via TerminalViewViewModel state
-        }
     }
 }

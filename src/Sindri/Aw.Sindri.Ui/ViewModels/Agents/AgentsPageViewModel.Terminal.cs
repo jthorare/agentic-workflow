@@ -27,12 +27,7 @@ internal sealed partial class AgentsPageViewModel
     /// <summary>Text pasted into the pane goes to the session's socket as one paste.</summary>
     /// <param name="text">The clipboard's text.</param>
     /// <returns>What became of the paste.</returns>
-    internal async Task<TerminalKeyFate> SendPanePaste(string text)
-    {
-        var fate = _session is null ? TerminalKeyFate.Dropped : await _session.SendPaste(text, CancellationToken.None).ConfigureAwait(true);
-        Terminal.NoteFate(fate);
-        return fate;
-    }
+    internal Task<TerminalKeyFate> SendPanePaste(string text) => TerminalSocketOps.SendPaste(text, _session, Terminal.NoteFate);
 
     /// <summary>Shift+PageUp or Shift+PageDown in the pane: one screen of tmux history further back or towards live, through the session's socket (#3730).</summary>
     /// <param name="pages">Screens to move: positive back, negative towards live.</param>
@@ -43,16 +38,7 @@ internal sealed partial class AgentsPageViewModel
     /// <param name="cols">Columns.</param>
     /// <param name="rows">Rows.</param>
     /// <returns>True when a size message went out.</returns>
-    internal Task<bool> FitPane(int cols, int rows)
-    {
-        if (TerminalSession.Bounded(cols, rows) is not { } size)
-        {
-            return Task.FromResult(false);   // no real fit (zero or less): keep the last one
-        }
-
-        _fit = size;   // clamped to what the server accepts, so the next hello never opens with a size it would refuse
-        return _session?.FitSize(size.Cols, size.Rows, CancellationToken.None) ?? Task.FromResult(false);
-    }
+    internal Task<bool> FitPane(int cols, int rows) => TerminalSocketOps.Fit(cols, rows, ref _fit, _session);
 
     /// <summary>The pane got or lost the keys, showed or hid: the open socket gets it as an `attention` message, and a later socket starts with it (boards spec PR 4).</summary>
     /// <param name="attention">Focused, visible or hidden.</param>
@@ -194,7 +180,7 @@ internal sealed partial class AgentsPageViewModel
         (_sessionEnds, _session) = (ends, session);
         Prime(session);
 
-        _ = Pump(session, new TerminalOpen(api, row.Row.Provider, row.Row.Id, _fit?.Cols ?? DefaultCols, _fit?.Rows ?? DefaultRows), ends.Token);
+        _ = TerminalSocketOps.Pump(session, new TerminalOpen(api, row.Row.Provider, row.Row.Id, _fit?.Cols ?? DefaultCols, _fit?.Rows ?? DefaultRows), ends.Token);
     }
 
     // What the pane already knew before this socket opened goes out after ready: its attention, and its fit (Serve ignores the hello's size).
@@ -208,18 +194,6 @@ internal sealed partial class AgentsPageViewModel
         if (_fit is { } fit)
         {
             _ = session.FitSize(fit.Cols, fit.Rows, CancellationToken.None);
-        }
-    }
-
-    private static async Task Pump(TerminalSession session, TerminalOpen open, CancellationToken token)
-    {
-        try
-        {
-            await session.Run(open, token).ConfigureAwait(true);
-        }
-        catch (Exception e) when (e is IOException or InvalidOperationException or System.Net.WebSockets.WebSocketException or HttpRequestException)
-        {
-            // a socket that broke is a drop: the view model already reports it on the next retry
         }
     }
 

@@ -56,33 +56,9 @@ internal sealed class OpenPrBoardComposer(
         return inputs.IsError ? inputs.Error : await Build(board, local.Value, inputs.Value, RexBlocks(cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
-    // why: the Rex block of a session lives only in its aw:fleet state file (REX_BLOCK, checked by the reader), and a killed or rebooted session never writes Ended there, so
-    // liveness is the collector's: a block is served only for a session its latest pass sees running. Before the first pass, or with an unreadable fleet dir, no blocks, never a failed board
-    private Dictionary<string, string> RexBlocks(CancellationToken cancellationToken)
-    {
-        var blocks = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (collector.Current is not { } snapshot)
-        {
-            return blocks;
-        }
-
-        var read = fleet.Read(cancellationToken);
-        if (read.IsError)
-        {
-            return blocks;
-        }
-
-        var live = snapshot.Sessions.Select(static s => s.Ref).ToHashSet();
-        foreach (var file in read.Value.Where(f => f.State != HookState.Ended && live.Contains(new SessionRef(f.Provider, f.Session))))
-        {
-            if (file.Env.TryGetValue("REX_BLOCK", out var block) && !string.IsNullOrWhiteSpace(block))
-            {
-                blocks[file.Session.Value] = block;
-            }
-        }
-
-        return blocks;
-    }
+    // why: the Rex block of a session lives only in its aw:fleet state file (REX_BLOCK, validated via RexBlockId), shared with BoardWallCollector.
+    private Dictionary<string, string> RexBlocks(CancellationToken cancellationToken) =>
+        BoardWallCollector.ReadRexBlocks(fleet, collector.Current, cancellationToken);
 
     private static IReadOnlyList<string> BlocksOf(IReadOnlyList<string> sessions, Dictionary<string, string> blocks) =>
         [.. sessions.Select(s => blocks.GetValueOrDefault(s)).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];

@@ -41,7 +41,7 @@
           <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
             <Button x:Name="PaneOpenInRex" Content="Rex" Click="OnOpenInRex" IsVisible="{Binding CanOpenInRex}"
                     ToolTip.Tip="Open in Rex" AutomationProperties.Name="Open in Rex" />
-            <Button x:Name="PaneZoomButton" Content="Zoom" Click="OnToggleZoom"
+            <Button x:Name="PaneZoomButton" Content="{Binding ZoomButtonText}" Click="OnToggleZoom"
                     ToolTip.Tip="Zoom pane (Cmd+Shift+Enter)" AutomationProperties.Name="Zoom pane" />
           </StackPanel>
         </Grid>

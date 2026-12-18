@@ -23,6 +23,8 @@ internal sealed partial class WallPaneCard : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Rebind();
+        DetachedFromVisualTree += (_, _) => UnsubscribeFrame();
+        AttachedToVisualTree += (_, _) => SubscribeFrame();
         AddHandler(PointerPressedEvent, OnCardPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(KeyDownEvent, OnPaneKeyDown, RoutingStrategies.Tunnel);
         Embedded.FitChanged += (_, e) => _ = _bound?.Fit(e.Columns, e.Rows);
@@ -46,15 +48,20 @@ internal sealed partial class WallPaneCard : UserControl
 
     private void Rebind()
     {
-        if (_bound is { } prior)
-        {
-            prior.DrawFrame = null;
-        }
-
+        UnsubscribeFrame();
         _bound = DataContext as WallPaneCardViewModel;
-        if (_bound is { } current)
+        SubscribeFrame();
+    }
+
+    private void SubscribeFrame() => _bound?.AddFrameSink(OnFrameDrawn);
+
+    private void UnsubscribeFrame() => _bound?.RemoveFrameSink(OnFrameDrawn);
+
+    private void OnFrameDrawn(Aw.Sindri.Ui.Terminal.TerminalGrid grid)
+    {
+        if (IsEffectivelyVisible)
         {
-            current.DrawFrame = grid => Embedded.PaneDrawing.Draw(grid);
+            Embedded.PaneDrawing.Draw(grid);
         }
     }
 

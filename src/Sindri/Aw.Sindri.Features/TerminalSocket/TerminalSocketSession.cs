@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.TerminalSocket;
 /// </summary>
 // why: internal; the Host's TerminalSocketEndpoint builds it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 #pragma warning disable MA0182
-internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, Func<string, bool> tokenOk, TimeProvider time)
+internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, Func<string, bool> tokenOk, TimeProvider time, TerminalSocketLimiter? limiter = null)
 {
     private const int MaxPasteBytes = 256 * 1024;
     private static readonly TimeSpan _helloWithin = TimeSpan.FromSeconds(3);
@@ -43,6 +43,13 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         var hello = await ReadHello(channel, cancellationToken).ConfigureAwait(false);
         if (hello is null)
         {
+            return;
+        }
+
+        using var slot = limiter?.TryAcquire();
+        if (limiter is not null && slot is null)
+        {
+            await channel.Close(4019, SindriErrors.AgentTerminalLimitReached.Code, cancellationToken).ConfigureAwait(false);
             return;
         }
 

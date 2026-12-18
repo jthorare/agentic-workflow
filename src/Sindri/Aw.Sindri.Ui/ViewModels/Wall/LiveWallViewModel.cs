@@ -145,7 +145,16 @@ internal sealed partial class LiveWallViewModel : ObservableObject, IDisposable
     public bool HasSyncNotice => SyncNotice.Length > 0;
 
     /// <summary>Summary line in the toolbar ("8 panes · 8 live").</summary>
-    public string SummaryText => string.Create(CultureInfo.InvariantCulture, $"{VisiblePanes.Count} {(VisiblePanes.Count == 1 ? "pane" : "panes")} · {Math.Min(Panes.Count(static p => p.CanStream), MaxLiveStreams)} live");
+    public string SummaryText => string.Create(CultureInfo.InvariantCulture, $"{VisiblePanes.Count} {(VisiblePanes.Count == 1 ? "pane" : "panes")} · {Math.Min(Panes.Count(static p => p.CanStream && !p.IsGone), MaxLiveStreams)} live");
+
+    /// <summary>Advances reconnect timers on every pane terminal (called once per second while Wall is visible).</summary>
+    internal void TickTerminals()
+    {
+        foreach (var pane in Panes)
+        {
+            pane.Terminal.Tick();
+        }
+    }
 
     /// <summary>Loads persisted layout mode and rollback flag from <see cref="WallLayoutStore"/>.</summary>
     internal async Task Restore(CancellationToken cancellationToken)
