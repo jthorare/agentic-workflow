@@ -9,6 +9,11 @@ nodes:
     config:
       connection: "github:work"
       event: "github.pr.merged"
+  - id: read_card
+    type: board_card
+    title: Read bound board card
+    config:
+      pr: "{{pr_merged.repo}}#{{pr_merged.number}}"
   - id: post_merge_check
     type: meta_gate_run
     title: Run aw-meta post-merge check
@@ -20,7 +25,7 @@ nodes:
     type: board_settle
     title: Settle board card and clean worktrees
     config:
-      cardId: "{{pr_merged.repo}}#{{pr_merged.number}}"
+      cardId: "{{read_card.cardId}}"
   - id: move_done
     type: linear_move_state
     title: Move Linear issue to Done
@@ -34,6 +39,8 @@ nodes:
       body: "aw-meta check reported: {{post_merge_check.detail}}"
 edges:
   - from: pr_merged
+    to: read_card
+  - from: read_card
     to: post_merge_check
   - from: post_merge_check
     to: settle_card

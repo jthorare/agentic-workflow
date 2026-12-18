@@ -81,19 +81,46 @@ public sealed class BoardWorkflowTemplatesValidationTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Bug_to_pr_is_unrolled_and_pr_auto_settle_uses_board_settle()
+    public void Bug_to_pr_is_unrolled_three_rounds_with_owner_escalation()
     {
         var templateDir = Path.Combine(_root, "templates", "workflows", "boards");
         var bug = LoadSpec(Path.Combine(templateDir, "bug-to-pr.yaml"));
-        Assert.Equal(3, bug.Nodes.Count(static n => string.Equals(n.Type, "run_skill", StringComparison.Ordinal) && string.Equals(n.Config["skill"]?.GetValue<string>(), "review", StringComparison.Ordinal)));
-        Assert.Equal(2, bug.Nodes.Count(static n => string.Equals(n.Type, "run_skill", StringComparison.Ordinal) && string.Equals(n.Config["skill"]?.GetValue<string>(), "address-review", StringComparison.Ordinal)));
+        Assert.Equal(3, bug.Nodes.Count(static n => HasConfig(n, "run_skill", "skill", "review")));
+        Assert.Equal(2, bug.Nodes.Count(static n => HasConfig(n, "run_skill", "skill", "address-review")));
         Assert.Contains(bug.Nodes, static n => string.Equals(n.Type, "ask_owner", StringComparison.Ordinal));
-        Assert.Contains(bug.Nodes, static n => string.Equals(n.Type, "linear_move_state", StringComparison.Ordinal) && string.Equals(n.Config["state"]?.GetValue<string>(), "In Review", StringComparison.Ordinal));
+        Assert.Contains(bug.Nodes, static n => HasConfig(n, "linear_move_state", "state", "In Review"));
+    }
 
+    [Fact, Trait("Lane", "unit")]
+    public void Board_templates_bind_card_and_pr_lookups_to_matching_trigger_shapes()
+    {
+        var templateDir = Path.Combine(_root, "templates", "workflows", "boards");
         var settle = LoadSpec(Path.Combine(templateDir, "pr-auto-settle.yaml"));
-        Assert.Contains(settle.Nodes, static n => string.Equals(n.Type, "board_settle", StringComparison.Ordinal));
-        Assert.Contains(settle.Nodes, static n => string.Equals(n.Type, "meta_gate_run", StringComparison.Ordinal));
-        Assert.Contains(settle.Nodes, static n => string.Equals(n.Type, "linear_move_state", StringComparison.Ordinal) && string.Equals(n.Config["state"]?.GetValue<string>(), "Done", StringComparison.Ordinal));
+        Assert.Contains(settle.Nodes, static n => HasConfig(n, "board_card", "pr", "{{pr_merged.repo}}#{{pr_merged.number}}"));
+        Assert.Contains(settle.Nodes, static n => HasConfig(n, "board_settle", "cardId", "{{read_card.cardId}}"));
+        Assert.Contains(settle.Nodes, static n => HasConfig(n, "linear_move_state", "state", "Done"));
+
+        var idea = LoadSpec(Path.Combine(templateDir, "idea-to-pr.yaml"));
+        Assert.Contains(idea.Nodes, static n => HasConfig(n, "board_card", "cardId", "{{trigger.payload.cardId}}"));
+
+        var core = LoadSpec(Path.Combine(templateDir, "pr-babysitter-core.yaml"));
+        Assert.Contains(core.Nodes, static n => HasConfig(n, "board_card", "pr", "{{called.payload.repo}}#{{called.payload.prNumber}}"));
+    }
+
+    private static bool HasConfig(GraphNode node, string type, string key, string value) =>
+        string.Equals(node.Type, type, StringComparison.Ordinal) && string.Equals(node.Config[key]?.GetValue<string>(), value, StringComparison.Ordinal);
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Wf_write_verbs_accept_yaml_board_templates_for_create_and_edit()
+    {
+        var path = Path.Combine(_root, "templates", "workflows", "boards", "idea-to-pr.yaml");
+        var verbs = new WfWriteVerbs(desk: null!, output: null!, new YamlToJsonConverter());
+
+        var parsed = await verbs.ReadJson(path, WfWriteVerbs.CreateUsage, TestContext.Current.CancellationToken);
+
+        Assert.True(parsed.IsSuccess, parsed.IsError ? parsed.Error.ToString() : null);
+        Assert.NotNull(parsed.Value);
+        Assert.Equal("Idea to PR", parsed.Value!["name"]?.GetValue<string>());
     }
 
     private async Task<(int Exit, string Stdout, string Stderr)> ValidateFile(string file, string skillsDir)

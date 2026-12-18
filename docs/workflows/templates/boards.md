@@ -12,7 +12,7 @@ Seven strictly valid single-trigger DAG workflow templates live under `templates
 | `pr-babysitter-checks.yaml` | `connection_event` (`github.pr.checks`, red) | Calls `run_workflow(pr-babysitter-core)` with `eventKind: ci_failed`. | Pause the workflow. |
 | `pr-babysitter-reviews.yaml` | `connection_event` (`github.pr.comment`) | Calls `run_workflow(pr-babysitter-core)` with `eventKind: review_comment` for comments from GitHub logins pinned in `profile.yaml`'s `boards.babysitter.allowedReviewers`. | Pause the workflow or clear `boards.babysitter.allowedReviewers`. |
 | `pr-babysitter-conflicts.yaml` | `connection_event` (`github.pr.conflict`) | Calls `run_workflow(pr-babysitter-core)` with `eventKind: merge_conflict`. | Pause the workflow. |
-| `pr-auto-settle.yaml` | `connection_event` (`github.pr.merged`) | `meta_gate_run(check)` (passes through `no_team` when no `aw-meta` team gates the repo) -> `board_settle` (non-forced worktree cleanup + move to final column) -> `linear_move_state("Done")`. | Pause the workflow; cards remain settleable by hand. |
+| `pr-auto-settle.yaml` | `connection_event` (`github.pr.merged`) | `board_card` (resolves card by `pr`) -> `meta_gate_run(check)` (passes through `no_team` when no `aw-meta` team gates the repo) -> `board_settle` (non-forced worktree cleanup + move to final column) -> `linear_move_state("Done")`. | Pause the workflow; cards remain settleable by hand. |
 
 ## Guardrails
 

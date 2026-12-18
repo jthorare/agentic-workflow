@@ -25,8 +25,6 @@ internal sealed class BoardBindings(
     IWorkflowStore workflows,
     TimeProvider clock)
 {
-    private static readonly TimeSpan _wait = TimeSpan.FromSeconds(5);
-
     internal IViewReader Views { get; } = views;
 
     internal ILedgerStore Ledger { get; } = ledger;
@@ -38,7 +36,7 @@ internal sealed class BoardBindings(
     /// <summary>Lists all bindings configured on <paramref name="board"/>.</summary>
     internal async ValueTask<Result<IReadOnlyList<BoardBindingRow>>> List(BoardId board, CancellationToken cancellationToken)
     {
-        var ready = await WaitViews(cancellationToken).ConfigureAwait(false);
+        var ready = await ViewsReady.Wait(progress, Ledger, "board bindings weren't read", cancellationToken).ConfigureAwait(false);
         return ready.IsError ? ready.Error : await Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, board.Value, cancellationToken).ConfigureAwait(false);
     }
 
@@ -52,12 +50,9 @@ internal sealed class BoardBindings(
         }
 
         var resolved = await ResolveForSave(request, cancellationToken).ConfigureAwait(false);
-        if (resolved.IsError)
-        {
-            return resolved.Error;
-        }
-
-        return await WriteSaved(request, resolved.Value, grant, cancellationToken).ConfigureAwait(false);
+        return resolved.IsError
+            ? resolved.Error
+            : await WriteSaved(request, resolved.Value, grant, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Pauses, resumes or disables an existing binding; disabling preserves all cards, decisions and history.</summary>
@@ -69,7 +64,7 @@ internal sealed class BoardBindings(
             return NotRunning();
         }
 
-        var ready = await WaitViews(cancellationToken).ConfigureAwait(false);
+        var ready = await ViewsReady.Wait(progress, Ledger, "board binding wasn't changed", cancellationToken).ConfigureAwait(false);
         if (ready.IsError)
         {
             return ready.Error;
@@ -88,10 +83,15 @@ internal sealed class BoardBindings(
 
         var nextRev = current.Revision + 1;
         var payload = new BoardBindingStateSet(current.Id, current.Board, request.Paused, request.Disabled, nextRev);
-        var entry = Events.Entry(EventTypes.BoardBindingStateSet, payload, string.Create(CultureInfo.InvariantCulture, $"board.binding.state:{current.Id.Value}:r{nextRev}"));
+        var entry = Events.Entry(EventTypes.BoardBindingStateSet, payload, RevisionKey(current.Id, nextRev));
         var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError
-            ? appended.Error
+        if (appended.IsError)
+        {
+            return appended.Error;
+        }
+
+        return appended.Value.AlreadyRecorded
+            ? Conflict(current.Id, nextRev)
             : new BoardBindingResponse(current with { Paused = request.Paused, Disabled = request.Disabled, Revision = nextRev, UpdatedAt = entry.Envelope.OccurredAt }, appended.Value.Sequence);
     }
 
@@ -134,25 +134,55 @@ internal sealed class BoardBindings(
         var candidate = new BoardBindingRow(
             previewId, r.Board.Id, r.Column, r.Event, actionName, request.Binding.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo,
             request.Binding.InputMap, r.OutcomeDestination, Paused: false, Disabled: false, Revision: 1, clock.GetUtcNow());
-        var wf = await FindWorkflow(r.Slug, cancellationToken).ConfigureAwait(false);
         var transition = new BoardBindingTransition(request.SampleCard.Id, request.SampleCard.Version, r.Event, request.FromColumn, request.ToColumn ?? request.SampleCard.Column, request.ActionName ?? actionName);
-        var decision = BoardBindingRules.Evaluate(candidate, request.SampleCard, r.Board, transition, new BoardBindingWorkflowState(wf.IsSuccess ? wf.Value.ActiveRevision : null, r.SpecHash));
+        var decision = BoardBindingRules.Evaluate(candidate, request.SampleCard, r.Board, transition, new BoardBindingWorkflowState(r.ActiveRevision, r.SpecHash));
         return new PreviewBoardBindingResponse(decision.ShouldDispatch, decision.Code, decision.Reason, r.ActiveRevision, r.SpecHash, r.Board.Repo, decision.MappedInputs);
     }
 
-    internal async ValueTask<(WorkflowRecord? Record, WorkflowRevision? Revision, string? SpecHash)> ActiveRevision(WorkflowSlug slug, CancellationToken cancellationToken)
+    /// <summary>Loads active workflow revisions for <paramref name="slugs"/> in one list query plus one revision query per distinct matching workflow; propagates store errors.</summary>
+    internal async ValueTask<Result<Dictionary<string, ActiveWorkflowInfo>>> LoadActiveWorkflows(IReadOnlyCollection<WorkflowSlug> slugs, CancellationToken cancellationToken)
     {
-        var found = await FindWorkflow(slug, cancellationToken).ConfigureAwait(false);
-        if (found.IsError || found.Value.ActiveRevision is not { } active)
+        var result = new Dictionary<string, ActiveWorkflowInfo>(StringComparer.Ordinal);
+        if (slugs.Count == 0)
         {
-            return (found.IsSuccess ? found.Value : null, null, null);
+            return result;
         }
 
-        var rev = await workflows.GetRevision(found.Value.Id, active, cancellationToken).ConfigureAwait(false);
-        return rev.IsError ? (found.Value, null, null) : (found.Value, rev.Value, GraphJson.Hash(rev.Value.Spec));
+        var listed = await workflows.List(includeArchived: false, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var bySlug = listed.Value.ToDictionary(static w => w.Slug.Value, StringComparer.Ordinal);
+        foreach (var slug in slugs.Select(static s => s.Value).Distinct(StringComparer.Ordinal))
+        {
+            var resolved = await LoadOneActive(bySlug.GetValueOrDefault(slug), cancellationToken).ConfigureAwait(false);
+            if (resolved.IsError)
+            {
+                return resolved.Error;
+            }
+
+            result[slug] = resolved.Value;
+        }
+
+        return result;
     }
 
     internal static Error NotRunning() => SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
+
+    private async ValueTask<Result<ActiveWorkflowInfo>> LoadOneActive(WorkflowRecord? wf, CancellationToken cancellationToken)
+    {
+        if (wf is null || wf.ActiveRevision is not { } active)
+        {
+            return new ActiveWorkflowInfo(wf, Revision: null, SpecHash: null);
+        }
+
+        var rev = await workflows.GetRevision(wf.Id, active, cancellationToken).ConfigureAwait(false);
+        return rev.IsError
+            ? rev.Error
+            : new ActiveWorkflowInfo(wf, rev.Value, GraphJson.Hash(rev.Value.Spec));
+    }
 
     private async ValueTask<Result<BoardBindingResponse>> WriteSaved(SaveBoardBindingRequest request, ResolvedBinding r, LeaseGrant grant, CancellationToken cancellationToken)
     {
@@ -167,11 +197,16 @@ internal sealed class BoardBindings(
         var saved = new BoardBindingSaved(
             id, r.Board.Id, r.Column, r.Event, NormalizedAction(r.Event, request.ActionName),
             request.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo, request.InputMap, r.OutcomeDestination, nextRev);
-        var entry = Events.Entry(EventTypes.BoardBindingSaved, saved, string.Create(CultureInfo.InvariantCulture, $"board.binding.saved:{id.Value}:r{nextRev}"));
+        var entry = Events.Entry(EventTypes.BoardBindingSaved, saved, RevisionKey(id, nextRev));
         var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
             return appended.Error;
+        }
+
+        if (appended.Value.AlreadyRecorded)
+        {
+            return Conflict(id, nextRev);
         }
 
         var row = new BoardBindingRow(
@@ -230,7 +265,7 @@ internal sealed class BoardBindings(
             return SindriErrors.InvalidInput.With($"'{boardText}' is not a valid board id");
         }
 
-        var ready = await WaitViews(cancellationToken).ConfigureAwait(false);
+        var ready = await ViewsReady.Wait(progress, Ledger, "board wasn't read", cancellationToken).ConfigureAwait(false);
         if (ready.IsError)
         {
             return ready.Error;
@@ -248,23 +283,18 @@ internal sealed class BoardBindings(
             return listed.Error;
         }
 
-        var found = listed.Value.FirstOrDefault(w => string.Equals(w.Slug.Value, slug.Value, StringComparison.Ordinal));
-        return found is null ? SindriErrors.GraphNotFound.With($"No workflow '{slug.Value}'") : found;
+        return listed.Value.FirstOrDefault(w => string.Equals(w.Slug.Value, slug.Value, StringComparison.Ordinal))
+            ?? (Result<WorkflowRecord>)SindriErrors.GraphNotFound.With($"No workflow '{slug.Value}'");
     }
 
-    private async ValueTask<Result<Unit>> WaitViews(CancellationToken cancellationToken)
-    {
-        var head = await Ledger.Head(cancellationToken).ConfigureAwait(false);
-        return head.IsError ? head.Error : await progress.WaitFor(head.Value, _wait, cancellationToken).ConfigureAwait(false);
-    }
+    private static Error Conflict(BoardBindingId id, long revision) =>
+        SindriErrors.CardConflict.With(string.Create(CultureInfo.InvariantCulture, $"Binding '{id.Value}' changed concurrently at revision {revision}; retry"));
 
+    private static string RevisionKey(BoardBindingId id, long revision) => string.Create(CultureInfo.InvariantCulture, $"board.binding:{id.Value}:r{revision}");
     private static BoardBindingId ParseOrDeriveId(SaveBoardBindingRequest request, ResolvedBinding r) =>
         !string.IsNullOrWhiteSpace(request.Id) && BoardBindingId.TryFrom(request.Id.Trim(), out var parsed)
-            ? parsed
-            : BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, r.Slug.Value, request.ActionName);
-
-    private static string? NormalizedAction(string eventKind, string? actionName) =>
-        string.Equals(eventKind, BoardBindingRules.EventAction, StringComparison.Ordinal) ? actionName?.Trim() : null;
-
+            ? parsed : BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, r.Slug.Value, request.ActionName);
+    private static string? NormalizedAction(string eventKind, string? actionName) => string.Equals(eventKind, BoardBindingRules.EventAction, StringComparison.Ordinal) ? actionName?.Trim() : null;
     private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug Slug, int ActiveRevision, string SpecHash, string Column, string Event, string? OutcomeDestination);
+    internal sealed record ActiveWorkflowInfo(WorkflowRecord? Record, WorkflowRevision? Revision, string? SpecHash);
 }

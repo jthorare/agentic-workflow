@@ -11,7 +11,7 @@ nodes:
     type: board_card
     title: Read board card
     config:
-      cardId: "{{start.payload.cardId}}"
+      cardId: "{{trigger.payload.cardId}}"
   - id: check_hands_off
     type: condition
     title: Skip when hands-off
@@ -31,7 +31,7 @@ nodes:
       agent: claude-code
       timeout: "3h"
       inputs:
-        idea: "{{start.payload.idea}}"
+        idea: "{{trigger.payload.idea}}"
   - id: approve_spec
     type: ask_owner
     title: Owner spec sign-off

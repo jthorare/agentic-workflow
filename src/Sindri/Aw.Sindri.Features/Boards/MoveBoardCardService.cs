@@ -9,7 +9,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>
 /// Moves a card by hand (boards spec REQ-9; desk, the owner's) through <see cref="IBoardCards.Move"/>, with the card's lock held (<see cref="ICardAutomationGate.Owner"/>): it
 /// waits for an automated move or start in flight on that card, so the owner's move lands after it and is the one that stays.
-/// When column-to-workflow bindings exist on the board (issue 5248), dispatches matching 'exit' and 'enter' bindings after a column change.
+/// Captures the pre-move column inside the card lock and, after the lock is released, dispatches matching 'exit' and 'enter' column-to-workflow bindings (issue 5248).
 /// </summary>
 /// <param name="gate">The card's lock.</param>
 /// <param name="cards">The card writer.</param>
@@ -32,36 +32,57 @@ internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards
             return card.Error;
         }
 
-        var priorColumn = await PriorColumn(card.Value, cancellationToken).ConfigureAwait(false);
         var move = new BoardCardMoving(card.Value, request.Column ?? string.Empty, request.Version);
-        var written = await gate.Owner(card.Value, ct => cards.Move(move, ct), cancellationToken).ConfigureAwait(false);
-        if (written.IsSuccess && written.Value.Changed)
+        var moved = await gate.Owner(card.Value, ct => MoveCapturingPrior(card.Value, move, ct), cancellationToken).ConfigureAwait(false);
+        if (moved.IsError)
         {
-            await DispatchMove(priorColumn, written.Value.Card, cancellationToken).ConfigureAwait(false);
+            return moved.Error;
         }
 
-        return BoardCardCalls.Answer(owner.Value, written);
+        if (moved.Value.Written.Changed)
+        {
+            var dispatched = await DispatchMove(moved.Value.PriorColumn, moved.Value.Written.Card, cancellationToken).ConfigureAwait(false);
+            if (dispatched.IsError)
+            {
+                return dispatched.Error;
+            }
+        }
+
+        return BoardCardCalls.Answer(owner.Value, Results.Success(moved.Value.Written));
     }
 
-    private async ValueTask<string?> PriorColumn(BoardCardId card, CancellationToken cancellationToken)
+    private async ValueTask<Result<(string? PriorColumn, BoardCardWritten Written)>> MoveCapturingPrior(BoardCardId card, BoardCardMoving move, CancellationToken ct)
     {
-        if (dispatcher is null)
+        string? priorColumn = null;
+        if (dispatcher is not null)
         {
-            return null;
+            var before = await cards.Get(card, ct).ConfigureAwait(false);
+            if (before.IsError)
+            {
+                return before.Error;
+            }
+
+            priorColumn = before.Value?.Card.Column;
         }
 
-        var before = await cards.Get(card, cancellationToken).ConfigureAwait(false);
-        return before.IsSuccess ? before.Value?.Card.Column : null;
+        var written = await cards.Move(move, ct).ConfigureAwait(false);
+        return written.IsError ? written.Error : (priorColumn, written.Value);
     }
 
-    private async ValueTask DispatchMove(string? priorColumn, BoardCardRow moved, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> DispatchMove(string? priorColumn, BoardCardRow moved, CancellationToken cancellationToken)
     {
         if (dispatcher is null || string.Equals(priorColumn, moved.Column, StringComparison.OrdinalIgnoreCase))
         {
-            return;
+            return Unit.Value;
         }
 
-        _ = await dispatcher.DispatchTransition(new BoardBindingTransition(moved.Id, moved.Version, BoardBindingRules.EventExit, priorColumn, moved.Column), cancellationToken).ConfigureAwait(false);
-        _ = await dispatcher.DispatchTransition(new BoardBindingTransition(moved.Id, moved.Version, BoardBindingRules.EventEnter, priorColumn, moved.Column), cancellationToken).ConfigureAwait(false);
+        var exit = await dispatcher.DispatchTransition(new BoardBindingTransition(moved.Id, moved.Version, BoardBindingRules.EventExit, priorColumn, moved.Column), cancellationToken).ConfigureAwait(false);
+        if (exit.IsError)
+        {
+            return exit.Error;
+        }
+
+        var enter = await dispatcher.DispatchTransition(new BoardBindingTransition(moved.Id, moved.Version, BoardBindingRules.EventEnter, priorColumn, moved.Column), cancellationToken).ConfigureAwait(false);
+        return enter.IsError ? enter.Error : Unit.Value;
     }
 }

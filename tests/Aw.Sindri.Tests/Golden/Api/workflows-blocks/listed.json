@@ -398,8 +398,15 @@
             {
               "name": "cardId",
               "type": "text",
-              "required": true,
+              "required": false,
               "caption": "Card ID",
+              "advanced": false
+            },
+            {
+              "name": "pr",
+              "type": "text",
+              "required": false,
+              "caption": "Pull request",
               "advanced": false
             }
           ],

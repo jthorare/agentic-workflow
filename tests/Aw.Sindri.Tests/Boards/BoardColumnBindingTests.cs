@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -10,6 +11,9 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Ledger;
+using Aw.Sindri.Tests.Views;
+using Microsoft.Data.Sqlite;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -188,6 +192,136 @@ public sealed class BoardColumnBindingTests
         var detail = await rig.Harness.Detail(moved.Id);
         Assert.Equal("In Progress", detail.Card.Column);
         Assert.NotEmpty(detail.History);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Real_graph_run_starter_and_card_automation_gate_dispatch_without_deadlock_and_hands_off_owner_move_succeeds()
+    {
+        var (rig, _, cards, dispatcher) = await StartLiveGateRig();
+        var move = new MoveBoardCardService(rig.Gate, cards, rig.H.Boards.Slice.Callers, dispatcher);
+        var cardId = await rig.Card("live-gate");
+        var before = await rig.Row(cardId);
+
+        // MoveBoardCardService -> BoardBindingDispatcher -> real GraphRunStarter.Start -> CardAutomationGate.Automated must NOT deadlock!
+        using (rig.H.Boards.Human())
+        {
+            var moved = await move.Handle(new MoveBoardCardRequest(cardId.Value, "In Progress", before.Version), Token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), Token);
+            Assert.True(moved.IsSuccess, moved.IsError ? moved.Error.ToString() : null);
+        }
+
+        _ = Assert.Single(rig.Launcher.Launched);
+
+        // Owner moving a hands_off card succeeds cleanly while skipping bound workflows.
+        var hoId = await rig.Card("hands-off-owner-move");
+        var hoRow = await rig.Row(hoId);
+        _ = (await cards.SetHandsOff(new BoardCardFlagging(hoId, HandsOff: true, hoRow.Version), Token)).Value;
+        await rig.H.Boards.CatchUp();
+        var hoFresh = await rig.Row(hoId);
+        using (rig.H.Boards.Human())
+        {
+            var movedHo = await move.Handle(new MoveBoardCardRequest(hoId.Value, "In Progress", hoFresh.Version), Token);
+            Assert.True(movedHo.IsSuccess, movedHo.IsError ? movedHo.Error.ToString() : null);
+            Assert.Equal("In Progress", movedHo.Value.Card.Column);
+        }
+
+        _ = Assert.Single(rig.Launcher.Launched);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Transient_start_failure_does_not_poison_dedupe_and_retry_dispatches_cleanly()
+    {
+        var (rig, bindings, cards, _) = await StartLiveGateRig();
+        var flakyDispatcher = new BoardBindingDispatcher(bindings, new FlakyStarter(rig.Starter, failOnce: true), cards, rig.Gate);
+        var retryCardId = await rig.Card("transient-outage");
+        var retryBefore = await rig.Row(retryCardId);
+        var retryEntered = (await cards.Move(new BoardCardMoving(retryCardId, "In Progress", retryBefore.Version), Token)).Value.Card;
+        await rig.H.Boards.CatchUp();
+
+        var transition = new BoardBindingTransition(retryEntered.Id, retryEntered.Version, BoardBindingRules.EventEnter, retryBefore.Column, "In Progress");
+        Assert.True((await flakyDispatcher.DispatchDetailed(transition, Token)).IsError);
+
+        var secondAttempt = await flakyDispatcher.DispatchDetailed(transition, Token);
+        Assert.True(secondAttempt.IsSuccess, secondAttempt.IsError ? secondAttempt.Error.ToString() : null);
+        Assert.True(Assert.Single(secondAttempt.Value).Dispatched);
+        _ = Assert.Single(rig.Launcher.Launched);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Sqlite_view_board_bindings_migration_0020_persists_and_queries_use_idx_board_bindings_board()
+    {
+        using var home = new TempHome();
+        var harness = await BoardCardsHarness.Start();
+        var boardId = BoardId.From("brd-sqlite");
+        var saved = new BoardBindingSaved(
+            BoardBindingId.From("bnd-sqlite-1"), boardId, "In Progress", BoardBindingRules.EventEnter, ActionName: null, Filter: null,
+            WorkflowSlug.From("bug-to-pr"), WorkflowRevision: 1, SpecHash: "sha256:" + new string('a', 64), Repo: null, InputMap: null, OutcomeDestination: "In Review", Revision: 1);
+        var entry = harness.Boards.Slice.Events.Entry(EventTypes.BoardBindingSaved, saved, "sqlite-binding-1");
+        _ = (await harness.Boards.Slice.Store.Append(entry, harness.Boards.Slice.Held.Current!, Token)).Value;
+        var recorded = (await harness.Boards.Slice.Store.ByKey("sqlite-binding-1", Token)).Value!;
+
+        using (var first = new SqliteViews(home.Path))
+        {
+            _ = (await first.Store.Open(ViewSchema.Version, Token)).Value;
+            _ = (await first.Store.Apply([recorded], [new BoardsProjection(harness.Boards.Slice.Events)], KnownInstants.Epoch, Token)).Value;
+        }
+
+        using (var reopened = new SqliteViews(home.Path))
+        {
+            var rows = (await reopened.Reader.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, boardId.Value, Token)).Value;
+            var loaded = Assert.Single(rows);
+            Assert.Equal((saved.Id, saved.Workflow, saved.SpecHash), (loaded.Id, loaded.Workflow, loaded.SpecHash));
+        }
+
+        Assert.Contains(await ExplainBoardBindingsQuery(home.Path, boardId.Value), static line => line.Contains("view_board_bindings_board", StringComparison.Ordinal));
+    }
+
+    private static async Task<(CardGateRig Rig, BoardBindings Bindings, BoardCards Cards, BoardBindingDispatcher Dispatcher)> StartLiveGateRig()
+    {
+        var rig = await CardGateRig.Start();
+        var spec = new GraphSpec(Version: 1, Name: "Bug to PR", Description: null, Concurrency: "one-per-workflow", Resources: null,
+            Nodes: [new GraphNode(NodeId.From("start"), "manual", Title: null, Config: [])], Edges: []);
+        var wfId = WorkflowId.From("WF-00000000000000000000000000000042");
+        _ = (await rig.Workflows.Create(wfId, WorkflowSlug.From("bug-to-pr"), spec, "owner", Token)).Value;
+        _ = (await rig.Workflows.Activate(wfId, 1, Token)).Value;
+
+        var cards = rig.H.Cards(rig.Gate);
+        var bindings = new BoardBindings(rig.H.Boards.Views.Views, rig.H.Boards.Slice.Store, rig.H.Boards.Slice.Held, rig.H.Boards.Slice.Events, rig.H.Boards.Views.Progress, rig.Workflows, rig.H.Boards.Slice.Clock);
+        _ = (await bindings.Save(new SaveBoardBindingRequest(BoardCardsHarness.Work.Value, "In Progress", BoardBindingRules.EventEnter, "bug-to-pr"), Token)).Value;
+        await rig.H.Boards.CatchUp();
+        return (rig, bindings, cards, new BoardBindingDispatcher(bindings, rig.Starter, cards, rig.Gate));
+    }
+
+    private static async Task<List<string>> ExplainBoardBindingsQuery(string homePath, string boardId)
+    {
+        using var conn = new SqliteConnection($"Data Source={Path.Combine(homePath, "views.db")};Mode=ReadOnly");
+        await conn.OpenAsync(Token);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "EXPLAIN QUERY PLAN SELECT key, row_json FROM view_board_bindings WHERE board = $board";
+        _ = cmd.Parameters.AddWithValue("$board", boardId);
+        List<string> details = [];
+        await using var reader = await cmd.ExecuteReaderAsync(Token);
+        while (await reader.ReadAsync(Token))
+        {
+            details.Add(reader.GetString(3));
+        }
+
+        return details;
+    }
+
+    private sealed class FlakyStarter(IGraphRunStarter inner, bool failOnce) : IGraphRunStarter
+    {
+        private bool _shouldFail = failOnce;
+
+        public ValueTask<Result<GraphStart>> Start(GraphStartRequest request, CancellationToken cancellationToken)
+        {
+            if (_shouldFail)
+            {
+                _shouldFail = false;
+                return ValueTask.FromResult<Result<GraphStart>>(SindriErrors.ViewsBehind.With("Simulated transient Temporal outage"));
+            }
+
+            return inner.Start(request, cancellationToken);
+        }
     }
 
     private sealed class Rig

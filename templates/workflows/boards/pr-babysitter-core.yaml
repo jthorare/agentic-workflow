@@ -11,7 +11,7 @@ nodes:
     type: board_card
     title: Read bound board card
     config:
-      cardId: "{{called.payload.cardId}}"
+      pr: "{{called.payload.repo}}#{{called.payload.prNumber}}"
   - id: check_hands_off
     type: condition
     title: Skip when hands-off

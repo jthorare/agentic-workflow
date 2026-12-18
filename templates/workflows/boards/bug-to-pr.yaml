@@ -11,7 +11,7 @@ nodes:
     type: board_card
     title: Read board card
     config:
-      cardId: "{{start.payload.cardId}}"
+      cardId: "{{trigger.payload.cardId}}"
   - id: check_hands_off
     type: condition
     title: Skip when hands-off
@@ -31,7 +31,7 @@ nodes:
       agent: claude-code
       timeout: "2h"
       inputs:
-        bug: "{{start.payload.bug}}"
+        bug: "{{trigger.payload.bug}}"
   - id: bug_fix
     type: run_skill
     title: Fix bug and open draft PR
@@ -41,7 +41,7 @@ nodes:
       agent: claude-code
       timeout: "8h"
       inputs:
-        bug: "{{start.payload.bug}}"
+        bug: "{{trigger.payload.bug}}"
   - id: review_r1
     type: run_skill
     title: Review round 1

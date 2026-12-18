@@ -52,7 +52,7 @@ public static class BoardBindingRules
             return badEvent;
         }
 
-        var matchedColumn = FindColumn(board, draft.Column);
+        var matchedColumn = BoardCardRules.Column(board.Columns, draft.Column);
         if (matchedColumn is null)
         {
             return SindriErrors.InvalidInput.With($"the board {board.Id.Value} has no column '{draft.Column}' (its columns: {string.Join(", ", board.Columns)})");
@@ -179,7 +179,7 @@ public static class BoardBindingRules
             return Results.Success<string?>(value: null);
         }
 
-        var matched = FindColumn(board, outcomeDestination);
+        var matched = BoardCardRules.Column(board.Columns, outcomeDestination);
         if (matched is null)
         {
             return SindriErrors.InvalidInput.With($"outcome destination '{outcomeDestination}' is not a column on board {board.Id.Value}");
@@ -260,9 +260,6 @@ public static class BoardBindingRules
                 && string.Equals(transition.ActionName, binding.ActionName, StringComparison.OrdinalIgnoreCase),
             _ => false,
         };
-
-    private static string? FindColumn(BoardRow board, string? name) =>
-        board.Columns.FirstOrDefault(c => string.Equals(c, name?.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private static string Substitute(string template, BoardCardRow card, BoardRow board) =>
         template

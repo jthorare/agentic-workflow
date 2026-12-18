@@ -1,10 +1,19 @@
+using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Core.Connections.Polling;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Features.PollConnections;
 using Aw.Sindri.Infrastructure.Profile;
+using Aw.Sindri.Testing.Connections;
+using Aw.Sindri.Tests.PollConnections;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -80,5 +89,52 @@ public sealed class PrBabysitterAllowlistAndHandsOffTests
         Assert.Equal(
             ProfileHashing.Of(AwJson.Serialize(bare, AwJson.CreateOptions(Host.SindriJsonContext.Default))),
             ProfileHashing.Of(AwJson.Serialize(withNullBoards, AwJson.CreateOptions(Host.SindriJsonContext.Default))));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Poll_round_production_gate_enforces_allowedReviewers_and_hands_off_before_starting_runs()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var world = new PollWorld();
+        await world.Connect();
+        var grant = world.Connections.Held.Current!;
+        var cards = await BoardCardsHarness.Start();
+        var c99 = (await cards.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Local("pr-99"), "Active PR"), ct)).Value.Card;
+        _ = (await cards.Cards().Link(new BoardCardLinking(c99.Id, BoardCardLinkKind.Pr, "jthorare/agentic-workflow#99", Primary: true), ct)).Value;
+        var c100 = (await cards.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Local("pr-100"), "Hands-off PR"), ct)).Value.Card;
+        var c100Linked = (await cards.Cards().Link(new BoardCardLinking(c100.Id, BoardCardLinkKind.Pr, "jthorare/agentic-workflow#100", Primary: true), ct)).Value.Card;
+        _ = (await cards.Cards().SetHandsOff(new BoardCardFlagging(c100Linked.Id, HandsOff: true, c100Linked.Version), ct)).Value;
+        await cards.Boards.CatchUp();
+
+        var profile = new SindriProfile(1, "thor", Boards: new BoardSettings(Babysitter: new BoardBabysitterSettings(["jthorare"])));
+        var approved = new FixedApprovedProfile(new LoadedProfile(profile, ProfileHash.From(new string('a', 64)), "test"));
+        var gate = new PollBabysitterGate(approved, cards.Boards.Views.Views);
+
+        var conn = ConnectionName.Parse("github:work").Value;
+        var kind = new EventKind("github.pr.comment");
+        var trigger = new PollTrigger(WorkflowId.From("WF-00000000000000000000000000000077"), WorkflowSlug.From("pr-babysitter-reviews"), 1, Filter: null, Concurrency: GraphConcurrency.Queue);
+        var poller = new ScriptedPoller(PollWorld.Page("c1", Comment(kind, "d-denied", "99", "drive-by-user"), Comment(kind, "d-handsoff", "100", "jthorare"), Comment(kind, "d-allowed", "99", "jthorare")));
+
+        var outcome = await world.Round().Run(new RoundRequest(new PollGroup(conn, kind, [trigger]), ConnectionSamples.Oauth(conn), poller, Cursor: null, gate), grant, ct);
+
+        Assert.True(outcome.IsSuccess, outcome.IsError ? outcome.Error.ToString() : null);
+        Assert.Equal((1, 2), (outcome.Value.Started, outcome.Value.Skipped));
+        Assert.Contains("d-allowed", Assert.Single(world.Starter.Requests).Trigger, StringComparison.Ordinal);
+    }
+
+    private static PolledEvent Comment(EventKind kind, string delivery, string prNum, string commenter) => new(
+        delivery, kind, KnownInstants.Epoch,
+        new Dictionary<string, string>(StringComparer.Ordinal) { ["repo"] = "jthorare/agentic-workflow", ["number"] = prNum, ["commenter"] = commenter, ["author"] = "author-x" });
+
+    private sealed class FixedApprovedProfile(LoadedProfile? profile) : IApprovedProfile
+    {
+        public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(profile));
+    }
+
+    private sealed class ScriptedPoller(Result<PollResult> page) : IEventPoller
+    {
+        public string Preset => "github";
+
+        public ValueTask<Result<PollResult>> Poll(Connection connection, EventKind kind, string? cursor, CancellationToken cancellationToken) => ValueTask.FromResult(page);
     }
 }

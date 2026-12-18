@@ -29510,7 +29510,7 @@ static Aw.Sindri.Core.Boards.BoardBindingWorkflowState.operator !=(Aw.Sindri.Cor
 static Aw.Sindri.Core.Boards.BoardBindingWorkflowState.operator ==(Aw.Sindri.Core.Boards.BoardBindingWorkflowState? left, Aw.Sindri.Core.Boards.BoardBindingWorkflowState? right) -> bool
 static Aw.Sindri.Core.Boards.PrBabysitterDecision.operator !=(Aw.Sindri.Core.Boards.PrBabysitterDecision? left, Aw.Sindri.Core.Boards.PrBabysitterDecision? right) -> bool
 static Aw.Sindri.Core.Boards.PrBabysitterDecision.operator ==(Aw.Sindri.Core.Boards.PrBabysitterDecision? left, Aw.Sindri.Core.Boards.PrBabysitterDecision? right) -> bool
-static Aw.Sindri.Core.Boards.PrBabysitterGuard.Evaluate(Aw.Sindri.Core.Boards.BoardCardRow! card, string! eventKind, string? reviewerLogin, Aw.Sindri.Core.Profile.BoardBabysitterSettings? settings) -> Aw.Sindri.Core.Boards.PrBabysitterDecision!
+static Aw.Sindri.Core.Boards.PrBabysitterGuard.Evaluate(Aw.Sindri.Core.Boards.BoardCardRow? card, string! eventKind, string? reviewerLogin, Aw.Sindri.Core.Profile.BoardBabysitterSettings? settings) -> Aw.Sindri.Core.Boards.PrBabysitterDecision!
 static Aw.Sindri.Core.Events.BoardBindingDispatched.operator !=(Aw.Sindri.Core.Events.BoardBindingDispatched? left, Aw.Sindri.Core.Events.BoardBindingDispatched? right) -> bool
 static Aw.Sindri.Core.Events.BoardBindingDispatched.operator ==(Aw.Sindri.Core.Events.BoardBindingDispatched? left, Aw.Sindri.Core.Events.BoardBindingDispatched? right) -> bool
 static Aw.Sindri.Core.Events.BoardBindingSaved.operator !=(Aw.Sindri.Core.Events.BoardBindingSaved? left, Aw.Sindri.Core.Events.BoardBindingSaved? right) -> bool
@@ -29950,3 +29950,8 @@ static Aw.Sindri.Core.Profile.BoardTriageSettings.operator ==(Aw.Sindri.Core.Pro
 Aw.Sindri.Core.Profile.BoardSettings.BoardSettings(Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync = null, Aw.Sindri.Core.Profile.BoardTriageSettings? Triage = null, Aw.Sindri.Core.Profile.BoardBabysitterSettings? Babysitter = null) -> void
 Aw.Sindri.Core.Profile.BoardSettings.Deconstruct(out Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync, out Aw.Sindri.Core.Profile.BoardTriageSettings? Triage, out Aw.Sindri.Core.Profile.BoardBabysitterSettings? Babysitter) -> void
 const Aw.Sindri.Core.Views.ViewSchema.Version = 47 -> int
+Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser
+static Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser.Parse(string? mode) -> Aw.Sindri.Core.Graph.Runs.GraphConcurrency
+Aw.Sindri.Core.Graph.Runs.GraphOccurrence
+const Aw.Sindri.Core.Graph.Runs.GraphOccurrence.Floor = 100000000 -> int
+static Aw.Sindri.Core.Graph.Runs.GraphOccurrence.Of(string! key) -> int
