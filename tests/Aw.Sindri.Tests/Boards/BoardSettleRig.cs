@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
@@ -8,6 +9,7 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Worktrees;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -45,7 +47,7 @@ internal sealed class BoardSettleRig : IDisposable
     {
         var slice = Cards.H.Boards.Slice;
         var views = Cards.H.Boards.Views.Views;
-        return new BoardSettler(Cards.Gate, new BoardSettleAuthority(Cards.Runs, Cards.Workflows, slice.Store, slice.Events), Pulls, views, new BoardSettleWorktrees(views, Trees.Registry, Trees.Removal), Cards.H.Cards());
+        return new BoardSettler(Cards.Gate, new BoardSettleAuthority(Cards.Runs, Cards.Workflows, slice.Store, slice.Events), Pulls, views, new BoardSettleWorktrees(views, Trees.Registry, Trees.Removal), Cards.H.Cards(), slice.Held);
     }
 
     internal ValueTask<Result<BoardSettled>> Settle(WorkflowRunId run, BoardCardId card) => Settler().Settle(run, card, Token);
@@ -73,7 +75,7 @@ internal sealed class BoardSettleRig : IDisposable
     internal async Task Activate(string by = "human:cli", int revision = 1)
     {
         _ = (await Cards.Workflows.Activate(CardGateRig.Workflow, revision, Token)).Value;
-        await Cards.H.Record(EventTypes.WorkflowActivated, new WorkflowChangedPayload(CardGateRig.Workflow, CardGateRig.Slug, revision, SpecHash: null, by), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"test.activated:{by}:{revision}"));
+        await Cards.H.Record(EventTypes.WorkflowActivated, new WorkflowChangedPayload(CardGateRig.Workflow, CardGateRig.Slug, revision, SpecHash: null, by), string.Create(CultureInfo.InvariantCulture, $"test.activated:{by}:{revision}"));
     }
 
     /// <summary>A running run of revision 1.</summary>
@@ -116,10 +118,11 @@ internal sealed class BoardSettleRig : IDisposable
         Trees.Dispose();
     }
 
-    /// <summary>The stored PR records a test sets.</summary>
+    /// <summary>The stored PR records a test sets, backed by <see cref="FakeOpenPrIndex"/>.</summary>
     internal sealed class PullRecords : IOpenPrIndex
     {
-        private readonly Dictionary<string, bool> _closed = new(StringComparer.Ordinal) { [Pr] = true };
+        private readonly FakeOpenPrIndex _inner = new();
+        private readonly Dictionary<string, ClosedPull> _closed = new(StringComparer.Ordinal) { [Pr] = new ClosedPull(Merged: true) };
 
         /// <summary>Whether the GitHub source can be trusted to say a PR closed.</summary>
         public bool Trusted { get; set; } = true;
@@ -127,21 +130,23 @@ internal sealed class BoardSettleRig : IDisposable
         /// <summary>Runs while the settler reads the records, so inside the card's lock.</summary>
         public Action? Reading { get; set; }
 
-        /// <summary>Sets a PR's record: merged, closed without a merge, or (null) no closed record.</summary>
-        public void Set(string pr, bool? merged)
+        /// <summary>Sets a PR's record: merged (with optional merged head commit sha), closed without a merge, or (null) no closed record.</summary>
+        public void Set(string pr, bool? merged, string? headSha = null)
         {
             _ = _closed.Remove(pr);
             if (merged is { } value)
             {
-                _closed[pr] = value;
+                _closed[pr] = new ClosedPull(value, value ? headSha : null);
             }
         }
 
-        public ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
+        public ValueTask<Result<IReadOnlyDictionary<string, ClosedPull>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
         {
             Reading?.Invoke();
-            return ValueTask.FromResult(Results.Success<IReadOnlyDictionary<string, bool>?>(
-                Trusted ? _closed.Where(p => prs.Contains(p.Key, StringComparer.Ordinal)).ToDictionary(StringComparer.Ordinal) : null));
+            _ = Trusted
+                ? _inner.AnswerPulls([.. _closed.Select(static p => (p.Key, p.Value))])
+                : _inner.Untrusted();
+            return _inner.Closed(prs, cancellationToken);
         }
     }
 }

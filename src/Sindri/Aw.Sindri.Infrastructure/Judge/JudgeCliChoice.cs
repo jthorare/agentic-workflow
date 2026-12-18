@@ -1,6 +1,6 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Json;
 using Aw.Sindri.Core.Judge;
 using Aw.Sindri.Infrastructure.Processes;
 
@@ -67,13 +67,13 @@ internal sealed class JudgeCliChoice(IToolRunner runner, Func<string, string?> e
             return Failed($"judge {verb} exited {run.ExitCode.ToString(CultureInfo.InvariantCulture)}: {Tail(run.Error.Length > 0 ? run.Error : run.Output)}");
         }
 
-        var envelope = Parse(run.Output);
+        var envelope = JsonObjects.TryParse(run.Output);
         if (envelope is null)
         {
             return Failed($"judge {verb} printed no JSON envelope: {Tail(run.Output)}");
         }
 
-        var reason = Text(envelope, "reasonCode");
+        var reason = JsonObjects.Text(envelope, "reasonCode");
         if (run.ExitCode == 2)
         {
             return Escalation(envelope, reason, run.Output);
@@ -83,8 +83,8 @@ internal sealed class JudgeCliChoice(IToolRunner runner, Func<string, string?> e
     }
 
     private static ChooseAnswer Decided(JsonObject envelope, string? reason, string output) =>
-        Text(envelope, "decision") is { } choice && Text(envelope, "model") is { } provider && envelope["confidence"] is JsonValue confidence && confidence.TryGetValue<double>(out var value)
-            ? new ChooseAnswer(ChooseStatus.Decided, choice, reason ?? string.Empty, value, provider, Text(envelope, "id"), Probabilities(envelope))
+        JsonObjects.Text(envelope, "decision") is { } choice && JsonObjects.Text(envelope, "model") is { } provider && envelope["confidence"] is JsonValue confidence && confidence.TryGetValue<double>(out var value)
+            ? new ChooseAnswer(ChooseStatus.Decided, choice, reason ?? string.Empty, value, provider, JsonObjects.Text(envelope, "id"), Probabilities(envelope))
             : Failed($"judge choose printed a decided envelope without a decision, model or confidence: {Tail(output)}");
 
     // invalid-input and question-disabled are the judge refusing the question, not being unsure: the Step fails (DT spec 3.1).
@@ -96,25 +96,11 @@ internal sealed class JudgeCliChoice(IToolRunner runner, Func<string, string?> e
         }
 
         return string.Equals(reason, "invalid-input", StringComparison.Ordinal) || string.Equals(reason, "question-disabled", StringComparison.Ordinal)
-            ? new ChooseAnswer(ChooseStatus.Failed, Choice: null, reason, DecisionRef: Text(envelope, "id"))
-            : new ChooseAnswer(ChooseStatus.Escalated, Choice: null, reason, DecisionRef: Text(envelope, "id"), Probabilities: Probabilities(envelope));
+            ? new ChooseAnswer(ChooseStatus.Failed, Choice: null, reason, DecisionRef: JsonObjects.Text(envelope, "id"))
+            : new ChooseAnswer(ChooseStatus.Escalated, Choice: null, reason, DecisionRef: JsonObjects.Text(envelope, "id"), Probabilities: Probabilities(envelope));
     }
 
     private static ChooseAnswer Failed(string reason) => new(ChooseStatus.Failed, Choice: null, reason);
-
-    private static JsonObject? Parse(string output)
-    {
-        try
-        {
-            return JsonNode.Parse(output) as JsonObject;
-        }
-        catch (JsonException)
-        {
-            return null;   // boundary: the judge printed something else
-        }
-    }
-
-    private static string? Text(JsonObject json, string name) => json[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     private static Dictionary<string, double>? Probabilities(JsonObject json) => json["probabilities"] is JsonObject map
         ? map.Select(static e => (e.Key, Value: e.Value is JsonValue v && v.TryGetValue<double>(out var p) ? p : (double?)null)).Where(static e => e.Value is not null).ToDictionary(static e => e.Key, static e => e.Value.GetValueOrDefault(), StringComparer.Ordinal)

@@ -56,6 +56,87 @@ internal sealed class WorktreePullStates(IViewReader views, IReviewFacts facts, 
         return states;
     }
 
+    public async ValueTask<IReadOnlyDictionary<string, string>> MergedHeads(IReadOnlyList<ManagedWorktree> worktrees, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(worktrees);
+        var heads = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (worktrees.Count == 0)
+        {
+            return heads;
+        }
+
+        var bound = await BoundOnBranch(worktrees, cancellationToken).ConfigureAwait(false);
+        if (bound.Count == 0)
+        {
+            return heads;
+        }
+
+        var closed = await index.Closed([.. bound.Values.Distinct(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false);
+        if (closed.IsError || closed.Value is not { } known)
+        {
+            return heads;
+        }
+
+        foreach (var (id, pr) in bound)
+        {
+            if (known.TryGetValue(pr, out var info) && info is { Merged: true, HeadSha: { } sha } && WorktreeMergedHead.IsFullSha(sha))
+            {
+                heads[id] = sha;
+            }
+        }
+
+        return heads;
+    }
+
+    // worktree id -> 'owner/name#42' only when the tracked row still names the same branch (a recreated tree on another branch does not inherit an old PR)
+    private async ValueTask<Dictionary<string, string>> BoundOnBranch(IReadOnlyList<ManagedWorktree> worktrees, CancellationToken cancellationToken)
+    {
+        var bound = new Dictionary<string, string>(StringComparer.Ordinal);
+        var rows = await views.List<WorktreeRow>(ViewNames.Worktrees, cancellationToken).ConfigureAwait(false);
+        if (rows.IsError)
+        {
+            return bound;
+        }
+
+        var branches = UniqueBranches(worktrees);
+        foreach (var row in rows.Value)
+        {
+            if (branches.TryGetValue(row.Id.Value, out var branch)
+                && string.Equals(row.Branch, branch, StringComparison.Ordinal)
+                && BoardPr.TryParse(row.PrimaryPr, out var repo, out var number))
+            {
+                bound[row.Id.Value] = BoardPr.Format(repo, number);
+            }
+        }
+
+        return bound;
+    }
+
+    // ref -> branch, ignoring any duplicate ref whose entries disagree on branch so malformed registry.json never throws or matches the wrong branch
+    private static Dictionary<string, string> UniqueBranches(IReadOnlyList<ManagedWorktree> worktrees)
+    {
+        var branches = new Dictionary<string, string>(StringComparer.Ordinal);
+        var ambiguous = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var worktree in worktrees)
+        {
+            if (ambiguous.Contains(worktree.Ref))
+            {
+                continue;
+            }
+
+            if (branches.TryGetValue(worktree.Ref, out var seen) && !string.Equals(seen, worktree.Branch, StringComparison.Ordinal))
+            {
+                _ = branches.Remove(worktree.Ref);
+                _ = ambiguous.Add(worktree.Ref);
+                continue;
+            }
+
+            branches[worktree.Ref] = worktree.Branch;
+        }
+
+        return branches;
+    }
+
     // worktree id -> 'owner/name#42' of the tracked rows that are bound to a PR
     private async ValueTask<Dictionary<string, string>> Bound(CancellationToken cancellationToken)
     {
@@ -137,9 +218,9 @@ internal sealed class WorktreePullStates(IViewReader views, IReviewFacts facts, 
 
         foreach (var (path, pr) in gone)
         {
-            if (known.TryGetValue(pr, out var merged))
+            if (known.TryGetValue(pr, out var info))
             {
-                states[path] = merged ? Merged : Closed;
+                states[path] = info.Merged ? Merged : Closed;
             }
         }
     }

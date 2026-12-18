@@ -12,8 +12,7 @@ namespace Aw.Sindri.Features.RemoveWorktree;
 /// <param name="access">The caller checks.</param>
 /// <param name="registry">The tracked worktrees.</param>
 /// <param name="removal">Removes the tree, then its record.</param>
-/// <param name="tracking">Tells the boards; it never fails the call.</param>
-internal sealed class RemoveWorktreeService(WorktreeAccess access, IWorktreeRegistry registry, TrackedWorktreeRemoval removal, IWorktreeTracking tracking) : IService<RemoveWorktreeRequest, RemovedManagedWorktree>
+internal sealed class RemoveWorktreeService(WorktreeAccess access, IWorktreeRegistry registry, TrackedWorktreeRemoval removal) : IService<RemoveWorktreeRequest, RemovedManagedWorktree>
 {
     public async ValueTask<Result<RemovedManagedWorktree>> Handle(RemoveWorktreeRequest request, CancellationToken cancellationToken)
     {
@@ -47,12 +46,6 @@ internal sealed class RemoveWorktreeService(WorktreeAccess access, IWorktreeRegi
         }
 
         var removed = await removal.Remove(worktree, cancellationToken).ConfigureAwait(false);
-        if (removed.IsError)
-        {
-            return removed.Error;
-        }
-
-        await tracking.Release(worktree, cancellationToken).ConfigureAwait(false);
-        return new RemovedManagedWorktree(worktree.Ref, worktree.Path);
+        return removed.IsError ? removed.Error : new RemovedManagedWorktree(worktree.Ref, worktree.Path);
     }
 }

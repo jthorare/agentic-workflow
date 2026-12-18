@@ -8,7 +8,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>
 /// Cancels the runs still in flight on hands-off cards (boards spec REQ-9), as part of the 'board-pr-sweep' tick. Hands-off on cancels a card's runs itself; this pass is what
 /// heals the rest without the owner: a cancel that failed, a restart between the flag and the cancels, a queued run that started after its cancel failed. Each card is handled
-/// with its lock held and read again under it, so a card the owner just turned back on is left alone.
+/// with its lock held and read again after waiting for views to catch up to the ledger head, so a card the owner just turned back on is left alone.
 /// </summary>
 /// <param name="views">The cards.</param>
 /// <param name="ledger">The ledger's head.</param>

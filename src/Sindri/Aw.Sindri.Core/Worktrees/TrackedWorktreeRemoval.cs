@@ -10,13 +10,22 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <param name="worktrees">Removes through the strategy that made it.</param>
 /// <param name="registry">The tracked worktrees.</param>
 /// <param name="inspector">The live-process scan, the unpushed commits and the status lines.</param>
-public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector)
+/// <param name="tracking">Tells the boards; it never fails the call.</param>
+public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking)
 {
     /// <summary>Removes <paramref name="worktree"/> and its record.</summary>
     /// <param name="worktree">The tracked record.</param>
     /// <param name="cancellationToken">Cancels the git or clove calls.</param>
     /// <returns>Success, or why the tree was left as it is.</returns>
-    public async ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, CancellationToken cancellationToken)
+    public ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, CancellationToken cancellationToken) =>
+        Remove(worktree, mergedHead: null, cancellationToken);
+
+    /// <summary>Removes <paramref name="worktree"/> and its record; when <paramref name="mergedHead"/> matches HEAD (issue 5336), commits already in that merged PR do not count as unpushed.</summary>
+    /// <param name="worktree">The tracked record.</param>
+    /// <param name="mergedHead">The merged PR's head commit sha, or null.</param>
+    /// <param name="cancellationToken">Cancels the git or clove calls.</param>
+    /// <returns>Success, or why the tree was left as it is.</returns>
+    public async ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(worktree);
         if (await inspector.HeldBy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } holder)
@@ -24,18 +33,26 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
             return SindriErrors.WorktreeInUse.With($"{holder} still works in {worktree.Path}; end it first");
         }
 
-        if (await inspector.Unpushed(worktree, cancellationToken).ConfigureAwait(false) is { } unpushed)
+        var matchedMergedHead = await WorktreeMergedHead.Matches(inspector, worktree.Path, mergedHead, cancellationToken).ConfigureAwait(false);
+        if (!matchedMergedHead && await inspector.Unpushed(worktree, cancellationToken).ConfigureAwait(false) is { } unpushed)
         {
             return SindriErrors.WorktreeDirty.With($"{worktree.Path} was left as it is: {unpushed}");
         }
 
-        var removed = await worktrees.Remove(worktree.Path, cancellationToken).ConfigureAwait(false);
+        var removed = await worktrees.Remove(worktree.Path, matchedMergedHead, cancellationToken).ConfigureAwait(false);
         if (removed.IsError)
         {
             var summary = removed.Error.Code == SindriErrors.WorktreeDirty.Code ? await inspector.StatusSummary(worktree.Path, cancellationToken).ConfigureAwait(false) : string.Empty;
             return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}") : removed.Error;
         }
 
-        return await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
+        var dropped = await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
+        if (dropped.IsError)
+        {
+            return dropped.Error;
+        }
+
+        await tracking.Release(worktree, cancellationToken).ConfigureAwait(false);
+        return Unit.Value;
     }
 }

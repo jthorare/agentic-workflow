@@ -13,16 +13,10 @@ internal static class BoardCardCalls
     /// <param name="callers">The caller.</param>
     /// <param name="action">The write, for the message.</param>
     /// <returns>The caller; SND-AUTH-002 unless the caller is the owner (<see cref="CallerClass.Human"/>; code in this process calls <see cref="IBoardCards"/>).</returns>
-    public static Result<CallerContext> Owner(ICallerContextAccessor callers, string action)
-    {
-        if (OwnerCaller.Refusal(callers, action) is { } refused)
-        {
-            return refused;
-        }
-
-        // why: OwnerCaller.Refusal returns non-null unless callers.Current is Human (non-null)
-        return callers.Current!;
-    }
+    public static Result<CallerContext> Owner(ICallerContextAccessor callers, string action) =>
+        OwnerCaller.Refusal(callers, action) is { } refused ? refused
+        : callers.Current is { } caller ? caller
+        : SindriErrors.AuthRefused.With(action + " needs a caller");
 
     /// <summary>The card a request names.</summary>
     /// <param name="typed">The id as sent.</param>

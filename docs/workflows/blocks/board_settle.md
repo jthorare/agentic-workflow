@@ -4,7 +4,7 @@ Settles a board card once its pull request merged. The step removes the card's w
 
 | Config | Type | Meaning |
 |---|---|---|
-| `cardId` | text | The card's id, or a reference to one, such as `"{{start.payload.cardId}}"`. |
+| `cardId` | text | The card's id, or a reference to one, such as `"{{trigger.payload.cardId}}"`. |
 
 | Output | Type | Meaning |
 |---|---|---|
@@ -17,9 +17,11 @@ The step fails, and the card stays where it is, in these cases:
 
 - `SND-AUTH-002`: the run may not settle this card. See the list below.
 - `SND-BOARD-003`: the card is hands-off. The step removes nothing.
+- `SND-CARD-404`: no card with `cardId` exists.
 - `SND-GRAPH-102`: Sindri's stored GitHub record does not say that the card's pull request merged. The step reads that record and never trusts the trigger's word for it. Run the step again after the next GitHub sync.
-- `SND-WT-004`: a worktree has uncommitted files, or commits that no remote or main branch holds. The worktree stays on disk. The step never forces a removal.
+- `SND-WT-004`: a worktree has uncommitted or untracked files, or commits that no remote or main branch holds and that are not at the merged pull request's head commit (a clean tree at a squash-merged pull request's head commit is removed; any commit added after the merge keeps it). The worktree stays on disk. The step never forces a removal.
 - `SND-WT-007`: a process still works in a worktree.
+- `SND-WT-009`: the worktree registry file is damaged or unreadable.
 
 A run may settle a card only when Sindri recorded all of this:
 
@@ -36,7 +38,7 @@ A second run of the step changes nothing. When a run stopped after the removal a
   "version": 1, "name": "Settle a merged card",
   "nodes": [
     { "id": "start", "type": "manual", "config": {} },
-    { "id": "settle", "type": "board_settle", "config": { "cardId": "{{start.payload.cardId}}" } },
+    { "id": "settle", "type": "board_settle", "config": { "cardId": "{{trigger.payload.cardId}}" } },
     { "id": "tell", "type": "notify", "config": { "title": "Card {{settle.cardId}} is in {{settle.column}}" } }
   ],
   "edges": [

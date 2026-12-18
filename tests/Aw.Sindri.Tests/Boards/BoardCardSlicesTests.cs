@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Catalog;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -87,8 +88,8 @@ public sealed class BoardCardSlicesTests
 
         using var session = h.Boards.Session();
         var add = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k2"), Token);
-        var link = await new LinkBoardCardService(h.Cards(), h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
-        var reopen = await new ReopenBoardCardService(h.Cards(), h.Boards.Slice.Callers).Handle(new ReopenBoardCardRequest(card, "again"), Token);
+        var link = await new LinkBoardCardService(h.Cards(), new FakeCardAutomationGate(), h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
+        var reopen = await new ReopenBoardCardService(h.Cards(), new FakeCardAutomationGate(), h.Boards.Slice.Callers).Handle(new ReopenBoardCardRequest(card, "again"), Token);
         var read = await Read(h).Handle(new GetBoardCardRequest(card), Token);
         var missing = await Read(h).Handle(new GetBoardCardRequest("crd_none"), Token);
 
@@ -116,8 +117,8 @@ public sealed class BoardCardSlicesTests
         using var service = h.Boards.Slice.Callers.EnterService("board-pr-sweep");
 
         var add = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k-svc-2"), Token);
-        var link = await new LinkBoardCardService(h.Cards(), h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
-        var reopen = await new ReopenBoardCardService(h.Cards(), h.Boards.Slice.Callers).Handle(new ReopenBoardCardRequest(card, "again"), Token);
+        var link = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
+        var reopen = await new ReopenBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers).Handle(new ReopenBoardCardRequest(card, "again"), Token);
 
         Assert.All([add, link, reopen], static r => Assert.Equal(SindriErrors.AuthRefused.Code, r.Error.Code));
         Assert.Equal(events, h.Boards.Slice.Store.Events.Count);
@@ -132,9 +133,9 @@ public sealed class BoardCardSlicesTests
 
         var added = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "owner-card"), Token);
         var card = added.Value.Card.Id.Value;
-        var linked = await new LinkBoardCardService(h.Cards(), h.Boards.Slice.Callers)
+        var linked = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers)
             .Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Pr, "jthorare/agentic-workflow#101", Primary: true, From: "run:r1"), Token);
-        var reopened = await new ReopenBoardCardService(h.Cards(), h.Boards.Slice.Callers)
+        var reopened = await new ReopenBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers)
             .Handle(new ReopenBoardCardRequest(card, "QA regression"), Token);
 
         var written = h.Boards.Slice.Store.Events.Skip(before).ToList();

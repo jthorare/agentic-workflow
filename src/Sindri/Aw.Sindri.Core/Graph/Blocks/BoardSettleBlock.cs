@@ -38,7 +38,7 @@ public sealed class BoardSettleBlock(IBoardSettlePort boards) : IGraphBlock
     public BlockSchema Config { get; } = new([new("cardId", BlockFieldType.Text, Caption: "Card ID")]);
 
     /// <inheritdoc />
-    public string Example => """{"cardId":"{{start.payload.cardId}}"}""";
+    public string Example => """{"cardId":"{{trigger.payload.cardId}}"}""";
 
     /// <inheritdoc />
     public BlockOutputs OutputsFor(JsonObject config) => _outputs;

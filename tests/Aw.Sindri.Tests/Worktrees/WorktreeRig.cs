@@ -52,6 +52,12 @@ internal sealed class WorktreeRig : IDisposable
 
     internal GitWorktreeInspector Inspector { get; } = new();
 
+    /// <summary>The worktrees the manager tracks.</summary>
+    internal IWorktreeRegistry Registry => _registry;
+
+    /// <summary>The one removal 'sindri worktree remove' and 'board_settle' share, over the rig's git repos.</summary>
+    internal TrackedWorktreeRemoval Removal => new(_worktrees, _registry, Inspector, Tracking);
+
     /// <summary>The folder sizes the list reads (issue 5042): the set ones of <see cref="Sizes"/> unless a test puts the real cache here.</summary>
     internal IWorktreeSizes SizeSource { get; set; }
 
@@ -61,14 +67,11 @@ internal sealed class WorktreeRig : IDisposable
     /// <summary>The PR states a test set, by worktree path.</summary>
     internal Dictionary<string, string> PrStates { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The merged PR head commit shas a test set, by worktree id (issue 5336).</summary>
+    internal Dictionary<string, string> MergedHeads { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The PR states' source when a test replaces <see cref="PrStates"/>, or null.</summary>
     internal IWorktreePulls? PullSource { get; set; }
-
-    /// <summary>The tracked worktrees' file.</summary>
-    internal IWorktreeRegistry Registry => _registry;
-
-    /// <summary>The one removal 'sindri worktree remove' and 'board_settle' share, over the rig's git repos.</summary>
-    internal TrackedWorktreeRemoval Removal => new(_worktrees, _registry, Inspector);
 
     /// <summary>Where <see cref="Registry"/> keeps its records.</summary>
     internal string RegistryFile { get; }
@@ -118,17 +121,29 @@ internal sealed class WorktreeRig : IDisposable
     }
 
     internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
-        new ListWorktreesService(Access(caller), _registry, Inspector, SizeSource, PullSource ?? new SetPulls(PrStates), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path)), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
+        new ListWorktreesService(Access(caller), _registry, Inspector, SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path)), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
-        new RemoveWorktreeService(Access(caller), _registry, Removal, Tracking).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
+        new RemoveWorktreeService(Access(caller), _registry, Removal).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<SweepWorktreesResponse>> Sweep(CallerContext caller, bool apply = false) =>
-        new SweepWorktreesService(Access(caller), _worktrees, _registry, Inspector, Tracking).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
+        new SweepWorktreesService(Access(caller), Removal, _registry, Inspector, Tracking, PullSource ?? new SetPulls(PrStates, MergedHeads), NullLogger<SweepWorktreesService>.Instance).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
 
     /// <summary>Commits an empty commit in a worktree.</summary>
     internal static Task Commit(string worktree) =>
         TempGitRepo.GitIn(worktree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "work in " + Path.GetFileName(worktree));   // why: an empty commit with the same parent, message and second has the same sha, so two branches would share a tip
+
+    /// <summary>Commits a file in <paramref name="worktreePath"/> and squash-merges <paramref name="branch"/> into the repo's main branch, returning the worktree's merged HEAD sha.</summary>
+    internal async Task<string> SquashMerge(string worktreePath, string branch, CancellationToken cancellationToken)
+    {
+        await File.WriteAllTextAsync(Path.Combine(worktreePath, "squashed.txt"), "work", cancellationToken);
+        await TempGitRepo.GitIn(worktreePath, "add", "squashed.txt");
+        await TempGitRepo.GitIn(worktreePath, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "work in " + branch);
+        var head = await TempGitRepo.GitOut(worktreePath, "rev-parse", "HEAD");
+        _ = await Repo.Git("merge", "--squash", "-q", branch);
+        _ = await Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash " + branch);
+        return head;
+    }
 
     public void Dispose()
     {
@@ -148,10 +163,13 @@ internal sealed class WorktreeRig : IDisposable
         public ValueTask MeasureNext(CancellationToken cancellationToken) => ValueTask.CompletedTask;
     }
 
-    private sealed class SetPulls(Dictionary<string, string> states) : IWorktreePulls
+    private sealed class SetPulls(Dictionary<string, string> states, Dictionary<string, string> mergedHeads) : IWorktreePulls
     {
         public ValueTask<IReadOnlyDictionary<string, string>> States(IReadOnlyList<WorktreeView> worktrees, CancellationToken cancellationToken) =>
             ValueTask.FromResult<IReadOnlyDictionary<string, string>>(states);
+
+        public ValueTask<IReadOnlyDictionary<string, string>> MergedHeads(IReadOnlyList<ManagedWorktree> worktrees, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<IReadOnlyDictionary<string, string>>(mergedHeads);
     }
 
     private sealed class NoTracking : IWorktreeTracking

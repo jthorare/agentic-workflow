@@ -90,6 +90,8 @@ internal static class WorktreeScenarios
         public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
     }
 
     private sealed class FixedSizes : IWorktreeSizes

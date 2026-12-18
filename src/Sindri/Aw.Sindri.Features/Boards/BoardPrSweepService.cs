@@ -95,14 +95,14 @@ internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index,
         return await Record([.. read.OrderBy(static p => p.Key, StringComparer.Ordinal)], tracked.Value, run, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<ScheduledResult>> Record(KeyValuePair<string, bool>[] closed, IReadOnlyList<WorktreeRow> tracked, ScheduledRun run, CancellationToken cancellationToken)
+    private async ValueTask<Result<ScheduledResult>> Record(KeyValuePair<string, ClosedPull>[] closed, IReadOnlyList<WorktreeRow> tracked, ScheduledRun run, CancellationToken cancellationToken)
     {
         var slot = run.Slot.UtcTicks.ToString(CultureInfo.InvariantCulture);
         var released = 0;
         var prs = 0;
-        foreach (var (pr, merged) in closed)
+        foreach (var (pr, info) in closed)
         {
-            if (BoardPrCloseRules.Decide(pr, merged, headRepo: null, headRef: null, tracked) is not { } payload)
+            if (BoardPrCloseRules.Decide(pr, info.Merged, headRepo: null, headRef: null, tracked) is not { } payload)
             {
                 continue;
             }

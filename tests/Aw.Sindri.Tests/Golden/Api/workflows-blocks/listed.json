@@ -398,15 +398,8 @@
             {
               "name": "cardId",
               "type": "text",
-              "required": false,
+              "required": true,
               "caption": "Card ID",
-              "advanced": false
-            },
-            {
-              "name": "pr",
-              "type": "text",
-              "required": false,
-              "caption": "Pull request",
               "advanced": false
             }
           ],
@@ -2668,7 +2661,7 @@
             "out"
           ],
           "exampleConfig": {
-            "cardId": "{{start.payload.cardId}}"
+            "cardId": "{{trigger.payload.cardId}}"
           },
           "exampleSpec": {
             "version": 1,
@@ -2683,7 +2676,7 @@
                 "id": "settle",
                 "type": "board_settle",
                 "config": {
-                  "cardId": "{{start.payload.cardId}}"
+                  "cardId": "{{trigger.payload.cardId}}"
                 }
               },
               {

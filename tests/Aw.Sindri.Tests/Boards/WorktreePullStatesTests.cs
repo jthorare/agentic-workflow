@@ -1,6 +1,7 @@
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
@@ -43,12 +44,16 @@ public sealed class WorktreePullStatesTests
     private void Open(params ReviewPull[] pulls) =>
         _ = _facts.With(new ReviewFactsSnapshot(pulls, new ProjectSourceFreshness("github", Usable: true, KnownInstants.Epoch, LastCode: null), new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
 
-    private async Task<string?> State(WorktreeView worktree)
+    private WorktreePullStates Service()
     {
         var origins = new FakeRepoScanTree("/work").Checkout(Checkout, "git@github.com:JThorare/Agentic-Workflow.git");
-        var states = new WorktreePullStates(_h.Views, _facts, _index, new BoardRepos(_h.Slice.Profiles, origins, _h.Slice.Clock, new DefaultBoardsSeen()));
-        return (await states.States([worktree], Token)).GetValueOrDefault(worktree.Path);
+        return new WorktreePullStates(_h.Views, _facts, _index, new BoardRepos(_h.Slice.Profiles, origins, _h.Slice.Clock, new DefaultBoardsSeen()));
     }
+
+    private async Task<string?> State(WorktreeView worktree) => (await Service().States([worktree], Token)).GetValueOrDefault(worktree.Path);
+
+    private static ManagedWorktree Tracked(string name, string branch) =>
+        new(A.Worktree(name).Value, "aw", Checkout, branch, "/w/" + name, "human:cli", new string('1', 40), "git_worktree", KnownInstants.Epoch);
 
     [Fact]
     public async Task The_open_pr_of_the_branch_is_open_or_draft_for_a_tracked_and_an_untracked_tree()
@@ -117,5 +122,56 @@ public sealed class WorktreePullStatesTests
 
         Assert.Equal("open", await State(Tree("a", "feat/a")));
         Assert.Null(await State(Tree("b", "feat/8")));
+    }
+
+    [Fact]
+    public async Task Merged_heads_returns_only_merged_prs_with_a_full_head_sha_on_the_same_branch()
+    {
+        var sha = new string('a', 40);
+        await Bind("merged", BoardPulls.Repo + "#42");
+        await Bind("closed", BoardPulls.Repo + "#43");
+        await Bind("no-sha", BoardPulls.Repo + "#44");
+        await Bind("recreated", BoardPulls.Repo + "#45");
+        _ = _index.AnswerPulls(
+            (BoardPulls.Repo + "#42", new ClosedPull(Merged: true, sha)),
+            (BoardPulls.Repo + "#43", new ClosedPull(Merged: false, new string('b', 40))),
+            (BoardPulls.Repo + "#44", new ClosedPull(Merged: true, HeadSha: null)),
+            (BoardPulls.Repo + "#45", new ClosedPull(Merged: true, new string('c', 40))));
+
+        var heads = await Service().MergedHeads([
+            Tracked("merged", "feat/merged"),
+            Tracked("closed", "feat/closed"),
+            Tracked("no-sha", "feat/no-sha"),
+            Tracked("recreated", "feat/other-branch"),
+            Tracked("unbound", "feat/unbound"),
+        ], Token);
+
+        var only = Assert.Single(heads);
+        Assert.Equal((A.Worktree("merged").Value, sha), (only.Key, only.Value));
+
+        _ = _index.Untrusted();
+        Assert.Empty(await Service().MergedHeads([Tracked("merged", "feat/merged")], Token));
+    }
+
+    [Fact]
+    public async Task Merged_heads_tolerates_duplicate_worktree_refs_in_the_registry()
+    {
+        var sha1 = new string('d', 40);
+        var sha2 = new string('e', 40);
+        await Bind("same", BoardPulls.Repo + "#46");
+        await Bind("conflict", BoardPulls.Repo + "#47");
+        _ = _index.AnswerPulls(
+            (BoardPulls.Repo + "#46", new ClosedPull(Merged: true, sha1)),
+            (BoardPulls.Repo + "#47", new ClosedPull(Merged: true, sha2)));
+
+        var heads = await Service().MergedHeads([
+            Tracked("same", "feat/same"),
+            Tracked("same", "feat/same"),
+            Tracked("conflict", "feat/conflict"),
+            Tracked("conflict", "feat/other"),
+        ], Token);
+
+        var only = Assert.Single(heads);
+        Assert.Equal((A.Worktree("same").Value, sha1), (only.Key, only.Value));
     }
 }

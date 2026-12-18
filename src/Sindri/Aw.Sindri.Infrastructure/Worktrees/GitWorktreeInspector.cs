@@ -221,4 +221,16 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         var status = await GitProcess.Run(path, ["status", "--short", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
         return status.Exit == 0 ? string.Join('\n', status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(10)) : string.Empty;
     }
+
+    public async ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(path))
+        {
+            return null;
+        }
+
+        var head = await GitProcess.Run(path, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], cancellationToken).ConfigureAwait(false);
+        var sha = head.Output.Trim();
+        return head.Exit == 0 && WorktreeMergedHead.IsFullSha(sha) ? sha : null;
+    }
 }

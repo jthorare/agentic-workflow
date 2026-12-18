@@ -3,7 +3,11 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Host;
 using Aw.Sindri.Testing.Boards;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Graph.Blocks;
 
@@ -90,5 +94,30 @@ public sealed class BoardSettleBlockTests
 
         Assert.True(done.Value.Changed);
         _ = Assert.Single(_port.Asked);
+    }
+
+    [Fact]
+    public async Task FencedRegistry_in_host_composition_fences_board_settle_during_test_runs()
+    {
+        var spy = new FakeBoardSettlePort();
+        spy.Put(_card, new BoardSettleCase());
+        var services = Composition.Compose(new ServiceCollection(), static _ => null, new FakeTimeProvider());
+        _ = services.Replace(ServiceDescriptor.Singleton<IBoardSettlePort>(spy));
+        await using var provider = services.BuildServiceProvider();
+        var block = Assert.IsType<BoardSettleBlock>(provider.GetRequiredService<GraphBlockRegistry>().Find(BoardSettleBlock.TypeName));
+
+        var lines = GraphTestRecorder.Begin();
+        try
+        {
+            var result = await block.Execute(BlockFakes.Context(Config()), Token);
+
+            Assert.True(result.IsSuccess);
+            Assert.Contains("would have: settle card 'crd-1'", Assert.Single(lines), StringComparison.Ordinal);
+            Assert.Empty(spy.Asked);
+        }
+        finally
+        {
+            GraphTestRecorder.End();
+        }
     }
 }
