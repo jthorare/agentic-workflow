@@ -107,6 +107,14 @@ STOOD_AT=""
 # The box-wide wait beside a free reserved slot repeats its note on the same interval (#3907).
 HOLD_NOTE_EVERY=300
 
+# Optional status FD for heavy: diagnostics (lock-wait, hold, reserve, defer, timeout, watchdog kill), so callers that
+# redirect command stdout/stderr into a log file can pass AW_HEAVY_STATUS_FD=3 with 3>&2 and keep wait notices live.
+STATUS_FD="${AW_HEAVY_STATUS_FD:-2}"
+unset AW_HEAVY_STATUS_FD
+case "$STATUS_FD" in ""|0*|*[!0-9]*) STATUS_FD=2 ;; esac
+if [ "$STATUS_FD" != 2 ]; then { : >&"$STATUS_FD"; } 2>/dev/null || STATUS_FD=2; fi
+status_say() { printf '%s\n' "$*" >&"$STATUS_FD"; }
+
 mode=auto
 case "${1:-}" in --expensive) mode=expensive; shift ;; --light) mode=light; shift ;; esac
 [ "$#" -ge 1 ] || { echo "usage: heavy [--expensive|--light] <cmd...>" >&2; exit 2; }
@@ -339,7 +347,7 @@ hold_note() {
   pid="${HOLD_LINE#*\"pid\":}"; pid="${pid%%,*}"
   argv="${HOLD_LINE#*\"argv\":[}"; argv="${argv%%],\"cwd\":*}"; [ "${#argv}" -le 200 ] || argv="${argv:0:200}..."
   if [ -n "$HOLD_MB" ]; then mem="$HOLD_MB MB available"; else mem="MemAvailable unreadable"; fi
-  echo "heavy: holding this build back: box-wide job $pid ($argv) waits for slot $HOLD_SLOT, which needs $HOLD_NEED MB free; $mem" >&2
+  status_say "heavy: holding this build back: box-wide job $pid ($argv) waits for slot $HOLD_SLOT, which needs $HOLD_NEED MB free; $mem"
 }
 
 # reserve_note <slots>: the reserve wait's line on stderr (#3907): the reserve, the slot count and the MB available. MemAvailable is
@@ -347,7 +355,7 @@ hold_note() {
 reserve_note() {
   local kb mem; kb="$(avail_kb)"
   if [ -n "$kb" ]; then mem="$((kb / 1024)) MB available"; else mem="MemAvailable unreadable"; fi
-  echo "heavy: waiting although a box-wide slot is free: meta reserves $RESERVE of $1 slot(s) (heavy-meta-reserve); every slot above those is held or under its memory floor; $mem" >&2
+  status_say "heavy: waiting although a box-wide slot is free: meta reserves $RESERVE of $1 slot(s) (heavy-meta-reserve); every slot above those is held or under its memory floor; $mem"
 }
 
 # acquire <label> <base> <slots>: take one slot of a mkdir-mutex pool; a slot whose owner pid is gone is reclaimed.
@@ -408,10 +416,10 @@ acquire() {
     if [ "$stood" = 1 ]; then
       [ -n "$STOOD_AT" ] || STOOD_AT=$SECONDS
       if [ "$((SECONDS - STOOD_AT))" -ge "$MAX_DEFER" ]; then
-        fifo=0; echo "heavy: no longer waiting for older jobs: stood back from a free $label slot for ${MAX_DEFER}s (AW_HEAVY_FIFO_MAX_DEFER)" >&2
+        fifo=0; status_say "heavy: no longer waiting for older jobs: stood back from a free $label slot for ${MAX_DEFER}s (AW_HEAVY_FIFO_MAX_DEFER)"
       fi
     fi
-    [ "$printed" -eq 0 ] && { echo "heavy: waiting for the $label lock ($slots slot(s), $base)" >&2; printed=1; write_wait "$label" "${@:4}"; }
+    [ "$printed" -eq 0 ] && { status_say "heavy: waiting for the $label lock ($slots slot(s), $base)"; printed=1; write_wait "$label" "${@:4}"; }
     # A box-wide pass that skipped a free reserved slot and stood back for no older waiter waits only for meta's reserve (#3907):
     # say so when such a wait starts and every HOLD_NOTE_EVERY seconds while it lasts; any other pass ends it.
     if [ "$label" = box-wide ] && [ "$free_wait" = 1 ] && [ "$stood" = 0 ]; then
@@ -419,7 +427,7 @@ acquire() {
     else
       rtold=0
     fi
-    [ "$waited" -ge "$TIMEOUT" ] && { echo "heavy: $label lock timeout ($base)" >&2; rm_wait; exit 75; }
+    [ "$waited" -ge "$TIMEOUT" ] && { status_say "heavy: $label lock timeout ($base)"; rm_wait; exit 75; }
     # A pass that skipped a free reserved slot was blocked only by the reservation, and a light pass held back for a box-wide
     # waiter only by that hold: neither counts. Any other pass does.
     sleep 1; [ "$free_wait" = 1 ] || waited=$((waited + 1))
@@ -484,6 +492,7 @@ if command -v setsid >/dev/null 2>&1; then setsid "${scope[@]+"${scope[@]}"}" "$
 job=$!
 reason="$(mktemp "${TMPDIR:-/tmp}/heavy-reason.XXXXXX")"
 (
+  [ "$STATUS_FD" -gt 2 ] && eval "exec ${STATUS_FD}>&-"
   start=$SECONDS
   # Arm only once the job's group exists (#2799): setsid or perl makes it some time after the fork, and a kill sent to "-$job"
   # before then reaches nothing. Wait up to ~5 s in 0.05 s steps, or until the job is gone; past that, signal_job falls back to
@@ -508,7 +517,7 @@ reason="$(mktemp "${TMPDIR:-/tmp}/heavy-reason.XXXXXX")"
 dog=$!
 wait "$job"; rc=$?
 kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
-if [ -s "$reason" ]; then echo "heavy: $(cat "$reason"), killed: $*" >&2; rc=124; fi
+if [ -s "$reason" ]; then status_say "heavy: $(cat "$reason"), killed: $*"; rc=124; fi
 rm -f "$reason"
 exit $rc
 }
