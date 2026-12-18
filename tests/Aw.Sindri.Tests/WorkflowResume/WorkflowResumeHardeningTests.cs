@@ -1,10 +1,16 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Resume;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.WorkflowResume;
+using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Infrastructure.WorkflowResume;
 
 namespace Aw.Sindri.Tests.WorkflowResume;
@@ -121,6 +127,68 @@ public sealed class WorkflowResumeHardeningTests
     }
 
     [Fact]
+    public async Task Missing_run_settles_as_stopped_instead_of_deferring_forever()
+    {
+        var grant = await _h.Slice.HoldLease();
+        var missingRun = WorkflowRunId.From("oncall-deploy@1:99");
+        var intent = new WorkflowResumeIntentPayload(missingRun, WorkflowResumeHarness.AskNode, QuestionSequence: 1,
+            Text: null, Choice: "ship", _h.OwnerCallerContext.Actor,
+            WorkflowResumeKeys.DeliveryKey(missingRun, WorkflowResumeHarness.AskNode, item: null, 1));
+        _ = (await _h.Slice.Store.Append(_h.Slice.Events.Entry(EventTypes.WorkflowResumeRequested, intent,
+            WorkflowResumeKeys.Intent(missingRun, WorkflowResumeHarness.AskNode, item: null, 1)), grant, Token)).Value;
+
+        var pass = await _h.CreateReconciler().Reconcile(Token);
+
+        Assert.True(pass.IsSuccess, pass.IsError ? pass.Error.ToString() : null);
+        Assert.Equal(new WorkflowResumeReconcileSummary(Resumed: 0, AlreadyDelivered: 0, Stopped: 1, Deferred: 0), pass.Value);
+        Assert.Contains(_h.Slice.Store.Events, e => string.Equals(e.Envelope.Type, EventTypes.WorkflowResumeStopped, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("{\"kind\":\"manual\",\"launchCard\":\"crd-1\"}", null)]
+    [InlineData("{\"kind\":\"workflow\",\"parentRun\":\"oncall-deploy@1:1\",\"cardId\":\"crd-1\"}", null)]
+    [InlineData("{\"kind\":\"manual\",\"payload\":{\"cardId\":\"crd-1\"}}", "crd-2")]
+    public async Task Card_bound_triggers_and_mismatched_explicit_card_are_refused(string triggerJson, string? explicitCard)
+    {
+        var (_, run, qSeq) = await _h.SeedWaitingRun(Token, triggerJson: triggerJson);
+        await _h.SeedCardAndWorktree(handsOff: true, version: 2);
+
+        var card = explicitCard is null ? (BoardCardId?)null : BoardCardId.From(explicitCard);
+        var refused = await _h.CreateService().Handle(
+            new ResumeWorkflowRequest(run.Id, WorkflowResumeHarness.AskNode, Text: null, Choice: "ship", qSeq, Card: card), Token);
+
+        Assert.Equal(SindriErrors.GraphResumeCardPaused.Code, refused.Error.Code);
+        Assert.Empty(_h.Answerer.Answers);
+    }
+
+    [Fact]
+    public async Task Ledger_cursor_uses_latest_fast_path_when_empty_and_reads_deltas_incrementally()
+    {
+        var grant = await _h.Slice.HoldLease();
+        var counting = new CountingLedgerStore(_h.Slice.Store);
+        var store = new WorkflowResumeLedger(counting, _h.Slice.Held, _h.Slice.Events, new RedactingScrubber(Redactor.Default), new WorkflowResumeLedgerCursor());
+
+        Assert.Empty((await store.PendingIntents(Token)).Value);
+        Assert.Empty(counting.ReadAfterOffsets);
+
+        var run = WorkflowRunId.From("oncall-deploy@1:7");
+        var intent = new WorkflowResumeIntentPayload(run, WorkflowResumeHarness.AskNode, QuestionSequence: 1, Text: null, Choice: "ship", _h.OwnerCallerContext.Actor,
+            WorkflowResumeKeys.DeliveryKey(run, WorkflowResumeHarness.AskNode, item: null, 1));
+        var appended = (await _h.Slice.Store.Append(_h.Slice.Events.Entry(EventTypes.WorkflowResumeRequested, intent,
+            WorkflowResumeKeys.Intent(run, WorkflowResumeHarness.AskNode, item: null, 1)), grant, Token)).Value;
+
+        _ = Assert.Single((await store.PendingIntents(Token)).Value);
+        Assert.Equal([0L], counting.ReadAfterOffsets);
+
+        _ = Assert.Single((await store.PendingIntents(Token)).Value);
+        Assert.Equal([0L], counting.ReadAfterOffsets);   // head == ScannedTo -> O(1) short-circuit
+
+        _ = (await store.RecordAnswered(intent, "ship", grant, Token)).Value;
+        Assert.Empty((await store.PendingIntents(Token)).Value);
+        Assert.Equal([0L, appended.Sequence], counting.ReadAfterOffsets);
+    }
+
+    [Fact]
     public void Env_workflow_resume_switch_turns_off_only_when_set_to_1()
     {
         Assert.True(new EnvWorkflowResumeSwitch(static k => string.Equals(k, "AW_SINDRI_NO_WORKFLOW_RESUME", StringComparison.Ordinal) ? "1" : null).Off);
@@ -135,5 +203,26 @@ public sealed class WorkflowResumeHardeningTests
 
         public ValueTask<Result<Unit>> WaitFor(long sequence, TimeSpan timeout, CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<Unit>>(SindriErrors.ViewsRebuilding.With("rebuilding"));
+    }
+
+    private sealed class CountingLedgerStore(ILedgerStore inner) : ILedgerStore
+    {
+        public List<long> ReadAfterOffsets { get; } = [];
+
+        public ValueTask<Result<LedgerAppend>> Append(LedgerEntry entry, LeaseGrant grant, CancellationToken cancellationToken) => inner.Append(entry, grant, cancellationToken);
+
+        public ValueTask<Result<IReadOnlyList<LedgerEvent>>> ReadAfter(long sequence, int max, CancellationToken cancellationToken)
+        {
+            ReadAfterOffsets.Add(sequence);
+            return inner.ReadAfter(sequence, max, cancellationToken);
+        }
+
+        public ValueTask<Result<LedgerEvent?>> Latest(string type, CancellationToken cancellationToken) => inner.Latest(type, cancellationToken);
+
+        public ValueTask<Result<LedgerEvent?>> ByKey(string idempotencyKey, CancellationToken cancellationToken) => inner.ByKey(idempotencyKey, cancellationToken);
+
+        public ValueTask<Result<long>> Head(CancellationToken cancellationToken) => inner.Head(cancellationToken);
+
+        public ValueTask<Result<SchemaStatus>> Schema(CancellationToken cancellationToken) => inner.Schema(cancellationToken);
     }
 }

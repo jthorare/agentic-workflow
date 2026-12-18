@@ -14,7 +14,13 @@ internal sealed partial class WorkflowResumeGuards
 {
     private async ValueTask<Result<BoardCardRow?>> ResolveAndCheckCard(WorkflowRun run, BoardCardId? explicitCard, long? expectedCardVersion, CancellationToken cancellationToken)
     {
-        var cardId = explicitCard ?? TriggerCardId(run.Trigger);
+        var boundCard = TriggerCardId(run.Trigger);
+        if (explicitCard is { } requested && boundCard is { } bound && requested != bound)
+        {
+            return SindriErrors.GraphResumeCardPaused.With($"run '{run.Id.Value}' is bound to board card '{bound.Value}', not '{requested.Value}'; reload the card and retry");
+        }
+
+        var cardId = boundCard ?? explicitCard;
         var resolved = cardId is { } id
             ? await ExplicitCard(id, cancellationToken).ConfigureAwait(false)
             : await LinkedCard(run.ItemId, cancellationToken).ConfigureAwait(false);
@@ -28,6 +34,11 @@ internal sealed partial class WorkflowResumeGuards
 
     private static BoardCardId? TriggerCardId(string? triggerJson)
     {
+        if (CardBoundRun.CardOf(triggerJson) is { } bound)
+        {
+            return bound;
+        }
+
         if (string.IsNullOrWhiteSpace(triggerJson))
         {
             return null;
@@ -35,13 +46,9 @@ internal sealed partial class WorkflowResumeGuards
 
         try
         {
-            if (JsonNode.Parse(triggerJson) is not JsonObject root)
-            {
-                return null;
-            }
-
-            return ReadCardId(root["payload"] as JsonObject)
-                ?? ReadCardId((root["original"] as JsonObject)?["payload"] as JsonObject);
+            return JsonNode.Parse(triggerJson) is JsonObject root
+                ? ReadCardId((root["original"] as JsonObject)?["payload"] as JsonObject)
+                : null;
         }
         catch (JsonException)   // boundary: non-JSON trigger carries no cardId
         {

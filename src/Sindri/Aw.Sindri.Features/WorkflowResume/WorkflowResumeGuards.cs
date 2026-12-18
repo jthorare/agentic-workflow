@@ -107,6 +107,7 @@ internal sealed partial class WorkflowResumeGuards(
         SindriErrors.GraphWorkflowReplaced.Code,
         SindriErrors.GraphResumeAlreadyClaimed.Code,
         SindriErrors.GraphNotFound.Code,
+        SindriErrors.GraphRunNotFound.Code,
         SindriErrors.GraphRunEnded.Code,
         SindriErrors.GraphNotWaiting.Code,
         SindriErrors.InvalidInput.Code,

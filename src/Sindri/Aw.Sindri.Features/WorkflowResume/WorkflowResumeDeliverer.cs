@@ -66,7 +66,7 @@ internal sealed class WorkflowResumeDeliverer(
         var delivered = await answerer.Answer(graphAnswer, cancellationToken).ConfigureAwait(false);
         if (delivered.IsSuccess)
         {
-            var settled = await store.RecordAnswered(intent, answerText, currentLease.Value, cancellationToken).ConfigureAwait(false);
+            var settled = await store.RecordAnswered(intent, answerText, currentLease.Value, CancellationToken.None).ConfigureAwait(false);
             return settled.IsError
                 ? SindriErrors.ServiceFailed.With($"the workflow resumed, but the ledger could not record 'workflow.answered': {settled.Error.Message}")
                 : new DeliveryResult(DeliveryOutcome.Resumed, answerText, Error: null);
@@ -96,7 +96,7 @@ internal sealed class WorkflowResumeDeliverer(
         if (inspected.Value.State == WorkflowResumeGuards.NodeSettlement.AlreadyDelivered)
         {
             var actualAnswer = string.IsNullOrWhiteSpace(inspected.Value.DeliveredAnswer) ? answerText : inspected.Value.DeliveredAnswer;
-            var recorded = await store.RecordAnswered(intent, actualAnswer, grant, cancellationToken).ConfigureAwait(false);
+            var recorded = await store.RecordAnswered(intent, actualAnswer, grant, CancellationToken.None).ConfigureAwait(false);
             return recorded.IsError
                 ? SindriErrors.ServiceFailed.With($"the workflow had already resumed, but the ledger could not record 'workflow.answered': {recorded.Error.Message}")
                 : new DeliveryResult(DeliveryOutcome.AlreadyDelivered, actualAnswer, Error: null);

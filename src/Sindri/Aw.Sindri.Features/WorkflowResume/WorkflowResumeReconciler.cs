@@ -155,7 +155,7 @@ internal sealed class WorkflowResumeReconciler(
         {
             var (_, _, normalizedAnswer) = WorkflowResumeDeliverer.NormalizeAnswer(intent.Text, intent.Choice);
             var answer = string.IsNullOrWhiteSpace(inspected.Value.DeliveredAnswer) ? normalizedAnswer : inspected.Value.DeliveredAnswer;
-            var recorded = await store.RecordAnswered(intent, answer, grant, cancellationToken).ConfigureAwait(false);
+            var recorded = await store.RecordAnswered(intent, answer, grant, CancellationToken.None).ConfigureAwait(false);
             return recorded.IsError ? recorded.Error : Outcome.AlreadyDelivered;
         }
 
