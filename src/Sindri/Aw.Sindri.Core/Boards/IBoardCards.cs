@@ -16,7 +16,7 @@ public interface IBoardCards
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>
     /// The card as the views will hold it. Two deliveries, also at the same time, give one card. An update never moves the column, the hands-off flag, the primary PR or a link.
-    /// SND-BOARD-404 for an unknown board, SND-API-INVALID for a bad title or a column the board doesn't have, SND-CARD-409 when it lost three races in a row.
+    /// SND-BOARD-404 for an unknown board, SND-CLI-003 for a bad title or a column the board doesn't have, SND-CARD-409 when it lost three races in a row.
     /// </returns>
     public ValueTask<Result<BoardCardWritten>> Upsert(BoardCardUpsert upsert, CancellationToken cancellationToken);
 
@@ -53,7 +53,7 @@ public interface IBoardCards
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>
     /// The card. The column it is already in writes nothing. SND-BOARD-003 for an automated move of a hands-off card (decided on the same read the write is keyed to, so a
-    /// hands-off that lands first wins), SND-API-INVALID for a column the board doesn't have, SND-CARD-404, SND-CARD-409 as for a link.
+    /// hands-off that lands first wins), SND-CLI-003 for a column the board doesn't have, SND-CARD-404, SND-CARD-409 as for a link.
     /// </returns>
     public ValueTask<Result<BoardCardWritten>> Move(BoardCardMoving move, CancellationToken cancellationToken);
 

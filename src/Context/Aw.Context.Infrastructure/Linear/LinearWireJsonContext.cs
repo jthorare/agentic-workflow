@@ -19,4 +19,8 @@ namespace Aw.Context.Infrastructure.Linear;
 [JsonSerializable(typeof(LinearReply<LinearCommentWriteData>))]
 [JsonSerializable(typeof(LinearReply<LinearAttachmentWriteData>))]
 [JsonSerializable(typeof(LinearReply<LinearCommentData>))]
+[JsonSerializable(typeof(LinearReply<LinearProjectWriteData>))]
+[JsonSerializable(typeof(LinearReply<LinearProjectUpdateWriteData>))]
+[JsonSerializable(typeof(LinearReply<LinearLiveProjectData>))]
+[JsonSerializable(typeof(LinearReply<LinearLiveProjectUpdateData>))]
 internal sealed partial class LinearWireJsonContext : JsonSerializerContext;

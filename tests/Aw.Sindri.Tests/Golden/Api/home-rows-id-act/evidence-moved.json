@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+  "title": "SND-HOME-016",
+  "status": 409,
+  "detail": "the evidence or the head commit changed since you read it; nothing was sent (fix: read the decision again)",
+  "traceId": "<trace>"
+}

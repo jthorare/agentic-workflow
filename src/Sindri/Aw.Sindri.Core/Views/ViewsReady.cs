@@ -15,45 +15,23 @@ public static class ViewsReady
     /// <param name="notDone">What didn't happen, for the refusal: "the command wasn't run".</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>Success, SND-API-010 while they rebuild, SND-VIEW-001 while they stall, or SND-API-011 when they are still behind.</returns>
-    public static ValueTask<Result<Unit>> Wait(IProjectorStatus views, ILedgerStore ledger, string notDone, CancellationToken cancellationToken)
+    public static async ValueTask<Result<Unit>> Wait(IProjectorStatus views, ILedgerStore ledger, string notDone, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(views);
         ArgumentNullException.ThrowIfNull(ledger);
-        return WaitForHead(views, ledger.Head, notDone, cancellationToken);
-    }
-
-    /// <summary>Waits for the views to catch up to <paramref name="ledger"/>.</summary>
-    /// <param name="views">The projector's progress.</param>
-    /// <param name="ledger">The ledger reader, for its head.</param>
-    /// <param name="notDone">What didn't happen, for the refusal: "the command wasn't run".</param>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>Success, SND-API-010 while they rebuild, SND-VIEW-001 while they stall, or SND-API-011 when they are still behind.</returns>
-    public static ValueTask<Result<Unit>> Wait(IProjectorStatus views, ILedgerReader ledger, string notDone, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(views);
-        ArgumentNullException.ThrowIfNull(ledger);
-        return WaitForHead(views, ledger.Head, notDone, cancellationToken);
-    }
-
-    private static async ValueTask<Result<Unit>> WaitForHead(
-        IProjectorStatus views,
-        Func<CancellationToken, ValueTask<Result<long>>> readHead,
-        string notDone,
-        CancellationToken cancellationToken)
-    {
         if (Blocked(views.Current, notDone) is { } blocked)
         {
             return blocked;
         }
 
-        var head = await readHead(cancellationToken).ConfigureAwait(false);
+        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
         if (head.IsError)
         {
             return head.Error;
         }
 
         var waited = await views.WaitFor(head.Value, Limit, cancellationToken).ConfigureAwait(false);
-        return Blocked(views.Current, notDone) is { } after ? after : waited;   // a stall or rebuild that began before or during the wait is named, never SND-API-011 or empty-view read
+        return waited.IsError ? Blocked(views.Current, notDone) ?? waited.Error : waited;   // a stall or rebuild that began during the wait is named, not SND-API-011
     }
 
     private static Error? Blocked(ViewsStatus status, string notDone)

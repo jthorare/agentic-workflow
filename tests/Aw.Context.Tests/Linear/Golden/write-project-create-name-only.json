@@ -1,0 +1,12 @@
+{
+  "query": "mutation ProjectCreate($input: ProjectCreateInput!) {\n  projectCreate(input: $input) {\n    success\n    project {\n      id name description url updatedAt startDate targetDate\n      status { name type }\n      lead { id name }\n      teams { nodes { key } }\n    }\n  }\n}\n",
+  "variables": {
+    "input": {
+      "id": "0e5a1b00-0000-4000-8000-000000000005",
+      "name": "Just a name",
+      "teamIds": [
+        "team-1"
+      ]
+    }
+  }
+}

@@ -181,6 +181,7 @@ public sealed class GoldenContractTests
         "toolkits", "toolkits-build", "toolkits-name-start", "toolkits-name-stop", "toolkits-name-pause", "toolkits-name-resume", "toolkits-name-calls",   // agent-first PR 16c: the app has no Toolkits page; the CLI's `toolkit` verbs and the toolkit_* MCP tools call these
         "workflow-runs-run-rerun",   // #3204: POST /workflow-runs/{run}/rerun, 'sindri wf rerun' and the workflow_rerun MCP tool; its goldens are refusals (ProblemDetails) until the run page's Re-run button reads it
         "workflow-runs-run-nodes-node-answer",   // #2425: POST .../nodes/{node}/answer, the engine's answer to an ask_owner question; the app calls it once the Needs-you question row has its answer form (UI lane)
+        "home-rows-id-act",   // #5251: POST /home/rows/{id}/act settles a decision; the app calls it once the decision's peek has its answer controls
         "todos-id",   // the app never calls GET /sindri/todos/{id}; the CLI's `todo show` does
         "todos-keep", "todos-keep-undo", "todos-hold-apply", "todos-hold-undo",   // the picks (todo Ph3b): the conflict and hold rows that call them are ui's Ph4
         "workflow-instances", "workflow-instance", "workflow-instance-fact", "workflow-status", "workflow-recipe", "workflow-recipes", "workflow-recipes-id-stats", "workflow-instances-start", "workflow-recipes-approve-all",   // the app has no Recipes or workflow-instance pages (the Workflows page reads only workflows, workflows-slug, workflows-slug-runs and workflow-runs-run); these routes stay served until the backend PR removes them
@@ -205,6 +206,7 @@ public sealed class GoldenContractTests
         "home-rank-id",   // GET /sindri/home/rank/{id}: the explain data is the CLI's `home rank --explain` and the home_rank MCP tool; the row's why chip reads the rank inside the row
         "library-doc",   // PR review page Ph5b: GET /sindri/library/{doc} is the CLI's `library show` for now; the app reads it when its doc sheet lands (UI lane)
         "links-resolve",   // QUERY /sindri/links/resolve (messages spec §9.3, M1g): the conversation's link rows read it with their view (M1l)
+        "linear-project-create", "linear-project-change", "linear-project-update",   // #4980: the CLI's `linear project create|edit|update`; the app calls them once the project sheet has the forms
         "boards",   // POST /sindri/boards (issue 5044): the CLI's `board create`; the app has no make-a-board control yet
         "proposals", "proposals-id", "proposals-id-reject", "proposals-id-release",   // issue 3787: the app has no proposals page yet; the CLI's `proposals` and `proposal show|reject|release` call these
         "messages-lists-id", "messages-status", "messages-conversations", "messages-conversations-id-messages", "messages-threads-id-id", "messages-search",   // messages spec §8.2 (M1s): M1f records these goldens; M1k and M1l move the ones the page reads to _read with their views

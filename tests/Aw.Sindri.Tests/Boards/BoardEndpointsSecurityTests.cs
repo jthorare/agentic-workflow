@@ -164,7 +164,7 @@ public sealed class BoardEndpointsSecurityTests
         await h.Boards.CatchUp();
 
         var index = new StaticClosedIndex("a/b#99");
-        var watch = new BoardRevertWatch(new EmptyFacts(), index, cards, h.Boards.Views.Views);
+        var watch = new BoardRevertWatch(new EmptyHeads(), index, cards, h.Boards.Views.Views);
         var reopened = await watch.Run(Token);
 
         Assert.True(reopened.IsSuccess, reopened.IsError ? reopened.Error.ToString() : null);
@@ -178,11 +178,10 @@ public sealed class BoardEndpointsSecurityTests
         public ValueTask<Result<Unit>> WaitFor(long sequence, TimeSpan timeout, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Ok());
     }
 
-    private sealed class EmptyFacts : Aw.Sindri.Core.Reviews.IReviewFacts
+    private sealed class EmptyHeads : IOpenPrHeads
     {
-        public ValueTask<Result<Aw.Sindri.Core.Reviews.ReviewFactsSnapshot>> Read(CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<Aw.Sindri.Core.Reviews.ReviewFactsSnapshot>>(
-                new Aw.Sindri.Core.Reviews.ReviewFactsSnapshot([], Github: null, new Aw.Sindri.Core.Reviews.ReviewLibraryFacts(Reading: false, 0, 0, [])));
+        public ValueTask<Result<IReadOnlyList<OpenPrHead>?>> Open(CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Results.Success<IReadOnlyList<OpenPrHead>?>(value: []));
     }
 
     private sealed class StaticClosedIndex(string mergedPr) : IOpenPrIndex

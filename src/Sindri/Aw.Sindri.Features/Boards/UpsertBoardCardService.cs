@@ -50,6 +50,11 @@ internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAc
             return SindriErrors.InvalidInput.With("a card stands for a Linear issue or for local work, not both");
         }
 
+        if (!BoardCardRules.TryWorkspace(request.Workspace, out _))
+        {
+            return SindriErrors.InvalidInput.With($"a workspace is 1 to {BoardCardRules.MaxWorkspace} characters on one line");
+        }
+
         return BoardCardIds.Linear(request.LinearIssue, request.Workspace) is { } linear
             ? linear
             : SindriErrors.InvalidInput.With("a Linear issue is named by its id (a uuid, or linear:issue/<uuid>), not by its key: a key like AW-12 changes when the issue moves teams");

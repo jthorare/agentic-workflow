@@ -126,6 +126,34 @@ public sealed class TerminalPaneControlRenderingTests
         Assert.Equal(liveBlank, scrolled);
     });
 
+    // #5460: passing null to Draw clears rendered pixels back to the empty canvas background.
+    [Fact]
+    public Task Drawing_null_clears_previously_painted_cells() => OnUi(() =>
+    {
+        const string Esc = "\u001b";
+        var grid = TerminalFrameParser.Parse($"{Esc}[41m  {Esc}[0m\n\n", "0 0 8 2 0 0 0 \n");
+        var pane = new TerminalPaneControl { Width = 200, Height = 100, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+        var window = new Window { Width = 200, Height = 100, Content = pane };
+        window.Show();
+        Settle(window);
+
+        pane.Draw(grid);
+        Settle(window);
+        (byte, byte, byte) painted;
+        using (var first = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("no frame: this project draws with Skia"))
+        {
+            painted = Pixel(first, (int)(pane.CellSize.Width * 0.5), (int)(pane.CellSize.Height * 0.5));
+        }
+
+        pane.Draw(grid: null);
+        Settle(window);
+        using var cleared = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("no frame: this project draws with Skia");
+        var after = Pixel(cleared, (int)(pane.CellSize.Width * 0.5), (int)(pane.CellSize.Height * 0.5));
+
+        Assert.Equal((0xCD, 0x31, 0x31), painted);
+        Assert.NotEqual((0xCD, 0x31, 0x31), after);
+    });
+
     [Fact]
     public Task The_control_is_named_Terminal_for_assistive_technology() => OnUi(() =>
         Assert.Equal("Terminal", Avalonia.Automation.AutomationProperties.GetName(new TerminalPaneControl())));

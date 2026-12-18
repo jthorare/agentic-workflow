@@ -1,7 +1,7 @@
-using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -24,7 +25,7 @@ public sealed class WorktreePullStatesTests
 
     private readonly ViewsHarness _h = new();
     private readonly FakeReviewFacts _facts = new();
-    private readonly Index _index = new();
+    private readonly FakeOpenPrIndex _index = new FakeOpenPrIndex().Untrusted();
 
     public WorktreePullStatesTests()
     {
@@ -81,7 +82,7 @@ public sealed class WorktreePullStatesTests
         await Bind("c", BoardPulls.Repo + "#43");
         await Bind("d", BoardPulls.Repo + "#44");
         Open(BoardPulls.Open(7) with { Draft = true, HeadRef = "renamed" }, BoardPulls.Open(8));
-        _index.Answer = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(new Dictionary<string, ClosedPull>(StringComparer.Ordinal) { [BoardPulls.Repo + "#42"] = new(Merged: true), [BoardPulls.Repo + "#43"] = new(Merged: false) });
+        _ = _index.Answer((BoardPulls.Repo + "#42", true), (BoardPulls.Repo + "#43", false));
 
         Assert.Equal("draft", await State(Tree("a", "feat/8")));
         Assert.Equal("merged", await State(Tree("b", "feat/b")));
@@ -94,7 +95,7 @@ public sealed class WorktreePullStatesTests
     {
         await Bind("b", BoardPulls.Repo + "#42");
         Open(BoardPulls.Open(50) with { HeadRef = "feat/b" });
-        _index.Answer = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(new Dictionary<string, ClosedPull>(StringComparer.Ordinal) { [BoardPulls.Repo + "#42"] = new(Merged: true) });
+        _ = _index.Answer((BoardPulls.Repo + "#42", true));
 
         Assert.Equal("merged", await State(Tree("b", "feat/b")));
     }
@@ -105,7 +106,7 @@ public sealed class WorktreePullStatesTests
         await Bind("b", BoardPulls.Repo + "#42");
         Assert.Null(await State(Tree("b", "feat/b")));   // the index can't be trusted: null answer
 
-        _index.Answer = SindriErrors.InvalidInput.With("boom");
+        _ = _index.Fail(SindriErrors.InvalidInput.With("boom"));
         Assert.Null(await State(Tree("b", "feat/b")));
 
         _ = _facts.Failing(SindriErrors.InvalidInput.With("boom"));
@@ -131,13 +132,11 @@ public sealed class WorktreePullStatesTests
         await Bind("closed", BoardPulls.Repo + "#43");
         await Bind("no-sha", BoardPulls.Repo + "#44");
         await Bind("recreated", BoardPulls.Repo + "#45");
-        _index.Answer = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(new Dictionary<string, ClosedPull>(StringComparer.Ordinal)
-        {
-            [BoardPulls.Repo + "#42"] = new(Merged: true, sha),
-            [BoardPulls.Repo + "#43"] = new(Merged: false, new string('b', 40)),
-            [BoardPulls.Repo + "#44"] = new(Merged: true, HeadSha: null),
-            [BoardPulls.Repo + "#45"] = new(Merged: true, new string('c', 40)),
-        });
+        _ = _index.AnswerPulls(
+            (BoardPulls.Repo + "#42", new ClosedPull(Merged: true, sha)),
+            (BoardPulls.Repo + "#43", new ClosedPull(Merged: false, new string('b', 40))),
+            (BoardPulls.Repo + "#44", new ClosedPull(Merged: true, HeadSha: null)),
+            (BoardPulls.Repo + "#45", new ClosedPull(Merged: true, new string('c', 40))));
 
         var heads = await Service().MergedHeads([
             Tracked("merged", "feat/merged"),
@@ -150,14 +149,7 @@ public sealed class WorktreePullStatesTests
         var only = Assert.Single(heads);
         Assert.Equal((A.Worktree("merged").Value, sha), (only.Key, only.Value));
 
-        _index.Answer = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(value: null);
+        _ = _index.Untrusted();
         Assert.Empty(await Service().MergedHeads([Tracked("merged", "feat/merged")], Token));
-    }
-
-    private sealed class Index : IOpenPrIndex
-    {
-        public Result<IReadOnlyDictionary<string, ClosedPull>?> Answer { get; set; } = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(value: null);
-
-        public ValueTask<Result<IReadOnlyDictionary<string, ClosedPull>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken) => ValueTask.FromResult(Answer);
     }
 }

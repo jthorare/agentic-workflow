@@ -39,7 +39,8 @@
       "health": null,
       "lead": {
         "you": true,
-        "name": null
+        "name": null,
+        "id": "owner"
       },
       "target": null,
       "openIssues": 12,
@@ -81,7 +82,8 @@
       "health": null,
       "lead": {
         "you": true,
-        "name": null
+        "name": null,
+        "id": "owner"
       },
       "target": null,
       "openIssues": 2,

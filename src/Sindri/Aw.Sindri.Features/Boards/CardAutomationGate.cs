@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The per-card automation lock (boards spec REQ-9; the 'cardLock' of BoardConcurrencyFixed.tla): one semaphore per card, in the process that holds the lease. Automated work
-/// takes the lock, waits for the views to reach the ledger's head (up to <see cref="Wait"/>), reads the card and runs only when it is not hands-off; the lock is held until the
+/// takes the lock, waits for the views to reach the ledger's head through <see cref="ViewsReady.Wait"/>, reads the card and runs only when it is not hands-off; the lock is held until the
 /// work returns, so hands-off on (an owner's write, the same lock) lands before the work or after it, never in between.
 /// Across a restart: the lock is memory, so a restart frees it, and what held it ended with the process. The hands-off flag is a ledger event, and every check reads it after the
 /// views caught up, so a hands-off card still refuses after a restart. A card's lock is kept for the life of the process: a board has hundreds of cards, not millions.
@@ -18,11 +18,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">The cards.</param>
 /// <param name="ledger">The ledger's head.</param>
 /// <param name="progress">How far the views are.</param>
-internal sealed class CardAutomationGate(IViewReader views, ILedgerReader ledger, IProjectorStatus progress) : ICardAutomationGate, IDisposable
+internal sealed class CardAutomationGate(IViewReader views, ILedgerStore ledger, IProjectorStatus progress) : ICardAutomationGate, IDisposable
 {
-    /// <summary>How long a check waits for the views to reach the ledger's head.</summary>
-    internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
-
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new(StringComparer.Ordinal);
 
     public async ValueTask<Result<T>> Automated<T>(BoardCardId card, Func<BoardCardRow, CancellationToken, ValueTask<Result<T>>> act, CancellationToken cancellationToken)
@@ -32,7 +29,7 @@ internal sealed class CardAutomationGate(IViewReader views, ILedgerReader ledger
         await held.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var read = await Fresh(card, cancellationToken).ConfigureAwait(false);
+            var read = await Fresh(views, ledger, progress, card, cancellationToken).ConfigureAwait(false);
             if (read.IsError)
             {
                 return read.Error;
@@ -82,11 +79,52 @@ internal sealed class CardAutomationGate(IViewReader views, ILedgerReader ledger
 
     private SemaphoreSlim Lock(BoardCardId card) => _locks.GetOrAdd(card.Value, static _ => new SemaphoreSlim(1, 1));
 
-    // the card once the views hold every recorded event, so a hands-off flag recorded a moment ago is seen;
-    // ViewsReady.Wait refuses stalled (SND-VIEW-001) and rebuilding (SND-API-010) views immediately instead of reading empty rows
-    private async ValueTask<Result<BoardCardRow?>> Fresh(BoardCardId card, CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads the card and the projector state from one consistent view snapshot once the views hold every recorded event.
+    /// Answers SND-API-010 while rebuilding, SND-VIEW-001 while stalled, or SND-API-011 if the snapshot is still behind the ledger head.
+    /// </summary>
+    internal static async ValueTask<Result<BoardCardRow?>> Fresh(
+        IViewReader views, ILedgerStore ledger, IProjectorStatus progress, BoardCardId card, CancellationToken cancellationToken)
     {
-        var ready = await ViewsReady.Wait(progress, ledger, $"automation on {card.Value} was not run", cancellationToken).ConfigureAwait(false);
-        return ready.IsError ? ready.Error : await views.Get<BoardCardRow>(ViewNames.BoardCards, card.Value, cancellationToken).ConfigureAwait(false);
+        const string NotDone = "the card wasn't checked";
+        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
+        if (head.IsError)
+        {
+            return head.Error;
+        }
+
+        var ready = await ViewsReady.Wait(progress, ledger, NotDone, cancellationToken).ConfigureAwait(false);
+        if (ready.IsError)
+        {
+            return ready.Error;
+        }
+
+        var snapshot = await views.GetSnapshot<BoardCardRow>(ViewNames.BoardCards, card.Value, cancellationToken).ConfigureAwait(false);
+        if (snapshot.IsError)
+        {
+            return snapshot.Error;
+        }
+
+        return Verified(snapshot.Value, head.Value, NotDone);
+    }
+
+    private static Result<BoardCardRow?> Verified(ViewRowSnapshot<BoardCardRow> snapshot, long head, string notDone)
+    {
+        if (snapshot.State is { StalledAt: not null })
+        {
+            return SindriErrors.ViewsStalled.With($"views stalled; {notDone}");
+        }
+
+        if (snapshot.State is { Rebuilding: true })
+        {
+            return SindriErrors.ViewsRebuilding.With($"views are rebuilding; {notDone}, retry in a moment");
+        }
+
+        if (head > 0 && (snapshot.State is null || snapshot.State.Cursor < head))
+        {
+            return SindriErrors.ViewsBehind.With($"views haven't caught up; {notDone}, retry in a moment");
+        }
+
+        return Results.Success(snapshot.Row);
     }
 }

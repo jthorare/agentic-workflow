@@ -1,0 +1,129 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Text;
+
+namespace Aw.Sindri.Core.Answers;
+
+/// <summary>
+/// Delivers an answer to the workflow that waits for it, for every way to answer ('sindri answer', the workflow_answer tool and a Home decision, issue 5251): an answer is a text or a choice (not both), the run must
+/// still be going, and the workflow decides whether the node is waiting and takes it as one of its choices. Once the workflow took the answer, 'workflow.answered' records who gave it (the caller's actor:
+/// 'human:&lt;client&gt;' for a person, 'session:launch:&lt;launch id&gt;' for a session Sindri launched, 'session:&lt;client&gt;' for any other session).
+/// </summary>
+/// <param name="runs">The runs.</param>
+/// <param name="asks">Which workflow waits, and whether the question is still the one the caller saw.</param>
+/// <param name="answerer">Delivers the answer to the run's workflow.</param>
+/// <param name="ledger">Appends 'workflow.answered'.</param>
+/// <param name="held">The lease this process holds.</param>
+/// <param name="events">Builds the entry.</param>
+/// <param name="scrubber">Scrubs the answer before the ledger stores it; the workflow gets the answer as given.</param>
+public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, IGraphRunAnswerer answerer, ILedgerStore ledger, HeldLease held, EventFactory events, ITextScrubber scrubber)
+{
+    /// <summary>Maximum length in characters of a delivered answer text or choice.</summary>
+    public const int AnswerMax = 4000;
+
+    /// <summary>Checks and delivers <paramref name="answer"/>, then records it.</summary>
+    /// <param name="answer">The answer; its batch workflow is looked up here.</param>
+    /// <param name="expected">The version of the question the caller saw (its ledger sequence), checked as the last thing before the delivery; null skips the check.</param>
+    /// <param name="cancellationToken">Cancels the delivery.</param>
+    /// <returns>The answer as the node hands it on, or the refusal.</returns>
+    public async ValueTask<Result<string>> Deliver(GraphAnswer answer, long? expected, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        var given = TextOf(answer);
+        if (given.IsError)
+        {
+            return given.Error;
+        }
+
+        if (await RunRefusal(answer, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return refused;
+        }
+
+        // why: the lease is checked before the answer is delivered, so a refusal leaves the question open and a retry works
+        if (held.Current is not { } grant)
+        {
+            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
+        }
+
+        var batch = await ResolveBatch(answer, expected, cancellationToken).ConfigureAwait(false);
+        if (batch.IsError)
+        {
+            return batch.Error;
+        }
+
+        // why: nothing is read between this check and the delivery; after it only the workflow itself can tell that the node stopped waiting, and it refuses then
+        if (expected is { } version && await asks.Moved(answer, version, cancellationToken).ConfigureAwait(false) is { } moved)
+        {
+            return moved;
+        }
+
+        var delivered = await answerer.Answer(answer with { BatchWorkflow = batch.Value }, cancellationToken).ConfigureAwait(false);
+        return delivered.IsError
+            ? delivered.Error
+            : await Record(answer, given.Value, grant).ConfigureAwait(false);
+    }
+
+    // why: a loop item's question waits in its batch's child workflow, whose id only the question knows (the batch size is known at run time)
+    private async ValueTask<Result<string?>> ResolveBatch(GraphAnswer answer, long? expected, CancellationToken cancellationToken)
+    {
+        var batch = await asks.Batch(answer, cancellationToken).ConfigureAwait(false);
+        if (!batch.IsError)
+        {
+            return batch;
+        }
+
+        // why: when the caller named the question version it saw and the loop item is no longer waiting, surface SND-HOME-017/018 rather than masking it as SND-GRAPH-130
+        return batch.Error.Code == SindriErrors.GraphNotWaiting.Code && expected is { } expectedVersion
+            && await asks.Moved(answer, expectedVersion, cancellationToken).ConfigureAwait(false) is { } stale
+            ? stale
+            : batch.Error;
+    }
+
+    private async ValueTask<Result<string>> Record(GraphAnswer answer, string given, LeaseGrant grant)
+    {
+        var entry = events.Entry(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(answer.Run, answer.Node, scrubber.Scrub(given), answer.By) { Item = answer.Item }, QuestionAsks.Key(EventTypes.WorkflowAnswered, answer));
+        // why: the workflow already took the answer, so a client abort or stop signal must not cancel the local SQLite record or turn a delivered answer into SND-API-009
+        var appended = await ledger.Append(entry, grant, CancellationToken.None).ConfigureAwait(false);
+        return appended.IsError
+            ? SindriErrors.ServiceFailed.With($"the workflow took the answer but the ledger could not record it: {appended.Error.Message}")
+            : given;
+    }
+
+    /// <summary>The answer's words: exactly one of text and choice, not blank and not over the cap.</summary>
+    private static Result<string> TextOf(GraphAnswer answer)
+    {
+        var text = string.IsNullOrWhiteSpace(answer.Text) ? null : answer.Text;
+        var choice = string.IsNullOrWhiteSpace(answer.Choice) ? null : answer.Choice;
+        if ((text ?? choice) is not { } given || (text is not null && choice is not null))
+        {
+            return SindriErrors.InvalidInput.With("an answer is exactly one of --text and --choice");
+        }
+
+        return given.Length > AnswerMax
+            ? SindriErrors.InvalidInput.With($"the answer is {given.Length} characters long; the most is {AnswerMax}")
+            : given;
+    }
+
+    /// <summary>Why the run takes no answer now (unknown, ended or not started), or null when it may.</summary>
+    private async ValueTask<Error?> RunRefusal(GraphAnswer answer, CancellationToken cancellationToken)
+    {
+        var run = await runs.Get(answer.Run, cancellationToken).ConfigureAwait(false);
+        if (run.IsError)
+        {
+            return run.Error;
+        }
+
+        if (run.Value.Status is WorkflowRunStatus.Succeeded or WorkflowRunStatus.Failed or WorkflowRunStatus.Cancelled)
+        {
+            return SindriErrors.GraphRunEnded.With($"the run '{answer.Run.Value}' already ended; there is nothing to answer");
+        }
+
+        return run.Value.Status == WorkflowRunStatus.Queued
+            ? SindriErrors.GraphNotWaiting.With($"the run '{answer.Run.Value}' is queued; it has asked nothing yet")
+            : null;
+    }
+}

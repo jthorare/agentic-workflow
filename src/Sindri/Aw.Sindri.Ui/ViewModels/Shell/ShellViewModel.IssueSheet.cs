@@ -26,6 +26,7 @@ internal sealed partial class ShellViewModel
     /// <summary>Home's Linear line: Work, on the Linear view.</summary>
     internal void OpenLinear()
     {
+        Board.Choose(board: false);
         Linear.Choose(linear: true);
         GoTo(PageId.Work);
     }

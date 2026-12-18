@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Aw.Kernel.Json;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Endpoints;
 
@@ -9,13 +8,7 @@ namespace Aw.Sindri.Host.Mcp;
 /// <param name="json">The host's JSON options.</param>
 internal sealed class BoardFencing(JsonSerializerOptions json) : IBoardFencing
 {
-    public IResult Boards(GetBoardsResponse boards) => Fence(boards, FencePlan.Boards);
+    public IResult Boards(GetBoardsResponse boards) => McpFencing.JsonResult(boards, json, FencePlan.Boards);
 
-    public IResult Card(GetBoardCardResponse card) => Fence(card, FencePlan.BoardCard);
-
-    private Microsoft.AspNetCore.Http.HttpResults.ContentHttpResult Fence<T>(T value, FencePlan plan)
-    {
-        using var document = JsonDocument.Parse(AwJson.Serialize(value, json));
-        return TypedResults.Text(McpFencing.Apply(document.RootElement, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8);
-    }
+    public IResult Card(GetBoardCardResponse card) => McpFencing.JsonResult(card, json, FencePlan.BoardCard);
 }

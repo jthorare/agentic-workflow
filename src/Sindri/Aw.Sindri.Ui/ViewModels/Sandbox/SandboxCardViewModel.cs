@@ -13,6 +13,7 @@ internal sealed class SandboxCardViewModel : ObservableObject
 {
     private readonly ISindriApi _api;
     private readonly TimeProvider _clock;
+    private int _reads;
 
     /// <summary>The card over the API, a clock, the endpoint and the clipboard.</summary>
     /// <param name="api">The API.</param>
@@ -68,9 +69,21 @@ internal sealed class SandboxCardViewModel : ObservableObject
     /// <param name="url">The API's base URL.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that completes when the answer is shown.</returns>
-    internal async Task Refresh(Uri url, CancellationToken cancellationToken)
+    internal Task Refresh(Uri url, CancellationToken cancellationToken) => TryRefresh(url, cancellationToken);
+
+    /// <summary>Reads the status, shows it, and reports whether the read succeeded and was not superseded.</summary>
+    /// <param name="url">The API's base URL.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True when the read succeeded and was shown; false when failed or superseded.</returns>
+    internal async Task<bool> TryRefresh(Uri url, CancellationToken cancellationToken)
     {
+        var generation = ++_reads;
         var read = await _api.SandboxStatus(url, cancellationToken).ConfigureAwait(true);
+        if (generation != _reads)
+        {
+            return false;
+        }
+
         if (read.IsError)
         {
             var unreadable = string.Equals(read.Error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal);
@@ -79,7 +92,7 @@ internal sealed class SandboxCardViewModel : ObservableObject
             Blockers = [];
             Check.Seen(checkedAt: null);
             Show(unreadable ? SandboxHealthState.Unreadable : SandboxHealthState.ServeDown, unreadable ? Labels.SandboxDetailsUnavailable : Labels.SandboxRowUnknown, StateGlyph.Down);
-            return;
+            return false;
         }
 
         var status = read.Value;
@@ -89,6 +102,7 @@ internal sealed class SandboxCardViewModel : ObservableObject
         Learning = [.. status.Learn.OrderBy(l => l.EndsAt).Select(l => new SandboxLearnWindow(l.Repo, Math.Max(1, (int)Math.Ceiling((l.EndsAt - now).TotalDays))))];
         Blockers = [.. status.Blockers.Select(SandboxBlockerRow.Of)];
         ShowRead(status);
+        return true;
     }
 
     // A blocker beats a learn window, which beats "not checked yet"; otherwise the sandbox is ready.

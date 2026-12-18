@@ -49,10 +49,9 @@
     </Style>
   </UserControl.Styles>
   <Border x:Name="PaneFrame" Classes="frame" Classes.accent="{Binding IsPaneAccented}" Background="{StaticResource Brush.Canvas}" ClipToBounds="True">
-    <Grid>
-      <ctl:TerminalPaneControl x:Name="Pane" Margin="12" HasPaneFocus="{Binding IsPaneAccented}" Dimmed="{Binding IsDimmed}" />
-      <!-- A Rex block Sindri may not type into (not a live agent block): the screen still shows, and the strip says why no key lands and where to type. -->
-      <Border x:Name="ReadOnlyStrip" IsVisible="{Binding IsReadOnly}" VerticalAlignment="Top" Padding="12,6"
+    <Grid RowDefinitions="Auto,*">
+      <!-- A Rex block Sindri may not type into (not a live agent block): sits in its own row above the screen so it never covers row 0 (#5452). -->
+      <Border x:Name="ReadOnlyStrip" Grid.Row="0" IsVisible="{Binding IsReadOnly}" Padding="12,6"
               Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock x:Name="ReadOnlyText" Classes="caption" Foreground="{StaticResource Brush.InkMuted}" Text="{Binding ReadOnlyText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -60,29 +59,32 @@
                   AutomationProperties.AutomationId="TerminalOpenInRex" />
         </Grid>
       </Border>
-      <Border x:Name="Card" IsVisible="{Binding HasCard}" Width="420" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,304,0,0" Padding="16"
-              Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="8">
-        <StackPanel Spacing="4">
-          <TextBlock x:Name="CardTitle" FontSize="15" LineHeight="22" FontWeight="SemiBold" Text="{Binding CardTitle}" />
-          <TextBlock x:Name="CardBody" Classes="body" Foreground="{StaticResource Brush.InkMuted}" TextWrapping="Wrap" Text="{Binding CardBody}" Margin="0,0,0,8" />
-          <Border IsVisible="{Binding HasCardTail}" Background="{StaticResource Brush.Canvas}" BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="1"
-                  CornerRadius="6" Padding="12,8" Margin="0,4,0,8">
-            <TextBlock x:Name="CardTail" Classes="caption mono" TextWrapping="Wrap" Text="{Binding CardTail}" />
-          </Border>
-          <ItemsControl x:Name="CardButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          </ItemsControl>
-        </StackPanel>
-      </Border>
-      <Border x:Name="Banner" IsVisible="{Binding HasBanner}" VerticalAlignment="Bottom" Padding="16,12"
-              Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,1,0,0">
-        <StackPanel Spacing="8">
-          <TextBlock x:Name="BannerText" Classes="body" Foreground="{StaticResource Brush.InkMuted}" Text="{Binding EndedText}" />
-          <ItemsControl x:Name="BannerButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          </ItemsControl>
-        </StackPanel>
-      </Border>
+      <Grid Grid.Row="1">
+        <ctl:TerminalPaneControl x:Name="Pane" Margin="12" HasPaneFocus="{Binding IsPaneAccented}" Dimmed="{Binding IsDimmed}" />
+        <Border x:Name="Card" IsVisible="{Binding HasCard}" MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" Padding="16"
+                Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="8">
+          <StackPanel Spacing="4">
+            <TextBlock x:Name="CardTitle" FontSize="15" LineHeight="22" FontWeight="SemiBold" Text="{Binding CardTitle}" />
+            <TextBlock x:Name="CardBody" Classes="body" Foreground="{StaticResource Brush.InkMuted}" TextWrapping="Wrap" Text="{Binding CardBody}" Margin="0,0,0,8" />
+            <Border IsVisible="{Binding HasCardTail}" Background="{StaticResource Brush.Canvas}" BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="1"
+                    CornerRadius="6" Padding="12,8" Margin="0,4,0,8">
+              <TextBlock x:Name="CardTail" Classes="caption mono" TextWrapping="Wrap" Text="{Binding CardTail}" />
+            </Border>
+            <ItemsControl x:Name="CardButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <Border x:Name="Banner" IsVisible="{Binding HasBanner}" VerticalAlignment="Bottom" Padding="16,12"
+                Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,1,0,0">
+          <StackPanel Spacing="8">
+            <TextBlock x:Name="BannerText" Classes="body" Foreground="{StaticResource Brush.InkMuted}" Text="{Binding EndedText}" />
+            <ItemsControl x:Name="BannerButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </Grid>
     </Grid>
   </Border>
 </UserControl>
