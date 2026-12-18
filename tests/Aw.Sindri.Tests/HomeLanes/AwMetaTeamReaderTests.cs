@@ -72,6 +72,19 @@ public sealed class AwMetaTeamReaderTests : MetaTeamReaderContract
         Assert.All(runner.Calls, static c => Assert.Equal("/opt/aw/aw-meta", c.FileName));
     }
 
+    [Theory]
+    [InlineData("bin/aw-meta")]
+    [InlineData("aw-meta-dev")]
+    public async Task A_non_absolute_program_override_is_ignored_and_falls_back_to_PATH(string overrideValue)
+    {
+        var runner = new FakeToolRunner(Script(Team));
+        var reader = new AwMetaTeamReader(runner, name => name == AwMetaTeamReader.ProgramVariable ? overrideValue : null);
+
+        _ = await reader.Read(Token);
+
+        Assert.All(runner.Calls, static c => Assert.Equal("aw-meta", c.FileName));
+    }
+
     [Fact]
     public async Task A_board_read_asks_owner_for_the_named_team_and_reads_its_open_questions()
     {

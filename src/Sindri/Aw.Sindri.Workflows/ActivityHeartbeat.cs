@@ -10,11 +10,11 @@ internal static class ActivityHeartbeat
 {
     private static readonly TimeSpan _interval = TimeSpan.FromSeconds(15);
 
-    internal static async Task<T> Run<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancel)
+    internal static async Task<T> Run<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancel, TimeProvider? clock = null)
     {
         var activity = ActivityExecutionContext.Current;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        var heartbeats = Beat(activity, stop.Token);
+        var heartbeats = Beat(activity, clock ?? TimeProvider.System, stop.Token);
         try
         {
             return await work(cancel).ConfigureAwait(false);
@@ -26,9 +26,9 @@ internal static class ActivityHeartbeat
         }
     }
 
-    private static async Task Beat(ActivityExecutionContext activity, CancellationToken stop)
+    private static async Task Beat(ActivityExecutionContext activity, TimeProvider clock, CancellationToken stop)
     {
-        using var timer = new PeriodicTimer(_interval);
+        using var timer = new PeriodicTimer(_interval, clock);
         try
         {
             while (await timer.WaitForNextTickAsync(stop).ConfigureAwait(false))
