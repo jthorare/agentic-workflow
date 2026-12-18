@@ -56,9 +56,12 @@ internal sealed partial class ItemsProjection(EventFactory events, ITextScrubber
             return await RecipeEra(recorded, rows, cancellationToken).ConfigureAwait(false);
         }
 
-        var next = string.Equals(recorded.Envelope.Type, EventTypes.ItemStateChanged, StringComparison.Ordinal)
-            ? await Change<ItemStateChanged>(recorded, rows, static changed => changed.Item, Fold, cancellationToken).ConfigureAwait(false)
-            : await Change<ItemLinked>(recorded, rows, static linked => linked.Item, Fold, cancellationToken).ConfigureAwait(false);
+        if (string.Equals(recorded.Envelope.Type, EventTypes.ItemLinked, StringComparison.Ordinal))
+        {
+            return await Linked(recorded, rows, cancellationToken).ConfigureAwait(false);
+        }
+
+        var next = await Change<ItemStateChanged>(recorded, rows, static changed => changed.Item, Fold, cancellationToken).ConfigureAwait(false);
         return next.IsError ? next.Error : await rows.Put(ViewNames.Items, next.Value.Id.Value, next.Value, cancellationToken).ConfigureAwait(false);
     }
 
@@ -220,6 +223,34 @@ internal sealed partial class ItemsProjection(EventFactory events, ITextScrubber
 
         var pending = siblings.Value.Where(d => d.State == DecisionState.Pending && d.Id != payload.Value.Decision).Select(static d => d.Id).ToList();
         return await rows.Put(ViewNames.Items, item.Value, Fold(row.Value, pending, recorded), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Folds an 'item.linked'. A link about an item with no row is passed over, not a stall (issue 5259): a link carries no state of its own, the ledger keeps the event for good,
+    /// and a stall on it stops every view until a new build. The page reports it and the projector logs it. A state change, a request or a decision with no row still stalls.
+    /// </summary>
+    private async ValueTask<Result<Unit>> Linked(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
+    {
+        var linked = events.Payload<ItemLinked>(recorded);
+        if (linked.IsError)
+        {
+            return linked.Error;
+        }
+
+        var id = linked.Value.Item.Value;
+        var row = await rows.Get<ItemRow>(ViewNames.Items, id, cancellationToken).ConfigureAwait(false);
+        if (row.IsError)
+        {
+            return row.Error;
+        }
+
+        if (row.Value is null)
+        {
+            rows.PassOver(recorded, $"{id} has no item row, so its link to {linked.Value.Record.Value} was not folded");
+            return Unit.Value;
+        }
+
+        return await rows.Put(ViewNames.Items, id, Fold(row.Value, linked.Value, recorded), cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<ItemRow>> Change<TPayload>(

@@ -186,6 +186,11 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
                 return parent.Error;   // why: without that run's row nobody knows whether a hands-off card holds the new run
             }
 
+            if (CardBoundRun.CardOf(parent.Value.Trigger) is { } own && CardBoundRun.CardOf(trigger.Json.ToJsonString()) is { } asked && asked != own)
+            {
+                return SindriErrors.CardHandsOff.With($"This session belongs to the card {own.Value} and cannot start a run for another card ({asked.Value}).");
+            }
+
             CardBoundRun.Inherit(trigger.Json, parent.Value);
         }
 

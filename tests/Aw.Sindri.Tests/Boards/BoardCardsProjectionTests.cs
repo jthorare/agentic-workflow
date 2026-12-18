@@ -1,7 +1,6 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Tests.Views;
 
@@ -45,8 +44,8 @@ public sealed class BoardCardsProjectionTests
         Assert.Null(card.Source);
         Assert.Null(card.PrimaryPr);
         Assert.Equal([BoardCardChange.Added, BoardCardChange.Primary, BoardCardChange.Moved, BoardCardChange.HandsOff, BoardCardChange.Primary], history.Select(static l => l.Change));
-        Assert.Equal(("pr:" + Pr, (string?)null), (history[1].Target, history[1].Replaced));
-        Assert.Equal(((string?)null, Pr), (history[4].Target, history[4].Replaced));   // the PR taken away stays in the history
+        Assert.Equal(("pr:" + Pr, null), (history[1].Target, history[1].Replaced));
+        Assert.Equal((null, Pr), (history[4].Target, history[4].Replaced));   // the PR taken away stays in the history
         Assert.Equal(("pr", Pr, false), (Assert.Single(BoardCardDetail.Of(card, history).Links).Kind, BoardCardDetail.Of(card, history).Links[0].Reference, BoardCardDetail.Of(card, history).Links[0].Primary));
     }
 
@@ -66,8 +65,23 @@ public sealed class BoardCardsProjectionTests
         Assert.Null(holder.Conflicts);
         var conflict = Assert.Single(asking.Conflicts ?? []);
         Assert.Equal(("pr:" + Pr, _card), (conflict.Target, conflict.HeldBy));
-        Assert.Equal(((string?)null, 2L), (asking.PrimaryPr, asking.Version));   // the version moved with its event; the PR did not
+        Assert.Equal((null, 2L), (asking.PrimaryPr, asking.Version));   // the version moved with its event; the PR did not
         Assert.Equal([_card], (await _h.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Target, "pr:" + Pr, Token)).Value.Where(static l => l.IsHold()).Select(static l => l.Card));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_change_that_read_an_older_version_never_takes_the_card_back_to_it()
+    {
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "First", IssueKey: null, PrimaryPr: null));
+        await _h.Fold(EventTypes.BoardCardPrBound, new BoardCardPrBound(_card, Pr, Version: 2));
+        await _h.Fold(EventTypes.BoardCardUpdated, new BoardCardUpdated(_card, "Renamed", IssueKey: null, Version: 1));   // read before the PR was bound
+        var renamed = (await Card(_card))!;
+        await _h.Fold(EventTypes.BoardCardMoved, new BoardCardMoved(_card, "Done", Version: 3));
+        await _h.Fold(EventTypes.BoardCardPrBound, new BoardCardPrBound(_card, PrimaryPr: null, Version: 2));   // read before the PR was bound and the card moved
+        var unbound = (await Card(_card))!;
+
+        Assert.Equal(("Renamed", 2L), (renamed.Title, renamed.Version));
+        Assert.Equal(("Done", 3L, null), (unbound.Column, unbound.Version, unbound.PrimaryPr));
     }
 
     [Fact, Trait("Lane", "unit")]

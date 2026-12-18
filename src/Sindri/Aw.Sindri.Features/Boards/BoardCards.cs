@@ -14,9 +14,10 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The card writer (issue 5247), the first production writer of the 'board.card.*' events. Every write waits for the views to reach the ledger's head (up to
-/// <see cref="Wait"/>), reads the card and decides on what it read (<see cref="BoardCardRules"/>). A change that bumps the card's version (a move, the hands-off flag, a reopen, a
-/// primary PR) is keyed by the version it moves to and by nothing else, so of two writers one wins, whatever each wrote, and the other reads again (<see cref="Tries"/> times, then SND-CARD-409). An add is keyed by the card's id and a link by the card and the target: a second
-/// delivery of either writes nothing. Titles, reasons and notes are scrubbed.
+/// <see cref="Wait"/>), reads the card and decides on what it read (<see cref="BoardCardRules"/>). A change that bumps the card's version (a move, the hands-off flag, a reopen by hand, a
+/// primary PR) is keyed by the version it moves to and by nothing else, so of two writers one wins, whatever each wrote, and the other reads again (<see cref="Tries"/> times, then SND-CARD-409).
+/// A title or key edit keeps the version and is keyed by its text and when the card it read last changed. An add is keyed by the card's id (the loser reads the card again and updates it),
+/// a link by the card and the target, and a reopen by a revert PR by the card and that PR (under the card's lock, <see cref="ICardAutomationGate"/>): a second delivery of any of them writes nothing. Titles, reasons and notes are scrubbed.
 /// </summary>
 /// <param name="views">The boards, the cards and their history.</param>
 /// <param name="ledger">Appends the events.</param>
@@ -24,7 +25,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="events">Builds the entries.</param>
 /// <param name="progress">How far the views are.</param>
 /// <param name="scrubber">Redacts the text a card stores.</param>
-internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger, HeldLease held, EventFactory events, IProjectorStatus progress, ITextScrubber scrubber) : IBoardCards
+/// <param name="gate">The per-card automation lock, guarding automated revert reopens against a concurrent hands-off write.</param>
+internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger, HeldLease held, EventFactory events, IProjectorStatus progress, ITextScrubber scrubber, ICardAutomationGate gate) : IBoardCards
 {
     /// <summary>How long a write waits for the views to reach the ledger's head.</summary>
     internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
@@ -83,7 +85,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
         return lines.IsError ? lines.Error : BoardCardDetail.Of(row.Value, lines.Value);
     }
 
-    // one read and one decision: the card, or null when the update lost its version to another writer
+    // one read and one decision: the card, or null when another writer recorded the add or the update first
     private async ValueTask<Result<BoardCardWritten?>> UpsertOnce(BoardCardUpsert upsert, BoardCardId id, LeaseGrant grant, CancellationToken cancellationToken)
     {
         var board = await Fresh<BoardRow>(ViewNames.Boards, upsert.Board.Value, cancellationToken).ConfigureAwait(false);
@@ -115,11 +117,11 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             : new BoardCardWritten(card.Value with { Title = update.Title, IssueKey = update.IssueKey, Version = update.Version, UpdatedAt = entry.Envelope.OccurredAt }, appended.Value.Sequence, Changed: true);
     }
 
-    // the add is keyed by the card's id alone: a delivery that finds it recorded answers the same card and writes nothing
+    // the add is keyed by the card's id alone: a delivery that finds it recorded is null, so the caller reads the card that won and updates it
     private async ValueTask<Result<BoardCardWritten?>> Add(BoardCardUpsert upsert, BoardCardId id, BoardRow board, LeaseGrant grant, CancellationToken cancellationToken)
     {
         var wanted = upsert.Column?.Trim();
-        var column = wanted is null ? board.Columns.FirstOrDefault() : board.Columns.FirstOrDefault(c => string.Equals(c, wanted, StringComparison.OrdinalIgnoreCase));
+        var column = board.Columns.FirstOrDefault(c => wanted is null || string.Equals(c, wanted, StringComparison.OrdinalIgnoreCase));
         if (column is null)
         {
             return SindriErrors.InvalidInput.With($"the board {board.Id.Value} has no column '{SafeText.Line(SafeText.Escape(wanted ?? string.Empty), 80)}' (its columns: {string.Join(", ", board.Columns)})");
@@ -128,10 +130,10 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
         var added = new BoardCardAdded(id, board.Id, column, upsert.Title, upsert.IssueKey, PrimaryPr: null, upsert.Source);
         var entry = events.Entry(EventTypes.BoardCardAdded, added, $"{EventTypes.BoardCardAdded}:{id.Value}");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError
-            ? appended.Error
+        return appended.IsError ? appended.Error
+            : appended.Value.AlreadyRecorded ? Results.Success<BoardCardWritten?>(value: null)
             : new BoardCardWritten(new BoardCardRow(id, board.Id, column, upsert.Title, upsert.IssueKey, PrimaryPr: null, HandsOff: false, Version: 1, entry.Envelope.OccurredAt, upsert.Source),
-                appended.Value.Sequence, Changed: !appended.Value.AlreadyRecorded);
+                appended.Value.Sequence, Changed: true);
     }
 
     // waits for the views to hold every recorded event, then reads one row

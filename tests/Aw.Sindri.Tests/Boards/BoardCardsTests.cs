@@ -74,7 +74,7 @@ public sealed class BoardCardsTests
         Assert.Equal((card, true, false), (moved.Card.Id, moved.Changed, same.Changed));
         Assert.Equal(card, Assert.Single(await h.AllCards()).Id);
         Assert.Equal(("PLAT-7", "Login times out on SSO", "In Review", true, Pr1, 4L), (detail.Card.IssueKey, detail.Card.Title, detail.Card.Column, detail.Card.HandsOff, detail.Card.PrimaryPr, detail.Card.Version));
-        Assert.Equal(BoardCardsHarness.Issue, detail.Card.Source?.Id);
+        Assert.Equal(BoardCardsHarness.Issue, detail.Card.Source?.Identity);
         Assert.Equal(("pr", Pr1, true), (Assert.Single(detail.Links).Kind, detail.Links[0].Reference, detail.Links[0].Primary));
         Assert.Equal(1, h.Count(EventTypes.BoardCardUpdated));
     }
@@ -155,7 +155,7 @@ public sealed class BoardCardsTests
         Assert.Equal(card, Assert.Single(await h.AllCards()).Id);
         Assert.Equal(("In Progress", 4L, Pr1), (detail.Card.Column, detail.Card.Version, detail.Card.PrimaryPr));
         Assert.Equal(("Reverted by " + Revert, Revert), (detail.Card.Reopened?.Reason, detail.Card.Reopened?.RevertPr));
-        Assert.Equal([Pr1, Revert], detail.Links.Select(static l => l.Reference));
+        Assert.Equal([Pr1, Revert], detail.Links.Select(static l => l.Reference), StringComparer.Ordinal);
         Assert.Contains(detail.History, static l => l.Change == BoardCardChange.Reopened && l.Reason == "Reverted by " + Revert && l.Column == "In Progress");
     }
 
@@ -174,6 +174,37 @@ public sealed class BoardCardsTests
 
         Assert.Empty(back);
         Assert.Equal(("Done", 1), (detail.Card.Column, h.Count(EventTypes.BoardCardReopened)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_revert_of_a_revert_that_once_reopened_the_card_reopens_nothing_after_a_reopen_by_hand()
+    {
+        var h = await BoardCardsHarness.Start();
+        var card = (await h.Cards().Upsert(Linear(BoardCardsHarness.Work), Token)).Value.Card.Id;
+        _ = (await h.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, Pr1, Primary: true), Token)).Value;
+        _ = (await h.Cards().ReopenReverted(Pr1, Revert, Token)).Value;
+        _ = (await h.Cards().Reopen(new BoardCardReopening(card, "QA found it again"), Token)).Value;   // the last reopen names no revert now
+
+        var back = (await h.Cards().ReopenReverted(Revert, "jthorare/agentic-workflow#115", Token)).Value;
+
+        Assert.Empty(back);
+        Assert.Equal(2, h.Count(EventTypes.BoardCardReopened));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_title_update_that_read_the_card_before_a_primary_pr_change_does_not_block_the_next_one()
+    {
+        var h = await BoardCardsHarness.Start();
+        var card = (await h.Cards().Upsert(Linear(BoardCardsHarness.Work), Token)).Value.Card.Id;
+        await h.Boards.CatchUp();
+        _ = (await h.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, Pr1, Primary: true), Token)).Value;
+        _ = (await h.Lagging(waits: 1).Upsert(Linear(BoardCardsHarness.Work, title: "Login times out on SSO"), Token)).Value;   // read the card at version 1
+
+        var second = await h.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, Pr2, Primary: true), Token);
+        var detail = await h.Detail(card);
+
+        Assert.True(second.IsSuccess, second.IsError ? second.Error.Message : null);
+        Assert.Equal((Pr2, 3L, "Login times out on SSO"), (detail.Card.PrimaryPr, detail.Card.Version, detail.Card.Title));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -198,15 +229,16 @@ public sealed class BoardCardsTests
         var first = (await h.Lagging(waits: 1).Upsert(Linear(BoardCardsHarness.Work), Token)).Value;
         var second = (await h.Lagging(waits: 1).Upsert(Linear(BoardCardsHarness.Work, title: "Another title"), Token)).Value;   // its views don't hold the first one's card yet
 
-        await h.Boards.CatchUp();
+        var stored = Assert.Single(await h.AllCards());
         var a = (await h.Lagging(waits: 1).Upsert(Linear(BoardCardsHarness.Work, title: "From A"), Token)).Value;
         var b = (await h.Lagging(waits: 1).Upsert(Linear(BoardCardsHarness.Work, title: "From B"), Token)).Value;   // a title edit keeps the version, so both edits land and the later one reads last
         var card = Assert.Single(await h.AllCards());
 
-        Assert.Equal((true, false, first.Card.Id), (first.Changed, second.Changed, second.Card.Id));
+        Assert.Equal((true, true, first.Card.Id), (first.Changed, second.Changed, second.Card.Id));   // the losing add reads again and updates the card that won
+        Assert.Equal(("Another title", "Another title"), (second.Card.Title, stored.Title));   // it answers with what the views hold
         Assert.Equal(1, h.Count(EventTypes.BoardCardAdded));
         Assert.Equal((1L, 1L), (a.Card.Version, b.Card.Version));
-        Assert.Equal(("From B", 1L, 2), (card.Title, card.Version, h.Count(EventTypes.BoardCardUpdated)));
+        Assert.Equal(("From B", 1L, 3), (card.Title, card.Version, h.Count(EventTypes.BoardCardUpdated)));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -227,8 +259,8 @@ public sealed class BoardCardsTests
         Assert.Equal(SindriErrors.CardConflict.Code, stale.Error.Code);
         Assert.Equal((SindriErrors.CardNotFound.Code, "SND-CARD-404"), (noCard.Error.Code, SindriErrors.CardNotFound.Code));
         Assert.Equal(SindriErrors.BoardNotFound.Code, noBoard.Error.Code);
-        Assert.All(new[] { badPr, badPrimary }, static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
-        Assert.All(new[] { badTitle, badColumn }, static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
+        Assert.All([badPr, badPrimary], static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
+        Assert.All([badTitle, badColumn], static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
         Assert.Equal(events, h.Boards.Slice.Store.Events.Count);
     }
 

@@ -19,7 +19,7 @@ public sealed class CardBoundRunTests
     [InlineData("""{"kind":"workflow_call","payload":{"cardId":7},"parentRun":"nightly@1:1","cardId":"crd_0123"}""", "crd_0123")]
     [InlineData("""{"kind":"rerun","payload":null,"parentRun":"nightly@1:1","cardId":"crd_0123","of":"triage@1:100000001"}""", "crd_0123")]
     [InlineData("""{"kind":"manual","payload":null,"by":"session:s1","launchCard":"crd_0123"}""", "crd_0123")]
-    [InlineData("""{"kind":"manual","payload":{"cardId":"crd_4567"},"by":"session:s1","launchCard":"crd_0123"}""", "crd_4567")]
+    [InlineData("""{"kind":"manual","payload":{"cardId":"crd_4567"},"by":"session:s1","launchCard":"crd_0123"}""", "crd_0123")]
     [InlineData("""{"kind":"rerun","payload":null,"launchCard":"crd_0123","of":"triage@1:1"}""", "crd_0123")]
     public void A_run_is_bound_to_its_payloads_card_else_to_the_one_it_inherited(string trigger, string card)
     {

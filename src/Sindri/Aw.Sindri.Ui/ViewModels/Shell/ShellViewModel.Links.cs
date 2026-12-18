@@ -109,6 +109,12 @@ internal sealed partial class ShellViewModel
             return true;
         }
 
+        if (link.Kind == DeepLinkKind.WorkflowRun)
+        {
+            OpenWorkflowRun(link.Subject!);   // why: a link of this kind always has a subject
+            return true;
+        }
+
         if (link.Kind == DeepLinkKind.Review && link.Subject?.Split('/') is [var owner, var repo, var number])
         {
             OpenReviewPage(owner + "/" + repo, int.Parse(number, System.Globalization.CultureInfo.InvariantCulture));
@@ -135,7 +141,7 @@ internal sealed partial class ShellViewModel
         DeepLinkKind.Review or DeepLinkKind.FixTaskSheet => PageId.Reviews,
         DeepLinkKind.Connection => PageId.Connections,   // a connection's sheet opens over its page
         DeepLinkKind.Job => PageId.Jobs,   // System's "View job" and the tray open the page with that job's sheet
-        DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.ContextItem or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Service or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.LibrarySheet or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Issue or DeepLinkKind.Memory => null,
+        DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.ContextItem or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Service or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.LibrarySheet or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Issue or DeepLinkKind.Memory or DeepLinkKind.WorkflowRun => null,
         _ => null,
     };
 }

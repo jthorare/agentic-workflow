@@ -79,6 +79,19 @@ internal static class TerminalSocketMessages
         w.WriteNumber("back", back);
     });
 
+    /// <summary>How much attention the pane has: Serve captures a focused pane 15 times a second, a visible one 5 times, a hidden one not at all.</summary>
+    internal static string Attention(TerminalAttention attention) => Write(w =>
+    {
+        w.WriteString("t", "attention");
+        w.WriteString("state", attention switch
+        {
+            TerminalAttention.Focused => "focused",
+            TerminalAttention.Visible => "visible",
+            TerminalAttention.Hidden => "hidden",
+            _ => "hidden",
+        });
+    });
+
     /// <summary>The answer to a ping.</summary>
     internal static string Pong() => Write(w => w.WriteString("t", "pong"));
 
@@ -143,7 +156,7 @@ internal static class TerminalSocketMessages
             var root = doc.RootElement;
             return (root.TryGetProperty("t", out var t) ? t.GetString() : null) switch
             {
-                "ready" => unknown with { Kind = TerminalServerKind.Ready },
+                "ready" => unknown with { Kind = TerminalServerKind.Ready, ReadOnly = root.TryGetProperty("readOnly", out var readOnly) && readOnly.ValueKind == JsonValueKind.True },
                 "ping" => unknown with { Kind = TerminalServerKind.Ping },
                 "frame" => Frame(root),
                 _ => unknown,

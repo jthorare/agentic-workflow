@@ -15,6 +15,20 @@
       ]
     },
     {
+      "type": "board.card.link.conflicted",
+      "keyShape": "board.card.link.conflicted:<card>:<kind>:<refHash>:<heldBy>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.linked",
+      "keyShape": "board.card.linked:<card>:<kind>:<refHash>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.moved",
       "keyShape": "board.card.moved:<card>:v<version>",
       "invalidates": [
@@ -31,6 +45,20 @@
     {
       "type": "board.card.removed",
       "keyShape": "board.card.removed:<card>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.reopened",
+      "keyShape": "board.card.reopened:<card>:<revertHash> | board.card.reopened:<card>:v<version>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.updated",
+      "keyShape": "board.card.updated:<card>:<textHash>:<cardUpdatedAtTicks>",
       "invalidates": [
         "boards"
       ]
@@ -171,7 +199,7 @@
     },
     {
       "type": "home.row.done",
-      "keyShape": "home.row.done:<rowId>:v<version>",
+      "keyShape": "home.row.done:<rowId>:v<version>:<slot>",
       "invalidates": [
         "home"
       ]
@@ -192,7 +220,7 @@
     },
     {
       "type": "home.row.revived",
-      "keyShape": "home.row.revived:<rowId>:v<version>",
+      "keyShape": "home.row.revived:<rowId>:v<version>:<slot>",
       "invalidates": [
         "home"
       ]
@@ -624,6 +652,13 @@
       ]
     },
     {
+      "type": "workflow.notes.cleared",
+      "keyShape": "workflow.notes.cleared:<run id>:<note sequence>",
+      "invalidates": [
+        "needs-you"
+      ]
+    },
+    {
       "type": "workflow.question",
       "keyShape": "workflow.question:<run id>:<node id>[:<item index>]",
       "invalidates": [
@@ -632,21 +667,21 @@
     },
     {
       "type": "worktree.pr.bound",
-      "keyShape": "worktree.pr.bound:<worktree>:<ulid>",
+      "keyShape": "worktree.pr.bound:<worktree>:<slotTicks>",
       "invalidates": [
         "boards"
       ]
     },
     {
       "type": "worktree.released",
-      "keyShape": "worktree.released:<worktree>",
+      "keyShape": "worktree.released:<worktree>:<trackedAtTicks>",
       "invalidates": [
         "boards"
       ]
     },
     {
       "type": "worktree.tracked",
-      "keyShape": "worktree.tracked:<worktree>",
+      "keyShape": "worktree.tracked:<worktree>:<madeAtTicks>",
       "invalidates": [
         "boards"
       ]

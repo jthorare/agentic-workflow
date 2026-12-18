@@ -3,6 +3,7 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Host.Commands;
@@ -33,7 +34,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     {
         ArgumentNullException.ThrowIfNull(args);
         var verb = args.Length > 0 ? args[0] : string.Empty;
-        if (BoardCardArgs.Parse(args.Skip(1).ToList()) is not { Words.Count: 1 } parsed || !Shaped(verb, parsed))
+        if (BoardCardArgs.Parse([.. args.Skip(1)]) is not { Words.Count: 1 } parsed || !Shaped(verb, parsed))
         {
             return await output.Error(SindriErrors.InvalidInput.With("usage: sindri " + Usage)).ConfigureAwait(false);
         }
@@ -61,7 +62,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     {
         "add" => parsed.Only("--title", "--linear-issue", "--key", "--workspace", "--local-key", "--column", "--json", "--no-start") && parsed.Value("--title") is not null,
         "link" => parsed.Only("--pr", "--run", "--session", "--branch", "--evidence", "--primary", "--from", "--version", "--json", "--no-start")
-            && _kinds.Count(k => parsed.Value(k.Flag) is not null) == 1 && VersionOk(parsed),
+            && _kinds.Where(k => parsed.Value(k.Flag) is not null).Take(2).Count() == 1 && VersionOk(parsed),
         "reopen" => parsed.Only("--reason", "--revert-pr", "--version", "--json", "--no-start") && parsed.Value("--reason") is not null && VersionOk(parsed),
         "hands-off" => parsed.Only("--on", "--off", "--version", "--json", "--no-start") && parsed.Has("--on") != parsed.Has("--off") && VersionOk(parsed),
         "move" => parsed.Only("--column", "--version", "--json", "--no-start") && parsed.Value("--column") is not null && VersionOk(parsed),
@@ -175,7 +176,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     {
         var text = new StringBuilder().AppendLine(Line(card));
         _ = text.AppendLine(CultureInfo.InvariantCulture, $"board {card.Board.Value}{(card.HandsOff ? "  hands-off" : string.Empty)}");
-        _ = text.AppendLine(card.Source is { } source ? $"source {source.Kind} {source.Id}{Opt(" (", source.Workspace, ")")}" : "source none (a card recorded before sources)");
+        _ = text.AppendLine(card.Source is { } source ? $"source {source.Kind} {source.Identity}{Opt(" (", source.Workspace, ")")}" : "source none (a card recorded before sources)");
         if (card.Reopened is { } reopened)
         {
             _ = text.AppendLine(CultureInfo.InvariantCulture, $"reopened {reopened.At:u}  {reopened.Reason}");
@@ -200,6 +201,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         BoardCardChange.LinkConflict => $"link refused: {line.Target} is held by the card {line.HeldBy?.Value}",
         BoardCardChange.Reopened => $"reopened in {line.Column}: {line.Reason}",
         BoardCardChange.Moved => $"moved to {line.Column}",
-        _ => "hands-off " + line.HandsOff,
+        BoardCardChange.HandsOff => "hands-off " + line.HandsOff,
+        _ => throw new ArgumentOutOfRangeException(nameof(line), line.Change, "not a card change"),
     };
 }

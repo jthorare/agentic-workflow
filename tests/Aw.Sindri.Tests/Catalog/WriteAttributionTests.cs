@@ -27,6 +27,11 @@ public sealed class WriteAttributionTests
     private static readonly Dictionary<string, string> _notSwept = new(StringComparer.Ordinal)
     {
         ["POST /sindri/worktrees/sweep"] = "the person's only (D13): a launched session gets SND-AUTH-002 and appends nothing; SweepWorktreesTests covers the person's sweep",
+        ["POST /sindri/board-cards"] = "the owner's (#5247): a launched session gets SND-AUTH-002 and appends nothing; BoardCardSlicesTests covers the owner's upsert",
+        ["POST /sindri/board-cards/link"] = "the owner's (#5247): a launched session gets SND-AUTH-002 and appends nothing; BoardCardSlicesTests covers the owner's link",
+        ["POST /sindri/board-cards/reopen"] = "the owner's (#5247): a launched session gets SND-AUTH-002 and appends nothing; BoardCardSlicesTests covers the owner's reopen",
+        ["POST /sindri/board-cards/hands-off"] = "the owner's (boards spec REQ-9): a launched session gets SND-AUTH-002 and appends nothing; BoardCardHandsOffTests covers the owner's hands-off",
+        ["POST /sindri/board-cards/move"] = "the owner's (boards spec REQ-9): a launched session gets SND-AUTH-002 and appends nothing; BoardCardHandsOffTests covers the owner's move",
         ["POST /sindri/stop"] = "stops the host, so the ledger can't be read after it; its actor is covered by the stop tests",
         ["POST /sindri/sessions"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; StartSessionTests covers the person's agent.op",
         ["DELETE /sindri/sessions/{actId}/worktree"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; RemoveSessionWorktreeTests covers the person's agent.op",
@@ -38,9 +43,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/todos/note/stop"] = "edits the live profile file through TodoNoteProfileEdit (StopTodoNoteService.cs:9): writes no ledger event",
         ["POST /sindri/linear/connection/teams"] = "reads the key's Linear teams (ListLinearTeamsService): stores nothing and writes no event",
         ["POST /sindri/workflow/challenges/app"] = "refuses every text (IssueAppChallengeService.cs:17, no ports) and its endpoint appends nothing: writes no event",
-        ["POST /sindri/workflows/{slug}/activate"] = "a session is refused (#3199): the owner's, so no launched session appends its event",
         ["POST /sindri/workflows/{slug}/pause"] = "a session is refused (#3199): the owner's, so no launched session appends its event",
-        ["POST /sindri/workflow-runs/{run}/seen"] = "the owner's (#3733): a launched session gets SND-AUTH-002, and the owner's mark sets workflow_run.seen_at and writes no ledger event",
+        ["POST /sindri/workflow-runs/{run}/seen"] = "the owner's (#3733): a launched session gets SND-AUTH-002 and appends nothing; MarkWorkflowRunSeenServiceTests covers the owner's workflow.notes.cleared (#5368)",
         ["POST /sindri/proposals/{id}/reject"] = "the owner's (#3787): a launched session gets SND-AUTH-002, and the owner's reject sets proposal.state and writes no ledger event (#4400)",
         ["POST /sindri/workflows/{slug}/test"] = "a Workflows page P0 stub (#3191): refuses SND-GRAPH-119 and writes no event until the test phase builds it",
         ["POST /sindri/workflows/{slug}/pins"] = "a Workflows page P0 stub (#3191): refuses SND-GRAPH-119 and writes no event until the pins phase builds it",

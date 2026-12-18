@@ -40,6 +40,8 @@
 # A finding with a path compares that file. A finding with no path compares the source lines of the whole tree: files
 # that are neither a test nor a doc by the rule of size-gate.sh. Such a finding is about what the PR does when it runs,
 # and the proof-and-performance lens itself only runs on a source change. So a README-only commit keeps it closed.
+# Two more things count as a source change here: a changed binary that is no image, and a `requirements*.txt` or a
+# .txt in a `requirements/` folder. A change of the file mode alone does not, except on a binary.
 #
 # Reads git and the file, no network. Writes one temp dir and removes it.
 # Exit: 0 ok (also with no closed gate finding), 2 usage, not a review file, or a head this clone does not hold.
@@ -79,7 +81,7 @@ closed="$(bash "$ITEMS" --closed "$file")" || exit 2
 reviewed="$(jq -r '.last_reviewed_sha // "-"' "$file")"
 commit="$(jq -r '.commit_sha // "-"' "$file")"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/aw-gate-reopen.XXXXXX")" || die "no temp dir"
-trap 'rm -f -- "$tmp/stat" "$tmp/patch" "$tmp/spots"; rmdir "$tmp"' EXIT
+trap 'rm -f -- "$tmp/stat" "$tmp/counted" "$tmp/patch" "$tmp/spots"; rmdir "$tmp"' EXIT
 : > "$tmp/patch"
 : > "$tmp/spots"
 want=""
@@ -98,7 +100,9 @@ locate() {
   if [ "$2" = gone ]; then spot=gone; return 0; fi
   if [ "$1" = - ] || [[ ! "$2" =~ ^[0-9]+$ ]] || ! have "$commit"; then return 0; fi
   # --inter-hunk-context: a user's diff.interHunkContext would join the hunk with a change below it.
-  hunks="$(git diff --no-ext-diff --no-textconv --no-color --inter-hunk-context=0 -U0 "$commit" "$head" -- ":(top,literal)$1" < /dev/null 2> /dev/null)" || return 0
+  # --text: a file with -diff in .gitattributes has hunks too, not only "Binary files differ".
+  # tr: bash warns on stderr about a NUL byte in $( ).
+  hunks="$(set -o pipefail; git diff --text --no-ext-diff --no-textconv --no-color --inter-hunk-context=0 -U0 "$commit" "$head" -- ":(top,literal)$1" < /dev/null 2> /dev/null | LC_ALL=C tr -d '\000')" || return 0
   spot="$(awk -v l="$2" '
     # @@ -a,b +c,d @@: old lines a..a+b-1 became new lines c..c+d-1. A missing count is 1; b=0 adds lines after line a.
     /^@@ -/ {
@@ -111,6 +115,7 @@ locate() {
     END { if (hit == "") hit = "same " (l + net); print hit }' <<< "$hunks")"
 }
 
+tab="$(printf '\t')"
 from="" missing=""
 start_at() { # name, sha: take it as the start when nothing earlier fits
   if [ -n "$from" ] || [ "$2" = - ]; then return 0; fi
@@ -123,7 +128,10 @@ compare() {
   if [ "$1" != - ]; then
     git diff --quiet --no-ext-diff "$from" "$head" -- ":(top,literal)$1" < /dev/null 2> /dev/null || rc=$?
     case "$rc" in
-      0) decision=keep reason="$1 is the same since $since" ;;
+      0)
+        decision=keep reason="$1 is the same since $since"
+        if ! git cat-file -e "$head:$1" 2> /dev/null; then reason="$1 is at neither commit (the fix deleted or renamed it), $since"; fi
+        ;;
       1) decision=reopen reason="$1 changed since $since" ;;
       *) decision=reopen reason="could not compare $1 since $since: git diff exit $rc" ;;
     esac
@@ -134,7 +142,10 @@ compare() {
     decision=reopen reason="could not compare the source files since $since: git diff exit $rc"
     return 0
   fi
-  n="$(bash "$HERE/size-gate.sh" --diffstat "$tmp/stat" --patch "$tmp/patch" < /dev/null 2> /dev/null | sed -n 's/^source_lines=//p')"
+  # numstat has `-` for the lines of a binary and quotes a path with a `"`, and size-gate.sh takes every .txt for a doc.
+  LC_ALL=C sed -E -e "s/^-$tab-$tab/1${tab}0$tab/" -e "s/$tab\"(.*)\"\$/$tab\1/" \
+    -e "s#([/$tab]requirements(/[^/]+|[^/]*))\.txt\$#\1.in#" "$tmp/stat" > "$tmp/counted"
+  n="$(bash "$HERE/size-gate.sh" --diffstat "$tmp/counted" --patch "$tmp/patch" < /dev/null 2> /dev/null | sed -n 's/^source_lines=//p')"
   case "$n" in
     0) decision=keep reason="no path, and no source line changed since $since" ;;
     "") decision=reopen reason="could not count the source lines since $since: size-gate.sh failed" ;;

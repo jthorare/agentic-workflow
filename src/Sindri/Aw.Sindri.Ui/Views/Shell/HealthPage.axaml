@@ -41,6 +41,12 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Padding" Value="23" />
     </Style>
+    <Style Selector="Border.run-tick">
+      <Setter Property="Background" Value="{DynamicResource Brush.Chart.Tick}" />
+    </Style>
+    <Style Selector="Border.run-tick.failed">
+      <Setter Property="Background" Value="{DynamicResource Brush.Error}" />
+    </Style>
     <Style Selector="TextBlock.warn">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
     </Style>
@@ -69,7 +75,7 @@
 
     <StackPanel x:Name="OverviewPanel" Spacing="{StaticResource Size.PanelGap}" IsVisible="{Binding ShowOverview}">
       <!-- The headline: the state's glyph and word, then the one sentence ("Everything is running." or what is wrong). -->
-      <Border x:Name="Headline" Classes="panel headline" Classes.warn="{Binding ToneWarn}" Classes.bad="{Binding ToneError}">
+      <Border x:Name="Headline" IsVisible="{Binding !LeadWithIndex}" Classes="panel headline" Classes.warn="{Binding ToneWarn}" Classes.bad="{Binding ToneError}">
         <StackPanel Spacing="{StaticResource Space.XS}">
           <StackPanel Orientation="Horizontal" Spacing="12">
             <icons:StateIcon x:Name="HeadlineGlyph" Glyph="{Binding Pill.Glyph}" VerticalAlignment="Center" />
@@ -78,6 +84,28 @@
           <TextBlock x:Name="HealthSentence" Classes="body muted" Text="{Binding Sentence}" TextWrapping="Wrap"
                      AutomationProperties.Name="{Binding Sentence}" />
         </StackPanel>
+      </Border>
+
+      <Border x:Name="ProblemsCard" Classes="panel" IsVisible="{Binding HasProblemLines}">
+        <Border Classes="section last">
+          <StackPanel Spacing="{StaticResource Space.XS}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
+              <TextBlock Classes="display" Text="{Binding ProblemCount}" IsVisible="{Binding LeadWithIndex}" AutomationProperties.Name="{Binding ProblemCount}" />
+              <TextBlock Classes="section-title" VerticalAlignment="Center" Text="{Binding NeedsALookHeading}" AutomationProperties.Name="{Binding NeedsALookHeading}" />
+            </StackPanel>
+            <ItemsControl x:Name="ProblemLines" ItemsSource="{Binding ProblemLines}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="shell:HealthProblemLine">
+                  <Grid Classes="row" ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Text}">
+                    <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Classes="body" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Text}" />
+                    <TextBlock Grid.Column="2" Classes="mono subtle" Text="{Binding Code}" Margin="12,0,0,0" AutomationProperties.Name="{Binding Code}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
       </Border>
 
       <!-- Code index spec 6.4 (F1P-c): the Context map card. The state is a glyph and a word, never colour alone; the sentences under it are Sindri's.
@@ -106,22 +134,12 @@
           </StackPanel>
         </Border>
       </Border>
-      <Border x:Name="ProblemsCard" Classes="panel" IsVisible="{Binding HasProblemLines}">
+
+      <!-- #5152: self-heal could not fix something and left local drafts: one line with the count, the newest one's time and the folder
+           (selectable, so the path copies). Nothing shows while there is no draft. It stays with the cards: no answer, no line. -->
+      <Border x:Name="SelfHealBox" Classes="panel" IsVisible="{Binding ShowSelfHealLine}">
         <Border Classes="section last">
-          <StackPanel Spacing="{StaticResource Space.XS}">
-            <TextBlock Classes="eyebrow" Text="{Binding NeedsALookHeading}" AutomationProperties.Name="{Binding NeedsALookHeading}" />
-            <ItemsControl x:Name="ProblemLines" ItemsSource="{Binding ProblemLines}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="shell:HealthProblemLine">
-                  <Grid Classes="row" ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Text}">
-                    <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <TextBlock Grid.Column="1" Classes="body" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Text}" />
-                    <TextBlock Grid.Column="2" Classes="mono subtle" Text="{Binding Code}" Margin="12,0,0,0" AutomationProperties.Name="{Binding Code}" />
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
+          <SelectableTextBlock x:Name="SelfHealLineText" Classes="body" Text="{Binding SelfHealLine}" TextWrapping="Wrap" AutomationProperties.Name="{Binding SelfHealLine}" />
         </Border>
       </Border>
 
@@ -261,7 +279,7 @@
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock x:Name="CodeIndexEyebrow" Classes="section-title head-title" Text="{Binding Heading}" AutomationProperties.Name="{Binding Heading}" />
                 <!-- #4331: the word's mark, as the Context index card's: the ok check, or the attention mark for "needs a look". -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" IsVisible="{Binding ShowCardStatus}">
                   <icons:StateIcon x:Name="CodeIndexGlyph" Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
                   <TextBlock x:Name="CodeIndexWord" Classes="body-strong head-word" Text="{Binding Word}" AutomationProperties.Name="{Binding Word}" />
                 </StackPanel>
@@ -305,6 +323,11 @@
                   <TextBlock x:Name="ContextIndexWord" Classes="body-strong head-word" Text="{Binding Word}" AutomationProperties.Name="{Binding Word}" />
                 </StackPanel>
               </Grid>
+              <!-- An empty track, without inventing a record for the tick scale. -->
+              <StackPanel IsVisible="{Binding IsEmptyBacklog}" Spacing="{StaticResource Space.XS}" Margin="0,8">
+                <Border x:Name="EmptyBacklogTrack" Background="{DynamicResource Brush.Chart.TickDim}" Height="{StaticResource Size.Tick.W}" />
+                <TextBlock Classes="mono subtle" Text="{Binding EmptyBacklogText}" AutomationProperties.Name="{Binding EmptyBacklogText}" />
+              </StackPanel>
               <StackPanel x:Name="ContextIndexBacklog" Spacing="{StaticResource Space.XS}" IsVisible="{Binding HasBacklog}"
                           Margin="0,8">
                 <ccontrols:TickBar x:Name="ContextIndexTicks" Value="{Binding Backlog.Embedded}" Total="{Binding Backlog.Total}" HorizontalAlignment="Left"
@@ -343,7 +366,7 @@
                   <DataTemplate x:DataType="vm:HealthCell">
                     <Grid Classes="row data-row" ColumnDefinitions="130,*" AutomationProperties.Name="{Binding Label}">
                       <TextBlock Classes="caption subtle row-label" Text="{Binding Label}" AutomationProperties.Name="{Binding Label}" />
-                      <TextBlock Grid.Column="1" Classes="body" Text="{Binding Value}" AutomationProperties.Name="{Binding Value}" />
+                      <TextBlock Grid.Column="1" Classes="body-strong" FontFeatures="+tnum" Text="{Binding Value}" AutomationProperties.Name="{Binding Value}" />
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -385,17 +408,26 @@
                            (1000 px), so the 20-character names stay whole at text scale 1.3. Last run uses tabular figures, so its width
                            never follows the clock's digits. A longer name ends in an ellipsis. The row's one tip is the name, then what
                            the service does (#4047). -->
-                      <Grid Classes="row data-row" ColumnSpacing="{StaticResource Space.XXS}" AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Tip}">
+                      <Grid>
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="*" />
-                          <ColumnDefinition Width="Auto" SharedSizeGroup="SvcEvery" />
                           <ColumnDefinition Width="Auto" SharedSizeGroup="SvcLastRun" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Classes="body-strong" Margin="0,8,0,8" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
-                                   AutomationProperties.Name="{Binding Name}" />
-                        <TextBlock Grid.Column="1" Classes="body muted" Text="{Binding Every}" AutomationProperties.Name="{Binding Every}" />
-                        <TextBlock Grid.Column="2" Classes="body subtle" FontFeatures="+tnum" Text="{Binding LastRun}" AutomationProperties.Name="{Binding LastRun}"
-                                   Margin="{Binding $parent[ItemsControl].Bounds.Width, Converter={x:Static views:ServiceGapMargin.Instance}}" />
+                        <Grid Grid.ColumnSpan="2" Classes="row data-row" ColumnSpacing="{StaticResource Space.XXS}" AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Tip}">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="SvcEvery" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="SvcLastRun" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Classes="body-strong" Margin="0,8,0,8" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                     AutomationProperties.Name="{Binding Name}" />
+                          <TextBlock Grid.Column="1" Classes="body muted" Text="{Binding Every}" AutomationProperties.Name="{Binding Every}" />
+                          <TextBlock Grid.Column="2" Classes="body subtle" FontFeatures="+tnum" Text="{Binding LastRun}" AutomationProperties.Name="{Binding LastRun}"
+                                     Margin="{Binding $parent[ItemsControl].Bounds.Width, Converter={x:Static views:ServiceGapMargin.Instance}}" />
+                        </Grid>
+                        <Border Grid.Column="1" Classes="run-tick" Margin="-2,0,0,0" Classes.failed="{Binding HasFailed}" IsVisible="{Binding HasLastRun}"
+                                HorizontalAlignment="Left" VerticalAlignment="Center" Width="{StaticResource Size.Tick.W}" Height="{StaticResource Size.Tick.H}"
+                                AutomationProperties.AccessibilityView="Raw" />
                       </Grid>
                       <TextBlock Classes="body subtle" Classes.error="{Binding HasFailed}" TextWrapping="Wrap" IsVisible="{Binding HasWhy}" Text="{Binding Why}"
                                  AutomationProperties.Name="{Binding Why}" />

@@ -18,6 +18,7 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="WorkView">The Work page's last switch pick.</param>
 /// <param name="LinearSince">The strip's dismissed marker.</param>
 /// <param name="HomeLayout">What Home shows: panels or rows.</param>
+/// <param name="LinearUpdatesCollapsed">True when the Linear updates panel is folded.</param>
 internal sealed record PreferencesFile(
     int Version,
     WindowBounds? Window = null,
@@ -30,4 +31,5 @@ internal sealed record PreferencesFile(
     IReadOnlyDictionary<string, IReadOnlyList<string>>? SeenPages = null,
     string? WorkView = null,
     string? LinearSince = null,
-    string? HomeLayout = null);
+    string? HomeLayout = null,
+    bool? LinearUpdatesCollapsed = null);

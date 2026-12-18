@@ -31,7 +31,7 @@ public sealed class ScopingSlicesTests
         var result = await service.Handle(new ValidateScopingPacketRequest("pkt"), CancellationToken.None);
 
         Assert.True(result.Value.Passed);
-        Assert.Equal((1, "scoping", 6), (result.Value.SchemaVersion, result.Value.Kind, result.Value.Checks.Count));
+        Assert.Equal((1, "scoping", 8), (result.Value.SchemaVersion, result.Value.Kind, result.Value.Checks.Count));
     }
 
     [Fact, Trait("Lane", "unit")]

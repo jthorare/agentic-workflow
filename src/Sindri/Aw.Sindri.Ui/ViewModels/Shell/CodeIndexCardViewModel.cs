@@ -56,6 +56,34 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
     /// <summary>True when there is a mark to draw, so a card with none leaves no gap before its word.</summary>
     public bool HasGlyph => Glyph != StateGlyph.None;
 
+    private HashSet<string> _reported = new(StringComparer.Ordinal);
+    private List<(CodeIndexRepoView Repo, CodeIndexHealthView? Health)> _rows = [];
+
+    /// <summary>Keep the build details but omit a lag warning already shown verbatim above the cards.</summary>
+    /// <param name="problems">The current status response. The cards and status can arrive in either order.</param>
+    internal void ShowDiagnostics(IReadOnlyList<HealthProblemLine> problems)
+    {
+        var reported = problems.Where(static p => p.IsIndexBehind).Select(static p => p.Text).ToHashSet(StringComparer.Ordinal);
+        if (!_reported.SetEquals(reported))
+        {
+            _reported = reported;
+            ShowRows();
+        }
+    }
+
+    /// <summary>Omit the second warning mark only when every flagged repo has its own diagnostic up front.</summary>
+    public bool ShowCardStatus { get; private set => Set(ref field, value); } = true;
+
+    private void ShowRows()
+    {
+        Lines = [.. _rows.Select(v => new CodeIndexLine(Line(v.Repo, v.Health)))];
+        var flagged = _rows.Where(v => v.Health?.NeedsLook == true).ToList();
+        ShowCardStatus = flagged.Count == 0 || flagged.Exists(v => !Reported(v.Health));
+    }
+
+    private bool Reported(CodeIndexHealthView? health) =>
+        health is { Paused: false, LookWords: { } words } && string.Equals(health.State, "stale", StringComparison.Ordinal) && _reported.Contains(words);
+
     // The newest read's number: an older read that answers late shows nothing over a newer one's.
     private int _reads;
 
@@ -76,6 +104,7 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
 
         if (read.IsError)
         {
+            _rows = [];
             Lines = [];
             Word = string.Empty;
             Glyph = StateGlyph.None;
@@ -87,7 +116,8 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
         var repos = read.Value.Repos;
         var health = (read.Value.Health ?? []).ToDictionary(h => h.Repo, StringComparer.Ordinal);
         var views = repos.Select(r => (Repo: r, Health: health.GetValueOrDefault(r.Repo))).ToList();
-        Lines = [.. views.Select(v => new CodeIndexLine(Line(v.Repo, v.Health)))];
+        _rows = views;
+        ShowRows();
         Word = repos.Count == 0 ? string.Empty : WordOf(views);
         Glyph = GlyphOf(Word);
         ShowCommand(views.Exists(static v => IsPaused(StateOf(v.Repo, v.Health), v.Health)));
@@ -146,9 +176,8 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
             return NoCommitLine(repo, health);
         }
 
-        var word = StateWords(StateOf(repo, health), health);
         var age = repo.BuiltAt is { } built ? ", " + Labels.CodeIndexAge(clock.GetUtcNow() - built) : string.Empty;
-        var state = string.Equals(StateOf(repo, health), "ok", StringComparison.Ordinal) ? string.Empty : " (" + word + ")";
+        var state = StateSuffix(repo, health);
         var shown = repo.Layers.Where(Shown).Select(l => Words(l, health)).ToList();
         if (health?.EmbeddingsPercent is { } percent && !repo.Layers.Any(static l => string.Equals(l.Layer, "embeddings", StringComparison.Ordinal)))
         {
@@ -157,6 +186,12 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
 
         var layers = string.Join(" · ", shown);
         return repo.Repo + " @ " + commit[..Math.Min(ShortSha, commit.Length)] + age + state + (layers.Length == 0 ? string.Empty : ", " + layers);
+    }
+
+    private string StateSuffix(CodeIndexRepoView repo, CodeIndexHealthView? health)
+    {
+        var state = StateOf(repo, health);
+        return Reported(health) || string.Equals(state, "ok", StringComparison.Ordinal) ? string.Empty : " (" + StateWords(state, health) + ")";
     }
 
     // A repo with no commit: the server's look words when it flags the repo and no pause holds the build (#3515: a flagged repo with no build yet never reads as plain "build queued"),

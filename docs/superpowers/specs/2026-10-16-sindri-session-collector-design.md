@@ -199,7 +199,7 @@ an `AgentId` string) and every fixture in `tests/fixtures/fleet/` follow this ma
 | | `PostToolUse` (matcher `.*`) | `running`, written **only when the file's current state is `asking`** (a `grep -q` on the file before anything else; otherwise exit 0 at once) | CO-1 |
 | | `Stop` | `idle` | CO-1 |
 | | `SessionEnd` | `ended` | CO-1 |
-| Codex | `SessionStart`, `UserPromptSubmit`, `PermissionRequest`, `PostToolUse` (only when `asking`), `Stop`, `Interrupt`, `SessionEnd` | `idle`, `running`, `asking approval`, `running`, `idle`, `idle`, `ended` | CO-1b, through `adapters/codex.sh`; needs `/hooks` trust |
+| Codex | `SessionStart`, `UserPromptSubmit`, `PermissionRequest`, `PostToolUse` (only when `asking`), `Stop`, `Interrupt`, `SessionEnd` | `idle`, `running`, `asking approval`, `running`, `idle`, `idle`, `ended` | CO-1b, through `adapters/codex.sh`; needs `/hooks` trust. A payload with no `transcript_path` never creates a file: a `/side` chat and `codex exec --ephemeral` have none (#5419) |
 | Cursor | `sessionStart`, `beforeSubmitPrompt`, `stop` | `idle`, `running`, `idle` | CO-1b, through `adapters/cursor.sh`, which prints Cursor's required JSON; no asking state exists |
 
 Which of Claude's `PermissionRequest` and `Notification` payloads arrive in the installed version is recorded first,

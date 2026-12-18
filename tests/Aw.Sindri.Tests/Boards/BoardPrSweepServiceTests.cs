@@ -31,8 +31,9 @@ public sealed class BoardPrSweepServiceTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private BoardPrSweepService Service() => new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, BoardSweepParts.NoReverts(_index, _v.Views),
-        new BoardHandsOffSweep(_v.Views, new FakeCardAutomationGate(), new BoardCardRunStop(_runs)));
+    private BoardPrSweepService Service(BoardRevertWatch? reverts = null) =>
+        new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, reverts ?? BoardSweepParts.NoReverts(_index, _v.Views), _v.Watch(),
+            new BoardHandsOffSweep(_v.Views, new FakeCardAutomationGate(), new BoardCardRunStop(_runs)));
 
     private Task Track(string id, string? pr, string repo = BoardPulls.Repo) =>
         _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(A.Worktree(id), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
@@ -119,6 +120,47 @@ public sealed class BoardPrSweepServiceTests
         var result = await Service().Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
 
         Assert.True(result.IsError);
+    }
+
+    [Fact]
+    public async Task A_failed_revert_watch_is_the_passes_error_and_the_worktrees_are_still_released()
+    {
+        await Track("a", Pr);
+        _index.Answer((Pr, Merged: true));
+
+        var result = await Service(BoardSweepParts.FailingReverts(Core.SindriErrors.InvalidInput.With("boom"), _index, _v.Views)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
+
+        Assert.Equal([Pr], (await Closed()).Select(static c => c.Pr), StringComparer.Ordinal);
+        Assert.True(result.IsError);
+        Assert.Equal(Core.SindriErrors.InvalidInput.Code, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task A_failed_revert_watch_is_the_passes_error_and_hands_off_runs_are_still_cancelled()
+    {
+        var off = BoardCardId.From("crd_off");
+        await _v.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(off, BoardId.From("brd_1"), "To Do", "Off", IssueKey: null, PrimaryPr: null));
+        await _v.Fold(EventTypes.BoardCardFlagsSet, new BoardCardFlagsSet(off, HandsOff: true, Version: 2));
+        _runs.Add(RunOf(off, 1));
+
+        var result = await Service(BoardSweepParts.FailingReverts(Core.SindriErrors.InvalidInput.With("boom"), _index, _v.Views)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
+
+        Assert.Equal((CardGateRig.Run(1), "service:board-pr-sweep"), Assert.Single(_runs.Cancelled));
+        Assert.True(result.IsError);
+        Assert.Equal(Core.SindriErrors.InvalidInput.Code, result.Error.Code);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_box_with_no_profile_or_an_invalid_one_is_a_quiet_pass(bool invalid)
+    {
+        var error = invalid ? Core.SindriErrors.ProfileInvalid.With("bad") : Core.SindriErrors.ProfileMissing.With("none");
+
+        var result = await Service(BoardSweepParts.FailingReverts(error, _index, _v.Views)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+        Assert.True(result.Value.Idle);
     }
 
     private async Task<LeaseGrant> Grant() => _grant ??= await _v.Slice.HoldLease();

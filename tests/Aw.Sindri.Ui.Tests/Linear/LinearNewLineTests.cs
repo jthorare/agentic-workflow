@@ -7,7 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Linear;
 
-/// <summary>Home's "N new on your Linear issues" line and the tray's same line (Linear hub spec §3, "With #2076"): N is the since-you-looked strip's count.</summary>
+/// <summary>Home and the tray (Linear hub spec §3, "With #2076"): N is the since-you-looked strip's count.</summary>
 [Lane(TestLane.Unit)]
 public sealed class LinearNewLineTests
 {
@@ -34,7 +34,7 @@ public sealed class LinearNewLineTests
         await ShellWait.Until(shell, () => shell.Linear.NewCount == 2, Token);
         shell.GoTo(PageId.Home);
 
-        Assert.Equal(("2 new on your Linear issues", true), (shell.LinearNewLine, shell.HasLinearNewLine));
+        Assert.Equal(("2 Linear issues changed since you looked (cached)", true), (shell.LinearCachedChangesLine, shell.HasLinearCachedChangesLine));
 
         shell.OpenLinear();
 
@@ -50,9 +50,9 @@ public sealed class LinearNewLineTests
         await fresh.Restore(Token);
         _ = fresh.Run(Token);
 
-        await ShellWait.Until(fresh, () => fresh.LinearNewLine is not null, Token);
+        await ShellWait.Until(fresh, () => fresh.LinearCachedChangesLine is not null, Token);
 
-        Assert.Equal(("2 new on your Linear issues", PageId.Home), (fresh.LinearNewLine, fresh.CurrentPage));
+        Assert.Equal(("2 Linear issues changed since you looked (cached)", PageId.Home), (fresh.LinearCachedChangesLine, fresh.CurrentPage));
     }, Token);
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class LinearNewLineTests
         var shell = await ShellOnWork();
         await ShellWait.Until(shell, () => !shell.Linear.StripFailed && shell.Linear.Reading.IsCompleted, Token);
 
-        Assert.Equal((null, false), (shell.LinearNewLine, shell.HasLinearNewLine));
+        Assert.Equal((null, false), (shell.LinearCachedChangesLine, shell.HasLinearCachedChangesLine));
     }, Token);
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class LinearNewLineTests
 
         await shell.Linear.MarkAllSeen();
 
-        Assert.Null(shell.LinearNewLine);
+        Assert.Null(shell.LinearCachedChangesLine);
     }, Token);
 
     [Fact]

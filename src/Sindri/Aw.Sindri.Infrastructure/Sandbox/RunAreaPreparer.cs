@@ -10,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 
 /// <summary>
 /// Makes the host side of a plan exist before bubblewrap starts (a bind needs its source): the per-launch and scratch directories, the empty global git config,
-/// the refusing pre-push hook and the plan file ('sandbox explain' reads it; SB-5a) and the dotnet, npm and npx shims.
+/// the pre-push hook (it refuses every push, or with agent-app lets scanned commits through to the run branch) and the plan file ('sandbox explain' reads it; SB-5a) and the dotnet, npm and npx shims.
 /// </summary>
 internal static class RunAreaPreparer
 {
@@ -68,7 +68,7 @@ internal static class RunAreaPreparer
 
         _ = Directory.CreateDirectory(area + "/githooks");
         // why: the hook depends on the plan (agent-app allows the run branch), so a re-prepare may flip modes and must not keep the other mode's hook.
-        WriteIfDifferent(area + "/githooks/pre-push", agentApp ? SandboxShims.BranchOnlyPrePush(plan.RunNamespace) : _refusingPrePush);
+        WriteIfDifferent(area + "/githooks/pre-push", agentApp ? SandboxShims.BranchOnlyPrePush(plan.RunNamespace, InstalledSindri(plan)) : _refusingPrePush);
         WriteIfAbsent(area + "/gitconfig.empty", string.Empty, executable: false);
         OwnerOnly.WriteAtomically(Path.Combine(area, LaunchPaths.PlanName), AwJson.Serialize(plan, SandboxFilesJson.Options));   // value-free: launcher-supplied variables carry no value; 'sandbox explain' reads this file
         return null;
@@ -120,6 +120,13 @@ internal static class RunAreaPreparer
         var realGh = HostDirectories(plan, shimsDirectory).Select(d => Path.Combine(d, "gh")).FirstOrDefault(ExecutableFiles.IsExecutable);
         SandboxShims.WriteGithub(shimsDirectory, realGh, SessionHomePaths.GhTokenFile(sessionHome));
     }
+
+    // why: the stamp directory the planner binds at its own path, which bubblewrap and Seatbelt both show. Not a PATH lookup as for gh: serve's PATH may lack ~/.local/bin, and then every push would be refused;
+    // and not 'current', which Seatbelt leaves as the host's link, so an install during the run would move it to a stamp the box can't read.
+    private static string? InstalledSindri(SandboxPlan plan) =>
+        plan.Mounts.FirstOrDefault(static m => m is { Kind: PlanMountKind.ReadOnly, Source: null } && Path.GetDirectoryName(m.Path) is { } parent && parent.EndsWith("/bin/cs", StringComparison.Ordinal) && !m.Path.EndsWith("/current", StringComparison.Ordinal)) is { } stamp
+            ? stamp.Path + "/sindri"
+            : null;
 
     private static string[] PathEntries(SandboxPlan plan) =>
         (plan.Environment.FirstOrDefault(e => string.Equals(e.Name, "PATH", StringComparison.Ordinal))?.Value ?? string.Empty).Split(':', StringSplitOptions.RemoveEmptyEntries);

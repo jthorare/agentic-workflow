@@ -9,7 +9,7 @@ using Aw.Sindri.Core.Ledger;
 
 namespace Aw.Sindri.Host.Models;
 
-/// <summary>Posts a 'notify' node's note as a 'workflow.notify' event, which the needs-you view shows until the run ends. The key is the run and node, so posting the same note again adds nothing.</summary>
+/// <summary>Posts a 'notify' node's note as a 'workflow.notify' event, which the needs-you view shows until the owner opens the run or dismisses it, or the run is cancelled. The key is the run and node, so posting the same note again adds nothing.</summary>
 /// <param name="ledger">Appends the event.</param>
 /// <param name="held">The lease this process holds.</param>
 /// <param name="events">Builds the entry.</param>

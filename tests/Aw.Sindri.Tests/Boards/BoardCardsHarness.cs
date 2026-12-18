@@ -22,7 +22,10 @@ internal sealed class BoardCardsHarness
 
     private static readonly string[] _cardViews = [ViewNames.Boards, ViewNames.BoardCards, ViewNames.BoardCardHistory];
 
-    private BoardCardsHarness(BoardsHarness boards) => Boards = boards;
+    private BoardCardsHarness(BoardsHarness boards)
+    {
+        Boards = boards;
+    }
 
     internal BoardsHarness Boards { get; }
 
@@ -43,10 +46,10 @@ internal sealed class BoardCardsHarness
     }
 
     /// <summary>The writer; its wait folds the ledger into the views.</summary>
-    internal BoardCards Cards() => new(Boards.Views.Views, Boards.Slice.Store, Boards.Slice.Held, Boards.Slice.Events, new Folding(this, lag: 0), new PassThroughScrubber());
+    internal BoardCards Cards(ICardAutomationGate? gate = null) => new(Boards.Views.Views, Boards.Slice.Store, Boards.Slice.Held, Boards.Slice.Events, new Folding(this, lag: 0), new PassThroughScrubber(), gate ?? Gate());
 
     /// <summary>A writer whose first <paramref name="waits"/> waits leave the views where they were: what a second writer sees while the first one's event is not folded yet.</summary>
-    internal BoardCards Lagging(int waits) => new(Boards.Views.Views, Boards.Slice.Store, Boards.Slice.Held, Boards.Slice.Events, new Folding(this, waits), new PassThroughScrubber());
+    internal BoardCards Lagging(int waits, ICardAutomationGate? gate = null) => new(Boards.Views.Views, Boards.Slice.Store, Boards.Slice.Held, Boards.Slice.Events, new Folding(this, waits), new PassThroughScrubber(), gate ?? Gate());
 
     /// <summary>The per-card lock of one process, over the same views and ledger; its check folds the ledger into the views like the writer's wait.</summary>
     internal CardAutomationGate Gate() => new(Boards.Views.Views, Boards.Slice.Store, new Folding(this, lag: 0));

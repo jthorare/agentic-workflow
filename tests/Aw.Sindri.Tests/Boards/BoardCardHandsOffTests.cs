@@ -1,6 +1,7 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Features.Boards;
 
@@ -35,10 +36,10 @@ public sealed class BoardCardHandsOffTests
         Assert.Equal((GraphStartKind.Started, GraphStartKind.Queued), (running.Kind, queued.Kind));
         Assert.Equal((true, true, 2L), (on.Value.Card.HandsOff, on.Value.Changed, on.Value.Card.Version));
         Assert.True(on.Value.Accepted.Sequence > 0);
-        Assert.Equal(new[] { running.RunId, queued.RunId, waiting.RunId }.OrderBy(static r => r.Value, StringComparer.Ordinal), on.Value.Cancelled.OrderBy(static r => r.Value, StringComparer.Ordinal));
+        Assert.Equal(((WorkflowRunId[])[running.RunId, queued.RunId, waiting.RunId]).OrderBy(static r => r.Value, StringComparer.Ordinal), on.Value.Cancelled.OrderBy(static r => r.Value, StringComparer.Ordinal));
         Assert.Empty(on.Value.StillRunning);
         Assert.Null(on.Value.Unread);
-        Assert.Equal(new[] { running.RunId, waiting.RunId }.OrderBy(static r => r.Value, StringComparer.Ordinal), rig.Canceller.Cancelled.OrderBy(static r => r.Value, StringComparer.Ordinal));   // the queued run has no workflow: the store cancels it
+        Assert.Equal(((WorkflowRunId[])[running.RunId, waiting.RunId]).OrderBy(static r => r.Value, StringComparer.Ordinal), rig.Canceller.Cancelled.OrderBy(static r => r.Value, StringComparer.Ordinal));   // the queued run has no workflow: the store cancels it
         Assert.Equal(WorkflowRunStatus.Cancelled, (await rig.Runs.Get(queued.RunId, Token)).Value.Status);
         Assert.Equal(1, rig.H.Count(EventTypes.WorkflowRunCancelled));
         Assert.Equal((WorkflowRunStatus.Running, WorkflowRunStatus.Running), ((await rig.Runs.Get(elsewhere.RunId, Token)).Value.Status, (await rig.Runs.Get(unbound.RunId, Token)).Value.Status));
@@ -101,7 +102,7 @@ public sealed class BoardCardHandsOffTests
         var flag = await rig.HandsOff().Handle(new SetBoardCardHandsOffRequest(card.Value, On: true), Token);
         var move = await rig.Move().Handle(new MoveBoardCardRequest(card.Value, "Done"), Token);
 
-        Assert.All(new[] { nobodyFlag.Error, nobodyMove.Error, flag.Error, move.Error }, static e => Assert.Equal("SND-AUTH-002", e.Code));
+        Assert.All([nobodyFlag.Error, nobodyMove.Error, flag.Error, move.Error], static e => Assert.Equal("SND-AUTH-002", e.Code));
         Assert.Equal(events, rig.H.Boards.Slice.Store.Events.Count);
         Assert.Empty(rig.Canceller.Cancelled);
         Assert.Equal((false, "To Do", 1L), ((await rig.Row(card)).HandsOff, (await rig.Row(card)).Column, (await rig.Row(card)).Version));
@@ -152,5 +153,40 @@ public sealed class BoardCardHandsOffTests
         Assert.Equal(card, Assert.Single(after).Card.Id);
         Assert.Equal(("In Progress", false, Revert), (reopened.Column, reopened.HandsOff, reopened.Reopened?.RevertPr));
         Assert.Equal(1, h.Count(EventTypes.BoardCardReopened));
+    }
+
+    /// <summary>Carryover #1: a revert reopen racing hands-off on waits on the card's lock (ICardAutomationGate), sees hands-off on once the lock frees, and reopens nothing.</summary>
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_revert_reopen_racing_hands_off_on_waits_for_the_cards_lock_and_reopens_nothing()
+    {
+        const string Fix = "jthorare/agentic-workflow#101";
+        const string Revert = "jthorare/agentic-workflow#109";
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("fix");
+        var cards = rig.H.Cards(rig.Gate);
+        _ = (await cards.Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, Fix, Primary: true), Token)).Value;
+        _ = (await cards.Move(new BoardCardMoving(card, "Done"), Token)).Value;
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var setting = rig.Gate.Owner(card, async ct =>
+        {
+            var flag = await cards.SetHandsOff(new BoardCardFlagging(card, HandsOff: true), ct);
+            entered.SetResult();
+            await release.Task;
+            return flag;
+        }, Token).AsTask();
+        await entered.Task;
+        var reopen = cards.ReopenReverted(Fix, Revert, Token).AsTask();
+        var waited = !reopen.IsCompleted;
+        release.SetResult();
+        _ = (await setting).Value;
+        var reopened = (await reopen).Value;
+        var after = await rig.Row(card);
+
+        Assert.True(waited);
+        Assert.Empty(reopened);
+        Assert.Equal(("Done", true, null), (after.Column, after.HandsOff, after.Reopened?.RevertPr));
+        Assert.Equal(0, rig.H.Count(EventTypes.BoardCardReopened));
     }
 }
