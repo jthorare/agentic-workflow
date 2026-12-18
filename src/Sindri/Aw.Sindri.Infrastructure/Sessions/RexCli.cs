@@ -61,11 +61,56 @@ internal sealed class RexCli(IToolRunner runner, Func<string, string?> environme
     internal bool Answers(RexBinary rex, CancellationToken cancellationToken) =>
         Call(rex, RexArgv.Version(), standardInput: null, cancellationToken) is { } probe && probe.Trim().Length > 0;
 
-    /// <summary>The facts of a block, or null when Rex does not know it or its answer names no session.</summary>
+    /// <summary>
+    /// The facts of a block, or null when Rex does not know it or its answer names no session.
+    /// First tries `rex block inspect &lt;block&gt; --json`; when Sindri runs headless outside any Rex session that exits non-zero,
+    /// so we fall back to `rex block ls -A --short=false` to resolve the owning session and re-inspect with `-s &lt;session&gt;`.
+    /// </summary>
     /// <param name="rex">The binary.</param>
     /// <param name="block">The block id, already checked with <see cref="Core.Sessions.RexBlockId"/>.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
     /// <returns>The facts, or null.</returns>
-    internal RexBlockFacts? Inspect(RexBinary rex, string block, CancellationToken cancellationToken) =>
-        Call(rex, RexArgv.Inspect(block), standardInput: null, cancellationToken) is { } inspected ? RexBlockFacts.Parse(inspected) : null;
+    internal RexBlockFacts? Inspect(RexBinary rex, string block, CancellationToken cancellationToken)
+    {
+        if (Call(rex, RexArgv.Inspect(block), standardInput: null, cancellationToken) is { } direct)
+        {
+            return RexBlockFacts.Parse(direct);
+        }
+
+        if (FindSessionForBlock(rex, block, cancellationToken) is not { } session)
+        {
+            return null;
+        }
+
+        return Call(rex, RexArgv.InspectInSession(session, block), standardInput: null, cancellationToken) is { } scoped
+            ? RexBlockFacts.Parse(scoped)
+            : null;
+    }
+
+    // Parses the tabular output of `rex block ls -A --short=false`:
+    // SESSION  WINDOW  ID  FLAVOR  LABEL  PLACEMENT  OWNER
+    private string? FindSessionForBlock(RexBinary rex, string block, CancellationToken cancellationToken)
+    {
+        if (Call(rex, RexArgv.ListAllBlocks(), standardInput: null, cancellationToken) is not { } listing)
+        {
+            return null;
+        }
+
+        foreach (var rawLine in listing.Split('\n'))
+        {
+            var line = rawLine.Trim();
+            if (line.Length == 0 || line.StartsWith("SESSION", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var columns = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (columns.Length >= 3 && string.Equals(columns[2], block, StringComparison.Ordinal) && Core.Sessions.RexBlockId.IsValid(columns[0]))
+            {
+                return columns[0];
+            }
+        }
+
+        return null;
+    }
 }

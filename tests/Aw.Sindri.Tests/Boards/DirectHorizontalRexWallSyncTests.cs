@@ -242,6 +242,37 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
         Assert.Equal(SindriErrors.InvalidInput.Code, bad.Error.Code);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Native_rex_blocks_with_window_ids_are_moved_and_tiled_into_two_row_grid_and_placeholder_closed()
+    {
+        for (var i = 1; i <= 6; i++)
+        {
+            var n = i.ToString(CultureInfo.InvariantCulture);
+            _runner.InspectByBlock["blk-" + n] = $$$"""{"session_id":"sess-{{{n}}}","block":{"block_id":"blk-{{{n}}}","flavor":"com.superlogical.terminal.shell","placement":"placed","window_id":"win-{{{n}}}","owner":"client-app"}}""";
+        }
+
+        _runner.NewResponse = """{"session_id":"sess-wall","initial_windows":[{"window_id":"win-0","block_ids":["blk-placeholder"]}]}""";
+        var sync = new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []);
+        var plan = new RexWallSyncPlan(
+            "web-app-wall",
+            "/work/web-app",
+            Rebuild: false,
+            [],
+            [.. Enumerable.Range(1, 6).Select(static i => new RexWallPane("claude-code/s" + i.ToString(CultureInfo.InvariantCulture), TmuxSocket: null, TmuxSession: null, RexBlock: "blk-" + i.ToString(CultureInfo.InvariantCulture)))]);
+
+        var result = await sync.Sync(plan, Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Null(result.Value.WarningCode);
+        Assert.Equal(6, result.Value.TiledTargets.Count);
+        Assert.Empty(result.Value.ExternalRexBlocks);
+        Assert.Equal([67, 50], result.Value.SplitRatios);
+        Assert.Equal(6, _runner.Calls.Count(static c => c.Args.Contains("window", StringComparer.Ordinal) && c.Args.Contains("move", StringComparer.Ordinal)));
+        Assert.Contains(_runner.Calls, static c => c.Args.Contains("below", StringComparer.Ordinal) && c.Args.Contains("blk-4", StringComparer.Ordinal));
+        Assert.Contains(_runner.Calls, static c => c.Args.Contains("close", StringComparer.Ordinal) && c.Args.Contains("blk-placeholder", StringComparer.Ordinal));
+        Assert.Contains(_runner.Calls, static c => c.Args.Contains("session.select", StringComparer.Ordinal) && c.Args.Contains("session_id=sess-wall", StringComparer.Ordinal));
+    }
+
     private static ObservedSession Observed(string provider, string id, HostInfo host, DateTimeOffset since) =>
         new(
             new SessionRef(AgentId.From(provider), SessionId.From(id)),
@@ -262,6 +293,10 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
         private int _splits;
 
         internal string? ExistingSessionId { get; set; }
+
+        internal string? NewResponse { get; set; }
+
+        internal Dictionary<string, string> InspectByBlock { get; } = new(StringComparer.Ordinal);
 
         internal List<(string File, string[] Args)> Calls { get; } = [];
 
@@ -285,7 +320,7 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
 
             if (args.Contains("new", StringComparer.Ordinal))
             {
-                return new(ToolOutcome.Exited, 0, """{"session_id":"rex-wall-1","block_ids":["blk-0"]}""", string.Empty);
+                return new(ToolOutcome.Exited, 0, NewResponse ?? """{"session_id":"rex-wall-1","block_ids":["blk-0"]}""", string.Empty);
             }
 
             if (args.Contains("split", StringComparer.Ordinal))
@@ -296,7 +331,9 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
 
             if (args.Contains("inspect", StringComparer.Ordinal))
             {
-                return new(ToolOutcome.Exited, 0, """{"session_id":"rex-ext","can_attach":true}""", string.Empty);
+                var found = args.FirstOrDefault(InspectByBlock.ContainsKey);
+                var payload = found is not null ? InspectByBlock[found] : """{"session_id":"rex-ext","can_attach":true}""";
+                return new(ToolOutcome.Exited, 0, payload, string.Empty);
             }
 
             return new(ToolOutcome.Exited, 0, "ok\n", string.Empty);

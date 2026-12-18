@@ -26,7 +26,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
           block) /bin/cat "$dir/inspect.json" ;;
           capture) /bin/cat "$dir/screen" ;;
           send) /bin/cat > "$dir/typed" ;;
-          send-key) printf '%s\n' "$3" >> "$dir/keys" ;;
+          send-key) printf '%s\n' "$6" >> "$dir/keys" ;;
           *) exit 64 ;;
         esac
         """;
@@ -61,7 +61,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         var frame = await First(pane);
         Assert.Equal(["claude> ready", "line two"], frame.Rows);
         Assert.Equal((1L, 100, 2, false), (frame.Seq, frame.Width, frame.Height, frame.Dead));
-        Assert.Equal(["version", "block inspect blk_1 --json", "capture blk_1"], Calls);
+        Assert.Equal(["version", "block inspect blk_1 --json", "capture -s sess-9 -b blk_1 --trim"], Calls);
     }
 
     [Fact]
@@ -85,9 +85,26 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
             Assert.True(await frames.MoveNextAsync());
         }
 
-        Assert.Equal(["Enter"], await File.ReadAllLinesAsync(Path.Combine(_bin, "keys"), Token));
-        Assert.Equal(2, Calls.Count(static c => c == "send blk_1"));   // the text is never an argument
-        Assert.Contains("send-key blk_1 Enter", Calls, StringComparer.Ordinal);
+        Assert.Equal(["enter"], await File.ReadAllLinesAsync(Path.Combine(_bin, "keys"), Token));
+        Assert.Equal(2, Calls.Count(static c => c == "send -s sess-9 -b blk_1"));   // the text is never an argument
+        Assert.Contains("send-key -s sess-9 -b blk_1 enter", Calls, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Real_rex_1_0_1_terminal_shell_block_attaches_interactively_and_slices_scrollback_to_viewport()
+    {
+        Block("""{ "session_id": "session:01a28a5d-7139-79b4-aa99-b2ae335b5d8c", "block": { "block_id": "blk_1", "flavor": "com.superlogical.terminal.shell", "placement": "placed" } }""");
+        Screen(string.Join('\n', Enumerable.Range(1, 50).Select(static i => "line " + i.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "\n");
+
+        var opened = await Rex().Open(Ref(), new HostSize(100, 10), Token);
+
+        Assert.True(opened.IsSuccess, opened.IsError ? opened.Error.ToString() : null);
+        await using var pane = opened.Value;
+        Assert.False(pane.ReadOnly);
+        var frame = await First(pane);
+        Assert.Equal(10, frame.Rows.Count);
+        Assert.Equal("line 41", frame.Rows[0]);
+        Assert.Equal("line 50", frame.Rows[^1]);
     }
 
     [Fact]
@@ -180,7 +197,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         Assert.Equal(["claude> changed while hidden"], frames.Current.Rows);
     }
 
-    private int Captures() => Calls.Count(static c => c == "capture blk_1");
+    private int Captures() => Calls.Count(static c => c == "capture -s sess-9 -b blk_1 --trim");
 
     private RexTerminalPaneSource Rex() => new(new ProcessToolRunner(), name => name == "PATH" ? _bin : null, systemFolders: []);   // no system folder, so a rex installed on this box can't answer
 

@@ -2,28 +2,61 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
 /// Every session-level argument list Sindri gives the `rex` CLI, in one place. Each starts with --autostart=false (Sindri never starts a Rex server) and --timeout 3s. A block or session id
-/// has passed <see cref="Core.Sessions.RexBlockId"/> before it gets here, so it is never a flag. `version`, `block inspect` and `focus` were checked on rex 1.0.2 (boards spec D6,
-/// review R3-07). `capture`, `send` and `send-key` are the shapes the boards packet (PR 4) names.
+/// has passed <see cref="Core.Sessions.RexBlockId"/> before it gets here, so it is never a flag. Verified live against `rex 1.0.1` (boards spec D6 &amp; live Rex wall).
 /// </summary>
 internal static class RexArgv
 {
     private static readonly string[] _common = ["--autostart=false", "--timeout", "3s"];
 
-    /// <summary>`rex version`: the probe that a Rex server answers (1.0.2 has no --version).</summary>
+    /// <summary>`rex version`: the probe that a Rex server answers.</summary>
     internal static string[] Version() => [.. _common, "version"];
 
-    /// <summary>`rex block inspect &lt;block&gt; --json`: the block's facts (<see cref="RexBlockFacts"/>).</summary>
+    /// <summary>`rex block ls -A --short=false`: lists every block with its session across all sessions (needed when Sindri runs headless outside any Rex session).</summary>
+    internal static string[] ListAllBlocks() => [.. _common, "block", "ls", "-A", "--short=false"];
+
+    /// <summary>`rex block inspect &lt;block&gt; --json`: the block's facts in the default session.</summary>
     internal static string[] Inspect(string block) => [.. _common, "block", "inspect", block, "--json"];
 
-    /// <summary>`rex focus -s &lt;session&gt; -b &lt;block&gt;`: Open in Rex.</summary>
-    internal static string[] Focus(string session, string block) => [.. _common, "focus", "-s", session, "-b", block];
+    /// <summary>`rex block inspect -s &lt;session&gt; &lt;block&gt; --json`: the block's facts in a specific session.</summary>
+    internal static string[] InspectInSession(string session, string block) => [.. _common, "block", "inspect", "-s", session, block, "--json"];
 
-    /// <summary>`rex capture &lt;block&gt;`: the block's screen on standard output, one row per line.</summary>
-    internal static string[] Capture(string block) => [.. _common, "capture", block];
+    /// <summary>`rex focus -s &lt;session&gt; &lt;block&gt;`: focuses a block inside its Rex session (positional target, no `-b` flag).</summary>
+    internal static string[] Focus(string session, string block) => [.. _common, "focus", "-s", session, block];
 
-    /// <summary>`rex send &lt;block&gt;`: types the text given on standard input, so typed text is never an argument and can't be read as a flag.</summary>
-    internal static string[] Send(string block) => [.. _common, "send", block];
+    /// <summary>`rex -C &lt;client&gt; do session.select session_id=&lt;session&gt; [window_id=&lt;window&gt;]`: switches the Rex desktop app client to that session.</summary>
+    internal static string[] SelectSession(string client, string session, string? window) =>
+        window is { Length: > 0 }
+            ? [.. _common, "-C", client, "do", "session.select", "session_id=" + session, "window_id=" + window]
+            : [.. _common, "-C", client, "do", "session.select", "session_id=" + session];
 
-    /// <summary>`rex send-key &lt;block&gt; &lt;key&gt;`: one named key, by the names of <see cref="Core.Launch.TerminalKeys"/> (Enter, Escape, C-c).</summary>
-    internal static string[] SendKey(string block, string key) => [.. _common, "send-key", block, key];
+    /// <summary>`rex capture -s &lt;session&gt; -b &lt;block&gt; --trim`: captures the live terminal screen and scrollback for that block.</summary>
+    internal static string[] Capture(string session, string block) => [.. _common, "capture", "-s", session, "-b", block, "--trim"];
+
+    /// <summary>`rex send -s &lt;session&gt; -b &lt;block&gt;`: types text from standard input, so typed text is never an argument and can't be read as a flag.</summary>
+    internal static string[] Send(string session, string block) => [.. _common, "send", "-s", session, "-b", block];
+
+    /// <summary>`rex send-key -s &lt;session&gt; -b &lt;block&gt; &lt;key&gt;`: one named key translated from <see cref="Core.Launch.TerminalKeys"/> to Rex key syntax.</summary>
+    internal static string[] SendKey(string session, string block, string key) => [.. _common, "send-key", "-s", session, "-b", block, MapKey(key)];
+
+    /// <summary>Maps tmux-style <see cref="Core.Launch.TerminalKeys"/> names (`Enter`, `C-c`, `BTab`, ...) to Rex `send-key` syntax (`enter`, `ctrl+c`, `shift+tab`, ...).</summary>
+    internal static string MapKey(string key) => key switch
+    {
+        "Enter" => "enter",
+        "Escape" => "escape",
+        "Tab" => "tab",
+        "BTab" => "shift+tab",
+        "BSpace" => "backspace",
+        "DC" => "delete",
+        "Up" => "up",
+        "Down" => "down",
+        "Left" => "left",
+        "Right" => "right",
+        "Home" => "home",
+        "End" => "end",
+        "PageUp" => "pageup",
+        "PageDown" => "pagedown",
+        _ when key.Length == 3 && key.StartsWith("C-", StringComparison.Ordinal) => "ctrl+" + key[2],
+        _ when key.Length == 3 && key.StartsWith("M-", StringComparison.Ordinal) => "alt+" + key[2],
+        _ => key.ToLowerInvariant(),
+    };
 }
