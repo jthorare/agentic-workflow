@@ -1,0 +1,42 @@
+using Aw.Kernel;
+
+namespace Aw.Sindri.Core.Worktrees;
+
+/// <summary>
+/// Removes one tracked worktree, never forced: the one sequence 'sindri worktree remove' and the 'board_settle' block share. It checks no caller; whoever calls it has. A process that still works inside the
+/// tree is SND-WT-007; uncommitted or untracked files are SND-WT-004 with the status lines, unpushed commits SND-WT-004 with their count, and the tree stays as it is. The record is dropped only after the
+/// tree is gone; a tree whose folder is gone already only loses its record.
+/// </summary>
+/// <param name="worktrees">Removes through the strategy that made it.</param>
+/// <param name="registry">The tracked worktrees.</param>
+/// <param name="inspector">The live-process scan, the unpushed commits and the status lines.</param>
+public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector)
+{
+    /// <summary>Removes <paramref name="worktree"/> and its record.</summary>
+    /// <param name="worktree">The tracked record.</param>
+    /// <param name="cancellationToken">Cancels the git or clove calls.</param>
+    /// <returns>Success, or why the tree was left as it is.</returns>
+    public async ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(worktree);
+        if (await inspector.HeldBy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } holder)
+        {
+            return SindriErrors.WorktreeInUse.With($"{holder} still works in {worktree.Path}; end it first");
+        }
+
+        if (await inspector.Unpushed(worktree, cancellationToken).ConfigureAwait(false) is { } unpushed)
+        {
+            return SindriErrors.WorktreeDirty.With($"{worktree.Path} was left as it is: {unpushed}");
+        }
+
+        var removed = await worktrees.Remove(worktree.Path, cancellationToken).ConfigureAwait(false);
+        if (removed.IsError)
+        {
+            var summary = removed.Error.Code == SindriErrors.WorktreeDirty.Code ? await inspector.StatusSummary(worktree.Path, cancellationToken).ConfigureAwait(false) : string.Empty;
+            return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}") : removed.Error;
+        }
+
+        await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
+        return Unit.Value;
+    }
+}

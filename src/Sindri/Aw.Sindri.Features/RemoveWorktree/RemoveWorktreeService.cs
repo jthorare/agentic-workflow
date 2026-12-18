@@ -10,11 +10,10 @@ namespace Aw.Sindri.Features.RemoveWorktree;
 /// a process that still works inside the tree is SND-WT-007; uncommitted or untracked files are SND-WT-004 with the status lines, unpushed commits SND-WT-004 with their count, and the tree stays as it is. The record is dropped only after the tree is gone.
 /// </summary>
 /// <param name="access">The caller checks.</param>
-/// <param name="worktrees">Removes through the strategy that made it.</param>
 /// <param name="registry">The tracked worktrees.</param>
-/// <param name="inspector">The live-process scan, the unpushed commits and the status lines.</param>
+/// <param name="removal">Removes the tree, then its record.</param>
 /// <param name="tracking">Tells the boards; it never fails the call.</param>
-internal sealed class RemoveWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking) : IService<RemoveWorktreeRequest, RemovedManagedWorktree>
+internal sealed class RemoveWorktreeService(WorktreeAccess access, IWorktreeRegistry registry, TrackedWorktreeRemoval removal, IWorktreeTracking tracking) : IService<RemoveWorktreeRequest, RemovedManagedWorktree>
 {
     public async ValueTask<Result<RemovedManagedWorktree>> Handle(RemoveWorktreeRequest request, CancellationToken cancellationToken)
     {
@@ -41,29 +40,12 @@ internal sealed class RemoveWorktreeService(WorktreeAccess access, ILaunchWorktr
             return refused;
         }
 
-        return await Release(worktree, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async ValueTask<Result<RemovedManagedWorktree>> Release(ManagedWorktree worktree, CancellationToken cancellationToken)
-    {
-        if (await inspector.HeldBy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } holder)
-        {
-            return SindriErrors.WorktreeInUse.With($"{holder} still works in {worktree.Path}; end it first");
-        }
-
-        if (await inspector.Unpushed(worktree, cancellationToken).ConfigureAwait(false) is { } unpushed)
-        {
-            return SindriErrors.WorktreeDirty.With($"{worktree.Path} was left as it is: {unpushed}");
-        }
-
-        var removed = await worktrees.Remove(worktree.Path, cancellationToken).ConfigureAwait(false);
+        var removed = await removal.Remove(worktree, cancellationToken).ConfigureAwait(false);
         if (removed.IsError)
         {
-            var summary = removed.Error.Code == SindriErrors.WorktreeDirty.Code ? await inspector.StatusSummary(worktree.Path, cancellationToken).ConfigureAwait(false) : string.Empty;
-            return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}") : removed.Error;
+            return removed.Error;
         }
 
-        await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
         await tracking.Release(worktree, cancellationToken).ConfigureAwait(false);
         return new RemovedManagedWorktree(worktree.Ref, worktree.Path);
     }

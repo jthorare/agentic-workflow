@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Features;
 
-/// <summary>Registers the boards (boards spec, D14): the open-PR board composer, the default boards a read makes and 'board create' (issue 5044), the card writer and its four slices (issue 5247), the card automation gate with hands-off and the owner's move (REQ-9), the 'board-pr-sweep' service, Open in Rex and agent_bind (D6).</summary>
+/// <summary>Registers the boards (boards spec, D14): the open-PR board composer, the default boards a read makes and 'board create' (issue 5044), the card writer and its four slices (issue 5247), the card automation gate with hands-off and the owner's move (REQ-9), the 'linear_move_state' and 'board_settle' ports (REQ-10), the 'board-pr-sweep' service, Open in Rex and agent_bind (D6).</summary>
 internal static class BoardsServiceCollectionExtensions
 {
     /// <summary>Adds the composer, the sweep trigger, FocusRexSession and BindAgent behind the command chain.</summary>
@@ -37,6 +37,15 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<MoveBoardCardRequest>, AcceptAllValidator<MoveBoardCardRequest>>().AddCommand<MoveBoardCardRequest, BoardCardResponse, MoveBoardCardService>()
             .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
             .AddScoped<LinearStateMover>().AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))   // 'linear_move_state' (REQ-9, REQ-10)
+            .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleWorktrees>().AddScoped<BoardSettler>()
+            .AddSingleton<IBoardSettlePort>(static sp => new ScopedBoardSettlePort(async (run, card, ct) =>
+            {
+                var scope = sp.CreateAsyncScope();   // why: the engine's blocks are singletons, the card writer and the PR records are scoped
+                await using (scope.ConfigureAwait(false))
+                {
+                    return await scope.ServiceProvider.GetRequiredService<BoardSettler>().Settle(run, card, ct).ConfigureAwait(false);
+                }
+            }))
             .AddScoped<IScheduledService, BoardPrSweepService>().AddSingleton(BoardPrSweepService.BuiltIn);   // 'board-pr-sweep' (D14): a closed PR's bound worktrees turn reclaimable
     }
 

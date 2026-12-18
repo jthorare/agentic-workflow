@@ -71,6 +71,11 @@ public static class GraphFence
     /// <returns>The fenced port.</returns>
     public static IMetaGatePort MetaGate(IMetaGatePort live) => new FencedMetaGate(live);
 
+    /// <summary>Wraps the settle port: a test run removes no worktree and moves no card.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static IBoardSettlePort BoardSettle(IBoardSettlePort live) => new FencedBoardSettle(live);
+
     private static ValueTask<Result<T>> Done<T>(T value) => ValueTask.FromResult<Result<T>>(value);
 
     private static ItemId MadeUp(string title)
@@ -222,6 +227,20 @@ public static class GraphFence
 
             GraphTestRecorder.Record($"would forget in '{request.Memory}'");
             return Done(0);
+        }
+    }
+
+    private sealed class FencedBoardSettle(IBoardSettlePort live) : IBoardSettlePort
+    {
+        public ValueTask<Result<BoardSettled>> Settle(WorkflowRunId run, BoardCardId card, CancellationToken cancellationToken)
+        {
+            if (!GraphTestRecorder.Active)
+            {
+                return live.Settle(run, card, cancellationToken);
+            }
+
+            GraphTestRecorder.Record($"would have: settle card '{card.Value}' (remove its worktrees, move it to the last column)");
+            return Done(new BoardSettled(card, "Done", [], Changed: false));
         }
     }
 

@@ -154,6 +154,21 @@ One node run hands a pull request's local gate to the aw-meta team that gates th
 
 **Test runs.** `IMetaGatePort` is in `GraphTestBindings.Bound`: `GraphFence.MetaGate` runs a `check` for real (it only reads) and records `gate` and `merge` as `would have: aw-meta gate-run <pr> for '<repo>'`, answering `passed`.
 
+## The `board_settle` block (boards REQ-9, REQ-10)
+
+One node run settles one card whose pull request merged; the page is [`board_settle`](../workflows/blocks/board_settle.md). `BoardSettleBlock` (Core) reads `cardId` and calls `IBoardSettlePort`. The live port is `BoardSettler` (`Features/Boards`), behind `ScopedBoardSettlePort`, which opens a scope per call.
+
+**Order.** `BoardSettler` runs inside `ICardAutomationGate.Automated`, so the card's lock is held from the first check to the last write. `IBoardCards.Move` takes no card lock, so the call can't deadlock.
+
+1. `BoardSettleAuthority` decides whether the run may settle this card (below).
+2. `IOpenPrIndex` must hold a stored record that says the card's `primaryPr` merged. No record is a refusal.
+3. `BoardSettleWorktrees` removes the trees whose tracked row names the card, or names its PR and no other card. It uses `TrackedWorktreeRemoval`, the one sequence `sindri worktree remove` uses too, and never forces.
+4. `IBoardCards.Move` puts the card in the board's last column, the column `BoardCardRules.ReopenColumn` reads as finished work.
+
+**Trust.** `BoardSettleAuthority` reads the run row, the workflow row and the ledger, never the node's config. The run must be live, its revision the active one, and the workflow's newest `workflow.activated` event must name that revision with a `human:` actor. Sindri records no binding between a workflow and a board yet (issue 5248). Until it does, `BoardSettleTrigger` ties the run to the card by its stored trigger: the `github.pr.merged` event of the card's own PR, or a manual start by the owner that names the card. Every other run is `SND-AUTH-002`.
+
+**Test runs.** `IBoardSettlePort` is in `GraphTestBindings.Bound`: `GraphFence.BoardSettle` records `would have: settle card '<id>'` and calls nothing.
+
 ## Flow blocks (agent-first PR 9, part C)
 
 Five more blocks, each with an example spec page under `docs/workflows/blocks/`: [`only_new`](../workflows/blocks/only_new.md), [`create_item`](../workflows/blocks/create_item.md), [`run_workflow`](../workflows/blocks/run_workflow.md), the [`workflow_call`](../workflows/blocks/workflow_call.md) trigger and [`http`](../workflows/blocks/http.md). Registered by `GraphBlockRegistry.FlowBlocks`.

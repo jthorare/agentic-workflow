@@ -67,6 +67,9 @@ internal sealed class WorktreeRig : IDisposable
     /// <summary>The tracked worktrees' file.</summary>
     internal IWorktreeRegistry Registry => _registry;
 
+    /// <summary>The one removal 'sindri worktree remove' and 'board_settle' share, over the rig's git repos.</summary>
+    internal TrackedWorktreeRemoval Removal => new(_worktrees, _registry, Inspector);
+
     /// <summary>Where <see cref="Registry"/> keeps its records.</summary>
     internal string RegistryFile { get; }
 
@@ -118,7 +121,7 @@ internal sealed class WorktreeRig : IDisposable
         new ListWorktreesService(Access(caller), _registry, Inspector, SizeSource, PullSource ?? new SetPulls(PrStates), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path)), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
-        new RemoveWorktreeService(Access(caller), _worktrees, _registry, Inspector, Tracking).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
+        new RemoveWorktreeService(Access(caller), _registry, Removal, Tracking).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<SweepWorktreesResponse>> Sweep(CallerContext caller, bool apply = false) =>
         new SweepWorktreesService(Access(caller), _worktrees, _registry, Inspector, Tracking).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
