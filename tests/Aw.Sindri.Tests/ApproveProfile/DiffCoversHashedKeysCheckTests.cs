@@ -106,6 +106,16 @@ public sealed class DiffCoversHashedKeysCheckTests
         AssertDiffSees("worktrees.root", _approved with { Worktrees = new WorktreeSettings(Root: "~/repos/aw-wt") });
     }
 
+    [Fact]
+    public void Every_change_to_a_digest_key_changes_the_diff()
+    {
+        AssertDiffSees("digest.enabled", _approved with { Digest = new DigestSettings(Enabled: true) });
+        AssertDiffSees("digest.timezone", _approved with { Digest = new DigestSettings(Timezone: "Europe/Oslo") });
+        AssertDiffSees("digest.at", _approved with { Digest = new DigestSettings(At: "07:30") });
+        AssertDiffSees("digest.quietHours", _approved with { Digest = new DigestSettings(QuietHours: "22:00-07:00") });
+        AssertDiffSees("digest.quiet", _approved with { Digest = new DigestSettings(Quiet: ["nightly/notify"]) });
+    }
+
     private static void AssertDiffSees(string key, SindriProfile live)
     {
         Assert.True(Hash(live) != Hash(_approved), $"{key}: the premise is that the hash changes");

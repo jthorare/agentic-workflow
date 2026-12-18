@@ -209,6 +209,7 @@ public sealed class GoldenContractTests
         "links-resolve",   // QUERY /sindri/links/resolve (messages spec §9.3, M1g): the conversation's link rows read it with their view (M1l)
         "linear-project-create", "linear-project-change", "linear-project-update",   // #4980: the CLI's `linear project create|edit|update`; the app calls them once the project sheet has the forms
         "boards",   // POST /sindri/boards (issue 5044): the CLI's `board create`; the app has no make-a-board control yet
+        "digest",   // issue 5255: GET /sindri/digest is the CLI's `sindri digest` for now; the app reads it when its digest lands
         "proposals", "proposals-id", "proposals-id-reject", "proposals-id-release",   // issue 3787: the app has no proposals page yet; the CLI's `proposals` and `proposal show|reject|release` call these
         "messages-lists-id", "messages-status", "messages-conversations", "messages-conversations-id-messages", "messages-threads-id-id", "messages-search",   // messages spec §8.2 (M1s): M1f records these goldens; M1k and M1l move the ones the page reads to _read with their views
     };

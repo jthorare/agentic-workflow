@@ -97,6 +97,18 @@
       "description": "Checkpoints context.db's log and refreshes its query stats."
     },
     {
+      "name": "digest",
+      "every": "1m",
+      "paused": false,
+      "lastRun": null,
+      "nextSlot": null,
+      "job": null,
+      "actions": [
+        "run"
+      ],
+      "description": "Writes the daily digest of what failed, recovered or still needs an answer, when the profile turns it on."
+    },
+    {
       "name": "heartbeat",
       "every": "5s",
       "paused": false,

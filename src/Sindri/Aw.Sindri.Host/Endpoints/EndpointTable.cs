@@ -60,6 +60,7 @@ internal static class EndpointTable
         _ = queries.MapWorktreeReads();
         _ = queries.MapToolkitReads();
         _ = queries.MapProposalReads();
+        _ = queries.MapGetDigest();
         _ = queries.MapListLinearProjects();
         _ = queries.MapGetProject();
         _ = queries.MapTodoReads();
