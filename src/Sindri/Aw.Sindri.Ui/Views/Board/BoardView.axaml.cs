@@ -200,6 +200,14 @@ internal sealed partial class BoardView : UserControl
         }
     }
 
+    private async void OnSyncLinear(object? sender, RoutedEventArgs e)
+    {
+        if (Hub is { } hub)
+        {
+            await hub.SyncLinear(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
     private async void OnNewBoardKey(object? sender, KeyEventArgs e)
     {
         if (Hub is not { } hub)

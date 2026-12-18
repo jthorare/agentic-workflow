@@ -38,9 +38,17 @@ internal partial interface ISindriApi
     /// <param name="api">The base URL.</param>
     /// <param name="name">The board's name.</param>
     /// <param name="repo">The GitHub repo, or null.</param>
+    /// <param name="projectKey">Optional Linear project key ('linear:project/&lt;id&gt;' or 'prj_...') to sync issues from.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The created board or an error.</returns>
-    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, CancellationToken cancellationToken);
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/sync-linear: pulls issues from the board's linked Linear project.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Sync counts or an error.</returns>
+    public Task<Result<SyncBoardLinearResult>> SyncBoardLinear(Uri api, string board, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/board-cards: adds a card to a board.</summary>
     /// <param name="api">The base URL.</param>

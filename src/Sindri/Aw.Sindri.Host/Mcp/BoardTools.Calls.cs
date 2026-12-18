@@ -17,6 +17,7 @@ internal static partial class BoardTools
         List => CallList(services, arguments, ct),
         Get => CallGet(services, arguments, ct),
         Create => CallCreate(services, arguments, ct),
+        SyncLinear => CallSyncLinear(services, arguments, ct),
         CardGet => CallCardGet(services, arguments, ct),
         CardUpsert => CallCardUpsert(services, arguments, ct),
         CardLink => CallCardLink(services, arguments, ct),
@@ -67,21 +68,44 @@ internal static partial class BoardTools
 
     private static async ValueTask<CallToolResult> CallCreate(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var refused = McpArguments.Only(Create, arguments, "name", "repo");
+        var refused = McpArguments.Only(Create, arguments, "name", "repo", "projectKey");
         var name = McpArguments.RequiredString(Create, arguments, "name", "Release board");
         var repo = McpArguments.OptionalString(Create, arguments, "repo");
-        if ((refused ?? McpArguments.Failed(name) ?? McpArguments.Failed(repo)) is { } error)
+        var projectKey = McpArguments.OptionalString(Create, arguments, "projectKey");
+        if ((refused ?? McpArguments.Failed(name) ?? McpArguments.Failed(repo) ?? McpArguments.Failed(projectKey)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
 
-        var made = await services.GetRequiredService<IService<CreateBoardRequest, CreateBoardResponse>>().Handle(new CreateBoardRequest(name.Value, repo.Value), ct).ConfigureAwait(false);
+        var made = await services.GetRequiredService<IService<CreateBoardRequest, CreateBoardResponse>>().Handle(new CreateBoardRequest(name.Value, repo.Value, projectKey.Value), ct).ConfigureAwait(false);
         if (made.IsSuccess)
         {
             _ = await CatchUp(services, made.Value.Accepted.Sequence, ct).ConfigureAwait(false);
         }
 
         return McpResults.From(services, made, static r => string.Create(CultureInfo.InvariantCulture, $"created board {r.Board.Id.Value} (seq {r.Accepted.Sequence})"), FencePlan.BoardCreated);
+    }
+
+    private static async ValueTask<CallToolResult> CallSyncLinear(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(SyncLinear, arguments, "board");
+        var board = McpArguments.RequiredString(SyncLinear, arguments, "board", "brd_0123456789abcdef");
+        if ((refused ?? McpArguments.Failed(board)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var synced = await services.GetRequiredService<IService<SyncBoardLinearRequest, SyncBoardLinearResponse>>().Handle(new SyncBoardLinearRequest(board.Value), ct).ConfigureAwait(false);
+        if (synced.IsSuccess && synced.Value.Sequence is { } seq)
+        {
+            _ = await CatchUp(services, seq, ct).ConfigureAwait(false);
+        }
+
+        return McpResults.From(
+            services,
+            synced,
+            static r => string.Create(CultureInfo.InvariantCulture, $"synced board {r.BoardId.Value}: +{r.Added} added, ~{r.Updated} updated, {r.Skipped} skipped ({r.Total} total)"),
+            FencePlan.BoardLinearSynced);
     }
 
     private static async ValueTask<CallToolResult> CallCardGet(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)

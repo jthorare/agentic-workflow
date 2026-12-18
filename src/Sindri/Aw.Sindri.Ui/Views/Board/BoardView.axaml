@@ -38,6 +38,14 @@
                     Padding="4,2" HorizontalAlignment="Left" AutomationProperties.Name="{Binding AddBoardText}" />
 
             <StackPanel x:Name="BoardAddForm" Spacing="6" IsVisible="{Binding IsAddingBoard}" Margin="0,4,0,0">
+              <ComboBox x:Name="BoardNewProjectBox" ItemsSource="{Binding ProjectChoices}" SelectedItem="{Binding SelectedNewBoardProject, Mode=TwoWay}"
+                        HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding NewBoardProjectPrompt}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="board:BoardProjectChoice">
+                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
               <TextBox x:Name="BoardNewNameBox" Text="{Binding NewBoardName, Mode=TwoWay}" PlaceholderText="{Binding NewBoardNamePrompt}" KeyDown="OnNewBoardKey"
                        AutomationProperties.Name="{Binding NewBoardNamePrompt}" />
               <TextBox x:Name="BoardNewRepoBox" Text="{Binding NewBoardRepo, Mode=TwoWay}" PlaceholderText="{Binding NewBoardRepoPrompt}" KeyDown="OnNewBoardKey"
@@ -140,6 +148,15 @@
                 <TextBlock Text="{Binding WorkflowsButtonText}" />
               </ToggleButton>
 
+              <!-- Linear project badge pill + Sync Linear button -->
+              <Border x:Name="BoardProjectPill" Classes="status-chip running" IsVisible="{Binding HasProjectLink}" VerticalAlignment="Center" Margin="0,2,6,2"
+                      AutomationProperties.Name="{Binding ProjectPillText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                <TextBlock Text="{Binding ProjectPillText}" AutomationProperties.AccessibilityView="Raw" />
+              </Border>
+              <Button x:Name="BoardSyncLinearButton" Content="{Binding SyncLinearText}" Click="OnSyncLinear" IsVisible="{Binding HasProjectLink}"
+                      IsEnabled="{Binding !IsSyncingLinear}" VerticalAlignment="Center" Margin="0,2,10,2"
+                      AutomationProperties.Name="{Binding SyncLinearText}" />
+
               <!-- Radar bucket chips -->
               <ItemsControl x:Name="BoardBuckets" ItemsSource="{Binding Buckets}" VerticalAlignment="Center">
                 <ItemsControl.ItemsPanel>
@@ -190,6 +207,9 @@
         <SelectableTextBlock x:Name="BoardLinkLaunchFailed" Classes="caption" Text="{Binding LinkLaunch.FailedText}" IsVisible="{Binding LinkLaunch.Failed}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LinkLaunch.FailedText}" />
         <Border x:Name="BoardRadarEmptyName" IsVisible="{Binding ShowsRadarEmpty}" AutomationProperties.Name="{Binding RadarEmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock x:Name="BoardRadarEmpty" Classes="caption quiet" Text="{Binding RadarEmptyText}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <Border x:Name="BoardSyncStatusName" IsVisible="{Binding HasSyncStatus}" AutomationProperties.Name="{Binding SyncStatusText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock x:Name="BoardSyncStatus" Classes="caption subtle" Text="{Binding SyncStatusText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
       </StackPanel>
 

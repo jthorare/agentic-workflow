@@ -1,6 +1,18 @@
 {
   "services": [
     {
+      "name": "board-linear-sync",
+      "every": "2m",
+      "paused": false,
+      "lastRun": null,
+      "nextSlot": null,
+      "job": null,
+      "actions": [
+        "run"
+      ],
+      "description": "Syncs Linear issues onto project-backed Sindri boards."
+    },
+    {
       "name": "board-pr-sweep",
       "every": "5m",
       "paused": false,

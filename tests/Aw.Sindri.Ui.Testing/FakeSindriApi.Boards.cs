@@ -30,6 +30,12 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, CreateBoard, AddBoardCard, MoveBoardCard, SetBoardCardHandsOff, SaveBoardBinding, SetBoardBindingState and SetBoardSettings answer this refusal.</summary>
     public Error? BoardWriteError { get; set; }
 
+    /// <summary>When set, SyncBoardLinear answers this refusal.</summary>
+    public Error? SyncLinearError { get; set; }
+
+    /// <summary>When set, SyncBoardLinear answers this result instead of the default one.</summary>
+    public SyncBoardLinearResult? SyncLinearResult { get; set; }
+
     /// <summary>When set, ListBoardBindings answers this error.</summary>
     public Error? BoardBindingsError { get; set; }
 
@@ -110,9 +116,9 @@ internal sealed partial class FakeSindriApi
                 : SyncWallResult ?? new SyncRexWallResult(board, board + "-wall", ["claude-code/s1"], [], []));
     }
 
-    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, CancellationToken cancellationToken)
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken)
     {
-        var call = "create-board " + name;
+        var call = projectKey is { Length: > 0 } ? $"create-board {name}|{projectKey}" : "create-board " + name;
         lock (_gate)
         {
             _boardCalls.Add(call);
@@ -132,11 +138,34 @@ internal sealed partial class FakeSindriApi
         lock (_gate)
         {
             var id = string.Create(CultureInfo.InvariantCulture, $"brd_new_{++_createdBoards}");
-            row = new BoardRowView(id, name, ["Backlog", "To Do", "In Progress", "In Review", "Done"], repo);
+            row = new BoardRowView(id, name, ["Backlog", "To Do", "In Progress", "In Review", "Done"], repo, projectKey);
             _boards.Add(new ComposedBoardView(row, [], [], LeftBehind: 0, Github: new BoardSourceView("github", Usable: true, LastSync: null, LastCode: null)));
         }
 
         return Held<BoardCreatedResult>(call, new BoardCreatedResult(row));
+    }
+
+    public Task<Result<SyncBoardLinearResult>> SyncBoardLinear(Uri api, string board, CancellationToken cancellationToken)
+    {
+        var call = "sync-linear " + board;
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<SyncBoardLinearResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        if (SyncLinearError is { } refused)
+        {
+            return Held<SyncBoardLinearResult>(call, refused);
+        }
+
+        var existing = _boards.FirstOrDefault(b => string.Equals(b.Board.Id, board, StringComparison.Ordinal));
+        var projectKey = existing?.Board.ProjectKey ?? "linear:project/00000000-0000-4000-8000-000000000001";
+        return Held<SyncBoardLinearResult>(call, SyncLinearResult ?? new SyncBoardLinearResult(board, projectKey, Added: 2, Updated: 0, Skipped: 0, Total: 2));
     }
 
     public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, string board, string title, string? column, CancellationToken cancellationToken)

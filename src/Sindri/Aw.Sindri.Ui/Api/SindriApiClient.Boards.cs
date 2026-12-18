@@ -24,8 +24,12 @@ internal sealed partial class SindriApiClient
         Call<SyncRexWallResult>(api, HttpMethod.Post, BoardRoutes.Wall(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(new SyncRexWallBody(board, rebuild), Json)));
 
     /// <inheritdoc />
-    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, CancellationToken cancellationToken) =>
-        Call<BoardCreatedResult>(api, HttpMethod.Post, BoardRoutes.Root, cancellationToken, new CallOptions(Content: AwJson.Serialize(new CreateBoardBody(name, repo), Json)));
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken) =>
+        Call<BoardCreatedResult>(api, HttpMethod.Post, BoardRoutes.Root, cancellationToken, new CallOptions(Content: AwJson.Serialize(new CreateBoardBody(name, repo, projectKey), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<SyncBoardLinearResult>> SyncBoardLinear(Uri api, string board, CancellationToken cancellationToken) =>
+        Call<SyncBoardLinearResult>(api, HttpMethod.Post, BoardRoutes.SyncLinear(board), cancellationToken, new CallOptions());
 
     /// <inheritdoc />
     public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, string board, string title, string? column, CancellationToken cancellationToken) =>

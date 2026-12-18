@@ -27,6 +27,6 @@ internal sealed class BoardWriter(ILedgerStore ledger, HeldLease held, EventFact
 
         var entry = events.Entry(EventTypes.BoardCreated, created, $"{EventTypes.BoardCreated}:{created.Board.Value}");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : (appended.Value.Sequence, new BoardRow(created.Board, created.Name, created.Columns, created.Repo, entry.Envelope.OccurredAt));
+        return appended.IsError ? appended.Error : (appended.Value.Sequence, new BoardRow(created.Board, created.Name, created.Columns, created.Repo, entry.Envelope.OccurredAt, AutoMove: false, ProjectKey: created.ProjectKey));
     }
 }

@@ -554,7 +554,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards",
-      "cli": "sindri board create <name> [--repo <repo>]",
+      "cli": "sindri board create <name> [--repo <repo>] [--project <key>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -2709,6 +2709,24 @@
       "ui": "ready",
       "destructive": true,
       "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SyncBoardLinear",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/sync-linear",
+      "cli": "sindri board sync <board> [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

@@ -28,6 +28,7 @@ internal static partial class Labels
         ["ReplaceConnectionKey"] = "Replace connection key",
         ["CreateMemory"] = "Create memory",
         ["CreateBoard"] = "Create board",
+        ["SyncBoardLinear"] = "Sync Linear issues",
         ["SaveBoardBinding"] = "Save stage workflow binding",
         ["SetBoardBindingState"] = "Update stage workflow binding",
         ["SetBoardSettings"] = "Update board settings",

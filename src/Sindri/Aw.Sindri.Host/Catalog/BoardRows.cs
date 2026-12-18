@@ -18,7 +18,10 @@ internal static class BoardRows
     [
         new(ActionId.From("CreateBoard"), typeof(CreateBoardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
-            "POST", "/sindri/boards", ShellRows.Form("sindri board create <name> [--repo <repo>]"), "ready", SessionOk: true),
+            "POST", "/sindri/boards", ShellRows.Form("sindri board create <name> [--repo <repo>] [--project <key>]"), "ready", SessionOk: true),
+        new(ActionId.From("SyncBoardLinear"), typeof(SyncBoardLinearRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
+            "POST", "/sindri/boards/{board}/sync-linear", ShellRows.Form("sindri board sync <board> [--json] [--no-start]"), "ready", SessionOk: true),
         Card("SaveBoardBinding", typeof(SaveBoardBindingRequest), "/sindri/boards/{board}/bindings", "sindri board binding save <board> --column <column> --event <event> --workflow <slug> [--outcome <column>]"),
         Card("SetBoardBindingState", typeof(SetBoardBindingStateRequest), "/sindri/boards/{board}/bindings/{binding}/state", "sindri board binding state <board> <binding> [--paused] [--disabled]"),
         Card("SetBoardSettings", typeof(SetBoardSettingsRequest), "/sindri/boards/{board}/settings", "sindri board settings <board> --auto-move <enabled>"),

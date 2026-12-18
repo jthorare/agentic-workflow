@@ -27,6 +27,25 @@ internal static partial class Labels
     /// <summary>Create button for the inline new-board form.</summary>
     internal const string BoardCreateButton = "Create";
 
+    /// <summary>Accessible name for the Linear project picker in "+ Add board".</summary>
+    internal const string BoardNewProjectPrompt = "Linear project (optional)";
+
+    /// <summary>Manual board option in the Linear project picker.</summary>
+    internal const string BoardProjectNone = "None (manual board)";
+
+    /// <summary>Header button to pull Linear issues onto a project-backed board.</summary>
+    internal const string BoardSyncLinear = "Sync Linear";
+
+    /// <summary>Header button label while syncing Linear issues.</summary>
+    internal const string BoardSyncingLinear = "Syncing…";
+
+    /// <summary>Header pill prefix for a Linear project-backed board.</summary>
+    internal static string BoardProjectPill(string project) => "Linear · " + project;
+
+    /// <summary>Status line after a successful Linear project sync: "Synced 4 issues from Checkout rewrite".</summary>
+    internal static string BoardSyncedLinear(int total, string project) =>
+        $"Synced {Count(total, "issue", "issues")} from {project}";
+
     /// <summary>Filter search box placeholder.</summary>
     internal const string BoardFilterPrompt = "Filter";
 

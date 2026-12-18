@@ -63,9 +63,16 @@ internal sealed partial class ReviewPageViewModel
 
     private static ReviewPanelLine ThreadLine(ReviewThreadView thread)
     {
-        var where = thread.Line is { } line ? $"{thread.Path}:{line.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : thread.Path;
-        var first = thread.Comments.Count > 0 ? $"{thread.Comments[0].Author}: {thread.Comments[0].Body}" : string.Empty;
-        return new ReviewPanelLine(where, first, Url: null, thread.Resolved ? StateGlyph.Ok : StateGlyph.None);
+        if (thread.Path is { Length: > 0 } path)
+        {
+            var where = thread.Line is { } line ? $"{path}:{line.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : path;
+            var first = thread.Comments.Count > 0 ? $"{thread.Comments[0].Author}: {thread.Comments[0].Body}" : string.Empty;
+            return new ReviewPanelLine(where, first, Url: null, thread.Resolved ? StateGlyph.Ok : StateGlyph.None);
+        }
+
+        var author = thread.Comments.Count > 0 ? thread.Comments[0].Author : thread.Id;
+        var body = thread.Comments.Count > 0 ? thread.Comments[0].Body : string.Empty;
+        return new ReviewPanelLine(author, body, Url: null, thread.Resolved ? StateGlyph.Ok : StateGlyph.None);
     }
 
     // One classifier for a run, in the strip and in the CI panel: skipped and neutral are fine, failed, cancelled and timed-out runs are down, a run still going is stale.

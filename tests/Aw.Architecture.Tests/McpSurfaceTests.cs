@@ -89,6 +89,7 @@ public sealed class McpSurfaceTests
         // why: boards Ph3d (owner parity decision): agents get full parity with humans to create boards and manage cards via board_* MCP tools; all six are Desk class with SessionOk,
         // attribute writes to the real session actor, fence every untrusted text response, and leave background automation blocked on hands_off (SND-BOARD-003)
         "Aw.Sindri.Features.Boards.CreateBoardRequest",
+        "Aw.Sindri.Features.Boards.SyncBoardLinearRequest",
         "Aw.Sindri.Features.Boards.UpsertBoardCardRequest",
         "Aw.Sindri.Features.Boards.LinkBoardCardRequest",
         "Aw.Sindri.Features.Boards.MoveBoardCardRequest",

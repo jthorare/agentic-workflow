@@ -5,5 +5,6 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Name">Its name.</param>
 /// <param name="Columns">The column names, left to right.</param>
 /// <param name="Repo">The repo (owner/name) its open-PR radar reads; null for every synced repo.</param>
+/// <param name="ProjectKey">Optional Linear project key ('linear:project/&lt;id&gt;') whose issues sync onto this board; null for manual boards.</param>
 /// <param name="AutoMove">True when bound workflows may automatically move cards on success.</param>
-internal sealed record BoardRowView(string Id, string Name, IReadOnlyList<string>? Columns, string? Repo = null, bool AutoMove = false);
+internal sealed record BoardRowView(string Id, string Name, IReadOnlyList<string>? Columns, string? Repo = null, string? ProjectKey = null, bool AutoMove = false);

@@ -167,6 +167,9 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>board_create and board_settings_update for a fenced caller: the board's name.</summary>
     internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name")]);
 
+    /// <summary>POST /sindri/boards/{board}/sync-linear and board_sync_linear for a fenced caller (issue 5524): the project key.</summary>
+    internal static FencePlan BoardLinearSynced { get; } = new("sindri:board", [new("projectKey")]);
+
     /// <summary>GET /sindri/boards/{board}/bindings and board_bindings_list for a fenced caller: action names, filter strings and input templates.</summary>
     internal static FencePlan BoardBindings { get; } = new("sindri:board",
     [

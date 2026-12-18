@@ -811,7 +811,7 @@
   },
   {
     "name": "board_create",
-    "description": "Create a Sindri board with the default columns (To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo by profile name or owner/name.",
+    "description": "Create a Sindri board with the default columns (To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -823,6 +823,10 @@
         "repo": {
           "type": "string",
           "description": "Optional profile repo name or owner/name whose open PRs this board reads"
+        },
+        "projectKey": {
+          "type": "string",
+          "description": "Optional Linear project key ('linear:project/<id>') or attached project id ('prj_...') to pull Linear issues from"
         }
       },
       "required": [
@@ -833,6 +837,29 @@
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_sync_linear",
+    "description": "Pull Linear issues from a project-backed Sindri board's linked Linear project onto the board as cards (idempotent; respects hands-off cards).",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
       "openWorldHint": false
     }
   },

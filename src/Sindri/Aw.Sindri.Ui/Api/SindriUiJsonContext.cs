@@ -90,6 +90,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.FocusRexResult))]
 [JsonSerializable(typeof(Boards.CreateBoardBody))]
 [JsonSerializable(typeof(Boards.BoardCreatedResult))]
+[JsonSerializable(typeof(Boards.SyncBoardLinearResult))]
 [JsonSerializable(typeof(Boards.AddBoardCardBody))]
 [JsonSerializable(typeof(Boards.MoveBoardCardBody))]
 [JsonSerializable(typeof(Boards.SetBoardCardHandsOffBody))]

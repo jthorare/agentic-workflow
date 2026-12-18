@@ -81,6 +81,7 @@ internal sealed partial class BoardHubViewModel
     {
         (_drawn, _shown) = (null, null);
         RepoPillText = string.Empty;
+        ClearActiveProjectKey();
         CloseDetail();
         ClosePeek();
         ClearSettings();
@@ -113,10 +114,10 @@ internal sealed partial class BoardHubViewModel
         (_drawn, _shown) = (composed.Board.Id, signature);
         BoardAutoMove = composed.Board.AutoMove;
         RepoPillText = BoardText.Clean(composed.Board.Repo);
+        SetActiveProjectKey(composed.Board.ProjectKey);
         var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
         List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly];
         PruneRemovedCards(cards);
-
         ShowSource(composed.Github);
         ShowColumns(composed.Board.Columns ?? [], cards);
         ShowBuckets(cards);
