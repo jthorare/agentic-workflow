@@ -14,12 +14,13 @@ public sealed class HomeRowsViewModelTests
 {
     private static readonly DateTimeOffset _now = new(2026, 11, 12, 9, 10, 0, TimeSpan.Zero);
 
-    private static HomeView Page(string scenario) => AwJson.Deserialize<HomeView>(Encoding.UTF8.GetBytes(GoldenFiles.Api("home", scenario)), SindriApiClient.Json).Value;
+    // Every source counts as read: the goldens' sources that could not be read have their own tests (HomeRowsFilterTests).
+    private static HomeView Page(string scenario) => AwJson.Deserialize<HomeView>(Encoding.UTF8.GetBytes(GoldenFiles.Api("home", scenario)), SindriApiClient.Json).Value with { Sources = null };
 
     private static HomeRowsViewModel Shown(string scenario = "fixture")
     {
         var home = new HomeRowsViewModel();
-        home.Show(Page(scenario), _now);
+        home.Show([Page(scenario)], _now);
         return home;
     }
 
@@ -130,12 +131,11 @@ public sealed class HomeRowsViewModelTests
     [Fact]
     public void A_later_page_adds_its_rows_once()
     {
-        var home = Shown();
-        var before = home.Groups[0].Rows.Count;
+        var home = new HomeRowsViewModel();
 
-        home.Add(Page("fixture"), _now);
+        home.Show([Page("after-cursor"), Page("fixture")], _now);
 
-        Assert.Equal(before, home.Groups[0].Rows.Count);
+        Assert.Equal(6, home.Groups[0].Rows.Count);
         Assert.Equal(6, home.Tabs[0].Count);
     }
 }
