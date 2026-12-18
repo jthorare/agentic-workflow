@@ -16,7 +16,7 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="Attempt">The Step run's number, or null.</param>
 public sealed record LaunchOwnerWaiting(
     [property: JsonPropertyName("launchId")] LaunchId Launch, ItemId Item, string Reason,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Text,
-    string ResultPath,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Text = null,
+    [property: JsonRequired] string ResultPath = "",
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Detail = null,
     InstanceAddress? Instance = null, string? State = null, int? Attempt = null);

@@ -202,7 +202,7 @@ public sealed class LaunchesProjectionTests
         var second = (await Row())!.OwnerWait!;
 
         Expect.Equal(("question", "Which branch?"), (first.Reason, first.Text));
-        Expect.Equal(("noResult", (string?)null), (second.Reason, second.Text));
+        Expect.Equal(("noResult", null), (second.Reason, second.Text));
         Assert.True(second.Sequence > first.Sequence);
     }
 

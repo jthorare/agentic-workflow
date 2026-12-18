@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;

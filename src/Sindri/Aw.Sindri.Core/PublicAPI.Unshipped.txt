@@ -15376,7 +15376,7 @@ override Aw.Sindri.Core.Events.LaunchOwnerWaiting.GetHashCode() -> int
 override Aw.Sindri.Core.Events.LaunchOwnerWaiting.ToString() -> string!
 static Aw.Sindri.Core.Events.LaunchOwnerWaiting.operator !=(Aw.Sindri.Core.Events.LaunchOwnerWaiting? left, Aw.Sindri.Core.Events.LaunchOwnerWaiting? right) -> bool
 static Aw.Sindri.Core.Events.LaunchOwnerWaiting.operator ==(Aw.Sindri.Core.Events.LaunchOwnerWaiting? left, Aw.Sindri.Core.Events.LaunchOwnerWaiting? right) -> bool
-Aw.Sindri.Core.Events.LaunchOwnerWaiting.LaunchOwnerWaiting(Aw.Sindri.Core.Launch.LaunchId Launch, Aw.Sindri.Core.Ids.ItemId Item, string! Reason, string? Text, string! ResultPath, string? Detail = null, Aw.Sindri.Core.Launch.InstanceAddress? Instance = null, string? State = null, int? Attempt = null) -> void
+Aw.Sindri.Core.Events.LaunchOwnerWaiting.LaunchOwnerWaiting(Aw.Sindri.Core.Launch.LaunchId Launch, Aw.Sindri.Core.Ids.ItemId Item, string! Reason, string? Text = null, string! ResultPath = "", string? Detail = null, Aw.Sindri.Core.Launch.InstanceAddress? Instance = null, string? State = null, int? Attempt = null) -> void
 Aw.Sindri.Core.Events.LaunchOwnerWaiting.Deconstruct(out Aw.Sindri.Core.Launch.LaunchId Launch, out Aw.Sindri.Core.Ids.ItemId Item, out string! Reason, out string? Text, out string! ResultPath, out string? Detail, out Aw.Sindri.Core.Launch.InstanceAddress? Instance, out string? State, out int? Attempt) -> void
 Aw.Sindri.Core.Events.LaunchOwnerWaiting.Launch.get -> Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Core.Events.LaunchOwnerWaiting.Launch.init -> void
