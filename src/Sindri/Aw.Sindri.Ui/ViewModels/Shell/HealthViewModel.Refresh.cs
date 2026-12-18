@@ -20,7 +20,13 @@ internal sealed partial class HealthViewModel
 
     private bool _contextMapInitialized;
     private long _contextMapSeen;
+    private Uri? _contextMapUrl;
+    private int _contextMapConnection = -1;
+    private int _connectionEpoch;
     private Func<bool>? _cardsShown;
+
+    /// <summary>Bumped on disconnect or when a different control-plane process/epoch answers, so gated followers re-initialize on reconnect.</summary>
+    internal int ConnectionEpoch => Volatile.Read(ref _connectionEpoch);
 
     /// <summary>
     /// Re-reads the context map (once on connect, on System, or after a context/map/profile event) and every followed view at once (#2775): each read starts here, in the order the views were added, and
@@ -31,25 +37,35 @@ internal sealed partial class HealthViewModel
     /// <returns>A task that completes when every view is shown.</returns>
     internal async Task RefreshViews(Uri url, CancellationToken cancellationToken)
     {
-        var mapTask = ShouldRefreshContextMap() ? Read(ContextMap.Refresh, url, cancellationToken) : Task.CompletedTask;
+        var mapTask = RefreshContextMap(url, cancellationToken);
         Task[] reads = [mapTask, .. _views.Select(view => Read(view, url, cancellationToken))];
         await Task.WhenAll(reads).ConfigureAwait(true);
         ViewReads++;
         OnChanged(nameof(ViewReads));
     }
 
-    private bool ShouldRefreshContextMap()
+    private async Task RefreshContextMap(Uri url, CancellationToken cancellationToken)
     {
+        var connection = ConnectionEpoch;
+        if (!url.Equals(_contextMapUrl) || connection != _contextMapConnection)
+        {
+            _contextMapInitialized = false;
+        }
+
         var heard = MapEvents;
         var moved = heard != _contextMapSeen;
         if (_contextMapInitialized && !moved && _cardsShown?.Invoke() != true)
         {
-            return false;
+            return;
         }
 
-        _contextMapInitialized = true;
-        _contextMapSeen = heard;
-        return true;
+        if (await ContextMap.TryRefresh(url, cancellationToken).ConfigureAwait(true))
+        {
+            _contextMapInitialized = true;
+            _contextMapSeen = heard;
+            _contextMapUrl = url;
+            _contextMapConnection = connection;
+        }
     }
 
     // One view's read as a task. The async wrapper is there only for a view that throws before its first await: that faults its own
@@ -72,7 +88,11 @@ internal sealed partial class HealthViewModel
     {
         lock (_gate)
         {
-            _followed = (pid, epoch);
+            if (_followed != (pid, epoch))
+            {
+                _followed = (pid, epoch);
+                _ = Interlocked.Increment(ref _connectionEpoch);
+            }
         }
     }
 

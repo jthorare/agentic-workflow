@@ -4,27 +4,42 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 internal sealed partial class ShellViewModel
 {
     private bool _sandboxInitialized;
+    private Uri? _sandboxUrl;
+    private int _sandboxConnection = -1;
 
     private void InitSandbox()
     {
-        Health.Follow((url, token) =>
-        {
-            if (!_sandboxInitialized || IsSystem || IsSettings)
-            {
-                _sandboxInitialized = true;
-                return Health.Sandbox.Refresh(url, token);
-            }
-
-            return Task.CompletedTask;
-        });
+        Health.Follow(RefreshSandbox);
         PropertyChanged += (_, e) =>
         {
-            if ((string.Equals(e.PropertyName, nameof(IsSystem), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(IsSettings), StringComparison.Ordinal))
+            if (string.Equals(e.PropertyName, nameof(CurrentPage), StringComparison.Ordinal)
                 && (IsSystem || IsSettings)
+                && !Health.IsNotRunning
                 && Health.ApiUrl() is { } url)
             {
                 _ = Health.Sandbox.Refresh(url, CancellationToken.None);
             }
         };
+    }
+
+    private async Task RefreshSandbox(Uri url, CancellationToken cancellationToken)
+    {
+        var connection = Health.ConnectionEpoch;
+        if (!url.Equals(_sandboxUrl) || connection != _sandboxConnection)
+        {
+            _sandboxInitialized = false;
+        }
+
+        if (_sandboxInitialized && !IsSystem && !IsSettings)
+        {
+            return;
+        }
+
+        if (await Health.Sandbox.TryRefresh(url, cancellationToken).ConfigureAwait(true))
+        {
+            _sandboxInitialized = true;
+            _sandboxUrl = url;
+            _sandboxConnection = connection;
+        }
     }
 }

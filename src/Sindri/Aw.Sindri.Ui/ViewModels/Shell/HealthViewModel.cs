@@ -235,6 +235,7 @@ internal sealed partial class HealthViewModel(IEndpointRecordSource records, ISi
         lock (_gate)
         {
             _decisions++;
+            _ = Interlocked.Increment(ref _connectionEpoch);
             Headline = Labels.NotRunning;
             HealthLine = Labels.NotRunning;
             ReasonDetail = detail ?? string.Empty;
