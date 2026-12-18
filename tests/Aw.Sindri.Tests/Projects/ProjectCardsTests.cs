@@ -122,7 +122,7 @@ public sealed class ProjectCardsTests
     public void Build_gives_every_lead_their_Linear_id_because_two_people_may_share_a_name()
     {
         var led = Page([Fact()]).Projects.Single();
-        var attachedOwn = Page([Fact()], [Row()]).Projects.Single();
+        var attachedOwn = Page([Fact()], [Row()]).Projects.Single(static c => c.Origin == ProjectOrigin.Attached);
         var attached = Page([Fact(led: false)], [Row()]).Projects.Single();
         var unnamed = Page([Fact(led: false) with { Lead = null }], [Row()]).Projects.Single();
 
