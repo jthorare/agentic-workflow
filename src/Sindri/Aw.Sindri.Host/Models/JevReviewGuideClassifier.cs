@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Judge.Core.Batching;
 using Aw.Judge.Core.Config;
+using Aw.Judge.Core.Evaluation;
 using Aw.Judge.Core.Ports;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews;
@@ -15,11 +16,15 @@ namespace Aw.Sindri.Host.Models;
 /// </summary>
 /// <param name="classifier">Judge's batched Jev classifier (built on first use).</param>
 /// <param name="providers">Reads Judge's providers config.</param>
-internal sealed class JevReviewGuideClassifier(Func<IBatchClassifier> classifier, Func<CancellationToken, ValueTask<ProvidersConfig?>> providers) : IReviewGuideClassifier
+/// <param name="redactor">Redacts titles, bodies, and patches before any length trimming.</param>
+internal sealed class JevReviewGuideClassifier(Func<IBatchClassifier> classifier, Func<CancellationToken, ValueTask<ProvidersConfig?>> providers, Func<IInputRedactor> redactor) : IReviewGuideClassifier
 {
     private const int MaxFilesToAsk = 40;
     private const int PatchSnippetChars = 4_000;
+    private const int BodySnippetChars = 2_000;
     private static readonly TimeSpan _budget = TimeSpan.FromSeconds(15);
+
+    public string? Model => JevModel.Id;
 
     private static readonly IReadOnlyList<string> _importanceLevels =
     [
@@ -64,25 +69,32 @@ internal sealed class JevReviewGuideClassifier(Func<IBatchClassifier> classifier
             return ReviewGuideBuilder.BuildHeuristic(input);
         }
 
-        var config = await providers(cancellationToken).ConfigureAwait(false);
-        var effectiveConfig = (config ?? new ProvidersConfig()) with { InputCapChars = ProvidersConfig.MaxInputCapChars };
-        var request = BuildBatch(input, candidates);
-        var result = await classifier().Classify(request, effectiveConfig, allowed: null, cancellationToken).ConfigureAwait(false);
-        if (result is not BatchDecided decided || decided.Answers.Count == 0)
+        try
+        {
+            var config = await providers(cancellationToken).ConfigureAwait(false);
+            var effectiveConfig = (config ?? new ProvidersConfig()) with { InputCapChars = ProvidersConfig.MaxInputCapChars };
+            var request = BuildBatch(input, candidates, redactor());
+            var result = await classifier().Classify(request, effectiveConfig, allowed: null, cancellationToken).ConfigureAwait(false);
+            if (result is not BatchDecided decided || decided.Answers.Count == 0)
+            {
+                return ReviewGuideBuilder.BuildHeuristic(input);
+            }
+
+            var scored = ParseAnswers(candidates, decided.Answers);
+            return scored.Count == 0
+                ? ReviewGuideBuilder.BuildHeuristic(input)
+                : ReviewGuideBuilder.FromScores(input, scored, JevModel.Id);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
             return ReviewGuideBuilder.BuildHeuristic(input);
         }
-
-        var scored = ParseAnswers(candidates, decided.Answers);
-        return scored.Count == 0
-            ? ReviewGuideBuilder.BuildHeuristic(input)
-            : ReviewGuideBuilder.FromScores(input, scored, JevModel.Id);
     }
 
     private static List<PullFile> SelectCandidates(IReadOnlyList<PullFile> files) =>
         [.. files.Where(static f => !ReviewGuideBuilder.IsMechanical(f)).OrderByDescending(static f => f.Additions + f.Deletions).Take(MaxFilesToAsk)];
 
-    private static BatchRequest BuildBatch(ReviewGuideInput input, List<PullFile> candidates)
+    private static BatchRequest BuildBatch(ReviewGuideInput input, List<PullFile> candidates, IInputRedactor activeRedactor)
     {
         var filesArray = new JsonArray();
         var questions = new List<BatchQuestion>(candidates.Count * 3);
@@ -97,7 +109,7 @@ internal sealed class JevReviewGuideClassifier(Func<IBatchClassifier> classifier
                 ["status"] = file.Status.ToString(),
                 ["additions"] = file.Additions,
                 ["deletions"] = file.Deletions,
-                ["patch"] = TrimPatch(file.Patch),
+                ["patch"] = RedactAndTrim(activeRedactor, file.Patch, PatchSnippetChars),
             };
             filesArray.Add(fileNode);
             questions.Add(new ScoreBatchQuestion("imp:" + idx, $"Rate how important it is for a human reviewer to carefully inspect file [{idx}] ({file.Path}).", _importanceLevels));
@@ -105,7 +117,12 @@ internal sealed class JevReviewGuideClassifier(Func<IBatchClassifier> classifier
             questions.Add(new ChoiceBatchQuestion("risk:" + idx, $"Identify the highest review risk in file [{idx}] ({file.Path}), if any.", _riskCriteria));
         }
 
-        var state = new JsonObject { ["title"] = input.Title, ["body"] = TrimBody(input.Body), ["files"] = filesArray };
+        var state = new JsonObject
+        {
+            ["title"] = RedactText(activeRedactor, input.Title),
+            ["body"] = RedactAndTrim(activeRedactor, input.Body, BodySnippetChars),
+            ["files"] = filesArray,
+        };
         return new BatchRequest(state, questions, _budget);
     }
 
@@ -131,9 +148,9 @@ internal sealed class JevReviewGuideClassifier(Func<IBatchClassifier> classifier
         return scored;
     }
 
-    private static string? TrimPatch(string? patch) =>
-        patch is null || patch.Length <= PatchSnippetChars ? patch : patch[..PatchSnippetChars] + "\n...[truncated]";
+    private static string? RedactText(IInputRedactor activeRedactor, string? text) =>
+        text is null ? null : activeRedactor.Redact(JsonValue.Create(text))?.GetValue<string>() ?? string.Empty;
 
-    private static string? TrimBody(string? body) =>
-        body is null || body.Length <= 2_000 ? body : body[..2_000] + "...";
+    private static string? RedactAndTrim(IInputRedactor activeRedactor, string? text, int limit) =>
+        RedactText(activeRedactor, text) is { } clean ? InputCap.Truncate(clean, limit) : null;
 }

@@ -56,6 +56,22 @@ public sealed class Jev116CapabilitiesTests
     }
 
     [Fact]
+    public async Task Decide_sends_long_context_header_only_above_the_64k_standard_threshold()
+    {
+        var handler = FakeHttpHandler.Answering(HttpStatusCode.OK, """{"answers":{"decision":{"type":"choice","choice":"batch","confidence":0.9}}}""");
+        using var provider = Provider(handler);
+        var question = Questions.Text with { InputCapChars = ProvidersConfig.MaxInputCapChars };
+
+        _ = await provider.Decide(question, new JsonObject { ["brief"] = new string('x', 500) }, Questions.Budget, TestContext.Current.CancellationToken);
+        _ = await provider.Decide(question, new JsonObject { ["brief"] = new string('x', 200_000) }, Questions.Budget, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.False(handler.Requests[0].Request.Headers.Contains("TypeSafe-Danger-Zone-Long-Context"));
+        Assert.True(handler.Requests[1].Request.Headers.TryGetValues("TypeSafe-Danger-Zone-Long-Context", out var values));
+        Assert.Equal("true", Assert.Single(values));
+    }
+
+    [Fact]
     public void Region_us_routes_to_us_typesafe_endpoint_when_no_loopback_url_is_set()
     {
         var warnings = new List<string>();

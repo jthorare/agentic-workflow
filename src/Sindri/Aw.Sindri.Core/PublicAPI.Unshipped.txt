@@ -16669,6 +16669,7 @@ Aw.Sindri.Core.Reviews.IReviewPageStore
 Aw.Sindri.Core.Reviews.IReviewPageStore.Read(Aw.Sindri.Core.Reviews.ReviewPullRef! pull, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Reviews.ReviewPageStored!>!>
 Aw.Sindri.Core.Reviews.IReviewPages
 Aw.Sindri.Core.Reviews.IReviewPages.Newest(Aw.Sindri.Core.Reviews.ReviewPullRef! pull, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Reviews.CachedReviewPage?>!>
+Aw.Sindri.Core.Reviews.IReviewPages.Read(Aw.Sindri.Core.Reviews.ReviewPullRef! pull, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Reviews.CachedReviewPage?>!>
 Aw.Sindri.Core.Reviews.IReviewPages.Write(Aw.Sindri.Core.Reviews.ReviewPullRef! pull, Aw.Sindri.Core.Reviews.ReviewPageModel! page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Reviews.RequiredChecksData
 Aw.Sindri.Core.Reviews.RequiredChecksData.Checks.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewPageCheck!>!
@@ -27297,7 +27298,8 @@ override Aw.Sindri.Core.Reviews.ReviewGuideSection.GetHashCode() -> int
 override Aw.Sindri.Core.Reviews.ReviewGuideSection.ToString() -> string!
 static Aw.Sindri.Core.Reviews.ReviewGuide.operator !=(Aw.Sindri.Core.Reviews.ReviewGuide? left, Aw.Sindri.Core.Reviews.ReviewGuide? right) -> bool
 static Aw.Sindri.Core.Reviews.ReviewGuide.operator ==(Aw.Sindri.Core.Reviews.ReviewGuide? left, Aw.Sindri.Core.Reviews.ReviewGuide? right) -> bool
-static Aw.Sindri.Core.Reviews.ReviewGuideBuilder.ApplyToPage(Aw.Sindri.Core.Reviews.ReviewPageModel! page, Aw.Sindri.Core.Reviews.ReviewGuide? guide, bool hasCustomGroups) -> Aw.Sindri.Core.Reviews.ReviewPageModel!
+Aw.Sindri.Core.Reviews.IReviewGuideClassifier.Model.get -> string?
+static Aw.Sindri.Core.Reviews.ReviewGuideBuilder.ApplyToPage(Aw.Sindri.Core.Reviews.ReviewPageModel! page, Aw.Sindri.Core.Reviews.ReviewGuide? guide, bool hasCustomGroups, System.Collections.Generic.IReadOnlyList<string!>? collapseGlobs = null) -> Aw.Sindri.Core.Reviews.ReviewPageModel!
 static Aw.Sindri.Core.Reviews.ReviewGuideBuilder.BucketFor(double score, string! role) -> string!
 static Aw.Sindri.Core.Reviews.ReviewGuideBuilder.BuildHeuristic(Aw.Sindri.Core.Reviews.ReviewGuideInput! input) -> Aw.Sindri.Core.Reviews.ReviewGuide?
 static Aw.Sindri.Core.Reviews.ReviewGuideBuilder.FromScores(Aw.Sindri.Core.Reviews.ReviewGuideInput! input, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Reviews.ReviewGuideFile!>! scored, string! model) -> Aw.Sindri.Core.Reviews.ReviewGuide?

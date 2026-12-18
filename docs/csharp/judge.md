@@ -198,7 +198,7 @@ are null until set.
 
 `JudgeConfig` (`config.json`, written indented): `questions` (required: name → `{enabled, threshold?, providers?}`,
 `threshold` 0–1, absent for the question's own, `providers` from `rules`, `jev`, `claude-cli`, `codex-cli`, `cursor-cli`), `providers?`
-(`agentClis?`: agent CLI names in priority order, `jev?`: false drops Jev, `inputCapChars?`: the cap on what Jev is sent and on `choose`'s prompt facts, 1000–256000, default 160000), `promptSort?` (`enabled?`, `budgetMs?`
+(`agentClis?`: agent CLI names in priority order, `jev?`: false drops Jev, `inputCapChars?`: the cap on what Jev is sent and on `choose`'s prompt facts, 1000–640000, default 160000), `promptSort?` (`enabled?`, `budgetMs?`
 200–1050, `cooldownPrompts?` a whole number ≥ 0, `scaffolds?`: `brief`, `bugfix`, `ui-evidence`, `plan-first` → on).
 Unknown keys are ignored; a wrong type, a missing required field, an unknown name or a value out of range makes the
 whole file invalid (AW-JUDGE-007): readers use the defaults (wake-gate enabled at 0.7) and log one warning, and

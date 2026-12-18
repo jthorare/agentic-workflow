@@ -90,8 +90,8 @@ internal sealed class GetReviewPageService(IApprovedProfile approvals, IReviewPa
             return page;
         }
 
-        var classified = await cache.GuideForHead(pull, made.Pr.HeadSha, cancellationToken).ConfigureAwait(false)
+        var classified = await cache.GuideForHead(pull, made.Pr.HeadSha, guide.Model, cancellationToken).ConfigureAwait(false)
             ?? await guide.Classify(new ReviewGuideInput(made.Pr.Title, made.Pr.Body, made.Files.Value.Files), cancellationToken).ConfigureAwait(false);
-        return ReviewGuideBuilder.ApplyToPage(page, classified, made.Settings.Resolved.Groups.Count > 0);
+        return ReviewGuideBuilder.ApplyToPage(page, classified, made.Settings.Resolved.Groups.Count > 0, made.Settings.Resolved.Collapse);
     }
 }

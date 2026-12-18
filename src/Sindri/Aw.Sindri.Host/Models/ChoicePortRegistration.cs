@@ -22,7 +22,7 @@ internal static class ChoicePortRegistration
         .AddSingleton<IReviewGuideClassifier>(sp =>
         {
             var judge = sp.GetRequiredService<JudgeCatalog>();
-            return new JevReviewGuideClassifier(judge.Classifier, judge.Providers);
+            return new JevReviewGuideClassifier(judge.Classifier, judge.Providers, judge.Redactor);
         })
         .AddSingleton(sp => sp.GetRequiredService<IModelPort>() as IModelPromptBudget ?? new WidePromptBudget())
         .AddSingleton<IJevKeyProbe>(sp => new JevKey(environment, sp.GetRequiredService<JudgeCatalog>().ProcessRunner, OperatingSystem.IsMacOS()))

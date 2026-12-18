@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Core.Forge;
 
 namespace Aw.Sindri.Core.Reviews;
@@ -19,7 +20,7 @@ public static class ReviewGuideBuilder
     public const string LowKey = "low";
 
     private static readonly string[] _sectionOrder = [MustReviewKey, SkimKey, TestsKey, LowKey];
-    private static readonly string[] _mechanicalSuffixes = [".lock", "packages.lock.json", "package-lock.json", "pnpm-lock.yaml", ".snap", ".generated.cs", ".g.cs", ".md"];
+    private static readonly string[] _mechanicalSuffixes = [".lock", "packages.lock.json", "package-lock.json", "pnpm-lock.yaml", "go.sum", ".min.js", ".snap", ".generated.cs", ".g.cs", ".md"];
     private static readonly string[] _testMarkers = ["/__tests__/", ".test.", ".spec."];
 
     /// <summary>True when a file is mechanical/lockfile/binary noise that needs no model call.</summary>
@@ -35,6 +36,8 @@ public static class ReviewGuideBuilder
         }
 
         return _mechanicalSuffixes.Any(s => path.EndsWith(s, StringComparison.OrdinalIgnoreCase))
+            || path.Contains("/generated/", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("generated/", StringComparison.OrdinalIgnoreCase)
             || (path.Contains("/migrations/", StringComparison.OrdinalIgnoreCase) && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -71,12 +74,13 @@ public static class ReviewGuideBuilder
         return Assemble("jev", model, input.Files, files);
     }
 
-    /// <summary>Attaches <paramref name="guide"/> to <paramref name="page"/> and, when no custom project diff groups are configured, orders the diff by the guide's sections.</summary>
+    /// <summary>Attaches <paramref name="guide"/> to <paramref name="page"/> and, when no custom project diff groups are configured, orders the diff by the guide's sections while preserving collapsed files.</summary>
     /// <param name="page">The built review page.</param>
     /// <param name="guide">The review guide, or null.</param>
     /// <param name="hasCustomGroups">True when the project's review settings declare explicit diff groups.</param>
+    /// <param name="collapseGlobs">Optional project collapse globs; files matching them never unfold.</param>
     /// <returns>The updated page.</returns>
-    public static ReviewPageModel ApplyToPage(ReviewPageModel page, ReviewGuide? guide, bool hasCustomGroups)
+    public static ReviewPageModel ApplyToPage(ReviewPageModel page, ReviewGuide? guide, bool hasCustomGroups, IReadOnlyList<string>? collapseGlobs = null)
     {
         ArgumentNullException.ThrowIfNull(page);
         if (guide is null)
@@ -86,7 +90,7 @@ public static class ReviewGuideBuilder
 
         var diff = hasCustomGroups || !string.Equals(page.Diff.State, "ready", StringComparison.Ordinal)
             ? page.Diff
-            : RegroupDiff(page.Diff, guide);
+            : RegroupDiff(page.Diff, guide, collapseGlobs);
         return page with { Diff = diff, Guide = guide };
     }
 
@@ -147,35 +151,79 @@ public static class ReviewGuideBuilder
         return new ReviewGuide(source, model, sections, ordered);
     }
 
-    private static ReviewPageDiff RegroupDiff(ReviewPageDiff diff, ReviewGuide guide)
+    private static ReviewPageDiff RegroupDiff(ReviewPageDiff diff, ReviewGuide guide, IReadOnlyList<string>? collapseGlobs)
     {
         var files = diff.Groups.SelectMany(static g => g.Files).ToDictionary(static f => f.Path, StringComparer.Ordinal);
+        var originallyFolded = diff.Groups.Where(static g => g.Folded).SelectMany(static g => g.Files).Select(static f => f.Path).ToHashSet(StringComparer.Ordinal);
+        bool IsCollapsed(string path) => collapseGlobs is { Count: > 0 } ? collapseGlobs.Any(c => ScopeGlobs.Allows([c], path)) : originallyFolded.Contains(path);
         var placed = new HashSet<string>(StringComparer.Ordinal);
         var groups = new List<ReviewPageGroup>();
+        var deferredCollapsed = new List<ReviewPageFile>();
         foreach (var section in guide.Sections)
         {
-            var items = new List<ReviewPageFile>();
-            foreach (var path in section.Paths)
-            {
-                if (files.TryGetValue(path, out var file) && placed.Add(path))
-                {
-                    items.Add(file);
-                }
-            }
-
-            if (items.Count > 0)
-            {
-                groups.Add(new ReviewPageGroup(section.Title, section.Folded, items));
-            }
+            var items = section.Paths.Where(p => files.ContainsKey(p) && placed.Add(p)).Select(p => files[p]).ToList();
+            AddSectionGroup(groups, deferredCollapsed, section, items, IsCollapsed);
         }
 
-        var leftover = diff.Groups.SelectMany(static g => g.Files).Where(f => placed.Add(f.Path)).ToList();
-        if (leftover.Count > 0)
-        {
-            groups.Add(new ReviewPageGroup("Other", Folded: false, leftover));
-        }
-
+        AddLeftover(groups, deferredCollapsed, diff.Groups.SelectMany(static g => g.Files).Where(f => placed.Add(f.Path)), IsCollapsed);
+        AppendCollapsed(groups, deferredCollapsed);
         return diff with { Groups = groups };
+    }
+
+    private static void AddSectionGroup(List<ReviewPageGroup> groups, List<ReviewPageFile> deferredCollapsed, ReviewGuideSection section, List<ReviewPageFile> items, Func<string, bool> isCollapsed)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        if (section.Folded)
+        {
+            groups.Add(new ReviewPageGroup(section.Title, Folded: true, items));
+            return;
+        }
+
+        var kept = items.Where(f => !isCollapsed(f.Path)).ToList();
+        var collapsed = items.Where(f => isCollapsed(f.Path)).ToList();
+        if (kept.Count == 0)
+        {
+            groups.Add(new ReviewPageGroup(section.Title, Folded: true, collapsed));
+            return;
+        }
+
+        groups.Add(new ReviewPageGroup(section.Title, Folded: false, kept));
+        deferredCollapsed.AddRange(collapsed);
+    }
+
+    private static void AddLeftover(List<ReviewPageGroup> groups, List<ReviewPageFile> deferredCollapsed, IEnumerable<ReviewPageFile> leftover, Func<string, bool> isCollapsed)
+    {
+        var kept = new List<ReviewPageFile>();
+        foreach (var file in leftover)
+        {
+            (isCollapsed(file.Path) ? deferredCollapsed : kept).Add(file);
+        }
+
+        if (kept.Count > 0)
+        {
+            groups.Add(new ReviewPageGroup("Other", Folded: false, kept));
+        }
+    }
+
+    private static void AppendCollapsed(List<ReviewPageGroup> groups, List<ReviewPageFile> deferredCollapsed)
+    {
+        if (deferredCollapsed.Count == 0)
+        {
+            return;
+        }
+
+        var lowIndex = groups.FindIndex(static g => g.Folded && string.Equals(g.Name, "Low priority", StringComparison.Ordinal));
+        if (lowIndex >= 0)
+        {
+            groups[lowIndex] = groups[lowIndex] with { Files = [.. groups[lowIndex].Files, .. deferredCollapsed] };
+            return;
+        }
+
+        groups.Add(new ReviewPageGroup("Collapsed", Folded: true, deferredCollapsed));
     }
 
     private static string SectionTitle(string key) => key switch
@@ -215,7 +263,7 @@ public static class ReviewGuideBuilder
     private static readonly string[] _contractMarkers = ["PublicAPI", "schema", "/contracts/"];
     private static readonly string[] _uiMarkers = [".axaml", ".tsx", ".jsx"];
     private static readonly string[] _configMarkers = [".yaml", ".yml", ".json"];
-    private static readonly string[] _authMarkers = ["auth", "security", "token"];
+    private static readonly string[] _authMarkers = ["auth", "jwt", "credential", "secret", "permission", "rbac", "security"];
 
     private static bool HasAny(string path, string[] markers) =>
         markers.Any(m => path.Contains(m, StringComparison.OrdinalIgnoreCase));
