@@ -82,16 +82,11 @@ internal sealed class CardAutomationGate(IViewReader views, ILedgerReader ledger
 
     private SemaphoreSlim Lock(BoardCardId card) => _locks.GetOrAdd(card.Value, static _ => new SemaphoreSlim(1, 1));
 
-    // the card once the views hold every recorded event, so a hands-off flag recorded a moment ago is seen
+    // the card once the views hold every recorded event, so a hands-off flag recorded a moment ago is seen;
+    // ViewsReady.Wait refuses stalled (SND-VIEW-001) and rebuilding (SND-API-010) views immediately instead of reading empty rows
     private async ValueTask<Result<BoardCardRow?>> Fresh(BoardCardId card, CancellationToken cancellationToken)
     {
-        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
-        if (head.IsError)
-        {
-            return head.Error;
-        }
-
-        var reached = await progress.WaitFor(head.Value, Wait, cancellationToken).ConfigureAwait(false);
-        return reached.IsError ? reached.Error : await views.Get<BoardCardRow>(ViewNames.BoardCards, card.Value, cancellationToken).ConfigureAwait(false);
+        var ready = await ViewsReady.Wait(progress, ledger, $"automation on {card.Value} was not run", cancellationToken).ConfigureAwait(false);
+        return ready.IsError ? ready.Error : await views.Get<BoardCardRow>(ViewNames.BoardCards, card.Value, cancellationToken).ConfigureAwait(false);
     }
 }

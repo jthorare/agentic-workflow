@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Catalog;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -85,8 +86,8 @@ public sealed class BoardCardSlicesTests
         var nobody = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k2"), Token);
         using var session = h.Boards.Session();
         var add = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k2"), Token);
-        var link = await new LinkBoardCardService(h.Cards(), h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
-        var reopen = await new ReopenBoardCardService(h.Cards(), h.Boards.Slice.Callers).Handle(new ReopenBoardCardRequest(card, "again"), Token);
+        var link = await new LinkBoardCardService(h.Cards(), new FakeCardAutomationGate(), h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
+        var reopen = await new ReopenBoardCardService(h.Cards(), new FakeCardAutomationGate(), h.Boards.Slice.Callers).Handle(new ReopenBoardCardRequest(card, "again"), Token);
         var read = await Read(h).Handle(new GetBoardCardRequest(card), Token);
         var missing = await Read(h).Handle(new GetBoardCardRequest("crd_none"), Token);
 

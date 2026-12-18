@@ -44,18 +44,13 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return NotRunning();
         }
 
-        if (Text(upsert.Title, BoardCardRules.MaxTitle) is not { } title)
+        if (ValidateUpsert(upsert) is var checkedUpsert && checkedUpsert.IsError)
         {
-            return SindriErrors.InvalidInput.With($"a card title is 1 to {BoardCardRules.MaxTitle} characters on one line");
+            return checkedUpsert.Error;
         }
 
-        if (upsert.IssueKey is not null && BoardCardRules.Line(upsert.IssueKey, MaxIssueKey) is null)
-        {
-            return SindriErrors.InvalidInput.With($"an issue key is 1 to {MaxIssueKey} characters on one line");
-        }
-
-        var wanted = upsert with { Title = title, IssueKey = upsert.IssueKey?.Trim() };
-        var id = BoardCardIds.For(upsert.Board, upsert.Source);
+        var wanted = checkedUpsert.Value;
+        var id = BoardCardIds.For(upsert.Board, wanted.Source);
         for (var attempt = 0; attempt < Tries; attempt++)
         {
             var written = await UpsertOnce(wanted, id, grant, cancellationToken).ConfigureAwait(false);
@@ -71,6 +66,32 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
         }
 
         return Raced(id);
+    }
+
+    private Result<BoardCardUpsert> ValidateUpsert(BoardCardUpsert upsert)
+    {
+        if (Text(upsert.Title, BoardCardRules.MaxTitle) is not { } title)
+        {
+            return SindriErrors.InvalidInput.With($"a card title is 1 to {BoardCardRules.MaxTitle} characters on one line");
+        }
+
+        if (upsert.IssueKey is not null && BoardCardRules.Line(upsert.IssueKey, MaxIssueKey) is null)
+        {
+            return SindriErrors.InvalidInput.With($"an issue key is 1 to {MaxIssueKey} characters on one line");
+        }
+
+        var source = upsert.Source;
+        if (source.Workspace is not null)
+        {
+            if (Text(source.Workspace, 80) is not { } workspace)
+            {
+                return SindriErrors.InvalidInput.With("a source workspace is 1 to 80 characters on one line");
+            }
+
+            source = source with { Workspace = workspace };
+        }
+
+        return upsert with { Title = title, IssueKey = upsert.IssueKey?.Trim(), Source = source };
     }
 
     public async ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken)
@@ -136,18 +157,12 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
                 appended.Value.Sequence, Changed: true);
     }
 
-    // waits for the views to hold every recorded event, then reads one row
+    // waits for the views to hold every recorded event (refusing stalled/rebuilding views via ViewsReady.Wait), then reads one row
     private async ValueTask<Result<TRow?>> Fresh<TRow>(string view, string key, CancellationToken cancellationToken)
         where TRow : class
     {
-        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
-        if (head.IsError)
-        {
-            return head.Error;
-        }
-
-        var reached = await progress.WaitFor(head.Value, Wait, cancellationToken).ConfigureAwait(false);
-        return reached.IsError ? reached.Error : await views.Get<TRow>(view, key, cancellationToken).ConfigureAwait(false);
+        var ready = await ViewsReady.Wait(progress, ledger, $"the card write on {key} was not run", cancellationToken).ConfigureAwait(false);
+        return ready.IsError ? ready.Error : await views.Get<TRow>(view, key, cancellationToken).ConfigureAwait(false);
     }
 
     // the card a write is about, once the views hold every recorded event: SND-CARD-404 for none, SND-CARD-409 when the caller saw another version

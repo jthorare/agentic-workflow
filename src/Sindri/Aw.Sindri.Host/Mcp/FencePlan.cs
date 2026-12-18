@@ -142,7 +142,8 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>GET /sindri/board-cards/{card} for a fenced caller (issue 5247): the card's title, issue key and reopen reason, and the text of each link, conflict and history line.</summary>
     internal static FencePlan BoardCard { get; } = new("sindri:board",
     [
-        new("card.title"), new("card.issueKey"), new("card.reopened.reason"), new("card.conflicts[].from"), new("links[].reference"), new("links[].from"),
+        new("card.title"), new("card.issueKey"), new("card.source.workspace"), new("card.reopened.reason"), new("card.conflicts[].from"), new("card.conflicts[].target"),
+        new("links[].reference"), new("links[].from"),
         new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"),
     ]);
 

@@ -90,7 +90,7 @@ internal sealed class CardGateRig
 
     internal MoveBoardCardService Move() => new(Gate, H.Cards(Gate), H.Boards.Slice.Callers);
 
-    internal BoardHandsOffSweep Sweep() => new(H.Boards.Views.Views, Gate, new BoardCardRunStop(CardRuns()));
+    internal BoardHandsOffSweep Sweep() => new(H.Boards.Views.Views, Gate, new BoardCardRunStop(CardRuns()), H.Boards.Slice.Store, H.Boards.Views.Progress);
 
     /// <summary>A queued run of the workflow, put in the queue without a trigger.</summary>
     internal async Task<WorkflowRunId> Queued(BoardCardId? card, int occurrence)

@@ -4,7 +4,7 @@ Settles a board card once its pull request merged. The step removes the card's w
 
 | Config | Type | Meaning |
 |---|---|---|
-| `cardId` | text | The card's id, or a reference to one, such as `"{{start.payload.cardId}}"`. |
+| `cardId` | text | The card's id, or a reference to one, such as `"{{trigger.payload.cardId}}"`. |
 
 | Output | Type | Meaning |
 |---|---|---|
@@ -37,7 +37,7 @@ A second run of the step changes nothing. When a run stopped after the removal a
   "version": 1, "name": "Settle a merged card",
   "nodes": [
     { "id": "start", "type": "manual", "config": {} },
-    { "id": "settle", "type": "board_settle", "config": { "cardId": "{{start.payload.cardId}}" } },
+    { "id": "settle", "type": "board_settle", "config": { "cardId": "{{trigger.payload.cardId}}" } },
     { "id": "tell", "type": "notify", "config": { "title": "Card {{settle.cardId}} is in {{settle.column}}" } }
   ],
   "edges": [

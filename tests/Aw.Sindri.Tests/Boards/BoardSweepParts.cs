@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
+using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -11,7 +12,11 @@ namespace Aw.Sindri.Tests.Boards;
 internal static class BoardSweepParts
 {
     /// <summary>A hands-off pass that finds what the views hold and cancels through a fake with no runs.</summary>
-    internal static BoardHandsOffSweep NoHandsOff(IViewReader views) => new(views, new FakeCardAutomationGate(), new BoardCardRunStop(new FakeCardRuns()));
+    internal static BoardHandsOffSweep NoHandsOff(IViewReader views)
+    {
+        var slice = new SliceHarness();
+        return new(views, new FakeCardAutomationGate(), new BoardCardRunStop(new FakeCardRuns()), slice.Store, new ViewsHarness().Progress);
+    }
 
     /// <summary>A revert watch that sees no open PR.</summary>
     internal static BoardRevertWatch NoReverts(IOpenPrIndex index, IViewReader views) =>

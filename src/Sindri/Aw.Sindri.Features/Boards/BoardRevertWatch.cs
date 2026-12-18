@@ -115,10 +115,13 @@ internal sealed class BoardRevertWatch(IReviewFacts facts, IOpenPrIndex index, I
         return reopened;
     }
 
-    // every revert PR the history links, with the PR it reverts
+    // every revert PR the history links (including link conflicts when another card also held the revert PR), with the PR it reverts
     private static List<(string Revert, string Reverted)> Pairs(IReadOnlyList<BoardCardHistoryRow> lines) =>
-        [.. lines.Where(static l => l.Change == BoardCardChange.Linked && l.Target is not null && l.From?.StartsWith(FromPrefix, StringComparison.Ordinal) == true)
-            .Select(static l => (Revert: BoardCardTarget.Reference(l.Target!), Reverted: l.From![FromPrefix.Length..]))   // why: the filter keeps only links that have both, and the compiler does not carry that into the Select
+        [.. lines.Where(static l => (l.Change == BoardCardChange.Linked || l.Change == BoardCardChange.LinkConflict)
+                && l.Target is not null
+                && string.Equals(BoardCardTarget.Kind(l.Target), "pr", StringComparison.Ordinal)
+                && l.From?.StartsWith(FromPrefix, StringComparison.Ordinal) == true)
+            .Select(static l => (Revert: BoardCardTarget.Reference(l.Target!), Reverted: l.From![FromPrefix.Length..]))   // why: the filter keeps only PR links that have both, and the compiler does not carry that into the Select
             .Where(static p => BoardPr.TryParse(p.Reverted, out _, out _))   // why: a person may type 'revert of #101' as a link's note, and that names no PR
             .Distinct()];
 }

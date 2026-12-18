@@ -123,6 +123,25 @@ public sealed class CloveWorktreesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_clean_squash_merged_clone_is_removed_when_allowUnpushed_is_true_and_a_dirty_one_still_refuses()
+    {
+        var clean = await Made("squash-clean");
+        await TempGitRepo.GitIn(clean, [.. IsolatedGit.NoHooks, "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "squash merged locally"]);
+
+        var removed = await Clove().Remove(clean, allowUnpushed: true, Token);
+
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
+        Assert.Contains($"-C {clean} remove --keep-branch --keep-forks --json -- {clean}", await File.ReadAllLinesAsync(_log, Token), StringComparer.Ordinal);
+
+        var dirty = await Made("squash-dirty");
+        await File.WriteAllTextAsync(Path.Combine(dirty, "untracked.txt"), "x", Token);
+
+        var kept = await Clove().Remove(dirty, allowUnpushed: true, Token);
+
+        Assert.Equal(SindriErrors.WorktreeDirty.Code, kept.Error.Code);
+    }
+
+    [Fact]
     public async Task A_clean_pushed_clone_is_removed_keeping_its_branch_and_forks()
     {
         var path = await Made("clean");

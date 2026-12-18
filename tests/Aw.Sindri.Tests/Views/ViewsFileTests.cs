@@ -162,6 +162,31 @@ public sealed class ViewsFileTests : IDisposable
         Assert.Equal(0, Count(path, "view_services"));
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_populated_schema_18_views_db_gains_view_board_card_history_through_migration_0019_and_rebuilds()
+    {
+        var path = Path.Combine(_home.Path, "views.db");
+        var runner = new MigrationRunner(new SqliteConnectionFactory(new SqliteOptions(path)), new FakeTimeProvider(), backupBeforeUpgrade: false);
+        Assert.True((await runner.Migrate([.. ViewsDatabase.Migrations.Take(18)], Token)).IsSuccess);
+        Exec(path, "INSERT INTO projector_state (id, cursor, schema_version, rebuilding) VALUES (1, 15, 44, 0)");
+        Exec(path, "INSERT INTO view_boards (key, row_json, seq) VALUES ('brd_1', '{}', 10)");
+        Exec(path, "INSERT INTO view_board_cards (key, row_json, seq) VALUES ('crd_1', '{\"board\":\"brd_1\",\"handsOff\":false,\"primaryPr\":\"a/b#1\",\"issueKey\":\"ENG-1\"}', 15)");
+        Assert.DoesNotContain("view_board_card_history", Tables(path), StringComparer.Ordinal);
+
+        using var views = new SqliteViews(_home.Path);
+        var opened = (await views.Store.Open(ViewSchema.Version, Token)).Value;
+
+        Assert.Equal(44, opened.SchemaVersion);
+        Assert.Contains("view_board_card_history", Tables(path), StringComparer.Ordinal);
+        Assert.Equal(["key", "row_json", "seq", "card", "target"], Columns(path, "view_board_card_history"));
+        Assert.Equal(1, Count(path, "view_boards"));
+        Assert.Equal(1, Count(path, "view_board_cards"));
+        var reset = (await views.Store.Reset(ViewNames.All, ViewSchema.Version, new FakeTimeProvider().GetUtcNow(), 0, Token)).Value;
+        Assert.True(reset is { Cursor: 0, Rebuilding: true, SchemaVersion: ViewSchema.Version });
+        Assert.Equal(0, Count(path, "view_board_cards"));
+        Assert.Equal(0, Count(path, "view_board_card_history"));
+    }
+
     private static long Count(string path, string table)
     {
         using var connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");

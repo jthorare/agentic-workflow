@@ -42,7 +42,7 @@ internal sealed partial class BoardCards
 
             if (written.Value is { } done)
             {
-                return revert is null || !done.Changed ? done : await LinkRevert(done, revert, cancellationToken).ConfigureAwait(false);
+                return revert is null ? done : await LinkRevert(done, revert, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -120,14 +120,8 @@ internal sealed partial class BoardCards
     // the history lines that name the target, once the views hold every recorded event
     private async ValueTask<Result<IReadOnlyList<BoardCardHistoryRow>>> Holding(string target, CancellationToken cancellationToken)
     {
-        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
-        if (head.IsError)
-        {
-            return head.Error;
-        }
-
-        var reached = await progress.WaitFor(head.Value, Wait, cancellationToken).ConfigureAwait(false);
-        return reached.IsError ? reached.Error : await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Target, target, cancellationToken).ConfigureAwait(false);
+        var ready = await ViewsReady.Wait(progress, ledger, "the card history read was not run", cancellationToken).ConfigureAwait(false);
+        return ready.IsError ? ready.Error : await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Target, target, cancellationToken).ConfigureAwait(false);
     }
 
     // one read and one decision: the card, or null when the reopen lost its version to another writer

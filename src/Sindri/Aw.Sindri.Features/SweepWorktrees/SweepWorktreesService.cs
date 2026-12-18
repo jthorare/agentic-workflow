@@ -53,9 +53,8 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
 
     private async ValueTask<Result<SweepWorktreesResponse>> Sweep(List<ManagedWorktree> tracked, bool apply, CancellationToken cancellationToken)
     {
+        var context = new SweepContext(new TrackedWorktreeRemoval(worktrees, registry, inspector, tracking), apply, [], []);
         var mergedHeads = await pulls.MergedHeads(tracked, cancellationToken).ConfigureAwait(false);
-        var reclaimed = new List<WorktreeView>();
-        var skipped = new List<SweepSkip>();
         foreach (var worktree in tracked)
         {
             var mergedHead = mergedHeads.GetValueOrDefault(worktree.Ref);
@@ -74,24 +73,46 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
                 continue;
             }
 
-            var kept = apply ? await Remove(worktree, mergedHead, cancellationToken).ConfigureAwait(false) : null;
-            if (kept is null)
+            var fatal = await ReclaimOne(context, worktree, state, mergedHead, cancellationToken).ConfigureAwait(false);
+            if (fatal is not null)
             {
-                if (apply && await Forget(worktree, cancellationToken).ConfigureAwait(false) is { } dropped)
-                {
-                    return dropped;
-                }
-
-                reclaimed.Add(WorktreeAccess.View(worktree, state));
-            }
-            else
-            {
-                skipped.Add(new SweepSkip(worktree.Ref, kept.Code, kept.Message));
+                return fatal;
             }
         }
 
-        return new SweepWorktreesResponse(apply, reclaimed, skipped);
+        return new SweepWorktreesResponse(apply, context.Reclaimed, context.Skipped);
     }
+
+    private static async ValueTask<Error?> ReclaimOne(
+        SweepContext context,
+        ManagedWorktree worktree,
+        WorktreeState state,
+        string? mergedHead,
+        CancellationToken cancellationToken)
+    {
+        if (!context.Apply)
+        {
+            context.Reclaimed.Add(WorktreeAccess.View(worktree, state));
+            return null;
+        }
+
+        var removed = await context.Removal.Remove(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
+        if (removed.IsSuccess)
+        {
+            context.Reclaimed.Add(WorktreeAccess.View(worktree, state));
+            return null;
+        }
+
+        if (string.Equals(removed.Error.Code, SindriErrors.WorktreeRegistryUnusable.Code, StringComparison.Ordinal))
+        {
+            return removed.Error;
+        }
+
+        context.Skipped.Add(new SweepSkip(worktree.Ref, removed.Error.Code, removed.Error.Message));
+        return null;
+    }
+
+    private sealed record SweepContext(TrackedWorktreeRemoval Removal, bool Apply, List<WorktreeView> Reclaimed, List<SweepSkip> Skipped);
 
     private async ValueTask<WorktreeState> InspectWithPull(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
     {
@@ -99,23 +120,6 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
         return !state.Missing && !state.Merged && await WorktreeMergedHead.Matches(inspector, worktree.Path, mergedHead, cancellationToken).ConfigureAwait(false)
             ? state with { Merged = true }
             : state;
-    }
-
-    private async ValueTask<Error?> Remove(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
-    {
-        if (await inspector.HeldBy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } holder)
-        {
-            return SindriErrors.WorktreeInUse.With($"{holder} still works in {worktree.Path}");
-        }
-
-        if (!await WorktreeMergedHead.Matches(inspector, worktree.Path, mergedHead, cancellationToken).ConfigureAwait(false)
-            && await inspector.Unpushed(worktree, cancellationToken).ConfigureAwait(false) is { } unpushed)
-        {
-            return SindriErrors.WorktreeDirty.With($"{worktree.Path} was left as it is: {unpushed}");
-        }
-
-        var removed = await worktrees.Remove(worktree.Path, cancellationToken).ConfigureAwait(false);
-        return removed.IsError ? removed.Error : null;
     }
 
     private async ValueTask<Error?> Forget(ManagedWorktree worktree, CancellationToken cancellationToken)

@@ -12,13 +12,11 @@ internal static class BoardCardCalls
     /// <summary>The caller of a card write.</summary>
     /// <param name="callers">The caller.</param>
     /// <param name="action">The write, for the message.</param>
-    /// <returns>The caller; SND-AUTH-002 for none and for an agent session (a card write is the owner's; code in this process calls <see cref="IBoardCards"/>).</returns>
-    public static Result<CallerContext> Owner(ICallerContextAccessor callers, string action) => callers.Current switch
-    {
-        null => SindriErrors.AuthRefused.With(action + " needs a caller"),
-        { Class: CallerClass.Session } => SindriErrors.AuthRefused.With(action + " is the owner's: an agent session may read a card (sindri board card show <card>) and not write one"),
-        { } caller => caller,
-    };
+    /// <returns>The caller; SND-AUTH-002 for none, an agent session, or a service caller (a card write is the owner's; code in this process calls <see cref="IBoardCards"/>).</returns>
+    public static Result<CallerContext> Owner(ICallerContextAccessor callers, string action) =>
+        OwnerCaller.Refusal(callers, action) is { } refused ? refused
+        : callers.Current is { } caller ? caller
+        : SindriErrors.AuthRefused.With(action + " needs a caller");
 
     /// <summary>The card a request names.</summary>
     /// <param name="typed">The id as sent.</param>

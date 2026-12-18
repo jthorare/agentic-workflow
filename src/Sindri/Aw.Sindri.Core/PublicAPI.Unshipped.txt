@@ -8823,6 +8823,7 @@ Aw.Sindri.Core.Worktrees.IWorktrees
 Aw.Sindri.Core.Worktrees.IWorktrees.Create(Aw.Sindri.Core.Worktrees.WorktreeRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Worktrees.WorktreeCheckout!>!>
 Aw.Sindri.Core.Worktrees.IWorktrees.Resolve(string! repoRoot, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Worktrees.IWorktrees.Remove(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Worktrees.IWorktrees.Remove(string! path, bool allowUnpushed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.WorktreeCheckout.<Clone>$() -> Aw.Sindri.Core.Worktrees.WorktreeCheckout!
 Aw.Sindri.Core.Worktrees.WorktreeCheckout.Deconstruct(out string! Path, out string! Head, out string! Branch) -> void
 Aw.Sindri.Core.Worktrees.WorktreeCheckout.Equals(Aw.Sindri.Core.Worktrees.WorktreeCheckout? other) -> bool
@@ -26581,6 +26582,7 @@ Aw.Sindri.Core.Worktrees.ILaunchWorktrees
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.BaseOf(string! repoRoot, string! reference, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Ensure(Aw.Sindri.Core.Worktrees.WorktreeRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Worktrees.WorktreeCheckout!>!>
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Remove(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Remove(string! path, bool allowUnpushed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Root(string! repoRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Strategy(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
 const Aw.Sindri.Core.Profile.WorktreeSettings.Clove = "clove" -> string!
@@ -27944,6 +27946,7 @@ static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.IsFullSha(string? sha) -> boo
 static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.Matches(Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, string! path, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Views.ViewsReady
 static Aw.Sindri.Core.Views.ViewsReady.Wait(Aw.Sindri.Core.Views.IProjectorStatus! views, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, string! notDone, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+static Aw.Sindri.Core.Views.ViewsReady.Wait(Aw.Sindri.Core.Views.IProjectorStatus! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, string! notDone, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static readonly Aw.Sindri.Core.Views.ViewsReady.Limit -> System.TimeSpan
 Aw.Sindri.Core.Boards.OpenPrHead
 Aw.Sindri.Core.Boards.OpenPrHead.<Clone>$() -> Aw.Sindri.Core.Boards.OpenPrHead!

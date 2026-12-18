@@ -33,13 +33,13 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
             return SindriErrors.WorktreeInUse.With($"{holder} still works in {worktree.Path}; end it first");
         }
 
-        if (!await WorktreeMergedHead.Matches(inspector, worktree.Path, mergedHead, cancellationToken).ConfigureAwait(false)
-            && await inspector.Unpushed(worktree, cancellationToken).ConfigureAwait(false) is { } unpushed)
+        var matchedMergedHead = await WorktreeMergedHead.Matches(inspector, worktree.Path, mergedHead, cancellationToken).ConfigureAwait(false);
+        if (!matchedMergedHead && await inspector.Unpushed(worktree, cancellationToken).ConfigureAwait(false) is { } unpushed)
         {
             return SindriErrors.WorktreeDirty.With($"{worktree.Path} was left as it is: {unpushed}");
         }
 
-        var removed = await worktrees.Remove(worktree.Path, cancellationToken).ConfigureAwait(false);
+        var removed = await worktrees.Remove(worktree.Path, matchedMergedHead, cancellationToken).ConfigureAwait(false);
         if (removed.IsError)
         {
             var summary = removed.Error.Code == SindriErrors.WorktreeDirty.Code ? await inspector.StatusSummary(worktree.Path, cancellationToken).ConfigureAwait(false) : string.Empty;
