@@ -460,15 +460,15 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     }
 
     /// <summary>The strict readings Observe returns, by link; a seeded pull with none is not found.</summary>
-    public IDictionary<string, Aw.Sindri.Core.Reviews.Readiness.ObservedPull> Observations { get; } = new Dictionary<string, Aw.Sindri.Core.Reviews.Readiness.ObservedPull>(StringComparer.Ordinal);
+    public IDictionary<string, Core.Reviews.Readiness.ObservedPull> Observations { get; } = new Dictionary<string, Core.Reviews.Readiness.ObservedPull>(StringComparer.Ordinal);
 
     /// <inheritdoc />
-    public ValueTask<Result<Aw.Sindri.Core.Reviews.Readiness.ObservedPull>> Observe(string link, CancellationToken cancellationToken)
+    public ValueTask<Result<Core.Reviews.Readiness.ObservedPull>> Observe(string link, CancellationToken cancellationToken)
     {
         Calls.Add("Observe");
         return Done(Locate(link).Bind(p => Observations.TryGetValue(link, out var seen)
             ? Results.Success(seen)
-            : Results.Failure<Aw.Sindri.Core.Reviews.Readiness.ObservedPull>(SindriErrors.ForgeNotFound.With("no strict reading seeded for " + link))));
+            : Results.Failure<Core.Reviews.Readiness.ObservedPull>(SindriErrors.ForgeNotFound.With("no strict reading seeded for " + link))));
     }
 
     /// <inheritdoc />
