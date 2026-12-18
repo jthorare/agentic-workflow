@@ -1,8 +1,12 @@
 using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
+using Aw.Sindri.Tests.Views;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -10,7 +14,11 @@ namespace Aw.Sindri.Tests.Boards;
 internal static class BoardSweepParts
 {
     /// <summary>A hands-off pass that finds what the views hold and cancels through a fake with no runs.</summary>
-    internal static BoardHandsOffSweep NoHandsOff(IViewReader views) => new(views, new FakeCardAutomationGate(), new BoardCardRunStop(new FakeCardRuns()));
+    internal static BoardHandsOffSweep NoHandsOff(IViewReader views)
+    {
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        return new(views, new InMemorySindriStore(clock, new FakeProcessProbe()), FirstPass.Progress(clock), new FakeCardAutomationGate(), new BoardCardRunStop(new FakeCardRuns()));
+    }
 
     /// <summary>A revert watch that sees an untrusted open-PR source.</summary>
     internal static BoardRevertWatch NoReverts(IOpenPrIndex index, IViewReader views) =>

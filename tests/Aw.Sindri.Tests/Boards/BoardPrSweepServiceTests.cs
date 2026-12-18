@@ -33,7 +33,7 @@ public sealed class BoardPrSweepServiceTests
 
     private BoardPrSweepService Service(BoardRevertWatch? reverts = null) =>
         new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, reverts ?? BoardSweepParts.NoReverts(_index, _v.Views), _v.Watch(),
-            new BoardHandsOffSweep(_v.Views, new FakeCardAutomationGate(), new BoardCardRunStop(_runs)));
+            new BoardHandsOffSweep(_v.Views, _v.Slice.Store, _v.Progress, new FakeCardAutomationGate(), new BoardCardRunStop(_runs)));
 
     private Task Track(string id, string? pr, string repo = BoardPulls.Repo) =>
         _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(A.Worktree(id), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));

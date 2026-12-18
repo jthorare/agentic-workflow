@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.CancelWorkflowRun;
@@ -84,13 +85,14 @@ internal sealed class CardGateRig
         Starter.Start(new GraphStartRequest(Workflow, Slug, Revision: 1, occurrence, Trigger(card), mode), Token);
 
     internal CardRunsPort CardRuns() =>
-        new(Workflows, Runs, new CancelWorkflowRunService(Runs, Canceller, H.Boards.Slice.Store, H.Boards.Slice.Held, H.Boards.Slice.Events));
+        new(Runs, new CancelWorkflowRunService(Runs, Canceller, H.Boards.Slice.Store, H.Boards.Slice.Held, H.Boards.Slice.Events));
 
     internal SetBoardCardHandsOffService HandsOff() => new(Gate, H.Cards(Gate), new BoardCardRunStop(CardRuns()), H.Boards.Slice.Callers);
 
     internal MoveBoardCardService Move() => new(Gate, H.Cards(Gate), H.Boards.Slice.Callers);
 
-    internal BoardHandsOffSweep Sweep() => new(H.Boards.Views.Views, Gate, new BoardCardRunStop(CardRuns()));
+    internal BoardHandsOffSweep Sweep(ICardAutomationGate? gate = null) =>
+        new(H.Boards.Views.Views, H.Boards.Slice.Store, new FoldingProgress(H), gate ?? Gate, new BoardCardRunStop(CardRuns()));
 
     /// <summary>A queued run of the workflow, put in the queue without a trigger.</summary>
     internal async Task<WorkflowRunId> Queued(BoardCardId? card, int occurrence)
@@ -118,4 +120,15 @@ internal sealed class CardGateRig
     /// <summary>The real starter over the rig's run rows, with a card gate of the test's choice.</summary>
     internal GraphRunStarter StarterOn(ICardAutomationGate gate) =>
         new(Runs, Launcher, new GraphMirror(H.Boards.Slice.Store, H.Boards.Slice.Held, H.Boards.Slice.Events), H.Boards.Slice.Clock, NullLogger<GraphRunStarter>.Instance, gate);
+
+    private sealed class FoldingProgress(BoardCardsHarness harness) : IProjectorStatus
+    {
+        public ViewsStatus Current => harness.Boards.Views.Progress.Current;
+
+        public async ValueTask<Result<Unit>> WaitFor(long sequence, TimeSpan limit, CancellationToken cancellationToken)
+        {
+            await harness.Boards.CatchUp();
+            return Unit.Value;
+        }
+    }
 }

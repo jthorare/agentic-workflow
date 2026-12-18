@@ -27,7 +27,8 @@ internal sealed class BoardCardRunStop(ICardRuns runs)
 
         var cancelled = new List<WorkflowRunId>();
         var left = new List<BoardCardRunLeft>();
-        foreach (var run in active.Value)
+        // why: cancel queued runs before running ones, so finishing a running run cannot promote a queued run of the same card while this loop runs
+        foreach (var run in active.Value.OrderBy(static r => r.Status == WorkflowRunStatus.Queued ? 0 : 1))
         {
             var done = await runs.Cancel(run.Id, by, cancellationToken).ConfigureAwait(false);
             if (done.IsError)

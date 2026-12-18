@@ -757,7 +757,7 @@ One piece of work is one card. Its id comes from the board and the work (the Lin
 | `sindri board card link <card> --pr\|--run\|--session\|--branch\|--evidence <ref>` | `POST /sindri/board-cards/link` | Links a card. `--primary` makes the PR the primary one. What another card holds is `SND-CARD-001`. |
 | `sindri board card reopen <card> --reason <text>` | `POST /sindri/board-cards/reopen` | Reopens the same card. `--revert-pr` links the PR that reverted the fix. |
 | `sindri board card hands-off <card> --on\|--off` | `POST /sindri/board-cards/hands-off` | Takes the card out of automation, or puts it back. |
-| `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-API-INVALID`. |
+| `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-CLI-003`. |
 | `sindri board card show <card>` | `GET /sindri/board-cards/{card}` | Prints the card, its links and its history. |
 
 `--version <n>` on `link`, `reopen`, `hands-off` and `move` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
