@@ -239,6 +239,7 @@ public sealed class BoardColumnBindingTests
         {
             _ = (await Harness.Boards.Views.Views.Reset([ViewNames.Boards, ViewNames.BoardBindings, ViewNames.BoardCards, ViewNames.BoardCardHistory], ViewSchema.Version, Clock.GetUtcNow(), 0, Token)).Value;
             await Harness.Boards.CatchUp();
+            _ = (await Harness.Boards.Views.Views.FinishRebuild(Token)).Value;
             Gate = Harness.Gate();
             Cards = Harness.Cards(Gate);
             Bindings = BuildBindings();
