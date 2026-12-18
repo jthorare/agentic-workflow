@@ -43,45 +43,58 @@ internal sealed class LinearEventPoller(HttpClient http, IConnectionSecrets secr
 
         var after = PollJson.Time(cursor);
         var feed = new LinearFeed(kind, after, cursor);
-        var issuesOutcome = await PollIssues(connection, feed, after, cursor, cancellationToken).ConfigureAwait(false);
+        var state = new PollState(connection, feed, after, cursor, pageCap);
+        var issuesOutcome = await PollIssues(state, cancellationToken).ConfigureAwait(false);
         if (issuesOutcome is { } early)
         {
             return early;
         }
 
-        var historyOutcome = await PollPendingHistory(connection, feed, cursor, cancellationToken).ConfigureAwait(false);
-        return historyOutcome ?? Finish(feed, capped: feed.IssuesCapped);
+        if (NeedsHistoryPagination(kind))
+        {
+            var historyOutcome = await PollPendingHistory(state, cancellationToken).ConfigureAwait(false);
+            if (historyOutcome is { } historyEarly)
+            {
+                return historyEarly;
+            }
+        }
+
+        return Finish(feed, capped: feed.IssuesCapped);
     }
 
-    private async ValueTask<Result<PollResult>?> PollIssues(Connection connection, LinearFeed feed, DateTimeOffset? after, string? cursor, CancellationToken cancellationToken)
+    private static bool NeedsHistoryPagination(EventKind kind) =>
+        kind == EventKind.LinearIssueAssigned || kind == EventKind.LinearIssueLabeled;
+
+    private async ValueTask<Result<PollResult>?> PollIssues(PollState state, CancellationToken cancellationToken)
     {
         string? endCursor = null;
-        for (var page = 1; ; page++)
+        while (true)
         {
+            _ = state.TryTakePage();
             var request = new HttpRequestMessage(HttpMethod.Post, $"https://{Host}/graphql")
             {
-                Content = new StringContent(Query(after, endCursor), Encoding.UTF8, "application/json"),
+                Content = new StringContent(Query(state.After, endCursor), Encoding.UTF8, "application/json"),
             };
-            var answer = await _client.Send(connection, request, cursor is not null, cancellationToken).ConfigureAwait(false);
+            var answer = await _client.Send(state.Connection, request, state.Cursor is not null, cancellationToken).ConfigureAwait(false);
             if (answer.IsError || answer.Value.Body is not { } body)
             {
-                return answer.IsError ? answer.Error : new PollResult([], cursor, RateLimited: true, answer.Value.RetryAfter, Reason: answer.Value.Reason);
+                return answer.IsError ? answer.Error : new PollResult([], state.Cursor, RateLimited: true, answer.Value.RetryAfter, Reason: answer.Value.Reason);
             }
 
-            var added = feed.Add(body);
+            var added = state.Feed.Add(body);
             if (added.IsError)
             {
                 return added.Error;
             }
 
-            if (after is null || feed.More is not { } more)
+            if (state.After is null || state.Feed.More is not { } more)
             {
                 return null;
             }
 
-            if (page >= pageCap)
+            if (state.Remaining <= 0)
             {
-                feed.MarkIssuesCapped();
+                state.Feed.MarkIssuesCapped();
                 return null;
             }
 
@@ -89,27 +102,27 @@ internal sealed class LinearEventPoller(HttpClient http, IConnectionSecrets secr
         }
     }
 
-    private async ValueTask<Result<PollResult>?> PollPendingHistory(Connection connection, LinearFeed feed, string? cursor, CancellationToken cancellationToken)
+    private async ValueTask<Result<PollResult>?> PollPendingHistory(PollState state, CancellationToken cancellationToken)
     {
-        while (feed.TryTakeHistoryPage(out var pending) && pending is not null)
+        while (state.Feed.TryTakeHistoryPage(out var pending) && pending is not null)
         {
-            if (pending.Page >= pageCap)
+            if (!state.TryTakePage())
             {
-                feed.MarkHistoryCapped();
-                continue;
+                state.Feed.MarkHistoryCapped();
+                break;
             }
 
             var request = new HttpRequestMessage(HttpMethod.Post, $"https://{Host}/graphql")
             {
                 Content = new StringContent(HistoryQuery(pending.IssueId, pending.EndCursor), Encoding.UTF8, "application/json"),
             };
-            var answer = await _client.Send(connection, request, cursor is not null, cancellationToken).ConfigureAwait(false);
+            var answer = await _client.Send(state.Connection, request, state.Cursor is not null, cancellationToken).ConfigureAwait(false);
             if (answer.IsError || answer.Value.Body is not { } body)
             {
-                return answer.IsError ? answer.Error : new PollResult([], cursor, RateLimited: true, answer.Value.RetryAfter, Reason: answer.Value.Reason);
+                return answer.IsError ? answer.Error : new PollResult([], state.Cursor, RateLimited: true, answer.Value.RetryAfter, Reason: answer.Value.Reason);
             }
 
-            var added = feed.AddHistoryPage(pending, body);
+            var added = state.Feed.AddHistoryPage(pending, body);
             if (added.IsError)
             {
                 return added.Error;
@@ -117,6 +130,30 @@ internal sealed class LinearEventPoller(HttpClient http, IConnectionSecrets secr
         }
 
         return null;
+    }
+
+    private sealed class PollState(Connection connection, LinearFeed feed, DateTimeOffset? after, string? cursor, int pageCap)
+    {
+        internal Connection Connection { get; } = connection;
+
+        internal LinearFeed Feed { get; } = feed;
+
+        internal DateTimeOffset? After { get; } = after;
+
+        internal string? Cursor { get; } = cursor;
+
+        internal int Remaining { get; private set; } = pageCap;
+
+        internal bool TryTakePage()
+        {
+            if (Remaining <= 0)
+            {
+                return false;
+            }
+
+            Remaining--;
+            return true;
+        }
     }
 
     // Comments only ask for entries newer than the cursor ($since), so their next page means real overflow and not old entries.

@@ -137,5 +137,67 @@ public sealed class ProjectsTriageTests
 
         var row = Assert.Single(page.Triage.Rows);
         Assert.Equal("SPL-302", row.Key);
+        Assert.Equal("1 of 2", page.SearchCount);
+        Assert.False(page.IsSearchEmpty);
+        Assert.False(page.Triage.ShowClearEmpty);
+
+        page.SearchText = "zzz-no-match";
+
+        Assert.Empty(page.Triage.Rows);
+        Assert.Equal("0 of 2", page.SearchCount);
+        Assert.True(page.IsSearchEmpty);
+        Assert.False(page.Triage.ShowClearEmpty);
+
+        Assert.True(page.ClearSearch());
+        Assert.Equal(2, page.Triage.Rows.Count);
+        Assert.False(page.IsSearchEmpty);
+        Assert.Equal(string.Empty, page.SearchCount);
+    }
+
+    [Fact]
+    public async Task Initial_non_404_load_error_shows_error_without_disconnected_card()
+    {
+        var f = new ProjectsFixture();
+        f.Server.LinearTriageAnswer = RouteAnswer.Problem(HttpStatusCode.InternalServerError, "SND-LEDGER-001", "Ledger unavailable");
+        var page = await f.Shown(Token);
+        page.SetView(ProjectView.Triage);
+
+        Assert.Contains("Ledger unavailable", page.Triage.Error, StringComparison.Ordinal);
+        Assert.False(page.Triage.ShowDisconnected);
+        Assert.False(page.Triage.ShowClearEmpty);
+        Assert.False(page.Triage.ShowRows);
+    }
+
+    [Fact]
+    public async Task Snooze_immediately_increments_snoozed_count_without_reload()
+    {
+        var f = new ProjectsFixture();
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, PopulatedTriageJson);
+        var page = await f.Shown(Token);
+        page.SetView(ProjectView.Triage);
+
+        Assert.Equal("1 snoozed", page.Triage.SnoozedText);
+        Assert.True(page.Triage.HasSnoozed);
+
+        await page.Triage.Act(page.Triage.Rows[0], "snooze", Token);
+
+        Assert.Equal("2 snoozed", page.Triage.SnoozedText);
+        Assert.True(page.Triage.HasSnoozed);
+    }
+
+    [Fact]
+    public async Task Row_action_raises_RowRemoved_with_former_row_index()
+    {
+        var f = new ProjectsFixture();
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, PopulatedTriageJson);
+        var page = await f.Shown(Token);
+        page.SetView(ProjectView.Triage);
+        var removed = new List<int>();
+        page.Triage.RowRemoved += (_, e) => removed.Add(e.Value);
+
+        await page.Triage.Act(page.Triage.Rows[1], "accept", Token);
+        await page.Triage.Act(page.Triage.Rows[0], "decline", Token);
+
+        Assert.Equal([1, 0], removed);
     }
 }

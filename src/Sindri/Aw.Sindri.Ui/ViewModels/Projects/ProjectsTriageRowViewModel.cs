@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Sindri.Ui.Api.Linear;
 
 namespace Aw.Sindri.Ui.ViewModels.Projects;
@@ -11,13 +10,12 @@ internal sealed class ProjectsTriageRowViewModel : ObservableObject
         Key = row.Key;
         Title = row.Title;
         TeamKey = row.Team.Key;
-        PriorityText = PriorityOf(row.Priority);
+        PriorityText = row.Priority is >= 1 and <= 4 ? Labels.LinearPriority(row.Priority) : string.Empty;
         IsUrgent = row.Priority == 1;
-        IsBug = row.Labels.Any(static l => string.Equals(l.Name, "Bug", StringComparison.OrdinalIgnoreCase));
         LabelsText = string.Join(" · ", row.Labels.Select(static l => l.Name));
         HasLabels = LabelsText.Length > 0;
-        AssigneeText = row.Assignee?.Name ?? "Unassigned";
-        AgeText = AgeOf(row.UpdatedAt, now);
+        AssigneeText = row.Assignee?.Name ?? Labels.LinearUnassigned;
+        AgeText = Labels.RowAge(now - row.UpdatedAt);
         MetaText = string.Join(" · ", new[] { TeamKey, AssigneeText, AgeText }.Where(static s => s.Length > 0));
     }
 
@@ -38,9 +36,6 @@ internal sealed class ProjectsTriageRowViewModel : ObservableObject
 
     /// <summary>True when priority is Urgent (1).</summary>
     public bool IsUrgent { get; }
-
-    /// <summary>True when the issue carries a Bug label.</summary>
-    public bool IsBug { get; }
 
     /// <summary>Joined label names.</summary>
     public string LabelsText { get; }
@@ -101,31 +96,4 @@ internal sealed class ProjectsTriageRowViewModel : ObservableObject
         || TeamKey.Contains(query, StringComparison.OrdinalIgnoreCase)
         || LabelsText.Contains(query, StringComparison.OrdinalIgnoreCase)
         || AssigneeText.Contains(query, StringComparison.OrdinalIgnoreCase);
-
-    private static string PriorityOf(int priority) => priority switch
-    {
-        1 => "Urgent",
-        2 => "High",
-        3 => "Medium",
-        4 => "Low",
-        _ => string.Empty,
-    };
-
-    private static string AgeOf(DateTimeOffset updatedAt, DateTimeOffset now)
-    {
-        var elapsed = now - updatedAt;
-        if (elapsed < TimeSpan.FromMinutes(1))
-        {
-            return "<1m";
-        }
-
-        if (elapsed < TimeSpan.FromHours(1))
-        {
-            return string.Create(CultureInfo.InvariantCulture, $"{(int)elapsed.TotalMinutes}m");
-        }
-
-        return elapsed < TimeSpan.FromDays(1)
-            ? string.Create(CultureInfo.InvariantCulture, $"{(int)elapsed.TotalHours}h")
-            : string.Create(CultureInfo.InvariantCulture, $"{(int)elapsed.TotalDays}d");
-    }
 }

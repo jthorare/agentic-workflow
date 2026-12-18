@@ -15,9 +15,13 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
     private readonly List<ProjectsTriageRowViewModel> _all = [];
     private Uri? _url;
     private string _search = string.Empty;
+    private int _snoozedCount;
 
     /// <summary>Raised when the active triage count changes so the parent page updates its tab badge.</summary>
     internal event EventHandler? CountChanged;
+
+    /// <summary>Raised after an action removes a row, with its former index in <see cref="Rows"/> so the view can restore keyboard focus.</summary>
+    internal event EventHandler<ValueEventArgs<int>>? RowRemoved;
 
     /// <summary>Raised when the owner clicks Connect Linear in the disconnected state.</summary>
     internal event EventHandler? ConnectRequested;
@@ -88,10 +92,10 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
     public bool HasSnoozed => SnoozedText.Length > 0;
 
     /// <summary>True when showing the disconnected Connect Linear card.</summary>
-    public bool ShowDisconnected => Loaded && !Connected;
+    public bool ShowDisconnected => Loaded && !Connected && Error.Length == 0;
 
-    /// <summary>True when Linear is connected and zero triage issues match.</summary>
-    public bool ShowClearEmpty => Loaded && Connected && Rows.Count == 0;
+    /// <summary>True when Linear is connected and the triage queue has no active issues.</summary>
+    public bool ShowClearEmpty => Loaded && Connected && TotalCount == 0;
 
     /// <summary>True when Linear is connected and triage rows are visible.</summary>
     public bool ShowRows => Connected && Rows.Count > 0;
@@ -138,10 +142,7 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
                 return;
             }
 
-            Notice = answer.Value.Message;
-            _ = _all.RemoveAll(r => string.Equals(r.Key, row.Key, StringComparison.OrdinalIgnoreCase));
-            ApplyFilter();
-            CountChanged?.Invoke(this, EventArgs.Empty);
+            CompleteAction(row.Key, action, answer.Value.Message);
         }
         finally
         {
@@ -181,19 +182,57 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
         }
     }
 
+    private void CompleteAction(string key, string action, string message)
+    {
+        var removedIndex = FindRowIndex(key);
+        Notice = message;
+        if (string.Equals(action, "snooze", StringComparison.Ordinal))
+        {
+            _snoozedCount++;
+            UpdateSnoozed();
+        }
+
+        _ = _all.RemoveAll(r => string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase));
+        ApplyFilter();
+        CountChanged?.Invoke(this, EventArgs.Empty);
+        RowRemoved?.Invoke(this, new ValueEventArgs<int>(removedIndex));
+    }
+
+    private int FindRowIndex(string key)
+    {
+        for (var i = 0; i < Rows.Count; i++)
+        {
+            if (string.Equals(Rows[i].Key, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return 0;
+    }
+
+    private void UpdateSnoozed()
+    {
+        SnoozedText = _snoozedCount > 0 ? string.Create(CultureInfo.InvariantCulture, $"{_snoozedCount} snoozed") : string.Empty;
+        OnChanged(nameof(HasSnoozed));
+    }
+
     private void HandleLoadFailure(Error error)
     {
         Loaded = true;
         if (error.Kind == ErrorKind.NotFound)
         {
             Connected = false;
+            Error = string.Empty;
+            _snoozedCount = 0;
+            UpdateSnoozed();
             _all.Clear();
             ApplyFilter();
             RaiseVisibility();
             return;
         }
 
-        Error = error.Message;
+        Error = string.IsNullOrEmpty(error.Message) ? error.Code : error.Message;
         RaiseVisibility();
     }
 
@@ -208,8 +247,8 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
 
         Connected = queue.Connected;
         ApplyOnCall(queue.OnCall);
-        SnoozedText = queue.SnoozedCount > 0 ? string.Create(CultureInfo.InvariantCulture, $"{queue.SnoozedCount} snoozed") : string.Empty;
-        OnChanged(nameof(HasSnoozed));
+        _snoozedCount = queue.SnoozedCount;
+        UpdateSnoozed();
 
         var now = clock.GetUtcNow();
         _all.Clear();

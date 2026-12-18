@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.PollConnections;
 
 internal sealed partial class OnCallTriageIntake
 {
-    private async ValueTask<Result<bool>> Launch(string deliveryKey, OnCallIntakeDecision decision, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> Launch(OnCallIntakeCandidate candidate, OnCallIntakeDecision decision, CancellationToken cancellationToken)
     {
         var slugText = decision.WorkflowSlug ?? BoardTriageSettings.DefaultWorkflowSlug;
         if (!WorkflowSlug.TryFrom(slugText, out var slug))
@@ -30,13 +30,13 @@ internal sealed partial class OnCallTriageIntake
             return false;
         }
 
-        return await StartAndRecord(record, active, deliveryKey, decision.TriggerPayloadJson, cancellationToken).ConfigureAwait(false);
+        return await StartAndRecord(record, active, candidate, decision.TriggerPayloadJson, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<bool>> StartAndRecord(
         WorkflowRecord record,
         int active,
-        string deliveryKey,
+        OnCallIntakeCandidate candidate,
         string? payloadJson,
         CancellationToken cancellationToken)
     {
@@ -49,16 +49,44 @@ internal sealed partial class OnCallTriageIntake
 
         var triggerJson = ManualTrigger.Build(revision.Value, payload.Value, ServiceActor, runtime.Clock.GetUtcNow()).ToJsonString();
         var started = await runtime.Starter.Start(
-            new GraphStartRequest(record.Id, record.Slug, revision.Value.Revision, DeliveryOccurrence.Of(deliveryKey), triggerJson, Concurrency(revision.Value.Spec.Concurrency)),
+            new GraphStartRequest(record.Id, record.Slug, revision.Value.Revision, DeliveryOccurrence.Of(OccurrenceKey(candidate)), triggerJson, Concurrency(revision.Value.Spec.Concurrency)),
             cancellationToken).ConfigureAwait(false);
         if (started.IsError && !string.Equals(started.Error.Code, SindriErrors.GraphRunIdTaken.Code, StringComparison.Ordinal))
         {
             return started.Error;
         }
 
-        var recorded = await runtime.Store.RecordOnCallDelivery(deliveryKey, cancellationToken).ConfigureAwait(false);
+        var recorded = await RecordSeen(candidate, cancellationToken).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : started.IsSuccess && started.Value.Kind != GraphStartKind.Skipped;
     }
+
+    private async ValueTask<Result<Unit>> RecordSeen(OnCallIntakeCandidate candidate, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(candidate.IssueRef))
+        {
+            var issueRecorded = await runtime.Store.RecordOnCallDelivery(OnCallIntakeRules.IssueDeliveryKey(candidate.IssueRef), cancellationToken).ConfigureAwait(false);
+            if (issueRecorded.IsError)
+            {
+                return issueRecorded.Error;
+            }
+        }
+
+        return await runtime.Store.RecordOnCallDelivery(candidate.DeliveryKey, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void MarkSeen(HashSet<string> seen, OnCallIntakeCandidate candidate)
+    {
+        _ = seen.Add(candidate.DeliveryKey);
+        if (!string.IsNullOrWhiteSpace(candidate.IssueRef))
+        {
+            _ = seen.Add(OnCallIntakeRules.IssueDeliveryKey(candidate.IssueRef));
+        }
+    }
+
+    private static string OccurrenceKey(OnCallIntakeCandidate candidate) =>
+        string.IsNullOrWhiteSpace(candidate.IssueRef)
+            ? candidate.DeliveryKey
+            : OnCallIntakeRules.IssueDeliveryKey(candidate.IssueRef);
 
     private static GraphConcurrency Concurrency(string? mode) => mode switch
     {

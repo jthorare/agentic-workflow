@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aw.Kernel;
+using Aw.Kernel.Json;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Linear;
 
@@ -7,24 +8,20 @@ namespace Aw.Sindri.Infrastructure.Linear;
 
 /// <summary>
 /// File-backed <see cref="ILinearTriageStore"/> under <c language="text">&lt;home&gt;/linear/triage-state.json</c> (#5249).
-/// Missing file reads as empty; damaged or unreadable file returns an error naming the file and never overwrites it.
+/// Missing file reads as empty; damaged, null, or unreadable file returns an error naming the file and never overwrites it.
 /// </summary>
 /// <param name="file">The JSON file path.</param>
-internal sealed class FileLinearTriageStore(string file) : ILinearTriageStore, IDisposable
+internal sealed class FileLinearTriageStore(string file) : ILinearTriageStore
 {
-    private readonly SemaphoreSlim _gate = new(1, 1);
+    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(LinearTriageJsonContext.Default);
+    private readonly Lock _gate = new();
 
-    public async ValueTask<Result<LinearTriageStateSnapshot>> Read(CancellationToken cancellationToken)
+    public ValueTask<Result<LinearTriageStateSnapshot>> Read(CancellationToken cancellationToken)
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        lock (_gate)
         {
-            var loaded = await LoadLocked(cancellationToken).ConfigureAwait(false);
-            return loaded.IsError ? loaded.Error : ToSnapshot(loaded.Value);
-        }
-        finally
-        {
-            _ = _gate.Release();
+            var loaded = LoadLocked();
+            return ValueTask.FromResult<Result<LinearTriageStateSnapshot>>(loaded.IsError ? loaded.Error : ToSnapshot(loaded.Value));
         }
     }
 
@@ -32,50 +29,37 @@ internal sealed class FileLinearTriageStore(string file) : ILinearTriageStore, I
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(receipt);
-        return Mutate(state =>
+        return ValueTask.FromResult(Mutate(state =>
         {
             var decisions = (state.Decisions ?? []).Where(d => !string.Equals(d.IssueKey, record.IssueKey, StringComparison.OrdinalIgnoreCase)).Append(record).ToList();
             var receipts = (state.Receipts ?? []).Where(r => !string.Equals(r.ClientKey, receipt.ClientKey, StringComparison.Ordinal)).Append(receipt).ToList();
             return state with { Decisions = decisions, Receipts = receipts };
-        }, cancellationToken);
+        }));
     }
 
     public ValueTask<Result<Unit>> MarkOnCallBaseline(DateTimeOffset at, CancellationToken cancellationToken) =>
-        Mutate(state => state with { OnCallBaselineAt = state.OnCallBaselineAt ?? at }, cancellationToken);
+        ValueTask.FromResult(Mutate(state => state with { OnCallBaselineAt = state.OnCallBaselineAt ?? at }));
 
     public ValueTask<Result<Unit>> RecordOnCallDelivery(string deliveryKey, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(deliveryKey);
-        return Mutate(state =>
+        return ValueTask.FromResult(Mutate(state =>
         {
             var seen = new HashSet<string>(state.SeenDeliveries ?? [], StringComparer.Ordinal) { deliveryKey };
             return state with { SeenDeliveries = [.. seen.Order(StringComparer.Ordinal)] };
-        }, cancellationToken);
+        }));
     }
 
-    public void Dispose() => _gate.Dispose();
-
-    private async ValueTask<Result<Unit>> Mutate(Func<StoredLinearTriageState, StoredLinearTriageState> update, CancellationToken cancellationToken)
+    private Result<Unit> Mutate(Func<StoredLinearTriageState, StoredLinearTriageState> update)
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        lock (_gate)
         {
-            var loaded = await LoadLocked(cancellationToken).ConfigureAwait(false);
-            if (loaded.IsError)
-            {
-                return loaded.Error;
-            }
-
-            var updated = update(loaded.Value);
-            return await WriteLocked(updated, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = _gate.Release();
+            var loaded = LoadLocked();
+            return loaded.IsError ? loaded.Error : WriteLocked(update(loaded.Value));
         }
     }
 
-    private async ValueTask<Result<StoredLinearTriageState>> LoadLocked(CancellationToken cancellationToken)
+    private Result<StoredLinearTriageState> LoadLocked()
     {
         if (!File.Exists(file))
         {
@@ -84,29 +68,27 @@ internal sealed class FileLinearTriageStore(string file) : ILinearTriageStore, I
 
         try
         {
-            var bytes = await File.ReadAllBytesAsync(file, cancellationToken).ConfigureAwait(false);
-            var parsed = JsonSerializer.Deserialize(bytes, LinearTriageJsonContext.Default.StoredLinearTriageState);
-            return parsed ?? new StoredLinearTriageState();
+            var parsed = AwJson.Deserialize<StoredLinearTriageState>(File.ReadAllBytes(file), _json);
+            return parsed.IsError
+                ? SindriErrors.LedgerUnavailable.With($"Linear triage state at '{file}' could not be read: {parsed.Error.Message}")
+                : parsed.Value;
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return SindriErrors.LedgerUnavailable.With($"Linear triage state at '{file}' could not be read: {e.Message}");
         }
     }
 
-    private async ValueTask<Result<Unit>> WriteLocked(StoredLinearTriageState state, CancellationToken cancellationToken)
+    private Result<Unit> WriteLocked(StoredLinearTriageState state)
     {
         try
         {
             if (Path.GetDirectoryName(file) is { Length: > 0 } dir)
             {
-                _ = Directory.CreateDirectory(dir);
+                OwnerOnly.EnsureDirectory(dir);
             }
 
-            var temp = file + ".tmp." + Guid.NewGuid().ToString("N");
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(state, LinearTriageJsonContext.Default.StoredLinearTriageState);
-            await File.WriteAllBytesAsync(temp, bytes, cancellationToken).ConfigureAwait(false);
-            File.Move(temp, file, overwrite: true);
+            OwnerOnly.WriteAtomically(file, AwJson.Serialize(state, _json));
             return Unit.Value;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

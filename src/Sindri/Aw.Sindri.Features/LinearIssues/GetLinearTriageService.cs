@@ -18,6 +18,7 @@ internal sealed class GetLinearTriageService(
     TimeProvider clock) : IService<GetLinearTriageRequest, GetLinearTriageResponse>
 {
     private const int PageLimit = 100;
+    private const int MaxPages = 10;
     private static readonly string[] _triageStates = ["triage"];
 
     public async ValueTask<Result<GetLinearTriageResponse>> Handle(GetLinearTriageRequest request, CancellationToken cancellationToken)
@@ -45,14 +46,39 @@ internal sealed class GetLinearTriageService(
             return new GetLinearTriageResponse(Connected: false, source.Value.Viewer, writeEnabled, source.Value.Feed, onCall, [], SnoozedCount: 0);
         }
 
-        var filter = new LinearIssueFactsFilter(Team: null, Assignee: null, _triageStates, Project: null, Cycle: null, PageLimit);
-        var page = await facts.Issues(filter, after: null, cancellationToken).ConfigureAwait(false);
-        if (page.IsError)
+        var issues = await ReadAllTriageIssues(cancellationToken).ConfigureAwait(false);
+        if (issues.IsError)
         {
-            return page.Error;
+            return issues.Error;
         }
 
-        return await Shape(new QueueInputs(source.Value, writeEnabled, onCall, page.Value.Issues, state.Value), cancellationToken).ConfigureAwait(false);
+        return await Shape(new QueueInputs(source.Value, writeEnabled, onCall, issues.Value, state.Value), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<IReadOnlyList<LinearIssueRowView>>> ReadAllTriageIssues(CancellationToken cancellationToken)
+    {
+        var filter = new LinearIssueFactsFilter(Team: null, Assignee: null, _triageStates, Project: null, Cycle: null, PageLimit);
+        var rows = new List<LinearIssueRowView>();
+        LinearIssuePosition? after = null;
+        for (var pageNumber = 0; pageNumber < MaxPages; pageNumber++)
+        {
+            var page = await facts.Issues(filter, after, cancellationToken).ConfigureAwait(false);
+            if (page.IsError)
+            {
+                return page.Error;
+            }
+
+            rows.AddRange(page.Value.Issues);
+            if (!page.Value.More || page.Value.Issues.Count == 0)
+            {
+                break;
+            }
+
+            var last = page.Value.Issues[^1];
+            after = new LinearIssuePosition(last.UpdatedAt, last.Record);
+        }
+
+        return rows;
     }
 
     internal static LinearTriageOnCallView BuildOnCall(SindriProfile? profile, LinearPersonView? viewer, DateTimeOffset? baselineAt)

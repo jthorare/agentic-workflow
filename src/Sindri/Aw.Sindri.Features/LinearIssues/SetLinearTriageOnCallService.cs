@@ -9,7 +9,8 @@ namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
 /// Toggles on-call Linear auto-triage in the live profile (POST /sindri/linear/triage/on-call, #5249): owner only (SND-AUTH-002 for sessions).
-/// First enable records the backlog baseline timestamp so existing tickets never storm; disabling preserves all cards, decisions and history.
+/// Validates the triage store and records the initial backlog baseline before saving profile.yaml so a damaged or unwritable store never leaves
+/// <c language="text">boards.triage.enabled: true</c> on disk; disabling preserves all cards, decisions and history.
 /// </summary>
 internal sealed class SetLinearTriageOnCallService(
     ICallerContextAccessor callers,
@@ -41,16 +42,24 @@ internal sealed class SetLinearTriageOnCallService(
             return loaded.Error;
         }
 
+        var baseline = await PrepareBaseline(request.Enabled, cancellationToken).ConfigureAwait(false);
+        if (baseline.IsError)
+        {
+            return baseline.Error;
+        }
+
         var saved = writer.Save(plan.Value);
         if (saved.IsError)
         {
             return saved.Error;
         }
 
-        return await Finalize(request.Enabled, plan.Value.Changed, loaded.Value.Profile, cancellationToken).ConfigureAwait(false);
+        var source = await facts.Source(cancellationToken).ConfigureAwait(false);
+        var viewer = source.IsSuccess ? source.Value.Viewer : null;
+        return new SetLinearTriageOnCallResponse(GetLinearTriageService.BuildOnCall(loaded.Value.Profile, viewer, baseline.Value.BaselineAt), plan.Value.Changed, baseline.Value.Baselined);
     }
 
-    private async ValueTask<Result<SetLinearTriageOnCallResponse>> Finalize(bool enabled, bool changed, SindriProfile profile, CancellationToken cancellationToken)
+    private async ValueTask<Result<(DateTimeOffset? BaselineAt, bool Baselined)>> PrepareBaseline(bool enabled, CancellationToken cancellationToken)
     {
         var snapshot = await store.Read(cancellationToken).ConfigureAwait(false);
         if (snapshot.IsError)
@@ -58,23 +67,13 @@ internal sealed class SetLinearTriageOnCallService(
             return snapshot.Error;
         }
 
-        var baselineAt = snapshot.Value.OnCallBaselineAt;
-        var baselined = false;
-        if (enabled && baselineAt is null)
+        if (!enabled || snapshot.Value.OnCallBaselineAt is not null)
         {
-            var now = clock.GetUtcNow();
-            var marked = await store.MarkOnCallBaseline(now, cancellationToken).ConfigureAwait(false);
-            if (marked.IsError)
-            {
-                return marked.Error;
-            }
-
-            baselineAt = now;
-            baselined = true;
+            return (snapshot.Value.OnCallBaselineAt, false);
         }
 
-        var source = await facts.Source(cancellationToken).ConfigureAwait(false);
-        var viewer = source.IsSuccess ? source.Value.Viewer : null;
-        return new SetLinearTriageOnCallResponse(GetLinearTriageService.BuildOnCall(profile, viewer, baselineAt), changed, baselined);
+        var now = clock.GetUtcNow();
+        var marked = await store.MarkOnCallBaseline(now, cancellationToken).ConfigureAwait(false);
+        return marked.IsError ? marked.Error : (now, true);
     }
 }

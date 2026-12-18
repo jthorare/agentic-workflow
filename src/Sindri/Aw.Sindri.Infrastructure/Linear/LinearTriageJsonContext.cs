@@ -3,8 +3,7 @@ using Aw.Sindri.Core.Linear;
 
 namespace Aw.Sindri.Infrastructure.Linear;
 
-/// <summary>Source-generated JSON context for <see cref="FileLinearTriageStore"/>.</summary>
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+/// <summary>Source-generated JSON context for <see cref="FileLinearTriageStore"/> (used through AwJson.CreateOptions).</summary>
 [JsonSerializable(typeof(StoredLinearTriageState))]
 [JsonSerializable(typeof(LinearTriageRecord))]
 [JsonSerializable(typeof(LinearTriageReceipt))]

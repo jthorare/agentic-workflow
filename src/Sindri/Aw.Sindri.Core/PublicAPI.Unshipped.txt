@@ -28507,7 +28507,8 @@ static Aw.Sindri.Core.Linear.OnCallIntakeContext.operator !=(Aw.Sindri.Core.Line
 static Aw.Sindri.Core.Linear.OnCallIntakeContext.operator ==(Aw.Sindri.Core.Linear.OnCallIntakeContext? left, Aw.Sindri.Core.Linear.OnCallIntakeContext? right) -> bool
 static Aw.Sindri.Core.Linear.OnCallIntakeDecision.operator !=(Aw.Sindri.Core.Linear.OnCallIntakeDecision? left, Aw.Sindri.Core.Linear.OnCallIntakeDecision? right) -> bool
 static Aw.Sindri.Core.Linear.OnCallIntakeDecision.operator ==(Aw.Sindri.Core.Linear.OnCallIntakeDecision? left, Aw.Sindri.Core.Linear.OnCallIntakeDecision? right) -> bool
-static Aw.Sindri.Core.Linear.OnCallIntakeRules.Evaluate(Aw.Sindri.Core.Linear.OnCallIntakeCandidate! candidate, Aw.Sindri.Core.Linear.OnCallIntakeContext! context) -> Aw.Sindri.Core.Linear.OnCallIntakeDecision!
-static Aw.Sindri.Core.Linear.OnCallIntakeRules.FenceUntrusted(string! source, string! text) -> string!
+static Aw.Sindri.Core.Linear.OnCallIntakeRules.Evaluate(Aw.Sindri.Core.Linear.OnCallIntakeCandidate! candidate, Aw.Sindri.Core.Linear.OnCallIntakeContext! context, System.Func<string!, string!, string!>! fence) -> Aw.Sindri.Core.Linear.OnCallIntakeDecision!
+static Aw.Sindri.Core.Linear.OnCallIntakeRules.IssueDeliveryKey(string! issueRef) -> string!
+static Aw.Sindri.Core.Linear.OnCallIntakeRules.ResolveRepo(Aw.Sindri.Core.Profile.BoardTriageSettings? settings, string! teamRef, string! teamKey, System.Collections.Generic.IReadOnlyList<string!>! profileRepos) -> string?
 static Aw.Sindri.Core.Profile.BoardTriageSettings.operator !=(Aw.Sindri.Core.Profile.BoardTriageSettings? left, Aw.Sindri.Core.Profile.BoardTriageSettings? right) -> bool
 static Aw.Sindri.Core.Profile.BoardTriageSettings.operator ==(Aw.Sindri.Core.Profile.BoardTriageSettings? left, Aw.Sindri.Core.Profile.BoardTriageSettings? right) -> bool

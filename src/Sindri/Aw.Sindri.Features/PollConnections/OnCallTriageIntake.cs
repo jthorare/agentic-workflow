@@ -1,3 +1,4 @@
+using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Connections.Polling;
@@ -10,9 +11,9 @@ namespace Aw.Sindri.Features.PollConnections;
 
 /// <summary>
 /// Native Linear on-call intake (#5249): runs during 'workflow-poll' ticks when 'boards.triage.enabled' is true.
-/// Baselines existing backlog on first enable, polls 'linear.issue.assigned' (and 'linear.issue.labeled' when BugLabel is set)
-/// with pagination and rate-limit backoff via <see cref="IPollCursors"/>, rechecks current owner/label/state via
-/// <see cref="OnCallIntakeRules"/>, and starts 'bug-to-pr' with fenced untrusted issue data (never auto-closing or auto-merging).
+/// Keeps dedicated on-call cursors in <see cref="IPollCursors"/> separate from workflow triggers, respects the poll interval,
+/// baselines each event kind before emitting, rechecks current owner/label/state via <see cref="OnCallIntakeRules"/>,
+/// deduplicates per delivery and per issue, and starts 'bug-to-pr' with fenced untrusted issue data (never auto-closing or auto-merging).
 /// </summary>
 internal sealed partial class OnCallTriageIntake(
     IConnectionStore connections,
@@ -23,6 +24,9 @@ internal sealed partial class OnCallTriageIntake(
 {
     private const string LinearPreset = "linear";
     private const string ServiceActor = "service:linear-oncall-triage";
+    private const string CursorPrefix = "oncall-triage:";
+
+    internal static EventKind CursorKind(EventKind kind) => new(CursorPrefix + kind.Key);
 
     internal async ValueTask<IReadOnlyList<(ConnectionName Connection, string KindKey)>> WatchedKinds(CancellationToken cancellationToken)
     {
@@ -33,7 +37,7 @@ internal sealed partial class OnCallTriageIntake(
         }
 
         var connection = await ResolveConnection(profile.Boards.Triage.Connection, cancellationToken).ConfigureAwait(false);
-        return connection is null ? [] : [.. EventKinds(profile.Boards.Triage).Select(k => (connection.Name, k.Key))];
+        return connection is null ? [] : [.. EventKinds(profile.Boards.Triage).Select(k => (connection.Name, CursorKind(k).Key))];
     }
 
     internal async ValueTask<Result<int>> Tick(bool catchUp, CancellationToken cancellationToken, LeaseGrant? grant = null)
@@ -68,19 +72,20 @@ internal sealed partial class OnCallTriageIntake(
 
     private async ValueTask<Result<int>> PollKind(PollStep step, CancellationToken cancellationToken)
     {
-        var saved = await cursors.Get(step.Connection.Name, step.Kind, cancellationToken).ConfigureAwait(false);
+        var cursorKind = CursorKind(step.Kind);
+        var saved = await cursors.Get(step.Connection.Name, cursorKind, cancellationToken).ConfigureAwait(false);
         if (saved.IsError)
         {
             return saved.Error;
         }
 
         var now = runtime.Clock.GetUtcNow();
-        var cursor = saved.Value ?? new PollCursor(step.Connection.Name, step.Kind, Value: null, UpdatedAt: null, LastPollAt: null, BackoffUntil: null, Failures: 0);
-        if (cursor.BackoffUntil is { } until && until > now)
+        if (!PollConnectionsService.IsDue(saved.Value, step.CatchUp, PollInterval(step.Profile.Workflow?.Poll), now))
         {
             return 0;
         }
 
+        var cursor = CursorOrEmpty(saved.Value, step.Connection.Name, cursorKind);
         var state = await runtime.Store.Read(cancellationToken).ConfigureAwait(false);
         if (state.IsError)
         {
@@ -109,10 +114,13 @@ internal sealed partial class OnCallTriageIntake(
         var started = 0;
         if (done.IsBaseline)
         {
-            var marked = await runtime.Store.MarkOnCallBaseline(done.Now, cancellationToken).ConfigureAwait(false);
-            if (marked.IsError)
+            if (done.State.OnCallBaselineAt is null)
             {
-                return marked.Error;
+                var marked = await runtime.Store.MarkOnCallBaseline(done.Now, cancellationToken).ConfigureAwait(false);
+                if (marked.IsError)
+                {
+                    return marked.Error;
+                }
             }
         }
         else
@@ -145,6 +153,7 @@ internal sealed partial class OnCallTriageIntake(
             profile,
             [.. (profile.Repos ?? []).Select(static r => r.Name)],
             new HashSet<string>(state.SeenDeliveries, StringComparer.Ordinal),
+            state.OnCallBaselineAt,
             grant);
         var started = 0;
         foreach (var polled in events)
@@ -164,7 +173,15 @@ internal sealed partial class OnCallTriageIntake(
     private async ValueTask<Result<int>> DispatchOne(DispatchContext context, PolledEvent polled, CancellationToken cancellationToken)
     {
         var candidate = OnCallIntakeCandidateMapper.From(polled);
-        var decision = OnCallIntakeRules.Evaluate(candidate, new OnCallIntakeContext(context.Profile.Boards?.Triage, ViewerOf(polled), context.ProfileRepos, Baselined: true, context.Seen));
+        if (context.BaselineAt is { } baselineAt && candidate.OccurredAt < baselineAt)
+        {
+            return 0;
+        }
+
+        var decision = OnCallIntakeRules.Evaluate(
+            candidate,
+            new OnCallIntakeContext(context.Profile.Boards?.Triage, ViewerOf(polled), context.ProfileRepos, Baselined: true, context.Seen),
+            static (source, body) => UntrustedFence.Wrap(source, author: null, body));
         if (decision.Outcome == OnCallIntakeOutcome.Skip)
         {
             return 0;
@@ -172,23 +189,23 @@ internal sealed partial class OnCallTriageIntake(
 
         if (decision.Outcome == OnCallIntakeOutcome.Escalate)
         {
-            var escalated = await Escalate(candidate, polled.DeliveryKey, decision.Reason, context.Grant, cancellationToken).ConfigureAwait(false);
+            var escalated = await Escalate(candidate, decision.Reason, context.Grant, cancellationToken).ConfigureAwait(false);
             if (escalated.IsError)
             {
                 return escalated.Error;
             }
 
-            _ = context.Seen.Add(polled.DeliveryKey);
+            MarkSeen(context.Seen, candidate);
             return 0;
         }
 
-        var launched = await Launch(polled.DeliveryKey, decision, cancellationToken).ConfigureAwait(false);
+        var launched = await Launch(candidate, decision, cancellationToken).ConfigureAwait(false);
         if (launched.IsError)
         {
             return launched.Error;
         }
 
-        _ = context.Seen.Add(polled.DeliveryKey);
+        MarkSeen(context.Seen, candidate);
         return launched.Value ? 1 : 0;
     }
 
@@ -197,7 +214,6 @@ internal sealed partial class OnCallTriageIntake(
 
     private async ValueTask<Result<Unit>> Escalate(
         OnCallIntakeCandidate candidate,
-        string deliveryKey,
         string reason,
         LeaseGrant? grant,
         CancellationToken cancellationToken)
@@ -212,7 +228,7 @@ internal sealed partial class OnCallTriageIntake(
             }
         }
 
-        return await runtime.Store.RecordOnCallDelivery(deliveryKey, cancellationToken).ConfigureAwait(false);
+        return await RecordSeen(candidate, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Connection?> ResolveConnection(string? configured, CancellationToken cancellationToken)
@@ -235,6 +251,12 @@ internal sealed partial class OnCallTriageIntake(
         _ = await cursors.Save(cursor with { LastPollAt = now, BackoffUntil = next.Until, Failures = next.Failures }, cancellationToken).ConfigureAwait(false);
     }
 
+    private static PollCursor CursorOrEmpty(PollCursor? saved, ConnectionName connection, EventKind cursorKind) =>
+        saved ?? new PollCursor(connection, cursorKind, Value: null, UpdatedAt: null, LastPollAt: null, BackoffUntil: null, Failures: 0);
+
+    private static TimeSpan PollInterval(PollSettings? settings) =>
+        TimeSpan.FromSeconds(settings?.IntervalSeconds is > 0 ? settings.IntervalSeconds.Value : PollSettings.DefaultIntervalSeconds);
+
     private static IReadOnlyList<EventKind> EventKinds(BoardTriageSettings settings) =>
         string.IsNullOrWhiteSpace(settings.BugLabel)
             ? [EventKind.LinearIssueAssigned]
@@ -255,5 +277,5 @@ internal sealed partial class OnCallTriageIntake(
 
     private sealed record PollCompletion(SindriProfile Profile, PollCursor Cursor, PollResult Poll, LinearTriageStateSnapshot State, bool IsBaseline, DateTimeOffset Now, LeaseGrant? Grant);
 
-    private sealed record DispatchContext(SindriProfile Profile, string[] ProfileRepos, HashSet<string> Seen, LeaseGrant? Grant);
+    private sealed record DispatchContext(SindriProfile Profile, string[] ProfileRepos, HashSet<string> Seen, DateTimeOffset? BaselineAt, LeaseGrant? Grant);
 }

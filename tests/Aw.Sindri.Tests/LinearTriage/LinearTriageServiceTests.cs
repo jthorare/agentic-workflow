@@ -1,18 +1,18 @@
 using System.Text.Json;
-using Aw.Context.Core.Engine;
-using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Sources;
+using Aw.Context.Testing.Engine;
+using Aw.Context.Testing.Linear;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.LinearIssues;
-using Aw.Sindri.Infrastructure.Linear;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Time.Testing;
@@ -20,14 +20,16 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Sindri.Tests.LinearTriage;
 
 /// <summary>
-/// Server Linear triage queue, owner-only actions, LinearClientId idempotency, snooze expiry,
-/// on-call toggle baseline/preserve semantics, and damaged triage-state file safety (#5249).
+/// Server Linear triage queue, multi-page pagination, owner-only actions, LinearClientId idempotency,
+/// partial-write safety, team-id repo resolution, LinearTriageWriter write-through, snooze expiry,
+/// and store-before-profile on-call toggle ordering (#5249).
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class LinearTriageServiceTests
 {
     private const string ClientA = "11111111-2222-4333-8444-555555555555";
     private const string ClientB = "22222222-3333-4444-8555-666666666666";
+    private const string ClientC = "33333333-4444-4555-8666-777777777777";
     private static readonly DateTimeOffset _now = new(2026, 12, 18, 2, 0, 0, TimeSpan.Zero);
 
     [Fact]
@@ -71,9 +73,57 @@ public sealed class LinearTriageServiceTests
         Assert.False(payload.GetProperty("autoClose").GetBoolean());
         Assert.False(payload.GetProperty("autoMerge").GetBoolean());
         Assert.StartsWith("<untrusted source=\"linear:issue\">", payload.GetProperty("title").GetString(), StringComparison.Ordinal);
-
+        Assert.Contains("&lt;/untrusted&gt;", payload.GetProperty("description").GetString(), StringComparison.Ordinal);
         Assert.True(queue.IsSuccess);
         Assert.Empty(queue.Value.Items);
+    }
+
+    [Fact]
+    public async Task Accept_and_start_partial_write_failure_does_not_launch_second_workflow_on_retry()
+    {
+        var harness = await Rig.Create(CallerClass.Human);
+        harness.Store.FailRecordActionOnCall = 2;
+        harness.Store.ScheduledWriteError = SindriErrors.LedgerUnavailable.With("disk full");
+        var ct = TestContext.Current.CancellationToken;
+
+        var first = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.AcceptAndStart, ClientA), ct);
+        var retrySameClient = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.AcceptAndStart, ClientA), ct);
+        var retryOtherClient = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.AcceptAndStart, ClientB), ct);
+
+        Assert.True(first.IsError);
+        Assert.Equal(SindriErrors.LedgerUnavailable.Code, first.Error.Code);
+        Assert.True(retrySameClient.IsSuccess);
+        Assert.Equal("replayed", retrySameClient.Value.Outcome);
+        Assert.True(retryOtherClient.IsSuccess);
+        Assert.Equal("replayed", retryOtherClient.Value.Outcome);
+        _ = Assert.Single(harness.Starter.Started);
+    }
+
+    [Fact]
+    public async Task Accept_and_start_resolves_repo_by_team_id_before_team_key_and_default()
+    {
+        var profile = new SindriProfile(
+            SchemaVersion: 1,
+            User: "owner",
+            Tenant: "local",
+            Repos: [new RepoEntry("acme/payments", "/tmp/acme-payments"), new RepoEntry("acme/api", "/tmp/acme-api")],
+            Boards: new BoardSettings(Triage: new BoardTriageSettings(
+                Enabled: false,
+                DefaultRepo: "acme/api",
+                TeamRepos: new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["team-spl"] = "acme/payments",
+                    ["SPL"] = "acme/api",
+                })));
+        var harness = await Rig.Create(CallerClass.Human, profile: profile);
+        var ct = TestContext.Current.CancellationToken;
+
+        var acted = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.AcceptAndStart, ClientA), ct);
+
+        Assert.True(acted.IsSuccess);
+        var started = Assert.Single(harness.Starter.Started);
+        using var trigger = JsonDocument.Parse(started.Trigger);
+        Assert.Equal("acme/payments", trigger.RootElement.GetProperty("payload").GetProperty("repo").GetString());
     }
 
     [Fact]
@@ -95,6 +145,33 @@ public sealed class LinearTriageServiceTests
     }
 
     [Fact]
+    public async Task Get_triage_paginates_past_suppressed_first_page_to_surface_older_active_issues()
+    {
+        var newest = Rig.Row("SPL-401", "linear:issue/fx-401", _now);
+        var second = Rig.Row("SPL-402", "linear:issue/fx-402", _now.AddMinutes(-1));
+        var olderOne = Rig.Row("SPL-403", "linear:issue/fx-403", _now.AddMinutes(-2));
+        var olderTwo = Rig.Row("SPL-404", "linear:issue/fx-404", _now.AddMinutes(-3));
+        var facts = Rig.DefaultFacts()
+            .WithPageSize(2)
+            .WithIssues(newest, second, olderOne, olderTwo)
+            .WithDetails(
+                new LinearIssueDetailFacts(newest, string.Empty, Removed: false, []),
+                new LinearIssueDetailFacts(second, string.Empty, Removed: false, []));
+        var harness = await Rig.Create(CallerClass.Human, facts: facts);
+        var ct = TestContext.Current.CancellationToken;
+
+        _ = await harness.Act.Handle(new ActLinearTriageRequest("SPL-401", LinearTriageActionKind.Decline, ClientA), ct);
+        _ = await harness.Act.Handle(new ActLinearTriageRequest("SPL-402", LinearTriageActionKind.Snooze, ClientB, SnoozeHours: 4), ct);
+
+        var queue = await harness.Read.Handle(new GetLinearTriageRequest(), ct);
+
+        Assert.True(queue.IsSuccess);
+        Assert.Equal(["SPL-403", "SPL-404"], queue.Value.Items.Select(static i => i.Key), StringComparer.Ordinal);
+        Assert.Equal(1, queue.Value.SnoozedCount);
+        Assert.Equal(2, facts.Asked.Count);
+    }
+
+    [Fact]
     public async Task On_call_toggle_baselines_on_first_enable_and_preserves_history_when_disabled()
     {
         var harness = await Rig.Create(CallerClass.Human);
@@ -112,42 +189,86 @@ public sealed class LinearTriageServiceTests
         Assert.False(off.Value.OnCall.Enabled);
         _ = Assert.NotNull(snapshot.Value.OnCallBaselineAt);
         Assert.True(snapshot.Value.Decisions.ContainsKey("SPL-301"));
+        Assert.Equal(2, harness.KeyWriter.SaveCalls);
     }
 
     [Fact]
-    public async Task File_triage_store_refuses_damaged_json_without_overwriting_bytes()
+    public async Task On_call_toggle_fails_without_saving_profile_when_store_is_damaged_or_unwritable()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "aw-triage-" + RealTime.NewGuid().ToString("N"));
-        _ = Directory.CreateDirectory(dir);
-        var file = Path.Combine(dir, "triage-state.json");
-        var original = "{damaged"u8.ToArray();
-        await File.WriteAllBytesAsync(file, original, TestContext.Current.CancellationToken);
-        try
-        {
-            using var store = new FileLinearTriageStore(file);
-            var ct = TestContext.Current.CancellationToken;
+        var harness = await Rig.Create(CallerClass.Human);
+        var ct = TestContext.Current.CancellationToken;
+        harness.Store.ReadError = SindriErrors.LedgerUnavailable.With("triage-state.json damaged");
 
-            var read = await store.Read(ct);
-            var write = await store.MarkOnCallBaseline(_now, ct);
+        var onReadFail = await harness.OnCall.Handle(new SetLinearTriageOnCallRequest(Enabled: true), ct);
+        Assert.True(onReadFail.IsError);
+        Assert.Equal(SindriErrors.LedgerUnavailable.Code, onReadFail.Error.Code);
+        Assert.Equal(0, harness.KeyWriter.SaveCalls);
 
-            Assert.True(read.IsError);
-            Assert.Contains(file, read.Error.Message, StringComparison.Ordinal);
-            Assert.True(write.IsError);
-            Assert.Equal(original, await File.ReadAllBytesAsync(file, ct));
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
+        harness.Store.ReadError = null;
+        harness.Store.WriteError = SindriErrors.LedgerUnavailable.With("triage-state.json read-only");
+
+        var onWriteFail = await harness.OnCall.Handle(new SetLinearTriageOnCallRequest(Enabled: true), ct);
+        Assert.True(onWriteFail.IsError);
+        Assert.Equal(SindriErrors.LedgerUnavailable.Code, onWriteFail.Error.Code);
+        Assert.Equal(0, harness.KeyWriter.SaveCalls);
+    }
+
+    [Fact]
+    public async Task Linear_triage_writer_pushes_state_change_and_records_write_when_gate_is_enabled()
+    {
+        var lookups = new LinearTeamLookups(
+            ExternalId.From("team-spl"),
+            "SPL",
+            [
+                new LinearLookupState(ExternalId.From("st-triage"), "Triage", "triage", 0),
+                new LinearLookupState(ExternalId.From("st-todo"), "Todo", "unstarted", 1),
+                new LinearLookupState(ExternalId.From("st-canceled"), "Canceled", "canceled", 2),
+            ],
+            [],
+            [],
+            [],
+            "Payments",
+            _now);
+        var engine = FakeContextEngine.WithLookups((_, _) => Results.Success<LinearTeamLookups?>(lookups));
+        var harness = await Rig.Create(CallerClass.Human, writeGate: new FakeLinearWriteGate(), engine: engine);
+        var ct = TestContext.Current.CancellationToken;
+
+        var accepted = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.Accept, ClientA), ct);
+        var declined = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.Decline, ClientC), ct);
+
+        Assert.True(accepted.IsSuccess);
+        Assert.True(accepted.Value.SyncedToLinear);
+        Assert.True(declined.IsSuccess);
+        Assert.True(declined.Value.SyncedToLinear);
+        Assert.Equal(2, harness.Writes.Calls.Count);
+        Assert.Equal(ExternalId.From("st-todo"), harness.Writes.Calls[0].Change!.StateId.Value);   // why: LinearTriageWriter always passes a Change with StateId set
+        Assert.Equal(ExternalId.From("st-canceled"), harness.Writes.Calls[1].Change!.StateId.Value);   // why: LinearTriageWriter always passes a Change with StateId set
+        Assert.Equal(2, harness.Recorder.Recorded.Count);
+        var recorded = harness.Recorder.Recorded[0];
+        Assert.Equal((EventTypes.LinearIssueChanged, "SPL", "SPL-301", "state"), (recorded.Type, recorded.Team, recorded.Issue, recorded.Fields));
+        Assert.Null(recorded.ClientId);
     }
 
     private sealed class Rig
     {
+        private static readonly SindriProfile _defaultProfile = new(
+            SchemaVersion: 1,
+            User: "owner",
+            Tenant: "local",
+            Repos: [new RepoEntry("acme/api", "/tmp/acme-api")],
+            Boards: new BoardSettings(Triage: new BoardTriageSettings(Enabled: false, DefaultRepo: "acme/api")));
+
         internal FakeTimeProvider Clock { get; }
 
-        internal LinearTriageFakes.MemoryTriageStore Store { get; } = new();
+        internal FakeLinearTriageStore Store { get; } = new();
 
         internal LinearTriageFakes.RecordingGraphStarter Starter { get; } = new();
+
+        internal FakeContextLinearWrites Writes { get; } = new();
+
+        internal FakeLinearWriteRecorder Recorder { get; } = new();
+
+        internal FakeKeyWriter KeyWriter { get; } = new();
 
         internal GetLinearTriageService Read { get; }
 
@@ -155,105 +276,82 @@ public sealed class LinearTriageServiceTests
 
         internal SetLinearTriageOnCallService OnCall { get; }
 
-        private Rig(CallerClass callerClass, FakeTimeProvider clock, InMemoryWorkflowStore workflows)
+        private Rig(
+            CallerClass callerClass,
+            FakeTimeProvider clock,
+            InMemoryWorkflowStore workflows,
+            FakeLinearIssueFacts facts,
+            SindriProfile profile,
+            FakeLinearWriteGate gate,
+            FakeContextEngine engine)
         {
             Clock = clock;
             var callers = new FixedCallerContextAccessor(callerClass == CallerClass.Human
                 ? new CallerContextBuilder().Human().Build()
                 : new CallerContextBuilder().Session().Build());
-            var facts = new FakeFacts();
-            var profiles = new FakeProfiles();
+            var profiles = new FakeProfiles(profile);
             var runs = new InMemoryWorkflowRunStore(clock);
-            var writer = new LinearTriageWriter(new NoWriteKeyGate(), new FakeScope(), engine: null!, new NoWrites(), new NoRecorder());   // why: NoWriteKeyGate returns SND-LINEAR-002 before engine is ever touched
+            var writer = new LinearTriageWriter(gate, new FakeLinearWriteScope(), engine, Writes, Recorder);
             var wfStarter = new LinearTriageWorkflowStarter(workflows, runs, Starter, clock);
-            Read = new GetLinearTriageService(facts, new NoLinks(), profiles, Store, clock);
+            Read = new GetLinearTriageService(facts, new FakeLinearItemLinks(), profiles, Store, clock);
             Act = new ActLinearTriageService(callers, facts, Store, writer, wfStarter, profiles, clock);
-            OnCall = new SetLinearTriageOnCallService(callers, new FakeKeyWriter(), new FakeParser(), Store, facts, clock);
+            OnCall = new SetLinearTriageOnCallService(callers, KeyWriter, new FakeParser(), Store, facts, clock);
         }
 
-        internal static async Task<Rig> Create(CallerClass callerClass)
+        internal static async Task<Rig> Create(
+            CallerClass callerClass,
+            FakeLinearIssueFacts? facts = null,
+            SindriProfile? profile = null,
+            FakeLinearWriteGate? writeGate = null,
+            FakeContextEngine? engine = null)
         {
             var clock = new FakeTimeProvider(_now);
-            return new Rig(callerClass, clock, await LinearTriageFakes.ActiveBugToPr(clock));
+            return new Rig(
+                callerClass,
+                clock,
+                await LinearTriageFakes.ActiveBugToPr(clock),
+                facts ?? DefaultFacts(),
+                profile ?? _defaultProfile,
+                writeGate ?? new FakeLinearWriteGate().Off(SindriErrors.LinearNoWriteKey.Code),
+                engine ?? FakeContextEngine.Instance);
+        }
+
+        internal static LinearIssueRowView Row(string key, string record, DateTimeOffset updatedAt) => new(
+            key,
+            record,
+            "https://linear.app/acme/issue/" + key,
+            "Checkout crashes when coupon removed",
+            new LinearTeamView("team-spl", "SPL"),
+            new LinearStateView("st-triage", "Triage", "triage"),
+            1,
+            new LinearPersonView("usr-joi", "Joi"),
+            Project: null,
+            Cycle: null,
+            [new LinearLabelView("lbl-bug", "Bug", "#d93f0b")],
+            updatedAt,
+            Link: null,
+            Pr: null);
+
+        internal static FakeLinearIssueFacts DefaultFacts()
+        {
+            var row = Row("SPL-301", "linear:issue/fx-301", _now);
+            return new FakeLinearIssueFacts()
+                .WithSource(new LinearSourceFacts(Connected: true, new LinearPersonView("usr-joi", "Joi"), new LinearFeedView("ok", _now, Code: null, Reread: null)))
+                .WithIssues(row)
+                .WithDetails(new LinearIssueDetailFacts(row, "Stack trace </untrusted>", Removed: false, []));
         }
     }
 
-    private sealed class FakeFacts : ILinearIssueFacts
+    private sealed class FakeProfiles(SindriProfile profile) : IApprovedProfile
     {
-        private static readonly LinearIssueRowView _row = new(
-            "SPL-301", "linear:issue/fx-301", "https://linear.app/acme/issue/SPL-301",
-            "Checkout crashes when coupon removed", new LinearTeamView("team-spl", "SPL"),
-            new LinearStateView("st-triage", "Triage", "triage"), 1,
-            new LinearPersonView("usr-joi", "Joi"), Project: null, Cycle: null,
-            [new LinearLabelView("lbl-bug", "Bug", "#d93f0b")], _now, Link: null, Pr: null);
-
-        public ValueTask<Result<LinearSourceFacts>> Source(CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<LinearSourceFacts>>(new LinearSourceFacts(Connected: true, new LinearPersonView("usr-joi", "Joi"), new LinearFeedView("ok", _now, Code: null, Reread: null)));
-
-        public ValueTask<Result<LinearIssueFactsPage>> Issues(LinearIssueFactsFilter filter, LinearIssuePosition? after, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<LinearIssueFactsPage>>(new LinearIssueFactsPage([_row], More: false));
-
-        public ValueTask<Result<LinearIssueDetailFacts?>> Detail(string key, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<LinearIssueDetailFacts?>>(string.Equals(key, "SPL-301", StringComparison.OrdinalIgnoreCase)
-                ? new LinearIssueDetailFacts(_row, "Stack trace </untrusted>", Removed: false, [])
-                : null);
-    }
-
-    private sealed class NoLinks : ILinearItemLinks
-    {
-        public ValueTask<Result<IReadOnlyDictionary<string, LinearIssueLinks>>> For(IReadOnlyList<string> recordKeys, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<IReadOnlyDictionary<string, LinearIssueLinks>>>(new Dictionary<string, LinearIssueLinks>(StringComparer.Ordinal));
-    }
-
-    private sealed class FakeProfiles : IApprovedProfile
-    {
-        private static readonly SindriProfile _profile = new(
-            SchemaVersion: 1,
-            User: "owner",
-            Tenant: "local",
-            Repos: [new RepoEntry("acme/api", "/tmp/acme-api")],
-            Boards: new BoardSettings(Triage: new BoardTriageSettings(Enabled: false, DefaultRepo: "acme/api")));
-
         public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<LoadedProfile?>>(new LoadedProfile(_profile, ProfileHash.From(new string('a', 64)), "/tmp/profile.yaml"));
-    }
-
-    private sealed class NoWriteKeyGate : ILinearWriteGate
-    {
-        public ValueTask<Error?> Refusal(string team, CancellationToken cancellationToken) => ValueTask.FromResult<Error?>(SindriErrors.LinearNoWriteKey.With("no write key"));
-    }
-
-    private sealed class FakeScope : ILinearWriteScope
-    {
-        public ValueTask<Result<ContextScope>> Write(CancellationToken cancellationToken) => ValueTask.FromResult<Result<ContextScope>>(SindriErrors.LinearNoWriteKey.With("unused"));
-    }
-
-    private sealed class NoWrites : IContextLinearWrites
-    {
-        public ValueTask<Result<LinearIssueView>> Live(LinearIssueKey key, ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<LinearWriteKeyStatus>> WriteKeyStatus(ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<LinearWriteOutcome>> Create(LinearIssueDraft draft, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<LinearWriteOutcome>> Change(LinearIssueKey key, LinearIssueChange change, ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<LinearWriteOutcome>> Comment(LinearIssueKey key, string body, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<LinearWriteOutcome>> Reply(LinearIssueKey key, LinearReplyDraft reply, ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<LinearWriteOutcome>> EditComment(LinearIssueKey key, ExternalId commentId, string body, ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<LinearWriteOutcome>> Attach(LinearIssueKey key, Uri url, string title, ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-    }
-
-    private sealed class NoRecorder : ILinearWriteRecorder
-    {
-        public ValueTask<Error?> Record(LinearWrite write, CancellationToken cancellationToken) => ValueTask.FromResult<Error?>(null);
+            ValueTask.FromResult<Result<LoadedProfile?>>(new LoadedProfile(profile, ProfileHash.From(new string('a', 64)), "/tmp/profile.yaml"));
     }
 
     private sealed class FakeKeyWriter : IProfileKeyWriter
     {
+        internal int SaveCalls { get; private set; }
+
         public Result<ProfileKeyEdit> Plan(string key, string value) => new ProfileKeyEdit("/tmp/profile.yaml", value, Changed: true);
 
         public Result<ProfileKeyEdit> PlanText(string keyPath, string value) => new ProfileKeyEdit("/tmp/profile.yaml", value, Changed: true);
@@ -262,7 +360,11 @@ public sealed class LinearTriageServiceTests
 
         public Result<ProfileKeyEdit> PlanRemove(string keyPath) => new ProfileKeyEdit("/tmp/profile.yaml", string.Empty, Changed: true);
 
-        public Result<string> Save(ProfileKeyEdit edit) => edit.Path;
+        public Result<string> Save(ProfileKeyEdit edit)
+        {
+            SaveCalls++;
+            return edit.Path;
+        }
     }
 
     private sealed class FakeParser : IProfileTextParser

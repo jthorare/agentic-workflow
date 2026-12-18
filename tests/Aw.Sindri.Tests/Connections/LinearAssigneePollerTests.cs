@@ -93,4 +93,43 @@ public sealed class LinearAssigneePollerTests
         Assert.Equal("linear:h-91:assigned:usr-joi", Assert.Single(recovered.Value.Events).DeliveryKey);
         Assert.Equal("2026-12-18T10:15:00Z", recovered.Value.NextCursor);
     }
+
+    [Fact]
+    public async Task Non_history_event_kinds_skip_history_pagination_on_busy_issues()
+    {
+        var provider = new FakeProvider();
+        var start = DateTimeOffset.Parse("2026-12-18T10:00:00Z", CultureInfo.InvariantCulture);
+        provider.AddLinearIssue(ProviderFixtures.LinearBusyHistoryWithAssignment("iss-busy", "ENG-99", totalEntries: 30, assignedAtIndex: 2, firstAt: start));
+        using var h = PollerHarness.For("linear", provider);
+        var ct = TestContext.Current.CancellationToken;
+
+        var created = await h.Poller.Poll(h.Connection, EventKind.LinearIssueCreated, Before, ct);
+        var comments = await h.Poller.Poll(h.Connection, EventKind.LinearCommentAdded, Before, ct);
+
+        Assert.True(created.IsSuccess);
+        Assert.False(created.Value.Gap);
+        Assert.True(comments.IsSuccess);
+        Assert.False(comments.Value.Gap);
+        Assert.Equal(2, provider.Requests.Count);
+    }
+
+    [Fact]
+    public async Task History_pagination_shares_one_page_cap_budget_across_all_busy_issues()
+    {
+        var provider = new FakeProvider();
+        var start = DateTimeOffset.Parse("2026-12-18T10:00:00Z", CultureInfo.InvariantCulture);
+        for (var i = 1; i <= 4; i++)
+        {
+            var num = i.ToString(CultureInfo.InvariantCulture);
+            provider.AddLinearIssue(ProviderFixtures.LinearBusyHistoryWithAssignment("iss-busy-" + num, "ENG-20" + num, totalEntries: 30, assignedAtIndex: 2, firstAt: start));
+        }
+
+        using var h = PollerHarness.For("linear", provider, pageCap: 3);
+
+        var polled = await h.Poller.Poll(h.Connection, EventKind.LinearIssueAssigned, Before, TestContext.Current.CancellationToken);
+
+        Assert.True(polled.IsSuccess);
+        Assert.True(polled.Value.Gap);
+        Assert.Equal(3, provider.Requests.Count);
+    }
 }

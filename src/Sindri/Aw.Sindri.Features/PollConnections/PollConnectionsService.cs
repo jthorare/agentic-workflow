@@ -151,7 +151,7 @@ internal sealed partial class PollConnectionsService(
     }
 
     // Due: never polled, or its interval is over; always when a catch-up was asked for. A backoff holds both back.
-    private static bool IsDue(PollCursor? cursor, bool catchUp, TimeSpan interval, DateTimeOffset now) =>
+    internal static bool IsDue(PollCursor? cursor, bool catchUp, TimeSpan interval, DateTimeOffset now) =>
         cursor is null
         || ((cursor.BackoffUntil is not { } until || until <= now)
             && (catchUp || cursor.LastPollAt is not { } last || last + interval <= now));

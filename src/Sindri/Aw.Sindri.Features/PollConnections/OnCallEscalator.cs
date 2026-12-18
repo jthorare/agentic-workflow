@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Sindri.Core.Events;
@@ -12,7 +14,8 @@ namespace Aw.Sindri.Features.PollConnections;
 
 /// <summary>
 /// Routes on-call Linear intake escalations (for example ambiguous destination repo across multiple profile repos, #5249)
-/// to Needs You by appending a scrubbed 'request.filed' handback event to the ledger.
+/// to Needs You by appending a scrubbed 'request.filed' handback event to the ledger with a deterministic request ID
+/// and idempotency key so retries after a delivery-store failure never create duplicate Needs You rows.
 /// </summary>
 internal sealed class OnCallEscalator(ILedgerStore ledger, EventFactory events, IIdGenerator ids, ITextScrubber scrubber)
 {
@@ -20,7 +23,10 @@ internal sealed class OnCallEscalator(ILedgerStore ledger, EventFactory events, 
     {
         ArgumentNullException.ThrowIfNull(candidate);
         ArgumentNullException.ThrowIfNull(grant);
-        var requestId = RequestId.New(ids);
+        var dedupKey = string.IsNullOrWhiteSpace(candidate.IssueRef)
+            ? candidate.DeliveryKey
+            : OnCallIntakeRules.IssueDeliveryKey(candidate.IssueRef);
+        var requestId = DeterministicRequestId(dedupKey);
         var decisionId = DecisionId.New(ids);
         var commandId = CommandId.From(ids.NewId());
         var prompt = SafeText.CleanBlock(scrubber, BuildQuestion(candidate, reason), RequestRules.TextMax);
@@ -29,6 +35,9 @@ internal sealed class OnCallEscalator(ILedgerStore ledger, EventFactory events, 
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }
+
+    private static RequestId DeterministicRequestId(string key) =>
+        RequestId.From("REQ-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("oncall-escalation:" + key)).AsSpan(0, 16)));
 
     private static string BuildQuestion(OnCallIntakeCandidate candidate, string reason) =>
         $"On-call Linear triage needs a repo for {candidate.Identifier} (team {candidate.TeamKey}, {reason}): "

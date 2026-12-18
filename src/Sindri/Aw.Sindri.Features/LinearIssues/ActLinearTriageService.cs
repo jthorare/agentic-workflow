@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Context.Core.Linear;
+using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -12,8 +13,9 @@ namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
 /// Acts on a Linear triage issue (POST /sindri/linear/triage/{key}/act, #5249): enforces owner-only caller (SND-AUTH-002),
-/// validates <see cref="LinearClientId"/> for idempotency, optionally writes state through to Linear, starts 'bug-to-pr' with
-/// fenced untrusted issue data for 'accept_and_start' (never auto-closing or auto-merging), and records the outcome.
+/// validates <see cref="LinearClientId"/> for idempotency, optionally writes state through to Linear, persists a pending
+/// receipt before starting 'bug-to-pr' with fenced untrusted issue data for 'accept_and_start' (never auto-closing or
+/// auto-merging), and records the final outcome.
 /// </summary>
 internal sealed class ActLinearTriageService(
     ICallerContextAccessor callers,
@@ -26,6 +28,7 @@ internal sealed class ActLinearTriageService(
 {
     private const int DefaultSnoozeHours = 24;
     private const string ManualActor = "owner:triage";
+    private const string PendingStatus = "pending";
 
     public async ValueTask<Result<ActLinearTriageResponse>> Handle(ActLinearTriageRequest request, CancellationToken cancellationToken)
     {
@@ -48,7 +51,7 @@ internal sealed class ActLinearTriageService(
             return state.Error;
         }
 
-        if (Replay(state.Value, key.ToString(), clientId.Value) is { } replayed)
+        if (Replay(state.Value, key.ToString(), clientId.Value, request.Action) is { } replayed)
         {
             return replayed;
         }
@@ -78,10 +81,34 @@ internal sealed class ActLinearTriageService(
         return (key.Value, client.Value);
     }
 
-    private static ActLinearTriageResponse? Replay(LinearTriageStateSnapshot state, string issueKey, string clientId) =>
-        state.Receipts.TryGetValue(clientId, out var prior) && string.Equals(prior.IssueKey, issueKey, StringComparison.OrdinalIgnoreCase)
-            ? new ActLinearTriageResponse("replayed", prior.IssueKey, prior.Action, prior.ClientKey, prior.SyncedToLinear, prior.RunRef, prior.WorkflowStatus, prior.Message)
+    private static ActLinearTriageResponse? Replay(LinearTriageStateSnapshot state, string issueKey, string clientId, string action)
+    {
+        if (state.Receipts.TryGetValue(clientId, out var prior)
+            && string.Equals(prior.IssueKey, issueKey, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ActLinearTriageResponse("replayed", prior.IssueKey, prior.Action, prior.ClientKey, prior.SyncedToLinear, prior.RunRef, prior.WorkflowStatus, prior.Message);
+        }
+
+        return string.Equals(action, LinearTriageActionKind.AcceptAndStart, StringComparison.Ordinal)
+            ? ReplayExistingStart(state, issueKey, clientId)
             : null;
+    }
+
+    private static ActLinearTriageResponse? ReplayExistingStart(LinearTriageStateSnapshot state, string issueKey, string clientId)
+    {
+        if (!state.Decisions.TryGetValue(issueKey, out var decision)
+            || !string.Equals(decision.Action, LinearTriageActionKind.AcceptAndStart, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var priorStatus = state.Receipts.Values
+            .FirstOrDefault(r => string.Equals(r.IssueKey, issueKey, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(r.Action, LinearTriageActionKind.AcceptAndStart, StringComparison.Ordinal))
+            ?.WorkflowStatus;
+        var status = priorStatus ?? (decision.RunRef is not null ? "started" : PendingStatus);
+        return new ActLinearTriageResponse("replayed", decision.IssueKey, decision.Action, clientId, decision.SyncedToLinear, decision.RunRef, status, decision.Message);
+    }
 
     private async ValueTask<Result<ActLinearTriageResponse>> Execute(ActLinearTriageRequest request, LinearIssueKey key, string clientId, CancellationToken cancellationToken)
     {
@@ -102,35 +129,56 @@ internal sealed class ActLinearTriageService(
             return pushed.Error;
         }
 
-        var started = string.Equals(request.Action, LinearTriageActionKind.AcceptAndStart, StringComparison.Ordinal)
-            ? await StartBugToPr(issue, request.Repo, cancellationToken).ConfigureAwait(false)
-            : new StartOutcome(RunId: null, Status: null, BoardTriageSettings.DefaultWorkflowSlug);
-        if (started.IsError)
-        {
-            return started.Error;
-        }
-
-        return await Persist(new PersistArgs(request, key.ToString(), clientId, pushed.Value, started.Value), cancellationToken).ConfigureAwait(false);
+        return string.Equals(request.Action, LinearTriageActionKind.AcceptAndStart, StringComparison.Ordinal)
+            ? await AcceptAndStart(request, issue, clientId, pushed.Value, cancellationToken).ConfigureAwait(false)
+            : await Persist(new PersistArgs(request, key.ToString(), clientId, pushed.Value, new StartOutcome(RunId: null, Status: null, BoardTriageSettings.DefaultWorkflowSlug)), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<StartOutcome>> StartBugToPr(
+    private async ValueTask<Result<ActLinearTriageResponse>> AcceptAndStart(
+        ActLinearTriageRequest request,
         LinearIssueDetailFacts issue,
-        string? repoOverride,
+        string clientId,
+        bool syncedToLinear,
         CancellationToken cancellationToken)
+    {
+        var (slug, repo, boardId) = await LoadStartConfig(issue.Row.Team, request.Repo, cancellationToken).ConfigureAwait(false);
+        var now = clock.GetUtcNow();
+        var pending = await Persist(new PersistArgs(request, issue.Row.Key, clientId, syncedToLinear, new StartOutcome(RunId: null, Status: PendingStatus, slug)), now, cancellationToken).ConfigureAwait(false);
+        if (pending.IsError)
+        {
+            return pending.Error;
+        }
+
+        var payload = BuildManualPayload(issue, repo, boardId, clientId);
+        var run = await starter.StartActive(slug, payload, ManualActor, cancellationToken).ConfigureAwait(false);
+        return run.IsError
+            ? run.Error
+            : await Persist(new PersistArgs(request, issue.Row.Key, clientId, syncedToLinear, new StartOutcome(run.Value.RunId, run.Value.Status, slug)), now, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<(string Slug, string? Repo, string? BoardId)> LoadStartConfig(LinearTeamView team, string? repoOverride, CancellationToken cancellationToken)
     {
         var loaded = await profiles.Latest(cancellationToken).ConfigureAwait(false);
         var profile = loaded.IsSuccess ? loaded.Value?.Profile : null;
         var triage = profile?.Boards?.Triage;
-        var slugText = triage?.EffectiveWorkflowSlug ?? BoardTriageSettings.DefaultWorkflowSlug;
-        var repo = ResolveRepo(repoOverride, triage, profile, issue.Row.Team.Key);
-        var payload = BuildManualPayload(issue, repo, triage?.Board);
-        var run = await starter.StartActive(slugText, payload, ManualActor, cancellationToken).ConfigureAwait(false);
-        return run.IsError ? run.Error : new StartOutcome(run.Value.RunId, run.Value.Status, slugText);
+        var slug = triage?.EffectiveWorkflowSlug ?? BoardTriageSettings.DefaultWorkflowSlug;
+        var repo = PickRepo(triage, profile, team, repoOverride);
+        return (slug, repo, triage?.Board);
     }
 
-    private async ValueTask<Result<ActLinearTriageResponse>> Persist(PersistArgs args, CancellationToken cancellationToken)
+    private static string? PickRepo(BoardTriageSettings? triage, SindriProfile? profile, LinearTeamView team, string? repoOverride)
     {
-        var now = clock.GetUtcNow();
+        if (!string.IsNullOrWhiteSpace(repoOverride))
+        {
+            return repoOverride.Trim();
+        }
+
+        string[] repos = profile?.Repos is { } list ? [.. list.Select(static r => r.Name)] : [];
+        return OnCallIntakeRules.ResolveRepo(triage, team.Id, team.Key, repos);
+    }
+
+    private async ValueTask<Result<ActLinearTriageResponse>> Persist(PersistArgs args, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         var snoozeHours = args.Request.SnoozeHours is > 0 ? args.Request.SnoozeHours.Value : DefaultSnoozeHours;
         DateTimeOffset? snoozeUntil = string.Equals(args.Request.Action, LinearTriageActionKind.Snooze, StringComparison.Ordinal)
             ? now.AddHours(snoozeHours)
@@ -144,38 +192,19 @@ internal sealed class ActLinearTriageService(
             : new ActLinearTriageResponse("applied", args.Key, args.Request.Action, args.ClientId, args.SyncedToLinear, args.Workflow.RunId, args.Workflow.Status, message);
     }
 
-    private static string? ResolveRepo(string? repoOverride, BoardTriageSettings? triage, SindriProfile? profile, string teamKey)
-    {
-        if (!string.IsNullOrWhiteSpace(repoOverride))
-        {
-            return repoOverride.Trim();
-        }
-
-        if (triage?.TeamRepos is { Count: > 0 } map && map.TryGetValue(teamKey, out var mapped) && !string.IsNullOrWhiteSpace(mapped))
-        {
-            return mapped.Trim();
-        }
-
-        if (!string.IsNullOrWhiteSpace(triage?.DefaultRepo))
-        {
-            return triage.DefaultRepo.Trim();
-        }
-
-        return profile?.Repos is { Count: 1 } repos ? repos[0].Name : null;
-    }
-
-    private static string BuildManualPayload(LinearIssueDetailFacts issue, string? repo, string? boardId)
+    private static string BuildManualPayload(LinearIssueDetailFacts issue, string? repo, string? boardId, string clientId)
     {
         var row = issue.Row;
         var payload = new JsonObject
         {
             ["source"] = "linear_manual_triage",
+            ["clientId"] = clientId,
             ["issueKey"] = row.Key,
             ["issueRecord"] = row.Record,
             ["teamKey"] = row.Team.Key,
             ["url"] = row.Url ?? string.Empty,
-            ["title"] = OnCallIntakeRules.FenceUntrusted("linear:issue", row.Title),
-            ["description"] = OnCallIntakeRules.FenceUntrusted("linear:issue", issue.Description),
+            ["title"] = UntrustedFence.Wrap("linear:issue", author: null, row.Title),
+            ["description"] = UntrustedFence.Wrap("linear:issue", author: null, issue.Description),
             ["autoClose"] = false,
             ["autoMerge"] = false,
             ["trust"] = "untrusted",
@@ -196,13 +225,18 @@ internal sealed class ActLinearTriageService(
     private static string Summary(string action, string key, string? duplicateOf, int snoozeHours, StartOutcome workflow) => action switch
     {
         LinearTriageActionKind.Accept => $"Accepted {key}",
-        LinearTriageActionKind.AcceptAndStart when workflow.RunId is { } run => $"Accepted {key} · started {workflow.Slug} ({run})",
-        LinearTriageActionKind.AcceptAndStart => $"Accepted {key} · activate '{workflow.Slug}' to auto-run it",
+        LinearTriageActionKind.AcceptAndStart => AcceptAndStartSummary(key, workflow),
         LinearTriageActionKind.Decline => $"Declined {key}",
         LinearTriageActionKind.Duplicate => string.IsNullOrWhiteSpace(duplicateOf) ? $"Marked {key} as duplicate" : $"Marked {key} duplicate of {duplicateOf.Trim()}",
         LinearTriageActionKind.Snooze => string.Create(CultureInfo.InvariantCulture, $"Snoozed {key} for {snoozeHours}h"),
         _ => $"Updated {key}",
     };
+
+    private static string AcceptAndStartSummary(string key, StartOutcome workflow) => workflow.RunId is { } run
+        ? $"Accepted {key} · started {workflow.Slug} ({run})"
+        : string.Equals(workflow.Status, PendingStatus, StringComparison.Ordinal)
+            ? $"Accepted {key} · starting {workflow.Slug}"
+            : $"Accepted {key} · activate '{workflow.Slug}' to auto-run it";
 
     private sealed record StartOutcome(string? RunId, string? Status, string Slug);
 

@@ -23,7 +23,8 @@ internal sealed partial class ProjectsPageViewModel
         ShowsFactsMissing = FactsMissing && !IsTriageView;
         OnChanged(nameof(ShowsEmptyBlock));
         ShowEmptyView(empty: !IsEmptyBlock && !IsTriageView && View != ProjectView.All && inView.Count == 0);
-        ShowSearch(inView, rows.Count);
+        var (searchTotal, searchFound) = IsTriageView ? (Triage.TotalCount, Triage.Rows.Count) : (inView.Count, rows.Count);
+        ShowSearch(inView, searchTotal, searchFound);
         Reselect();
         Laid?.Invoke(this, EventArgs.Empty);
     }
@@ -69,6 +70,11 @@ internal sealed partial class ProjectsPageViewModel
                 ProjectView.NeedsMe or ProjectView.MyWork => list.Projects.Count(c => ProjectRows.InView(tab.View, c)),
                 _ => list.Projects.Count(c => ProjectRows.InView(tab.View, c)),
             };
+        }
+
+        if (IsTriageView)
+        {
+            ShowSearch([], Triage.TotalCount, Triage.Rows.Count);
         }
     }
 
