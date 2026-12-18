@@ -48,7 +48,13 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
             return spot.Error;
         }
 
-        var tracked = await registry.List(cancellationToken).ConfigureAwait(false);
+        var loaded = await registry.ReadForWrite(cancellationToken).ConfigureAwait(false);
+        if (loaded.IsError)
+        {
+            return loaded.Error;
+        }
+
+        var tracked = loaded.Value;
         var held = tracked.FirstOrDefault(w => string.Equals(w.Ref, spot.Value.Ref, StringComparison.Ordinal));
         var refused = (held is null ? null : Ownership(held, caller.Value)) ?? Quota(tracked, held, spot.Value.Repo, caller.Value);
         if (refused is not null)
@@ -151,7 +157,12 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
         var record = who.Held is { } held
             ? Renewed(held with { BaseCommit = start }, request.Branch, gone)
             : new ManagedWorktree(spot.Ref, spot.Repo, spot.RepoRoot, request.Branch, spot.Path, who.Caller.Actor, start, await worktrees.Strategy(cancellationToken).ConfigureAwait(false), clock.GetUtcNow());
-        await registry.Add(record, cancellationToken).ConfigureAwait(false);
+        var added = await registry.Add(record, cancellationToken).ConfigureAwait(false);
+        if (added.IsError)
+        {
+            return added.Error;
+        }
+
         await tracking.Track(record, cancellationToken).ConfigureAwait(false);
         return WorktreeAccess.View(record, new WorktreeState(Exists: true, Dirty: false, Merged: false));
     }
