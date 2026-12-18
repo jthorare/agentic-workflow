@@ -45,26 +45,30 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
             .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardWriter>()
             .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort(
-                async (board, ct) =>
-                {
-                    var scope = sp.CreateAsyncScope();
-                    await using (scope.ConfigureAwait(false))
-                    {
-                        return await scope.ServiceProvider.GetRequiredService<WorkflowBoardWriter>().CreateBoard(board, ct).ConfigureAwait(false);
-                    }
-                },
-                async (card, ct) =>
-                {
-                    var scope = sp.CreateAsyncScope();
-                    await using (scope.ConfigureAwait(false))
-                    {
-                        return await scope.ServiceProvider.GetRequiredService<WorkflowBoardWriter>().UpsertCard(card, ct).ConfigureAwait(false);
-                    }
-                }))
+                (board, ct) => CreateBoardScoped(sp, board, ct),
+                (card, ct) => UpsertCardScoped(sp, card, ct)))
             .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleWorktrees>().AddScoped<BoardSettler>()
             .AddSingleton<IBoardSettlePort>(static sp => new ScopedBoardSettlePort((run, card, ct) => SettleScoped(sp, run, card, ct)))   // 'board_settle' (REQ-10)
             .AddScoped<LinearStateMover>().AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))   // 'linear_move_state' (REQ-9, REQ-10)
             .AddScoped<IScheduledService, BoardPrSweepService>().AddSingleton(BoardPrSweepService.BuiltIn);   // 'board-pr-sweep' (D14): a closed PR's bound worktrees turn reclaimable
+    }
+
+    private static async ValueTask<Result<BoardMade>> CreateBoardScoped(IServiceProvider provider, BoardToCreate board, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<WorkflowBoardWriter>().CreateBoard(board, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async ValueTask<Result<BoardCardMade>> UpsertCardScoped(IServiceProvider provider, BoardCardToUpsert card, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<WorkflowBoardWriter>().UpsertCard(card, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private static async ValueTask<Result<BoardSettled>> SettleScoped(IServiceProvider provider, WorkflowRunId run, BoardCardId card, CancellationToken cancellationToken)
