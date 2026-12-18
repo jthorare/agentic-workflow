@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.HomeDecisions;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Reviews;
 
 namespace Aw.Sindri.Tests.HomeDecisions;
@@ -30,7 +31,7 @@ public sealed class ReviewWaitSourceTests
 
     private readonly FakeReviewFacts _facts = new();
     private readonly InMemoryProfiles _profiles = new();
-    private readonly Index _index = new();
+    private readonly FakeOpenPrIndex _index = new();
 
     public ReviewWaitSourceTests()
     {
@@ -159,7 +160,7 @@ public sealed class ReviewWaitSourceTests
         Stored(ReviewPulls.Pull(number: 1, requested: [Owner]), ReviewPulls.Pull(number: 2, requested: [Owner]));
         var held = await Held();
         Stored();
-        _index.Closed = new Dictionary<string, bool>(StringComparer.Ordinal) { [Pr] = true };
+        _ = _index.Answer((Pr, Merged: true));
 
         var seen = Assert.Single(await Read(held));
 
@@ -219,9 +220,19 @@ public sealed class ReviewWaitSourceTests
         Stored(ReviewPulls.Pull(requested: [Owner]));
         var held = await Held();
         Stored();
-        _index.Closed = null;
+        _ = _index.Untrusted();
 
         Assert.False((await Source(held)).Read.Ok);
+    }
+
+    [Fact]
+    public async Task Reading_reviews_uses_pull_only_facts_without_loading_library_claims_or_docs()
+    {
+        Stored(ReviewPulls.Pull(requested: [Owner]));
+
+        _ = await Read();
+
+        Assert.Equal(1, _facts.PullReads);
     }
 
     private async Task AssertNotSetUp(IReadOnlyList<HomeRow> held, string reason)
@@ -241,18 +252,5 @@ public sealed class ReviewWaitSourceTests
         Assert.Equal((false, false), (read.Read.Ok, read.Read.NotSetUp));
         Assert.Empty(read.Sightings);
         return read.Read.Reason;
-    }
-
-    private sealed class Index : IOpenPrIndex
-    {
-        public IReadOnlyDictionary<string, bool>? Closed { get; set; } = new Dictionary<string, bool>(StringComparer.Ordinal);
-
-        public IReadOnlyList<string> Asked { get; private set; } = [];
-
-        ValueTask<Result<IReadOnlyDictionary<string, bool>?>> IOpenPrIndex.Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
-        {
-            Asked = prs;
-            return ValueTask.FromResult(Results.Success(Closed));
-        }
     }
 }

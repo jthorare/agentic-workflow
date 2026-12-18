@@ -15736,6 +15736,7 @@ static Aw.Sindri.Core.Launch.LaunchEnvironment.Scrub(System.Collections.Generic.
 static Aw.Sindri.Core.Profile.PrReviewRules.LoginProblem(string? login) -> Aw.Kernel.Error?
 Aw.Sindri.Core.Reviews.IReviewFacts
 Aw.Sindri.Core.Reviews.IReviewFacts.Read(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Reviews.ReviewFactsSnapshot!>!>
+Aw.Sindri.Core.Reviews.IReviewFacts.ReadPulls(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Reviews.ReviewFactsSnapshot!>!>
 Aw.Sindri.Core.Reviews.IReviewProjects
 Aw.Sindri.Core.Reviews.IReviewProjects.Names(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!>
 Aw.Sindri.Core.Reviews.IReviewSummaries

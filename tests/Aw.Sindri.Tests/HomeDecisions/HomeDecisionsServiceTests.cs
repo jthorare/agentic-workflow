@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.HomeDecisions;
+using Aw.Sindri.Features.ListHome;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
 
@@ -229,6 +230,36 @@ public sealed class HomeDecisionsServiceTests
         _reviews.Sightings = [See("reviews", hint: new HomeCardHint(PrimaryPr: "jthorare/agentic-workflow#1"))];
         var other = HomeDecisionReconcile.Plan(_reviews.Sightings, [], [], _v.Slice.Clock.GetUtcNow());
         Assert.Null(Assert.Single(other.Raised).Row.Decision!.Card);
+    }
+
+    [Fact]
+    public async Task A_row_raised_without_a_repo_is_scoped_once_through_HomeDecisionsService_and_enforced_by_ListHomeService()
+    {
+        var untitled = HomeRowSamples.Row("reviews:x") with { Repo = null };
+        _reviews.Sightings = [new HomeSighting(_key, new HomeSurface("reviews", Pr), untitled, new HomeDecisionFacts(Head: "abc123"), HomeUrgency.Waiting, "Review the PR")];
+        _ = await Tick();
+        Assert.Null((await Row())!.Repo);
+
+        // A second surface supplies repo 'demo': HomeRowWriter + HomeProjection backfill it.
+        var scoped = untitled with { Repo = RepoName.From("demo") };
+        _boards.Sightings = [new HomeSighting(_key, new HomeSurface("boards", Pr), scoped, new HomeDecisionFacts(Head: "abc123"), HomeUrgency.Waiting, "Review the PR")];
+        _ = await Tick();
+        Assert.Equal("demo", (await Row())!.Repo?.Value);
+
+        // A later sighting reporting another repo never overwrites the already-set Repo boundary.
+        var foreign = untitled with { Repo = RepoName.From("other") };
+        _reviews.Sightings = [new HomeSighting(_key, new HomeSurface("reviews", Pr), foreign, new HomeDecisionFacts(Head: "def456"), HomeUrgency.Waiting, "Review the PR")];
+        _ = await Tick();
+        Assert.Equal("demo", (await Row())!.Repo?.Value);
+
+        // ListHomeService enforces HomeSessionCut using that persisted Repo boundary.
+        var demoSession = new ListHomeService(new StoreHomeView(_v.Views), _v.Progress, new FixedCallerContextAccessor(A.Caller().Session().InRepo("demo").Build()), _board);
+        var otherSession = new ListHomeService(new StoreHomeView(_v.Views), _v.Progress, new FixedCallerContextAccessor(A.Caller().Session().InRepo("other").Build()), _board);
+        var demoRows = (await demoSession.Handle(new ListHomeRequest(), Token)).Value;
+        var otherRows = (await otherSession.Handle(new ListHomeRequest(), Token)).Value;
+
+        Assert.Equal(_id, Assert.Single(demoRows.NeedsYou).Id);
+        Assert.Empty(otherRows.NeedsYou);
     }
 
     private async Task<LeaseGrant> Grant() => _grant ??= await _v.Slice.HoldLease();

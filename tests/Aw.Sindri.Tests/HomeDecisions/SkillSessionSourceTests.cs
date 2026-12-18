@@ -172,6 +172,80 @@ public sealed class SkillSessionSourceTests
         Assert.Contains(SindriErrors.NotRunning.Code, read.Read.Reason, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_unreadable_launch_directory_fails_the_source_instead_of_throwing_or_clearing_rows(bool accessDenied)
+    {
+        var failing = new ThrowingLaunchFiles(accessDenied ? new UnauthorizedAccessException("permission denied") : new IOException("directory vanished"));
+        var source = new SkillSessionSource(failing, new LaunchViews(_v.Views), _v.Views, new PassThroughScrubber());
+
+        var read = await source.Read([], Now, Token);
+
+        Assert.False(read.Read.Ok);
+        Assert.False(read.Read.NotSetUp);
+        Assert.Empty(read.Sightings);
+        Assert.Contains("launch files could not be listed", read.Read.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_live_waiting_launch_is_read_once_per_tick_even_when_already_held_open()
+    {
+        await Asked();
+        var held = Held(await Read());
+        var counting = new CountingLaunchViews(new LaunchViews(_v.Views));
+
+        var read = await Source(counting).Read(held, Now, Token);
+
+        Assert.True(read.Read.Ok, read.Read.Reason);
+        _ = Assert.Single(read.Sightings);
+        Assert.Equal(1, counting.GetCalls);
+    }
+
+    private sealed class CountingLaunchViews(ILaunchViews inner) : ILaunchViews
+    {
+        public int GetCalls { get; private set; }
+
+        public ValueTask<Result<LaunchRow?>> Get(LaunchId launch, CancellationToken cancellationToken)
+        {
+            GetCalls++;
+            return inner.Get(launch, cancellationToken);
+        }
+
+        public ValueTask<Result<IReadOnlyList<LaunchRow>>> ForItem(ItemId item, CancellationToken cancellationToken) => inner.ForItem(item, cancellationToken);
+
+        public ValueTask<Result<IReadOnlyList<LaunchRow>>> ForRepo(RepoName repo, CancellationToken cancellationToken) => inner.ForRepo(repo, cancellationToken);
+
+        public ValueTask<Result<IReadOnlyList<LaunchRow>>> Since(DateTimeOffset since, CancellationToken cancellationToken) => inner.Since(since, cancellationToken);
+    }
+
+    private sealed class ThrowingLaunchFiles(Exception exception) : ILaunchFiles
+    {
+        public IReadOnlyList<LaunchId> Launches() => throw exception;
+
+        public bool HasSecret(LaunchId launch) => false;
+
+        public bool Verify(LaunchId launch, string presented) => false;
+
+        public Result<string> WriteSecret(LaunchId launch) => throw exception;
+
+        public Result<Unit> DeleteSecret(LaunchId launch) => throw exception;
+
+        public Result<string> WritePolicy(LaunchId launch, string json) => throw exception;
+
+        public Result<Unit> DeletePolicy(LaunchId launch) => throw exception;
+
+        public string PolicyPath(LaunchId launch) => string.Empty;
+
+        public Result<Unit> Mark(LaunchId launch, string name, bool present) => throw exception;
+
+        public DateTimeOffset? MarkAt(LaunchId launch, string name) => null;
+
+        public bool HasMark(LaunchId launch, string name) => false;
+
+        public Result<Unit> Purge(LaunchId launch) => throw exception;
+    }
+
     private sealed class BrokenLaunches : ILaunchViews
     {
         private static readonly Error _error = SindriErrors.NotRunning.With("the views are down");

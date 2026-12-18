@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -22,7 +23,7 @@ public sealed class BoardPrSweepServiceTests
     private const string Pr = "jthorare/agentic-workflow#42";
 
     private readonly ViewsHarness _v = new();
-    private readonly Index _index = new();
+    private readonly FakeOpenPrIndex _index = new FakeOpenPrIndex().Untrusted();
     private LeaseGrant? _grant;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -113,27 +114,4 @@ public sealed class BoardPrSweepServiceTests
 
     private async Task<IReadOnlyList<BoardPrClosed>> Closed() =>
         [.. (await _v.Slice.Store.ReadAfter(0, 1000, Token)).Value.Where(static e => e.Envelope.Type == EventTypes.BoardPrClosed).Select(e => _v.Slice.Events.Payload<BoardPrClosed>(e).Value)];
-
-    private sealed class Index : IOpenPrIndex
-    {
-        private Result<IReadOnlyDictionary<string, bool>?> _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
-
-        public int Reads { get; private set; }
-
-        public IReadOnlyList<string> Asked { get; private set; } = [];
-
-        public void Answer(params (string Pr, bool Merged)[] closed) =>
-            _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(closed.ToDictionary(static c => c.Pr, static c => c.Merged, StringComparer.Ordinal));
-
-        public void Untrusted() => _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
-
-        public void Fail(Error error) => _answer = error;
-
-        public ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
-        {
-            Reads++;
-            Asked = prs;
-            return ValueTask.FromResult(_answer);
-        }
-    }
 }

@@ -39,20 +39,43 @@ internal sealed class SkillSessionSource(ILaunchFiles files, ILaunchViews launch
     public async ValueTask<HomeSourceResult> Read(IReadOnlyList<HomeRow> held, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(held);
-        var waiting = await Waiting(now, cancellationToken).ConfigureAwait(false);
-        var ended = waiting.IsError ? waiting : await Ended(held, cancellationToken).ConfigureAwait(false);
+        if (!TryLaunches(out var ids, out var fileProblem))
+        {
+            return HomeSourceResult.Failed(SourceName, fileProblem);
+        }
+
+        var loaded = new Dictionary<LaunchId, LaunchRow?>();
+        var waiting = await Waiting(ids, loaded, now, cancellationToken).ConfigureAwait(false);
+        var ended = waiting.IsError ? waiting : await Ended(held, loaded, cancellationToken).ConfigureAwait(false);
         return ended.IsError
             ? HomeSourceResult.Failed(SourceName, "the launches view could not be read: " + ended.Error.Code)
             : HomeSourceResult.Good(SourceName, [.. waiting.Value, .. ended.Value]);
     }
 
-    // The sessions that sit at their prompt now.
-    private async ValueTask<Result<List<HomeSighting>>> Waiting(DateTimeOffset now, CancellationToken cancellationToken)
+    // The launches with files on disk; an unreadable folder fails the source instead of returning an empty list that would clear open rows.
+    private bool TryLaunches(out IReadOnlyList<LaunchId> ids, out string problem)
+    {
+        try
+        {
+            ids = files.Launches();
+            problem = string.Empty;
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ids = [];
+            problem = "the launch files could not be read: " + e.Message;
+            return false;
+        }
+    }
+
+    // The sessions that sit at their prompt now; each fetched launch is cached in 'loaded' so Ended does not read it twice.
+    private async ValueTask<Result<List<HomeSighting>>> Waiting(IReadOnlyList<LaunchId> ids, Dictionary<LaunchId, LaunchRow?> loaded, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var sightings = new List<HomeSighting>();
-        foreach (var id in files.Launches().Where(files.OwnerWaiting))
+        foreach (var id in ids.Where(files.OwnerWaiting))
         {
-            var row = await launches.Get(id, cancellationToken).ConfigureAwait(false);
+            var row = await LaunchOf(id, loaded, cancellationToken).ConfigureAwait(false);
             if (row.IsError)
             {
                 return row.Error;
@@ -68,7 +91,7 @@ internal sealed class SkillSessionSource(ILaunchFiles files, ILaunchViews launch
     }
 
     // The held rows whose session ended: the ledger says so, so nobody waits there any more.
-    private async ValueTask<Result<List<HomeSighting>>> Ended(IReadOnlyList<HomeRow> held, CancellationToken cancellationToken)
+    private async ValueTask<Result<List<HomeSighting>>> Ended(IReadOnlyList<HomeRow> held, Dictionary<LaunchId, LaunchRow?> loaded, CancellationToken cancellationToken)
     {
         var sightings = new List<HomeSighting>();
         foreach (var row in held)
@@ -80,7 +103,7 @@ internal sealed class SkillSessionSource(ILaunchFiles files, ILaunchViews launch
                     continue;
                 }
 
-                var launch = await launches.Get(id, cancellationToken).ConfigureAwait(false);
+                var launch = await LaunchOf(id, loaded, cancellationToken).ConfigureAwait(false);
                 if (launch.IsError)
                 {
                     return launch.Error;
@@ -94,6 +117,23 @@ internal sealed class SkillSessionSource(ILaunchFiles files, ILaunchViews launch
         }
 
         return sightings;
+    }
+
+    // Reads a launch row once per pass.
+    private async ValueTask<Result<LaunchRow?>> LaunchOf(LaunchId id, Dictionary<LaunchId, LaunchRow?> loaded, CancellationToken cancellationToken)
+    {
+        if (loaded.TryGetValue(id, out var cached))
+        {
+            return cached;
+        }
+
+        var read = await launches.Get(id, cancellationToken).ConfigureAwait(false);
+        if (read.IsSuccess)
+        {
+            loaded[id] = read.Value;
+        }
+
+        return read;
     }
 
     // Whether the session sits at its prompt: a turn ended, none runs since, and no person holds the session already.

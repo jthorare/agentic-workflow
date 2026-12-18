@@ -41,7 +41,7 @@ internal sealed class ReviewWaitSource(IReviewFacts reviews, IOpenPrIndex index,
     public async ValueTask<HomeSourceResult> Read(IReadOnlyList<HomeRow> held, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(held);
-        var stored = await reviews.Read(cancellationToken).ConfigureAwait(false);
+        var stored = await reviews.ReadPulls(cancellationToken).ConfigureAwait(false);
         if (Unusable(stored) is { } stopped)
         {
             return stopped;
