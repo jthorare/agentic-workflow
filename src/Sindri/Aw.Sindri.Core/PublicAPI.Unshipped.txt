@@ -26266,8 +26266,6 @@ Aw.Sindri.Core.Profile.BoardPrSyncSettings.StaleHours.get -> int?
 Aw.Sindri.Core.Profile.BoardPrSyncSettings.StaleHours.init -> void
 Aw.Sindri.Core.Profile.BoardSettings
 Aw.Sindri.Core.Profile.BoardSettings.<Clone>$() -> Aw.Sindri.Core.Profile.BoardSettings!
-Aw.Sindri.Core.Profile.BoardSettings.BoardSettings(Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync = null) -> void
-Aw.Sindri.Core.Profile.BoardSettings.Deconstruct(out Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync) -> void
 Aw.Sindri.Core.Profile.BoardSettings.Equals(Aw.Sindri.Core.Profile.BoardSettings? other) -> bool
 Aw.Sindri.Core.Profile.BoardSettings.PrSync.get -> Aw.Sindri.Core.Profile.BoardPrSyncSettings?
 Aw.Sindri.Core.Profile.BoardSettings.PrSync.init -> void
@@ -29060,3 +29058,214 @@ static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptKeysUnreadable -> Aw.Ker
 static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptRefused -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts
 static Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts.Seal(Aw.Sindri.Core.Reviews.Readiness.ObservedPullTarget! target, string! mergeBase, string! diffDigest, string! reviewerSession) -> Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt!
+Aw.Sindri.Core.Linear.ILinearTriageStore
+Aw.Sindri.Core.Linear.ILinearTriageStore.MarkOnCallBaseline(System.DateTimeOffset at, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Linear.ILinearTriageStore.Read(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Linear.LinearTriageStateSnapshot!>!>
+Aw.Sindri.Core.Linear.ILinearTriageStore.RecordAction(Aw.Sindri.Core.Linear.LinearTriageRecord! record, Aw.Sindri.Core.Linear.LinearTriageReceipt! receipt, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Linear.ILinearTriageStore.RecordOnCallDelivery(string! deliveryKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Linear.LinearTriageActionKind
+Aw.Sindri.Core.Linear.LinearTriageReceipt
+Aw.Sindri.Core.Linear.LinearTriageReceipt.<Clone>$() -> Aw.Sindri.Core.Linear.LinearTriageReceipt!
+Aw.Sindri.Core.Linear.LinearTriageReceipt.Action.get -> string!
+Aw.Sindri.Core.Linear.LinearTriageReceipt.Action.init -> void
+Aw.Sindri.Core.Linear.LinearTriageReceipt.ClientKey.get -> string!
+Aw.Sindri.Core.Linear.LinearTriageReceipt.ClientKey.init -> void
+Aw.Sindri.Core.Linear.LinearTriageReceipt.Deconstruct(out string! ClientKey, out string! IssueKey, out string! Action, out bool SyncedToLinear, out string? RunRef, out string? WorkflowStatus, out string! Message, out System.DateTimeOffset RecordedAt) -> void
+Aw.Sindri.Core.Linear.LinearTriageReceipt.Equals(Aw.Sindri.Core.Linear.LinearTriageReceipt? other) -> bool
+Aw.Sindri.Core.Linear.LinearTriageReceipt.IssueKey.get -> string!
+Aw.Sindri.Core.Linear.LinearTriageReceipt.IssueKey.init -> void
+Aw.Sindri.Core.Linear.LinearTriageReceipt.LinearTriageReceipt(string! ClientKey, string! IssueKey, string! Action, bool SyncedToLinear, string? RunRef, string? WorkflowStatus, string! Message, System.DateTimeOffset RecordedAt) -> void
+Aw.Sindri.Core.Linear.LinearTriageReceipt.Message.get -> string!
+Aw.Sindri.Core.Linear.LinearTriageReceipt.Message.init -> void
+Aw.Sindri.Core.Linear.LinearTriageReceipt.RecordedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Linear.LinearTriageReceipt.RecordedAt.init -> void
+Aw.Sindri.Core.Linear.LinearTriageReceipt.RunRef.get -> string?
+Aw.Sindri.Core.Linear.LinearTriageReceipt.RunRef.init -> void
+Aw.Sindri.Core.Linear.LinearTriageReceipt.SyncedToLinear.get -> bool
+Aw.Sindri.Core.Linear.LinearTriageReceipt.SyncedToLinear.init -> void
+Aw.Sindri.Core.Linear.LinearTriageReceipt.WorkflowStatus.get -> string?
+Aw.Sindri.Core.Linear.LinearTriageReceipt.WorkflowStatus.init -> void
+Aw.Sindri.Core.Linear.LinearTriageRecord
+Aw.Sindri.Core.Linear.LinearTriageRecord.<Clone>$() -> Aw.Sindri.Core.Linear.LinearTriageRecord!
+Aw.Sindri.Core.Linear.LinearTriageRecord.ActedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Linear.LinearTriageRecord.ActedAt.init -> void
+Aw.Sindri.Core.Linear.LinearTriageRecord.Action.get -> string!
+Aw.Sindri.Core.Linear.LinearTriageRecord.Action.init -> void
+Aw.Sindri.Core.Linear.LinearTriageRecord.Deconstruct(out string! IssueKey, out string! Action, out System.DateTimeOffset ActedAt, out System.DateTimeOffset? SnoozeUntil, out string? DuplicateOf, out string? RunRef, out bool SyncedToLinear, out string! Message) -> void
+Aw.Sindri.Core.Linear.LinearTriageRecord.DuplicateOf.get -> string?
+Aw.Sindri.Core.Linear.LinearTriageRecord.DuplicateOf.init -> void
+Aw.Sindri.Core.Linear.LinearTriageRecord.Equals(Aw.Sindri.Core.Linear.LinearTriageRecord? other) -> bool
+Aw.Sindri.Core.Linear.LinearTriageRecord.IssueKey.get -> string!
+Aw.Sindri.Core.Linear.LinearTriageRecord.IssueKey.init -> void
+Aw.Sindri.Core.Linear.LinearTriageRecord.LinearTriageRecord(string! IssueKey, string! Action, System.DateTimeOffset ActedAt, System.DateTimeOffset? SnoozeUntil, string? DuplicateOf, string? RunRef, bool SyncedToLinear, string! Message) -> void
+Aw.Sindri.Core.Linear.LinearTriageRecord.Message.get -> string!
+Aw.Sindri.Core.Linear.LinearTriageRecord.Message.init -> void
+Aw.Sindri.Core.Linear.LinearTriageRecord.RunRef.get -> string?
+Aw.Sindri.Core.Linear.LinearTriageRecord.RunRef.init -> void
+Aw.Sindri.Core.Linear.LinearTriageRecord.SnoozeUntil.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Linear.LinearTriageRecord.SnoozeUntil.init -> void
+Aw.Sindri.Core.Linear.LinearTriageRecord.SyncedToLinear.get -> bool
+Aw.Sindri.Core.Linear.LinearTriageRecord.SyncedToLinear.init -> void
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.<Clone>$() -> Aw.Sindri.Core.Linear.LinearTriageStateSnapshot!
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.Decisions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Linear.LinearTriageRecord!>!
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.Decisions.init -> void
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.Deconstruct(out System.DateTimeOffset? OnCallBaselineAt, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Linear.LinearTriageRecord!>! Decisions, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Linear.LinearTriageReceipt!>! Receipts, out System.Collections.Generic.IReadOnlySet<string!>! SeenDeliveries) -> void
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.Equals(Aw.Sindri.Core.Linear.LinearTriageStateSnapshot? other) -> bool
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.LinearTriageStateSnapshot(System.DateTimeOffset? OnCallBaselineAt, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Linear.LinearTriageRecord!>! Decisions, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Linear.LinearTriageReceipt!>! Receipts, System.Collections.Generic.IReadOnlySet<string!>! SeenDeliveries) -> void
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.OnCallBaselineAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.OnCallBaselineAt.init -> void
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.Receipts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Linear.LinearTriageReceipt!>!
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.Receipts.init -> void
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.SeenDeliveries.get -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.SeenDeliveries.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.<Clone>$() -> Aw.Sindri.Core.Linear.OnCallIntakeCandidate!
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.AddedLabel.get -> string?
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.AddedLabel.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.CurrentAssignee.get -> string?
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.CurrentAssignee.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.CurrentLabels.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.CurrentLabels.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.CurrentState.get -> string?
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.CurrentState.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.CurrentStateType.get -> string?
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.CurrentStateType.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.Deconstruct(out string! DeliveryKey, out string! EventKind, out string! IssueRef, out string! Identifier, out string! TeamRef, out string! TeamKey, out string! Title, out string? Description, out string! Url, out string? CurrentAssignee, out string? ToAssignee, out string? AddedLabel, out string? CurrentState, out string? CurrentStateType, out System.Collections.Generic.IReadOnlyList<string!>! CurrentLabels, out System.DateTimeOffset OccurredAt) -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.DeliveryKey.get -> string!
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.DeliveryKey.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.Description.get -> string?
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.Description.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.Equals(Aw.Sindri.Core.Linear.OnCallIntakeCandidate? other) -> bool
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.EventKind.get -> string!
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.EventKind.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.Identifier.get -> string!
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.Identifier.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.IssueRef.get -> string!
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.IssueRef.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.OccurredAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.OccurredAt.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.OnCallIntakeCandidate(string! DeliveryKey, string! EventKind, string! IssueRef, string! Identifier, string! TeamRef, string! TeamKey, string! Title, string? Description, string! Url, string? CurrentAssignee, string? ToAssignee, string? AddedLabel, string? CurrentState, string? CurrentStateType, System.Collections.Generic.IReadOnlyList<string!>! CurrentLabels, System.DateTimeOffset OccurredAt) -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.TeamKey.get -> string!
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.TeamKey.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.TeamRef.get -> string!
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.TeamRef.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.Title.get -> string!
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.Title.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.ToAssignee.get -> string?
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.ToAssignee.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.Url.get -> string!
+Aw.Sindri.Core.Linear.OnCallIntakeCandidate.Url.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeContext
+Aw.Sindri.Core.Linear.OnCallIntakeContext.<Clone>$() -> Aw.Sindri.Core.Linear.OnCallIntakeContext!
+Aw.Sindri.Core.Linear.OnCallIntakeContext.Baselined.get -> bool
+Aw.Sindri.Core.Linear.OnCallIntakeContext.Baselined.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeContext.Deconstruct(out Aw.Sindri.Core.Profile.BoardTriageSettings? Settings, out string? Viewer, out System.Collections.Generic.IReadOnlyList<string!>! ProfileRepos, out bool Baselined, out System.Collections.Generic.IReadOnlySet<string!>! SeenDeliveries) -> void
+Aw.Sindri.Core.Linear.OnCallIntakeContext.Equals(Aw.Sindri.Core.Linear.OnCallIntakeContext? other) -> bool
+Aw.Sindri.Core.Linear.OnCallIntakeContext.OnCallIntakeContext(Aw.Sindri.Core.Profile.BoardTriageSettings? Settings, string? Viewer, System.Collections.Generic.IReadOnlyList<string!>! ProfileRepos, bool Baselined, System.Collections.Generic.IReadOnlySet<string!>! SeenDeliveries) -> void
+Aw.Sindri.Core.Linear.OnCallIntakeContext.ProfileRepos.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Linear.OnCallIntakeContext.ProfileRepos.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeContext.SeenDeliveries.get -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.Sindri.Core.Linear.OnCallIntakeContext.SeenDeliveries.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeContext.Settings.get -> Aw.Sindri.Core.Profile.BoardTriageSettings?
+Aw.Sindri.Core.Linear.OnCallIntakeContext.Settings.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeContext.Viewer.get -> string?
+Aw.Sindri.Core.Linear.OnCallIntakeContext.Viewer.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeDecision
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.<Clone>$() -> Aw.Sindri.Core.Linear.OnCallIntakeDecision!
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.Deconstruct(out Aw.Sindri.Core.Linear.OnCallIntakeOutcome Outcome, out string! Reason, out string? Repo, out string? WorkflowSlug, out string? TriggerPayloadJson) -> void
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.Equals(Aw.Sindri.Core.Linear.OnCallIntakeDecision? other) -> bool
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.OnCallIntakeDecision(Aw.Sindri.Core.Linear.OnCallIntakeOutcome Outcome, string! Reason, string? Repo = null, string? WorkflowSlug = null, string? TriggerPayloadJson = null) -> void
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.Outcome.get -> Aw.Sindri.Core.Linear.OnCallIntakeOutcome
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.Outcome.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.Reason.get -> string!
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.Reason.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.Repo.get -> string?
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.Repo.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.TriggerPayloadJson.get -> string?
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.TriggerPayloadJson.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.WorkflowSlug.get -> string?
+Aw.Sindri.Core.Linear.OnCallIntakeDecision.WorkflowSlug.init -> void
+Aw.Sindri.Core.Linear.OnCallIntakeOutcome
+Aw.Sindri.Core.Linear.OnCallIntakeOutcome.Escalate = 2 -> Aw.Sindri.Core.Linear.OnCallIntakeOutcome
+Aw.Sindri.Core.Linear.OnCallIntakeOutcome.Skip = 0 -> Aw.Sindri.Core.Linear.OnCallIntakeOutcome
+Aw.Sindri.Core.Linear.OnCallIntakeOutcome.Start = 1 -> Aw.Sindri.Core.Linear.OnCallIntakeOutcome
+Aw.Sindri.Core.Linear.OnCallIntakeRules
+Aw.Sindri.Core.Profile.BoardSettings.BoardSettings(Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync = null, Aw.Sindri.Core.Profile.BoardTriageSettings? Triage = null) -> void
+Aw.Sindri.Core.Profile.BoardSettings.Deconstruct(out Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync, out Aw.Sindri.Core.Profile.BoardTriageSettings? Triage) -> void
+Aw.Sindri.Core.Profile.BoardSettings.Triage.get -> Aw.Sindri.Core.Profile.BoardTriageSettings?
+Aw.Sindri.Core.Profile.BoardSettings.Triage.init -> void
+Aw.Sindri.Core.Profile.BoardTriageSettings
+Aw.Sindri.Core.Profile.BoardTriageSettings.<Clone>$() -> Aw.Sindri.Core.Profile.BoardTriageSettings!
+Aw.Sindri.Core.Profile.BoardTriageSettings.AllowedStateTypes.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Profile.BoardTriageSettings.AllowedStateTypes.init -> void
+Aw.Sindri.Core.Profile.BoardTriageSettings.AllowedStates.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Profile.BoardTriageSettings.AllowedStates.init -> void
+Aw.Sindri.Core.Profile.BoardTriageSettings.Assignee.get -> string?
+Aw.Sindri.Core.Profile.BoardTriageSettings.Assignee.init -> void
+Aw.Sindri.Core.Profile.BoardTriageSettings.Board.get -> string?
+Aw.Sindri.Core.Profile.BoardTriageSettings.Board.init -> void
+Aw.Sindri.Core.Profile.BoardTriageSettings.BoardTriageSettings(bool? Enabled = null, string? Connection = null, string? Assignee = null, string? BugLabel = null, System.Collections.Generic.IReadOnlyList<string!>? AllowedStates = null, System.Collections.Generic.IReadOnlyList<string!>? AllowedStateTypes = null, string? WorkflowSlug = null, string? DefaultRepo = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? TeamRepos = null, string? Board = null) -> void
+Aw.Sindri.Core.Profile.BoardTriageSettings.BugLabel.get -> string?
+Aw.Sindri.Core.Profile.BoardTriageSettings.BugLabel.init -> void
+Aw.Sindri.Core.Profile.BoardTriageSettings.Connection.get -> string?
+Aw.Sindri.Core.Profile.BoardTriageSettings.Connection.init -> void
+Aw.Sindri.Core.Profile.BoardTriageSettings.Deconstruct(out bool? Enabled, out string? Connection, out string? Assignee, out string? BugLabel, out System.Collections.Generic.IReadOnlyList<string!>? AllowedStates, out System.Collections.Generic.IReadOnlyList<string!>? AllowedStateTypes, out string? WorkflowSlug, out string? DefaultRepo, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? TeamRepos, out string? Board) -> void
+Aw.Sindri.Core.Profile.BoardTriageSettings.DefaultRepo.get -> string?
+Aw.Sindri.Core.Profile.BoardTriageSettings.DefaultRepo.init -> void
+Aw.Sindri.Core.Profile.BoardTriageSettings.EffectiveWorkflowSlug.get -> string!
+Aw.Sindri.Core.Profile.BoardTriageSettings.Enabled.get -> bool?
+Aw.Sindri.Core.Profile.BoardTriageSettings.Enabled.init -> void
+Aw.Sindri.Core.Profile.BoardTriageSettings.Equals(Aw.Sindri.Core.Profile.BoardTriageSettings? other) -> bool
+Aw.Sindri.Core.Profile.BoardTriageSettings.IsEnabled.get -> bool
+Aw.Sindri.Core.Profile.BoardTriageSettings.TeamRepos.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Aw.Sindri.Core.Profile.BoardTriageSettings.TeamRepos.init -> void
+Aw.Sindri.Core.Profile.BoardTriageSettings.WorkflowSlug.get -> string?
+Aw.Sindri.Core.Profile.BoardTriageSettings.WorkflowSlug.init -> void
+const Aw.Sindri.Core.Linear.LinearTriageActionKind.Accept = "accept" -> string!
+const Aw.Sindri.Core.Linear.LinearTriageActionKind.AcceptAndStart = "accept_and_start" -> string!
+const Aw.Sindri.Core.Linear.LinearTriageActionKind.Decline = "decline" -> string!
+const Aw.Sindri.Core.Linear.LinearTriageActionKind.Duplicate = "duplicate" -> string!
+const Aw.Sindri.Core.Linear.LinearTriageActionKind.Snooze = "snooze" -> string!
+const Aw.Sindri.Core.Profile.BoardTriageSettings.DefaultWorkflowSlug = "bug-to-pr" -> string!
+override Aw.Sindri.Core.Linear.LinearTriageReceipt.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Linear.LinearTriageReceipt.GetHashCode() -> int
+override Aw.Sindri.Core.Linear.LinearTriageReceipt.ToString() -> string!
+override Aw.Sindri.Core.Linear.LinearTriageRecord.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Linear.LinearTriageRecord.GetHashCode() -> int
+override Aw.Sindri.Core.Linear.LinearTriageRecord.ToString() -> string!
+override Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.GetHashCode() -> int
+override Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.ToString() -> string!
+override Aw.Sindri.Core.Linear.OnCallIntakeCandidate.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Linear.OnCallIntakeCandidate.GetHashCode() -> int
+override Aw.Sindri.Core.Linear.OnCallIntakeCandidate.ToString() -> string!
+override Aw.Sindri.Core.Linear.OnCallIntakeContext.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Linear.OnCallIntakeContext.GetHashCode() -> int
+override Aw.Sindri.Core.Linear.OnCallIntakeContext.ToString() -> string!
+override Aw.Sindri.Core.Linear.OnCallIntakeDecision.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Linear.OnCallIntakeDecision.GetHashCode() -> int
+override Aw.Sindri.Core.Linear.OnCallIntakeDecision.ToString() -> string!
+override Aw.Sindri.Core.Profile.BoardTriageSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.BoardTriageSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.BoardTriageSettings.ToString() -> string!
+static Aw.Sindri.Core.Connections.Polling.EventKind.LinearIssueAssigned.get -> Aw.Sindri.Core.Connections.Polling.EventKind
+static Aw.Sindri.Core.Linear.LinearTriageActionKind.IsKnown(string? action) -> bool
+static Aw.Sindri.Core.Linear.LinearTriageReceipt.operator !=(Aw.Sindri.Core.Linear.LinearTriageReceipt? left, Aw.Sindri.Core.Linear.LinearTriageReceipt? right) -> bool
+static Aw.Sindri.Core.Linear.LinearTriageReceipt.operator ==(Aw.Sindri.Core.Linear.LinearTriageReceipt? left, Aw.Sindri.Core.Linear.LinearTriageReceipt? right) -> bool
+static Aw.Sindri.Core.Linear.LinearTriageRecord.operator !=(Aw.Sindri.Core.Linear.LinearTriageRecord? left, Aw.Sindri.Core.Linear.LinearTriageRecord? right) -> bool
+static Aw.Sindri.Core.Linear.LinearTriageRecord.operator ==(Aw.Sindri.Core.Linear.LinearTriageRecord? left, Aw.Sindri.Core.Linear.LinearTriageRecord? right) -> bool
+static Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.Empty.get -> Aw.Sindri.Core.Linear.LinearTriageStateSnapshot!
+static Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.operator !=(Aw.Sindri.Core.Linear.LinearTriageStateSnapshot? left, Aw.Sindri.Core.Linear.LinearTriageStateSnapshot? right) -> bool
+static Aw.Sindri.Core.Linear.LinearTriageStateSnapshot.operator ==(Aw.Sindri.Core.Linear.LinearTriageStateSnapshot? left, Aw.Sindri.Core.Linear.LinearTriageStateSnapshot? right) -> bool
+static Aw.Sindri.Core.Linear.OnCallIntakeCandidate.operator !=(Aw.Sindri.Core.Linear.OnCallIntakeCandidate? left, Aw.Sindri.Core.Linear.OnCallIntakeCandidate? right) -> bool
+static Aw.Sindri.Core.Linear.OnCallIntakeCandidate.operator ==(Aw.Sindri.Core.Linear.OnCallIntakeCandidate? left, Aw.Sindri.Core.Linear.OnCallIntakeCandidate? right) -> bool
+static Aw.Sindri.Core.Linear.OnCallIntakeContext.operator !=(Aw.Sindri.Core.Linear.OnCallIntakeContext? left, Aw.Sindri.Core.Linear.OnCallIntakeContext? right) -> bool
+static Aw.Sindri.Core.Linear.OnCallIntakeContext.operator ==(Aw.Sindri.Core.Linear.OnCallIntakeContext? left, Aw.Sindri.Core.Linear.OnCallIntakeContext? right) -> bool
+static Aw.Sindri.Core.Linear.OnCallIntakeDecision.operator !=(Aw.Sindri.Core.Linear.OnCallIntakeDecision? left, Aw.Sindri.Core.Linear.OnCallIntakeDecision? right) -> bool
+static Aw.Sindri.Core.Linear.OnCallIntakeDecision.operator ==(Aw.Sindri.Core.Linear.OnCallIntakeDecision? left, Aw.Sindri.Core.Linear.OnCallIntakeDecision? right) -> bool
+static Aw.Sindri.Core.Linear.OnCallIntakeRules.Evaluate(Aw.Sindri.Core.Linear.OnCallIntakeCandidate! candidate, Aw.Sindri.Core.Linear.OnCallIntakeContext! context, System.Func<string!, string!, string!>! fence) -> Aw.Sindri.Core.Linear.OnCallIntakeDecision!
+static Aw.Sindri.Core.Linear.OnCallIntakeRules.IssueDeliveryKey(string! issueRef) -> string!
+static Aw.Sindri.Core.Linear.OnCallIntakeRules.ResolveRepo(Aw.Sindri.Core.Profile.BoardTriageSettings? settings, string! teamRef, string! teamKey, System.Collections.Generic.IReadOnlyList<string!>! profileRepos) -> string?
+static Aw.Sindri.Core.Profile.BoardTriageSettings.operator !=(Aw.Sindri.Core.Profile.BoardTriageSettings? left, Aw.Sindri.Core.Profile.BoardTriageSettings? right) -> bool
+static Aw.Sindri.Core.Profile.BoardTriageSettings.operator ==(Aw.Sindri.Core.Profile.BoardTriageSettings? left, Aw.Sindri.Core.Profile.BoardTriageSettings? right) -> bool

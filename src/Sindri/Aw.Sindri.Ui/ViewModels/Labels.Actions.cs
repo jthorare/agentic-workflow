@@ -61,6 +61,8 @@ internal static partial class Labels
         ["ConnectAccount"] = "Connect an account",
         ["DisconnectAccount"] = "Disconnect an account",
         ["ChangeLinearIssue"] = "Edit Linear issue",
+        ["ActLinearTriage"] = "Triage Linear issue",
+        ["SetLinearTriageOnCall"] = "Toggle on-call auto-triage",
         ["FocusRexSession"] = "Open in Rex",
         ["BindAgent"] = "Bind this agent to its work",
         ["SendReviewFix"] = "Send review fix",

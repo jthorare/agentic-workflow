@@ -13,15 +13,18 @@ internal sealed partial class ProjectsPageViewModel
             return;
         }
 
+        Triage.Filter(Query);
         var inView = InViewSorted(list);
         var rows = Searched(inView);
         Patch.To(Groups, BuildGroups(rows));
         ShowFolds(list);
         CountTabs(list);
         HasRows = rows.Count > 0;
-        ShowsFactsMissing = FactsMissing;
-        ShowEmptyView(empty: !IsEmptyBlock && (View == ProjectView.Triage || (View != ProjectView.All && inView.Count == 0)));
-        ShowSearch(inView, rows.Count);
+        ShowsFactsMissing = FactsMissing && !IsTriageView;
+        OnChanged(nameof(ShowsEmptyBlock));
+        ShowEmptyView(empty: !IsEmptyBlock && !IsTriageView && View != ProjectView.All && inView.Count == 0);
+        var (searchTotal, searchFound) = IsTriageView ? (Triage.TotalCount, Triage.Rows.Count) : (inView.Count, rows.Count);
+        ShowSearch(inView, searchTotal, searchFound);
         Reselect();
         Laid?.Invoke(this, EventArgs.Empty);
     }
@@ -63,10 +66,15 @@ internal sealed partial class ProjectsPageViewModel
             tab.Count = tab.View switch
             {
                 ProjectView.All => list.Projects.Count + list.Finished.Count,   // the cards the answer holds, open and finished; hidden ones are not counted
-                ProjectView.Triage => 0,
+                ProjectView.Triage => Triage.TotalCount,
                 ProjectView.NeedsMe or ProjectView.MyWork => list.Projects.Count(c => ProjectRows.InView(tab.View, c)),
                 _ => list.Projects.Count(c => ProjectRows.InView(tab.View, c)),
             };
+        }
+
+        if (IsTriageView)
+        {
+            ShowSearch([], Triage.TotalCount, Triage.Rows.Count);
         }
     }
 
@@ -77,8 +85,8 @@ internal sealed partial class ProjectsPageViewModel
         {
             ProjectView.NeedsMe => (Labels.ProjectsNeedsMeEmptyTitle, Labels.ProjectsNeedsMeEmptyBody, Labels.ProjectsOpenAll, "3"),
             ProjectView.MyWork => (Labels.ProjectsMyWorkEmptyTitle, Labels.ProjectsMyWorkEmptyBody, Labels.ProjectsOpenAll, "3"),
-            ProjectView.Triage or ProjectView.All => (Labels.ProjectsTriageTitle, Labels.ProjectsTriageBody, Labels.ProjectsBackToNeedsMe, "1"),
-            _ => (Labels.ProjectsTriageTitle, Labels.ProjectsTriageBody, Labels.ProjectsBackToNeedsMe, "1"),
+            ProjectView.Triage or ProjectView.All => (Labels.ProjectsTriageClearTitle, Labels.ProjectsTriageClearBody, Labels.ProjectsBackToNeedsMe, "1"),
+            _ => (Labels.ProjectsTriageClearTitle, Labels.ProjectsTriageClearBody, Labels.ProjectsBackToNeedsMe, "1"),
         };
         ShowKeyHints();
     }

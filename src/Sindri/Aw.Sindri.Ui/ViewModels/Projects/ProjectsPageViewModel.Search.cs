@@ -101,11 +101,16 @@ internal sealed partial class ProjectsPageViewModel
     private bool ByNote(ProjectCardView card) => card.Notes?.Contains(Query, StringComparison.OrdinalIgnoreCase) == true;
 
     // After a layout: the field's count, the no-match state, and the rows found only by their note.
-    private void ShowSearch(IReadOnlyList<ProjectCardView> inView, int found)
+    private void ShowSearch(IReadOnlyList<ProjectCardView> inView, int total, int found)
     {
-        SearchCount = IsSearching ? Labels.ProjectsSearchCount(found, inView.Count) : string.Empty;
-        IsSearchEmpty = IsSearching && found == 0 && View != ProjectView.Triage;
+        SearchCount = IsSearching ? Labels.ProjectsSearchCount(found, total) : string.Empty;
+        IsSearchEmpty = IsSearching && found == 0 && (!IsTriageView || total > 0);
         SearchEmptyTitle = IsSearchEmpty ? Labels.ProjectsSearchNone(Query) : string.Empty;
+        MarkNoteMatches(inView);
+    }
+
+    private void MarkNoteMatches(IReadOnlyList<ProjectCardView> inView)
+    {
         foreach (var served in inView)
         {
             if (_cards.TryGetValue(served.Id, out var card))
