@@ -32,6 +32,8 @@ public sealed class WriteAttributionTests
         ["DELETE /sindri/sessions/{actId}/worktree"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; RemoveSessionWorktreeTests covers the person's agent.op",
         ["POST /sindri/linear/connection"] = "a connection setting outside PR 2's list (LinearConnectionRules): the owner's",
         ["DELETE /sindri/linear/connection/write"] = "a connection setting outside PR 2's list (LinearConnectionRules): the owner's",
+        ["POST /sindri/linear/triage/{key}/act"] = "the owner's (#5249, OwnerCaller): a launched session gets SND-AUTH-002 before anything runs; proven by LinearTriageServiceTests",
+        ["POST /sindri/linear/triage/on-call"] = "the owner's (#5249, OwnerCaller): edits boards.triage.enabled in the live profile and refuses sessions with SND-AUTH-002; proven by LinearTriageServiceTests",
         ["POST /sindri/views/rebuild"] = "replays the ledger into views.db: it appends no event",
         ["POST /sindri/todos/note/check"] = "a dry check: writes nothing to the vault, the profile or the ledger (CheckTodoNoteService.cs:16)",
         ["POST /sindri/todos/note/set"] = "edits the live profile file through TodoNoteProfileEdit (SetTodoNoteService.cs:9): writes no ledger event",

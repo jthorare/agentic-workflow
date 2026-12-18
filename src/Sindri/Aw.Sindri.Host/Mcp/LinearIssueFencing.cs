@@ -20,4 +20,10 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
         using var document = JsonDocument.Parse(AwJson.Serialize(issue, json));
         return TypedResults.Text(McpFencing.Apply(document.RootElement, FencePlan.LinearIssue).GetRawText(), "application/json", System.Text.Encoding.UTF8);
     }
+
+    public IResult Triage(GetLinearTriageResponse triage)
+    {
+        using var document = JsonDocument.Parse(AwJson.Serialize(triage, json));
+        return TypedResults.Text(McpFencing.Apply(document.RootElement, FencePlan.LinearTriage).GetRawText(), "application/json", System.Text.Encoding.UTF8);
+    }
 }

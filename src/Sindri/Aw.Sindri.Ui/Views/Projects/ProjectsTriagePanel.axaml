@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pvm="using:Aw.Sindri.Ui.ViewModels.Projects"
+             x:Class="Aw.Sindri.Ui.Views.Projects.ProjectsTriagePanel"
+             x:DataType="pvm:ProjectsTriageViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.triage-banner">
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.triage-pill">
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+    </Style>
+    <Style Selector="Border.triage-pill.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+    </Style>
+    <Style Selector="Border.triage-pill.on TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.InkInverse}" />
+    </Style>
+    <Style Selector="Border.triage-row">
+      <Setter Property="Padding" Value="12,10" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+    <Style Selector="Border.triage-chip">
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+    </Style>
+    <Style Selector="Border.triage-chip.urgent">
+      <Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel x:Name="ProjectsTriageRoot" Spacing="{StaticResource Size.PanelGap}">
+    <!-- On-Call Auto-Triage banner: shows live on-call state and interactive toggle -->
+    <Border x:Name="ProjectsTriageOnCallBanner" Classes="triage-banner" IsVisible="{Binding Connected}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="body-strong" Text="{Binding OnCallHeading}" VerticalAlignment="Center" />
+            <Border x:Name="ProjectsTriageOnCallPill" Classes="triage-pill" Classes.on="{Binding OnCallEnabled}" VerticalAlignment="Center"
+                    AutomationProperties.Name="{Binding OnCallBadge}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+              <TextBlock Classes="caption" Text="{Binding OnCallBadge}" AutomationProperties.AccessibilityView="Raw" />
+            </Border>
+            <TextBlock x:Name="ProjectsTriageSnoozed" Classes="caption subtle" Text="{Binding SnoozedText}" IsVisible="{Binding HasSnoozed}" VerticalAlignment="Center" />
+          </StackPanel>
+          <Border x:Name="ProjectsTriageOnCallSummary" AutomationProperties.Name="{Binding OnCallSummary}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption subtle" Text="{Binding OnCallSummary}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+        </StackPanel>
+        <Button x:Name="ProjectsTriageOnCallToggle" Grid.Column="1" VerticalAlignment="Center"
+                Content="{Binding OnCallToggleText}" IsEnabled="{Binding CanToggleOnCall}" Click="OnToggleOnCall"
+                AutomationProperties.Name="{Binding OnCallToggleName}" />
+      </Grid>
+    </Border>
+
+    <Border x:Name="ProjectsTriageNotice" Classes="card" BorderThickness="1" Padding="12,8"
+            IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+            AutomationProperties.Name="{Binding Notice}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <TextBlock Classes="caption" Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+
+    <Border x:Name="ProjectsTriageError" Classes="card" BorderThickness="1" Padding="12,8"
+            Background="{DynamicResource Brush.ErrorSoft}" BorderBrush="{DynamicResource Brush.Error}"
+            IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+            AutomationProperties.Name="{Binding Error}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <TextBlock Classes="caption" Text="{Binding Error}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+
+    <!-- Disconnected Linear empty state -->
+    <Border x:Name="ProjectsTriageDisconnected" Classes="card" BorderThickness="1" IsVisible="{Binding ShowDisconnected}">
+      <StackPanel Margin="{StaticResource Space.MD.Thickness}" Spacing="{StaticResource Space.SM}" HorizontalAlignment="Center" MaxWidth="560">
+        <Border x:Name="ProjectsTriageDisconnectedTitle" AutomationProperties.Name="{Binding DisconnectedTitle}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="body-strong" Text="{Binding DisconnectedTitle}" TextAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <Border x:Name="ProjectsTriageDisconnectedBody" AutomationProperties.Name="{Binding DisconnectedBody}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="body muted" Text="{Binding DisconnectedBody}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <Button x:Name="ProjectsTriageConnect" Classes="accent" Content="{Binding ConnectText}" Click="OnConnect"
+                HorizontalAlignment="Center" Margin="0,8,0,0" AutomationProperties.Name="{Binding ConnectText}" />
+      </StackPanel>
+    </Border>
+
+    <!-- Connected clear-queue empty state -->
+    <Border x:Name="ProjectsTriageClear" Classes="card" BorderThickness="1" IsVisible="{Binding ShowClearEmpty}">
+      <StackPanel Margin="{StaticResource Space.MD.Thickness}" Spacing="{StaticResource Space.SM}" HorizontalAlignment="Center" MaxWidth="560">
+        <Border x:Name="ProjectsTriageClearTitle" AutomationProperties.Name="{Binding ClearTitle}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="body-strong" Text="{Binding ClearTitle}" TextAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <Border x:Name="ProjectsTriageClearBody" AutomationProperties.Name="{Binding ClearBody}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="body muted" Text="{Binding ClearBody}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <Button x:Name="ProjectsTriageBack" Classes="accent" Content="{Binding BackText}" Click="OnBack"
+                HorizontalAlignment="Center" Margin="0,8,0,0" AutomationProperties.Name="{Binding BackText}" />
+      </StackPanel>
+    </Border>
+
+    <!-- Active Linear triage rows -->
+    <ItemsControl x:Name="ProjectsTriageRows" ItemsSource="{Binding Rows}" IsVisible="{Binding ShowRows}" AutomationProperties.Name="Linear triage queue">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="pvm:ProjectsTriageRowViewModel">
+          <Border x:Name="ProjectsTriageRow" Classes="triage-row" AutomationProperties.Name="{Binding RowName}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="caption subtle" Text="{Binding Key}" VerticalAlignment="Center" />
+                  <Border Classes="triage-chip" Classes.urgent="{Binding IsUrgent}" IsVisible="{Binding HasPriority}" VerticalAlignment="Center">
+                    <TextBlock Classes="caption" Text="{Binding PriorityText}" />
+                  </Border>
+                  <TextBlock Classes="body-strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="caption subtle" Text="{Binding MetaText}" VerticalAlignment="Center" />
+                  <Border Classes="triage-chip" IsVisible="{Binding HasLabels}" VerticalAlignment="Center">
+                    <TextBlock Classes="caption" Text="{Binding LabelsText}" />
+                  </Border>
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button Classes="accent" Content="{Binding StartText}" IsEnabled="{Binding CanAct}" Click="OnStartBugToPr" AutomationProperties.Name="{Binding StartName}" />
+                <Button Content="{Binding AcceptText}" IsEnabled="{Binding CanAct}" Click="OnAccept" AutomationProperties.Name="{Binding AcceptName}" />
+                <Button Content="{Binding SnoozeText}" IsEnabled="{Binding CanAct}" Click="OnSnooze" AutomationProperties.Name="{Binding SnoozeName}" />
+                <Button Content="{Binding DuplicateText}" IsEnabled="{Binding CanAct}" Click="OnDuplicate" AutomationProperties.Name="{Binding DuplicateName}" />
+                <Button Content="{Binding DeclineText}" IsEnabled="{Binding CanAct}" Click="OnDecline" AutomationProperties.Name="{Binding DeclineName}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

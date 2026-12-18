@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
 using Microsoft.Extensions.Logging;
@@ -57,14 +58,15 @@ internal sealed partial class PollConnectionsService(
             return list.Error;
         }
 
+        var totals = new Totals();
+        await TickOnCall(totals, catchUp, run.Grant, cancellationToken).ConfigureAwait(false);
         if (groups.Value.Count == 0)
         {
-            return ScheduledResult.Quiet;
+            return totals.ToResult();
         }
 
         var settings = await Settings(cancellationToken).ConfigureAwait(false);
         var byKey = list.Value.ToDictionary(static c => (c.Connection, c.Kind.Key));
-        var totals = new Totals();
         foreach (var group in groups.Value)
         {
             var cursor = byKey.GetValueOrDefault((group.Connection, group.Kind.Key));
@@ -76,6 +78,21 @@ internal sealed partial class PollConnectionsService(
         }
 
         return totals.ToResult();
+    }
+
+    private async ValueTask TickOnCall(Totals totals, bool catchUp, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        var onCall = await reader.TickOnCall(catchUp, grant, cancellationToken).ConfigureAwait(false);
+        if (onCall.IsError)
+        {
+            totals.Errors++;
+            RequestAgain(catchUp);
+        }
+        else if (onCall.Value > 0)
+        {
+            totals.Polled++;
+            totals.Started += onCall.Value;
+        }
     }
 
     // why: a cursor whose group has no active trigger left would, once a trigger watches it again, read forward from where the last one stopped and start runs for every event since
@@ -96,6 +113,11 @@ internal sealed partial class PollConnectionsService(
     private async ValueTask<Result<Unit>> Forget(IReadOnlyList<PollGroup> groups, IReadOnlyList<PollCursor> saved, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var watched = groups.Select(static g => (g.Connection, g.Kind.Key)).ToHashSet();
+        foreach (var pair in await reader.OnCallWatched(cancellationToken).ConfigureAwait(false))
+        {
+            _ = watched.Add(pair);
+        }
+
         foreach (var cursor in saved.Where(c => c.Value is not null && !watched.Contains((c.Connection, c.Kind.Key))))
         {
             var written = await cursors.Save(cursor with { Value = null, UpdatedAt = now }, cancellationToken).ConfigureAwait(false);

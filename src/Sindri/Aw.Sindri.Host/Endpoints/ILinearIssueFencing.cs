@@ -17,4 +17,9 @@ internal interface ILinearIssueFencing
     /// <param name="issue">The issue.</param>
     /// <returns>The JSON answer with the title, description, comments and names fenced.</returns>
     public IResult One(GetLinearIssueResponse issue);
+
+    /// <summary>The triage queue as a session reads it (#5249).</summary>
+    /// <param name="triage">The triage queue.</param>
+    /// <returns>The JSON answer with titles and Linear names fenced.</returns>
+    public IResult Triage(GetLinearTriageResponse triage);
 }

@@ -56,6 +56,18 @@ internal sealed partial class SindriApiClient
     public Task<Result<LinearDisconnected>> LinearDisconnectWrite(Uri api, CancellationToken cancellationToken) =>
         Call<LinearDisconnected>(api, HttpMethod.Delete, LinearRoutes.ConnectionWrite, cancellationToken);
 
+    /// <inheritdoc />
+    public Task<Result<LinearTriageQueue>> LinearTriage(Uri api, CancellationToken cancellationToken) =>
+        Get<LinearTriageQueue>(api, LinearRoutes.Triage, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<LinearTriageActResult>> ActLinearTriage(Uri api, string key, LinearTriageActBody body, CancellationToken cancellationToken) =>
+        Post<LinearTriageActResult>(api, LinearRoutes.TriageAct(key), AwJson.Serialize(body, Json), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<LinearTriageOnCallResult>> SetLinearTriageOnCall(Uri api, bool enabled, CancellationToken cancellationToken) =>
+        Post<LinearTriageOnCallResult>(api, LinearRoutes.TriageOnCall, AwJson.Serialize(new LinearTriageOnCallBody(enabled), Json), cancellationToken);
+
     private Task<Result<T>> Post<T>(Uri api, string path, byte[] content, CancellationToken cancellationToken) =>
         Call<T>(api, HttpMethod.Post, path, cancellationToken, new CallOptions(Content: content));
 }

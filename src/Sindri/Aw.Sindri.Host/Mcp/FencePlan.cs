@@ -119,6 +119,14 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("comments[].author.name"), new("comments[].body"),
     ]);
 
+    /// <summary>GET /sindri/linear/triage for a session (#5249): viewer/assignee names and each triage item's title and Linear-typed names.</summary>
+    internal static FencePlan LinearTriage { get; } = new("sindri:linear",
+    [
+        new("viewer.name"), new("onCall.assigneeName", Mark: false), new("items[].title"),
+        new("items[].state.name", Mark: false), new("items[].assignee.name", Mark: false), new("items[].project.name", Mark: false),
+        new("items[].cycle.name", Mark: false), new("items[].labels[].name", Mark: false),
+    ]);
+
     /// <summary>memory_search: each recalled fact's text and tags and where it came from (an agent wrote them, perhaps from a connection), and the note.</summary>
     internal static FencePlan MemoryFacts { get; } = new("sindri:memory",
     [

@@ -13,7 +13,7 @@ public static class PollableEvents
         ];
 
     private static readonly string[] _linear =
-        ["linear.issue.created", "linear.issue.state_changed", "linear.issue.labeled", "linear.comment.added"];
+        ["linear.issue.created", "linear.issue.state_changed", "linear.issue.labeled", "linear.issue.assigned", "linear.comment.added"];
 
     private static readonly string[] _slack = ["slack.message", "slack.mention"];
 
