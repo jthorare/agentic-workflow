@@ -1,0 +1,11 @@
+flowchart TB
+  IN[".diagram.json + .mmd Inputs"] --> VAL["Ajv Schema --check"]
+  VAL --> DISP["Format Dispatcher"]
+  DISP --> STD["14 Standard Renderers"]
+  DISP --> ER["DBChart ER & Elbow Routing"]
+  STD --> FIT["growY Auto-Fit & Grid"]
+  ER --> FIT
+  FIT --> LINT["helpers.getLints() == 0 Gate"]
+  LINT --> PAL["Sindri Dark Palette Remap"]
+  PAL --> SVG["Export key.svg"]
+  SVG --> PKT["packet.json + build_share.py"]

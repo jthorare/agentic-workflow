@@ -1,0 +1,12 @@
+stateDiagram-v2
+  [*] --> Issued : High-risk ask_owner mints apr_ulid
+  Issued --> OwnerInbox : Channel = owner (NeedsYou)
+  Issued --> MinionInbox : Low-risk coordination (no token)
+  OwnerInbox --> Refused : Agent session calls Answer (SND-AUTH-002)
+  Refused --> OwnerInbox : Token stays unconsumed
+  OwnerInbox --> Consumed : Human redeems once (UPDATE consumed_at IS NULL)
+  Consumed --> ReplayRejected : Second redeem attempt (SND-APR-409)
+  OwnerInbox --> Expired : 15m TTL elapsed (SND-APR-410)
+  MinionInbox --> [*] : Minion reply + 5-line ColdSwitchBrief
+  Consumed --> [*] : Workflow resumes
+  Expired --> [*] : Re-issue required

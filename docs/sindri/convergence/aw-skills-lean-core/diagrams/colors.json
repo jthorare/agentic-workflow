@@ -1,0 +1,45 @@
+{
+  "overview": [
+    ["Lean Core Pack", "green"],
+    ["Outcome", "green"],
+    ["Reliable Proof", "green"],
+    ["Deliver & Watch", "blue"],
+    ["6-Line Turn-0", "blue"],
+    ["New Native Skills", "blue"],
+    ["Investigate & Spec", "blue"],
+    ["Opt-In Packs", "violet"],
+    ["Meta Orchestrator", "violet"]
+  ],
+  "skill-tiers": [
+    ["Today Default Install", "red"],
+    ["core (18 default", "green"],
+    ["PR 2 Native Additions", "blue"],
+    ["planning (", "blue"],
+    ["scaffolds (", "blue"],
+    ["PR 5 Pack Boundary", "violet"],
+    ["design (", "violet"],
+    ["extra (", "grey"],
+    ["bootstrap", "grey"]
+  ],
+  "delivery-loop": [
+    ["Linear Issue", "grey"],
+    ["rootCause", "blue"],
+    ["1-Q Clickable", "blue"],
+    ["6-Line Turn-0", "blue"],
+    ["specToProvenPR", "blue"],
+    ["simplify", "blue"],
+    ["Linear Spec", "violet"],
+    ["prChampion", "green"],
+    ["shipRelease", "green"],
+    ["landAndDeploy", "green"]
+  ],
+  "pr-dag": [
+    ["PR 1", "blue"],
+    ["PR 2", "blue"],
+    ["PR 3", "blue"],
+    ["PR 4", "violet"],
+    ["PR 5", "green"],
+    ["Closing 1", "grey"],
+    ["Closing 2", "grey"]
+  ]
+}
