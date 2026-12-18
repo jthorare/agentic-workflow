@@ -61,8 +61,9 @@ internal sealed partial class ShellViewModel
 
     private void WallShownChanged()
     {
-        Changed(nameof(IsWallShown), nameof(IsFixedPage));
+        Changed(nameof(IsWallShown), nameof(IsFixedPage), nameof(WorkCreateText), nameof(CanWorkCreate), nameof(WorkCreateTip));
         Wall.SetShown(IsWallShown);
+        Linear.SetShown(IsWork && Board.IsList);
         if (IsWallShown && Health.ApiUrl() is { } url)
         {
             _ = RefreshWallSessions(url, CancellationToken.None);

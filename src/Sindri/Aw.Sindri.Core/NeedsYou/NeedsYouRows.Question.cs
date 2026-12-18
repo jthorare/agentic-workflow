@@ -54,6 +54,6 @@ public static partial class NeedsYouRows
             PrimaryAction: null,
             [],
             cli.Value.Text,
-            new NeedsYouOpen(NeedsYouRoutes.WorkflowRun(question.Run), "Open the run"));
+            new NeedsYouOpen(NeedsYouRoutes.WorkflowRun(question.Run), "Answer the question"));
     }
 }

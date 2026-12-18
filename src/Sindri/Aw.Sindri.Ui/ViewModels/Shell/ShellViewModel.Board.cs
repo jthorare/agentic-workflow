@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
@@ -17,10 +18,22 @@ internal sealed partial class ShellViewModel
     /// <summary>True while Work shows the board.</summary>
     public bool IsBoardShown => IsWork && Board.IsBoard;
 
+    /// <summary>True while Work's Create button targets Linear (Work -> List -> Linear); on Board, Wall, or Sindri queue it always creates a Sindri item.</summary>
+    private bool UsesLinearCreate => Board.IsList && Linear.IsLinear;
+
+    /// <summary>The Work header Create button's label ("New issue" only on Work -> List -> Linear; otherwise "Create item").</summary>
+    public string WorkCreateText => UsesLinearCreate ? Linear.CreateText : Labels.Action("CreateItem");
+
+    /// <summary>True when the Work header Create button is enabled.</summary>
+    public bool CanWorkCreate => !UsesLinearCreate || Linear.CanCreate;
+
+    /// <summary>Tooltip for the Work header Create button when disabled on Linear; null otherwise.</summary>
+    public string? WorkCreateTip => UsesLinearCreate ? Linear.CreateTip : null;
+
     [MemberNotNull(nameof(Board), nameof(Wall))]
     private void InitBoard(WindowPorts ports)
     {
-        Board = new BoardHubViewModel(_api, _store, ports.Launcher);
+        Board = new BoardHubViewModel(_api, _store, ports.Launcher, ports.Terminal);
         InitWall(ports);
         Health.Follow(Board.Connected);
         Board.PropertyChanged += (_, e) =>
@@ -49,20 +62,21 @@ internal sealed partial class ShellViewModel
             return false;
         }
 
-        Board.Choose(board: true);
+        Board.Choose(board: true);   // pick Board before navigating so Work never transiently enters List/Linear
         GoTo(PageId.Work);
         return true;
     }
 
-    // V flips Work between the board and the list. On the board the list's keys (J, K, Enter, /, Y and the Sindri / Linear switch's L) have no row to act on, so they do nothing.
+    // V flips Work between the board and the list (outside a sheet). On the board the list's keys (J, K, Enter, /, Y and the Sindri / Linear switch's L)
+    // have no row to act on, so they are swallowed even when focus is in a side sheet (so / never opens the hidden Queue filter and L never flips the hidden Linear switch).
     private bool BoardKeyPressed(string key, bool inSheet)
     {
-        if (!IsWork || inSheet)
+        if (!IsWork)
         {
             return false;
         }
 
-        if (Board.IsEnabled && string.Equals(key, "V", StringComparison.Ordinal))
+        if (!inSheet && Board.IsEnabled && string.Equals(key, "V", StringComparison.Ordinal))
         {
             Board.Toggle();
             return true;
@@ -79,7 +93,8 @@ internal sealed partial class ShellViewModel
 
     private void BoardShownChanged()
     {
-        Changed(nameof(IsBoardShown), nameof(IsFixedPage));
+        Changed(nameof(IsBoardShown), nameof(IsFixedPage), nameof(WorkCreateText), nameof(CanWorkCreate), nameof(WorkCreateTip));
         Board.SetShown(IsBoardShown);
+        Linear.SetShown(IsWork && Board.IsList);
     }
 }

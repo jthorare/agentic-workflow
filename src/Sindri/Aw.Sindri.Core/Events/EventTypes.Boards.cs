@@ -18,6 +18,18 @@ public static partial class EventTypes
     /// <summary>A card's flags changed (hands off).</summary>
     public const string BoardCardFlagsSet = "board.card.flags.set";
 
+    /// <summary>A card's title or issue key changed (issue 5247).</summary>
+    public const string BoardCardUpdated = "board.card.updated";
+
+    /// <summary>A card was linked to a PR, run, session, branch or piece of evidence (issue 5247).</summary>
+    public const string BoardCardLinked = "board.card.linked";
+
+    /// <summary>A card asked for a link another card holds (issue 5247, SND-CARD-001).</summary>
+    public const string BoardCardLinkConflicted = "board.card.link.conflicted";
+
+    /// <summary>A card was reopened (issue 5247).</summary>
+    public const string BoardCardReopened = "board.card.reopened";
+
     /// <summary>A card was removed from its board.</summary>
     public const string BoardCardRemoved = "board.card.removed";
 

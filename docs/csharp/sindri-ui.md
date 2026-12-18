@@ -912,17 +912,37 @@ Beside the Work title sits a **Board / List** switcher (`ViewModels/Board/BoardH
 
 **Reads.** `GET /sindri/boards` lists the boards and `GET /sindri/boards/{board}` gives one with its cards. The board reads when it is shown and on every event while it is shown, and it has no timer. Only the answer to the newest read is drawn. A re-read changes the cards and columns in place, so focus, scroll position, an open popover and a card's note stay.
 
-**The picker.** With two boards or more a picker sits left of the strip. The page starts on the oldest board. The picked board stays through re-reads, and the page goes back to the oldest when the picked one is gone. The pick is not kept across restarts. Boards with the same name also show their repo.
+**The sidebar and picker.** At 1200 px and wider a left sidebar (`BoardSidebar`) lists every board (active highlight, amber Needs-you badge, card count, inline `+ Add board` posting `POST /sindri/boards`) above a **Live Agents (Rex)** list of active sessions bound to the board. Under 1200 px the sidebar collapses and a compact picker sits left of the strip. The page starts on the oldest board; the picked board stays through re-reads and falls back to the oldest when removed. Boards with the same name also show their repo.
 
-**The strip** has the board's name, its card counts, the pill "PRs left behind (N)" and the radar buckets with their counts. The pill shows only the cards with a PR left behind. Without a GitHub source Sindri can use, "Connect GitHub for PR Radar" takes the pill's place, opens Connections and turns the filter off.
+**The strip** is a compact metrics bar: `Running N` (blue dot), clickable `Needs you: N` (amber), `N open`, `N PRs open · N failing`, the pill "PRs left behind (N)", repo and `auto-move` pills, the radar buckets with their counts, and a live `Filter` search box that filters every column as you type. Without a GitHub source Sindri can use, "Connect GitHub for PR Radar" takes the pill's place, opens Connections and turns the filter off.
 
-**Cards.** A card takes focus. A PR no stored card holds is a "PR only" card. The border is red for failing CI or a conflict, amber for a PR that waits on a review or on changes, and blue for a session at work. The chips say the PR states in words. Titles, names and authors lose escape sequences, control characters and hidden characters (`BoardText.Clean`).
+**Columns and cards.** The five Clawban columns carry colored top accents and header dots (Backlog grey, To Do blue, In Progress amber, In Review violet, Done green), a per-column collapse toggle (`→|←`), and an inline `+ Add card` input at the bottom (`POST /sindri/board-cards`). Every card takes focus, draws inline `KEY Title`, priority/label/due/PR chips, a 4-stage lifecycle rail (`Todo · Agent · PR · Merged`), a live status line, and blue/amber/red state borders. Titles, names and authors lose escape sequences, control characters and hidden characters (`BoardText.Clean`). Stored cards move between columns by drag/drop or the `Move` menu (`POST /sindri/board-cards/move`); PR-only cards stay pinned.
 
-**Card actions.** Open in Rex sends `POST /sindri/rex/focus` with the card's Rex block and is off without one. Open PR shows only on a card with an open PR. Its popover has the full title, the link and "Open on GitHub", which opens https links only. A second press before the first is answered does nothing, and a refusal shows on the card. Start babysitter and Hands-off are off: Sindri has no route for them yet.
+**Card actions and detail panel.** Every card button is live: `▶ Start` creates a Sindri item and advances the card, blue `Review` opens the PR popover (review status, CI, diff stats, link, `Open on GitHub` for https links only), `Open in Rex` sends `POST /sindri/rex/focus`, and `>_ Peek` opens an inline `EmbeddedTerminalPane` preview. Clicking or pressing `Enter` on a card opens the right Card Detail Panel (`BoardCardDetailPanel`) with editable Status, Priority, Due, Labels, a live Hands-off toggle (`POST /sindri/board-cards/hands-off`), Notes, and the `AGENT · REX` section (status, branch, Pull requests list, `Open in Rex`, `>_ Peek`). `Esc` closes Peek, the detail panel, or inline forms.
 
 **States.** "Reading the board…" before the first answer, "No board yet" with no board, the reason with Try again when there are no cards of that board to show, and the last cards with the reason above them when a later read fails.
 
 **Tests.** `tests/Aw.Sindri.Ui.Tests/Board/`.
+
+## Home as rows: decisions, filters and sources (issue 5250)
+
+The rows page (`Views/Home/HomeRowsPage`) shows while Settings' "Home as rows" is on. The default panels and the Needs you inbox are unchanged.
+
+**Decision rows.** A row with `decision` shows its next action after the title, then its project when a source knows one. The why cell says "3 places ask" when more than one place asks. The object cell names the repo when the row has one. The app has no board card page, so a row with `card` has no link yet.
+
+**Filters.** A 40 px bar under the tabs holds three drop-downs: repo, project and urgency. Each offers only values the open rows have, and one that could not hide a row is left out. The app filters the rows it already holds (it reads every page of `/sindri/home`), so a pick shows at once. The tab counts and the top bar's count stay whole. While a filter is on, the bar says "2 of 6 shown" and shows Clear filters. A picked value stays picked when its last row leaves. Urgency is the `urgency` each row is served with. Only for an older Sindri that sends none does the app work it out: a decision's own word, else Blocking when something waits behind the row, else Waiting.
+
+**The quiet line.** A source that is `stale` or `unavailable` is named over the list in plain words (`Labels.HomeSource`) with its last good read. So is one in a state the app does not know. An `unavailable` source also says why, in the server's words: "reviews (last read 08:52): your GitHub login is not set (review.login in the profile)". Sources with the same reason share one entry. Two or more entries go on a line each. A source with no reason (`stale`, or a read by an agent session) shows only its time, or "(not read yet)". A source that is `not-set-up` (a box without aw-meta) is left out, and an empty list then says "Nothing needs you." The three empty lists read differently:
+
+| The list is empty because | Its line |
+|---|---|
+| nothing is there | "Nothing needs you." on All, "Nothing in Work" on a tab |
+| the filters hide every row | "No match: the filters hide 4 rows" |
+| a source could not be read | "Nothing waiting in what Sindri could read" |
+
+A Sindri that serves no `sources` and no `decision` gets the page as it was: no quiet line, no next action.
+
+**Keys.** `/` focuses the first filter. J or K focuses the first row; in the list, the list's own keys walk it. Esc clears the filters, as the last Esc layer, after an open sheet. Focus stays on the same row when a refresh reorders the list. The panels' row keys (A, X, Y, Enter) do nothing while the rows show, so they never act on a hidden row.
 
 ## PR 18a: the Connections and Memory pages
 

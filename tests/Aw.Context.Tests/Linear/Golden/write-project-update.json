@@ -1,0 +1,13 @@
+{
+  "query": "mutation ProjectUpdate($id: String!, $input: ProjectUpdateInput!) {\n  projectUpdate(id: $id, input: $input) {\n    success\n    project {\n      id name description url updatedAt startDate targetDate\n      status { name type }\n      lead { id name }\n      teams { nodes { key } }\n    }\n  }\n}\n",
+  "variables": {
+    "id": "project-1",
+    "input": {
+      "name": "Renamed",
+      "description": "",
+      "leadId": null,
+      "startDate": null,
+      "targetDate": "2026-12-18"
+    }
+  }
+}

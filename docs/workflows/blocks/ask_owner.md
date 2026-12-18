@@ -10,6 +10,10 @@ Asks a question and waits for the answer. The question is a row on the Needs-you
 | `choices` | list of text, optional | The answers to pick from. With choices, an answer must be one of them. |
 | `timeout` | text, optional | How long to wait: `90s`, `15m`, `2h`, `1d`, `1h30m`. Without it the node waits until someone answers or the run is cancelled. |
 | `default` | text, optional | What `answer` holds when the node times out (empty text when missing). With choices it must be one of them. |
+| `observed` | text, optional | What was seen and led to the question. |
+| `recommended` | text, optional | The answer you recommend. With choices it must be one of them. It is shown, never picked for the owner. |
+| `tradeoff` | text, optional | What the recommended answer costs. |
+| `proof` | list of text, optional | Links and references that back the question up. |
 
 ## Outputs
 
@@ -28,6 +32,8 @@ Anyone may answer, and the answer is attributed to the one who gave it:
 - the MCP tool `workflow_answer` with `run`, `node`, one of `text` or `choice`, and `item` for a node in a loop.
 
 An agent session may answer the question of the run it was launched by; the timeline shows the answer as `session:launch:<launch id>`. The workflow takes an answer only while the node waits: an answer for a node that is not waiting is `SND-GRAPH-130`, one for a run that ended `SND-GRAPH-107`, and one that is not a choice, or has both a text and a choice, `SND-CLI-003`. The first answer wins. Until the app has an answer box, the CLI and the MCP tool are the way.
+
+The owner can also settle the question on its Home row (`POST /sindri/home/rows/{id}/act`, see `docs/csharp/sindri.md`). Home shows `observed`, `recommended`, `tradeoff` and `proof` with the question. The body of the answer route takes an optional `ask`, the version of the question you saw (`ask.expect.ask` of the Home row). With it, Sindri refuses an answer to a question that was answered (`SND-HOME-017`) or replaced (`SND-HOME-018`) since.
 
 ## Example
 

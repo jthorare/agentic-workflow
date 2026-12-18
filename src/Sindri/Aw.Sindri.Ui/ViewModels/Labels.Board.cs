@@ -107,7 +107,7 @@ internal static partial class Labels
     /// <summary>The strip's card count: "7 cards".</summary>
     /// <param name="count">How many cards the board shows.</param>
     /// <returns>The words.</returns>
-    internal static string BoardCards(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "card" : "cards")}");
+    internal static string BoardCards(int count) => Count(count, "card", "cards");
 
     /// <summary>The strip's PR-only count: "3 PR only".</summary>
     /// <param name="count">How many PR-only cards the board shows.</param>
@@ -129,12 +129,12 @@ internal static partial class Labels
     /// <summary>A card's sessions: "2 sessions".</summary>
     /// <param name="count">How many sessions are linked.</param>
     /// <returns>The words.</returns>
-    internal static string BoardSessions(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "session" : "sessions")}");
+    internal static string BoardSessions(int count) => Count(count, "session", "sessions");
 
     /// <summary>A card's worktrees: "1 worktree".</summary>
     /// <param name="count">How many worktrees are tracked.</param>
     /// <returns>The words.</returns>
-    internal static string BoardWorktrees(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "worktree" : "worktrees")}");
+    internal static string BoardWorktrees(int count) => Count(count, "worktree", "worktrees");
 
     /// <summary>The strip's line when the GitHub source can't be trusted: "GitHub isn't syncing (SND-INDEX-401). The radar may be out of date."</summary>
     /// <param name="code">The source's last failure code, or null.</param>

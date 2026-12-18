@@ -2,11 +2,15 @@ using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
@@ -20,13 +24,15 @@ public sealed class GetBoardsServiceTests
 
     private readonly ViewsHarness _h = new();
     private readonly FakeReviewFacts _facts = new();
+    private readonly InMemorySessionSnapshot _snapshot = new();
+    private readonly FakeFleetStates _fleet = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private GetBoardsService Service(bool caller = true) => new(
-        _h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new FakeFleetStates(), new InMemorySessionSnapshot()),
+    private GetBoardsService Service(bool caller = true, CallerContext? who = null) => new(
+        _h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, _fleet, _snapshot),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()), _h.Progress,
-        new FixedCallerContextAccessor(caller ? A.Caller().Human().Build() : null));
+        new FixedCallerContextAccessor(who ?? (caller ? A.Caller().Human().Build() : null)));
 
     private async Task Board()
     {
@@ -63,6 +69,41 @@ public sealed class GetBoardsServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_card_lists_the_open_decisions_that_wait_for_it_and_drops_an_answered_one()
+    {
+        await Board();
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From("crd-1"), _board, "Todo", "Ship it", IssueKey: null, PrimaryPr: null));
+        var id = HomeRowId.From("need:meta:default/q7");
+        var decision = new HomeDecision("meta:default/q7", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: HomeRowId.From("card:crd-1"));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(id.Value) with { Decision = decision }, []));
+
+        var open = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        await _h.Fold(EventTypes.HomeRowDone, new HomeRowDone(id, 2, At: null));
+        var answered = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+
+        Assert.Equal([id], Assert.Single(open.Value.Board!.Cards).Decisions!);   // why: the board exists and its one card has a decision
+        Assert.Null(Assert.Single(answered.Value.Board!.Cards).Decisions);   // why: as above
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_reading_a_board_sees_only_its_own_repos_decisions_and_no_repoless_ones()
+    {
+        await Board();
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From("crd-1"), _board, "Todo", "Ship it", IssueKey: null, PrimaryPr: null));
+        var card = HomeRowId.From("card:crd-1");
+        var ownId = HomeRowId.From("need:meta:default/own");
+        var otherId = HomeRowId.From("need:meta:default/other");
+        var dmId = HomeRowId.From("need:dm:slack/1");
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(ownId.Value) with { Repo = RepoName.From("demo"), Decision = new HomeDecision("meta:default/own", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(otherId.Value) with { Repo = RepoName.From("other"), Decision = new HomeDecision("meta:default/other", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(dmId.Value) with { Kind = HomeKind.Dm, Repo = null, Decision = new HomeDecision("dm:slack/1", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+
+        var session = await Service(who: A.Caller().Session().InRepo("demo").Build()).Handle(new GetBoardsRequest("brd-1"), Token);
+
+        Assert.Equal([ownId], Assert.Single(session.Value.Board!.Cards).Decisions!);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_board_nobody_has_is_SND_BOARD_404_and_a_bad_id_is_invalid_input()
     {
         await Board();
@@ -78,6 +119,59 @@ public sealed class GetBoardsServiceTests
 
         Assert.Equal(SindriErrors.AuthRefused.Code, read.Error.Code);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task With_no_linked_sessions_GetBoardsService_skips_reading_fleet_state_files()
+    {
+        await Board();
+        _snapshot.Publish(new SessionSnapshot([], [], [], KnownInstants.Epoch));
+
+        var read = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+
+        Assert.True(read.IsSuccess);
+        Assert.Equal(0, _fleet.ReadCalls);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task GetBoardsService_enforces_rex_block_liveness_and_fleet_error_guards()
+    {
+        await Board();
+        var card = BoardCardId.From("crd-1");
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(card, _board, "In Progress", "Work", IssueKey: null, PrimaryPr: null));
+        await _h.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From("sess-live"), ProjectId: null, IssueKey: null, PrimaryPr: null, card));
+        await _h.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From("sess-ended"), ProjectId: null, IssueKey: null, PrimaryPr: null, card));
+        await _h.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From("sess-dead"), ProjectId: null, IssueKey: null, PrimaryPr: null, card));
+        _ = _fleet
+            .With(FleetFile("sess-live", "blk-live", HookState.Running))
+            .With(FleetFile("sess-ended", "blk-ended", HookState.Ended))
+            .With(FleetFile("sess-dead", "blk-dead", HookState.Running));
+
+        // Guard 1: before first collector pass (null snapshot) -> empty rexBlocks, never fails
+        var beforeSnapshot = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        Assert.Empty(Assert.Single(beforeSnapshot.Value.Board!.Cards).RexBlocks);
+
+        // Guard 2: collector sees only sess-live and sess-ended -> Ended and non-live sessions are excluded
+        _snapshot.Publish(new SessionSnapshot(
+            [
+                new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("sess-live")), 1, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch),
+                new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("sess-ended")), 2, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch),
+            ],
+            [], [], KnownInstants.Epoch));
+        var live = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        Assert.Equal(["blk-live"], Assert.Single(live.Value.Board!.Cards).RexBlocks);
+
+        // Guard 3: fleet.Read returns an error -> empty rexBlocks, board read still succeeds
+        _ = _fleet.Fail(SindriErrors.ServiceFailed.With("fleet dir unreadable"));
+        var onError = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        Assert.True(onError.IsSuccess);
+        Assert.Empty(Assert.Single(onError.Value.Board!.Cards).RexBlocks);
+    }
+
+    private static FleetStateFile FleetFile(string session, string block, HookState state) =>
+        new(AgentId.From("claude-code"), SessionId.From(session), state, KnownInstants.Epoch)
+        {
+            Env = new Dictionary<string, string>(StringComparer.Ordinal) { ["REX_BLOCK"] = block },
+        };
 
     private sealed class NoSummaries : IReviewSummaries
     {

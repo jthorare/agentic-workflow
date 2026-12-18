@@ -19,7 +19,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
 {
     internal const string Usage = "board list [--json] [--fence | --no-fence] [--no-start] | session links [--json] [--fence | --no-fence] [--no-start] | board show <board> [--json] [--fence | --no-fence] [--no-start]"
         + " | board create <name> [--repo <repo>] [--json] [--no-start]"
-        + " | board wall <board> [--rebuild] [--json] [--no-start]";
+        + " | board wall <board> [--rebuild] [--json] [--no-start] | " + BoardCardVerbs.Usage;
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -32,6 +32,11 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         if (args is ["wall", .. var wallRest])
         {
             return await new BoardWallCommand(client, output, ensureRunning).Run(wallRest, ct).ConfigureAwait(false);
+        }
+
+        if (args is ["card", .. var card])
+        {
+            return await new BoardCardVerbs(client, output, ensureRunning, stdoutIsTerminal).Run(card, ct).ConfigureAwait(false);
         }
 
         var parsed = Parse(args);

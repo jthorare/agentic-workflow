@@ -239,8 +239,23 @@ internal sealed partial class ShellWindow
             return true;
         }
 
-        // §8: the filter is the last layer, after the sheet.
-        if (shell.IsSheetShown || !shell.Queue.IsFiltering)
+        return EscapeFilter(shell);
+    }
+
+    // §8: the filter is the last layer, after the sheet: Home's filters while its rows show, else the Queue page's.
+    private static bool EscapeFilter(ViewModels.Shell.ShellViewModel shell)
+    {
+        if (shell.IsSheetShown)
+        {
+            return false;
+        }
+
+        if (shell.IsHomeRowsShown && shell.HomeRows.ClearFilters())
+        {
+            return true;
+        }
+
+        if (!shell.Queue.IsFiltering)
         {
             return false;
         }

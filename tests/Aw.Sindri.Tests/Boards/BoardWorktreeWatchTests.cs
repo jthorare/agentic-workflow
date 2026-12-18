@@ -43,6 +43,24 @@ public sealed class BoardWorktreeWatchTests
     }
 
     [Fact]
+    public async Task A_failed_revert_watch_is_the_ticks_error_and_worktrees_are_still_tracked_and_released()
+    {
+        _registry.Seed(Tree());
+        var rig = await Start();
+        _ = await rig.Tick();
+        _registry.Clear();
+        _registry.Seed(Tree("b", "feat/y"));
+
+        var result = await rig.Run(SindriErrors.InvalidInput.With("boom"));
+        await rig.CatchUp();
+
+        Assert.True(result.IsError);
+        Assert.Equal(SindriErrors.InvalidInput.Code, result.Error.Code);
+        Assert.Equal(A.Worktree("b"), Assert.Single(await rig.Rows()).Id);
+        Assert.Equal([EventTypes.WorktreeTracked, EventTypes.WorktreeReleased, EventTypes.WorktreeTracked], rig.Types(), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task A_worktree_found_by_the_backfill_binds_to_its_open_pr_in_the_same_run()
     {
         _registry.Seed(Tree());
