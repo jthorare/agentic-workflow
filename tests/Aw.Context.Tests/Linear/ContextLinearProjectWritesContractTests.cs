@@ -28,7 +28,7 @@ public sealed class ContextLinearProjectWritesContractTests : ContextLinearProje
 
     protected override ExternalId TeamId => ExternalId.From(_world.Linear.TeamId("ENG"));
 
-    public async ValueTask InitializeAsync() => _world = await LinearHubWorld.Start(static seed => seed.Team("ENG").Member("Ada Fixture").Project("Retry budget"));
+    public async ValueTask InitializeAsync() => _world = await LinearHubWorld.Start(static seed => seed.Team("ENG").Team("OPS").Member("Ada Fixture").Project("Retry budget"));
 
     public ValueTask DisposeAsync() => _world.DisposeAsync();
 
@@ -99,5 +99,27 @@ public sealed class ContextLinearProjectWritesContractTests : ContextLinearProje
 
         Assert.Equal(("Usage based", "Ada Fixture", "2026-07-01", "2026-09-30"), (before.Description, before.Lead, before.StartDate, before.TargetDate));
         Assert.Equal((null, null, null, new DateOnly(2026, 9, 30)), (after.Description, after.LeadId, after.StartDate, after.TargetDate));
+    }
+
+    [Fact]
+    public async Task A_project_outside_the_profiles_teams_is_005_and_no_write_goes_out()
+    {
+        var writes = Create();
+        var opsId = LinearClientId.Parse("2a9d3f41-6b12-4e78-9c31-7a55e12b8890").Value;
+        var opsSettings = JsonDocument.Parse(new JsonObject
+        {
+            ["sources"] = new JsonObject { ["linear"] = new JsonObject { ["url"] = _world.Linear.Url.ToString(), ["teams"] = new JsonArray("OPS"), ["token"] = "env:" + LinearHubWorld.KeyName, ["writeToken"] = "env:" + LinearHubWorld.KeyName } },
+        }.ToJsonString()).RootElement.Clone();
+        var opsScope = _world.Scope with { Settings = opsSettings };
+        var opsTeam = ExternalId.From(_world.Linear.TeamId("OPS"));
+        _ = (await writes.CreateProject(new LinearProjectDraft("Ops only", [opsTeam]), opsId, opsScope, Ct)).Value;
+
+        var project = ExternalId.From(opsId.Value);
+        var writesBefore = WritesSent(writes);
+
+        Assert.Equal("SND-LINEAR-005", (await writes.LiveProject(project, _world.Scope, Ct)).Error.Code);
+        Assert.Equal("SND-LINEAR-005", (await writes.ChangeProject(project, new LinearProjectChange(Name: LinearFieldChange.Set("Renamed")), _world.Scope, Ct)).Error.Code);
+        Assert.Equal("SND-LINEAR-005", (await writes.PostProjectUpdate(project, new LinearProjectUpdateDraft("onTrack", "Update", _clientId), _world.Scope, Ct)).Error.Code);
+        Assert.Equal(writesBefore, WritesSent(writes));
     }
 }

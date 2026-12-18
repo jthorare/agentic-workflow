@@ -29,10 +29,23 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
 
     public IResult Commented(CommentLinearIssueResponse comment) => Fenced(comment, FencePlan.LinearCommentWritten);
 
-    public IResult Created(CreateLinearIssueResponse created) => Fenced(created, FencePlan.LinearIssueCreated, StatusCodes.Status201Created);
+    public IResult Created(CreateLinearIssueResponse created)
+    {
+        ArgumentNullException.ThrowIfNull(created);
+        return new CreatedJson("/sindri/linear/issues/" + created.Issue.Key, Apply(created, FencePlan.LinearIssueCreated).GetRawText());
+    }
 
     private ContentHttpResult Fenced<T>(T answer, FencePlan plan, int status = StatusCodes.Status200OK) =>
         TypedResults.Text(Apply(answer, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8, status);
+
+    private sealed class CreatedJson(string location, string body) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            httpContext.Response.Headers.Location = location;
+            return TypedResults.Text(body, "application/json", System.Text.Encoding.UTF8, StatusCodes.Status201Created).ExecuteAsync(httpContext);
+        }
+    }
 
     private JsonElement Apply<T>(T answer, FencePlan plan) => McpFencing.Apply(Plain(answer), plan);
 

@@ -62,7 +62,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
     internal static string Id(GraphQlField field) =>
         LinearResolver.Text(field, "id") ?? throw FakeRequestException.Invalid($"Field \"{field.Name}\" needs a string 'id' argument.");
 
-    private string? ClientId(JsonObject input, string kind, Func<string, bool> exists)
+    internal static string? ClientId(FakeLinearSwitches switches, JsonObject input, string kind, Func<string, bool> exists)
     {
         var id = Str(input, "id");
         return id is not null && (switches.RepeatClientId || exists(id)) ? throw LinearErrors.DuplicateId(kind, id) : id;
@@ -77,7 +77,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
     private JsonObject IssueCreate(GraphQlField field)
     {
         var input = Input(field, "IssueCreateInput");
-        var clientId = ClientId(input, "Issue", id => store.Issues.Exists(i => i.Id == id));
+        var clientId = ClientId(switches, input, "Issue", id => store.Issues.Exists(i => i.Id == id));
         var teamId = Required(input, "teamId");
         var team = store.Teams.Find(t => t.Id == teamId) ?? throw LinearErrors.NotFound("Team", teamId);
         var now = store.Now();
@@ -208,7 +208,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
     private JsonObject CommentCreate(GraphQlField field)
     {
         var input = Input(field, "CommentCreateInput");
-        var clientId = ClientId(input, "Comment", id => store.Comments.Exists(c => c.Id == id));
+        var clientId = ClientId(switches, input, "Comment", id => store.Comments.Exists(c => c.Id == id));
         var issue = Issue(Required(input, "issueId"));
         if (Str(input, "parentId") is { } parent && !store.Comments.Exists(c => c.Id == parent && c.IssueId == issue.Id))
         {
@@ -272,7 +272,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
     private JsonObject LabelCreate(GraphQlField field)
     {
         var input = Input(field, "IssueLabelCreateInput");
-        var clientId = ClientId(input, "IssueLabel", id => store.Labels.Exists(l => l.Id == id));
+        var clientId = ClientId(switches, input, "IssueLabel", id => store.Labels.Exists(l => l.Id == id));
         var label = new LinearRow(clientId ?? store.NewId(), Required(input, "name"), TeamId: Str(input, "teamId"));
         store.Labels.Add(label);
         return Payload("issueLabel", LinearRender.Label(store, label));

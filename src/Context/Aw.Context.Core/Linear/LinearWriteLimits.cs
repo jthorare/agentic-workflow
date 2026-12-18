@@ -17,8 +17,7 @@ public static class LinearWriteLimits
     /// <summary>Checks an issue title.</summary>
     /// <param name="title">The title.</param>
     /// <returns>SND-LINEAR-015 when it is empty, only whitespace or over <see cref="TitleMax"/>, else null.</returns>
-    public static Error? Title(string? title) =>
-        title is { Length: > 0 and <= TitleMax } && !string.IsNullOrWhiteSpace(title) ? null : Refused(string.Create(CultureInfo.InvariantCulture, $"a title is 1 to {TitleMax} characters (this one has {title?.Length ?? 0})"));
+    public static Error? Title(string? title) => ShortText("title", title);
 
     /// <summary>Checks a description, or a comment's text.</summary>
     /// <param name="what">'description' or 'comment'.</param>
@@ -26,7 +25,7 @@ public static class LinearWriteLimits
     /// <param name="required">True for a comment: it can't be empty. A description may be empty or null (it clears the field).</param>
     /// <returns>SND-LINEAR-015 when it is over <see cref="TextMax"/> (or empty and required), else null.</returns>
     public static Error? Text(string what, string? text, bool required) =>
-        text is { Length: > TextMax } || (required && string.IsNullOrEmpty(text))
+        text is { Length: > TextMax } || (required && string.IsNullOrWhiteSpace(text))
             ? Refused(string.Create(CultureInfo.InvariantCulture, $"a {what} is {(required ? "1" : "0")} to {TextMax:N0} characters (this one has {text?.Length ?? 0:N0})"))
             : null;
 
@@ -36,9 +35,7 @@ public static class LinearWriteLimits
     public static Error? Change(LinearIssueChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
-        return change.IsEmpty
-            ? Refused("the change sets no field")
-            : (change.Title.IsSet ? Title(change.Title.Value) : null) ?? (change.Description.IsSet ? Text("description", change.Description.Value, required: false) : null);
+        return ChangeLimits(change.IsEmpty, change.Title, "title", change.Description);
     }
 
     /// <summary>Checks an attachment before it is sent (spec §9, 'Attachment urls').</summary>
@@ -60,8 +57,7 @@ public static class LinearWriteLimits
     /// <summary>Checks a project name.</summary>
     /// <param name="name">The name.</param>
     /// <returns>SND-LINEAR-015 when it is empty, only whitespace or over <see cref="TitleMax"/>, else null.</returns>
-    public static Error? ProjectName(string? name) =>
-        name is { Length: > 0 and <= TitleMax } && !string.IsNullOrWhiteSpace(name) ? null : Refused(string.Create(CultureInfo.InvariantCulture, $"a project name is 1 to {TitleMax} characters (this one has {name?.Length ?? 0})"));
+    public static Error? ProjectName(string? name) => ShortText("project name", name);
 
     /// <summary>Checks a new project before it is sent.</summary>
     /// <param name="draft">The project.</param>
@@ -78,9 +74,7 @@ public static class LinearWriteLimits
     public static Error? ProjectChange(LinearProjectChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
-        return change.IsEmpty
-            ? Refused("the change sets no field")
-            : (change.Name.IsSet ? ProjectName(change.Name.Value) : null) ?? (change.Description.IsSet ? Text("description", change.Description.Value, required: false) : null);
+        return ChangeLimits(change.IsEmpty, change.Name, "project name", change.Description);
     }
 
     /// <summary>Checks a status update before it is sent.</summary>
@@ -93,6 +87,14 @@ public static class LinearWriteLimits
             ? Text("project update", update.Body, required: true)
             : Refused("a project update's health is onTrack, atRisk or offTrack");
     }
+
+    private static Error? ShortText(string what, string? value) =>
+        value is { Length: > 0 and <= TitleMax } && !string.IsNullOrWhiteSpace(value) ? null : Refused(string.Create(CultureInfo.InvariantCulture, $"a {what} is 1 to {TitleMax} characters (this one has {value?.Length ?? 0})"));
+
+    private static Error? ChangeLimits(bool isEmpty, LinearFieldChange<string> heading, string headingName, LinearFieldChange<string?> description) =>
+        isEmpty
+            ? Refused("the change sets no field")
+            : (heading.IsSet ? ShortText(headingName, heading.Value) : null) ?? (description.IsSet ? Text("description", description.Value, required: false) : null);
 
     private static Error Refused(string detail) => LinearHubErrors.Rejected.With($"Not sent: {detail}. Nothing was changed.");
 }

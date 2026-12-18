@@ -1,7 +1,9 @@
+using Aw.Context.Core;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Records;
 using Aw.Context.Core.Sources;
 using Aw.Context.Core.Sync;
+using Aw.Kernel;
 
 namespace Aw.Context.Infrastructure.Linear;
 
@@ -55,4 +57,18 @@ internal sealed class LinearSources(LinearSourceParts parts)
     /// <summary>The Linear hub's write client: every mutation, on issues and on projects, with the write key. A host keeps one, so both ports share its resolved key.</summary>
     /// <returns>The client.</returns>
     public LinearWriteClient CreateWrites() => new(parts);
+
+    /// <summary>Runs one live-read GraphQL operation by record id, mapping Linear's 'Entity not found' (SND-CONTEXT-073) to <paramref name="none"/>.</summary>
+    /// <typeparam name="T">The operation's data record.</typeparam>
+    /// <param name="settings">The checked 'context.sources.linear' settings.</param>
+    /// <param name="operation">The embedded GraphQL operation name.</param>
+    /// <param name="id">The record id or key.</param>
+    /// <param name="none">The empty data record returned when Linear reports the record missing.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The data record, or the client's error.</returns>
+    public async ValueTask<Result<T>> QueryById<T>(LinearSettings settings, string operation, string id, T none, CancellationToken cancellationToken)
+    {
+        var data = await CreateClient(settings).Query<T>(operation, LinearFilters.ById(id), Deadline(), cancellationToken).ConfigureAwait(false);
+        return data.IsError && data.Error.Code == ContextErrors.LinearRecordNotFound.Code ? none : data;
+    }
 }

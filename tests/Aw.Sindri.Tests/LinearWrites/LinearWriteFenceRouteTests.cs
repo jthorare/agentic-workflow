@@ -19,10 +19,11 @@ public sealed class LinearWriteFenceRouteTests
     {
         var ct = TestContext.Current.CancellationToken;
 
-        var (sessionStatus, sessionBody) = await Answer(slug, "session", ct);
-        var (ownerStatus, ownerBody) = await Answer(slug, "applied", ct);
+        var (sessionStatus, sessionBody, sessionLocation) = await Answer(slug, "session", ct);
+        var (ownerStatus, ownerBody, ownerLocation) = await Answer(slug, "applied", ct);
 
         Assert.Equal((status, status), (sessionStatus, ownerStatus));
+        Assert.Equal(ownerLocation, sessionLocation);
         foreach (var path in paths.Split(','))
         {
             var plain = Text(ownerBody, path);
@@ -65,14 +66,15 @@ public sealed class LinearWriteFenceRouteTests
         return document.RootElement.GetProperty("fields").EnumerateArray().Single(f => string.Equals(f.GetProperty("field").GetString(), field, StringComparison.Ordinal)).GetProperty("linear").GetString()!;   // why: a title and a state id are strings
     }
 
-    private static async Task<(HttpStatusCode Status, string Body)> Answer(string slug, string scenario, CancellationToken ct)
+    private static async Task<(HttpStatusCode Status, string Body, string? Location)> Answer(string slug, string scenario, CancellationToken ct)
     {
         await using var host = await LinearWriteScenarios.Start(slug, scenario, ct);
         await ViewScenarios.Approve(host, ct);
         await ViewScenarios.CatchUp(host, ct);
         var caller = scenario == "session" ? ItemScenarios.Session("demo") : ItemScenarios.Human(host);
-        var answer = await host.Http.Ask(LinearWriteScenarios.Request(slug, scenario, caller));
-        return (answer.Status, answer.Body);
+        using var request = LinearWriteScenarios.Request(slug, scenario, caller);
+        using var response = await host.Http.SendAsync(request, ct);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync(ct), response.Headers.Location?.OriginalString);
     }
 
     private static string Text(string body, string path)

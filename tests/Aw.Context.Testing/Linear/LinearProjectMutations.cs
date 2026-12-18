@@ -16,7 +16,7 @@ internal sealed class LinearProjectMutations(LinearStore store, FakeLinearSwitch
     private JsonObject Create(GraphQlField field)
     {
         var input = LinearMutations.Input(field, "ProjectCreateInput");
-        var id = ClientId(input, "Project", known => store.Projects.Exists(p => p.Id == known)) ?? store.NewId();
+        var id = LinearMutations.ClientId(switches, input, "Project", known => store.Projects.Exists(p => p.Id == known)) ?? store.NewId();
         var teams = (input["teamIds"] as JsonArray ?? []).Select(n => TeamKey((string?)n)).ToList();
         if (teams.Count == 0)
         {
@@ -37,7 +37,7 @@ internal sealed class LinearProjectMutations(LinearStore store, FakeLinearSwitch
     private JsonObject Post(GraphQlField field)
     {
         var input = LinearMutations.Input(field, "ProjectUpdateCreateInput");
-        var id = ClientId(input, "ProjectUpdate", known => store.ProjectUpdates.Exists(u => u.Id == known)) ?? store.NewId();
+        var id = LinearMutations.ClientId(switches, input, "ProjectUpdate", known => store.ProjectUpdates.Exists(u => u.Id == known)) ?? store.NewId();
         var projectId = LinearMutations.Required(input, "projectId");
         var project = store.FindProject(projectId) ?? throw LinearErrors.NotFound("Project", projectId);
         var health = LinearMutations.Str(input, "health") ?? "onTrack";
@@ -83,10 +83,4 @@ internal sealed class LinearProjectMutations(LinearStore store, FakeLinearSwitch
     }
 
     private string TeamKey(string? id) => store.Teams.Find(t => t.Id == id)?.Key ?? throw LinearErrors.NotFound("Team", id ?? "");
-
-    private string? ClientId(JsonObject input, string kind, Func<string, bool> exists)
-    {
-        var id = LinearMutations.Str(input, "id");
-        return id is not null && (switches.RepeatClientId || exists(id)) ? throw LinearErrors.DuplicateId(kind, id) : id;
-    }
 }

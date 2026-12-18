@@ -1,4 +1,3 @@
-using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
@@ -22,17 +21,14 @@ namespace Aw.Context.Features.WriteLinear;
 internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, ILinearProjectLiveReads reads, ILinearProjectUpdateStore updates, IScrubberFactory scrubbers) : IContextLinearProjectWrites
 {
     /// <inheritdoc />
-    public async ValueTask<Result<LinearProjectView>> LiveProject(ExternalId projectId, ContextScope scope, CancellationToken cancellationToken)
-    {
-        var settings = Settings(scope);
-        return settings.IsError ? settings.Error : await Resolve(settings.Value, projectId, cancellationToken).ConfigureAwait(false);
-    }
+    public ValueTask<Result<LinearProjectView>> LiveProject(ExternalId projectId, ContextScope scope, CancellationToken cancellationToken) =>
+        LinearWritePipeline.Live(scope, settings => reads.Project(settings, projectId, cancellationToken), Missing(projectId));
 
     /// <inheritdoc />
     public Result<LinearProjectView> AsStored(LinearProjectView live, ContextScope scope)
     {
         ArgumentNullException.ThrowIfNull(live);
-        var settings = Read(scope);
+        var settings = LinearWritePipeline.Read(scope);
         var made = settings.IsError ? settings.Error : scrubbers.For(settings.Value.ExtraPatterns);
         if (made.IsError)
         {
@@ -48,14 +44,14 @@ internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, IL
     {
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(clientId);
-        var settings = Settings(scope);
+        var settings = LinearWritePipeline.Settings(scope);
         if ((settings.IsError ? settings.Error : LinearWriteLimits.ProjectDraft(draft)) is { } refused)
         {
             return refused;
         }
 
         var sent = await writes.CreateProject(settings.Value, draft, clientId, cancellationToken).ConfigureAwait(false);
-        var landed = await Landed(sent, byClientId: true, () => ReadProject(settings.Value, ExternalId.From(clientId.Value), cancellationToken)).ConfigureAwait(false);
+        var landed = await LinearWritePipeline.Landed(sent, byClientId: true, () => ReadProject(settings.Value, ExternalId.From(clientId.Value), cancellationToken)).ConfigureAwait(false);
         return Applied(landed);
     }
 
@@ -71,7 +67,7 @@ internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, IL
 
         var (settings, project) = prepared.Value;
         var sent = await writes.UpdateProject(settings, project.Id, change, cancellationToken).ConfigureAwait(false);
-        var landed = await Landed(
+        var landed = await LinearWritePipeline.Landed(
             sent, byClientId: false, async () => await ReadProject(settings, project.Id, cancellationToken).ConfigureAwait(false) is { } now && LinearProjectChangeApplied.In(change, now) ? now : null).ConfigureAwait(false);
         return Applied(landed);
     }
@@ -88,7 +84,7 @@ internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, IL
 
         var (settings, project) = prepared.Value;
         var sent = await writes.CreateProjectUpdate(settings, project.Id, update, cancellationToken).ConfigureAwait(false);
-        var landed = await Landed(sent, byClientId: true, async () =>
+        var landed = await LinearWritePipeline.Landed(sent, byClientId: true, async () =>
         {
             var read = await reads.ProjectUpdate(settings, ExternalId.From(update.ClientId.Value), cancellationToken).ConfigureAwait(false);
             return read.IsSuccess && read.Value is { } found && found.ProjectId == project.Id ? found : null;
@@ -108,11 +104,7 @@ internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, IL
         return new LinearProjectUpdatePosted(row, stored.IsSuccess) { FoundOnReread = landed.Value.FoundOnReread };
     }
 
-    // What a send came to: the record Linear has now, or none when nobody confirmed it.
-    private readonly record struct Landing<T>(T? Record, bool FoundOnReread)
-        where T : class;
-
-    private static Result<LinearProjectWriteOutcome> Applied(Result<Landing<LinearProjectView>> landed)
+    private static Result<LinearProjectWriteOutcome> Applied(Result<LinearWriteLanding<LinearProjectView>> landed)
     {
         if (landed.IsError)
         {
@@ -122,69 +114,20 @@ internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, IL
         return landed.Value.Record is { } project ? new LinearProjectWriteApplied(project) { FoundOnReread = landed.Value.FoundOnReread } : new LinearProjectWriteUnknown();
     }
 
-    // why: a refusal of a repeated client id (SND-LINEAR-015) may mean the first send landed, so it goes through the re-read too, and the refusal stands when nothing is found (#2223)
-    private static async ValueTask<Result<Landing<T>>> Landed<T>(Result<T> sent, bool byClientId, Func<ValueTask<T?>> reread)
-        where T : class
-    {
-        if (sent.IsSuccess)
-        {
-            return new Landing<T>(sent.Value, FoundOnReread: false);
-        }
-
-        var noAnswer = sent.Error.Code == LinearHubErrors.NoAnswer.Code;
-        if (!noAnswer && !(byClientId && sent.Error.Code == LinearHubErrors.Rejected.Code))
-        {
-            return sent.Error;
-        }
-
-        var found = await reread().ConfigureAwait(false);
-        return found is null && !noAnswer ? sent.Error : new Landing<T>(found, FoundOnReread: found is not null);
-    }
-
     // why: the caller, then the settings, then the local checks, then the live read: a refusal further down never costs a request
     private async ValueTask<Result<(LinearSettings Settings, LinearProjectView Project)>> Prepare(ContextScope scope, Error? local, ExternalId projectId, CancellationToken cancellationToken)
     {
-        var settings = Settings(scope);
+        var settings = LinearWritePipeline.Settings(scope);
         if ((settings.IsError ? settings.Error : local) is { } refused)
         {
             return refused;
         }
 
-        var project = await Resolve(settings.Value, projectId, cancellationToken).ConfigureAwait(false);
+        var project = LinearWritePipeline.Resolve(await reads.Project(settings.Value, projectId, cancellationToken).ConfigureAwait(false), Missing(projectId));
         return project.IsError ? project.Error : (settings.Value, project.Value);
     }
 
-    private static Result<ContextSettings> Read(ContextScope scope)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-        return scope.Caller.Kind == ContextCallerKind.Session
-            ? ContextErrors.SessionsDisabled.With("Linear writes are the owner's, not an agent session's")
-            : SettingsReader.Read(scope.Settings);
-    }
-
-    private static Result<LinearSettings> Settings(ContextScope scope)
-    {
-        var settings = Read(scope);
-        if (settings.IsError)
-        {
-            return settings.Error;
-        }
-
-        return settings.Value.Linear is { } linear
-            ? linear
-            : ContextErrors.SourceNotConfigured.With("context.sources.linear: not configured, so there is no Linear to write to");
-    }
-
-    private async ValueTask<Result<LinearProjectView>> Resolve(LinearSettings settings, ExternalId projectId, CancellationToken cancellationToken)
-    {
-        var read = await reads.Project(settings, projectId, cancellationToken).ConfigureAwait(false);
-        if (read.IsError)
-        {
-            return read.Error.Code == ContextErrors.SourceUnavailable.Code ? LinearHubErrors.Unreachable.With(read.Error.Message) : read.Error;
-        }
-
-        return read.Value ?? (Result<LinearProjectView>)LinearHubErrors.IssueNotFound.With($"No Linear project {projectId.Value} in your teams (deleted, or moved).");
-    }
+    private static string Missing(ExternalId projectId) => $"No Linear project {projectId.Value} in your teams (deleted, or moved).";
 
     // why: a re-read that fails is no answer either, so the caller hears Unknown, never an error for a write that may have landed
     private async ValueTask<LinearProjectView?> ReadProject(LinearSettings settings, ExternalId projectId, CancellationToken cancellationToken)
