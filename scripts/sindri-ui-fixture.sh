@@ -1670,7 +1670,7 @@ boards_event() {
 wall() {
   need jq
   need_sql
-  local d uid now i pid provider sid state block lane cwd pdir fdir tmp
+  local d uid now i pid provider procname sid state block lane cwd pdir fdir tmp
   d="$(sessions_dir)"
   if [ "$1" = down ]; then
     boards down >/dev/null 2>&1 || true
@@ -1682,22 +1682,36 @@ wall() {
   uid="$(id -u)"
   now="$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
   sessions_remove "$d" || return
-  mkdir -p "$d/proc" "$d/claude-sessions" "$d/ended" || return
+  mkdir -p "$d/proc/1" "$d/claude-sessions" "$d/ended" || return
   mkdir -m 700 "$d/fleet" && : > "$d/fleet/.aw-fleet" || return
   printf '{"schema":1}\n' > "$d/launcher.json"
+  printf '/sbin/init\0' > "$d/proc/1/cmdline"
+  printf 'Name:\tsystemd\nState:\tS (sleeping)\nPid:\t1\nPPid:\t0\nUid:\t0\t0\t0\t0\n' > "$d/proc/1/status"
+  printf '1 (systemd) S 0 1 1 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n' > "$d/proc/1/stat"
+  : > "$d/proc/1/environ"
 
   i=0
   while IFS='|' read -r pid provider sid state block lane; do
     i=$((i + 1))
+    case "$provider" in
+      claude-code) procname="claude" ;;
+      antigravity) procname="agy" ;;
+      codex) procname="codex" ;;
+      cursor) procname="agent" ;;
+      *) procname="$provider" ;;
+    esac
     cwd="$d/worktree-$i"
     mkdir -p "$cwd"
     pdir="$d/proc/$pid"
     mkdir -p "$pdir"
-    printf '%s\0--session\0%s\0' "$provider" "$sid" > "$pdir/cmdline"
-    printf 'Name:\t%s\nState:\tS (sleeping)\nPid:\t%s\nPPid:\t1\nUid:\t%s\t%s\t%s\t%s\n' "$provider" "$pid" "$uid" "$uid" "$uid" "$uid" > "$pdir/status"
-    printf '%s (%s) S 1 1 1 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 1 0 1000 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n' "$pid" "$provider" > "$pdir/stat"
+    printf '%s\0--session\0%s\0' "$procname" "$sid" > "$pdir/cmdline"
+    printf 'Name:\t%s\nState:\tS (sleeping)\nPid:\t%s\nPPid:\t1\nUid:\t%s\t%s\t%s\t%s\n' "$procname" "$pid" "$uid" "$uid" "$uid" "$uid" > "$pdir/status"
+    printf '%s (%s) S 1 %s %s 34816 %s 4194304 0 0 0 0 0 0 0 0 20 0 1 0 1000 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n' "$pid" "$procname" "$pid" "$pid" "$pid" > "$pdir/stat"
     printf 'REX_BLOCK=%s\0AW_META_TEAM=wall\0AW_META_LANE=%s\0' "$block" "$lane" > "$pdir/environ"
     ln -snf "$cwd" "$pdir/cwd"
+    if [ "$provider" = cursor ]; then
+      ln -snf "/nonexistent-fixture-root/home/dev/.local/share/cursor-agent/versions/2026.10.1/agent" "$pdir/exe"
+    fi
 
     fdir="$d/fleet/$provider"
     mkdir -p "$fdir" && chmod 700 "$fdir" && : > "$fdir/.aw-fleet"

@@ -38,6 +38,10 @@ internal sealed partial class ShellViewModel
             if (string.Equals(e.PropertyName, nameof(IsWork), StringComparison.Ordinal))
             {
                 Wall.SetShown(IsWallShown);
+                if (IsWallShown && Health.ApiUrl() is { } url)
+                {
+                    _ = RefreshWallSessions(url, CancellationToken.None);
+                }
             }
         };
     }
