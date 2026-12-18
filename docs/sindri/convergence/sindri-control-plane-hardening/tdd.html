@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sindri Control Plane Hardening — Engineering TDD</title>
+<!-- DOC-STYLE:START -->
+<style>
+/* generated from sindri-tokens.json by tokens_to_css.py */
+/* Base layout for /system-design pages. Colors, fonts and radius come from the :root block tokens_to_css.py puts above this;
+   the fallbacks here are the Sindri tokens (assets/sindri-tokens.json) and apply to any token the project does not define. Dark. */
+:root {
+  --bg: #010102; --surface: #0f1011; --ink: #f7f8f8; --muted: #8a8f98; --line: #34343a;
+  --accent: #5e6ad2; --secondary: #a78bfa; --good: #27a644; --warn: #f2994a; --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --accent-ink: color-mix(in srgb, var(--accent) 55%, #ffffff);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-left, 0px)) 72px; display: grid; gap: 48px; }
+h1, h2, h3 { margin: 0; color: var(--ink); text-wrap: balance; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
+h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
+h3 { font-size: 1.0625rem; line-height: 1.3; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+b, strong { font-weight: 600; }
+a { color: var(--accent-ink); }
+.eyebrow { font: 500 0.75rem/1.2 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--f-mono); font-size: 0.85em; }
+section { display: grid; gap: 16px; min-width: 0; }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; min-width: 0; overflow-wrap: anywhere; }
+.plate table { border-collapse: collapse; width: 100%; overflow-wrap: normal; }
+.plate th, .plate td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+.shot { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.shot img { width: 100%; display: block; }
+.shot figcaption { padding: 8px 16px; font-size: 0.8125rem; color: var(--muted); border-top: 1px solid var(--line); }
+.shot.diagram img { width: auto; max-width: 100%; max-height: 1400px; margin: 0 auto; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.q { background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface)); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; }
+.q .id { font-size: 0.75rem; color: var(--warn); }
+.q .ex { font-size: 0.8125rem; color: var(--muted); }
+.q ol { margin: 0; padding-left: 1.25rem; }
+.dd { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.dd .id { font-size: 0.75rem; color: var(--muted); }
+.tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+code { font-family: var(--f-mono); font-size: 0.85em; }
+/* Sticky section nav: a sidebar beside the page on desktop, a jump bar on top under 960px. Wrap the page in .doc:
+   <div class="doc"><nav class="toc" aria-label="Sections">...</nav><main class="wrap">...</main></div> */
+.doc { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 40px; max-width: 1320px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+.doc > .wrap { margin: 0; padding-left: 0; padding-right: 0; }
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 40px 0 24px; display: grid; gap: 2px; font-size: 0.8125rem; }
+.toc .eyebrow { padding: 0 10px 8px; }
+.toc a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 8px; }
+.toc a:hover, .toc a:focus-visible { color: var(--ink); background: var(--surface); }
+section[id], header[id] { scroll-margin-top: 64px; }
+
+/* Executive summary: the first screen of tdd.html. Problem in 2 sentences, the thesis, 3-4 stats, one overview diagram,
+   the open decisions. */
+.exec { display: grid; gap: 20px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.exec .problem { color: var(--muted); }
+.exec .thesis { font-size: 1.125rem; line-height: 1.45; font-weight: 500; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.stat b { font-size: 1.5rem; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.8125rem; color: var(--muted); }
+.stat.goal b { color: var(--good); }
+.open-decisions { border-left: 3px solid var(--warn); padding: 12px 16px; background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border-radius: 0 var(--radius) var(--radius) 0; display: grid; gap: 6px; }
+.open-decisions ul { margin: 0; padding-left: 1.25rem; }
+
+/* Review banner: what changed since the last review, at most 10 bullets (Revision mode). */
+.review-banner { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: var(--radius); }
+.review-banner > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; }
+.review-banner > ul { margin: 0; padding: 0 16px 16px 2.25rem; display: grid; gap: 4px; }
+
+/* Deep reference: dense code-level spec (path:line lists, full DDL, raw queries, invariant tables), closed by default. */
+details.deep-ref { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+details.deep-ref > summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: baseline; padding: 12px 16px; font-weight: 500; color: var(--muted); }
+details.deep-ref > summary::-webkit-details-marker { display: none; }
+details.deep-ref > summary::before { content: "\25B8"; display: inline-block; transition: transform 0.15s ease-out; }
+details.deep-ref > summary:hover, details.deep-ref[open] > summary { color: var(--ink); }
+details.deep-ref[open] > summary { border-bottom: 1px solid var(--line); }
+details.deep-ref[open] > summary::before { transform: rotate(90deg); }
+details.deep-ref > summary .hint { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
+details.deep-ref > .body { padding: 16px; display: grid; gap: 12px; overflow-x: auto; }
+details.deep-ref pre { margin: 0; font: 0.8125rem/1.5 var(--f-mono); white-space: pre; }
+@media (prefers-reduced-motion: reduce) { details.deep-ref > summary::before { transition: none; } }
+
+@media (max-width: 960px) {
+  .doc { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .doc > .wrap { padding: 24px max(16px, env(safe-area-inset-left, 0px)) 72px; }
+  .toc { z-index: 5; max-height: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .toc .eyebrow { display: none; }
+  .toc a { white-space: nowrap; }
+}
+@media (max-width: 640px) { .wrap { gap: 32px; padding-top: 24px; } h1 { font-size: 1.6rem; } .plate { padding: 16px; } }
+
+/* tokens */
+:root {
+  --bg: #010102;
+  --surface: #0f1011;
+  --ink: #f7f8f8;
+  --muted: #8a8f98;
+  --line: #34343a;
+  --accent: #5e6ad2;
+  --secondary: #a78bfa;
+  --good: #27a644;
+  --warn: #f2994a;
+  --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --color-background: #010102;
+  --color-surface: #0f1011;
+  --color-surface-raised: #141516;
+  --color-surface-overlay: #18191a;
+  --color-text: #f7f8f8;
+  --color-text-muted: #8a8f98;
+  --color-text-soft: #d0d6e0;
+  --color-border: #34343a;
+  --color-border-soft: #23252a;
+  --color-accent: #5e6ad2;
+  --color-accent-text: #828fff;
+  --color-secondary: #a78bfa;
+  --color-success: #27a644;
+  --color-warning: #f2994a;
+  --color-danger: #eb5757;
+}
+</style>
+<!-- DOC-STYLE:END -->
+</head>
+<body>
+<div class="doc">
+<nav class="toc" aria-label="Sections">
+  <span class="eyebrow">On this page</span>
+  <a href="#summary">Summary</a>
+  <a href="#roi">ROI &amp; Baseline</a>
+  <a href="#architecture">Architecture</a>
+  <a href="#design">Detailed Design</a>
+  <a href="#requirements">Requirements</a>
+  <a href="#prs">PR Order</a>
+  <a href="#questions">Questions</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+<main class="wrap">
+  <header id="summary" class="exec">
+    <span class="eyebrow">sindri-control-plane-hardening · engineering TDD</span>
+    <h1>Sindri Control Plane Hardening: Filtered PR Watch, Approvals, Worktrees &amp; Routing</h1>
+    <p class="problem">Unfiltered GitHub comment streams wake expensive sessions on bot chatter and force agents into bash sleep loops that ended turns prematurely nine times. Meanwhile, open approval endpoints accept agent calls, worktrees branch from stale local heads, and model switching drops warm prompt caches.</p>
+    <p class="thesis">We harden six control-plane seams in six reviewable pull requests: debounced PR watching with durable parking, human-only single-use approvals, fresh pooled worktrees with WIP caps, a Layer-0 collision radar, risk-floored cache-aware routing, and inline visual proofs.</p>
+    <div class="stats" role="list">
+      <div class="stat goal" role="listitem"><b>9 &rarr; 0</b><span>bash-poll premature turn-ends</span></div>
+      <div class="stat" role="listitem"><b>1x</b><span>single-use <code>apr_&lt;ulid&gt;</code> approval redeem</span></div>
+      <div class="stat goal" role="listitem"><b>5 / 7</b><span>default active-agent / open-PR WIP cap</span></div>
+      <div class="stat" role="listitem"><b>&ge;50k</b><span>cached-prefix switch guard floor</span></div>
+    </div>
+    <figure class="shot diagram">
+      <img src="diagrams/overview.svg" alt="Six-layer Sindri control plane hardening map from GitHub PR watch through approvals, worktrees, collision radar, routing, and DecisionSheet visual previews">
+      <figcaption class="muted">End-to-end hardening path across all six PRs and the shared SQLite ledger.</figcaption>
+    </figure>
+    <div class="open-decisions"><b>Open decisions</b>
+      <ul>
+        <li><a href="#questions">Q1: Should 90s PR debounce flush immediately on requested-changes reviews?</a></li>
+        <li><a href="#questions">Q2: Should Terraform module overlap warn or block pre-dispatch?</a></li>
+        <li><a href="#questions">Q3: Should urgent hotfix dispatches bypass the 5/7 WIP cap automatically?</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <section id="roi">
+    <h2>ROI &amp; Baseline: Six Measured Failure Modes</h2>
+    <p>Operational mining across high-throughput agent campaigns surfaced six repeatable control-plane wastes. Each failure mode has a concrete count in our current ledger and GitHub traffic, and every fix ships behind a reversible flag or additive schema.</p>
+    <table>
+      <thead>
+        <tr><th>Failure Mode</th><th>Observed Baseline</th><th>Target After Ship</th><th>Owner PR</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Bash sleep loops &amp; bot-noise PR wakes</td><td>9 premature turn-ends; Linear/Mintlify wakes</td><td>0 bash sleeps; 90s coalesced wakes</td><td>PR 1</td></tr>
+        <tr><td>Replayable &amp; agent-answered approvals</td><td>Any session answers <code>ask_owner</code></td><td>Human-only + 1x SQLite token</td><td>PR 2</td></tr>
+        <tr><td>Stale local HEAD worktrees &amp; unbounded fan-out</td><td>Local HEAD base; unbounded parallel PRs</td><td>origin/main + &lt;200ms reuse + 5/7 cap</td><td>PR 3</td></tr>
+        <tr><td>Silent parallel file &amp; Terraform collisions</td><td>Detected only after PR merge conflict</td><td>30s Layer-0 scan + TF root block</td><td>PR 4</td></tr>
+        <tr><td>Unwired router, cache drops &amp; 1x/0x cache math</td><td>226k cache blown on downgrade; skewed cap</td><td>Strong risk floor + 50k guard + 0.10x</td><td>PR 5</td></tr>
+        <tr><td>Text-only approvals &amp; unindexed project docs</td><td>Reviewers leave app to inspect visuals</td><td>Inline PNG/SVG/HTML + livingDocs</td><td>PR 6</td></tr>
+      </tbody>
+    </table>
+    <p>Worked cost example: a resumed Opus session carrying 226,000 cached prefix tokens costs roughly $0.11 per cache-read turn at $0.50 per million tokens. Downgrading mid-turn invalidates the prefix and forces a $0.85 fresh write on Sonnet while losing reasoning continuity.</p>
+  </section>
+
+  <section id="architecture">
+    <h2>Architecture: Signal Gating, Single-Use Approvals &amp; Deterministic Concurrency</h2>
+    <p>Every hardening layer enforces invariants inside deterministic C# code before an LLM session wakes. GitHub comment noise drops at ingestion, approvals redeem atomically in SQLite, and file or Terraform conflicts stop at git diff without paying for a judge call.</p>
+    <p>Separating the owner inbox from minion coordination removes routine agent chatter from the human review surface. When a workflow hits a high-risk decision, Sindri mints a single-use approval token stored in the ledger database with a 15-minute expiry.</p>
+    <figure class="shot diagram">
+      <img src="diagrams/approval-lifecycle.svg" alt="State machine for single-use ApprovalToken apr_ulid across OwnerInbox, MinionInbox, agent refusal SND-AUTH-002, atomic consumption, replay rejection, and expiry">
+      <figcaption class="muted">Lifecycle of an approval token: agent sessions are refused cleanly without consuming the token, and duplicate redeems fail deterministically.</figcaption>
+    </figure>
+    <p>Handoffs and cold model switches lose context whenever an outgoing session dumps unstructured notes. Requiring a five-line brief guarantees the receiving session inherits the goal, current state, open files, next action, and active blockers on turn one.</p>
+    <details class="deep-ref">
+      <summary>Code-level spec <span class="hint">PR 1 &amp; PR 2 verified file:line hooks and SQLite migration 0026</span></summary>
+      <div class="body">
+        <p>Verified C# seams in <code>src/Sindri/</code>:</p>
+        <ul>
+          <li><code>src/Sindri/Aw.Sindri.Infrastructure/Connections/Polling/GitHubEventMapper.cs:57,165-166,221-225</code> — filter <code>PullRequestReviewCommentEvent</code> and <code>IssueCommentEvent</code> via <code>PrWatchEventFilter</code> before emitting <code>github.pr.comment</code>.</li>
+          <li><code>src/Sindri/Aw.Sindri.Infrastructure/Connections/Polling/GitHubEventPoller.cs:54-98</code> — coalesce non-terminal PR events per <code>(repo, number, headSha)</code> over <code>PrSettings.DebounceSeconds</code> (default 90s; <code>src/Sindri/Aw.Sindri.Core/Profile/PrSettings.cs:18-26</code>).</li>
+          <li><code>src/Sindri/Aw.Sindri.Workflows/GraphWorkflow.Wait.cs:82-109</code> — add <code>"pr_wait"</code> parking branch guarded by <code>Workflow.Patched("graph-pr-wait-1")</code> plus MCP tool <code>pr_wait</code> in <code>src/Sindri/Aw.Sindri.Host/Mcp/PrWaitTool.cs</code>.</li>
+          <li><code>src/Sindri/Aw.Sindri.Features/AnswerQuestion/AnswerQuestionService.cs:17,26-68</code> &amp; <code>src/Sindri/Aw.Sindri.Host/Mcp/WorkflowAnswerTool.cs:13-16,44-67</code> — reject agent sessions on owner-channel questions with <code>SND-AUTH-002</code> (<code>src/Sindri/Aw.Sindri.Core/SindriErrors.cs:68-69</code>).</li>
+          <li><code>src/Sindri/Aw.Sindri.Infrastructure/Challenges/ProcessChallenges.cs:14-65</code> — in-memory challenges die on restart; durable workflow approvals move to <code>0026_approval_tokens.sql</code> with atomic <code>UPDATE approval_tokens SET consumed_at = @now, consumed_by = @actor WHERE token_id = @id AND consumed_at IS NULL AND expires_at &gt; @now</code>.</li>
+          <li><code>src/Sindri/Aw.Sindri.Core/NeedsYou/NeedsYouRowRecord.cs:9-14</code> — add <code>InboxChannel</code> (<code>Owner</code> | <code>Minion</code>); <code>src/Sindri/Aw.Sindri.Features/CreateHandoffItem/CreateHandoffItemService.cs:24-77</code> validates the 5-line <code>ColdSwitchBrief</code>.</li>
+        </ul>
+<pre>CREATE TABLE approval_tokens (
+  token_id     TEXT PRIMARY KEY,          -- apr_&lt;ulid&gt;
+  run_id       TEXT NOT NULL,
+  node_id      TEXT NOT NULL,
+  subject_hash TEXT NOT NULL,
+  issued_at    TEXT NOT NULL,
+  expires_at   TEXT NOT NULL,
+  consumed_at  TEXT,
+  consumed_by  TEXT
+);
+CREATE INDEX idx_approval_tokens_run ON approval_tokens(run_id, node_id);</pre>
+      </div>
+    </details>
+  </section>
+
+  <section id="design">
+    <h2>Detailed Design: Worktree Pools, Collision Radar, Cache-Safe Routing &amp; Visual Proofs</h2>
+    <p>One-off worktrees currently branch from local checkout state instead of the remote default branch, silently inheriting stale commits. Switching to remote main by default and recycling clean idle worktrees cuts spin-up below 200 milliseconds while keeping branches fresh.</p>
+    <p>Large campaigns proved that running more than five active agents or seven open pull requests stalls human review and causes rebase churn. Enforcing configurable profile limits puts excess launches into clean backpressure until a running slot finishes.</p>
+    <p>Even within five agents, two sessions editing the same Terraform root corrupt shared state locks. Our Layer-0 radar inspects active worktree diffs every 30 seconds and before dispatch, warning on code overlap and hard-blocking conflicting Terraform roots.</p>
+    <figure class="shot diagram">
+      <img src="diagrams/routing-guard.svg" alt="ModelPicker decision flow in GraphWorkflow applying Strong risk floors, checking the 50k PromptCacheSwitchGuard, and accounting cache reads at 0.10x weight">
+      <figcaption class="muted">Model selection and cache protection inside GraphWorkflow agent launches, paired with 0.10x cache-read budget accounting.</figcaption>
+    </figure>
+    <p>Wiring the model picker into graph launches enforces Strong-tier floors for Terraform, production destroy, and authentication security tasks. Once a session builds 50,000 cached prefix tokens, the switch guard blocks mid-session downgrades so warm caches stay intact.</p>
+    <p>Finally, reviewers should never hunt through terminal logs to verify a diagram or plan diff. Rendering sanitized PNG, SVG, and HTML previews inside the decision sheet and syncing repository living docs brings visual proof directly beside the approve button.</p>
+    <details class="deep-ref">
+      <summary>Code-level spec <span class="hint">PR 3, PR 4, PR 5 &amp; PR 6 verified file:line seams and weighted token formula</span></summary>
+      <div class="body">
+        <ul>
+          <li><code>src/Sindri/Aw.Sindri.Infrastructure/Worktrees/OneOffWorktrees.cs:27-70</code> — line 29 currently runs <code>git rev-parse ... HEAD</code>; switch to ordered fallback matching <code>CreateWorktreeService.cs:26</code> (<code>refs/remotes/origin/main</code> first) and add clean idle pool recycle in &lt;200ms.</li>
+          <li><code>src/Sindri/Aw.Sindri.Features/CreateWorktree/CreateWorktreeService.cs:26,132-180</code> &amp; <code>src/Sindri/Aw.Sindri.Host/Mcp/WorktreeTools.cs:29-42,84-97</code> — add <code>reuseClean</code> flag; add optional <code>limits:</code> (<code>max_active_agents: 5</code>, <code>max_open_prs: 7</code>) to <code>src/Sindri/Aw.Sindri.Core/Profile/SindriProfile.cs:35-52</code> alongside <code>LineSettings.cs:10-13</code> and <code>BoxLimits.cs:5</code>.</li>
+          <li><code>src/Sindri/Aw.Sindri.Core/Boards/BoardRadarRules.cs:6-52</code> &amp; <code>src/Sindri/Aw.Sindri.Features/Boards/BoardWorktreeWatch.cs:21-58</code> — sibling <code>WorktreeCollisionRules</code> and 30s <code>WorktreeCollisionRadarService</code> emit <code>collision.detected</code>; pre-dispatch blocks exclusive Terraform roots (<code>backend.tf</code>, <code>.terraform.lock.hcl</code>) in <code>AgentNodeLaunching.cs:61-74</code> with <code>SND-WT-011</code>.</li>
+          <li><code>src/Sindri/Aw.Sindri.Workflows/ModelPicker.cs:22-72,188-194</code> &amp; <code>src/Sindri/Aw.Sindri.Workflows/AgentNodeLaunching.cs:27,61-74</code> — wire <code>ModelPicker</code> (previously only in recipe <code>AgentLaunching.cs:23</code>) plus <code>PromptCacheSwitchGuard</code> (&ge;50k cached prefix) behind <code>Workflow.Patched("graph-model-picker-1")</code>.</li>
+          <li><code>src/Sindri/Aw.Sindri.Infrastructure/Workflow/LedgerAgentSessions.cs:53-78</code> (line 73 currently drops cache reads to 0x) &amp; <code>src/Sindri/Aw.Sindri.Core/Launches/Budgets.cs:53-73</code> (line 61 sums raw <code>used.Total</code> at 1x) &amp; <code>src/Sindri/Aw.Sindri.Core/Graph/Runs/NodeRunUsage.cs:11-50</code> — unify on <code>weighted = (InputTokens - CacheReadTokens) + OutputTokens + ceil(CacheReadTokens * 0.10)</code>, matching <code>Budgets.cs:17-29</code> price ratios.</li>
+          <li><code>src/Sindri/Aw.Sindri.Ui/Views/NeedsYou/DecisionSheet.axaml:9-44</code> &amp; <code>DecisionSheetViewModel.cs:11-102</code> — inline PNG/SVG/HTML artifact strip above <code>DecisionOptions</code>; CLI <code>sindri artifact attach --pr</code> uses <code>IPullRequests.Reply</code> (<code>src/Sindri/Aw.Sindri.Host/Forge/ForgePullRequests.cs:101-120</code>); <code>DocsSettings.cs:9-11</code> &amp; <code>ContextLibraryDocFacts.cs:19-48</code> index <code>livingDocs</code> globs (<code>infra/projects/**/*.md</code>).</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
+  <section id="requirements">
+    <h2>Requirements</h2>
+    <p>Each requirement below maps to an automated test in its owning pull request and is extracted directly into the generated design-doc manifest.</p>
+    <ul>
+      <li>When a GitHub PR comment originates from a noisy bot or matches an anchored planning acknowledgment prefix, the poller shall drop the comment before waking any workflow or agent session.</li>
+      <li>While non-terminal check or review events arrive for the same PR head commit within 90 seconds, the control plane shall coalesce them into a single wake delivery while flushing merge and close events immediately.</li>
+      <li>When an agent needs to wait for PR checks or reviews, the control plane shall expose a durable <code>pr_wait</code> primitive so the agent executes zero shell sleep loops.</li>
+      <li>When an agent session invokes <code>AnswerQuestionService</code> or <code>workflow_answer</code> for an owner-channel approval, the control plane shall reject the call with <code>SND-AUTH-002</code> and leave the approval token unconsumed.</li>
+      <li>When a human redeems a single-use <code>apr_&lt;ulid&gt;</code> approval token, the ledger store shall atomically mark it consumed once and reject every duplicate or expired attempt with <code>SND-APR-409</code> or <code>SND-APR-410</code>.</li>
+      <li>When a handoff or cold session switch is created, the control plane shall require a five-line <code>ColdSwitchBrief</code> covering goal, current state, open files, next action, and blockers.</li>
+      <li>When a one-off worktree is created without an explicit base ref, <code>OneOffWorktrees</code> shall branch from <code>refs/remotes/origin/main</code> and support clean idle pool reuse in under 200 milliseconds.</li>
+      <li>While active agents reach <code>limits.max_active_agents</code> or open pull requests reach <code>limits.max_open_prs</code>, the launcher shall place new agent dispatches in backpressure wait rather than failing the run.</li>
+      <li>When two active worktrees modify overlapping files or target the same exclusive Terraform root directory, the Layer-0 collision radar shall emit a <code>collision.detected</code> event and block conflicting Terraform-root dispatches with <code>SND-WT-011</code>.</li>
+      <li>Where a graph workflow node carries <code>iac:terraform</code>, <code>prod:destroy</code>, or <code>security:auth</code> risk tags, <code>ModelPicker</code> shall enforce a Strong tier floor even when adaptive picking is disabled.</li>
+      <li>If a resumed session holds at least 50,000 cached prefix tokens, <code>PromptCacheSwitchGuard</code> shall block mid-session model downgrades and record the hold reason on the pick event.</li>
+      <li>The run token budget and spend ledger shall weight cache-read tokens at 0.10x of fresh input tokens rather than 1.0x raw input or 0.0x omitted reads.</li>
+      <li>When a pending decision includes PNG, SVG, or HTML artifacts, <code>DecisionSheet</code> shall render sanitized offline previews above the action buttons and strip scripts and external network references.</li>
+      <li>Where a repository defines <code>workflow.docs.livingDocs</code> globs, the library sync service shall index matching markdown files under <code>infra/projects/**/*.md</code> while honoring <code>index.denyPaths</code>.</li>
+    </ul>
+  </section>
+
+  <section id="prs">
+    <h2>PR Order &amp; Closing Sweeps</h2>
+    <p>PRs 1, 2, 3, and 5 touch independent control-plane seams and can land in parallel. PR 4 builds on PR 3's worktree pool and WIP metadata, while PR 6 builds on PR 2's Owner inbox channel split.</p>
+    <figure class="shot diagram">
+      <img src="diagrams/pr-dag.svg" alt="Six-PR dependency graph showing PRs 1, 2, 3, and 5 in parallel, PR 4 after PR 3, PR 6 after PR 2, converging into Performance Sweep and Bug Sweep">
+      <figcaption class="muted">Four parallel entry lanes keep merge queues short; every PR is independently reversible.</figcaption>
+    </figure>
+    <!-- PR-CARDS:START -->
+<div class="milestones">
+<div class="ms"><div class="ms-head"><h3>M1 · Signal &amp; Approval Integrity</h3><span class="tag">no UI change</span></div><div class="prs">
+<div class="pr" data-pr="1" tabindex="0" role="button" aria-label="Open PR 1 deep dive"><span class="k">1</span><div class="t"><b>PrWatchEventFilter, 90s debounce &amp; pr_wait blocking primitive</b><span>Filter Linear, Mintlify, Planning, and ack bot comments, debounce PR bursts over 90s, and ship durable pr_wait.</span></div><div class="rb"><b>Rollback</b>Set workflow.pr.debounceSeconds: 0 and remove the pr_wait MCP registration; polling falls back to raw GitHubEventMapper delivery.</div></div>
+<div class="pr" data-pr="2" tabindex="0" role="button" aria-label="Open PR 2 deep dive"><span class="k">2</span><div class="t"><b>Owner/Minion inbox split, 5-line ColdSwitchBrief, single-use ApprovalToken &amp; human-only AnswerQuestionService</b><span>Enforce human-only AnswerQuestionService, durable single-use apr_&lt;ulid&gt; tokens, Owner/Minion inbox channels, and 5-line ColdSwitchBrief.</span></div><div class="rb"><b>Rollback</b>Revert AnswerQuestionService caller check and drop unused approval_tokens reads; migration 0026 is additive and backwards-compatible.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M2 · Worktree &amp; Concurrency Safety</h3><span class="tag">profile additive keys</span></div><div class="prs">
+<div class="pr" data-pr="3" tabindex="0" role="button" aria-label="Open PR 3 deep dive"><span class="k">3</span><div class="t"><b>OneOffWorktrees origin/main default, reuse-clean pool &amp; profile WIP caps</b><span>Base OneOffWorktrees on origin/main, recycle clean idle worktrees in &lt;200ms, and enforce 5-agent / 7-PR WIP caps.</span></div><div class="rb"><b>Rollback</b>Set limits.max_active_agents and limits.max_open_prs to null or revert the PR; OneOffWorktrees reverts to local HEAD creation.</div></div>
+<div class="pr" data-pr="4" tabindex="0" role="button" aria-label="Open PR 4 deep dive"><span class="k">4</span><div class="t"><b>Layer-0 file &amp; Terraform-root WorktreeCollisionRadar</b><span>Detect overlapping modified files and Terraform roots across worktrees every 30s and block conflicting TF dispatches.</span></div><div class="rb"><b>Rollback</b>Pause the worktree-collision-radar scheduled service or revert the PR; pre-dispatch falls back to WIP caps only.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M3 · Intelligent Routing &amp; Visual Proofs</h3><span class="tag">Temporal Patched()</span></div><div class="prs">
+<div class="pr" data-pr="5" tabindex="0" role="button" aria-label="Open PR 5 deep dive"><span class="k">5</span><div class="t"><b>Wire ModelPicker into GraphWorkflow, risk floors, PromptCacheSwitchGuard &amp; cache-read budget fix</b><span>Wire ModelPicker into GraphWorkflow with risk floors, 50k PromptCacheSwitchGuard, and 0.10x cache-read budget accounting.</span></div><div class="rb"><b>Rollback</b>Set workflow.agent.pick: off in profile YAML to bypass ModelPicker and cache guard while keeping 0.10x budget math.</div></div>
+<div class="pr" data-pr="6" tabindex="0" role="button" aria-label="Open PR 6 deep dive"><span class="k">6</span><div class="t"><b>Inline PNG/SVG/HTML artifact preview in DecisionSheet, sindri artifact attach --pr &amp; git livingDocs</b><span>Render inline visual proofs in DecisionSheet, upload sanitized proofs via sindri artifact attach --pr, and sync git livingDocs.</span></div><div class="rb"><b>Rollback</b>Hide the DecisionSheet artifact strip via view flag and omit docs.livingDocs from profile YAML; no destructive schema change.</div></div>
+</div></div>
+</div>
+<!-- PR-CARDS:END -->
+    <h3>Closing Sweeps</h3>
+    <table>
+      <thead>
+        <tr><th>Closing Phase</th><th>Exit Check</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Performance sweep</td><td>Every data or interactive surface has a measured time in the real app at or under its budget (including &lt;200ms <code>reuse-clean</code> worktree claim, &lt;50ms 30s collision radar tick, and &lt;100ms DecisionSheet preview render).</td></tr>
+        <tr><td>Bug sweep</td><td>Every finding is an issue in the repo's tracker, and a merged fix or a written reason closes each one. A second walk of every surface finds nothing new.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="questions">
+    <h2>Questions</h2>
+    <div class="q">
+      <span class="id">Question 1 · owner: Joi</span>
+      <b class="title">Should 90s PR debounce flush immediately on requested-changes reviews?</b>
+      <p>Terminal merge and close events always bypass the 90-second debounce window. A reviewer submitting <code>changes_requested</code> often posts inline line comments within the following 30 seconds.</p>
+      <p class="ex">Example: A reviewer submits changes requested at t=0s and posts three inline threads at t=15s, t=28s, and t=42s; flushing at t=0s wakes the agent twice instead of once.</p>
+      <ol>
+        <li>Keep the full 90-second debounce on <code>changes_requested</code> so inline threads coalesce into one agent turn (recommended).</li>
+        <li>Flush <code>changes_requested</code> immediately and batch only follow-up comment replies.</li>
+      </ol>
+    </div>
+    <div class="q">
+      <span class="id">Question 2 · owner: Joi</span>
+      <b class="title">Should overlapping edits inside shared Terraform modules warn or hard-block?</b>
+      <p>Exclusive Terraform roots own remote state locks, so concurrent edits always collide. Shared module directories do not hold a state file, though two refactors can still conflict at merge.</p>
+      <p class="ex">Example: Agent A edits <code>infra/modules/vpc/main.tf</code> while Agent B adds a tag variable in the same module for a separate environment.</p>
+      <ol>
+        <li>Warn on shared <code>modules/</code> paths and hard-block only roots with <code>backend.tf</code> or lock files (recommended).</li>
+        <li>Hard-block any overlapping <code>*.tf</code> directory regardless of state ownership.</li>
+      </ol>
+    </div>
+    <div class="q">
+      <span class="id">Question 3 · owner: Joi</span>
+      <b class="title">How should urgent hotfixes interact with the default 5-agent / 7-PR WIP cap?</b>
+      <p>Default caps protect review bandwidth during large multi-PR campaigns. During a production outage, waiting behind five normal feature runs adds avoidable delay.</p>
+      <p class="ex">Example: Five feature agents are running when an engineer dispatches a production hotfix workflow tagged urgent.</p>
+      <ol>
+        <li>Allow human callers passing <code>--bypass-wip</code> or workflows tagged <code>priority: urgent</code> to claim one reserved overflow slot with an audit event (recommended).</li>
+        <li>Enforce strict 5/7 caps everywhere and require pausing an existing run first.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="decisions">
+    <h2>Decisions</h2>
+    <div class="dd"><span class="id">D1</span>Approval tokens use durable single-use SQLite rows (<code>apr_&lt;ulid&gt;</code>) rather than volatile in-memory maps so approvals survive daemon restarts safely without replay risk.</div>
+    <div class="dd"><span class="id">D2</span>Layer-0 file and Terraform-root collision detection stays 100% deterministic via git diff with zero LLM calls, keeping 30-second scans cheap and predictable.</div>
+    <div class="dd"><span class="id">D3</span>All <code>GraphWorkflow</code> behavioral changes (<code>pr_wait</code> parking and <code>ModelPicker</code> wiring) are wrapped in <code>Workflow.Patched(...)</code> so in-flight Temporal runs replay cleanly.</div>
+  </section>
+</main>
+</div>
+<!-- PR-DETAIL:START -->
+<style>
+/* PR cards + deep-dive dialog. build_prs.py inlines this between the PR-DETAIL markers; it uses the semantic variables from doc-base.css. */
+.ms { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+.ms > * { min-width: 0; }
+.ms-head { display: grid; gap: 6px; align-content: start; }
+.ms-head .tag { justify-self: start; }
+.prs { display: grid; gap: 8px; }
+.milestones { display: grid; gap: 24px; }
+.pr { display: grid; grid-template-columns: 32px 1fr minmax(0, 220px); gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.pr > * { min-width: 0; }
+.pr:hover, .pr:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
+.pr .k { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); font: 600 0.8125rem/1 var(--f-body); font-variant-numeric: tabular-nums; }
+.pr .t b { display: block; }
+.pr .t span { font-size: 0.8125rem; color: var(--muted); }
+.pr .t::after { content: "Open the deep dive \2192"; display: block; font: 500 0.75rem var(--f-body); color: var(--accent-ink); margin-top: 4px; }
+.pr .rb { font-size: 0.8125rem; background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+.pr .rb b { display: block; font: 500 0.6875rem/1.5 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+dialog.prd { width: min(1100px, 100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--ink); }
+dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
+.prd-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 1; }
+.prd-head button { font: 500 0.875rem var(--f-body); height: 34px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 0 14px; cursor: pointer; }
+.prd-body { padding: 20px 24px 32px; font-size: 0.9375rem; }
+.prd-body h1 { font-size: 1.375rem; margin: 0 0 10px; }
+.prd-body h2 { font-size: 1.0625rem; margin: 28px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.prd-body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.prd-body h3 { font-size: 0.9375rem; margin: 18px 0 6px; }
+.prd-body p, .prd-body li { max-width: 80ch; } .prd-body p { margin: 0 0 10px; }
+.prd-body ul, .prd-body ol { padding-left: 22px; }
+.prd-body table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.8125rem; margin: 8px 0 16px; display: block; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.prd-body th, .prd-body td { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+.prd-body th { background: var(--bg); font-weight: 500; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.prd-body tr:last-child td { border-bottom: 0; }
+.prd-body code { font-family: var(--f-mono); font-size: 0.85em; background: var(--bg); border-radius: 4px; padding: 1px 4px; overflow-wrap: anywhere; }
+.prd-body pre { background: var(--bg); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; }
+.prd-body pre code { background: none; padding: 0; }
+@media (max-width: 760px) {
+  .ms { grid-template-columns: 1fr; }
+  .pr { grid-template-columns: 32px 1fr; }
+  .pr .rb { grid-column: 2; }
+  .prd-body { padding: 16px; }
+}
+
+</style>
+<template id="pr-1" data-title="PR 1 · PrWatchEventFilter, 90s debounce &amp; pr_wait blocking primitive"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Stop noisy GitHub PR comments and burst webhook/poll events from waking Opus sessions prematurely, and eliminate bash <code>sleep</code> loops (observed causing 9 premature agent turn-ends) by providing a durable <code>pr_wait</code> primitive. Reconciles <code>#4917</code> (M3 PR 6) and <code>#5379</code> / <code>#5046</code> / <code>#5444</code>.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Core/Connections/Polling/PrWatchEventFilter.cs</code> (new)</td><td>Pure filter dropping bot-noise comments (<code>linear[bot]</code>, <code>mintlify[bot]</code>, <code>"⏳ Planning..."</code>, Copilot/CodeRabbit ack-only replies) and empty edits while preserving actionable human and allowlisted-bot findings.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Infrastructure/Connections/Polling/GitHubEventMapper.cs:57,165-166,221-225</code></td><td>Pass mapped <code>PullRequestReviewCommentEvent</code> and <code>IssueCommentEvent</code> records through <code>PrWatchEventFilter</code> before emitting <code>EventKind.GitHubPrComment</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Infrastructure/Connections/Polling/GitHubEventPoller.cs:54-98</code></td><td>Add a 90s per-PR debounce coalescer in <code>Finish</code> that folds rapid check-run and review bursts into a single wake event keyed by <code>(repo, number, headSha)</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Profile/PrSettings.cs:18-26</code></td><td>Add optional <code>DebounceSeconds</code> (default <code>90</code>, range <code>0..600</code>) and <code>IgnoreCommentPatterns</code> to <code>PrSettings</code> without changing profile hashes when omitted.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Workflows/GraphWorkflow.Wait.cs:82-109</code></td><td>Add <code>"pr_wait"</code> to <code>Park</code> behind a <code>Workflow.Patched("graph-pr-wait-1")</code> guard so workflows park on Temporal timers/signals instead of polling in activities.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Mcp/PrWaitTool.cs</code> (new)</td><td>Expose <code>pr_wait(repo, number, until, timeoutSeconds)</code> MCP tool backed by <code>GitHubEventPoller</code> debounce output so interactive agents never run <code>sleep</code> loops in bash.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk</b>: Overly aggressive regex patterns could suppress a genuine human comment that quotes a bot marker. <b>Mitigation</b>: Bot-author patterns apply only when <code>isBot == true</code> or login ends with <code>[bot]</code>, and phrase filters match anchored prefixes (e.g. <code>^⏳\s*Planning</code>), never arbitrary substrings inside human reviews.</li><li><b>Risk</b>: 90s debounce delays wake-up on single-event PR merges. <b>Mitigation</b>: Terminal events (<code>github.pr.merged</code>, <code>github.pr.closed</code>) bypass the debounce window and flush immediately.</li><li><b>Rollback</b>: Set <code>workflow.pr.debounceSeconds: 0</code> in profile YAML or revert this PR; existing <code>wait</code> and <code>ask_owner</code> replay paths are isolated behind <code>Workflow.Patched("graph-pr-wait-1")</code>.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>PrWatchEventFilter_DropsLinearMintlifyAndPlanningComments</code>: verifies bot ack comments and <code>"⏳ Planning..."</code> bodies are dropped while substantive review comments pass.</li><li><code>PrWatchEventFilter_KeepsHumanCommentsMentioningBots</code>: verifies a human reviewer quoting <code>"⏳ Planning..."</code> in a review body is not dropped.</li><li><code>GitHubEventPoller_CoalescesBurstWithin90Seconds</code>: verifies 5 check-run and review events on one PR within 90s produce one coalesced delivery, while <code>github.pr.merged</code> flushes immediately.</li><li><code>GraphWorkflow_PrWaitParksWithoutPollingAndReplaysCleanly</code>: verifies <code>"pr_wait"</code> parks deterministically in Temporal and wakes on matching PR state change or timeout.</li><li><code>PrWaitTool_BlocksUntilGreenOrTimeout</code>: verifies the <code>pr_wait</code> MCP tool returns structured PR status without spawning a shell sleep.</li></ul></template>
+<template id="pr-2" data-title="PR 2 · Owner/Minion inbox split, 5-line ColdSwitchBrief, single-use ApprovalToken &amp; human-only AnswerQuestionService"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Close the approval-replay and self-approval gap where any launched session can answer an <code>ask_owner</code> prompt or re-relay an approval, separate owner decisions from minion coordination noise, and stop cold model/session switches from dropping execution context. Reconciles <code>#5472</code>, <code>#5474</code>, <code>#5475</code>, <code>#5466</code>, <code>#5252</code>, <code>#5260</code>, and <code>#4918</code>.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Infrastructure/Ledger/Migrations/0026_approval_tokens.sql</code> (new)</td><td>Create <code>approval_tokens(token_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, node_id TEXT NOT NULL, subject_hash TEXT NOT NULL, issued_at TEXT NOT NULL, expires_at TEXT NOT NULL, consumed_at TEXT, consumed_by TEXT)</code> for durable single-use <code>apr_&lt;ulid&gt;</code> tokens.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Challenges/ApprovalToken.cs</code> (new)</td><td>Strongly typed <code>apr_&lt;ulid&gt;</code> token record plus <code>IApprovalTokenStore</code> port (<code>Issue</code>, <code>RedeemAtomic</code>) replacing volatile in-memory-only tracking (<code>src/Sindri/Aw.Sindri.Infrastructure/Challenges/ProcessChallenges.cs:14-65</code>) for workflow approvals.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Features/AnswerQuestion/AnswerQuestionService.cs:17,26-68</code></td><td>Enforce <code>CallerClass.Human</code> via <code>OwnerCaller</code> (<code>SND-AUTH-002</code> in <code>src/Sindri/Aw.Sindri.Core/SindriErrors.cs:68-69</code>) on owner-channel questions and require atomic SQLite consumption (<code>UPDATE approval_tokens SET consumed_at = @now, consumed_by = @actor WHERE token_id = @id AND consumed_at IS NULL AND expires_at &gt; @now</code>).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Mcp/WorkflowAnswerTool.cs:13-16,44-67</code></td><td>Reject <code>workflow_answer</code> calls from agent sessions targeting owner-channel <code>ask_owner</code> nodes with <code>SND-AUTH-002</code>; permit agent answers only on explicit <code>minion</code> coordination nodes.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/NeedsYou/NeedsYouRowRecord.cs:9-14</code></td><td>Add <code>InboxChannel</code> (<code>Owner</code> vs <code>Minion</code>) to <code>NeedsYouRowRecord</code> so <code>NeedsYou</code> surfaces only owner-gated decisions while minion syncs route to the minion inbox view.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Features/CreateHandoffItem/CreateHandoffItemService.cs:24-77</code></td><td>Validate and store a mandatory 5-line <code>ColdSwitchBrief</code> (<code>Goal</code>, <code>CurrentState</code>, <code>OpenFiles</code>, <code>NextAction</code>, <code>Blockers</code>) on every handoff and cold-switch item before appending <code>item.handoff</code>.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk</b>: Existing automation tests that call <code>workflow_answer</code> as a synthetic session actor will start receiving <code>SND-AUTH-002</code>. <b>Mitigation</b>: Update integration tests to authenticate owner answers with a test human token (<code>HeldHumanToken</code>) and tag minion coordination fixtures with <code>channel: minion</code>.</li><li><b>Risk</b>: A human clicks Approve twice in rapid succession across CLI and desktop UI. <b>Mitigation</b>: Atomic SQLite <code>UPDATE ... WHERE consumed_at IS NULL</code> guarantees exactly one winner; the second caller receives <code>SND-APR-409</code> (<code>already consumed</code>) with the winner's actor and timestamp.</li><li><b>Rollback</b>: Revert the service and MCP tool commits; <code>approval_tokens</code> table from migration <code>0026</code> remains inert and safe to leave in place.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>AnswerQuestionService_RejectsAgentSessionOnOwnerChannelWithSndAuth002</code>: verifies launched and external sessions get <code>SND-AUTH-002</code> and leave the <code>apr_&lt;ulid&gt;</code> token unconsumed.</li><li><code>ApprovalTokenStore_ConsumesExactlyOnceUnderConcurrency</code>: fires 16 concurrent redeem calls against one <code>apr_&lt;ulid&gt;</code> in SQLite and verifies 1 succeeds and 15 fail with <code>SND-APR-409</code>.</li><li><code>ApprovalTokenStore_RejectsExpiredAndMismatchedSubject</code>: verifies TTL expiry returns <code>SND-APR-410</code> and subject hash drift invalidates redemption.</li><li><code>NeedsYouProjection_SeparatesOwnerAndMinionChannels</code>: verifies minion coordination nodes never clutter the owner <code>NeedsYou</code> queue.</li><li><code>CreateHandoffItemService_RequiresFiveLineColdSwitchBrief</code>: verifies missing or malformed handoff briefs fail validation while valid 5-line briefs persist intact.</li></ul></template>
+<template id="pr-3" data-title="PR 3 · OneOffWorktrees origin/main default, reuse-clean pool &amp; profile WIP caps"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Eliminate stale-base worktrees created off whatever dirty or outdated branch the main checkout sits on, cut worktree provisioning latency to &lt;200ms via <code>--reuse-clean</code>, and cap parallel agent and open-PR fan-out to the proven 5 active agents / 7 open PRs sweet spot. Net-new WS3a and refines <code>#5248</code>.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Infrastructure/Worktrees/OneOffWorktrees.cs:27-70</code></td><td>Replace <code>git rev-parse ... HEAD</code> at line 29 with the ordered base fallback <code>refs/remotes/origin/main</code>, <code>refs/remotes/origin/master</code>, <code>refs/heads/main</code>, <code>refs/heads/master</code>, <code>HEAD</code>, and add <code>ReuseCleanAsync</code> to check out a new branch inside an idle clean pooled worktree in &lt;200ms.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Features/CreateWorktree/CreateWorktreeService.cs:26,132-180</code></td><td>Add optional <code>ReuseClean</code> flag on <code>CreateWorktreeRequest</code>; when true, atomically claim a clean reclaimable worktree from <code>IWorktreeRegistry</code>, verify zero untracked/modified files via <code>IWorktreeInspector</code>, and switch branch without <code>git worktree add</code> overhead.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Mcp/WorktreeTools.cs:29-42,84-97</code></td><td>Expose optional <code>reuseClean</code> boolean parameter on <code>worktree_create</code> and CLI <code>--reuse-clean</code> flag.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Profile/WipLimitsSettings.cs</code> (new) &amp; <code>src/Sindri/Aw.Sindri.Core/Profile/SindriProfile.cs:35-52</code></td><td>Add optional top-level <code>limits:</code> profile block (<code>max_active_agents</code> default <code>5</code>, <code>max_open_prs</code> default <code>7</code>), omitted from canonical JSON when null to preserve existing profile hashes, complementing <code>src/Sindri/Aw.Sindri.Core/Profile/LineSettings.cs:10-13</code> and <code>BoxLimits.cs:5</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Workflows/AgentNodeLaunching.cs:61-74</code></td><td>Gate agent session launch on active-agent count (<code>&lt;= max_active_agents</code>) and open-PR count (<code>&lt;= max_open_prs</code>) before <code>starting.Start</code>; return a backpressure wait signal (<code>AgentLaunchWaiting</code>) rather than failing the node when saturated.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk</b>: Reusing a pooled worktree that still has ignored build artifacts (<code>node_modules</code>, <code>bin/obj</code>) could leak stale state into a new branch. <b>Mitigation</b>: <code>reuse-clean</code> requires <code>git status --porcelain</code> empty AND resets <code>HEAD</code> to <code>origin/main</code> with <code>git checkout -B &lt;branch&gt; &lt;base&gt;</code> while preserving only allowlisted build caches; dirty trees are skipped.</li><li><b>Risk</b>: Strict <code>max_open_prs = 7</code> blocks urgent hotfix dispatches during a large campaign. <b>Mitigation</b>: Hotfix runs tagged <code>priority: urgent</code> or explicit <code>--bypass-wip</code> by a human caller bypass the cap and emit an audit event.</li><li><b>Rollback</b>: Revert this PR or raise <code>limits.max_active_agents</code> / <code>limits.max_open_prs</code> in profile YAML; no database migration is required.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>OneOffWorktrees_DefaultsToOriginMainNotLocalHead</code>: checks out a feature branch in the main repo and verifies <code>OneOffWorktrees.Make</code> bases the new worktree on <code>refs/remotes/origin/main</code>.</li><li><code>CreateWorktreeService_ReuseCleanRecyclesIdleTreeUnder200ms</code>: verifies a clean idle worktree is reassigned and switched in &lt;200ms while a dirty worktree is never recycled.</li><li><code>CreateWorktreeService_ReuseCleanRejectsConcurrentDoubleClaim</code>: verifies two parallel <code>reuse-clean</code> requests against one idle worktree never receive the same checkout path.</li><li><code>AgentNodeLaunching_BackpressuresAtFiveAgentsOrSevenOpenPrs</code>: verifies the 6th active agent and 8th open-PR launch enter backpressure wait until a slot frees.</li><li><code>SindriProfile_OmitsLimitsWhenNullPreservingHash</code>: verifies existing profiles without <code>limits:</code> keep identical canonical SHA-256 hashes.</li></ul></template>
+<template id="pr-4" data-title="PR 4 · Layer-0 file &amp; Terraform-root WorktreeCollisionRadar"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Prevent parallel agents from editing overlapping source files or mutating the same Terraform root (<code>*.tf</code> / <code>backend.tf</code> / <code>.terraform.lock.hcl</code>) before merge, using a pure Layer-0 deterministic git-diff detector with zero LLM calls. Updates <code>#5264</code>.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Core/Boards/WorktreeCollisionRules.cs</code> (new)</td><td>Pure collision detector alongside <code>src/Sindri/Aw.Sindri.Core/Boards/BoardRadarRules.cs:6-52</code>: computes pairwise file overlaps and Terraform-root directory ownership (<code>backend.tf</code>, <code>*.tf</code>, <code>.terraform.lock.hcl</code>) across active worktree diff sets.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Events/WorktreeCollisionDetected.cs</code> (new)</td><td>Ledger event payload <code>collision.detected</code> carrying repo, worktree pair, overlapping file list, Terraform root flag, and severity (<code>Warning</code> for code overlap, <code>Blocking</code> for Terraform root).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Features/Boards/WorktreeCollisionRadarService.cs</code> (new)</td><td>Built-in <code>IScheduledService</code> running every 30s alongside <code>src/Sindri/Aw.Sindri.Features/Boards/BoardPrSweepService.cs:25-54</code> and <code>BoardWorktreeWatch.cs:21-58</code>: runs <code>git diff --name-only &lt;base&gt;...HEAD</code> plus <code>git status --porcelain</code> per tracked worktree and appends deduplicated <code>collision.detected</code> ledger events.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Workflows/AgentNodeLaunching.cs:61-74</code></td><td>Run a synchronous pre-dispatch check against <code>WorktreeCollisionRules</code> before <code>starting.Start</code>; block launches targeting a Terraform root already claimed by an active worktree with <code>SND-WT-011</code> and surface code-file warnings on the launch brief.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk</b>: Running <code>git diff</code> across 20+ worktrees every 30s could cause disk I/O contention on slow volumes. <b>Mitigation</b>: Skip reclaimable/idle worktrees, cap per-tick worktree inspections at <code>max_active_agents</code> (default 5), and cache <code>(headSha, mtime)</code> fingerprints so unchanged trees skip <code>git diff</code>.</li><li><b>Risk</b>: A monorepo with a shared top-level <code>modules/</code> folder might over-trigger Terraform-root blocks. <b>Mitigation</b>: Treat only directories with state/root markers (<code>backend.tf</code>, <code>.terraform.lock.hcl</code>, or <code>terraform { required_version }</code>) as exclusive Terraform roots; shared <code>modules/</code> paths emit <code>Warning</code> overlaps instead of hard blocks.</li><li><b>Rollback</b>: Pause <code>worktree-collision-radar</code> via <code>sindri services pause worktree-collision-radar</code> or revert this PR; no schema migration is needed.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>WorktreeCollisionRules_DetectsOverlappingModifiedFiles</code>: verifies two active worktrees touching <code>src/Api/Auth.cs</code> produce a <code>Warning</code> collision with exact path attribution.</li><li><code>WorktreeCollisionRules_FlagsExclusiveTerraformRootAsBlocking</code>: verifies two worktrees modifying files under <code>infra/envs/prod/</code> (containing <code>backend.tf</code>) produce a <code>Blocking</code> collision.</li><li><code>WorktreeCollisionRules_TreatsSharedTerraformModuleAsWarning</code>: verifies overlapping edits in <code>infra/modules/vpc/</code> emit a <code>Warning</code> rather than a hard Terraform-root block.</li><li><code>WorktreeCollisionRadarService_DeduplicatesRepeatedTicks</code>: verifies two consecutive 30s ticks with unchanged file sets append only one <code>collision.detected</code> ledger event.</li><li><code>AgentNodeLaunching_BlocksConflictingTerraformRootWithSndWt011</code>: verifies pre-dispatch refuses a second agent targeting a claimed Terraform root and returns <code>SND-WT-011</code>.</li></ul></template>
+<template id="pr-5" data-title="PR 5 · Wire ModelPicker into GraphWorkflow, risk floors, PromptCacheSwitchGuard &amp; cache-read budget fix"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Connect the existing <code>ModelPicker</code> into <code>GraphWorkflow</code> (today it is wired only into legacy <code>AgentLaunching</code>), enforce mandatory Strong-tier floors for high-risk work, prevent wasteful 226k prompt-cache invalidation during mid-session switches, and fix cache-read token accounting across run budgets and daily spend. Updates <code>#4920</code> (PR 10) and <code>#4240</code>.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Workflows/ModelPicker.cs:22-72,188-194</code></td><td>Add risk-tag floor elevation (<code>iac:terraform</code>, <code>prod:destroy</code>, <code>security:auth</code> -&gt; <code>ModelTier.Strong</code>) that holds even when <code>workflow.agent.pick</code> is <code>off</code>, overriding weaker step defaults.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Workflows/PromptCacheSwitchGuard.cs</code> (new)</td><td>Pure guard invoked before model selection on resumed or multi-turn nodes: blocks mid-session model downgrades whenever <code>lastSample.CacheReadTokens &gt;= 50_000</code> (configurable <code>workflow.agent.cacheSwitchMinTokens</code>), logging <code>reason: "cache-switch-guard"</code> on <code>model.picked</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Workflows/AgentNodeLaunching.cs:27,61-74</code></td><td>Inject <code>ModelPicker</code> and <code>PromptCacheSwitchGuard</code> into <code>AgentNodeLaunching</code> (matching <code>AgentLaunching.cs:23</code>), resolving the target model before <code>starting.Start</code> behind <code>Workflow.Patched("graph-model-picker-1")</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Infrastructure/Workflow/LedgerAgentSessions.cs:53-78</code></td><td>Replace line 73's <code>0x</code> drop (<code>InputTokens + OutputTokens - (CacheReadTokens ?? 0)</code>) with weighted accounting: <code>NonCachedInput + Output + (long)Math.Ceiling(CacheRead * 0.10m)</code> so cache reads cost 10% of fresh input tokens rather than 0x or 1x.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Launches/Budgets.cs:53-73</code> &amp; <code>src/Sindri/Aw.Sindri.Core/Graph/Runs/NodeRunUsage.cs:11-50</code></td><td>Align <code>Budgets.Spend</code> (line 61) and <code>NodeRunUsage</code> (<code>GraphWorkflow.Walk.cs:137</code>, <code>GraphWorkflow.Budget.cs:6-12</code>, <code>GraphTokenBudget.cs:23-26</code>) to record <code>{ "tokens": weighted, "rawTokens": raw, "cacheReadTokens": cached }</code> while staying backwards-compatible with existing <code>{"tokens":N}</code> rows.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk</b>: Replaying in-flight <code>GraphWorkflow</code> runs started before <code>ModelPicker</code> wiring could hit Temporal non-determinism. <b>Mitigation</b>: Guard the <code>ModelPicker</code> call with <code>Workflow.Patched("graph-model-picker-1")</code> so pre-existing runs replay without calling the picker.</li><li><b>Risk</b>: Changing token totals from 0x/1x to 0.10x cache weight could abruptly trip a run that is right near its <code>workflow.budget.tokens</code> cap. <b>Mitigation</b>: Because Anthropic/OpenAI cache reads are already priced at 0.10x in <code>Budgets.cs:17-29</code>, 0.10x reduces false budget halts compared to 1x raw counting while eliminating unbudgeted cache-read abuse compared to 0x.</li><li><b>Rollback</b>: Set <code>workflow.agent.pick: off</code> in profile YAML to bypass routing and <code>PromptCacheSwitchGuard</code>; revert the PR to restore previous <code>LedgerAgentSessions</code> arithmetic.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>ModelPicker_EnforcesStrongFloorForTerraformDestroyAndAuthTags</code>: verifies <code>iac:terraform</code>, <code>prod:destroy</code>, and <code>security:auth</code> resolve to <code>ModelTier.Strong</code> even when <code>workflow.agent.pick</code> is <code>off</code>.</li><li><code>PromptCacheSwitchGuard_BlocksDowngradeAbove50kCachedPrefix</code>: verifies a session with 226,000 cached prefix tokens holds its active model instead of downgrading mid-turn, while upward escalation for risk still succeeds.</li><li><code>AgentNodeLaunching_WiresModelPickerBehindTemporalPatch</code>: verifies new <code>GraphWorkflow</code> agent nodes invoke <code>ModelPicker</code> and record <code>model.picked</code>, while legacy replay histories bypass it cleanly.</li><li><code>LedgerAgentSessions_WeightsCacheReadsAtTenPercent</code>: verifies 200,000 cache-read tokens + 10,000 fresh input + 5,000 output counts as 35,000 weighted tokens (not 215,000 or 15,000).</li><li><code>NodeRunUsage_ReadsLegacyAndWeightedJson</code>: verifies <code>NodeRunUsage.Tokens</code> parses both legacy <code>{"tokens":N}</code> and new weighted JSON identically.</li></ul></template>
+<template id="pr-6" data-title="PR 6 · Inline PNG/SVG/HTML artifact preview in DecisionSheet, sindri artifact attach --pr &amp; git livingDocs"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Let the owner inspect visual evidence (diagrams, UI diffs, Terraform plan snapshots) directly inside the Avalonia <code>DecisionSheet</code> before clicking Approve, attach sanitized proofs to GitHub PRs via CLI, and index git-tracked living architecture docs (<code>infra/projects/**/*.md</code>) cleanly into the Sindri library. Net-new WS7b/c.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Ui/Views/NeedsYou/DecisionSheet.axaml:9-44</code></td><td>Add a collapsible <code>DecisionArtifacts</code> preview strip between <code>DecisionQuestion</code> and <code>DecisionOptions</code> rendering PNG bitmaps, rasterized SVGs, and sandboxed HTML summary cards (scripts stripped, &lt;= 2 MB per artifact, max 4 inline).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Ui/ViewModels/NeedsYou/DecisionSheetViewModel.cs:11-102</code></td><td>Load attached artifact descriptors from the decision payload (<code>Artifacts</code> list), expose <code>HasArtifacts</code>, <code>SelectedArtifact</code>, and <code>OpenFullPreview</code>, and clear preview buffers on <code>Clear()</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Cli/ArtifactCommands.cs</code> (new) &amp; <code>src/Sindri/Aw.Sindri.Host/Forge/ForgePullRequests.cs:101-120</code></td><td>Add <code>sindri artifact attach --pr &lt;n&gt; &lt;file&gt;...</code>: scrubs secrets via <code>Aw.Redaction</code>, strips <code>&lt;script&gt;</code> / external <code>href</code> tags from SVGs, enforces a 5 MB cap, and posts an idempotent marker-keyed PR comment or body section via <code>IPullRequests.Reply</code> (<code>src/Sindri/Aw.Sindri.Core/Forge/IPullRequests.cs:61-67</code>).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Profile/DocsSettings.cs:9-11</code> &amp; <code>src/Sindri/Aw.Sindri.Core/Profile/IndexSettings.cs:23-35</code></td><td>Add optional <code>LivingDocs</code> glob list (default <code>["infra/projects/**/*.md"]</code>) to <code>DocsSettings</code>; omitted from canonical JSON when null.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Features/ReviewListFacts/ContextLibraryDocFacts.cs:19-48</code></td><td>Include git-tracked files matching <code>DocsSettings.LivingDocs</code> in the library sync pass with <code>kind: living-doc</code>, deduplicated by repo-relative path and respecting <code>IndexSettings.DenyPaths</code>.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk</b>: Rendering untrusted SVG or HTML artifacts inside Avalonia could execute scripts or fetch remote images. <b>Mitigation</b>: Sanitize SVG/HTML server-side before persistence (strip <code>&lt;script&gt;</code>, <code>on*</code> handlers, <code>&lt;foreignObject&gt;</code>, and non-data URIs) and render previews offline with zero network loader.</li><li><b>Risk</b>: <code>sindri artifact attach --pr</code> could leak accidental credentials in screenshots or plan HTML. <b>Mitigation</b>: Run <code>Aw.Redaction</code> over text/SVG/HTML payloads before upload and require explicit human or allowlisted-workflow invocation.</li><li><b>Rollback</b>: Revert this PR or leave <code>workflow.docs.livingDocs</code> unset; <code>DecisionSheet</code> renders identically when <code>Artifacts</code> is empty.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>DecisionSheetViewModel_RendersPngSvgAndSanitizedHtmlPreviews</code>: verifies attached PNG, SVG, and HTML artifacts bind cleanly and clear when the decision clears.</li><li><code>ArtifactSanitizer_StripsScriptTagsAndExternalRefsFromSvgAndHtml</code>: verifies <code>&lt;script&gt;</code>, <code>onload=</code>, <code>&lt;foreignObject&gt;</code>, and <code>https://</code> image hrefs are stripped before storage or PR upload.</li><li><code>ArtifactAttachCommand_PostsIdempotentMarkerCommentToPr</code>: verifies running <code>sindri artifact attach --pr 42</code> twice uploads once (<code>PullDelivery.AlreadyDelivered</code> on retry).</li><li><code>ContextLibraryDocFacts_IndexesLivingDocsMatchingInfraProjectsGlob</code>: verifies <code>infra/projects/**/*.md</code> files appear in the library index with <code>kind: living-doc</code> while files in <code>index.denyPaths</code> are excluded.</li><li><code>DecisionSheet_UiDriverSmoke_ShowsPreviewBeforeApproveButton</code>: verifies in <code>aw-ui-driver</code> that the artifact preview renders above <code>DecisionOptions</code> at 1280px and 390px without horizontal scroll.</li></ul></template>
+<dialog class="prd" id="prd"><div class="prd-head"><b id="prd-title">PR</b><button type="button" id="prd-close">Close</button></div><div class="prd-body" id="prd-body"></div></dialog>
+<script>
+(function () {
+  const dlg = document.getElementById("prd"), body = document.getElementById("prd-body"), title = document.getElementById("prd-title");
+  function open(n) {
+    const t = document.getElementById("pr-" + n);
+    if (!t) return;
+    body.innerHTML = t.innerHTML; title.textContent = t.dataset.title;
+    dlg.showModal(); body.scrollTop = 0; history.replaceState(null, "", "#pr-" + n);
+  }
+  document.querySelectorAll(".pr").forEach(card => {
+    const n = card.dataset.pr;
+    card.addEventListener("click", () => open(n));
+    card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(n); } });
+  });
+  document.getElementById("prd-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => history.replaceState(null, "", location.pathname));
+  const m = location.hash.match(/^#pr-(\d+)$/); if (m) open(m[1]);
+})();
+</script>
+<!-- PR-DETAIL:END -->
+</body>
+</html>

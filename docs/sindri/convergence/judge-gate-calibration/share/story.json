@@ -1,0 +1,148 @@
+{
+  "title": "Judge Gate Calibration",
+  "eyebrow": "TDD · Judge Hooks · #4248 · #4257 · #5266 · #4240",
+  "headline": "Stop Judge from interrupting",
+  "headline_em": "what is already authorized.",
+  "lede": "Telemetry from 5,154 sessions shows all four Judge hooks firing far too loudly. We add an offline replay harness, deterministic pre-rules, brief forwarding, and linter deduplication across four clean PRs.",
+  "user_facing": false,
+  "notes": "Walk through the four telemetry failure modes, the deterministic fast-path architecture, the offline replay loop in CI, and the three small threshold decisions at the end.",
+  "chips": [
+    { "text": "Issues: #4248 · #4257 · #5266 · #4240" },
+    { "text": "4 PRs · Replay first, then 3 parallel" }
+  ],
+  "stats": [
+    { "value": "99.5% → <35%", "label": "wake-gate immediate sends (594 send vs 3 batch)", "goal": true },
+    { "value": "71.7% → <20%", "label": "ask-check interrupts (12,236 ask vs 4,839 continue)", "goal": true },
+    { "value": "97.6% cut", "label": "brief-scope rubber-stamps (1,573 ready vs 38 missing)", "goal": true },
+    { "value": "3.64M → <400k", "label": "trait-check calls (Bash guard, dedup & 0.8 floor)", "goal": true }
+  ],
+  "chapters": [
+    {
+      "id": "calibration",
+      "title": "Four calibrated gates locked by offline replay",
+      "summary": "Deterministic fast paths in front of every gate, verified by a CI confusion matrix.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Four Judge hooks interrupt routine work",
+          "lede": "Across 5,154 real engineering sessions, uncalibrated hooks trained agents and engineers to ignore warnings.",
+          "pains": [
+            { "title": "99.5% immediate wakes", "text": "`wake-gate` sent 594 times vs 3 batched. Bot chatter and incidental words like `failed` forced instant wakes with zero burst debounce." },
+            { "title": "71.7% turn interrupts", "text": "`ask-check` fired `ask` 12,236 times vs 4,839 `continue` because `done-gate.sh` omitted the saved brief on non-done turns." },
+            { "title": "97.6% rubber-stamps", "text": "`brief-scope` returned `ready` 1,573 times vs 38 `missing`, adding Turn-0 latency on prompts that already named files and tickets." },
+            { "title": "3.64M trait checks", "text": "`trait-check` ran on read-only Bash calls, duplicated `oxlint` rules, used a noisy 0.6 Edit floor, and exited 2 on advisory warnings." }
+          ],
+          "image": {
+            "src": "diagrams/overview.svg",
+            "alt": "Telemetry from 5,154 sessions feeds the PR 1 replay suite, unlocking parallel calibration PRs for wake-gate, ask-check, brief-scope, and trait-check",
+            "caption": "PR 1 locks the baseline in CI so PRs 2–4 can calibrate each gate safely in parallel."
+          }
+        },
+        {
+          "type": "whys",
+          "title": "Why all four hooks drifted noisy",
+          "rows": [
+            { "text": "Routine messages, small authorized edits, and read-only shell commands trigger model calls or exit-2 failures.", "evidence": "Observed across 5,154 sessions in local Judge telemetry" },
+            { "text": "Hooks omit cheap context and deterministic pre-filters before calling Judge or Jev.", "evidence": "`done-gate.sh` drops the saved brief; `WakeGateQuestion.cs` falls back to `send`" },
+            { "text": "Traits repeat checks already enforced by repo linters and exit 2 even on `severity: warn`.", "evidence": "`CheckTraitsService.cs` Edit floor 0.6; `TraitCheckCommand.cs` exits 2 on any finding" },
+            { "text": "**No offline replay corpus guards Judge thresholds in CI, so noisy rubrics and regexes ship unchecked.**" }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "How we calibrate all four gates",
+          "thesis": "Put ==deterministic fast paths== in front of every gate and lock every threshold behind an ==offline CI replay harness==.",
+          "pieces": [
+            { "label": "PR 1 · Replay", "title": "Sanitized replay suite", "text": "140 anonymized archetypes across all four gates compute precision, recall, and latency in unit tests.", "where": "`tests/Aw.Judge.Tests/Replay/`" },
+            { "label": "PR 2 · Wake", "title": "BotNoise + 90s debounce", "text": "Drop bot chatter pre-model, narrow urgent triggers, default unsure calls to `batch`, and coalesce 90s bursts.", "where": "`WakeGateQuestion.cs` · `send-gate.sh`" },
+            { "label": "PR 3 · Ask & Scope", "title": "Brief forward + opt-in scope", "text": "Pass saved brief and diff size to `ask-check`, bypass small diffs, make `brief-scope` opt-in with a >=120ch rule.", "where": "`done-gate.sh` · `AskCheckQuestion.cs` · `setup.sh`" },
+            { "label": "PR 4 · Traits", "title": "Bash guard + linter dedup", "text": "Skip read-only Bash, filter `covered_by_linter` rules, raise Edit floor to 0.8, and reserve exit 2 for `block`.", "where": "`trait-check.sh` · `CheckTraitsService.cs`" }
+          ],
+          "not_building": [
+            "A live LLM eval pipeline that costs tokens in CI",
+            "Breaking changes to the bash hook JSON envelope or fail-open contract"
+          ],
+          "building": [
+            "Deterministic shell guards and C# PreRules that settle obvious cases in under 10 ms",
+            "Closed-loop confusion-matrix assertions in `dotnet test` that catch threshold regressions"
+          ],
+          "building_note": "Every hook keeps its existing fail-open behavior and provider support across Claude, Codex, and Cursor."
+        },
+        {
+          "type": "diagram",
+          "title": "Decision waterfall across all four hooks",
+          "src": "diagrams/gate-pipeline.svg",
+          "alt": "Hook Event flows through Shell Fast Guards, Context Loader, C# PreRules, Judge Classifier, and Calibrated Fallback to final exit code",
+          "caption": "Obvious read-only, bot-noise, concrete-brief, and small-diff cases settle before touching any model."
+        },
+        {
+          "type": "diagram",
+          "title": "Closed-loop offline replay in CI",
+          "src": "diagrams/replay-loop.svg",
+          "alt": "Local telemetry is sanitized into 4 JSONL fixture sets, run offline in Aw.Judge.Tests to produce a confusion matrix and latency gate in CI",
+          "caption": "PR 1 closes #4257 and ensures every future threshold or prompt edit proves precision and blocker recall."
+        },
+        {
+          "type": "compare",
+          "title": "Gate behavior before and after calibration",
+          "before_label": "Baseline (5,154 sessions)",
+          "after_label": "Calibrated target",
+          "before": [
+            { "name": "wake-gate: 99.5% send", "sub": "594 send vs 3 batch; unsure falls back to send" },
+            { "name": "ask-check: 71.7% ask", "sub": "12,236 ask vs 4,839 continue; saved brief omitted" },
+            { "name": "brief-scope: 97.6% ready", "sub": "1,573 ready vs 38 missing; installed by default" },
+            { "name": "trait-check: 3.64M calls", "sub": "Read-only Bash, oxlint dupes, 0.6 floor, warn exits 2" }
+          ],
+          "after": [
+            { "name": "wake-gate: <35% send", "sub": "BotNoise drop, batch fallback, 90s coalescing window", "hi": true },
+            { "name": "ask-check: <20% ask", "sub": "Saved brief forwarded, <=25-line bypass, action-only DenyList", "hi": true },
+            { "name": "brief-scope: opt-in only", "sub": "--with-scope-gate flag + >=120ch concrete-context PreRule", "hi": true },
+            { "name": "trait-check: <400k calls", "sub": "Bash write guard, covered_by_linter skip, 0.8 floor, block-only exit 2", "hi": true }
+          ]
+        },
+        {
+          "type": "decisions",
+          "title": "Locked engineering guardrails",
+          "items": [
+            { "q": "Merge order", "a": "Replay harness first", "text": "PR 1 (#4257) lands before any threshold or hook edit so CI guards every calibration PR." },
+            { "q": "Hook contract", "a": "Strictly frozen", "text": "Existing exit codes, fail-open logs, and TeammateIdle outbox flush stay backward-compatible." },
+            { "q": "Brief scope", "a": "Opt-in via setup flag", "text": "`./setup.sh --with-scope-gate` keeps strict dispatch checks available without taxing default installs." },
+            { "q": "Advisory traits", "a": "Never exit 2", "text": "Only `severity: block` findings return exit 2; `warn` findings log cleanly with exit 0." }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Four PRs plus two closing sweeps",
+          "dag": {
+            "src": "diagrams/pr-dag.svg",
+            "alt": "PR 1 unlocks PR 2, PR 3, and PR 4 in parallel, followed by Performance Sweep and Bug Sweep",
+            "caption": "PR 1 unblocks three parallel calibration PRs; both closing sweeps run after PRs 2–4 merge."
+          },
+          "items": [
+            { "title": "PR 1 · Replay harness (#4257)", "text": "140 sanitized JSONL fixtures, redaction guard, and CI confusion-matrix assertions.", "tags": ["tests", "M1"] },
+            { "title": "PR 2 · wake-gate (#4248)", "text": "BotNoise PreRule, narrowed Urgent rubric, batch fallback, and 90s send-gate debounce.", "tags": ["judge", "hook"] },
+            { "title": "PR 3 · ask-check & brief-scope (#4248/#5266)", "text": "Brief forwarding, small-diff bypass, action DenyList, opt-in scope-gate, >=120ch PreRule.", "tags": ["judge", "setup"] },
+            { "title": "PR 4 · trait-check (#4248/#5266)", "text": "Bash write guard, `covered_by_linter` dedup, Edit `MinProb` 0.8, block-only exit 2.", "tags": ["traits", "hook"] }
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Ask-check small-diff bypass cutoff: 25 or 40 changed lines?",
+      "options": ["25 changed lines (conservative default)", "40 changed lines (higher bypass rate)"],
+      "notes": "Recommend 25 lines initially: catches single-function fixes while keeping multi-file refactors evaluated with the saved brief."
+    },
+    {
+      "q": "Send-gate 90s debounce key: per (session, sender, recipient) or per (session, recipient)?",
+      "options": ["Per (session, sender, recipient)", "Per (session, recipient)"],
+      "notes": "Recommend (session, sender, recipient) so two independent swarm workers do not starve each other's first status report."
+    },
+    {
+      "q": "Linter deduplication trigger: config file + dependency check, or config file alone?",
+      "options": ["Config file plus tool dependency", "Config file presence alone"],
+      "notes": "Recommend requiring both config file and tool dependency so stale checked-in configs never silently hide real traits."
+    }
+  ]
+}

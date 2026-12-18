@@ -1206,16 +1206,16 @@ One limit is the same in both. Two plan runs that start at one card version, bef
 
 ### Ph16 Skills: identify the deployed revision
 
-- Changes: `landAndDeploy` reads deploy receipts from the sources named in local config (§4) and maps a squash commit to a build digest, an environment and a flag cohort. Review-ready, merged, deployed and verified are four separate facts. No deploy credential enters a workflow.
+- Changes: `landAndDeploy` reads deploy receipts from the sources named in local config (§4) and maps a squash commit to a build digest, an environment and a flag cohort. Review-ready, merged, deployed and verified are four separate facts. No deploy credential enters a workflow. Aligns with `#5512` PR 4 (`canary`/`landAndDeploy` Buildkite MCP + K8s pod restart delta + `--schedule +3h`).
 - Tests: reject staging, an earlier production artifact, a partial rollout outside the cohort and a reverted release. Accept a verified squash mapping.
 - Needs: nothing from the board.
 - Rollback: turn the reader off. Outcomes read `unknown`.
 
 ### Ph17 Sindri: verify the production outcome
 
-- Changes: the template `production-verification-v1`. It reuses `canary` with the allowlisted read-only probes of §4. Per requirement it pins the metric, threshold, minimum sample, window and owner before release. A breach opens one owner question with the evidence and a rollback link.
-- Tests: a healthy deploy with a failing business invariant, an empty sample, a delayed event, a rollback. Only enough passing observations close the card.
-- Needs: Ph15, Ph16.
+- Changes: the template `production-verification-v1` (converged with stock template `post-deploy-verify-v1`, `#5514` PR 1/4 & `#5520`, and `#5267`). It uses durable Temporal `schedule_once` timers (`+10m` and `+3h`, overridable per service) plus `invariant_gate` over `canary`'s allowlisted read-only probes (Buildkite, K8s, Grafana, Postgres, synthetics). Per requirement it pins the metric, threshold, minimum sample, window and owner before release. A breach opens one `ask_owner` escalation with the evidence and a rollback command.
+- Tests: a healthy deploy with a failing business invariant, an empty sample, a delayed event, a rollback, and daemon restart across `+10m`/`+3h` timers. Only enough passing observations close the card.
+- Needs: Ph15, Ph16, `#5514` PR 1 (`schedule_once`, `invariant_gate`).
 - Rollback: pause the probes. Show the last verified observation.
 
 ### Ph18 Performance sweep

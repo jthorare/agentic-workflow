@@ -1,0 +1,11 @@
+flowchart LR
+  LIN["Linear Issue\nBug or feature ticket"] --> RC["rootCause --linear\nJam · Grafana/SigNoz · PlanetScale"]
+  LIN --> GRILL["1-Q Clickable Grill\nofficeHours · withInterview"]
+  RC --> GRILL
+  GRILL --> SPEC["Linear Spec (ASD-STE100)\n+ prepare_file_upload assets"]
+  SPEC --> T0C["6-Line Turn-0 Contract\nGoal · Precedent · Verify"]
+  T0C --> BUILD["specToProvenPR\nDraft PR · gh stack · --refactor-parity"]
+  BUILD --> SIMP["simplify + split-to-prs\nCode & --prose Vale check"]
+  SIMP --> PR["prChampion\nconflicts -> threads -> CI + flake agent"]
+  PR --> SHIP["shipRelease\nsindri library validate --pr-body"]
+  SHIP --> CAN["landAndDeploy + canary\nBuildkite MCP · K8s restarts · +3h"]
