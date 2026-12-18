@@ -33,7 +33,7 @@ internal sealed partial class ShellViewModel
             return true;
         }
 
-        return LinearKeyPressed(key, inSheet) || PageKeyPressed(key, inSheet) || Single(key, inSheet) || RowKey(key, inSheet);
+        return BoardKeyPressed(key, inSheet) || LinearKeyPressed(key, inSheet) || PageKeyPressed(key, inSheet) || Single(key, inSheet) || RowKey(key, inSheet);
     }
 
     // The keys of the pages that have their own (Home as rows, Needs you, Agents, Projects).
