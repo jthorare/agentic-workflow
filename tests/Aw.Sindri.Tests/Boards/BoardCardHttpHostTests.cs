@@ -5,8 +5,15 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Jobs;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,9 +22,9 @@ using static Aw.Sindri.Tests.Callers.CallerRequests;
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>
-/// Real-host HTTP coverage for the board card endpoints (issue 5247): launched sessions are refused all three card writes with 403 SND-AUTH-002 and append no card events;
-/// the owner's writes map 200/409/404; GET /sindri/board-cards/{card} fences every free-text field for a session and for the owner with ?fence=1; and GetBoardCardService
-/// refuses when no caller context is entered.
+/// Real-host HTTP coverage for the board card endpoints (issue 5247, boards spec REQ-9): launched sessions are refused all five card writes with 403 SND-AUTH-002 and append no card events;
+/// the owner's writes map 200/409/404; GET /sindri/board-cards/{card} fences every free-text field for a session and for the owner with ?fence=1; GetBoardCardService
+/// refuses when no caller context is entered; and launched-session workflow run/rerun calls enforce the DI-wired LedgerGraphLaunchRuns and hands-off gate.
 /// </summary>
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 [Lane(TestLane.Integration)]
@@ -40,10 +47,14 @@ public sealed class BoardCardHttpHostTests
         var add = await host.Http.Ask(Post("/sindri/board-cards", $$"""{"board":"{{board}}","title":"Rogue","localKey":"rogue"}""", JobHost.Human(host)));
         var link = await host.Http.Ask(Post("/sindri/board-cards/link", $$"""{"card":"{{card}}","kind":"run","reference":"r1"}""", JobHost.Human(host)));
         var reopen = await host.Http.Ask(Post("/sindri/board-cards/reopen", $$"""{"card":"{{card}}","reason":"rogue"}""", JobHost.Human(host)));
+        var handsOff = await host.Http.Ask(Post("/sindri/board-cards/hands-off", $$"""{"card":"{{card}}","on":true}""", JobHost.Human(host)));
+        var move = await host.Http.Ask(Post("/sindri/board-cards/move", $$"""{"card":"{{card}}","column":"Done"}""", JobHost.Human(host)));
 
         Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (add.Status, add.Code));
         Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (link.Status, link.Code));
         Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (reopen.Status, reopen.Code));
+        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (handsOff.Status, handsOff.Code));
+        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (move.Status, move.Code));
         var appended = (await host.App.Services.GetRequiredService<ILedgerStore>().ReadAfter(headBefore, 100, ct)).Value;
         Assert.DoesNotContain(appended, static e => e.Envelope.Type.StartsWith("board.card.", StringComparison.Ordinal));
     }
@@ -107,6 +118,83 @@ public sealed class BoardCardHttpHostTests
         var noCaller = await scope.ServiceProvider.GetRequiredService<IService<GetBoardCardRequest, GetBoardCardResponse>>().Handle(new GetBoardCardRequest(cardA), ct);
         Assert.True(noCaller.IsError);
         Assert.Equal(SindriErrors.AuthRefused.Code, noCaller.Error.Code);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task Launched_session_runs_enforce_ledger_launch_attribution_and_hands_off_gate()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await JobHost.Start(ct);
+        var human = JobHost.Human(host);
+        var board = await CreateBoard(host, "Gate");
+        var card = await CreateCard(host, new UpsertBoardCardRequest(board, "Stop automation", LocalKey: "stop"));
+        var handsOff = await host.Http.Ask(Post("/sindri/board-cards/hands-off", $$"""{"card":"{{card}}","on":true}""", human));
+        var moved = await host.Http.Ask(Post("/sindri/board-cards/move", $$"""{"card":"{{card}}","column":"In Progress"}""", human));
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (handsOff.Status, moved.Status));
+
+        var fixture = await SeedLaunchAttribution(host, card, ct);
+        var rerunPath = $"/sindri/workflow-runs/{Uri.EscapeDataString(fixture.Ended.Value)}/rerun";
+
+        using (AsLaunchedSession(fixture.Unrecorded.Value))
+        {
+            var runUnknown = await host.Http.Ask(Post($"/sindri/workflows/{fixture.Child.Value}/runs", "{}", JobHost.Human(host)));
+            var rerunUnknown = await host.Http.Ask(Post(rerunPath, """{"fromNode":"start"}""", JobHost.Human(host)));
+            Assert.Equal((HttpStatusCode.NotFound, SindriErrors.LaunchNotFound.Code), (runUnknown.Status, runUnknown.Code));
+            Assert.Equal((HttpStatusCode.NotFound, SindriErrors.LaunchNotFound.Code), (rerunUnknown.Status, rerunUnknown.Code));
+        }
+
+        using (AsLaunchedSession(fixture.Recorded.Value))
+        {
+            var loop = await host.Http.Ask(Post($"/sindri/workflows/{fixture.Parent.Value}/runs", "{}", JobHost.Human(host)));
+            var childBlocked = await host.Http.Ask(Post($"/sindri/workflows/{fixture.Child.Value}/runs", "{}", JobHost.Human(host)));
+            var rerunBlocked = await host.Http.Ask(Post(rerunPath, """{"fromNode":"start"}""", JobHost.Human(host)));
+            Assert.Equal((HttpStatusCode.Conflict, SindriErrors.GraphRunLoop.Code), (loop.Status, loop.Code));
+            Assert.Equal((HttpStatusCode.Forbidden, SindriErrors.CardHandsOff.Code), (childBlocked.Status, childBlocked.Code));
+            Assert.Equal((HttpStatusCode.Forbidden, SindriErrors.CardHandsOff.Code), (rerunBlocked.Status, rerunBlocked.Code));
+        }
+
+        Assert.Empty((await host.App.Services.GetRequiredService<IWorkflowRunStore>().InFlight(fixture.ChildId, ct)).Value);
+    }
+
+    private static async Task<LaunchFixture> SeedLaunchAttribution(GoldenHost host, string card, CancellationToken ct)
+    {
+        var parentId = WorkflowId.From("WF-00000000000000000000000000000001");
+        var parentSlug = WorkflowSlug.From("parent-flow");
+        var childId = WorkflowId.From("WF-00000000000000000000000000000002");
+        var childSlug = WorkflowSlug.From("child-flow");
+        await CreateActiveWorkflow(host, parentId, parentSlug, ct);
+        await CreateActiveWorkflow(host, childId, childSlug, ct);
+
+        var parentRun = WorkflowRunId.Of(parentSlug, 1, 1);
+        var endedRun = WorkflowRunId.Of(childSlug, 1, 1);
+        var runs = host.App.Services.GetRequiredService<IWorkflowRunStore>();
+        var parentTrigger = $$"""{"kind":"manual","payload":{"cardId":"{{card}}"},"by":"owner"}""";
+        _ = (await runs.Insert(new WorkflowRun(parentRun, parentId, 1, parentTrigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, host.Now(), EndedAt: null), ct)).Value;
+        _ = (await runs.Insert(new WorkflowRun(endedRun, childId, 1, """{"kind":"manual","payload":null,"by":"owner"}""", WorkflowRunStatus.Succeeded, Outputs: null, Error: null, ItemId: null, host.Now(), host.Now()), ct)).Value;
+
+        var recorded = A.FirstLaunchId;
+        var unrecorded = LaunchId.From("LCH-00000000000000000000000000000002");
+        var secrets = new LauncherOptions(host.Home).SecretsDirectory;
+        LaunchSecrets.Write(secrets, recorded, WrapSessionScenarios.Proof);
+        LaunchSecrets.Write(secrets, unrecorded, WrapSessionScenarios.Proof);
+        var started = new LaunchStarted(recorded, A.FirstItemId, LaunchMode.Open, AgentId.From("claude-code"), SessionId: null, "sindri",
+            LaunchScenarios.ViewerOf("none", "none", ViewerOutcomeKind.Skipped), ["tmux"], CatalogSource.Builtin, "sha256:abc")
+        {
+            Run = parentRun.Value,
+            Node = "agent",
+        };
+        await ViewScenarios.Append(host, EventTypes.LaunchStarted, started, $"launch.outcome:{recorded.Value}", ct);
+        await ViewScenarios.CatchUp(host, ct);
+        return new LaunchFixture(parentSlug, childId, childSlug, endedRun, recorded, unrecorded);
+    }
+
+    private static async Task CreateActiveWorkflow(GoldenHost host, WorkflowId id, WorkflowSlug slug, CancellationToken ct)
+    {
+        var spec = new GraphSpec(Version: 1, Name: slug.Value, Description: null, Concurrency: null, Resources: null,
+            Nodes: [new GraphNode(NodeId.From("start"), "manual", Title: null, [])], Edges: []);
+        var workflows = host.App.Services.GetRequiredService<IWorkflowStore>();
+        _ = (await workflows.Create(id, slug, spec, "owner", ct)).Value;
+        _ = (await workflows.Activate(id, 1, ct)).Value;
     }
 
     private static void AssertBoardCardFenced(string plainBody, string fencedBody, string cardId)
@@ -187,4 +275,6 @@ public sealed class BoardCardHttpHostTests
         Assert.StartsWith(Fence, value, StringComparison.Ordinal);
         Assert.EndsWith("</untrusted>", value, StringComparison.Ordinal);
     }
+
+    private sealed record LaunchFixture(WorkflowSlug Parent, WorkflowId ChildId, WorkflowSlug Child, WorkflowRunId Ended, LaunchId Recorded, LaunchId Unrecorded);
 }
