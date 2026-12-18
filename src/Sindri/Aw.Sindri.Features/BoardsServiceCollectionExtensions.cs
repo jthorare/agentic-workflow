@@ -25,6 +25,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<FocusRexSessionRequest>, FocusRexSessionValidator>().AddCommand<FocusRexSessionRequest, FocusRexSessionResponse, FocusRexSessionService>()
             .AddScoped<RexBlockSessions>().AddScoped<IValidator<BindAgentRequest>, BindAgentValidator>().AddCommand<BindAgentRequest, BindAgentResponse, BindAgentService>()
             .AddSingleton<DefaultBoardsSeen>().AddScoped<BoardRepos>().AddScoped<BoardWriter>().AddScoped<DefaultBoards>().AddScoped<IValidator<CreateBoardRequest>, AcceptAllValidator<CreateBoardRequest>>().AddCommand<CreateBoardRequest, CreateBoardResponse, CreateBoardService>()
+            .AddScoped<BoardWallCollector>().AddScoped<BoardWallAudit>().AddScoped<IValidator<SyncRexWallRequest>, AcceptAllValidator<SyncRexWallRequest>>().AddCommand<SyncRexWallRequest, SyncRexWallResponse, SyncRexWallService>()
             .AddScoped<BoardRevertWatch>().AddScoped<IBoardCards, BoardCards>()   // the one card writer (issue 5247), also the in-process port
             .AddScoped<IValidator<UpsertBoardCardRequest>, AcceptAllValidator<UpsertBoardCardRequest>>().AddCommand<UpsertBoardCardRequest, BoardCardResponse, UpsertBoardCardService>()
             .AddScoped<IValidator<LinkBoardCardRequest>, AcceptAllValidator<LinkBoardCardRequest>>().AddCommand<LinkBoardCardRequest, BoardCardResponse, LinkBoardCardService>()

@@ -19,10 +19,16 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, FocusRex answers this refusal.</summary>
     public Error? FocusRexError { get; set; }
 
+    /// <summary>When set, SyncRexWall answers this refusal.</summary>
+    public Error? SyncWallError { get; set; }
+
+    /// <summary>When set, SyncRexWall answers this result instead of the default one.</summary>
+    public SyncRexWallResult? SyncWallResult { get; set; }
+
     /// <summary>When set, CreateBoard, AddBoardCard, MoveBoardCard and SetBoardCardHandsOff answer this refusal.</summary>
     public Error? BoardWriteError { get; set; }
 
-    /// <summary>Every board call, as 'list', 'get id', 'focus block', 'create-board name', 'add-card board|column|title', 'move-card card|column' or 'hands-off card|on'.</summary>
+    /// <summary>Every board call, as 'list', 'get id', 'focus block', 'wall board', 'create-board name', 'add-card board|column|title', 'move-card card|column' or 'hands-off card|on'.</summary>
     public IReadOnlyList<string> BoardCallLog { get { lock (_gate) { return [.. _boardCalls]; } } }
 
     /// <summary>Makes the boards exist, replacing the ones there.</summary>
@@ -65,6 +71,26 @@ internal sealed partial class FakeSindriApi
         }
 
         return Held<FocusRexResult>("focus " + block, FocusRexError is { } refused ? refused : new FocusRexResult(block, "rex-session"));
+    }
+
+    public Task<Result<SyncRexWallResult>> SyncRexWall(Uri api, string board, bool rebuild, CancellationToken cancellationToken)
+    {
+        var key = rebuild ? $"wall {board} --rebuild" : $"wall {board}";
+        lock (_gate)
+        {
+            _boardCalls.Add(key);
+        }
+
+        if (NotReceived<SyncRexWallResult>(api) is { } unanswered)
+        {
+            return Held(key, unanswered);
+        }
+
+        return Held<SyncRexWallResult>(
+            key,
+            SyncWallError is { } refused
+                ? refused
+                : SyncWallResult ?? new SyncRexWallResult(board, board + "-wall", ["claude-code/s1"], [], []));
     }
 
     public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, CancellationToken cancellationToken)

@@ -2660,6 +2660,24 @@
       "confirm": null
     },
     {
+      "action": "SyncRexWall",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/wall",
+      "cli": "sindri board wall <board> [--rebuild] [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SyncSources",
       "class": "job",
       "allowedCallers": [

@@ -43,7 +43,8 @@ internal static class SessionsServiceCollectionExtensions
                 ["~/.codex"] = AgentHomes.For(settings.Home, AgentId.From("codex")),
             }))
             .AddSingleton<IRexSessions>(new RexCliSessions(new ProcessToolRunner(), environment))   // Open in Rex (boards spec D6)
-            .AddSingleton(new RexTerminalPaneSource(new ProcessToolRunner(), environment))   // a Rex block in an embedded pane (boards spec PR 4); resolved by type: the terminal route's own source stays the tmux one
+            .AddSingleton(new RexTerminalPaneSource(new ProcessToolRunner(), environment))   // a Rex block in an embedded pane (boards spec PR 4)
+            .AddSingleton<ITerminalPaneSource, DualTerminalPaneSource>()   // dual-source live wall: tmux + Rex (boards spec PR 12)
             .AddSingleton<ISessionSnapshot, SessionSnapshotStore>();
     }
 }

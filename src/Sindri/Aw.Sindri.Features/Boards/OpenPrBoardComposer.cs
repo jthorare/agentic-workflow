@@ -81,7 +81,7 @@ internal sealed class OpenPrBoardComposer(
         var liveSet = live.ToHashSet();
         foreach (var file in read.Value.Where(f => f.State != HookState.Ended && liveSet.Contains(new SessionRef(f.Provider, f.Session))))
         {
-            if (file.Env.TryGetValue("REX_BLOCK", out var block) && !string.IsNullOrWhiteSpace(block))
+            if (file.Env.TryGetValue("REX_BLOCK", out var block) && RexBlockId.IsValid(block))
             {
                 blocks[file.Session.Value] = block;
             }

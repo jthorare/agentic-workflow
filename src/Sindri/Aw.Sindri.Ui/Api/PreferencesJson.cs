@@ -31,9 +31,19 @@ internal static class PreferencesJson
             f.SeenPages ?? d.SeenPages), f).Clamp();
     }
 
-    // The Work page's switch pick, the strip's marker and fold, Home's layout and the board hub's flag and pick: a file from before them keeps the defaults.
+    // The Work page's switch pick, the strip's marker and fold, Home's layout, the board hub's flag/pick, and the live Wall's rollback flag/mode.
     private static UiPreferences Linear(UiPreferences read, PreferencesFile f) =>
-        read with { WorkView = f.WorkView ?? UiPreferences.SindriView, LinearSince = f.LinearSince, HomeLayout = f.HomeLayout ?? UiPreferences.HomePanels, LinearUpdatesCollapsed = f.LinearUpdatesCollapsed ?? false, BoardHubEnabled = f.BoardHubEnabled ?? true, WorkLayout = f.WorkLayout ?? UiPreferences.ListLayout };
+        read with
+        {
+            WorkView = f.WorkView ?? UiPreferences.SindriView,
+            LinearSince = f.LinearSince,
+            HomeLayout = f.HomeLayout ?? UiPreferences.HomePanels,
+            LinearUpdatesCollapsed = f.LinearUpdatesCollapsed ?? false,
+            BoardHubEnabled = f.BoardHubEnabled ?? true,
+            WorkLayout = f.WorkLayout ?? UiPreferences.ListLayout,
+            WallViewEnabled = f.WallViewEnabled ?? true,
+            WallDisplayMode = f.WallDisplayMode ?? UiPreferences.WallModeGrid,
+        };
 
     /// <summary>The preferences as the file's bytes (UTF-8 JSON, camelCase), clamped first, so a file never holds a value out of range.</summary>
     /// <param name="preferences">The preferences.</param>
@@ -41,6 +51,6 @@ internal static class PreferencesJson
     internal static byte[] Write(UiPreferences preferences)
     {
         var p = preferences.Clamp();
-        return AwJson.Serialize(new PreferencesFile(p.Version, p.Window, p.SheetWidth, p.LastPage, p.SeenIds, p.PaletteHistory, p.TextScale, p.ReduceMotion, p.SeenPages, p.WorkView, p.LinearSince, p.HomeLayout, p.LinearUpdatesCollapsed, p.BoardHubEnabled, p.WorkLayout), SindriApiClient.Json);
+        return AwJson.Serialize(new PreferencesFile(p.Version, p.Window, p.SheetWidth, p.LastPage, p.SeenIds, p.PaletteHistory, p.TextScale, p.ReduceMotion, p.SeenPages, p.WorkView, p.LinearSince, p.HomeLayout, p.LinearUpdatesCollapsed, p.BoardHubEnabled, p.WorkLayout, p.WallViewEnabled, p.WallDisplayMode), SindriApiClient.Json);
     }
 }

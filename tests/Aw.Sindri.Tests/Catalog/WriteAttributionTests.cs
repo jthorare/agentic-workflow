@@ -82,6 +82,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/toolkits/{name}/pause"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/resume"] = AuditOnlyReason,
         ["POST /sindri/rex/focus"] = "the owner's (boards spec D6, OwnerCaller): a launched session gets SND-AUTH-002 before Rex runs, and the owner's click appends 'rex.focus.attempted' as the owner; both proven by FocusRexSessionSecurityTests",
+        ["POST /sindri/boards/{board}/wall"] = "the owner's (boards spec PR 12, OwnerCaller): a launched session gets SND-AUTH-002 before Rex runs, and the owner's sync appends 'rex.wall.synced' as the owner; both proven by DirectHorizontalRexWallSyncTests",
         ["POST /sindri/handoff"] = "the golden scenarios send it as the human; a launched session's handoff is proven by HandoffEndpointTests.A_launched_session_hands_off_without_the_human_token_and_keeps_its_actor (item.handoff's actor is session:launch:<id>)",
     };
 

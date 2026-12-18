@@ -1,10 +1,9 @@
 namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
-/// Every argument list Sindri gives the `rex` CLI, in one place. Each starts with --autostart=false (Sindri never starts a Rex server) and --timeout 3s. A block or session id
+/// Every session-level argument list Sindri gives the `rex` CLI, in one place. Each starts with --autostart=false (Sindri never starts a Rex server) and --timeout 3s. A block or session id
 /// has passed <see cref="Core.Sessions.RexBlockId"/> before it gets here, so it is never a flag. `version`, `block inspect` and `focus` were checked on rex 1.0.2 (boards spec D6,
-/// review R3-07). `capture`, `send` and `send-key` are the shapes the boards packet (PR 4) names; they were not run against a real rex on the box that wrote them, so a
-/// shape that differs is fixed here and nowhere else.
+/// review R3-07). `capture`, `send` and `send-key` are the shapes the boards packet (PR 4) names.
 /// </summary>
 internal static class RexArgv
 {
