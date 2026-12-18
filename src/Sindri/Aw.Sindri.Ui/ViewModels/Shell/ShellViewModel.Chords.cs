@@ -54,6 +54,11 @@ internal sealed partial class ShellViewModel
             return true;
         }
 
+        if (string.Equals(key, "B", StringComparison.OrdinalIgnoreCase))
+        {
+            return OpenBoard();   // G B: Work on the board (boards spec PR 4); nothing with the board hub's flag off
+        }
+
         if (SecondKey(key) is not { } target)
         {
             return false;

@@ -41,7 +41,13 @@ internal static class HomeSplits
     /// <summary>The one plain line a tab with no rows shows: the Messages tab says Slack comes later while there is no Messages page (home spec §7.3).</summary>
     /// <param name="split">The tab's split.</param>
     /// <returns>The line.</returns>
-    internal static string EmptyLine(HomeSplit split) => split == HomeSplit.Messages ? Labels.HomeMessagesLater : Labels.HomeNothingIn(Label(split));
+    internal static string EmptyLine(HomeSplit split) => split switch
+    {
+        HomeSplit.All => Labels.HomeNothingNeedsYou,
+        HomeSplit.Messages => Labels.HomeMessagesLater,
+        HomeSplit.Reviews or HomeSplit.Work or HomeSplit.Agents => Labels.HomeNothingIn(Label(split)),
+        _ => Labels.HomeNothingIn(Label(split)),
+    };
 
     /// <summary>The kind the row grammar draws a Home kind as: pr, thread, session, run, decision, issue or item.</summary>
     /// <param name="kind">The row's kind.</param>

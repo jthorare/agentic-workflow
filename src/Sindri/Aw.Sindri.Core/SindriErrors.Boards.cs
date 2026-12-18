@@ -13,5 +13,14 @@ public static partial class SindriErrors
     /// <summary>SND-BOARD-409: a board with that name already reads that repo (issue 5044).</summary>
     public static readonly ErrorDefinition BoardNameTaken = new("SND-BOARD-409", ErrorKind.Conflict, "A board with that name already exists for that repo");
 
-    private static ErrorDefinition[] EveryBoards() => [BoardNameTaken];
+    /// <summary>SND-CARD-404: no card has that id (issue 5247).</summary>
+    public static readonly ErrorDefinition CardNotFound = new("SND-CARD-404", ErrorKind.NotFound, "No such card");
+
+    /// <summary>SND-CARD-409: the card changed since the caller read it (issue 5247).</summary>
+    public static readonly ErrorDefinition CardConflict = new("SND-CARD-409", ErrorKind.Conflict, "The card changed since you looked");
+
+    /// <summary>SND-CARD-001: the PR, run, session, branch or evidence is linked to another card (issue 5247); two cards are never merged silently.</summary>
+    public static readonly ErrorDefinition CardLinkConflict = new("SND-CARD-001", ErrorKind.Conflict, "That is already linked to another card");
+
+    private static ErrorDefinition[] EveryBoards() => [BoardNameTaken, CardNotFound, CardConflict, CardLinkConflict];
 }

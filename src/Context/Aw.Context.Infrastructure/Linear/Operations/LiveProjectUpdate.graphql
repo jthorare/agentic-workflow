@@ -1,0 +1,3 @@
+query LiveProjectUpdate($id: String!) {
+  projectUpdate(id: $id) { id health url body createdAt updatedAt user { id name } project { id name } }
+}

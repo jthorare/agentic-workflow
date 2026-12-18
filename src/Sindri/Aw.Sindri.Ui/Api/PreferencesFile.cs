@@ -19,6 +19,8 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="LinearSince">The strip's dismissed marker.</param>
 /// <param name="HomeLayout">What Home shows: panels or rows.</param>
 /// <param name="LinearUpdatesCollapsed">True when the Linear updates panel is folded.</param>
+/// <param name="BoardHubEnabled">The Work page's Board | List switcher; false turns it off.</param>
+/// <param name="WorkLayout">The Work page's last pick on the Board | List switcher.</param>
 internal sealed record PreferencesFile(
     int Version,
     WindowBounds? Window = null,
@@ -32,4 +34,6 @@ internal sealed record PreferencesFile(
     string? WorkView = null,
     string? LinearSince = null,
     string? HomeLayout = null,
-    bool? LinearUpdatesCollapsed = null);
+    bool? LinearUpdatesCollapsed = null,
+    bool? BoardHubEnabled = null,
+    string? WorkLayout = null);

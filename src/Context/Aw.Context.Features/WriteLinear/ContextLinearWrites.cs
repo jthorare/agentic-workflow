@@ -20,17 +20,16 @@ namespace Aw.Context.Features.WriteLinear;
 internal sealed class ContextLinearWrites(ILinearWrites writes, ILinearLiveReads reads, ILinearWriteThrough through) : IContextLinearWrites
 {
     /// <inheritdoc />
-    public async ValueTask<Result<LinearIssueView>> Live(LinearIssueKey key, ContextScope scope, CancellationToken cancellationToken)
+    public ValueTask<Result<LinearIssueView>> Live(LinearIssueKey key, ContextScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(key);
-        var settings = Settings(scope);
-        return settings.IsError ? settings.Error : await Resolve(settings.Value, key, cancellationToken).ConfigureAwait(false);
+        return LinearWritePipeline.Live(scope, settings => reads.Issue(settings, key.ToString(), cancellationToken), Missing(key));
     }
 
     /// <inheritdoc />
     public async ValueTask<Result<LinearWriteKeyStatus>> WriteKeyStatus(ContextScope scope, CancellationToken cancellationToken)
     {
-        var settings = Settings(scope);
+        var settings = LinearWritePipeline.Settings(scope);
         return settings.IsError ? settings.Error : await writes.KeyStatus(settings.Value, cancellationToken).ConfigureAwait(false);
     }
 
@@ -39,7 +38,7 @@ internal sealed class ContextLinearWrites(ILinearWrites writes, ILinearLiveReads
     {
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(clientId);
-        var settings = Settings(scope);
+        var settings = LinearWritePipeline.Settings(scope);
         if ((settings.IsError ? settings.Error : LinearWriteLimits.Title(draft.Title) ?? LinearWriteLimits.Text("description", draft.Description, required: false)) is { } refused)
         {
             return refused;
@@ -161,7 +160,7 @@ internal sealed class ContextLinearWrites(ILinearWrites writes, ILinearLiveReads
     // why: the caller, then the settings, then the local checks, then the live read: a refusal further down never costs a request
     private async ValueTask<Result<(LinearSettings Settings, LinearIssueView Issue)>> Prepare(ContextScope scope, Error? local, LinearIssueKey key, CancellationToken cancellationToken)
     {
-        var settings = Settings(scope);
+        var settings = LinearWritePipeline.Settings(scope);
         if (settings.IsError)
         {
             return settings.Error;
@@ -172,39 +171,11 @@ internal sealed class ContextLinearWrites(ILinearWrites writes, ILinearLiveReads
             return local;
         }
 
-        var issue = await Resolve(settings.Value, key, cancellationToken).ConfigureAwait(false);
+        var issue = LinearWritePipeline.Resolve(await reads.Issue(settings.Value, key.ToString(), cancellationToken).ConfigureAwait(false), Missing(key));
         return issue.IsError ? issue.Error : (settings.Value, issue.Value);
     }
 
-    private static Result<LinearSettings> Settings(ContextScope scope)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-        if (scope.Caller.Kind == ContextCallerKind.Session)
-        {
-            return ContextErrors.SessionsDisabled.With("Linear writes are the owner's, not an agent session's");
-        }
-
-        var settings = SettingsReader.Read(scope.Settings);
-        if (settings.IsError)
-        {
-            return settings.Error;
-        }
-
-        return settings.Value.Linear is { } linear
-            ? linear
-            : ContextErrors.SourceNotConfigured.With("context.sources.linear: not configured, so there is no Linear to write to");
-    }
-
-    private async ValueTask<Result<LinearIssueView>> Resolve(LinearSettings settings, LinearIssueKey key, CancellationToken cancellationToken)
-    {
-        var read = await reads.Issue(settings, key.ToString(), cancellationToken).ConfigureAwait(false);
-        if (read.IsError)
-        {
-            return read.Error.Code == ContextErrors.SourceUnavailable.Code ? LinearHubErrors.Unreachable.With(read.Error.Message) : read.Error;
-        }
-
-        return read.Value ?? (Result<LinearIssueView>)LinearHubErrors.IssueNotFound.With($"No issue {key} in your teams (deleted, moved, or not synced yet: `sindri linear show` after the next tick).");
-    }
+    private static string Missing(LinearIssueKey key) => $"No issue {key} in your teams (deleted, moved, or not synced yet: `sindri linear show` after the next tick).";
 
     // why: the team check passed on the issue, so the comment has to be on that issue: an id from an issue outside the teams is never sent
     private async ValueTask<Error?> OwnComment(LinearSettings settings, LinearIssueView issue, ExternalId commentId, CancellationToken cancellationToken)
@@ -233,24 +204,15 @@ internal sealed class ContextLinearWrites(ILinearWrites writes, ILinearLiveReads
     private async ValueTask<Result<LinearWriteOutcome>> Finish(ContextScope scope, Write write, Func<ValueTask<LinearIssueView?>> reread, CancellationToken cancellationToken)
     {
         var (sent, written, retriedWithClientId) = write;
-        if (sent.IsSuccess)
+        var landed = await LinearWritePipeline.Landed(sent, retriedWithClientId, reread).ConfigureAwait(false);
+        if (landed.IsError)
         {
-            return await Store(scope, sent.Value, written, foundOnReread: false, cancellationToken).ConfigureAwait(false);
+            return landed.Error;
         }
 
-        // why: a retry of a write with a client id whose first send landed is refused by Linear for the repeated id (SND-LINEAR-015): the same re-read finds it, and when it isn't there the refusal stands (#2223)
-        var noAnswer = sent.Error.Code == LinearHubErrors.NoAnswer.Code;
-        if (!noAnswer && !(retriedWithClientId && sent.Error.Code == LinearHubErrors.Rejected.Code))
-        {
-            return sent.Error;
-        }
-
-        if (await reread().ConfigureAwait(false) is not { } found)
-        {
-            return noAnswer ? new LinearWriteUnknown() : sent.Error;
-        }
-
-        return await Store(scope, found, written, foundOnReread: true, cancellationToken).ConfigureAwait(false);
+        return landed.Value.Record is { } found
+            ? await Store(scope, found, written, landed.Value.FoundOnReread, cancellationToken).ConfigureAwait(false)
+            : new LinearWriteUnknown();
     }
 
     private async ValueTask<Result<LinearWriteOutcome>> Store(ContextScope scope, LinearIssueView issue, LinearWrittenFields written, bool foundOnReread, CancellationToken cancellationToken) =>

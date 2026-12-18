@@ -2,7 +2,7 @@
 name: review
 description: "Use when someone wants a pull request looked over before it merges: \"review my PR\", check this diff for bugs, security holes, weak tests or unhandled edge cases. Runs specialist reviewers in parallel and saves the findings locally without posting. Not for fixing saved comments (addressReview) or publishing them (postReview)."
 argument-hint: "[pr-number-or-url] [--lens <name,...>]"
-allowed-tools: Bash(gh *), Bash(git *), Bash(ls *), Bash(mkdir *), Bash(tail *), Bash(jq *), Bash(bash *), Bash(SHARED_DIR=*), Bash(source *), Agent, Read, Write, Skill, AskUserQuestion
+allowed-tools: Bash(sindri review receipt *), Bash(gh *), Bash(git *), Bash(ls *), Bash(mkdir *), Bash(tail *), Bash(jq *), Bash(bash *), Bash(SHARED_DIR=*), Bash(source *), Agent, Read, Write, Skill, AskUserQuestion
 ---
 
 <!-- preamble -->
@@ -579,6 +579,22 @@ S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
 line="$(bash "$S/finding-id.sh" map "<path>" "<line>" --from "<old commit_sha>" --to "{head_sha}")"
 ```
 
+## Step 8.5: Record the receipt
+
+A receipt tells Sindri's readiness decision that a reviewer session reviewed this exact diff (issue 5222). Only a reviewer
+session Sindri launched may write one: Sindri sets `AW_SINDRI_LAUNCH` for it and checks the launch. Sindri reads the
+head, base, merge base and diff from the forge itself. Nothing in this run's files goes into the receipt.
+
+```bash
+if [ -n "${AW_SINDRI_LAUNCH:-}" ]; then
+  sindri review receipt write "{url}" || echo "receipt: not written (sindri refused it; the line above says why)"
+else
+  echo "receipt: not written (not a Sindri-launched reviewer)"
+fi
+```
+
+A refused or skipped receipt never fails the review. Put the line it printed in the report.
+
 ## Step 9: Report to the user
 
 ```
@@ -590,6 +606,7 @@ Lenses: {lenses, comma-joined}
 Duplicates: code index at {index_commit}, {checked} checked, {findings} found, {open_blocking} open | own search ({reason_code}) | not run (test-only diff)
 Dependencies: {deps state} ({reason_code})
 Verifier: kept {K} of {N}, dropped {D}, {M} new | skipped (not risky)
+Receipt: recorded at {head_sha short} (authors unverified) | already recorded | not written ({reason})
 Formal check: <one line>
 
 Findings ({count}, {cut} cut by the cap of 8):

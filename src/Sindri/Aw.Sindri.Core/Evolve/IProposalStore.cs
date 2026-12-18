@@ -38,4 +38,24 @@ public interface IProposalStore
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The proposal as held, or null when no proposed, staged or held one has that target and title.</returns>
     public ValueTask<Result<StoredProposal?>> Hold(string target, string title, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The owner puts a parked proposal back in the queue: held to proposed, attempts 0, no held-by, and the actor and time recorded.
+    /// </summary>
+    /// <param name="id">Its id.</param>
+    /// <param name="actor">Who released it (the caller's actor, such as 'human:cli').</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The proposal as proposed; SND-PROP-001 when there is none, SND-PROP-003 when it is not held.</returns>
+    public ValueTask<Result<StoredProposal>> Release(ProposalId id, string actor, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes one gate run's outcome only if the row is still as the gate read it (same state, attempts and updated time), so a hold or a reject that landed in between wins.
+    /// </summary>
+    /// <param name="id">Its id.</param>
+    /// <param name="readAs">The row as the gate read it; must be one <see cref="ProposalStates.CanStage"/> allows.</param>
+    /// <param name="outcome">The state (staged or held) and attempts to write, from <see cref="ProposalStates.After"/>.</param>
+    /// <param name="heldBy">The gate layer that held it, or null when it is staged.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Applied with the new row, or not applied with the current row; SND-PROP-001 when the row is gone, SND-CLI-003 when <paramref name="readAs"/> or <paramref name="outcome"/> is not stageable.</returns>
+    public ValueTask<Result<StageResult>> Stage(ProposalId id, StoredProposal readAs, StageOutcome outcome, LeakLayer? heldBy, CancellationToken cancellationToken);
 }
