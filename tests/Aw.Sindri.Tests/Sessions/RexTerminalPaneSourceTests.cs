@@ -61,7 +61,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         var frame = await First(pane);
         Assert.Equal(["claude> ready", "line two"], frame.Rows);
         Assert.Equal((1L, 100, 2, false), (frame.Seq, frame.Width, frame.Height, frame.Dead));
-        Assert.Equal(["version", "block inspect blk_1 --json", "capture -s sess-9 -b blk_1 --trim"], Calls);
+        Assert.Equal(["version", "block inspect blk_1 --json", "capture -s sess-9 -b blk_1 --format=vt --trim"], Calls);
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         Assert.Equal(["claude> changed while hidden"], frames.Current.Rows);
     }
 
-    private int Captures() => Calls.Count(static c => c == "capture -s sess-9 -b blk_1 --trim");
+    private int Captures() => Calls.Count(static c => c == "capture -s sess-9 -b blk_1 --format=vt --trim");
 
     private RexTerminalPaneSource Rex() => new(new ProcessToolRunner(), name => name == "PATH" ? _bin : null, systemFolders: []);   // no system folder, so a rex installed on this box can't answer
 

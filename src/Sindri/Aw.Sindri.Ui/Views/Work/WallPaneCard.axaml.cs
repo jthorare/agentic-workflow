@@ -18,6 +18,7 @@ internal sealed partial class WallPaneCard : UserControl
         RoutedEvent.Register<WallPaneCard, RoutedEventArgs>(nameof(ZoomRequested), RoutingStrategies.Bubble);
 
     private WallPaneCardViewModel? _bound;
+    private bool _wasVisible;
 
     public WallPaneCard()
     {
@@ -25,10 +26,11 @@ internal sealed partial class WallPaneCard : UserControl
         DataContextChanged += (_, _) => Rebind();
         DetachedFromVisualTree += (_, _) => UnsubscribeFrame();
         AttachedToVisualTree += (_, _) => SubscribeFrame();
+        LayoutUpdated += (_, _) => ReplayOnVisible();
         AddHandler(PointerPressedEvent, OnCardPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(KeyDownEvent, OnPaneKeyDown, RoutingStrategies.Tunnel);
         Embedded.FitChanged += (_, e) => _ = _bound?.Fit(e.Columns, e.Rows);
-        Embedded.AttentionChanged += (_, e) => _ = _bound?.Attend(e.Attention);
+        Embedded.AttentionChanged += (_, e) => ForwardAttention(e.Attention);
     }
 
     internal event EventHandler<RoutedEventArgs>? Activated
@@ -46,6 +48,15 @@ internal sealed partial class WallPaneCard : UserControl
     /// <summary>Moves keyboard focus to this card's header / container landmark.</summary>
     internal void FocusCard() => _ = PaneCardBorder.Focus(NavigationMethod.Directional);
 
+    /// <summary>Redraws the most recently captured terminal frame immediately (used on zoom/unzoom visibility transitions).</summary>
+    internal void ReplayCachedFrame()
+    {
+        if (IsEffectivelyVisible && _bound?.LastGrid is { } cached)
+        {
+            Embedded.PaneDrawing.Draw(cached);
+        }
+    }
+
     private void Rebind()
     {
         UnsubscribeFrame();
@@ -53,11 +64,50 @@ internal sealed partial class WallPaneCard : UserControl
         SubscribeFrame();
     }
 
-    private void SubscribeFrame() => _bound?.AddFrameSink(OnFrameDrawn);
+    private void SubscribeFrame()
+    {
+        if (_bound is null)
+        {
+            return;
+        }
+
+        _bound.AddFrameSink(OnFrameDrawn);
+        if (IsEffectivelyVisible && _bound.LastGrid is { } cached)
+        {
+            Embedded.PaneDrawing.Draw(cached);
+        }
+    }
 
     private void UnsubscribeFrame() => _bound?.RemoveFrameSink(OnFrameDrawn);
 
-    private void OnFrameDrawn(Aw.Sindri.Ui.Terminal.TerminalGrid grid)
+    private void ReplayOnVisible()
+    {
+        var visible = IsEffectivelyVisible;
+        if (visible && !_wasVisible && _bound?.LastGrid is { } cached)
+        {
+            Embedded.PaneDrawing.Draw(cached);
+        }
+
+        _wasVisible = visible;
+    }
+
+    // A hidden Grid card sharing the same ViewModel as WallZoomedCard must never pause the zoomed pane's live stream.
+    private void ForwardAttention(Ui.Terminal.TerminalAttention attention)
+    {
+        if (_bound is null)
+        {
+            return;
+        }
+
+        if (attention == Ui.Terminal.TerminalAttention.Hidden && _bound.IsZoomed && !IsEffectivelyVisible)
+        {
+            return;
+        }
+
+        _ = _bound.Attend(attention);
+    }
+
+    private void OnFrameDrawn(Ui.Terminal.TerminalGrid grid)
     {
         if (IsEffectivelyVisible)
         {
