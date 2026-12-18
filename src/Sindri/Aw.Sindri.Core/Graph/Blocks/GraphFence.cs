@@ -61,6 +61,11 @@ public static class GraphFence
     /// <returns>The fenced runtime.</returns>
     public static IRunningToolkits Toolkits(IRunningToolkits live) => new FencedToolkits(live);
 
+    /// <summary>Wraps the settle port: a test run removes no worktree and moves no card.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static IBoardSettlePort BoardSettle(IBoardSettlePort live) => new FencedBoardSettle(live);
+
     /// <summary>Wraps the Linear state port: a move is recorded, and no card or issue is read.</summary>
     /// <param name="live">The live port.</param>
     /// <returns>The fenced port.</returns>

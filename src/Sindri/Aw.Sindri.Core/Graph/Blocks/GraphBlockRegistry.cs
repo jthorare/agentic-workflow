@@ -86,6 +86,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> RunSkillBlocks(Skills.ISkillBlocks skills) => [new RunSkillBlock(skills)];
 
+    /// <summary>The 'board_settle' block (boards spec REQ-10): removes a merged card's worktrees and moves the card to its board's last column.</summary>
+    /// <param name="boards">Settles the card.</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> BoardSettleBlocks(IBoardSettlePort boards) => [new BoardSettleBlock(boards)];
+
     /// <summary>The 'linear_move_state' block (boards spec REQ-9, REQ-10): moves the Linear issue of the run's card to a named state.</summary>
     /// <param name="linear">Where the move goes.</param>
     /// <returns>The block.</returns>

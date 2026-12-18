@@ -178,4 +178,5 @@ public sealed class BoardPrSweepServiceTests
 
     private async Task<IReadOnlyList<BoardPrClosed>> Closed() =>
         [.. (await _v.Slice.Store.ReadAfter(0, 1000, Token)).Value.Where(static e => e.Envelope.Type == EventTypes.BoardPrClosed).Select(e => _v.Slice.Events.Payload<BoardPrClosed>(e).Value)];
+
 }

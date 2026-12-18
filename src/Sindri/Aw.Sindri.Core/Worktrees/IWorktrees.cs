@@ -39,4 +39,14 @@ public interface IWorktrees
     /// <param name="cancellationToken">Cancels the git calls.</param>
     /// <returns>Success; SND-WT-001 for a relative path; SND-WT-004 when the tree has uncommitted or untracked files, or (a clove clone) commits on no pushed branch (left as it is); SND-WT-003 when git or clove fails.</returns>
     public ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Removes the worktree at <paramref name="path"/>, never forced; when <paramref name="allowUnpushed"/> is true (issue 5336: HEAD matched a trusted merged PR's head commit),
+    /// skips the adapter's unpushed-commit check while still refusing uncommitted or untracked files.
+    /// </summary>
+    /// <param name="path">The worktree's absolute path.</param>
+    /// <param name="allowUnpushed">True when the caller already proved HEAD matches a merged PR's head commit.</param>
+    /// <param name="cancellationToken">Cancels the git or clove calls.</param>
+    /// <returns>Success or the same errors as <see cref="Remove(string, CancellationToken)"/>.</returns>
+    public ValueTask<Result<Unit>> Remove(string path, bool allowUnpushed, CancellationToken cancellationToken) => Remove(path, cancellationToken);
 }

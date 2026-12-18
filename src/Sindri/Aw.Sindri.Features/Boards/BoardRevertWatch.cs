@@ -114,12 +114,12 @@ internal sealed class BoardRevertWatch(IOpenPrHeads heads, IOpenPrIndex index, I
         return closed.Value is { } answer ? await ReopenPairs(pairs, answer, cancellationToken).ConfigureAwait(false) : 0;
     }
 
-    private async ValueTask<Result<int>> ReopenPairs(List<(string Revert, string Reverted)> pairs, IReadOnlyDictionary<string, bool> closed, CancellationToken cancellationToken)
+    private async ValueTask<Result<int>> ReopenPairs(List<(string Revert, string Reverted)> pairs, IReadOnlyDictionary<string, ClosedPull> closed, CancellationToken cancellationToken)
     {
         var reopened = 0;
         foreach (var (revert, reverted) in pairs)
         {
-            if (!closed.TryGetValue(revert, out var merged) || !merged)
+            if (!closed.TryGetValue(revert, out var info) || !info.Merged)
             {
                 continue;
             }

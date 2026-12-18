@@ -56,7 +56,10 @@ internal sealed class CloveWorktrees(IWorktrees git, string clove = "clove") : I
 
     public ValueTask<Result<string>> Resolve(string repoRoot, string branch, CancellationToken cancellationToken) => git.Resolve(repoRoot, branch, cancellationToken);
 
-    public async ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken)
+    public ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken) =>
+        Remove(path, allowUnpushed: false, cancellationToken);
+
+    public async ValueTask<Result<Unit>> Remove(string path, bool allowUnpushed, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
         if (!Path.IsPathRooted(path))
@@ -69,7 +72,7 @@ internal sealed class CloveWorktrees(IWorktrees git, string clove = "clove") : I
             return Results.Ok();
         }
 
-        if (await Unsafe(path, cancellationToken).ConfigureAwait(false) is { } kept)
+        if (await Unsafe(path, allowUnpushed, cancellationToken).ConfigureAwait(false) is { } kept)
         {
             return kept;
         }
@@ -85,8 +88,8 @@ internal sealed class CloveWorktrees(IWorktrees git, string clove = "clove") : I
             : SindriErrors.WorktreeGitFailed.With($"clove remove {path} failed: {Reason(removed)}");
     }
 
-    /// <summary>Why the clone must stay: uncommitted or untracked files, or commits no remote branch has (clove would keep the branch, but a clone's trash expires). Null when it can go.</summary>
-    private static async Task<Error?> Unsafe(string path, CancellationToken cancellationToken)
+    /// <summary>Why the clone must stay: uncommitted or untracked files, or (unless <paramref name="allowUnpushed"/> is true because HEAD matched a merged PR's head commit) commits no remote branch has. Null when it can go.</summary>
+    private static async Task<Error?> Unsafe(string path, bool allowUnpushed, CancellationToken cancellationToken)
     {
         var status = await GitProcess.Run(path, ["--no-optional-locks", "status", "--porcelain"], cancellationToken, hardened: true).ConfigureAwait(false);
         if (status.Exit != 0)
@@ -97,6 +100,11 @@ internal sealed class CloveWorktrees(IWorktrees git, string clove = "clove") : I
         if (status.Output.Length > 0)
         {
             return Dirty(path, "it has uncommitted or untracked files");
+        }
+
+        if (allowUnpushed)
+        {
+            return null;
         }
 
         var unpushed = await GitProcess.Run(path, ["rev-list", "--count", "HEAD", "--not", "--remotes"], cancellationToken, hardened: true).ConfigureAwait(false);

@@ -2637,6 +2637,67 @@
               }
             ]
           }
+        },
+        {
+          "type": "board_settle",
+          "title": "Settle board card",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "cardId",
+              "type": "text",
+              "required": true,
+              "caption": "Card ID",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "cardId": "string",
+            "column": "string",
+            "removedWorktrees": "array",
+            "changed": "boolean"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "cardId": "{{trigger.payload.cardId}}"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Settle a merged card",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "settle",
+                "type": "board_settle",
+                "config": {
+                  "cardId": "{{trigger.payload.cardId}}"
+                }
+              },
+              {
+                "id": "tell",
+                "type": "notify",
+                "config": {
+                  "title": "Card {{settle.cardId}} is in {{settle.column}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "settle"
+              },
+              {
+                "from": "settle",
+                "to": "tell"
+              }
+            ]
+          }
         }
       ]
     }

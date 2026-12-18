@@ -294,20 +294,20 @@ public sealed class BoardRevertWatchTests
 
     private sealed class Index : IOpenPrIndex
     {
-        private Dictionary<string, bool>? _answer;
+        private Dictionary<string, ClosedPull>? _answer;
 
         public int Reads { get; private set; }
 
         public void ResetReads() => Reads = 0;
 
-        public void Answer(params (string Pr, bool Merged)[] closed) => _answer = closed.ToDictionary(static c => c.Pr, static c => c.Merged, StringComparer.Ordinal);
+        public void Answer(params (string Pr, bool Merged)[] closed) => _answer = closed.ToDictionary(static c => c.Pr, static c => new ClosedPull(c.Merged), StringComparer.Ordinal);
 
         public void Answer(string pr, bool merged) => Answer((pr, merged));
 
-        public ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
+        public ValueTask<Result<IReadOnlyDictionary<string, ClosedPull>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
         {
             Reads++;
-            return ValueTask.FromResult(Results.Success<IReadOnlyDictionary<string, bool>?>(_answer));
+            return ValueTask.FromResult(Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(_answer));
         }
     }
 

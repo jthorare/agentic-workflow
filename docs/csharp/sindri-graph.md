@@ -129,6 +129,21 @@ One node run is one skill block's session (`skills/<name>/block.yaml`), launched
 
 **Run.** `GraphWorkflow` and `GraphIterationWorkflow` hand a `run_skill` node to `GraphAgentLoop.RunSkill` behind `Workflow.Patched("graph-run-skill-1")`; the marker is asked only when such a node is about to run, so a history from before it replays its old path. The `LaunchSkillNode` activity (`SkillNodeLaunching`) reads the node, fences each text input that read a reference (`FencedPrompt.Render` with the model port's fence) and marks it file-only (`SkillLaunch.FileOnly`, so `SkillSeed` names `$AW_SINDRI_RUN_DIR/<key>.json` and never the text), places the session as `run_agent` does and builds the request with `RunSkillLaunches.RequestFor`: turn markers on, every input a `<key>.json` fact, and the `github` host group and the push credential only when the block pushes and its push is approved (not built yet, so never today). The `WatchSkillNode` activity (`SkillNodeWatching`) reads the result file at each settled turn end through `SkillResultReader`, records `launch.owner-waiting` with the question redacted, and marks the launch `<id>.owner-waiting` so `IdleSessions` leaves a waiting session alone; the node's timeout still runs. A finished result closes the run and leaves by `out` and the outcome; a block-author bug or an end with no result fails the node. A test run without `--with-agents` gets a stand-in (`would have: run skill ...`) and starts nothing. A `run_skill` node's tokens count toward the run's budget (#5029). Over budget, the node fails `SND-GRAPH-135` and starts no session, behind `Workflow.Patched("graph-run-skill-budget-1")`.
 
+## The `board_settle` block (boards REQ-9, REQ-10)
+
+One node run settles one card whose pull request merged; the page is [`board_settle`](../workflows/blocks/board_settle.md). `BoardSettleBlock` (Core) reads `cardId` and calls `IBoardSettlePort`. The live port is `BoardSettler` (`Features/Boards`), behind `ScopedBoardSettlePort`, which opens a scope per call.
+
+**Order.** `BoardSettler` runs inside `ICardAutomationGate.Automated`, so the card's lock is held from the first check to the last write. `IBoardCards.Move` takes no card lock, so the call can't deadlock.
+
+1. `BoardSettleAuthority` decides whether the run may settle this card (below).
+2. `IOpenPrIndex` must hold a stored record that says the card's `primaryPr` merged. No record is a refusal.
+3. `BoardSettleWorktrees` removes the trees whose tracked row names the card, or names its PR and no other card. It uses `TrackedWorktreeRemoval`, the one sequence `sindri worktree remove` uses too, and never forces.
+4. `IBoardCards.Move` puts the card in the board's last column, the column `BoardCardRules.ReopenColumn` reads as finished work.
+
+**Trust.** `BoardSettleAuthority` reads the run row, the workflow row and the ledger, never the node's config. The run must be live, its revision the active one, and the workflow's newest `workflow.activated` event must name that revision with a `human:` actor. Sindri records no binding between a workflow and a board yet (issue 5248). Until it does, `BoardSettleTrigger` ties the run to the card by its stored trigger: the `github.pr.merged` event of the card's own PR, or a manual start by the owner that names the card. Every other run is `SND-AUTH-002`.
+
+**Test runs.** `IBoardSettlePort` is in `GraphTestBindings.Bound`: `GraphFence.BoardSettle` records `would have: settle card '<id>'` and calls nothing.
+
 ## The `linear_move_state` block (#4917)
 
 The page is [`linear_move_state`](../workflows/blocks/linear_move_state.md). `LinearMoveStateBlock` (Core) asks `ILinearStatePort`. `ScopedLinearStatePort` opens a scope per move, and `LinearStateMover` (Features) makes it.
