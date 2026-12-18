@@ -287,8 +287,8 @@ public sealed class HomeDecisionsServiceTests
         Assert.Equal("demo", (await Row())!.Repo?.Value);
 
         // ListHomeService enforces HomeSessionCut using that persisted Repo boundary.
-        var demoSession = new ListHomeService(new StoreHomeView(_v.Views), _v.Progress, new FixedCallerContextAccessor(A.Caller().Session().InRepo("demo").Build()), _board);
-        var otherSession = new ListHomeService(new StoreHomeView(_v.Views), _v.Progress, new FixedCallerContextAccessor(A.Caller().Session().InRepo("other").Build()), _board);
+        var demoSession = new ListHomeService(new SqliteHomeView(_v.Views), _v.Progress, new FixedCallerContextAccessor(A.Caller().Session().InRepo("demo").Build()), _board);
+        var otherSession = new ListHomeService(new SqliteHomeView(_v.Views), _v.Progress, new FixedCallerContextAccessor(A.Caller().Session().InRepo("other").Build()), _board);
         var demoRows = (await demoSession.Handle(new ListHomeRequest(), Token)).Value;
         var otherRows = (await otherSession.Handle(new ListHomeRequest(), Token)).Value;
 
