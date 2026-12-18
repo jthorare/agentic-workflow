@@ -14,7 +14,7 @@ internal static class LinearRows
         Row("SetLinearTriageOnCall", typeof(SetLinearTriageOnCallRequest), "/sindri/linear/triage/on-call", "sindri profile set <key> <value>"),
     ];
 
-    private static CommandRow Row(string action, Type request, string route, string cli) =>
+    internal static CommandRow Row(string action, Type request, string route, string cli) =>
         new(ActionId.From(action), request, Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", route, ShellRows.Form(cli), "ready");

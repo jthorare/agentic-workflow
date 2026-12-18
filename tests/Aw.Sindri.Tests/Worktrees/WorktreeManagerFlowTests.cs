@@ -455,6 +455,69 @@ public sealed class WorktreeManagerFlowTests
         Assert.DoesNotContain(stale, w => w.WorktreeId == tracked.WorktreeId);
     }
 
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData("{}")]
+    [InlineData("""{"worktrees": null}""")]
+    [InlineData("""{"worktrees": [null]}""")]
+    public async Task Damaged_registry_refuses_create_remove_and_sweep_without_creating_orphan_worktrees_or_changing_bytes(string raw)
+    {
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var seeded = (await rig.Create(human, "feat/existing")).Value;
+        var bytes = System.Text.Encoding.UTF8.GetBytes(raw);
+        await File.WriteAllBytesAsync(rig.RegistryFile, bytes, Token);
+
+        var created = await rig.Create(human, "feat/should-not-exist");
+        var removed = await rig.Remove(human, seeded.WorktreeId!.Value.Value);
+        var swept = await rig.Sweep(human, apply: false);
+
+        Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, created.Error.Code);
+        Assert.Contains(rig.RegistryFile, created.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, removed.Error.Code);
+        Assert.Contains(rig.RegistryFile, removed.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, swept.Error.Code);
+        Assert.Contains(rig.RegistryFile, swept.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(rig.RegistryFile, Token));
+        Assert.False(Directory.Exists(Path.Combine(rig.Root, "feat-should-not-exist")));
+        Assert.DoesNotContain("feat/should-not-exist", await rig.Repo.Git("branch", "--list", "feat/should-not-exist"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task Unreadable_registry_refuses_create_remove_and_sweep_without_creating_orphan_worktrees_or_changing_bytes()
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "root ignores file permissions");
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var seeded = (await rig.Create(human, "feat/kept")).Value;
+        var original = await File.ReadAllBytesAsync(rig.RegistryFile, Token);
+        File.SetUnixFileMode(rig.RegistryFile, UnixFileMode.None);
+        try
+        {
+            var created = await rig.Create(human, "feat/unreadable-create");
+            var removed = await rig.Remove(human, seeded.WorktreeId!.Value.Value);
+            var swept = await rig.Sweep(human, apply: false);
+
+            Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, created.Error.Code);
+            Assert.Contains(rig.RegistryFile, created.Error.Message, StringComparison.Ordinal);
+            Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, removed.Error.Code);
+            Assert.Contains(rig.RegistryFile, removed.Error.Message, StringComparison.Ordinal);
+            Assert.Equal(SindriErrors.WorktreeRegistryUnusable.Code, swept.Error.Code);
+            Assert.Contains(rig.RegistryFile, swept.Error.Message, StringComparison.Ordinal);
+            Assert.False(Directory.Exists(Path.Combine(rig.Root, "feat-unreadable-create")));
+            Assert.DoesNotContain("feat/unreadable-create", await rig.Repo.Git("branch", "--list", "feat/unreadable-create"), StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.SetUnixFileMode(rig.RegistryFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        Assert.Equal(original, await File.ReadAllBytesAsync(rig.RegistryFile, Token));
+        var listed = (await rig.List(human)).Value.Worktrees;
+        Assert.Equal(seeded.WorktreeId, Assert.Single(listed, w => w.Tracked).WorktreeId);
+    }
+
     private static async Task MergeIntoMain(WorktreeRig rig, params string[] branches)
     {
         foreach (var branch in branches)

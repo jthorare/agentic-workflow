@@ -1,0 +1,22 @@
+namespace Aw.Sindri.Ui.Api.Boards;
+
+/// <summary>The paths of the board calls (boards spec D14, D6). The board's id is escaped, so a slash in it never becomes a segment.</summary>
+internal static class BoardRoutes
+{
+    /// <summary>GET / POST /sindri/boards: list or create a board.</summary>
+    internal const string Root = "/sindri/boards";
+
+    /// <summary>POST /sindri/board-cards: add or update a card on a board.</summary>
+    internal const string Cards = "/sindri/board-cards";
+
+    /// <summary>POST /sindri/board-cards/move: move a card to another column.</summary>
+    internal const string CardMove = "/sindri/board-cards/move";
+
+    /// <summary>POST /sindri/board-cards/hands-off: toggle a card's hands-off flag.</summary>
+    internal const string CardHandsOff = "/sindri/board-cards/hands-off";
+
+    /// <summary>POST /sindri/rex/focus: Open in Rex.</summary>
+    internal const string RexFocus = "/sindri/rex/focus";
+
+    internal static string One(string board) => $"{Root}/{Uri.EscapeDataString(board)}";
+}

@@ -39,6 +39,15 @@ ME="U0000ME"
 CREATED_BY="slack-fixture"
 
 die() { echo "slack-fixture: $*" >&2; exit 2; }
+interrupted=""
+on_interrupt() {
+  [ -n "$interrupted" ] && exit "$1"
+  interrupted="$1"
+  echo "slack-fixture: interrupted" >&2
+  exit "$1"
+}
+trap 'on_interrupt 130' INT
+trap 'on_interrupt 143' TERM
 usage() { awk 'NR >= 2 { if (/^#/) print; else exit }' "$0" | sed 's/^# \{0,1\}//'; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is needed"; }
 
@@ -82,8 +91,10 @@ ensure_bin() {
   if [ ! -f "$dll" ] || [ -n "$(find "$ROOT/tests/Aw.Connectors.Testing" "$ROOT/tests/Aw.Connectors.Testing.Server" "$ROOT/src/Connectors" -name '*.cs' -newer "$dll" -print -quit 2>/dev/null)" ]; then
     echo "slack-fixture: building the fake Slack host into $HOME_DIR/bin" >&2
     mkdir -p "$HOME_DIR/bin"
-    "${runner[@]}" build "$ROOT/tests/Aw.Connectors.Testing.Server/Aw.Connectors.Testing.Server.csproj" -c Release -o "$HOME_DIR/bin" -v q --nologo >&2 \
-      || die "dotnet build of the fake Slack host failed"
+    local rc=0
+    "${runner[@]}" build "$ROOT/tests/Aw.Connectors.Testing.Server/Aw.Connectors.Testing.Server.csproj" -c Release -o "$HOME_DIR/bin" -v q --nologo >&2 || rc=$?
+    if [ "$rc" = 130 ] || [ "$rc" = 143 ]; then on_interrupt "$rc"; fi
+    if [ "$rc" != 0 ]; then die "dotnet build of the fake Slack host failed"; fi
   fi
   HOST_CMD=(dotnet "$dll")
 }

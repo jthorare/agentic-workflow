@@ -51,18 +51,18 @@ public sealed class PurgeMapTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Purge_drops_versions_whose_successor_is_older_than_the_eval_window_once_past_the_newest_100()
+    public async Task Purge_drops_versions_whose_successor_is_older_than_the_eval_window_once_past_the_retained_limit()
     {
         for (var i = 0; i < MapRetention.RetainedVersions + 10; i++)
         {
             _ = await _world.ImportFixture();
             if (i < 30)
             {
-                _world.Clock.Advance(TimeSpan.FromDays(1));   // only the first 30 imports are a day apart; the surplus v1..v10 sit among them
+                _world.Clock.Advance(TimeSpan.FromDays(1));   // each surplus import is a day apart
             }
         }
 
-        _world.Clock.Advance(TimeSpan.FromDays(75));   // v1..v9 were replaced more than 90 days ago, v10 and later less
+        _world.Clock.Advance(TimeSpan.FromDays(80));   // total 100d: v1..v9 were replaced more than 90 days ago, v10 and later within the window
 
         var report = (await _world.Map.PurgeExpired(MapWorld.None)).Value;
 
@@ -100,7 +100,7 @@ public sealed class PurgeMapTests : IDisposable
         var health = (await _world.Map.CheckRetention(MapWorld.None)).Value;
 
         Assert.Equal(MapHealthState.Ok, health.State);
-        Assert.DoesNotContain("at most 100", health.Detail, StringComparison.Ordinal);   // every version is kept: each was current within the 90-day window
+        Assert.DoesNotContain("at most 10", health.Detail, StringComparison.Ordinal);   // every version is kept: each was current within the 90-day window
         Assert.Contains("90-day", health.Detail, StringComparison.Ordinal);
     }
 

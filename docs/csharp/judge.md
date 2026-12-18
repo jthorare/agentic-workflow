@@ -198,7 +198,7 @@ are null until set.
 
 `JudgeConfig` (`config.json`, written indented): `questions` (required: name → `{enabled, threshold?, providers?}`,
 `threshold` 0–1, absent for the question's own, `providers` from `rules`, `jev`, `claude-cli`, `codex-cli`, `cursor-cli`), `providers?`
-(`agentClis?`: agent CLI names in priority order, `jev?`: false drops Jev, `inputCapChars?`: the cap on what Jev is sent and on `choose`'s prompt facts, 1000–256000, default 160000), `promptSort?` (`enabled?`, `budgetMs?`
+(`agentClis?`: agent CLI names in priority order, `jev?`: false drops Jev, `inputCapChars?`: the cap on what Jev is sent and on `choose`'s prompt facts, 1000–640000, default 160000), `promptSort?` (`enabled?`, `budgetMs?`
 200–1050, `cooldownPrompts?` a whole number ≥ 0, `scaffolds?`: `brief`, `bugfix`, `ui-evidence`, `plan-first` → on).
 Unknown keys are ignored; a wrong type, a missing required field, an unknown name or a value out of range makes the
 whole file invalid (AW-JUDGE-007): readers use the defaults (wake-gate enabled at 0.7) and log one warning, and
@@ -335,9 +335,9 @@ undeclared fields dropped.
 
 ### Jev
 
-`POST https://api.typesafe.ai/v1/systemone` with `{state: <input, redacted and capped at Jev's cap>, model: "jev-1.13.0", questions: {decision:
+`POST https://api.typesafe.ai/v1/systemone` (or `https://api.us.typesafe.ai/v1/systemone` when `AW_JUDGE_JEV_REGION=us`) with `{state: <input, redacted and capped at Jev's cap>, model: "jev-1.16.0", questions: {decision:
 {type: "choice", instructions: <prompt, redacted and capped>, criteria: {<output>: <criterion or the output>}}}}` and
-`Authorization: Bearer <key>`; every class (`JevProvider.Classes` is `ContentClasses.All`). The key comes from `ISecretSource` (`TYPESAFE_API_KEY`, else the
+`Authorization: Bearer <key>`; every class (`JevProvider.Classes` is `ContentClasses.All`). `jev-1.16.0` is TypeSafe's first LTSafe model (24-month guaranteed support through December 2028) and supports `choice`, `noul`, `score`, and `box` batched questions plus 262k-token long context (`TypeSafe-Danger-Zone-Long-Context: true`, sent automatically when the serialized request exceeds `ProvidersConfig.LongContextThresholdChars` = 180,000 chars; `providers.inputCapChars` accepts up to 640,000). The key comes from `ISecretSource` (`TYPESAFE_API_KEY`, else the
 keychain), read inside the question's budget: a keychain that sits on its unlock prompt ends as `timeout`, not as
 latency added in front of the call. Jev is the one provider that sends the input to a third party on the judge's own key, so `JevProvider`
 redacts (then caps at the question's own `InputCapChars` (`model-pick` sends a whole pack), else at `providers.inputCapChars`, else at 160,000 characters) both the state and the prompt, which embeds input fields word for word

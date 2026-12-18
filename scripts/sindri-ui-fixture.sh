@@ -179,6 +179,14 @@
 #                                  removes the PR record, the forge world and the profile's review and forge entries, then restarts the
 #                                  control plane when it is running. Needs jq and sqlite3 or python3.
 #
+#   sindri-ui-fixture.sh boards up|down  (run after 'up'; needs jq and sqlite3 or python3)
+#                                  the board hub's data (Work -> Board, or G B; boards packet PR 4): one board.created (fx-board "Fixture
+#                                  board", columns Todo, In Progress, In Review, Done, repo acme/api) and 4 board.card.added rows, one per
+#                                  column; the In Review card binds acme/api#1, the PR 'reviews up' opens, so with both the card shows that
+#                                  PR's checks. Fixed ids and keys (INSERT OR IGNORE), so a repeat adds nothing. down deletes those rows
+#                                  (then Rebuild views, or restart, drops the board). Empty: any home without 'boards up' ("No board yet").
+#                                  Error: STALL_TYPE=board.created sindri-ui-fixture.sh stall (an unparseable board row stalls the views).
+#
 #   sindri-ui-fixture.sh sessions up|ask <pid>|end <pid>|back <pid>|disable|enable|down
 #                                  the Agents page's data (U11a; run after 'up'. Without it the control plane reads an empty
 #                                  tree, <home>/ui-fixture-no-sessions/, so the Agents page shows no session). up copies tests/fixtures/sessions/
@@ -1700,6 +1708,52 @@ home() {
   printf '%s home.row.raised event(s) in the ledger\n' "$n"
 }
 
+# --- boards: the board hub's Clawban boards (boards packet PR 4 + Ph4b parity) ---
+boards() {
+  need jq
+  need_sql
+  if [ "$1" = down ]; then
+    ledger "DELETE FROM events WHERE idempotency_key LIKE 'sindri-ui-fixture:boards:%'; SELECT changes() || ' row(s) removed';"
+    return
+  fi
+
+  boards_event created:fx-board board.created \
+    "$(jq -cn '{board: "fx-board", name: "Fixture board", columns: ["Backlog", "To Do", "In Progress", "In Review", "Done"], repo: "acme/api"}')" || return
+  boards_event created:fx-chores board.created \
+    "$(jq -cn '{board: "fx-chores", name: "Chores", columns: ["To Do", "In Progress", "Done"], repo: null}')" || return
+  local board card column title issue pr n=0
+  while IFS='|' read -r board card column title issue pr; do
+    boards_event "card:$card" board.card.added "$(jq -cn --arg b "$board" --arg c "$card" --arg col "$column" --arg t "$title" --arg i "$issue" --arg p "$pr" \
+      '{card: $c, board: $b, column: $col, title: $t, issueKey: (if $i == "" then null else $i end), primaryPr: (if $p == "" then null else $p end)}')" || return
+    n=$((n + 1))
+  done <<'CARDS'
+fx-board|fx-card-0|Backlog|Write the sync setup guide|ENG-100|
+fx-board|fx-card-1|To Do|Retry budget per sync job|ENG-101|
+fx-board|fx-card-2|In Progress|Show the sync queue depth on Health|ENG-102|
+fx-board|fx-card-3|In Review|Cap sync retries at the budget|ENG-103|acme/api#1
+fx-board|fx-card-4|Done|Drop the old sync cron|ENG-104|
+fx-chores|fx-chore-1|To Do|Rotate staging tokens||
+fx-chores|fx-chore-2|Done|Clean old release archives||
+CARDS
+  boards_event flags:fx-card-2 board.card.flags.set \
+    "$(jq -cn '{card: "fx-card-2", handsOff: false, version: 2}')" || return
+  boards_event session:fx-sess-1 session.linked \
+    "$(jq -cn '{session: "fx-sess-1", projectId: null, issueKey: "ENG-102", primaryPr: null, card: "fx-card-2"}')" || return
+  boards_event wt:fx-wt-2 worktree.tracked \
+    "$(jq -cn '{worktree: "wt_000000000102", repo: "acme/api", path: "/tmp/wt-sync-depth", branch: "feat/sync-queue-depth", session: "fx-sess-1", card: "fx-card-2", primaryPr: null}')" || return
+  printf '2 board.created and %s board.card.added event(s) in the ledger\n' "$n"
+}
+
+# $1 key suffix, $2 type, $3 payload JSON: one fixed-id board row, like home_event.
+boards_event() {
+  local key="sindri-ui-fixture:boards:$1" id corr payload="${3//\'/\'\'}"
+  id="$(printf '%s' "$key" | cksum | awk '{printf "5d0f1e03-%04x-4d1e-9a55-3c2f6d8e1b06", $1 % 65536}')"
+  corr="${id%?}7"
+  ledger "INSERT OR IGNORE INTO events (id, type, schema_version, occurred_at, actor, tenant, ring, correlation_id, epoch, idempotency_key, payload_json)
+          VALUES ('$id', '$2', 1, strftime('%Y-%m-%dT%H:%M:%S', 'now') || '.0000000Z', 'sindri-ui-fixture', 'local', 0, '$corr',
+                  COALESCE((SELECT MAX(epoch) FROM events), 0), '$key', '$payload');" >/dev/null
+}
+
 verb="${1:-}"
 case "$verb" in
   -h | --help) usage; exit 0 ;;
@@ -1713,6 +1767,7 @@ case "$verb" in
   linear-thread) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | read-only) true ;; *) false ;; esac; }; } || die "usage: linear-thread [empty|typical|read-only]" ;;
   linear-triage) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in typical | empty | disconnected) true ;; *) false ;; esac; }; } || die "usage: linear-triage [typical|empty|disconnected]" ;;
   todos) [ "$#" -eq 1 ] || die "'todos' takes no arguments" ;;
+  boards) { [ "$#" -eq 2 ] && { [ "$2" = up ] || [ "$2" = down ]; }; } || die "usage: boards up|down" ;;
   home) [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = clear ]; } || die "usage: home [clear]" ;;
   resources) [ "$#" -eq 1 ] || die "'resources' takes no arguments" ;;
   connections) { [ "$#" -eq 2 ] && case "$2" in empty | typical | error | down) true ;; *) false ;; esac; } || die "usage: connections empty|typical|error|down" ;;

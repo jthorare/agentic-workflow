@@ -1,0 +1,12 @@
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Core.Boards;
+
+/// <summary>What <see cref="IBoardCards.Upsert"/> writes.</summary>
+/// <param name="Board">The board.</param>
+/// <param name="Source">What the card stands for (<see cref="BoardCardIds.Linear"/>, <see cref="BoardCardIds.Local"/>): the card's id comes from it.</param>
+/// <param name="Title">The title.</param>
+/// <param name="IssueKey">The issue key to show ('AW-12'); null keeps the key an existing card has.</param>
+/// <param name="Column">The column of a new card; null is the board's first. Ignored for a card that exists.</param>
+public sealed record BoardCardUpsert(BoardId Board, BoardCardSource Source, string Title, string? IssueKey = null, string? Column = null);

@@ -1,4 +1,3 @@
-using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Home;
@@ -9,6 +8,7 @@ using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.HomeDecisions;
+using Aw.Sindri.Infrastructure.Views;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
 
@@ -37,7 +37,7 @@ public sealed class HomeDecisionsServiceTests
     public HomeDecisionsServiceTests()
     {
         _board = new HomeSourceBoard(_v.Slice.Clock);
-        _service = new HomeDecisionsService([_reviews, _boards], new StoreHomeView(_v.Views), _v.Views, _v.Progress, _board, new HomeRowWriter(_v.Slice.Store, _v.Slice.Events), _v.Slice.Clock);
+        _service = new HomeDecisionsService([_reviews, _boards], new SqliteHomeView(_v.Views), _v.Views, _v.Progress, _board, new HomeRowWriter(_v.Slice.Store, _v.Slice.Events), _v.Slice.Clock);
         _v.Publish(stalledAt: null);
     }
 
@@ -61,6 +61,40 @@ public sealed class HomeDecisionsServiceTests
         Assert.Equal(HomeState.Open, row.State);
         Assert.False(first.Idle);
         Assert.True(second.Idle);
+    }
+
+    [Fact]
+    public async Task A_snoozed_decision_stays_off_Home_until_its_time_and_then_opens_again()
+    {
+        _reviews.Sightings = [See("reviews")];
+        _ = await Tick();
+        await Snooze(_v.Slice.Clock.GetUtcNow().AddHours(2));
+
+        _ = await Tick();
+        Assert.Equal(HomeState.Snoozed, (await Row())!.State);
+
+        _v.Slice.Clock.Advance(TimeSpan.FromHours(2));
+        _ = await Tick();
+
+        var row = (await Row())!;
+        Assert.Equal(HomeState.Open, row.State);
+        Assert.Null(row.SnoozeUntil);
+        Assert.Equal(EventTypes.HomeRowWoke, (await Types())[^1]);
+    }
+
+    [Fact]
+    public async Task A_snoozed_decision_opens_at_once_when_the_ask_moved()
+    {
+        _reviews.Sightings = [See("reviews")];
+        _ = await Tick();
+        await Snooze(_v.Slice.Clock.GetUtcNow().AddDays(1));
+
+        _reviews.Sightings = [See("reviews", head: "def456")];
+        _ = await Tick();
+
+        var row = (await Row())!;
+        Assert.Equal((HomeState.Open, "def456"), (row.State, row.Decision!.Facts.Head));
+        Assert.Equal(4, row.Version);   // raised 1, snoozed 2, woke 3, changed 4
     }
 
     [Fact]
@@ -250,6 +284,14 @@ public sealed class HomeDecisionsServiceTests
         return result;
     }
 
+    private async Task Snooze(DateTimeOffset until)
+    {
+        var row = (await Row())!;
+        var entry = _v.Slice.Events.Entry(EventTypes.HomeRowSnoozed, new HomeRowSnoozed(row.Id, row.Version + 1, until, UnlessReplied: false), "home.row.snoozed:test");
+        _ = (await _v.Slice.Store.Append(entry, await Grant(), Token)).Value;
+        await Project();
+    }
+
     // The projector's fold of every event the ledger got since the last fold.
     private async Task Project()
     {
@@ -267,19 +309,6 @@ public sealed class HomeDecisionsServiceTests
 
     private async Task<IReadOnlyList<LedgerEvent>> Events(bool all = false) =>
         [.. (await _v.Slice.Store.ReadAfter(0, 1000, Token)).Value.Where(e => all || e.Envelope.Type.StartsWith("home.", StringComparison.Ordinal))];
-
-    // The Home rows of the views store, paged by the one rule (the real reader is the same two lines over SQLite).
-    private sealed class StoreHomeView(IViewReader views) : IHomeViewReader
-    {
-        public async ValueTask<Result<HomePage>> List(HomeQuery query, CancellationToken cancellationToken)
-        {
-            var rows = await views.List<HomeRow>(ViewNames.HomeRows, cancellationToken);
-            return rows.IsError ? rows.Error : HomePaging.Page(rows.Value, query);
-        }
-
-        public async ValueTask<Result<HomeRow?>> Get(HomeRowId id, CancellationToken cancellationToken) =>
-            await views.Get<HomeRow>(ViewNames.HomeRows, id.Value, cancellationToken);
-    }
 
     // A decision source a test scripts: its sightings, or a failed read.
     private sealed class FakeSource(string name) : IHomeDecisionSource

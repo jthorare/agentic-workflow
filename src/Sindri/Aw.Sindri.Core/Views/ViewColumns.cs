@@ -31,7 +31,7 @@ public static class ViewColumns
             ViewColumn.State => "state",
             ViewColumn.Repo => "repo",
             ViewColumn.Kind => "kind",
-            ViewColumn.Reason or ViewColumn.Instance or ViewColumn.Board or ViewColumn.HandsOff or ViewColumn.PrimaryPr or ViewColumn.IssueKey or ViewColumn.ProjectId or ViewColumn.Reclaimable => null,
+            ViewColumn.Reason or ViewColumn.Instance or ViewColumn.Board or ViewColumn.HandsOff or ViewColumn.PrimaryPr or ViewColumn.IssueKey or ViewColumn.ProjectId or ViewColumn.Reclaimable or ViewColumn.Card or ViewColumn.Target => null,
             _ => null,
         };
         return name is null
@@ -49,7 +49,7 @@ public static class ViewColumns
             };
     }
 
-    // the views.db 0018 views (boards, session links, worktrees): each column's JSON property is its camel-case name
+    // the views.db 0018 views (boards, session links, worktrees) and 0019 (card history): each column's JSON property is its camel-case name
     private static IReadOnlyList<string>? BoardPath(string view, ViewColumn column) => (view, column) switch
     {
         (ViewNames.BoardCards, ViewColumn.Board) => ["board"],
@@ -59,6 +59,8 @@ public static class ViewColumns
         (ViewNames.SessionLinks, ViewColumn.ProjectId) => ["projectId"],
         (ViewNames.Worktrees, ViewColumn.Repo) => ["repo"],
         (ViewNames.Worktrees, ViewColumn.Reclaimable) => ["reclaimable"],
+        (ViewNames.BoardCardHistory, ViewColumn.Card) => ["card"],
+        (ViewNames.BoardCardHistory, ViewColumn.Target) => ["target"],
         _ => null,
     };
 }

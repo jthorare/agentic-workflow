@@ -6,20 +6,54 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Aw.Sindri.Host.Mcp;
 
-/// <summary>The Linear issue and triage routes' fencing for a session (<see cref="McpFencing"/>).</summary>
+/// <summary>The Linear issue and triage answers' fencing for a session (<see cref="McpFencing"/> with the Linear plans of <see cref="FencePlan"/>).</summary>
 /// <param name="json">The host's JSON options.</param>
 internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIssueFencing
 {
-    public IResult List(ListLinearIssuesResponse list) => Fence(list, FencePlan.LinearIssues);
+    // the edit's fields that hold text somebody typed in Linear; the others are ids and numbers
+    private static readonly string[] _text = [LinearChangeFields.Title, LinearChangeFields.Description];
 
-    public IResult One(GetLinearIssueResponse issue) => Fence(issue, FencePlan.LinearIssue);
+    public IResult List(ListLinearIssuesResponse list) => Fenced(list, FencePlan.LinearIssues);
 
-    public IResult Triage(GetLinearTriageResponse triage) => Fence(triage, FencePlan.LinearTriage);
+    public IResult One(GetLinearIssueResponse issue) => Fenced(issue, FencePlan.LinearIssue);
 
-    private ContentHttpResult Fence<T>(T value, FencePlan plan)
-        where T : class
+    public IResult Triage(GetLinearTriageResponse triage) => Fenced(triage, FencePlan.LinearTriage);
+
+    public IResult Changed(LinearChangeApplied change) => Fenced(change, FencePlan.LinearIssueChanged);
+
+    public (JsonElement Fields, JsonElement Issue) Conflict(LinearChangeConflict conflict)
     {
-        using var document = JsonDocument.Parse(AwJson.Serialize(value, json));
-        return TypedResults.Text(McpFencing.Apply(document.RootElement, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8);
+        ArgumentNullException.ThrowIfNull(conflict);
+        var fields = conflict.Fields.Select(f => _text.Contains(f.Field, StringComparer.Ordinal) ? Apply(f, FencePlan.LinearConflictField) : Plain(f));
+        using var list = JsonDocument.Parse("[" + string.Join(',', fields.Select(static f => f.GetRawText())) + "]");
+        return (list.RootElement.Clone(), Apply(conflict.Issue, FencePlan.LinearIssue));
+    }
+
+    public IResult Commented(CommentLinearIssueResponse comment) => Fenced(comment, FencePlan.LinearCommentWritten);
+
+    public IResult Created(CreateLinearIssueResponse created)
+    {
+        ArgumentNullException.ThrowIfNull(created);
+        return new CreatedJson("/sindri/linear/issues/" + created.Issue.Key, Fenced(created, FencePlan.LinearIssueCreated, StatusCodes.Status201Created));
+    }
+
+    private ContentHttpResult Fenced<T>(T answer, FencePlan plan, int status = StatusCodes.Status200OK) =>
+        TypedResults.Text(Apply(answer, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8, status);
+
+    private sealed class CreatedJson(string location, ContentHttpResult inner) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            httpContext.Response.Headers.Location = location;
+            return inner.ExecuteAsync(httpContext);
+        }
+    }
+
+    private JsonElement Apply<T>(T answer, FencePlan plan) => McpFencing.Apply(Plain(answer), plan);
+
+    private JsonElement Plain<T>(T answer)
+    {
+        using var document = JsonDocument.Parse(AwJson.Serialize(answer, json));
+        return document.RootElement.Clone();
     }
 }

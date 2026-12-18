@@ -23,7 +23,7 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
     public async ValueTask<Result<GetBoardsResponse>> Handle(GetBoardsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is null)
+        if (callers.Current is not { } caller)
         {
             return SindriErrors.AuthRefused.With("the boards need a caller");
         }
@@ -45,10 +45,10 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
         var boards = rows.Value.Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
         return request.Board is null
             ? new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions)
-            : await One(request.Board, made, boards, sessions, cancellationToken).ConfigureAwait(false);
+            : await One(request.Board, made, new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions), caller, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<GetBoardsResponse>> One(string board, IReadOnlyList<BoardRow> made, List<BoardRow> boards, List<SessionLinkRow> sessions, CancellationToken cancellationToken)
+    private async ValueTask<Result<GetBoardsResponse>> One(string board, IReadOnlyList<BoardRow> made, GetBoardsResponse list, CallerContext caller, CancellationToken cancellationToken)
     {
         if (!BoardId.TryFrom(board, out var id))
         {
@@ -64,8 +64,12 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
             return composed.Error;
         }
 
-        return composed.Value is null
-            ? SindriErrors.BoardNotFound.With($"No board {board} (sindri board list shows them)")
-            : new GetBoardsResponse(status.Current.AsOf, boards, composed.Value, sessions);
+        if (composed.Value is null)
+        {
+            return SindriErrors.BoardNotFound.With($"No board {board} (sindri board list shows them)");
+        }
+
+        var joined = await CardDecisions.Join(composed.Value, views, caller, cancellationToken).ConfigureAwait(false);
+        return joined.IsError ? joined.Error : list with { Board = joined.Value };
     }
 }
