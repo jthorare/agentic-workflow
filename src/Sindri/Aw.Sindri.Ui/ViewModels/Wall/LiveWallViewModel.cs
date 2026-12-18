@@ -218,7 +218,17 @@ internal sealed partial class LiveWallViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        var board = _activeBoardId() ?? "default";
+        var board = _activeBoardId();
+        if (string.IsNullOrWhiteSpace(board))
+        {
+            var list = await _api.ListBoards(url, cancellationToken).ConfigureAwait(true);
+            if (!list.IsError && list.Value.Boards is { Count: > 0 } boards)
+            {
+                board = boards[0].Id;
+            }
+        }
+
+        board ??= "default";
         var result = await _api.SyncRexWall(url, board, rebuild, cancellationToken).ConfigureAwait(true);
         if (result.IsError)
         {

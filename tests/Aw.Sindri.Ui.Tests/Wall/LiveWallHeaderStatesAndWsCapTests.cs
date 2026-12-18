@@ -178,7 +178,10 @@ public sealed class LiveWallHeaderStatesAndWsCapTests
         Assert.True(header.Bounds.Height >= 32, string.Create(CultureInfo.InvariantCulture, $"Header height was {header.Bounds.Height}"));
         Assert.True(slot.IsEffectivelyVisible && slot.Bounds.Width > 0);
         Assert.True(dot.IsEffectivelyVisible && dot.Bounds.Width >= 8);
+        Assert.NotNull(dot.Background);
         Assert.True(alert.IsEffectivelyVisible && alert.Bounds.Width > 20, string.Create(CultureInfo.InvariantCulture, $"Alert chip collapsed: width={alert.Bounds.Width}"));
+        Assert.NotNull(alert.Background);
+        Assert.NotNull(alert.BorderBrush);
         Assert.DoesNotContain("\u202E", cardVm.Title, StringComparison.Ordinal);
         Assert.DoesNotContain("\x1B", cardVm.Title, StringComparison.Ordinal);
     }

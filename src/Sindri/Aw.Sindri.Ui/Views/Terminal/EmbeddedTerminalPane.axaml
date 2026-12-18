@@ -47,6 +47,20 @@
     <Style Selector="Border.button-ring.focused">
       <Setter Property="BorderBrush" Value="{StaticResource Brush.PrimaryHover}" />
     </Style>
+    <Style Selector="Border.terminal-card">
+      <Setter Property="Width" Value="420" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="0,304,0,0" />
+    </Style>
+    <!-- Inside a multi-pane Live Wall tile (340 px min width), fit status cards cleanly without clipping or inflating row height. -->
+    <Style Selector="Border.wall-pane Border.terminal-card">
+      <Setter Property="Width" Value="NaN" />
+      <Setter Property="MaxWidth" Value="420" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="12" />
+    </Style>
   </UserControl.Styles>
   <Border x:Name="PaneFrame" Classes="frame" Classes.accent="{Binding IsPaneAccented}" Background="{StaticResource Brush.Canvas}" ClipToBounds="True">
     <Grid>
@@ -60,7 +74,7 @@
                   AutomationProperties.AutomationId="TerminalOpenInRex" />
         </Grid>
       </Border>
-      <Border x:Name="Card" IsVisible="{Binding HasCard}" Width="420" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,304,0,0" Padding="16"
+      <Border x:Name="Card" Classes="terminal-card" IsVisible="{Binding HasCard}" Padding="16"
               Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="8">
         <StackPanel Spacing="4">
           <TextBlock x:Name="CardTitle" FontSize="15" LineHeight="22" FontWeight="SemiBold" Text="{Binding CardTitle}" />

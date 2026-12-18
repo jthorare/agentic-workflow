@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.TerminalSocket;
+using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Testing;
@@ -211,6 +212,17 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
         {
             lease.Dispose();
         }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void SyncRexWall_is_registered_in_the_host_command_catalog_for_the_owner()
+    {
+        var row = Assert.Single(BoardRows.All, static r => r.Action == ActionId.From("SyncRexWall"));
+        Assert.Equal(typeof(SyncRexWallRequest), row.CommandType);
+        Assert.Equal("POST", row.Method);
+        Assert.Equal("/sindri/boards/{board}/wall", row.Route);
+        Assert.True(row.ReadsViews);
+        Assert.False(row.SessionOk);
     }
 
     private static ObservedSession Observed(string provider, string id, HostInfo host, DateTimeOffset since) =>

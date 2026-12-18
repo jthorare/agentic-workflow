@@ -35,10 +35,10 @@
     <Setter Property="Height" Value="8" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Ok}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Success}" />
   </Style>
   <Style Selector="Border.wall-dot.waiting">
-    <Setter Property="Background" Value="{DynamicResource Brush.Warn}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Attention}" />
   </Style>
   <Style Selector="Border.wall-dot.gone">
     <Setter Property="Background" Value="{DynamicResource Brush.Error}" />
@@ -47,8 +47,8 @@
     <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
   </Style>
   <Style Selector="Border.wall-alert">
-    <Setter Property="Background" Value="{DynamicResource Brush.WarnSoft}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Warn}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Attention}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Pill}" />
     <Setter Property="Padding" Value="6,2" />
