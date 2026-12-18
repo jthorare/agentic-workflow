@@ -22,6 +22,9 @@ internal static class RealPath
         }
     }
 
+    /// <summary>Canonical path for equality comparisons: links resolved when readable, else full path, with no trailing separator.</summary>
+    internal static string Normal(string path) => Path.TrimEndingDirectorySeparator(Of(path) ?? Path.GetFullPath(path));
+
     private static string Expanded(string path) =>
         path == "~" || path.StartsWith("~/", StringComparison.Ordinal)
             ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + path[1..]

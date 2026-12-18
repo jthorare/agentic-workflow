@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Boards;
@@ -13,6 +14,11 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="IssueKey">The tracker issue it stands for (a Linear key), or null.</param>
 /// <param name="PrimaryPr">The PR it is bound to, as <see cref="BoardPr"/> writes it ('owner/name#42'), or null.</param>
 /// <param name="HandsOff">Whether the owner took the card out of automation.</param>
-/// <param name="Version">The card's version: 1 when added, one more on each change.</param>
+/// <param name="Version">The card's version: 1 when added, one more on each move, hands-off change, primary PR change and reopen; a title or key edit and a link keep it.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
-public sealed record BoardCardRow(BoardCardId Id, BoardId Board, string Column, string Title, string? IssueKey, string? PrimaryPr, bool HandsOff, long Version, DateTimeOffset UpdatedAt);
+/// <param name="Source">What the card stands for, the identity its id is derived from (issue 5247); null for a card recorded before sources.</param>
+/// <param name="Conflicts">The links the card asked for and another card holds (SND-CARD-001), oldest first; null or empty when there are none.</param>
+/// <param name="Reopened">Why the card was last reopened, or null when it never was.</param>
+public sealed record BoardCardRow(
+    BoardCardId Id, BoardId Board, string Column, string Title, string? IssueKey, string? PrimaryPr, bool HandsOff, long Version, DateTimeOffset UpdatedAt,
+    BoardCardSource? Source = null, IReadOnlyList<BoardCardConflict>? Conflicts = null, BoardCardReopen? Reopened = null);

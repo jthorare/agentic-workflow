@@ -1,0 +1,11 @@
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Views;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>One card with everything it ever had.</summary>
+/// <param name="AsOf">How fresh the views are.</param>
+/// <param name="Card">The card: its source (the identity its id comes from), primary PR, open link conflicts and last reopen.</param>
+/// <param name="Links">Every PR, run, session, branch and piece of evidence it holds, oldest first, with which PR is primary now.</param>
+/// <param name="History">Every change, oldest first.</param>
+public sealed record GetBoardCardResponse(AsOf AsOf, BoardCardRow Card, IReadOnlyList<BoardCardLinkView> Links, IReadOnlyList<BoardCardHistoryRow> History);

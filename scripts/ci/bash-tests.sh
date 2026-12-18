@@ -131,6 +131,8 @@ SERIAL=(
   "scripts/tests/heavy-stale-cap.test.sh	bounds each wrapper row at 5 s and times the cap change against a 0.7 s awk shim; a loaded machine shifts the window"
   "scripts/tests/heavy-full-reserve.test.sh	bounds each locks.sh take at 5 s from outside; a loaded machine can push a real take past it"
   "scripts/tests/heavy-pgid-race.test.sh	bounds each case at 10 s against a 1 s slow setsid/perl stub and the watchdog's 5 s group wait; a loaded machine shifts it (#2799)"
+  "scripts/tests/heavy-wrappers-sigint.test.sh	spawns background process groups across heavy.sh and four wrapper scripts, polls heavy-wait with a 10 s deadline, sends SIGINT/SIGTERM and bounds stop/exit windows; CPU contention can turn a pass into a timeout"
+  "scripts/tests/install-cs-heavy-sigint.test.sh	spawns install-cs.sh in its own process group, polls heavy-wait with a 10 s deadline, sends SIGINT and enforces a 10 s exit deadline; CPU contention can turn a pass into a timeout"
   "scripts/tests/ci-runner-parity.test.sh	runs heavy-cap-reserve.test.sh (timing-bound, see its row) under a stripped PATH and without /proc/meminfo; in the parallel pool its wrapper row timed out once in 6 runs (#2584)"
   "scripts/tests/readiness-baseline.test.sh	asserts a 200 ms gh timeout (READINESS_GH_TIMEOUT_MS) fires against a 3 s stub and is reported as the timeout, not a parse error"
   "scripts/tests/aw-pr-watch.test.sh	sends INT and TERM to a polling watcher and asserts a 2 s deadline stops it within 6 s; a loaded machine shifts both"

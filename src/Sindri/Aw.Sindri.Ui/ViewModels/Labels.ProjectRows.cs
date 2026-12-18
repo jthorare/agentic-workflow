@@ -211,11 +211,39 @@ internal static partial class Labels
     /// <summary>The My work view's empty body (decisions comment: attached projects are not in My work).</summary>
     internal const string ProjectsMyWorkEmptyBody = "Projects you lead or make by hand show here, grouped by state.";
 
-    /// <summary>The Triage view, not built yet.</summary>
-    internal const string ProjectsTriageTitle = "Triage isn’t built yet";
+    /// <summary>The Triage view when Linear is connected and the queue has no active issues (#5249).</summary>
+    internal const string ProjectsTriageClearTitle = "Triage queue is clear";
 
-    /// <summary>The Triage view's body.</summary>
-    internal const string ProjectsTriageBody = "When it is, it will hold new Linear projects and project updates that wait for a decision: accept, decline, mark as duplicate or snooze. It needs Linear connected.";
+    /// <summary>The Triage view's clear-queue explanation.</summary>
+    internal const string ProjectsTriageClearBody = "Incoming Linear triage issues show up here for review, snooze, or starting bug-to-pr.";
+
+    /// <summary>The Triage view when Linear is not connected (#5249).</summary>
+    internal const string ProjectsTriageDisconnectedTitle = "Connect Linear to triage issues";
+
+    /// <summary>The Triage view's disconnected explanation.</summary>
+    internal const string ProjectsTriageDisconnectedBody = "Connect your Linear workspace to review triage issues and auto-start bug-to-pr when you're on call.";
+
+    /// <summary>The On-Call Auto-Triage banner heading.</summary>
+    internal const string ProjectsTriageOnCallHeading = "On-Call Auto-Triage";
+
+    /// <summary>On-Call Auto-Triage pill when enabled.</summary>
+    internal const string ProjectsTriageOnCallOn = "On";
+
+    /// <summary>On-Call Auto-Triage pill when disabled.</summary>
+    internal const string ProjectsTriageOnCallOff = "Off";
+
+    /// <summary>Button text to enable On-Call Auto-Triage.</summary>
+    internal const string ProjectsTriageTurnOn = "Turn on";
+
+    /// <summary>Button text to disable On-Call Auto-Triage.</summary>
+    internal const string ProjectsTriageTurnOff = "Turn off";
+
+    /// <summary>Triage row action button labels.</summary>
+    internal const string ProjectsTriageStartBugToPr = "Start bug-to-pr";
+    internal const string ProjectsTriageAccept = "Accept";
+    internal const string ProjectsTriageSnooze = "Snooze";
+    internal const string ProjectsTriageDuplicate = "Duplicate";
+    internal const string ProjectsTriageDecline = "Decline";
 
     /// <summary>The empty views' button to every project.</summary>
     internal const string ProjectsOpenAll = "Open Projects";

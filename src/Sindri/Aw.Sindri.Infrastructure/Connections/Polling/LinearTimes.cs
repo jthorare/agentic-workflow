@@ -12,11 +12,22 @@ internal static class LinearTimes
         var best = current.Later(PollJson.Text(PollJson.Member(issue, "createdAt")));
         foreach (var list in _lists)
         {
-            var nodes = PollJson.Member(PollJson.Member(issue, list) ?? default, "nodes");
-            foreach (var node in nodes is { ValueKind: JsonValueKind.Array } items ? items.EnumerateArray() : default)
+            if (PollJson.Member(issue, list) is { } section)
             {
-                best = best.Later(PollJson.Text(PollJson.Member(node, "createdAt")));
+                best = NewestInList(section, best);
             }
+        }
+
+        return best;
+    }
+
+    internal static PollCursorText NewestInList(JsonElement list, PollCursorText current)
+    {
+        var best = current;
+        var nodes = PollJson.Member(list, "nodes");
+        foreach (var node in nodes is { ValueKind: JsonValueKind.Array } items ? items.EnumerateArray() : default)
+        {
+            best = best.Later(PollJson.Text(PollJson.Member(node, "createdAt")));
         }
 
         return best;
@@ -24,28 +35,33 @@ internal static class LinearTimes
 
     internal static bool CommentsHaveMore(JsonElement issue) => HasNextPage(issue, "comments");
 
+    internal static string? EndCursor(JsonElement list) =>
+        PollJson.Path(list, "pageInfo", "hasNextPage") is { ValueKind: JsonValueKind.True }
+            ? PollJson.Text(PollJson.Path(list, "pageInfo", "endCursor"))
+            : null;
+
     /// <summary>
     /// Whether entries newer than the cursor may be missing from an issue's history page. Linear gives history no filter, so we drop old nodes
     /// ourselves; a next page matters only when the page never reached back to an entry at or before the cursor.
     /// </summary>
-    internal static bool HistoryMissing(JsonElement issue, DateTimeOffset cursor, out bool oldestFirst)
+    internal static bool HistoryPageMissing(JsonElement history, DateTimeOffset cursor, out bool oldestFirst)
     {
         oldestFirst = false;
-        if (!HasNextPage(issue, "history"))
+        if (PollJson.Path(history, "pageInfo", "hasNextPage") is not { ValueKind: JsonValueKind.True })
         {
             return false;
         }
 
-        var times = HistoryTimes(issue);
+        var times = HistoryTimes(history);
         // why: we assume Linear serves history newest first; nobody has checked that live yet, so a page that goes up in time counts as a gap
         oldestFirst = times.Count > 1 && times[0] < times[^1];
         return oldestFirst || times.TrueForAll(time => time > cursor);
     }
 
-    private static List<DateTimeOffset> HistoryTimes(JsonElement issue)
+    private static List<DateTimeOffset> HistoryTimes(JsonElement history)
     {
         var times = new List<DateTimeOffset>();
-        var nodes = PollJson.Member(PollJson.Member(issue, "history") ?? default, "nodes");
+        var nodes = PollJson.Member(history, "nodes");
         foreach (var node in nodes is { ValueKind: JsonValueKind.Array } items ? items.EnumerateArray() : default)
         {
             if (PollJson.Time(PollJson.Text(PollJson.Member(node, "createdAt"))) is { } at)

@@ -40,6 +40,7 @@ public sealed class FakeProvider : HttpMessageHandler
     private readonly List<string> _calendarEvents = [];
     private readonly List<ProviderRequest> _requests = [];
     private string? _slackError;
+    private string? _linearViewerId;
     private bool _unreachable;
     private bool _historyOldestFirst;
     private int _limitedLeft;
@@ -114,6 +115,16 @@ public sealed class FakeProvider : HttpMessageHandler
         lock (_gate)
         {
             _linearIssues.Add(json);
+        }
+    }
+
+    /// <summary>Sets the immutable Linear viewer id returned in 'data.viewer.id'.</summary>
+    /// <param name="viewerId">The immutable Linear user id.</param>
+    public void SetLinearViewer(string viewerId)
+    {
+        lock (_gate)
+        {
+            _linearViewerId = viewerId;
         }
     }
 
@@ -324,26 +335,53 @@ public sealed class FakeProvider : HttpMessageHandler
     // Linear: issues in the order added, 50 to a page, variables.after is the offset the last page's endCursor named.
     private string LinearPage(string requestBody)
     {
-        var offset = 0;
-        DateTimeOffset? since = null;
-        if (requestBody.Length > 0)
+        var (offset, since, historyIssueId, invalidHistoryFilter) = ParseLinearRequest(requestBody);
+        if (invalidHistoryFilter)
         {
-            using var document = System.Text.Json.JsonDocument.Parse(requestBody);
-            if (document.RootElement.TryGetProperty("query", out var text) && LinearWindow.FiltersHistory(text.GetString()))
-            {
-                return LinearWindow.UnknownHistoryFilter;
-            }
+            return LinearWindow.UnknownHistoryFilter;
+        }
 
-            if (document.RootElement.TryGetProperty("variables", out var variables))
-            {
-                offset = variables.TryGetProperty("after", out var after) && int.TryParse(after.GetString(), out var parsed) ? parsed : 0;
-                since = variables.TryGetProperty("since", out var floor) && DateTimeOffset.TryParse(floor.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var when) ? when : null;
-            }
+        if (historyIssueId is { } issueId)
+        {
+            var found = _linearIssues.FirstOrDefault(json => json.Contains($"\"id\":\"{issueId}\"", StringComparison.Ordinal));
+            return found is null ? """{"data":{"issue":{"history":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}}""" : LinearWindow.HistoryPage(found, offset, _historyOldestFirst);
         }
 
         var end = Math.Min(offset + LinearPageSize, _linearIssues.Count);
         var more = end < _linearIssues.Count ? "true" : "false";
         var page = _linearIssues.Skip(offset).Take(LinearPageSize).Select(issue => LinearWindow.Apply(issue, since, _historyOldestFirst));
-        return "{\"data\":{\"issues\":{\"nodes\":[" + string.Join(',', page) + "],\"pageInfo\":{\"hasNextPage\":" + more + ",\"endCursor\":\"" + end.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\"}}}}";
+        var viewer = _linearViewerId is { Length: > 0 } id ? "\"viewer\":{\"id\":\"" + id + "\"}," : string.Empty;
+        return "{\"data\":{" + viewer + "\"issues\":{\"nodes\":[" + string.Join(',', page) + "],\"pageInfo\":{\"hasNextPage\":" + more + ",\"endCursor\":\"" + end.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\"}}}}";
+    }
+
+    private static (int Offset, DateTimeOffset? Since, string? HistoryIssueId, bool InvalidHistoryFilter) ParseLinearRequest(string requestBody)
+    {
+        if (requestBody.Length == 0)
+        {
+            return (0, null, null, false);
+        }
+
+        using var document = System.Text.Json.JsonDocument.Parse(requestBody);
+        var queryText = document.RootElement.TryGetProperty("query", out var text) ? text.GetString() : null;
+        if (LinearWindow.FiltersHistory(queryText))
+        {
+            return (0, null, null, true);
+        }
+
+        var (offset, since, issueId) = ParseLinearVariables(document.RootElement);
+        return (offset, since, queryText?.Contains("issue(id:", StringComparison.Ordinal) == true ? issueId : null, false);
+    }
+
+    private static (int Offset, DateTimeOffset? Since, string? IssueId) ParseLinearVariables(System.Text.Json.JsonElement root)
+    {
+        if (!root.TryGetProperty("variables", out var variables))
+        {
+            return (0, null, null);
+        }
+
+        var offset = variables.TryGetProperty("after", out var after) && int.TryParse(after.GetString(), out var parsed) ? parsed : 0;
+        var since = variables.TryGetProperty("since", out var floor) && DateTimeOffset.TryParse(floor.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var when) ? when : (DateTimeOffset?)null;
+        var issueId = variables.TryGetProperty("id", out var id) ? id.GetString() : null;
+        return (offset, since, issueId);
     }
 }

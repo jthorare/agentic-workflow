@@ -149,7 +149,7 @@ public sealed partial class GraphValidator
     private void TypeProblem(RefSite site, GraphNode? source, List<GraphFinding> found)
     {
         var (scope, field, reference, expected) = site;
-        if (expected is not { } want || source is null || !context.Blocks.TryGetValue(source.Type, out var block) || reference.Split('.') is not [_, var name, ..])
+        if (expected is not { } want || source is null || !context.Blocks.TryGetValue(source.Type, out var block) || reference.Split('.') is not [_, var name, .. var rest])
         {
             return;
         }
@@ -157,13 +157,16 @@ public sealed partial class GraphValidator
         var fields = block.OutputsFor(source.Config).Fields;
         var have = fields.TryGetValue(name, out var declared) ? declared : fields.GetValueOrDefault(name + "?")?.TrimEnd('?');
         var need = Needed(want);
-        if (Fits(have, need))
+        if (Fits(have, need) || (rest.Length > 0 && IsObject(have)))
         {
             return;
         }
 
         found.Add(Found.At("GRAPH-REF-005", scope.Node.Id.Value, field, $"'{reference}' is {have.TrimEnd('?')}, but this field takes {need}", $"read an output of type {need}, or write the value in place"));
     }
+
+    // why: a nested field inside an untyped object payload (such as trigger.payload.pr) has an unknown static type
+    private static bool IsObject(string? have) => string.Equals(have?.TrimEnd('?'), "object", StringComparison.Ordinal);
 
     // why: a block declares 'any' for an output whose type depends on the answer (an http body), which fits every field
     private static bool Fits([NotNullWhen(false)] string? have, [NotNullWhen(false)] string? need) =>

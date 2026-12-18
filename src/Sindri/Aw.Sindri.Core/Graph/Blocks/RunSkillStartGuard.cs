@@ -5,6 +5,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <summary>
 /// Who may start a run whose spec holds a 'run_skill' node (#4915, D7): only the human may start one on a revision that is not the active one (a draft nobody activated), or one whose skill block
 /// pushes. An agent session or a service may still run the active revision of a workflow whose skills never push.
+/// The same draft rule holds for a 'meta_gate_run' node that may merge (D12): only the human starts a draft that runs aw-meta merge-run; an active revision is one the owner activated.
 /// </summary>
 public static class RunSkillStartGuard
 {
@@ -21,6 +22,12 @@ public static class RunSkillStartGuard
         if (caller is null or CallerClass.Human)
         {
             return null;
+        }
+
+        // why: merge-run merges a pull request, so a draft that may merge waits on the human, as board_settle waits on an owner-activated revision
+        if (draft && spec.Nodes.Any(static n => string.Equals(n.Type, MetaGateRunBlock.TypeName, StringComparison.Ordinal) && MetaGateRunBlock.MayMerge(n.Config)))
+        {
+            return "a revision that is not active and merges a pull request (a meta_gate_run 'merge' step) runs only when you start it; activate it, or run it yourself";
         }
 
         var skills = spec.Nodes.Where(static n => string.Equals(n.Type, "run_skill", StringComparison.Ordinal))

@@ -90,4 +90,54 @@ public sealed class ShellHomeRowsTests
         Assert.Equal((false, true, 1), asRows);
         Assert.Equal((true, false, true), (shell.IsHomeShown, shell.IsHomeRowsShown, shell.IsPagesShown));
     }, Token);
+
+    private static async Task<ShellViewModel> Read(ShellViewModel shell)
+    {
+        await ShellWait.Until(shell, () => shell.HomeRows.Groups.Count > 0, Token);
+        return shell;
+    }
+
+    private static readonly string[] _focusKeys = ["/", "J", "K"];
+    private static readonly string[] _rowKeys = ["J", "Enter"];
+
+    [Fact]
+    public Task Slash_asks_for_the_filters_and_J_or_K_for_the_rows() => UiThread.Run(async () =>
+    {
+        var shell = await Read(await Connected(UiPreferences.HomeRows));
+        var asked = new List<string>();
+        shell.HomeRows.FiltersFocusRequested += (_, _) => asked.Add("filters");
+        shell.HomeRows.RowsFocusRequested += (_, _) => asked.Add("rows");
+
+        Assert.Equal([true, true, true], _focusKeys.Select(k => shell.Press(k)));
+
+        Assert.Equal(["filters", "rows", "rows"], asked, StringComparer.Ordinal);
+    }, Token);
+
+    [Fact]
+    public Task The_panels_row_keys_never_act_on_a_row_the_rows_page_hides() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        await ShellWait.Until(shell, () => shell.NeedsYou.Rows.Count > 0, Token);
+        Assert.True(shell.Press("J"));
+        var selected = shell.NeedsYou.SelectedId;
+        Assert.NotNull(selected);
+
+        await shell.ShowHomeAsRows(rows: true);
+
+        Assert.Equal([true, true], _rowKeys.Select(k => shell.Press(k)));
+        Assert.Equal((selected, false), (shell.NeedsYou.SelectedId, shell.IsSheetShown));
+    }, Token);
+
+    [Fact]
+    public Task A_filter_leaves_the_top_bars_counts_alone() => UiThread.Run(async () =>
+    {
+        var shell = await Read(await Connected(UiPreferences.HomeRows));
+
+        shell.HomeRows.Filters[0].Pick("demo");
+        await shell.ShowHomeAsRows(rows: false);
+        await shell.ShowHomeAsRows(rows: true);
+
+        Assert.True(shell.HomeRows.IsFiltered);
+        Assert.Equal("6", shell.Navigation.First(n => n.Page == PageId.Home).Count);
+    }, Token);
 }

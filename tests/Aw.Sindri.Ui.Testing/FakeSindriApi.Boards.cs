@@ -1,0 +1,251 @@
+using System.Globalization;
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Boards;
+
+namespace Aw.Sindri.Ui.Testing;
+
+/// <summary>The board calls of the fake: settable boards (each as its read composes it), a read, write or Open in Rex that fails, each call recorded.</summary>
+internal sealed partial class FakeSindriApi
+{
+    private readonly List<ComposedBoardView> _boards = [];
+    private readonly List<string> _boardCalls = [];
+    private readonly Dictionary<string, Task> _boardHolds = new(StringComparer.Ordinal);
+    private int _createdBoards;
+    private int _createdCards;
+
+    /// <summary>When set, ListBoards and GetBoard answer this error.</summary>
+    public Error? BoardsError { get; set; }
+
+    /// <summary>When set, FocusRex answers this refusal.</summary>
+    public Error? FocusRexError { get; set; }
+
+    /// <summary>When set, CreateBoard, AddBoardCard, MoveBoardCard and SetBoardCardHandsOff answer this refusal.</summary>
+    public Error? BoardWriteError { get; set; }
+
+    /// <summary>Every board call, as 'list', 'get id', 'focus block', 'create-board name', 'add-card board|column|title', 'move-card card|column' or 'hands-off card|on'.</summary>
+    public IReadOnlyList<string> BoardCallLog { get { lock (_gate) { return [.. _boardCalls]; } } }
+
+    /// <summary>Makes the boards exist, replacing the ones there.</summary>
+    /// <param name="boards">The boards, each with its cards and radar.</param>
+    public void SeedBoards(params ComposedBoardView[] boards)
+    {
+        ArgumentNullException.ThrowIfNull(boards);
+        lock (_gate)
+        {
+            _boards.Clear();
+            _boards.AddRange(boards);
+        }
+    }
+
+    /// <summary>Makes the next such call wait, after it has taken the answer served when it was asked; the calls after it answer at once.</summary>
+    /// <param name="call">The call as the log names it: 'list', 'get id' or 'focus block'.</param>
+    /// <param name="until">What it waits for.</param>
+    public void HoldBoardCall(string call, Task until)
+    {
+        lock (_gate)
+        {
+            _boardHolds[call] = until;
+        }
+    }
+
+    public Task<Result<BoardsView>> ListBoards(Uri api, CancellationToken cancellationToken) => Held("list", Boards(api, "list", board: null));
+
+    public Task<Result<BoardsView>> GetBoard(Uri api, string board, CancellationToken cancellationToken) => Held("get " + board, Boards(api, "get " + board, board));
+
+    public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _boardCalls.Add("focus " + block);
+        }
+
+        if (NotReceived<FocusRexResult>(api) is { } unanswered)
+        {
+            return Held("focus " + block, unanswered);
+        }
+
+        return Held<FocusRexResult>("focus " + block, FocusRexError is { } refused ? refused : new FocusRexResult(block, "rex-session"));
+    }
+
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, CancellationToken cancellationToken)
+    {
+        var call = "create-board " + name;
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<BoardCreatedResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        if (BoardWriteError is { } refused)
+        {
+            return Held<BoardCreatedResult>(call, refused);
+        }
+
+        BoardRowView row;
+        lock (_gate)
+        {
+            var id = string.Create(CultureInfo.InvariantCulture, $"brd_new_{++_createdBoards}");
+            row = new BoardRowView(id, name, ["Backlog", "To Do", "In Progress", "In Review", "Done"], repo);
+            _boards.Add(new ComposedBoardView(row, [], [], LeftBehind: 0, Github: new BoardSourceView("github", Usable: true, LastSync: null, LastCode: null)));
+        }
+
+        return Held<BoardCreatedResult>(call, new BoardCreatedResult(row));
+    }
+
+    public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, string board, string title, string? column, CancellationToken cancellationToken)
+    {
+        var call = $"add-card {board}|{column ?? string.Empty}|{title}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<BoardCardChangedResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        if (BoardWriteError is { } refused)
+        {
+            return Held<BoardCardChangedResult>(call, refused);
+        }
+
+        lock (_gate)
+        {
+            var index = _boards.FindIndex(b => string.Equals(b.Board.Id, board, StringComparison.Ordinal));
+            if (index < 0)
+            {
+                return Held<BoardCardChangedResult>(call, new Error("SND-BOARD-404", ErrorKind.NotFound, "no such board"));
+            }
+
+            var current = _boards[index];
+            var targetCol = column ?? (current.Board.Columns is { Count: > 0 } cols ? cols[0] : "Backlog");
+            var id = string.Create(CultureInfo.InvariantCulture, $"crd_new_{++_createdCards}");
+            var row = new BoardCardRowView(id, targetCol, title, Version: 1);
+            var cards = (current.Cards ?? []).Append(new BoardCardView(row)).ToList();
+            _boards[index] = current with { Cards = cards };
+            return Held<BoardCardChangedResult>(call, new BoardCardChangedResult(row));
+        }
+    }
+
+    public Task<Result<BoardCardChangedResult>> MoveBoardCard(Uri api, string card, string column, long? version, CancellationToken cancellationToken)
+    {
+        var call = $"move-card {card}|{column}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<BoardCardChangedResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        if (BoardWriteError is { } refused)
+        {
+            return Held<BoardCardChangedResult>(call, refused);
+        }
+
+        lock (_gate)
+        {
+            for (var i = 0; i < _boards.Count; i++)
+            {
+                var cards = (_boards[i].Cards ?? []).ToList();
+                var cardIdx = cards.FindIndex(c => string.Equals(c.Card.Id, card, StringComparison.Ordinal));
+                if (cardIdx < 0)
+                {
+                    continue;
+                }
+
+                var updated = cards[cardIdx].Card with { Column = column, Version = cards[cardIdx].Card.Version + 1 };
+                cards[cardIdx] = cards[cardIdx] with { Card = updated };
+                _boards[i] = _boards[i] with { Cards = cards };
+                return Held<BoardCardChangedResult>(call, new BoardCardChangedResult(updated));
+            }
+        }
+
+        return Held<BoardCardChangedResult>(call, new Error("SND-CARD-404", ErrorKind.NotFound, "no such card"));
+    }
+
+    public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken)
+    {
+        var call = $"hands-off {card}|{(on ? "on" : "off")}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<BoardCardChangedResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        if (BoardWriteError is { } refused)
+        {
+            return Held<BoardCardChangedResult>(call, refused);
+        }
+
+        lock (_gate)
+        {
+            for (var i = 0; i < _boards.Count; i++)
+            {
+                var cards = (_boards[i].Cards ?? []).ToList();
+                var cardIdx = cards.FindIndex(c => string.Equals(c.Card.Id, card, StringComparison.Ordinal));
+                if (cardIdx < 0)
+                {
+                    continue;
+                }
+
+                var updated = cards[cardIdx].Card with { HandsOff = on, Version = cards[cardIdx].Card.Version + 1 };
+                cards[cardIdx] = cards[cardIdx] with { Card = updated };
+                _boards[i] = _boards[i] with { Cards = cards };
+                return Held<BoardCardChangedResult>(call, new BoardCardChangedResult(updated));
+            }
+        }
+
+        return Held<BoardCardChangedResult>(call, new Error("SND-CARD-404", ErrorKind.NotFound, "no such card"));
+    }
+
+    private async Task<Result<T>> Held<T>(string call, Result<T> answer)
+    {
+        Task? until;
+        lock (_gate)
+        {
+            _ = _boardHolds.Remove(call, out until);
+        }
+
+        if (until is not null)
+        {
+            await until.ConfigureAwait(false);
+        }
+
+        return answer;
+    }
+
+    private Result<BoardsView> Boards(Uri api, string call, string? board)
+    {
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (BoardsError is { } failed)
+        {
+            return failed;
+        }
+
+        if (NotReceived<BoardsView>(api) is { } unanswered)
+        {
+            return unanswered;
+        }
+
+        lock (_gate)
+        {
+            return new BoardsView([.. _boards.Select(static b => b.Board)], board is null ? null : _boards.FirstOrDefault(b => string.Equals(b.Board.Id, board, StringComparison.Ordinal)));
+        }
+    }
+}

@@ -34,6 +34,33 @@ internal sealed class FleetStateFiles(string root, IReadOnlyList<AgentId> provid
         return found;
     }
 
+    public Result<IReadOnlyList<FleetStateFile>> Read(IReadOnlyCollection<SessionRef> sessions, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sessions);
+        if (sessions.Count == 0)
+        {
+            return Array.Empty<FleetStateFile>();
+        }
+
+        var allowed = providers.ToHashSet();
+        var found = new List<FleetStateFile>(sessions.Count);
+        foreach (var session in sessions)
+        {
+            if (!allowed.Contains(session.Provider))
+            {
+                continue;
+            }
+
+            var path = Path.Combine(root, session.Provider.Value, session.Id.Value + ".json");
+            if (One(path, session.Provider) is { } state && state.Session == session.Id)
+            {
+                found.Add(state);
+            }
+        }
+
+        return found;
+    }
+
     public int Prune(IReadOnlyCollection<SessionRef> live, DateTimeOffset now)
     {
         if (!pruning || InsideGitWorkTree(root))
