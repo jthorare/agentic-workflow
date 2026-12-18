@@ -69,9 +69,6 @@ internal sealed partial class SqliteProposalStore(LedgerDatabase database, IIdGe
         }
     }
 
-    // why: Core's ProposalStates.MaxAttempts (internal there); at it, CanStage is false for a held proposal. ReplayAfterSaveTests asserts that, so a change to the max fails it
-    private const int ParkedAttempts = 3;
-
     public async ValueTask<Result<StoredProposal?>> Hold(string target, string title, CancellationToken cancellationToken)
     {
         var begun = await Begin(cancellationToken).ConfigureAwait(false);
@@ -99,13 +96,13 @@ internal sealed partial class SqliteProposalStore(LedgerDatabase database, IIdGe
             var now = clock.GetUtcNow();
             var update = new SqlStatement(
                 "UPDATE proposal SET state = $state, attempts = $attempts, held_by = NULL, updated_at = $at WHERE id = $id",
-                c => c.Bind("$state", ProposalSql.Name(ProposalState.Held)).Bind("$attempts", ParkedAttempts)
+                c => c.Bind("$state", ProposalSql.Name(ProposalState.Held)).Bind("$attempts", ProposalStates.MaxAttempts)
                     .Bind("$at", ProposalSql.Stamp(now)).Bind("$id", live.Id.Value),
                 $"proposal {live.Id.Value}");
             var written = await LeaseReads.WriteAndCommit(begun.Value, update, cancellationToken).ConfigureAwait(false);
             return written.IsError
                 ? written.Error
-                : Results.Success<StoredProposal?>(live with { State = ProposalState.Held, Attempts = ParkedAttempts, HeldBy = null, UpdatedAt = now });
+                : Results.Success<StoredProposal?>(live with { State = ProposalState.Held, Attempts = ProposalStates.MaxAttempts, HeldBy = null, UpdatedAt = now });
         }
     }
 
@@ -139,7 +136,7 @@ internal sealed partial class SqliteProposalStore(LedgerDatabase database, IIdGe
 
         await using (read.Value.ConfigureAwait(false))
         {
-            return await Rows(read.Value, statement, cancellationToken).ConfigureAwait(false);
+            return await Rows(read.Value, ProposalSql.ForSchema(statement, schema.Value.Applied), cancellationToken).ConfigureAwait(false);
         }
     }
 
