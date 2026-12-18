@@ -31,10 +31,10 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
 
     public IResult Commented(CommentLinearIssueResponse comment) => Fenced(comment, FencePlan.LinearCommentWritten);
 
-    public IResult Created(CreateLinearIssueResponse created)
+    public IResult Created(CreateLinearIssueResponse created, string location)
     {
         ArgumentNullException.ThrowIfNull(created);
-        return new CreatedJson("/sindri/linear/issues/" + created.Issue.Key, Fenced(created, FencePlan.LinearIssueCreated, StatusCodes.Status201Created));
+        return new CreatedJson(location, Fenced(created, FencePlan.LinearIssueCreated, StatusCodes.Status201Created));
     }
 
     private ContentHttpResult Fenced<T>(T answer, FencePlan plan, int status = StatusCodes.Status200OK) =>
