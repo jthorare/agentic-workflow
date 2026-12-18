@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Testing.Workflow;
 
 namespace Aw.Sindri.Tests.Graph.Blocks;
 
@@ -18,17 +19,6 @@ public sealed class MetaGateRunBlockTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private sealed class ScriptedGates(Result<MetaGateVerdict> answer) : IMetaGatePort
-    {
-        public List<MetaGateAsk> Asks { get; } = [];
-
-        public ValueTask<Result<MetaGateVerdict>> Run(MetaGateAsk ask, CancellationToken cancellationToken)
-        {
-            Asks.Add(ask);
-            return ValueTask.FromResult(answer);
-        }
-    }
-
     private static readonly MetaGateVerdict _green = new(MetaGateOutcome.Passed, "aw-dec16", "gate run 3: PASS", [new MetaGateCheck("build", Ok: true, "/logs/build.log")]);
 
     private static Task<Result<BlockResult>> Run(IMetaGatePort port, JsonObject config) =>
@@ -40,7 +30,7 @@ public sealed class MetaGateRunBlockTests
     [Fact]
     public async Task A_gate_asks_the_port_for_the_pull_request_and_leaves_by_passed_with_the_verdict()
     {
-        var port = new ScriptedGates(_green);
+        var port = new FakeMetaGatePort(_green);
 
         var result = await Run(port, Config("gate"));
 
@@ -62,7 +52,7 @@ public sealed class MetaGateRunBlockTests
     [InlineData("merge", MetaGateAction.Merge)]
     public async Task Each_action_word_asks_for_its_verb(string word, MetaGateAction action)
     {
-        var port = new ScriptedGates(_green);
+        var port = new FakeMetaGatePort(_green);
 
         _ = await Run(port, Config(word));
 
@@ -72,7 +62,7 @@ public sealed class MetaGateRunBlockTests
     [Fact]
     public async Task A_pull_request_given_as_text_with_a_hash_and_a_named_team_reach_the_port()
     {
-        var port = new ScriptedGates(_green);
+        var port = new FakeMetaGatePort(_green);
         var config = Config("check", pr: "#7");
         config["team"] = "  boards  ";
 
@@ -85,8 +75,8 @@ public sealed class MetaGateRunBlockTests
     [Fact]
     public async Task A_red_gate_leaves_by_failed_and_a_merge_hands_on_the_sha()
     {
-        var red = await Run(new ScriptedGates(new MetaGateVerdict(MetaGateOutcome.Failed, "aw-dec16", "gate run 4: CONFLICT", [])), Config("gate"));
-        var merged = await Run(new ScriptedGates(new MetaGateVerdict(MetaGateOutcome.Passed, "aw-dec16", "merged #42", [], Sha: "abc123")), Config("merge"));
+        var red = await Run(new FakeMetaGatePort(new MetaGateVerdict(MetaGateOutcome.Failed, "aw-dec16", "gate run 4: CONFLICT", [])), Config("gate"));
+        var merged = await Run(new FakeMetaGatePort(new MetaGateVerdict(MetaGateOutcome.Passed, "aw-dec16", "merged #42", [], Sha: "abc123")), Config("merge"));
 
         Assert.Equal([MetaGateRunBlock.FailedBranch], red.Value.Taken, StringComparer.Ordinal);
         Assert.Equal("failed", red.Value.Outputs["outcome"]!.GetValue<string>());
@@ -96,7 +86,7 @@ public sealed class MetaGateRunBlockTests
     [Fact]
     public async Task A_repo_no_team_gates_leaves_by_no_team_so_the_workflow_goes_on()
     {
-        var result = await Run(new ScriptedGates(MetaGateVerdict.NoTeam("no aw-meta team gates /home/owner/web")), Config("gate"));
+        var result = await Run(new FakeMetaGatePort(MetaGateVerdict.NoTeam("no aw-meta team gates /home/owner/web")), Config("gate"));
 
         Assert.True(result.IsSuccess);
         Assert.Equal([MetaGateRunBlock.NoTeamBranch], result.Value.Taken, StringComparer.Ordinal);
@@ -115,7 +105,7 @@ public sealed class MetaGateRunBlockTests
     [InlineData("""{"repo":"web","pr":42,"action":"gate","team":"--all"}""", "team")]
     public async Task A_config_it_cannot_use_fails_the_node_and_asks_nothing(string json, string field)
     {
-        var port = new ScriptedGates(_green);
+        var port = new FakeMetaGatePort(_green);
 
         var result = await Run(port, JsonNode.Parse(json)!.AsObject());
 
@@ -128,7 +118,7 @@ public sealed class MetaGateRunBlockTests
     [Fact]
     public async Task An_error_from_the_port_fails_the_node_with_its_reason()
     {
-        var result = await Run(new ScriptedGates(SindriErrors.GraphBlockFailed.With("aw-meta gate-run exited 2 (AW-META-004)")), Config("gate"));
+        var result = await Run(new FakeMetaGatePort(SindriErrors.GraphBlockFailed.With("aw-meta gate-run exited 2 (AW-META-004)")), Config("gate"));
 
         Assert.True(result.IsError);
         Assert.Contains("AW-META-004", result.Error.Message, StringComparison.Ordinal);
@@ -141,7 +131,7 @@ public sealed class MetaGateRunBlockTests
     [InlineData("Merge", false)]
     public void The_action_must_be_one_literal_word_so_a_start_can_tell_a_merge(string action, bool fits)
     {
-        var problems = new MetaGateRunBlock(new ScriptedGates(_green)).CheckConfig(Config(action));
+        var problems = new MetaGateRunBlock(new FakeMetaGatePort(_green)).CheckConfig(Config(action));
 
         Assert.Equal(fits, problems.Count == 0);
         Assert.All(problems, static p => Assert.Equal("action", p.Field));
@@ -150,7 +140,7 @@ public sealed class MetaGateRunBlockTests
     [Fact]
     public async Task A_test_run_runs_a_check_for_real_and_records_a_gate_and_a_merge()
     {
-        var live = new ScriptedGates(_green);
+        var live = new FakeMetaGatePort(_green);
         var fenced = GraphFence.MetaGate(live);
         var lines = GraphTestRecorder.Begin();
         try
@@ -174,7 +164,7 @@ public sealed class MetaGateRunBlockTests
     [Fact]
     public async Task Outside_a_test_run_the_fence_passes_every_verb_through()
     {
-        var live = new ScriptedGates(_green);
+        var live = new FakeMetaGatePort(_green);
 
         _ = await GraphFence.MetaGate(live).Run(new MetaGateAsk(WorkflowRunId.From("wf@1:1"), "web", 42, MetaGateAction.Merge, Team: null), Token);
 
@@ -199,7 +189,7 @@ public sealed class MetaGateRunBlockTests
     [Fact]
     public void The_block_is_in_its_registry_group_with_its_three_branches()
     {
-        var block = Assert.Single(GraphBlockRegistry.MetaGateBlocks(new ScriptedGates(_green)));
+        var block = Assert.Single(GraphBlockRegistry.MetaGateBlocks(new FakeMetaGatePort(_green)));
 
         Assert.Equal(MetaGateRunBlock.TypeName, block.Type);
         Assert.Equal(["passed", "failed", "no_team"], block.OutputsFor([]).BranchNames, StringComparer.Ordinal);

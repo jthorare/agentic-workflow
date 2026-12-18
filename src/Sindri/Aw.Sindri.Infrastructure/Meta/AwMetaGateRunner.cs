@@ -32,6 +32,8 @@ internal sealed class AwMetaGateRunner(IToolRunner runner, IApprovedProfile prof
 
     private static readonly Dictionary<string, string?> _noLaneVariables = new(StringComparer.Ordinal) { ["AW_META_TEAM"] = null, ["AW_META_LANE"] = null };
 
+    private readonly MetaGateKeyedLock _gateLocks = new();
+
     public async ValueTask<Result<MetaGateVerdict>> Run(MetaGateAsk ask, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ask);
@@ -46,14 +48,10 @@ internal sealed class AwMetaGateRunner(IToolRunner runner, IApprovedProfile prof
             return Failed($"the repo '{ask.Repo}' is not in the profile's repos (fix: add it, or name another)");
         }
 
+        var repo = Normal(path);
+        var program = Home.AwMetaTeamReader.Program(environment);
         // why: each aw-meta call blocks until it ends and a gate runs for many minutes, so the calls leave the caller's thread
-        return await Task.Run(() => RunBlocking(ask, Normal(path), cancellationToken), cancellationToken).ConfigureAwait(false);
-    }
-
-    private Result<MetaGateVerdict> RunBlocking(MetaGateAsk ask, string repo, CancellationToken cancellationToken)
-    {
-        var program = Program();
-        var team = FindTeam(program, repo, ask.Team, cancellationToken);
+        var team = await Task.Run(() => FindTeam(program, repo, ask.Team, cancellationToken), cancellationToken).ConfigureAwait(false);
         if (team.IsError)
         {
             return team.Error;
@@ -64,10 +62,28 @@ internal sealed class AwMetaGateRunner(IToolRunner runner, IApprovedProfile prof
             return MetaGateVerdict.NoTeam(team.Value.Why);
         }
 
+        Task<Result<MetaGateVerdict>> RunVerb() => Task.Run(() => RunVerbBlocking(program, chosen, repo, ask, cancellationToken), cancellationToken);
+        return ask.Action == MetaGateAction.Check
+            ? await RunVerb().ConfigureAwait(false)
+            : await _gateLocks.Run((chosen.Name, ask.Pr), RunVerb, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Result<MetaGateVerdict> RunVerbBlocking(string program, Chosen chosen, string repo, MetaGateAsk ask, CancellationToken cancellationToken)
+    {
         var (verb, timeout) = _verbs[ask.Action];
         var pr = ask.Pr.ToString(CultureInfo.InvariantCulture);
         string[] arguments = chosen.Legacy ? [verb, pr, "--json"] : [verb, pr, "--json", "--team", chosen.Name];
         var run = runner.Run(program, arguments, timeout, new ToolRunOptions(Environment: _noLaneVariables, WorkingDirectory: repo), cancellationToken);
+        if (run.Outcome == ToolOutcome.Cancelled)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        if (run.Outcome == ToolOutcome.Missing && !Directory.Exists(repo))
+        {
+            return Failed($"the repo folder '{repo}' does not exist, so aw-meta {verb} could not start");
+        }
+
         if (Problem(run, verb) is { } problem)
         {
             return Failed(problem);
@@ -94,6 +110,11 @@ internal sealed class AwMetaGateRunner(IToolRunner runner, IApprovedProfile prof
     private Result<(Chosen? Chosen, string Why)> FindTeam(string program, string repo, string? named, CancellationToken cancellationToken)
     {
         var list = runner.Run(program, ["team-list", "--json"], _listTimeout, new ToolRunOptions(Environment: _noLaneVariables), cancellationToken);
+        if (list.Outcome == ToolOutcome.Cancelled)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+
         if (list.Outcome == ToolOutcome.Missing)
         {
             return (null, $"aw-meta is not installed ({program} is not on the PATH), so no team gates {repo}");
@@ -205,9 +226,7 @@ internal sealed class AwMetaGateRunner(IToolRunner runner, IApprovedProfile prof
             : null;
     }
 
-    private string Program() => environment(Home.AwMetaTeamReader.ProgramVariable) is { Length: > 0 } set && Path.IsPathFullyQualified(set) ? set : "aw-meta";
-
-    private static string Normal(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+    private static string Normal(string path) => Path.TrimEndingDirectorySeparator(RealPath.Of(path) ?? Path.GetFullPath(path));
 
     private static Error Failed(string message) => SindriErrors.GraphBlockFailed.With(message);
 }

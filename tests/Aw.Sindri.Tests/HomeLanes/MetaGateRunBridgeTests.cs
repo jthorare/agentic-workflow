@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Infrastructure.Meta;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Workflow;
 
 namespace Aw.Sindri.Tests.HomeLanes;
 
@@ -17,11 +18,22 @@ namespace Aw.Sindri.Tests.HomeLanes;
 /// a repo no team names, or no aw-meta at all, is 'no team'; several teams, a repo outside the profile, exit 2 and JSON this build can't read are errors.
 /// </summary>
 [Lane(TestLane.Unit)]
-public sealed class MetaGateRunBridgeTests
+public sealed class MetaGateRunBridgeTests : MetaGatePortContract
 {
     private const string Web = "/home/owner/repos/web";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    protected override IMetaGatePort CreateContractPort() => Runner(new FakeToolRunner((_, args) => args[0] switch
+    {
+        "team-list" => new ToolRun(ToolOutcome.Exited, 0, _oneTeam),
+        "merge-check" when args[1] == "99" => new ToolRun(ToolOutcome.Exited, 1, """{"pr":99,"ready":false,"checks":[{"name":"gate","ok":false,"detail":"red"}]}"""),
+        "merge-check" => new ToolRun(ToolOutcome.Exited, 0, """{"pr":42,"ready":true,"checks":[{"name":"gate","ok":true,"detail":"green"}]}"""),
+        "gate-run" when args[1] == "99" => new ToolRun(ToolOutcome.Exited, 1, GatePass.Replace(""""verdict":"Pass"""", """"verdict":"Fail"""", StringComparison.Ordinal)),
+        "gate-run" => new ToolRun(ToolOutcome.Exited, 0, GatePass),
+        "merge-run" => new ToolRun(ToolOutcome.Exited, 0, """{"pr":42,"merged":true,"checks":[],"sha":"0123abc","queued":false}"""),
+        _ => new ToolRun(ToolOutcome.Exited, 2, ""),
+    }));
 
     private static MetaGateAsk Ask(MetaGateAction action, string? team = null, string repo = "web") => new(WorkflowRunId.From("wf@1:1"), repo, 42, action, team);
 
@@ -61,7 +73,7 @@ public sealed class MetaGateRunBridgeTests
         Assert.Equal("aw-meta", tool.Calls[0].FileName);
         Assert.Equal(["team-list", "--json"], tool.Calls[0].Arguments, StringComparer.Ordinal);
         Assert.Equal(["gate-run", "42", "--json", "--team", "aw-dec16"], tool.Calls[1].Arguments, StringComparer.Ordinal);
-        Assert.Equal(Web, tool.WorkingDirectories[1]);
+        Assert.Equal(Infrastructure.RealPath.Of(Web) ?? Web, tool.WorkingDirectories[1]);
         var environment = tool.Calls[1].Environment!;
         Assert.True(environment.ContainsKey("AW_META_TEAM") && environment["AW_META_TEAM"] is null);
         Assert.True(environment.ContainsKey("AW_META_LANE") && environment["AW_META_LANE"] is null);
@@ -204,5 +216,111 @@ public sealed class MetaGateRunBridgeTests
         _ = await Runner(tool, name => name == "AW_SINDRI_AW_META" ? set : null).Run(Ask(MetaGateAction.Gate), Token);
 
         Assert.All(tool.Calls, c => Assert.Equal(program, c.FileName));
+    }
+
+    [Fact]
+    public async Task Tilde_and_symlinked_repo_paths_match_team_list_through_RealPath()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var tildeProfiles = new InMemoryProfiles
+        {
+            Live = new LoadedProfile(new SindriProfile(1, "owner", Repos: [new RepoEntry("web", "~/repos/web")]), ProfileHash.From(new string('a', 64)), "/p.yaml"),
+        };
+        var tildeTeams = Teams(Team("aw-tilde", Path.Combine(home, "repos", "web")));
+        var tildeTool = new FakeToolRunner(Script(tildeTeams, GatePass));
+
+        var tildeVerdict = (await new AwMetaGateRunner(tildeTool, tildeProfiles, static _ => null).Run(Ask(MetaGateAction.Gate), Token)).Value;
+
+        Assert.Equal(MetaGateOutcome.Passed, tildeVerdict.Outcome);
+        Assert.Equal("aw-tilde", tildeVerdict.Team);
+
+        var root = Path.Combine(Path.GetTempPath(), "aw-meta-symlink-" + RealTime.NewGuid().ToString("N"));
+        var realDir = Path.Combine(root, "real-web");
+        var linkDir = Path.Combine(root, "link-web");
+        Directory.CreateDirectory(realDir);
+        try
+        {
+            _ = Directory.CreateSymbolicLink(linkDir, realDir);
+            var linkProfiles = new InMemoryProfiles
+            {
+                Live = new LoadedProfile(new SindriProfile(1, "owner", Repos: [new RepoEntry("web", realDir)]), ProfileHash.From(new string('a', 64)), "/p.yaml"),
+            };
+            var linkTool = new FakeToolRunner(Script(Teams(Team("aw-link", linkDir)), GatePass));
+
+            var linkVerdict = (await new AwMetaGateRunner(linkTool, linkProfiles, static _ => null).Run(Ask(MetaGateAction.Gate), Token)).Value;
+
+            Assert.Equal(MetaGateOutcome.Passed, linkVerdict.Outcome);
+            Assert.Equal("aw-link", linkVerdict.Team);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("team-list")]
+    [InlineData("gate-run")]
+    public async Task Tool_cancellation_throws_OperationCanceledException_instead_of_returning_block_failure(string cancelledVerb)
+    {
+        var tool = new FakeToolRunner((_, args) => args[0] == cancelledVerb
+            ? ToolRun.Cancelled
+            : new ToolRun(ToolOutcome.Exited, 0, _oneTeam));
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await Runner(tool).Run(Ask(MetaGateAction.Gate), Token));
+    }
+
+    [Fact]
+    public async Task Missing_repo_directory_names_the_folder_instead_of_claiming_aw_meta_went_missing()
+    {
+        var tool = new FakeToolRunner((_, args) => args[0] == "team-list" ? new ToolRun(ToolOutcome.Exited, 0, _oneTeam) : ToolRun.Missing);
+
+        var result = await Runner(tool).Run(Ask(MetaGateAction.Gate), Token);
+
+        Assert.True(result.IsError);
+        Assert.Contains("does not exist", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(Web, result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Overlapping_gate_runs_for_the_same_team_and_pr_serialize_while_different_prs_overlap()
+    {
+        var activeFor42 = 0;
+        var maxFor42 = 0;
+        var entered42 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release42 = new ManualResetEventSlim(initialState: false);
+        var entered43 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = Runner(new FakeToolRunner((file, args) =>
+        {
+            if (args[0] == "team-list")
+            {
+                return new ToolRun(ToolOutcome.Exited, 0, _oneTeam);
+            }
+
+            if (args[1] != "42")
+            {
+                _ = entered43.TrySetResult();
+                return new ToolRun(ToolOutcome.Exited, 0, GatePass.Replace("\"pr\":42", "\"pr\":43", StringComparison.Ordinal));
+            }
+
+            var current = Interlocked.Increment(ref activeFor42);
+            _ = Interlocked.Exchange(ref maxFor42, Math.Max(Volatile.Read(ref maxFor42), current));
+            _ = entered42.TrySetResult();
+            _ = release42.Wait(TimeSpan.FromSeconds(5), Token);
+            _ = Interlocked.Decrement(ref activeFor42);
+            return new ToolRun(ToolOutcome.Exited, 0, GatePass);
+        }));
+
+        var first42 = runner.Run(Ask(MetaGateAction.Gate), Token).AsTask();
+        await entered42.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        var second42 = runner.Run(Ask(MetaGateAction.Gate), Token).AsTask();
+        var other43 = runner.Run(new MetaGateAsk(WorkflowRunId.From("wf@1:2"), "web", 43, MetaGateAction.Gate, Team: null), Token).AsTask();
+        await entered43.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.True((await other43).IsSuccess);
+        Assert.False(second42.IsCompleted);
+        release42.Set();
+        Assert.All(await Task.WhenAll(first42, second42), static r => Assert.True(r.IsSuccess));
+        Assert.Equal(1, maxFor42);
     }
 }

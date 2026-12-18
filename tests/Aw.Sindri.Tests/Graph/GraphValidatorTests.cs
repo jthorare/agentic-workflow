@@ -489,6 +489,31 @@ public sealed class GraphValidatorTests
         Assert.Contains("'ghost'", finding.ToString(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("{{trigger.payload.action}}")]
+    [InlineData("Merge")]
+    public void Meta_gate_run_non_literal_or_unknown_action_is_refused_through_GraphValidator_without_doubling_the_field_name(string action)
+    {
+        var blocks = new Dictionary<string, Core.Graph.Blocks.IGraphBlockType>(GraphFixtures.Blocks, StringComparer.Ordinal)
+        {
+            [Core.Graph.Blocks.MetaGateRunBlock.TypeName] = new Core.Graph.Blocks.MetaGateRunBlock(Testing.Workflow.FakeMetaGatePort.NoTeam()),
+        };
+        var spec = Spec(
+            [
+                Trigger("start"),
+                new GraphNode(NodeId.From("gate"), Core.Graph.Blocks.MetaGateRunBlock.TypeName, Title: null, new JsonObject { ["repo"] = "web", ["pr"] = 42, ["action"] = action }),
+            ],
+            [Edge("start", "gate")]);
+
+        var result = Validator(blocks: blocks).Validate(spec, GraphMode.Activate);
+
+        var finding = Assert.Single(result.Findings, f => f.Code == "GRAPH-CONFIG-001");
+        Assert.False(result.Passed);
+        Assert.Equal("config.action", finding.Field);
+        Assert.StartsWith("'action' is '", finding.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("'action' 'action'", finding.Message, StringComparison.Ordinal);
+    }
+
     private static ConditionParse ParseCondition(string text) =>
         ConditionExpression.TryParse(text, out var expression, out var error) ? new ConditionParse(Error: null, expression!.References) : new ConditionParse(error, []);
 }

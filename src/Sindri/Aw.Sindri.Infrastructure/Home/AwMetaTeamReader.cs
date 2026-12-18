@@ -112,7 +112,11 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
     // why: the team was checked by MetaQueryRules, so it can't pass as another option; aw-meta takes --team anywhere on the line
     private static string[] WithTeam(string command, string? team) => team is null ? [command, "--json"] : [command, "--json", "--team", team];
 
-    private string Program() => environment(ProgramVariable) is { Length: > 0 } set ? set : "aw-meta";
+    private string Program() => Program(environment);
+
+    /// <summary>The aw-meta program to run: <see cref="ProgramVariable"/> when it is a fully qualified path, else 'aw-meta' on the PATH.</summary>
+    internal static string Program(Func<string, string?> environment) =>
+        environment(ProgramVariable) is { Length: > 0 } set && Path.IsPathFullyQualified(set) ? set : "aw-meta";
 
     private static MetaTeamRead Parse(List<string> answers, string? teamList)
     {

@@ -34,14 +34,7 @@ public sealed class WorkflowDocsTests
             .. GraphBlockRegistry.TranscriptBlocks(new FakeGraphTranscripts([]), new FakeTimeProvider()),
             .. GraphBlockRegistry.SkillBlocks(new FakeSkillCatalog([])),
             .. GraphBlockRegistry.RunSkillBlocks(new SkillBlocksStub(SkillFixtures.Review)),   // as the host composes it, with the page example's 'review' block loaded
-            .. GraphBlockRegistry.MetaGateBlocks(new NoMetaGate())]);
-
-    // why: the docs only need 'meta_gate_run' registered; no example runs, so every call is no team
-    private sealed class NoMetaGate : IMetaGatePort
-    {
-        public ValueTask<Result<MetaGateVerdict>> Run(MetaGateAsk ask, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<MetaGateVerdict>>(MetaGateVerdict.NoTeam("no team in the docs test"));
-    }
+            .. GraphBlockRegistry.MetaGateBlocks(FakeMetaGatePort.NoTeam("no team in the docs test"))]);
 
     // why: the docs only need 'call_tool' registered; no example reaches a connection, so every call is refused
     private sealed class NoConnections : IConnectionToolPort

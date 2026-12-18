@@ -103,13 +103,13 @@ public sealed class MetaGateRunBlock(IMetaGatePort gates) : IGraphBlock
 
         if (Pr(context.Config["pr"]) is not { } pr)
         {
-            return Failed("meta_gate_run's 'pr' must be a pull request number above 0, such as 42 or '#42'");
+            return Failed("meta_gate_run's 'pr' must be a pull request number above 0 (such as 42, or '#42' from a reference)");
         }
 
         var word = ConfigValues.Text(context.Config["action"]) ?? string.Empty;
         if (!_actions.TryGetValue(word, out var action))
         {
-            return Failed("meta_gate_run's " + ActionProblem(word));
+            return Failed("meta_gate_run's 'action' " + ActionProblem(word));
         }
 
         var team = ConfigValues.Text(context.Config["team"])?.Trim() is { Length: > 0 } named ? named : null;
@@ -126,7 +126,7 @@ public sealed class MetaGateRunBlock(IMetaGatePort gates) : IGraphBlock
     }
 
     private static string ActionProblem(string word) =>
-        $"'action' is '{word}'; write one of check, gate or merge as a literal word (a reference can't be checked before the run)";
+        $"is '{word}'; write one of check, gate or merge as a literal word (a reference can't be checked before the run)";
 
     private static BlockResult Leave(MetaGateVerdict verdict)
     {

@@ -5,7 +5,7 @@ Hands a pull request's local gate to the aw-meta team that gates the repo (`/met
 | Config | Type | Meaning |
 |---|---|---|
 | `repo` | text | The profile repo's name. The step finds the team whose aw-meta config names that repo's folder. |
-| `pr` | number | The pull request number, such as `42`, `"#42"` or `"{{trigger.payload.pr}}"`. |
+| `pr` | number | The pull request number, such as `42` or `"{{trigger.payload.pr}}"` (a reference that resolves to `"#42"` is accepted at run time). |
 | `action` | text | `check`, `gate` or `merge`, written as a literal word. A reference is refused: a start must see a merge before it runs. |
 | `team` | text, optional | The team to use when several teams gate the repo. Leave it out when one team does. |
 
