@@ -95,6 +95,24 @@ internal static partial class Labels
     /// <summary>The line when the API cannot be reached.</summary>
     internal const string LinearSindriDown = "Sindri isn't answering";
 
+    /// <summary>The line when Sindri answers but its views are stalled (#5259).</summary>
+    /// <param name="code">The refusal's code.</param>
+    /// <returns>"Sindri's views are stalled, so this list can't update (SND-VIEW-001)".</returns>
+    internal static string LinearViewsStalled(string code) => $"Sindri's views are stalled, so this list can't update ({code})";
+
+    /// <summary>The line when Sindri answers but its views rebuild or are behind (#5259).</summary>
+    /// <param name="code">The refusal's code.</param>
+    /// <returns>"Sindri is rebuilding its views, so this list can't update yet (SND-API-010)".</returns>
+    internal static string LinearViewsRebuilding(string code) => $"Sindri is rebuilding its views, so this list can't update yet ({code})";
+
+    /// <summary>The line when Sindri refused the list read for any other reason (#5259).</summary>
+    /// <param name="reason">The refusal's own detail and code.</param>
+    /// <returns>"Couldn't load your issues. " and the reason.</returns>
+    internal static string LinearReadRefused(string reason) => "Couldn't load your issues. " + reason;
+
+    /// <summary>The line where the rows go when no list read has answered yet (#5259).</summary>
+    internal const string LinearListUnread = "Couldn't load your issues";
+
     /// <summary>The line when the running Sindri answers but is an older build than the app, so it has no Linear routes (#2247).</summary>
     internal const string LinearSindriOlder = "The running Sindri is older than this app and has no Linear yet. Restart it to use Linear: sindri stop && sindri";
 
