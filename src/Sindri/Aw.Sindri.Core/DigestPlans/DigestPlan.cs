@@ -16,7 +16,7 @@ public static class DigestPlan
     {
         ArgumentNullException.ThrowIfNull(moment);
         ArgumentNullException.ThrowIfNull(open);
-        IReadOnlyList<string> failing = [.. open.Select(static o => o.FailureOf).OfType<string>().Where(DigestOutcome.CanRecover).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        IReadOnlyList<string> failing = [.. Recoverable(open).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
         return new DigestRecord(moment.Due, moment.Now, Since: moment.Now, moment.Cursor, moment.Timezone, failing, Recovered: [], Known: []);
     }
 
@@ -34,17 +34,22 @@ public static class DigestPlan
         ArgumentNullException.ThrowIfNull(open);
         var lines = Lines(last, runs, open);
         var changed = lines.Exists(static l => l.Entry.New || l.Entry.Failures > 0 || l.Part == Part.Recovery);
+        var recovered = runs.Recovered.ToHashSet(StringComparer.Ordinal);
+        IReadOnlyList<string> failing = [.. runs.Failing.Concat(Recoverable(open).Where(k => !recovered.Contains(k))).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
         return new DigestRecord(
             moment.Due,
             moment.Now,
             Since: last.Digest is null ? last.Since : last.At,
             moment.Cursor,
             moment.Timezone,
-            runs.Failing,
+            failing,
             runs.Recovered,
             Known: [.. open.Select(static o => o.Mark).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
             changed ? new DailyDigest(Groups([.. lines.Take(DailyDigest.MaxEntries)]), Math.Max(0, lines.Count - DailyDigest.MaxEntries)) : null);
     }
+
+    private static IEnumerable<string> Recoverable(IReadOnlyList<DigestOpen> open) =>
+        open.Select(static o => o.FailureOf).OfType<string>().Where(DigestOutcome.CanRecover);
 
     // Every line, the ones that matter most first, since the limit cuts from the end: failures, then decisions, then recoveries; inside each the new ones first, then the oldest.
     private static List<Line> Lines(DigestRecord last, DigestRuns runs, IReadOnlyList<DigestOpen> open)

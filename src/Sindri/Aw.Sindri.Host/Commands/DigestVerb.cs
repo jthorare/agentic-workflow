@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Digests;
@@ -10,8 +9,8 @@ using Aw.Sindri.Features.GetDigest;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri digest [--json] [--fence|--no-fence]' (issue 5255): a client of GET /sindri/digest that never starts the control plane. Titles can hold text from outside, so they are fenced as
-/// untrusted when stdout isn't a terminal (an agent reading it) or with --fence.
+/// 'sindri digest [--json] [--fence|--no-fence]' (issue 5255): a client of GET /sindri/digest that never starts the control plane. Titles and project headings can hold text from outside, so
+/// the verb asks the server for '?fence=1' when stdout isn't a terminal (an agent reading it) or with --fence, for both JSON and text output.
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verb writes.</param>
@@ -35,14 +34,15 @@ internal sealed class DigestVerb(ControlPlaneClient client, Output output, Func<
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var answer = await client.Get<GetDigestResponse>("/sindri/digest", ct).ConfigureAwait(false);
+        var fence = line.Fence ?? !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
+        var path = fence ? "/sindri/digest?fence=1" : "/sindri/digest";
+        var answer = await client.Get<GetDigestResponse>(path, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
         }
 
-        var fence = line.Fence ?? !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
-        return line.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(Text(answer.Value.Value, fence), 0).ConfigureAwait(false);
+        return line.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(Text(answer.Value.Value), 0).ConfigureAwait(false);
     }
 
     /// <summary>Parses the words after 'sindri', or null when one is unknown.</summary>
@@ -68,7 +68,7 @@ internal sealed class DigestVerb(ControlPlaneClient client, Output output, Func<
         return (json, fence);
     }
 
-    internal static string Text(GetDigestResponse digest, bool fence)
+    internal static string Text(GetDigestResponse digest)
     {
         ArgumentNullException.ThrowIfNull(digest);
         var text = new StringBuilder(digest is { Enabled: true, NextDue: { } next } ? $"digest on, next {Time(next)} ({digest.Timezone})\n" : "digest off (turn it on: sindri profile set digest.enabled true)\n");
@@ -80,20 +80,20 @@ internal sealed class DigestVerb(ControlPlaneClient client, Output output, Func<
         _ = text.Append(CultureInfo.InvariantCulture, $"delivered {Time(latest.At)}, since {Time(latest.Since)}\n");
         foreach (var group in latest.Groups)
         {
-            _ = text.Append(group.Project is { } project ? Untrusted(project, fence) : "no project").Append('\n');
-            Lines(text, "decision ", group.Decisions, fence);
-            Lines(text, "failure  ", group.Failures, fence);
-            Lines(text, "recovered", group.Recoveries, fence);
+            _ = text.Append(group.Project is { } project ? SafeLine(project) : "no project").Append('\n');
+            Lines(text, "decision ", group.Decisions);
+            Lines(text, "failure  ", group.Failures);
+            Lines(text, "recovered", group.Recoveries);
         }
 
         return (latest.Omitted > 0 ? text.Append(CultureInfo.InvariantCulture, $"{latest.Omitted} more not shown\n") : text).ToString();
     }
 
-    private static void Lines(StringBuilder text, string what, IReadOnlyList<DigestEntry> lines, bool fence)
+    private static void Lines(StringBuilder text, string what, IReadOnlyList<DigestEntry> lines)
     {
         foreach (var line in lines)
         {
-            _ = text.Append("  ").Append(what).Append(' ').Append(Untrusted(line.Title, fence));
+            _ = text.Append("  ").Append(what).Append(' ').Append(SafeLine(line.Title));
             _ = line.New ? text.Append("  (new)") : text;
             _ = line.Failures > 1 ? text.Append(CultureInfo.InvariantCulture, $"  ({line.Failures} times)") : text;
             _ = text.Append("  ").Append(SafeText.Line(SafeText.Escape(line.Route), 400)).Append('\n');
@@ -102,9 +102,6 @@ internal sealed class DigestVerb(ControlPlaneClient client, Output output, Func<
 
     private static string Time(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
 
-    private static string Untrusted(string text, bool fence)
-    {
-        var safe = SafeText.Line(SafeText.Escape(text), 400);
-        return fence ? UntrustedFence.Wrap("digest", author: null, safe) : safe;
-    }
+    // why: server-fenced titles add the <untrusted> wrapper around already-bounded titles, so allow room for the wrapper without truncating its closing tag
+    private static string SafeLine(string text) => SafeText.Line(SafeText.Escape(text), 600);
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core.Graph.Schedule;
+using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Core.Digests;
 
@@ -44,7 +45,7 @@ public sealed class DigestSchedule
             return Invalid("digest.timezone", $"'{id}' is not a known IANA id; use a name like America/Los_Angeles, or leave the key out for this machine's timezone");
         }
 
-        if (!TryTime(at ?? DefaultAt, out var time))
+        if (!DigestRules.TryTime(at ?? DefaultAt, out var time))
         {
             return Invalid("digest.at", $"'{at}' is not a time; write it as HH:mm, such as 09:00");
         }
@@ -52,7 +53,7 @@ public sealed class DigestSchedule
         (TimeOnly Start, TimeOnly End)? quiet = null;
         if (quietHours is not null)
         {
-            if (!TrySpan(quietHours, out var span))
+            if (!DigestRules.TrySpan(quietHours, out var span))
             {
                 return Invalid("digest.quietHours", $"'{quietHours}' is not a span; write it as HH:mm-HH:mm with two different times, such as 22:00-07:00");
             }
@@ -88,21 +89,6 @@ public sealed class DigestSchedule
     // why: TimeOnly.IsBetween includes the start, leaves out the end and reads a start after the end as a span over midnight
     private bool InQuietHours(DateTimeOffset now) =>
         _quiet is { } quiet && TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, _zone).DateTime).IsBetween(quiet.Start, quiet.End);
-
-    private static bool TryTime(string text, out TimeOnly time) => TimeOnly.TryParseExact(text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
-
-    private static bool TrySpan(string text, out (TimeOnly Start, TimeOnly End) span)
-    {
-        span = default;
-        var parts = text.Split('-');
-        if (parts.Length != 2 || !TryTime(parts[0], out var start) || !TryTime(parts[1], out var end) || start == end)
-        {
-            return false;
-        }
-
-        span = (start, end);
-        return true;
-    }
 
     private static Error Invalid(string keyPath, string problem) => SindriErrors.ProfileInvalid.With($"{keyPath}: {problem}");
 }

@@ -118,6 +118,21 @@ public sealed class DigestPlanTests
     }
 
     [Fact]
+    public void A_failure_whose_home_row_arrived_after_opening_still_recovers_on_a_later_success()
+    {
+        var failure = Failure("sindri:run-failed:nightly@3:1", "workflow:nightly");
+        var opened = DigestPlan.Opened(Moment(day: 0), []);   // failure event predated opening, but Home row had not landed yet
+        var first = DigestPlan.At(opened, Moment(day: 1), Runs(opened), [failure]);
+        var ok = new DigestOutcome("workflow:nightly", Ok: true, "workflow-run/nightly@3:2", _start.AddDays(1).AddHours(3));
+
+        var back = DigestPlan.At(first, Moment(day: 2), Runs(first, ok), [failure]);
+
+        Assert.Contains("workflow:nightly", first.Failing, StringComparer.Ordinal);
+        Assert.Equal("workflow:nightly", Assert.Single(Only(back).Recoveries).Key);
+        Assert.Empty(Only(back).Failures);
+    }
+
+    [Fact]
     public void Lines_are_grouped_by_project_with_the_unnamed_ones_last()
     {
         var opened = DigestPlan.Opened(Moment(day: 0), []);

@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Core.Digests;
 
@@ -11,11 +12,7 @@ public static class QuietNotices
     /// <summary>Whether <paramref name="entry"/> is a '&lt;workflow&gt;/&lt;notify node&gt;' entry.</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>True for a workflow slug, '/' and a node id.</returns>
-    public static bool IsEntry(string? entry)
-    {
-        var parts = (entry ?? string.Empty).Split('/');
-        return parts.Length == 2 && WorkflowSlug.TryFrom(parts[0], out _) && NodeId.TryFrom(parts[1], out _);
-    }
+    public static bool IsEntry(string? entry) => DigestRules.IsQuietEntry(entry);
 
     /// <summary>Whether the note of <paramref name="node"/> in <paramref name="run"/> is opted in to quiet.</summary>
     /// <param name="quiet">The profile's 'digest.quiet' list, or null.</param>

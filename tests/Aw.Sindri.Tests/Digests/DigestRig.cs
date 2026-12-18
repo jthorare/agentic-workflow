@@ -134,7 +134,7 @@ internal sealed class DigestRig
     private async Task<LeaseGrant> Grant() => _grant ??= await V.Slice.HoldLease();
 
     private DigestService Service(ILedgerStore ledger) =>
-        new(V.Slice.Profiles, new DigestReads(V.Slice.Store, V.Slice.Events, new StoreHomeView(V.Views), V.Views), ledger, V.Slice.Events, V.Progress, V.Slice.Clock);
+        new(V.Slice.Profiles, new DigestReads(V.Slice.Store, V.Slice.Events, V.Views), ledger, V.Slice.Events, V.Progress, V.Slice.Clock);
 
     private async Task Project()
     {
@@ -144,18 +144,5 @@ internal sealed class DigestRig
             await V.Apply(page);
             _projected = page[^1].Sequence;
         }
-    }
-
-    // The Home rows of the views store, paged by the one rule.
-    private sealed class StoreHomeView(IViewReader views) : IHomeViewReader
-    {
-        public async ValueTask<Result<HomePage>> List(HomeQuery query, CancellationToken cancellationToken)
-        {
-            var rows = await views.List<HomeRow>(ViewNames.HomeRows, cancellationToken);
-            return rows.IsError ? rows.Error : HomePaging.Page(rows.Value, query);
-        }
-
-        public async ValueTask<Result<HomeRow?>> Get(HomeRowId id, CancellationToken cancellationToken) =>
-            await views.Get<HomeRow>(ViewNames.HomeRows, id.Value, cancellationToken);
     }
 }

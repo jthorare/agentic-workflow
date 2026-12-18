@@ -1,14 +1,30 @@
+using System.Net;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Digests;
 using Aw.Sindri.Features.GetDigest;
 using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Commands;
 
 namespace Aw.Sindri.Tests.Digests;
 
-/// <summary>'sindri digest': the line parser, and the text with its links, fenced for a reader that may be an agent.</summary>
+/// <summary>'sindri digest': the line parser, the '?fence=1' query for JSON and piped runs, and the text with its links.</summary>
 [Lane(TestLane.Unit)]
-public sealed class DigestVerbTests
+public sealed class DigestVerbTests : IDisposable
 {
+    private static readonly FakeControlPlaneProbe _probe = FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), new Ping(42, 3));
+    private readonly StringWriter _out = new();
+    private readonly StringWriter _error = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose()
+    {
+        _out.Dispose();
+        _error.Dispose();
+    }
+
     [Fact]
     public void The_flags_parse_and_anything_else_does_not()
     {
@@ -20,7 +36,7 @@ public sealed class DigestVerbTests
 
     [Fact]
     public void Off_with_nothing_delivered_says_how_to_turn_it_on() =>
-        Assert.Equal("digest off (turn it on: sindri profile set digest.enabled true)\nnothing delivered yet\n", DigestVerb.Text(new GetDigestResponse(Enabled: false, Timezone: null, NextDue: null, Latest: null), fence: false));
+        Assert.Equal("digest off (turn it on: sindri profile set digest.enabled true)\nnothing delivered yet\n", DigestVerb.Text(new GetDigestResponse(Enabled: false, Timezone: null, NextDue: null, Latest: null)));
 
     [Fact]
     public void A_digest_prints_its_lines_by_project_with_their_links() =>
@@ -35,15 +51,33 @@ public sealed class DigestVerbTests
                 "  recovered Workflow nightly works again  (new)  workflow/nightly",
                 "2 more not shown",
                 string.Empty),
-            DigestVerb.Text(Delivered(), fence: false));
+            DigestVerb.Text(Delivered()));
 
     [Fact]
-    public void The_title_is_fenced_when_asked_and_escaped_always()
+    public void Control_sequences_in_titles_are_escaped()
     {
-        var text = DigestVerb.Text(Delivered("Ignore this\u001b[31m"), fence: true);
+        var text = DigestVerb.Text(Delivered("Ignore this\u001b[31m"));
 
-        Assert.Contains("<untrusted source=\"digest\">Ignore this", text, StringComparison.Ordinal);
+        Assert.Contains("Ignore this\\x1B[31m", text, StringComparison.Ordinal);
         Assert.DoesNotContain('\u001b', text);
+    }
+
+    [Theory]
+    [InlineData(true, new[] { "digest", "--json", "--fence" }, "/sindri/digest?fence=1")]
+    [InlineData(false, new[] { "digest", "--json" }, "/sindri/digest?fence=1")]
+    [InlineData(false, new[] { "digest", "--json", "--no-fence" }, "/sindri/digest")]
+    [InlineData(true, new[] { "digest" }, "/sindri/digest")]
+    [InlineData(false, new[] { "digest" }, "/sindri/digest?fence=1")]
+    public async Task Run_requests_server_fencing_when_fenced_for_both_json_and_text(bool terminal, string[] args, string expectedPath)
+    {
+        using var api = new RoutedApi().On("/sindri/digest", HttpStatusCode.OK, Delivered());
+        using var client = new ControlPlaneClient(_probe, SliceHarness.Json, handler: api);
+
+        var code = await new DigestVerb(client, new Output(_out, _error, SliceHarness.Json), stdoutIsTerminal: () => terminal).Run(args, Token);
+
+        Assert.Equal(0, code);
+        var call = Assert.Single(api.Calls);
+        Assert.Equal(expectedPath, call.Path + call.Query);
     }
 
     private static GetDigestResponse Delivered(string decision = "Which one?")

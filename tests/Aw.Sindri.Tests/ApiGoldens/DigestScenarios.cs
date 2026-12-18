@@ -12,7 +12,7 @@ internal static class DigestScenarios
     private const string Slug = "digest";
 
     /// <summary>The (slug, scenario) pairs of this class.</summary>
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Slug, "off"), (Slug, "on"), (Slug, "delivered"), (Slug, "session-other-repo")];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Slug, "off"), (Slug, "on"), (Slug, "delivered"), (Slug, "session-own-repo"), (Slug, "session-other-repo")];
 
     /// <summary>Whether this class owns the scenario.</summary>
     /// <param name="slug">The route.</param>
@@ -34,13 +34,18 @@ internal static class DigestScenarios
     public static async Task<string> Body(GoldenHost host, string scenario, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(host);
-        if (string.Equals(scenario, "delivered", StringComparison.Ordinal) || string.Equals(scenario, "session-other-repo", StringComparison.Ordinal))
+        if (string.Equals(scenario, "delivered", StringComparison.Ordinal) || string.Equals(scenario, "session-own-repo", StringComparison.Ordinal) || string.Equals(scenario, "session-other-repo", StringComparison.Ordinal))
         {
             var record = Record();
             await ViewScenarios.AppendMany(host, EventTypes.DigestDelivered, [(record, record.Key())], ct);
         }
 
-        var headers = scenario == "session-other-repo" ? ItemScenarios.Session("other") : Human(host.Token.Value);
+        var headers = scenario switch
+        {
+            "session-own-repo" => ItemScenarios.Session("demo"),
+            "session-other-repo" => ItemScenarios.Session("other"),
+            _ => Human(host.Token.Value),
+        };
         return (await host.Http.Ask(Get("/sindri/digest", headers))).Body;
     }
 
