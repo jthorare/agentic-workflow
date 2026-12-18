@@ -43,12 +43,16 @@ public sealed class WorktreePullStatesTests
     private void Open(params ReviewPull[] pulls) =>
         _ = _facts.With(new ReviewFactsSnapshot(pulls, new ProjectSourceFreshness("github", Usable: true, KnownInstants.Epoch, LastCode: null), new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
 
-    private async Task<string?> State(WorktreeView worktree)
+    private WorktreePullStates Service()
     {
         var origins = new FakeRepoScanTree("/work").Checkout(Checkout, "git@github.com:JThorare/Agentic-Workflow.git");
-        var states = new WorktreePullStates(_h.Views, _facts, _index, new BoardRepos(_h.Slice.Profiles, origins, _h.Slice.Clock, new DefaultBoardsSeen()));
-        return (await states.States([worktree], Token)).GetValueOrDefault(worktree.Path);
+        return new WorktreePullStates(_h.Views, _facts, _index, new BoardRepos(_h.Slice.Profiles, origins, _h.Slice.Clock, new DefaultBoardsSeen()));
     }
+
+    private async Task<string?> State(WorktreeView worktree) => (await Service().States([worktree], Token)).GetValueOrDefault(worktree.Path);
+
+    private static ManagedWorktree Tracked(string name, string branch) =>
+        new(A.Worktree(name).Value, "aw", Checkout, branch, "/w/" + name, "human:cli", new string('1', 40), "git_worktree", KnownInstants.Epoch);
 
     [Fact]
     public async Task The_open_pr_of_the_branch_is_open_or_draft_for_a_tracked_and_an_untracked_tree()
@@ -77,7 +81,7 @@ public sealed class WorktreePullStatesTests
         await Bind("c", BoardPulls.Repo + "#43");
         await Bind("d", BoardPulls.Repo + "#44");
         Open(BoardPulls.Open(7) with { Draft = true, HeadRef = "renamed" }, BoardPulls.Open(8));
-        _index.Answer = Results.Success<IReadOnlyDictionary<string, bool>?>(new Dictionary<string, bool>(StringComparer.Ordinal) { [BoardPulls.Repo + "#42"] = true, [BoardPulls.Repo + "#43"] = false });
+        _index.Answer = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(new Dictionary<string, ClosedPull>(StringComparer.Ordinal) { [BoardPulls.Repo + "#42"] = new(Merged: true), [BoardPulls.Repo + "#43"] = new(Merged: false) });
 
         Assert.Equal("draft", await State(Tree("a", "feat/8")));
         Assert.Equal("merged", await State(Tree("b", "feat/b")));
@@ -90,7 +94,7 @@ public sealed class WorktreePullStatesTests
     {
         await Bind("b", BoardPulls.Repo + "#42");
         Open(BoardPulls.Open(50) with { HeadRef = "feat/b" });
-        _index.Answer = Results.Success<IReadOnlyDictionary<string, bool>?>(new Dictionary<string, bool>(StringComparer.Ordinal) { [BoardPulls.Repo + "#42"] = true });
+        _index.Answer = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(new Dictionary<string, ClosedPull>(StringComparer.Ordinal) { [BoardPulls.Repo + "#42"] = new(Merged: true) });
 
         Assert.Equal("merged", await State(Tree("b", "feat/b")));
     }
@@ -119,10 +123,41 @@ public sealed class WorktreePullStatesTests
         Assert.Null(await State(Tree("b", "feat/8")));
     }
 
+    [Fact]
+    public async Task Merged_heads_returns_only_merged_prs_with_a_full_head_sha_on_the_same_branch()
+    {
+        var sha = new string('a', 40);
+        await Bind("merged", BoardPulls.Repo + "#42");
+        await Bind("closed", BoardPulls.Repo + "#43");
+        await Bind("no-sha", BoardPulls.Repo + "#44");
+        await Bind("recreated", BoardPulls.Repo + "#45");
+        _index.Answer = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(new Dictionary<string, ClosedPull>(StringComparer.Ordinal)
+        {
+            [BoardPulls.Repo + "#42"] = new(Merged: true, sha),
+            [BoardPulls.Repo + "#43"] = new(Merged: false, new string('b', 40)),
+            [BoardPulls.Repo + "#44"] = new(Merged: true, HeadSha: null),
+            [BoardPulls.Repo + "#45"] = new(Merged: true, new string('c', 40)),
+        });
+
+        var heads = await Service().MergedHeads([
+            Tracked("merged", "feat/merged"),
+            Tracked("closed", "feat/closed"),
+            Tracked("no-sha", "feat/no-sha"),
+            Tracked("recreated", "feat/other-branch"),
+            Tracked("unbound", "feat/unbound"),
+        ], Token);
+
+        var only = Assert.Single(heads);
+        Assert.Equal((A.Worktree("merged").Value, sha), (only.Key, only.Value));
+
+        _index.Answer = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(value: null);
+        Assert.Empty(await Service().MergedHeads([Tracked("merged", "feat/merged")], Token));
+    }
+
     private sealed class Index : IOpenPrIndex
     {
-        public Result<IReadOnlyDictionary<string, bool>?> Answer { get; set; } = Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
+        public Result<IReadOnlyDictionary<string, ClosedPull>?> Answer { get; set; } = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(value: null);
 
-        public ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken) => ValueTask.FromResult(Answer);
+        public ValueTask<Result<IReadOnlyDictionary<string, ClosedPull>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken) => ValueTask.FromResult(Answer);
     }
 }

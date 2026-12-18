@@ -186,20 +186,20 @@ public sealed class BoardPrSweepServiceTests
 
     private sealed class Index : IOpenPrIndex
     {
-        private Result<IReadOnlyDictionary<string, bool>?> _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
+        private Result<IReadOnlyDictionary<string, ClosedPull>?> _answer = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(value: null);
 
         public int Reads { get; private set; }
 
         public IReadOnlyList<string> Asked { get; private set; } = [];
 
         public void Answer(params (string Pr, bool Merged)[] closed) =>
-            _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(closed.ToDictionary(static c => c.Pr, static c => c.Merged, StringComparer.Ordinal));
+            _answer = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(closed.ToDictionary(static c => c.Pr, static c => new ClosedPull(c.Merged), StringComparer.Ordinal));
 
-        public void Untrusted() => _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
+        public void Untrusted() => _answer = Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(value: null);
 
         public void Fail(Error error) => _answer = error;
 
-        public ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
+        public ValueTask<Result<IReadOnlyDictionary<string, ClosedPull>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
         {
             Reads++;
             Asked = prs;

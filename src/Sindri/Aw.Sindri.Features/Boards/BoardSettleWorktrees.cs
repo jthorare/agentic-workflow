@@ -17,9 +17,10 @@ internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry 
     /// <summary>Removes the card's worktrees, one by one; the first that can't go stops it.</summary>
     /// <param name="card">The card.</param>
     /// <param name="pr">The card's PR, 'owner/name#42' with the repo in lower case.</param>
+    /// <param name="mergedHead">The merged PR's head commit sha (issue 5336), or null when none was stored.</param>
     /// <param name="cancellationToken">Cancels the reads and the git calls.</param>
     /// <returns>The ids of the trees removed; none when none is left; the SND-WT error of the first one kept.</returns>
-    internal async ValueTask<Result<IReadOnlyList<string>>> Remove(BoardCardRow card, string pr, CancellationToken cancellationToken)
+    internal async ValueTask<Result<IReadOnlyList<string>>> Remove(BoardCardRow card, string pr, string? mergedHead, CancellationToken cancellationToken)
     {
         var rows = await views.List<WorktreeRow>(ViewNames.Worktrees, cancellationToken).ConfigureAwait(false);
         if (rows.IsError)
@@ -27,16 +28,22 @@ internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry 
             return rows.Error;
         }
 
+        var loaded = await registry.ReadForWrite(cancellationToken).ConfigureAwait(false);
+        if (loaded.IsError)
+        {
+            return loaded.Error;
+        }
+
         var branches = rows.Value.Where(row => Serves(row, card, pr)).ToDictionary(static row => row.Id.Value, static row => row.Branch, StringComparer.Ordinal);
         var removed = new List<string>();
-        foreach (var worktree in await registry.List(cancellationToken).ConfigureAwait(false))
+        foreach (var worktree in loaded.Value)
         {
             if (!branches.TryGetValue(worktree.Ref, out var branch) || !string.Equals(worktree.Branch, branch, StringComparison.Ordinal))
             {
                 continue;
             }
 
-            var gone = await removal.Remove(worktree, cancellationToken).ConfigureAwait(false);
+            var gone = await removal.Remove(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
             if (gone.IsError)
             {
                 return gone.Error;

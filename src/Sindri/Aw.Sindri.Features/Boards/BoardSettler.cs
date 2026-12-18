@@ -43,7 +43,7 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
             return column.Error;
         }
 
-        var removed = await trees.Remove(card, pr.Value, cancellationToken).ConfigureAwait(false);
+        var removed = await trees.Remove(card, pr.Value.Pr, pr.Value.HeadSha, cancellationToken).ConfigureAwait(false);
         if (removed.IsError)
         {
             return removed.Error;
@@ -53,8 +53,8 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
         return moved.IsError ? moved.Error : new BoardSettled(card.Id, moved.Value.Card.Column, removed.Value, moved.Value.Changed);
     }
 
-    // the card's PR, once a stored record says it merged
-    private async ValueTask<Result<string>> Merged(BoardCardRow card, CancellationToken cancellationToken)
+    // the card's PR and its merged head commit, once a stored record says it merged
+    private async ValueTask<Result<(string Pr, string? HeadSha)>> Merged(BoardCardRow card, CancellationToken cancellationToken)
     {
         if (!BoardPr.TryParse(card.PrimaryPr, out var repo, out var number))
         {
@@ -73,8 +73,8 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
             return SindriErrors.GraphBlockFailed.With($"board_settle: the stored GitHub records can't say whether {pr} merged (sindri doctor shows the source)");
         }
 
-        return records.TryGetValue(pr, out var merged) && merged
-            ? pr
+        return records.TryGetValue(pr, out var found) && found.Merged
+            ? (pr, found.HeadSha)
             : SindriErrors.GraphBlockFailed.With($"board_settle: no stored record says {pr} merged; a record is stored at the next GitHub sync");
     }
 

@@ -7,16 +7,18 @@ using Aw.Sindri.Core.Worktrees;
 namespace Aw.Sindri.Features.SweepWorktrees;
 
 /// <summary>
-/// Reclaims worktrees that are done: tracked, the folder is there, nothing is uncommitted or untracked, and the branch has commits of its own that came into the repo's main branch through a merge commit (a branch that only moved onto main has no work and is kept). Never by age, never forced:
-/// without Apply it only lists them; with Apply each goes through the same checks as 'sindri worktree remove', so a tree that turned dirty or holds unpushed commits is kept (SND-WT-004) and reported in Skipped. Untracked
-/// worktrees are listed by 'worktree list' and never swept. A person only. A tracked record whose folder is gone is dropped on Apply.
+/// Reclaims worktrees that are done: tracked, the folder is there, nothing is uncommitted or untracked, and either the branch has commits of its own that came into the repo's main branch through a merge
+/// commit (a branch that only moved onto main has no work and is kept) or its bound PR is recorded as merged and HEAD sits on that PR's merged head commit (issue 5336; any commit added after the merge keeps it).
+/// Never by age, never forced: without Apply it only lists them; with Apply each goes through the same checks as 'sindri worktree remove', so a tree that turned dirty or holds unpushed commits is kept
+/// (SND-WT-004) and reported in Skipped. Untracked worktrees are listed by 'worktree list' and never swept. A person only. A tracked record whose folder is gone is dropped on Apply.
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
 /// <param name="worktrees">Removes through the strategy that made it.</param>
 /// <param name="registry">The tracked worktrees.</param>
 /// <param name="inspector">The disk and git reads.</param>
 /// <param name="tracking">Tells the boards; it never fails the call.</param>
-internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking) : IService<SweepWorktreesRequest, SweepWorktreesResponse>
+/// <param name="pulls">The merged PR head commits from stored PR records (issue 5336).</param>
+internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking, IWorktreePulls pulls) : IService<SweepWorktreesRequest, SweepWorktreesResponse>
 {
     public async ValueTask<Result<SweepWorktreesResponse>> Handle(SweepWorktreesRequest request, CancellationToken cancellationToken)
     {
@@ -51,11 +53,13 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
 
     private async ValueTask<Result<SweepWorktreesResponse>> Sweep(List<ManagedWorktree> tracked, bool apply, CancellationToken cancellationToken)
     {
+        var mergedHeads = await pulls.MergedHeads(tracked, cancellationToken).ConfigureAwait(false);
         var reclaimed = new List<WorktreeView>();
         var skipped = new List<SweepSkip>();
         foreach (var worktree in tracked)
         {
-            var state = await inspector.Inspect(worktree, cancellationToken).ConfigureAwait(false);
+            var mergedHead = mergedHeads.GetValueOrDefault(worktree.Ref);
+            var state = await InspectWithPull(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
             if (state.Missing && apply)
             {
                 var dropped = await Forget(worktree, cancellationToken).ConfigureAwait(false);
@@ -70,7 +74,7 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
                 continue;
             }
 
-            var kept = apply ? await Remove(worktree, cancellationToken).ConfigureAwait(false) : null;
+            var kept = apply ? await Remove(worktree, mergedHead, cancellationToken).ConfigureAwait(false) : null;
             if (kept is null)
             {
                 if (apply && await Forget(worktree, cancellationToken).ConfigureAwait(false) is { } dropped)
@@ -89,14 +93,23 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
         return new SweepWorktreesResponse(apply, reclaimed, skipped);
     }
 
-    private async ValueTask<Error?> Remove(ManagedWorktree worktree, CancellationToken cancellationToken)
+    private async ValueTask<WorktreeState> InspectWithPull(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
+    {
+        var state = await inspector.Inspect(worktree, cancellationToken).ConfigureAwait(false);
+        return !state.Missing && !state.Merged && await WorktreeMergedHead.Matches(inspector, worktree.Path, mergedHead, cancellationToken).ConfigureAwait(false)
+            ? state with { Merged = true }
+            : state;
+    }
+
+    private async ValueTask<Error?> Remove(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
     {
         if (await inspector.HeldBy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } holder)
         {
             return SindriErrors.WorktreeInUse.With($"{holder} still works in {worktree.Path}");
         }
 
-        if (await inspector.Unpushed(worktree, cancellationToken).ConfigureAwait(false) is { } unpushed)
+        if (!await WorktreeMergedHead.Matches(inspector, worktree.Path, mergedHead, cancellationToken).ConfigureAwait(false)
+            && await inspector.Unpushed(worktree, cancellationToken).ConfigureAwait(false) is { } unpushed)
         {
             return SindriErrors.WorktreeDirty.With($"{worktree.Path} was left as it is: {unpushed}");
         }

@@ -31,7 +31,7 @@ public sealed class FakeWorktreeRegistryContractTests : WorktreeRegistryContract
         var worktrees = new DamageAfterFirstRemove(registry, removedPaths);
         var caller = new CallerContextBuilder().Human().InRepo("demo").Build();
         var access = new WorktreeAccess(new FixedCallerContextAccessor(caller), new FixedProfile());
-        var service = new SweepWorktreesService(access, worktrees, registry, new AllReclaimableInspector(), new NoOpTracking());
+        var service = new SweepWorktreesService(access, worktrees, registry, new AllReclaimableInspector(), new NoOpTracking(), new NoOpPulls());
 
         var result = await service.Handle(new SweepWorktreesRequest(Repo: null, Apply: true), ct);
 
@@ -77,6 +77,17 @@ public sealed class FakeWorktreeRegistryContractTests : WorktreeRegistryContract
         public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
 
         public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken) => ValueTask.FromResult(string.Empty);
+
+        public ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
+    }
+
+    private sealed class NoOpPulls : IWorktreePulls
+    {
+        public ValueTask<IReadOnlyDictionary<string, string>> States(IReadOnlyList<WorktreeView> worktrees, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>(StringComparer.Ordinal));
+
+        public ValueTask<IReadOnlyDictionary<string, string>> MergedHeads(IReadOnlyList<ManagedWorktree> worktrees, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>(StringComparer.Ordinal));
     }
 
     private sealed class NoOpTracking : IWorktreeTracking

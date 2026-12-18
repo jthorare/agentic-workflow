@@ -67,11 +67,11 @@ internal sealed class WorktreeRig : IDisposable
     /// <summary>The PR states a test set, by worktree path.</summary>
     internal Dictionary<string, string> PrStates { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The merged PR head commit shas a test set, by worktree id (issue 5336).</summary>
+    internal Dictionary<string, string> MergedHeads { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The PR states' source when a test replaces <see cref="PrStates"/>, or null.</summary>
     internal IWorktreePulls? PullSource { get; set; }
-
-    /// <summary>The tracked worktrees' file.</summary>
-    internal IWorktreeRegistry Registry => _registry;
 
     /// <summary>Where <see cref="Registry"/> keeps its records.</summary>
     internal string RegistryFile { get; }
@@ -121,13 +121,13 @@ internal sealed class WorktreeRig : IDisposable
     }
 
     internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
-        new ListWorktreesService(Access(caller), _registry, Inspector, SizeSource, PullSource ?? new SetPulls(PrStates), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path)), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
+        new ListWorktreesService(Access(caller), _registry, Inspector, SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path)), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
         new RemoveWorktreeService(Access(caller), _registry, Removal).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<SweepWorktreesResponse>> Sweep(CallerContext caller, bool apply = false) =>
-        new SweepWorktreesService(Access(caller), _worktrees, _registry, Inspector, Tracking).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
+        new SweepWorktreesService(Access(caller), _worktrees, _registry, Inspector, Tracking, PullSource ?? new SetPulls(PrStates, MergedHeads)).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
 
     /// <summary>Commits an empty commit in a worktree.</summary>
     internal static Task Commit(string worktree) =>
@@ -151,10 +151,13 @@ internal sealed class WorktreeRig : IDisposable
         public ValueTask MeasureNext(CancellationToken cancellationToken) => ValueTask.CompletedTask;
     }
 
-    private sealed class SetPulls(Dictionary<string, string> states) : IWorktreePulls
+    private sealed class SetPulls(Dictionary<string, string> states, Dictionary<string, string> mergedHeads) : IWorktreePulls
     {
         public ValueTask<IReadOnlyDictionary<string, string>> States(IReadOnlyList<WorktreeView> worktrees, CancellationToken cancellationToken) =>
             ValueTask.FromResult<IReadOnlyDictionary<string, string>>(states);
+
+        public ValueTask<IReadOnlyDictionary<string, string>> MergedHeads(IReadOnlyList<ManagedWorktree> worktrees, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<IReadOnlyDictionary<string, string>>(mergedHeads);
     }
 
     private sealed class NoTracking : IWorktreeTracking

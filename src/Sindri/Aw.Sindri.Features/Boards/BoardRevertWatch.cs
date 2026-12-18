@@ -100,7 +100,7 @@ internal sealed class BoardRevertWatch(IReviewFacts facts, IOpenPrIndex index, I
         var reopened = 0;
         foreach (var (revert, reverted) in pairs)
         {
-            if (closed.Value is { } answer && answer.TryGetValue(revert, out var merged) && merged)
+            if (closed.Value is { } answer && answer.TryGetValue(revert, out var info) && info.Merged)
             {
                 var written = await cards.ReopenReverted(reverted, revert, cancellationToken).ConfigureAwait(false);
                 if (written.IsError)

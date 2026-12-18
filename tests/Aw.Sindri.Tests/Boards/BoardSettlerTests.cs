@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Tests.Workflow.Effects;
 using Aw.Sindri.Tests.Worktrees;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -117,7 +118,7 @@ public sealed class BoardSettlerTests
         var stopped = await rig.Settle(run, card);
         Assert.True(stopped.IsError);
         Assert.False(Directory.Exists(tree.Path));
-        Assert.NotEqual("Done", await rig.Column(card));
+        Assert.NotEqual("Done", await rig.Column(card), StringComparer.Ordinal);
         held.Hold(grant);
 
         var retried = (await rig.Settle(run, card)).Value;
@@ -163,6 +164,75 @@ public sealed class BoardSettlerTests
         Assert.True(Directory.Exists(otherCard.Path));
     }
 
+    [Fact]
+    public async Task A_clean_squash_merged_tree_at_the_merged_prs_head_is_removed_and_settled()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree("feat/squashed");
+        await File.WriteAllTextAsync(Path.Combine(tree.Path, "squashed.txt"), "work", Token);
+        await TempGitRepo.GitIn(tree.Path, "add", "squashed.txt");
+        await TempGitRepo.GitIn(tree.Path, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash work");
+        var head = await TempGitRepo.GitOut(tree.Path, "rev-parse", "HEAD");
+        _ = await rig.Trees.Repo.Git("merge", "--squash", "-q", "feat/squashed");
+        _ = await rig.Trees.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash feat/squashed");
+        rig.Pulls.Set(BoardSettleRig.Pr, merged: true, head);
+
+        var settled = await rig.Settle(run, card);
+
+        Assert.True(settled.IsSuccess, settled.IsError ? settled.Error.Message : null);
+        // why: the manager gives every tree it makes an id
+        Assert.Equal([tree.WorktreeId!.Value.Value], settled.Value.Removed, StringComparer.Ordinal);
+        Assert.False(Directory.Exists(tree.Path));
+        Assert.Empty(await rig.Trees.Registry.List(Token));
+        Assert.Equal("Done", await rig.Column(card));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_squash_merged_tree_that_is_dirty_or_has_a_commit_after_the_merge_is_kept(bool dirty)
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree("feat/squashed");
+        await File.WriteAllTextAsync(Path.Combine(tree.Path, "squashed.txt"), "work", Token);
+        await TempGitRepo.GitIn(tree.Path, "add", "squashed.txt");
+        await TempGitRepo.GitIn(tree.Path, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash work");
+        var mergedHead = await TempGitRepo.GitOut(tree.Path, "rev-parse", "HEAD");
+        _ = await rig.Trees.Repo.Git("merge", "--squash", "-q", "feat/squashed");
+        _ = await rig.Trees.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash feat/squashed");
+        rig.Pulls.Set(BoardSettleRig.Pr, merged: true, mergedHead);
+        if (dirty)
+        {
+            await File.WriteAllTextAsync(Path.Combine(tree.Path, "extra.txt"), "untracked", Token);
+        }
+        else
+        {
+            await WorktreeRig.Commit(tree.Path);
+        }
+
+        var kept = await rig.Settle(run, card);
+
+        await Untouched(rig, card, kept.IsError ? kept.Error : null, SindriErrors.WorktreeDirty.Code);
+        Assert.True(Directory.Exists(tree.Path));
+        _ = Assert.Single(await rig.Trees.Registry.List(Token));
+    }
+
+    [Fact]
+    public async Task A_damaged_worktree_registry_refuses_with_SND_WT_009_and_does_not_settle_the_card()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        await File.WriteAllTextAsync(rig.Trees.RegistryFile, "{damaged", Token);
+
+        var refused = await rig.Settle(run, card);
+
+        await Untouched(rig, card, refused.IsError ? refused.Error : null, SindriErrors.WorktreeRegistryUnusable.Code);
+        Assert.True(Directory.Exists(tree.Path));
+    }
+
     private static async Task<(BoardCardId Card, WorkflowRunId Run)> Ready(BoardSettleRig rig)
     {
         await rig.Activate();
@@ -172,7 +242,7 @@ public sealed class BoardSettlerTests
     private static async Task Untouched(BoardSettleRig rig, BoardCardId card, Error? error, string code)
     {
         Assert.Equal(code, error?.Code);
-        Assert.NotEqual("Done", await rig.Column(card));
+        Assert.NotEqual("Done", await rig.Column(card), StringComparer.Ordinal);
         Assert.Equal(0, rig.Moves);
     }
 }

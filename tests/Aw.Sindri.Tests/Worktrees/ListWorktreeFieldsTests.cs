@@ -163,5 +163,7 @@ public sealed class ListWorktreeFieldsTests
     private sealed class BrokenPulls : IWorktreePulls
     {
         public ValueTask<IReadOnlyDictionary<string, string>> States(IReadOnlyList<WorktreeView> worktrees, CancellationToken cancellationToken) => throw new InvalidOperationException("database is locked");
+
+        public ValueTask<IReadOnlyDictionary<string, string>> MergedHeads(IReadOnlyList<ManagedWorktree> worktrees, CancellationToken cancellationToken) => throw new InvalidOperationException("database is locked");
     }
 }

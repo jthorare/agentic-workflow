@@ -24,12 +24,12 @@ internal sealed class ContextOpenPrIndex(IApprovedProfile approvals, IContextEng
     private const string GithubSource = "github";
     private const string PullKeyPrefix = "github:pr/";
 
-    public async ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
+    public async ValueTask<Result<IReadOnlyDictionary<string, ClosedPull>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
     {
         var source = await Trusted(cancellationToken).ConfigureAwait(false);
         if (source.IsError || source.Value is not { } github)
         {
-            return source.IsError ? source.Error : Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
+            return source.IsError ? source.Error : Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(value: null);
         }
 
         return await Stored(github, Keys(prs, github.Repos), cancellationToken).ConfigureAwait(false);
@@ -121,7 +121,7 @@ internal sealed class ContextOpenPrIndex(IApprovedProfile approvals, IContextEng
         return keys;
     }
 
-    private async ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Stored(GitHubRead github, List<RecordKey> keys, CancellationToken cancellationToken)
+    private async ValueTask<Result<IReadOnlyDictionary<string, ClosedPull>?>> Stored(GitHubRead github, List<RecordKey> keys, CancellationToken cancellationToken)
     {
         var records = await engine.StoredPulls(keys, github.Audience, cancellationToken).ConfigureAwait(false);
         if (records.IsError)
@@ -129,12 +129,13 @@ internal sealed class ContextOpenPrIndex(IApprovedProfile approvals, IContextEng
             return records.Error;
         }
 
-        var closed = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var closed = new Dictionary<string, ClosedPull>(StringComparer.Ordinal);
         foreach (var record in records.Value)
         {
             if (record.State is RecordState.Closed or RecordState.Merged && Name(record.Key.Value) is { } name)
             {
-                closed[name] = record.State is RecordState.Merged;
+                var merged = record.State is RecordState.Merged;
+                closed[name] = new ClosedPull(merged, merged ? record.Pull?.HeadSha : null);
             }
         }
 

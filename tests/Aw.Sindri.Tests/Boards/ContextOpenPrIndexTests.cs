@@ -46,12 +46,13 @@ public sealed class ContextOpenPrIndexTests
         _ = await _v.Slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Ct);
     }
 
-    private static RecordWrite Pull(int number, RecordState state) =>
+    private static RecordWrite Pull(int number, RecordState state, string? headSha = null) =>
         RecordSamples.Write(RecordSamples.Record(string.Create(CultureInfo.InvariantCulture, $"github:pr/Acme/api/{number}"), source: RecordSamples.Github) with
         {
             Kind = RecordKind.Pr,
             State = state,
             Audience = AudienceKey.From("repo:Acme/api"),
+            Pull = headSha is null ? null : new PullFacts([], headSha, []),
         }, "body");
 
     // One committed page of the GitHub source that leaves it in 'phase', as a sync tick does.
@@ -189,6 +190,19 @@ public sealed class ContextOpenPrIndexTests
         Assert.True((await _store.Commit(new RecordBatch(RecordSamples.Github, [], [RecordKey.From("github:pr/Acme/api/8")], Position: null, RecordSamples.Now), Ct)).IsSuccess);
 
         Assert.Empty((await Index().Closed(["acme/api#7", "acme/api#8"], Ct)).Value!);
+    }
+
+    [Fact]
+    public async Task Closed_returns_the_stored_head_sha_only_for_merged_records()
+    {
+        await Approve();
+        var mergedSha = new string('a', 40);
+        await Synced(SyncPhase.Incremental, Pull(7, RecordState.Closed, new string('b', 40)), Pull(8, RecordState.Merged, mergedSha));
+
+        var read = (await Index().Closed(["acme/api#7", "acme/api#8"], Ct)).Value!;
+
+        Assert.Equal(new ClosedPull(Merged: false, HeadSha: null), read["acme/api#7"]);
+        Assert.Equal(new ClosedPull(Merged: true, HeadSha: mergedSha), read["acme/api#8"]);
     }
 
     private async Task Tick()

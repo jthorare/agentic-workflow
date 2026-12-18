@@ -68,16 +68,36 @@ internal sealed partial class ListWorktreesService(
         }
     }
 
+    private async ValueTask<IReadOnlyDictionary<string, string>> MergedHeads(List<ManagedWorktree> tracked, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await pulls.MergedHeads(tracked, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException && !cancellationToken.IsCancellationRequested)   // boundary: a PR read that throws costs the merged-head check, never the list
+        {
+            LogNoPrStates(logger, e.GetType().Name, e.Message);
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+    }
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "The worktree list has no PR states: the read threw {Type}: {Detail}")]
     private static partial void LogNoPrStates(ILogger logger, string type, string detail);
 
     private async ValueTask<List<WorktreeView>> Collect((string Name, string Root)? repo, bool stale, CancellationToken cancellationToken)
     {
         var tracked = (await registry.List(cancellationToken).ConfigureAwait(false)).Where(w => repo is not { } one || string.Equals(w.Repo, one.Name, StringComparison.Ordinal)).ToList();
+        var mergedHeads = await MergedHeads(tracked, cancellationToken).ConfigureAwait(false);
         var views = new List<WorktreeView>();
         foreach (var worktree in tracked)
         {
-            views.Add(WorktreeAccess.View(worktree, await inspector.Inspect(worktree, cancellationToken).ConfigureAwait(false)));
+            var state = await inspector.Inspect(worktree, cancellationToken).ConfigureAwait(false);
+            if (!state.Missing && !state.Merged && await WorktreeMergedHead.Matches(inspector, worktree.Path, mergedHeads.GetValueOrDefault(worktree.Ref), cancellationToken).ConfigureAwait(false))
+            {
+                state = state with { Merged = true };
+            }
+
+            views.Add(WorktreeAccess.View(worktree, state));
         }
 
         List<(string Name, string Root)> roots = repo is { } named ? [named] : [.. tracked.Select(static w => (Name: w.Repo, Root: w.RepoRoot)).Distinct()];
