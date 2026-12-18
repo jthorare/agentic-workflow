@@ -5778,9 +5778,9 @@ static Aw.Sindri.Features.GetSetup.GetSetupOfflineRequest.operator !=(Aw.Sindri.
 static Aw.Sindri.Features.GetSetup.GetSetupOfflineRequest.operator ==(Aw.Sindri.Features.GetSetup.GetSetupOfflineRequest? left, Aw.Sindri.Features.GetSetup.GetSetupOfflineRequest? right) -> bool
 Aw.Sindri.Features.ListHome.ListHomeRequest
 Aw.Sindri.Features.ListHome.ListHomeRequest.<Clone>$() -> Aw.Sindri.Features.ListHome.ListHomeRequest!
-Aw.Sindri.Features.ListHome.ListHomeRequest.Deconstruct(out Aw.Sindri.Core.Home.HomeGroup? Split, out bool Snoozed, out string? After, out int Limit) -> void
+Aw.Sindri.Features.ListHome.ListHomeRequest.Deconstruct(out Aw.Sindri.Core.Home.HomeGroup? Split, out bool Snoozed, out string? After, out int Limit, out Aw.Sindri.Core.Home.HomeFilter? Filter) -> void
 Aw.Sindri.Features.ListHome.ListHomeRequest.Equals(Aw.Sindri.Features.ListHome.ListHomeRequest? other) -> bool
-Aw.Sindri.Features.ListHome.ListHomeRequest.ListHomeRequest(Aw.Sindri.Core.Home.HomeGroup? Split = null, bool Snoozed = false, string? After = null, int Limit = 0) -> void
+Aw.Sindri.Features.ListHome.ListHomeRequest.ListHomeRequest(Aw.Sindri.Core.Home.HomeGroup? Split = null, bool Snoozed = false, string? After = null, int Limit = 0, Aw.Sindri.Core.Home.HomeFilter? Filter = null) -> void
 Aw.Sindri.Features.ListHome.ListHomeRequest.Split.get -> Aw.Sindri.Core.Home.HomeGroup?
 Aw.Sindri.Features.ListHome.ListHomeRequest.Split.init -> void
 Aw.Sindri.Features.ListHome.ListHomeRequest.Snoozed.get -> bool
@@ -5810,16 +5810,16 @@ static Aw.Sindri.Features.ListHome.HomeDegraded.operator !=(Aw.Sindri.Features.L
 static Aw.Sindri.Features.ListHome.HomeDegraded.operator ==(Aw.Sindri.Features.ListHome.HomeDegraded? left, Aw.Sindri.Features.ListHome.HomeDegraded? right) -> bool
 Aw.Sindri.Features.ListHome.ListHomeResponse
 Aw.Sindri.Features.ListHome.ListHomeResponse.<Clone>$() -> Aw.Sindri.Features.ListHome.ListHomeResponse!
-Aw.Sindri.Features.ListHome.ListHomeResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out Aw.Sindri.Core.Home.HomeCounts! Counts, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! NeedsYou, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! Moving, out string? Cursor, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.ListHome.HomeDegraded!>! Degraded) -> void
+Aw.Sindri.Features.ListHome.ListHomeResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out Aw.Sindri.Core.Home.HomeCounts! Counts, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.HomeReads.HomeServedRow!>! NeedsYou, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.HomeReads.HomeServedRow!>! Moving, out string? Cursor, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.ListHome.HomeDegraded!>! Degraded) -> void
 Aw.Sindri.Features.ListHome.ListHomeResponse.Equals(Aw.Sindri.Features.ListHome.ListHomeResponse? other) -> bool
-Aw.Sindri.Features.ListHome.ListHomeResponse.ListHomeResponse(Aw.Sindri.Core.Views.AsOf! AsOf, Aw.Sindri.Core.Home.HomeCounts! Counts, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! NeedsYou, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! Moving, string? Cursor, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.ListHome.HomeDegraded!>! Degraded) -> void
+Aw.Sindri.Features.ListHome.ListHomeResponse.ListHomeResponse(Aw.Sindri.Core.Views.AsOf! AsOf, Aw.Sindri.Core.Home.HomeCounts! Counts, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.HomeReads.HomeServedRow!>! NeedsYou, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.HomeReads.HomeServedRow!>! Moving, string? Cursor, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.ListHome.HomeDegraded!>! Degraded) -> void
 Aw.Sindri.Features.ListHome.ListHomeResponse.AsOf.get -> Aw.Sindri.Core.Views.AsOf!
 Aw.Sindri.Features.ListHome.ListHomeResponse.AsOf.init -> void
 Aw.Sindri.Features.ListHome.ListHomeResponse.Counts.get -> Aw.Sindri.Core.Home.HomeCounts!
 Aw.Sindri.Features.ListHome.ListHomeResponse.Counts.init -> void
-Aw.Sindri.Features.ListHome.ListHomeResponse.NeedsYou.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>!
+Aw.Sindri.Features.ListHome.ListHomeResponse.NeedsYou.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.HomeReads.HomeServedRow!>!
 Aw.Sindri.Features.ListHome.ListHomeResponse.NeedsYou.init -> void
-Aw.Sindri.Features.ListHome.ListHomeResponse.Moving.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>!
+Aw.Sindri.Features.ListHome.ListHomeResponse.Moving.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.HomeReads.HomeServedRow!>!
 Aw.Sindri.Features.ListHome.ListHomeResponse.Moving.init -> void
 Aw.Sindri.Features.ListHome.ListHomeResponse.Cursor.get -> string?
 Aw.Sindri.Features.ListHome.ListHomeResponse.Cursor.init -> void
@@ -5844,12 +5844,12 @@ static Aw.Sindri.Features.GetHomeRow.GetHomeRowRequest.operator !=(Aw.Sindri.Fea
 static Aw.Sindri.Features.GetHomeRow.GetHomeRowRequest.operator ==(Aw.Sindri.Features.GetHomeRow.GetHomeRowRequest? left, Aw.Sindri.Features.GetHomeRow.GetHomeRowRequest? right) -> bool
 Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse
 Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.<Clone>$() -> Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse!
-Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out Aw.Sindri.Core.Home.HomeRow! Row) -> void
+Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out Aw.Sindri.Core.HomeReads.HomeServedRow! Row) -> void
 Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.Equals(Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse? other) -> bool
-Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.GetHomeRowResponse(Aw.Sindri.Core.Views.AsOf! AsOf, Aw.Sindri.Core.Home.HomeRow! Row) -> void
+Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.GetHomeRowResponse(Aw.Sindri.Core.Views.AsOf! AsOf, Aw.Sindri.Core.HomeReads.HomeServedRow! Row) -> void
 Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.AsOf.get -> Aw.Sindri.Core.Views.AsOf!
 Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.AsOf.init -> void
-Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.Row.get -> Aw.Sindri.Core.Home.HomeRow!
+Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.Row.get -> Aw.Sindri.Core.HomeReads.HomeServedRow!
 Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.Row.init -> void
 override Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.Equals(object? obj) -> bool
 override Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.GetHashCode() -> int
@@ -5867,14 +5867,14 @@ static Aw.Sindri.Features.ListHomeDone.ListHomeDoneRequest.operator !=(Aw.Sindri
 static Aw.Sindri.Features.ListHomeDone.ListHomeDoneRequest.operator ==(Aw.Sindri.Features.ListHomeDone.ListHomeDoneRequest? left, Aw.Sindri.Features.ListHomeDone.ListHomeDoneRequest? right) -> bool
 Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse
 Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.<Clone>$() -> Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse!
-Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out int KeepDays, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! Rows) -> void
+Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out int KeepDays, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.HomeReads.HomeServedRow!>! Rows) -> void
 Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.Equals(Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse? other) -> bool
-Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.ListHomeDoneResponse(Aw.Sindri.Core.Views.AsOf! AsOf, int KeepDays, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! Rows) -> void
+Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.ListHomeDoneResponse(Aw.Sindri.Core.Views.AsOf! AsOf, int KeepDays, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.HomeReads.HomeServedRow!>! Rows) -> void
 Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.AsOf.get -> Aw.Sindri.Core.Views.AsOf!
 Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.AsOf.init -> void
 Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.KeepDays.get -> int
 Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.KeepDays.init -> void
-Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.Rows.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>!
+Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.Rows.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.HomeReads.HomeServedRow!>!
 Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.Rows.init -> void
 override Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.Equals(object? obj) -> bool
 override Aw.Sindri.Features.ListHomeDone.ListHomeDoneResponse.GetHashCode() -> int
@@ -6365,5 +6365,65 @@ static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.operator 
 static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.operator ==(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest? left, Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest? right) -> bool
 static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.operator !=(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? left, Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? right) -> bool
 static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.operator ==(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? left, Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? right) -> bool
+Aw.Sindri.Features.ListHome.ListHomeRequest.Filter.get -> Aw.Sindri.Core.Home.HomeFilter?
+Aw.Sindri.Features.ListHome.ListHomeRequest.Filter.init -> void
+Aw.Sindri.Features.ListHome.ListHomeResponse.Sources.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSourceHealth!>!
+Aw.Sindri.Features.ListHome.ListHomeResponse.Sources.init -> void
 Aw.Sindri.Features.GetStatus.GetStatusResponse.SelfHeal.get -> Aw.Sindri.Core.Health.SelfHealDraftsStatus?
 Aw.Sindri.Features.GetStatus.GetStatusResponse.SelfHeal.init -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.<Clone>$() -> Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest!
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Deconstruct(out string! Link, out Aw.Sindri.Core.Reviews.Recheck.RecheckGuard? Guard) -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Equals(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? other) -> bool
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.GetReviewReadinessRequest(string! Link, Aw.Sindri.Core.Reviews.Recheck.RecheckGuard? Guard = null) -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Guard.get -> Aw.Sindri.Core.Reviews.Recheck.RecheckGuard?
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Guard.init -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Link.get -> string!
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Link.init -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.<Clone>$() -> Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse!
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Decision.get -> Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision!
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Decision.init -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Deconstruct(out Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision! Decision, out bool Recorded) -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Equals(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? other) -> bool
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.GetReviewReadinessResponse(Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision! Decision, bool Recorded) -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Recorded.get -> bool
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Recorded.init -> void
+override Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.GetHashCode() -> int
+override Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.ToString() -> string!
+override Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.GetHashCode() -> int
+override Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.ToString() -> string!
+static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.operator !=(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? right) -> bool
+static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.operator ==(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? right) -> bool
+static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.operator !=(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? right) -> bool
+static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.operator ==(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? right) -> bool
+Aw.Sindri.Features.Recheck.RecheckServiceCollectionExtensions
+static Aw.Sindri.Features.Recheck.RecheckServiceCollectionExtensions.AddSindriRecheck(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.<Clone>$() -> Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest!
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Deconstruct(out string! Link) -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Equals(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest? other) -> bool
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Link.get -> string!
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Link.init -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.RecordReviewReceiptRequest(string! Link) -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.<Clone>$() -> Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse!
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Deconstruct(out Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt! Receipt, out bool Recorded) -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Equals(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? other) -> bool
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Receipt.get -> Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt!
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Receipt.init -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.RecordReviewReceiptResponse(Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt! Receipt, bool Recorded) -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Recorded.get -> bool
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Recorded.init -> void
+override Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.GetHashCode() -> int
+override Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.ToString() -> string!
+override Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.GetHashCode() -> int
+override Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.ToString() -> string!
+static Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.operator !=(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest? left, Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest? right) -> bool
+static Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.operator ==(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest? left, Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest? right) -> bool
+static Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.operator !=(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? left, Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? right) -> bool
+static Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.operator ==(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? left, Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? right) -> bool

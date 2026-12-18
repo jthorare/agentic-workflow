@@ -229,6 +229,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
             "SND-REVIEW-004" => (Labels.ReviewNotSyncedHeading, error.Message),
             "SND-REVIEW-007" => (Labels.ReviewLoginHeading, error.Message),
             "SND-REVIEW-503" => (Labels.ReviewOfflineHeading, error.Message),
+            "SND-FORGE-001" => (Labels.ReviewNoForgeHeading, Labels.ReviewNoForgeText),
             _ => (string.Empty, Labels.InstanceRefused(error)),
         };
         State = error.Code switch

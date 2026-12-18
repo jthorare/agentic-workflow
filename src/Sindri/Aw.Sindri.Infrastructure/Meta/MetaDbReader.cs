@@ -13,6 +13,7 @@ namespace Aw.Sindri.Infrastructure.Meta;
 /// <item><see cref="Read"/> goes to the program: lanes-context counts tokens from the lanes' transcripts and usage reads the agents, neither of which is in the db.</item>
 /// <item><see cref="ReadBoard"/> and <see cref="ReadPrGate"/> read the db first, and the program when the db is missing, has a schema_version below
 /// <see cref="MinimumVersion"/> or above <see cref="KnownVersion"/>, or fails to read; the fallback's Problem says why.</item>
+/// <item>A <see cref="ReadBoard"/> that names no team goes to the program: only aw-meta knows which team is selected, and the flat meta.db does not hold its team's name.</item>
 /// </list>
 /// A team name or pull request number that fails <see cref="MetaQueryRules"/> is refused before any path is built, file opened or program run.
 /// </summary>
@@ -40,13 +41,18 @@ internal sealed class MetaDbReader(string stateRoot, IMetaTeamReader program) : 
             return MetaBoardRead.Empty(team, MetaReadOutcome.Refused, refused);
         }
 
-        var (read, problem) = await FromDatabase(team, BoardFrom, cancellationToken).ConfigureAwait(false);
+        var (read, problem) = team is null ? default : await FromDatabase(team, BoardFrom, cancellationToken).ConfigureAwait(false);
         if (read is not null)
         {
             return read;
         }
 
         var fallback = await program.ReadBoard(team, cancellationToken).ConfigureAwait(false);
+        if (fallback.Outcome == MetaReadOutcome.NotSetUp && File.Exists(PathOf(team)))
+        {
+            return MetaBoardRead.Empty(team, MetaReadOutcome.Unavailable, problem ?? fallback.Problem ?? "aw-meta could not be read");   // why: a team's db is there and nothing could read it, so its questions are unread
+        }
+
         return fallback.Outcome == MetaReadOutcome.Cli ? fallback with { Problem = problem } : fallback;
     }
 
@@ -117,7 +123,11 @@ internal sealed class MetaDbReader(string stateRoot, IMetaTeamReader program) : 
     {
         var questions = await Rows(
             Command(connection, "SELECT number, asked_by, text, asked_at, answer, answered_at FROM owner_questions WHERE answer IS NULL ORDER BY number"),
-            static r => new MetaOwnerQuestion(r.GetInt32(0), r.GetString(1), r.GetString(2), SqliteRead.GetTimestamp(r, 3), r.IsDBNull(4) ? null : r.GetString(4), Timestamp(r, 5)),
+            Question,
+            cancellationToken).ConfigureAwait(false);
+        var answered = await Rows(
+            Command(connection, "SELECT number, asked_by, text, asked_at, answer, answered_at FROM (SELECT * FROM owner_questions WHERE answer IS NOT NULL ORDER BY number DESC LIMIT $max) ORDER BY number ASC", ("$max", MetaBoardRead.MaxAnswered)),
+            Question,
             cancellationToken).ConfigureAwait(false);
         var mail = await Rows(
             Command(connection, "SELECT seq, lane, text, at, delivered_at FROM lane_mail WHERE settled_at IS NULL ORDER BY seq"),
@@ -127,8 +137,11 @@ internal sealed class MetaDbReader(string stateRoot, IMetaTeamReader program) : 
             Command(connection, "SELECT id, at, kind, lane, fields FROM (SELECT id, at, kind, lane, fields FROM meta_events ORDER BY id DESC LIMIT $max) ORDER BY id ASC", ("$max", BoardEvents)),
             static r => new MetaEventRow(r.GetInt64(0), SqliteRead.GetTimestamp(r, 1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3), r.GetString(4)),
             cancellationToken).ConfigureAwait(false);
-        return new MetaBoardRead(team, MetaReadOutcome.Database, questions, mail, events, Problem: null);
+        return new MetaBoardRead(team, MetaReadOutcome.Database, questions, mail, events, Problem: null) { AnsweredQuestions = answered };
     }
+
+    private static MetaOwnerQuestion Question(SqliteDataReader r) =>
+        new(r.GetInt32(0), r.GetString(1), r.GetString(2), SqliteRead.GetTimestamp(r, 3), r.IsDBNull(4) ? null : r.GetString(4), Timestamp(r, 5));
 
     private static async Task<MetaPrGate> GateFrom(SqliteConnection connection, string? team, int pr, CancellationToken cancellationToken)
     {

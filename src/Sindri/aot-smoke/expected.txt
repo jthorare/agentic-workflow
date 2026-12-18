@@ -9,7 +9,7 @@ ok    build             not running from an installed build
 ok    context:map       no map yet: the first map builds after the code index of smoke
 ok    context:pages     no pages named
 ok    context:roles     no map yet
-ok    context:retention no expired exports; retained map versions are within the newest 100 and the 90-day eval window
+ok    context:retention no expired exports; retained map versions are within the newest 10 and the 90-day eval window
 ok    context:store     no store yet
 ok    context:publish   no map yet, so nothing to publish
 ok    context:linear    not configured (the profile names no context.sources.linear.token)
@@ -52,7 +52,7 @@ exit 2
  \__ \ | | | | (_| | |  | |
  |___/_|_| |_|\__,_|_|  |_|
   profile   WORK/home/profile/profile.yaml (hash HASH6)
-  services  heartbeat every 5s · workflow-schedule every 1m · setup every 1m · context-sync-gaps every 1m · context-map-refresh every 1m · context-concept-scan every 1m · index-embed every 1m · context-upkeep every 15m · index-sync every 5m · index-decisions every 15m · code-index-main-move every 1m · code-index-embed every 1m · messages-retention every 24h · connection-refresh every 5m · workflow-poll every 30s · memory-expire every 1h · toolkit-calls-expire every 1h · todo-note every 24h · home-runs every 1m · home-lanes every 1m · board-pr-sweep every 5m
+  services  heartbeat every 5s · workflow-schedule every 1m · setup every 1m · context-sync-gaps every 1m · context-map-refresh every 1m · context-concept-scan every 1m · index-embed every 1m · context-upkeep every 15m · index-sync every 5m · index-decisions every 15m · code-index-main-move every 1m · code-index-embed every 1m · messages-retention every 24h · connection-refresh every 5m · workflow-poll every 30s · memory-expire every 1h · toolkit-calls-expire every 1h · todo-note every 24h · home-runs every 1m · home-lanes every 1m · home-decisions every 1m · board-pr-sweep every 5m
   views     cursor N of M
   health    healthy
   api       127.0.0.1:PORT
@@ -67,7 +67,7 @@ removed: edits apply on save (nothing to approve; `sindri profile set`, `repo ad
 removed: edits apply on save (nothing to approve; `sindri profile set`, `repo add` and the app write the live profile)
 ## sindri status
   profile   WORK/home/profile/profile.yaml (hash HASH6)
-  services  heartbeat every 5s · workflow-schedule every 1m · setup every 1m · context-sync-gaps every 1m · context-map-refresh every 1m · context-concept-scan every 1m · index-embed every 1m · context-upkeep every 15m · index-sync every 5m · index-decisions every 15m · code-index-main-move every 1m · code-index-embed every 1m · messages-retention every 24h · connection-refresh every 5m · workflow-poll every 30s · memory-expire every 1h · toolkit-calls-expire every 1h · todo-note every 24h · home-runs every 1m · home-lanes every 1m · board-pr-sweep every 5m
+  services  heartbeat every 5s · workflow-schedule every 1m · setup every 1m · context-sync-gaps every 1m · context-map-refresh every 1m · context-concept-scan every 1m · index-embed every 1m · context-upkeep every 15m · index-sync every 5m · index-decisions every 15m · code-index-main-move every 1m · code-index-embed every 1m · messages-retention every 24h · connection-refresh every 5m · workflow-poll every 30s · memory-expire every 1h · toolkit-calls-expire every 1h · todo-note every 24h · home-runs every 1m · home-lanes every 1m · home-decisions every 1m · board-pr-sweep every 5m
   views     cursor N of M
   health    healthy
   api       127.0.0.1:PORT
@@ -89,7 +89,7 @@ views rebuild requested (sequence SEQ)
 views rebuild requested (sequence SEQ)
 ## sindri status
   profile   WORK/home/profile/profile.yaml (hash HASH6)
-  services  heartbeat every 5s · workflow-schedule every 1m · setup every 1m · context-sync-gaps every 1m · context-map-refresh every 1m · context-concept-scan every 1m · index-embed every 1m · context-upkeep every 15m · index-sync every 5m · index-decisions every 15m · code-index-main-move every 1m · code-index-embed every 1m · messages-retention every 24h · connection-refresh every 5m · workflow-poll every 30s · memory-expire every 1h · toolkit-calls-expire every 1h · todo-note every 24h · home-runs every 1m · home-lanes every 1m · board-pr-sweep every 5m
+  services  heartbeat every 5s · workflow-schedule every 1m · setup every 1m · context-sync-gaps every 1m · context-map-refresh every 1m · context-concept-scan every 1m · index-embed every 1m · context-upkeep every 15m · index-sync every 5m · index-decisions every 15m · code-index-main-move every 1m · code-index-embed every 1m · messages-retention every 24h · connection-refresh every 5m · workflow-poll every 30s · memory-expire every 1h · toolkit-calls-expire every 1h · todo-note every 24h · home-runs every 1m · home-lanes every 1m · home-decisions every 1m · board-pr-sweep every 5m
   views     cursor N of M
   health    healthy
   api       127.0.0.1:PORT
@@ -133,6 +133,9 @@ decision · note  smoke  [smoke]  since TIME
   note request from session:mcp
   recorded; acted on once the workflow engine runs
   sindri decide DEC-ID accept
+workflow · note  hello-sindri  since TIME
+  Hello from Sindri
+  sindri wf seen hello-sindri@1:1
 decision · note  Smoke request  since TIME
   note request from session:cli
   recorded; acted on once the workflow engine runs
@@ -144,6 +147,9 @@ decision · note  smoke  [smoke]  since TIME
   note request from session:mcp
   recorded; acted on once the workflow engine runs
   sindri decide DEC-ID accept
+workflow · note  hello-sindri  since TIME
+  Hello from Sindri
+  sindri wf seen hello-sindri@1:1
 ## sindri requests --state accepted
 REQ-ID  note  accepted  by session:cli  since TIME  decision DEC-ID
   Smoke request
@@ -160,7 +166,7 @@ true
 "http=200"
 post http=405
 ## sindri services --json | jq (name, every, paused, job)
-[{"name":"board-pr-sweep","every":"5m","paused":false,"job":null},{"name":"code-index-embed","every":"1m","paused":false,"job":null},{"name":"code-index-main-move","every":"1m","paused":false,"job":null},{"name":"connection-refresh","every":"5m","paused":false,"job":null},{"name":"context-concept-scan","every":"1m","paused":false,"job":null},{"name":"context-map-refresh","every":"1m","paused":false,"job":null},{"name":"context-sync-gaps","every":"1m","paused":false,"job":null},{"name":"context-upkeep","every":"15m","paused":false,"job":null},{"name":"heartbeat","every":"5s","paused":false,"job":null},{"name":"home-lanes","every":"1m","paused":false,"job":null},{"name":"home-runs","every":"1m","paused":false,"job":null},{"name":"index-decisions","every":"15m","paused":false,"job":null},{"name":"index-embed","every":"1m","paused":false,"job":null},{"name":"index-sync","every":"5m","paused":false,"job":null},{"name":"memory-expire","every":"1h","paused":false,"job":null},{"name":"messages-retention","every":"24h","paused":false,"job":null},{"name":"setup","every":"1m","paused":false,"job":null},{"name":"todo-note","every":"24h","paused":false,"job":null},{"name":"toolkit-calls-expire","every":"1h","paused":false,"job":null},{"name":"workflow-poll","every":"30s","paused":false,"job":null},{"name":"workflow-schedule","every":"1m","paused":false,"job":null}]
+[{"name":"board-pr-sweep","every":"5m","paused":false,"job":null},{"name":"code-index-embed","every":"1m","paused":false,"job":null},{"name":"code-index-main-move","every":"1m","paused":false,"job":null},{"name":"connection-refresh","every":"5m","paused":false,"job":null},{"name":"context-concept-scan","every":"1m","paused":false,"job":null},{"name":"context-map-refresh","every":"1m","paused":false,"job":null},{"name":"context-sync-gaps","every":"1m","paused":false,"job":null},{"name":"context-upkeep","every":"15m","paused":false,"job":null},{"name":"heartbeat","every":"5s","paused":false,"job":null},{"name":"home-decisions","every":"1m","paused":false,"job":null},{"name":"home-lanes","every":"1m","paused":false,"job":null},{"name":"home-runs","every":"1m","paused":false,"job":null},{"name":"index-decisions","every":"15m","paused":false,"job":null},{"name":"index-embed","every":"1m","paused":false,"job":null},{"name":"index-sync","every":"5m","paused":false,"job":null},{"name":"memory-expire","every":"1h","paused":false,"job":null},{"name":"messages-retention","every":"24h","paused":false,"job":null},{"name":"setup","every":"1m","paused":false,"job":null},{"name":"todo-note","every":"24h","paused":false,"job":null},{"name":"toolkit-calls-expire","every":"1h","paused":false,"job":null},{"name":"workflow-poll","every":"30s","paused":false,"job":null},{"name":"workflow-schedule","every":"1m","paused":false,"job":null}]
 ## sindri services run heartbeat (human, terminal)
 job JOB-ID started
 run heartbeat (manual)
@@ -195,6 +201,7 @@ context-map-refresh  every 1m  last: ok  next: -
 context-sync-gaps  every 1m  last: ok  next: -
 context-upkeep  every 15m  last: ok  next: -
 heartbeat  every 5s  paused  last: ok  next: paused
+home-decisions  every 1m  last: ok  next: TIME
 home-lanes  every 1m  last: ok  next: TIME
 home-runs  every 1m  last: ok  next: TIME
 index-decisions  every 15m  last: ok  next: -
@@ -219,6 +226,7 @@ context-map-refresh  every 1m  last: ok  next: -
 context-sync-gaps  every 1m  last: ok  next: -
 context-upkeep  every 15m  last: ok  next: -
 heartbeat  every 5s  last: ok  next: TIME
+home-decisions  every 1m  last: ok  next: TIME
 home-lanes  every 1m  last: ok  next: TIME
 home-runs  every 1m  last: ok  next: TIME
 index-decisions  every 15m  last: ok  next: -
@@ -272,7 +280,7 @@ ok    build             not running from an installed build
 ok    context:map       map v1 current (smoke, whole map: 0 nodes, 0 edges); commits behind HEAD: unknown until a build records its commit
 ok    context:pages     no pages named
 ok    context:roles     no role globs configured, no role-like file outside one
-ok    context:retention no expired exports; retained map versions are within the newest 100 and the 90-day eval window
+ok    context:retention no expired exports; retained map versions are within the newest 10 and the 90-day eval window
 ok    context:store     context.db SIZE, its log SIZE
 ok    context:publish   Map v1 is current; the code index matches (7039bb4). (last publish: IndexReady)
 ok    context:linear    not configured (the profile names no context.sources.linear.token)
