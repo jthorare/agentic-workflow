@@ -23,7 +23,7 @@ public sealed class GetBoardsServiceTests
     private readonly ViewsHarness _h = new();
     private readonly FakeReviewFacts _facts = new();
     private readonly InMemorySessionSnapshot _snapshot = new();
-    private readonly StubFleetStates _fleet = new();
+    private readonly FakeFleetStates _fleet = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -104,12 +104,10 @@ public sealed class GetBoardsServiceTests
         await _h.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From("sess-live"), ProjectId: null, IssueKey: null, PrimaryPr: null, card));
         await _h.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From("sess-ended"), ProjectId: null, IssueKey: null, PrimaryPr: null, card));
         await _h.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From("sess-dead"), ProjectId: null, IssueKey: null, PrimaryPr: null, card));
-        _fleet.Files =
-        [
-            FleetFile("sess-live", "blk-live", HookState.Running),
-            FleetFile("sess-ended", "blk-ended", HookState.Ended),
-            FleetFile("sess-dead", "blk-dead", HookState.Running),
-        ];
+        _ = _fleet
+            .With(FleetFile("sess-live", "blk-live", HookState.Running))
+            .With(FleetFile("sess-ended", "blk-ended", HookState.Ended))
+            .With(FleetFile("sess-dead", "blk-dead", HookState.Running));
 
         // Guard 1: before first collector pass (null snapshot) -> empty rexBlocks, never fails
         var beforeSnapshot = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
@@ -126,7 +124,7 @@ public sealed class GetBoardsServiceTests
         Assert.Equal(["blk-live"], Assert.Single(live.Value.Board!.Cards).RexBlocks);
 
         // Guard 3: fleet.Read returns an error -> empty rexBlocks, board read still succeeds
-        _fleet.ReadError = SindriErrors.ServiceFailed.With("fleet dir unreadable");
+        _ = _fleet.Fail(SindriErrors.ServiceFailed.With("fleet dir unreadable"));
         var onError = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
         Assert.True(onError.IsSuccess);
         Assert.Empty(Assert.Single(onError.Value.Board!.Cards).RexBlocks);
@@ -137,23 +135,6 @@ public sealed class GetBoardsServiceTests
         {
             Env = new Dictionary<string, string>(StringComparer.Ordinal) { ["REX_BLOCK"] = block },
         };
-
-    private sealed class StubFleetStates : IFleetStates
-    {
-        public IReadOnlyList<FleetStateFile> Files { get; set; } = [];
-
-        public Error? ReadError { get; set; }
-
-        public int ReadCalls { get; private set; }
-
-        public Result<IReadOnlyList<FleetStateFile>> Read(CancellationToken cancellationToken)
-        {
-            ReadCalls++;
-            return ReadError is { } error ? error : Results.Success(Files);
-        }
-
-        public int Prune(IReadOnlyCollection<SessionRef> live, DateTimeOffset now) => 0;
-    }
 
     private sealed class NoSummaries : IReviewSummaries
     {

@@ -22,6 +22,7 @@ public sealed class BoardTextTests
     [InlineData("safe‮gnp.exe", "safegnp.exe")]                                   // right-to-left override
     [InlineData("⁦iso⁩ ‎mark‏ ؜alm", "iso mark alm")]         // isolates, marks, Arabic letter mark
     [InlineData("  two\n\tlines \r\n here  ", "two lines here")]                        // white space runs become one space
+    [InlineData("foo\rbar\vbaz\fqux\u0085end", "foo bar baz qux end")]                  // bare CR, VT, FF, NEL collapse to spaces
     [InlineData("a\u200bb\u2060c\ufeffd\u00ade", "abcde")]                              // zero-width space, word joiner, byte order mark, soft hyphen
     [InlineData("ok\U000E0041\U000E0042", "ok")]                                       // tag characters (surrogate pairs)
     [InlineData("\U0001F468\u200d\U0001F469 team", "\U0001F468\u200d\U0001F469 team")]   // a joined emoji keeps its joiner

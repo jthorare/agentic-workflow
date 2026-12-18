@@ -24,8 +24,9 @@ internal static class BoardText
             return string.Empty;
         }
 
-        // Delegate CSI/OSC/C1 escape and control stripping to UntrustedText (Block keeps \n and \t so runs collapse to spaces instead of gluing words).
-        var plain = UntrustedText.Block(text);
+        // Normalize standalone control-whitespace (\r, \v, \f, NEL) to \n before UntrustedText.Block so they collapse to spaces instead of being dropped.
+        var normalized = text.Replace('\r', '\n').Replace('\v', '\n').Replace('\f', '\n').Replace('\u0085', '\n');
+        var plain = UntrustedText.Block(normalized);
         var kept = new StringBuilder(plain.Length);
         var (space, visible) = (false, false);
         for (var i = 0; i < plain.Length; i++)
