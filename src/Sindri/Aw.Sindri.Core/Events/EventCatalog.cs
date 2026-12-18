@@ -45,6 +45,8 @@ public static class EventCatalog
         new(EventTypes.WorkflowNotesCleared, Public: true, typeof(WorkflowNotesClearedPublic), "workflow.notes.cleared:<run id>:<note sequence>") { Invalidates = [ApiViews.NeedsYou] },
         new(EventTypes.WorkflowQuestion, Public: true, typeof(WorkflowQuestionPublic), "workflow.question:<run id>:<node id>[:<item index>]") { Invalidates = [ApiViews.NeedsYou] },
         new(EventTypes.WorkflowAnswered, Public: true, typeof(WorkflowAnsweredPublic), "workflow.answered:<run id>:<node id>[:<item index>]") { Invalidates = [ApiViews.NeedsYou] },
+        new(EventTypes.WorkflowResumeRequested, Public: false, PublicPayload: null, "workflow.resume.requested:<run id>:<node id>[:<item index>]:q<question sequence>"),
+        new(EventTypes.WorkflowResumeStopped, Public: false, PublicPayload: null, "workflow.resume.stopped:<run id>:<node id>[:<item index>]:q<question sequence>"),
         new(EventTypes.CommandHandled, Public: false, PublicPayload: null, "command.handled:<commandId>[:final]"),
         new(EventTypes.RecipeRegistered, Public: true, typeof(RecipeRegistered), "recipe.registered:<hash>"),
         new(EventTypes.RecipeApproved, Public: true, typeof(RecipeApproved), "recipe.approved:<hash>:after:<seq>"),
@@ -173,5 +175,6 @@ public static class EventCatalog
         new(EventTypes.WorktreePrBound, Public: true, typeof(BoardEventPublic), "worktree.pr.bound:<worktree>:<slotTicks>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.WorktreeReleased, Public: true, typeof(BoardEventPublic), "worktree.released:<worktree>:<trackedAtTicks>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.RexFocusAttempted, Public: false, PublicPayload: null, "rex.focus.attempted:<commandId>"),
+        new(EventTypes.RexWallSynced, Public: false, PublicPayload: null, "rex.wall.synced:<commandId>"),
     ];
 }

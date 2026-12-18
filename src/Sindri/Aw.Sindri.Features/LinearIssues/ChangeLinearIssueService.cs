@@ -73,16 +73,19 @@ internal sealed class ChangeLinearIssueService(
         if (outcome.Value is LinearWriteApplied or LinearWriteAppliedNotStored
             && await recorder.Record(new LinearWrite(EventTypes.LinearIssueChanged, key.Team, key.ToString(), ClientId: null, fields), cancellationToken).ConfigureAwait(false) is { } failed)
         {
-            return failed;
+            return failed.WithExtension("outcome", LinearChangeFields.Text("applied"));   // Linear already holds the write even though recording failed
         }
 
         return outcome.Value switch
         {
-            LinearWriteApplied => await Applied(key, warning: null, alreadyApplied: null, cancellationToken).ConfigureAwait(false),
-            LinearWriteAppliedNotStored => await Applied(key, LinearHubErrors.NotStored.Code, alreadyApplied: null, cancellationToken).ConfigureAwait(false),
+            LinearWriteApplied => PostWrite(await Applied(key, warning: null, alreadyApplied: null, cancellationToken).ConfigureAwait(false)),
+            LinearWriteAppliedNotStored => PostWrite(await Applied(key, LinearHubErrors.NotStored.Code, alreadyApplied: null, cancellationToken).ConfigureAwait(false)),
             _ => NoAnswer(key),
         };
     }
+
+    private static Result<LinearChangeResult> PostWrite(Result<LinearChangeResult> result) =>
+        result.IsError ? result.Error.WithExtension("outcome", LinearChangeFields.Text("applied")) : result;
 
     // why: the gate comes before anything about the request is read, so a refused caller learns nothing from the field errors
     private async ValueTask<Result<Edit>> Prepare(ChangeLinearIssueRequest request, LinearIssueKey key, CancellationToken cancellationToken)

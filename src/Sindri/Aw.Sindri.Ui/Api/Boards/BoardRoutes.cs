@@ -19,4 +19,6 @@ internal static class BoardRoutes
     internal const string RexFocus = "/sindri/rex/focus";
 
     internal static string One(string board) => $"{Root}/{Uri.EscapeDataString(board)}";
+
+    internal static string Wall(string board) => $"{One(board)}/wall";
 }

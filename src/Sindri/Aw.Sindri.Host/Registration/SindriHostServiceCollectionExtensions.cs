@@ -53,6 +53,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<ToolkitRecoveryHost>()
         .AddHostedService<ToolkitAdoptionHost>()
         .AddHostedService<GraphRunRecoveryHost>()
+        .AddHostedService<WorkflowResumeRecoveryHost>()
         .AddHostedService<RunItemRepairHost>()
         .AddHostedService<LostSessionsHost>()
         .AddHostedService<SessionUsageHost>()

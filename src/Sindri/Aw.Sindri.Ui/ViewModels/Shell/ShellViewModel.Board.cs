@@ -1,7 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
-using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
@@ -18,7 +17,7 @@ internal sealed partial class ShellViewModel
     /// <summary>True while Work shows the board.</summary>
     public bool IsBoardShown => IsWork && Board.IsBoard;
 
-    /// <summary>True while Work's Create button targets Linear (Work -> List -> Linear); on Board or Sindri queue it always creates a Sindri item.</summary>
+    /// <summary>True while Work's Create button targets Linear (Work -> List -> Linear); on Board, Wall, or Sindri queue it always creates a Sindri item.</summary>
     private bool UsesLinearCreate => Board.IsList && Linear.IsLinear;
 
     /// <summary>The Work header Create button's label ("New issue" only on Work -> List -> Linear; otherwise "Create item").</summary>
@@ -30,10 +29,11 @@ internal sealed partial class ShellViewModel
     /// <summary>Tooltip for the Work header Create button when disabled on Linear; null otherwise.</summary>
     public string? WorkCreateTip => UsesLinearCreate ? Linear.CreateTip : null;
 
-    [MemberNotNull(nameof(Board))]
-    private void InitBoard(ILauncher launcher, ITerminalConnector? terminal = null)
+    [MemberNotNull(nameof(Board), nameof(Wall))]
+    private void InitBoard(WindowPorts ports)
     {
-        Board = new BoardHubViewModel(_api, _store, launcher, terminal);
+        Board = new BoardHubViewModel(_api, _store, ports.Launcher, ports.Terminal);
+        InitWall(ports);
         Health.Follow(Board.Connected);
         Board.PropertyChanged += (_, e) =>
         {
@@ -70,18 +70,18 @@ internal sealed partial class ShellViewModel
     // have no row to act on, so they are swallowed even when focus is in a side sheet (so / never opens the hidden Queue filter and L never flips the hidden Linear switch).
     private bool BoardKeyPressed(string key, bool inSheet)
     {
-        if (!IsWork || !Board.IsEnabled)
+        if (!IsWork)
         {
             return false;
         }
 
-        if (!inSheet && string.Equals(key, "V", StringComparison.Ordinal))
+        if (!inSheet && Board.IsEnabled && string.Equals(key, "V", StringComparison.Ordinal))
         {
             Board.Toggle();
             return true;
         }
 
-        return Board.IsBoard && IsListKey(key);
+        return (Board.IsBoard || Board.IsWall) && IsListKey(key);
     }
 
     private static bool IsListKey(string key) => key switch

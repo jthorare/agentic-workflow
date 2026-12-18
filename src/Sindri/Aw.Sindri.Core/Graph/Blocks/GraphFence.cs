@@ -66,6 +66,11 @@ public static class GraphFence
     /// <returns>The fenced port.</returns>
     public static IBoardSettlePort BoardSettle(IBoardSettlePort live) => new FencedBoardSettle(live);
 
+    /// <summary>Wraps the Linear state port: a move is recorded, and no card or issue is read.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static ILinearStatePort LinearState(ILinearStatePort live) => new FencedLinearState(live);
+
     /// <summary>Wraps the aw-meta gate port: a merge-check runs for real (it only reads), a gate-run and a merge-run are recorded and answer a pass.</summary>
     /// <param name="live">The live port.</param>
     /// <returns>The fenced port.</returns>
@@ -222,20 +227,6 @@ public static class GraphFence
 
             GraphTestRecorder.Record($"would forget in '{request.Memory}'");
             return Done(0);
-        }
-    }
-
-    private sealed class FencedBoardSettle(IBoardSettlePort live) : IBoardSettlePort
-    {
-        public ValueTask<Result<BoardSettled>> Settle(WorkflowRunId run, BoardCardId card, CancellationToken cancellationToken)
-        {
-            if (!GraphTestRecorder.Active)
-            {
-                return live.Settle(run, card, cancellationToken);
-            }
-
-            GraphTestRecorder.Record($"would have: settle card '{card.Value}' (remove its worktrees, move it to the last column)");
-            return Done(new BoardSettled(card, "Done", [], Changed: false));
         }
     }
 

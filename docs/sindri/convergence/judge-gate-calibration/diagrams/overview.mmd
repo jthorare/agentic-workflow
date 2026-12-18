@@ -1,0 +1,10 @@
+flowchart LR
+  TEL["Telemetry Baseline<br/>5,154 sessions"] --> REP["PR 1: Replay Suite<br/>Sanitized fixtures"]
+  REP --> WG["PR 2: wake-gate<br/>99.5% -> <35% send"]
+  REP --> AC["PR 3a: ask-check<br/>71.7% -> <20% ask"]
+  REP --> BS["PR 3b: brief-scope<br/>Opt-in + >=120ch"]
+  REP --> TC["PR 4: trait-check<br/>3.64M -> <400k calls"]
+  WG --> MAT["CI Matrix Guard<br/>Precision & latency"]
+  AC --> MAT
+  BS --> MAT
+  TC --> MAT

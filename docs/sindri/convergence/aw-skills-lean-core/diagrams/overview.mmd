@@ -1,0 +1,10 @@
+flowchart LR
+  T0["6-Line Turn-0 Contract\nenhancePrompt + Playbook"] --> CORE["Lean Core Pack (18 skills)\nproviders/skill-packs.sh"]
+  CORE --> OPT["Opt-In Packs (21 moved)\nplanning · scaffolds · design · extra"]
+  NEW["New Native Skills (PR 2)\nsimplify · split-to-prs · attach-diagram"] --> CORE
+  PROOF["Reliable Proof (PR 1)\nlocks.sh zsh + ui-before-after"] --> DEL["Deliver & Watch (PR 4)\nspecToProvenPR · prChampion · canary"]
+  INV["Investigate & Spec (PR 3)\nrootCause --linear + 1-Q Grill"] --> DEL
+  CORE --> INV
+  CORE --> DEL
+  META["Meta Orchestrator (PR 4)\nAnswerOwnerService + Overlap Events"] --> DEL
+  DEL --> OUT["Outcome: Lean Turn-0\nSingle Converged PR Loop"]

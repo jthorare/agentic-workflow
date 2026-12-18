@@ -22,6 +22,7 @@ public static class GraphTestBindings
         typeof(IConnectionToolPort),
         typeof(IRunningToolkits),
         typeof(IBoardSettlePort),
+        typeof(ILinearStatePort),
         typeof(IMetaGatePort),
     };
 

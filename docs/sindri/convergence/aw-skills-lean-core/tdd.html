@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic Workflow Lean Core, Skill Refinements &amp; Prompting Convergence</title>
+<!-- DOC-STYLE:START -->
+<style>
+/* generated from sindri-tokens.json by tokens_to_css.py */
+/* Base layout for /system-design pages. Colors, fonts and radius come from the :root block tokens_to_css.py puts above this;
+   the fallbacks here are the Sindri tokens (assets/sindri-tokens.json) and apply to any token the project does not define. Dark. */
+:root {
+  --bg: #010102; --surface: #0f1011; --ink: #f7f8f8; --muted: #8a8f98; --line: #34343a;
+  --accent: #5e6ad2; --secondary: #a78bfa; --good: #27a644; --warn: #f2994a; --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --accent-ink: color-mix(in srgb, var(--accent) 55%, #ffffff);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-left, 0px)) 72px; display: grid; gap: 48px; }
+h1, h2, h3 { margin: 0; color: var(--ink); text-wrap: balance; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
+h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
+h3 { font-size: 1.0625rem; line-height: 1.3; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+b, strong { font-weight: 600; }
+a { color: var(--accent-ink); }
+.eyebrow { font: 500 0.75rem/1.2 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--f-mono); font-size: 0.85em; }
+section { display: grid; gap: 16px; min-width: 0; }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; min-width: 0; overflow-wrap: anywhere; }
+.plate table { border-collapse: collapse; width: 100%; overflow-wrap: normal; }
+.plate th, .plate td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+.shot { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.shot img { width: 100%; display: block; }
+.shot figcaption { padding: 8px 16px; font-size: 0.8125rem; color: var(--muted); border-top: 1px solid var(--line); }
+.shot.diagram img { width: auto; max-width: 100%; max-height: 1400px; margin: 0 auto; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.q { background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface)); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; }
+.q .id { font-size: 0.75rem; color: var(--warn); }
+.q .ex { font-size: 0.8125rem; color: var(--muted); }
+.q ol { margin: 0; padding-left: 1.25rem; }
+.dd { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.dd .id { font-size: 0.75rem; color: var(--muted); }
+.tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+code { font-family: var(--f-mono); font-size: 0.85em; }
+/* Sticky section nav: a sidebar beside the page on desktop, a jump bar on top under 960px. Wrap the page in .doc:
+   <div class="doc"><nav class="toc" aria-label="Sections">...</nav><main class="wrap">...</main></div> */
+.doc { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 40px; max-width: 1320px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+.doc > .wrap { margin: 0; padding-left: 0; padding-right: 0; }
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 40px 0 24px; display: grid; gap: 2px; font-size: 0.8125rem; }
+.toc .eyebrow { padding: 0 10px 8px; }
+.toc a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 8px; }
+.toc a:hover, .toc a:focus-visible { color: var(--ink); background: var(--surface); }
+section[id], header[id] { scroll-margin-top: 64px; }
+
+/* Executive summary: the first screen of tdd.html. Problem in 2 sentences, the thesis, 3-4 stats, one overview diagram,
+   the open decisions. */
+.exec { display: grid; gap: 20px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.exec .problem { color: var(--muted); }
+.exec .thesis { font-size: 1.125rem; line-height: 1.45; font-weight: 500; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.stat b { font-size: 1.5rem; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.8125rem; color: var(--muted); }
+.stat.goal b { color: var(--good); }
+.open-decisions { border-left: 3px solid var(--warn); padding: 12px 16px; background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border-radius: 0 var(--radius) var(--radius) 0; display: grid; gap: 6px; }
+.open-decisions ul { margin: 0; padding-left: 1.25rem; }
+
+/* Review banner: what changed since the last review, at most 10 bullets (Revision mode). */
+.review-banner { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: var(--radius); }
+.review-banner > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; }
+.review-banner > ul { margin: 0; padding: 0 16px 16px 2.25rem; display: grid; gap: 4px; }
+
+/* Deep reference: dense code-level spec (path:line lists, full DDL, raw queries, invariant tables), closed by default. */
+details.deep-ref { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+details.deep-ref > summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: baseline; padding: 12px 16px; font-weight: 500; color: var(--muted); }
+details.deep-ref > summary::-webkit-details-marker { display: none; }
+details.deep-ref > summary::before { content: "\25B8"; display: inline-block; transition: transform 0.15s ease-out; }
+details.deep-ref > summary:hover, details.deep-ref[open] > summary { color: var(--ink); }
+details.deep-ref[open] > summary { border-bottom: 1px solid var(--line); }
+details.deep-ref[open] > summary::before { transform: rotate(90deg); }
+details.deep-ref > summary .hint { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
+details.deep-ref > .body { padding: 16px; display: grid; gap: 12px; overflow-x: auto; }
+details.deep-ref pre { margin: 0; font: 0.8125rem/1.5 var(--f-mono); white-space: pre; }
+@media (prefers-reduced-motion: reduce) { details.deep-ref > summary::before { transition: none; } }
+
+@media (max-width: 960px) {
+  .doc { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .doc > .wrap { padding: 24px max(16px, env(safe-area-inset-left, 0px)) 72px; }
+  .toc { z-index: 5; max-height: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .toc .eyebrow { display: none; }
+  .toc a { white-space: nowrap; }
+}
+@media (max-width: 640px) { .wrap { gap: 32px; padding-top: 24px; } h1 { font-size: 1.6rem; } .plate { padding: 16px; } }
+
+/* tokens */
+:root {
+  --bg: #010102;
+  --surface: #0f1011;
+  --ink: #f7f8f8;
+  --muted: #8a8f98;
+  --line: #34343a;
+  --accent: #5e6ad2;
+  --secondary: #a78bfa;
+  --good: #27a644;
+  --warn: #f2994a;
+  --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --color-background: #010102;
+  --color-surface: #0f1011;
+  --color-surface-raised: #141516;
+  --color-surface-overlay: #18191a;
+  --color-text: #f7f8f8;
+  --color-text-muted: #8a8f98;
+  --color-text-soft: #d0d6e0;
+  --color-border: #34343a;
+  --color-border-soft: #23252a;
+  --color-accent: #5e6ad2;
+  --color-accent-text: #828fff;
+  --color-secondary: #a78bfa;
+  --color-success: #27a644;
+  --color-warning: #f2994a;
+  --color-danger: #eb5757;
+}
+</style>
+<!-- DOC-STYLE:END -->
+</head>
+<body>
+<div class="doc">
+<nav class="toc" aria-label="Sections">
+  <span class="eyebrow">On this page</span>
+  <a href="#summary">Summary</a>
+  <a href="#roi">ROI &amp; Metrics</a>
+  <a href="#architecture">Lean Core Tiers</a>
+  <a href="#design">Skill &amp; Loop Design</a>
+  <a href="#requirements">Requirements</a>
+  <a href="#prs">PR Plan &amp; Sweeps</a>
+  <a href="#questions">Questions</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+<main class="wrap">
+  <header id="summary" class="exec">
+    <span class="eyebrow">aw-skills-lean-core · Engineering TDD · Reconciles #4040, #5249, #5506, #5267, #3787, #5266</span>
+    <h1>Agentic Workflow Lean Core, Skill Refinements &amp; Prompting Convergence</h1>
+    <p class="problem">Team session mining across Tanner, Sid, and Joi shows 87 of 106 installed skills went unused across 5,154 sessions while every session pays Turn-0 prompt bloat for 37 default skills. Meanwhile, the team ran ad-hoc copies of simplify 782 times and custom Linear triage skills 218 times.</p>
+    <p class="thesis">We cut default core skills from 37 to 18 daily skills, fix broken shell and screenshot proof scripts, ship three missing native skills, upgrade Linear triage and delivery loops, and enforce a six-line Turn-0 prompt contract across five PRs.</p>
+    <div class="stats" role="list">
+      <div class="stat" role="listitem"><b>87 / 106</b><span>installed skills unused across 5,154 sessions</span></div>
+      <div class="stat goal" role="listitem"><b>37 -&gt; 18</b><span>default core skills linked on Turn 0</span></div>
+      <div class="stat" role="listitem"><b>782</b><span>team simplify runs without a native skill</span></div>
+      <div class="stat" role="listitem"><b>20</b><span>multi-round PR loops (3–8 rounds) targeted</span></div>
+    </div>
+    <figure class="shot diagram"><img src="diagrams/overview.svg" alt="System overview showing the six-line Turn-0 contract, 18-skill lean core, opt-in packs, three new native skills, and upgraded delivery loop"></figure>
+    <div class="open-decisions"><b>Open decisions</b>
+      <ul>
+        <li><a href="#questions">Should verify-web stay in extra or remain in core alongside verify-app?</a></li>
+        <li><a href="#questions">Should simplify --prose fail hard on Vale warnings or errors only by default?</a></li>
+        <li><a href="#questions">Should canary --schedule +3h default to on for production ci-deploy repos?</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <section id="roi">
+    <h2>ROI &amp; Data-Analysis Plan</h2>
+    <p>Every change in this packet targets a measured failure mode from real engineering sessions. Cutting 19 unused skills from the default install removes dead skill descriptions from Turn-0 context on every single provider launch.</p>
+    <p>Closing the native gaps for simplification, Linear investigation, and clickable spec grilling eliminates forked local prompts and brings all three engineers onto one maintained delivery loop.</p>
+    <table>
+      <thead>
+        <tr><th>Metric</th><th>Baseline</th><th>Target (30d)</th><th>Source</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Default Turn-0 skill count</td><td>37 linked skills</td><td>18 core + bootstrap</td><td>providers/skill-packs.sh &amp; setup.sh</td></tr>
+        <tr><td>Custom simplify / triage skill runs</td><td>782 simplify, 218 Linear</td><td>&gt;= 90% native toolkit</td><td>Local session mining (#3787/#5266)</td></tr>
+        <tr><td>PRs needing 3+ review rounds</td><td>20 sessions (164ch median prompt)</td><td>&lt;= 5 sessions</td><td>GitHub PR review counts &amp; prompts</td></tr>
+        <tr><td>Proof script shell / body errors</td><td>zsh lock fail &amp; body clobber</td><td>0 script-caused failures</td><td>CI bash tests &amp; attach.test.sh</td></tr>
+      </tbody>
+    </table>
+    <p>Leading indicators are measured at merge via token-budget diffs on provider skill lists and CI test runs. Lagging indicators are sampled 14 and 30 days after rollout using the existing session-mining query.</p>
+  </section>
+
+  <section id="architecture">
+    <h2>Lean Core Cuts Default Skills From 37 to 18 Without Breaking Power Users</h2>
+    <p>Today, the default setup links 36 skills from the core array plus bootstrap into every provider directory. After adding three high-frequency native skills in PR 2, that pool reaches 39 native skills.</p>
+    <p>PR 5 partitions those 39 skills into an 18-skill daily core and four opt-in packs. Every moved skill stays one setup flag away, and turning a pack off removes only toolkit symlinks while keeping user-owned skills intact.</p>
+    <figure class="shot diagram"><img src="diagrams/skill-tiers.svg" alt="Skill pack restructuring from 37 default skills into 18 core skills plus opt-in planning, scaffolds, design, and extra packs"><figcaption class="muted">All 39 native core-pool skills plus bootstrap map cleanly to one pack with zero orphans or duplicates.</figcaption></figure>
+    <table>
+      <thead>
+        <tr><th>Pack</th><th>Flag</th><th>Count</th><th>Role</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>core</td><td>always on</td><td>18</td><td>Daily loop: triage, spec, code, proof, PR, deploy</td></tr>
+        <tr><td>planning</td><td>--with-planning</td><td>9</td><td>Multi-lens reviews, system design, formal verification</td></tr>
+        <tr><td>scaffolds</td><td>--with-scaffolds</td><td>3</td><td>New C# packages, slices, and Sindri toolkits</td></tr>
+        <tr><td>design / ios</td><td>--with-design / --with-ios</td><td>16 / 6</td><td>Visual pipelines, prototypes, desktop and iOS verify</td></tr>
+        <tr><td>extra</td><td>--with-all (meta via --with-meta)</td><td>9</td><td>Coordinator ops, judge, retro, before/after proofs</td></tr>
+      </tbody>
+    </table>
+    <details class="deep-ref"><summary>Code-level spec <span class="hint">Exact 39-skill partition in providers/skill-packs.sh, setup.sh flags, and test invariants</span></summary>
+      <div class="body"><pre>Current state (providers/skill-packs.sh:17-20):
+  CORE_SKILLS   = 36 skills (+ bootstrap always linked = 37 default skills)
+  DESIGN_SKILLS = 14 skills
+  IOS_SKILLS    =  6 skills
+  EXTRA_SKILLS  =  2 skills (bugReport, ui-before-after)
+
+After PR 2 (+3 new skills) and PR 5 (slim to 18 core):
+  CORE_SKILLS (18):
+    simplify, split-to-prs, attach-diagram-to-pr,
+    rootCause, bugHunt, officeHours, withInterview, enhancePrompt,
+    review, postReview, addressReview, prChampion,
+    specToProvenPR, shipRelease, landAndDeploy, canary,
+    verify-app, ui-evidence
+  PLANNING_SKILLS (9, --with-planning):
+    autoplan, productReview, archReview, planDesignReview, planDevexReview,
+    cso, system-design, system-design-video, formal-verify
+  SCAFFOLD_SKILLS (3, --with-scaffolds):
+    new-package, new-slice, new-toolkit
+  DESIGN_SKILLS (16, --with-design):
+    existing 14 + clickable-prototype, verify-desktop
+  IOS_SKILLS (6, --with-ios):
+    unchanged (6)
+  EXTRA_SKILLS (9, --with-all; meta also linked by --with-meta):
+    existing 2 (bugReport, ui-before-after) + meta, judge, bugFixOrchestrator,
+    testAudit, syncDocs, weeklyRetro, verify-web
+
+Invariant (providers/tests/skill-packs.test.sh:27-33):
+  - Every directory under skills/ with SKILL.md is in exactly one native pack.
+  - Zero overlap with DEPRECATED_SKILLS; bootstrap remains always-linked.
+  - providers/lib.sh unlinks only toolkit symlinks when a pack is toggled off.</pre></div>
+    </details>
+  </section>
+
+  <section id="design">
+    <h2>Unified Ticket-to-Canary Loop Fixes Five High-Frequency Friction Points</h2>
+    <p>The five PRs align every stage of the daily engineering loop from Linear ticket to post-deploy canary. First, PR 1 fixes lock sourcing under zsh and non-default toolkit paths while removing hardcoded paths and destructive body overwrites from before-after proofs.</p>
+    <p>Second, PR 2 ships native simplify with a prose mode backed by the Vale checker, a bottom-up stacked PR splitter, and a diagram uploader. Third, PR 3 brings Linear telemetry intake and one-question clickable spec grilling directly into native skills.</p>
+    <figure class="shot diagram"><img src="diagrams/delivery-loop.svg" alt="Converged delivery loop from Linear issue through rootCause, clickable grill, six-line Turn-0 contract, specToProvenPR, simplify, prChampion, shipRelease, and canary"><figcaption class="muted">Every custom workaround mined from team logs converges into one tested, provider-neutral pipeline.</figcaption></figure>
+    <p>Fourth, PR 4 removes late-stage drag: PR Champion resolves conflicts and review threads before burning CI cycles, triages flakes in a subagent, and wakes on events. Deploy and canary prefer Buildkite MCP, track pod restarts, and support a three-hour delayed soak check.</p>
+    <p>Fifth, PR 5 pairs the lean core cut with a six-line Turn-0 prompt contract. A terse 164-character prompt like "fix lock script and attach bug" previously sparked four review rounds; the contract names goal, scope, precedent file, constraints, verification command, and done criteria upfront.</p>
+    <details class="deep-ref"><summary>Code-level spec <span class="hint">Verified file:line targets across PR 1 through PR 5 and issue reconciliations</span></summary>
+      <div class="body"><pre>PR 1 — Shell locks &amp; ui-before-after hardening:
+  - skills/ui-evidence/scripts/lib/locks.sh:9-10 -> zsh-safe self-dir + AW_TOOLKIT fallback
+  - config/lib/locks.sh:29 -> zsh-safe dirname before sourcing heavy-config.sh
+  - skills/ui-before-after/scripts/proof.sh:17-19 -> git top-level + repo-slug.sh defaults
+  - skills/ui-before-after/scripts/stack.sh:21-23,100-105 -> repo-slug state dir + structured SSO probe (exit 2)
+  - skills/ui-before-after/scripts/run-scenario.mjs:24-26,81-91 -> --repo-root / cwd + pre-flight session check
+  - skills/ui-before-after/scripts/lib/compose-state.mjs:8-9 -> dynamic sharp lookup
+  - skills/ui-before-after/scripts/attach.sh:10,27,34-36 -> dynamic repo slug + fenced non-destructive merge
+  - skills/ui-before-after/scripts/lib/attach-body.mjs:6-33 -> mergeProofSection(&lt;!-- ui-before-after:start/end --&gt;)
+
+PR 2 — New native skills (closes #4040):
+  - skills/simplify/SKILL.md -> 3-lens diff simplifier + --prose delegating to scripts/check-prose.sh:5-17,141-145
+  - skills/split-to-prs/SKILL.md -> bottom-up stacked PR splitter without rewriting source branch
+  - skills/attach-diagram-to-pr/SKILL.md -> tldraw/SVG export + fenced PR/Linear asset attachment
+
+PR 3 — Linear triage &amp; clickable 1-Q grill (extends #5249, #5506):
+  - skills/rootCause/SKILL.md:4-5,27-54,148-210 -> --linear &lt;ID&gt;, Jam transcript/console/network, Grafana/SigNoz, PlanetScale read-only
+  - skills/officeHours/SKILL.md:23,82-93,145-190 -> drop interactive AskUserQuestion ban (keep Sindri waiting guard), 1-Q grill -&gt; ASD-STE100 Linear Spec + prepare_file_upload
+  - skills/withInterview/SKILL.md:55-96 -> 1-Q clickable AskUserQuestion rounds + --linear preset
+
+PR 4 — Delivery loop &amp; aw-meta refinements (aligns #5267):
+  - skills/prChampion/SKILL.md:156-200 -> conflicts -&gt; threads -&gt; CI order, flake subagent, aw-pr-watch event wakeup
+  - skills/specToProvenPR/SKILL.md:4,28,66-75,111-127 -> --early-draft, gh stack base topology, --refactor-parity
+  - skills/shipRelease/SKILL.md:130-153 -> sindri library validate --pr-body before gh pr create
+  - skills/canary/SKILL.md:4,33-76,114-142 &amp; landAndDeploy/SKILL.md:137-143,190-194 -> Buildkite MCP, K8s pod restart delta, --schedule +3h
+  - src/Meta/Aw.Meta.Features/OwnerAnswer/AnswerOwnerService.cs:18-34 &amp; SqliteOwnerStore.cs:44-66 -> idempotent repeated answers
+  - src/Meta/Aw.Meta.Core/Watch/WatchDiff.cs:16-35 &amp; WatchLoop.cs:128-154 &amp; skills/meta/SKILL.md:63-71 -> OVERLAP lane file events
+
+PR 5 — Lean core &amp; 6-Line Turn-0 Contract (aligns #3787, #5266):
+  - providers/skill-packs.sh:17-41 &amp; setup.sh:17-20,184-187,754 -> CORE_SKILLS 37 -&gt; 18 + --with-planning / --with-scaffolds
+  - skills/enhancePrompt/SKILL.md:75-106 &amp; discovery-brief.md:32-66 -> 6-Line Turn-0 Contract
+  - docs/conventions/prompting-playbook.md -> canonical prompting playbook (Vale-clean)</pre></div>
+    </details>
+  </section>
+
+  <section id="requirements">
+    <h2>Requirements</h2>
+    <p>Each requirement below maps to an automated test or eval check in the five PRs.</p>
+    <ul>
+      <li>When sourced from either bash or zsh with a custom AW_TOOLKIT path, locks.sh shall resolve config/lib/locks.sh and heavy-config.sh without failing.</li>
+      <li>When attach.sh uploads proof screenshots or videos to an existing pull request, attach.sh shall preserve all PR body content outside the fenced ui-before-after markers.</li>
+      <li>When the local or AWS SSO session is expired, ui-before-after stack.sh shall exit with code 2 before refreshing proof-main or starting browsers.</li>
+      <li>When invoked with --prose, simplify shall run scripts/check-prose.sh against changed markdown lines and iterate until exit code 0.</li>
+      <li>When invoked with --linear, rootCause shall collect Jam video transcripts, Grafana or SigNoz logs, and read-only PlanetScale rows without executing any write query.</li>
+      <li>While running interactively outside a headless Sindri step, officeHours and withInterview shall present one clickable AskUserQuestion prompt per turn and publish an ASD-STE100 Linear Spec.</li>
+      <li>When a PR has both open review threads and failing CI checks, prChampion shall resolve merge conflicts first, review threads second, and CI failures third.</li>
+      <li>When shipRelease constructs a PR body, shipRelease shall run sindri library validate --pr-body before calling gh pr create.</li>
+      <li>When canary evaluates a deployed build, canary shall check Buildkite MCP status, flag Kubernetes pod restart deltas above baseline, and support scheduling a +3h soak pass.</li>
+      <li>When AnswerOwnerService receives the exact same trimmed answer for an already-answered question, AnswerOwnerService shall return the stored answer without appending a duplicate log line.</li>
+      <li>When two open lane PRs modify overlapping file paths, aw-meta watch shall emit one OVERLAP event per newly overlapping lane pair.</li>
+      <li>When setup.sh runs with default flags, setup.sh shall link exactly 18 skills from CORE_SKILLS plus bootstrap and unlink only toolkit-managed symlinks for disabled packs.</li>
+      <li>When enhancePrompt rewrites a request, enhancePrompt shall output all six lines of the Turn-0 Contract with at least one cited codebase precedent and one runnable verification command.</li>
+    </ul>
+  </section>
+
+  <section id="prs">
+    <h2>Five Ordered PRs and Two Closing Sweeps</h2>
+    <p>PR 1 and PR 2 run in parallel in Milestone 1 because they touch disjoint files. PR 3 and PR 4 land in Milestone 2, and PR 5 closes Milestone 3 once every new and upgraded skill is verified.</p>
+    <figure class="shot diagram"><img src="diagrams/pr-dag.svg" alt="Dependency graph of PR 1 through PR 5 followed by the performance sweep and bug sweep"><figcaption class="muted">Click any PR card below for exact file:line tables, risks, rollback, and test plans.</figcaption></figure>
+    <!-- PR-CARDS:START -->
+<div class="milestones">
+<div class="ms"><div class="ms-head"><h3>M1 · Reliability &amp; Core Primitives</h3><span class="tag">unblocks proof &amp; daily runs</span></div><div class="prs">
+<div class="pr" data-pr="1" tabindex="0" role="button" aria-label="Open PR 1 deep dive"><span class="k">1</span><div class="t"><b>Fix locks.sh zsh/AW_TOOLKIT resolution and harden ui-before-after</b><span>Fix zsh/AW_TOOLKIT path resolution in locks.sh and remove hardcoded paths, add SSO probe, and make attach.sh non-destructive in ui-before-after.</span></div><div class="rb"><b>Rollback</b>Revert PR 1; existing bash callers and manual PR body edits keep working.</div></div>
+<div class="pr" data-pr="2" tabindex="0" role="button" aria-label="Open PR 2 deep dive"><span class="k">2</span><div class="t"><b>Add native simplify (--prose), split-to-prs, and attach-diagram-to-pr skills</b><span>Add native skills/simplify (--prose via scripts/check-prose.sh, closes issue 4040), skills/split-to-prs, and skills/attach-diagram-to-pr.</span></div><div class="rb"><b>Rollback</b>Revert PR 2 and re-run setup.sh to unlink the three skill directories.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M2 · Ticket-to-Spec &amp; Delivery Loop</h3><span class="tag">extends issues 5249 &amp; 5506</span></div><div class="prs">
+<div class="pr" data-pr="3" tabindex="0" role="button" aria-label="Open PR 3 deep dive"><span class="k">3</span><div class="t"><b>Upgrade rootCause --linear and clickable 1-Q grill in officeHours/withInterview</b><span>Add rootCause --linear with Jam/Grafana/SigNoz/PlanetScale intake and enable clickable 1-Q AskUserQuestion grilling to ASD-STE100 Linear Specs in officeHours and withInterview.</span></div><div class="rb"><b>Rollback</b>Revert PR 3; existing CLI/text modes of rootCause, officeHours, and withInterview stay unchanged.</div></div>
+<div class="pr" data-pr="4" tabindex="0" role="button" aria-label="Open PR 4 deep dive"><span class="k">4</span><div class="t"><b>Refine prChampion, specToProvenPR, shipRelease, canary/landAndDeploy, and aw-meta</b><span>Refine prChampion, specToProvenPR, shipRelease, canary/landAndDeploy (#5267), and aw-meta AnswerOwnerService idempotency + overlap events.</span></div><div class="rb"><b>Rollback</b>Revert PR 4; C# meta changes add no destructive migrations and skill flags are additive.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M3 · Lean Core &amp; Prompting Convergence</h3><span class="tag">aligns issues 3787 &amp; 5266</span></div><div class="prs">
+<div class="pr" data-pr="5" tabindex="0" role="button" aria-label="Open PR 5 deep dive"><span class="k">5</span><div class="t"><b>Slim CORE_SKILLS 37 -&gt; 18, add opt-in packs, and ship 6-Line Turn-0 Contract</b><span>Slim CORE_SKILLS from 37 to 18 with opt-in packs in providers/skill-packs.sh and ship the 6-Line Turn-0 Contract in enhancePrompt + prompting-playbook.md.</span></div><div class="rb"><b>Rollback</b>Revert PR 5 and run ./setup.sh --with-all (or restore CORE_SKILLS) to relink all 37 previous default skills immediately.</div></div>
+</div></div>
+</div>
+<!-- PR-CARDS:END -->
+    <h3>Closing sweeps</h3>
+    <p>After PR 5 merges, the project closes only when both exit checks below pass in order.</p>
+    <ol>
+      <li><b>Performance sweep:</b> Exit check: every data or interactive surface has a measured time in the real app at or under its budget. Measure Turn-0 skill-catalog token count across all four providers (&lt;= 55% of the 37-skill baseline) and verify setup.sh completes in under 5 seconds.</li>
+      <li><b>Bug sweep:</b> Exit check: every finding is an issue in the repo's tracker, and a merged fix or a written reason closes each one. Walk fresh installs on bash and zsh, toggle every --with-* pack on and off, and verify user-owned skills stay untouched.</li>
+    </ol>
+  </section>
+
+  <section id="questions">
+    <h2>Questions</h2>
+    <div class="q">
+      <span class="id">Question 1 · owner: Joi</span>
+      <b class="title">Should verify-web move to extra or stay in the 18-skill core?</b>
+      <p>Keeping verify-app in core while moving verify-web to extra saves one Turn-0 slot, but web repos trigger verify-web through verify-app on every UI PR.</p>
+      <p class="ex">Example: If verify-web is unlinked, verify-app must either inline web routing or prompt the user to run setup with --with-all.</p>
+      <ol>
+        <li>Keep verify-web in extra and let verify-app read its shared script directly when unlinked (keeps core at 18).</li>
+        <li>Keep verify-web in core and move attach-diagram-to-pr into extra (keeps core at 18).</li>
+      </ol>
+    </div>
+    <div class="q">
+      <span class="id">Question 2 · owner: Joi</span>
+      <b class="title">Should simplify --prose fail on Vale warnings or errors only by default?</b>
+      <p>The prose checker exits 1 on errors by default and fails on warnings only when --strict is passed. Failing on warnings enforces sentence length tightly but can slow small doc edits.</p>
+      <p class="ex">Example: A 28-word explanatory sentence triggers an Aw warning; under default mode simplify flags it, under --strict it rewrites it automatically.</p>
+      <ol>
+        <li>Match scripts/check-prose.sh default (fix all errors, fix warnings only with --strict).</li>
+        <li>Always pass --strict inside simplify --prose so every run enforces the full 80% style rules.</li>
+      </ol>
+    </div>
+    <div class="q">
+      <span class="id">Question 3 · owner: Joi</span>
+      <b class="title">Should canary --schedule +3h default to on for production ci-deploy repos?</b>
+      <p>Slow memory leaks and cron regressions often appear two to three hours after deploy rather than in the initial 15-minute window.</p>
+      <p class="ex">Example: Enabling +3h by default creates one background timer per production deploy; opt-in keeps short sessions quiet.</p>
+      <ol>
+        <li>Keep --schedule +3h opt-in via CLI flag or canary.json config key.</li>
+        <li>Turn +3h soak checks on automatically whenever deploy.json sets environment to production.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="decisions">
+    <h2>Decisions</h2>
+    <div class="dd"><span class="id">D1</span>Native skills/simplify includes --prose delegating to scripts/check-prose.sh and closes #4040 instead of shipping a separate prose linter skill.</div>
+    <div class="dd"><span class="id">D2</span>rootCause --linear extends #5249 and #5506 with read-only PlanetScale inspection; write SQL queries remain strictly forbidden during investigation.</div>
+    <div class="dd"><span class="id">D3</span>Interactive officeHours and withInterview drop the AskUserQuestion ban for 1-question clickable grilling, while headless Sindri steps keep the waiting-field contract untouched.</div>
+    <div class="dd"><span class="id">D4</span>canary and landAndDeploy align with #5267 by preferring Buildkite MCP, checking Kubernetes pod restart deltas, and adding --schedule +3h without auto-rolling back production.</div>
+    <div class="dd"><span class="id">D5</span>PR 5 slims CORE_SKILLS to 18 skills while leaving bootstrap always linked and preserving every existing user-owned skill directory during pack toggles (#3787/#5266).</div>
+  </section>
+</main>
+</div>
+<!-- PR-DETAIL:START -->
+<style>
+/* PR cards + deep-dive dialog. build_prs.py inlines this between the PR-DETAIL markers; it uses the semantic variables from doc-base.css. */
+.ms { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+.ms > * { min-width: 0; }
+.ms-head { display: grid; gap: 6px; align-content: start; }
+.ms-head .tag { justify-self: start; }
+.prs { display: grid; gap: 8px; }
+.milestones { display: grid; gap: 24px; }
+.pr { display: grid; grid-template-columns: 32px 1fr minmax(0, 220px); gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.pr > * { min-width: 0; }
+.pr:hover, .pr:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
+.pr .k { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); font: 600 0.8125rem/1 var(--f-body); font-variant-numeric: tabular-nums; }
+.pr .t b { display: block; }
+.pr .t span { font-size: 0.8125rem; color: var(--muted); }
+.pr .t::after { content: "Open the deep dive \2192"; display: block; font: 500 0.75rem var(--f-body); color: var(--accent-ink); margin-top: 4px; }
+.pr .rb { font-size: 0.8125rem; background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+.pr .rb b { display: block; font: 500 0.6875rem/1.5 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+dialog.prd { width: min(1100px, 100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--ink); }
+dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
+.prd-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 1; }
+.prd-head button { font: 500 0.875rem var(--f-body); height: 34px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 0 14px; cursor: pointer; }
+.prd-body { padding: 20px 24px 32px; font-size: 0.9375rem; }
+.prd-body h1 { font-size: 1.375rem; margin: 0 0 10px; }
+.prd-body h2 { font-size: 1.0625rem; margin: 28px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.prd-body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.prd-body h3 { font-size: 0.9375rem; margin: 18px 0 6px; }
+.prd-body p, .prd-body li { max-width: 80ch; } .prd-body p { margin: 0 0 10px; }
+.prd-body ul, .prd-body ol { padding-left: 22px; }
+.prd-body table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.8125rem; margin: 8px 0 16px; display: block; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.prd-body th, .prd-body td { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+.prd-body th { background: var(--bg); font-weight: 500; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.prd-body tr:last-child td { border-bottom: 0; }
+.prd-body code { font-family: var(--f-mono); font-size: 0.85em; background: var(--bg); border-radius: 4px; padding: 1px 4px; overflow-wrap: anywhere; }
+.prd-body pre { background: var(--bg); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; }
+.prd-body pre code { background: none; padding: 0; }
+@media (max-width: 760px) {
+  .ms { grid-template-columns: 1fr; }
+  .pr { grid-template-columns: 32px 1fr; }
+  .pr .rb { grid-column: 2; }
+  .prd-body { padding: 16px; }
+}
+
+</style>
+<template id="pr-1" data-title="PR 1 · Fix locks.sh zsh/AW_TOOLKIT resolution and harden ui-before-after"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Eliminate two daily proof-loop failures found in team session logs:</p>
+<ol><li><code>skills/ui-evidence/scripts/lib/locks.sh</code> breaks when sourced from <code>zsh</code> (macOS default shell) or from a non-default <code>AW_TOOLKIT</code> checkout because <code>${BASH_SOURCE[0]}</code> evaluates to empty in <code>zsh</code>.</li><li><code>skills/ui-before-after</code> hardcodes <code>~/work/web-app</code> and <code>vitalizecare/web-app</code>, lacks a structured pre-flight SSO/auth session probe before launching browsers, and overwrites the entire PR description during <code>attach.sh</code>.</li></ol>
+<h2>Changes</h2>
+<table><thead><tr><th><code>path:line</code></th><th>Change</th></tr></thead><tbody><tr><td><code>skills/ui-evidence/scripts/lib/locks.sh:9-10</code></td><td>Resolve script dir via bash/zsh-safe expression (<code>${BASH_SOURCE[0]:-${(%):-%x}}</code>) and fall back to <code>${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/lib/locks.sh</code> when the relative path is missing.</td></tr><tr><td><code>config/lib/locks.sh:29</code></td><td>Use the same bash/zsh-safe self-directory lookup before sourcing <code>heavy-config.sh</code>.</td></tr><tr><td><code>skills/ui-evidence/scripts/lib/tests/locks.test.sh:9-10,85-90</code></td><td>Add <code>zsh</code> subshell invocation and custom <code>AW_TOOLKIT</code> symlink tests to verify lock acquire/release under both shells.</td></tr><tr><td><code>skills/ui-before-after/scripts/proof.sh:17-19</code></td><td>Derive default <code>WEB_APP_ROOT</code> from <code>git rev-parse --show-toplevel</code> (falling back to <code>$WEB_APP_ROOT</code>) and <code>STATE_DIR</code>/<code>OUT_ROOT</code> via <code>skills/_shared/repo-slug.sh</code> instead of hardcoded <code>vitalizecare-web-app</code>.</td></tr><tr><td><code>skills/ui-before-after/scripts/stack.sh:21-23,100-105</code></td><td>Replace hardcoded <code>vitalizecare-web-app</code> state dir with <code>repo-slug.sh</code>; replace <code>eval "$SSO_CHECK"</code> with a structured pre-flight SSO probe supporting AWS SSO and local dev auth checks with explicit exit code <code>2</code>.</td></tr><tr><td><code>skills/ui-before-after/scripts/run-scenario.mjs:24-26,81-91</code></td><td>Resolve repo root from <code>--repo-root</code> or <code>process.env.WEB_APP_ROOT</code> or <code>process.cwd()</code> instead of <code>join(homedir(), "work/web-app")</code>; probe <code>/api/auth/get-session</code> before opening Playwright pages so expired auth fails fast.</td></tr><tr><td><code>skills/ui-before-after/scripts/lib/compose-state.mjs:8-9</code></td><td>Resolve <code>sharp</code> from <code>--repo-root</code>, <code>WEB_APP_ROOT</code>, or nearest <code>package.json</code> upward from <code>cwd</code>.</td></tr><tr><td><code>skills/ui-before-after/scripts/lease.sh:11,65</code> &amp; <code>release.sh:9</code></td><td>Derive <code>LEASE_STATE_DIR</code> from <code>repo-slug.sh</code> and guard <code>BASH_SOURCE[0]</code> for <code>zsh</code> sourcing compatibility.</td></tr><tr><td><code>skills/ui-before-after/scripts/attach.sh:10,27,34-36</code></td><td>Detect <code>REPO</code> from <code>gh repo view --json nameWithOwner -q .nameWithOwner</code> when <code>UI_BEFORE_AFTER_REPO</code> is unset; fetch existing PR body first and splice <code>body.md</code> inside <code>&lt;!-- ui-before-after:start --&gt;</code> / <code>&lt;!-- ui-before-after:end --&gt;</code> markers rather than replacing the full description.</td></tr><tr><td><code>skills/ui-before-after/scripts/attach-body.mjs:14-23</code> &amp; <code>lib/attach-body.mjs:6-33</code></td><td>Add <code>merge</code> subcommand and pure <code>mergeProofSection(existingBody, proofBody)</code> helper that replaces only the fenced block or appends it cleanly when absent.</td></tr><tr><td><code>skills/ui-before-after/SKILL.md:18-27,62</code></td><td>Update prerequisites and step 7 docs to reflect repo-agnostic root discovery, pre-flight SSO probe, and non-destructive PR body updates.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk:</b> Callers relying on <code>UI_BEFORE_AFTER_STATE_DIR</code> or <code>WEB_APP_ROOT</code> env overrides could see path drift if precedence changes. <b>Mitigation:</b> Preserve explicit env vars as highest priority; only change fallback defaults.</li><li><b>Risk:</b> <code>gh pr edit --attach</code> rewrites image URLs across the submitted <code>--body-file</code>; merging first must keep relative <code>./*.png</code> refs inside the fenced block intact while leaving user markdown outside untouched. <b>Mitigation:</b> Unit-test <code>mergeProofSection</code> and <code>attach.test.sh</code> with existing PR prose, images, and checklists.</li><li><b>Rollback:</b> Revert PR 1 in one commit; no database or state schema migration is involved.</li></ul>
+<h2>Test plan</h2>
+<ul><li>Run <code>bash skills/ui-evidence/scripts/lib/tests/locks.test.sh</code> and <code>zsh -c 'source skills/ui-evidence/scripts/lib/locks.sh &amp;&amp; type with_stack_lock_and_heavy_job_lock'</code> under a relocated <code>AW_TOOLKIT</code> symlink.</li><li>Run <code>node --test skills/ui-before-after/scripts/lib/attach-body.test.mjs</code> covering first-time append, idempotent re-run replacement inside fenced markers, and preservation of surrounding PR description text.</li><li>Run <code>bash skills/ui-before-after/scripts/attach.test.sh</code>, <code>stack.test.sh</code>, <code>proof.test.sh</code>, <code>lease.test.sh</code>, and <code>release.test.sh</code> with <code>UI_BEFORE_AFTER_REPO</code> and <code>WEB_APP_ROOT</code> unset to prove zero hardcoded path dependencies.</li><li>Verify <code>stack.sh sso</code> exits <code>2</code> with actionable login instructions before touching <code>proof-main</code> when the SSO probe fails.</li></ul></template>
+<template id="pr-2" data-title="PR 2 · Add native simplify (--prose), split-to-prs, and attach-diagram-to-pr skills"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Bring the team's most-invoked workflow gaps into native <code>agentic-workflow</code> skills:</p>
+<ol><li><code>simplify</code> led all skills across Tanner (446), Sid (248), and Joi (88) for 782 combined runs, yet had no native toolkit skill (<code>#4040</code>). Adding <code>--prose</code> also unifies markdown cleanup with <code>scripts/check-prose.sh</code>.</li><li>Large diffs regularly stall review; <code>split-to-prs</code> codifies bottom-up stacked PR decomposition.</li><li>Sharing architecture diagrams on PRs currently requires ad-hoc uploads; <code>attach-diagram-to-pr</code> standardizes tldraw/SVG export and non-destructive PR body attachment.</li></ol>
+<h2>Changes</h2>
+<table><thead><tr><th><code>path:line</code></th><th>Change</th></tr></thead><tbody><tr><td><code>skills/simplify/SKILL.md</code></td><td>New skill (closes <code>#4040</code>): inspects diff (<code>git diff origin/&lt;base&gt;...HEAD</code> or named paths), runs three parallel review lenses (reuse, clarity, efficiency) via subagents, applies minimal behavior-preserving edits, and verifies tests stay green.</td></tr><tr><td><code>skills/simplify/SKILL.md</code> (<code>--prose</code> mode)</td><td>Delegates markdown simplification directly to <code>scripts/check-prose.sh:5-17,141-145</code> (<code>--base &lt;ref&gt;</code>, <code>--strict</code>), fixing Vale <code>Aw.*</code> hits on changed lines until <code>scripts/check-prose.sh</code> exits <code>0</code>.</td></tr><tr><td><code>skills/split-to-prs/SKILL.md</code></td><td>New skill: analyzes a large branch diff, groups changes bottom-up by dependency layer (schema/core -&gt; service -&gt; API/UI -&gt; docs), creates clean stacked branches/PRs with <code>gh pr create --base &lt;prev-branch&gt;</code>, and verifies each slice compiles and tests independently.</td></tr><tr><td><code>skills/attach-diagram-to-pr/SKILL.md</code></td><td>New skill: renders <code>.mmd</code> or <code>.tldraw</code> diagrams to SVG/PNG (using <code>skills/system-design/scripts/draw_diagrams.mjs</code> when tldraw is running or Mermaid fallback), uploads assets with <code>gh pr edit --attach</code> (or Linear <code>prepare_file_upload</code>), and splices them inside <code>&lt;!-- aw-diagram:&lt;key&gt;:start --&gt;</code> markers without overwriting the PR body.</td></tr><tr><td><code>providers/skill-packs.sh:17</code></td><td>Temporarily add <code>simplify</code>, <code>split-to-prs</code>, and <code>attach-diagram-to-pr</code> to <code>CORE_SKILLS</code> so <code>providers/tests/skill-packs.test.sh:27-33</code> stays green ahead of PR 5's pack slimming.</td></tr><tr><td><code>evals/{simplify,split-to-prs,attach-diagram-to-pr}/</code></td><td>Add routing and behaviour eval fixtures covering <code>--prose</code> delegation, stacked PR base ordering, and fenced diagram attachment.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk:</b> <code>simplify</code> over-refactoring unrelated lines outside the branch diff and inflating review scope. <b>Mitigation:</b> Hard-scope edits to files touched in <code>git diff origin/&lt;base&gt;...HEAD</code> unless <code>--all</code> is explicitly passed, and require the local test command to pass before finishing.</li><li><b>Risk:</b> <code>split-to-prs</code> rewriting history on a branch that already has open review comments. <b>Mitigation:</b> Refuse to rewrite commits on the original branch; always create new stacked branches from <code>&lt;base&gt;</code> and leave the source branch intact.</li><li><b>Rollback:</b> Revert PR 2 and re-run <code>./setup.sh</code>; all three skills are additive and touch no runtime binaries.</li></ul>
+<h2>Test plan</h2>
+<ul><li>Run <code>bash providers/tests/skill-packs.test.sh</code> to confirm every new skill directory belongs to exactly one pack with zero orphans or duplicates.</li><li>Run <code>scripts/check-prose.sh --base main skills/simplify/SKILL.md skills/split-to-prs/SKILL.md skills/attach-diagram-to-pr/SKILL.md</code> and confirm exit <code>0</code>.</li><li>Execute <code>simplify --prose</code> on a fixture markdown file containing a deliberate passive-voice/wordiness Vale hit and confirm it fixes the hit and re-runs <code>scripts/check-prose.sh</code> to exit <code>0</code>.</li><li>Execute routing and behaviour evals for <code>simplify</code>, <code>split-to-prs</code>, and <code>attach-diagram-to-pr</code> under <code>AW_GIT_MODE=readonly</code>.</li></ul></template>
+<template id="pr-3" data-title="PR 3 · Upgrade rootCause --linear and clickable 1-Q grill in officeHours/withInterview"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Close the two biggest custom-skill divergence gaps observed in team mining:</p>
+<ol><li>Teammates ran a custom <code>investigate-linear-issue</code> skill 154 times vs native <code>rootCause</code> 28 times because <code>rootCause</code> lacked <code>--linear &lt;ID&gt;</code> intake across Jam videos, Grafana/SigNoz logs, and PlanetScale read-only queries (<code>#5249</code>/<code>#5506</code>).</li><li>Teammates ran a custom <code>grill-linear-issue</code> skill 64 times because <code>officeHours</code> explicitly banned <code>AskUserQuestion</code> at <code>skills/officeHours/SKILL.md:85</code> and <code>withInterview</code> emitted multi-question plain-text tables instead of rapid 1-question clickable choices that publish an ASD-STE100 Linear <code>Spec</code>.</li></ol>
+<h2>Changes</h2>
+<table><thead><tr><th><code>path:line</code></th><th>Change</th></tr></thead><tbody><tr><td><code>skills/rootCause/SKILL.md:4-5,27-38</code></td><td>Add <code>--linear &lt;ID&gt;</code> to <code>argument-hint</code> and Phase 0 input parsing; fetch issue body, comments, and attachments via Linear MCP (<code>get_issue</code>, <code>list_comments</code>) while preserving existing error-string and canary JSON entry points.</td></tr><tr><td><code>skills/rootCause/SKILL.md:39-54</code></td><td>Add Phase 1 Linear evidence gatherer (runs in <code>lean-researcher</code> subagent when wide): pull Jam video transcript + console/network logs (<code>jam__getVideoTranscript</code>, <code>jam__getConsoleLogs</code>, <code>jam__getNetworkRequests</code>), query Grafana/SigNoz error/trace logs (<code>grafana_query_loki_logs</code>, <code>grafana_search_tempo_traces</code>), and run read-only PlanetScale inspection (<code>planetscale_safe_read_query</code>, never writes).</td></tr><tr><td><code>skills/rootCause/SKILL.md:148-210</code></td><td>Add <code>## Telemetry &amp; Video Evidence</code> subsection to the Phase 5 report template citing Jam timestamps, trace IDs, and read-only SQL row counts; record unavailable MCP sources explicitly instead of guessing.</td></tr><tr><td><code>skills/officeHours/SKILL.md:4-5,82-93</code></td><td>Remove the interactive ban on <code>AskUserQuestion</code> at line 85 (keep the headless Sindri rule at line 23: <code>AW_RESULT_SKILL=officeHours</code> still uses <code>waiting</code>). Add <code>--linear &lt;ID&gt;</code> mode that runs a rapid 1-question-at-a-time clickable <code>AskUserQuestion</code> grill with a recommended default option first.</td></tr><tr><td><code>skills/officeHours/SKILL.md:145-190</code> &amp; <code>templates/linear-spec.md</code></td><td>When <code>--linear &lt;ID&gt;</code> is passed, format the confirmed spec in ASD-STE100 plain prose (<code>scripts/check-prose.sh</code> clean), upload any diagrams/screenshots via Linear <code>prepare_file_upload</code>, and write the <code>Spec</code> section/comment back to the Linear issue.</td></tr><tr><td><code>skills/withInterview/SKILL.md:4-6,55-96</code></td><td>Switch interactive rounds from plain-text multi-question tables (lines 59-71) to sequential 1-question <code>AskUserQuestion</code> calls when the host supports it (falling back to plain text on headless/unsupported hosts), and add <code>--linear &lt;ID&gt;</code> preset that hands off directly to Linear <code>Spec</code> authoring.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk:</b> Read-only database queries during <code>rootCause --linear</code> accidentally running expensive full-table scans or mutations. <b>Mitigation:</b> Restrict strictly to <code>planetscale_safe_read_query</code> with mandatory <code>LIMIT</code> and indexed predicates; forbid write tools in <code>rootCause</code> Phase 1.</li><li><b>Risk:</b> Calling <code>AskUserQuestion</code> under headless Sindri workflows hangs the step. <b>Mitigation:</b> Preserve the explicit <code>AW_RESULT_SKILL</code> guard (<code>officeHours/SKILL.md:23</code>, <code>rootCause/SKILL.md:24</code>) so Sindri steps always emit <code>"waiting"</code> and never call <code>AskUserQuestion</code>.</li><li><b>Rollback:</b> Revert PR 3; all existing local arguments and Sindri step contracts remain backwards compatible.</li></ul>
+<h2>Test plan</h2>
+<ul><li>Run <code>rootCause --linear ENG-123 --investigate-only</code> against a mocked Linear issue containing a Jam URL and verify the Phase 5 report includes <code>## Telemetry &amp; Video Evidence</code> with transcript excerpt and unavailable-MCP disclosure when Grafana is disconnected.</li><li>Verify <code>officeHours</code> under <code>AW_RESULT_SKILL=officeHours</code> still emits <code>"waiting"</code> and makes zero <code>AskUserQuestion</code> calls.</li><li>Verify interactive <code>officeHours --linear ENG-456</code> asks one clickable <code>AskUserQuestion</code> per turn, validates the drafted Linear <code>Spec</code> against <code>scripts/check-prose.sh</code>, and uses <code>prepare_file_upload</code> for attached assets.</li><li>Verify <code>withInterview</code> gracefully falls back to numbered Markdown tables when the host lacks <code>AskUserQuestion</code>.</li></ul></template>
+<template id="pr-4" data-title="PR 4 · Refine prChampion, specToProvenPR, shipRelease, canary/landAndDeploy, and aw-meta"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Fix five targeted friction points that caused wasted CI cycles, stale PR drafts, missed post-deploy regressions, and duplicate coordinator log lines across active delivery workflows.</p>
+<h2>Changes</h2>
+<table><thead><tr><th><code>path:line</code></th><th>Change</th></tr></thead><tbody><tr><td><code>skills/prChampion/SKILL.md:156-200</code></td><td>Reorder Step 4 (line 158) from <code>conflict -&gt; red checks -&gt; threads</code> to <code>conflicts -&gt; threads -&gt; CI</code> so review thread edits batch before triggering another CI run. Add a dedicated flake-classification subagent (re-runs failed check on clean base or inspects prior pass history) before decrementing the 2-attempt fixer budget (line 188). Upgrade Step 5 (lines 190-199) to wake immediately on <code>aw-pr-watch</code> state-change events instead of fixed interval sleeps.</td></tr><tr><td><code>skills/specToProvenPR/SKILL.md:4,28,66-75,111-127</code></td><td>Add <code>--early-draft</code> option to open a WIP draft PR after Step 1 for visibility (keeping ready gated on Step 9 proof); add <code>gh stack</code> / stacked-base branch handling in Step 0.5 Git topology contract; add <code>--refactor-parity</code> flag for behavior-preserving refactors that verifies parity via golden/API/DB diff checks instead of requiring new UI mockups.</td></tr><tr><td><code>skills/shipRelease/SKILL.md:130-153</code></td><td>Run <code>sindri library validate --pr-body &lt;body.md&gt;</code> before <code>gh pr create</code> (line 152) and fix reported link/reference errors, matching <code>specToProvenPR</code> Step 7 (<code>skills/specToProvenPR/SKILL.md:111</code>).</td></tr><tr><td><code>skills/canary/SKILL.md:4,33-76,114-142</code></td><td>Add Buildkite MCP deploy-build status check, Kubernetes pod restart delta probe (<code>pods_list_in_namespace</code> / <code>kubectl</code> restart count diff vs baseline), and <code>--schedule +3h</code> delayed soak check (aligns <code>#5267</code>).</td></tr><tr><td><code>skills/landAndDeploy/SKILL.md:4,55-76,137-143,190-194</code></td><td>Prefer Buildkite MCP tools (<code>buildkite_list_builds</code>, <code>buildkite_get_build</code>) over raw <code>curl</code> at line 139 when connected, and forward <code>--schedule +3h</code> to <code>/canary</code> at line 191 (aligns <code>#5267</code>).</td></tr><tr><td><code>src/Meta/Aw.Meta.Features/OwnerAnswer/AnswerOwnerService.cs:18-34</code> &amp; <code>src/Meta/Aw.Meta.Infrastructure/Sqlite/SqliteOwnerStore.cs:44-66</code></td><td>Make <code>AnswerOwnerService.Handle</code> idempotent: if question <code>N</code> already carries the same trimmed answer text, return the existing <code>OwnerQuestion</code> and formatted <code>OWNER ANSWER</code> line without appending a duplicate entry to <code>IRunningLog</code>.</td></tr><tr><td><code>src/Meta/Aw.Meta.Core/Watch/WatchDiff.cs:16-35</code>, <code>WatchLoop.cs:128-154</code>, &amp; <code>skills/meta/SKILL.md:63-71</code></td><td>Detect file-set overlap across open lane PRs in <code>WatchDiff.Step</code> and emit <code>OVERLAP &lt;laneA&gt; &lt;laneB&gt; &lt;count&gt; file(s): &lt;paths&gt;</code> once per new overlap pair; document coordinator serialization guidance in <code>skills/meta/SKILL.md</code>.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk:</b> <code>prChampion</code> flake subagent misclassifying a deterministic regression as a flake. <b>Mitigation:</b> Require either a verified green run on the exact same test in the last 5 commits on <code>main</code> OR an isolated retry failure-signature mismatch; cap flake retries at 1 per check per SHA.</li><li><b>Risk:</b> <code>AnswerOwnerService</code> idempotency silently ignoring an intentional answer correction. <b>Mitigation:</b> Only treat exact normalized-text match (<code>string.Equals(existing.Answer, answer, StringComparison.Ordinal)</code>) as a no-op; a different answer still updates the row and logs an amendment.</li><li><b>Rollback:</b> Revert PR 4; <code>aw-meta</code> SQLite schema is unchanged and rebuilds cleanly with <code>dotnet build -warnaserror</code>.</li></ul>
+<h2>Test plan</h2>
+<ul><li>Run <code>dotnet test --project tests/Aw.Meta.Tests --filter-trait "Lane=unit"</code> verifying <code>AnswerOwnerService</code> idempotency (same answer logs once, changed answer updates and logs) and <code>WatchDiff</code> <code>OVERLAP</code> line emission (emitted once per pair, suppressed on unchanged polls).</li><li>Run <code>dotnet build -warnaserror</code> and <code>dotnet format --verify-no-changes</code> across <code>AgenticWorkflow.slnx</code>.</li><li>Run <code>prChampion</code> behaviour eval confirming Step 4 resolves conflicts and open threads before launching CI fixers and classifies an unrelated infra failure via the flake subagent.</li><li>Run <code>shipRelease</code> dry-run (<code>AW_GIT_MODE=readonly</code>) verifying <code>sindri library validate --pr-body</code> runs before printing <code>Would run: gh pr create</code>.</li><li>Run <code>canary</code> and <code>landAndDeploy</code> evals confirming Buildkite MCP precedence, pod-restart delta flagging <code>DEGRADED</code>/<code>UNHEALTHY</code>, and <code>--schedule +3h</code> timer handoff.</li></ul></template>
+<template id="pr-5" data-title="PR 5 · Slim CORE_SKILLS 37 -&gt; 18, add opt-in packs, and ship 6-Line Turn-0 Contract"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Cut Turn-0 system-prompt bloat and eliminate terse-prompt multi-round PR loops:</p>
+<ol><li>Mining 5,154 sessions showed 87 of 106 installed skills (82%) were never invoked once, while <code>providers/skill-packs.sh:17</code> links 36 <code>CORE_SKILLS</code> (+ <code>bootstrap</code> = 37) into every provider by default. Slimming <code>CORE_SKILLS</code> to 18 daily skills trims prompt overhead by ~50% while keeping every specialized skill one <code>--with-*</code> flag away.</li><li>Mining Joi's sessions showed 20 PRs stuck in 3–8 review rounds after terse Turn-0 prompts (164ch median) that omitted codebase precedent and verification contracts (<code>#3787</code>/<code>#5266</code>). Standardizing a 6-Line Turn-0 Contract in <code>enhancePrompt</code> and <code>docs/conventions/prompting-playbook.md</code> fixes the root cause upstream.</li></ol>
+<h2>Changes</h2>
+<table><thead><tr><th><code>path:line</code></th><th>Change</th></tr></thead><tbody><tr><td><code>providers/skill-packs.sh:17-41</code></td><td>Slim <code>CORE_SKILLS</code> to 18 daily skills (<code>simplify</code>, <code>split-to-prs</code>, <code>attach-diagram-to-pr</code>, <code>rootCause</code>, <code>bugHunt</code>, <code>officeHours</code>, <code>withInterview</code>, <code>enhancePrompt</code>, <code>review</code>, <code>postReview</code>, <code>addressReview</code>, <code>prChampion</code>, <code>specToProvenPR</code>, <code>shipRelease</code>, <code>landAndDeploy</code>, <code>canary</code>, <code>verify-app</code>, <code>ui-evidence</code>). Add <code>PLANNING_SKILLS</code> (9: <code>autoplan</code>, <code>productReview</code>, <code>archReview</code>, <code>planDesignReview</code>, <code>planDevexReview</code>, <code>cso</code>, <code>system-design</code>, <code>system-design-video</code>, <code>formal-verify</code>) and <code>SCAFFOLD_SKILLS</code> (3: <code>new-package</code>, <code>new-slice</code>, <code>new-toolkit</code>). Move <code>clickable-prototype</code> and <code>verify-desktop</code> to <code>DESIGN_SKILLS</code> (16), and move <code>meta</code>, <code>judge</code>, <code>bugFixOrchestrator</code>, <code>testAudit</code>, <code>syncDocs</code>, <code>weeklyRetro</code>, <code>verify-web</code> to <code>EXTRA_SKILLS</code> (9). Update <code>AW_NATIVE_PACKS</code>, <code>AW_ALL_PACKS</code>, and <code>aw_pack_skills</code>.</td></tr><tr><td><code>setup.sh:17-20,184-187,754</code></td><td>Add <code>--with-planning</code> and <code>--with-scaffolds</code> CLI flags, include them in <code>--with-all</code>, and automatically link <code>skills/meta</code> when <code>--with-meta</code> is enabled so meta coordinators never lose their skill.</td></tr><tr><td><code>providers/tests/skill-packs.test.sh:27-45,106-116</code></td><td>Assert <code>${#CORE_SKILLS[@]} == 18</code>, verify zero orphans/duplicates across all 6 packs (<code>core</code>, <code>planning</code>, <code>scaffolds</code>, <code>design</code>, <code>ios</code>, <code>extra</code>), and verify <code>setup.sh</code> parses <code>--with-planning</code> and <code>--with-scaffolds</code>.</td></tr><tr><td><code>skills/enhancePrompt/SKILL.md:75-106</code> &amp; <code>discovery-brief.md:32-66</code></td><td>Upgrade the compact output template to the 6-Line Turn-0 Contract (<code>Goal</code>, <code>Scope</code>, <code>Precedent</code>, <code>Constraints</code>, <code>Verify</code>, <code>Done when</code>), requiring the discovery subagent to cite at least one existing <code>file:line</code> precedent and one runnable verification command.</td></tr><tr><td><code>docs/conventions/prompting-playbook.md</code></td><td>New convention doc (Vale-clean): defines the 6-Line Turn-0 Contract, shows before/after examples from terse 164ch prompts vs contract prompts, maps daily tasks to the 18 core skills, and aligns with <code>#3787</code>/<code>#5266</code> session mining.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk:</b> Power users running <code>./setup.sh</code> without flags lose access to <code>/system-design</code> or <code>/autoplan</code> until they opt in. <b>Mitigation:</b> <code>setup.sh</code> prints a one-line migration notice listing moved packs and exact flags (<code>--with-planning</code>, <code>--with-scaffolds</code>), and <code>providers/lib.sh</code> only unlinks toolkit symlinks—never user-owned skill directories.</li><li><b>Risk:</b> Cross-skill handoffs (e.g., <code>canary</code> -&gt; <code>syncDocs</code>, <code>verify-app</code> -&gt; <code>verify-web</code>) invoke a skill that moved out of <code>core</code>. <b>Mitigation:</b> Ensure each caller checks skill presence and prints a clear one-line opt-in hint (<code>./setup.sh --with-all</code>) or falls back cleanly when unlinked.</li><li><b>Rollback:</b> Revert PR 5 (or tell affected users to run <code>./setup.sh --with-all</code>) to restore every moved skill symlink in under 2 seconds.</li></ul>
+<h2>Test plan</h2>
+<ul><li>Run <code>bash providers/tests/skill-packs.test.sh</code> and confirm <code>CORE_SKILLS</code> equals 18, every skill under <code>skills/</code> belongs to exactly one pack, and unlinking an off-pack preserves user-created skills.</li><li>Run <code>scripts/check-prose.sh --base main docs/conventions/prompting-playbook.md skills/enhancePrompt/SKILL.md skills/enhancePrompt/discovery-brief.md</code> and confirm exit <code>0</code>.</li><li>Measure Turn-0 skill-list token count across Claude Code, Codex, Cursor, and Antigravity before vs after PR 5 (<code>&lt;= 55%</code> of baseline tokens).</li><li>Run <code>enhancePrompt</code> on a terse 150-character feature request and confirm the saved <code>$AW_DIR/prompts/&lt;ts&gt;.md</code> includes all 6 contract lines (<code>Goal</code>, <code>Scope</code>, <code>Precedent</code>, <code>Constraints</code>, <code>Verify</code>, <code>Done when</code>) with a real <code>file:line</code> precedent.</li></ul></template>
+<dialog class="prd" id="prd"><div class="prd-head"><b id="prd-title">PR</b><button type="button" id="prd-close">Close</button></div><div class="prd-body" id="prd-body"></div></dialog>
+<script>
+(function () {
+  const dlg = document.getElementById("prd"), body = document.getElementById("prd-body"), title = document.getElementById("prd-title");
+  function open(n) {
+    const t = document.getElementById("pr-" + n);
+    if (!t) return;
+    body.innerHTML = t.innerHTML; title.textContent = t.dataset.title;
+    dlg.showModal(); body.scrollTop = 0; history.replaceState(null, "", "#pr-" + n);
+  }
+  document.querySelectorAll(".pr").forEach(card => {
+    const n = card.dataset.pr;
+    card.addEventListener("click", () => open(n));
+    card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(n); } });
+  });
+  document.getElementById("prd-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => history.replaceState(null, "", location.pathname));
+  const m = location.hash.match(/^#pr-(\d+)$/); if (m) open(m[1]);
+})();
+</script>
+<!-- PR-DETAIL:END -->
+</body>
+</html>
