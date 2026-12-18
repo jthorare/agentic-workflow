@@ -44,6 +44,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/workflows/{slug}/pause"] = "a session is refused (#3199): the owner's, so no launched session appends its event",
         ["POST /sindri/workflow-runs/{run}/seen"] = "the owner's (#3733): a launched session gets SND-AUTH-002 and appends nothing; MarkWorkflowRunSeenServiceTests covers the owner's workflow.notes.cleared (#5368)",
         ["POST /sindri/proposals/{id}/reject"] = "the owner's (#3787): a launched session gets SND-AUTH-002, and the owner's reject sets proposal.state and writes no ledger event (#4400)",
+        ["POST /sindri/proposals/{id}/release"] = "the owner's (#3787): a launched session gets SND-AUTH-002, and the owner's release sets proposal.state and records released_by and released_at, writing no ledger event",
         ["POST /sindri/workflows/{slug}/test"] = "a Workflows page P0 stub (#3191): refuses SND-GRAPH-119 and writes no event until the test phase builds it",
         ["POST /sindri/workflows/{slug}/pins"] = "a Workflows page P0 stub (#3191): refuses SND-GRAPH-119 and writes no event until the pins phase builds it",
         ["POST /sindri/workflows/validate"] = "checks a stored spec and returns its findings (ValidateWorkflowService): stores nothing and writes no event",

@@ -2,7 +2,7 @@
 name: addressReview
 description: "Use when a PR already has review findings or reviewer comments and you want the code changed to resolve them, blocking ones first, and again as more comments arrive. Reads the PR's open GitHub review threads (humans and review bots) plus any saved review file, fixes in parallel, replies and resolves each thread. Not for running a review (review) or publishing one (postReview)."
 argument-hint: "[pr-number-or-url] [--all] [--plan: print the work list and triage, change nothing in the repo, on the PR or in the state file]"
-allowed-tools: Bash(gh *), Bash(git *), Bash(jq *), Bash(npm *), Bash(npx *), Bash(aw-run *), Bash(SHARED_DIR=*), Agent, Read, Write, Edit, Skill, AskUserQuestion
+allowed-tools: Bash(gh *), Bash(git *), Bash(jq *), Bash(bash *), Bash(npm *), Bash(npx *), Bash(aw-run *), Bash(SHARED_DIR=*), Agent, Read, Write, Edit, Skill, AskUserQuestion
 ---
 
 <!-- preamble -->
@@ -109,20 +109,20 @@ mkdir -p "$AW_DIR/reviews"
 
 Write both reads to files. Don't print the bodies into your context.
 
-**Unresolved review threads** (GraphQL). Keep `isOutdated` threads: a moved line doesn't mean the concern is gone. GraphQL drops the `[bot]` suffix from a bot's login, so add it back when `__typename` is `Bot`:
+**Unresolved review threads** (GraphQL). Read every page: a PR can have more than 100 threads, and an open one past the 100th still counts. A failed read stops the run; it never counts as zero threads. Keep `isOutdated` threads: a moved line doesn't mean the concern is gone. GraphQL drops the `[bot]` suffix from a bot's login, so add it back when `__typename` is `Bot`:
 
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 O="{owner}"; R="{repo}"; N="{N}"
-gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved isOutdated path line originalLine comments(first:50){nodes{databaseId body createdAt author{__typename login}}}}}}}}' \
-  -f o="$O" -f r="$R" -F n="$N" \
-  --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | .comments.nodes[0] as $c
-        | {id: "gh-thread-\($c.databaseId)", source: "github", type: "inline",
-           author: (if $c.author.__typename == "Bot" then "\($c.author.login)[bot]" else $c.author.login end),
-           path, line: (.line // .originalLine), outdated: .isOutdated, body: $c.body, created_at: $c.createdAt,
-           posted_comment_id: $c.databaseId, thread_id: .id,
-           replied_by: [.comments.nodes[1:][].author | if .__typename == "Bot" then "\(.login)[bot]" else .login end]}' \
-  | jq -s . > "$AW_DIR/reviews/$N.address-threads.json"
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/scripts/review-threads.sh" "$O/$R" "$N" > "$AW_DIR/reviews/$N.threads-all.json" \
+  || { echo "addressReview: the review threads read failed; stop and report it" >&2; exit 1; }
+jq '[.[] | select(.isResolved | not) | .comments.nodes[0] as $c
+     | {id: "gh-thread-\($c.databaseId)", source: "github", type: "inline",
+        author: (if $c.author.__typename == "Bot" then "\($c.author.login)[bot]" else $c.author.login end),
+        path, line: (.line // .originalLine), outdated: .isOutdated, body: $c.body, created_at: $c.createdAt,
+        posted_comment_id: $c.databaseId, thread_id: .id,
+        replied_by: [.comments.nodes[1:][].author | if .__typename == "Bot" then "\(.login)[bot]" else .login end]}]' \
+  "$AW_DIR/reviews/$N.threads-all.json" > "$AW_DIR/reviews/$N.address-threads.json"
 ```
 
 Each thread carries both ids. Step 9 replies with `posted_comment_id` and resolves with `thread_id`. `replied_by` lists the logins of the later comments in the thread, with `[bot]` added back like `author`. Step 4.3 reads it.

@@ -21,6 +21,8 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
     private const string Project = "board-project-stage";
     private const string Plan = "board-plan-build";
     private const string Follow = "board-pr-follow-up";
+    private static readonly string _scope = "sha256:" + new string('5', 64);
+    private static readonly string _amended = "sha256:" + new string('6', 64);
 
     public BoardPipelineTests(RoslynWarmup warmup)
     {
@@ -44,6 +46,8 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         ["version"] = 2,
         ["spec"] = "One \"source\" of truth",
         ["revision"] = "v1",
+        ["scopeDigest"] = _scope,
+        ["priorScopeDigest"] = _scope,
         ["pr"] = "org/app#42",
         ["head"] = new string('a', 40),
         ["prior"] = "approved scope",
@@ -172,6 +176,19 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
     }
 
     [Theory]
+    [InlineData(Project, null)]
+    [InlineData(Project, "sha256:short")]
+    [InlineData(Plan, null)]
+    [InlineData(Plan, "md5:5555")]
+    public void A_project_or_plan_run_needs_the_frozen_scope_digest(string name, string? digest)
+    {
+        var request = Request;
+        request["scopeDigest"] = digest;
+
+        Assert.True(Route(name, Unbound(), request).IsError);
+    }
+
+    [Theory]
     [InlineData(Project)]
     [InlineData(Plan)]
     [InlineData(Follow)]
@@ -203,10 +220,58 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.Equal("No answer for card crd-1 v2 in one day. Nothing was built. Start a new plan run.", row.Row.Title);
     }
 
+    [Theory]
+    [InlineData(Project)]
+    [InlineData(Plan)]
+    public void The_scope_digest_reaches_every_agent_the_question_and_the_report(string name)
+    {
+        var output = Read(Route(name, Unbound(), Request));
+        var spec = GraphTemplates.Find(name)!.Spec;
+        var agents = spec.Nodes.Where(static n => n.Type == "run_agent").Select(static n => n.Config["prompt"]!.GetValue<string>()).ToList();
+
+        Assert.Equal(_scope, output["scopeDigest"]!.GetValue<string>());
+        Assert.NotEmpty(agents);
+        Assert.All(agents, static prompt => Assert.Contains("{{route.result.scopeDigest}}", prompt, StringComparison.Ordinal));
+        Assert.Contains("{{route.result.scopeDigest}}", spec.Nodes.Single(static n => n.Id.Value == "tell").Config["body"]!.GetValue<string>(), StringComparison.Ordinal);
+        if (name == Plan)
+        {
+            Assert.Contains("{{route.result.scopeDigest}}", spec.Nodes.Single(static n => n.Id.Value == "decision").Config["question"]!.GetValue<string>(), StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("tdd")]
+    [InlineData("tickets")]
+    [InlineData("alpha")]
+    public void A_new_scope_hash_pauses_a_later_stage_until_the_prior_deliverable_is_reapproved(string stage)
+    {
+        var request = Request;
+        request["stage"] = stage;
+        request["scopeDigest"] = _amended;
+
+        var paused = Route(Project, Unbound(), request);
+        request["priorScopeDigest"] = _amended;
+        var resumed = Route(Project, Unbound(), request);
+
+        Assert.True(paused.IsError);
+        Assert.Contains("scope changed", paused.Error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.True(Read(resumed)["act"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void A_repeated_card_event_after_draft_creation_finds_the_existing_draft_and_builds_nothing()
+    {
+        var output = Read(Route(Plan, Card, Request));
+
+        Assert.False(output["act"]!.GetValue<bool>());
+        Assert.Equal("org/app#42", output["draft"]!.GetValue<string>());
+        Assert.True(Read(Route(Plan, Unbound(), Request))["act"]!.GetValue<bool>());
+    }
+
     [Fact]
     public void Requires_a_human_and_the_same_card_after_the_wait()
     {
-        Assert.True(Read(Route(Plan, Card, Request))["act"]!.GetValue<bool>());
+        Assert.True(Read(Route(Plan, Unbound(), Request))["act"]!.GetValue<bool>());
         Assert.True(Read(Execute(Plan, "human", _ => "human:cli")).GetValue<bool>());
         Assert.True(Execute(Plan, "human", _ => "session:launch:abc").IsError);
         Assert.True(Execute(Plan, "human", _ => "timeout").IsError);
@@ -218,6 +283,14 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         _ = Assert.Single(spec.Edges, static edge => edge.From.Value == "decision" && edge.Output == "answered");
         Assert.Equal("decision.answer != \"stop\"", spec.Nodes.Single(static node => node.Id.Value == "continue_plan").Config["when"]!.GetValue<string>());
         Assert.Equal("verify", Assert.Single(spec.Edges, static edge => edge.To.Value == "build").From.Value);
+    }
+
+    // A card with no draft PR yet: the plan run builds only for one of these.
+    private static JsonObject Unbound()
+    {
+        var card = Card;
+        card["primaryPr"] = null;
+        return card;
     }
 
     private static Result<string> Route(string name, JsonObject card, JsonObject request) =>
