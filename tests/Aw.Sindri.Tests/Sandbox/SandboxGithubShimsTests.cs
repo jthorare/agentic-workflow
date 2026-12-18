@@ -182,6 +182,21 @@ public sealed class SandboxGithubShimsTests : IDisposable
         Assert.True(File.Exists(other.Root + "/area/shims/" + SandboxShims.CredentialHelperName));
     }
 
+    [Fact]
+    public void A_profile_token_plan_writes_github_shims_and_branch_only_pre_push_hook()
+    {
+        using var other = new TempRunArea();
+        var plan = AgentAppIn(other) with { Github = GithubCredentials.ProfileToken };
+
+        Assert.Null(RunAreaPreparer.Prepare(plan));
+
+        Assert.True(File.Exists(other.Root + "/area/shims/gh"));
+        Assert.True(File.Exists(other.Root + "/area/shims/" + SandboxShims.CredentialHelperName));
+        var hook = File.ReadAllText(other.Root + "/area/githooks/pre-push");
+        Assert.Contains("refs/heads/$ns", hook, StringComparison.Ordinal);
+        Assert.Contains("scrub --pushed", hook, StringComparison.Ordinal);
+    }
+
     private SandboxPlan AgentApp() => AgentAppIn(_area);
 
     // The plan's PATH carries the host toolchain directory after the run area's shims; the session home is the plan's AW_SINDRI_HOME.

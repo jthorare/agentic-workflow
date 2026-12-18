@@ -26,6 +26,7 @@ public sealed class SandboxProfileTests : IDisposable
         "      cachePaths: [ .cache/pip ]",
         "      login: { source: separate-login }",
         "      prepare: { dirs: [ { dir: sindri, tool: npm ci, allowScripts: [ better-sqlite3 ] } ] }",
+        "      allowPush: true",
         "  inner: on",
         "  credentials: { github: agent-app }",
         "  login: { source: separate-login, targets: { codex: owner-copy } }",
@@ -92,6 +93,21 @@ public sealed class SandboxProfileTests : IDisposable
         Assert.Equal(ModelLoginSource.OwnerCopy, sandbox.Login.Targets!["codex"]);
         Assert.Equal(ModelLoginSource.SeparateLogin, sandbox.Repos!["web"].Login!.Source);
         Assert.Equal("npm ci", sandbox.Repos["web"].Prepare!.Dirs![0].Tool);
+        Assert.True(sandbox.Repos["web"].AllowPush);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Profile_token_credentials_and_repo_allowPush_round_trip_and_appear_in_diff()
+    {
+        _files.Write(Base + "sandbox:\n  credentials: { github: profile-token }\n  repos:\n    web: { allowPush: true }\n");
+
+        var loaded = (await _files.Source.Load(Token)).Value;
+
+        Assert.Equal(GithubCredentials.ProfileToken, loaded.Profile.Sandbox!.Credentials!.Github);
+        Assert.True(loaded.Profile.Sandbox.Repos!["web"].AllowPush);
+        var paths = ProfileDiff.Between(new SindriProfile(1, "thor"), loaded.Profile);
+        Assert.Contains("sandbox.credentials.github", paths, StringComparer.Ordinal);
+        Assert.Contains("sandbox.repos.web.allowPush", paths, StringComparer.Ordinal);
     }
 
     [Theory, Trait("Lane", "integration")]

@@ -107,7 +107,12 @@ public sealed class RunSkillD7ParityAndSecurityTests
         Assert.Equal(["github"], approved.Task!.HostGroups);
         Assert.Equal(GithubCredentials.AgentApp, approved.Step!.Policy!.Github);
         Assert.True(approved.GithubPushApproved);
+        Assert.Contains("Bash(git push:*)", approved.Step.Policy.AllowedTools, StringComparer.Ordinal);
+        Assert.Contains("Bash(gh pr:*)", approved.Step.Policy.AllowedTools, StringComparer.Ordinal);
+        Assert.Contains("Bash(gh issue:*)", approved.Step.Policy.AllowedTools, StringComparer.Ordinal);
+        Assert.DoesNotContain("Bash(git push:*)", unapproved.Step.Policy.AllowedTools, StringComparer.Ordinal);
         Assert.Empty(review.Task!.HostGroups);   // why: a block that never pushes gets no GitHub host even when asked
+        Assert.DoesNotContain("Bash(git push:*)", review.Step!.Policy!.AllowedTools, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -147,6 +152,26 @@ public sealed class RunSkillD7ParityAndSecurityTests
     [InlineData(CallerClass.Human, true, "bug-fix-orchestrator", false)]
     public void Only_the_human_starts_a_draft_or_a_pushing_run_skill_workflow(CallerClass caller, bool draft, string skill, bool refused) =>
         Assert.Equal(refused, RunSkillStartGuard.Refusal(SkillSpec(skill), caller, draft, Pushes) is not null);
+
+    [Theory]
+    [InlineData(CallerClass.Session, true, true, true)]
+    [InlineData(CallerClass.Session, false, true, true)]
+    [InlineData(CallerClass.Service, false, true, true)]
+    [InlineData(CallerClass.Session, false, false, false)]
+    [InlineData(CallerClass.Session, true, false, false)]
+    [InlineData(CallerClass.Human, true, true, false)]
+    [InlineData(null, false, true, false)]
+    public void Only_the_human_or_in_process_triggers_start_a_run_agent_workflow_with_allowPush(CallerClass? caller, bool draft, bool allowPush, bool refused)
+    {
+        var spec = new GraphSpec(Version: 1, "Ship", Description: null, "unlimited", Resources: null,
+            [
+                new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null),
+                new GraphNode(NodeId.From("ship"), "run_agent", Title: null, new JsonObject { ["repo"] = "web", ["prompt"] = "go", ["allowPush"] = allowPush }, OnFailure: null),
+            ],
+            [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("ship"))]);
+
+        Assert.Equal(refused, RunSkillStartGuard.Refusal(spec, caller, draft, Pushes) is not null);
+    }
 
     [Fact]
     public void A_workflow_with_no_run_skill_node_is_never_refused()

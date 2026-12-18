@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 
@@ -20,18 +19,17 @@ public static class RunSkillLaunches
     {
         ArgumentNullException.ThrowIfNull(address);
         ArgumentNullException.ThrowIfNull(launch);
-        var pushes = pushApproved && launch.Block.Pushes;
+        var pushes = pushApproved && launch.Block.Pushes && !launch.Trial;
         // why: the run directory is the launcher's ('$AW_SINDRI_RUN_DIR'); the session has the variable, so the seed names it
         var seed = SkillSeed.Render(launch, "$" + StepEnvironment.RunDirectory);
         var files = launch.Inputs.ToDictionary(static p => p.Key + ".json", static p => JsonValue.Create(p.Value).ToJsonString(), StringComparer.Ordinal);
-        var request = RunAgentLaunches.RequestFor(address, target, config, seed, pushes ? ["github"] : []);
+        var request = RunAgentLaunches.WithPush(RunAgentLaunches.RequestFor(address, target, config, seed, pushes ? ["github"] : []), pushes);
         var step = request.Step ?? throw new InvalidOperationException("RunAgentLaunches.RequestFor always sets the Step");
-        var policy = (step.Policy ?? throw new InvalidOperationException("RunAgentLaunches.RequestFor always sets the policy")) with { TurnMarkers = true, Github = pushes ? GithubCredentials.AgentApp : null };
+        var policy = (step.Policy ?? throw new InvalidOperationException("RunAgentLaunches.RequestFor always sets the policy")) with { TurnMarkers = true };
         return request with
         {
             Step = step with { Policy = policy, Ref = new StepRef(address.Node.Value, "run_skill"), Facts = files },
             Skill = launch,
-            GithubPushApproved = pushes,
         };
     }
 }

@@ -1,6 +1,8 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
+using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Req = Aw.Sindri.Testing.Sandbox.SandboxRequests;
 
@@ -11,6 +13,7 @@ namespace Aw.Sindri.Tests.Sandbox.Plan;
 public sealed class SandboxPlanAgentAppTests
 {
     private static readonly SandboxSettings _agentApp = new(Credentials: new SandboxCredentials(Github: GithubCredentials.AgentApp));
+    private static readonly SandboxSettings _profileToken = new(Credentials: new SandboxCredentials(Github: GithubCredentials.ProfileToken));
 
     private static string Session => $"{Req.SindriHome}-sessions/{Req.WriteScope.Launch.Value}";
 
@@ -67,5 +70,60 @@ public sealed class SandboxPlanAgentAppTests
 
         Assert.DoesNotContain(plan.Mounts, m => m.Path.EndsWith("/gh-token", StringComparison.Ordinal));
         Assert.Equal([string.Empty], Helpers(plan), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void A_profile_token_Step_gets_the_same_token_folder_helper_github_group_and_lifted_push_denies_as_agent_app()
+    {
+        var plan = SandboxPlannerTests.Build(Req.WriteScope with { Settings = _profileToken });
+
+        Assert.Equal(GithubCredentials.ProfileToken, plan.Github);
+        var token = At(plan, Session + "/gh-token", PlanMountKind.ReadOnly);
+        Assert.True(token > At(plan, Session, PlanMountKind.ReadOnly));
+        Assert.Null(plan.Mounts[token].Source);
+        Assert.Equal([string.Empty, Helper], Helpers(plan), StringComparer.Ordinal);
+        Assert.Contains("github", plan.Network.Groups.Select(g => g.Name), StringComparer.Ordinal);
+        Assert.DoesNotContain(plan.Policy.Rules, r => r.Effect == InnerRuleEffect.Deny && r.Tool == "Bash" && (r.Pattern == "git push:*" || r.Pattern == "gh:*"));
+        Assert.Contains(plan.Policy.Rules, r => r.Effect == InnerRuleEffect.Deny && r.Tool == "Bash" && r.Pattern == "env");
+    }
+
+    [Fact]
+    public void An_attended_open_with_profile_token_gets_no_token_helper_or_github_group()
+    {
+        var plan = SandboxPlannerTests.Build(Req.Attended with { Settings = _profileToken });
+
+        Assert.Equal(GithubCredentials.None, plan.Github);
+        Assert.DoesNotContain(plan.Mounts, m => m.Path.EndsWith("/gh-token", StringComparison.Ordinal));
+        Assert.Equal([string.Empty], Helpers(plan), StringComparer.Ordinal);
+        Assert.DoesNotContain("github", plan.Network.Groups.Select(g => g.Name), StringComparer.Ordinal);
+        Assert.Contains(plan.Policy.Rules, r => r.Effect == InnerRuleEffect.Deny && r.Tool == "Bash" && r.Pattern == "git push:*");
+    }
+
+    [Theory]
+    [InlineData(false, GithubCredentials.ProfileToken, null, true, GithubCredentials.ProfileToken)]
+    [InlineData(false, GithubCredentials.None, null, true, GithubCredentials.AgentApp)]
+    [InlineData(false, GithubCredentials.None, null, false, GithubCredentials.None)]
+    [InlineData(false, GithubCredentials.ProfileToken, true, true, GithubCredentials.ProfileToken)]
+    [InlineData(false, GithubCredentials.ProfileToken, false, true, GithubCredentials.None)]
+    [InlineData(true, GithubCredentials.ProfileToken, true, true, GithubCredentials.None)]
+    public void Resolver_honours_profile_token_when_approved_and_blocks_attended_or_non_pushing_skills(
+        bool attended,
+        GithubCredentials configured,
+        bool? skillPushes,
+        bool pushApproved,
+        GithubCredentials expected)
+    {
+        var settings = new SandboxSettings(Credentials: new SandboxCredentials(configured));
+        var policy = new StepPolicy([], StepPermissionMode.Default, Req.Worktree, Github: GithubCredentials.AgentApp);
+
+        Assert.Equal(expected, GithubCredentialResolver.For(attended, settings, skillPushes, policy, pushApproved));
+    }
+
+    [Fact]
+    public void EnablesPush_is_true_for_agent_app_and_profile_token_only()
+    {
+        Assert.False(GithubCredentials.None.EnablesPush());
+        Assert.True(GithubCredentials.AgentApp.EnablesPush());
+        Assert.True(GithubCredentials.ProfileToken.EnablesPush());
     }
 }

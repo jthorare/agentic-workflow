@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Sandbox.Credentials;
+
 namespace Aw.Sindri.Core.Sandbox.Plan;
 
 /// <summary>The named host groups a session may reach (sandbox spec §3.2).</summary>
@@ -54,7 +56,7 @@ public static class HostGroups
             names.Add(Packages);
         }
 
-        if (input.Github == GithubCredentials.AgentApp && !input.Attended)
+        if (input.Github.EnablesPush() && !input.Attended)
         {
             names.Add(Github);
         }
@@ -89,7 +91,7 @@ public static class HostGroups
 
     private static bool RepoMayAdd(string group, GroupsInput input) => group switch
     {
-        Github => input.Github == GithubCredentials.AgentApp && !input.Attended,
+        Github => input.Github.EnablesPush() && !input.Attended,
         Packages => input.WriteScope,
         _ => true,
     };

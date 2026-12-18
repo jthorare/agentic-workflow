@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Core.Sandbox.Resources;
+using Aw.Sindri.Core.Secrets;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Sandbox;
@@ -355,6 +356,70 @@ public sealed class SandboxLaunchStagesTests : IDisposable
         Expect.Equal(GithubCredentials.None, plan.Github);
     }
 
+    [Fact]
+    public async Task Profile_token_resolves_context_github_secret_writes_token_file_and_never_calls_agent_app_or_renews()
+    {
+        var context = System.Text.Json.JsonDocument.Parse("""{"sources":{"github":{"token":"keychain:sindri-index/github"}}}""").RootElement.Clone();
+        var secrets = new StubSecretPointers(new Dictionary<string, Result<string>>(StringComparer.Ordinal) { ["keychain:sindri-index/github"] = "ghp_profile_secret_123" });
+        var stages = new SandboxLaunchStages(new GithubProfile(GithubCredentials.ProfileToken, context), new EmptyLearn(), [_login], _inputs, Registry(), _clock, new AgentTokenRenewal(_tokens, _clock, secrets: secrets));
+
+        var asked = await stages.Request(AskingSkillStep(approved: true), chosenSession: null, CancellationToken.None);
+
+        Expect.True(asked.IsSuccess);
+        Expect.Equal(0, _tokens.Calls);
+        var plan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, asked.Value).Value;
+        Expect.Equal(GithubCredentials.ProfileToken, plan.Github);
+        var written = await stages.WritePolicy(asked.Value, plan, Home, CancellationToken.None);
+        Expect.True(written.IsSuccess);
+        Expect.Equal("ghp_profile_secret_123\n", await File.ReadAllTextAsync(SessionHomePaths.GhTokenFile(Home), Token));
+        Expect.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, Mode(SessionHomePaths.GhTokenFile(Home)));
+
+        // Static profile tokens must never trigger the 45-minute GitHub App renewal timer.
+        _clock.Advance(TimeSpan.FromHours(2));
+        await Task.Delay(50, Token);
+        Expect.Equal(0, _tokens.Calls);
+        await stages.Release(plan.Launch, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Unapproved_graph_node_gets_no_profile_token_even_when_sandbox_credentials_is_profile_token()
+    {
+        var context = System.Text.Json.JsonDocument.Parse("""{"sources":{"github":{"token":"keychain:sindri-index/github"}}}""").RootElement.Clone();
+        var secrets = new StubSecretPointers(new Dictionary<string, Result<string>>(StringComparer.Ordinal) { ["keychain:sindri-index/github"] = "ghp_profile_secret_123" });
+        var stages = new SandboxLaunchStages(new GithubProfile(GithubCredentials.ProfileToken, context), new EmptyLearn(), [_login], _inputs, Registry(), _clock, new AgentTokenRenewal(_tokens, _clock, secrets: secrets));
+        var address = NodeRunAddress.Of(Core.Graph.Ids.WorkflowRunId.From("walk@1:1"), Core.Graph.Ids.NodeId.From("check"));
+        var nodeStep = PlannedStep() with { Node = address, GithubPushApproved = false };
+
+        var asked = await stages.Request(nodeStep, chosenSession: null, CancellationToken.None);
+
+        Expect.True(asked.IsSuccess);
+        var plan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, asked.Value).Value;
+        Expect.Equal(GithubCredentials.None, plan.Github);
+        var written = await stages.WritePolicy(asked.Value, plan, Home, CancellationToken.None);
+        Expect.True(written.IsSuccess);
+        Expect.True(!File.Exists(SessionHomePaths.GhTokenFile(Home)));
+        await stages.Release(plan.Launch, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Profile_token_refuses_with_LaunchGitHubTokenFailed_when_context_pointer_is_missing_or_unresolved()
+    {
+        var missingStages = new SandboxLaunchStages(new GithubProfile(GithubCredentials.ProfileToken), new EmptyLearn(), [_login], _inputs, Registry(), _clock, new AgentTokenRenewal(_tokens, _clock, secrets: new StubSecretPointers(new Dictionary<string, Result<string>>(StringComparer.Ordinal))));
+        var missing = await missingStages.Request(PlannedStep(), chosenSession: null, CancellationToken.None);
+
+        Expect.True(missing.IsError && string.Equals(missing.Error.Code, SindriErrors.LaunchGitHubTokenFailed.Code, StringComparison.Ordinal));
+        Expect.Equal(SandboxReasons.NoKey, missing.Error.Extensions!.Single(e => e.Key == "reason").Value.GetString());
+
+        var context = System.Text.Json.JsonDocument.Parse("""{"sources":{"github":{"token":"keychain:sindri-index/github"}}}""").RootElement.Clone();
+        var failingSecrets = new StubSecretPointers(new Dictionary<string, Result<string>>(StringComparer.Ordinal) { ["keychain:sindri-index/github"] = SindriErrors.SecretUnresolved.With("keychain locked") });
+        var unresolvedStages = new SandboxLaunchStages(new GithubProfile(GithubCredentials.ProfileToken, context), new EmptyLearn(), [_login], _inputs, Registry(), _clock, new AgentTokenRenewal(_tokens, _clock, secrets: failingSecrets));
+        var unresolved = await unresolvedStages.Request(PlannedStep(), chosenSession: null, CancellationToken.None);
+
+        Expect.True(unresolved.IsError && string.Equals(unresolved.Error.Code, SindriErrors.LaunchGitHubTokenFailed.Code, StringComparison.Ordinal));
+        Expect.Equal(SandboxReasons.NoKey, unresolved.Error.Extensions!.Single(e => e.Key == "reason").Value.GetString());
+        Expect.True(unresolved.Error.Message.Contains("context.sources.github.token", StringComparison.Ordinal));
+    }
+
     private async Task<(SandboxLaunchStages Stages, SandboxPlan Plan)> WriteAgentAppToken(Action<string>? warn = null)
     {
         var stages = new SandboxLaunchStages(new GithubProfile(GithubCredentials.AgentApp), new EmptyLearn(), [_login], _inputs, Registry(), _clock, new AgentTokenRenewal(_tokens, _clock, warn));
@@ -458,11 +523,17 @@ public sealed class SandboxLaunchStagesTests : IDisposable
         public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<LoadedProfile?>(value: null));
     }
 
-    private sealed class GithubProfile(GithubCredentials github) : IApprovedProfile
+    private sealed class GithubProfile(GithubCredentials github, System.Text.Json.JsonElement? context = null) : IApprovedProfile
     {
         public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) =>
             ValueTask.FromResult(Results.Success<LoadedProfile?>(new LoadedProfile(
-                new SindriProfile(1, "thor", Sandbox: new SandboxSettings(Credentials: new SandboxCredentials(github))), ProfileHashing.Of("{}"u8), "/home/profile.yaml")));
+                new SindriProfile(1, "thor", Context: context, Sandbox: new SandboxSettings(Credentials: new SandboxCredentials(github))), ProfileHashing.Of("{}"u8), "/home/profile.yaml")));
+    }
+
+    private sealed class StubSecretPointers(IReadOnlyDictionary<string, Result<string>> values) : ISecretPointers
+    {
+        public Result<string> Resolve(SecretPointer secretPointer) =>
+            values.TryGetValue(secretPointer.ToString(), out var value) ? value : SindriErrors.SecretUnresolved.With("not found");
     }
 
     internal sealed class EmptyLearn : ILearnHistory

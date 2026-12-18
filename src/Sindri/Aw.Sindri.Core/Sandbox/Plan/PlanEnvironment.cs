@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Sindri.Core.Sandbox.Credentials;
 
 namespace Aw.Sindri.Core.Sandbox.Plan;
 
@@ -53,7 +54,7 @@ internal static class PlanEnvironment
     internal static IReadOnlyList<GitSetting> Git(PlanContext c) => GitSettings.For(
         c.Worktree,
         c.RunArea + "/githooks",
-        c.Github == GithubCredentials.AgentApp ? $"{c.RunArea}/shims/{GitSettings.CredentialHelperName}" : null);
+        c.Github.EnablesPush() ? $"{c.RunArea}/shims/{GitSettings.CredentialHelperName}" : null);
 
     private static PlanEnvVar Var(string name, string? value) => new(name, value, EnvironmentAllowlist.Names[name]);
 

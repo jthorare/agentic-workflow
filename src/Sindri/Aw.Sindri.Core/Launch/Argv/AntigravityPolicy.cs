@@ -37,7 +37,8 @@ internal static class AntigravityPolicy
     private static string? Permission(string tool) => tool switch
     {
         "Bash(sindri workflow complete:*)" or "Bash(sindri workflow status:*)" or "Bash(sindri workflow events:*)"
-            or "Bash(git add:*)" or "Bash(git commit:*)" or "Bash(git status:*)" or "Bash(git diff:*)" => $"command({tool[5..^3]})",
+            or "Bash(git add:*)" or "Bash(git commit:*)" or "Bash(git status:*)" or "Bash(git diff:*)"
+            or "Bash(git push:*)" or "Bash(gh pr:*)" or "Bash(gh issue:*)" => $"command({tool[5..^3]})",
         "mcp__sindri" => "mcp(sindri/*)",
         _ => null,
     };

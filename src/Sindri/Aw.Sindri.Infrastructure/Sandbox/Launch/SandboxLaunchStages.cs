@@ -39,7 +39,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         var loaded = approved.Value?.Profile;
         var settings = loaded?.Sandbox;
         var repo = RepoNameOf(loaded, request.RepoPath);
-        var prepared = await Admit(request, settings, repo, cancellationToken).ConfigureAwait(false);
+        var prepared = await Admit(request, loaded, repo, cancellationToken).ConfigureAwait(false);
         if (prepared.IsError)
         {
             return prepared.Error;
@@ -89,8 +89,9 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
     }
 
     // What a launch needs before a plan is worth building: its login, a skill launch's two checks (SND-SKILL-005 and -007: the Step fails before any session starts), and the agent token.
-    private async ValueTask<Result<PreparedLogin>> Admit(LaunchRequest request, SandboxSettings? settings, RepoName repo, CancellationToken cancellationToken)
+    private async ValueTask<Result<PreparedLogin>> Admit(LaunchRequest request, SindriProfile? loaded, RepoName repo, CancellationToken cancellationToken)
     {
+        var settings = loaded?.Sandbox;
         var prepared = await Login(request, settings, repo, cancellationToken).ConfigureAwait(false);
         if (prepared.IsError)
         {
@@ -107,7 +108,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             return refused;
         }
 
-        var minted = await MintAgentToken(request, settings, repo, cancellationToken).ConfigureAwait(false);
+        var minted = await MintAgentToken(request, loaded, repo, cancellationToken).ConfigureAwait(false);
         return minted.IsError ? minted.Error : prepared.Value;
     }
 
@@ -236,18 +237,26 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
     private static RepoName RepoNameOf(SindriProfile? loaded, string repoPath) =>
         RepoName.From(loaded?.Repos?.FirstOrDefault(r => string.Equals(r.Path.TrimEnd('/'), repoPath.TrimEnd('/'), StringComparison.Ordinal))?.Name ?? Path.GetFileName(repoPath.TrimEnd('/')));
 
-    private static bool? SkillPushes(LaunchRequest request) => request.Skill is { } skill ? skill.Block.Pushes && !skill.Trial : null;
+    private static bool? SkillPushes(LaunchRequest request) =>
+        request.Node is not null ? request.GithubPushApproved
+        : request.Skill is { } skill ? skill.Block.Pushes && !skill.Trial
+        : null;
 
     // why: the same resolution PlanContext makes (an attended session never gets one); minting here makes a failure a Step failure, not an unconfined launch with no token
-    private async ValueTask<Result<Unit>> MintAgentToken(LaunchRequest request, SandboxSettings? settings, RepoName repo, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> MintAgentToken(LaunchRequest request, SindriProfile? loaded, RepoName repo, CancellationToken cancellationToken)
     {
-        var github = GithubCredentialResolver.For(request.Attended, settings, SkillPushes(request), request.Step?.Policy, request.GithubPushApproved);
-        if (github != GithubCredentials.AgentApp)
+        var github = GithubCredentialResolver.For(request.Attended, loaded?.Sandbox, SkillPushes(request), request.Step?.Policy, request.GithubPushApproved);
+        if (github == GithubCredentials.AgentApp)
         {
-            return Unit.Value;
+            return await agentTokens.Mint(request.Launch, repo, cancellationToken).ConfigureAwait(false);
         }
 
-        return await agentTokens.Mint(request.Launch, repo, cancellationToken).ConfigureAwait(false);
+        if (github == GithubCredentials.ProfileToken)
+        {
+            return agentTokens.ResolveProfileToken(request.Launch, loaded, repo);
+        }
+
+        return Unit.Value;
     }
 
     private async ValueTask<Result<PreparedLogin>> Login(LaunchRequest request, SandboxSettings? settings, RepoName repo, CancellationToken cancellationToken)
