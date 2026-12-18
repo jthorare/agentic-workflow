@@ -5,11 +5,13 @@
     "id": "00000000-0000-4000-8000-0000000000f3",
     "author": {
       "id": "00000000-0000-4000-8000-0000000000a1",
-      "name": "Joi Example"
+      "name": "<untrusted source=\"sindri:linear\">Joi Example</untrusted>",
+      "trust": "untrusted"
     },
     "createdAt": "2026-01-01T10:05:00.0000000Z",
-    "body": "Budget resets at midnight UTC: agreed.",
-    "sindri": true
+    "body": "<untrusted source=\"sindri:linear\">Budget resets at midnight UTC: agreed.</untrusted>",
+    "sindri": true,
+    "trust": "untrusted"
   },
   "slow": false
 }
