@@ -15,8 +15,8 @@ internal sealed partial class AgentsPageViewModel
     private const int DefaultCols = 120;
     private const int DefaultRows = 36;
 
-    /// <summary>Draws a parsed frame into the pane; the view sets it.</summary>
-    internal Action<TerminalGrid>? DrawFrame { get; set; }
+    /// <summary>Draws a parsed frame into the pane, or clears it on null; the view sets it.</summary>
+    internal Action<TerminalGrid?>? DrawFrame { get; set; }
 
     /// <summary>A key the person typed in the pane goes to the session's socket.</summary>
     /// <param name="name">The route name.</param>
@@ -24,10 +24,47 @@ internal sealed partial class AgentsPageViewModel
     /// <returns>What became of the key.</returns>
     internal Task<TerminalKeyFate> SendPaneKey(string name, string? text) => _session?.SendKey(name, text, CancellationToken.None) ?? Task.FromResult(TerminalKeyFate.Dropped);
 
-    /// <summary>Text pasted into the pane goes to the session's socket as one paste.</summary>
+    /// <summary>Text pasted into the pane goes to the session's socket as one paste; dropped when the target changed before the clipboard read finished (#5449).</summary>
     /// <param name="text">The clipboard's text.</param>
+    /// <param name="targetKey">The session key open when the paste started, or null.</param>
     /// <returns>What became of the paste.</returns>
-    internal Task<TerminalKeyFate> SendPanePaste(string text) => TerminalSocketOps.SendPaste(text, _session, Terminal.NoteFate);
+    internal async Task<TerminalKeyFate> SendPanePaste(string text, string? targetKey = null)
+    {
+        if (!IsPasteTarget(targetKey))
+        {
+            return TerminalKeyFate.Dropped;
+        }
+
+        if (_session is not { } session)
+        {
+            Terminal.NoteFate(TerminalKeyFate.Dropped);
+            return TerminalKeyFate.Dropped;
+        }
+
+        var token = _sessionEnds?.Token ?? CancellationToken.None;
+        TerminalKeyFate fate;
+        try
+        {
+            fate = await session.SendPaste(text, token).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (IsSessionClosed(ex))
+        {
+            return TerminalKeyFate.Dropped;
+        }
+
+        if (ReferenceEquals(_session, session) && IsPasteTarget(targetKey))
+        {
+            Terminal.NoteFate(fate);
+        }
+
+        return fate;
+    }
+
+    private bool IsPasteTarget(string? targetKey) =>
+        targetKey is null || (IsTerminalOpen && string.Equals(TerminalKey, targetKey, StringComparison.Ordinal));
+
+    private static bool IsSessionClosed(Exception ex) =>
+        ex is OperationCanceledException or ObjectDisposedException or InvalidOperationException or IOException or System.Net.WebSockets.WebSocketException;
 
     /// <summary>Shift+PageUp or Shift+PageDown in the pane: one screen of tmux history further back or towards live, through the session's socket (#3730).</summary>
     /// <param name="pages">Screens to move: positive back, negative towards live.</param>
@@ -43,10 +80,23 @@ internal sealed partial class AgentsPageViewModel
     /// <summary>The pane got or lost the keys, showed or hid: the open socket gets it as an `attention` message, and a later socket starts with it (boards spec PR 4).</summary>
     /// <param name="attention">Focused, visible or hidden.</param>
     /// <returns>True when an attention message went out.</returns>
-    internal Task<bool> AttendPane(TerminalAttention attention)
+    internal async Task<bool> AttendPane(TerminalAttention attention)
     {
         _attention = attention;
-        return _session?.Attend(attention, CancellationToken.None) ?? Task.FromResult(false);
+        if (_session is not { } session)
+        {
+            return false;
+        }
+
+        var token = _sessionEnds?.Token ?? CancellationToken.None;
+        try
+        {
+            return await session.Attend(attention, token).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (IsSessionClosed(ex))
+        {
+            return false;
+        }
     }
 
     /// <summary>The terminal view's state.</summary>
@@ -81,6 +131,7 @@ internal sealed partial class AgentsPageViewModel
         }
 
         (TerminalKey, IsTerminalOpen) = (row.Ref, true);
+        SyncPane();
         StartSession(row);
     }
 
@@ -108,6 +159,7 @@ internal sealed partial class AgentsPageViewModel
 
         (TerminalKey, IsTerminalOpen) = (null, false);
         StopSession();
+        SyncPane();
         if (SelectedKey is { } key)
         {
             RequestFocus(new AgentFocusEventArgs(key, toFocusLine: false, onlyIfLost: false));
@@ -130,6 +182,7 @@ internal sealed partial class AgentsPageViewModel
         {
             Terminal.SwitchTo(TargetOf(row));
             TerminalKey = row.Ref;
+            SyncPane();
             StartSession(row);
         }
     }
@@ -163,6 +216,13 @@ internal sealed partial class AgentsPageViewModel
             CantAttachReason = canAttach ? string.Empty : host.Label + ": " + Labels.TerminalNoPane,
         };
     }
+
+    // Replaces the drawn screen on open, switch or close: a cached attachable session paints dimmed at once, and a no-pane or uncached session clears the old screen (#5460).
+    private void SyncPane() =>
+        DrawFrame?.Invoke(
+            IsTerminalOpen && Terminal.Rows.Count > 0
+                ? TerminalFrameParser.Parse(Terminal.Rows, new TerminalStatus { Dead = true })
+                : null);
 
     // Opens the row's terminal socket (and drops the last one): frames draw into the pane, keys go out through it.
     private void StartSession(SessionRowViewModel row)
