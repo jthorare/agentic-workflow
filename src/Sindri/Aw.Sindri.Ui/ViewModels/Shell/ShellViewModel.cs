@@ -79,7 +79,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         InitSheetNames();
         InitAgents(clipboard, window.Launcher, window);
         InitContext(api, clipboard, window.Launcher);
-        InitBoard(window.Launcher);
+        InitBoard(window.Launcher, window.Terminal);
         Queue.PropertyChanged += OnQueueChanged;
         Create.Created += (_, created) => Queue.Reveal(created.ItemId);
         InitAnnouncements();

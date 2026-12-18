@@ -37,6 +37,8 @@ public sealed class WriteAttributionTests
         ["DELETE /sindri/sessions/{actId}/worktree"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; RemoveSessionWorktreeTests covers the person's agent.op",
         ["POST /sindri/linear/connection"] = "a connection setting outside PR 2's list (LinearConnectionRules): the owner's",
         ["DELETE /sindri/linear/connection/write"] = "a connection setting outside PR 2's list (LinearConnectionRules): the owner's",
+        ["POST /sindri/linear/triage/{key}/act"] = "the owner's (#5249, OwnerCaller): a launched session gets SND-AUTH-002 before anything runs; proven by LinearTriageEndpointsTests and LinearTriageServiceTests",
+        ["POST /sindri/linear/triage/on-call"] = "the owner's (#5249, OwnerCaller): edits boards.triage.enabled in the live profile and refuses sessions with SND-AUTH-002; proven by LinearTriageEndpointsTests and LinearTriageServiceTests",
         ["POST /sindri/linear/projects"] = "the owner's (#4980): a launched session gets SND-AUTH-002 and appends nothing; LinearProjectWritesTests covers the owner's create",
         ["POST /sindri/linear/projects/{project}/change"] = "the owner's (#4980): a launched session gets SND-AUTH-002 and appends nothing; LinearProjectWritesTests covers the owner's edit",
         ["POST /sindri/linear/projects/{project}/updates"] = "the owner's (#4980): a launched session gets SND-AUTH-002 and appends nothing; LinearProjectWritesTests covers the owner's status update",

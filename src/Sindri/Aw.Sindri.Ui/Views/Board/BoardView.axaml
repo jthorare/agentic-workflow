@@ -1,159 +1,374 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             xmlns:boardViews="using:Aw.Sindri.Ui.Views.Board"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
+             xmlns:term="using:Aw.Sindri.Ui.Views.Terminal"
              x:Class="Aw.Sindri.Ui.Views.Board.BoardView"
              x:DataType="board:BoardHubViewModel">
-  <!-- Work's board (boards spec PR 4, D14): the metrics strip with the "PRs left behind (N)" pill (or "Connect GitHub for PR Radar" when no GitHub source can be used) and the
-       radar buckets as words with an icon; then the columns side by side, each under its accent bar and scrolling its own cards. A card that is an open PR and nothing else says
-       "PR only" and can't be moved; its actions are Open in Rex and the Open PR popover (a flyout: Enter or Space opens it, focus goes in, Esc gives focus back).
-       Every card takes focus, so Tab reaches and scrolls to a card whose actions are all off; a card without a PR has no Open PR.
-       With two boards or more a picker sits left of the strip; it stays while the picked board can't be read.
-       Every named line is a Border wrapper (a TextBlock's peer ignores AutomationProperties.Name). -->
-  <Grid x:Name="BoardRoot" RowDefinitions="Auto,Auto,*" RowSpacing="12">
-    <Grid ColumnDefinitions="Auto,*">
-    <ComboBox x:Name="BoardPicker" ItemsSource="{Binding Boards}" SelectedItem="{Binding SelectedBoard, Mode=TwoWay}" IsVisible="{Binding ShowsPicker}" MinWidth="160" MaxWidth="260" Height="28" Margin="4,4,12,4"
-              VerticalAlignment="Center" AutomationProperties.Name="{Binding PickerName}">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="board:BoardChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
-    <Border x:Name="BoardStrip" Grid.Column="1" Classes="panel board-strip" IsVisible="{Binding HasBoard}" AutomationProperties.Name="{Binding BoardName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-      <WrapPanel Orientation="Horizontal">
-        <TextBlock x:Name="BoardName" Classes="body-strong" Text="{Binding BoardName}" VerticalAlignment="Center" Margin="0,4,16,4" />
-        <TextBlock x:Name="BoardCards" Classes="caption subtle" Text="{Binding CardsText}" VerticalAlignment="Center" Margin="0,4,12,4" />
-        <TextBlock x:Name="BoardPrOnly" Classes="caption subtle" Text="{Binding PrOnlyText}" VerticalAlignment="Center" Margin="0,4,16,4" />
-        <ToggleButton x:Name="BoardRadarPill" Classes="toggle-chip interactive status-attention board-radar" Classes.muted="{Binding IsRadarMuted}" IsChecked="{Binding IsRadarOn, Mode=OneWay}" Click="OnRadar"
-                      IsVisible="{Binding !ShowsConnect}" Margin="0,4,12,4" AutomationProperties.Name="{Binding LeftBehindName}">
-          <TextBlock Text="{Binding LeftBehindText}" />
-        </ToggleButton>
-        <Button x:Name="BoardConnect" Classes="accent-link" Content="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" Padding="0" Margin="0,4,12,4" VerticalAlignment="Center"
-                AutomationProperties.Name="{Binding ConnectText}" />
-        <Border x:Name="BoardSourceName" IsVisible="{Binding HasSourceText}" Margin="0,4,12,4" VerticalAlignment="Center" AutomationProperties.Name="{Binding SourceText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock x:Name="BoardSource" Classes="caption subtle" Text="{Binding SourceText}" AutomationProperties.AccessibilityView="Raw" />
+  <!-- Work's board (boards spec PR 4 + Ph4b Clawban UI parity):
+       3-column layout: [Left Sidebar (Boards + Live Agents, collapses under 1200 px)] | [Main Board: compact stats strip + live Filter + states + 5 color-accented columns + inline Peek pane] | [Right Card Detail Panel]. -->
+  <Grid x:Name="BoardRoot" ColumnDefinitions="Auto,*,Auto">
+    <!-- 1. Left Sidebar (auto-collapses under 1200 px) -->
+    <Border x:Name="BoardSidebar" Grid.Column="0" Classes="board-sidebar" IsVisible="{Binding IsSidebarVisible}"
+            AutomationProperties.Name="{Binding SidebarBoardsTitle}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="16">
+          <!-- Boards Section -->
+          <StackPanel Spacing="6">
+            <TextBlock Classes="eyebrow subtle" Text="{Binding SidebarBoardsTitle}" Margin="4,0" />
+            <ItemsControl x:Name="BoardSidebarBoards" ItemsSource="{Binding Boards}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="board:BoardChoice">
+                  <Button Classes="board-side-item" Classes.selected="{Binding IsSelected}" Click="OnSidebarBoard" Margin="0,0,0,2"
+                          AutomationProperties.Name="{Binding AccessibleName}">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                      <TextBlock Classes="body" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <Border Grid.Column="1" Classes="board-badge-amber" IsVisible="{Binding HasNeedsYou}" VerticalAlignment="Center">
+                        <TextBlock Classes="eyebrow" Foreground="{DynamicResource Brush.Attention}" Text="{Binding NeedsYouText}" />
+                      </Border>
+                      <TextBlock Grid.Column="2" Classes="caption subtle" Text="{Binding CardCountText}" IsVisible="{Binding HasCardCount}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Button x:Name="BoardAddButton" Classes="accent-link" Content="{Binding AddBoardText}" Click="OnBeginAddBoard" IsVisible="{Binding ShowsAddBoardButton}"
+                    Padding="4,2" HorizontalAlignment="Left" AutomationProperties.Name="{Binding AddBoardText}" />
+
+            <StackPanel x:Name="BoardAddForm" Spacing="6" IsVisible="{Binding IsAddingBoard}" Margin="0,4,0,0">
+              <TextBox x:Name="BoardNewNameBox" Text="{Binding NewBoardName, Mode=TwoWay}" PlaceholderText="{Binding NewBoardNamePrompt}" KeyDown="OnNewBoardKey"
+                       AutomationProperties.Name="{Binding NewBoardNamePrompt}" />
+              <TextBox x:Name="BoardNewRepoBox" Text="{Binding NewBoardRepo, Mode=TwoWay}" PlaceholderText="{Binding NewBoardRepoPrompt}" KeyDown="OnNewBoardKey"
+                       AutomationProperties.Name="{Binding NewBoardRepoPrompt}" />
+              <TextBlock Classes="caption error" Text="{Binding AddBoardError}" IsVisible="{Binding HasAddBoardError}" TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Classes="board-btn-primary" Content="{Binding CreateBoardText}" Click="OnSubmitAddBoard" AutomationProperties.Name="{Binding CreateBoardText}" />
+                <Button Content="{Binding PeekCloseText}" Click="OnCancelAddBoard" AutomationProperties.Name="{Binding PeekCloseText}" />
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Live Agents (Rex) Section -->
+          <StackPanel Spacing="6">
+            <TextBlock Classes="eyebrow subtle" Text="{Binding SidebarAgentsTitle}" Margin="4,0" />
+            <TextBlock Classes="caption quiet" Text="{Binding NoLiveAgentsText}" IsVisible="{Binding ShowsNoLiveAgents}" TextWrapping="Wrap" Margin="4,0" />
+            <ItemsControl x:Name="BoardSidebarAgents" ItemsSource="{Binding SidebarAgents}" IsVisible="{Binding HasSidebarAgents}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="board:BoardAgentEntry">
+                  <Button Classes="board-agent-row" Classes.running="{Binding IsRunning}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
+                          Click="OnSidebarAgent" Margin="0,0,0,6" AutomationProperties.Name="{Binding AccessibleName}">
+                    <StackPanel Spacing="2">
+                      <TextBlock Classes="caption" Text="{Binding Headline}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="eyebrow subtle" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <!-- 2. Main Board Column (Stats Strip + States + 5 Columns + Inline Peek Pane) -->
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+      <!-- Clawban Top Stats Strip + Filter Bar -->
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <ComboBox x:Name="BoardPicker" ItemsSource="{Binding Boards}" SelectedItem="{Binding SelectedBoard, Mode=TwoWay}" IsVisible="{Binding ShowsCompactPicker}"
+                  MinWidth="150" MaxWidth="240" Height="28" VerticalAlignment="Center" AutomationProperties.Name="{Binding PickerName}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="board:BoardChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <Border x:Name="BoardStrip" Grid.Column="1" Classes="panel board-strip" IsVisible="{Binding HasBoard}"
+                AutomationProperties.Name="{Binding BoardName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock x:Name="BoardName" Classes="body-strong" Text="{Binding BoardName}" VerticalAlignment="Center" Margin="0,2,12,2" />
+
+              <!-- Running N (blue dot) -->
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" Margin="0,2,12,2">
+                <Ellipse Classes="board-dot" Classes.active="{Binding HasRunning}" />
+                <TextBlock x:Name="BoardRunningText" Classes="caption" Text="{Binding RunningText}" VerticalAlignment="Center" />
+              </StackPanel>
+
+              <!-- Needs you: N (amber, clickable) -->
+              <Button x:Name="BoardNeedsYouButton" Classes="accent-link" Click="OnNeedsYou" IsVisible="{Binding HasNeedsYou}" Padding="0" Margin="0,2,12,2" VerticalAlignment="Center"
+                      AutomationProperties.Name="{Binding NeedsYouText}">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <Ellipse Classes="board-dot waiting" />
+                  <TextBlock Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding NeedsYouText}" />
+                </StackPanel>
+              </Button>
+
+              <!-- N open -->
+              <TextBlock x:Name="BoardOpenCount" Classes="caption subtle" Text="{Binding OpenCountText}" VerticalAlignment="Center" Margin="0,2,12,2" />
+
+              <!-- N PRs open · N failing -->
+              <Border Classes="status-chip" Classes.ok="{Binding !HasFailingPrs}" Classes.error="{Binding HasFailingPrs}" IsVisible="{Binding HasOpenPrs}" VerticalAlignment="Center" Margin="0,2,10,2">
+                <TextBlock x:Name="BoardPrSummary" Text="{Binding PrSummaryText}" />
+              </Border>
+
+              <!-- PRs left behind (N) radar toggle pill -->
+              <ToggleButton x:Name="BoardRadarPill" Classes="toggle-chip interactive status-attention board-radar" Classes.muted="{Binding IsRadarMuted}"
+                            IsChecked="{Binding IsRadarOn, Mode=OneWay}" Click="OnRadar" IsVisible="{Binding !ShowsConnect}" Margin="0,2,10,2"
+                            AutomationProperties.Name="{Binding LeftBehindName}">
+                <TextBlock Text="{Binding LeftBehindText}" />
+              </ToggleButton>
+
+              <!-- Connect GitHub CTA -->
+              <Button x:Name="BoardConnect" Classes="accent-link" Content="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" Padding="0" Margin="0,2,10,2"
+                      VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
+              <Border x:Name="BoardSourceName" IsVisible="{Binding HasSourceText}" Margin="0,2,10,2" VerticalAlignment="Center"
+                      AutomationProperties.Name="{Binding SourceText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                <TextBlock x:Name="BoardSource" Classes="caption subtle" Text="{Binding SourceText}" AutomationProperties.AccessibilityView="Raw" />
+              </Border>
+
+              <!-- Repo + auto-move pills -->
+              <Border Classes="status-chip" IsVisible="{Binding HasRepoPill}" VerticalAlignment="Center" Margin="0,2,6,2">
+                <TextBlock Classes="mono" Text="{Binding RepoPillText}" />
+              </Border>
+              <Border Classes="status-chip ok" IsVisible="{Binding HasRepoPill}" VerticalAlignment="Center" Margin="0,2,10,2">
+                <TextBlock Text="{Binding AutoMoveText}" />
+              </Border>
+
+              <!-- Radar bucket chips -->
+              <ItemsControl x:Name="BoardBuckets" ItemsSource="{Binding Buckets}" VerticalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="board:BoardChip">
+                    <StackPanel Classes="board-chip" Orientation="Horizontal" Spacing="4" Margin="0,2,8,2">
+                      <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
+                      <Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}"
+                              AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                        <TextBlock Text="{Binding Text}" AutomationProperties.AccessibilityView="Raw" />
+                      </Border>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </WrapPanel>
+
+            <!-- Live Filter Search Box -->
+            <TextBox x:Name="BoardFilterBox" Grid.Column="1" Classes="board-filter" Text="{Binding FilterQuery, Mode=TwoWay}"
+                     PlaceholderText="{Binding FilterPrompt}" VerticalAlignment="Center"
+                     AutomationProperties.Name="{Binding FilterName}" />
+          </Grid>
         </Border>
-        <ItemsControl x:Name="BoardBuckets" ItemsSource="{Binding Buckets}" VerticalAlignment="Center">
+      </Grid>
+
+      <!-- Board States (Reading, Empty, Failed, Stale, Link refusal, Radar empty) -->
+      <StackPanel x:Name="BoardStates" Grid.Row="1" Spacing="8">
+        <Border x:Name="BoardReadingName" IsVisible="{Binding IsReading}" AutomationProperties.Name="{Binding ReadingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption quiet" Text="{Binding ReadingText}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <Border x:Name="BoardEmptyName" IsVisible="{Binding IsEmpty}" AutomationProperties.Name="{Binding EmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock x:Name="BoardEmpty" Classes="body muted" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <StackPanel x:Name="BoardFailed" Spacing="8" IsVisible="{Binding IsFailed}">
+          <Border AutomationProperties.Name="{Binding FailedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock x:Name="BoardFailedText" Classes="caption subtle" Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Button x:Name="BoardRetry" Content="{Binding RetryText}" Click="OnRetry" HorizontalAlignment="Left" AutomationProperties.Name="{Binding RetryText}" />
+        </StackPanel>
+        <StackPanel x:Name="BoardStale" Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsStale}">
+          <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
+          <Border AutomationProperties.Name="{Binding FailedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption subtle" Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+        </StackPanel>
+        <SelectableTextBlock x:Name="BoardLinkLaunchFailed" Classes="caption" Text="{Binding LinkLaunch.FailedText}" IsVisible="{Binding LinkLaunch.Failed}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LinkLaunch.FailedText}" />
+        <Border x:Name="BoardRadarEmptyName" IsVisible="{Binding ShowsRadarEmpty}" AutomationProperties.Name="{Binding RadarEmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock x:Name="BoardRadarEmpty" Classes="caption quiet" Text="{Binding RadarEmptyText}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+      </StackPanel>
+
+      <!-- 5 Color-Accented Columns -->
+      <ScrollViewer x:Name="BoardScroll" Grid.Row="2" IsVisible="{Binding HasBoard}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="BoardColumns" ItemsSource="{Binding Columns}">
           <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="board:BoardChip">
-              <StackPanel Classes="board-chip" Orientation="Horizontal" Spacing="4" Margin="0,4,12,4">
-                <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
-                <Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}"
-                        AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                  <TextBlock Text="{Binding Text}" AutomationProperties.AccessibilityView="Raw" />
-                </Border>
-              </StackPanel>
+            <DataTemplate x:DataType="board:BoardColumnViewModel">
+              <Border Classes="board-column" Classes.todo="{Binding IsTodo}" Classes.progress="{Binding IsInProgress}" Classes.review="{Binding IsReview}"
+                      Classes.drafts="{Binding IsDrafts}" Classes.done="{Binding IsDone}" Classes.collapsed="{Binding IsCollapsed}"
+                      DragDrop.AllowDrop="True"
+                      AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+                <Grid RowDefinitions="Auto,*">
+                  <!-- Expanded Column Header: colored dot + name + count + collapse toggle -->
+                  <Border Classes="board-column-head" IsVisible="{Binding IsExpanded}">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                      <Ellipse Classes="board-col-dot" Classes.todo="{Binding IsTodo}" Classes.progress="{Binding IsInProgress}"
+                               Classes.review="{Binding IsReview}" Classes.done="{Binding IsDone}" />
+                      <TextBlock Grid.Column="1" Classes="body-strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Classes="caption subtle" Text="{Binding CountText}" VerticalAlignment="Center" />
+                      <Button Grid.Column="3" Classes="board-col-icon" Content="{Binding CollapseGlyph}" Click="OnToggleColumnCollapse"
+                              ToolTip.Tip="{Binding CollapseTip}" AutomationProperties.Name="{Binding CollapseTip}" />
+                    </Grid>
+                  </Border>
+
+                  <!-- Collapsed Column Strip: centered expand button + colored dot + short label + count -->
+                  <StackPanel Grid.RowSpan="2" Spacing="8" HorizontalAlignment="Center" Margin="0,10,0,0" IsVisible="{Binding IsCollapsed}">
+                    <Button Classes="board-col-icon" Content="{Binding CollapseGlyph}" Click="OnToggleColumnCollapse" HorizontalAlignment="Center"
+                            ToolTip.Tip="{Binding CollapseTip}" AutomationProperties.Name="{Binding CollapseTip}" />
+                    <Ellipse Classes="board-col-dot" Classes.todo="{Binding IsTodo}" Classes.progress="{Binding IsInProgress}"
+                             Classes.review="{Binding IsReview}" Classes.done="{Binding IsDone}" HorizontalAlignment="Center" />
+                    <TextBlock Classes="eyebrow subtle" Text="{Binding ShortLabel}" HorizontalAlignment="Center" />
+                    <TextBlock Classes="caption subtle" Text="{Binding CountText}" HorizontalAlignment="Center" />
+                  </StackPanel>
+
+                  <!-- Expanded Column Body: Cards + Inline "+ Add card" -->
+                  <ScrollViewer Grid.Row="1" IsVisible="{Binding IsExpanded}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,0,10">
+                      <TextBlock Classes="caption quiet" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Left" Margin="12,12,12,4" />
+                      <ItemsControl ItemsSource="{Binding Cards}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="board:BoardCardViewModel">
+                            <Border Classes="board-card" Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
+                                    Classes.pinned="{Binding IsPrOnly}" Classes.selected="{Binding IsSelected}" Focusable="True"
+                                    PointerPressed="OnCardPressed" KeyDown="OnCardKeyDown"
+                                    AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+                              <StackPanel Spacing="6">
+                                <!-- Inline KEY + Title + External Link -->
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                  <TextBlock Classes="body-strong" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding IssueKey}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" />
+                                    <Run Text=" " />
+                                    <Run Text="{Binding Title}" />
+                                  </TextBlock>
+                                  <Button Grid.Column="1" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding CanOpenLink}" VerticalAlignment="Top" Margin="0" Padding="3,1"
+                                          AutomationProperties.Name="{Binding OpenLinkText}" />
+                                </Grid>
+
+                                <TextBlock Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding HasPr}" TextTrimming="CharacterEllipsis" />
+
+                                <!-- Priority + Labels + Due + PR Chips -->
+                                <ItemsControl ItemsSource="{Binding Chips}">
+                                  <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                  </ItemsControl.ItemsPanel>
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="board:BoardChip">
+                                      <StackPanel Classes="board-chip" Orientation="Horizontal" Spacing="4">
+                                        <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
+                                        <Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}">
+                                          <TextBlock Text="{Binding Text}" />
+                                        </Border>
+                                      </StackPanel>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- 4-Stage Clawban Lifecycle Rail: Todo · Agent · PR · Merged -->
+                                <ItemsControl ItemsSource="{Binding Stages}">
+                                  <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                  </ItemsControl.ItemsPanel>
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="board:BoardLifecycleStage">
+                                      <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,3,0">
+                                        <TextBlock Classes="eyebrow subtle" Text="·" IsVisible="{Binding ShowSeparator}" Margin="0,0,1,0" />
+                                        <TextBlock Classes="board-rail-step" Classes.done="{Binding IsDone}" Classes.open="{Binding IsOpen}"
+                                                   Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
+                                                   Classes.merged="{Binding IsMerged}" Text="{Binding Glyph}" />
+                                        <TextBlock Classes="board-rail-step" Classes.done="{Binding IsDone}" Classes.open="{Binding IsOpen}"
+                                                   Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
+                                                   Classes.merged="{Binding IsMerged}" Text="{Binding Label}" />
+                                      </StackPanel>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- Live Status Line -->
+                                <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"
+                                           Classes.failed="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" Classes.done="{Binding IsStatusDone}"
+                                           Text="{Binding StatusLine}" IsVisible="{Binding HasStatusLine}" TextTrimming="CharacterEllipsis" />
+
+                                <TextBlock Classes="caption subtle" Text="{Binding WorkText}" IsVisible="{Binding HasWork}" />
+
+                                <!-- Clawban Working Actions: ▶ Start, Blue Review N, Open in Rex, >_ Peek, Move -->
+                                <WrapPanel Orientation="Horizontal">
+                                  <Button Content="{Binding StartText}" Click="OnStartCard" IsVisible="{Binding ShowStart}" AutomationProperties.Name="{Binding StartName}" />
+                                  <Button Classes="board-btn-primary" Content="{Binding ReviewText}" IsVisible="{Binding HasPr}" AutomationProperties.Name="{Binding OpenPrText}">
+                                    <Button.Flyout>
+                                      <Flyout Placement="BottomEdgeAlignedLeft">
+                                        <StackPanel Spacing="8" MaxWidth="380" AutomationProperties.Name="{Binding Name}">
+                                          <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" />
+                                          <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Classes="caption subtle" Text="{Binding PrText}" />
+                                            <TextBlock Classes="caption mono subtle" Text="{Binding PrDiffText}" IsVisible="{Binding HasPrDiff}" />
+                                          </StackPanel>
+                                          <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Border Classes="status-chip" Classes.waiting="{Binding IsWaiting}" Classes.ok="{Binding IsStatusOk}" IsVisible="{Binding HasPrReview}">
+                                              <TextBlock Text="{Binding PrReviewLabel}" />
+                                            </Border>
+                                            <Border Classes="status-chip" Classes.error="{Binding IsFailed}" Classes.ok="{Binding !IsFailed}">
+                                              <TextBlock Text="{Binding PrCiLabel}" />
+                                            </Border>
+                                          </StackPanel>
+                                          <SelectableTextBlock Classes="caption" Text="{Binding LinkText}" TextWrapping="Wrap" />
+                                          <Button Classes="board-btn-primary" Content="{Binding OpenLinkText}" Click="OnOpenLink" IsEnabled="{Binding CanOpenLink}"
+                                                  HorizontalAlignment="Left" AutomationProperties.Name="{Binding OpenLinkText}" />
+                                        </StackPanel>
+                                      </Flyout>
+                                    </Button.Flyout>
+                                  </Button>
+                                  <Button Classes="board-btn-rex" Classes.board-btn-amber="{Binding IsWaiting}" Content="{Binding OpenInRexText}" Click="OnOpenInRex"
+                                          IsEnabled="{Binding CanOpenInRex}" ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True"
+                                          AutomationProperties.HelpText="{Binding RexTip}" AutomationProperties.Name="{Binding OpenInRexText}" />
+                                  <Button Classes="board-btn-rex" Click="OnPeekCard" IsVisible="{Binding CanPeek}"
+                                          AutomationProperties.Name="{Binding PeekName}">
+                                    <TextBlock Text="{Binding PeekText}" />
+                                  </Button>
+                                  <Button Content="{Binding MoveToText}" IsVisible="{Binding ShowMoveMenu}" Click="OnMoveMenuClick"
+                                          AutomationProperties.Name="{Binding MoveToName}" />
+                                </WrapPanel>
+
+                                <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+
+                      <!-- Inline "+ Add card" at the bottom of each column -->
+                      <Button Classes="board-add-card" Content="{Binding AddCardText}" Click="OnBeginAddCard" IsVisible="{Binding ShowsAddButton}"
+                              AutomationProperties.Name="{Binding AddCardText}" />
+                      <StackPanel Spacing="6" Margin="8,6,8,0" IsVisible="{Binding IsAddingCard}">
+                        <TextBox Text="{Binding NewCardTitle, Mode=TwoWay}" PlaceholderText="{Binding AddCardPrompt}" KeyDown="OnQuickAddKeyDown"
+                                 AutomationProperties.Name="{Binding AddCardPrompt}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </ScrollViewer>
+                </Grid>
+              </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-      </WrapPanel>
-    </Border>
+      </ScrollViewer>
+
+      <!-- Inline >_ Peek EmbeddedTerminalPane Preview -->
+      <Border x:Name="BoardPeekOverlay" Grid.Row="3" Classes="board-peek-pane" IsVisible="{Binding HasPeek}"
+              AutomationProperties.Name="{Binding PeekTitle}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Pane">
+        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="caption mono" Text="{Binding PeekTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <Button x:Name="BoardPeekCloseButton" Grid.Column="1" Content="{Binding PeekCloseText}" Click="OnClosePeek"
+                    AutomationProperties.Name="{Binding PeekCloseText}" />
+          </Grid>
+          <TextBlock x:Name="BoardPeekStatus" Grid.Row="1" Classes="caption subtle" Text="{Binding PeekStatusText}" IsVisible="{Binding HasPeekStatus}" TextTrimming="CharacterEllipsis" />
+          <term:EmbeddedTerminalPane x:Name="BoardPeekTerminal" Grid.Row="2" DataContext="{Binding PeekTerminal}" />
+        </Grid>
+      </Border>
     </Grid>
 
-    <StackPanel x:Name="BoardStates" Grid.Row="1" Spacing="8">
-      <Border x:Name="BoardReadingName" IsVisible="{Binding IsReading}" AutomationProperties.Name="{Binding ReadingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-        <TextBlock Classes="caption quiet" Text="{Binding ReadingText}" AutomationProperties.AccessibilityView="Raw" />
-      </Border>
-      <Border x:Name="BoardEmptyName" IsVisible="{Binding IsEmpty}" AutomationProperties.Name="{Binding EmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-        <TextBlock x:Name="BoardEmpty" Classes="body muted" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-      </Border>
-      <StackPanel x:Name="BoardFailed" Spacing="8" IsVisible="{Binding IsFailed}">
-        <Border AutomationProperties.Name="{Binding FailedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock x:Name="BoardFailedText" Classes="caption subtle" Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-        </Border>
-        <Button x:Name="BoardRetry" Content="{Binding RetryText}" Click="OnRetry" HorizontalAlignment="Left" AutomationProperties.Name="{Binding RetryText}" />
-      </StackPanel>
-      <StackPanel x:Name="BoardStale" Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsStale}">
-        <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
-        <Border AutomationProperties.Name="{Binding FailedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock Classes="caption subtle" Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-        </Border>
-      </StackPanel>
-      <SelectableTextBlock x:Name="BoardLinkLaunchFailed" Classes="caption" Text="{Binding LinkLaunch.FailedText}" IsVisible="{Binding LinkLaunch.Failed}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LinkLaunch.FailedText}" />
-      <Border x:Name="BoardRadarEmptyName" IsVisible="{Binding ShowsRadarEmpty}" AutomationProperties.Name="{Binding RadarEmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-        <TextBlock x:Name="BoardRadarEmpty" Classes="caption quiet" Text="{Binding RadarEmptyText}" AutomationProperties.AccessibilityView="Raw" />
-      </Border>
-    </StackPanel>
-
-    <ScrollViewer x:Name="BoardScroll" Grid.Row="2" IsVisible="{Binding HasBoard}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-      <ItemsControl x:Name="BoardColumns" ItemsSource="{Binding Columns}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="board:BoardColumnViewModel">
-            <Border Classes="board-column" Classes.review="{Binding IsReview}" Classes.drafts="{Binding IsDrafts}" Classes.done="{Binding IsDone}"
-                    AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-              <Grid RowDefinitions="Auto,*">
-                <Border Classes="board-column-head">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="body-strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding CountText}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                  </Grid>
-                </Border>
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                  <StackPanel Margin="0,0,0,8">
-                    <TextBlock Classes="caption quiet" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" Margin="12,12,12,4" />
-                    <ItemsControl ItemsSource="{Binding Cards}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="board:BoardCardViewModel">
-                          <Border Classes="board-card" Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}" Classes.pinned="{Binding IsPrOnly}" Focusable="True"
-                                  AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
-                            <StackPanel Spacing="6">
-                              <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding HasPr}" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Classes="caption subtle" Text="{Binding IssueKey}" IsVisible="{Binding HasIssue}" TextTrimming="CharacterEllipsis" />
-                              <ItemsControl ItemsSource="{Binding Chips}">
-                                <ItemsControl.ItemsPanel>
-                                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                  <DataTemplate x:DataType="board:BoardChip">
-                                    <StackPanel Classes="board-chip" Orientation="Horizontal" Spacing="4">
-                                      <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
-                                      <Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}">
-                                        <TextBlock Text="{Binding Text}" />
-                                      </Border>
-                                    </StackPanel>
-                                  </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                              </ItemsControl>
-                              <TextBlock Classes="caption subtle" Text="{Binding WorkText}" IsVisible="{Binding HasWork}" />
-                              <WrapPanel Orientation="Horizontal">
-                                <Button Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}" ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True"
-                                        AutomationProperties.HelpText="{Binding RexTip}" AutomationProperties.Name="{Binding OpenInRexText}" />
-                                <Button Content="{Binding OpenPrText}" IsVisible="{Binding HasPr}" AutomationProperties.Name="{Binding OpenPrText}">
-                                  <Button.Flyout>
-                                    <Flyout Placement="BottomEdgeAlignedLeft">
-                                      <StackPanel Spacing="8" MaxWidth="360" AutomationProperties.Name="{Binding Name}">
-                                        <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" />
-                                        <TextBlock Classes="caption subtle" Text="{Binding PrText}" TextWrapping="Wrap" />
-                                        <SelectableTextBlock Classes="caption" Text="{Binding LinkText}" TextWrapping="Wrap" />
-                                        <Button Content="{Binding OpenLinkText}" Click="OnOpenLink" IsEnabled="{Binding CanOpenLink}" HorizontalAlignment="Left" AutomationProperties.Name="{Binding OpenLinkText}" />
-                                      </StackPanel>
-                                    </Flyout>
-                                  </Button.Flyout>
-                                </Button>
-                                <Button Content="{Binding StartBabysitterText}" IsEnabled="{Binding CanStartBabysitter}" ToolTip.Tip="{Binding NotYetTip}" ToolTip.ShowOnDisabled="True"
-                                        AutomationProperties.HelpText="{Binding NotYetTip}" AutomationProperties.Name="{Binding StartBabysitterText}" />
-                                <Button Content="{Binding HandsOffText}" IsEnabled="{Binding CanHandsOff}" ToolTip.Tip="{Binding NotYetTip}" ToolTip.ShowOnDisabled="True"
-                                        AutomationProperties.HelpText="{Binding NotYetTip}" AutomationProperties.Name="{Binding HandsOffText}" />
-                              </WrapPanel>
-                              <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
-                            </StackPanel>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </ScrollViewer>
-              </Grid>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
+    <!-- 3. Right Card Detail Panel (matching Clawban card-panel.jpg) -->
+    <boardViews:BoardCardDetailPanel x:Name="BoardCardDetail" Grid.Column="2" DataContext="{Binding}" />
   </Grid>
 </UserControl>

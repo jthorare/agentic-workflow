@@ -124,6 +124,11 @@
 #
 #   sindri-ui-fixture.sh linear-thread [empty|typical|read-only]
 #                                  the issue sheet's comment threads (boards spec D5, #4916; run after 'linear-catchup'; needs migration
+#                                  0038). Seeds five comments on SPL-208 (two threads + one orphan) and sets or removes the write key.
+#   sindri-ui-fixture.sh linear-triage [typical|empty|disconnected]
+#                                  Projects > Triage queue + On-Call Auto-Triage fixture (#5249; run after 'context up' and 'projects').
+#                                  Seeds 4 SPL triage issues (state_type='triage', Bug/Backend labels) + triage/todo/canceled states
+#                                  and a 'boards: triage:' profile block so Projects > Triage renders real rows and actions.
 #                                  0038). typical (default) adds five comments (ids fxt-N) to SPL-208, which already holds Dana's mention:
 #                                  two replies under the mention (the second answers the first, so it joins the same thread), a comment by
 #                                  Sindri with a web link and a picture, a reply under that one, and a reply whose parent was not read (the
@@ -1110,6 +1115,78 @@ UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
     "$(grep -qF "$LT_WRITE_KEY" "$(profile_path)" && echo 'write key named: start sindri with FIXTURE_LINEAR_WRITE_KEY set' || echo 'no write key: no Reply buttons')"
 }
 
+# --- linear-triage: Projects > Triage queue + On-Call Auto-Triage fixture (#5249) ---
+ltriage_issue() {
+  local n="$1" prio="$2" assignee="$3" labels_json="$4" hours="$5" title="$6" desc="$7"
+  local key="linear:issue/fxtr-$n" id="$PROJECTS_TEAM-$((300 + n))"
+  local assignee_sql="NULL"
+  [ -z "$assignee" ] || assignee_sql="'$assignee'"
+  ltriage_sql+="INSERT INTO source_record (key, source, kind, repo, audience_key, title, url, author, state, state_raw, created_at, updated_at, closed_at, version, text_hash, ruleset, blocked, removed_at, synced_at)
+    VALUES ('$key', 'linear', 'issue', NULL, '$PROJECTS_AUDIENCE', '$title', 'https://linear.app/fixture/issue/$id', 'Dana Okafor', 'open', 'Triage', $(projects_ts '-2 days'), $(projects_ts "-$hours hours"), NULL, 'fixture', 'fixture-tr-$n', 'fixture', 0, NULL, $(projects_ts '+0 seconds'));
+INSERT INTO linear_issue (key, team_id, identifier, state_id, state_type, assignee_id, priority, estimate, cycle_id, project_id, parent_id, labels, due_date, sort_order, updated_at, description, state_name)
+    VALUES ('$key', '$LC_TEAM_ID', '$id', 'st-triage', 'triage', $assignee_sql, $prio, NULL, NULL, NULL, NULL, '$labels_json', NULL, $n, $(projects_ts "-$hours hours"), '$desc', 'Triage');
+"
+}
+
+linear_triage() {
+  local mode="${1:-typical}" db profile
+  case "$mode" in typical | empty | disconnected) ;; *) die "linear-triage: '$mode' is not a state (typical, empty, disconnected)" ;; esac
+  need_sql
+  db="$(context_db)"
+  [ -f "$db" ] || die "no context store at $db: run 'context up' first"
+  sql_on "$db" "SELECT state_name FROM linear_issue LIMIT 1" >/dev/null 2>&1 || die "the context store at $db has no linear_issue.state_name (migration 0036): rebuild sindri and run 'context up' first"
+  rm -f "$AW_SINDRI_HOME/linear/triage-state.json"
+
+  local ltriage_sql="DELETE FROM linear_issue WHERE key LIKE 'linear:issue/fxtr-%';
+DELETE FROM source_record WHERE key LIKE 'linear:issue/fxtr-%';
+"
+  if [ "$mode" = disconnected ]; then
+    profile="$(profile_path)"
+    if [ -f "$profile" ] && grep -q 'linear:' "$profile"; then
+      grep -v 'linear:' "$profile" > "$profile.tmp" && mv "$profile.tmp" "$profile" \
+        || die "linear-triage: can't remove linear source from $profile"
+    fi
+    ltriage_sql+="DELETE FROM source_cursor WHERE source = 'linear';
+DELETE FROM source_identity WHERE source = 'linear';
+UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
+"
+    sql_on "$db" "$ltriage_sql" >/dev/null || die "linear-triage: can't clear Linear rows in $db"
+    printf 'linear-triage disconnected: cleared Linear source and cursor in %s. Open Projects > Triage to see Connect Linear.\n' "$db"
+    return 0
+  fi
+
+  profile="$(profile_path)"
+  if [ -f "$profile" ] && grep -q '^context:' "$profile" && ! grep -q "teams: \[$PROJECTS_TEAM\]" "$profile"; then
+    awk -v e="    linear: { teams: [$PROJECTS_TEAM] }" '{print} /^  sources:/ && !done {print e; done=1}' "$profile" > "$profile.tmp" && mv "$profile.tmp" "$profile" \
+      || die "linear-triage: can't restore linear source in $profile"
+  fi
+  projects_profile || return
+  lc_connect
+  if ! grep -q '^boards:' "$profile"; then
+    printf '\nboards:\n  triage:\n    enabled: false\n    bugLabelId: lbl-bug\n    workflowSlug: bug-to-pr\n' >> "$profile" \
+      || die "linear-triage: can't add boards.triage to $profile"
+  fi
+
+  ltriage_sql+="INSERT OR REPLACE INTO source_identity (source, user_ref, name, read_at) VALUES ('linear', 'linear:user/$PROJECTS_VIEWER', '$PROJECTS_VIEWER_NAME', $(projects_ts '+0 seconds'));
+INSERT OR REPLACE INTO linear_team (id, key, name, synced_at) VALUES ('$LC_TEAM_ID', '$PROJECTS_TEAM', 'Spline', $(projects_ts '-2 minutes'));
+INSERT OR REPLACE INTO linear_member (team_id, id, name, display_name, active) VALUES ('$LC_TEAM_ID', '$PROJECTS_VIEWER', '$PROJECTS_VIEWER_NAME', 'sam', 1), ('$LC_TEAM_ID', 'fx-dana', 'Dana Okafor', 'dana', 1);
+INSERT OR REPLACE INTO linear_state (team_id, id, name, type, position) VALUES ('$LC_TEAM_ID', 'st-triage', 'Triage', 'triage', 0), ('$LC_TEAM_ID', 'st-todo', 'Todo', 'unstarted', 1), ('$LC_TEAM_ID', 'st-canceled', 'Canceled', 'canceled', 2);
+INSERT OR REPLACE INTO linear_label (team_id, id, name) VALUES ('$LC_TEAM_ID', 'lbl-bug', 'Bug'), ('$LC_TEAM_ID', 'lbl-oncall', 'On-Call'), ('$LC_TEAM_ID', 'lbl-backend', 'Backend');
+INSERT OR REPLACE INTO source_cursor (source, repo, cursor, last_sync, last_error, phase, failures, next_try, last_error_text) VALUES ('linear', 'records', NULL, $(projects_ts '-2 minutes'), NULL, 'incremental', 0, NULL, NULL);
+"
+  if [ "$mode" = typical ]; then
+    ltriage_issue 1 1 "$PROJECTS_VIEWER" '["lbl-bug","lbl-oncall"]' 1 'Checkout throws 500 when promo code removed twice' 'Customer report: removing the second coupon returns HTTP 500 on POST /checkout/recalc.'
+    ltriage_issue 2 1 "$PROJECTS_VIEWER" '["lbl-bug","lbl-backend"]' 2 'Webhook retries drop idempotency key after 429 backoff' 'Observed duplicate payment ledger rows during upstream rate-limit spike.'
+    ltriage_issue 3 2 'fx-dana'          '["lbl-bug"]'              5 'Invoice PDF rounds EUR totals differently from billing portal' 'Off-by-one-cent discrepancy on multi-line tax invoices.'
+    ltriage_issue 4 3 ''                 '["lbl-backend"]'          9 'Expose retry-after seconds in SDK rate limit error payload' 'Support escalation from enterprise integrator.'
+  fi
+  ltriage_sql+="UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
+"
+  sql_on "$db" "$ltriage_sql" >/dev/null || die "linear-triage: can't write triage rows to $db"
+  printf 'linear-triage %s: %s triage issue(s) in %s. Open Projects > Triage (key 4).\n' "$mode" \
+    "$(sql_on "$db" "SELECT COUNT(*) FROM linear_issue WHERE key LIKE 'linear:issue/fxtr-%'")" "$db"
+}
+
 # --- reviews: a review page on a fixture PR (PR review page spec 8.2) ---
 REVIEWS_SLUG="acme/api"
 REVIEWS_HEAD_SHA="1f2e3d4c5b6a79880011223344556677889900aa"
@@ -1631,7 +1708,7 @@ home() {
   printf '%s home.row.raised event(s) in the ledger\n' "$n"
 }
 
-# --- boards: the board hub's board (boards packet PR 4) ---
+# --- boards: the board hub's Clawban boards (boards packet PR 4 + Ph4b parity) ---
 boards() {
   need jq
   need_sql
@@ -1641,19 +1718,30 @@ boards() {
   fi
 
   boards_event created:fx-board board.created \
-    "$(jq -cn '{board: "fx-board", name: "Fixture board", columns: ["Todo", "In Progress", "In Review", "Done"], repo: "acme/api"}')" || return
-  local card column title issue pr n=0
-  while IFS='|' read -r card column title issue pr; do
-    boards_event "card:$card" board.card.added "$(jq -cn --arg c "$card" --arg col "$column" --arg t "$title" --arg i "$issue" --arg p "$pr" \
-      '{card: $c, board: "fx-board", column: $col, title: $t, issueKey: (if $i == "" then null else $i end), primaryPr: (if $p == "" then null else $p end)}')" || return
+    "$(jq -cn '{board: "fx-board", name: "Fixture board", columns: ["Backlog", "To Do", "In Progress", "In Review", "Done"], repo: "acme/api"}')" || return
+  boards_event created:fx-chores board.created \
+    "$(jq -cn '{board: "fx-chores", name: "Chores", columns: ["To Do", "In Progress", "Done"], repo: null}')" || return
+  local board card column title issue pr n=0
+  while IFS='|' read -r board card column title issue pr; do
+    boards_event "card:$card" board.card.added "$(jq -cn --arg b "$board" --arg c "$card" --arg col "$column" --arg t "$title" --arg i "$issue" --arg p "$pr" \
+      '{card: $c, board: $b, column: $col, title: $t, issueKey: (if $i == "" then null else $i end), primaryPr: (if $p == "" then null else $p end)}')" || return
     n=$((n + 1))
   done <<'CARDS'
-fx-card-1|Todo|Retry budget per sync job|ENG-101|
-fx-card-2|In Progress|Show the sync queue depth on Health|ENG-102|
-fx-card-3|In Review|Cap sync retries at the budget|ENG-103|acme/api#1
-fx-card-4|Done|Drop the old sync cron||
+fx-board|fx-card-0|Backlog|Write the sync setup guide|ENG-100|
+fx-board|fx-card-1|To Do|Retry budget per sync job|ENG-101|
+fx-board|fx-card-2|In Progress|Show the sync queue depth on Health|ENG-102|
+fx-board|fx-card-3|In Review|Cap sync retries at the budget|ENG-103|acme/api#1
+fx-board|fx-card-4|Done|Drop the old sync cron|ENG-104|
+fx-chores|fx-chore-1|To Do|Rotate staging tokens||
+fx-chores|fx-chore-2|Done|Clean old release archives||
 CARDS
-  printf '1 board.created and %s board.card.added event(s) in the ledger\n' "$n"
+  boards_event flags:fx-card-2 board.card.flags.set \
+    "$(jq -cn '{card: "fx-card-2", handsOff: false, version: 2}')" || return
+  boards_event session:fx-sess-1 session.linked \
+    "$(jq -cn '{session: "fx-sess-1", projectId: null, issueKey: "ENG-102", primaryPr: null, card: "fx-card-2"}')" || return
+  boards_event wt:fx-wt-2 worktree.tracked \
+    "$(jq -cn '{worktree: "wt_000000000102", repo: "acme/api", path: "/tmp/wt-sync-depth", branch: "feat/sync-queue-depth", session: "fx-sess-1", card: "fx-card-2", primaryPr: null}')" || return
+  printf '2 board.created and %s board.card.added event(s) in the ledger\n' "$n"
 }
 
 # $1 key suffix, $2 type, $3 payload JSON: one fixed-id board row, like home_event.
@@ -1677,6 +1765,7 @@ case "$verb" in
   projects) [ "$#" -eq 1 ] || die "'projects' takes no arguments" ;;
   linear-catchup) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | many | error | read-error) true ;; *) false ;; esac; }; } || die "usage: linear-catchup [empty|typical|many|error|read-error]" ;;
   linear-thread) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | read-only) true ;; *) false ;; esac; }; } || die "usage: linear-thread [empty|typical|read-only]" ;;
+  linear-triage) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in typical | empty | disconnected) true ;; *) false ;; esac; }; } || die "usage: linear-triage [typical|empty|disconnected]" ;;
   todos) [ "$#" -eq 1 ] || die "'todos' takes no arguments" ;;
   boards) { [ "$#" -eq 2 ] && { [ "$2" = up ] || [ "$2" = down ]; }; } || die "usage: boards up|down" ;;
   home) [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = clear ]; } || die "usage: home [clear]" ;;

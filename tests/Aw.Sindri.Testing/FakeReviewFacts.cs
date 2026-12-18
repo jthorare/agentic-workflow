@@ -11,6 +11,9 @@ public sealed class FakeReviewFacts : IReviewFacts
     /// <summary>Gets how many times the facts were read.</summary>
     public int Reads { get; private set; }
 
+    /// <summary>Gets how many times the pull-only facts were read.</summary>
+    public int PullReads { get; private set; }
+
     /// <summary>Sets what the next reads answer.</summary>
     /// <param name="snapshot">The facts.</param>
     /// <returns>This fake.</returns>
@@ -32,6 +35,13 @@ public sealed class FakeReviewFacts : IReviewFacts
     public ValueTask<Result<ReviewFactsSnapshot>> Read(CancellationToken cancellationToken)
     {
         Reads++;
+        return ValueTask.FromResult(_snapshot);
+    }
+
+    public ValueTask<Result<ReviewFactsSnapshot>> ReadPulls(CancellationToken cancellationToken)
+    {
+        Reads++;
+        PullReads++;
         return ValueTask.FromResult(_snapshot);
     }
 }

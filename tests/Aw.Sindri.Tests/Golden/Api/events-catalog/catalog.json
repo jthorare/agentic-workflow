@@ -184,6 +184,13 @@
       ]
     },
     {
+      "type": "home.decision.clarified",
+      "keyShape": "home.decision.clarified:<rowId>:<at>",
+      "invalidates": [
+        "home"
+      ]
+    },
+    {
       "type": "home.row.changed",
       "keyShape": "home.row.changed:<rowId>:v<version>:<slot>",
       "invalidates": [
@@ -234,14 +241,14 @@
     },
     {
       "type": "home.row.snoozed",
-      "keyShape": "home.row.snoozed:<rowId>:v<version>",
+      "keyShape": "home.row.snoozed:<rowId>:v<version>:<slot>",
       "invalidates": [
         "home"
       ]
     },
     {
       "type": "home.row.woke",
-      "keyShape": "home.row.woke:<rowId>:v<version>",
+      "keyShape": "home.row.woke:<rowId>:v<version>:<slot>",
       "invalidates": [
         "home"
       ]

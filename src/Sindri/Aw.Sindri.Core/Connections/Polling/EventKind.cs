@@ -55,6 +55,9 @@ public readonly record struct EventKind(string Key)
     /// <summary>Gets 'linear.issue.labeled'.</summary>
     public static EventKind LinearIssueLabeled { get; } = new("linear.issue.labeled");
 
+    /// <summary>Gets 'linear.issue.assigned'.</summary>
+    public static EventKind LinearIssueAssigned { get; } = new("linear.issue.assigned");
+
     /// <summary>Gets 'linear.comment.added'.</summary>
     public static EventKind LinearCommentAdded { get; } = new("linear.comment.added");
 
