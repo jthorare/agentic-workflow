@@ -64,6 +64,7 @@ public sealed class BoardCardHttpHostTests
         var staleReopen = await host.Http.Ask(Post("/sindri/board-cards/reopen", $$"""{"card":"{{cardA}}","reason":"QA regression","version":1}""", human));
         var reopened = await host.Http.Ask(Post("/sindri/board-cards/reopen", $$"""{"card":"{{cardA}}","reason":"QA regression","revertPr":"acme/app#49","version":2}""", human));
         var missing = await host.Http.Ask(Get("/sindri/board-cards/crd_none", human));
+        var badWorkspace = await host.Http.Ask(Post("/sindri/board-cards", $$"""{"board":"{{board}}","title":"Bad ws","linearIssue":"{{Issue}}","workspace":"acme\nspoof"}""", human));
 
         Assert.Equal(HttpStatusCode.OK, linked.Status);
         Assert.Equal((HttpStatusCode.Conflict, "SND-CARD-409"), (staleLink.Status, staleLink.Code));
@@ -71,6 +72,8 @@ public sealed class BoardCardHttpHostTests
         Assert.Equal((HttpStatusCode.Conflict, "SND-CARD-409"), (staleReopen.Status, staleReopen.Code));
         Assert.Equal(HttpStatusCode.OK, reopened.Status);
         Assert.Equal((HttpStatusCode.NotFound, "SND-CARD-404"), (missing.Status, missing.Code));
+        Assert.Equal((HttpStatusCode.BadRequest, SindriErrors.InvalidInput.Code), (badWorkspace.Status, badWorkspace.Code));
+        Assert.Contains("workspace", badWorkspace.Body, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact(Timeout = 60_000)]
@@ -79,7 +82,7 @@ public sealed class BoardCardHttpHostTests
         var ct = TestContext.Current.CancellationToken;
         await using var host = await JobHost.Start(ct);
         var human = JobHost.Human(host);
-        var cardA = await SeedRichCard(host, human, ct);
+        var (board, cardA) = await SeedRichCard(host, human, ct);
 
         var plain = await host.Http.Ask(Get($"/sindri/board-cards/{cardA}", human));
         var piped = await host.Http.Ask(Get($"/sindri/board-cards/{cardA}?fence=1", human));
@@ -92,13 +95,38 @@ public sealed class BoardCardHttpHostTests
         using var fencedDoc = JsonDocument.Parse(session.Body);
         AssertAllCardFieldsFenced(fencedDoc.RootElement, cardA);
 
+        var boardPlain = await host.Http.Ask(Get($"/sindri/boards/{board}", human));
+        var boardPiped = await host.Http.Ask(Get($"/sindri/boards/{board}?fence=1", human));
+        var boardSession = await host.Http.Ask(Get($"/sindri/boards/{board}", ItemScenarios.Session("demo")));
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK), (boardPlain.Status, boardPiped.Status, boardSession.Status));
+        Assert.Equal(boardPiped.Body, boardSession.Body);
+        AssertBoardCardFenced(boardPlain.Body, boardSession.Body, cardA);
+
         await using var scope = host.App.Services.CreateAsyncScope();
         var noCaller = await scope.ServiceProvider.GetRequiredService<IService<GetBoardCardRequest, GetBoardCardResponse>>().Handle(new GetBoardCardRequest(cardA), ct);
         Assert.True(noCaller.IsError);
         Assert.Equal(SindriErrors.AuthRefused.Code, noCaller.Error.Code);
     }
 
-    private static async Task<string> SeedRichCard(GoldenHost host, (string Name, string Value)[] human, CancellationToken ct)
+    private static void AssertBoardCardFenced(string plainBody, string fencedBody, string cardId)
+    {
+        using var plainDoc = JsonDocument.Parse(plainBody);
+        var plainCard = plainDoc.RootElement.GetProperty("board").GetProperty("cards").EnumerateArray()
+            .First(c => string.Equals(c.GetProperty("card").GetProperty("id").GetString(), cardId, StringComparison.Ordinal)).GetProperty("card");
+        Assert.Equal(("Fix login", "AW-12"), (plainCard.GetProperty("title").GetString(), plainCard.GetProperty("issueKey").GetString()));
+        using var fencedDoc = JsonDocument.Parse(fencedBody);
+        var fencedCard = fencedDoc.RootElement.GetProperty("board").GetProperty("cards").EnumerateArray()
+            .First(c => string.Equals(c.GetProperty("card").GetProperty("id").GetString(), cardId, StringComparison.Ordinal)).GetProperty("card");
+        AssertFenced(fencedCard.GetProperty("title").GetString());
+        AssertFenced(fencedCard.GetProperty("issueKey").GetString());
+        AssertFenced(fencedCard.GetProperty("reopened").GetProperty("reason").GetString());
+        AssertFenced(fencedCard.GetProperty("source").GetProperty("workspace").GetString());
+        AssertFenced(fencedCard.GetProperty("conflicts")[0].GetProperty("target").GetString());
+        AssertFenced(fencedCard.GetProperty("conflicts")[0].GetProperty("from").GetString());
+    }
+
+    private static async Task<(string Board, string Card)> SeedRichCard(GoldenHost host, (string Name, string Value)[] human, CancellationToken ct)
     {
         var board = await CreateBoard(host, "Fencing");
         var cardA = await CreateCard(host, new UpsertBoardCardRequest(board, "Fix login", LinearIssue: Issue, IssueKey: "AW-12", Workspace: "acme-ws"));
@@ -108,7 +136,7 @@ public sealed class BoardCardHttpHostTests
         Assert.Equal(HttpStatusCode.OK, (await host.Http.Ask(Post("/sindri/board-cards/link", $$"""{"card":"{{cardA}}","kind":"pr","reference":"acme/app#42","primary":true,"from":"run:fix"}""", human))).Status);
         Assert.Equal(HttpStatusCode.OK, (await host.Http.Ask(Post("/sindri/board-cards/reopen", $$"""{"card":"{{cardA}}","reason":"Reverted in prod","revertPr":"acme/app#49"}""", human))).Status);
         await ViewScenarios.CatchUp(host, ct);
-        return cardA;
+        return (board, cardA);
     }
 
     private static void AssertAllCardFieldsFenced(JsonElement root, string cardId)

@@ -13,7 +13,6 @@ public static class BoardCardIds
 {
     private const string RecordPrefix = "linear:issue/";
     private const string LocalPrefix = "loc_";
-    private const int MaxWorkspace = 100;
 
     /// <summary>The id of the card for <paramref name="source"/> on <paramref name="board"/>.</summary>
     /// <param name="board">The board.</param>
@@ -33,7 +32,7 @@ public static class BoardCardIds
     {
         var text = issue?.Trim() ?? string.Empty;
         var id = text.StartsWith(RecordPrefix, StringComparison.Ordinal) ? text[RecordPrefix.Length..] : text;
-        return Guid.TryParseExact(id, "D", out var uuid) && TryWorkspace(workspace, out var clean)
+        return Guid.TryParseExact(id, "D", out var uuid) && BoardCardRules.TryWorkspace(workspace, out var clean)
             ? new BoardCardSource(BoardCardSource.Linear, uuid.ToString("D", System.Globalization.CultureInfo.InvariantCulture), clean)
             : null;
     }
@@ -45,28 +44,6 @@ public static class BoardCardIds
     {
         ArgumentNullException.ThrowIfNull(key);
         return new BoardCardSource(BoardCardSource.Local, LocalPrefix + Hex(key));
-    }
-
-    private static bool TryWorkspace(string? workspace, out string? clean)
-    {
-        clean = null;
-        if (workspace is null)
-        {
-            return true;
-        }
-
-        if (workspace.Any(char.IsControl))
-        {
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(workspace))
-        {
-            return true;
-        }
-
-        clean = BoardCardRules.Line(workspace, MaxWorkspace);
-        return clean is not null;
     }
 
     private static string Hex(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..32];

@@ -32,7 +32,6 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
     internal const int Tries = 3;
 
     private const int MaxIssueKey = 40;
-    private const int MaxWorkspace = 100;
 
     public async ValueTask<Result<BoardCardWritten>> Upsert(BoardCardUpsert upsert, CancellationToken cancellationToken)
     {
@@ -90,10 +89,15 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return SindriErrors.InvalidInput.With($"an issue key is 1 to {MaxIssueKey} characters on one line");
         }
 
-        var workspace = upsert.Source.Workspace is null ? null : Text(upsert.Source.Workspace, MaxWorkspace);
-        if (upsert.Source.Workspace is not null && workspace is null)
+        if (!BoardCardRules.TryWorkspace(upsert.Source.Workspace, out var cleanWorkspace))
         {
-            return SindriErrors.InvalidInput.With($"a workspace is 1 to {MaxWorkspace} characters on one line");
+            return SindriErrors.InvalidInput.With($"a workspace is 1 to {BoardCardRules.MaxWorkspace} characters on one line");
+        }
+
+        var workspace = cleanWorkspace is null ? null : Text(cleanWorkspace, BoardCardRules.MaxWorkspace);
+        if (cleanWorkspace is not null && workspace is null)
+        {
+            return SindriErrors.InvalidInput.With($"a workspace is 1 to {BoardCardRules.MaxWorkspace} characters on one line");
         }
 
         return upsert with { Title = title, IssueKey = upsert.IssueKey?.Trim(), Source = upsert.Source with { Workspace = workspace } };

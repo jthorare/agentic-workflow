@@ -388,5 +388,9 @@ public sealed class BoardCardsTests
         Assert.True(scrubbed.IsSuccess, scrubbed.IsError ? scrubbed.Error.ToString() : null);
         Assert.Equal("acme [REDACTED]", scrubbed.Value.Card.Source?.Workspace);
         Assert.Equal("acme [REDACTED]", (await h.Detail(scrubbed.Value.Card.Id)).Card.Source?.Workspace);
+
+        var blank = await h.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, new BoardCardSource(BoardCardSource.Linear, "33333333-3333-4333-8333-333333333333", "   "), "Blank ws"), Token);
+        Assert.True(blank.IsSuccess, blank.IsError ? blank.Error.ToString() : null);
+        Assert.Null(blank.Value.Card.Source?.Workspace);
     }
 }

@@ -33,6 +33,7 @@ public sealed class BoardFencingTests
         AssertFenced(shown.GetProperty("board").GetProperty("name").GetString());
         var shownCard = shown.GetProperty("cards")[0].GetProperty("card");
         AssertFenced(shownCard.GetProperty("title").GetString());
+        AssertFenced(shownCard.GetProperty("issueKey").GetString());
         AssertFenced(shownCard.GetProperty("reopened").GetProperty("reason").GetString());
         AssertFenced(shownCard.GetProperty("conflicts")[0].GetProperty("target").GetString());
         AssertFenced(shownCard.GetProperty("conflicts")[0].GetProperty("from").GetString());

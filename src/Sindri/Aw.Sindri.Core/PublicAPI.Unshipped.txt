@@ -27465,7 +27465,9 @@ static Aw.Sindri.Core.Boards.BoardCardIds.Local(string! key) -> Aw.Sindri.Core.E
 Aw.Sindri.Core.Boards.BoardCardRules
 const Aw.Sindri.Core.Boards.BoardCardRules.MaxTitle = 300 -> int
 const Aw.Sindri.Core.Boards.BoardCardRules.MaxNote = 300 -> int
+const Aw.Sindri.Core.Boards.BoardCardRules.MaxWorkspace = 100 -> int
 static Aw.Sindri.Core.Boards.BoardCardRules.Line(string? typed, int max) -> string?
+static Aw.Sindri.Core.Boards.BoardCardRules.TryWorkspace(string? workspace, out string? clean) -> bool
 static Aw.Sindri.Core.Boards.BoardCardRules.Update(Aw.Sindri.Core.Boards.BoardCardRow! card, string! title, string? issueKey) -> Aw.Sindri.Core.Events.BoardCardUpdated?
 static Aw.Sindri.Core.Boards.BoardCardRules.Holder(Aw.Sindri.Core.Boards.BoardCardRow! card, System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardCardHistoryRow!>! lines, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Boards.BoardCardRow!>! cards, long before) -> Aw.Sindri.Core.Ids.BoardCardId?
 static Aw.Sindri.Core.Boards.BoardCardRules.ReopenColumn(System.Collections.Generic.IReadOnlyList<string!>! columns, string! current) -> string!

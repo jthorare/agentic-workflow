@@ -135,7 +135,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>GET /sindri/boards for a fenced caller: board and card names, card reopen reasons, conflict targets and notes, source workspaces, the PR titles and authors Context stored from GitHub, and the issue keys and PR refs of session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
-        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"),
+        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].card.issueKey"),
         new("board.cards[].card.reopened.reason"), new("board.cards[].card.conflicts[].target"), new("board.cards[].card.conflicts[].from"), new("board.cards[].card.source.workspace"),
         new("board.cards[].pr.title"), new("board.cards[].pr.author"),
         new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"), new("sessions[].issueKey"), new("sessions[].primaryPr"),
