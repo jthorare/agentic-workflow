@@ -61,6 +61,11 @@ public static class GraphFence
     /// <returns>The fenced runtime.</returns>
     public static IRunningToolkits Toolkits(IRunningToolkits live) => new FencedToolkits(live);
 
+    /// <summary>Wraps the Linear state port: a move is recorded, and no card or issue is read.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static ILinearStatePort LinearState(ILinearStatePort live) => new FencedLinearState(live);
+
     /// <summary>Wraps the aw-meta gate port: a merge-check runs for real (it only reads), a gate-run and a merge-run are recorded and answer a pass.</summary>
     /// <param name="live">The live port.</param>
     /// <returns>The fenced port.</returns>
