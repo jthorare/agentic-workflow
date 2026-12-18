@@ -1,3 +1,6 @@
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ids;
+
 namespace Aw.Sindri.Core.HomeReads;
 
 /// <summary>The exact thing an answer goes to (issue 5251). What is not known is null.</summary>
@@ -14,11 +17,11 @@ namespace Aw.Sindri.Core.HomeReads;
 public sealed record HomeAskTarget(
     string Source,
     string Ref,
-    string? Run = null,
-    string? Workflow = null,
-    string? Node = null,
+    WorkflowRunId? Run = null,
+    WorkflowSlug? Workflow = null,
+    NodeId? Node = null,
     int? LoopItem = null,
     string? WorkItem = null,
     string? Branch = null,
-    string? Card = null,
+    BoardCardId? Card = null,
     string? CardTitle = null);

@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.HomeDecisions;
+using Aw.Sindri.Infrastructure.Views;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Views;
@@ -47,7 +48,7 @@ internal sealed class DecisionHarness
     internal DecisionAsks Asks() => new(Views.Views, Slice.Store, Runs, Slice.Events, new PassThroughScrubber(), Slice.Clock);
 
     internal ActOnDecisionService Acts() => new(
-        new StoreHomeView(Views.Views), Asks(), Delivery(), new DecisionMarks(Slice.Store, Slice.Held, Slice.Events, new HomeRowWriter(Slice.Store, Slice.Events), Slice.Clock),
+        new SqliteHomeView(Views.Views), Asks(), Delivery(), new DecisionMarks(Slice.Store, Slice.Held, Slice.Events, new HomeRowWriter(Slice.Store, Slice.Events), Slice.Clock),
         new PassThroughScrubber(), Slice.Callers, Slice.Clock);
 
     internal QuestionDelivery Delivery() => new(Runs, new QuestionAsks(Views.Views, Slice.Store, Slice.Events), Answerer, Slice.Store, Slice.Held, Slice.Events, new PassThroughScrubber());
@@ -105,7 +106,7 @@ internal sealed class DecisionHarness
     }
 
     /// <summary>The decision's row as the views hold it.</summary>
-    internal async Task<HomeRow> Held(HomeRowId? id = null) => (await new StoreHomeView(Views.Views).Get(id ?? Row, Token)).Value!;   // why: the harness raised it
+    internal async Task<HomeRow> Held(HomeRowId? id = null) => (await new SqliteHomeView(Views.Views).Get(id ?? Row, Token)).Value!;   // why: the harness raised it
 
     /// <summary>The versions a person who reads the decision now would send back.</summary>
     internal async Task<DecisionExpect> Seen(HomeRowId? id = null)

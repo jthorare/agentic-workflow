@@ -27513,17 +27513,17 @@ static Aw.Sindri.Core.HomeReads.HomeAsk.operator !=(Aw.Sindri.Core.HomeReads.Hom
 static Aw.Sindri.Core.HomeReads.HomeAsk.operator ==(Aw.Sindri.Core.HomeReads.HomeAsk? left, Aw.Sindri.Core.HomeReads.HomeAsk? right) -> bool
 Aw.Sindri.Core.HomeReads.HomeAskTarget
 Aw.Sindri.Core.HomeReads.HomeAskTarget.<Clone>$() -> Aw.Sindri.Core.HomeReads.HomeAskTarget!
-Aw.Sindri.Core.HomeReads.HomeAskTarget.Deconstruct(out string! Source, out string! Ref, out string? Run, out string? Workflow, out string? Node, out int? LoopItem, out string? WorkItem, out string? Branch, out string? Card, out string? CardTitle) -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Deconstruct(out string! Source, out string! Ref, out Aw.Sindri.Core.Graph.Ids.WorkflowRunId? Run, out Aw.Sindri.Core.Graph.Ids.WorkflowSlug? Workflow, out Aw.Sindri.Core.Graph.Ids.NodeId? Node, out int? LoopItem, out string? WorkItem, out string? Branch, out Aw.Sindri.Core.Ids.BoardCardId? Card, out string? CardTitle) -> void
 Aw.Sindri.Core.HomeReads.HomeAskTarget.Equals(Aw.Sindri.Core.HomeReads.HomeAskTarget? other) -> bool
 Aw.Sindri.Core.HomeReads.HomeAskTarget.Source.get -> string!
 Aw.Sindri.Core.HomeReads.HomeAskTarget.Source.init -> void
 Aw.Sindri.Core.HomeReads.HomeAskTarget.Ref.get -> string!
 Aw.Sindri.Core.HomeReads.HomeAskTarget.Ref.init -> void
-Aw.Sindri.Core.HomeReads.HomeAskTarget.Run.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId?
 Aw.Sindri.Core.HomeReads.HomeAskTarget.Run.init -> void
-Aw.Sindri.Core.HomeReads.HomeAskTarget.Workflow.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Workflow.get -> Aw.Sindri.Core.Graph.Ids.WorkflowSlug?
 Aw.Sindri.Core.HomeReads.HomeAskTarget.Workflow.init -> void
-Aw.Sindri.Core.HomeReads.HomeAskTarget.Node.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId?
 Aw.Sindri.Core.HomeReads.HomeAskTarget.Node.init -> void
 Aw.Sindri.Core.HomeReads.HomeAskTarget.LoopItem.get -> int?
 Aw.Sindri.Core.HomeReads.HomeAskTarget.LoopItem.init -> void
@@ -27531,11 +27531,11 @@ Aw.Sindri.Core.HomeReads.HomeAskTarget.WorkItem.get -> string?
 Aw.Sindri.Core.HomeReads.HomeAskTarget.WorkItem.init -> void
 Aw.Sindri.Core.HomeReads.HomeAskTarget.Branch.get -> string?
 Aw.Sindri.Core.HomeReads.HomeAskTarget.Branch.init -> void
-Aw.Sindri.Core.HomeReads.HomeAskTarget.Card.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Card.get -> Aw.Sindri.Core.Ids.BoardCardId?
 Aw.Sindri.Core.HomeReads.HomeAskTarget.Card.init -> void
 Aw.Sindri.Core.HomeReads.HomeAskTarget.CardTitle.get -> string?
 Aw.Sindri.Core.HomeReads.HomeAskTarget.CardTitle.init -> void
-Aw.Sindri.Core.HomeReads.HomeAskTarget.HomeAskTarget(string! Source, string! Ref, string? Run = null, string? Workflow = null, string? Node = null, int? LoopItem = null, string? WorkItem = null, string? Branch = null, string? Card = null, string? CardTitle = null) -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.HomeAskTarget(string! Source, string! Ref, Aw.Sindri.Core.Graph.Ids.WorkflowRunId? Run = null, Aw.Sindri.Core.Graph.Ids.WorkflowSlug? Workflow = null, Aw.Sindri.Core.Graph.Ids.NodeId? Node = null, int? LoopItem = null, string? WorkItem = null, string? Branch = null, Aw.Sindri.Core.Ids.BoardCardId? Card = null, string? CardTitle = null) -> void
 override Aw.Sindri.Core.HomeReads.HomeAskTarget.Equals(object? obj) -> bool
 override Aw.Sindri.Core.HomeReads.HomeAskTarget.GetHashCode() -> int
 override Aw.Sindri.Core.HomeReads.HomeAskTarget.ToString() -> string!
@@ -27616,7 +27616,9 @@ Aw.Sindri.Core.Answers.QuestionAsks.QuestionAsks(Aw.Sindri.Core.Views.IViewReade
 Aw.Sindri.Core.Answers.QuestionAsks.Moved(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, long expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Error?>
 Aw.Sindri.Core.Answers.QuestionAsks.Batch(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 static Aw.Sindri.Core.Answers.QuestionAsks.Key(string! type, Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer) -> string!
+static Aw.Sindri.Core.Answers.QuestionAsks.Key(string! type, Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item = null) -> string!
 Aw.Sindri.Core.Answers.QuestionDelivery
+const Aw.Sindri.Core.Answers.QuestionDelivery.AnswerMax = 4000 -> int
 Aw.Sindri.Core.Answers.QuestionDelivery.QuestionDelivery(Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, Aw.Sindri.Core.Answers.QuestionAsks! asks, Aw.Sindri.Core.Graph.Runs.IGraphRunAnswerer! answerer, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Lease.HeldLease! held, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> void
 Aw.Sindri.Core.Answers.QuestionDelivery.Deliver(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, long? expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 const Aw.Sindri.Core.Events.EventTypes.HomeDecisionClarified = "home.decision.clarified" -> string!

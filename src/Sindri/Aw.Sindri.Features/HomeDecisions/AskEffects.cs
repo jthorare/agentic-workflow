@@ -14,8 +14,9 @@ internal static class AskEffects
     /// <summary>The effects of the actions that apply to <paramref name="ask"/> now.</summary>
     /// <param name="ask">The ask, its target filled in.</param>
     /// <param name="open">Whether the decision still takes an act.</param>
+    /// <param name="canDefer">Whether the row can be deferred (false when muted).</param>
     /// <returns>One per action, and for 'choose' one per option; none on a closed decision.</returns>
-    internal static IReadOnlyList<HomeAskEffect> Of(HomeAsk ask, bool open)
+    internal static IReadOnlyList<HomeAskEffect> Of(HomeAsk ask, bool open, bool canDefer = true)
     {
         if (!open)
         {
@@ -39,7 +40,11 @@ internal static class AskEffects
         }
 
         effects.Add(new HomeAskEffect(Clarify, Option: null, $"Keeps what you ask with this decision. Nothing is sent to {where}, and the question stays open."));
-        effects.Add(new HomeAskEffect(Defer, Option: null, $"Takes this decision off Home until the time you pick. Nothing is sent to {where}.{Deadline(ask)}"));
+        if (canDefer)
+        {
+            effects.Add(new HomeAskEffect(Defer, Option: null, $"Takes this decision off Home until the time you pick. Nothing is sent to {where}.{Deadline(ask)}"));
+        }
+
         return effects;
     }
 
@@ -52,10 +57,10 @@ internal static class AskEffects
 
     private static string Where(HomeAskTarget target)
     {
-        var question = target.Run is null
+        var question = target.Run is not { } run
             ? $"question {target.Ref} of {target.Source}"
-            : $"'{target.Node}'{(target.LoopItem is { } at ? string.Create(CultureInfo.InvariantCulture, $" (loop item {at})") : string.Empty)} of run {target.Run}";
-        var about = new[] { ("item", target.WorkItem), ("branch", target.Branch), ("card", target.Card) }
+            : $"'{target.Node?.Value}'{(target.LoopItem is { } at ? string.Create(CultureInfo.InvariantCulture, $" (loop item {at})") : string.Empty)} of run {run.Value}";
+        var about = new[] { ("item", target.WorkItem), ("branch", target.Branch), ("card", target.Card?.Value) }
             .Where(static a => a.Item2 is not null).Select(static a => $"{a.Item1} {a.Item2}").ToList();
         return about.Count == 0 ? question : $"{question} ({string.Join(", ", about)})";
     }

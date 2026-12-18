@@ -31,13 +31,23 @@ internal sealed class DecisionMarks(ILedgerStore ledger, HeldLease held, EventFa
     /// <returns>How many events were new, or the failed append's error.</returns>
     internal async ValueTask<Result<int>> Answered(HomeRow row, HomeSurface surface, CancellationToken cancellationToken)
     {
+        if (row.State == HomeState.Muted)
+        {
+            return 0;
+        }
+
         if (held.Current is not { } grant)
         {
             return NoLease();
         }
 
+        // why: mark any other surface on the decision as unread here so single-surface eager marking never clears a row for silence from another source
+        var unread = (row.Decision?.Surfaces ?? [])
+            .Where(s => !string.Equals(s.Source, surface.Source, StringComparison.Ordinal))
+            .Select(static s => new HomeSourceRead(s.Source, Ok: false, "not read here"))
+            .ToList();
         var now = clock.GetUtcNow();
-        return await writer.Write(HomeDecisionReconcile.Plan([HomeSighting.AnsweredOf(row, surface)], reads: [], [row], now), new ScheduledRun(grant, now), cancellationToken).ConfigureAwait(false);
+        return await writer.Write(HomeDecisionReconcile.Plan([HomeSighting.AnsweredOf(row, surface)], unread, [row], now), new ScheduledRun(grant, now), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Snoozes the row until <paramref name="until"/>.</summary>

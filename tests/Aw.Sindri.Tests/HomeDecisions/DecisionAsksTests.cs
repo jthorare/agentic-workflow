@@ -41,7 +41,7 @@ public sealed class DecisionAsksTests
 
         var ask = await Read();
 
-        Assert.Equal(("ship@1:4", "ship", "ask", "feat/ship", "crd-1", "Ship it"), (ask.Target.Run, ask.Target.Workflow, ask.Target.Node, ask.Target.Branch, ask.Target.Card, ask.Target.CardTitle));
+        Assert.Equal(("ship@1:4", "ship", "ask", "feat/ship", "crd-1", "Ship it"), (ask.Target.Run?.Value, ask.Target.Workflow?.Value, ask.Target.Node?.Value, ask.Target.Branch, ask.Target.Card?.Value, ask.Target.CardTitle));
         Assert.Equal("crd-1@v1", ask.Expect.Card);
         Assert.Equal(16, ask.Expect.Evidence.Length);
     }
@@ -122,6 +122,18 @@ public sealed class DecisionAsksTests
         Assert.Null(ask.Log);
         Assert.Contains("aw-meta owner-answer q7", ask.CannotAnswer, StringComparison.Ordinal);
         Assert.Equal(["clarify", "defer"], ask.Effects.Select(static e => e.Action), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_muted_decision_does_not_advertise_defer()
+    {
+        await _h.Ask();
+        await _h.Append(EventTypes.HomeRowMuted, new HomeRowMuted(DecisionHarness.Row, 2), "home.row.muted:test");
+
+        var ask = await Read();
+
+        Assert.DoesNotContain(ask.Effects, static e => e.Action == "defer");
+        Assert.Contains(ask.Effects, static e => e.Action == "accept");
     }
 
     [Fact]

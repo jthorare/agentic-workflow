@@ -85,7 +85,7 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
         };
         var cardVersion = parts.Card is null ? null : string.Create(CultureInfo.InvariantCulture, $"{parts.Card.Id.Value}@v{parts.Card.Version}");
         var ask = said with { Expect = new HomeAskExpect(parts.Version, Evidence(said, decision.Facts.Head), cardVersion) };
-        return new DecisionSnapshot(ask with { Effects = AskEffects.Of(ask, closed is null) }, parts.Question, closed);
+        return new DecisionSnapshot(ask with { Effects = AskEffects.Of(ask, closed is null, canDefer: row.State != HomeState.Muted) }, parts.Question, closed);
     }
 
     // The decision's workflow question: its live row gives the version, the ledger its words. A question the view dropped is read at the version Home last saw.
@@ -189,7 +189,7 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
     {
         WorkItem = WorkItemKey(item),
         Branch = branch,
-        Card = card?.Id.Value,
+        Card = card?.Id,
         CardTitle = OptionalLine(card?.Title),
     };
 

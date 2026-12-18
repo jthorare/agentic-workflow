@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -35,13 +36,10 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
             Tradeoff = Scrubbed(ask.Tradeoff),
             Proof = ask.Proof?.Select(scrubber.Scrub).ToList(),
         };
-        var entry = events.Entry(EventTypes.WorkflowQuestion, payload, $"{EventTypes.WorkflowQuestion}:{ask.Run.Value}:{ask.Node.Value}{ItemSuffix(ask.Item)}");
+        var entry = events.Entry(EventTypes.WorkflowQuestion, payload, QuestionAsks.Key(EventTypes.WorkflowQuestion, ask.Run, ask.Node, ask.Item));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }
 
     private string? Scrubbed(string? text) => text is null ? null : scrubber.Scrub(text);
-
-    // why: the key of a question outside a loop stays as it was; an item adds its position, so each item of a loop is its own event
-    private static string ItemSuffix(int? item) => item is { } at ? ":" + at.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
 }

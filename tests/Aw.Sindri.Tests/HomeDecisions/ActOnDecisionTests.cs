@@ -31,7 +31,7 @@ public sealed class ActOnDecisionTests
         Assert.Equal(("no", DecisionHarness.Run), (sent.Choice, sent.Run));
         Assert.Null(sent.Text);
         Assert.StartsWith("human:", sent.By, StringComparison.Ordinal);
-        Assert.Equal(("accept", "no", "crd-1"), (done.Value.Action, done.Value.Answer, done.Value.Target.Card));
+        Assert.Equal(("accept", "no", "crd-1"), (done.Value.Action, done.Value.Answer, done.Value.Target.Card?.Value));
         Assert.Equal("Answers \"no\" to 'ask' of run ship@1:4 (branch feat/ship, card crd-1). The run goes on with it.", done.Value.Effect);
     }
 
@@ -59,6 +59,59 @@ public sealed class ActOnDecisionTests
 
         Assert.Equal("On Friday", Assert.Single(_h.Answerer.Answers).Text);
         Assert.Contains("your text", done.Value.Effect, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_free_text_choose_over_4000_chars_or_with_a_choice_is_refused_with_the_home_code()
+    {
+        await _h.Ask(DecisionHarness.Question(free: true));
+
+        var tooLong = await Act("choose", text: new string('a', 4001));
+        var wrongChoice = await Act("choose", choice: "yes");
+
+        Assert.Equal(("SND-HOME-013", "SND-HOME-004"), (tooLong.Error.Code, wrongChoice.Error.Code));
+        AssertNothingHappened();
+    }
+
+    [Fact]
+    public async Task A_clarification_over_8000_chars_is_refused_with_SND_HOME_013()
+    {
+        await _h.Ask();
+
+        var tooLong = await Act("clarify", text: new string('x', 8001));
+
+        Assert.Equal("SND-HOME-013", tooLong.Error.Code);
+        AssertNothingHappened();
+    }
+
+    [Fact]
+    public async Task A_non_decision_row_refuses_every_act()
+    {
+        await _h.Ask();
+        var plain = HomeRowSamples.Row("gh:pr:jthorare/agentic-workflow#99") with { Decision = null };
+        await _h.Append(EventTypes.HomeRowRaised, new HomeRowRaised(plain, []), "plain-row");
+
+        var refused = await Send(new ActOnDecisionRequest(plain.Id, "accept", new DecisionExpect("1", "x")));
+
+        Assert.Equal("SND-HOME-004", refused.Error.Code);
+        Assert.Empty(_h.Answerer.Answers);
+    }
+
+    [Fact]
+    public async Task A_muted_decision_refuses_defer_and_stays_muted_when_answered()
+    {
+        await _h.Ask();
+        await _h.Append(EventTypes.HomeRowMuted, new HomeRowMuted(DecisionHarness.Row, 2), "home.row.muted:test");
+
+        var deferred = await Act("defer", until: _h.Slice.Clock.GetUtcNow().AddHours(1));
+        Assert.Equal("SND-HOME-004", deferred.Error.Code);
+
+        var answered = await Act("accept");
+        await _h.Project();
+
+        Assert.True(answered.IsSuccess);
+        Assert.Equal(HomeState.Muted, (await _h.Held()).State);
+        Assert.DoesNotContain(EventTypes.HomeRowCleared, _h.Types(), StringComparer.Ordinal);
     }
 
     [Theory]

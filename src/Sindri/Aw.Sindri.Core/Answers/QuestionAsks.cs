@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.NeedsYou;
@@ -24,9 +25,21 @@ public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventF
     public static string Key(string type, GraphAnswer answer)
     {
         ArgumentNullException.ThrowIfNull(answer);
-        return answer.Item is { } item
-            ? string.Create(CultureInfo.InvariantCulture, $"{type}:{answer.Run.Value}:{answer.Node.Value}:{item}")
-            : $"{type}:{answer.Run.Value}:{answer.Node.Value}";
+        return Key(type, answer.Run, answer.Node, answer.Item);
+    }
+
+    /// <summary>The ledger key of one question's event: '&lt;type&gt;:&lt;run&gt;:&lt;node&gt;' and ':&lt;item&gt;' inside a loop.</summary>
+    /// <param name="type">'workflow.question' or 'workflow.answered'.</param>
+    /// <param name="run">The workflow run.</param>
+    /// <param name="node">The asking node.</param>
+    /// <param name="item">The loop item position, counted from 1, or null outside a loop.</param>
+    /// <returns>The key.</returns>
+    public static string Key(string type, WorkflowRunId run, NodeId node, int? item = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(type);
+        return item is { } at
+            ? string.Create(CultureInfo.InvariantCulture, $"{type}:{run.Value}:{node.Value}:{at}")
+            : $"{type}:{run.Value}:{node.Value}";
     }
 
     /// <summary>Why the question of version <paramref name="expected"/> takes no answer any more: it is answered (SND-HOME-017), or the node asks another one (SND-HOME-018). Null when it is still the one that is asked.</summary>

@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.HomeDecisions;
+using Aw.Sindri.Infrastructure.Views;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
 
@@ -36,7 +37,7 @@ public sealed class HomeDecisionsServiceTests
     public HomeDecisionsServiceTests()
     {
         _board = new HomeSourceBoard(_v.Slice.Clock);
-        _service = new HomeDecisionsService([_reviews, _boards], new StoreHomeView(_v.Views), _v.Views, _v.Progress, _board, new HomeRowWriter(_v.Slice.Store, _v.Slice.Events), _v.Slice.Clock);
+        _service = new HomeDecisionsService([_reviews, _boards], new SqliteHomeView(_v.Views), _v.Views, _v.Progress, _board, new HomeRowWriter(_v.Slice.Store, _v.Slice.Events), _v.Slice.Clock);
         _v.Publish(stalledAt: null);
     }
 

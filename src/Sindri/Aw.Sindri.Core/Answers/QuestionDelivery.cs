@@ -21,7 +21,8 @@ namespace Aw.Sindri.Core.Answers;
 /// <param name="scrubber">Scrubs the answer before the ledger stores it; the workflow gets the answer as given.</param>
 public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, IGraphRunAnswerer answerer, ILedgerStore ledger, HeldLease held, EventFactory events, ITextScrubber scrubber)
 {
-    private const int AnswerMax = 4000;
+    /// <summary>Maximum length in characters of a delivered answer text or choice.</summary>
+    public const int AnswerMax = 4000;
 
     /// <summary>Checks and delivers <paramref name="answer"/>, then records it.</summary>
     /// <param name="answer">The answer; its batch workflow is looked up here.</param>
@@ -52,6 +53,13 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
         var batch = await asks.Batch(answer, cancellationToken).ConfigureAwait(false);
         if (batch.IsError)
         {
+            // why: when the caller named the question version it saw and the loop item is no longer waiting, surface SND-HOME-017/018 rather than masking it as SND-GRAPH-130
+            if (batch.Error.Code == SindriErrors.GraphNotWaiting.Code && expected is { } expectedVersion
+                && await asks.Moved(answer, expectedVersion, cancellationToken).ConfigureAwait(false) is { } stale)
+            {
+                return stale;
+            }
+
             return batch.Error;
         }
 
@@ -64,13 +72,14 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
         var delivered = await answerer.Answer(answer with { BatchWorkflow = batch.Value }, cancellationToken).ConfigureAwait(false);
         return delivered.IsError
             ? delivered.Error
-            : await Record(answer, given.Value, grant, cancellationToken).ConfigureAwait(false);
+            : await Record(answer, given.Value, grant).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<string>> Record(GraphAnswer answer, string given, LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask<Result<string>> Record(GraphAnswer answer, string given, LeaseGrant grant)
     {
         var entry = events.Entry(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(answer.Run, answer.Node, scrubber.Scrub(given), answer.By) { Item = answer.Item }, QuestionAsks.Key(EventTypes.WorkflowAnswered, answer));
-        var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
+        // why: the workflow already took the answer, so a client abort or stop signal must not cancel the local SQLite record or turn a delivered answer into SND-API-009
+        var appended = await ledger.Append(entry, grant, CancellationToken.None).ConfigureAwait(false);
         return appended.IsError
             ? SindriErrors.ServiceFailed.With($"the workflow took the answer but the ledger could not record it: {appended.Error.Message}")
             : given;

@@ -240,6 +240,21 @@ public sealed class AnswerQuestionServiceTests
         Assert.Empty(_answerer.Answers);
     }
 
+    [Fact]
+    public async Task A_loop_item_with_expected_ask_returns_SND_HOME_017_or_018_after_its_needs_you_row_is_gone()
+    {
+        var grant = await _h.HoldLease();
+        var run = await Insert(13, WorkflowRunStatus.Running);
+        var asked = (await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Ship b?", [], Default: null, TimeoutAt: null, "service:workflow") { Item = 2, BatchWorkflow = $"{run.Id.Value}/each/1" }, $"workflow.question:{run.Id.Value}:ask:2"), grant, Token)).Value.Sequence;
+
+        var replaced = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 2, Ask: asked + 5), Token);
+        _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(run.Id, _ask, "no", "owner") { Item = 2 }, $"workflow.answered:{run.Id.Value}:ask:2"), grant, Token);
+        var answered = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 2, Ask: asked), Token);
+
+        Assert.Equal(("SND-HOME-018", "SND-HOME-017"), (replaced.Error.Code, answered.Error.Code));
+        Assert.Empty(_answerer.Answers);
+    }
+
     // The run's question in the ledger, and its version.
     private async Task<long> Asked(WorkflowRun run)
     {

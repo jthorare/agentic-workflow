@@ -152,7 +152,7 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
             return delivered.Error;
         }
 
-        await MarkAnswered(row, cancellationToken).ConfigureAwait(false);
+        await MarkAnswered(row).ConfigureAwait(false);
         return Did(request, now.Ask, string.Equals(request.Action, AskEffects.Choose, StringComparison.Ordinal) ? request.Choice : null, delivered.Value, until: null);
     }
 
@@ -162,13 +162,18 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
         return new GraphAnswer(payload.Run, payload.Node, choices ? null : picked, choices ? picked : null, By()) { Item = payload.Item };
     }
 
-    // why: the run has the answer, so a failed write here is no failure of the act; the collector settles the row from the 'workflow.answered' event within a minute
-    private async ValueTask MarkAnswered(HomeRow row, CancellationToken cancellationToken)
+    // why: the run has the answer, so a failed write or shutdown signal here is no failure of the act; a muted row stays muted per HomeDecisionReconcile
+    private async ValueTask MarkAnswered(HomeRow row)
     {
+        if (row.State == HomeState.Muted)
+        {
+            return;
+        }
+
         var surface = row.Decision?.Surfaces.FirstOrDefault(static s => string.Equals(s.Source, WorkflowQuestionSource.SourceName, StringComparison.Ordinal));
         if (surface is not null)
         {
-            _ = await marks.Answered(row, surface, cancellationToken).ConfigureAwait(false);
+            _ = await marks.Answered(row, surface, CancellationToken.None).ConfigureAwait(false);
         }
     }
 
@@ -186,7 +191,14 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
                 return SindriErrors.HomeActionRefused.With("this question has no options (fix: send the answer as 'text')");
             }
 
-            return string.IsNullOrWhiteSpace(request.Text) ? SindriErrors.HomeTextLength.With("the answer is empty (fix: write it in 'text')") : request.Text;
+            if (string.IsNullOrWhiteSpace(request.Text))
+            {
+                return SindriErrors.HomeTextLength.With("the answer is empty (fix: write it in 'text')");
+            }
+
+            return request.Text.Length > QuestionDelivery.AnswerMax
+                ? SindriErrors.HomeTextLength.With(string.Create(CultureInfo.InvariantCulture, $"an answer is at most {QuestionDelivery.AnswerMax} characters, not {request.Text.Length} (fix: shorten 'text')"))
+                : request.Text;
         }
 
         var matches = request.Choice is { } choice ? choices.Where((_, at) => string.Equals(shown[at], choice, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).Take(2).ToList() : [];

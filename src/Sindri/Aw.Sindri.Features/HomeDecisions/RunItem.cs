@@ -13,14 +13,9 @@ internal static class RunItem
     /// <param name="run">The run's id.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The item's row, or null.</returns>
-    internal static async ValueTask<ItemRow?> Of(IWorkflowRunStore runs, IViewReader views, string run, CancellationToken cancellationToken)
+    internal static async ValueTask<ItemRow?> Of(IWorkflowRunStore runs, IViewReader views, WorkflowRunId run, CancellationToken cancellationToken)
     {
-        if (!WorkflowRunId.TryFrom(run, out var runId))
-        {
-            return null;
-        }
-
-        var found = await runs.Get(runId, cancellationToken).ConfigureAwait(false);
+        var found = await runs.Get(run, cancellationToken).ConfigureAwait(false);
         if (found.IsError || found.Value.ItemId is not { } item)
         {
             return null;

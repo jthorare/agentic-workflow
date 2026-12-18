@@ -18,14 +18,27 @@ internal static class CardDecisions
     /// <returns>The board, or the read's error.</returns>
     internal static async ValueTask<Result<ComposedBoard>> Join(ComposedBoard board, IViewReader views, CallerContext caller, CancellationToken cancellationToken)
     {
-        var rows = await views.List<HomeRow>(ViewNames.HomeRows, cancellationToken).ConfigureAwait(false);
-        if (rows.IsError)
+        if (board.Cards.Count == 0)
         {
-            return rows.Error;
+            return board;
         }
 
-        var open = rows.Value
-            .Where(r => r is { State: HomeState.Open or HomeState.Snoozed, Decision: { AnsweredOn: null, Card: not null } } && HomeSessionCut.Sees(caller, r))
+        // why: view_home_rows indexes state, so querying open and snoozed skips 30-day retained done and muted rows
+        var openRows = await views.Where<HomeRow>(ViewNames.HomeRows, ViewColumn.State, "open", cancellationToken).ConfigureAwait(false);
+        if (openRows.IsError)
+        {
+            return openRows.Error;
+        }
+
+        var snoozedRows = await views.Where<HomeRow>(ViewNames.HomeRows, ViewColumn.State, "snoozed", cancellationToken).ConfigureAwait(false);
+        if (snoozedRows.IsError)
+        {
+            return snoozedRows.Error;
+        }
+
+        var open = openRows.Value.Concat(snoozedRows.Value)
+            .Where(r => r is { State: HomeState.Open or HomeState.Snoozed, Decision: { AnsweredOn: null, Card: not null } }
+                && HomeSessionCut.Sees(caller, r) && HomeSessionCut.For(caller, r).Decision is not null)
             .ToLookup(static r => r.Decision?.Card?.Value, static r => r.Id, StringComparer.Ordinal);
         return board with
         {

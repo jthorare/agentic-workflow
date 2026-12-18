@@ -24,10 +24,10 @@ public sealed class GetBoardsServiceTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private GetBoardsService Service(bool caller = true) => new(
+    private GetBoardsService Service(bool caller = true, Aw.Sindri.Core.Commands.CallerContext? who = null) => new(
         _h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()), _h.Progress,
-        new FixedCallerContextAccessor(caller ? A.Caller().Human().Build() : null));
+        new FixedCallerContextAccessor(who ?? (caller ? A.Caller().Human().Build() : null)));
 
     private async Task Board()
     {
@@ -78,6 +78,24 @@ public sealed class GetBoardsServiceTests
 
         Assert.Equal([id], Assert.Single(open.Value.Board!.Cards).Decisions!);   // why: the board exists and its one card has a decision
         Assert.Null(Assert.Single(answered.Value.Board!.Cards).Decisions);   // why: as above
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_reading_a_board_sees_only_its_own_repos_decisions_and_no_repoless_ones()
+    {
+        await Board();
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From("crd-1"), _board, "Todo", "Ship it", IssueKey: null, PrimaryPr: null));
+        var card = HomeRowId.From("card:crd-1");
+        var ownId = HomeRowId.From("need:meta:default/own");
+        var otherId = HomeRowId.From("need:meta:default/other");
+        var dmId = HomeRowId.From("need:dm:slack/1");
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(ownId.Value, repo: "demo") with { Decision = new HomeDecision("meta:default/own", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(otherId.Value, repo: "other") with { Decision = new HomeDecision("meta:default/other", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(dmId.Value, kind: HomeKind.Dm) with { Repo = null, Decision = new HomeDecision("dm:slack/1", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+
+        var session = await Service(who: A.Caller().Session().InRepo("demo").Build()).Handle(new GetBoardsRequest("brd-1"), Token);
+
+        Assert.Equal([ownId], Assert.Single(session.Value.Board!.Cards).Decisions!);
     }
 
     [Fact, Trait("Lane", "unit")]
