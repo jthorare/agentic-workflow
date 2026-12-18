@@ -63,43 +63,49 @@
 
     <ScrollViewer x:Name="LinearScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel x:Name="LinearContent" Spacing="{StaticResource Size.PanelGap}">
-    <Border x:Name="LinearStrip" Classes="panel" Classes.collapsed="{Binding IsStripCollapsed}" IsVisible="{Binding ShowsStrip}" AutomationProperties.Name="{Binding StripName}"
+    <Border x:Name="LinearStrip" Classes="panel" ClipToBounds="True" Classes.collapsed="{Binding IsStripCollapsed}" IsVisible="{Binding ShowsStrip}" AutomationProperties.Name="{Binding StripName}"
             AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
       <StackPanel>
-        <Grid ColumnDefinitions="*,Auto" Margin="24,12" IsVisible="{Binding HasNew}">
-          <ToggleButton x:Name="LinearStripToggle" Classes="strip-fold" IsChecked="{Binding IsStripExpanded, Mode=OneWay}" Click="OnToggleStrip" ToolTip.Tip="{Binding StripFoldTip}"
-                        AutomationProperties.Name="{Binding StripName}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Classes="caption subtle" Text="{Binding StripFoldGlyph}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-              <TextBlock x:Name="LinearStripHeading" Classes="body-strong" Text="{Binding StripName}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+        <StackPanel x:Name="LinearStripTop" ZIndex="1" Background="{Binding #LinearStrip.Background}">
+          <Grid x:Name="LinearStripHeader" ColumnDefinitions="*,Auto" Margin="24,12" IsVisible="{Binding HasNew}">
+            <ToggleButton x:Name="LinearStripToggle" Classes="strip-fold" IsChecked="{Binding IsStripExpanded, Mode=OneWay}" Click="OnToggleStrip" ToolTip.Tip="{Binding StripFoldTip}"
+                          AutomationProperties.Name="{Binding StripName}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Classes="caption subtle" Text="{Binding StripFoldGlyph}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock x:Name="LinearStripHeading" Classes="body-strong" Text="{Binding StripName}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+              </StackPanel>
+            </ToggleButton>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+              <TextBlock x:Name="LinearStripScope" Classes="caption subtle" Text="{Binding MarkAllScope}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+              <Button x:Name="LinearStripMarkAllSeen" Content="{Binding MarkAllSeenText}" Click="OnMarkAllSeen" AutomationProperties.Name="{Binding MarkAllSeenText}" AutomationProperties.HelpText="{Binding MarkAllScope}" />
             </StackPanel>
-          </ToggleButton>
-          <Button x:Name="LinearStripMarkAllSeen" Grid.Column="1" Content="{Binding MarkAllSeenText}" Click="OnMarkAllSeen" AutomationProperties.Name="{Binding MarkAllSeenText}" />
-        </Grid>
+          </Grid>
 
-        <StackPanel x:Name="LinearSinceNothing" IsVisible="{Binding ShowsNothingNew}" Margin="24,12" Spacing="4">
-          <TextBlock Classes="body-strong" Text="{Binding NothingNewText}" AutomationProperties.Name="{Binding NothingNewText}" />
-          <TextBlock Classes="caption subtle" Text="{Binding NothingNewWhen}" IsVisible="{Binding NothingNewWhen, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                     AutomationProperties.Name="{Binding NothingNewWhen}" />
-        </StackPanel>
-
-        <StackPanel x:Name="LinearStripProblem" IsVisible="{Binding StripReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="24,12" Spacing="8">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <icons:StateIcon Glyph="Down" Classes="error" VerticalAlignment="Top" />
-            <TextBlock x:Name="LinearStripReason" Classes="body" Text="{Binding StripReason}" TextWrapping="Wrap" AutomationProperties.Name="{Binding StripReason}" />
+          <StackPanel x:Name="LinearSinceNothing" IsVisible="{Binding ShowsNothingNew}" Margin="24,12" Spacing="4">
+            <TextBlock Classes="body-strong" Text="{Binding NothingNewText}" AutomationProperties.Name="{Binding NothingNewText}" />
+            <TextBlock Classes="caption subtle" Text="{Binding NothingNewWhen}" IsVisible="{Binding NothingNewWhen, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       AutomationProperties.Name="{Binding NothingNewWhen}" />
           </StackPanel>
-          <TextBlock x:Name="LinearStripDetail" Classes="caption subtle" Text="{Binding StripDetail}" TextWrapping="Wrap" IsVisible="{Binding StripDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                     AutomationProperties.Name="{Binding StripDetail}" />
-          <Button x:Name="LinearStripReconnect" Classes="accent" IsVisible="{Binding StripNeedsReconnect}" HorizontalAlignment="Left" Content="{Binding ReconnectText}" Click="OnReconnect"
-                  AutomationProperties.Name="{Binding ReconnectText}" />
-          <Button x:Name="LinearStripRetry" IsVisible="{Binding !StripNeedsReconnect}" HorizontalAlignment="Left" Content="{Binding RetryText}" Click="OnRetryStrip"
-                  AutomationProperties.Name="{Binding RetryText}" />
+
+          <StackPanel x:Name="LinearStripProblem" IsVisible="{Binding StripReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="24,12" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <icons:StateIcon Glyph="Down" Classes="error" VerticalAlignment="Top" />
+              <TextBlock x:Name="LinearStripReason" Classes="body" Text="{Binding StripReason}" TextWrapping="Wrap" AutomationProperties.Name="{Binding StripReason}" />
+            </StackPanel>
+            <TextBlock x:Name="LinearStripDetail" Classes="caption subtle" Text="{Binding StripDetail}" TextWrapping="Wrap" IsVisible="{Binding StripDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       AutomationProperties.Name="{Binding StripDetail}" />
+            <Button x:Name="LinearStripReconnect" Classes="accent" IsVisible="{Binding StripNeedsReconnect}" HorizontalAlignment="Left" Content="{Binding ReconnectText}" Click="OnReconnect"
+                    AutomationProperties.Name="{Binding ReconnectText}" />
+            <Button x:Name="LinearStripRetry" IsVisible="{Binding !StripNeedsReconnect}" HorizontalAlignment="Left" Content="{Binding RetryText}" Click="OnRetryStrip"
+                    AutomationProperties.Name="{Binding RetryText}" />
+          </StackPanel>
         </StackPanel>
 
-        <ItemsControl x:Name="LinearStripGroups" ItemsSource="{Binding StripGroups}">
+        <ItemsControl x:Name="LinearStripGroups" Grid.IsSharedSizeScope="True" ItemsSource="{Binding StripGroups}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="lvm:LinearSinceGroupViewModel">
-              <StackPanel>
+              <!-- The page must be able to reveal the whole group when a row takes focus. -->
+              <Grid x:Name="LinearUpdateGroup" RowDefinitions="Auto,*">
                 <Border x:Name="LinearSinceGroupHeader" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="24,4" MinHeight="{StaticResource Row.Height.Default}">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -109,38 +115,56 @@
                     <Button x:Name="LinearSinceGroupToggle" Grid.Column="1" MinHeight="0" Padding="8,2" VerticalAlignment="Center" IsVisible="{Binding HasMore}" Content="{Binding ToggleText}" Click="OnToggleGroup" AutomationProperties.Name="{Binding ToggleText}" />
                   </Grid>
                 </Border>
-                <ItemsControl ItemsSource="{Binding ShownRows}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="lvm:LinearSinceRowViewModel">
-                      <Border x:Name="LinearSinceRowFrame" Classes="item-row clickable">
-                        <Button x:Name="LinearSinceRowOpen" Classes="row-title" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ClipToBounds="True"
-                                Click="OnOpenStripRow" AutomationProperties.Name="{Binding Name}">
-                          <Grid ColumnDefinitions="*,168,72,132,24,64" Margin="0,8">
-                            <StackPanel Spacing="4" VerticalAlignment="Center">
-                              <TextBlock x:Name="LinearSinceRowTitle" Classes="body-strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                              <TextBlock Classes="caption subtle" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                            </StackPanel>
-                            <Border x:Name="LinearSinceRowState" Grid.Column="1" Classes="badge" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="160" IsVisible="{Binding HasStateChip}">
-                              <TextBlock Classes="caption" Text="{Binding StateChip}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                            </Border>
-                            <Border x:Name="LinearSinceRowPriority" Grid.Column="2" Classes="badge" Classes.urgent="{Binding IsUrgent}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding HasPriorityChip}">
-                              <TextBlock Classes="caption" Text="{Binding PriorityChip}" AutomationProperties.AccessibilityView="Raw" />
-                            </Border>
-                            <Border x:Name="LinearSinceRowProject" Grid.Column="3" Classes="badge" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="124" IsVisible="{Binding HasProject}">
-                              <TextBlock Classes="caption" Text="{Binding Project}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                            </Border>
-                            <Border x:Name="LinearSinceRowAvatar" Grid.Column="4" Classes="avatar" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding HasInitials}">
-                              <TextBlock Classes="caption" Text="{Binding Initials}" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                            </Border>
-                            <TextBlock x:Name="LinearSinceRowTime" Grid.Column="5" Classes="caption subtle" Text="{Binding TimeText}" TextAlignment="Right" VerticalAlignment="Center"
-                                       AutomationProperties.AccessibilityView="Raw" />
-                          </Grid>
-                        </Button>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
+                <!-- Keep the group heading and card action outside the long list's viewport. -->
+                <ScrollViewer Grid.Row="1" MaxHeight="432" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                  <ItemsControl ItemsSource="{Binding ShownRows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="lvm:LinearSinceRowViewModel">
+                        <Border x:Name="LinearSinceRowFrame" Classes="item-row clickable">
+                          <!-- Keep the 2 px focus ring inside the group viewport at both ends of the list. -->
+                          <Button x:Name="LinearSinceRowOpen" Classes="row-title" Margin="-2,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ClipToBounds="True"
+                                  Click="OnOpenStripRow" AutomationProperties.Name="{Binding Name}">
+                            <Grid Margin="0,4">
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="UpdateKey" />
+                                <ColumnDefinition Width="6*" MaxWidth="568" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="UpdateState" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="UpdateTime" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="UpdatePriority" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="UpdateProject" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="UpdateAvatar" />
+                                <ColumnDefinition Width="*" />
+                              </Grid.ColumnDefinitions>
+                              <TextBlock Classes="caption subtle" Text="{Binding Key}" MaxWidth="112" Margin="0,0,16,0" VerticalAlignment="Center"
+                                         TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                              <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                <TextBlock x:Name="LinearSinceRowTitle" Classes="body-strong" Text="{Binding Title}" IsVisible="{Binding HasTitle}"
+                                           TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Classes="caption subtle" Text="{Binding Changes}" IsVisible="{Binding Changes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                              </StackPanel>
+                              <Border x:Name="LinearSinceRowState" Grid.Column="2" Classes="badge" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="160" IsVisible="{Binding HasStateChip}">
+                                <TextBlock Classes="caption" Text="{Binding StateChip}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                              </Border>
+                              <TextBlock x:Name="LinearSinceRowTime" Grid.Column="3" Margin="16,0,8,0" Classes="caption subtle" Text="{Binding TimeText}" TextAlignment="Right" VerticalAlignment="Center"
+                                         AutomationProperties.AccessibilityView="Raw" />
+                              <Border x:Name="LinearSinceRowPriority" Grid.Column="4" Classes="badge" Classes.urgent="{Binding IsUrgent}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding HasPriorityChip}">
+                                <TextBlock Classes="caption" Text="{Binding PriorityChip}" AutomationProperties.AccessibilityView="Raw" />
+                              </Border>
+                              <Border x:Name="LinearSinceRowProject" Grid.Column="5" Classes="badge" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="124" IsVisible="{Binding HasProject}">
+                                <TextBlock Classes="caption" Text="{Binding Project}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                              </Border>
+                              <Border x:Name="LinearSinceRowAvatar" Grid.Column="6" Classes="avatar" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding HasInitials}">
+                                <TextBlock Classes="caption" Text="{Binding Initials}" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                              </Border>
+                            </Grid>
+                          </Button>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

@@ -1,0 +1,10 @@
+using Aw.Sindri.Core.Commands;
+
+namespace Aw.Sindri.Features.RecordReviewReceipt;
+
+/// <summary>
+/// Record that the calling reviewer session reviewed a pull request's current diff (POST /sindri/reviews/receipts; issue 5222, position 03).
+/// Only a session Sindri launched may call it; Sindri reads every key (head, base, merge base, diff) from the forge itself.
+/// </summary>
+/// <param name="Link">The pull request's link.</param>
+public sealed record RecordReviewReceiptRequest(string Link) : ICommand<RecordReviewReceiptResponse>;

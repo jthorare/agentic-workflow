@@ -2,7 +2,7 @@
 name: review
 description: "Use when someone wants a pull request looked over before it merges: \"review my PR\", check this diff for bugs, security holes, weak tests or unhandled edge cases. Runs specialist reviewers in parallel and saves the findings locally without posting. Not for fixing saved comments (addressReview) or publishing them (postReview)."
 argument-hint: "[pr-number-or-url] [--lens <name,...>]"
-allowed-tools: Bash(gh *), Bash(git *), Bash(ls *), Bash(mkdir *), Bash(tail *), Bash(jq *), Bash(bash *), Bash(SHARED_DIR=*), Bash(source *), Agent, Read, Write, Skill, AskUserQuestion
+allowed-tools: Bash(sindri review receipt *), Bash(gh *), Bash(git *), Bash(ls *), Bash(mkdir *), Bash(tail *), Bash(jq *), Bash(bash *), Bash(SHARED_DIR=*), Bash(source *), Agent, Read, Write, Skill, AskUserQuestion
 ---
 
 <!-- preamble -->
@@ -91,7 +91,7 @@ to disk. Run this as one block:
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
-bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh finding-id.sh gate-slug.sh gate-reopen.sh near-pairs.sh || exit 3
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh deps-check.sh owner-checks.sh finding-id.sh gate-slug.sh gate-reopen.sh near-pairs.sh || exit 3
 R="$AW_DIR/reviews"; mkdir -p "$R"
 PREV_SHA=""; PREV_ID=""
 if [ -f "$R/{number}.json" ]; then
@@ -160,6 +160,35 @@ This run reads `learnings.md` and never writes it. Its line formats and its writ
 (`_shared/evidence-pack.md`, "The pack of a PR"). An empty line means no run on record proves this PR. Never give the
 lenses the newest folder in its place: that folder can prove another PR.
 
+`pick` matches by PR or branch, so the folder can hold a pack of an older commit. Check the verification folder
+against this exact head before any lens reads it:
+
+```bash
+E="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/scripts"
+suites="$(git show "{base_sha}:.agentic-workflow/commands.json" 2>/dev/null \
+  | jq -r '.entries[]? | select((.terms // []) | index("regression")) | .id' 2>/dev/null)"
+args=(); for n in $suites; do args+=(--require-suite "$n"); done
+for k in <the kinds below this diff needs>; do args+=(--require-kind "$k"); done
+bash "$E/evidence-select.sh" check --dir "<the pack.json folder pick printed>" --head "{head_sha}" --base "{base_sha}" "${args[@]+"${args[@]}"}"
+```
+
+The required suites are the base's `commands.json` entries with `regression` in `terms`: the application names its own
+regression suites, and a PR can't drop one. The required kinds are the application regression tests this diff needs. The
+application writes them; `check` holds a pack with no PASS row of a kind, at this head, through the shipped entry point:
+
+| The diff | Kinds |
+|---|---|
+| Writes to a store (a save, an update, a multi-step write) | `persisted-save`, `partial-write` |
+| Adds or changes a feature flag | `flag-off` |
+| Changes an HTTP route, RPC or the client that calls it | `compat-new-client-old-server`, `compat-old-client-new-server`, `cancel` |
+| Changes a query or a loop over the database | `query-count` |
+| Adds or changes a guard (a check, a limit, a permission) | `guard-removed` |
+
+A diff with none of these passes no `--require-kind`. `check` prints `state=ok`, or `state=hold` with sorted `reasons`
+(`_shared/evidence-pack.md`, "Does the pack prove this head"). On `hold`, add one blocking finding
+`evidence-<first reason>` that lists every reason. The pack still goes to the lenses as `{evidence}`, marked
+`(held: <reasons>)`. The bad case: a green screenshot of a page with no orders, recorded two commits ago, reads as proof.
+
 The evidence paths become `{evidence}` for the lenses: the `pack.json` and `comparison-report.json` paths, or the
 literal `none` when both lines are empty. A desktop UI diff counts as covered only by a pack with `platform: "desktop"`.
 
@@ -172,7 +201,7 @@ source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
 R="$AW_DIR/reviews"
 bash "$S/size-gate.sh" --diffstat "$R/{number}-diffstat.txt" --patch "$R/{number}.patch" \
-  --files "$R/{number}-files.txt" --rules "$R/{number}-rules.md"
+  --files "$R/{number}-files.txt" --rules "$R/{number}-rules.md" > "$R/{number}-gate.txt" && cat "$R/{number}-gate.txt"
 ```
 
 It prints `tier`, `lenses`, `risky` and `risky_reasons`:
@@ -209,22 +238,36 @@ that file. Any other name becomes a reviewer whose focus is that name, with the 
 
 Give every reviewer the absolute path of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md` as `{prevention}`. Include the approved requirement references available in the PR or stage brief. Keep the assigned lens and diff scope.
 
-**Code index duplicate check.** Only when the lenses to run (with any `--lens` names) hold
-`duplication-and-simplification`. Run this once, before the dispatch:
+**Existing owner checks.** Run this once, before the dispatch, at every tier. It reads the size gate's output (`{number}-gate.txt`, from Step 4) and runs
+the checks for every diff with non-test source lines, a tiny one included:
 
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
-bash "$S/dup-index.sh" --repo "$(git rev-parse --show-toplevel)" --base "{base_ref}" --head "{head_sha}" \
-  --out "$AW_DIR/reviews/{number}-duplicates.json"
+R="$AW_DIR/reviews"
+bash "$S/owner-checks.sh" run --repo "$(git rev-parse --show-toplevel)" --base "{base_ref}" --head "{head_sha}" \
+  --gate "$R/{number}-gate.txt" --dir "$R" --number {number}
 ```
 
-It runs `sindri index duplicates --json` once, when `sindri` is on PATH. It always writes the file and exits 0. It prints
-`state=ok` with the index's findings, or `state=unavailable` with a `reason`. The reasons: no `sindri`, a repo with no
-index (exit 3), a tool error (exit 2) or output that isn't a usable answer.
+It prints `ran=no` for a test-only diff. Otherwise it runs two scripts:
 
-Never retry it, and never stop the review on it. On `unavailable` the lens does its own search. Don't stop to tell the
-user; the report's `Duplicates:` line records which search ran.
+1. `dup-index.sh` asks `sindri index duplicates --json` once and writes `{number}-duplicates.json`. Never retry it.
+   Its `state` is one of four, with a `reason_code` when it isn't `ok`:
+   - `ok`: an answer for this merge base and head, from an index that holds the merge base.
+   - `stale`: an older index. The findings stand, and an empty list proves nothing.
+   - `uncovered`: 0 symbols checked while source lines changed.
+   - `unavailable`: no answer for this target.
+2. `deps-check.sh` runs the repository's own dependency checker, the `check-deps` entry of the base's
+   `.agentic-workflow/commands.json`, and writes `{number}-deps.json`: `pass`, `fail`, `absent` or `error`. It runs the
+   base's code from an export of the base commit, and passes the PR's tree as data through `{head}`. It refuses an
+   entry without `{head}` (`no-head-root`).
+
+The dispositions come from this PR's review file: /addressReview's `rejected` outcome with a reason makes a duplicate
+`intentional`, and `fixed` makes it `reuse`. Any other duplicate the index marks blocking stays `open`.
+
+On any duplicate state but `ok`, the reviewer with `{duplicates}` searches siblings itself and writes the commands in
+its `search` field. Step 7 turns the rest into findings. The bad case: a PR copies an existing price check into a new
+module, and the review passes because the index was a week old.
 
 **Dispatch in parallel** (tier: fast) one subagent per lens, per `_shared/parallel-dispatch.md`. The formal check
 reviewer, when assigned, runs in the same batch at the `default` tier. Each brief is
@@ -239,7 +282,7 @@ reviewer, when assigned, runs in the same batch at the `default` tier. Each brie
 | `{patch}`, `{diffstat}`, `{diff_index}` | The absolute paths from Step 3 |
 | `{rules}`, `{learnings}` | `$AW_DIR/reviews/{number}-rules.md` and `{number}-learnings.txt` |
 | `{evidence}` | The evidence paths from Step 3, or `none` |
-| `{duplicates}` | For `duplication-and-simplification`: the absolute path of `{number}-duplicates.json`. Otherwise `none` |
+| `{duplicates}` | For `duplication-and-simplification`, or the tiny tier's `reviewer`: the absolute path of `{number}-duplicates.json` (`{number}-deps.json` sits beside it). Otherwise `none` |
 | `{output}` | `$AW_DIR/reviews/{number}-lens-<lens>.json` |
 | `{scope_note}` | On `incremental`: the `note` from Step 3, and "review only this diff; open the surrounding code for context". Otherwise empty |
 
@@ -266,6 +309,20 @@ missed bugs in the risky files. When `risky=false`, skip this step and say so in
 risky)".
 
 ## Step 7: Merge the findings
+
+First write the existing owner checks' findings as one more lens file, `{number}-lens-owner-checks.json`:
+
+```bash
+source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts/owner-checks.sh" findings --dir "$AW_DIR/reviews" --number {number}
+```
+
+It adds four kinds of finding. The verifier never sees them, so it never drops them:
+
+- `duplicate-scan-<reason_code>`, blocking: the scan isn't `ok` and no lens file has a `search`.
+- Each open duplicate, blocking, with `from_index`.
+- `deps-check-failed`, blocking, with the checker's output.
+- `deps-check-<reason_code>`, an issue: the dependency check didn't run.
 
 Read the lens JSON files and, when present, the verifier's file. They are short: at most 5 findings per lens.
 
@@ -522,6 +579,22 @@ S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
 line="$(bash "$S/finding-id.sh" map "<path>" "<line>" --from "<old commit_sha>" --to "{head_sha}")"
 ```
 
+## Step 8.5: Record the receipt
+
+A receipt tells Sindri's readiness decision that a reviewer session reviewed this exact diff (issue 5222). Only a reviewer
+session Sindri launched may write one: Sindri sets `AW_SINDRI_LAUNCH` for it and checks the launch. Sindri reads the
+head, base, merge base and diff from the forge itself. Nothing in this run's files goes into the receipt.
+
+```bash
+if [ -n "${AW_SINDRI_LAUNCH:-}" ]; then
+  sindri review receipt write "{url}" || echo "receipt: not written (sindri refused it; the line above says why)"
+else
+  echo "receipt: not written (not a Sindri-launched reviewer)"
+fi
+```
+
+A refused or skipped receipt never fails the review. Put the line it printed in the report.
+
 ## Step 9: Report to the user
 
 ```
@@ -530,8 +603,10 @@ Findings saved to $AW_DIR/reviews/{number}.json
 Run #{review_run} (previous run findings: {previous_run_finding_count}), diff: {mode} ({note})
 Size gate: {tier}, {changed_lines} changed lines in {files} files, risky: {risky} ({risky_reasons})
 Lenses: {lenses, comma-joined}
-Duplicates: code index, {findings} found | own search ({reason}) | not run (no duplication lens)
+Duplicates: code index at {index_commit}, {checked} checked, {findings} found, {open_blocking} open | own search ({reason_code}) | not run (test-only diff)
+Dependencies: {deps state} ({reason_code})
 Verifier: kept {K} of {N}, dropped {D}, {M} new | skipped (not risky)
+Receipt: recorded at {head_sha short} (authors unverified) | already recorded | not written ({reason})
 Formal check: <one line>
 
 Findings ({count}, {cut} cut by the cap of 8):

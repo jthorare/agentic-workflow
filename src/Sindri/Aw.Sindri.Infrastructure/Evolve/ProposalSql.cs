@@ -13,7 +13,11 @@ internal static class ProposalSql
 {
     internal const string Select =
         "SELECT p.id, p.state, p.tier, p.attempts, p.held_by, p.body, p.origin, p.created_at, p.updated_at, " +
-        "(SELECT json_group_array(s.session) FROM proposal_source s WHERE s.proposal_id = p.id), p.draft_branch, p.draft_commit FROM proposal p";
+        "(SELECT json_group_array(s.session) FROM proposal_source s WHERE s.proposal_id = p.id), p.draft_branch, p.draft_commit, p.released_by, p.released_at FROM proposal p";
+
+    // why: a ledger from before migration 26 has no released_* columns; its rows read them as null
+    internal static SqlStatement ForSchema(SqlStatement statement, int applied) =>
+        applied >= Ledger.LedgerDatabase.ProposalReleaseVersion ? statement : statement with { Sql = statement.Sql.Replace("p.released_by, p.released_at", "NULL, NULL", StringComparison.Ordinal) };
 
     internal static readonly System.Text.Json.JsonSerializerOptions Json = AwJson.CreateOptions(EvolveJsonContext.Default);
 
@@ -50,7 +54,9 @@ internal static class ProposalSql
             row.Origin,
             DateTimeOffset.Parse(row.CreatedAt, CultureInfo.InvariantCulture),
             DateTimeOffset.Parse(row.UpdatedAt, CultureInfo.InvariantCulture),
-            row.DraftBranch is { } branch && row.DraftCommit is { } commit ? new ProposalDraft(branch, commit) : null);
+            row.DraftBranch is { } branch && row.DraftCommit is { } commit ? new ProposalDraft(branch, commit) : null,
+            row.ReleasedBy,
+            row.ReleasedAt is null ? null : DateTimeOffset.Parse(row.ReleasedAt, CultureInfo.InvariantCulture));
     }
 
     internal sealed class RowMapper : IRowMapper<ProposalRow>
@@ -69,7 +75,9 @@ internal static class ProposalSql
             reader.GetString(8),
             reader.IsDBNull(9) ? null : reader.GetString(9),
             reader.IsDBNull(10) ? null : reader.GetString(10),
-            reader.IsDBNull(11) ? null : reader.GetString(11));
+            reader.IsDBNull(11) ? null : reader.GetString(11),
+            reader.IsDBNull(12) ? null : reader.GetString(12),
+            reader.IsDBNull(13) ? null : reader.GetString(13));
     }
 
     internal sealed class TurnsMapper : IRowMapper<string>

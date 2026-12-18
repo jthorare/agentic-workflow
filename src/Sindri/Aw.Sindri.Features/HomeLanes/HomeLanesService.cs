@@ -21,7 +21,8 @@ namespace Aw.Sindri.Features.HomeLanes;
 /// <param name="writer">Appends the pass's events.</param>
 /// <param name="scrubber">Scrubs aw-meta's text before it reaches a row.</param>
 /// <param name="clock">The read time each row's source carries.</param>
-internal sealed class HomeLanesService(IMetaTeamReader team, IForgeRepos repos, IHomeViewReader view, HomeRowWriter writer, ITextScrubber scrubber, TimeProvider clock) : IScheduledService
+/// <param name="board">Where the read of aw-meta is noted, so a box whose aw-meta can't be read shows on Home as such (issue 5250).</param>
+internal sealed class HomeLanesService(IMetaTeamReader team, IForgeRepos repos, IHomeViewReader view, HomeRowWriter writer, ITextScrubber scrubber, TimeProvider clock, HomeSourceBoard board) : IScheduledService
 {
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
     public const string Description = "Puts lanes at their recycle mark, limited agents and the merge queue on Home, from aw-meta, read-only.";
@@ -40,6 +41,7 @@ internal sealed class HomeLanesService(IMetaTeamReader team, IForgeRepos repos, 
     {
         ArgumentNullException.ThrowIfNull(run);
         var read = await team.Read(cancellationToken).ConfigureAwait(false);
+        board.Record(new HomeSourceRead(HomeLaneRows.SourceName, read.Unavailable is null, read.Unavailable is { } reason ? scrubber.Scrub(reason) : null) { NotSetUp = read.NotSetUp });
         if (read.Unavailable is { } why)
         {
             return new ScheduledResult(Idle: true, $"ok: {Unavailable}: {scrubber.Scrub(why)}");

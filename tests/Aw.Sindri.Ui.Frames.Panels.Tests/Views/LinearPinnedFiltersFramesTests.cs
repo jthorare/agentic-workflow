@@ -106,13 +106,21 @@ public sealed class LinearPinnedFiltersFramesTests : FrameHost
         var scroll = Named<ScrollViewer>(window, "LinearScroll");
         var pages = Named<ScrollViewer>(window, "Pages");
         Assert.Equal(320, window.GetVisualDescendants().OfType<Border>().Count(b => b.Name == "LinearSinceRowFrame"));
-        Assert.True(scroll.Extent.Height > scroll.Viewport.Height * 2, "the updates and the issues are taller than the window");
+        var updates = Named<Button>(window, "LinearSinceRowOpen").FindAncestorOfType<ScrollViewer>() ?? throw new InvalidOperationException("No updates viewport");
+        Assert.NotSame(scroll, updates);
+        Assert.True(updates.Extent.Height > updates.Viewport.Height * 2, "the expanded group spans multiple viewports");
         var rest = Top(bar, window);
 
-        scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height);   // the very end: past every update and every issue
+        updates.Offset = new Vector(0, updates.Extent.Height - updates.Viewport.Height);
+        Settle(window);
+        Assert.True(updates.Offset.Y > updates.Viewport.Height, "the updates scrolled");
+        Assert.Equal(rest, Top(bar, window));
+        Assert.Equal(0d, scroll.Offset.Y);
+
+        scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height);   // past the updates card to the last issue
         Settle(window);
 
-        Assert.True(scroll.Offset.Y > scroll.Viewport.Height, "the view scrolled");
+        Assert.True(scroll.Offset.Y > 0, "the issues scrolled");
         Assert.Equal(rest, Top(bar, window));
         Assert.Equal(0d, pages.Offset.Y);
         Assert.True(pages.Extent.Height <= pages.Viewport.Height + 0.5, "the page's own scroller has nothing to scroll on the Linear view");

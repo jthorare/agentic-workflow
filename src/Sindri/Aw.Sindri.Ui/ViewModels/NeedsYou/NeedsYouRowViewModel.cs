@@ -81,7 +81,7 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
     /// <summary>Where Enter and a click on the title go: the row's own sheet, keyed on the row id (never the subject).</summary>
     public DeepLink SheetLink => new(DeepLinkKind.NeedsYou, Entry.Id);
 
-    /// <summary>Where a click on the row goes, from Home, the inbox or the tray: the served route when there is one, else the row's own sheet.</summary>
+    /// <summary>Where a click on the row goes, from Home, the inbox or the tray: the served route when there is one, else the row's own sheet. The shell keeps a workflow's question on its row (#5368).</summary>
     public DeepLink OpenLink => RouteLink ?? SheetLink;
 
     /// <summary>True when the row names an item, so it offers Open.</summary>

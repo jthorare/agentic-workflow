@@ -188,11 +188,13 @@ internal sealed partial class ShellWindow
         return true;
     }
 
-    // The panel's focus stops: the todo rows, Show all, Show done and the From elsewhere line.
+    // The panel's focus stops: the todo rows, Show all, Show done, From elsewhere and cached Linear activity.
     private static bool IsPanelStop(InputElement c) =>
         c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true }
         && (c is Border b ? b.Classes.Contains("todo-row") || string.Equals(b.Name, "ElsewhereFrame", StringComparison.Ordinal) || IsAttentionName(b.Name)
-            : c is Button && (string.Equals(c.Name, "TodoShowAll", StringComparison.Ordinal) || string.Equals(c.Name, "TodoDoneToggle", StringComparison.Ordinal)));
+            : c is Button && (string.Equals(c.Name, "TodoShowAll", StringComparison.Ordinal)
+                || string.Equals(c.Name, "TodoDoneToggle", StringComparison.Ordinal)
+                || string.Equals(c.Name, "LinearNewLink", StringComparison.Ordinal)));
 
     // Esc leaves an open attention row's buttons (it folds to its line), then folds the expanded panel (after the chord, the quick-add box and the layers above); focus stays on the same todo, else the panel.
     private bool EscapeTodoPanel(ShellViewModel shell)

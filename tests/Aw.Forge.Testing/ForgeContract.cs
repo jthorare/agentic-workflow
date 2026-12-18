@@ -10,7 +10,7 @@ namespace Aw.Forge.Testing;
 /// The whole IForge and IForgeSeed contract: the read side from <see cref="ForgeReadContract"/> plus every write and the
 /// seeding that lets a test play the other side. The same tests run against the fake and the file forge.
 /// </summary>
-public abstract class ForgeContract : ForgeReadContract
+public abstract class ForgeContract : ForgeObserveContract
 {
     private const string Feature = "feature/contract";
 

@@ -23,7 +23,7 @@ internal sealed partial class ShellViewModel
     private void InitAgents(IClipboard clipboard, ILauncher launcher, WindowPorts ports)
     {
         Agents = new AgentsPageViewModel(_api, clipboard, _clock, Health.Catalog, connector: ports.Terminal, stopper: ports.Stopper);
-        AgentSheet = new SessionSheetViewModel(_api);
+        AgentSheet = new SessionSheetViewModel(_api, launcher as IFolderLauncher);
         InitAgentsPage();
         InitAgentSheet();
         InitAgentCounts();

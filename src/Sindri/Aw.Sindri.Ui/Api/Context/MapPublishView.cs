@@ -9,6 +9,7 @@ namespace Aw.Sindri.Ui.Api.Context;
 /// <param name="Version">Version, as served.</param>
 /// <param name="Until">Until, as served.</param>
 /// <param name="Lines">Lines, as served (Sindri's sentences; the app shows them as they are).</param>
+/// <param name="PublishedAt">The publication instant when recorded. Held maps have none.</param>
 internal sealed record MapPublishView(
     string State,
     string Word,
@@ -17,4 +18,5 @@ internal sealed record MapPublishView(
     IReadOnlyList<MapPublishStaleRepo> StaleRepos,
     int Version,
     DateTimeOffset? Until,
-    IReadOnlyList<string> Lines);
+    IReadOnlyList<string> Lines,
+    DateTimeOffset? PublishedAt = null);
