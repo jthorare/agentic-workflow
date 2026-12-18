@@ -18,6 +18,11 @@ public abstract class OpenPrIndexContract
     /// <returns>The index.</returns>
     protected abstract Task<IOpenPrIndex> Trusted(params (string Pr, bool Merged)[] closed);
 
+    /// <summary>Creates a trusted index seeded with closed/merged PRs and head commit shas.</summary>
+    /// <param name="closed">Closed/merged PRs with their head commit facts.</param>
+    /// <returns>The index.</returns>
+    protected abstract Task<IOpenPrIndex> TrustedPulls(params (string Pr, ClosedPull Pull)[] closed);
+
     /// <summary>Creates an untrusted index (no full sync or last pull failed).</summary>
     /// <param name="closed">Closed/merged PRs that would otherwise be stored.</param>
     /// <returns>The index.</returns>
@@ -40,6 +45,27 @@ public abstract class OpenPrIndexContract
         Expect.True(map[Repo + "#8"].Merged);
         Expect.True(!map.ContainsKey(Repo + "#9"));
         Expect.True(!map.ContainsKey(Repo + "#99"));
+    }
+
+    /// <summary>A merged PR preserves its stored head commit sha, while an unmerged closed PR always reports a null head sha.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task Closed_returns_head_sha_only_for_merged_prs()
+    {
+        var mergedSha = new string('a', 40);
+        var closedSha = new string('b', 40);
+        var index = await TrustedPulls(
+            (Repo + "#10", new ClosedPull(Merged: true, mergedSha)),
+            (Repo + "#11", new ClosedPull(Merged: false, closedSha)),
+            (Repo + "#12", new ClosedPull(Merged: true, HeadSha: null)));
+
+        var result = await index.Closed([Repo + "#10", Repo + "#11", Repo + "#12"], Token);
+
+        Expect.True(result.IsSuccess);
+        var map = result.Value!;
+        Expect.Equal(mergedSha, map[Repo + "#10"].HeadSha);
+        Expect.True(map[Repo + "#11"].HeadSha is null);
+        Expect.True(map[Repo + "#12"].HeadSha is null);
     }
 
     /// <summary>An empty request against a trusted source returns an empty map; against an untrusted source it returns null.</summary>

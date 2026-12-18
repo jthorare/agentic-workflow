@@ -23,4 +23,21 @@ public static class WorktreeMergedHead
             && IsFullSha(head)
             && string.Equals(head, mergedHead, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>Inspects <paramref name="worktree"/> and marks it merged when its existing tree sits on <paramref name="mergedHead"/>.</summary>
+    /// <param name="inspector">Reads disk and git state.</param>
+    /// <param name="worktree">The tracked worktree.</param>
+    /// <param name="mergedHead">The bound merged PR's head commit sha, or null when none is known.</param>
+    /// <param name="cancellationToken">Cancels the git calls.</param>
+    /// <returns>The inspected state, with <see cref="WorktreeState.Merged"/> promoted when the squash-merged head matches.</returns>
+    public static async ValueTask<WorktreeState> Inspect(IWorktreeInspector inspector, ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(inspector);
+        ArgumentNullException.ThrowIfNull(worktree);
+        var state = await inspector.Inspect(worktree, cancellationToken).ConfigureAwait(false);
+        return state is { Exists: true, Merged: false }
+            && await Matches(inspector, worktree.Path, mergedHead, cancellationToken).ConfigureAwait(false)
+            ? state with { Merged = true }
+            : state;
+    }
 }

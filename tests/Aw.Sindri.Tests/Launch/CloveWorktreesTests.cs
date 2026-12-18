@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Worktrees;
@@ -139,6 +140,23 @@ public sealed class CloveWorktreesTests : IAsyncLifetime
         var kept = await Clove().Remove(dirty, allowUnpushed: true, Token);
 
         Assert.Equal(SindriErrors.WorktreeDirty.Code, kept.Error.Code);
+    }
+
+    [Fact]
+    public async Task LaunchWorktrees_passes_allowUnpushed_through_to_clove_for_clean_squash_merged_clones()
+    {
+        var clean = await Made("launch-squash-clean");
+        await TempGitRepo.GitIn(clean, [.. IsolatedGit.NoHooks, "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "squash merged locally"]);
+        var launch = new LaunchWorktrees(
+            new GitWorktrees(),
+            Clove(),
+            static _ => ValueTask.FromResult<WorktreeSettings?>(new WorktreeSettings(Strategy: "clove")),
+            static _ => null);
+
+        var removed = await launch.Remove(clean, allowUnpushed: true, Token);
+
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
+        Assert.Contains($"-C {clean} remove --keep-branch --keep-forks --json -- {clean}", await File.ReadAllLinesAsync(_log, Token), StringComparer.Ordinal);
     }
 
     [Fact]

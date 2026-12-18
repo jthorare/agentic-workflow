@@ -152,4 +152,26 @@ public sealed class WorktreePullStatesTests
         _ = _index.Untrusted();
         Assert.Empty(await Service().MergedHeads([Tracked("merged", "feat/merged")], Token));
     }
+
+    [Fact]
+    public async Task Merged_heads_tolerates_duplicate_worktree_refs_in_the_registry()
+    {
+        var sha1 = new string('d', 40);
+        var sha2 = new string('e', 40);
+        await Bind("same", BoardPulls.Repo + "#46");
+        await Bind("conflict", BoardPulls.Repo + "#47");
+        _ = _index.AnswerPulls(
+            (BoardPulls.Repo + "#46", new ClosedPull(Merged: true, sha1)),
+            (BoardPulls.Repo + "#47", new ClosedPull(Merged: true, sha2)));
+
+        var heads = await Service().MergedHeads([
+            Tracked("same", "feat/same"),
+            Tracked("same", "feat/same"),
+            Tracked("conflict", "feat/conflict"),
+            Tracked("conflict", "feat/other"),
+        ], Token);
+
+        var only = Assert.Single(heads);
+        Assert.Equal((A.Worktree("same").Value, sha1), (only.Key, only.Value));
+    }
 }

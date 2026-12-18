@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.SweepWorktrees;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Worktrees;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -31,7 +32,10 @@ public sealed class FakeWorktreeRegistryContractTests : WorktreeRegistryContract
         var worktrees = new DamageAfterFirstRemove(registry, removedPaths);
         var caller = new CallerContextBuilder().Human().InRepo("demo").Build();
         var access = new WorktreeAccess(new FixedCallerContextAccessor(caller), new FixedProfile());
-        var service = new SweepWorktreesService(access, worktrees, registry, new AllReclaimableInspector(), new NoOpTracking(), new NoOpPulls());
+        var inspector = new AllReclaimableInspector();
+        var tracking = new NoOpTracking();
+        var removal = new TrackedWorktreeRemoval(worktrees, registry, inspector, tracking);
+        var service = new SweepWorktreesService(access, removal, registry, inspector, tracking, new NoOpPulls(), NullLogger<SweepWorktreesService>.Instance);
 
         var result = await service.Handle(new SweepWorktreesRequest(Repo: null, Apply: true), ct);
 

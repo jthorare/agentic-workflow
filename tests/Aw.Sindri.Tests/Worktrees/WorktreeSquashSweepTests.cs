@@ -1,6 +1,5 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Worktrees;
-using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -74,15 +73,37 @@ public sealed class WorktreeSquashSweepTests
         _ = Assert.Single(await rig.Tracked());
     }
 
+    [Fact]
+    public async Task Sweep_still_reclaims_git_merged_trees_when_pull_lookup_throws()
+    {
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var made = (await rig.Create(human, "feat/git-merged")).Value;
+        await WorktreeRig.Commit(made.Path);
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "merge", "--no-ff", "-q", "-m", "merge feat/git-merged", "feat/git-merged");
+        rig.PullSource = new ThrowingPulls();
+
+        var applied = await rig.Sweep(human, apply: true);
+
+        Assert.True(applied.IsSuccess, applied.IsError ? applied.Error.Message : null);
+        _ = Assert.Single(applied.Value.Reclaimed);
+        Assert.False(Directory.Exists(made.Path));
+        Assert.Empty(await rig.Tracked());
+    }
+
     private static async Task<(WorktreeView Tree, string Head)> SquashMerged(WorktreeRig rig, string branch)
     {
         var made = (await rig.Create(WorktreeRig.Human(), branch)).Value;
-        await File.WriteAllTextAsync(Path.Combine(made.Path, "squashed.txt"), "work", Token);
-        await TempGitRepo.GitIn(made.Path, "add", "squashed.txt");
-        await TempGitRepo.GitIn(made.Path, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "work in " + branch);
-        var head = await TempGitRepo.GitOut(made.Path, "rev-parse", "HEAD");
-        _ = await rig.Repo.Git("merge", "--squash", "-q", branch);
-        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash " + branch);
+        var head = await rig.SquashMerge(made.Path, branch, Token);
         return (made, head);
+    }
+
+    private sealed class ThrowingPulls : IWorktreePulls
+    {
+        public ValueTask<IReadOnlyDictionary<string, string>> States(IReadOnlyList<WorktreeView> worktrees, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("context db unavailable");
+
+        public ValueTask<IReadOnlyDictionary<string, string>> MergedHeads(IReadOnlyList<ManagedWorktree> worktrees, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("context db unavailable");
     }
 }

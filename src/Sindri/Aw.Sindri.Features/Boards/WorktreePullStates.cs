@@ -98,7 +98,7 @@ internal sealed class WorktreePullStates(IViewReader views, IReviewFacts facts, 
             return bound;
         }
 
-        var branches = worktrees.ToDictionary(static w => w.Ref, static w => w.Branch, StringComparer.Ordinal);
+        var branches = UniqueBranches(worktrees);
         foreach (var row in rows.Value)
         {
             if (branches.TryGetValue(row.Id.Value, out var branch)
@@ -110,6 +110,31 @@ internal sealed class WorktreePullStates(IViewReader views, IReviewFacts facts, 
         }
 
         return bound;
+    }
+
+    // ref -> branch, ignoring any duplicate ref whose entries disagree on branch so malformed registry.json never throws or matches the wrong branch
+    private static Dictionary<string, string> UniqueBranches(IReadOnlyList<ManagedWorktree> worktrees)
+    {
+        var branches = new Dictionary<string, string>(StringComparer.Ordinal);
+        var ambiguous = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var worktree in worktrees)
+        {
+            if (ambiguous.Contains(worktree.Ref))
+            {
+                continue;
+            }
+
+            if (branches.TryGetValue(worktree.Ref, out var seen) && !string.Equals(seen, worktree.Branch, StringComparison.Ordinal))
+            {
+                _ = branches.Remove(worktree.Ref);
+                _ = ambiguous.Add(worktree.Ref);
+                continue;
+            }
+
+            branches[worktree.Ref] = worktree.Branch;
+        }
+
+        return branches;
     }
 
     // worktree id -> 'owner/name#42' of the tracked rows that are bound to a PR

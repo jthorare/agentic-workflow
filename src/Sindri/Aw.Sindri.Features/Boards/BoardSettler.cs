@@ -4,13 +4,14 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Settles a card whose PR merged (boards spec REQ-9, REQ-10), under the card's lock (<see cref="ICardAutomationGate"/>), so hands-off lands before all of it or after it. In order: the run may do it
-/// (<see cref="BoardSettleAuthority"/>), a stored PR record says merged, the card's worktrees are removed (never forced), the card moves to its board's last column. Every check comes before the first change.
+/// (<see cref="BoardSettleAuthority"/>), a stored PR record says merged, the host still holds the lease, the card's worktrees are removed (never forced), the card moves to its board's last column. Every check comes before the first change.
 /// A crash between the removal and the move leaves a card with no worktree: the retry finds none to remove and moves it. The card writer takes no card lock, so calling it in here can't deadlock.
 /// </summary>
 /// <param name="gate">The card's lock and the hands-off check.</param>
@@ -19,7 +20,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">The card's board.</param>
 /// <param name="trees">The card's worktrees.</param>
 /// <param name="cards">The card writer.</param>
-internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthority authority, IOpenPrIndex pulls, IViewReader views, BoardSettleWorktrees trees, IBoardCards cards) : IBoardSettlePort
+/// <param name="held">The lease this host holds; checked before any disk or registry mutation.</param>
+internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthority authority, IOpenPrIndex pulls, IViewReader views, BoardSettleWorktrees trees, IBoardCards cards, HeldLease held) : IBoardSettlePort
 {
     public ValueTask<Result<BoardSettled>> Settle(WorkflowRunId run, BoardCardId card, CancellationToken cancellationToken) =>
         gate.Automated(card, (row, ct) => Held(run, row, ct), cancellationToken);
@@ -41,6 +43,11 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
         if (column.IsError)
         {
             return column.Error;
+        }
+
+        if (held.Current is null)
+        {
+            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
         var removed = await trees.Remove(card, pr.Value.Pr, pr.Value.HeadSha, cancellationToken).ConfigureAwait(false);

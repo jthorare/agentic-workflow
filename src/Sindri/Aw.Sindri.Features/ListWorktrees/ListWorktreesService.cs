@@ -80,12 +80,7 @@ internal sealed partial class ListWorktreesService(
         var views = new List<WorktreeView>();
         foreach (var worktree in tracked)
         {
-            var state = await inspector.Inspect(worktree, cancellationToken).ConfigureAwait(false);
-            if (!state.Missing && !state.Merged && await WorktreeMergedHead.Matches(inspector, worktree.Path, mergedHeads.GetValueOrDefault(worktree.Ref), cancellationToken).ConfigureAwait(false))
-            {
-                state = state with { Merged = true };
-            }
-
+            var state = await WorktreeMergedHead.Inspect(inspector, worktree, mergedHeads.GetValueOrDefault(worktree.Ref), cancellationToken).ConfigureAwait(false);
             views.Add(WorktreeAccess.View(worktree, state));
         }
 

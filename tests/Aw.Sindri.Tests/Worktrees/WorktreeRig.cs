@@ -127,11 +127,23 @@ internal sealed class WorktreeRig : IDisposable
         new RemoveWorktreeService(Access(caller), _registry, Removal).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<SweepWorktreesResponse>> Sweep(CallerContext caller, bool apply = false) =>
-        new SweepWorktreesService(Access(caller), _worktrees, _registry, Inspector, Tracking, PullSource ?? new SetPulls(PrStates, MergedHeads)).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
+        new SweepWorktreesService(Access(caller), Removal, _registry, Inspector, Tracking, PullSource ?? new SetPulls(PrStates, MergedHeads), NullLogger<SweepWorktreesService>.Instance).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
 
     /// <summary>Commits an empty commit in a worktree.</summary>
     internal static Task Commit(string worktree) =>
         TempGitRepo.GitIn(worktree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "work in " + Path.GetFileName(worktree));   // why: an empty commit with the same parent, message and second has the same sha, so two branches would share a tip
+
+    /// <summary>Commits a file in <paramref name="worktreePath"/> and squash-merges <paramref name="branch"/> into the repo's main branch, returning the worktree's merged HEAD sha.</summary>
+    internal async Task<string> SquashMerge(string worktreePath, string branch, CancellationToken cancellationToken)
+    {
+        await File.WriteAllTextAsync(Path.Combine(worktreePath, "squashed.txt"), "work", cancellationToken);
+        await TempGitRepo.GitIn(worktreePath, "add", "squashed.txt");
+        await TempGitRepo.GitIn(worktreePath, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "work in " + branch);
+        var head = await TempGitRepo.GitOut(worktreePath, "rev-parse", "HEAD");
+        _ = await Repo.Git("merge", "--squash", "-q", branch);
+        _ = await Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash " + branch);
+        return head;
+    }
 
     public void Dispose()
     {

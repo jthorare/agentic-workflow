@@ -17,6 +17,7 @@ The step fails, and the card stays where it is, in these cases:
 
 - `SND-AUTH-002`: the run may not settle this card. See the list below.
 - `SND-BOARD-003`: the card is hands-off. The step removes nothing.
+- `SND-CARD-404`: no card with `cardId` exists.
 - `SND-GRAPH-102`: Sindri's stored GitHub record does not say that the card's pull request merged. The step reads that record and never trusts the trigger's word for it. Run the step again after the next GitHub sync.
 - `SND-WT-004`: a worktree has uncommitted or untracked files, or commits that no remote or main branch holds and that are not at the merged pull request's head commit (a clean tree at a squash-merged pull request's head commit is removed; any commit added after the merge keeps it). The worktree stays on disk. The step never forces a removal.
 - `SND-WT-007`: a process still works in a worktree.

@@ -38,7 +38,7 @@ public sealed class FakeOpenPrIndex : IOpenPrIndex
         {
             if (BoardPr.TryParse(pr, out var repo, out var number))
             {
-                _stored[BoardPr.Format(repo, number)] = pull;
+                _stored[BoardPr.Format(repo, number)] = pull.Merged ? pull : pull with { HeadSha = null };
             }
         }
 

@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.ApiGoldens;
 using Microsoft.Extensions.DependencyInjection;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
@@ -163,12 +164,55 @@ public sealed class BoardEndpointsSecurityTests
         _ = (await cards.Link(new BoardCardLinking(card, BoardCardLinkKind.Evidence, "a/b#99", Primary: false, "revert of a/b#42"), Token)).Value;
         await h.Boards.CatchUp();
 
-        var index = new StaticClosedIndex("a/b#99");
+        var index = new FakeOpenPrIndex().AnswerPulls(("a/b#99", new ClosedPull(Merged: true, "1111111111111111111111111111111111111111")));
         var watch = new BoardRevertWatch(new EmptyHeads(), index, cards, h.Boards.Views.Views);
         var reopened = await watch.Run(Token);
 
         Assert.True(reopened.IsSuccess, reopened.IsError ? reopened.Error.ToString() : null);
         Assert.Equal(0, reopened.Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Link_and_reopen_services_wait_for_the_card_automation_gate_before_mutating()
+    {
+        var h = await BoardCardsHarness.Start();
+        var cards = h.Cards();
+        var card = (await cards.Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Local("gated-write"), "Card"), Token)).Value.Card.Id;
+        await h.Boards.CatchUp();
+        var callers = new AsyncLocalCallerContextAccessor(new SequentialIdGenerator());
+        var ready = new FixedStatus(new ViewsStatus(Cursor: 99, LedgerHead: 99, ProjectedAt: null, Rebuilding: false, Stalled: false, StalledAt: null, StalledType: null));
+        using var gate = new CardAutomationGate(h.Boards.Views.Views, h.Boards.Slice.Store, ready);
+        var link = new LinkBoardCardService(cards, gate, callers);
+        var reopen = new ReopenBoardCardService(cards, gate, callers);
+        using var entered = new ManualResetEventSlim();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var holder = gate.Automated(card, async (_, ct) =>
+        {
+            entered.Set();
+            await release.Task.WaitAsync(ct);
+            return Results.Success(1);
+        }, Token).AsTask();
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(5), Token));
+
+        Task<Result<BoardCardResponse>> linkTask;
+        Task<Result<BoardCardResponse>> reopenTask;
+        using (callers.Enter(A.Caller().Human().Build()))
+        {
+            linkTask = link.Handle(new LinkBoardCardRequest(card.Value, BoardCardLinkKind.Pr, "a/b#42", Primary: true), Token).AsTask();
+            reopenTask = reopen.Handle(new ReopenBoardCardRequest(card.Value, "regression"), Token).AsTask();
+        }
+
+        Assert.False(linkTask.IsCompleted);
+        Assert.False(reopenTask.IsCompleted);
+
+        release.SetResult();
+        _ = await holder;
+        var linked = await linkTask;
+        var reopened = await reopenTask;
+
+        Assert.True(linked.IsSuccess, linked.IsError ? linked.Error.ToString() : null);
+        Assert.True(reopened.IsSuccess, reopened.IsError ? reopened.Error.ToString() : null);
     }
 
     private sealed class FixedStatus(ViewsStatus status) : IProjectorStatus
@@ -182,12 +226,5 @@ public sealed class BoardEndpointsSecurityTests
     {
         public ValueTask<Result<IReadOnlyList<OpenPrHead>?>> Open(CancellationToken cancellationToken) =>
             ValueTask.FromResult(Results.Success<IReadOnlyList<OpenPrHead>?>(value: []));
-    }
-
-    private sealed class StaticClosedIndex(string mergedPr) : IOpenPrIndex
-    {
-        public ValueTask<Result<IReadOnlyDictionary<string, ClosedPull>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<IReadOnlyDictionary<string, ClosedPull>?>>(
-                prs.Where(p => string.Equals(p, mergedPr, StringComparison.Ordinal)).ToDictionary(static p => p, static _ => new ClosedPull(Merged: true, "1111111111111111111111111111111111111111"), StringComparer.Ordinal));
     }
 }

@@ -3,6 +3,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Worktrees;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.SweepWorktrees;
 
@@ -13,12 +14,15 @@ namespace Aw.Sindri.Features.SweepWorktrees;
 /// (SND-WT-004) and reported in Skipped. Untracked worktrees are listed by 'worktree list' and never swept. A person only. A tracked record whose folder is gone is dropped on Apply.
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
-/// <param name="worktrees">Removes through the strategy that made it.</param>
+/// <param name="removal">Removes a tracked worktree through the strategy that made it, updates the registry and tells the boards.</param>
 /// <param name="registry">The tracked worktrees.</param>
 /// <param name="inspector">The disk and git reads.</param>
-/// <param name="tracking">Tells the boards; it never fails the call.</param>
+/// <param name="tracking">Tells the boards when a missing folder's record is dropped; never fails the call.</param>
 /// <param name="pulls">The merged PR head commits from stored PR records (issue 5336).</param>
-internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking, IWorktreePulls pulls) : IService<SweepWorktreesRequest, SweepWorktreesResponse>
+/// <param name="logger">Where a PR read that threw is logged.</param>
+internal sealed partial class SweepWorktreesService(
+    WorktreeAccess access, TrackedWorktreeRemoval removal, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking, IWorktreePulls pulls, ILogger<SweepWorktreesService> logger)
+    : IService<SweepWorktreesRequest, SweepWorktreesResponse>
 {
     public async ValueTask<Result<SweepWorktreesResponse>> Handle(SweepWorktreesRequest request, CancellationToken cancellationToken)
     {
@@ -53,12 +57,12 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
 
     private async ValueTask<Result<SweepWorktreesResponse>> Sweep(List<ManagedWorktree> tracked, bool apply, CancellationToken cancellationToken)
     {
-        var context = new SweepContext(new TrackedWorktreeRemoval(worktrees, registry, inspector, tracking), apply, [], []);
-        var mergedHeads = await pulls.MergedHeads(tracked, cancellationToken).ConfigureAwait(false);
+        var context = new SweepContext(removal, apply, [], []);
+        var mergedHeads = await ReadMergedHeads(tracked, cancellationToken).ConfigureAwait(false);
         foreach (var worktree in tracked)
         {
             var mergedHead = mergedHeads.GetValueOrDefault(worktree.Ref);
-            var state = await InspectWithPull(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
+            var state = await WorktreeMergedHead.Inspect(inspector, worktree, mergedHead, cancellationToken).ConfigureAwait(false);
             if (state.Missing && apply)
             {
                 var dropped = await Forget(worktree, cancellationToken).ConfigureAwait(false);
@@ -82,6 +86,22 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
 
         return new SweepWorktreesResponse(apply, context.Reclaimed, context.Skipped);
     }
+
+    private async ValueTask<IReadOnlyDictionary<string, string>> ReadMergedHeads(List<ManagedWorktree> tracked, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await pulls.MergedHeads(tracked, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException && !cancellationToken.IsCancellationRequested)   // boundary: a PR read that throws skips squash-merge hints, never git-ancestry sweeps
+        {
+            LogNoMergedHeads(logger, e.GetType().Name, e.Message);
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The worktree sweep has no merged PR heads: the read threw {Type}: {Detail}")]
+    private static partial void LogNoMergedHeads(ILogger logger, string type, string detail);
 
     private static async ValueTask<Error?> ReclaimOne(
         SweepContext context,
@@ -113,14 +133,6 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
     }
 
     private sealed record SweepContext(TrackedWorktreeRemoval Removal, bool Apply, List<WorktreeView> Reclaimed, List<SweepSkip> Skipped);
-
-    private async ValueTask<WorktreeState> InspectWithPull(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
-    {
-        var state = await inspector.Inspect(worktree, cancellationToken).ConfigureAwait(false);
-        return !state.Missing && !state.Merged && await WorktreeMergedHead.Matches(inspector, worktree.Path, mergedHead, cancellationToken).ConfigureAwait(false)
-            ? state with { Merged = true }
-            : state;
-    }
 
     private async ValueTask<Error?> Forget(ManagedWorktree worktree, CancellationToken cancellationToken)
     {

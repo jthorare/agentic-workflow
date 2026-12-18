@@ -2,9 +2,9 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Tests.Workflow.Effects;
 using Aw.Sindri.Tests.Worktrees;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -106,20 +106,35 @@ public sealed class BoardSettlerTests
     }
 
     [Fact]
-    public async Task A_retry_after_a_stop_between_the_removal_and_the_move_finishes_once()
+    public async Task A_settler_without_the_writer_lease_fails_before_removing_any_worktree()
     {
         using var rig = await BoardSettleRig.Start();
         var (card, run) = await Ready(rig);
         var tree = await rig.Tree();
         var held = rig.Cards.H.Boards.Slice.Held;
-        // why: the harness holds the lease; with it gone the card writer refuses, as in a process that ends after the removal
         var grant = held.Current!;
         held.Clear();
+
         var stopped = await rig.Settle(run, card);
+
         Assert.True(stopped.IsError);
-        Assert.False(Directory.Exists(tree.Path));
+        Assert.Equal(SindriErrors.NotRunning.Code, stopped.Error.Code);
+        Assert.True(Directory.Exists(tree.Path));
+        _ = Assert.Single(await rig.Trees.Registry.List(Token));
         Assert.NotEqual("Done", await rig.Column(card), StringComparer.Ordinal);
         held.Hold(grant);
+    }
+
+    [Fact]
+    public async Task A_retry_after_a_stop_between_the_removal_and_the_move_finishes_once()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        // why: simulates a process crash right after the worktree was removed and before the card moved
+        _ = (await rig.Trees.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value)).Value;
+        Assert.False(Directory.Exists(tree.Path));
+        Assert.NotEqual("Done", await rig.Column(card), StringComparer.Ordinal);
 
         var retried = (await rig.Settle(run, card)).Value;
         var again = (await rig.Settle(run, card)).Value;
@@ -147,13 +162,19 @@ public sealed class BoardSettlerTests
     }
 
     [Fact]
-    public async Task Trees_of_another_card_or_another_pr_stay()
+    public async Task Trees_of_another_card_or_another_pr_or_a_recreated_branch_stay()
     {
         using var rig = await BoardSettleRig.Start();
         var (card, run) = await Ready(rig);
         var own = await rig.Tree("feat/own", pr: null, card);
         var otherPr = await rig.Tree("feat/other-pr", BoardSettleRig.OtherPr);
         var otherCard = await rig.Tree("feat/other-card", BoardSettleRig.Pr, BoardCardId.From("card-other"));
+        var sameCardOtherPr = await rig.Tree("feat/same-card-other-pr", BoardSettleRig.OtherPr, card);
+        var recreated = (await rig.Trees.Create(WorktreeRig.Human(), "feat/recreated-new")).Value;
+        await rig.Cards.H.Record(
+            EventTypes.WorktreeTracked,
+            new WorktreeTracked(recreated.WorktreeId!.Value, "acme/api", recreated.Path, "feat/recreated-old", Session: null, card, BoardSettleRig.Pr),
+            "test.tracked:" + recreated.WorktreeId.Value.Value);
 
         var settled = (await rig.Settle(run, card)).Value;
 
@@ -162,6 +183,8 @@ public sealed class BoardSettlerTests
         Assert.False(Directory.Exists(own.Path));
         Assert.True(Directory.Exists(otherPr.Path));
         Assert.True(Directory.Exists(otherCard.Path));
+        Assert.True(Directory.Exists(sameCardOtherPr.Path));
+        Assert.True(Directory.Exists(recreated.Path));
     }
 
     [Fact]
@@ -170,12 +193,7 @@ public sealed class BoardSettlerTests
         using var rig = await BoardSettleRig.Start();
         var (card, run) = await Ready(rig);
         var tree = await rig.Tree("feat/squashed");
-        await File.WriteAllTextAsync(Path.Combine(tree.Path, "squashed.txt"), "work", Token);
-        await TempGitRepo.GitIn(tree.Path, "add", "squashed.txt");
-        await TempGitRepo.GitIn(tree.Path, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash work");
-        var head = await TempGitRepo.GitOut(tree.Path, "rev-parse", "HEAD");
-        _ = await rig.Trees.Repo.Git("merge", "--squash", "-q", "feat/squashed");
-        _ = await rig.Trees.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash feat/squashed");
+        var head = await rig.Trees.SquashMerge(tree.Path, "feat/squashed", Token);
         rig.Pulls.Set(BoardSettleRig.Pr, merged: true, head);
 
         var settled = await rig.Settle(run, card);
@@ -196,12 +214,7 @@ public sealed class BoardSettlerTests
         using var rig = await BoardSettleRig.Start();
         var (card, run) = await Ready(rig);
         var tree = await rig.Tree("feat/squashed");
-        await File.WriteAllTextAsync(Path.Combine(tree.Path, "squashed.txt"), "work", Token);
-        await TempGitRepo.GitIn(tree.Path, "add", "squashed.txt");
-        await TempGitRepo.GitIn(tree.Path, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash work");
-        var mergedHead = await TempGitRepo.GitOut(tree.Path, "rev-parse", "HEAD");
-        _ = await rig.Trees.Repo.Git("merge", "--squash", "-q", "feat/squashed");
-        _ = await rig.Trees.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash feat/squashed");
+        var mergedHead = await rig.Trees.SquashMerge(tree.Path, "feat/squashed", Token);
         rig.Pulls.Set(BoardSettleRig.Pr, merged: true, mergedHead);
         if (dirty)
         {

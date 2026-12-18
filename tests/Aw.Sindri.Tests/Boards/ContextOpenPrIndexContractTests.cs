@@ -23,12 +23,15 @@ public sealed class ContextOpenPrIndexContractTests : OpenPrIndexContract
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     protected override Task<IOpenPrIndex> Trusted(params (string Pr, bool Merged)[] closed) =>
+        Build(SyncPhase.Incremental, [.. closed.Select(static c => (c.Pr, new ClosedPull(c.Merged)))]);
+
+    protected override Task<IOpenPrIndex> TrustedPulls(params (string Pr, ClosedPull Pull)[] closed) =>
         Build(SyncPhase.Incremental, closed);
 
     protected override Task<IOpenPrIndex> Untrusted(params (string Pr, bool Merged)[] closed) =>
-        Build(SyncPhase.Recent, closed);
+        Build(SyncPhase.Recent, [.. closed.Select(static c => (c.Pr, new ClosedPull(c.Merged)))]);
 
-    private static async Task<IOpenPrIndex> Build(SyncPhase phase, (string Pr, bool Merged)[] closed)
+    private static async Task<IOpenPrIndex> Build(SyncPhase phase, (string Pr, ClosedPull Pull)[] closed)
     {
         var harness = new ViewsHarness();
         var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("api", "/repos/api")], Context: JsonDocument.Parse(ContextJson).RootElement.Clone())).Value;
@@ -41,8 +44,9 @@ public sealed class ContextOpenPrIndexContractTests : OpenPrIndexContract
             return RecordSamples.Write(RecordSamples.Record(string.Create(CultureInfo.InvariantCulture, $"github:pr/Acme/api/{number}"), source: RecordSamples.Github) with
             {
                 Kind = RecordKind.Pr,
-                State = c.Merged ? RecordState.Merged : RecordState.Closed,
+                State = c.Pull.Merged ? RecordState.Merged : RecordState.Closed,
                 Audience = AudienceKey.From("repo:Acme/api"),
+                Pull = c.Pull.HeadSha is null ? null : new PullFacts([], c.Pull.HeadSha, []),
             }, "body");
         })];
         _ = (await store.Commit(new RecordBatch(RecordSamples.Github, writes, [], new SyncPosition(SourceCursor.From("1"), phase, BackfillCursor: null), RecordSamples.Now), Token)).Value;
