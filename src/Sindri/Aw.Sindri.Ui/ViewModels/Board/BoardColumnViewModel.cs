@@ -73,8 +73,20 @@ internal sealed class BoardColumnViewModel : ObservableObject
     /// <summary>Accessible name and tooltip for the column collapse button, naming the column.</summary>
     public string CollapseTip => IsCollapsed ? $"{Labels.BoardExpandColumn}: {Name}" : $"{Labels.BoardCollapseColumn}: {Name}";
 
-    /// <summary>Compact 3-character column badge shown inside the narrow collapsed strip.</summary>
-    public string ShortLabel => Name.Length <= 4 ? Name : Name[..3];
+    /// <summary>Compact column badge shown inside the narrow collapsed strip (no trailing spaces or collisions).</summary>
+    public string ShortLabel => Abbreviate(Name);
+
+    private static string Abbreviate(string name)
+    {
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length switch
+        {
+            0 => string.Empty,
+            1 => name.Length <= 4 ? name : name[..3],
+            _ when name.Replace(" ", string.Empty, StringComparison.Ordinal).Length <= 4 => name.Replace(" ", string.Empty, StringComparison.Ordinal),
+            _ => string.Concat(words[0][..Math.Min(2, words[0].Length)], words[1][..1]),
+        };
+    }
 
     /// <summary>True while the inline "+ Add card" box at the bottom of this column is open.</summary>
     public bool IsAddingCard

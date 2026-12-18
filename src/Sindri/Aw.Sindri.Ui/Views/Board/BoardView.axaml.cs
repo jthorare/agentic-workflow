@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Board;
 
@@ -11,12 +12,15 @@ namespace Aw.Sindri.Ui.Views.Board;
 /// <summary>Work's board (boards spec PR 4 + Ph4b Clawban UI parity): left sidebar, stats strip + live filter, 5 color-accented columns with drag/drop + Move menu + inline quick-add, card actions, inline Peek pane, and right Card Detail Panel.</summary>
 internal sealed partial class BoardView : UserControl
 {
+    private readonly DispatcherTimer _peekTick = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private BoardHubViewModel? _wiredHub;
 
     public BoardView()
     {
         InitializeComponent();
+        _peekTick.Tick += (_, _) => Hub?.PeekTerminal.Tick();
         DataContextChanged += OnBoardDataContextChanged;
+        DetachedFromVisualTree += (_, _) => _peekTick.Stop();
         SizeChanged += OnViewportSizeChanged;
         KeyDown += OnBoardKeyDown;
         AddHandler(DragDrop.DragOverEvent, OnColumnDragOver);
@@ -28,9 +32,31 @@ internal sealed partial class BoardView : UserControl
 
     private void OnBoardDataContextChanged(object? sender, EventArgs e)
     {
-        _wiredHub?.DrawPeekFrame = null;
+        if (_wiredHub is not null)
+        {
+            _wiredHub.DrawPeekFrame = null;
+            _wiredHub.PropertyChanged -= OnHubPropertyChanged;
+        }
+
         _wiredHub = Hub;
-        _wiredHub?.DrawPeekFrame = grid => BoardPeekTerminal.PaneDrawing.Draw(grid);
+        if (_wiredHub is not null)
+        {
+            _wiredHub.DrawPeekFrame = grid => BoardPeekTerminal.PaneDrawing.Draw(grid);
+            _wiredHub.PropertyChanged += OnHubPropertyChanged;
+            _peekTick.IsEnabled = _wiredHub.HasPeek;
+        }
+        else
+        {
+            _peekTick.Stop();
+        }
+    }
+
+    private void OnHubPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.HasPeek), StringComparison.Ordinal))
+        {
+            _peekTick.IsEnabled = Hub?.HasPeek == true;
+        }
     }
 
     private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;

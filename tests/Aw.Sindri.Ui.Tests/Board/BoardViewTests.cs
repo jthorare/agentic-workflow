@@ -141,4 +141,41 @@ public sealed class BoardViewTests
         Assert.True(peek.IsEffectivelyVisible);
         return Task.CompletedTask;
     }, BoardSamples.Typical);
+
+    [Fact]
+    public Task DetailStatusPicker_reverts_when_MoveTo_fails_and_column_drop_moves_only_stored_cards() => OnBoard(async (window, hub) =>
+    {
+        var stored = hub.Columns[0].Cards.Single(static c => c.IsDraggable);
+        hub.SelectCard(stored);
+        Settle(window);
+
+        var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(c => string.Equals(c.Name, "DetailStatusPicker", StringComparison.Ordinal));
+        _server.BoardWriteError = new Aw.Kernel.Error("SND-CARD-409", Aw.Kernel.ErrorKind.Conflict, "stale version");
+        picker.SelectedItem = "Done";
+        await Task.Delay(50, Token);
+        Settle(window);
+
+        Assert.Equal(stored.Column, picker.SelectedItem as string);
+        Assert.Contains("SND-CARD-409", stored.NoteText, StringComparison.Ordinal);
+
+        // Clear error and drop the stored card onto the Done column via real DragDrop.DropEvent
+        _server.BoardWriteError = null;
+        var doneColumn = window.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("board-column") && b.DataContext is BoardColumnViewModel col && col.IsDone);
+        using var storedTransfer = new DataTransfer();
+        storedTransfer.Add(DataTransferItem.CreateText("aw.sindri.board.card:" + stored.Id));
+        doneColumn.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, storedTransfer, doneColumn, default, KeyModifiers.None));
+        await Task.Delay(50, Token);
+        Settle(window);
+        Assert.Equal("Done", stored.Column);
+
+        // Dropping a PR-only card leaves it pinned in its original column
+        var prOnly = hub.Columns.SelectMany(static c => c.Cards).First(static c => c.IsPrOnly);
+        var originalColumn = prOnly.Column;
+        using var prTransfer = new DataTransfer();
+        prTransfer.Add(DataTransferItem.CreateText("aw.sindri.board.card:" + prOnly.Id));
+        doneColumn.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, prTransfer, doneColumn, default, KeyModifiers.None));
+        await Task.Delay(50, Token);
+        Settle(window);
+        Assert.Equal(originalColumn, prOnly.Column);
+    }, BoardSamples.Typical);
 }

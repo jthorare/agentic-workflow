@@ -230,6 +230,7 @@ public sealed class BoardCardDetailPanelTests
         Assert.Null(created.Link);
         Assert.Equal("[TRL-9] Check timezone edge case", created.Body);
         Assert.Equal("In Progress", card.Column);
+        Assert.Equal(1, hub.RunningCount);   // transient IsStarting clears so RunningCount never stays elevated
 
         // A non-404 move failure after CreateItem succeeds must surface on the card instead of being swallowed
         var backlog = hub.Columns[0].Cards.Single();
@@ -252,5 +253,34 @@ public sealed class BoardCardDetailPanelTests
 
         var renamedWt = _clawbanBoard.Cards[2] with { Worktrees = ["wt_renamed"] };
         Assert.NotEqual(baseSig, BoardSignature.Of(_clawbanBoard with { Cards = [.. _clawbanBoard.Cards.Select((c, i) => i == 2 ? renamedWt : c)] }), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Collapsed_short_labels_are_distinct_and_OpenPeek_connects_using_agent_provider_not_rex()
+    {
+        var connector = new FakeTerminalConnector { StaysOpen = true };
+        var rexOnly = BoardSamples.Card("crd_rex_only", "In Progress", "Rex block only", sessions: 0, rexBlocks: ["blk_only"]);
+        _server.SeedBoards(_clawbanBoard with { Cards = [.. _clawbanBoard.Cards!, rexOnly] });
+        var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), connector);
+        await hub.Refresh(_url, Token);
+
+        Assert.Equal(["Bac", "ToDo", "InP", "InR", "Done"], hub.Columns.Select(static c => c.ShortLabel), StringComparer.Ordinal);
+
+        // Card with BOTH PrimarySessionId and RexBlock connects with agent provider ("claude-code"), never "rex"
+        var prog = hub.Columns[2].Cards.Single(static c => string.Equals(c.Id, "crd_prog", StringComparison.Ordinal));
+        hub.OpenPeek(prog);
+        await Task.Delay(50, Token);
+        var open = Assert.Single(connector.Opens);
+        Assert.Equal("claude-code", open.Provider);
+        Assert.Equal(prog.PrimarySessionId, open.Id);
+        Assert.Equal(Aw.Sindri.Ui.ViewModels.Agents.TerminalState.Attached, hub.PeekTerminal.State);
+        hub.ClosePeek();
+
+        // Card with RexBlock only (no linked session) reports CantAttach cleanly without opening a 404 "rex" socket
+        var rexOnlyCard = hub.Columns[2].Cards.Single(static c => string.Equals(c.Id, "crd_rex_only", StringComparison.Ordinal));
+        hub.OpenPeek(rexOnlyCard);
+        Assert.Equal(Aw.Sindri.Ui.ViewModels.Agents.TerminalState.CantAttach, hub.PeekTerminal.State);
+        _ = Assert.Single(connector.Opens);
+        hub.ClosePeek();
     }
 }

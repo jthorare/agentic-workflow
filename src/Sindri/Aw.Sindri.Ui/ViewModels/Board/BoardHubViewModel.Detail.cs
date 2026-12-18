@@ -174,21 +174,23 @@ internal sealed partial class BoardHubViewModel
     }
 
     private bool CanStreamPeek(BoardCardViewModel card) =>
-        _connector is not null && _url is not null && !string.IsNullOrWhiteSpace(card.PrimarySessionId ?? card.RexBlock);
+        _connector is not null && _url is not null && !string.IsNullOrWhiteSpace(card.PrimarySessionId);
 
     private static TerminalTarget BuildPeekTarget(BoardCardViewModel card, bool canStream)
     {
-        var key = card.RexBlock ?? card.PrimarySessionId ?? card.Id;
-        var name = card.HasIssue ? $"{card.IssueKey} ({key})" : card.Title;
+        var key = card.PrimarySessionId ?? card.RexBlock ?? card.Id;
+        var reason = canStream ? string.Empty
+            : card.RexBlock is { Length: > 0 } block ? $"Rex block {block} has no tmux terminal stream — use Open in Rex to focus it."
+            : "Live terminal stream unavailable — use Open in Rex to attach.";
         return new TerminalTarget
         {
             Key = key,
-            Name = name,
+            Name = card.HasIssue ? $"{card.IssueKey} ({key})" : card.Title,
             Kind = TerminalKind.Listed,
-            SocketKind = card.RexBlock is not null ? "rex" : "tmux",
+            SocketKind = card.PrimarySessionId is not null ? "tmux" : "rex",
             RexBlock = card.RexBlock ?? string.Empty,
             CanAttach = canStream,
-            CantAttachReason = canStream ? string.Empty : "Live terminal stream unavailable — use Open in Rex to attach.",
+            CantAttachReason = reason,
         };
     }
 
@@ -223,18 +225,23 @@ internal sealed partial class BoardHubViewModel
     private void StartPeekSession(BoardCardViewModel card)
     {
         StopPeekSession();
-        var sessionId = card.PrimarySessionId ?? card.RexBlock;
-        if (_connector is null || _url is not { } api || string.IsNullOrWhiteSpace(sessionId))
+        if (_connector is null || _url is not { } api || string.IsNullOrWhiteSpace(card.PrimarySessionId))
         {
             return;
         }
+
+        // Parse "provider/sessionId" when qualified; otherwise default to "claude-code" (never "rex", which /sessions/{provider}/{id}/terminal does not serve).
+        var raw = card.PrimarySessionId;
+        var slash = raw.IndexOf('/', StringComparison.Ordinal);
+        var (provider, sessionId) = slash > 0 && slash < raw.Length - 1
+            ? (raw[..slash], raw[(slash + 1)..])
+            : ("claude-code", raw);
 
 #pragma warning disable CA2000 // StopPeekSession cancels and disposes _peekSessionEnds
         var ends = new CancellationTokenSource();
 #pragma warning restore CA2000
         _peekSessionEnds = ends;
         var session = new TerminalSession(_connector, PeekTerminal, grid => DrawPeekFrame?.Invoke(grid));
-        var provider = card.RexBlock is not null ? "rex" : "claude-code";
         _ = PumpPeekSession(session, new TerminalOpen(api, provider, sessionId, PeekDefaultCols, PeekDefaultRows), ends.Token);
     }
 

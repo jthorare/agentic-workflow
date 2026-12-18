@@ -97,6 +97,8 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
+    private readonly HashSet<string> _addingCards = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Submits the inline "+ Add card" form for one column.</summary>
     /// <param name="column">The column receiving the new card.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -105,41 +107,44 @@ internal sealed partial class BoardHubViewModel
     {
         ArgumentNullException.ThrowIfNull(column);
         var title = BoardText.Clean(column.NewCardTitle);
-        if (title.Length == 0 || _board is not { } boardId)
+        if (title.Length == 0 || _board is not { } boardId || !_addingCards.Add(column.Key))
         {
             return;
         }
 
-        if (_url is not { } url)
+        try
         {
-            column.NewCardTitle = string.Empty;
-            column.IsAddingCard = false;
-            AddLocalCard(column, title);
-            return;
-        }
-
-        var added = await _api.AddBoardCard(url, boardId, title, column.Key, cancellationToken).ConfigureAwait(true);
-        if (added.IsError)
-        {
-            if (added.Error.IsNotFound())
+            if (_url is not { } url)
             {
-                column.NewCardTitle = string.Empty;
-                column.IsAddingCard = false;
-                AddLocalCard(column, title);   // server predates POST /sindri/board-cards (#5465): keep responsive in-session
+                CommitLocalCard(column, title);
                 return;
             }
 
-            FailedText = Labels.BoardActionFailed("add the card", added.Error);
-            return;
-        }
+            var added = await _api.AddBoardCard(url, boardId, title, column.Key, cancellationToken).ConfigureAwait(true);
+            if (added.IsError)
+            {
+                if (added.Error.IsNotFound())
+                {
+                    CommitLocalCard(column, title);   // server predates POST /sindri/board-cards (#5465): keep responsive in-session
+                    return;
+                }
 
-        column.NewCardTitle = string.Empty;
-        column.IsAddingCard = false;
-        await Refresh(url, cancellationToken).ConfigureAwait(true);
+                FailedText = Labels.BoardActionFailed("add the card", added.Error);
+                return;
+            }
+
+            column.CancelAddCard();
+            await Refresh(url, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            _ = _addingCards.Remove(column.Key);
+        }
     }
 
-    private void AddLocalCard(BoardColumnViewModel column, string title)
+    private void CommitLocalCard(BoardColumnViewModel column, string title)
     {
+        column.CancelAddCard();
         var id = "crd_local_" + Guid.NewGuid().ToString("N")[..8];
         var card = new BoardCardViewModel(new BoardCardView(new BoardCardRowView(id, column.Key, title, Version: 1)), _ports);
         _cards[(false, id)] = card;
@@ -229,27 +234,36 @@ internal sealed partial class BoardHubViewModel
             return null;
         }
 
-        // Board.Repo is a GitHub owner/name slug (not a local profile RepoName) and IssueKey is a short key (not a RecordKey);
-        // keep the issue key in the item body so POST /sindri/items accepts every card without HTTP 400 validation failure.
-        var body = card.HasIssue
-            ? (card.HasNotes ? $"[{card.IssueKey}] {card.Notes}" : $"[{card.IssueKey}]")
-            : (card.HasNotes ? card.Notes : null);
-        var created = await _api.CreateItem(
-            url,
-            new CreateItemRequest(card.Title, Repo: null, Body: body, Link: null),
-            cancellationToken).ConfigureAwait(true);
-        if (created.IsError)
+        try
         {
-            return created.Error;
-        }
+            // Board.Repo is a GitHub owner/name slug (not a local profile RepoName) and IssueKey is a short key (not a RecordKey);
+            // keep the issue key in the item body so POST /sindri/items accepts every card without HTTP 400 validation failure.
+            var body = card.HasIssue
+                ? (card.HasNotes ? $"[{card.IssueKey}] {card.Notes}" : $"[{card.IssueKey}]")
+                : (card.HasNotes ? card.Notes : null);
+            var created = await _api.CreateItem(
+                url,
+                new CreateItemRequest(card.Title, Repo: null, Body: body, Link: null),
+                cancellationToken).ConfigureAwait(true);
+            if (created.IsError)
+            {
+                return created.Error;
+            }
 
-        var progress = Columns.FirstOrDefault(static c => c.IsInProgress);
-        if (progress is not null && !string.Equals(card.Column, progress.Key, StringComparison.OrdinalIgnoreCase))
+            card.FinishStarting();
+            var progress = Columns.FirstOrDefault(static c => c.IsInProgress);
+            if (progress is not null && !string.Equals(card.Column, progress.Key, StringComparison.OrdinalIgnoreCase))
+            {
+                return await MoveCardAsync(card, progress.Key, cancellationToken).ConfigureAwait(true);
+            }
+
+            return null;
+        }
+        finally
         {
-            return await MoveCardAsync(card, progress.Key, cancellationToken).ConfigureAwait(true);
+            card.FinishStarting();
+            RecomputeStripMetrics();
         }
-
-        return null;
     }
 
     private void ApplyFilters()

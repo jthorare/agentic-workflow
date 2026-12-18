@@ -137,6 +137,9 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
+    /// <summary>Clears the transient starting indicator before post-start metrics recompute.</summary>
+    internal void FinishStarting() => IsStarting = false;
+
     /// <summary>Starts work on this card (launches/queues a Sindri run or item); guarded against double-clicks.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that ends when the start call finishes.</returns>
