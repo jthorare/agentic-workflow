@@ -14,11 +14,11 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The card writer (issue 5247), the first production writer of the 'board.card.*' events. Every write waits for the views to reach the ledger's head through
-/// <see cref="ViewsReady.Wait"/>, reads the card and decides on what it read (<see cref="BoardCardRules"/>). A primary PR change and a reopen by hand share the card's version
-/// slot (<c lang="text">board.card:&lt;card&gt;:v&lt;version&gt;</c>), so of two writers one wins and the other reads again (<see cref="Tries"/> times, then SND-CARD-409). A title or key edit
-/// keeps the version and is keyed by its text and the card's last history sequence. An add is keyed by the card's id (the loser reads the card again and updates it), a link by
-/// the card and the target, and a reopen by a revert PR by the card and that PR: a second delivery of any of them writes nothing. Titles, workspaces, reasons and notes are
-/// scrubbed.
+/// <see cref="ViewsReady.Wait"/>, reads the card and decides on what it read (<see cref="BoardCardRules"/>). A change that bumps the card's version (a move, the hands-off flag, a
+/// reopen by hand, a primary PR) shares the card's version slot (<c lang="text">board.card:&lt;card&gt;:v&lt;version&gt;</c>), so of two writers one wins, whatever each wrote, and
+/// the other reads again (<see cref="Tries"/> times, then SND-CARD-409). A title or key edit keeps the version and is keyed by its text and the card's last history sequence. An add
+/// is keyed by the card's id (the loser reads the card again and updates it), a link by the card and the target, and a reopen by a revert PR by the card and that PR (under the
+/// card's lock, <see cref="ICardAutomationGate"/>): a second delivery of any of them writes nothing. Titles, workspaces, reasons and notes are scrubbed.
 /// </summary>
 /// <param name="views">The boards, the cards and their history.</param>
 /// <param name="ledger">Appends the events.</param>
@@ -26,7 +26,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="events">Builds the entries.</param>
 /// <param name="progress">How far the views are.</param>
 /// <param name="scrubber">Redacts the text a card stores.</param>
-internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger, HeldLease held, EventFactory events, IProjectorStatus progress, ITextScrubber scrubber) : IBoardCards
+/// <param name="gate">The per-card automation lock, guarding automated revert reopens against a concurrent hands-off write.</param>
+internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger, HeldLease held, EventFactory events, IProjectorStatus progress, ITextScrubber scrubber, ICardAutomationGate gate) : IBoardCards
 {
     /// <summary>How many times a write that lost a race reads the card again.</summary>
     internal const int Tries = 3;
@@ -195,6 +196,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
 
     private string? Text(string? typed, int max) => BoardCardRules.Line(typed, max) is { } line ? BoardCardRules.Line(scrubber.Scrub(line), max) : null;
 
+    // why: one key for every write that bumps the version, whatever its kind: a move, a hands-off flag, a reopen and a primary PR that read the same version can't all be recorded
     private static string Versioned(BoardCardId card, long version) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"board.card:{card.Value}:v{version}");
 
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];

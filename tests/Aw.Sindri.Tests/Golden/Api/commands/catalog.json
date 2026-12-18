@@ -1,6 +1,42 @@
 {
   "rows": [
     {
+      "action": "ActLinearTriage",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/linear/triage/{key}/act",
+      "cli": "sindri linear edit <issue> [--state <state>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "ActOnDecision",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/home/rows/{id}/act",
+      "cli": "sindri answer <question> [--text <text>] [--choice <choice>] [--item <index>]",
+      "ui": "pending:HomeAnswer",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ActivateWorkflow",
       "class": "desk",
       "allowedCallers": [
@@ -1209,6 +1245,24 @@
       "confirm": null
     },
     {
+      "action": "MoveBoardCard",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/move",
+      "cli": "sindri board card move <card> --column <column> [--version <n>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "MoveReadPointer:read",
       "class": "desk",
       "allowedCallers": [
@@ -2346,6 +2400,42 @@
       "method": "POST",
       "route": "/sindri/sessions/{launchId}/heartbeat",
       "cli": "sindri session wrap --launch <launchId>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetBoardCardHandsOff",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/hands-off",
+      "cli": "sindri board card hands-off <card> [--on] [--off] [--version <n>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetLinearTriageOnCall",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/linear/triage/on-call",
+      "cli": "sindri profile set <key> <value>",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,

@@ -15,6 +15,9 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
     /// <summary>Gets or sets an error <see cref="Count"/> answers with instead of counting (a test makes the count fail); null counts.</summary>
     public Error? CountFault { get; set; }
 
+    /// <summary>Gets or sets an error <see cref="InFlight(CancellationToken)"/> answers with instead of listing (a test makes the read fail); null lists.</summary>
+    public Error? InFlightFault { get; set; }
+
     private readonly List<WorkflowRun> _runs = [];
     private readonly Dictionary<WorkflowId, DateTimeOffset> _ticks = [];
     private readonly Dictionary<(WorkflowRunId Run, NodeId Node, int Item), NodeRun> _nodeRuns = [];
@@ -149,6 +152,24 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
         {
             IReadOnlyList<WorkflowRun> inFlight = [.. _runs
                 .Where(r => r.WorkflowId == workflow && r.Status is WorkflowRunStatus.Queued or WorkflowRunStatus.Running or WorkflowRunStatus.Waiting)
+                .OrderBy(static r => r.StartedAt)
+                .ThenBy(static r => r.Id.Value, StringComparer.Ordinal)];
+            return Ok(inFlight);
+        }
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> InFlight(CancellationToken cancellationToken)
+    {
+        if (InFlightFault is { } fault)
+        {
+            return Done<IReadOnlyList<WorkflowRun>>(fault);
+        }
+
+        lock (_gate)
+        {
+            IReadOnlyList<WorkflowRun> inFlight = [.. _runs
+                .Where(static r => r.Status is WorkflowRunStatus.Queued or WorkflowRunStatus.Running or WorkflowRunStatus.Waiting)
                 .OrderBy(static r => r.StartedAt)
                 .ThenBy(static r => r.Id.Value, StringComparer.Ordinal)];
             return Ok(inFlight);

@@ -81,6 +81,33 @@ public abstract class ViewStoreContract
         Expect.Sequence(["alpha", "beta"], (await reader.List<ServiceRow>(ViewNames.Services, Token)).Value.Select(r => r.Name.Value));
         Expect.Sequence(["alpha", "beta"], (await reader.List<ServiceRow>(ViewNames.Profile, Token)).Value.Select(r => r.Name.Value));
         Expect.Equal(3L, (await reader.State(Token)).Value?.Cursor);
+        var snapshot = (await reader.GetSnapshot<ServiceRow>(ViewNames.Services, "alpha", Token)).Value;
+        Expect.Equal("alpha", snapshot.Row?.Name.Value);
+        Expect.Equal(3L, snapshot.State?.Cursor);
+        Expect.True(snapshot.State is { Rebuilding: false, StalledAt: null });
+    }
+
+    /// <summary>GetSnapshot returns the row together with the rebuilding projector state from the same read snapshot.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task GetSnapshot_returns_row_and_state_from_the_same_snapshot()
+    {
+        var (store, reader) = Create();
+        var missing = (await reader.GetSnapshot<ServiceRow>(ViewNames.Services, "alpha", Token)).Value;
+        Expect.True(missing.Row is null && missing.State is null);
+
+        _ = await store.Open(ViewSchema.Version, Token);
+        _ = await store.Reset([ViewNames.Services], ViewSchema.Version, Clock.GetUtcNow(), 1, Token);
+        _ = await store.Apply([Event(1, Put, "alpha")], Projections(), Clock.GetUtcNow(), Token);
+
+        var duringRebuild = (await reader.GetSnapshot<ServiceRow>(ViewNames.Services, "alpha", Token)).Value;
+        Expect.Equal("alpha", duringRebuild.Row?.Name.Value);
+        Expect.True(duringRebuild.State is { Rebuilding: true, Cursor: 1 });
+
+        _ = await store.FinishRebuild(Token);
+        var afterRebuild = (await reader.GetSnapshot<ServiceRow>(ViewNames.Services, "alpha", Token)).Value;
+        Expect.Equal("alpha", afterRebuild.Row?.Name.Value);
+        Expect.True(afterRebuild.State is { Rebuilding: false, Cursor: 1 });
     }
 
     /// <summary>A failing event stops the page: the events before it stay, its own writes and the later events don't, and the stall is recorded.</summary>

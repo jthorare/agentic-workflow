@@ -96,6 +96,9 @@ public sealed class StalledLaunchesTests
         public ValueTask<Kernel.Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
             where TRow : class => throw new NotSupportedException();
 
+        public ValueTask<Kernel.Result<Core.Views.ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
+            where TRow : class => throw new NotSupportedException();
+
         public ValueTask<Kernel.Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class => throw new NotSupportedException();
 

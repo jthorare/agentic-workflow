@@ -75,17 +75,38 @@ internal sealed partial class BoardCards
                 continue;
             }
 
-            var written = await Reopen(new BoardCardReopening(card, $"Reverted by {by}", by), cancellationToken).ConfigureAwait(false);
+            var written = await ReopenRevertedCard(card, by, cancellationToken).ConfigureAwait(false);
             if (written.IsError)
             {
                 return written.Error;
             }
 
-            reopened.Add(written.Value);
+            if (written.Value is { } done)
+            {
+                reopened.Add(done);
+            }
         }
 
         return reopened;
     }
+
+    // why: this reopen is automation and it moves the column, so it runs under the card's lock (ICardAutomationGate.Automated):
+    // a hands-off card is left alone (NoAutoMoveWhenHandsOff) even when hands-off races this reopen, and the sweep asks again on every tick
+    private async ValueTask<Result<BoardCardWritten?>> ReopenRevertedCard(BoardCardId card, string by, CancellationToken cancellationToken)
+    {
+        var written = await gate.Automated(
+            card,
+            (row, ct) => Reopen(new BoardCardReopening(card, $"Reverted by {by}", by, row.Version), ct),
+            cancellationToken).ConfigureAwait(false);
+        return written.IsError && SkipOnRevertReopen(written.Error.Code) ? Results.Success<BoardCardWritten?>(value: null)
+            : written.IsError ? written.Error
+            : written.Value;
+    }
+
+    private static bool SkipOnRevertReopen(string code) =>
+        string.Equals(code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal)
+        || string.Equals(code, SindriErrors.CardNotFound.Code, StringComparison.Ordinal)
+        || string.Equals(code, SindriErrors.CardConflict.Code, StringComparison.Ordinal);
 
     // the revert PR as a board names it; null when none was sent
     private static Result<string?> RevertPr(string? typed)

@@ -328,5 +328,9 @@ public sealed class BoardRevertWatchTests
         }
 
         public ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken) => inner.Get(card, cancellationToken);
+
+        public ValueTask<Result<BoardCardWritten>> SetHandsOff(BoardCardFlagging flagging, CancellationToken cancellationToken) => inner.SetHandsOff(flagging, cancellationToken);
+
+        public ValueTask<Result<BoardCardWritten>> Move(BoardCardMoving moving, CancellationToken cancellationToken) => inner.Move(moving, cancellationToken);
     }
 }

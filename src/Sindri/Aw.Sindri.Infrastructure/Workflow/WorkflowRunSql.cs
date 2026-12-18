@@ -10,6 +10,8 @@ internal static class WorkflowRunSql
 
     internal const string InFlight = SelectRun + " WHERE workflow_id = $workflow AND status IN ('queued', 'running', 'waiting') ORDER BY started_at, id";
 
+    internal const string AllInFlight = SelectRun + " WHERE status IN ('queued', 'running', 'waiting') ORDER BY started_at, id";
+
     // why: the admit path counts live runs only, so a test run never takes a one-per-workflow slot or queues a live run (spec §3.2); InFlight keeps both for purge.
     internal const string LiveInFlight = SelectRun + " WHERE workflow_id = $workflow AND mode = 'live' AND status IN ('queued', 'running', 'waiting') ORDER BY started_at, id";
 

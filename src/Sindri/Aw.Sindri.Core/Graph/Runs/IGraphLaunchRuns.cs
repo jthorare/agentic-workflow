@@ -4,12 +4,15 @@ using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Graph.Runs;
 
-/// <summary>Which graph run launched a session. The loop guard of 'workflow_run' asks it, so an agent a workflow started can't start that workflow again.</summary>
+/// <summary>
+/// Which graph run launched a session. The loop guard of 'workflow_run' asks it, so an agent a workflow started can't start that workflow again; a run the session starts
+/// or re-runs takes that run's board card (<see cref="CardBoundRun.Inherit"/>).
+/// </summary>
 public interface IGraphLaunchRuns
 {
     /// <summary>The run that launched <paramref name="launch"/>.</summary>
     /// <param name="launch">The session's launch.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The run, or null when no graph run launched it (a person did, or a recipe).</returns>
+    /// <returns>The run, or null when no graph run launched it (a person did, or a recipe); SND-LAUNCH-404 while nothing says how the launch started.</returns>
     public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken);
 }

@@ -146,11 +146,11 @@ public sealed class BoardCardSlicesTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void The_three_card_writes_are_desk_rows_a_session_may_not_run()
+    public void The_card_writes_are_desk_rows_a_session_may_not_run()
     {
         var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true).ToList();
 
-        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
+        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "SetBoardCardHandsOff", "MoveBoardCard"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
         Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, false, true), (r.Class, r.SessionOk, r.ReadsViews)));
     }
 }

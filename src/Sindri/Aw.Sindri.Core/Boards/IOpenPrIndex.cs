@@ -1,9 +1,9 @@
 using Aw.Kernel;
 
-namespace Aw.Sindri.Features.Boards;
+namespace Aw.Sindri.Core.Boards;
 
-/// <summary>What Context's stored PR records say about the PRs worktrees are bound to, for the closed-PR sweep (D14).</summary>
-internal interface IOpenPrIndex
+/// <summary>Which PRs Context's stored records say closed: the closed-PR sweep (D14) asks it about the PRs worktrees are bound to, Home about the PRs its rows name (issue 5250).</summary>
+public interface IOpenPrIndex
 {
     /// <summary>Reads which of <paramref name="prs"/> a stored record says closed or merged. A PR with no stored record is not in the answer: no record is "not known", never "closed".</summary>
     /// <param name="prs">The PRs to ask about ('owner/name#42').</param>

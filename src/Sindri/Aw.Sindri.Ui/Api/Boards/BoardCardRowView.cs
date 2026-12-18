@@ -7,4 +7,5 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="IssueKey">The tracker issue it stands for, or null.</param>
 /// <param name="PrimaryPr">The PR it is bound to ('owner/name#42'), or null.</param>
 /// <param name="HandsOff">Whether the owner took the card out of automation.</param>
-internal sealed record BoardCardRowView(string Id, string Column, string Title, string? IssueKey = null, string? PrimaryPr = null, bool HandsOff = false);
+/// <param name="Version">The card's optimistic concurrency version.</param>
+internal sealed record BoardCardRowView(string Id, string Column, string Title, string? IssueKey = null, string? PrimaryPr = null, bool HandsOff = false, long Version = 0);
