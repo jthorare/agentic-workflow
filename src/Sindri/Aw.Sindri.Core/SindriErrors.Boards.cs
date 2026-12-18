@@ -25,5 +25,8 @@ public static partial class SindriErrors
     /// <summary>SND-CARD-001: the PR, run, session, branch or evidence is linked to another card (issue 5247); two cards are never merged silently.</summary>
     public static readonly ErrorDefinition CardLinkConflict = new("SND-CARD-001", ErrorKind.Conflict, "That is already linked to another card");
 
-    private static ErrorDefinition[] EveryBoards() => [BoardNameTaken, RexWallPartialSync, CardNotFound, CardConflict, CardLinkConflict];
+    /// <summary>SND-BOARD-003: the card is hands-off, so automation may not start on it, move it or change it (boards spec REQ-9).</summary>
+    public static readonly ErrorDefinition CardHandsOff = new("SND-BOARD-003", ErrorKind.Forbidden, "The card is hands-off");
+
+    private static ErrorDefinition[] EveryBoards() => [BoardNameTaken, RexWallPartialSync, CardNotFound, CardConflict, CardLinkConflict, CardHandsOff];
 }

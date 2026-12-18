@@ -95,4 +95,25 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>Removed (approved or waiting), SND-AUTH-002, or SND-UI-002/003.</returns>
     public Task<Result<LinearDisconnected>> LinearDisconnectWrite(Uri api, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/linear/triage (#5249): active Linear triage items and on-call auto-triage status.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The triage queue, or SND-UI-002/003.</returns>
+    public Task<Result<LinearTriageQueue>> LinearTriage(Uri api, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/linear/triage/{key}/act (#5249): accept, start bug-to-pr, decline, duplicate, or snooze a triage issue.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="key">Linear issue key.</param>
+    /// <param name="body">Action and client idempotency ID.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The applied/replayed outcome, or the API refusal.</returns>
+    public Task<Result<LinearTriageActResult>> ActLinearTriage(Uri api, string key, LinearTriageActBody body, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/linear/triage/on-call (#5249): enable or disable on-call auto-triage.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="enabled">Desired enabled state.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated on-call state, or the API refusal.</returns>
+    public Task<Result<LinearTriageOnCallResult>> SetLinearTriageOnCall(Uri api, bool enabled, CancellationToken cancellationToken);
 }

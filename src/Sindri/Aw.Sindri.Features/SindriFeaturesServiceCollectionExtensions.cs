@@ -236,7 +236,7 @@ public static class SindriFeaturesServiceCollectionExtensions
         _ = services.AddScoped<IValidator<GetContextSourcesRequest>, AcceptAllValidator<GetContextSourcesRequest>>().AddQuery<GetContextSourcesRequest, SourcesView, GetContextSourcesService>();
         _ = services.AddScoped<IValidator<GetProfileRequest>, AcceptAllValidator<GetProfileRequest>>().AddQuery<GetProfileRequest, GetProfileResponse, GetProfileService>();
         _ = services.AddReviewQueries();
-        _ = services.AddLinearQueries().AddLinearWrites().AddLinearCommentCreate().AddLinearProjectWrites();
+        _ = services.AddLinearQueries().AddLinearWrites().AddLinearCommentCreate().AddLinearProjectWrites().AddLinearTriage();
         _ = services.AddScoped<ProfileReads>().AddScoped<HealthServiceRows>().AddScoped<StatusSideReads>();
         _ = services.AddGetSetup().AddAppConfirm().AddFirstRun();
         _ = services.AddScoped<IValidator<GetStatusRequest>, AcceptAllValidator<GetStatusRequest>>().AddQuery<GetStatusRequest, GetStatusResponse, GetStatusService>();

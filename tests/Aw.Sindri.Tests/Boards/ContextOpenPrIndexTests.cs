@@ -214,7 +214,7 @@ public sealed class ContextOpenPrIndexTests
 
         // why: the index returns null and history is empty, so the watch never calls the card writer
         var reverts = new BoardRevertWatch(index, index, null!, _v.Views);
-        var service = new BoardPrSweepService(_v.Views, index, _v.Slice.Store, _v.Slice.Events, reverts, _v.Watch(index));
+        var service = new BoardPrSweepService(_v.Views, index, _v.Slice.Store, _v.Slice.Events, reverts, _v.Watch(index), BoardSweepParts.NoHandsOff(_v.Views));
         _grant ??= await _v.Slice.HoldLease();
         var result = await service.Run(new ScheduledRun(_grant, _v.Slice.Clock.GetUtcNow()), Ct);
 
@@ -227,7 +227,7 @@ public sealed class ContextOpenPrIndexTests
         _grant ??= await _v.Slice.HoldLease();
         _v.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
         var before = (await Closed()).Count;
-        var service = new BoardPrSweepService(_v.Views, Index(), _v.Slice.Store, _v.Slice.Events, BoardSweepParts.NoReverts(Index(), _v.Views), _v.Watch(Index()));
+        var service = new BoardPrSweepService(_v.Views, Index(), _v.Slice.Store, _v.Slice.Events, BoardSweepParts.NoReverts(Index(), _v.Views), _v.Watch(Index()), BoardSweepParts.NoHandsOff(_v.Views));
         var result = await service.Run(new ScheduledRun(_grant, _v.Slice.Clock.GetUtcNow()), Ct);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
         foreach (var closed in (await Closed()).Skip(before))

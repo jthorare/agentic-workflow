@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -12,14 +13,19 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// concurrency mode, and starts the Temporal workflow through <see cref="IGraphRunLauncher"/>. A launch that fails because Temporal is unreachable leaves nothing behind
 /// (a first run's row is removed, a promoted queued run goes back to queued), so a schedule's next pass or a retried finish tries again; any other launch failure ends the
 /// run as failed and appends 'workflow.run.started' and 'workflow.run.finished' so the run shows in the view and the ledger.
+/// A trigger bound to a board card (its payload's 'cardId', else the calling run's card: <see cref="CardBoundRun"/>) starts through <see cref="ICardAutomationGate.Automated"/>: a hands-off card refuses it with
+/// SND-BOARD-003 and an unknown card with SND-CARD-404, and nothing is recorded. A queued run meets the same check again when its turn comes; a refused one ends cancelled.
 /// </summary>
 /// <param name="runs">Where runs are recorded.</param>
 /// <param name="launcher">Starts the Temporal workflow.</param>
 /// <param name="mirror">Appends the events of a run whose launch failed.</param>
 /// <param name="clock">The clock the run's start time comes from.</param>
 /// <param name="logger">Where a skipped trigger is logged.</param>
-internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunLauncher launcher, GraphMirror mirror, TimeProvider clock, ILogger<GraphRunStarter> logger) : IGraphRunStarter, IGraphQueueAdvance, IDisposable
+/// <param name="cards">The per-card automation lock (boards spec REQ-9); null starts card-bound runs unchecked (a rig with no boards).</param>
+internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunLauncher launcher, GraphMirror mirror, TimeProvider clock, ILogger<GraphRunStarter> logger, ICardAutomationGate? cards = null)
+    : IGraphRunStarter, IGraphQueueAdvance, IDisposable
 {
+    private readonly ICardAutomationGate? _cards = cards;
     private readonly IWorkflowRunStore _runs = runs;
     private readonly IGraphRunLauncher _launcher = launcher;
     private readonly GraphMirror _mirror = mirror;
@@ -42,6 +48,25 @@ internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunL
     public async ValueTask<Result<GraphStart>> Start(GraphStartRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        // why: every trigger comes through here (a hand start, a re-run, a test, a schedule, a poll, a workflow_call), so this is where a run bound to a board card meets the card's
+        // lock: the hands-off check, the admit and the launch are one step, and hands-off on (the same lock) lands before it or after it (NoBabysitterLaunchWhenHandsOff)
+        var tried = await WithCard(request.Trigger, ct => TryStart(request, ct), cancellationToken).ConfigureAwait(false);
+        if (tried.IsError)
+        {
+            return tried.Error;
+        }
+
+        if (tried.Value.Freed)
+        {
+            // why: a failed run is Failed now, so a run queued behind it must get its turn. Only after the card's lock is free: the next run may be bound to the same card.
+            _ = await StartNextQueued(request.Workflow, cancellationToken).ConfigureAwait(false);
+        }
+
+        return tried.Value.Answer;
+    }
+
+    private async ValueTask<Result<Attempt>> TryStart(GraphStartRequest request, CancellationToken cancellationToken)
+    {
         var id = WorkflowRunId.Of(request.Slug, request.Revision, request.Occurrence);
         var run = new WorkflowRun(id, request.Workflow, request.Revision, request.Trigger, WorkflowRunStatus.Running,
             Outputs: null, Error: null, ItemId: null, _clock.GetUtcNow(), EndedAt: null, request.Mode, request.TestOptions);
@@ -64,22 +89,14 @@ internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunL
 
         if (admitted.Value != GraphStartKind.Started)
         {
-            return new GraphStart(admitted.Value, id);
+            return new Attempt(new GraphStart(admitted.Value, id), Freed: false);
         }
 
         var launched = await Launch(run, fromQueue: false, cancellationToken).ConfigureAwait(false);
-        if (launched.IsError)
-        {
-            // why: a failed run is Failed now, so a run queued behind it must get its turn; when Temporal was unreachable the row is gone and nothing ran. The caller still sees the launch error.
-            if (!Unreachable(launched.Error))
-            {
-                _ = await StartNextQueued(request.Workflow, cancellationToken).ConfigureAwait(false);
-            }
-
-            return launched.Error;
-        }
-
-        return new GraphStart(GraphStartKind.Started, id);
+        // why: when Temporal was unreachable the row is gone and nothing ran, so no turn is free. The caller still sees the launch error.
+        return launched.IsError
+            ? new Attempt(launched.Error, Freed: !Unreachable(launched.Error))
+            : new Attempt(new GraphStart(GraphStartKind.Started, id), Freed: false);
     }
 
     // A re-run from a step (spec §7.3): the node runs taken from the source run are stored under the new run before its walk starts (or before it leaves the queue), so the walk finds them.
@@ -116,17 +133,17 @@ internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunL
                 return (WorkflowRunId?)null;
             }
 
-            // why: a run whose start fails is marked failed by Launch and the next queued run gets the turn; when Temporal is unreachable every other launch would fail the same way,
-            // so the loop stops, the run is back in the queue, and the caller (the finishing run's activity) is retried
-            var launched = await Launch(run, fromQueue: true, cancellationToken).ConfigureAwait(false);
-            if (launched.IsSuccess)
-            {
-                return (WorkflowRunId?)run.Id;
-            }
-
-            if (Unreachable(launched.Error))
+            // why: a run whose start fails is marked failed by Launch, one whose card is hands-off ends cancelled, and the next queued run gets the turn; when Temporal is unreachable every
+            // other launch would fail the same way, so the loop stops, the run is back in the queue, and the caller (the finishing run's activity) is retried
+            var launched = await LaunchPromoted(run, cancellationToken).ConfigureAwait(false);
+            if (launched.IsError)
             {
                 return launched.Error;
+            }
+
+            if (launched.Value)
+            {
+                return (WorkflowRunId?)run.Id;
             }
         }
     }
@@ -270,6 +287,9 @@ internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunL
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Run {Run} failed to launch and its events could not be appended: {Reason}")]
     private static partial void LedgerMissed(ILogger logger, string run, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Promoted run {Run} could not be returned to queued: {Reason}")]
+    private static partial void RequeueFailed(ILogger logger, string run, string reason);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Run {Run} of workflow {Slug} skipped: another run is in flight and the workflow runs one at a time")]
     private static partial void Skipped(ILogger logger, string run, string slug);

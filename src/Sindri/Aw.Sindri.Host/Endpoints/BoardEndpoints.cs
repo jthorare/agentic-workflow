@@ -31,7 +31,7 @@ internal static class BoardEndpoints
         return group;
     }
 
-    /// <summary>POST /sindri/boards (issue 5044): makes a board. POST /sindri/boards/{board}/wall (boards spec PR 12): syncs live panes to Rex wall. POST /sindri/board-cards, /board-cards/link and /board-cards/reopen (issue 5247): the owner's card writes. Each binds, calls one service and maps the result.</summary>
+    /// <summary>POST /sindri/boards (issue 5044): makes a board. POST /sindri/boards/{board}/wall (boards spec PR 12): syncs live panes to Rex wall. POST /sindri/board-cards, /board-cards/link and /board-cards/reopen (issue 5247), /board-cards/hands-off and /board-cards/move (boards spec REQ-9): the owner's card writes. Each binds, calls one service and maps the result.</summary>
     internal static RouteGroupBuilder MapBoardWrites(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/boards", static async (CreateBoardRequest request, IService<CreateBoardRequest, CreateBoardResponse> service, CancellationToken ct)
@@ -43,6 +43,10 @@ internal static class BoardEndpoints
         _ = group.MapPost("/board-cards/link", static async (LinkBoardCardRequest request, IService<LinkBoardCardRequest, BoardCardResponse> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/board-cards/reopen", static async (ReopenBoardCardRequest request, IService<ReopenBoardCardRequest, BoardCardResponse> service, CancellationToken ct)
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/board-cards/hands-off", static async (SetBoardCardHandsOffRequest request, IService<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse> service, CancellationToken ct)
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/board-cards/move", static async (MoveBoardCardRequest request, IService<MoveBoardCardRequest, BoardCardResponse> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
