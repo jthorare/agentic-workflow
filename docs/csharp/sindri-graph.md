@@ -144,6 +144,16 @@ The page is [`linear_move_state`](../workflows/blocks/linear_move_state.md). `Li
 
 **Permissions.** The step writes as the workflow, so `RunSkillStartGuard` refuses a session or service that starts a revision that isn't active. `GraphFence.LinearState` is the test version.
 
+## The `meta_gate_run` block (D12, Boards M3)
+
+One node run hands a pull request's local gate to the aw-meta team that gates the repo; the page is [`meta_gate_run`](../workflows/blocks/meta_gate_run.md). `MetaGateRunBlock` (Core) reads `repo` (a profile repo's name), `pr`, `action` (`check`, `gate` or `merge`, literal only: `CheckConfig` refuses a reference, so a start sees a merge before it runs) and an optional `team`, then calls `IMetaGatePort`. It leaves by `passed`, `failed` or `no_team`; a red gate is a branch, not a failed node.
+
+**Port.** `AwMetaGateRunner` (Infrastructure/Meta, registered with the meta.db reader in `AddHomeReaders`) reads the repo's folder from the live profile and runs `aw-meta team-list --json` to find the team whose config names that folder. No team, or no aw-meta on the PATH, is `no_team`. Several teams need the node's `team`. It then runs `merge-check`, `gate-run` or `merge-run` `<pr> --json --team <team>` (no `--team` for the legacy flat layout) through `IToolRunner`: an argument list, no shell, the repo's folder as working directory, `AW_META_TEAM` and `AW_META_LANE` removed. The program is `AW_SINDRI_AW_META` only when it is an absolute path, else `aw-meta` on the PATH. Exit 0 and 1 both parse the JSON; exit 2 names only the `AW-META-` code from stderr. Time limits: check 2 min, gate 55 min (under the block activity's hour, `GraphActivityOptions.Block`), merge 10 min.
+
+**Trust.** `merge-run` merges, so `RunSkillStartGuard` refuses a session or a service starting a revision that is not active when it holds a `meta_gate_run` node that may merge (`MetaGateRunBlock.MayMerge`: `merge`, or anything but a literal `check` or `gate`). The human may start any revision. An active revision was activated by the owner (`wf activate` is the owner's), so its triggers and sessions may run it. aw-meta's own merge checks still decide whether the merge happens.
+
+**Test runs.** `IMetaGatePort` is in `GraphTestBindings.Bound`: `GraphFence.MetaGate` runs a `check` for real (it only reads) and records `gate` and `merge` as `would have: aw-meta gate-run <pr> for '<repo>'`, answering `passed`.
+
 ## Flow blocks (agent-first PR 9, part C)
 
 Five more blocks, each with an example spec page under `docs/workflows/blocks/`: [`only_new`](../workflows/blocks/only_new.md), [`create_item`](../workflows/blocks/create_item.md), [`run_workflow`](../workflows/blocks/run_workflow.md), the [`workflow_call`](../workflows/blocks/workflow_call.md) trigger and [`http`](../workflows/blocks/http.md). Registered by `GraphBlockRegistry.FlowBlocks`.

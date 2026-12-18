@@ -15,6 +15,7 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
     private readonly TimeProvider _clock;
     private int _reads;
     private CancellationTokenSource? _shown;
+    private Func<Task>? _cancelInFlight;
     private Uri? _url;
 
     internal ReviewsPageViewModel(ISindriApi api, TimeProvider clock)
@@ -144,7 +145,7 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
         }
 
         (LoginError, LoginNote) = (string.Empty, string.Empty);
-        await Read(url, cancellationToken).ConfigureAwait(true);
+        _ = await Read(url, cancellationToken).ConfigureAwait(true);
     }
 
     /// <summary>The header's library button: opens the errors sheet and reads the library.</summary>
@@ -176,11 +177,7 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
     /// <param name="url">The API's base URL.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>When the answer is shown.</returns>
-    internal Task Refresh(Uri url, CancellationToken cancellationToken)
-    {
-        _url = url;
-        return Read(url, cancellationToken);
-    }
+    internal Task Refresh(Uri url, CancellationToken cancellationToken) => TryRefresh(url, cancellationToken);
 
     /// <summary>The page was shown or hidden; becoming the page shown reads at once.</summary>
     /// <param name="shown">True while Reviews is the page.</param>
@@ -190,18 +187,27 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
         IsActive = shown;
         if (shown && !was && _url is { } url)
         {
-            Dispose();
+            CancelShown();
             _shown = new CancellationTokenSource();
             CatchUp = CatchUpRead(url, _shown.Token);
         }
         else if (!shown)
         {
-            Dispose();
+            CancelShown();
         }
     }
 
-    /// <summary>Cancels the read started when the page was shown.</summary>
+    /// <summary>Cancels any in-flight read and the read started when the page was shown.</summary>
     public void Dispose()
+    {
+        CancelShown();
+        if (Interlocked.Exchange(ref _cancelInFlight, value: null) is { } cancel)
+        {
+            _ = cancel();
+        }
+    }
+
+    private void CancelShown()
     {
         _shown?.Cancel();
         _shown?.Dispose();
@@ -212,7 +218,7 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
     {
         try
         {
-            await Read(url, cancellationToken).ConfigureAwait(true);
+            _ = await Read(url, cancellationToken).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {
@@ -222,24 +228,6 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
         {
             Fail(SindriUiErrors.Unreachable.With(e.Message));
         }
-    }
-
-    private async Task Read(Uri url, CancellationToken cancellationToken)
-    {
-        var read = ++_reads;
-        var list = await _api.Reviews(url, cancellationToken).ConfigureAwait(true);
-        if (read != _reads)
-        {
-            return;   // a newer read was asked for since: its answer is the one to show
-        }
-
-        if (list.IsSuccess)
-        {
-            Show(list.Value);
-            return;
-        }
-
-        Fail(list.Error);
     }
 
     private void Fail(Error error)

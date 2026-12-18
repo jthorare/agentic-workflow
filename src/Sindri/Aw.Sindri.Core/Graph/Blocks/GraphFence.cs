@@ -66,6 +66,11 @@ public static class GraphFence
     /// <returns>The fenced port.</returns>
     public static ILinearStatePort LinearState(ILinearStatePort live) => new FencedLinearState(live);
 
+    /// <summary>Wraps the aw-meta gate port: a merge-check runs for real (it only reads), a gate-run and a merge-run are recorded and answer a pass.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static IMetaGatePort MetaGate(IMetaGatePort live) => new FencedMetaGate(live);
+
     private static ValueTask<Result<T>> Done<T>(T value) => ValueTask.FromResult<Result<T>>(value);
 
     private static ItemId MadeUp(string title)
@@ -259,5 +264,21 @@ public static class GraphFence
 
         private bool ReadOnly(string toolkit, string tool) =>
             live.Toolkits().Any(k => string.Equals(k.Name, toolkit, StringComparison.Ordinal) && k.Manifest is { } m && m.Tools.Any(t => string.Equals(t.Name, tool, StringComparison.Ordinal) && t.ReadOnly));
+    }
+
+    private sealed class FencedMetaGate(IMetaGatePort live) : IMetaGatePort
+    {
+        public ValueTask<Result<MetaGateVerdict>> Run(MetaGateAsk ask, CancellationToken cancellationToken)
+        {
+            if (!GraphTestRecorder.Active || ask.Action == MetaGateAction.Check)
+            {
+                return live.Run(ask, cancellationToken);
+            }
+
+            var verb = ask.Action == MetaGateAction.Gate ? "gate-run" : "merge-run";
+            var line = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"would have: aw-meta {verb} {ask.Pr} for '{ask.Repo}'");
+            GraphTestRecorder.Record(line);
+            return Done(new MetaGateVerdict(MetaGateOutcome.Passed, Team: null, line, []));
+        }
     }
 }

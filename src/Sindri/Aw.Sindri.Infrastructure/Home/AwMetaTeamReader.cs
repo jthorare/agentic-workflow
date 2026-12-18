@@ -6,7 +6,7 @@ using Aw.Sindri.Infrastructure.Processes;
 namespace Aw.Sindri.Infrastructure.Home;
 
 /// <summary>
-/// <see cref="IMetaTeamReader"/> over the aw-meta program (AW_SINDRI_AW_META, else 'aw-meta' on the PATH), run through <see cref="IToolRunner"/> with an argument list and no shell:
+/// <see cref="IMetaTeamReader"/> over the aw-meta program (AW_SINDRI_AW_META when it is a fully qualified path, else 'aw-meta' on the PATH — relative overrides are ignored so a shared lookup cannot run a repo-local binary when a caller sets a repo WorkingDirectory), run through <see cref="IToolRunner"/> with an argument list and no shell:
 /// 'lanes-context --json', 'status --json', 'usage --json' and 'team-list --json'. 'lanes-context' and 'usage' exit 1 when something needs attention and still print JSON, so exit 0
 /// and 1 both parse stdout; a missing program, a timeout, any other exit or JSON that does not parse makes the whole read unavailable (home spec §8, 'lanes-unavailable').
 /// A missing program, and a command that exits otherwise on a box whose 'team-list' is empty, also say that aw-meta is not set up (issue 5250).
@@ -112,7 +112,11 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
     // why: the team was checked by MetaQueryRules, so it can't pass as another option; aw-meta takes --team anywhere on the line
     private static string[] WithTeam(string command, string? team) => team is null ? [command, "--json"] : [command, "--json", "--team", team];
 
-    private string Program() => environment(ProgramVariable) is { Length: > 0 } set ? set : "aw-meta";
+    private string Program() => Program(environment);
+
+    /// <summary>The aw-meta program to run: <see cref="ProgramVariable"/> when it is a fully qualified path, else 'aw-meta' on the PATH.</summary>
+    internal static string Program(Func<string, string?> environment) =>
+        environment(ProgramVariable) is { Length: > 0 } set && Path.IsPathFullyQualified(set) ? set : "aw-meta";
 
     private static MetaTeamRead Parse(List<string> answers, string? teamList)
     {

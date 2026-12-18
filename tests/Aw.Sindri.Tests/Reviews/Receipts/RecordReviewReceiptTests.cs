@@ -134,7 +134,7 @@ public sealed class RecordReviewReceiptTests
     {
         internal List<ReviewReceipt> Appended { get; } = [];
 
-        public ValueTask<Result<ReviewReceipt?>> Newest(long repoId, int number, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewReceipt?>(Appended.LastOrDefault()));
+        public ValueTask<Result<ReviewReceipt?>> Newest(long repoId, int number, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Appended.LastOrDefault()));
 
         public ValueTask<Result<bool>> Append(ReviewReceipt receipt, CancellationToken cancellationToken)
         {

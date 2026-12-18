@@ -30,7 +30,13 @@ internal sealed class RemoveWorktreeService(WorktreeAccess access, ILaunchWorktr
             return SindriErrors.WorktreeInvalid.With("a worktree is named by its id ('wt_' and hex, from 'sindri worktree list'), never by a path");
         }
 
-        var worktree = (await registry.List(cancellationToken).ConfigureAwait(false)).FirstOrDefault(w => string.Equals(w.Ref, request.WorktreeId, StringComparison.Ordinal));
+        var loaded = await registry.ReadForWrite(cancellationToken).ConfigureAwait(false);
+        if (loaded.IsError)
+        {
+            return loaded.Error;
+        }
+
+        var worktree = loaded.Value.FirstOrDefault(w => string.Equals(w.Ref, request.WorktreeId, StringComparison.Ordinal));
         if (worktree is null)
         {
             return SindriErrors.WorktreeUnknown.With($"{request.WorktreeId} is not a tracked worktree (fix: sindri worktree list)");
@@ -63,7 +69,12 @@ internal sealed class RemoveWorktreeService(WorktreeAccess access, ILaunchWorktr
             return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}") : removed.Error;
         }
 
-        await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
+        var dropped = await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
+        if (dropped.IsError)
+        {
+            return dropped.Error;
+        }
+
         await tracking.Release(worktree, cancellationToken).ConfigureAwait(false);
         return new RemovedManagedWorktree(worktree.Ref, worktree.Path);
     }

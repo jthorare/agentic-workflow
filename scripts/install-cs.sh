@@ -165,15 +165,25 @@ status="$(git -C "$root" status --porcelain -- "${PATHSPECS[@]}" 2> /dev/null)" 
 if [ -n "$status" ]; then dirty="-dirty"; fi
 revision="$commit$dirty"
 
-lock="" lock_new="" stage="" tree=""
+lock="" lock_new="" stage="" tree="" ptree="" interrupted=""
 cleanup() {
-  rm -f "$inputs"
-  if [ -n "$lock_new" ]; then rm -rf "$lock_new"; fi
-  if [ -n "$stage" ]; then rm -rf "$stage" "$stage".*; fi
-  if [ -n "$tree" ]; then rm -rf "$tree"; fi
-  if [ -n "$lock" ]; then rm -rf "$lock"; fi
+  trap '' INT TERM
+  rm -f "$inputs" 2> /dev/null || true
+  if [ -n "$lock_new" ]; then rm -rf "$lock_new" 2> /dev/null || true; fi
+  if [ -n "$stage" ]; then rm -rf "$stage" "$stage".* 2> /dev/null || true; fi
+  if [ -n "$tree" ]; then rm -rf "$tree" 2> /dev/null || true; fi
+  if [ -n "$ptree" ]; then rm -rf "$ptree" 2> /dev/null || true; fi
+  if [ -n "$lock" ]; then rm -rf "$lock" 2> /dev/null || true; fi
+}
+on_interrupt() {
+  [ -n "$interrupted" ] && exit "$1"
+  interrupted="$1"
+  echo "install-cs: interrupted" >&2
+  exit "$1"
 }
 trap cleanup EXIT
+trap 'on_interrupt 130' INT
+trap 'on_interrupt 143' TERM
 
 built() { # $1 = a stamp: a complete build is a build-info file written last
   [ -f "$base/$1/build-info" ]
@@ -511,7 +521,7 @@ publish() {
   # pub <name> <project> <extra dotnet args>...: publish into $stage.<name>, then copy what the stage lacks into $stage;
   # or, when the hash of its inputs is the one in the current build, copy its files from there (the same order, the same rule)
   pub() {
-    local name="$1" proj="$2" out f want have; shift 2
+    local name="$1" proj="$2" out f want have rc=0; shift 2
     drop_earlier_outputs
     want="$(input_hash "$proj" "$@")"
     if [ -n "$from" ]; then
@@ -525,8 +535,10 @@ publish() {
     fi
     out="$stage.$name"; rm -rf "$out"
     say "publishing $name"
-    (cd "$tree" && ${pre[@]+"${pre[@]}"} dotnet publish "$proj" -c Release "${stampargs[@]}" "$@" -o "$out") < /dev/null >> "$log" 2>&1 \
-      || publish_failed "$name" "$log"
+    rc=0
+    (cd "$tree" && AW_HEAVY_STATUS_FD=3 ${pre[@]+"${pre[@]}"} dotnet publish "$proj" -c Release "${stampargs[@]}" "$@" -o "$out") < /dev/null 3>&2 >> "$log" 2>&1 || rc=$?
+    if [ "$rc" = 130 ] || [ "$rc" = 143 ]; then on_interrupt "$rc"; fi
+    if [ "$rc" != 0 ]; then publish_failed "$name" "$log"; fi
     [ -e "$out/$name" ] || die "the publish left no $name in $out (log: $log)"
     # Dot entries too: ui-evidence's Playwright driver is .playwright/, and without it every browser call fails.
     # The file list holds every top-level entry of the output (also those the stage already had), so a later copy can walk it.
@@ -816,20 +828,23 @@ pack_sdk() {
   # why: a run whose build was current released the lock, and another run's reclaim_scratch removes every sdk-tree.*
   # it finds under the lock. The EXIT trap releases it.
   [ -n "$lock" ] || take_lock
-  local ptree version out="$cache/pack-sdk.log" pre=()
+  local version out="$cache/pack-sdk.log" pre=() rc=0
   ptree="$(mktemp -d "$cache/sdk-tree.XXXXXX")"
   version="0.1.0-local.$(date -u +%Y%m%d%H%M%S)"
   (cd "$root" && tar -cf - -T "$list") | tar -xf - -C "$ptree"
   rm -f "$list"
   if [ -x "$heavy" ]; then pre=("$heavy" --expensive); fi
   say "packing the toolkit SDK $version"
-  if ! (cd "$ptree" && ${pre[@]+"${pre[@]}"} dotnet pack "$SDK_PROJECT" -c Release -p:Version="$version" -p:RestoreLockedMode=false -o "$ptree/out") < /dev/null > "$out" 2>&1; then
-    tail -20 "$out" >&2; rm -rf "$ptree"; warn "packing the toolkit SDK failed; the next install retries (log: $out)"; return 0
+  rc=0
+  (cd "$ptree" && AW_HEAVY_STATUS_FD=3 ${pre[@]+"${pre[@]}"} dotnet pack "$SDK_PROJECT" -c Release -p:Version="$version" -p:RestoreLockedMode=false -o "$ptree/out") < /dev/null 3>&2 > "$out" 2>&1 || rc=$?
+  if [ "$rc" = 130 ] || [ "$rc" = 143 ]; then on_interrupt "$rc"; fi
+  if [ "$rc" != 0 ]; then
+    tail -20 "$out" >&2; rm -rf "$ptree"; ptree=""; warn "packing the toolkit SDK failed; the next install retries (log: $out)"; return 0
   fi
-  ls "$ptree"/out/Aw.Sindri.Toolkit."$version".nupkg > /dev/null 2>&1 || { rm -rf "$ptree"; warn "the pack left no Aw.Sindri.Toolkit.$version.nupkg; the next install retries (log: $out)"; return 0; }
+  ls "$ptree"/out/Aw.Sindri.Toolkit."$version".nupkg > /dev/null 2>&1 || { rm -rf "$ptree"; ptree=""; warn "the pack left no Aw.Sindri.Toolkit.$version.nupkg; the next install retries (log: $out)"; return 0; }
   cp "$ptree"/out/*.nupkg "$sdk_feed/"
   printf '%s\n' "$want" > "$sdk_feed/.sdk-stamp"
-  rm -rf "$ptree"
+  rm -rf "$ptree"; ptree=""
   # keep the two newest Aw.Sindri.Toolkit packages (the version sorts by its timestamp)
   local old
   old="$(ls "$sdk_feed"/Aw.Sindri.Toolkit.*.nupkg | LC_ALL=C sort | sed '$d' | sed '$d')"

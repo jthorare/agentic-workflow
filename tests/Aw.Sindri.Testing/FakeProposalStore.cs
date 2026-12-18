@@ -42,7 +42,7 @@ public sealed class FakeProposalStore(TimeProvider clock) : IProposalStore
         Done<IReadOnlyList<StoredProposal>>([.. _rows.Where(p => state is null || p.State == state).OrderByDescending(static p => p.UpdatedAt).ThenByDescending(static p => p.Id.Value, StringComparer.Ordinal)]);
 
     /// <inheritdoc/>
-    public ValueTask<Result<StoredProposal?>> Find(ProposalId id, CancellationToken cancellationToken) => Done<StoredProposal?>(_rows.Find(p => p.Id == id));
+    public ValueTask<Result<StoredProposal?>> Find(ProposalId id, CancellationToken cancellationToken) => Done(_rows.Find(p => p.Id == id));
 
     /// <inheritdoc/>
     public ValueTask<Result<StoredProposal>> Reject(ProposalId id, CancellationToken cancellationToken)

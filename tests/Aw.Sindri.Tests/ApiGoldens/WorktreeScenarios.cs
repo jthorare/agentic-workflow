@@ -56,8 +56,8 @@ internal static class WorktreeScenarios
     {
         ArgumentNullException.ThrowIfNull(host);
         var registry = host.App.Services.GetRequiredService<IWorktreeRegistry>();
-        await registry.Add(Tracked("wt_00000000000a", "feat/login", Full), ct);
-        await registry.Add(Tracked("wt_00000000000b", "fix/flaky-sync", Quiet), ct);
+        _ = (await registry.Add(Tracked("wt_00000000000a", "feat/login", Full), ct)).Value;
+        _ = (await registry.Add(Tracked("wt_00000000000b", "fix/flaky-sync", Quiet), ct)).Value;
         await ViewScenarios.CatchUp(host, ct);   // why: the PR state reads the bound PRs from the views, so they must be open first
         return (await host.Http.Ask(Get("/sindri/worktrees", Human(host.Token.Value)))).Body;
     }
