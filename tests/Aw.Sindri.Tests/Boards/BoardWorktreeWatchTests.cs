@@ -45,11 +45,11 @@ public sealed class BoardWorktreeWatchTests
     [Fact]
     public async Task A_failed_revert_watch_is_the_ticks_error_and_worktrees_are_still_tracked_and_released()
     {
-        _registry.Held.Add(Tree());
+        _registry.Seed(Tree());
         var rig = await Start();
         _ = await rig.Tick();
-        _registry.Held.Clear();
-        _registry.Held.Add(Tree("b", "feat/y"));
+        _registry.Clear();
+        _registry.Seed(Tree("b", "feat/y"));
 
         var result = await rig.Run(SindriErrors.InvalidInput.With("boom"));
         await rig.CatchUp();
