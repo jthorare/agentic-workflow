@@ -34,6 +34,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddSingleton<ICardAutomationGate, CardAutomationGate>()   // the per-card lock (REQ-9): one for the process, so every start, move and hands-off write meets on it
             .AddScoped<ICardRuns, CardRunsPort>().AddScoped<BoardCardRunStop>().AddScoped<BoardHandsOffSweep>()
             .AddScoped<IValidator<SetBoardCardHandsOffRequest>, AcceptAllValidator<SetBoardCardHandsOffRequest>>().AddCommand<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse, SetBoardCardHandsOffService>()
+            .AddScoped<BoardBindings>().AddScoped<BoardBindingDispatcher>().AddScoped<IBoardBindingDispatcher>(static sp => sp.GetRequiredService<BoardBindingDispatcher>())   // column-to-workflow bindings (issue 5248)
             .AddScoped<IValidator<MoveBoardCardRequest>, AcceptAllValidator<MoveBoardCardRequest>>().AddCommand<MoveBoardCardRequest, BoardCardResponse, MoveBoardCardService>()
             .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
             .AddScoped<LinearStateMover>().AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))   // 'linear_move_state' (REQ-9, REQ-10)

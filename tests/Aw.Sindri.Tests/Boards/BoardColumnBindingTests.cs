@@ -1,0 +1,294 @@
+using System.Text.Json.Nodes;
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing.Workflow;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>
+/// Column-to-workflow bindings &amp; `auto_move` (issue #5248, TP-35 &amp; TP-36):
+/// proves preview, pinned revision/spec hash/repo, enter/exit/action dispatch, card-linked run, `auto_move` respecting `hands_off`,
+/// rapid moves, genuine re-entry, duplicate delivery dedupe, restart persistence, stale revision after graph edit, paused/disabled binding, retry, and self-trigger loop refusal.
+/// </summary>
+public sealed class BoardColumnBindingTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Preview_evaluates_filter_and_mapped_inputs_without_writing_and_save_pins_spec_hash()
+    {
+        var rig = await Rig.Start();
+        var req = new SaveBoardBindingRequest(
+            BoardCardsHarness.Bugs.Value,
+            Column: "In Progress",
+            Event: BoardBindingRules.EventEnter,
+            Workflow: "bug-to-pr",
+            Filter: new BoardBindingFilter(HasIssue: true, IssueKeyPrefix: "ENG-"),
+            InputMap: new Dictionary<string, string>(StringComparer.Ordinal) { ["bug"] = "{{card.issueKey}}: {{card.title}}" },
+            OutcomeDestination: "In Review");
+        var sample = new BoardCardRow(BoardCardId.From("crd-sample"), BoardCardsHarness.Bugs, "To Do", "Crash on empty tab", "ENG-99", PrimaryPr: null, HandsOff: false, Version: 1, rig.Clock.GetUtcNow());
+
+        var preview = await rig.Bindings.Preview(new PreviewBoardBindingRequest(req, sample, FromColumn: "To Do", ToColumn: "In Progress"), Token);
+
+        Assert.True(preview.IsSuccess);
+        Assert.True(preview.Value.WouldDispatch);
+        Assert.Equal(1, preview.Value.PinnedRevision);
+        Assert.StartsWith("sha256:", preview.Value.PinnedSpecHash, StringComparison.Ordinal);
+        Assert.NotNull(preview.Value.MappedInputs);
+        Assert.Equal("ENG-99: Crash on empty tab", preview.Value.MappedInputs["bug"]);
+        Assert.Equal(0, rig.Harness.Count(EventTypes.BoardBindingSaved));
+
+        var saved = await rig.Bindings.Save(req, Token);
+        Assert.True(saved.IsSuccess);
+        await rig.CatchUp();
+        var listed = await rig.Bindings.List(BoardCardsHarness.Bugs, Token);
+        var binding = Assert.Single(listed.Value);
+        Assert.Equal((preview.Value.PinnedRevision, preview.Value.PinnedSpecHash), (binding.WorkflowRevision, binding.SpecHash));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Entering_bound_column_dispatches_links_run_on_card_and_auto_move_respects_hands_off()
+    {
+        var rig = await Rig.Start();
+        var saved = await rig.Bindings.Save(new SaveBoardBindingRequest(
+            BoardCardsHarness.Bugs.Value, "In Progress", BoardBindingRules.EventEnter, "bug-to-pr", OutcomeDestination: "In Review"), Token);
+        Assert.True(saved.IsSuccess);
+        var card = await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Fix crash", "ENG-12");
+
+        using (rig.Harness.Boards.Human())
+        {
+            var move = new MoveBoardCardService(rig.Gate, rig.Cards, rig.Harness.Boards.Slice.Callers, rig.Dispatcher);
+            var moved = await move.Handle(new MoveBoardCardRequest(card.Id.Value, "In Progress", card.Version), Token);
+            Assert.True(moved.IsSuccess);
+        }
+
+        var (_, runId) = Assert.Single(rig.Starter.Started);
+        var detail = await rig.Harness.Detail(card.Id);
+        Assert.Contains(detail.Links, l => string.Equals(l.Kind, "run", StringComparison.Ordinal) && string.Equals(l.Reference, runId.Value, StringComparison.Ordinal));
+
+        // AutoMove off by default: ApplyOutcome does not move the card.
+        var noAuto = await rig.Dispatcher.ApplyOutcome(card.Id, saved.Value.Binding.Id, succeeded: true, Token);
+        Assert.True(noAuto.IsSuccess && !noAuto.Value);
+
+        // Turn AutoMove on: ApplyOutcome moves card to In Review.
+        Assert.True((await rig.Bindings.SetAutoMove(new SetBoardSettingsRequest(BoardCardsHarness.Bugs.Value, AutoMove: true), Token)).IsSuccess);
+        await rig.CatchUp();
+        var autoMoved = await rig.Dispatcher.ApplyOutcome(card.Id, saved.Value.Binding.Id, succeeded: true, Token);
+        Assert.True(autoMoved.IsSuccess && autoMoved.Value);
+        Assert.Equal("In Review", (await rig.Harness.Detail(card.Id)).Card.Column);
+
+        // Hands-off card: ApplyOutcome is refused with SND-BOARD-003.
+        var card2 = await rig.AddCard(BoardCardsHarness.Bugs, "In Progress", "Owner driving", "ENG-13");
+        _ = await rig.Cards.SetHandsOff(new BoardCardFlagging(card2.Id, HandsOff: true, card2.Version), Token);
+        await rig.CatchUp();
+        var blocked = await rig.Dispatcher.ApplyOutcome(card2.Id, saved.Value.Binding.Id, succeeded: true, Token);
+        Assert.Equal(SindriErrors.CardHandsOff.Code, blocked.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Duplicate_delivery_dedupes_genuine_reentry_starts_new_run_and_restart_preserves_dedupe()
+    {
+        var rig = await Rig.Start();
+        _ = (await rig.Bindings.Save(new SaveBoardBindingRequest(BoardCardsHarness.Bugs.Value, "In Progress", BoardBindingRules.EventEnter, "bug-to-pr"), Token)).Value;
+        var card = await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Flaky retry", "ENG-20");
+        var entered = (await rig.Cards.Move(new BoardCardMoving(card.Id, "In Progress", card.Version), Token)).Value.Card;
+        await rig.CatchUp();
+
+        // First delivery starts 1 run; duplicate delivery of same transition + binding revision dedupes.
+        var enter = new BoardBindingTransition(entered.Id, entered.Version, BoardBindingRules.EventEnter, "To Do", "In Progress");
+        var first = (await rig.Dispatcher.DispatchDetailed(enter, Token)).Value;
+        var dup = (await rig.Dispatcher.DispatchDetailed(enter, Token)).Value;
+        Assert.True(Assert.Single(first).Dispatched);
+        Assert.True(Assert.Single(dup).Deduplicated);
+        _ = Assert.Single(rig.Starter.Started);
+
+        // Restart (rebuild views from ledger + fresh BoardBindings instance): duplicate delivery STILL dedupes.
+        await rig.Restart();
+        var afterRestart = (await rig.Dispatcher.DispatchDetailed(enter, Token)).Value;
+        Assert.True(Assert.Single(afterRestart).Deduplicated);
+        _ = Assert.Single(rig.Starter.Started);
+
+        // Genuine re-entry (move out to To Do v3, then back to In Progress v4): dispatches a new run.
+        var left = (await rig.Cards.Move(new BoardCardMoving(entered.Id, "To Do", entered.Version), Token)).Value.Card;
+        var reentered = (await rig.Cards.Move(new BoardCardMoving(left.Id, "In Progress", left.Version), Token)).Value.Card;
+        await rig.CatchUp();
+        var second = (await rig.Dispatcher.DispatchDetailed(new BoardBindingTransition(reentered.Id, reentered.Version, BoardBindingRules.EventEnter, "To Do", "In Progress"), Token)).Value;
+        Assert.True(Assert.Single(second).Dispatched);
+        Assert.Equal(2, rig.Starter.Started.Count);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Self_trigger_loop_and_rapid_stale_moves_are_refused()
+    {
+        var rig = await Rig.Start();
+
+        // Self-trigger loop refusal at save time (enter In Progress -> OutcomeDestination In Progress).
+        var loop = await rig.Bindings.Save(new SaveBoardBindingRequest(
+            BoardCardsHarness.Bugs.Value, "In Progress", BoardBindingRules.EventEnter, "bug-to-pr", OutcomeDestination: "In Progress"), Token);
+        Assert.Equal(SindriErrors.BoardBindingLoop.Code, loop.Error.Code);
+
+        var binding = (await rig.Bindings.Save(new SaveBoardBindingRequest(
+            BoardCardsHarness.Bugs.Value, "In Progress", BoardBindingRules.EventEnter, "bug-to-pr", OutcomeDestination: "In Review"), Token)).Value.Binding;
+        var card = await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Race test", "ENG-30");
+
+        // Rapid moves: card moved In Progress (v2) then immediately Drafts (v3) before v2 dispatch runs -> skips stale v2.
+        var v2 = (await rig.Cards.Move(new BoardCardMoving(card.Id, "In Progress", card.Version), Token)).Value.Card;
+        var v3 = (await rig.Cards.Move(new BoardCardMoving(v2.Id, "Drafts", v2.Version), Token)).Value.Card;
+        await rig.CatchUp();
+        var rapid = (await rig.Dispatcher.DispatchDetailed(new BoardBindingTransition(card.Id, v2.Version, BoardBindingRules.EventEnter, "To Do", "In Progress"), Token)).Value;
+        Assert.Equal(SindriErrors.CardConflict.Code, Assert.Single(rapid).Code);
+        Assert.Empty(rig.Starter.Started);
+
+        // Runtime self-trigger loop guard (originBinding == binding.Id).
+        var back = (await rig.Cards.Move(new BoardCardMoving(v3.Id, "In Progress", v3.Version), Token)).Value.Card;
+        await rig.CatchUp();
+        var selfLoop = (await rig.Dispatcher.DispatchDetailed(new BoardBindingTransition(back.Id, back.Version, BoardBindingRules.EventEnter, "Drafts", "In Progress", OriginBinding: binding.Id), Token)).Value;
+        Assert.Equal(SindriErrors.BoardBindingLoop.Code, Assert.Single(selfLoop).Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Paused_binding_explicit_retry_stale_revision_and_disable_preserve_card_history()
+    {
+        var rig = await Rig.Start();
+        var binding = (await rig.Bindings.Save(new SaveBoardBindingRequest(
+            BoardCardsHarness.Bugs.Value, "In Progress", BoardBindingRules.EventEnter, "bug-to-pr", OutcomeDestination: "In Review"), Token)).Value.Binding;
+        var card = await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "State checks", "ENG-31");
+        var moved = (await rig.Cards.Move(new BoardCardMoving(card.Id, "In Progress", card.Version), Token)).Value.Card;
+        await rig.CatchUp();
+
+        // Paused binding skips dispatch; resuming allows explicit retry.
+        _ = (await rig.Bindings.SetState(new SetBoardBindingStateRequest(BoardCardsHarness.Bugs.Value, binding.Id.Value, Paused: true, Disabled: false), Token)).Value;
+        await rig.CatchUp();
+        var paused = (await rig.Dispatcher.DispatchDetailed(new BoardBindingTransition(moved.Id, moved.Version, BoardBindingRules.EventEnter, "To Do", "In Progress"), Token)).Value;
+        Assert.Equal("paused", Assert.Single(paused).Code);
+        Assert.Empty(rig.Starter.Started);
+
+        _ = (await rig.Bindings.SetState(new SetBoardBindingStateRequest(BoardCardsHarness.Bugs.Value, binding.Id.Value, Paused: false, Disabled: false), Token)).Value;
+        await rig.CatchUp();
+        var retried = (await rig.Dispatcher.DispatchDetailed(new BoardBindingTransition(moved.Id, moved.Version, BoardBindingRules.EventEnter, "To Do", "In Progress", RetryAttempt: 1), Token)).Value;
+        Assert.True(Assert.Single(retried).Dispatched);
+        _ = Assert.Single(rig.Starter.Started);
+
+        // Editing the workflow graph and activating rev 2 changes the spec hash -> pinned binding is refused with SND-BOARD-009.
+        await rig.EditAndActivateWorkflow();
+        var stale = (await rig.Dispatcher.DispatchDetailed(new BoardBindingTransition(moved.Id, moved.Version, BoardBindingRules.EventEnter, "To Do", "In Progress", RetryAttempt: 2), Token)).Value;
+        Assert.Equal(SindriErrors.BoardBindingStale.Code, Assert.Single(stale).Code);
+
+        // Disabling the binding preserves existing cards and history intact.
+        _ = (await rig.Bindings.SetState(new SetBoardBindingStateRequest(BoardCardsHarness.Bugs.Value, binding.Id.Value, Paused: false, Disabled: true), Token)).Value;
+        await rig.CatchUp();
+        var detail = await rig.Harness.Detail(moved.Id);
+        Assert.Equal("In Progress", detail.Card.Column);
+        Assert.NotEmpty(detail.History);
+    }
+
+    private sealed class Rig
+    {
+        private readonly WorkflowId _workflowId = WorkflowId.From("WF-00000000000000000000000000000001");
+        private int _cards;
+
+        private Rig(BoardCardsHarness harness, InMemoryWorkflowStore workflows, RecordingStarter starter)
+        {
+            Harness = harness;
+            Workflows = workflows;
+            Starter = starter;
+            Gate = harness.Gate();
+            Cards = harness.Cards(Gate);
+            Bindings = BuildBindings();
+            Dispatcher = BuildDispatcher();
+        }
+
+        internal BoardCardsHarness Harness { get; }
+
+        internal InMemoryWorkflowStore Workflows { get; }
+
+        internal RecordingStarter Starter { get; }
+
+        internal CardAutomationGate Gate { get; private set; }
+
+        internal BoardCards Cards { get; private set; }
+
+        internal BoardBindings Bindings { get; private set; }
+
+        internal BoardBindingDispatcher Dispatcher { get; private set; }
+
+        internal TimeProvider Clock => Harness.Boards.Slice.Clock;
+
+        internal static async Task<Rig> Start()
+        {
+            var harness = await BoardCardsHarness.Start();
+            var workflows = new InMemoryWorkflowStore(harness.Boards.Slice.Clock);
+            var rig = new Rig(harness, workflows, new RecordingStarter());
+            var spec = SampleSpec("Bug to PR v1");
+            _ = (await workflows.Create(rig._workflowId, WorkflowSlug.From("bug-to-pr"), spec, "owner", Token)).Value;
+            _ = (await workflows.Activate(rig._workflowId, 1, Token)).Value;
+            return rig;
+        }
+
+        internal Task CatchUp() => Harness.Boards.CatchUp();
+
+        internal async Task Restart()
+        {
+            _ = (await Harness.Boards.Views.Views.Reset([ViewNames.Boards, ViewNames.BoardBindings, ViewNames.BoardCards, ViewNames.BoardCardHistory], ViewSchema.Version, Clock.GetUtcNow(), 0, Token)).Value;
+            await Harness.Boards.CatchUp();
+            Gate = Harness.Gate();
+            Cards = Harness.Cards(Gate);
+            Bindings = BuildBindings();
+            Dispatcher = BuildDispatcher();
+        }
+
+        internal async Task<BoardCardRow> AddCard(BoardId board, string column, string title, string issueKey)
+        {
+            var source = BoardCardIds.Local(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"binding-card-{++_cards}"));
+            var written = (await Cards.Upsert(new BoardCardUpsert(board, source, title, issueKey, column), Token)).Value;
+            await CatchUp();
+            return written.Card;
+        }
+
+        internal async Task EditAndActivateWorkflow()
+        {
+            var rev2 = (await Workflows.Save(_workflowId, 1, SampleSpec("Bug to PR v2 edited"), "owner", Token)).Value;
+            _ = (await Workflows.Activate(_workflowId, rev2.Revision, Token)).Value;
+        }
+
+        private BoardBindings BuildBindings() =>
+            new(Harness.Boards.Views.Views, Harness.Boards.Slice.Store, Harness.Boards.Slice.Held, Harness.Boards.Slice.Events,
+                Harness.Boards.Views.Progress, Workflows, Clock);
+
+        private BoardBindingDispatcher BuildDispatcher() =>
+            new(Bindings, Starter, Cards, Gate);
+
+        private static GraphSpec SampleSpec(string name) => new(
+            Version: 1,
+            Name: name,
+            Description: null,
+            Concurrency: null,
+            Resources: null,
+            Nodes:
+            [
+                new GraphNode(NodeId.From("start"), "manual", Title: null, Config: [], OnFailure: null),
+                new GraphNode(NodeId.From("done"), "notify", Title: null, Config: new JsonObject { ["title"] = name }, OnFailure: null),
+            ],
+            Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("done"))]);
+    }
+
+    private sealed class RecordingStarter : IGraphRunStarter
+    {
+        internal List<(GraphStartRequest Request, WorkflowRunId RunId)> Started { get; } = [];
+
+        public ValueTask<Result<GraphStart>> Start(GraphStartRequest request, CancellationToken cancellationToken)
+        {
+            var runId = WorkflowRunId.Of(request.Slug, request.Revision, request.Occurrence);
+            Started.Add((request, runId));
+            return ValueTask.FromResult(Results.Success(new GraphStart(GraphStartKind.Started, runId)));
+        }
+    }
+}

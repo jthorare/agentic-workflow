@@ -2419,6 +2419,122 @@
           }
         },
         {
+          "type": "meta_gate_run",
+          "title": "Run the team's gate",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "repo",
+              "type": "text",
+              "required": true,
+              "caption": "Repository",
+              "advanced": false
+            },
+            {
+              "name": "pr",
+              "type": "number",
+              "required": true,
+              "caption": "Pull request",
+              "advanced": false
+            },
+            {
+              "name": "action",
+              "type": "text",
+              "required": true,
+              "caption": "What to run",
+              "choices": [
+                {
+                  "value": "check",
+                  "label": "Check the merge order"
+                },
+                {
+                  "value": "gate",
+                  "label": "Run the gate"
+                },
+                {
+                  "value": "merge",
+                  "label": "Merge"
+                }
+              ],
+              "advanced": false
+            },
+            {
+              "name": "team",
+              "type": "text",
+              "required": false,
+              "caption": "Team",
+              "advanced": true
+            }
+          ],
+          "outputs": {
+            "outcome": "string",
+            "team": "string?",
+            "detail": "string",
+            "checks": "array",
+            "sha": "string?"
+          },
+          "branches": [
+            "passed",
+            "failed",
+            "no_team"
+          ],
+          "exampleConfig": {
+            "repo": "web",
+            "pr": 42,
+            "action": "gate"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Gate a pull request",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "gate",
+                "type": "meta_gate_run",
+                "config": {
+                  "repo": "web",
+                  "pr": "{{trigger.payload.pr}}",
+                  "action": "gate"
+                }
+              },
+              {
+                "id": "green",
+                "type": "notify",
+                "config": {
+                  "title": "#{{trigger.payload.pr}}: {{gate.detail}}"
+                }
+              },
+              {
+                "id": "red",
+                "type": "notify",
+                "config": {
+                  "title": "#{{trigger.payload.pr}} is red: {{gate.detail}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "gate"
+              },
+              {
+                "from": "gate",
+                "output": "passed",
+                "to": "green"
+              },
+              {
+                "from": "gate",
+                "output": "failed",
+                "to": "red"
+              }
+            ]
+          }
+        },
+        {
           "type": "notify",
           "title": "Send notification",
           "isTrigger": false,
@@ -2489,6 +2605,67 @@
               },
               {
                 "from": "summarize",
+                "to": "tell"
+              }
+            ]
+          }
+        },
+        {
+          "type": "board_settle",
+          "title": "Settle board card",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "cardId",
+              "type": "text",
+              "required": true,
+              "caption": "Card ID",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "cardId": "string",
+            "column": "string",
+            "removedWorktrees": "array",
+            "changed": "boolean"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "cardId": "{{start.payload.cardId}}"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Settle a merged card",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "settle",
+                "type": "board_settle",
+                "config": {
+                  "cardId": "{{start.payload.cardId}}"
+                }
+              },
+              {
+                "id": "tell",
+                "type": "notify",
+                "config": {
+                  "title": "Card {{settle.cardId}} is in {{settle.column}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "settle"
+              },
+              {
+                "from": "settle",
                 "to": "tell"
               }
             ]

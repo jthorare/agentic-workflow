@@ -206,7 +206,7 @@ public sealed class GoldenContractTests
         "library-doc",   // PR review page Ph5b: GET /sindri/library/{doc} is the CLI's `library show` for now; the app reads it when its doc sheet lands (UI lane)
         "links-resolve",   // QUERY /sindri/links/resolve (messages spec §9.3, M1g): the conversation's link rows read it with their view (M1l)
         "boards",   // POST /sindri/boards (issue 5044): the CLI's `board create`; the app has no make-a-board control yet
-        "proposals", "proposals-id", "proposals-id-reject",   // issue 3787: the app has no proposals page yet; the CLI's `proposals` and `proposal show|reject` call these
+        "proposals", "proposals-id", "proposals-id-reject", "proposals-id-release",   // issue 3787: the app has no proposals page yet; the CLI's `proposals` and `proposal show|reject|release` call these
         "messages-lists-id", "messages-status", "messages-conversations", "messages-conversations-id-messages", "messages-threads-id-id", "messages-search",   // messages spec §8.2 (M1s): M1f records these goldens; M1k and M1l move the ones the page reads to _read with their views
     };
 

@@ -75,7 +75,7 @@ public sealed class ViewsFileTests : IDisposable
         var migrated = await runner.Migrate(ViewsDatabase.Migrations, Token);
 
         Assert.True(migrated.IsSuccess, migrated.IsError ? migrated.Error.Message : null);
-        Assert.Equal(["projector_state", "view_board_card_history", "view_board_cards", "view_boards", "view_code_index", "view_decisions", "view_home_links", "view_home_rows", "view_item_aliases", "view_item_links", "view_item_timeline", "view_items", "view_jobs", "view_launches", "view_model_history", "view_model_runs", "view_needs_you", "view_profile", "view_project_attached", "view_project_hidden", "view_requests", "view_services", "view_session_links", "view_todo", "view_workflow_runs", "view_worktrees"], Tables(path));
+        Assert.Equal(["projector_state", "view_board_bindings", "view_board_card_history", "view_board_cards", "view_boards", "view_code_index", "view_decisions", "view_home_links", "view_home_rows", "view_item_aliases", "view_item_links", "view_item_timeline", "view_items", "view_jobs", "view_launches", "view_model_history", "view_model_runs", "view_needs_you", "view_profile", "view_project_attached", "view_project_hidden", "view_requests", "view_services", "view_session_links", "view_todo", "view_workflow_runs", "view_worktrees"], Tables(path));
         Assert.Equal(["key", "row_json", "seq", "owner", "state"], Columns(path, "view_items"));
         Assert.Equal(["key", "row_json", "seq", "item", "state", "repo"], Columns(path, "view_requests"));
         Assert.Equal(["key", "row_json", "seq", "item", "state", "repo"], Columns(path, "view_decisions"));
@@ -111,12 +111,13 @@ public sealed class ViewsFileTests : IDisposable
         Assert.Equal(["key", "row_json", "seq", "projectid", "issuekey", "primarypr"], Columns(path, "view_session_links"));
         Assert.Equal(["key", "row_json", "seq", "repo", "reclaimable", "primarypr"], Columns(path, "view_worktrees"));
         Assert.Equal(["key", "row_json", "seq", "card", "target"], Columns(path, "view_board_card_history"));
-        Assert.Equal(19, ViewsDatabase.Migrations.Count);   // no gaps (AW-DATA-005): 0019 follows 0018_boards_worktrees_and_links
+        Assert.Equal(["key", "row_json", "seq", "board"], Columns(path, "view_board_bindings"));
+        Assert.Equal(20, ViewsDatabase.Migrations.Count);   // no gaps (AW-DATA-005): 0020 follows 0019_board_card_history
     }
 
     [Fact, Trait("Lane", "unit")]
     public void Every_view_name_has_a_table() =>
-        Assert.Equal(["board-card-history", "board-cards", "boards", "code-index", "decisions", "home-links", "home-rows", "item-aliases", "item-links", "item-timeline", "items", "jobs", "launches", "model-history", "model-runs", "needs_you", "profile", "project-attached", "project-hidden", "requests", "services", "session-links", "todo", "workflow-runs", "worktrees"], ViewNames.All.Order(StringComparer.Ordinal).ToList());
+        Assert.Equal(["board-bindings", "board-card-history", "board-cards", "boards", "code-index", "decisions", "home-links", "home-rows", "item-aliases", "item-links", "item-timeline", "items", "jobs", "launches", "model-history", "model-runs", "needs_you", "profile", "project-attached", "project-hidden", "requests", "services", "session-links", "todo", "workflow-runs", "worktrees"], ViewNames.All.Order(StringComparer.Ordinal).ToList());
 
     [Fact, Trait("Lane", "integration")]
     public async Task A_views_db_at_schema_version_2_gains_the_request_tables_and_is_rebuilt()

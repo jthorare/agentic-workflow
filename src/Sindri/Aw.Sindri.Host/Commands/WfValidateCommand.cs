@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Expressions;
@@ -51,18 +52,62 @@ internal static class WfValidateCommand
             return await output.Error(SindriErrors.InvalidInput.With($"can't read '{file}': {ex.Message} ({Usage})")).ConfigureAwait(false);
         }
 
-        var spec = GraphJson.Parse(text);
-        if (spec.IsError)
+        var (spec, refused) = ParseSpec(file, text, services.GetService<IYamlToJson>());
+        if (refused is not null || spec is null)
         {
-            var refused = new GraphFinding(spec.Error.Code, GraphSeverity.Error, [], Field: null, spec.Error.Message, "fix the document so it matches the graph spec");
-            return await Print([refused], hash: null, json, output).ConfigureAwait(false);
+            return await Print([refused!], hash: null, json, output).ConfigureAwait(false);   // why: ParseSpec returns refused whenever spec is null
         }
 
-        var world = services.GetService<IGraphWorld>() ?? await ProfileGraphWorld.Load(services.GetService<IApprovedProfile>(), services.GetService<IConnectionStore>(), services.GetService<IMemoryStore>(), ct).ConfigureAwait(false);
+        var world = await LoadWorld(services, ct).ConfigureAwait(false);
         var context = new GraphValidationContext(services.GetRequiredService<IGraphBlockCatalog>().Types, world, (cron, zone) => CronExpression.TryParse(cron, zone, out _, out var problem) ? null : problem, ParseCondition) { CodeCheck = services.GetService<ICodeCheck>() is { } check ? body => check.Check(body, ct) : null };
-        var result = new GraphValidator(context).Validate(spec.Value, GraphMode.Activate);
-        return await Print(result.Findings, result.Passed ? GraphJson.Hash(spec.Value) : null, json, output).ConfigureAwait(false);
+        var result = new GraphValidator(context).Validate(spec, GraphMode.Activate);
+        return await Print(result.Findings, result.Passed ? GraphJson.Hash(spec) : null, json, output).ConfigureAwait(false);
     }
+
+    private static async Task<IGraphWorld> LoadWorld(IServiceProvider services, CancellationToken ct)
+    {
+        if (services.GetService<IGraphWorld>() is { } world)
+        {
+            return world;
+        }
+
+        var hasLedger = services.GetService<ISindriHome>() is not { } home || File.Exists(Path.Combine(home.Path, "ledger.db"));
+        return await ProfileGraphWorld.Load(
+            services.GetService<IApprovedProfile>(),
+            hasLedger ? services.GetService<IConnectionStore>() : null,
+            hasLedger ? services.GetService<IMemoryStore>() : null,
+            ct).ConfigureAwait(false);
+    }
+
+    private static (GraphSpec? Spec, GraphFinding? Refused) ParseSpec(string file, string text, IYamlToJson? yaml)
+    {
+        var jsonText = text;
+        if (IsYaml(file, text))
+        {
+            if (yaml is null)
+            {
+                return (null, new GraphFinding(SindriErrors.GraphInvalid.Code, GraphSeverity.Error, [], Field: null, "YAML workflow parser is not registered", "pass a JSON workflow document or register IYamlToJson"));
+            }
+
+            var converted = yaml.Convert(text);
+            if (converted.IsError)
+            {
+                return (null, new GraphFinding(converted.Error.Code, GraphSeverity.Error, [], Field: null, converted.Error.Message, "fix the YAML syntax so it matches the graph spec"));
+            }
+
+            jsonText = converted.Value;
+        }
+
+        var spec = GraphJson.Parse(jsonText);
+        return spec.IsError
+            ? (null, new GraphFinding(spec.Error.Code, GraphSeverity.Error, [], Field: null, spec.Error.Message, "fix the document so it matches the graph spec"))
+            : (spec.Value, null);
+    }
+
+    private static bool IsYaml(string file, string text) =>
+        file.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)
+        || file.EndsWith(".yml", StringComparison.OrdinalIgnoreCase)
+        || !text.AsSpan().TrimStart().StartsWith("{", StringComparison.Ordinal);
 
     private static ConditionParse ParseCondition(string text) =>
         ConditionExpression.TryParse(text, out var expression, out var error) ? new ConditionParse(Error: null, expression!.References) : new ConditionParse(error, []);   // why: TryParse sets the expression when it returns true

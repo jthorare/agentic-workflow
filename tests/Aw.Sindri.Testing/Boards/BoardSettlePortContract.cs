@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Aw.Sindri.Testing.Boards;
 
-/// <summary>The contract every <c>IBoardSettlePort</c> honours (boards spec REQ-9, REQ-10): a merged card loses its worktree and moves to the last column, a second call changes nothing, and every refusal has its code.</summary>
+/// <summary>The contract every 'IBoardSettlePort' honours (boards spec REQ-9, REQ-10): a merged card loses its worktree and moves to the last column, a second call changes nothing, and every refusal has its code.</summary>
 public abstract class BoardSettlePortContract
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

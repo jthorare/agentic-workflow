@@ -117,7 +117,7 @@ public sealed class BoardSettlerTests
         var stopped = await rig.Settle(run, card);
         Assert.True(stopped.IsError);
         Assert.False(Directory.Exists(tree.Path));
-        Assert.NotEqual("Done", await rig.Column(card));
+        Assert.NotEqual("Done", await rig.Column(card), StringComparer.Ordinal);
         held.Hold(grant);
 
         var retried = (await rig.Settle(run, card)).Value;
@@ -172,7 +172,7 @@ public sealed class BoardSettlerTests
     private static async Task Untouched(BoardSettleRig rig, BoardCardId card, Error? error, string code)
     {
         Assert.Equal(code, error?.Code);
-        Assert.NotEqual("Done", await rig.Column(card));
+        Assert.NotEqual("Done", await rig.Column(card), StringComparer.Ordinal);
         Assert.Equal(0, rig.Moves);
     }
 }

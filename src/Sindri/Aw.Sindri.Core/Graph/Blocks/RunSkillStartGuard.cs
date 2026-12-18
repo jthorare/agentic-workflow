@@ -25,15 +25,9 @@ public static class RunSkillStartGuard
             return null;
         }
 
-        if (draft && spec.Nodes.Any(static n => string.Equals(n.Type, LinearMoveStateBlock.TypeName, StringComparison.Ordinal)))
+        if (draft && DraftBlockRefusal(spec) is { } draftRefusal)
         {
-            return "a revision that is not active and moves a Linear issue (a linear_move_state step) runs only when you start it; activate it, or run it yourself";
-        }
-
-        // why: merge-run merges a pull request, so a draft that may merge waits on the human, as board_settle waits on an owner-activated revision
-        if (draft && spec.Nodes.Any(static n => string.Equals(n.Type, MetaGateRunBlock.TypeName, StringComparison.Ordinal) && MetaGateRunBlock.MayMerge(n.Config)))
-        {
-            return "a revision that is not active and merges a pull request (a meta_gate_run 'merge' step) runs only when you start it; activate it, or run it yourself";
+            return draftRefusal;
         }
 
         var skills = spec.Nodes.Where(static n => string.Equals(n.Type, "run_skill", StringComparison.Ordinal))
@@ -52,5 +46,21 @@ public static class RunSkillStartGuard
         return skills.FirstOrDefault(pushes) is { } pushing
             ? $"the skill block '{pushing}' pushes, so only you may start a run of this workflow"
             : null;
+    }
+
+    private static string? DraftBlockRefusal(GraphSpec spec)
+    {
+        if (spec.Nodes.Any(static n => string.Equals(n.Type, LinearMoveStateBlock.TypeName, StringComparison.Ordinal)))
+        {
+            return "a revision that is not active and moves a Linear issue (a linear_move_state step) runs only when you start it; activate it, or run it yourself";
+        }
+
+        // why: merge-run merges a pull request, so a draft that may merge waits on the human, as board_settle waits on an owner-activated revision
+        if (spec.Nodes.Any(static n => string.Equals(n.Type, MetaGateRunBlock.TypeName, StringComparison.Ordinal) && MetaGateRunBlock.MayMerge(n.Config)))
+        {
+            return "a revision that is not active and merges a pull request (a meta_gate_run 'merge' step) runs only when you start it; activate it, or run it yourself";
+        }
+
+        return null;
     }
 }

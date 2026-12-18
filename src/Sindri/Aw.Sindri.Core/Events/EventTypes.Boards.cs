@@ -53,4 +53,16 @@ public static partial class EventTypes
 
     /// <summary>The owner asked to focus a Rex block, and it did or did not work (audit row, not public).</summary>
     public const string RexFocusAttempted = "rex.focus.attempted";
+
+    /// <summary>A board's settings changed (such as `auto_move`; issue 5248).</summary>
+    public const string BoardSettingsUpdated = "board.settings.updated";
+
+    /// <summary>A column-to-workflow binding was created or updated on a board (issue 5248).</summary>
+    public const string BoardBindingSaved = "board.binding.saved";
+
+    /// <summary>A board column-to-workflow binding was paused, resumed or disabled (issue 5248).</summary>
+    public const string BoardBindingStateSet = "board.binding.state.set";
+
+    /// <summary>A board column-to-workflow binding dispatched a workflow run for a card transition (durable dedupe record; issue 5248).</summary>
+    public const string BoardBindingDispatched = "board.binding.dispatched";
 }

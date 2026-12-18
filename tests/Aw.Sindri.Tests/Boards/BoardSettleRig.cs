@@ -73,7 +73,7 @@ internal sealed class BoardSettleRig : IDisposable
     internal async Task Activate(string by = "human:cli", int revision = 1)
     {
         _ = (await Cards.Workflows.Activate(CardGateRig.Workflow, revision, Token)).Value;
-        await Cards.H.Record(EventTypes.WorkflowActivated, new WorkflowChangedPayload(CardGateRig.Workflow, CardGateRig.Slug, revision, SpecHash: null, by), $"test.activated:{by}:{revision}");
+        await Cards.H.Record(EventTypes.WorkflowActivated, new WorkflowChangedPayload(CardGateRig.Workflow, CardGateRig.Slug, revision, SpecHash: null, by), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"test.activated:{by}:{revision}"));
     }
 
     /// <summary>A running run of revision 1.</summary>
