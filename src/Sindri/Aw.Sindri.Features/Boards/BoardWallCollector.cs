@@ -77,7 +77,7 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
         || board.Repo is null
         || MatchesRepo(session.Repo?.Value, board.Repo);
 
-    private static bool MatchesRepo(string? repoName, string boardRepo) =>
+    internal static bool MatchesRepo(string? repoName, string boardRepo) =>
         !string.IsNullOrWhiteSpace(repoName)
         && (string.Equals(repoName, boardRepo, StringComparison.OrdinalIgnoreCase)
             || boardRepo.EndsWith("/" + repoName, StringComparison.OrdinalIgnoreCase));

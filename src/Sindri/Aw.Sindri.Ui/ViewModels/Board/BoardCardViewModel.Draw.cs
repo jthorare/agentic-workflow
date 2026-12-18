@@ -25,6 +25,22 @@ internal sealed partial class BoardCardViewModel
         Draw(card.Pr, card.Column, card.Pr.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
     }
 
+    /// <summary>Draws a live-session card as it is served now, in place like a stored one.</summary>
+    /// <param name="card">The live session as served.</param>
+    internal void Update(BoardSessionOnlyCardView card)
+    {
+        var cleanTitle = BoardText.Clean(card.Title);
+        var cleanIssue = BoardText.Clean(card.IssueKey);
+        IssueKey = string.Equals(cleanIssue, cleanTitle, StringComparison.OrdinalIgnoreCase) ? string.Empty : cleanIssue;
+        ProviderLabel = BoardText.Clean(Labels.BoardProvider(card.Provider));
+        SessionState = BoardText.Clean(card.State);
+        TmuxBacked = card.TmuxBacked;
+        _sessions = card.Sessions ?? [];
+        var worktree = BoardText.Clean(card.Worktree);
+        _worktrees = worktree.Length > 0 ? [worktree] : [];
+        Draw(pr: null, card.Column, card.Title, (_sessions.Count, 0), card.RexBlocks);
+    }
+
     /// <summary>Applies an optimistic or confirmed column move in place.</summary>
     internal void ApplyColumn(string column, long? version = null)
     {
@@ -115,7 +131,7 @@ internal sealed partial class BoardCardViewModel
     private string BuildStatusLine() =>
         IsStarting ? "Starting agent…"
         : IsFailed ? FailedStatusLine()
-        : IsWaiting ? "Waiting for you"
+        : IsWaiting ? (IsSessionOnly && RexBlock is { Length: > 0 } ? $"Waiting for you · {RexBlock}" : "Waiting for you")
         : BuildIdleOrPrStatusLine();
 
     private string FailedStatusLine() =>
@@ -128,6 +144,11 @@ internal sealed partial class BoardCardViewModel
             return $"Merged · PR {PrNumberText}";
         }
 
+        if (IsSessionOnly)
+        {
+            return SessionStatusLine();
+        }
+
         if (SessionCount > 0)
         {
             return RexBlock is { Length: > 0 } ? $"Agent working · {RexBlock}" : $"Agent working · {Labels.BoardSessions(SessionCount)}";
@@ -136,12 +157,56 @@ internal sealed partial class BoardCardViewModel
         return _pr is null ? string.Empty : _pr.Draft ? $"Draft PR {PrNumberText}" : $"PR {PrNumberText} open";
     }
 
+    private string SessionStatusLine()
+    {
+        var stateWord = IsActive ? "running" : "idle";
+        var prefix = ProviderLabel.Length > 0 ? $"{ProviderLabel} {stateWord}" : (IsActive ? "Agent running" : "Agent idle");
+        return RexBlock is { Length: > 0 } ? $"{prefix} · {RexBlock}" : prefix;
+    }
+
+#pragma warning disable CA1822, MA0041 // fixed words and states are properties because the view binds them
+    /// <summary>The Open in Rex button.</summary>
+    public string OpenInRexText => Labels.BoardOpenInRex;
+
+    /// <summary>The Open PR accessible label.</summary>
+    public string OpenPrText => Labels.BoardOpenPr;
+
+    /// <summary>The popover's link button.</summary>
+    public string OpenLinkText => Labels.BoardOpenOnGithub;
+
+    /// <summary>The Start button label.</summary>
+    public string StartText => Labels.BoardStartCard;
+
+    /// <summary>The Start button accessible name.</summary>
+    public string StartName => Labels.BoardStartCardName;
+
+    /// <summary>The Peek button label.</summary>
+    public string PeekText => Labels.BoardPeek;
+
+    /// <summary>The Peek button accessible name.</summary>
+    public string PeekName => Labels.BoardPeekName;
+
+    /// <summary>The Move menu button label.</summary>
+    public string MoveToText => Labels.BoardMoveTo;
+
+    /// <summary>The Move menu accessible name.</summary>
+    public string MoveToName => Labels.BoardMoveToName;
+
+    /// <summary>Why a PR-only or live-session card can't be moved.</summary>
+    public string PinnedTip => IsSessionOnly ? Labels.BoardSessionPinnedTip : Labels.BoardPinnedTip;
+#pragma warning restore CA1822, MA0041
+
     private List<BoardChip> BuildChips()
     {
         var chips = new List<BoardChip>();
         if (IsPrOnly)
         {
             chips.Add(new BoardChip(Labels.BoardPrOnly, BoardTone.Neutral));
+        }
+
+        if (IsSessionOnly)
+        {
+            AddSessionChips(chips);
         }
 
         if (IsHandsOff)
@@ -152,6 +217,18 @@ internal sealed partial class BoardCardViewModel
         AddDetailChips(chips);
         AddPrChips(chips);
         return [.. chips.DistinctBy(static c => c.Text, StringComparer.Ordinal)];
+    }
+
+    private void AddSessionChips(List<BoardChip> chips)
+    {
+        var (label, tone) = IsWaiting ? (Labels.BoardSessionWaiting, BoardTone.Waiting)
+            : IsActive ? (Labels.BoardSessionRunning, BoardTone.Running)
+            : (Labels.BoardSessionIdle, BoardTone.Neutral);
+        chips.Add(new BoardChip(label, tone));
+        if (ProviderLabel.Length > 0)
+        {
+            chips.Add(new BoardChip(ProviderLabel, BoardTone.Neutral));
+        }
     }
 
     private void AddPrChips(List<BoardChip> chips)

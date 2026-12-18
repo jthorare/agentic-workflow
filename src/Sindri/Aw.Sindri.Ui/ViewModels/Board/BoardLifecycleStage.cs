@@ -55,7 +55,7 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
             return BoardStageState.Done;
         }
 
-        return card.IsFailed ? BoardStageState.Failed : card.IsWaiting ? BoardStageState.Waiting : BoardStageState.Active;
+        return card.IsFailed ? BoardStageState.Failed : card.IsWaiting ? BoardStageState.Waiting : card.IsActive ? BoardStageState.Active : BoardStageState.Open;
     }
 
     private static BoardStageState PrState(BoardCardViewModel card, bool isDraft)

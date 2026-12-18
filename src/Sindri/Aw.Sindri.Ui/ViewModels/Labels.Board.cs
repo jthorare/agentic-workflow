@@ -45,6 +45,18 @@ internal static partial class Labels
     /// <summary>Why a PR-only card can't be moved.</summary>
     internal const string BoardPinnedTip = "GitHub's PR state pins this card to its column. It can't be moved.";
 
+    /// <summary>Why a live-session card can't be moved.</summary>
+    internal const string BoardSessionPinnedTip = "This card comes from a live agent session. It can't be moved.";
+
+    /// <summary>Badge on a running live-session card.</summary>
+    internal const string BoardSessionRunning = "Running";
+
+    /// <summary>Badge on an asking live-session card.</summary>
+    internal const string BoardSessionWaiting = "Waiting";
+
+    /// <summary>Badge on an idle live-session card.</summary>
+    internal const string BoardSessionIdle = "Idle";
+
     /// <summary>The tag on a card the owner took out of automation.</summary>
     internal const string BoardHandsOffTag = "Hands-off";
 
@@ -175,5 +187,18 @@ internal static partial class Labels
         "fail" => "CI failing",
         "running" => "CI running",
         _ => ci,
+    };
+
+    /// <summary>Display label for a live session's provider id.</summary>
+    /// <param name="provider">Wire provider id ('claude-code', 'antigravity', 'codex', 'cursor').</param>
+    /// <returns>Human-readable label.</returns>
+    internal static string BoardProvider(string? provider) => provider?.Trim().ToUpperInvariant() switch
+    {
+        null or "" => string.Empty,
+        "CLAUDE-CODE" or "CLAUDE" => "Claude Code",
+        "ANTIGRAVITY" or "AGY" => "Antigravity",
+        "CODEX" => "Codex",
+        "CURSOR" => "Cursor",
+        _ => provider.Trim(),
     };
 }

@@ -23,7 +23,11 @@ public sealed class BoardFencingTests
         var board = new BoardRow(BoardId.From("brd-1"), Attack, ["Todo"], Repo: null, at);
         var card = SampleRow(board.Id, at);
         var pr = new BoardPrStatus("a/b#7", Attack, Attack, Url: null, Draft: false, default, Ci: null, Conflict: null, at, Radar: null);
-        var composed = new ComposedBoard(board, [new BoardCardView(card, pr, [], [])], [new BoardPrOnlyCard(pr, "In Review", [], [])], 1, Github: null);
+        var sessionCard = new BoardSessionOnlyCard("sess:claude-code/s1", "In Progress", Attack, "FRN-8943", "claude-code", Core.Sessions.SessionState.Running, ["claude-code/s1"], ["block:01a285c6-dc87-7b00-937d-435834b3d14d"], TmuxBacked: false, Worktree: Attack);
+        var composed = new ComposedBoard(board, [new BoardCardView(card, pr, [], [])], [new BoardPrOnlyCard(pr, "In Review", [], [])], 1, Github: null)
+        {
+            SessionOnly = [sessionCard],
+        };
         var answer = new GetBoardsResponse(new AsOf(0, 0, ProjectedAt: null, Rebuilding: false, Stalled: false), [board], composed, []);
 
         using var read = await Render(new BoardFencing(SliceHarness.Json).Boards(answer));
@@ -44,6 +48,13 @@ public sealed class BoardFencingTests
         AssertFenced(only.GetProperty("title").GetString());
         AssertFenced(only.GetProperty("author").GetString());
         Assert.Equal("a/b#7", only.GetProperty("pr").GetString());
+        var sess = shown.GetProperty("sessionOnly")[0];
+        AssertFenced(sess.GetProperty("title").GetString());
+        AssertFenced(sess.GetProperty("issueKey").GetString());
+        AssertFenced(sess.GetProperty("worktree").GetString());
+        Assert.Equal("sess:claude-code/s1", sess.GetProperty("id").GetString());
+        Assert.Equal("claude-code", sess.GetProperty("provider").GetString());
+        Assert.Equal("block:01a285c6-dc87-7b00-937d-435834b3d14d", sess.GetProperty("rexBlocks")[0].GetString());
         Assert.Equal(1, shown.GetProperty("leftBehind").GetInt32());
     }
 
@@ -121,7 +132,7 @@ public sealed class BoardFencingTests
         var at = DateTimeOffset.UnixEpoch;
         var board = BoardId.From("brd-1");
         var cardId = BoardCardId.From("crd-1");
-        var source = new Aw.Sindri.Core.Events.BoardCardSource(Aw.Sindri.Core.Events.BoardCardSource.Linear, "11111111-2222-3333-4444-555555555555", Attack);
+        var source = new BoardCardSource(BoardCardSource.Linear, "11111111-2222-3333-4444-555555555555", Attack);
         var conflict = new BoardCardConflict("evidence:" + Attack, BoardCardId.From("crd-2"), at, Attack);
         var reopened = new BoardCardReopen(Attack, "a/b#9", at);
         var card = new BoardCardRow(cardId, board, "Todo", Attack, "ENG-1", "a/b#7", HandsOff: false, Version: 2, at, source, [conflict], reopened);
