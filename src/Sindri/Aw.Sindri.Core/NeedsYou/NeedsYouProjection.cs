@@ -104,8 +104,13 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
     private async ValueTask<Result<Unit>> Notified(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
     {
         var note = events.Payload<WorkflowNotifyPayload>(recorded);
-        return note.IsError
-            ? note.Error
+        if (note.IsError)
+        {
+            return note.Error;
+        }
+
+        return note.Value.Quiet
+            ? Unit.Value   // why: the owner opted this note in to quiet (issue 5255); it stays in the ledger and on its run
             : await Put(rows, NeedsYouRows.ForWorkflowNotify(note.Value, recorded.Envelope.OccurredAt, scrubber), recorded, cancellationToken).ConfigureAwait(false);
     }
 

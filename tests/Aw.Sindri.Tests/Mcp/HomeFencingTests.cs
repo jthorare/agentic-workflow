@@ -1,7 +1,10 @@
 using System.Text.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Digests;
 using Aw.Sindri.Core.HomeReads;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.GetDigest;
 using Aw.Sindri.Features.GetHomeRow;
 using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Testing;
@@ -42,5 +45,36 @@ public sealed class HomeFencingTests
         ];
         Assert.All(fenced, static text => Assert.StartsWith(Fence, text, StringComparison.Ordinal));
         Assert.Equal(("41", "crd-1@v1"), (shown.GetProperty("expect").GetProperty("ask").GetString(), shown.GetProperty("expect").GetProperty("card").GetString()));
+    }
+
+    [Fact]
+    public async Task A_fenced_digest_wraps_project_and_entry_titles_and_leaves_ids_and_routes_plain()
+    {
+        const string digestFence = """<untrusted source="sindri:digest">""";
+        var at = KnownInstants.Epoch;
+        var digest = new GetDigestResponse(Enabled: true, "UTC", at.AddDays(1), new DigestView(at, at, at.AddDays(-1),
+        [
+            new DigestGroup(Attack,
+                [new DigestEntry("d1", Attack, RepoName.From("demo"), at, "item/ITM-1", New: true)],
+                [new DigestEntry("f1", Attack, Repo: null, at, "service/index-sync", New: false, Failures: 2)],
+                [new DigestEntry("r1", Attack, Repo: null, at, "workflow/nightly", New: true)]),
+        ], Omitted: 1));
+        var http = new DefaultHttpContext { RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider() };
+        http.Response.Body = new MemoryStream();
+
+        await new HomeFencing(SliceHarness.Json).Digest(digest).ExecuteAsync(http);
+
+        http.Response.Body.Position = 0;
+        var body = await new StreamReader(http.Response.Body).ReadToEndAsync(TestContext.Current.CancellationToken);
+        using var read = JsonDocument.Parse(body);
+        var group = read.RootElement.GetProperty("latest").GetProperty("groups")[0];
+        var decision = group.GetProperty("decisions")[0];
+        var failure = group.GetProperty("failures")[0];
+        var recovery = group.GetProperty("recoveries")[0];
+        string?[] fenced = [group.GetProperty("project").GetString(), decision.GetProperty("title").GetString(), failure.GetProperty("title").GetString(), recovery.GetProperty("title").GetString()];
+        Assert.All(fenced, static text => Assert.StartsWith(digestFence, text, StringComparison.Ordinal));
+        Assert.Equal("untrusted", group.GetProperty("trust").GetString());
+        Assert.Equal("untrusted", decision.GetProperty("trust").GetString());
+        Assert.Equal(("d1", "item/ITM-1", "demo"), (decision.GetProperty("id").GetString(), decision.GetProperty("route").GetString(), decision.GetProperty("repo").GetString()));
     }
 }

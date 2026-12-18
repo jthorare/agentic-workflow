@@ -31,6 +31,7 @@ not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.m
 | `todo` | `TodoSettings` | no | none | The todo list's settings (todo spec `2026-11-07-sindri-todo-design.md` §4.5). `todo.obsidian` (`{ vault, note }`) is the one Obsidian note the todos sync with: `vault` is the `name` of one of `context.sources.library.vaults`, and `note` is a path inside that vault, such as `Todo.md`: relative, ending `.md`, no `..`, not inside a dot folder, not matched by the vault's `deny` globs. A bad value is `SND-TODO-002` with the key path (`profile validate`, `profile set`, `todo note set` and the Settings card all refuse it). Write both fields with `sindri todo note set <vault> <note>` and take the key out with `sindri todo note stop`; both are live at once. The note must not be a symlink or have more than one hard link, which `POST /sindri/todos/note/check` and the sync check where the file is read. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `worktrees` | `WorktreeSettings` | no | none | How Sindri makes the worktrees its launches work in, and the worktree root (boards spec PR 2). `worktrees.strategy` is `git_worktree` (the default, `git worktree add`) or `clove` (a copy-on-write clone through the clove CLI); `worktrees.root` is the folder of per-repo roots. A bad value is `SND-PROFILE-002` with the key path. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `boards` | `BoardSettings` | no | none | The boards' settings (boards spec `2026-12-15-sindri-clawban-boards`, D14). `boards.prSync` says which open PRs a board shows beside its cards and when one counts as stale. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
+| `digest` | `DigestSettings` | no | off | The daily digest and the maintenance notes that stay quiet (issue 5255). Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 
 ### `repos[]`
 
@@ -491,3 +492,21 @@ error. The earlier `sandbox.agentHome` key is retired.
 | `teamRepos` | mapping of string to string | no | none | Under `boards.triage`: map of immutable Linear team ID (or team key) to destination repository name; ambiguous repos escalate to the owner instead of guessing. |
 | `boardId` | string | no | none | Under `boards.triage` (`board`): optional destination board ID passed to the workflow payload. |
 
+### `digest`
+
+| Key | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `enabled` | bool | no | `false` | Turns on the digest and the `quiet` list. While it is off, the other keys are checked and do nothing. |
+| `timezone` | IANA id | no | the machine's timezone | The timezone of `at` and `quietHours`, such as `America/Los_Angeles`. |
+| `at` | `HH:mm` | no | `09:00` | The local time of the digest. A time that a clock change skips is delivered at the first minute after the gap. A time that comes twice is delivered the first time only. |
+| `quietHours` | `HH:mm-HH:mm` | no | none | A local span with no digest; it may cross midnight. A digest due inside it is delivered when it ends. It holds back the digest only: failures, approvals and questions show at once. |
+| `quiet` | list of `<workflow>/<notify node>` | no | none | The success notes that raise no Needs You row, such as `nightly/all-good`. The note stays on its run. Each entry names one notify node, so another note of the same workflow still shows. |
+
+```yaml
+digest:
+  enabled: true
+  timezone: America/Los_Angeles
+  at: "08:30"
+  quietHours: "22:00-07:00"
+  quiet: [nightly/all-good]
+```

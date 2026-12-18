@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Graph.Ids;
 
 namespace Aw.Sindri.Core.Events;
@@ -8,4 +9,6 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="Title">What the row says.</param>
 /// <param name="Body">More text, or null.</param>
 /// <param name="By">Who posted it, as the envelope's actor reads.</param>
-public sealed record WorkflowNotifyPayload(WorkflowRunId Run, NodeId Node, string Title, string? Body, string By);
+/// <param name="Quiet">True when the owner opted this note in to quiet when it was posted (issue 5255): it raises no row and stays in the ledger and on its run. Left out when false, so earlier events keep their shape.</param>
+public sealed record WorkflowNotifyPayload(WorkflowRunId Run, NodeId Node, string Title, string? Body, string By,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Quiet = false);
