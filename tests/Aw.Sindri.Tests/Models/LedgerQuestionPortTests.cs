@@ -76,7 +76,8 @@ public sealed class LedgerQuestionPortTests
         var full = JsonNode.Parse(_h.Store.Events[0].Envelope.Payload)!;
         Assert.Equal(("Two tests fail.", "no", "https://ci.example/run/7"), (full["observed"]!.GetValue<string>(), full["recommended"]!.GetValue<string>(), full["proof"]![0]!.GetValue<string>()));
         var bare = JsonNode.Parse(_h.Store.Events[1].Envelope.Payload)!.AsObject();
-        Assert.DoesNotContain(bare, static p => p.Key is "observed" or "recommended" or "tradeoff" or "proof");
+        var omitted = new HashSet<string>(["observed", "recommended", "tradeoff", "proof"], StringComparer.Ordinal);
+        Assert.DoesNotContain(bare, p => omitted.Contains(p.Key));
     }
 
     [Fact]

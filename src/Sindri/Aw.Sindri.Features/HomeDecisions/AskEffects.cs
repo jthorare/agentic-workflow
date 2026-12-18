@@ -47,7 +47,7 @@ internal static class AskEffects
 
     // why: a snooze does not stop the question's own clock, so the person has to see that it may be answered without them
     private static string Deadline(HomeAsk ask) => ask.ExpiresAt is { } until
-        ? string.Create(CultureInfo.InvariantCulture, $" It stops waiting at {until:u} and then answers {(ask.Default is { } fallback ? $"\"{fallback}\"" : "with nothing")}.")
+        ? $" It stops waiting at {until:u} and then answers {(ask.Default is { } fallback ? $"\"{fallback}\"" : "with nothing")}."
         : string.Empty;
 
     private static string Where(HomeAskTarget target)

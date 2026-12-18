@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "SND-HOME-011",
+  "status": 400,
+  "detail": "the act names no version of what you saw (fix: send ask.expect of GET /sindri/home/rows/{id} back as 'expect')",
+  "traceId": "<trace>"
+}

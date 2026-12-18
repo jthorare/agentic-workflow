@@ -60,7 +60,7 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
             return card.Error;
         }
 
-        var version = question.Value?.Sequence.ToString(CultureInfo.InvariantCulture) ?? decision.Facts.Version ?? string.Empty;
+        var version = VersionOf(decision, question.Value);
         var clarified = await Clarified(row, version, cancellationToken).ConfigureAwait(false);
         if (clarified.IsError)
         {
@@ -68,20 +68,24 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
         }
 
         var target = await Target(decision, question.Value, card.Value, cancellationToken).ConfigureAwait(false);
-        if (target.IsError)
-        {
-            return target.Error;
-        }
+        return target.IsError ? target.Error : Compose(row, decision, new SnapshotParts(question.Value, card.Value, version, clarified.Value, target.Value));
+    }
 
-        var closed = Closed(row, decision, question.Value);
-        var said = Said(row, question.Value?.Payload) with
+    private static string VersionOf(HomeDecision decision, AskedQuestion? question) =>
+        question?.Sequence.ToString(CultureInfo.InvariantCulture) ?? decision.Facts.Version ?? string.Empty;
+
+    private DecisionSnapshot Compose(HomeRow row, HomeDecision decision, SnapshotParts parts)
+    {
+        var closed = Closed(row, decision, parts.Question);
+        var said = Said(row, parts.Question?.Payload) with
         {
-            Target = target.Value,
-            CannotAnswer = closed ?? Unanswerable(decision, question.Value),
-            Clarification = clarified.Value,
+            Target = parts.Target,
+            CannotAnswer = closed ?? Unanswerable(decision, parts.Question),
+            Clarification = parts.Clarified,
         };
-        var ask = said with { Expect = new HomeAskExpect(version, Evidence(said, decision.Facts.Head), card.Value is { } held ? string.Create(CultureInfo.InvariantCulture, $"{held.Id.Value}@v{held.Version}") : null) };
-        return new DecisionSnapshot(ask with { Effects = AskEffects.Of(ask, closed is null) }, question.Value, closed);
+        var cardVersion = parts.Card is null ? null : string.Create(CultureInfo.InvariantCulture, $"{parts.Card.Id.Value}@v{parts.Card.Version}");
+        var ask = said with { Expect = new HomeAskExpect(parts.Version, Evidence(said, decision.Facts.Head), cardVersion) };
+        return new DecisionSnapshot(ask with { Effects = AskEffects.Of(ask, closed is null) }, parts.Question, closed);
     }
 
     // The decision's workflow question: its live row gives the version, the ledger its words. A question the view dropped is read at the version Home last saw.
@@ -99,12 +103,21 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
             return live.Error;
         }
 
-        var sequence = live.Value?.Sequence ?? (long.TryParse(decision.Facts.Version, NumberStyles.None, CultureInfo.InvariantCulture, out var seen) ? seen : 0);
+        var sequence = SequenceOf(live.Value, decision.Facts.Version);
         if (sequence < 1)
         {
             return new AskedQuestion(asks, sequence, Payload: null, Open: false);
         }
 
+        var payload = await ReadQuestionPayload(sequence, cancellationToken).ConfigureAwait(false);
+        return payload.IsError ? payload.Error : new AskedQuestion(asks, sequence, payload.Value, live.Value is not null);
+    }
+
+    private static long SequenceOf(NeedsYouRowRecord? live, string? version) =>
+        live?.Sequence ?? (long.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out var seen) ? seen : 0);
+
+    private async ValueTask<Result<WorkflowQuestionPayload?>> ReadQuestionPayload(long sequence, CancellationToken cancellationToken)
+    {
         var recorded = await ledger.ReadAfter(sequence - 1, 1, cancellationToken).ConfigureAwait(false);
         if (recorded.IsError)
         {
@@ -112,8 +125,13 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
         }
 
         var found = recorded.Value.FirstOrDefault(e => e.Sequence == sequence && string.Equals(e.Envelope.Type, EventTypes.WorkflowQuestion, StringComparison.Ordinal));
-        var payload = found is null ? null : events.Payload<WorkflowQuestionPayload>(found);
-        return payload is { IsError: true } ? payload.Error : new AskedQuestion(asks, sequence, payload?.Value, live.Value is not null);
+        if (found is null)
+        {
+            return Results.Success<WorkflowQuestionPayload?>(value: null);
+        }
+
+        var payload = events.Payload<WorkflowQuestionPayload>(found);
+        return payload.IsError ? payload.Error : payload.Value;
     }
 
     private async ValueTask<Result<BoardCardRow?>> Card(HomeDecision decision, CancellationToken cancellationToken) =>
@@ -149,20 +167,33 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
             return branch.Error;
         }
 
-        var surface = decision.Surfaces.FirstOrDefault(static s => string.Equals(s.Source, WorkflowQuestionSource.SourceName, StringComparison.Ordinal)) ?? decision.Surfaces.FirstOrDefault();
         var item = question is null ? null : await RunItem.Of(runs, views, question.Ref.Run, cancellationToken).ConfigureAwait(false);
-        return new HomeAskTarget(
-            surface?.Source ?? HomeDecisionReconcile.SourceName,
-            surface?.Ref ?? decision.Key,
-            question?.Ref.Run,
-            question?.Ref.Workflow,
-            question?.Ref.Node,
-            question?.Ref.Item,
-            item is null ? null : item.Alias?.Value ?? item.Id.Value,
-            branch.Value,
-            card?.Id.Value,
-            card is null ? null : Line(card.Title));
+        return TargetOf(BaseTarget(decision, question?.Ref), item, branch.Value, card);
     }
+
+    private static HomeAskTarget BaseTarget(HomeDecision decision, QuestionRef? asked)
+    {
+        var surface = PrimarySurface(decision);
+        var source = surface?.Source ?? HomeDecisionReconcile.SourceName;
+        var surfaceRef = surface?.Ref ?? decision.Key;
+        return asked is null
+            ? new HomeAskTarget(source, surfaceRef)
+            : new HomeAskTarget(source, surfaceRef, asked.Run, asked.Workflow, asked.Node, asked.Item);
+    }
+
+    private static HomeSurface? PrimarySurface(HomeDecision decision) =>
+        decision.Surfaces.FirstOrDefault(static s => string.Equals(s.Source, WorkflowQuestionSource.SourceName, StringComparison.Ordinal))
+        ?? (decision.Surfaces.Count > 0 ? decision.Surfaces[0] : null);
+
+    private HomeAskTarget TargetOf(HomeAskTarget target, ItemRow? item, string? branch, BoardCardRow? card) => target with
+    {
+        WorkItem = WorkItemKey(item),
+        Branch = branch,
+        Card = card?.Id.Value,
+        CardTitle = OptionalLine(card?.Title),
+    };
+
+    private static string? WorkItemKey(ItemRow? item) => item is null ? null : item.Alias?.Value ?? item.Id.Value;
 
     // The branch of the card's one worktree; with several, none is the exact one.
     private async ValueTask<Result<string?>> Branch(BoardCardRow card, CancellationToken cancellationToken)
@@ -174,24 +205,33 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
         }
 
         var branches = trees.Value.Where(t => t.Card == card.Id).Select(static t => t.Branch).Distinct(StringComparer.Ordinal).Take(2).ToList();
-        return branches.Count == 1 ? branches[0] : (string?)null;
+        return branches.Count == 1 ? branches[0] : null;
     }
 
     // What the source says, cleaned; the target, versions and effects are filled in by the caller.
-    private HomeAsk Said(HomeRow row, WorkflowQuestionPayload? asked)
+    private HomeAsk Said(HomeRow row, WorkflowQuestionPayload? asked) =>
+        asked is null
+            ? new HomeAsk(
+                row.Title, Observed: null, Options: [], TakesText: false, Recommended: null, Tradeoff: null, Proof: [],
+                Log: null, Default: null, ExpiresAt: null, new HomeAskTarget(string.Empty, string.Empty), Effects: [],
+                new HomeAskExpect(string.Empty, string.Empty, Card: null), CannotAnswer: null)
+            : SaidFromQuestion(asked);
+
+    private HomeAsk SaidFromQuestion(WorkflowQuestionPayload asked)
     {
-        var options = asked?.Choices.Select(Line).ToList() ?? [];
+        var options = asked.Choices.Select(Line).ToList();
+        var proof = asked.Proof is null ? [] : asked.Proof.Select(Line).ToList();
         return new HomeAsk(
-            asked is null ? row.Title : Block(asked.Question),
-            asked?.Observed is { } observed ? Block(observed) : null,
+            Block(asked.Question),
+            OptionalBlock(asked.Observed),
             options,
-            TakesText: asked is not null && options.Count == 0,
-            asked?.Recommended is { } recommended ? Line(recommended) : null,
-            asked?.Tradeoff is { } tradeoff ? Block(tradeoff) : null,
-            asked?.Proof?.Select(Line).ToList() ?? [],
-            asked is null ? null : NeedsYouRoutes.WorkflowRun(asked.Run),
-            asked?.Default is { } fallback ? Line(fallback) : null,
-            asked?.TimeoutAt,
+            TakesText: options.Count == 0,
+            OptionalLine(asked.Recommended),
+            OptionalBlock(asked.Tradeoff),
+            proof,
+            NeedsYouRoutes.WorkflowRun(asked.Run),
+            OptionalLine(asked.Default),
+            asked.TimeoutAt,
             new HomeAskTarget(string.Empty, string.Empty),
             Effects: [],
             new HomeAskExpect(string.Empty, string.Empty, Card: null),
@@ -211,7 +251,7 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
         }
 
         return question?.Payload?.TimeoutAt is { } until && until <= clock.GetUtcNow()
-            ? string.Create(CultureInfo.InvariantCulture, $"The question stopped waiting at {until:u}.")
+            ? $"The question stopped waiting at {until:u}."
             : null;
     }
 
@@ -222,7 +262,7 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
             return question.Payload is null ? "Sindri can't find the question's text (fix: answer it from its run)." : null;
         }
 
-        var surface = decision.Surfaces.FirstOrDefault();
+        var surface = decision.Surfaces.Count > 0 ? decision.Surfaces[0] : null;
         return string.Equals(surface?.Source, MetaOwnerQueueSource.SourceName, StringComparison.Ordinal)
             ? $"Sindri can't answer an aw-meta question yet (fix: aw-meta owner-answer {surface?.Ref} --answer \"<text>\")."
             : "Sindri can't answer this decision yet (fix: answer it where it was asked).";
@@ -240,7 +280,13 @@ internal sealed class DecisionAsks(IViewReader views, ILedgerReader ledger, IWor
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\u001f', parts))))[..16];
     }
 
+    private string? OptionalLine(string? text) => text is null ? null : Line(text);
+
+    private string? OptionalBlock(string? text) => text is null ? null : Block(text);
+
     private string Line(string text) => SafeText.Clean(scrubber, text, LineChars);
 
     private string Block(string text) => SafeText.CleanBlock(scrubber, text, BlockChars);
+
+    private sealed record SnapshotParts(AskedQuestion? Question, BoardCardRow? Card, string Version, HomeClarification? Clarified, HomeAskTarget Target);
 }

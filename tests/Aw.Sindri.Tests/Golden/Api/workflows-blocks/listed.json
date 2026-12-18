@@ -2204,6 +2204,34 @@
               "required": false,
               "caption": "Answer if nobody replies",
               "advanced": false
+            },
+            {
+              "name": "observed",
+              "type": "text",
+              "required": false,
+              "caption": "What was seen",
+              "advanced": false
+            },
+            {
+              "name": "recommended",
+              "type": "text",
+              "required": false,
+              "caption": "Answer you recommend",
+              "advanced": false
+            },
+            {
+              "name": "tradeoff",
+              "type": "text",
+              "required": false,
+              "caption": "What that answer costs",
+              "advanced": false
+            },
+            {
+              "name": "proof",
+              "type": "text list",
+              "required": false,
+              "caption": "Links that back it up",
+              "advanced": false
             }
           ],
           "outputs": {

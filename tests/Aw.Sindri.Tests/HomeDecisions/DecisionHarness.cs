@@ -23,7 +23,10 @@ internal sealed class DecisionHarness
     private static readonly BoardCardId _card = BoardCardId.From("crd-1");
     private long _projected;
 
-    internal DecisionHarness() => Runs = new InMemoryWorkflowRunStore(Views.Slice.Clock);
+    internal DecisionHarness()
+    {
+        Runs = new InMemoryWorkflowRunStore(Views.Slice.Clock);
+    }
 
     internal static WorkflowRunId Run { get; } = WorkflowRunId.From("ship@1:4");
 

@@ -24,19 +24,8 @@ internal static class HomeEndpoints
         _ = group.MapGet("/home", static async Task<IResult> (string? split, string? after, int? limit, string? snoozed, string? project, string? repo, string? urgency, IService<ListHomeRequest, ListHomeResponse> service, CancellationToken ct) =>
         {
             var which = Split(split);
-            if (which.IsError)
-            {
-                return which.ToHttpResult();
-            }
-
-            var filter = Filter(project, repo, urgency);
-            if (filter.IsError)
-            {
-                return filter.ToHttpResult();
-            }
-
-            var request = new ListHomeRequest(which.Value, string.Equals(snoozed, "1", StringComparison.Ordinal) || string.Equals(snoozed, "true", StringComparison.Ordinal), string.IsNullOrEmpty(after) ? null : after, limit ?? 0, filter.Value);
-            return (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult();
+            var request = which.IsError ? which.Error : ListRequest(which.Value, after, limit, snoozed, Filter(project, repo, urgency));
+            return request.IsError ? request.ToHttpResult() : (await service.Handle(request.Value, ct).ConfigureAwait(false)).ToHttpResult();
         });
         _ = group.MapGet("/home/rows/{id}", static async Task<IResult> (string id, string? fence, IService<GetHomeRowRequest, GetHomeRowResponse> service, ICallerContextAccessor callers, IHomeFencing fencing, CancellationToken ct) =>
         {
@@ -47,8 +36,7 @@ internal static class HomeEndpoints
             }
 
             var read = await service.Handle(new GetHomeRowRequest(rowId.Value), ct).ConfigureAwait(false);
-            var fenced = !read.IsError && read.Value.Ask is not null && (callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence));
-            return fenced ? fencing.Decision(read.Value) : read.ToHttpResult();
+            return ShouldFence(read, callers, fence) ? fencing.Decision(read.Value) : read.ToHttpResult();
         });
         _ = group.MapGet("/home/done", static async Task<IResult> (IService<ListHomeDoneRequest, ListHomeDoneResponse> service, CancellationToken ct) =>
             (await service.Handle(new ListHomeDoneRequest(), ct).ConfigureAwait(false)).ToHttpResult());
@@ -72,6 +60,14 @@ internal static class HomeEndpoints
         });
         return group;
     }
+
+    private static Result<ListHomeRequest> ListRequest(HomeGroup? which, string? after, int? limit, string? snoozed, Result<HomeFilter?> filter) =>
+        filter.IsError
+            ? filter.Error
+            : new ListHomeRequest(which, string.Equals(snoozed, "1", StringComparison.Ordinal) || string.Equals(snoozed, "true", StringComparison.Ordinal), string.IsNullOrEmpty(after) ? null : after, limit ?? 0, filter.Value);
+
+    private static bool ShouldFence(Result<GetHomeRowResponse> read, ICallerContextAccessor callers, string? fence) =>
+        !read.IsError && read.Value.Ask is not null && (callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence));
 
     // why: ASP.NET keeps an escaped '/' as "%2F" in a route value (ProjectRoute.Segment has the same rule), and a gh: row id holds one, so the segment is unescaped here, once, for both routes
     private static Result<HomeRowId> RowId(string id) => HomeRowId.TryFrom(Uri.UnescapeDataString(id), out var rowId)

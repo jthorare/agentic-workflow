@@ -62,16 +62,18 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
         }
 
         var delivered = await answerer.Answer(answer with { BatchWorkflow = batch.Value }, cancellationToken).ConfigureAwait(false);
-        if (delivered.IsError)
-        {
-            return delivered.Error;
-        }
+        return delivered.IsError
+            ? delivered.Error
+            : await Record(answer, given.Value, grant, cancellationToken).ConfigureAwait(false);
+    }
 
-        var entry = events.Entry(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(answer.Run, answer.Node, scrubber.Scrub(given.Value), answer.By) { Item = answer.Item }, QuestionAsks.Key(EventTypes.WorkflowAnswered, answer));
+    private async ValueTask<Result<string>> Record(GraphAnswer answer, string given, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        var entry = events.Entry(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(answer.Run, answer.Node, scrubber.Scrub(given), answer.By) { Item = answer.Item }, QuestionAsks.Key(EventTypes.WorkflowAnswered, answer));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError
             ? SindriErrors.ServiceFailed.With($"the workflow took the answer but the ledger could not record it: {appended.Error.Message}")
-            : given.Value;
+            : given;
     }
 
     /// <summary>The answer's words: exactly one of text and choice, not blank and not over the cap.</summary>

@@ -171,7 +171,7 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
     // why: an empty 'default' is a wrong default, as it always was; an empty recommendation is none
     private static string? Picked(JsonObject config, string field) => string.Equals(field, "recommended", StringComparison.Ordinal) ? Filled(config[field]) : Text(config[field]);
 
-    private static IReadOnlyList<string>? ProofOf(JsonObject config) =>
+    private static List<string>? ProofOf(JsonObject config) =>
         config["proof"] is JsonArray list && list.Select(Filled).OfType<string>().ToList() is { Count: > 0 } proof ? proof : null;
 
     private static bool IsReference(string text) => text.Contains("{{", StringComparison.Ordinal);

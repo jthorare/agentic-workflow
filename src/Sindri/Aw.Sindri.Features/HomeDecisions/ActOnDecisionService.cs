@@ -4,6 +4,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.HomeReads;
@@ -28,6 +29,8 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
     private const int ClarifyMax = 8000;
     private const int SnoozeDays = 365;
     private const string ReadAgain = "nothing was sent (fix: read the decision again)";
+    private static readonly HashSet<string> _actions = new([AskEffects.Accept, AskEffects.Choose, AskEffects.Clarify, AskEffects.Defer], StringComparer.Ordinal);
+    private static readonly HashSet<string> _answerActions = new([AskEffects.Accept, AskEffects.Choose], StringComparer.Ordinal);
 
     public async ValueTask<Result<ActOnDecisionResponse>> Handle(ActOnDecisionRequest request, CancellationToken cancellationToken)
     {
@@ -54,15 +57,19 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
             return now.Error;
         }
 
-        return (Stale(request.Expect, now.Value) ?? Unused(request, now.Value.Ask)) is { } wrong
-            ? wrong
-            : request.Action switch
-            {
-                AskEffects.Accept or AskEffects.Choose => await Answer(request, row.Value, now.Value, cancellationToken).ConfigureAwait(false),
-                AskEffects.Clarify => await Clarify(request, row.Value, now.Value.Ask, cancellationToken).ConfigureAwait(false),
-                AskEffects.Defer => await Defer(request, row.Value, now.Value.Ask, cancellationToken).ConfigureAwait(false),
-                _ => SindriErrors.HomeActionRefused.With($"an action is accept, choose, clarify or defer, not '{SafeText.Line(SafeText.Escape(request.Action ?? string.Empty), 40)}'"),
-            };
+        if ((Stale(request.Expect, now.Value) ?? Unused(request, now.Value.Ask)) is { } wrong)
+        {
+            return wrong;
+        }
+
+        var action = request.Action ?? string.Empty;
+        return action switch
+        {
+            AskEffects.Accept or AskEffects.Choose => await Answer(request, row.Value, now.Value, cancellationToken).ConfigureAwait(false),
+            AskEffects.Clarify => await Clarify(request, row.Value, now.Value.Ask, cancellationToken).ConfigureAwait(false),
+            AskEffects.Defer => await Defer(request, row.Value, now.Value.Ask, cancellationToken).ConfigureAwait(false),
+            _ => SindriErrors.HomeActionRefused.With($"an action is accept, choose, clarify or defer, not '{SafeText.Line(SafeText.Escape(action), 40)}'"),
+        };
     }
 
     // What moved since the person read the decision, the most telling first; null when nothing did.
@@ -96,27 +103,32 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
     // why: a field the action does not use holds something the person meant, so it is never dropped without a word; a decision that takes no answer at all says that first
     private static Error? Unused(ActOnDecisionRequest request, HomeAsk ask)
     {
-        var answers = request.Action is AskEffects.Accept or AskEffects.Choose;
-        if (request.Action is not (AskEffects.Accept or AskEffects.Choose or AskEffects.Clarify or AskEffects.Defer) || (answers && ask.CannotAnswer is not null))
+        if (request.Action is not { } action || SkipsUnusedCheck(action, ask))
         {
             return null;
         }
 
-        if (!string.IsNullOrWhiteSpace(request.Choice) && request.Action != AskEffects.Choose)
+        if (!string.IsNullOrWhiteSpace(request.Choice) && !string.Equals(action, AskEffects.Choose, StringComparison.Ordinal))
         {
-            return Extra("choice", request.Action, "send 'choose' to pick an option, or leave 'choice' out");
+            return Extra("choice", action, "send 'choose' to pick an option, or leave 'choice' out");
         }
 
-        var takesText = request.Action == AskEffects.Clarify || (request.Action == AskEffects.Choose && ask.TakesText);
-        if (!string.IsNullOrWhiteSpace(request.Text) && !takesText)
+        if (!string.IsNullOrWhiteSpace(request.Text) && !TakesText(action, ask))
         {
-            return Extra("text", request.Action, "send 'clarify' to ask something, or leave 'text' out");
+            return Extra("text", action, "send 'clarify' to ask something, or leave 'text' out");
         }
 
-        return request.Until is not null && request.Action != AskEffects.Defer
-            ? Extra("until", request.Action, "send 'defer' to put the decision off, or leave 'until' out")
+        return request.Until is not null && !string.Equals(action, AskEffects.Defer, StringComparison.Ordinal)
+            ? Extra("until", action, "send 'defer' to put the decision off, or leave 'until' out")
             : null;
     }
+
+    private static bool SkipsUnusedCheck(string action, HomeAsk ask) =>
+        !_actions.Contains(action) || (_answerActions.Contains(action) && ask.CannotAnswer is not null);
+
+    private static bool TakesText(string action, HomeAsk ask) =>
+        string.Equals(action, AskEffects.Clarify, StringComparison.Ordinal)
+        || (string.Equals(action, AskEffects.Choose, StringComparison.Ordinal) && ask.TakesText);
 
     private static Error Extra(string field, string action, string fix) =>
         SindriErrors.HomeActionRefused.With($"'{action}' does not use '{field}' here; nothing was sent (fix: {fix})");
@@ -128,24 +140,36 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
             return SindriErrors.HomeActionRefused.With(now.Ask.CannotAnswer ?? "Sindri can't answer this decision yet (fix: answer it where it was asked).");
         }
 
-        var picked = request.Action == AskEffects.Accept ? Recommended(payload.Recommended) : Chosen(request, now.Ask.Options, payload.Choices);
+        var picked = string.Equals(request.Action, AskEffects.Accept, StringComparison.Ordinal) ? Recommended(payload.Recommended) : Chosen(request, now.Ask.Options, payload.Choices);
         if (picked.IsError)
         {
             return picked.Error;
         }
 
-        var choices = payload.Choices.Count > 0;
-        var answer = new GraphAnswer(payload.Run, payload.Node, choices ? null : picked.Value, choices ? picked.Value : null, By()) { Item = payload.Item };
-        var delivered = await delivery.Deliver(answer, question.Sequence, cancellationToken).ConfigureAwait(false);
+        var delivered = await delivery.Deliver(BuildAnswer(payload, picked.Value), question.Sequence, cancellationToken).ConfigureAwait(false);
         if (delivered.IsError)
         {
             return delivered.Error;
         }
 
-        // why: the run has the answer, so a failed write here is no failure of the act; the collector settles the row from the 'workflow.answered' event within a minute
+        await MarkAnswered(row, cancellationToken).ConfigureAwait(false);
+        return Did(request, now.Ask, string.Equals(request.Action, AskEffects.Choose, StringComparison.Ordinal) ? request.Choice : null, delivered.Value, until: null);
+    }
+
+    private GraphAnswer BuildAnswer(WorkflowQuestionPayload payload, string picked)
+    {
+        var choices = payload.Choices.Count > 0;
+        return new GraphAnswer(payload.Run, payload.Node, choices ? null : picked, choices ? picked : null, By()) { Item = payload.Item };
+    }
+
+    // why: the run has the answer, so a failed write here is no failure of the act; the collector settles the row from the 'workflow.answered' event within a minute
+    private async ValueTask MarkAnswered(HomeRow row, CancellationToken cancellationToken)
+    {
         var surface = row.Decision?.Surfaces.FirstOrDefault(static s => string.Equals(s.Source, WorkflowQuestionSource.SourceName, StringComparison.Ordinal));
-        _ = surface is null ? Results.Success(0) : await marks.Answered(row, surface, cancellationToken).ConfigureAwait(false);
-        return Did(request, now.Ask, request.Action == AskEffects.Choose ? request.Choice : null, delivered.Value, until: null);
+        if (surface is not null)
+        {
+            _ = await marks.Answered(row, surface, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private static Result<string> Recommended(string? recommended) => recommended is null

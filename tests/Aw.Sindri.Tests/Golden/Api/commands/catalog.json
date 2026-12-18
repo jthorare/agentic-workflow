@@ -1,6 +1,24 @@
 {
   "rows": [
     {
+      "action": "ActOnDecision",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/home/rows/{id}/act",
+      "cli": "sindri answer <question> [--text <text>] [--choice <choice>] [--item <index>]",
+      "ui": "pending:HomeAnswer",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ActivateWorkflow",
       "class": "desk",
       "allowedCallers": [

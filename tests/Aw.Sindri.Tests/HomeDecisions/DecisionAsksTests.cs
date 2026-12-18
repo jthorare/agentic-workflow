@@ -53,7 +53,7 @@ public sealed class DecisionAsksTests
 
         var effects = (await Read()).Effects;
 
-        Assert.Equal(["accept:no", "choose:yes", "choose:no", "clarify:", "defer:"], effects.Select(static e => $"{e.Action}:{e.Option}"));
+        Assert.Equal(["accept:no", "choose:yes", "choose:no", "clarify:", "defer:"], effects.Select(static e => $"{e.Action}:{e.Option}"), StringComparer.Ordinal);
         Assert.Equal("Answers \"no\" to 'ask' of run ship@1:4 (branch feat/ship, card crd-1). The run goes on with it.", effects[0].Effect);
         Assert.Empty(_h.Answerer.Answers);
     }
@@ -72,7 +72,7 @@ public sealed class DecisionAsksTests
         Assert.Empty(ask.Options);
         Assert.Empty(ask.Proof);
         Assert.True(ask.TakesText);
-        Assert.Equal(["choose", "clarify", "defer"], ask.Effects.Select(static e => e.Action));
+        Assert.Equal(["choose", "clarify", "defer"], ask.Effects.Select(static e => e.Action), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class DecisionAsksTests
         Assert.Equal("Which port?", ask.Decision);
         Assert.Null(ask.Log);
         Assert.Contains("aw-meta owner-answer q7", ask.CannotAnswer, StringComparison.Ordinal);
-        Assert.Equal(["clarify", "defer"], ask.Effects.Select(static e => e.Action));
+        Assert.Equal(["clarify", "defer"], ask.Effects.Select(static e => e.Action), StringComparer.Ordinal);
     }
 
     [Fact]
