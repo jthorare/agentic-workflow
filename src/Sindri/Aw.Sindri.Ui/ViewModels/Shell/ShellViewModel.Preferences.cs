@@ -49,7 +49,8 @@ internal sealed partial class ShellViewModel
         }
 
         await Linear.Restore(cancellationToken).ConfigureAwait(true);   // before the page is entered: a catch-up read asks since with the stored marker
-        await Board.Restore(cancellationToken).ConfigureAwait(true);   // the board hub's flag and the Board | List pick, before Work is entered
+        await Board.Restore(cancellationToken).ConfigureAwait(true);   // the board hub's flag and the Board | List | Wall pick, before Work is entered
+        await Wall.Restore(cancellationToken).ConfigureAwait(true);   // the live Wall's Grid/Columns mode and rollback flag
         CurrentPage = Enum.TryParse<PageId>(_preferences.LastPage, out var page) ? page : PageId.Home;
         Start.ShowPage(PageName);
         Queue.PageShown(RowScopeOf(CurrentPage));

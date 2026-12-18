@@ -18,7 +18,8 @@ namespace Aw.Sindri.Host.Commands;
 internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
 {
     internal const string Usage = "board list [--json] [--fence | --no-fence] [--no-start] | session links [--json] [--fence | --no-fence] [--no-start] | board show <board> [--json] [--fence | --no-fence] [--no-start]"
-        + " | board create <name> [--repo <repo>] [--json] [--no-start]";
+        + " | board create <name> [--repo <repo>] [--json] [--no-start]"
+        + " | board wall <board> [--rebuild] [--json] [--no-start]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -26,6 +27,11 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         if (args is ["create", .. var rest])
         {
             return await new BoardCreateVerb(client, output, ensureRunning).Run(rest, ct).ConfigureAwait(false);
+        }
+
+        if (args is ["wall", .. var wallRest])
+        {
+            return await new BoardWallCommand(client, output, ensureRunning).Run(wallRest, ct).ConfigureAwait(false);
         }
 
         var parsed = Parse(args);

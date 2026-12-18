@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -42,7 +43,14 @@ internal static class TerminalSocketEndpoint
             return Refused(SindriErrors.InvalidInput.With("This route is a WebSocket: connect with ws://"));
         }
 
-        // The pane source and the clock come from the container like the event stream's opener does, to stay inside AW1006's five parameters.
+        // The pane source, limiter and clock come from the container like the event stream's opener does, to stay inside AW1006's five parameters.
+        var limiter = context.RequestServices.GetRequiredService<TerminalSocketLimiter>();
+        using var slot = limiter.TryAcquire();
+        if (slot is null)
+        {
+            return Refused(SindriErrors.AgentTerminalLimitReached.With($"at most {limiter.MaxConcurrent.ToString(CultureInfo.InvariantCulture)} simultaneous live terminal streams may be open"));
+        }
+
         var source = context.RequestServices.GetRequiredService<ITerminalPaneSource>();
         var time = context.RequestServices.GetRequiredService<TimeProvider>();
         var held = (await tokens.Read(context.RequestAborted).ConfigureAwait(false)).Match(static token => token, static _ => null);

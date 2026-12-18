@@ -139,8 +139,8 @@ internal sealed partial class ShellWindow : Window
         base.OnKeyDown(e);
     }
 
-    // The Todo panel's keys and Tab out of the open row.
-    private bool RowKeys(KeyEventArgs e) => TodoKey(e) || TabOutOfOpenRow(e);
+    // The Live Wall chords, Todo panel's keys, and Tab out of the open row.
+    private bool RowKeys(KeyEventArgs e) => WallKey(e) || TodoKey(e) || TabOutOfOpenRow(e);
 
     // A chord's keys are the plain letters and '.'; a modifier pressed alone is part of typing a key, not another key.
     private static bool IsChordStep(KeyEventArgs e) =>

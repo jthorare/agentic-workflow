@@ -25,11 +25,13 @@ internal static class BoardEndpoints
         return group;
     }
 
-    /// <summary>POST /sindri/boards (issue 5044): makes a board. It binds, calls one service and maps the result.</summary>
+    /// <summary>POST /sindri/boards (issue 5044) and POST /sindri/boards/{board}/wall (boards spec PR 12).</summary>
     internal static RouteGroupBuilder MapBoardWrites(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/boards", static async (CreateBoardRequest request, IService<CreateBoardRequest, CreateBoardResponse> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/boards/{board}/wall", static async (string board, SyncRexWallRequest? body, IService<SyncRexWallRequest, SyncRexWallResponse> service, CancellationToken ct)
+            => (await service.Handle(new SyncRexWallRequest(board, body?.Rebuild ?? false), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 

@@ -1666,6 +1666,63 @@ boards_event() {
                   COALESCE((SELECT MAX(epoch) FROM events), 0), '$key', '$payload');" >/dev/null
 }
 
+# --- wall: multi-pane Live Wall fixture (boards spec PR 12: 8 live/mock Rex + tmux panes across Claude, Antigravity, Codex, Cursor) ---
+wall() {
+  need jq
+  need_sql
+  local d uid now i pid provider sid state block lane cwd pdir fdir tmp
+  d="$(sessions_dir)"
+  if [ "$1" = down ]; then
+    boards down >/dev/null 2>&1 || true
+    sessions_down
+    return
+  fi
+
+  boards up || return
+  uid="$(id -u)"
+  now="$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
+  sessions_remove "$d" || return
+  mkdir -p "$d/proc" "$d/claude-sessions" "$d/ended" || return
+  mkdir -m 700 "$d/fleet" && : > "$d/fleet/.aw-fleet" || return
+  printf '{"schema":1}\n' > "$d/launcher.json"
+
+  i=0
+  while IFS='|' read -r pid provider sid state block lane; do
+    i=$((i + 1))
+    cwd="$d/worktree-$i"
+    mkdir -p "$cwd"
+    pdir="$d/proc/$pid"
+    mkdir -p "$pdir"
+    printf '%s\0--session\0%s\0' "$provider" "$sid" > "$pdir/cmdline"
+    printf 'Name:\t%s\nState:\tS (sleeping)\nPid:\t%s\nPPid:\t1\nUid:\t%s\t%s\t%s\t%s\n' "$provider" "$pid" "$uid" "$uid" "$uid" "$uid" > "$pdir/status"
+    printf '%s (%s) S 1 1 1 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 1 0 1000 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n' "$pid" "$provider" > "$pdir/stat"
+    printf 'REX_BLOCK=%s\0AW_META_TEAM=wall\0AW_META_LANE=%s\0' "$block" "$lane" > "$pdir/environ"
+    ln -snf "$cwd" "$pdir/cwd"
+
+    fdir="$d/fleet/$provider"
+    mkdir -p "$fdir" && chmod 700 "$fdir" && : > "$fdir/.aw-fleet"
+    tmp="$(mktemp "$fdir/.wall.XXXXXX")"
+    jq -n --arg p "$provider" --arg id "$sid" --arg st "$state" --arg at "$now" --arg cwd "$cwd" \
+      --argjson pid "$pid" --arg blk "$block" --arg ln "$lane" \
+      '{schema: 1, provider: $p, sessionId: $id, event: (if $st == "asking" then "Notification" else "PostToolUse" end),
+        state: $st, reason: (if $st == "asking" then "approval" else null end), tool: (if $st == "asking" then "Bash" else null end),
+        at: $at, cwd: $cwd, transcript: null, agentPid: $pid, agentStartTicks: 1000,
+        env: {REX_BLOCK: $blk, AW_META_TEAM: "wall", AW_META_LANE: $ln}}' > "$tmp" \
+      && chmod 600 "$tmp" && mv -f "$tmp" "$fdir/$sid.json"
+  done <<'PANES'
+9101|claude-code|wall-claude-1|asking|blk-wall-1|api-retries
+9102|antigravity|wall-agy-2|running|blk-wall-2|wall-grid-ui
+9103|codex|wall-codex-3|running|blk-wall-3|rex-sync-cli
+9104|claude-code|wall-claude-4|asking|blk-wall-4|ws-cap-guard
+9105|antigravity|wall-agy-5|running|blk-wall-5|board-radar
+9106|codex|wall-codex-6|running|blk-wall-6|worktree-sweep
+9107|cursor|wall-cursor-7|idle|blk-wall-7|docs-wall
+9108|claude-code|wall-claude-8|running|blk-wall-8|perf-throttle
+PANES
+  sessions_restart
+  printf '8 wall fixture panes (blk-wall-1..8 across claude-code, antigravity, codex, cursor) seeded\n'
+}
+
 verb="${1:-}"
 case "$verb" in
   -h | --help) usage; exit 0 ;;
@@ -1679,6 +1736,7 @@ case "$verb" in
   linear-thread) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | read-only) true ;; *) false ;; esac; }; } || die "usage: linear-thread [empty|typical|read-only]" ;;
   todos) [ "$#" -eq 1 ] || die "'todos' takes no arguments" ;;
   boards) { [ "$#" -eq 2 ] && { [ "$2" = up ] || [ "$2" = down ]; }; } || die "usage: boards up|down" ;;
+  wall) { [ "$#" -eq 2 ] && { [ "$2" = up ] || [ "$2" = down ]; }; } || die "usage: wall up|down" ;;
   home) [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = clear ]; } || die "usage: home [clear]" ;;
   resources) [ "$#" -eq 1 ] || die "'resources' takes no arguments" ;;
   connections) { [ "$#" -eq 2 ] && case "$2" in empty | typical | error | down) true ;; *) false ;; esac; } || die "usage: connections empty|typical|error|down" ;;

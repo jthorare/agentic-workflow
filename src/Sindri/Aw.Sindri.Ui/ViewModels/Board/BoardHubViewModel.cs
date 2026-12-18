@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// </summary>
 internal sealed partial class BoardHubViewModel : ObservableObject
 {
-    private static readonly string[] _layoutProperties = [nameof(IsBoard), nameof(IsList), nameof(IsEnabled)];
+    private static readonly string[] _layoutProperties = [nameof(IsBoard), nameof(IsList), nameof(IsWall), nameof(IsEnabled), nameof(IsWallEnabled), nameof(IsSwitcherVisible)];
 
     private readonly ISindriApi _api;
     private readonly Preferences _preferences;
@@ -21,7 +21,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject
     private string? _board;   // the board picked, or the first one
     private string? _drawn;   // the board whose cards are drawn
     private string? _shown;   // the signature of the board last drawn: an event that changed nothing on it redraws nothing, so an open popover and the focus stay
-    private bool _picked;
+    private string _layout = UiPreferences.ListLayout;
     private int _reads;   // counts the reads asked for, so a slow older answer is dropped
 
     /// <summary>The board over its ports.</summary>
@@ -41,14 +41,26 @@ internal sealed partial class BoardHubViewModel : ObservableObject
     /// <summary>The control that opens the Connections page was pressed.</summary>
     internal event EventHandler? ConnectRequested;
 
-    /// <summary>True while the switcher exists (the rollback flag is on).</summary>
+    /// <summary>True while the board hub is enabled (BoardHubEnabled).</summary>
     public bool IsEnabled { get; private set; } = true;
 
+    /// <summary>True while the Live Wall segment is enabled (WallViewEnabled).</summary>
+    public bool IsWallEnabled { get; private set; } = true;
+
+    /// <summary>True when at least one alternate layout (Board or Wall) is enabled so the Work switcher shows.</summary>
+    public bool IsSwitcherVisible => IsEnabled || IsWallEnabled;
+
     /// <summary>True when Work shows the board.</summary>
-    public bool IsBoard => IsEnabled && _picked;
+    public bool IsBoard => IsEnabled && string.Equals(_layout, UiPreferences.BoardLayout, StringComparison.Ordinal);
+
+    /// <summary>True when Work shows the live Wall (boards spec PR 12).</summary>
+    public bool IsWall => IsWallEnabled && string.Equals(_layout, UiPreferences.WallLayout, StringComparison.Ordinal);
 
     /// <summary>True when Work shows its list.</summary>
-    public bool IsList => !IsBoard;
+    public bool IsList => !IsBoard && !IsWall;
+
+    /// <summary>Returns the currently selected board id, or null when none has been read yet.</summary>
+    internal string? CurrentBoardId() => _board;
 
     /// <summary>The columns, left to right: the board's own, then any column a card names that the board doesn't list.</summary>
     public ObservableCollection<BoardColumnViewModel> Columns { get; } = [];
@@ -135,6 +147,9 @@ internal sealed partial class BoardHubViewModel : ObservableObject
 
     /// <summary>The switcher's List side.</summary>
     public string ListTabText => Labels.ListLayout;
+
+    /// <summary>The switcher's Wall side (boards spec PR 12).</summary>
+    public string WallTabText => Labels.WallLayout;
 
     /// <summary>The switcher's accessible name.</summary>
     public string SwitchName => Labels.WorkLayoutSwitch;

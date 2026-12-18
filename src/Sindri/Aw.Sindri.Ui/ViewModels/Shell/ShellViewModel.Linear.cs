@@ -17,7 +17,7 @@ internal sealed partial class ShellViewModel
     /// True while the page shown pins its own head and scrolls its own rows, so the shell's page scroller stands still: Projects, Work on the board, and Work on the
     /// Linear view, whose filter row stays under the tabs while the updates and the issues scroll (#5256). Work's Sindri view scrolls with the page as before.
     /// </summary>
-    public bool IsFixedPage => IsProjects || IsBoardShown || (IsWork && Linear.IsLinear);
+    public bool IsFixedPage => IsProjects || IsBoardShown || IsWallShown || (IsWork && Linear.IsLinear);
 
     [MemberNotNull(nameof(Linear), nameof(NewIssue))]
     private void InitLinear()

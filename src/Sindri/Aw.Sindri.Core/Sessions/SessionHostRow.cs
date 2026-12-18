@@ -16,4 +16,7 @@ public sealed record SessionHostRow(string Kind, string Label, string? SocketKin
 
     /// <summary>The tmux socket path (human callers of the single-session read only).</summary>
     public string? Socket { get; init; }
+
+    /// <summary>The validated Rex block id when the session runs inside Rex (human callers only).</summary>
+    public string? RexBlock { get; init; }
 }

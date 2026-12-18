@@ -1,0 +1,166 @@
+using Aw.Sindri.Ui.Api.Sessions;
+
+namespace Aw.Sindri.Ui.ViewModels.Wall;
+
+/// <summary>Session synchronization and pinned-slot stability for <see cref="LiveWallViewModel"/> (boards spec PR 12).</summary>
+internal sealed partial class LiveWallViewModel
+{
+    /// <summary>
+    /// Refreshes the Wall's live panes from `/sindri/agents`:
+    /// - Existing panes keep their pinned slot numbers in place (never reordering live while typing).
+    /// - On initial load (`!_initialSorted`), `Waiting first` places `asking` sessions at slots 1..K.
+    /// - Opens live WebSockets for up to <see cref="MaxLiveStreams"/> (12) panes while Wall is shown.
+    /// </summary>
+    internal void SyncSessions(IReadOnlyList<SessionRowView> sessions, Uri? apiUrl)
+    {
+        ArgumentNullException.ThrowIfNull(sessions);
+        _apiUrl = apiUrl;
+        var byRef = sessions.ToDictionary(static s => s.Ref, StringComparer.Ordinal);
+        RemoveEnded(byRef);
+        UpdateAndAppend(sessions);
+
+        if (!_initialSorted && Panes.Count > 0)
+        {
+            SortNow();
+        }
+        else
+        {
+            RebuildVisible();
+        }
+
+        if (IsShown)
+        {
+            ConnectUpToCap();
+        }
+    }
+
+    private void RemoveEnded(Dictionary<string, SessionRowView> byRef)
+    {
+        for (var i = Panes.Count - 1; i >= 0; i--)
+        {
+            if (byRef.ContainsKey(Panes[i].SessionRef))
+            {
+                continue;
+            }
+
+            var gone = Panes[i];
+            if (ReferenceEquals(ZoomedPane, gone))
+            {
+                SetZoomed(pane: null);
+            }
+
+            if (ReferenceEquals(ActivePane, gone))
+            {
+                ActivePane = null;
+            }
+
+            gone.Dispose();
+            Panes.RemoveAt(i);
+        }
+    }
+
+    private void UpdateAndAppend(IReadOnlyList<SessionRowView> sessions)
+    {
+        var existing = Panes.ToDictionary(static p => p.SessionRef, StringComparer.Ordinal);
+        var nextSlot = Panes.Count == 0 ? 1 : Panes.Max(static p => p.SlotNumber) + 1;
+        foreach (var row in sessions)
+        {
+            if (existing.TryGetValue(row.Ref, out var card))
+            {
+                card.Apply(row);
+            }
+            else
+            {
+                var added = new WallPaneCardViewModel(row, nextSlot++, _clock, _isMac, _connector, FocusRexBlock);
+                Panes.Add(added);
+            }
+        }
+    }
+
+    private void RebuildVisible()
+    {
+        VisiblePanes.Clear();
+        foreach (var pane in Panes.Where(MatchesFilter))
+        {
+            VisiblePanes.Add(pane);
+        }
+
+        if (ActivePane is null || !VisiblePanes.Contains(ActivePane))
+        {
+            var first = VisiblePanes.FirstOrDefault();
+            if (first is not null)
+            {
+                Activate(first, bringIntoView: false);
+            }
+            else
+            {
+                ActivePane = null;
+            }
+        }
+
+        Changed(
+            nameof(HasFilter),
+            nameof(ShowsEmpty),
+            nameof(ShowsFilterEmpty),
+            nameof(ShowsGrid),
+            nameof(ShowsColumns),
+            nameof(CanSyncToRex),
+            nameof(SyncToRexTip),
+            nameof(SummaryText));
+    }
+
+    private bool MatchesFilter(WallPaneCardViewModel pane)
+    {
+        if (WaitingOnly && !pane.IsWaiting)
+        {
+            return false;
+        }
+
+        if (FilterText.Length == 0)
+        {
+            return true;
+        }
+
+        var q = FilterText.Trim();
+        return pane.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || pane.ProviderBadge.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || pane.SessionRef.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || (pane.Repo?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
+    }
+
+    private void ConnectUpToCap()
+    {
+        var open = 0;
+        foreach (var pane in VisiblePanes)
+        {
+            if (pane.CanStream && open < MaxLiveStreams)
+            {
+                pane.Connect(_apiUrl);
+                open++;
+            }
+            else
+            {
+                pane.Disconnect();
+            }
+        }
+    }
+
+    private void DisconnectAll()
+    {
+        foreach (var pane in Panes)
+        {
+            pane.Disconnect();
+        }
+    }
+
+    private async Task<bool> FocusRexBlock(string block, CancellationToken cancellationToken)
+    {
+        if (_apiUrl is not { } url)
+        {
+            return false;
+        }
+
+        var result = await _api.FocusRex(url, block, cancellationToken).ConfigureAwait(true);
+        return !result.IsError;
+    }
+}

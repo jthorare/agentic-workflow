@@ -16,6 +16,12 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, FocusRex answers this refusal.</summary>
     public Error? FocusRexError { get; set; }
 
+    /// <summary>When set, SyncRexWall answers this refusal.</summary>
+    public Error? SyncWallError { get; set; }
+
+    /// <summary>When set, SyncRexWall answers this result instead of the default one.</summary>
+    public SyncRexWallResult? SyncWallResult { get; set; }
+
     /// <summary>Every board call, as 'list', 'get id' or 'focus block'.</summary>
     public IReadOnlyList<string> BoardCallLog { get { lock (_gate) { return [.. _boardCalls]; } } }
 
@@ -59,6 +65,26 @@ internal sealed partial class FakeSindriApi
         }
 
         return Held<FocusRexResult>("focus " + block, FocusRexError is { } refused ? refused : new FocusRexResult(block, "rex-session"));
+    }
+
+    public Task<Result<SyncRexWallResult>> SyncRexWall(Uri api, string board, bool rebuild, CancellationToken cancellationToken)
+    {
+        var key = rebuild ? $"wall {board} --rebuild" : $"wall {board}";
+        lock (_gate)
+        {
+            _boardCalls.Add(key);
+        }
+
+        if (NotReceived<SyncRexWallResult>(api) is { } unanswered)
+        {
+            return Held(key, unanswered);
+        }
+
+        return Held<SyncRexWallResult>(
+            key,
+            SyncWallError is { } refused
+                ? refused
+                : SyncWallResult ?? new SyncRexWallResult(board, board + "-wall", ["claude-code/s1"], [], []));
     }
 
     private async Task<Result<T>> Held<T>(string call, Result<T> answer)

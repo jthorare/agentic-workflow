@@ -17,10 +17,11 @@ internal sealed partial class ShellViewModel
     /// <summary>True while Work shows the board.</summary>
     public bool IsBoardShown => IsWork && Board.IsBoard;
 
-    [MemberNotNull(nameof(Board))]
-    private void InitBoard(ILauncher launcher)
+    [MemberNotNull(nameof(Board), nameof(Wall))]
+    private void InitBoard(WindowPorts ports)
     {
-        Board = new BoardHubViewModel(_api, _store, launcher);
+        Board = new BoardHubViewModel(_api, _store, ports.Launcher);
+        InitWall(ports);
         Health.Follow(Board.Connected);
         Board.PropertyChanged += (_, e) =>
         {
@@ -67,7 +68,7 @@ internal sealed partial class ShellViewModel
             return true;
         }
 
-        return Board.IsBoard && IsListKey(key);
+        return (Board.IsBoard || Board.IsWall) && IsListKey(key);
     }
 
     private static bool IsListKey(string key) => key switch

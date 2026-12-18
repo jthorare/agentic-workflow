@@ -28307,3 +28307,101 @@ static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptKeysUnreadable -> Aw.Ker
 static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptRefused -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts
 static Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts.Seal(Aw.Sindri.Core.Reviews.Readiness.ObservedPullTarget! target, string! mergeBase, string! diffDigest, string! reviewerSession) -> Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt!
+Aw.Sindri.Core.Events.RexWallSynced
+Aw.Sindri.Core.Events.RexWallSynced.<Clone>$() -> Aw.Sindri.Core.Events.RexWallSynced!
+Aw.Sindri.Core.Events.RexWallSynced.Code.get -> string!
+Aw.Sindri.Core.Events.RexWallSynced.Code.init -> void
+Aw.Sindri.Core.Events.RexWallSynced.Deconstruct(out string! Target, out string! Code, out int TiledCount, out int ExternalCount) -> void
+Aw.Sindri.Core.Events.RexWallSynced.Equals(Aw.Sindri.Core.Events.RexWallSynced? other) -> bool
+Aw.Sindri.Core.Events.RexWallSynced.ExternalCount.get -> int
+Aw.Sindri.Core.Events.RexWallSynced.ExternalCount.init -> void
+Aw.Sindri.Core.Events.RexWallSynced.RexWallSynced(string! Target, string! Code, int TiledCount, int ExternalCount) -> void
+Aw.Sindri.Core.Events.RexWallSynced.Target.get -> string!
+Aw.Sindri.Core.Events.RexWallSynced.Target.init -> void
+Aw.Sindri.Core.Events.RexWallSynced.TiledCount.get -> int
+Aw.Sindri.Core.Events.RexWallSynced.TiledCount.init -> void
+Aw.Sindri.Core.Launch.TerminalTarget.IsRex.get -> bool
+Aw.Sindri.Core.Launch.TerminalTarget.IsRex.init -> void
+Aw.Sindri.Core.Sessions.HostInfo.RexBlock.get -> string?
+Aw.Sindri.Core.Sessions.HostInfo.RexBlock.init -> void
+Aw.Sindri.Core.Sessions.IRexWallSync
+Aw.Sindri.Core.Sessions.IRexWallSync.Sync(Aw.Sindri.Core.Sessions.RexWallSyncPlan! plan, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Sessions.RexWallSyncOutcome!>!>
+Aw.Sindri.Core.Sessions.RexWallPane
+Aw.Sindri.Core.Sessions.RexWallPane.<Clone>$() -> Aw.Sindri.Core.Sessions.RexWallPane!
+Aw.Sindri.Core.Sessions.RexWallPane.Cwd.get -> string?
+Aw.Sindri.Core.Sessions.RexWallPane.Cwd.init -> void
+Aw.Sindri.Core.Sessions.RexWallPane.Deconstruct(out string! Target, out string? TmuxSocket, out string? TmuxSession, out string? RexBlock, out string? Cwd) -> void
+Aw.Sindri.Core.Sessions.RexWallPane.Equals(Aw.Sindri.Core.Sessions.RexWallPane? other) -> bool
+Aw.Sindri.Core.Sessions.RexWallPane.IsExternalRex.get -> bool
+Aw.Sindri.Core.Sessions.RexWallPane.IsTmuxBacked.get -> bool
+Aw.Sindri.Core.Sessions.RexWallPane.RexBlock.get -> string?
+Aw.Sindri.Core.Sessions.RexWallPane.RexBlock.init -> void
+Aw.Sindri.Core.Sessions.RexWallPane.RexWallPane(string! Target, string? TmuxSocket, string? TmuxSession, string? RexBlock, string? Cwd = null) -> void
+Aw.Sindri.Core.Sessions.RexWallPane.Target.get -> string!
+Aw.Sindri.Core.Sessions.RexWallPane.Target.init -> void
+Aw.Sindri.Core.Sessions.RexWallPane.TmuxSession.get -> string?
+Aw.Sindri.Core.Sessions.RexWallPane.TmuxSession.init -> void
+Aw.Sindri.Core.Sessions.RexWallPane.TmuxSocket.get -> string?
+Aw.Sindri.Core.Sessions.RexWallPane.TmuxSocket.init -> void
+Aw.Sindri.Core.Sessions.RexWallRatios
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.<Clone>$() -> Aw.Sindri.Core.Sessions.RexWallSyncOutcome!
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.Deconstruct(out string! SessionName, out System.Collections.Generic.IReadOnlyList<string!>! TiledTargets, out System.Collections.Generic.IReadOnlyList<string!>! ExternalRexBlocks, out System.Collections.Generic.IReadOnlyList<int>! SplitRatios, out string? WarningCode, out string? WarningDetail) -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.Equals(Aw.Sindri.Core.Sessions.RexWallSyncOutcome? other) -> bool
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.ExternalRexBlocks.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.ExternalRexBlocks.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.RexWallSyncOutcome(string! SessionName, System.Collections.Generic.IReadOnlyList<string!>! TiledTargets, System.Collections.Generic.IReadOnlyList<string!>! ExternalRexBlocks, System.Collections.Generic.IReadOnlyList<int>! SplitRatios, string? WarningCode = null, string? WarningDetail = null) -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.SessionName.get -> string!
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.SessionName.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.SplitRatios.get -> System.Collections.Generic.IReadOnlyList<int>!
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.SplitRatios.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.TiledTargets.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.TiledTargets.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.WarningCode.get -> string?
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.WarningCode.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.WarningDetail.get -> string?
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.WarningDetail.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.<Clone>$() -> Aw.Sindri.Core.Sessions.RexWallSyncPlan!
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.Cwd.get -> string!
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.Cwd.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.Deconstruct(out string! SessionName, out string! Cwd, out bool Rebuild, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallPane!>! TmuxPanes, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallPane!>! ExternalRexPanes) -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.Equals(Aw.Sindri.Core.Sessions.RexWallSyncPlan? other) -> bool
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.ExternalRexPanes.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallPane!>!
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.ExternalRexPanes.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.Rebuild.get -> bool
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.Rebuild.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.RexWallSyncPlan(string! SessionName, string! Cwd, bool Rebuild, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallPane!>! TmuxPanes, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallPane!>! ExternalRexPanes) -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.SessionName.get -> string!
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.SessionName.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.TmuxPanes.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallPane!>!
+Aw.Sindri.Core.Sessions.RexWallSyncPlan.TmuxPanes.init -> void
+Aw.Sindri.Core.Sessions.SessionHostRow.RexBlock.get -> string?
+Aw.Sindri.Core.Sessions.SessionHostRow.RexBlock.init -> void
+const Aw.Sindri.Core.Events.EventTypes.RexWallSynced = "rex.wall.synced" -> string!
+override Aw.Sindri.Core.Events.RexWallSynced.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.RexWallSynced.GetHashCode() -> int
+override Aw.Sindri.Core.Events.RexWallSynced.ToString() -> string!
+override Aw.Sindri.Core.Sessions.RexWallPane.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.RexWallPane.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.RexWallPane.ToString() -> string!
+override Aw.Sindri.Core.Sessions.RexWallSyncOutcome.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.RexWallSyncOutcome.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.RexWallSyncOutcome.ToString() -> string!
+override Aw.Sindri.Core.Sessions.RexWallSyncPlan.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.RexWallSyncPlan.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.RexWallSyncPlan.ToString() -> string!
+static Aw.Sindri.Core.Events.RexWallSynced.operator !=(Aw.Sindri.Core.Events.RexWallSynced? left, Aw.Sindri.Core.Events.RexWallSynced? right) -> bool
+static Aw.Sindri.Core.Events.RexWallSynced.operator ==(Aw.Sindri.Core.Events.RexWallSynced? left, Aw.Sindri.Core.Events.RexWallSynced? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallPane.operator !=(Aw.Sindri.Core.Sessions.RexWallPane? left, Aw.Sindri.Core.Sessions.RexWallPane? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallPane.operator ==(Aw.Sindri.Core.Sessions.RexWallPane? left, Aw.Sindri.Core.Sessions.RexWallPane? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallRatios.HorizontalSplits(int paneCount) -> System.Collections.Generic.IReadOnlyList<int>!
+static Aw.Sindri.Core.Sessions.RexWallRatios.SessionNameFor(string? board) -> string?
+static Aw.Sindri.Core.Sessions.RexWallSyncOutcome.operator !=(Aw.Sindri.Core.Sessions.RexWallSyncOutcome? left, Aw.Sindri.Core.Sessions.RexWallSyncOutcome? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallSyncOutcome.operator ==(Aw.Sindri.Core.Sessions.RexWallSyncOutcome? left, Aw.Sindri.Core.Sessions.RexWallSyncOutcome? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallSyncPlan.operator !=(Aw.Sindri.Core.Sessions.RexWallSyncPlan? left, Aw.Sindri.Core.Sessions.RexWallSyncPlan? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallSyncPlan.operator ==(Aw.Sindri.Core.Sessions.RexWallSyncPlan? left, Aw.Sindri.Core.Sessions.RexWallSyncPlan? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.AgentTerminalLimitReached -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.RexWallPartialSync -> Aw.Kernel.ErrorDefinition!
+static Aw.Sindri.Core.Sessions.TmuxAttachLine.DefaultArgv(string! session) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Sessions.TmuxAttachLine.NamedArgv(string! server, string! session) -> System.Collections.Generic.IReadOnlyList<string!>!
