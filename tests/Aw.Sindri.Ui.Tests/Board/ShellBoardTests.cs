@@ -3,6 +3,7 @@ using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Queue;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Microsoft.Extensions.Time.Testing;
 
@@ -180,4 +181,43 @@ public sealed class ShellBoardTests
         Assert.Contains("B Work on the board", go.Action, StringComparison.Ordinal);
         Assert.Contains(("V", "On Work: switch between Board and List"), Labels.FixedKeys);
     }
+
+    [Fact]
+    public Task On_the_board_Create_stays_Create_item_and_Linear_does_not_poll_even_when_Linear_was_picked() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        shell.Linear.Choose(linear: true);
+        _ = shell.OpenBoard();
+
+        Assert.Equal((Labels.Action("CreateItem"), true, null, false), (shell.WorkCreateText, shell.CanWorkCreate, shell.WorkCreateTip, shell.Linear.IsActive));
+        var taken = shell.Press("C");
+        Assert.Equal((true, true, false), (taken, shell.Create.IsOpen, shell.NewIssue.IsOpen));
+    }, Token);
+
+    [Fact]
+    public Task Home_links_OpenLinear_and_GoToQueue_switch_off_Board_to_List() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        _ = shell.OpenBoard();
+        Assert.True(shell.Board.IsBoard);
+
+        shell.OpenLinear();
+        Assert.Equal((PageId.Work, true, true), (shell.CurrentPage, shell.Board.IsList, shell.Linear.IsLinear));
+
+        _ = shell.OpenBoard();
+        shell.GoToQueue(QueueFilter.Running);
+        Assert.Equal((PageId.Work, true), (shell.CurrentPage, shell.Board.IsList));
+    }, Token);
+
+    [Fact]
+    public Task Slash_and_L_inside_a_side_sheet_on_Board_do_not_leak_to_hidden_Queue_or_Linear() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        _ = shell.OpenBoard();
+
+        var slashTaken = shell.Press("/", inSheet: true);
+        var lTaken = shell.Press("L", inSheet: true);
+
+        Assert.Equal((true, false, true, false), (slashTaken, shell.Queue.IsFiltering, lTaken, shell.Linear.IsLinear));
+    }, Token);
 }

@@ -13,6 +13,9 @@ public sealed class BoardTextTests
     [InlineData("\u001b[2J\u001b[HWiped", "Wiped")]                                    // clear screen, cursor home
     [InlineData("\u001b]0;evil title\u0007Real", "Real")]                              // OSC ended by BEL
     [InlineData("\u001b]8;;https://evil.example\u001b\\link\u001b]8;;\u001b\\", "link")]   // OSC 8 hyperlink ended by ST
+    [InlineData("\u009d0;evil title\u0007Real", "Real")]                               // 8-bit C1 OSC ended by BEL
+    [InlineData("a\u001b]0;unterminated\nb", "a b")]                                   // unterminated OSC stops at line break
+    [InlineData("lone escape \u001b then", "lone escape then")]                        // lone ESC does not swallow the following character
     [InlineData("\u009b31mC1", "C1")]                                                  // the one-character CSI
     [InlineData("Cut \u001b[31", "Cut")]                                               // a sequence the text ends inside
     [InlineData("a\u0000b\u0007c\u007fd", "abcd")]                                     // other control characters

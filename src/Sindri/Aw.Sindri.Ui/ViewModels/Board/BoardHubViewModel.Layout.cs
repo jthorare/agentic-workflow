@@ -44,21 +44,5 @@ internal sealed partial class BoardHubViewModel
     /// <summary>A key on the switcher: Left and Right move to the other side, Home to Board, End to List.</summary>
     /// <param name="key">Left, Right, Home or End.</param>
     /// <returns>True when it is a switcher key.</returns>
-    internal bool MoveTab(string key)
-    {
-        switch (key)
-        {
-            case "Left" or "Right":
-                Toggle();
-                return true;
-            case "Home":
-                Choose(board: true);
-                return true;
-            case "End":
-                Choose(board: false);
-                return true;
-            default:
-                return false;
-        }
-    }
+    internal bool MoveTab(string key) => TwoTabKeys.Move(key, Toggle, () => Choose(board: true), () => Choose(board: false));
 }

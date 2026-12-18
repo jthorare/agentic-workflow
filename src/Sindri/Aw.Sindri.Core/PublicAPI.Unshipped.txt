@@ -5989,6 +5989,7 @@ Aw.Sindri.Core.Sessions.IClaudeSessionRecords
 Aw.Sindri.Core.Sessions.IClaudeSessionRecords.Read(System.Threading.CancellationToken cancellationToken) -> Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.ClaudeRecord!>!>!
 Aw.Sindri.Core.Sessions.IFleetStates
 Aw.Sindri.Core.Sessions.IFleetStates.Prune(System.Collections.Generic.IReadOnlyCollection<Aw.Sindri.Core.Sessions.SessionRef>! live, System.DateTimeOffset now) -> int
+Aw.Sindri.Core.Sessions.IFleetStates.Read(System.Collections.Generic.IReadOnlyCollection<Aw.Sindri.Core.Sessions.SessionRef>! sessions, System.Threading.CancellationToken cancellationToken) -> Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.FleetStateFile!>!>!
 Aw.Sindri.Core.Sessions.IFleetStates.Read(System.Threading.CancellationToken cancellationToken) -> Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.FleetStateFile!>!>!
 Aw.Sindri.Core.Sessions.IProcessTable
 Aw.Sindri.Core.Sessions.IProcessTable.Cwd(int pid) -> string?
