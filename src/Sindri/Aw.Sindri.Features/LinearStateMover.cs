@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Linear;
@@ -103,7 +104,7 @@ internal sealed class LinearStateMover(
         }
 
         // why: a key can be given to another issue when Linear moves one between teams; the card's uuid says which issue is meant
-        return card.Source is { Kind: BoardCardSource.Linear } source && !string.Equals(issue.Row.Record, IssuePrefix + source.Id, StringComparison.OrdinalIgnoreCase)
+        return card.Source is { } source && string.Equals(source.Kind, BoardCardSource.Linear, StringComparison.Ordinal) && !string.Equals(issue.Row.Record, IssuePrefix + source.Identity, StringComparison.OrdinalIgnoreCase)
             ? SindriErrors.GraphBlockFailed.With($"{Clean(key)} is now another Linear issue than the one the card {card.Id.Value} stands for; nothing was sent (fix: link the card to its issue again)")
             : issue.Row;
     }

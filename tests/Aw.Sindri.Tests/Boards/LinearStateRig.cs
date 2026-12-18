@@ -38,7 +38,6 @@ internal sealed class LinearStateRig
         .WithTeam(new LinearLookupsResponse(new LinearTeamRef(EngId, "ENG", "Engineering"), KnownInstants.Epoch, _states, [], [], []));
     private readonly FakeLinearIssueFacts _facts = new FakeLinearIssueFacts().WithSource(Connected(Viewer));
 
-    private string _byHand = Progress;
     private int _seenCalls;
 
     private LinearStateRig(CardGateRig cards)
@@ -59,7 +58,9 @@ internal sealed class LinearStateRig
     internal int Sent => Writes.Calls.Count(static c => string.Equals(c.Method, "Change", StringComparison.Ordinal));
 
     /// <summary>The id of the state the issue has in Linear.</summary>
-    internal string InLinear => Writes.Calls.Skip(_seenCalls).LastOrDefault(static c => c.Change is not null)?.Change?.StateId.Value.Value ?? _byHand;
+    internal string InLinear => Writes.Calls.Skip(_seenCalls).LastOrDefault(static c => c.Change is not null)?.Change?.StateId.Value.Value ?? ByHand;
+
+    private string ByHand { get; set; } = Progress;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -72,7 +73,7 @@ internal sealed class LinearStateRig
     /// <summary>The issue's state in Linear becomes <paramref name="state"/>, by someone else's hand.</summary>
     internal void ChangedInLinear(string state)
     {
-        (_byHand, _seenCalls) = (state, Writes.Calls.Count);
+        (ByHand, _seenCalls) = (state, Writes.Calls.Count);
         Writes.SetLive(Live(state));
     }
 

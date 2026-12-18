@@ -27,7 +27,7 @@ internal sealed class PausingLinearWriteGate(ICallerContextAccessor callers) : I
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _next = (entered, release);
-        return (entered.Task, () => release.SetResult());
+        return (entered.Task, release.SetResult);
     }
 
     public async ValueTask<Error?> Refusal(string teamKey, CancellationToken cancellationToken)
