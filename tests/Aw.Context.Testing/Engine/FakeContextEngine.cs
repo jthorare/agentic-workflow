@@ -160,7 +160,17 @@ public sealed class FakeContextEngine : IContextEngine
 
     /// <summary>The fake keeps no records: the Linear issue reads answer like every query (all sources unavailable).</summary>
     public ValueTask<Result<LinearIssuePage>> IssueList(LinearIssueFilter filter, LinearIssueCursor? after, ContextScope scope, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<LinearIssuePage>>(Down());
+        ValueTask.FromResult(LinearIssues is { } answer ? answer(filter, scope) : Down());
+
+    /// <summary>Gets what <see cref="IssueList"/> answers; null keeps the unavailable answer.</summary>
+    public Func<LinearIssueFilter, ContextScope, Result<LinearIssuePage>>? LinearIssues { get; private init; }
+
+    /// <summary>Gets the workspace slug answered by <see cref="WorkspaceUrlKey"/>; null keeps the unavailable answer.</summary>
+    public string? LinearWorkspace { get; private init; }
+
+    /// <summary>An engine like <see cref="Instance"/> whose Linear issue reads answer with <paramref name="issues"/> and optional <paramref name="workspace"/>.</summary>
+    public static FakeContextEngine WithLinearIssues(Func<LinearIssueFilter, ContextScope, Result<LinearIssuePage>> issues, string? workspace = null) =>
+        new(probes: null) { LinearIssues = issues, LinearWorkspace = workspace };
 
     /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<LinearIssueDetail?>> IssueGet(LinearIssueKey key, ContextScope scope, CancellationToken cancellationToken) =>
@@ -192,7 +202,7 @@ public sealed class FakeContextEngine : IContextEngine
 
     /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<string?>> WorkspaceUrlKey(ContextScope scope, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<string?>>(Down());
+        ValueTask.FromResult(LinearWorkspace is { } ws ? Results.Success<string?>(ws) : Down());
 
     /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<LinearSince>> IssueSince(DateTimeOffset marker, ExternalId viewer, ContextScope scope, CancellationToken cancellationToken) =>

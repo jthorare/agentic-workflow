@@ -28,6 +28,7 @@ internal static partial class Labels
         ["ReplaceConnectionKey"] = "Replace connection key",
         ["CreateMemory"] = "Create memory",
         ["CreateBoard"] = "Create board",
+        ["SyncBoardLinear"] = "Sync Linear issues",
         ["MoveBoardCard"] = "Move board card",
         ["SetBoardCardHandsOff"] = "Set card hands-off",
         ["ActOnDecision"] = "Settle decision",

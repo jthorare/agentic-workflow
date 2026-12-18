@@ -17,4 +17,6 @@ internal sealed class BoardFencing(JsonSerializerOptions json) : IBoardFencing
     public IResult CardWritten(BoardCardResponse card) => McpFencing.JsonResult(card, json, FencePlan.BoardCard);
 
     public IResult CardHandsOff(BoardCardHandsOffResponse card) => McpFencing.JsonResult(card, json, FencePlan.BoardCard);
+
+    public IResult LinearSynced(SyncBoardLinearResponse synced) => McpFencing.JsonResult(synced, json, FencePlan.BoardLinearSynced);
 }

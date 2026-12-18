@@ -41,6 +41,16 @@ internal static class BoardEndpoints
         });
         _ = group.MapPost("/boards/{board}/wall", static async (string board, SyncRexWallBody? body, IService<SyncRexWallRequest, SyncRexWallResponse> service, CancellationToken ct)
             => (await service.Handle(new SyncRexWallRequest(board, body?.Rebuild ?? false), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/boards/{board}/sync-linear", static async Task<IResult> (string board, string? fence, IService<SyncBoardLinearRequest, SyncBoardLinearResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var synced = await service.Handle(new SyncBoardLinearRequest(board), ct).ConfigureAwait(false);
+            return !synced.IsError && Fenced(callers, fence) ? fencing.LinearSynced(synced.Value) : synced.ToHttpResult();
+        });
+        return MapCardWrites(group);
+    }
+
+    private static RouteGroupBuilder MapCardWrites(RouteGroupBuilder group)
+    {
         _ = group.MapPost("/board-cards", static async Task<IResult> (UpsertBoardCardRequest request, string? fence, IService<UpsertBoardCardRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);

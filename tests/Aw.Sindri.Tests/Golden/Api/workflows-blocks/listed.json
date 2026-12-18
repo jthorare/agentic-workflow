@@ -398,8 +398,15 @@
             {
               "name": "cardId",
               "type": "text",
-              "required": true,
+              "required": false,
               "caption": "Card ID",
+              "advanced": false
+            },
+            {
+              "name": "pr",
+              "type": "text",
+              "required": false,
+              "caption": "Pull request",
               "advanced": false
             }
           ],
@@ -2326,12 +2333,20 @@
               "required": false,
               "caption": "Repository",
               "advanced": false
+            },
+            {
+              "name": "projectKey",
+              "type": "text",
+              "required": false,
+              "caption": "Linear project",
+              "advanced": false
             }
           ],
           "outputs": {
             "boardId": "string",
             "name": "string",
-            "repo": "string?"
+            "repo": "string?",
+            "projectKey": "string?"
           },
           "branches": [
             "out"
