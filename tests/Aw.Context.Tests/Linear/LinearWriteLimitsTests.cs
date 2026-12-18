@@ -1,4 +1,5 @@
 using Aw.Context.Core.Linear;
+using Aw.Context.Core.Sources;
 
 namespace Aw.Context.Tests.Linear;
 
@@ -36,6 +37,46 @@ public sealed class LinearWriteLimitsTests
         AssertNotSent(LinearWriteLimits.Change(new LinearIssueChange(Description: LinearFieldChange.Set<string?>(new string('x', 65_537)))));
         Assert.Null(LinearWriteLimits.Change(new LinearIssueChange(Description: LinearFieldChange.Set<string?>(value: null))));
         Assert.Null(LinearWriteLimits.Change(new LinearIssueChange(Priority: LinearFieldChange.Set(0))));
+    }
+
+    [Fact]
+    public void A_new_project_needs_a_name_of_1_to_255_characters_and_a_team()
+    {
+        var team = ExternalId.From("team-1");
+        AssertNotSent(LinearWriteLimits.ProjectDraft(new LinearProjectDraft(" ", [team])));
+        AssertNotSent(LinearWriteLimits.ProjectDraft(new LinearProjectDraft(new string('n', 256), [team])));
+        AssertNotSent(LinearWriteLimits.ProjectDraft(new LinearProjectDraft("Q3", [])));
+        AssertNotSent(LinearWriteLimits.ProjectDraft(new LinearProjectDraft("Q3", [team], new string('x', 65_537))));
+        Assert.Null(LinearWriteLimits.ProjectDraft(new LinearProjectDraft(new string('n', 255), [team])));
+    }
+
+    [Fact]
+    public void A_project_change_sets_a_field_and_may_clear_everything_but_the_name()
+    {
+        AssertNotSent(LinearWriteLimits.ProjectChange(new LinearProjectChange()));
+        AssertNotSent(LinearWriteLimits.ProjectChange(new LinearProjectChange(Name: LinearFieldChange.Set(""))));
+        Assert.Null(LinearWriteLimits.ProjectChange(new LinearProjectChange(Description: LinearFieldChange.Set<string?>(value: null), TargetDate: LinearFieldChange.Set<DateOnly?>(value: null))));
+    }
+
+    [Theory]
+    [InlineData("onTrack", "Fine", true)]
+    [InlineData("atRisk", "Late", true)]
+    [InlineData("offTrack", "Stopped", true)]
+    [InlineData("on-track", "Fine", false)]
+    [InlineData("", "Fine", false)]
+    [InlineData("onTrack", " ", false)]
+    public void A_status_update_has_one_of_three_healths_and_a_text(string health, string body, bool allowed)
+    {
+        var error = LinearWriteLimits.ProjectUpdate(new LinearProjectUpdateDraft(health, body, LinearClientId.Parse("0f8fad5b-d9cb-469f-a165-70867728950e").Value));
+
+        if (allowed)
+        {
+            Assert.Null(error);
+        }
+        else
+        {
+            AssertNotSent(error);
+        }
     }
 
     [Theory]

@@ -9,7 +9,7 @@ ok    build             not running from an installed build
 ok    context:map       no map yet: the first map builds after the code index of smoke
 ok    context:pages     no pages named
 ok    context:roles     no map yet
-ok    context:retention no expired exports; retained map versions are within the newest 100 and the 90-day eval window
+ok    context:retention no expired exports; retained map versions are within the newest 10 and the 90-day eval window
 ok    context:store     no store yet
 ok    context:publish   no map yet, so nothing to publish
 ok    context:linear    not configured (the profile names no context.sources.linear.token)
@@ -280,7 +280,7 @@ ok    build             not running from an installed build
 ok    context:map       map v1 current (smoke, whole map: 0 nodes, 0 edges); commits behind HEAD: unknown until a build records its commit
 ok    context:pages     no pages named
 ok    context:roles     no role globs configured, no role-like file outside one
-ok    context:retention no expired exports; retained map versions are within the newest 100 and the 90-day eval window
+ok    context:retention no expired exports; retained map versions are within the newest 10 and the 90-day eval window
 ok    context:store     context.db SIZE, its log SIZE
 ok    context:publish   Map v1 is current; the code index matches (7039bb4). (last publish: IndexReady)
 ok    context:linear    not configured (the profile names no context.sources.linear.token)

@@ -135,7 +135,7 @@ internal static class EndpointTable
         _ = commands.MapEndLearnMode().MapAllowDenial();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();
-        _ = commands.MapSetReviewLogin().MapSendReviewFix().MapLinearConnectionWrites();
+        _ = commands.MapSetReviewLogin().MapSendReviewFix().MapRecordReviewReceipt().MapLinearConnectionWrites();
         _ = commands.MapResumeService();
         _ = commands.MapRunService();
         _ = commands.MapSessionStarts();
@@ -156,7 +156,7 @@ internal static class EndpointTable
         _ = commands.MapOnboardRepo();
         _ = commands.MapIssueAppChallenge();
         _ = commands.MapIssueChallenge();
-        _ = commands.MapCompleteStep().MapLinearCommentCreate();
+        _ = commands.MapCompleteStep().MapLinearCommentCreate().MapLinearProjectWrites();
         _ = commands.MapSessionHeartbeat();
         _ = commands.MapSessionExit().MapRecordLimitHit();   // the wrap's calls, proven by the launch secret
         return commands;
