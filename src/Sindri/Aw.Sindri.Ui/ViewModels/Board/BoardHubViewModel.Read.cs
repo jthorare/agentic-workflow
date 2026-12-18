@@ -79,12 +79,19 @@ internal sealed partial class BoardHubViewModel
     private void Clear()
     {
         (_drawn, _shown) = (null, null);
+        RepoPillText = string.Empty;
+        CloseDetail();
+        ClosePeek();
         _cards.Clear();
         Columns.Clear();
+        AvailableColumns.Clear();
         Buckets.Clear();
+        SidebarAgents.Clear();
         LeftBehind = 0;
         (HasBoard, BoardName, CardsText, PrOnlyText, ShowsConnect, SourceText) = (false, string.Empty, string.Empty, string.Empty, false, string.Empty);
-        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
+        Changed(
+            nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale),
+            nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents), nameof(RepoPillText), nameof(HasRepoPill));
     }
 
     private void Show(ComposedBoardView composed)
@@ -102,10 +109,21 @@ internal sealed partial class BoardHubViewModel
         }
 
         (_drawn, _shown) = (composed.Board.Id, signature);
+        RepoPillText = BoardText.Clean(composed.Board.Repo);
         var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
         List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly];
         foreach (var gone in _cards.Values.Except(cards).ToList())
         {
+            if (ReferenceEquals(SelectedCard, gone))
+            {
+                CloseDetail();
+            }
+
+            if (ReferenceEquals(PeekCard, gone))
+            {
+                ClosePeek();
+            }
+
             _ = _cards.Remove((gone.IsPrOnly, gone.Id));
         }
 
@@ -115,6 +133,7 @@ internal sealed partial class BoardHubViewModel
         LeftBehind = composed.LeftBehind;
         (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
         HasBoard = true;
+        RecomputeStripMetrics();
         Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
     }
 
@@ -148,11 +167,12 @@ internal sealed partial class BoardHubViewModel
         foreach (var name in named.Concat(cards.Select(static c => c.Column)).Distinct(StringComparer.Ordinal))
         {
             var column = Columns.FirstOrDefault(c => string.Equals(c.Key, name, StringComparison.Ordinal)) ?? new BoardColumnViewModel(name);
-            column.Show(cards.Where(c => string.Equals(c.Column, name, StringComparison.Ordinal)), IsRadarOn);
+            column.Show(cards.Where(c => string.Equals(c.Column, name, StringComparison.Ordinal)), IsRadarOn, FilterQuery);
             columns.Add(column);
         }
 
         Patch.To(Columns, columns);
+        Patch.To(AvailableColumns, [.. columns.Select(static c => c.Key)]);
     }
 
     // The buckets that hold a PR the radar counts, in the buckets' own order; a bucket this build doesn't know comes last, named by its word.
