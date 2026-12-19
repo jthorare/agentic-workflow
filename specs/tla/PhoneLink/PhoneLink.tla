@@ -230,7 +230,7 @@ LiveUp(d) ==
        THEN /\ st' = Proven("k") /\ kpc' = "wait" /\ dpc' = Set(dpc, "k", "live") /\ kat' = 0 /\ kfail' = 0 /\ UNCHANGED <<fl, hasS, dd, kn, busy, pend, pwHeld, cancelC>>
        ELSE IF dpc["k"] = "idle" /\ kpc = "none"
             THEN /\ st' = Proven(d) /\ kpc' = "wait" /\ kat' = 0 /\ kfail' = 0
-                 /\ hasS' = Set(Set(hasS, "k", TRUE), d, FALSE) /\ dd' = Set(dd, "k", dd[d]) /\ kn' = Set(kn, "k", kn[d])
+                 /\ hasS' = Set(Set(hasS, "k", TRUE), d, FALSE) /\ dd' = Set(Set(dd, "k", dd[d]), d, FALSE) /\ kn' = Set(Set(kn, "k", kn[d]), d, FALSE)
                  /\ dpc' = Set(Set(dpc, "k", "live"), d, "idle") /\ busy' = FALSE /\ pend' = "none" /\ pwHeld' = FALSE /\ cancelC' = Set(cancelC, d, FALSE)
                  /\ UNCHANGED fl
             ELSE Stop(d, "final") /\ UNCHANGED <<st, kpc, kat, kfail, hasS, dd, kn, busy, pend, pwHeld, cancelC>>
@@ -240,10 +240,16 @@ DCheck(d) ==    \* the credential is sent; 401 means the computer forgot this ph
     /\ dpc[d] = "check" /\ ~bg /\ ~dd[d]
     /\ gh' = [gh EXCEPT !.secret = gh.secret \/ ~idr[d], !.cred = gh.cred \/ (cred # "none" /\ credInst # ins[d])]
     /\ \/ /\ credDead /\ lost' = TRUE /\ Stop(d, "final") /\ lastFail' = "access" /\ UNCHANGED <<st, kpc, kat, kfail, hasS, dd, kn, busy, pend, pwHeld, cancelC, ins>>
-       \/ /\ ~credDead /\ lost' = lost /\ UNCHANGED lastFail /\ LiveUp(d) /\ ins' = (IF d = "k" THEN ins ELSE Set(ins, "k", ins[d]))
+       \/ /\ ~credDead /\ lost' = lost /\ UNCHANGED lastFail /\ LiveUp(d) /\ ins' = (IF d = "k" THEN ins ELSE Set(Set(ins, "k", ins[d]), d, "none"))
 
 
-    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, sshdRej, real, far, bg, sus, old, hkChg, pwN, idr, pMay, pForce, pAfter, pPw, dkind, sown, kick, kicked, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband>>
+    /\ LET over == ~credDead /\ d # "k"    \* the call handed its session over: forget what the dial knew, as DEnd does
+       IN /\ idr' = (IF over THEN Set(idr, d, FALSE) ELSE idr) /\ old' = (IF over THEN Set(old, d, FALSE) ELSE old)
+          /\ dkind' = (IF over THEN Set(dkind, d, "none") ELSE dkind) /\ pMay' = (IF over THEN Set(pMay, d, FALSE) ELSE pMay)
+          /\ pForce' = (IF over THEN Set(pForce, d, FALSE) ELSE pForce) /\ pAfter' = (IF over THEN Set(pAfter, d, FALSE) ELSE pAfter)
+          /\ pPw' = (IF over THEN Set(pPw, d, FALSE) ELSE pPw)
+
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, sshdRej, real, far, bg, sus, hkChg, pwN, sown, kick, kicked, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband>>
 
 \* DEnd: SideDispose of the forward and the session; a dispose may never return (hang), and then it is abandoned (counted).
 DEnd(d, hang) ==
@@ -267,7 +273,11 @@ DEnd(d, hang) ==
                                   /\ UNCHANGED <<busy, pwHeld, pend, cancelC, kat, gh>>
 
 
-    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, sshdRej, real, far, bg, sus, old, hkChg, pwN, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, fl, sown, kick, kicked, kfail, kidr, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips>>
+    \* what this dial knew is over: forget it, so that two states that differ only in it are one
+    /\ dd' = Set(dd, d, FALSE) /\ kn' = Set(kn, d, FALSE) /\ idr' = Set(idr, d, FALSE) /\ ins' = Set(ins, d, "none") /\ old' = Set(old, d, FALSE)
+    /\ fl' = Set(fl, d, "none") /\ dkind' = Set(dkind, d, "none") /\ pMay' = Set(pMay, d, FALSE) /\ pForce' = Set(pForce, d, FALSE)
+    /\ pAfter' = Set(pAfter, d, FALSE) /\ pPw' = Set(pPw, d, FALSE) /\ kicked' = (IF d = "k" THEN FALSE ELSE kicked) /\ kidr' = (IF d = "k" THEN FALSE ELSE kidr)
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, sshdRej, real, far, bg, sus, hkChg, pwN, sown, kick, kfail, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips>>
 
 \* ---- the script steps of InstallKey and RemoveKeyFromComputer ----
 DScript(d) ==    \* the command is sent over the signed-in session
@@ -296,13 +306,15 @@ DScriptDone(d) ==
           THEN dpc' = Set(dpc, d, "idle") /\ st' = "Idle" /\ busy' = FALSE /\ pend' = "none" /\ UNCHANGED <<pAfter, pPw, pwHeld, pMay, dkind, old>>
           ELSE dpc' = Set(dpc, d, "open") /\ pAfter' = Set(pAfter, d, TRUE) /\ pPw' = Set(pPw, d, FALSE) /\ pend' = "none" /\ st' = "Reaching" /\ old' = Set(old, d, FALSE) /\ UNCHANGED <<busy, pwHeld, pMay, dkind>>
 
-    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, hkChg, pwHeld, pwN, dd, kn, idr, ins, pMay, pForce, dkind, fl, cancelC, sown, kpc, kick, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, spk, spf, ovl, kills, fnd, drops, faults, flips, aband, gh>>
+    /\ spk' = Set(spk, sown[d], "none") /\ fnd' = Set(fnd, sown[d], FALSE) /\ sown' = Set(sown, d, 0)
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, hkChg, pwHeld, pwN, dd, kn, idr, ins, pMay, pForce, dkind, fl, cancelC, kpc, kick, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, spf, ovl, kills, drops, faults, flips, aband, gh>>
 DScriptFailed(d) ==    \* the script was killed on the computer: no answer, the call fails
     /\ dpc[d] = "scriptWait" /\ ~bg /\ sp[sown[d]] = "done" /\ spf[sown[d]]
     /\ sp' = Set(sp, sown[d], "none") /\ spf' = Set(spf, sown[d], FALSE) /\ Stop(d, "retry")
 
 
-    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, old, st, hkChg, pend, busy, pwHeld, pwN, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, cancelC, sown, kpc, kick, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, spk, ovl, kills, fnd, drops, faults, flips, aband, gh>>
+    /\ spk' = Set(spk, sown[d], "none") /\ fnd' = Set(fnd, sown[d], FALSE) /\ sown' = Set(sown, d, 0)
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, old, st, hkChg, pend, busy, pwHeld, pwN, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, cancelC, kpc, kick, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, ovl, kills, drops, faults, flips, aband, gh>>
 
 \* the host side: the two scripts of AuthorizedKeysCommands, step by step.
 \* install: a = grep -qF, b = printf >> (one small write). remove: a = mktemp + grep -v of every line of ours, b = mv over the target, one step (InPlaceWrite: b = truncate, c = the write ends).
@@ -328,7 +340,8 @@ HostReap(i) ==
     /\ sp' = Set(sp, i, "none") /\ spf' = Set(spf, i, FALSE)
 
 
-    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, old, st, hkChg, pend, busy, pwHeld, pwN, dpc, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, fl, cancelC, sown, kpc, kick, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, spk, ovl, kills, fnd, drops, faults, flips, aband, gh>>
+    /\ spk' = Set(spk, i, "none") /\ fnd' = Set(fnd, i, FALSE)
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, old, st, hkChg, pend, busy, pwHeld, pwN, dpc, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, fl, cancelC, sown, kpc, kick, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, ovl, kills, drops, faults, flips, aband, gh>>
 
 \* ===================== the keeper (LinkKeeper) =====================
 \* Watch: wait for Dropped, the 15 s tick or a kick (Resume), then probe.
