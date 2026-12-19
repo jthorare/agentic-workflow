@@ -32,6 +32,10 @@ public sealed record WorkflowQuestionPayload(WorkflowRunId Run, NodeId Node, str
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Tradeoff { get; init; }
 
+    /// <summary>The verb the asking node takes once the question is answered ('push', 'comment'), or null when the node declares none. Triage reads the risk from it first (<see cref="Triage.TriageRules"/>).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Action { get; init; }
+
     /// <summary>The links and references behind the question, or null when it has none.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Proof { get; init; }

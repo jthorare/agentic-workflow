@@ -7,9 +7,9 @@ using Aw.Sindri.Core.Sessions;
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
-/// Finds the pane of a session from the collector's last pass (agents spec §15.2). A 'sindri-&lt;actId&gt;' name is a one-off session on the launch socket
-/// (the session name stands for its one pane until the agent's fleet file joins it by session name plus pane id). Any other id is a discovered
-/// session: its tmux facts give the socket path and the pane id; no tmux facts is SND-AGENT-015 with the host kind, no such session is 016.
+/// Finds the pane of a session from the collector's last pass (agents spec §15.2). A 'sindri-&lt;actId&gt;' name is a one-off session and a 'snd-&lt;launchId&gt;' name is a
+/// launched workflow session, both on the launch socket (the session name stands for its one pane until the agent's fleet file joins it by session name plus pane id). Any other id
+/// is a discovered session: its tmux facts give the socket path and the pane id; no tmux facts is SND-AGENT-015 with the host kind, no such session is 016.
 /// </summary>
 internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snapshot, TmuxHostOptions options) : ITerminalPaneLocator
 {
@@ -17,7 +17,7 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
     public ValueTask<Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken)
     {
         var id = session.Id.Value;
-        if (OneOff.IsMatch(id))
+        if (IsOwnedLaunchSession(id))
         {
             return ValueTask.FromResult<Result<TerminalTarget>>(new TerminalTarget(options.Socket, SocketIsPath: false, id, id, Foreign: false));
         }
@@ -40,6 +40,10 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
         var own = string.Equals(found.Host.Tmux.SocketKind, "sindri", StringComparison.Ordinal);
         return ValueTask.FromResult<Result<TerminalTarget>>(new TerminalTarget(socket, SocketIsPath: true, name, pane, Foreign: !own));
     }
+
+    private static bool IsOwnedLaunchSession(string id) =>
+        OneOff.IsMatch(id)
+        || (id.StartsWith("snd-", StringComparison.Ordinal) && LaunchId.TryFrom(id["snd-".Length..], out _));
 
     [GeneratedRegex(@"\Asindri-[a-z0-9]{8,32}\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex OneOff { get; }

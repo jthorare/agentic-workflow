@@ -283,4 +283,37 @@ public sealed class BoardCardDetailPanelTests
         _ = Assert.Single(connector.Opens);
         hub.ClosePeek();
     }
+
+    [Fact]
+    public async Task SelectCard_auto_connects_side_rail_live_chat_for_waiting_workflow_session_and_closes_cleanly()
+    {
+        var connector = new FakeTerminalConnector { StaysOpen = true };
+        const string sessionRef = "antigravity/snd-LCH-00000000000000000000000000000001";
+        var waitingCard = BoardSamples.Card("crd_wait", "To Do", "Fix Healthy descender", issue: "GH-5430") with
+        {
+            Sessions = [sessionRef],
+            LatestRun = new BoardCardRunSummaryView("stage-todo-design@3:1", "stage-todo-design", "waiting", Error: null, BoardSamples.Noon, EndedAt: null, WaitingQuestion: "Option A (LineHeight 52) or Option B?", LaunchSession: sessionRef),
+        };
+        _server.SeedBoards(_clawbanBoard with { Cards = [.. _clawbanBoard.Cards!, waitingCard] });
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), connector);
+        await hub.Refresh(_url, Token);
+
+        var card = hub.Columns[1].Cards.Single(static c => string.Equals(c.Id, "crd_wait", StringComparison.Ordinal));
+        Assert.Equal((true, true, "Option A (LineHeight 52) or Option B?", true), (card.IsWaiting, card.IsRunChipWaiting, card.WaitingQuestion, card.HasLiveChatSession));
+
+        hub.SelectCard(card);
+        await Task.Delay(50, Token);
+
+        Assert.Equal((true, true, false), (hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
+        var open = Assert.Single(connector.Opens);
+        Assert.Equal(("antigravity", "snd-LCH-00000000000000000000000000000001", ViewModels.Agents.TerminalState.Attached), (open.Provider, open.Id, hub.DetailTerminal.State));
+
+        hub.ShowDetailPropertiesTab();
+        Assert.Equal((false, true), (hub.ShowDetailChat, hub.ShowDetailProperties));
+        hub.ShowDetailChatTab();
+        Assert.Equal((true, false), (hub.ShowDetailChat, hub.ShowDetailProperties));
+
+        hub.CloseDetail();
+        Assert.Equal((false, false, false, string.Empty), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.DetailChatStatusText));
+    }
 }

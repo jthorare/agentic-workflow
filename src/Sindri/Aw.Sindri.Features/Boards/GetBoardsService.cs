@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -18,7 +19,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="defaults">Makes the default boards that are missing.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
-internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer composer, DefaultBoards defaults, IProjectorStatus status, ICallerContextAccessor callers) : IService<GetBoardsRequest, GetBoardsResponse>
+/// <param name="launchFiles">The launch marker files for live skill waiting state, when wired.</param>
+internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer composer, DefaultBoards defaults, IProjectorStatus status, ICallerContextAccessor callers, ILaunchFiles? launchFiles = null) : IService<GetBoardsRequest, GetBoardsResponse>
 {
     public async ValueTask<Result<GetBoardsResponse>> Handle(GetBoardsRequest request, CancellationToken cancellationToken)
     {
@@ -75,7 +77,7 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
             return joined.Error;
         }
 
-        var withRuns = await CardRuns.Join(joined.Value, views, cancellationToken).ConfigureAwait(false);
+        var withRuns = await CardRuns.Join(joined.Value, views, launchFiles, cancellationToken).ConfigureAwait(false);
         return withRuns.IsError ? withRuns.Error : list with { Board = withRuns.Value };
     }
 }

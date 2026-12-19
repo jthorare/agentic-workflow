@@ -38,7 +38,7 @@ public sealed class StructureWriter
     }
 
     /// <summary>The parsers' versions, joined; part of the structure stamp.</summary>
-    public string ParserVersion => string.Join('+', _parsers.Select(p => p.Version).Order(StringComparer.Ordinal));
+    public string ParserVersion => StructureStamp.ParserVersions(_parsers);
 
     /// <summary>Moves a crashed run's mark onto the quarantine list and drops entries no longer in the head.</summary>
     /// <param name="repo">The repo.</param>
