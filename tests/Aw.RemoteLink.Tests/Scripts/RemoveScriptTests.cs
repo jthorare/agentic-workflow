@@ -6,7 +6,7 @@ using Aw.RemoteLink.Testing;
 namespace Aw.RemoteLink.Tests.Scripts;
 
 /// <summary>
-/// Runs the real remove command (<see cref="AuthorizedKeysCommands.Remove"/>) under sh, dash and bash --posix, each test in its own temp HOME.
+/// Runs the real remove command (<see cref="AuthorizedKeysCommands.Remove"/>) under sh, dash, bash --posix and zsh, each test in its own temp HOME.
 /// macOS itself: not run; <see cref="BsdToolsRemoveScriptTests"/> stubs the BSD tools. A disk that fills is simulated with stubs that fail first on PATH.
 /// </summary>
 [Lane(TestLane.Integration)]
@@ -29,11 +29,29 @@ public sealed class RemoveScriptTests
         get
         {
             var data = new TheoryData<string, string>();
-            foreach (var shell in new[] { "sh", "dash", "bash" })
+            foreach (var shell in new[] { "sh", "dash", "bash", "zsh" })
             {
                 foreach (var position in new[] { "first", "middle", "last", "only" })
                 {
                     data.Add(shell, position);
+                }
+            }
+
+            return data;
+        }
+    }
+
+    public static TheoryData<string, string, byte> ShellsAndOddBytes
+    {
+        get
+        {
+            var data = new TheoryData<string, string, byte>();
+            foreach (var shell in new[] { "sh", "dash", "bash", "zsh" })
+            {
+                foreach (var locale in new[] { "C.UTF-8", "en_US.UTF-8", "C" })
+                {
+                    data.Add(shell, locale, 0xE9);
+                    data.Add(shell, locale, 0);
                 }
             }
 
@@ -261,7 +279,7 @@ public sealed class RemoveScriptTests
         var grep = ScriptWorld.Find("grep");
         var bytes = Encoding.ASCII.GetBytes($"{A}\n{Mine}\n");
         Write(world, bytes);
-        _ = world.Stub("grep", $"case \"$1\" in -vE) echo 'grep: write error: No space left on device' >&2; exit 2;; esac\nexec {grep} \"$@\"\n");
+        _ = world.Stub("grep", $"case \"$1\" in -avE) echo 'grep: write error: No space left on device' >&2; exit 2;; esac\nexec {grep} \"$@\"\n");
 
         var run = await world.Run(shell, _command);
 
@@ -281,6 +299,52 @@ public sealed class RemoveScriptTests
 
         Assert.Equal((0, "removed"), (run.ExitCode, run.Stdout));
         Assert.Equal($"{A}\n", await File.ReadAllTextAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
+    }
+
+    // GNU grep calls such a file binary under a UTF-8 locale and leaves out lines, with exit 0.
+    [Theory]
+    [MemberData(nameof(ShellsAndOddBytes))]
+    public async Task A_byte_that_is_no_text_in_the_computers_locale_costs_no_other_line(string shell, string locale, byte odd)
+    {
+        using var world = ScriptWorld.For(shell);
+        byte[] other = [.. Encoding.ASCII.GetBytes("ssh-rsa AAAAB3c jos"), odd, .. Encoding.ASCII.GetBytes("@caf\n")];
+        byte[] kept = [.. Encoding.ASCII.GetBytes($"{A}\n"), .. other, .. Encoding.ASCII.GetBytes($"{B}\n")];
+        Write(world, [.. Encoding.ASCII.GetBytes($"{A}\n"), .. other, .. Encoding.ASCII.GetBytes($"{Mine}\n{B}\n")]);
+
+        var run = await world.Run(shell, _command, new Dictionary<string, string>(StringComparer.Ordinal) { ["LANG"] = locale, ["LC_ALL"] = locale });
+
+        Assert.Equal((0, "removed"), (run.ExitCode, run.Stdout));
+        Assert.Equal(kept, await File.ReadAllBytesAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public async Task A_file_that_cannot_be_read_fails_and_is_never_reported_as_clean(string shell)
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "root ignores file permissions");
+        using var world = ScriptWorld.For(shell);
+        Write(world, $"{A}\n{Mine}\n");
+        File.SetUnixFileMode(world.AuthorizedKeys, UnixFileMode.UserWrite);
+
+        var run = await world.Run(shell, _command);
+
+        Assert.Equal((1, string.Empty), (run.ExitCode, run.Stdout));
+        Assert.NotEmpty(run.Stderr);
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public async Task A_rename_that_claims_success_and_did_nothing_is_a_failure(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+        Write(world, $"{A}\n{Mine}\n");
+        _ = world.Stub("mv", "exit 0\n");
+
+        var run = await world.Run(shell, _command);
+
+        Assert.Equal((1, string.Empty), (run.ExitCode, run.Stdout));
+        Assert.NotEmpty(run.Stderr);
+        Assert.Equal(["authorized_keys"], Directory.GetFileSystemEntries(world.Ssh).Select(Path.GetFileName).ToArray());
     }
 
     internal static void Write(ScriptWorld world, string text) => Write(world, Encoding.ASCII.GetBytes(text));
