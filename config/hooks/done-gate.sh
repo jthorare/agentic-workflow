@@ -221,12 +221,46 @@ is_done_claim() {
 SESSION_ID="$(printf '%s' "$INPUT" | jq -r '.session_id // empty')"
 SESSIONS_DIR="${AW_JUDGE_SESSIONS_DIR:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/judge/sessions}"
 
+# The session's saved brief, read first: ask-check sends it to the model, and the done-claim check below needs it too.
+# judge says "no brief for …" (exit 1) when there simply is none. Any other
+# failure falls to the RF-2 evidence check below.
+# judge runs as a DIRECT child of this bash (in the background, output to a file), so the watchdog's tree kill reaches it
+# on a spent budget. Inside $( … ) it can be a grandchild (bash 3.2 always forks one) and outlive the hook (#3778).
+BRIEF_ERR="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2>/dev/null)" || BRIEF_ERR=/dev/null
+BRIEF_OUT="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2>/dev/null)" || BRIEF_OUT=""
+BRIEF_RC=0
+if [ -n "$BRIEF_OUT" ]; then
+  judge brief get "task:$SESSION_ID" > "$BRIEF_OUT" 2>"$BRIEF_ERR" &
+  { wait "$!"; } 2>/dev/null || BRIEF_RC=$?
+  BRIEF_JSON="$(cat "$BRIEF_OUT" 2>/dev/null)"
+  rm -f "$BRIEF_OUT"
+else
+  BRIEF_JSON="$(judge brief get "task:$SESSION_ID" 2>"$BRIEF_ERR")" || BRIEF_RC=$?
+fi
+if [ "$BRIEF_RC" -ne 0 ] && ! grep -q '^no brief for' "$BRIEF_ERR" 2>/dev/null; then
+  failopen "judge-brief-exit-$BRIEF_RC"
+fi
+[ "$BRIEF_ERR" = /dev/null ] || rm -f "$BRIEF_ERR"
+
 if ! is_done_claim "$CLAIM_TEXT"; then
   # Not a done claim — ask whether auto-continue is already authorized
   # (Task 4, N2/R2). judge ask-check's own CLI contract is inverted from
   # every other subcommand here: exit 2 means "continue" (don't actually
   # stop), exit 0 means "ask" (a real stop is fine).
-  ASK_INPUT="$(jq -nc --rawfile t <(printf '%s' "$CLAIM_TEXT") '{transcriptTail: $t}')"
+  # The saved brief as text, and the working tree's changed lines (git diff --numstat HEAD: added plus removed). A small diff lets
+  # ask-check continue without a model. Either is left out when it can't be read; the judge then decides as before.
+  BRIEF_TEXT=""
+  if [ -n "${BRIEF_JSON:-}" ]; then
+    BRIEF_TEXT="$(printf '%s' "$BRIEF_JSON" | jq -r '(.brief // .) | select(type == "object") | [(if .goal then "Goal: \(.goal)" else empty end), (if .acceptanceCriteria then "Acceptance criteria: \(.acceptanceCriteria)" else empty end), (if .proofCommand then "Proof command: \(.proofCommand)" else empty end)] | join("\n")' 2>/dev/null || true)"
+  fi
+  DIFF_LINES=""
+  WORK_DIR="$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null || true)"
+  if [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ]; then
+    DIFF_LINES="$(GIT_OPTIONAL_LOCKS=0 git -C "$WORK_DIR" diff --numstat HEAD 2>/dev/null | awk '$1 ~ /^[0-9]+$/ {n += $1} $2 ~ /^[0-9]+$/ {n += $2} END {print n + 0}')" || DIFF_LINES=""
+    case "$DIFF_LINES" in '' | *[!0-9]*) DIFF_LINES="" ;; esac
+  fi
+  ASK_INPUT="$(jq -nc --rawfile t <(printf '%s' "$CLAIM_TEXT") --arg brief "$BRIEF_TEXT" --arg diff "$DIFF_LINES" \
+    '{transcriptTail: $t} + (if $brief != "" then {brief: $brief} else {} end) + (if $diff != "" then {diffLines: ($diff | tonumber)} else {} end)')"
   ASK_INPUT="$(aw_images_attach "$ASK_INPUT" "$(turn_images)")"
   set +e
   printf '%s' "$ASK_INPUT" | AW_SESSION_ID="$SESSION_ID" judge ask-check > /dev/null 2>&1
@@ -258,26 +292,6 @@ if grep -qE '^[A-Za-z0-9._-]{1,80}$' <<<"$SESSION_ID" && [ "${SESSION_ID#*..}" =
     jq 'del(.requirements.uiEvidence)' "$SORT_FILE" > "$SORT_FILE.tmp" 2>/dev/null && mv "$SORT_FILE.tmp" "$SORT_FILE" || rm -f "$SORT_FILE.tmp"
   fi
 fi
-
-# judge says "no brief for …" (exit 1) when there simply is none. Any other
-# failure falls to the RF-2 evidence check below.
-# judge runs as a DIRECT child of this bash (in the background, output to a file), so the watchdog's tree kill reaches it
-# on a spent budget. Inside $( … ) it can be a grandchild (bash 3.2 always forks one) and outlive the hook (#3778).
-BRIEF_ERR="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2>/dev/null)" || BRIEF_ERR=/dev/null
-BRIEF_OUT="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2>/dev/null)" || BRIEF_OUT=""
-BRIEF_RC=0
-if [ -n "$BRIEF_OUT" ]; then
-  judge brief get "task:$SESSION_ID" > "$BRIEF_OUT" 2>"$BRIEF_ERR" &
-  { wait "$!"; } 2>/dev/null || BRIEF_RC=$?
-  BRIEF_JSON="$(cat "$BRIEF_OUT" 2>/dev/null)"
-  rm -f "$BRIEF_OUT"
-else
-  BRIEF_JSON="$(judge brief get "task:$SESSION_ID" 2>"$BRIEF_ERR")" || BRIEF_RC=$?
-fi
-if [ "$BRIEF_RC" -ne 0 ] && ! grep -q '^no brief for' "$BRIEF_ERR" 2>/dev/null; then
-  failopen "judge-brief-exit-$BRIEF_RC"
-fi
-[ "$BRIEF_ERR" = /dev/null ] || rm -f "$BRIEF_ERR"
 
 if [ -z "$BRIEF_JSON" ]; then
   # RF-2: no brief at all — only check that SOME evidence is mentioned.

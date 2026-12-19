@@ -58,4 +58,29 @@ public sealed class BriefScopeTests
 
         Assert.Equal(new EscalatedOutcome("invalid-input"), outcome);
     }
+
+    [Theory]
+    [InlineData("Add a null check to TraitVerdicts.Violation in src/Judge/Aw.Judge.Features/CheckTraits/TraitVerdicts.cs for answers without probabilities.", "CheckTraitsTests has a new case that returns an empty probability map and expects no finding.")]
+    [InlineData("Fix the statusline NaN when the sessions list is empty, as described in the ticket and discussed in review last week.", "Running the statusline with an empty sessions file prints 0 and exits 0; the suite for issue #4412 passes.")]
+    [InlineData("Rename the helper everywhere it is used and keep the behaviour exactly as it was before the change was made.", "`dotnet build -warnaserror` is clean and every test that passed before still passes after the rename.")]
+    public async Task A_concrete_brief_over_120_characters_is_ready_without_a_model(string goal, string acceptance)
+    {
+        var cli = Cli(ContentClass.Brief).Decides("missing", 1);
+        var input = $$"""{"agentType":"general-purpose","goal":{{System.Text.Json.JsonSerializer.Serialize(goal)}},"acceptanceCriteria":{{System.Text.Json.JsonSerializer.Serialize(acceptance)}},"proofCommand":""}""";
+
+        AssertPreRule("ready", await new QuestionRun().Ask(BriefScopeQuestion.Definition, input, cli));
+
+        Assert.Empty(cli.Calls);
+    }
+
+    [Theory]
+    [InlineData("Make the whole thing a lot faster and nicer to use for everyone who uses it every day across the product", "It feels much better to the people who try it and nobody complains about it ever again after the change")]
+    [InlineData("Fix the thing", "src/a.cs is fine")]
+    public async Task A_long_brief_with_no_anchor_and_a_short_one_still_go_to_the_model(string goal, string acceptance)
+    {
+        var cli = Cli(ContentClass.Brief).Decides("missing", 0.9);
+        var input = $$"""{"agentType":"general-purpose","goal":{{System.Text.Json.JsonSerializer.Serialize(goal)}},"acceptanceCriteria":{{System.Text.Json.JsonSerializer.Serialize(acceptance)}},"proofCommand":""}""";
+
+        _ = AssertModel("missing", await new QuestionRun().Ask(BriefScopeQuestion.Definition, input, cli));
+    }
 }

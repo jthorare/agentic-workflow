@@ -735,3 +735,44 @@ test_a_hanging_brief_get_is_killed_with_the_hook() {
   echo "PASS: test_a_hanging_brief_get_is_killed_with_the_hook"
 }
 test_a_hanging_brief_get_is_killed_with_the_hook
+
+# Packet judge-gate-calibration PR 3: ask-check gets the saved brief and the working tree's changed lines.
+test_ask_check_is_sent_the_saved_brief_and_the_diff_line_count() {
+  local bin transcript repo
+  bin="$(mktemp -d)"; transcript="$(mktemp)"; repo="$(mktemp -d)"
+  git -C "$repo" init -q; printf 'a\nb\n' > "$repo/f.txt"; git -C "$repo" add f.txt
+  git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m init
+  printf 'a\nb\nc\nd\n' > "$repo/f.txt"   # 2 added lines
+  cat > "$bin/judge" <<JEOF
+#!/usr/bin/env bash
+if [ "\$1" = "ask-check" ]; then cat > "$bin/ask-input.json"; exit 0; fi
+if [ "\$1" = "brief" ] && [ "\$2" = "get" ]; then printf '%s' '{"brief":{"goal":"Rename the helper","acceptanceCriteria":"tests pass","proofCommand":"npm test"}}'; exit 0; fi
+JEOF
+  chmod +x "$bin/judge"
+  write_transcript_with_assistant_text "$transcript" "still working on the next step"
+  set +e
+  PATH="$bin:$PATH" AW_JUDGE_SESSIONS_DIR="$(mktemp -d)" bash "$HOOK" <<< "$(jq -nc --arg t "$transcript" --arg c "$repo" '{transcript_path:$t, session_id:"s1", cwd:$c}')" > /dev/null 2>&1
+  set -e
+  jq -e '.diffLines == 2 and (.brief | contains("Goal: Rename the helper") and contains("Acceptance criteria: tests pass")) and (.transcriptTail | contains("still working"))' "$bin/ask-input.json" > /dev/null \
+    || { echo "FAIL: ask-check must get the brief and diffLines 2, got $(cat "$bin/ask-input.json" 2>/dev/null)"; exit 1; }
+  echo "PASS: test_ask_check_is_sent_the_saved_brief_and_the_diff_line_count"
+}
+test_ask_check_is_sent_the_saved_brief_and_the_diff_line_count
+
+test_ask_check_input_has_no_brief_or_diff_when_there_is_neither() {
+  local bin transcript
+  bin="$(mktemp -d)"; transcript="$(mktemp)"
+  cat > "$bin/judge" <<JEOF
+#!/usr/bin/env bash
+if [ "\$1" = "ask-check" ]; then cat > "$bin/ask-input.json"; exit 0; fi
+if [ "\$1" = "brief" ]; then exit 1; fi
+JEOF
+  chmod +x "$bin/judge"
+  write_transcript_with_assistant_text "$transcript" "still working on the next step"
+  set +e
+  PATH="$bin:$PATH" AW_JUDGE_SESSIONS_DIR="$(mktemp -d)" bash "$HOOK" <<< "$(jq -nc --arg t "$transcript" '{transcript_path:$t, session_id:"s1"}')" > /dev/null 2>&1
+  set -e
+  jq -e 'keys == ["transcriptTail"]' "$bin/ask-input.json" > /dev/null || { echo "FAIL: input must stay today's shape, got $(cat "$bin/ask-input.json" 2>/dev/null)"; exit 1; }
+  echo "PASS: test_ask_check_input_has_no_brief_or_diff_when_there_is_neither"
+}
+test_ask_check_input_has_no_brief_or_diff_when_there_is_neither
