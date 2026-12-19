@@ -114,7 +114,7 @@ public sealed class InMemoryMemoryStore : IMemoryStore
             }
 
             var index = _facts.FindIndex(f => string.Equals(f.Key, duplicate.Key, StringComparison.Ordinal));
-            _facts[index] = _facts[index] with { RefreshedAt = fact.RefreshedAt, ExpiresAt = fact.ExpiresAt ?? _facts[index].ExpiresAt, RefreshedBy = fact.WrittenBy ?? _facts[index].RefreshedBy };
+            _facts[index] = _facts[index] with { Provenance = MemoryDedupe.Upgrades(_facts[index], fact) is { } higher ? _facts[index].Provenance with { TrustLevel = higher } : _facts[index].Provenance, RefreshedAt = fact.RefreshedAt, ExpiresAt = fact.ExpiresAt ?? _facts[index].ExpiresAt, RefreshedBy = fact.WrittenBy ?? _facts[index].RefreshedBy };
             return ValueTask.FromResult<Result<FactWritten>>(new FactWritten(duplicate.Key, Refreshed: true));
         }
     }

@@ -323,6 +323,23 @@ public abstract class MemoryStoreContract
         Expect.Equal(2, (await store.Facts(MemorySamples.Name(), Token)).Value.Count);
     }
 
+    /// <summary>The owner writing text an agent wrote first raises the fact to owner-authored, and an agent writing it again never lowers it.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_refresh_raises_the_trust_level_and_never_lowers_it()
+    {
+        var store = Create();
+        _ = await store.Create(MemorySamples.Info(), Token);
+        var agent = Owned("user", "h1") with { TrustLevel = MemoryTrustLevel.AgentWritten };
+        _ = await store.AddOrRefresh(MemorySamples.Fact("a", "alpha", vector: []) with { Provenance = agent }, Token);
+
+        _ = await store.AddOrRefresh(MemorySamples.Fact("b", "alpha", vector: []) with { Provenance = Owned("user", "h1") }, Token);
+        _ = await store.AddOrRefresh(MemorySamples.Fact("c", "alpha", vector: []) with { Provenance = agent }, Token);
+
+        var read = Expect.Only((await store.Facts(MemorySamples.Name(), Token)).Value);
+        Expect.Equal(MemoryTrustLevel.OwnerAuthored, read.Provenance.TrustLevel);
+    }
+
     private static MemoryProvenance Owned(string scope, string hash)
         => new("wf-1", "run-1", "item-1", "session-1") { Scope = scope, TrustLevel = MemoryTrustLevel.OwnerAuthored, Provider = "claude", SourcePath = "/home/u/.claude/CLAUDE.md", ContentHash = hash };
 }

@@ -30468,3 +30468,4 @@ static Aw.Sindri.Core.Memory.MemoryContentHash.Of(string! text) -> string!
 static Aw.Sindri.Core.Memory.MemoryDedupe.FindExact(Aw.Sindri.Core.Memory.MemoryProvenance! provenance, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Memory.MemoryFact!>! existing) -> Aw.Sindri.Core.Memory.MemoryFact?
 static Aw.Sindri.Core.Memory.MemoryProjection.Apply(string! file, string! block) -> string!
 static Aw.Sindri.Core.Memory.MemoryProjection.Render(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Memory.MemoryFact!>! facts) -> string!
+static Aw.Sindri.Core.Memory.MemoryDedupe.Upgrades(Aw.Sindri.Core.Memory.MemoryFact! existing, Aw.Sindri.Core.Memory.MemoryFact! incoming) -> Aw.Sindri.Core.Memory.MemoryTrustLevel?

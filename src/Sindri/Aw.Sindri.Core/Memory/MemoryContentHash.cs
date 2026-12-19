@@ -12,7 +12,7 @@ public static class MemoryContentHash
     public static string Of(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var normal = text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+        var normal = text.ReplaceLineEndings("\n").Trim();
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normal)));
     }
 }

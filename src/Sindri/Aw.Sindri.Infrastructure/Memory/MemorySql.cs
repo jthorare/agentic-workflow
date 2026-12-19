@@ -26,6 +26,8 @@ internal static class MemorySql
     internal const string Refresh =
         "UPDATE memory_fact SET refreshed_at = $refreshedAt, expires_at = COALESCE($expiresAt, expires_at), refreshed_by = COALESCE($refreshedBy, refreshed_by) WHERE memory_id = $name AND id = $key";
 
+    internal const string UpgradeTrust = "UPDATE memory_fact SET trust_level = $trustLevel WHERE memory_id = $name AND id = $key";
+
     internal const string Delete =
         "DELETE FROM memory_fact WHERE memory_id = $name AND (" +
         "($key IS NOT NULL AND id = $key) " +

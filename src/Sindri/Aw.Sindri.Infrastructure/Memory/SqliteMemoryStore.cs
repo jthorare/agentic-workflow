@@ -125,13 +125,18 @@ internal sealed class SqliteMemoryStore(LedgerDatabase database) : IMemoryStore
             }
 
             // the read, the decision and the write sit in this one write transaction, so a concurrent near-same write sees this fact
-            var live = rows.Value.Where(f => !f.IsExpired(fact.RefreshedAt)).ToList();
-            var duplicate = MemoryDedupe.FindExact(fact.Provenance, live) ?? (fact.Embedding.IsEmpty ? null : MemoryDedupe.FindDuplicate(fact.Embedding, fact.Tags, live));
+            var duplicate = DuplicateOf(fact, rows.Value);
             var statement = duplicate is null
                 ? new SqlStatement(MemorySql.InsertFact, c => BindFact(c, fact), $"fact {fact.Key}")
                 : new SqlStatement(MemorySql.Refresh, c => c.Bind("$name", fact.Store.Value).Bind("$key", duplicate.Key).Bind("$refreshedAt", fact.RefreshedAt).Bind("$expiresAt", Iso(fact.ExpiresAt)).Bind("$refreshedBy", fact.WrittenBy), $"fact {duplicate.Key}");
             var written = await RecipeSessions.Execute(session, statement, token).ConfigureAwait(false);
-            return written.IsError ? written.Error : new FactWritten(duplicate?.Key ?? fact.Key, Refreshed: duplicate is not null);
+            var raised = written.IsError ? written : await RaiseTrust(session, duplicate, fact, token).ConfigureAwait(false);
+            if (raised.IsError)
+            {
+                return raised.Error;
+            }
+
+            return new FactWritten(duplicate?.Key ?? fact.Key, Refreshed: duplicate is not null);
         }, cancellationToken);
     }
 
@@ -182,6 +187,25 @@ internal sealed class SqliteMemoryStore(LedgerDatabase database) : IMemoryStore
     public ValueTask<Result<int>> DeleteExpired(DateTimeOffset now, CancellationToken cancellationToken)
         => RecipeSessions.Write(_database, (session, token) =>
             RecipeSessions.Execute(session, new SqlStatement(MemorySql.DeleteExpired, c => c.Bind("$now", now), Subject: "expired facts"), token), cancellationToken);
+
+    // The unexpired fact the new one repeats: the same scope and content hash first, then a near vector with the same tags.
+    private static MemoryFact? DuplicateOf(MemoryFact fact, IReadOnlyList<MemoryFact> stored)
+    {
+        var live = stored.Where(f => !f.IsExpired(fact.RefreshedAt)).ToList();
+        return MemoryDedupe.FindExact(fact.Provenance, live) ?? (fact.Embedding.IsEmpty ? null : MemoryDedupe.FindDuplicate(fact.Embedding, fact.Tags, live));
+    }
+
+    // The same text written again by a more trusted writer lifts the stored fact's trust level; it never lowers it.
+    private static async ValueTask<Result<int>> RaiseTrust(ISqliteSession session, MemoryFact? duplicate, MemoryFact fact, CancellationToken token)
+    {
+        if (duplicate is null || MemoryDedupe.Upgrades(duplicate, fact) is not { } higher)
+        {
+            return 0;
+        }
+
+        var upgrade = new SqlStatement(MemorySql.UpgradeTrust, c => c.Bind("$name", fact.Store.Value).Bind("$key", duplicate.Key).Bind("$trustLevel", higher.ToString()), $"fact {duplicate.Key}");
+        return await RecipeSessions.Execute(session, upgrade, token).ConfigureAwait(false);
+    }
 
     private static SqlStatement Named(string sql, MemoryName name) => new(sql, c => c.Bind("$name", name.Value), $"memory {name}");
 

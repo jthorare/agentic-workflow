@@ -86,4 +86,16 @@ public static class MemoryDedupe
             string.Equals(f.Provenance.Scope, provenance.Scope, StringComparison.Ordinal) &&
             string.Equals(f.Provenance.ContentHash, provenance.ContentHash, StringComparison.Ordinal));
     }
+
+    /// <summary>The trust level a refresh raises an existing fact to: the same text written again by a more trusted writer (the owner after an agent) must not stay at the lower level.</summary>
+    /// <param name="existing">The fact already stored.</param>
+    /// <param name="incoming">The fact whose write refreshed it.</param>
+    /// <returns>The incoming level when it is higher than the stored one (a null level reads as agent-written), otherwise null. A level never goes down.</returns>
+    public static MemoryTrustLevel? Upgrades(MemoryFact existing, MemoryFact incoming)
+    {
+        ArgumentNullException.ThrowIfNull(existing);
+        ArgumentNullException.ThrowIfNull(incoming);
+        var now = existing.Provenance.TrustLevel ?? MemoryTrustLevel.AgentWritten;
+        return incoming.Provenance.TrustLevel is { } next && next > now ? next : null;
+    }
 }

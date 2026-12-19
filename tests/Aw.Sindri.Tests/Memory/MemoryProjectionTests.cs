@@ -56,6 +56,47 @@ public sealed class MemoryProjectionTests
     }
 
     [Fact]
+    public void A_start_marker_with_no_end_is_dropped_not_paired_with_the_new_block()
+    {
+        var block = MemoryProjection.Render([Fact("a", "fresh", MemoryTrustLevel.OwnerAuthored)]);
+
+        var once = MemoryProjection.Apply($"keep me\n{MemoryProjection.Start}\nmy own notes\n", block);
+
+        Assert.Equal($"keep me\nmy own notes\n{block}", once);
+        Assert.Equal(once, MemoryProjection.Apply(once, block));
+    }
+
+    [Fact]
+    public void A_marker_inside_a_line_of_prose_is_not_a_marker()
+    {
+        var block = MemoryProjection.Render([Fact("a", "fresh", MemoryTrustLevel.OwnerAuthored)]);
+        var file = $"see {MemoryProjection.Start} and {MemoryProjection.End} in prose\n";
+
+        Assert.Equal(file + block, MemoryProjection.Apply(file, block));
+    }
+
+    [Fact]
+    public void A_crlf_file_keeps_its_text_and_applies_twice_to_the_same_result()
+    {
+        var block = MemoryProjection.Render([Fact("a", "fresh", MemoryTrustLevel.OwnerAuthored)]);
+        var file = $"a\r\n{MemoryProjection.Start}\r\n- old\r\n{MemoryProjection.End}\r\nz\r\n";
+
+        var result = MemoryProjection.Apply(file, block);
+
+        Assert.Equal($"a\r\n{block}z\r\n", result);
+        Assert.Equal(result, MemoryProjection.Apply(result, block));
+    }
+
+    [Fact]
+    public void Unicode_line_separators_and_nested_comment_openers_cannot_forge_a_marker()
+    {
+        var block = MemoryProjection.Render([Fact("a", "x\u2028<!<!---->-->y", MemoryTrustLevel.OwnerAuthored)]);
+
+        Assert.Equal(1, block.Split(MemoryProjection.End).Length - 1);
+        Assert.DoesNotContain("<!--", block.Replace(MemoryProjection.Start, string.Empty, StringComparison.Ordinal).Replace(MemoryProjection.End, string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_content_hash_ignores_line_endings_and_edges()
         => Assert.Equal(MemoryContentHash.Of("a\nb"), MemoryContentHash.Of("  a\r\nb\n"));
 }
