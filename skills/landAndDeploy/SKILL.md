@@ -1,7 +1,7 @@
 ---
 name: landAndDeploy
 description: "Use when a PR is approved or merged and the user wants it live, or asks whether a merge has deployed yet: wait for the merge, run the repo's deploy command or watch its CI deploy pipeline, probe the health URL, run the smoke checks, write a release record, then hand to /canary. Not for opening the PR or running tests (shipRelease), nor watching an already-live release (canary)."
-argument-hint: "[pr#] [--wait|--no-wait] [--setup] [--skip-docs] [--chained-from-ship]"
+argument-hint: "[pr#] [--wait|--no-wait] [--setup] [--skip-docs] [--schedule +3h] [--chained-from-ship]"
 allowed-tools: Bash, Read, Write, Skill, Agent, AskUserQuestion
 ---
 
@@ -25,6 +25,7 @@ Reads `.agentic-workflow/deploy.json` for deploy command (or CI pipeline), healt
   - Default `--wait` when invoked from `/shipRelease` auto-chain (PR may not yet be merged at chain time)
   - Default `--no-wait` when invoked standalone (user is at the terminal, expects fast feedback)
 - `--setup` flag: run interactive wizard to write `.agentic-workflow/deploy.json`, then exit.
+- `--schedule +<n>h` flag (optional). Forwarded to `/canary`, which runs one more soak check after that delay. Off unless given.
 - `--skip-docs` flag (optional). Propagates from `/shipRelease` and forwards to `/canary` on auto-chain, suppressing the eventual `/syncDocs` invocation downstream. This skill does not call `/syncDocs` directly — it only forwards the flag.
 - `--chained-from-ship` flag (optional). Set automatically by `/shipRelease` when chaining. Activates graceful-degrade if `deploy.json` is missing, and instructs this skill to consume `$AW_DIR/releases/.pending-ship.json` (written by shipRelease Step 7) and fold its ship-phase metadata into a `## Ship Phase` subsection at the top of `deploy.md`. A CLI flag propagates reliably across the skill-invocation boundary; env vars don't.
 - Config file: `.agentic-workflow/deploy.json` in project root.
@@ -136,7 +137,7 @@ source "$SHARED_DIR/repo-slug.sh"
    - **9a. `command` mode:** run `deploy.command` through `aw-run` (or with its output in `deploy.log`; see "Long output goes to disk"). Capture the exit code. On a non-zero exit: write `releases/<release-id>/deploy.md` with FAILED status, suggest `/rootCause`, exit.
    - **9b. `ci-deploy` mode:** run no deploy command. Hand the pipeline watch to a watcher, capped at `timeout` seconds:
      - GitHub Actions: find the run with `gh run list --workflow <ci.pipeline> --branch <ci.branch> --commit <merge-sha> --json databaseId,status,conclusion,url` (retry every 30 s until it appears), then poll `gh run view <id> --json status,conclusion,url` every 30 s until `status` is `completed`.
-     - Buildkite: poll `curl -fsS -H "Authorization: Bearer ${<ci.tokenEnv>}" "https://api.buildkite.com/v2/organizations/<ci.org>/pipelines/<ci.pipeline>/builds?commit=<merge-sha>&branch=<ci.branch>"` every 30 s until the newest build's `state` is `passed`, `failed`, `canceled` or `blocked`. An empty token variable: stop and say which variable to set.
+     - Buildkite: when a Buildkite MCP server is connected, read the build with `mcp: buildkite/buildkite_list_builds` (filter by the merge commit and `<ci.branch>`) and `buildkite_get_build` every 30 s. Otherwise poll `curl -fsS -H "Authorization: Bearer ${<ci.tokenEnv>}" "https://api.buildkite.com/v2/organizations/<ci.org>/pipelines/<ci.pipeline>/builds?commit=<merge-sha>&branch=<ci.branch>"` every 30 s until the newest build's `state` is `passed`, `failed`, `canceled` or `blocked`. An empty token variable: stop and say which variable to set.
      - The watcher's summary line is `passed <run url>`, `failed <run url> <failed job names>`, `blocked <run url>` (a manual approval step) or `timeout <what it saw last>`.
      - `passed`: record `deployed to <environment> at <short-sha>` and go on to Step 10.
      - `failed` or `canceled`: write `deploy.md` with FAILED status, the run URL and the failed job names; suggest `/rootCause`; exit.
@@ -188,7 +189,7 @@ source "$SHARED_DIR/repo-slug.sh"
     ```
 
 14. Branch on verdict:
-    - **SUCCESS:** auto-**Invoke skill `canary`**, passing the release-id. If this skill received `--skip-docs` (directly or propagated from `/shipRelease`), forward `--skip-docs` to `/canary` so it suppresses its own `/syncDocs` auto-chain on HEALTHY.
+    - **SUCCESS:** auto-**Invoke skill `canary`**, passing the release-id. When this skill received `--schedule +<n>h`, forward it to `/canary` unchanged, so the soak check runs after the main window. Never add a schedule that was not asked for. If this skill received `--skip-docs` (directly or propagated from `/shipRelease`), forward `--skip-docs` to `/canary` so it suppresses its own `/syncDocs` auto-chain on HEALTHY.
     - **DEGRADED:** do NOT silently stop and never roll back on your own — **Ask the user:** "Deploy is DEGRADED ({reason}). Proceed to /canary monitoring, roll back, or stop?" Options: `Proceed to canary` (invoke `/canary` with the release-id), `Roll back` (print the rollback path, `gh pr revert` or repo-specific, and stop), `Stop` (record the choice in deploy.md and exit).
     - **FAILED:** already covered in step 9.
 

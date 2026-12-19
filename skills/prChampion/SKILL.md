@@ -158,7 +158,7 @@ The readiness line is Sindri's decision (`readiness (observe): held at <sha>: <c
 
 ## Step 4: Fix what failed, in subagents
 
-Each failure gets its own fixer. Fixers push to the same branch, so run them one at a time: conflict first, then red checks, then threads. After a fixer pushes, go straight back to Step 3; a push restarts every check.
+Each failure gets its own fixer. Fixers push to the same branch, so run them one at a time: conflicts first, then threads, then red checks. Thread fixes land before CI is touched, so one push restarts CI once. After a fixer pushes, go straight back to Step 3; a push restarts every check.
 
 A pending check or a bot that has not reviewed yet is not a failure. Do nothing for it and go to Step 5.
 
@@ -171,6 +171,13 @@ Acceptance criteria: the cause is fixed in source; the check is never skipped, l
 Proof command: <the local command that runs the failing step>
 Answer: verdict, artifact path, up to 5 lines
 ```
+
+**A red check, flake or real?** Before a red check counts as an attempt, **Spawn a subagent** (tier: fast) that classifies it from the log. Call it a flake only on one of two proofs:
+
+- The same test or step passed in a run on one of the last 5 commits of the base branch.
+- One isolated retry fails with a different failure signature than the first run.
+
+A check with neither proof is real: fix it. For a flake, run `gh run rerun <run-id> --failed` at most once per check per head SHA, add nothing to the attempts count, and say `flake` with the proof in the report. A second red on the same SHA is real.
 
 **A red check.** Read the provider from the check's `link`, then **Spawn a subagent** (tier: default; `lean-coder` where installed). Its brief names the log file `$AW_DIR/pr-champion/<n>-ci-<check-slug>.log` and how to fill it:
 
@@ -192,13 +199,13 @@ The fixer writes the log to the file and reads only the failing lines. It finds 
 
 ## Step 5: Wait, then pass again
 
-Use the **Wait, then run again** capability (`capabilities.md`), every `--interval` seconds, until the time cap. When the wait is a shell command, use the read-only watcher. It returns early when the PR merges or closes:
+Use the **Wait, then run again** capability (`capabilities.md`), every `--interval` seconds, until the time cap. When the wait is a shell command, use the read-only watcher. It returns early when the PR merges or closes, and the first `change` line in its JSON stream (a check, thread or review moved) is the signal to run Step 3 at once, without waiting out the interval:
 
 ```bash
 aw-pr-watch --repo "$OWNER_NAME" --pr "$PR" --interval 60 --deadline "${INTERVAL}s" --json > "$OUT/$PR-watch.jsonl"
 ```
 
-Give that shell call a timeout above the interval. Exit 4 means the interval passed with the PR still open: run Step 3. Exit 0 means it merged or closed (the last line says which): report that. On exit 3 (another watcher holds the PR), 5 (reads failed) or a missing `aw-pr-watch`, run `sleep "$INTERVAL"` instead.
+Give that shell call a timeout above the interval. Read `$OUT/$PR-watch.jsonl` as it grows when the host can stream it. A `change` line ends the wait early: run Step 3. Exit 4 means the interval passed with the PR still open: run Step 3. Exit 0 means it merged or closed (the last line says which): report that. On exit 3 (another watcher holds the PR), 5 (reads failed) or a missing `aw-pr-watch`, run `sleep "$INTERVAL"` instead.
 
 **Don't ask the user early.** While a check is pending, a fixer is running or a bot has not reviewed `HEAD`, say nothing and wait. The run speaks to the person only in Step 6.
 

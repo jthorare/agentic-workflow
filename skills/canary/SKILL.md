@@ -1,7 +1,7 @@
 ---
 name: canary
 description: "Use when a deploy just went out and someone wants to know whether prod is okay: error rate climbing, latency creeping up, odd log lines, or a smoke probe failing after release. Watches those for a window against the pre-deploy numbers and returns HEALTHY, DEGRADED or UNHEALTHY. Not for shipping or deploying itself (shipRelease, landAndDeploy)."
-argument-hint: "[release-id] [--duration <sec>] [--setup]"
+argument-hint: "[release-id] [--duration <sec>] [--schedule +3h] [--setup]"
 allowed-tools: Bash, Read, Write, Skill, Agent, AskUserQuestion
 ---
 
@@ -26,6 +26,7 @@ Reads `.agentic-workflow/canary.json` for monitoring URLs, MCP queries and probe
   ls -1d "$AW_DIR"/releases/*/ | sort -r | head -1
   ```
 - `--duration <sec>` (optional). Overrides `canary.duration` from config.
+- `--schedule +<n>h|m` (optional, off by default). After the main window ends HEALTHY, run one more soak check after that delay (see Step 10a). A `soak.after` key in `canary.json` does the same. Neither is automatic: with no flag and no key there is no soak check.
 - `--setup` flag: run interactive wizard to write `.agentic-workflow/canary.json`, then exit.
 - `--skip-docs` flag (optional). When set, the `/syncDocs` auto-chain on HEALTHY verdict is suppressed. The flag also propagates from `/shipRelease` → `/landAndDeploy` → `/canary`, so passing `--skip-docs` to any upstream skill carries through to canary's chain decision.
 - Config file: `.agentic-workflow/canary.json` in project root.
@@ -52,6 +53,9 @@ Reads `.agentic-workflow/canary.json` for monitoring URLs, MCP queries and probe
     { "name": "api-panics", "kind": "logs", "tool": "grafana/query_loki_logs",
       "args": { "datasourceUid": "loki-main", "logql": "{app=\"api\"} |~ \"panic|FATAL\"", "limit": 50 } }
   ],
+  "buildkite": { "org": "acme", "pipeline": "api-deploy" },
+  "kubernetes": { "namespace": "api", "restartDegradedDelta": 1, "restartUnhealthyDelta": 3 },
+  "soak": { "after": "+3h" },
   "thresholds": {
     "errorRateDegradedMultiplier": 2,
     "errorRateUnhealthyMultiplier": 5,
@@ -73,6 +77,9 @@ Reads `.agentic-workflow/canary.json` for monitoring URLs, MCP queries and probe
   - `args` — the tool's arguments, passed unchanged.
   - When both a URL and an `mcpProbes` entry give the same metric, the URL wins and the timeline notes the MCP value beside it.
   - An MCP server that is not connected in this session marks its probes `unavailable` in every row and in Triggers. It never counts as a pass.
+- `buildkite` — optional. The deploy pipeline. When a Buildkite MCP server is connected, read the deploy build for the release's merge commit once at the start (`mcp: buildkite/buildkite_list_builds`, then `buildkite_get_build`). A build that is not `passed` marks the run DEGRADED and goes in Triggers (`deploy build <state>`). A server that is not connected skips the check and says so; it never counts as a pass.
+- `kubernetes` — optional. Pod restart delta. Record the restart count of every pod in `namespace` before the window (`mcp: kubernetes/pods_list_in_namespace`, or `kubectl get pods -n <namespace>` when no MCP server is there). Read it again each probe minute. A rise of `restartDegradedDelta` (default 1) or more over the baseline is DEGRADED. A rise of `restartUnhealthyDelta` (default 3) or more, or any `OOMKilled` or `CrashLoopBackOff` pod, is UNHEALTHY. Read-only: never delete, restart or scale a pod.
+- `soak` — optional. `after` is the delay for the soak check (`--schedule` overrides it).
 - `thresholds` — multipliers vs pre-deploy baseline. Captured from first probe minute.
 
 ## --setup Wizard
@@ -116,6 +123,7 @@ Write `.agentic-workflow/canary.json`. Exit without monitoring.
    - Fetch `latencyUrl` → current p50/p95/p99 (or the `p95` MCP probe when no URL is set)
    - If `logSource` set: run it; check stdout against `logAnomalyPatterns`. Record any matches.
    - For each `mcpProbes[]` entry: call its tool with its `args`; record the value, the line count, or `unavailable`.
+   - If `kubernetes` is set: read the pod restart counts and record the delta against the pre-window counts.
    - For each `customProbes[]`: run the command; record exit code + duration.
    - Append the row as one JSON line to `$AW_DIR/releases/<release-id>/canary-timeline.jsonl`.
 
@@ -132,9 +140,12 @@ Write `.agentic-workflow/canary.json`. Exit without monitoring.
    - **UNHEALTHY** if ANY of:
      - A `critical:true` custom probe failed at any point
      - Error rate exceeded `baseline.error_rate * errorRateUnhealthyMultiplier` for ≥2 consecutive minutes
+     - Pod restarts rose by `restartUnhealthyDelta` or more, or a pod shows `OOMKilled` or `CrashLoopBackOff`
      - Log anomalies exceeded the **rate threshold**: pattern matches in ≥2 distinct minutes, or ≥3 matches within a single minute, above `baseline.log_anomaly_count` (a single isolated match is NOT UNHEALTHY — noisy prod logs must not flip the verdict on one line)
    - **DEGRADED** if ANY of (and not UNHEALTHY):
      - A non-critical custom probe failed
+     - Pod restarts rose by `restartDegradedDelta` or more
+     - The Buildkite deploy build for the merge commit is not `passed`
      - Error rate exceeded `baseline.error_rate * errorRateDegradedMultiplier`
      - p95 latency exceeded `baseline.p95 * latencyDegradedMultiplier`
      - Exactly one isolated log anomaly match occurred
@@ -170,6 +181,7 @@ Write `.agentic-workflow/canary.json`. Exit without monitoring.
 
 10. Branch on verdict:
     - **HEALTHY:** if `--skip-docs` was passed (directly or propagated from shipRelease/landAndDeploy), print "skipping /syncDocs auto-chain (--skip-docs)" and exit. Otherwise **Invoke skill `syncDocs`**, passing the release-id and `--since <merge-sha>` (from `deploy.md`) so docs-sync scopes to exactly this release.
+    - **Soak check (only with `--schedule` or `soak.after`, and only after HEALTHY):** write `releases/<release-id>/soak-pending.json` with the due time and the config path, then use **Wait, then run again** for the delay (the capability caps one wait at 8 hours; a longer delay is refused with that reason). When it fires, run one probe iteration (Step 7), compare against the same baseline and write `releases/<release-id>/soak.md` with the soak verdict. The final verdict is the worse of the main window and the soak check. A soak DEGRADED or UNHEALTHY follows the same branches below. The soak check never rolls back.
     - **DEGRADED:** print warning to stdout. Do NOT auto-chain and do NOT roll back; name the rollback path for the person to run.
     - **UNHEALTHY:** print alert and suggest `/rootCause`, passing **structured incident context** (rootCause's production-incident entry point) instead of a bare suggestion:
       ```json

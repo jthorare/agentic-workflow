@@ -149,7 +149,9 @@ Build the PR body from the template in `$SHARED_DIR/pr-body.md` (read it; re-sou
 
 **Draft-only rule (CD13):** if the diff is user-facing (Step 4.5) and the verification pack is **missing or its verdict is FAIL**, do NOT open a ready PR — create it with `--draft` and a warning checkbox noting the missing/failed evidence.
 
-Create the PR with `gh pr create --base {base} --head {branch} --title "{branch}" --body "..."` (adding `--draft` when the rule above applies). Capture the PR URL and number for the report and the next step.
+Write the body to `$AW_DIR/releases/<branch-slug>-pr-body.md`, then check it with `sindri library validate --pr-body <body.md>` (when `sindri` is not on PATH, say so in the report and go on). Fix every error it names in the body and run it again; the PR is not opened while it reports errors.
+
+Create the PR with `gh pr create --base {base} --head {branch} --title "{branch}" --body-file <body.md>` (adding `--draft` when the rule above applies). Capture the PR URL and number for the report and the next step.
 
 ## Step 6.5: PR champion
 
