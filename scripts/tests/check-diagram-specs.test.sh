@@ -40,7 +40,7 @@ run "$FIX/valid"
 expect_rc "all valid fixtures pass" 0
 expect_out "counts 15 specs" "15 specs valid"
 
-for f in unknown-format missing-payload negative-bar dangling-er-ref extra-property unknown-actor short-series funnel-grows duplicate-column; do
+for f in unknown-format missing-payload negative-bar dangling-er-ref extra-property unknown-actor short-series funnel-grows duplicate-column negative-line; do
   run "$FIX/invalid/$f.diagram.json"
   expect_rc "invalid fixture $f" 2
 done

@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
 
-/// <summary>Reads a stored card and its board at execution time by card ID or primary PR, without handing free-form titles to later steps.</summary>
+/// <summary>Reads a stored card and its board at execution time by card ID or primary PR.</summary>
 /// <param name="views">The board and card projections.</param>
 /// <param name="ledger">The durable head, including changes the projector has not seen.</param>
 /// <param name="progress">Waits for the projector to reach that head.</param>
@@ -18,6 +18,7 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
         ["cardId"] = "string",
         ["boardId"] = "string",
         ["boardRepo"] = "string?",
+        ["title"] = "string",
         ["version"] = "number",
         ["handsOff"] = "boolean",
         ["issueKey"] = "string?",
@@ -153,6 +154,7 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
             ["cardId"] = card.Id.Value,
             ["boardId"] = card.Board.Value,
             ["boardRepo"] = board.Value.Repo,
+            ["title"] = card.Title,
             ["version"] = card.Version,
             ["handsOff"] = card.HandsOff,
             ["issueKey"] = card.IssueKey,
