@@ -27,6 +27,7 @@ public sealed class WriteAttributionTests
     private static readonly Dictionary<string, string> _notSwept = new(StringComparer.Ordinal)
     {
         ["POST /sindri/worktrees/sweep"] = "the person's only (D13): a launched session gets SND-AUTH-002 and appends nothing; SweepWorktreesTests covers the person's sweep",
+        ["POST /sindri/home/rows/{id}/act"] = "the owner's (#5251): settling a Home decision refuses a launched session with SND-AUTH-002 and appends nothing; the session-refused golden pins the refusal",
         ["POST /sindri/stop"] = "stops the host, so the ledger can't be read after it; its actor is covered by the stop tests",
         ["POST /sindri/sessions"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; StartSessionTests covers the person's agent.op",
         ["DELETE /sindri/sessions/{actId}/worktree"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; RemoveSessionWorktreeTests covers the person's agent.op",
@@ -99,6 +100,7 @@ public sealed class WriteAttributionTests
     private static readonly Dictionary<string, string> _noGolden = new(StringComparer.Ordinal)
     {
         ["POST /sindri/context/map/checks"] = NoGoldenReason,
+        ["POST /sindri/reviews/receipts"] = NoGoldenReason,   // a launched reviewer's receipt (#5222) is a file under $AW_SINDRI_HOME/reviews/receipts, not a ledger event; CliReviewReceiptVerbsTests covers the verb
         ["POST /sindri/context/map/import"] = NoGoldenReason,
         ["POST /sindri/index/purge"] = NoGoldenReason,
         ["POST /sindri/sandbox/learn-off"] = NoGoldenReason,

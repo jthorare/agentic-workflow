@@ -28,7 +28,7 @@ public sealed class BoardEndpointsSecurityTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]
-    public async Task Shipped_board_card_endpoints_enforce_owner_writes_and_fence_session_reads()
+    public async Task Shipped_board_card_endpoints_let_sessions_write_and_fence_what_they_read()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await GoldenHost.Start(temporary: true, ct);
@@ -41,7 +41,7 @@ public sealed class BoardEndpointsSecurityTests
         using (AsSession())
         {
             var session = Human(host.Token.Value);
-            await AssertSessionDenied(host, session, cardId, upsertBody, ct);
+            await AssertSessionWrites(host, session, cardId, upsertBody, ct);
 
             var sessionRead = await host.Http.Ask(Get($"/sindri/board-cards/{cardId}", session));
             Assert.Equal(HttpStatusCode.OK, sessionRead.Status);
@@ -50,7 +50,6 @@ public sealed class BoardEndpointsSecurityTests
 
         var tail = (await ledger.ReadAfter(headBefore, 100, ct)).Value;
         Assert.NotEmpty(tail);
-        Assert.All(tail, static e => Assert.Equal(EventTypes.CommandHandled, e.Envelope.Type));
 
         var fenced = await host.Http.Ask(Get($"/sindri/board-cards/{cardId}?fence=1", Human(host.Token.Value)));
         Assert.Equal(HttpStatusCode.OK, fenced.Status);
@@ -85,21 +84,18 @@ public sealed class BoardEndpointsSecurityTests
         return (cardId, upsertBody);
     }
 
-    private static async Task AssertSessionDenied(GoldenHost host, (string Name, string Value)[] session, string cardId, string upsertBody, CancellationToken ct)
+    // Full agent parity (Ph3d, #5524; the catalog rows say SessionOk): a session writes cards like the owner and the ledger records the session as the actor.
+    private static async Task AssertSessionWrites(GoldenHost host, (string Name, string Value)[] session, string cardId, string upsertBody, CancellationToken ct)
     {
         var writes = new (string Path, string Body)[]
         {
             ("/sindri/board-cards", upsertBody),
             ("/sindri/board-cards/link", $$"""{"card":"{{cardId}}","kind":"pr","reference":"a/b#7"}"""),
-            ("/sindri/board-cards/reopen", $$"""{"card":"{{cardId}}","reason":"retest"}"""),
-            ("/sindri/board-cards/hands-off", $$"""{"card":"{{cardId}}","on":true}"""),
-            ("/sindri/board-cards/move", $$"""{"card":"{{cardId}}","column":"In Progress"}"""),
-        };
+        };   // hands-off, move and reopen reach for Linear and the worktrees: BoardCardAttributionTests drives all five routes as a launched session
         foreach (var (path, body) in writes)
         {
-            var denied = await host.Http.Ask(Post(path, body, session));
-            Assert.Equal(HttpStatusCode.Forbidden, denied.Status);
-            Assert.Contains(SindriErrors.AuthRefused.Code, denied.Body, StringComparison.Ordinal);
+            var written = await host.Http.Ask(Post(path, body, session));
+            Assert.Equal(HttpStatusCode.OK, written.Status);
             await ViewScenarios.CatchUp(host, ct);
         }
     }

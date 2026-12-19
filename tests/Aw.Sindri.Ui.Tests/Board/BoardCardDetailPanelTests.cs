@@ -273,13 +273,13 @@ public sealed class BoardCardDetailPanelTests
         var open = Assert.Single(connector.Opens);
         Assert.Equal("claude-code", open.Provider);
         Assert.Equal(prog.PrimarySessionId, open.Id);
-        Assert.Equal(Aw.Sindri.Ui.ViewModels.Agents.TerminalState.Attached, hub.PeekTerminal.State);
+        Assert.Equal(ViewModels.Agents.TerminalState.Attached, hub.PeekTerminal.State);
         hub.ClosePeek();
 
         // Card with RexBlock only (no linked session) reports CantAttach cleanly without opening a 404 "rex" socket
         var rexOnlyCard = hub.Columns[2].Cards.Single(static c => string.Equals(c.Id, "crd_rex_only", StringComparison.Ordinal));
         hub.OpenPeek(rexOnlyCard);
-        Assert.Equal(Aw.Sindri.Ui.ViewModels.Agents.TerminalState.CantAttach, hub.PeekTerminal.State);
+        Assert.Equal(ViewModels.Agents.TerminalState.CantAttach, hub.PeekTerminal.State);
         _ = Assert.Single(connector.Opens);
         hub.ClosePeek();
     }
