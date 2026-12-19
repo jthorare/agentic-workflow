@@ -1,7 +1,7 @@
-using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing.Boards;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -21,14 +21,14 @@ public sealed class RestoreRexWallServiceTests
         var audit = new BoardWallAudit(h.Slice.Callers, h.Slice.Held, h.Slice.Store, h.Slice.Events);
         _ = await audit.Record(new WallAuditEntry("brd-1", RexWallOutstanding.MovingCode, 0, 0, [_a, _b]), Token);
         _ = await audit.Record(new WallAuditEntry("brd-1", "ok", 2, 0, [_a]), Token);
-        var port = new FakePort(restoreOnly: "blk-a");
+        var port = new FakeRexWallRestore().With("blk-b", session: null);
         var service = new RestoreRexWallService(h.Slice.Callers, new RexWallMoveLog(h.Slice.Store, h.Slice.Events), port, audit);
 
         var first = await service.Handle(new RestoreRexWallRequest("brd-1"), Token);
         var second = await service.Handle(new RestoreRexWallRequest("brd-1"), Token);
 
         Assert.Equal(["blk-a"], first.Value.Restored);
-        Assert.Equal("blk-b: stuck", Assert.Single(first.Value.Failed));
+        Assert.Equal("blk-b: the block is gone", Assert.Single(first.Value.Failed));
         Assert.Equal([["blk-a", "blk-b"], ["blk-b"]], port.Asked);
         Assert.Empty(second.Value.Restored);
     }
@@ -40,7 +40,7 @@ public sealed class RestoreRexWallServiceTests
         using var human = h.Human();
         var audit = new BoardWallAudit(h.Slice.Callers, h.Slice.Held, h.Slice.Store, h.Slice.Events);
         _ = await audit.Record(new WallAuditEntry("brd-2", "ok", 1, 0, [_a]), Token);
-        var port = new FakePort(restoreOnly: "blk-a");
+        var port = new FakeRexWallRestore().With("blk-b", session: null);
 
         var result = await new RestoreRexWallService(h.Slice.Callers, new RexWallMoveLog(h.Slice.Store, h.Slice.Events), port, audit).Handle(new RestoreRexWallRequest("brd-1"), Token);
 
@@ -54,25 +54,12 @@ public sealed class RestoreRexWallServiceTests
         var h = await BoardsHarness.Start();
         using var session = h.Session();
         var audit = new BoardWallAudit(h.Slice.Callers, h.Slice.Held, h.Slice.Store, h.Slice.Events);
-        var port = new FakePort(restoreOnly: "blk-a");
+        var port = new FakeRexWallRestore().With("blk-b", session: null);
 
         var result = await new RestoreRexWallService(h.Slice.Callers, new RexWallMoveLog(h.Slice.Store, h.Slice.Events), port, audit).Handle(new RestoreRexWallRequest("brd-1"), Token);
 
         Assert.True(result.IsError);
         Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
         Assert.Empty(port.Asked);
-    }
-
-    private sealed class FakePort(string restoreOnly) : IRexWallRestore
-    {
-        internal List<string[]> Asked { get; } = [];
-
-        public ValueTask<Result<RexWallRestoreOutcome>> Restore(IReadOnlyList<RexWallMove> moves, CancellationToken cancellationToken)
-        {
-            Asked.Add([.. moves.Select(static m => m.Block)]);
-            return ValueTask.FromResult<Result<RexWallRestoreOutcome>>(new RexWallRestoreOutcome(
-                [.. moves.Where(m => m.Block == restoreOnly)],
-                [.. moves.Where(m => m.Block != restoreOnly).Select(static m => new RexWallRestoreFailure(m, "stuck"))]));
-        }
     }
 }

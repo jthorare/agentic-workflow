@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.ApiGoldens;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -48,7 +49,7 @@ public sealed class BoardWallRouteTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await GoldenHost.Start(temporary: true, ct, extra: static services =>
-            services.Replace(ServiceDescriptor.Singleton<IRexWallRestore>(new FakeWallRestore())));
+            services.Replace(ServiceDescriptor.Singleton<IRexWallRestore>(new FakeRexWallRestore())));
         await ViewScenarios.Approve(host, ct);
         await ViewScenarios.CatchUp(host, ct);
 
@@ -62,12 +63,6 @@ public sealed class BoardWallRouteTests
         Assert.Equal(HttpStatusCode.OK, ownerAnswer.Status);
         using var body = JsonDocument.Parse(ownerAnswer.Body);
         Assert.Equal(0, body.RootElement.GetProperty("restored").GetArrayLength());
-    }
-
-    private sealed class FakeWallRestore : IRexWallRestore
-    {
-        public ValueTask<Result<RexWallRestoreOutcome>> Restore(IReadOnlyList<RexWallMove> moves, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<RexWallRestoreOutcome>>(new RexWallRestoreOutcome(moves, []));
     }
 
     private sealed class FakeWallSync : IRexWallSync
