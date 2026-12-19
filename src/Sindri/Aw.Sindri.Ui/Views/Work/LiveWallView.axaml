@@ -5,7 +5,7 @@
              x:Class="Aw.Sindri.Ui.Views.Work.LiveWallView"
              x:DataType="wall:LiveWallViewModel">
   <!-- Work -> Wall (G L; boards spec PR 12):
-       - Layout toggle: Grid (2x4 responsive tiled grid: 2 cols narrow, 3x2 wide, 4x2 ultrawide) | Columns (full-height horizontal strip).
+       - Layout toggle: Grid (its label shows the real columns x rows; responsive tiled grid: 2 cols narrow, 3x2 wide, 4x2 ultrawide) | Columns (full-height horizontal strip).
        - Up to 12 simultaneous live Rex & tmux panes with collision-free Cmd+1..9 + BringIntoView(), Cmd+Shift+[/] / Ctrl+Alt+PageUp/Down, Cmd+Shift+Enter zoom + focus return, Cmd+Shift+L / F6 PTY escape.
        - Direct horizontal Rex Wall sync button (disabled when 0 Rex/tmux panes; surfaces SND-BOARD-006 partial-sync notice). -->
   <Grid x:Name="WallRoot" RowDefinitions="Auto,Auto,*" RowSpacing="8">
@@ -16,7 +16,7 @@
       <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,12,2" VerticalAlignment="Center">
           <Button x:Name="WallGridModeButton" Classes="segment" Classes.selected="{Binding IsGridMode}"
-                  Content="Grid (2x4)" Click="OnGridMode" AutomationProperties.Name="Grid (2x4) layout" />
+                  Content="{Binding GridLabel}" Click="OnGridMode" AutomationProperties.Name="{Binding GridLayoutName}" />
           <Button x:Name="WallColumnsModeButton" Classes="segment" Classes.selected="{Binding IsColumnsMode}"
                   Content="Columns" Click="OnColumnsMode" AutomationProperties.Name="Columns layout" />
         </StackPanel>
