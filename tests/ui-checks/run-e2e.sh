@@ -12,7 +12,8 @@
 #     --out DIR        where each run's folder goes (run-1, run-2, ...: screenshots, logs, pids.txt, results.txt); default a new temp dir
 #     -- <command...>  run this instead of the check (the cleanup proofs use it); it gets the same environment and the same pid report
 # After each run it prints one line per process the run recorded, "gone <pid> <what>" or "ALIVE <pid> <what>", and the run's result line.
-# Exit: 0 every run passed and left nothing; 1 a check failed; 2 the setup broke or usage; 3 a recorded process outlived its run; 124 a timeout.
+# Exit: 0 every run passed and left nothing; 1 a check failed; 2 the setup broke or usage; 3 a recorded process outlived its run; 124 a timeout;
+# 130, 143 or 129 when INT, TERM or HUP stopped it (the run is stopped, its pids are still listed, and no further run starts).
 # Env: SINDRI, AW_SINDRI_UI, AW_UI_DRIVER_BIN, AW_FORGE_FAKE name other binaries; BOARD_E2E_FAIL_AT=<check id> fails that check on purpose.
 set -uo pipefail
 unset TMUX
@@ -27,7 +28,7 @@ while [ $# -gt 0 ]; do
     --timeout) [ $# -ge 2 ] || { echo "run-e2e: --timeout needs seconds ($usage)" >&2; exit 2; }; limit=$2; shift 2 ;;
     --out) [ $# -ge 2 ] || { echo "run-e2e: --out needs a folder ($usage)" >&2; exit 2; }; out=$2; shift 2 ;;
     --) shift; break ;;
-    -h | --help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "run-e2e: unknown option $1 ($usage)" >&2; exit 2 ;;
   esac
 done
@@ -59,12 +60,25 @@ mkdir -p "$out" || exit 2
 source "$ROOT/tests/ui-checks/e2e-lib.sh"   # for e2e_pids_left and e2e_start_ticks only: it starts nothing
 
 worst=0
+stopped=0
 for n in $(seq 1 "$runs"); do
   dir="$out/run-$n"
   mkdir -p "$dir" || exit 2
   started=$(date +%s)
-  CTXUX_OUT="$dir" "$ROOT/scripts/run-test-guard.sh" --timeout "$limit" -- "${command[@]}"
-  code=$?
+  # The guard runs in the background so this script can pass a signal on: INT, TERM or HUP here becomes a TERM to the guard (a background job of
+  # a script ignores INT), which stops the run's process group and sweeps what is left; the pid report below still prints.
+  CTXUX_OUT="$dir" "$ROOT/scripts/run-test-guard.sh" --timeout "$limit" -- "${command[@]}" &
+  guard=$!
+  trap 'stopped=130; kill -TERM "$guard" 2> /dev/null' INT
+  trap 'stopped=143; kill -TERM "$guard" 2> /dev/null' TERM
+  trap 'stopped=129; kill -TERM "$guard" 2> /dev/null' HUP
+  while :; do
+    wait "$guard"
+    code=$?
+    kill -0 "$guard" 2> /dev/null || break
+  done
+  trap - INT TERM HUP
+  [ "$stopped" = 0 ] || code=$stopped
   took=$(($(date +%s) - started))
   left=0
   if [ -f "$dir/pids.txt" ]; then
@@ -79,5 +93,6 @@ for n in $(seq 1 "$runs"); do
   echo "run $n: exit $code in ${took}s, $(grep -c . "$dir/pids.txt" 2> /dev/null || echo 0) process(es) recorded, $([ "$left" = 0 ] && echo "none left" || echo "SOME LEFT") (output in $dir)"
   [ "$left" = 0 ] || code=3
   [ "$code" -le "$worst" ] || worst=$code
+  [ "$stopped" = 0 ] || break
 done
 exit "$worst"
