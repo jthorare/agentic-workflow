@@ -6,8 +6,10 @@
    Code: src/Sindri/Aw.Sindri.Features/Boards/BoardRunOutcomes.cs (Settle: Move, then DispatchDetailed, then the record),
    BoardRunOutcomeRules.cs (Decide), BoardBindingDispatcher.cs (the start of a column's workflow, keyed by the card's version) and
    src/Sindri/Aw.Sindri.Core/Boards/BoardAutoChain.cs (Stops). The settle step is called by the run's finish activity, which Temporal may
-   retry, and by the pass over ended runs at serve start and every minute. So several settlers can be at any step at once, for the
-   same run or another one, and each can die between its steps. A restart is every settler dying.
+   retry, and by the pass over ended runs at serve start and every minute. One process writes the ledger (the lease) and settles one
+   run at a time, from the read to the record (BoardRunPass.Settling): `lock`. A settler can die between its steps, which frees the
+   lock and leaves the rest to the next one. The person's writes are modelled without the card's lock, which is weaker than the code:
+   the version check alone must stop a move on a stale read.
 
    The card's ledger is `hist`: one entry per card version. A card write is refused when the version it read is no longer the
    newest (BoardCards.Move, SND-CARD-409). *)
@@ -28,6 +30,7 @@ VARIABLES
     rev,     \* the bindings' revision
     pc,      \* per settler: "idle", "facts", "move", "dispatch", "record"
     job,     \* per settler: the run it settles
+    lock,    \* the settler that is settling a run, or "free"
     seen,    \* per settler: the card version it read
     sawRev,  \* per settler: the bindings' revision it read
     movedAt, \* per settler: the version of the run's move, 0 for none
@@ -35,7 +38,7 @@ VARIABLES
     person,
     crashes
 
-vars == <<hist, runs, rev, pc, job, seen, sawRev, movedAt, edited, person, crashes>>
+vars == <<hist, runs, rev, pc, job, lock, seen, sawRev, movedAt, edited, person, crashes>>
 
 Cols == {"A", "B", "Other"}
 Next_(c) == IF c = "A" THEN "B" ELSE "A"
@@ -52,6 +55,7 @@ TypeOK ==
                          /\ runs[r].rec \in {"none", "moved", "kept", "stopped"} /\ runs[r].old \in BOOLEAN
     /\ rev \in {1, 2}
     /\ pc \in [Settlers -> {"idle", "facts", "move", "dispatch", "record"}]
+    /\ lock \in Settlers \cup {"free"} /\ \A s \in Settlers : (lock = s) <=> (pc[s] # "idle")
 
 Run(v, old) == [at |-> v, col |-> hist[v].col, rev |-> rev, old |-> old, status |-> "running", rec |-> "none"]
 
@@ -62,11 +66,11 @@ Init ==
     /\ \E old \in BOOLEAN : runs = <<[at |-> 1, col |-> "A", rev |-> 1, old |-> old, status |-> "running", rec |-> "none"]>>
     /\ pc = [s \in Settlers |-> "idle"] /\ job = [s \in Settlers |-> 1]
     /\ seen = [s \in Settlers |-> 0] /\ sawRev = [s \in Settlers |-> 0] /\ movedAt = [s \in Settlers |-> 0]
-    /\ edited = FALSE /\ person = 0 /\ crashes = 0
+    /\ edited = FALSE /\ person = 0 /\ crashes = 0 /\ lock = "free"
 
 RunEnds(r, how) ==
     /\ runs[r].status = "running" /\ runs' = [runs EXCEPT ![r].status = how]
-    /\ UNCHANGED <<hist, rev, pc, job, seen, sawRev, movedAt, edited, person, crashes>>
+    /\ UNCHANGED <<hist, rev, pc, job, lock, seen, sawRev, movedAt, edited, person, crashes>>
 
 \* The person moves the card or flips hands-off. A move into a bound column with hands-off off starts that column's run.
 PersonWrites(col, ho) ==
@@ -77,25 +81,31 @@ PersonWrites(col, ho) ==
     /\ runs' = IF col # hist[Len_].col /\ col # "Other" /\ ~ho
                   THEN Append(runs, [at |-> Len_ + 1, col |-> col, rev |-> rev, old |-> FALSE, status |-> "running", rec |-> "none"])
                   ELSE runs
-    /\ UNCHANGED <<rev, pc, job, seen, sawRev, movedAt, edited, crashes>>
+    /\ UNCHANGED <<rev, pc, job, lock, seen, sawRev, movedAt, edited, crashes>>
 
 \* The person edits or pauses a binding: not under the card's lock.
 PersonEditsBindings ==
     /\ rev = 1 /\ rev' = 2
-    /\ UNCHANGED <<hist, runs, pc, job, seen, sawRev, movedAt, edited, person, crashes>>
+    /\ UNCHANGED <<hist, runs, pc, job, lock, seen, sawRev, movedAt, edited, person, crashes>>
 
 \* Settle: the run succeeded and has no recorded decision. A run an older version started is left alone.
 Begin(s, r) ==
     /\ pc[s] = "idle" /\ runs[r].status = "succeeded" /\ runs[r].rec = "none" /\ ~runs[r].old
-    /\ pc' = [pc EXCEPT ![s] = "facts"] /\ job' = [job EXCEPT ![s] = r] /\ movedAt' = [movedAt EXCEPT ![s] = 0]
-    /\ UNCHANGED <<hist, runs, rev, seen, sawRev, edited, person, crashes>>
+    /\ lock = "free" /\ lock' = s
+    /\ pc' = [pc EXCEPT ![s] = "facts"] /\ job' = [job EXCEPT ![s] = r]
+    /\ UNCHANGED <<hist, runs, rev, seen, sawRev, movedAt, edited, person, crashes>>
+
+\* The settler is done or died: the lock is free, and what it had in memory is gone.
+Forget(s) ==
+    /\ lock' = "free" /\ pc' = [pc EXCEPT ![s] = "idle"] /\ job' = [job EXCEPT ![s] = 1]
+    /\ seen' = [seen EXCEPT ![s] = 0] /\ sawRev' = [sawRev EXCEPT ![s] = 0] /\ movedAt' = [movedAt EXCEPT ![s] = 0]
 
 \* MoveUnderLock, the reads: the card, the ledger since the run's version, the bindings.
 ReadFacts(s) ==
     /\ pc[s] = "facts"
     /\ seen' = [seen EXCEPT ![s] = Len_] /\ sawRev' = [sawRev EXCEPT ![s] = rev]
     /\ pc' = [pc EXCEPT ![s] = "move"]
-    /\ UNCHANGED <<hist, runs, rev, job, movedAt, edited, person, crashes>>
+    /\ UNCHANGED <<hist, runs, rev, job, lock, movedAt, edited, person, crashes>>
 
 \* MoveUnderLock, the decision on what was read, and the move.
 Decide(s) ==
@@ -109,16 +119,16 @@ Decide(s) ==
            stops == ~GapNoChainStop /\ InChain(to, v)
        IN IF own # {} /\ ~GapOwnMoveUnknown
              THEN /\ movedAt' = [movedAt EXCEPT ![s] = CHOOSE i \in own : TRUE]
-                  /\ pc' = [pc EXCEPT ![s] = "dispatch"] /\ UNCHANGED <<hist, edited>>
+                  /\ pc' = [pc EXCEPT ![s] = "dispatch"] /\ UNCHANGED <<hist, edited, job, lock, seen, sawRev>>
           ELSE IF stays \/ stops
-             THEN pc' = [pc EXCEPT ![s] = "record"] /\ UNCHANGED <<hist, edited, movedAt>>
+             THEN pc' = [pc EXCEPT ![s] = "record"] /\ UNCHANGED <<hist, edited, movedAt, job, lock, seen, sawRev>>
           ELSE IF v = Len_ \/ GapNoVersionCheck
              THEN /\ hist' = Append(hist, [col |-> to, ho |-> hist[Len_].ho, by |-> "auto", run |-> r])
                   /\ movedAt' = [movedAt EXCEPT ![s] = Len_ + 1]
                   /\ edited' = (edited \/ rev # runs[r].rev)
-                  /\ pc' = [pc EXCEPT ![s] = "dispatch"]
-          ELSE pc' = [pc EXCEPT ![s] = "idle"] /\ UNCHANGED <<hist, edited, movedAt>>   \* SND-CARD-409: the next pass tries again
-    /\ UNCHANGED <<runs, rev, job, seen, sawRev, person, crashes>>
+                  /\ pc' = [pc EXCEPT ![s] = "dispatch"] /\ UNCHANGED <<job, lock, seen, sawRev>>
+          ELSE Forget(s) /\ UNCHANGED <<hist, edited>>   \* SND-CARD-409: the next pass tries again
+    /\ UNCHANGED <<runs, rev, person, crashes>>
 
 \* DispatchDetailed: the entered column's workflow starts once per card version, and not when the card moved on or is hands-off.
 Dispatch(s) ==
@@ -126,7 +136,7 @@ Dispatch(s) ==
     /\ LET v == movedAt[s] IN
        runs' = IF v = Len_ /\ ~hist[v].ho /\ \A r \in RunIds : runs[r].at # v THEN Append(runs, Run(v, FALSE)) ELSE runs
     /\ pc' = [pc EXCEPT ![s] = "record"]
-    /\ UNCHANGED <<hist, rev, job, seen, sawRev, movedAt, edited, person, crashes>>
+    /\ UNCHANGED <<hist, rev, job, lock, seen, sawRev, movedAt, edited, person, crashes>>
 
 \* Append 'board.binding.settled:<run>': the ledger keeps the first one.
 Record(s) ==
@@ -134,14 +144,14 @@ Record(s) ==
     /\ LET r == job[s]
            word == IF movedAt[s] # 0 THEN "moved" ELSE IF seen[s] = runs[r].at /\ InChain(Next_(runs[r].col), seen[s]) THEN "stopped" ELSE "kept"
        IN runs' = IF runs[r].rec = "none" THEN [runs EXCEPT ![r].rec = word] ELSE runs
-    /\ pc' = [pc EXCEPT ![s] = "idle"]
-    /\ UNCHANGED <<hist, rev, job, seen, sawRev, movedAt, edited, person, crashes>>
+    /\ Forget(s)
+    /\ UNCHANGED <<hist, rev, edited, person, crashes>>
 
 \* A settler dies mid-step: what it did to the ledger stays, what it was about to do is lost.
 Crash(s) ==
     /\ pc[s] # "idle" /\ crashes < MaxCrashes
-    /\ pc' = [pc EXCEPT ![s] = "idle"] /\ crashes' = crashes + 1
-    /\ UNCHANGED <<hist, runs, rev, job, seen, sawRev, movedAt, edited, person>>
+    /\ Forget(s) /\ crashes' = crashes + 1
+    /\ UNCHANGED <<hist, runs, rev, edited, person>>
 
 Quiet == /\ \A s \in Settlers : pc[s] = "idle"
          /\ \A r \in RunIds : runs[r].status # "running" /\ (runs[r].status = "succeeded" /\ ~runs[r].old => runs[r].rec # "none")
