@@ -230,6 +230,24 @@ test_a_sandbox_that_comes_back_after_its_suite_names_that_suite() {
   echo "PASS: test_a_sandbox_that_comes_back_after_its_suite_names_that_suite"
 }
 
+# A sandbox the runner could not delete is a leak too, but no process wrote it back: the line gives the delete's own error.
+test_a_sandbox_that_cannot_be_deleted_is_not_blamed_on_a_process() {
+  local d m out back rc=0
+  if [ "$(id -u)" = 0 ]; then echo "PASS: test_a_sandbox_that_cannot_be_deleted_is_not_blamed_on_a_process (skipped: root deletes anything)"; return; fi
+  d="$(mktemp -d)"; m="$(mktemp -d)"
+  git -C "$d" init -q; mkdir -p "$d/t"
+  printf '%s\n' 'mkdir -p "$HOME/ro/x"; chmod 500 "$HOME/ro"' > "$d/t/a.test.sh"
+  git -C "$d" add t
+  out="$(TMPDIR="$m" BASH_TESTS_ROOT="$d" BASH_TESTS_JOBS=1 BASH_TESTS_SERIAL="" BASH_TESTS_EXCLUDED="" bash "$RUNNER" 2>&1)" || rc=$?
+  back="$(sed -n 's/^bash-tests: .*: \([^ ]*\/tmp\.[A-Za-z0-9]*\) (home home\/ro home\/ro\/x).*$/\1/p' <<<"$out")"
+  case "$back" in */tmp.*) chmod 700 "$back/home/ro"; rm -r "$back/home"; rmdir "$back" ;; *) fail "no sandbox path in: $out" ;; esac
+  [ "$rc" -eq 1 ] || fail "a sandbox that stays must fail the run (exit $rc): $out"
+  if printf '%s\n' "$out" | has 'left a process'; then fail "a sandbox that could not be deleted was blamed on a process: $out"; fi
+  printf '%s\n' "$out" | has -E '^bash-tests: the sandbox of t/a\.test\.sh could not be deleted: .*Permission denied' || fail "the suite and the delete's error are not named: $out"
+  rm -r "$d" "$m"
+  echo "PASS: test_a_sandbox_that_cannot_be_deleted_is_not_blamed_on_a_process"
+}
+
 test_every_suite_prints_when_it_starts() {
   local d out rc=0
   d="$(mktemp -d)"
@@ -556,6 +574,7 @@ test_every_suite_gets_its_own_fresh_home_and_state_dir_whatever_the_caller_expor
 test_a_suites_temp_files_and_nuget_cache_stay_in_its_sandbox
 test_a_suite_that_leaves_a_temp_dir_in_its_tmpdir_fails_with_the_names
 test_a_sandbox_that_comes_back_after_its_suite_names_that_suite
+test_a_sandbox_that_cannot_be_deleted_is_not_blamed_on_a_process
 test_every_suite_prints_when_it_starts
 test_a_suite_whose_sandbox_cannot_be_made_fails_instead_of_running
 test_the_sindri_home_and_local_bin_overrides_are_scrubbed_per_suite
