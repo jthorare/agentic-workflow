@@ -95,8 +95,7 @@ internal static partial class CommandTable
             ["--headless"] => await start.Run(ct).ConfigureAwait(false),
             ["status", .. var rest] when Follow(rest) is { } json => await new FollowVerbs(client, probe, output, services.GetRequiredService<TimeProvider>()).Run(json, ct).ConfigureAwait(false),
             ["status", .. var rest] when Json(rest) is { } json => await verbs.Status(json, ct).ConfigureAwait(false),
-            ["scrub", .. var rest] => await new ScrubCommand(services, output, Console.In).Run(rest, ct).ConfigureAwait(false),
-            ["self-heal", .. var rest] => await new SelfHealCommand(services, output, Console.In).Run(rest, ct).ConfigureAwait(false),   // Tier 2 of scripts/sindri-self-heal.sh: in process, never starts serve
+            ["scrub" or "self-heal" or "gateway", ..] => await InProcess(args, services, output, ct).ConfigureAwait(false),
             ["stop"] or ["restart", ..] => await StopOrRestart(args, verbs, (client, probe, output), (services, start), ct).ConfigureAwait(false),
             ["profile", ..] => await Profile(args, verbs, a => new Verbs(client, probe, output, services, c => start.EnsureRunning(!a.NoStart, c)), (output, Headers(args, session, services)), ct).ConfigureAwait(false),
             ["views", "rebuild", .. var rest] when NoStart(rest) is { } noStart => await new Verbs(client, probe, output, services, c => start.EnsureRunning(!noStart, c)).RebuildViews(ct).ConfigureAwait(false),
@@ -121,6 +120,15 @@ internal static partial class CommandTable
         };
     }
 
+    /// <summary>'sindri scrub', 'sindri self-heal draft' (Tier 2 of scripts/sindri-self-heal.sh) and 'sindri gateway stdio': in process, never starting serve.</summary>
+    private static Task<int> InProcess(string[] args, IServiceProvider services, Output output, CancellationToken ct) => args switch
+    {
+        ["scrub", .. var rest] => new ScrubCommand(services, output, Console.In).Run(rest, ct),
+        ["self-heal", .. var rest] => new SelfHealCommand(services, output, Console.In).Run(rest, ct),
+        ["gateway", "stdio", .. var rest] => new GatewayVerbs(services, Console.Error).Run(rest, ct),
+        _ => UnknownVerb(args, output),
+    };
+
     /// <summary>'sindri stop' and 'sindri restart [--wait] [--timeout D]'.</summary>
     private static Task<int> StopOrRestart(string[] args, Verbs verbs, (ControlPlaneClient Client, IControlPlaneProbe Probe, Output Output) cli, (IServiceProvider Services, StartCommand Start) host, CancellationToken ct) => args is ["stop"]
         ? verbs.Stop(ct)
@@ -130,8 +138,8 @@ internal static partial class CommandTable
     private static async Task<int> Workflows(string[] args, IServiceProvider services, Output output, RecipeDesk desk, CancellationToken ct) => args switch
     {
         ["workflow", .. var rest] => await WorkflowCommandTable.Run(rest, services, output, desk, ct).ConfigureAwait(false),
-        ["wf", "create", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Aw.Sindri.Core.Graph.IYamlToJson>()).Create(rest, ct).ConfigureAwait(false),
-        ["wf", "edit", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Aw.Sindri.Core.Graph.IYamlToJson>()).Edit(rest, ct).ConfigureAwait(false),
+        ["wf", "create", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Core.Graph.IYamlToJson>()).Create(rest, ct).ConfigureAwait(false),
+        ["wf", "edit", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Core.Graph.IYamlToJson>()).Edit(rest, ct).ConfigureAwait(false),
         ["wf", "activate", .. var rest] => await new WfWriteVerbs(desk, output).Activate(rest, ct).ConfigureAwait(false),
         ["wf", "pause", .. var rest] => await new WfWriteVerbs(desk, output).Pause(rest, ct).ConfigureAwait(false),
         ["wf", "delete", .. var rest] => await new WfWriteVerbs(desk, output).Delete(rest, ct).ConfigureAwait(false),
