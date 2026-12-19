@@ -17,7 +17,13 @@ ui_ba_web_app_root() {
   if [ -n "${WEB_APP_ROOT:-}" ]; then
     printf '%s\n' "$WEB_APP_ROOT"
   else
-    git rev-parse --show-toplevel 2>/dev/null || pwd
+    # From a linked worktree, the main checkout (the common git dir's parent), so every worktree of the repo shares one root.
+    local common
+    common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+    case "$common" in
+      */.git) dirname "$common" ;;
+      *) git rev-parse --show-toplevel 2>/dev/null || pwd ;;
+    esac
   fi
 }
 
@@ -32,6 +38,7 @@ ui_ba_out_root() {
     cd "$root" 2>/dev/null || true
     # shellcheck disable=SC1091
     . "$_UI_BA_SHARED/repo-slug.sh" >/dev/null 2>&1
+    [ -n "${AW_DIR:-}" ] || { echo "paths.sh: could not load $_UI_BA_SHARED/repo-slug.sh" >&2; exit 1; }
     printf '%s/ui-before-after\n' "$AW_DIR"
   )
 }

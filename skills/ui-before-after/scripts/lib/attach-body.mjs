@@ -15,6 +15,9 @@ export const mergeProofSection = (existingBody, proofBody) => {
   const existing = existingBody ?? "";
   const start = existing.indexOf(PROOF_START);
   const end = existing.indexOf(PROOF_END);
+  if (existing.split(PROOF_START).length > 2 || existing.split(PROOF_END).length > 2) {
+    throw new Error(`the PR description has more than one ${PROOF_START} block; keep one by hand`);
+  }
   if (start === -1 && end === -1) {
     return existing.trim() === "" ? `${block}\n` : `${existing.trimEnd()}\n\n${block}\n`;
   }

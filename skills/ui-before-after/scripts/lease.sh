@@ -63,7 +63,13 @@ lease_others() {
   echo "$count"
 }
 
-if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
+_lease_is_main=0
+if [ -n "${BASH_VERSION:-}" ]; then
+  [ "${BASH_SOURCE[0]}" = "$0" ] && _lease_is_main=1
+elif [ -n "${ZSH_VERSION:-}" ]; then
+  case "${ZSH_EVAL_CONTEXT:-}" in *:file*) ;; *) _lease_is_main=1 ;; esac
+fi
+if [ "$_lease_is_main" = 1 ]; then
   usage="usage: lease.sh take|release|others <n>"
   [ $# -eq 2 ] || { echo "$usage" >&2; exit 64; }
   case "$1" in take | release | others) ;; *) echo "$usage" >&2; exit 64 ;; esac

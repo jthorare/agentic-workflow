@@ -94,3 +94,8 @@ test("mergeProofSection refuses an unpaired marker instead of guessing", () => {
   assert.throws(() => mergeProofSection(`text\n${START}\nhalf`, "p"), /unpaired/);
   assert.throws(() => mergeProofSection(`${END}\ntext\n${START}`, "p"), /unpaired/);
 });
+
+test("mergeProofSection refuses two marker blocks", () => {
+  const block = `${START}\nx\n${END}`;
+  assert.throws(() => mergeProofSection(`${block}\n${block}`, "p"), /more than one/);
+});
