@@ -8,8 +8,8 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The reading half of the collision radar (#5511 PR 4): picks the active worktrees, looks at the <see cref="MaxChecksPerTick"/> checked longest ago, and keeps each one's changed files in <see cref="WorktreeChangeCache"/>.
-/// A tree whose row is reclaimable or whose folder is gone is left out. A tree whose stamp (HEAD commit and folder time) is the same as last time is not read again, except every <see cref="MaxAge"/>, because an edit
-/// inside a file that was already modified moves neither. A tree git can't read is skipped and keeps its last scan.
+/// A tree whose row is reclaimable or whose folder is gone is left out. A tree whose stamp (HEAD commit, folder time and index time) is the same as last time is not read again, except every <see cref="MaxAge"/>, because an edit
+/// inside a nested file git already tracks moves none of them: such an edit is seen within <see cref="MaxAge"/> (1 minute), not at once. A tree git can't read is skipped and keeps its last scan.
 /// </summary>
 /// <param name="registry">The worktrees Sindri made.</param>
 /// <param name="views">The tracked rows, for the reclaimable ones.</param>
@@ -23,7 +23,7 @@ internal sealed partial class WorktreeScanner(IWorktreeRegistry registry, IViewR
     internal const int MaxChecksPerTick = 5;
 
     /// <summary>How long a scan is trusted when the stamp did not move.</summary>
-    internal static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(5);
+    internal static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(1);
 
     /// <summary>Refreshes the cache for one tick.</summary>
     /// <param name="now">The tick's time.</param>

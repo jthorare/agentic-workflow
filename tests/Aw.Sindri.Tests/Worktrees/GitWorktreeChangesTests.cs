@@ -75,4 +75,50 @@ public sealed class GitWorktreeChangesTests
 
         Assert.Equal(["b.cs"], changed.Value);
     }
+
+    [Fact]
+    public async Task The_stamp_moves_when_a_file_is_created_in_the_root()
+    {
+        using var repo = await TempGitRepo.Create();
+        var changes = new GitWorktreeChanges();
+        var before = await changes.Fingerprint(repo.Path, Ct);
+        await Task.Delay(50, Ct);
+
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "new.tf"), "x", Ct);
+
+        Assert.NotEqual(before, await changes.Fingerprint(repo.Path, Ct), StringComparer.Ordinal);
+    }
+
+    // The lag the scanner covers with its MaxAge: an edit inside a nested, already tracked file moves neither HEAD, the root folder nor the index.
+    [Fact]
+    public async Task The_stamp_does_not_move_for_a_nested_edit_of_a_tracked_file()
+    {
+        using var repo = await TempGitRepo.Create();
+        _ = Directory.CreateDirectory(Path.Combine(repo.Path, "sub"));
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "sub", "a.tf"), "1", Ct);
+        _ = await repo.Git("add", "-A");
+        await TempGitRepo.GitIn(repo.Path, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "a");
+        var changes = new GitWorktreeChanges();
+        var before = await changes.Fingerprint(repo.Path, Ct);
+        await Task.Delay(50, Ct);
+
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "sub", "a.tf"), "2", Ct);
+
+        Assert.Equal(before, await changes.Fingerprint(repo.Path, Ct), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_stamp_moves_when_a_file_is_staged()
+    {
+        using var repo = await TempGitRepo.Create();
+        _ = Directory.CreateDirectory(Path.Combine(repo.Path, "sub"));
+        var changes = new GitWorktreeChanges();
+        var before = await changes.Fingerprint(repo.Path, Ct);
+        await Task.Delay(50, Ct);
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "sub", "n.tf"), "1", Ct);
+
+        _ = await repo.Git("add", "-A");
+
+        Assert.NotEqual(before, await changes.Fingerprint(repo.Path, Ct), StringComparer.Ordinal);
+    }
 }

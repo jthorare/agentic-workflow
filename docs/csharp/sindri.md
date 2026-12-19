@@ -768,7 +768,7 @@ A tree keeps its PR while that PR is open. When the PR closes, the tree turns `r
 The `worktree-collision-radar` service runs every 30 seconds. It reads no model and no ledger. It records `collision.detected` when two active worktrees of one repo overlap.
 
 1. It takes the registry's worktrees, drops rows marked `reclaimable` and folders that are gone, and looks at the 5 checked longest ago.
-2. For each one it reads a stamp: the HEAD commit and the folder's modification time. A tree with the same stamp as last time is not read again, except every 5 minutes.
+2. For each one it reads a stamp: the HEAD commit, the folder's modification time and the index file's. A tree with the same stamp as last time is not read again, except every minute, so an edit inside a nested file git already tracks is seen within a minute, not at once.
 3. It reads `git diff --name-only <base>...HEAD` and `git status --porcelain` for a tree whose stamp moved. A tree git can't read keeps its last scan and is logged, and the pass goes on.
 4. For a repo with two trees that have changes, it lists the tracked files once and takes each directory with a `backend.tf` or `.terraform.lock.hcl` as a Terraform root.
 5. It records `collision.detected` for each pair: severity `Blocking` for a shared Terraform root, `Warning` for a shared file outside one. The key holds the pair, the sorted files and the severity, so a tick that finds the same overlap writes nothing.

@@ -5,7 +5,7 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <summary>Port: what one worktree changed against the commit it started at, for the collision radar (#5511 PR 4). Reads only; never fetches, never writes.</summary>
 public interface IWorktreeChanges
 {
-    /// <summary>A cheap stamp of the tree: its HEAD commit and the folder's modification time. A tree with the same stamp as last time is not read again.</summary>
+    /// <summary>A cheap stamp of the tree: its HEAD commit, the folder's modification time and the index file's. A tree with the same stamp as last time is not read again, so a nested edit to an already tracked file shows only when the caller's own age limit forces a read.</summary>
     /// <param name="path">The worktree's folder.</param>
     /// <param name="cancellationToken">Cancels the git call.</param>
     /// <returns>The stamp, or null when git can't read the tree.</returns>
