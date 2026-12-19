@@ -73,6 +73,54 @@ public sealed class TemporalDevServerTests : IDisposable
         Assert.Empty(server.Find(_home.Path));
     }
 
+    [Fact(Timeout = 60_000)]
+    public async Task Disposing_a_temp_home_kills_the_server_a_test_left_running_on_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var running = await new TemporalDevServer(ChildEnvironment.Start).StartAsync(new TemporalServerStart(PinnedTemporal.Path(), _home.Path), ct);
+
+        _home.Dispose();
+
+        await WaitUntilGone(running.ProcessId, ct);
+        Assert.False(Directory.Exists(_home.Path));
+    }
+
+    [Fact(Timeout = 60_000)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task Disposing_a_temp_home_kills_a_server_that_has_not_made_its_database_yet()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var slow = Path.Combine(_home.Path, "slow-temporal.sh");
+        _ = ExecutableScript.Write(slow, $"sleep 30\nexec \"{PinnedTemporal.Path()}\" \"$@\"\n");
+        var server = new TemporalDevServer(ChildEnvironment.Start);
+        var starting = server.StartAsync(new TemporalServerStart(slow, _home.Path), stop.Token);
+        var found = server.Find(_home.Path);
+        while (found.Count == 0)
+        {
+            await Task.Delay(20, stop.Token);
+            found = server.Find(_home.Path);
+        }
+
+        Assert.False(File.Exists(Path.Combine(_home.Path, SindriTemporal.DatabaseFile)));
+
+        _home.Dispose();
+
+        await WaitUntilGone(found[0].ProcessId, TestContext.Current.CancellationToken);
+        await stop.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<Exception>(() => starting);   // its server is gone, so the start can't succeed
+    }
+
+    // SIGKILL is sent, not waited for: the process leaves the table a moment later.
+    private static async Task WaitUntilGone(int pid, CancellationToken ct)
+    {
+        for (var i = 0; i < 250 && !DevServerProcesses.Gone(pid); i++)
+        {
+            await Task.Delay(20, ct);
+        }
+
+        Assert.True(DevServerProcesses.Gone(pid), "the server is still running 5 s after its home was disposed");
+    }
+
     [Fact]
     public void The_pin_in_code_is_the_pin_in_binaries_lock() => Assert.Equal(SindriTemporal.PinnedVersion, PinnedTemporal.Version);
 }
