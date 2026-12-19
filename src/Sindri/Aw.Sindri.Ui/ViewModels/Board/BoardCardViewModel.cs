@@ -18,7 +18,8 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         nameof(ShowStart), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
         nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
-        nameof(LatestRunText), nameof(LatestRunTooltip), nameof(LatestRunError), nameof(HasLatestRunError), nameof(HasAutoMoveNote),
+        nameof(LatestRunText), nameof(LatestRunTooltip), nameof(LatestRunError), nameof(HasLatestRunError),
+        nameof(WaitingQuestion), nameof(HasWaitingQuestion), nameof(HasLiveChatSession), nameof(HasAutoMoveNote),
         nameof(BranchText), nameof(HasBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
     ];
 
@@ -242,8 +243,14 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>The Rex block a session of the card or its PR runs in, or null when none is known.</summary>
     public string? RexBlock { get; private set => Set(ref field, value); }
 
-    /// <summary>The first linked session id, if any.</summary>
-    internal string? PrimarySessionId => _sessions.Count > 0 ? _sessions[0] : null;
+    /// <summary>The first live linked session id (preferring an active workflow launch session), if any.</summary>
+    internal string? PrimarySessionId =>
+        LatestRunLaunchSession.Length > 0 ? LatestRunLaunchSession
+        : _sessions.Count > 0 ? _sessions[0]
+        : null;
+
+    /// <summary>True when the card has a live terminal session that can stream inside the side rail chat.</summary>
+    public bool HasLiveChatSession => !string.IsNullOrWhiteSpace(PrimarySessionId) && (!IsSessionOnly || TmuxBacked);
 
     /// <summary>True when Open in Rex has a block to focus.</summary>
     public bool CanOpenInRex => RexBlock is not null;

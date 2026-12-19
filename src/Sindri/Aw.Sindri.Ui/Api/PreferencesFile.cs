@@ -23,6 +23,10 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="WorkLayout">The Work page's last pick on the Board | List | Wall switcher.</param>
 /// <param name="WallViewEnabled">The Work page's Wall segment; false hides it and disables G L.</param>
 /// <param name="WallDisplayMode">The Live Wall layout mode: grid or columns.</param>
+/// <param name="ReviewsBoard">The Reviews sidebar entry last picked: needs or mine.</param>
+/// <param name="ReviewsRepoOrder">The Reviews queue's repo order.</param>
+/// <param name="ReviewsFoldedRepos">The Reviews queue's folded repo headings.</param>
+/// <param name="ReviewsHiddenRepos">The Reviews queue's hidden repos.</param>
 internal sealed record PreferencesFile(
     int Version,
     WindowBounds? Window = null,
@@ -40,4 +44,8 @@ internal sealed record PreferencesFile(
     bool? BoardHubEnabled = null,
     string? WorkLayout = null,
     bool? WallViewEnabled = null,
-    string? WallDisplayMode = null);
+    string? WallDisplayMode = null,
+    string? ReviewsBoard = null,
+    IReadOnlyList<string>? ReviewsRepoOrder = null,
+    IReadOnlyList<string>? ReviewsFoldedRepos = null,
+    IReadOnlyList<string>? ReviewsHiddenRepos = null);

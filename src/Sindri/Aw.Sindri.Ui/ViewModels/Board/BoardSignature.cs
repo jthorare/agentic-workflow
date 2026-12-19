@@ -20,7 +20,7 @@ internal static class BoardSignature
         Source(text, board.Github);
         foreach (var card in board.Cards ?? [])
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"c\t{card.Card.Id}\t{card.Card.Column}\t{card.Card.Title}\t{card.Card.IssueKey}\t{card.Card.HandsOff}\t{card.Card.Version}\t{card.Card.AutoMove?.Text}\t{Count(card.Sessions)}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t");
+            _ = text.Append(CultureInfo.InvariantCulture, $"c\t{card.Card.Id}\t{card.Card.Column}\t{card.Card.Title}\t{card.Card.IssueKey}\t{card.Card.HandsOff}\t{card.Card.Version}\t{card.Card.AutoMove?.Text}\t{Joined(card.Sessions)}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t");
             Run(text, card.LatestRun);
             Pr(text, card.Pr);
         }
@@ -43,7 +43,7 @@ internal static class BoardSignature
         _ = source is null ? text.Append("-\n") : text.Append(CultureInfo.InvariantCulture, $"{source.Usable}\t{source.LastCode}\n");
 
     private static void Run(StringBuilder text, BoardCardRunSummaryView? run) =>
-        _ = run is null ? text.Append("-\t") : text.Append(CultureInfo.InvariantCulture, $"{run.RunId}\t{run.Workflow}\t{run.Status}\t{run.Error}\t{run.EndedAt}\t");
+        _ = run is null ? text.Append("-\t") : text.Append(CultureInfo.InvariantCulture, $"{run.RunId}\t{run.Workflow}\t{run.Status}\t{run.Error}\t{run.EndedAt}\t{run.WaitingQuestion}\t{run.LaunchSession}\t");
 
     private static void Pr(StringBuilder text, BoardPrStatusView? pr) =>
         _ = pr is null ? text.Append('\n') : text.Append(CultureInfo.InvariantCulture, $"{pr.Pr}\t{pr.Title}\t{pr.Author}\t{pr.Url}\t{pr.Draft}\t{pr.Review}\t{pr.Ci}\t{pr.Conflict}\t{pr.Radar}\t{pr.Additions}\t{pr.Deletions}\n");
