@@ -33,6 +33,16 @@ public static class RunSkillStartGuard
         return CommandGateRefusal(spec) ?? PushingAgentRefusal(spec) ?? SkillRefusal(spec, draft, pushes);
     }
 
+    /// <summary>Why <paramref name="caller"/> may not activate a revision with this spec, or null when it may: only the human activates a workflow that holds a 'command_gate' node, because the engine then starts it with no caller.</summary>
+    /// <param name="spec">The revision's spec.</param>
+    /// <param name="caller">The caller's class; null when there is none.</param>
+    /// <returns>The reason, or null.</returns>
+    public static string? ActivationRefusal(GraphSpec spec, CallerClass? caller)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        return caller is CallerClass.Human || CommandGateRefusal(spec) is null ? null : "a command_gate step runs a program on this machine, so only you may activate this workflow";
+    }
+
     // why: a command_gate runs any program on this machine, so a session may not start a workflow that has one, active or not; the engine's own triggers (no caller) and the human still may
     private static string? CommandGateRefusal(GraphSpec spec) =>
         spec.Nodes.Any(static n => string.Equals(n.Type, CommandGateBlock.TypeName, StringComparison.Ordinal))

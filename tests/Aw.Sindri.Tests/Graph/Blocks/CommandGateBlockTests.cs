@@ -92,6 +92,35 @@ public sealed class CommandGateBlockTests
         Assert.Empty(port.Asks);
     }
 
+    [Theory]
+    [InlineData("trigger")]
+    [InlineData("item")]
+    [InlineData("workflow")]
+    public async Task A_payload_root_can_not_stand_in_for_the_ask_owner_step(string root)
+    {
+        var port = new RecordingCommands(new CommandGateRun(0, string.Empty, string.Empty));
+        var values = new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { [root + ".answeredBy"] = "human:x", [root + ".answer"] = "approve" };
+
+        var result = await Run(port, Config("high", node: root), values);
+
+        Assert.Equal(["refused"], result.Value.Taken, StringComparer.Ordinal);
+        Assert.Empty(port.Asks);
+        Assert.Contains(new CommandGateBlock(port).CheckConfig(Config("high", node: root)), static p => p.Field == "approvalNode");
+    }
+
+    [Fact]
+    public async Task A_high_risk_command_inside_a_loop_is_refused_even_with_an_approve()
+    {
+        var port = new RecordingCommands(new CommandGateRun(0, string.Empty, string.Empty));
+        var config = Config("high");
+        var context = new BlockContext(WorkflowRunId.From("wf@1:1"), NodeId.From("n1"), config, (JsonObject)config.DeepClone(), reference => Answered("human:cli", "approve").GetValueOrDefault(reference)) { Item = 2 };
+
+        var result = await new CommandGateBlock(port).Execute(context, Token);
+
+        Assert.Equal(["refused"], result.Value.Taken, StringComparer.Ordinal);
+        Assert.Empty(port.Asks);
+    }
+
     [Fact]
     public async Task A_risk_that_is_not_the_literal_word_low_counts_as_high()
     {

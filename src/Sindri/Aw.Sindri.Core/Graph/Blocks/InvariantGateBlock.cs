@@ -113,7 +113,9 @@ public sealed class InvariantGateBlock : IGraphBlock
         }
 
         var input = ConfigValues.Text(context.Config["input"]) ?? string.Empty;
-        var failures = input.Length > InvariantAssertion.MaxInput
+        var failures = input.StartsWith("(cut) ", StringComparison.Ordinal)
+            ? ["the input was cut by its source (it starts with '(cut) '), so it can't be checked; make the command print less"]
+            : input.Length > InvariantAssertion.MaxInput
             ? [$"the input is {input.Length.ToString(CultureInfo.InvariantCulture)} characters; the gate reads at most {InvariantAssertion.MaxInput.ToString(CultureInfo.InvariantCulture)}"]
             : string.Equals(format, "json", StringComparison.Ordinal) ? RunJson(input, assertions) : RunRegex(ConfigValues.Text(context.Config["pattern"]), input, assertions);
         return Done(Leave(failures, assertions.Count));

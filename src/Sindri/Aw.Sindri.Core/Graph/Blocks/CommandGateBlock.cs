@@ -17,6 +17,9 @@ public sealed class CommandGateBlock(ICommandGatePort commands) : IGraphBlock
 
     private const string DefaultApproval = "approve";
 
+    // why: these roots read what a webhook or caller sent, so their 'answeredBy' is not a person's answer
+    private static readonly string[] _notAnswers = ["trigger", "item", "workflow"];
+
     private static readonly TimeSpan _defaultTimeout = TimeSpan.FromMinutes(30);
 
     // why: the block activity may run an hour (GraphActivityOptions.Block); a command past this is killed by its own timeout, not by the activity
@@ -87,9 +90,9 @@ public sealed class CommandGateBlock(ICommandGatePort commands) : IGraphBlock
             problems.Add(("approvalNode", "a high-risk command needs 'approvalNode': the id of the ask_owner step that asks for your yes"));
         }
 
-        if (node is not null && ConfigValues.IsReference(node))
+        if (node is not null && (ConfigValues.IsReference(node) || _notAnswers.Contains(node)))
         {
-            problems.Add(("approvalNode", "must be a node id written out, not a reference"));
+            problems.Add(("approvalNode", "must be the id of an ask_owner step written out, not a reference or 'trigger', 'item' or 'workflow'"));
         }
     }
 
@@ -161,7 +164,12 @@ public sealed class CommandGateBlock(ICommandGatePort commands) : IGraphBlock
     private static string? Refusal(BlockContext context)
     {
         var node = Node(context.RawConfig);
-        if (node is null)
+        if (context.Item is not null)
+        {
+            return "a high-risk command inside a for_each can't be approved by one answer; run it outside the loop";
+        }
+
+        if (node is null || _notAnswers.Contains(node))
         {
             return "a high-risk command needs 'approvalNode', the ask_owner step that asks for your yes";
         }
@@ -169,11 +177,13 @@ public sealed class CommandGateBlock(ICommandGatePort commands) : IGraphBlock
         var by = ConfigValues.Text(context.Resolve($"{node}.answeredBy"));
         var answer = ConfigValues.Text(context.Resolve($"{node}.answer"));
         var approve = ConfigValues.Text(context.Config["approveChoice"]) is { Length: > 0 } chosen ? chosen : DefaultApproval;
-        if (by is null || answer is null)
-        {
-            return $"'{node}' has not answered; the command needs your yes from an ask_owner step that ran before it";
-        }
+        return by is null || answer is null
+            ? $"'{node}' has not answered; the command needs your yes from an ask_owner step that ran before it"
+            : AnswerRefusal(node, by, answer, approve);
+    }
 
+    private static string? AnswerRefusal(string node, string by, string answer, string approve)
+    {
         var human = by.StartsWith("human:", StringComparison.Ordinal) || (GraphTestRecorder.Active && string.Equals(by, "test", StringComparison.Ordinal));
         if (!human)
         {

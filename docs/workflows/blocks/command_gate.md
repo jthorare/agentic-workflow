@@ -21,8 +21,8 @@ A `low` command runs at once. A `high` command runs only when the `ask_owner` st
 |---|---|---|
 | `executed` | boolean | True when a process started. |
 | `exitCode` | number | The exit code. `-1` when nothing ran or the timeout stopped it. |
-| `stdout` | string | The last 16,000 characters of standard output. |
-| `stderr` | string | The last 16,000 characters of standard error. |
+| `stdout` | string | The last 40,000 characters of standard output. A cut one starts with `(cut) `. |
+| `stderr` | string | The last 8,000 characters of standard error. A cut one starts with `(cut) `. |
 | `reason` | string | Why it failed or was refused. Empty on success. |
 
 Branches: `succeeded` (exit code 0), `failed` (any other end, a timeout included) and `refused` (a high-risk command without a person's yes). A missing program or folder fails the node with the reason.

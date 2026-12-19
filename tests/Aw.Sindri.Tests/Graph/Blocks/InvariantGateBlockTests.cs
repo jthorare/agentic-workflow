@@ -106,6 +106,15 @@ public sealed class InvariantGateBlockTests
     }
 
     [Fact]
+    public async Task Input_its_source_cut_fails_with_that_reason_instead_of_a_parse_error()
+    {
+        var (branch, _, reason) = await Run(Json("(cut) {\"a\":1}", "a == 1"));
+
+        Assert.Equal("fail", branch);
+        Assert.Contains("was cut", reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_malformed_assertion_fails_the_node_instead_of_passing_it()
     {
         var result = await new InvariantGateBlock().Execute(BlockFakes.Context(Json("{}", "destroy 0")), Token);
