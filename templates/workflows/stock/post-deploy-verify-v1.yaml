@@ -1,6 +1,6 @@
 version: 1
 name: Post-deploy verify
-description: After a pull request merges, probes the deploy 10 minutes and 3 hours later with read-only checks. An exact gate decides each probe. A failed gate asks the owner about a rollback. Edit the connections, the repo in the filter and the agent repo before you activate it. The probe reads deploy, cluster and metrics data, so add the connections it needs; a probe that can't read a value must report it as failing.
+description: After a pull request merges, probes the deploy 10 minutes and 3 hours later with read-only checks. An exact gate decides each probe. A failed gate asks the owner about a rollback. Edit the connections, the repo in the filter and the agent repo before you activate it. The probe reads deploy, cluster and metrics data, so add the connections it needs; a probe that can't read a value must report it as failing. A probe session that ends with no report fails the run, and no rollback question is asked.
 concurrency: unlimited
 budget:
   tokens: 1000000
@@ -21,7 +21,6 @@ nodes:
   - id: probe_10m
     type: run_agent
     title: Probe at 10 minutes
-    onFailure: continue
     config:
       repo: app
       agent: claude-code
@@ -51,7 +50,6 @@ nodes:
   - id: probe_3h
     type: run_agent
     title: Probe at 3 hours
-    onFailure: continue
     config:
       repo: app
       agent: claude-code

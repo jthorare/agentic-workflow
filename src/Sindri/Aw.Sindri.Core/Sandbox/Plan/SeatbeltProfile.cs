@@ -145,7 +145,14 @@ public static class SeatbeltProfile
 
     // A process reaches nothing on this machine but its egress proxy, and only when it declared a host group: Sindri's own port stays closed.
     private static string Ports(SandboxPlan plan, PlanNetwork net, bool process) =>
-        !process ? Port(net.SindriPort) + "\n" + Port(net.ProxyPort) : plan.Network.Groups.Count > 0 ? Port(net.ProxyPort) : "; this process declared no host: no loopback port is open";
+        process
+            ? plan.Network.Groups.Count > 0 ? Port(net.ProxyPort) : "; this process declared no host: no loopback port is open"
+            : net.AllowLoopback
+                ? "; Antigravity binds an embedded language server on 127.0.0.1:0 (no network namespace on macOS); external egress stays locked to the proxy\n"
+                  + "(allow network-bind (local ip \"localhost:*\"))\n"
+                  + "(allow network-inbound (local ip \"localhost:*\"))\n"
+                  + "(allow network-outbound (remote ip \"localhost:*\"))"
+                : Port(net.SindriPort) + "\n" + Port(net.ProxyPort);
 
     private static string Port(int port) => string.Create(CultureInfo.InvariantCulture, $"(allow network-outbound (remote ip \"localhost:{port}\"))");
 
