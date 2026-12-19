@@ -34,15 +34,46 @@ contains "usage names the flag" "$out" "usage: scripts/warp-screen-layout/instal
 setup="$(cat "$ROOT/setup.sh")"
 contains "setup.sh runs the installer" "$setup" 'scripts/warp-screen-layout/install.sh'
 
-# Non-dry install on this box (Linux in CI): skip and exit 0, no shell rc written.
-out="$(bash "$INSTALL" 2>&1)"; rc=$?
-check "non-dry install exits 0" "$rc" "0"
-if [ "$(uname -s)" != "Darwin" ]; then contains "non-dry install skips on non-macOS" "$out" "skipped on"; fi
-# On a Mac with swiftc the installer writes the startup block into the test HOME.
+# A non-dry install outside macOS skips and writes nothing.
+if [ "$(uname -s)" != "Darwin" ]; then
+  out="$(bash "$INSTALL" 2>&1)"; rc=$?
+  check "non-dry install off macOS exits 0" "$rc" "0"
+  contains "non-dry install skips on non-macOS" "$out" "skipped on"
+  if [ -e "$HOME/.zshrc" ]; then echo "not ok - a skipped install wrote ~/.zshrc"; fail=1; else echo "ok - a skipped install wrote no ~/.zshrc"; fi
+fi
+
+# A non-dry install on macOS, with every tool that would build or start the real apps replaced, so the same rows run on Linux too.
+# Never the real ones: the mover and the key listener, started from the sandbox HOME, outlived this suite on every CI run (#5600).
+STUB="$WORK/stub"; mkdir -p "$STUB"
+printf '#!/bin/sh\necho Darwin\n' >"$STUB/uname"
+printf '#!/bin/sh\nexit 1\n' >"$STUB/pgrep"
+printf '#!/bin/sh\necho "codesign $*" >>"%s/calls"\n' "$WORK" >"$STUB/codesign"
+printf '#!/bin/sh\necho "open $*" >>"%s/calls"\n' "$WORK" >"$STUB/open"
+cat >"$STUB/swiftc" <<SH
+#!/bin/sh
+while [ "\$#" -gt 1 ]; do [ "\$1" = -o ] && out="\$2"; shift; done
+printf '#!/bin/sh\necho "mover \$*" >>"%s/calls"\n' "$WORK" >"\$out"
+chmod +x "\$out"
+SH
+chmod +x "$STUB"/*
+out="$(PATH="$STUB:$PATH" bash "$INSTALL" 2>&1)"; rc=$?
+check "install on macOS exits 0" "$rc" "0"
+# The installer starts the mover in the background: wait for it to have run, so nothing is left when this suite ends.
+i=0; while ! grep -qs '^mover ' "$WORK/calls" && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+calls="$(cat "$WORK/calls" 2>/dev/null)"
+contains "install starts the mover as a worker" "$calls" "mover --worker"
+contains "install opens the key listener" "$calls" "open -g -a $HOME/Applications/Warp Screen Layout Keys.app"
+check "install signs both apps" "$(grep -c '^codesign ' "$WORK/calls")" "2"
+contains "install writes the startup block" "$(cat "$HOME/.zshrc" 2>/dev/null)" "# warp-screen-layout: start"
+out="$(PATH="$STUB:$PATH" bash "$INSTALL" 2>&1)"
+contains "a second install keeps one startup block" "$out" "shell startup already present"
+i=0; while [ "$(grep -c '^mover ' "$WORK/calls")" -lt 2 ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+
+# The helper still compiles, where there is a compiler. Type checked only: nothing is built or started.
 if [ "$(uname -s)" = "Darwin" ] && command -v swiftc >/dev/null 2>&1; then
-  if [ -e "$HOME/.zshrc" ]; then echo "ok - non-dry install wrote ~/.zshrc"; else echo "not ok - non-dry install wrote no ~/.zshrc"; fail=1; fi
-else
-  if [ -e "$HOME/.zshrc" ]; then echo "not ok - non-dry install wrote ~/.zshrc"; fail=1; else echo "ok - non-dry install wrote no ~/.zshrc"; fi
+  out="$(swiftc -typecheck "$ROOT/scripts/warp-screen-layout/main.swift" 2>&1)"; rc=$?
+  check "main.swift type checks" "$rc" "0"
+  [ "$rc" = 0 ] || printf '%s\n' "$out"
 fi
 
 # setup.sh only runs the installer with --with-warp-layout.
