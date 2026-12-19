@@ -51,6 +51,18 @@ public sealed class WorktreesPageViewModelTests
     }
 
     [Fact]
+    public async Task A_worktree_the_server_could_not_read_says_so_on_its_dirty_badge()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "slow", dirty: true) with { NotRead = true }, Wt.Tracked("wt_b", "edited", dirty: true));
+
+        var page = await Shown();
+
+        Assert.Equal(["Not read in time", "Uncommitted changes"], page.Rows.Select(static r => r.DirtyText));
+        Assert.Equal([true, true], page.Rows.Select(static r => r.IsDirty));
+        Assert.Contains("Not read in time", page.Rows[0].AccessibleName, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_page_lists_tracked_worktrees_then_the_ones_nobody_tracks()
     {
         _server.SeedWorktrees(Wt.Tracked("wt_a", "boards/ui", dirty: true), Wt.Tracked("wt_b", "fix/done", reclaimable: true), Wt.Orphan("scratch"));

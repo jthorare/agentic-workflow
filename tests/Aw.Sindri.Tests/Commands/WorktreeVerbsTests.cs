@@ -21,6 +21,14 @@ public sealed class WorktreeVerbsTests : IDisposable
     /// <summary>The answer of a control plane that predates --base: the tree is made, and no baseCommit says where.</summary>
     private const string OldBuildCreated = """{"worktreeId":"wt_0123456789ab","path":"/wt/demo/bugfix-eng-1-a1","repo":"demo","branch":"bugfix/eng-1-a1","strategy":"git_worktree","reclaimable":false,"tracked":true,"dirty":false,"merged":false,"missing":false,"owner":"human:cli"}""";
 
+    [Fact]
+    public void A_tree_the_list_could_not_read_is_printed_as_not_read_in_time_and_never_as_reclaimable()
+    {
+        var unread = new WorktreeView(WorktreeId.From("wt_0123456789ab"), "/wt/demo/slow", "demo", "feat/slow", "git_worktree", Reclaimable: false, Tracked: true, Dirty: true, Merged: false, Missing: false, "human:cli", NotRead: true);
+
+        Assert.Equal("wt_0123456789ab  demo  feat/slow  /wt/demo/slow  not read in time", WorktreeVerbs.One(unread));
+    }
+
     private readonly StringWriter _out = new();
     private readonly StringWriter _error = new();
 

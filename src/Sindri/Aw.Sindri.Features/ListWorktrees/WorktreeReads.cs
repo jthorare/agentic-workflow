@@ -1,28 +1,38 @@
 using Aw.Sindri.Core.Worktrees;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.ListWorktrees;
 
-/// <summary>The list's reads of the disk and git: the state of each tracked tree and the trees of a repo nobody tracks.</summary>
+/// <summary>
+/// The list's reads of the disk and git: the state of each tracked tree and the trees of a repo nobody tracks. Each read has the time limit of <see cref="WorktreeReadLimits"/> and a few trees are read at
+/// a time (issue 5497), so a git that doesn't answer in one tree costs the list that limit once. A tree that was not read in time is <see cref="WorktreeState.Unread"/>: listed, and counted as having changes.
+/// </summary>
 /// <param name="inspector">The disk and git reads.</param>
 /// <param name="limits">How long one tree may take and how many are read at a time.</param>
 /// <param name="clock">Times the limit.</param>
-internal sealed class WorktreeReads(IWorktreeInspector inspector, WorktreeReadLimits limits, TimeProvider clock)
+/// <param name="logger">Where a read that ran out of time is logged.</param>
+internal sealed partial class WorktreeReads(IWorktreeInspector inspector, WorktreeReadLimits limits, TimeProvider clock, ILogger<WorktreeReads> logger)
 {
     /// <summary>The state of each of <paramref name="tracked"/>, in its order.</summary>
     /// <param name="tracked">The records.</param>
     /// <param name="mergedHeads">The merged PR head commit of a record, by its id.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
-    /// <returns>One state a record.</returns>
+    /// <returns>One state a record; <see cref="WorktreeState.Unread"/> for a tree that took longer than the limit.</returns>
     internal async ValueTask<WorktreeState[]> States(IReadOnlyList<ManagedWorktree> tracked, IReadOnlyDictionary<string, string> mergedHeads, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(limits);
-        ArgumentNullException.ThrowIfNull(clock);
         var states = new WorktreeState[tracked.Count];
-        for (var i = 0; i < tracked.Count; i++)
+        var options = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, limits.Parallel), CancellationToken = cancellationToken };
+        await Parallel.ForEachAsync(Enumerable.Range(0, tracked.Count), options, async (i, token) =>
         {
-            states[i] = await WorktreeMergedHead.Inspect(inspector, tracked[i], mergedHeads.GetValueOrDefault(tracked[i].Ref), cancellationToken).ConfigureAwait(false);
-        }
+            var worktree = tracked[i];
+            var read = await InTime(t => WorktreeMergedHead.Inspect(inspector, worktree, mergedHeads.GetValueOrDefault(worktree.Ref), t).AsTask(), token).ConfigureAwait(false);
+            if (read is null)
+            {
+                LogNotRead(logger, worktree.Path, limits.PerTree.TotalSeconds);
+            }
 
+            states[i] = read ?? WorktreeState.Unread;
+        }).ConfigureAwait(false);
         return states;
     }
 
@@ -30,6 +40,36 @@ internal sealed class WorktreeReads(IWorktreeInspector inspector, WorktreeReadLi
     /// <param name="repoRoot">The repo's main checkout.</param>
     /// <param name="tracked">The paths the registry tracks.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>Each one's path and branch.</returns>
-    internal ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken) => inspector.Untracked(repoRoot, tracked, cancellationToken);
+    /// <returns>Each one's path and branch; none when git did not list the repo's trees in time.</returns>
+    internal async ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken)
+    {
+        var read = await InTime(t => inspector.Untracked(repoRoot, tracked, t).AsTask(), cancellationToken).ConfigureAwait(false);
+        if (read is null)
+        {
+            LogNotRead(logger, repoRoot, limits.PerTree.TotalSeconds);
+        }
+
+        return read ?? [];
+    }
+
+    // the read's answer, or null once the limit is over; the read is cancelled then (which ends its git), and whatever it does after that is not waited for
+    private async Task<T?> InTime<T>(Func<CancellationToken, Task<T>> read, CancellationToken cancellationToken)
+        where T : class
+    {
+        using var late = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var reading = Task.Run(() => read(late.Token), cancellationToken);   // why: a read that blocks before its first await must not hold the limit's clock
+        try
+        {
+            return await reading.WaitAsync(limits.PerTree, clock, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            await late.CancelAsync().ConfigureAwait(false);
+            _ = reading.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);   // why: nobody awaits it any more, so its failure is looked at here
+            return null;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The worktree list did not read {Path} within {Seconds} s: it is listed as not read")]
+    private static partial void LogNotRead(ILogger logger, string path, double seconds);
 }

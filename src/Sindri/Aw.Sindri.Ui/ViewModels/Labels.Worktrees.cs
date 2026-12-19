@@ -78,6 +78,9 @@ internal static partial class Labels
     /// <summary>The dirty badge.</summary>
     internal const string WorktreeDirty = "Uncommitted changes";
 
+    /// <summary>The dirty badge of a worktree the server could not read within its time limit: what it holds is unknown, and it is treated as having changes.</summary>
+    internal const string WorktreeNotRead = "Not read in time";
+
     /// <summary>The badge of a record whose folder is gone.</summary>
     internal const string WorktreeMissing = "Folder gone";
 
