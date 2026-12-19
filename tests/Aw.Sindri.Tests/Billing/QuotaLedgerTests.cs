@@ -94,4 +94,16 @@ public sealed class QuotaLedgerTests
         Assert.Equal(10, results.Count(static ok => ok));
         Assert.Equal(10m, ledger.HeldUsd);
     }
+
+    [Fact]
+    public void A_cost_above_the_worst_case_is_recorded_and_closes_the_cap_sooner()
+    {
+        var ledger = new QuotaLedger(2m, _ttl);
+        var held = ledger.Reserve("run-1", 1m, _t0).Value;
+
+        Assert.True(ledger.Settle(held.Id, 1.5m));
+
+        Assert.Equal(1.5m, ledger.SpentUsd);
+        Assert.Equal(SindriErrors.QuotaCapReached.Code, ledger.Reserve("run-2", 1m, _t0).Error.Code);
+    }
 }

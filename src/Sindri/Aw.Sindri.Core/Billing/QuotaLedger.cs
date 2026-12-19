@@ -122,6 +122,7 @@ public sealed class QuotaLedger(decimal dailyCapUsd, TimeSpan leaseTtl)
     /// <returns>True when an aborting reservation was released.</returns>
     public bool Aborted(QuotaReservationId id, decimal actualUsd) => Release(id, actualUsd, QuotaReservationState.Aborting);
 
+    // The real cost is recorded as it was, even above the reserved worst case: spend that happened can't be undone, and the cap check then refuses new reservations sooner. The TLA+ model assumes cost <= worst case.
     private bool Release(QuotaReservationId id, decimal actualUsd, QuotaReservationState from)
     {
         lock (_gate)

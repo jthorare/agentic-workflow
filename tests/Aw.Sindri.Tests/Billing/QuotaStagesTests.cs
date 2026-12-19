@@ -36,4 +36,8 @@ public sealed class QuotaStagesTests
         Assert.Equal(SindriErrors.QuotaUnknown.Code, QuotaStages.Choose(0.99, cheaperTierAvailable: false, secondary: (null, true)).Error.Code);
         Assert.Equal(QuotaStage.IncludedPrimary, QuotaStages.Choose(0.10, cheaperTierAvailable: false, secondary: (null, true)).Value);
     }
+
+    [Fact]
+    public void A_reading_that_is_not_a_number_is_unknown_not_below_the_soft_cap()
+        => Assert.Equal(SindriErrors.QuotaUnknown.Code, QuotaStages.Choose(double.NaN, cheaperTierAvailable: true, secondary: null).Error.Code);
 }
