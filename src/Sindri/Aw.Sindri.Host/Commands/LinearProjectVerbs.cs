@@ -1,7 +1,5 @@
 using System.Text.Json;
 using Aw.Kernel;
-using Aw.Sindri.Core;
-using Aw.Sindri.Features.GetProject;
 using Aw.Sindri.Features.LinearIssues;
 using Aw.Sindri.Host.Endpoints;
 
@@ -9,8 +7,8 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri linear project create|edit|update' (boards spec D5, #4980): the owner's writes on Linear projects, clients of the /sindri/linear/projects routes. 'create' and 'update' send a fresh client id unless --client-id names the one an
-/// earlier run printed: every error that may hide a write that was made ends with 'retry with --client-id &lt;id&gt;', so a retry never doubles it. 'edit' sends only the fields given, with the values Sindri stores as the opened ones, so a
-/// field that changed in Linear since is the route's 409 SND-LINEAR-409 (exit 1, nothing sent); the fields it has no stored value for are named on stderr. The routes refuse an agent session (SND-AUTH-002).
+/// earlier run printed: every error that may hide a write that was made ends with 'retry with --client-id &lt;id&gt;', so a retry never doubles it. 'edit' first reads the project live from Linear (GET /sindri/linear/projects/{project}, #5489) and
+/// sends only the fields given, each with Linear's value from that read as the opened one, so a field somebody changed in Linear between the read and the send is the route's 409 SND-LINEAR-409 (exit 1, nothing sent). The routes refuse an agent session (SND-AUTH-002).
 /// 'sindri project edit' is a different verb: it changes what Sindri itself keeps about a project.
 /// </summary>
 /// <param name="client">The API client.</param>
@@ -19,9 +17,6 @@ namespace Aw.Sindri.Host.Commands;
 internal sealed class LinearProjectVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
     private const string Route = "/sindri/linear/projects";
-
-    // why: Sindri stores a project edit only at the projects feed's next tick, so a second edit of the same field before then conflicts with the owner's own first one (#5489)
-    internal const string SecondEdit = "if you made the last edit yourself, wait for the next projects sync and try again";
 
     /// <summary>Runs one verb.</summary>
     /// <param name="args">The arguments after 'linear project'.</param>
@@ -63,32 +58,18 @@ internal sealed class LinearProjectVerbs(ControlPlaneClient client, Output outpu
 
     private async Task<int> Edit(LinearProjectArguments.Parsed command, CancellationToken ct)
     {
-        var read = await client.GetView<GetProjectResponse>("/sindri/projects/" + Uri.EscapeDataString(command.Card), ct).ConfigureAwait(false);
-        if (read.IsError && !string.Equals(read.Error.Code, SindriErrors.ProjectNotFound.Code, StringComparison.Ordinal))   // why: the owner may edit a Linear project that isn't on the Projects page
+        // why: the opened values are Linear's own, read now. Sindri's stored copy is one projects feed tick old, has no start date, and has nothing of a project that isn't on the Projects page (#5489)
+        var live = await client.Get<LinearProjectWriteView>(Of(command), ct).ConfigureAwait(false);
+        if (live.IsError)
         {
-            return await output.Error(read.Error).ConfigureAwait(false);
+            return await output.Error(live.Error).ConfigureAwait(false);
         }
 
         var set = Set(command);
-        var opened = LinearProjectOpened.Of(read.IsError ? null : read.Value.Value, set.Keys);
-        var sent = await client.Post<ChangeLinearProjectBody, LinearProjectChangeApplied>(Of(command) + "/change", new ChangeLinearProjectBody(opened, set), ct).ConfigureAwait(false);
-        if (sent.IsError)
-        {
-            var code = await LinearVerbs.Refused(output, sent.Error).ConfigureAwait(false);
-            if (string.Equals(sent.Error.Code, LinearVerbs.ConflictCode, StringComparison.Ordinal))
-            {
-                await output.Notice(SecondEdit).ConfigureAwait(false);
-            }
-
-            return code;
-        }
-
-        if (opened.Count < set.Count && !sent.Value.Value.AlreadyApplied)
-        {
-            await output.Notice("not compared with Linear, Sindri has no stored value: " + string.Join(", ", set.Keys.Where(f => !opened.ContainsKey(f)))).ConfigureAwait(false);
-        }
-
-        return await Answer(sent.Value, command.Json, sent.Value.Value.Warning, static a => (a.AlreadyApplied ? "nothing to change on " : "edited ") + a.Project.Project).ConfigureAwait(false);
+        var sent = await client.Post<ChangeLinearProjectBody, LinearProjectChangeApplied>(Of(command) + "/change", new ChangeLinearProjectBody(LinearProjectOpened.Of(live.Value.Value, set.Keys), set), ct).ConfigureAwait(false);
+        return sent.IsError
+            ? await LinearVerbs.Refused(output, sent.Error).ConfigureAwait(false)
+            : await Answer(sent.Value, command.Json, sent.Value.Value.Warning, static a => (a.AlreadyApplied ? "nothing to change on " : "edited ") + a.Project.Project).ConfigureAwait(false);
     }
 
     private async Task<int> Update(LinearProjectArguments.Parsed command, CancellationToken ct)

@@ -20,7 +20,7 @@ internal static class LinearCommentCreateServiceCollectionExtensions
             .AddScoped<IValidator<CreateLinearIssueRequest>, AcceptAllValidator<CreateLinearIssueRequest>>().AddCommand<CreateLinearIssueRequest, CreateLinearIssueResponse, CreateLinearIssueService>();
     }
 
-    /// <summary>Adds CreateLinearProject, ChangeLinearProject and PostLinearProjectUpdate behind the command chain (boards spec D5, #4980).</summary>
+    /// <summary>Adds CreateLinearProject, ChangeLinearProject and PostLinearProjectUpdate behind the command chain (boards spec D5, #4980), and the owner's live read of a project behind the query chain (#5489).</summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddLinearProjectWrites(this IServiceCollection services)
