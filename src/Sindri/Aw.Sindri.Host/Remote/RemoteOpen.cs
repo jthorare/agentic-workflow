@@ -7,7 +7,10 @@ namespace Aw.Sindri.Host.Remote;
 /// </summary>
 internal sealed class RemoteOpen
 {
-    private RemoteOpen(bool pairing) => IsPairing = pairing;
+    private RemoteOpen(bool pairing)
+    {
+        IsPairing = pairing;
+    }
 
     /// <summary>A page file or the readiness answer.</summary>
     internal static RemoteOpen Instance { get; } = new(pairing: false);

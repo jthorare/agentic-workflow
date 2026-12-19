@@ -28,7 +28,7 @@ internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Fun
 
         if (!state.Value.Enabled)
         {
-            return [new DoctorCheck(Row, CheckState.Ok, "remote access is off", Fix: null)];
+            return [new DoctorCheck(Row, CheckState.Ok, "remote access is off: someone ran 'sindri remote off' here (turn it on: sindri remote on)", Fix: null)];
         }
 
         var devices = await store.Devices(cancellationToken).ConfigureAwait(false);
@@ -37,14 +37,14 @@ internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Fun
         {
             await answers(port, cancellationToken).ConfigureAwait(false)
                 ? new DoctorCheck(Row, CheckState.Ok, string.Create(CultureInfo.InvariantCulture, $"remote access is on: 127.0.0.1:{port} answers, {live} paired device(s)"), Fix: null)
-                : new DoctorCheck(Row, CheckState.Warn, string.Create(CultureInfo.InvariantCulture, $"remote access is on, but 127.0.0.1:{port} doesn't answer"),
-                    "start serve (sindri --headless); when it runs, sindri remote on says why the port stays closed"),
+                : new DoctorCheck(Row, CheckState.Warn, string.Create(CultureInfo.InvariantCulture, $"remote access is on, but 127.0.0.1:{port} doesn't answer as Sindri: serve isn't running, or another program holds the port"),
+                    "start Sindri (open the app, or sindri --headless); when it runs, sindri remote status says why the port is closed"),
         };
         if (daemon is not null)
         {
             rows.Add(File.Exists(daemon)
                 ? new DoctorCheck(DaemonRow, CheckState.Ok, "serve starts at login (" + LaunchdPlist.Label + ")", Fix: null)
-                : new DoctorCheck(DaemonRow, CheckState.Warn, "serve doesn't start at login, so the remote port stays closed after a reboot", "sindri serve install-daemon"));
+                : new DoctorCheck(DaemonRow, CheckState.Ok, "serve starts when the Sindri app opens, not at login (optional: sindri serve install-daemon)", Fix: null));
         }
 
         return rows;

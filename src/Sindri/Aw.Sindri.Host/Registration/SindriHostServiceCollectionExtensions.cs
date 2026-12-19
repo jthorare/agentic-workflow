@@ -66,7 +66,7 @@ internal static class SindriHostServiceCollectionExtensions
     internal static IServiceCollection AddSindriServe(this IServiceCollection services) => services
         .AddSingleton<ServePort>()
         .AddHostedService<ServeListenerCheck>()
-        .AddHostedService<Remote.RemoteStart>()   // 'sindri remote on' holds across restarts (boards PR 13)
+        .AddHostedService<Remote.RemoteStart>()   // the remote port opens whenever serve runs, unless a person turned it off (issue 5561)
         .AddHostedService<QueuedClockStart>()   // the queued count starts at serve start (#3480)
         .AddHostedService<SourceSyncClockStart>()   // the source look's first-pass limit counts from serve start (#3832)
         .AddHostedService<SchedulerHost>()

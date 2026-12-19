@@ -12,8 +12,8 @@ namespace Aw.Sindri.Host.Endpoints;
 /// who may reach each; on Sindri's own port all of them answer 404 (SND-REMOTE-008).
 /// <list type="bullet">
 /// <item>GET /app, GET /app/{path}: a file of the page, open before pairing.</item>
-/// <item>POST /app/pair {code, name?, transport?}: with 'X-Sindri-Remote: 1'. A page (it sent an Origin) gets the cookie 'sindri_device' and {deviceId, name}.
-/// A native client asks for transport "bearer" and gets {deviceId, name, token} once; a page that asks for it is refused, so no script ever reads a credential.</item>
+/// <item>POST /app/pair {code, name?}: with 'X-Sindri-Remote: 1'. Answers {deviceId, name, token} once; the client keeps the token and sends it in a header.</item>
+/// <item>POST /app/ticket {path}: a one-use ticket for one WebSocket of the paired device behind the call.</item>
 /// <item>GET /app/session: {deviceId, name} of the paired device behind the call.</item>
 /// </list>
 /// </summary>
@@ -24,14 +24,12 @@ internal static class RemoteAppEndpoints
     internal static WebApplication MapRemoteApp(this WebApplication app)
     {
         var group = app.MapGroup(RemoteGate.AppPath);
-        _ = group.MapGet(string.Empty, static (HttpContext context, IService<GetRemoteAppAssetRequest, RemoteAppAsset> service, CancellationToken ct) => Asset(context, string.Empty, service, ct))
-            .WithMetadata(RemoteOpen.Instance);
+        _ = group.MapGet(string.Empty, Page).WithMetadata(RemoteOpen.Instance);
         _ = group.MapGet("/session", static async (HttpContext context, IService<GetRemoteSessionRequest, RemoteSessionResponse> service, CancellationToken ct) =>
             RemoteGate.Caller(context) is null
                 ? ((Result<RemoteSessionResponse>)Core.SindriErrors.RemotePageNotFound.With("There is no such page here")).ToHttpResult()
                 : (await service.Handle(new GetRemoteSessionRequest(), ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapGet("/{**path}", static (HttpContext context, string path, IService<GetRemoteAppAssetRequest, RemoteAppAsset> service, CancellationToken ct) => Asset(context, path, service, ct))
-            .WithMetadata(RemoteOpen.Instance);
+        _ = group.MapGet("/{**path}", Asset).WithMetadata(RemoteOpen.Instance);
         _ = group.MapPost("/pair", Pair).WithMetadata(CommandRouteMetadata.Instance, RemoteOpen.Pairing);
         _ = group.MapPost("/ticket", static async (HttpContext context, SocketTicketBody body, IService<IssueSocketTicketRequest, IssueSocketTicketResponse> service, CancellationToken ct) =>
             RemoteGate.Caller(context) is null
@@ -39,6 +37,8 @@ internal static class RemoteAppEndpoints
                 : (await service.Handle(new IssueSocketTicketRequest(body.Path), ct).ConfigureAwait(false)).ToHttpResult()).WithMetadata(CommandRouteMetadata.Instance);
         return app;
     }
+
+    private static Task<IResult> Page(HttpContext context, IService<GetRemoteAppAssetRequest, RemoteAppAsset> service, CancellationToken ct) => Asset(context, string.Empty, service, ct);
 
     private static async Task<IResult> Asset(HttpContext context, string path, IService<GetRemoteAppAssetRequest, RemoteAppAsset> service, CancellationToken ct)
     {

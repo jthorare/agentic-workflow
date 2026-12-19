@@ -28,7 +28,7 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
 
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         Assert.Equal("text/html; charset=utf-8", page.Content.Headers.ContentType?.ToString());
-        Assert.Contains("default-src 'self'", string.Join(';', page.Headers.GetValues("Content-Security-Policy")), StringComparison.Ordinal);
+        Assert.Contains("script-src 'self'", string.Join(';', page.Headers.GetValues("Content-Security-Policy")), StringComparison.Ordinal);
         Assert.Equal("nosniff", string.Join(';', page.Headers.GetValues("X-Content-Type-Options")));
         Assert.Equal("DENY", string.Join(';', page.Headers.GetValues("X-Frame-Options")));
         Assert.False(page.Headers.Contains("Set-Cookie"));

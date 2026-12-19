@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using System.Globalization;
 using System.Net;
 using Aw.Kernel;
@@ -16,7 +17,8 @@ namespace Aw.Sindri.Host.Remote;
 /// <param name="services">The container: the web server is resolved from it when a call needs it, so a host without one (the CLI's) still composes.</param>
 /// <param name="clock">Paces the wait for the bind.</param>
 /// <param name="port">The remote port (AW_SINDRI_REMOTE_PORT, default 7411).</param>
-internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvider services, TimeProvider clock, int port, string? sshTarget = null) : IRemoteListener
+/// <param name="sshTarget">How another machine names this host over ssh (AW_SINDRI_REMOTE_HOST); null or blank means this user at this host name.</param>
+internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvider services, TimeProvider clock, int port, string? sshTarget = null) : IRemoteListener, IDisposable
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(6);   // Kestrel gives its open connections 5 seconds when an endpoint stops
     private static readonly TimeSpan _step = TimeSpan.FromMilliseconds(25);
@@ -32,41 +34,74 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
 
     public string SshTarget { get; } = string.IsNullOrWhiteSpace(sshTarget) ? Environment.UserName + "@" + Dns.GetHostName() : sshTarget.Trim();
 
-    private string Url => string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}");
+    private string Url { get; } = string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}");
+
+    public void Dispose() => _gate.Dispose();
+
+    public string? ClosedReason { get; private set; }
 
     public async ValueTask<Result<Unit>> Open(CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (Addresses() is not { } addresses)
-            {
-                return SindriErrors.RemoteOff.With("This process has no web listener, so it can't open the remote port (fix: run 'sindri remote on' against the running control plane)");
-            }
-
-            if (addresses.Contains(Url))
-            {
-                return Unit.Value;
-            }
-
-            if (Refusal(addresses) is { } refusal)
-            {
-                return SindriErrors.RemoteOff.With("Remote access can't turn on: " + refusal);
-            }
-
-            source.Set(Url);
-            if (!Started() || await Until(listening: true, cancellationToken).ConfigureAwait(false))
-            {
-                return Unit.Value;   // before the server starts, Kestrel binds the endpoint with its own listener
-            }
-
-            source.Set(url: null);
-            return SindriErrors.RemoteOff.With(string.Create(CultureInfo.InvariantCulture,
-                $"127.0.0.1:{port} didn't open: another process may hold the port (fix: free it, or set {RemotePorts.Variable} to another port and restart serve)"));
+            var opened = await OpenLocked(cancellationToken).ConfigureAwait(false);
+            ClosedReason = opened.IsError ? opened.Error.Message : null;
+            return opened;
         }
         finally
         {
             _ = _gate.Release();
+        }
+    }
+
+    private async ValueTask<Result<Unit>> OpenLocked(CancellationToken cancellationToken)
+    {
+        if (Addresses() is not { } addresses)
+        {
+            return SindriErrors.RemoteOff.With("This process has no web listener, so it can't open the remote port (fix: run 'sindri remote on' against the running control plane)");
+        }
+
+        if (addresses.Contains(Url))
+        {
+            return Unit.Value;
+        }
+
+        if (Refusal(addresses) is { } refusal)
+        {
+            return SindriErrors.RemoteOff.With("Remote access can't turn on: " + refusal);
+        }
+
+        if (Started() && Taken())
+        {
+            return SindriErrors.RemoteOff.With(string.Create(CultureInfo.InvariantCulture,
+                $"another program holds 127.0.0.1:{port} (fix: close that program, or set {RemotePorts.Variable} to another port, then run 'sindri restart')"));
+        }
+
+        source.Set(Url);
+        if (!Started() || await Until(listening: true, cancellationToken).ConfigureAwait(false))
+        {
+            return Unit.Value;   // before the server starts, Kestrel binds the endpoint with its own listener
+        }
+
+        source.Set(url: null);
+        return SindriErrors.RemoteOff.With(string.Create(CultureInfo.InvariantCulture,
+            $"127.0.0.1:{port} didn't open within {_wait.TotalSeconds:0} seconds (fix: sindri restart; when it stays closed, set {RemotePorts.Variable} to another port)"));
+    }
+
+    // why: asked before Kestrel is told to bind, so a port another program holds is an answer at once and never a failed bind in the server's log
+    private bool Taken()
+    {
+        try
+        {
+            using var probe = new TcpListener(IPAddress.Loopback, port);
+            probe.Start();
+            probe.Stop();
+            return false;
+        }
+        catch (SocketException)
+        {
+            return true;
         }
     }
 
@@ -81,6 +116,7 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
             }
 
             source.Set(url: null);
+            ClosedReason = null;
             return !Started() || await Until(listening: false, cancellationToken).ConfigureAwait(false)
                 ? Unit.Value
                 : SindriErrors.RemoteOff.With(string.Create(CultureInfo.InvariantCulture,

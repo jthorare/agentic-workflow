@@ -15,7 +15,7 @@ public interface IPairedDeviceStore
 
     /// <summary>Reads whether remote access is on.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The state; <see cref="RemoteState.Off"/> when it was never turned on.</returns>
+    /// <returns>The state; <see cref="RemoteState.Default"/> (on) when nobody ever changed it.</returns>
     public ValueTask<Result<RemoteState>> State(CancellationToken cancellationToken);
 
     /// <summary>Turns remote access on or off.</summary>

@@ -30378,13 +30378,9 @@ Aw.Sindri.Core.Remote.IRemoteListener.Port.get -> int
 Aw.Sindri.Core.Remote.IRemoteListener.SshTarget.get -> string!
 Aw.Sindri.Core.Remote.PairAttempt
 Aw.Sindri.Core.Remote.PairAttempt.<Clone>$() -> Aw.Sindri.Core.Remote.PairAttempt!
-Aw.Sindri.Core.Remote.PairAttempt.Burned.get -> bool
-Aw.Sindri.Core.Remote.PairAttempt.Burned.init -> void
-Aw.Sindri.Core.Remote.PairAttempt.Deconstruct(out Aw.Sindri.Core.Remote.PairedDevice? Device, out bool Burned) -> void
 Aw.Sindri.Core.Remote.PairAttempt.Device.get -> Aw.Sindri.Core.Remote.PairedDevice?
 Aw.Sindri.Core.Remote.PairAttempt.Device.init -> void
 Aw.Sindri.Core.Remote.PairAttempt.Equals(Aw.Sindri.Core.Remote.PairAttempt? other) -> bool
-Aw.Sindri.Core.Remote.PairAttempt.PairAttempt(Aw.Sindri.Core.Remote.PairedDevice? Device, bool Burned) -> void
 Aw.Sindri.Core.Remote.PairCodeMinted
 Aw.Sindri.Core.Remote.PairCodeMinted.<Clone>$() -> Aw.Sindri.Core.Remote.PairCodeMinted!
 Aw.Sindri.Core.Remote.PairCodeMinted.Deconstruct(out System.DateTimeOffset ExpiresAt) -> void
@@ -30400,7 +30396,6 @@ Aw.Sindri.Core.Remote.PairedDevice.Id.get -> Aw.Sindri.Core.Remote.DeviceId
 Aw.Sindri.Core.Remote.PairedDevice.Id.init -> void
 Aw.Sindri.Core.Remote.PairedDevice.LastSeenAt.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Remote.PairedDevice.LastSeenAt.init -> void
-Aw.Sindri.Core.Remote.PairedDevice.Live.get -> bool
 Aw.Sindri.Core.Remote.PairedDevice.Name.get -> string!
 Aw.Sindri.Core.Remote.PairedDevice.Name.init -> void
 Aw.Sindri.Core.Remote.PairedDevice.PairedAt.get -> System.DateTimeOffset
@@ -30438,10 +30433,8 @@ Aw.Sindri.Core.Remote.RemoteState.RemoteState(bool Enabled, System.DateTimeOffse
 Aw.Sindri.Core.Remote.RemoteTunnel
 const Aw.Sindri.Core.Remote.RemotePorts.Default = 7411 -> int
 const Aw.Sindri.Core.Remote.RemotePorts.Variable = "AW_SINDRI_REMOTE_PORT" -> string!
-const Aw.Sindri.Core.Remote.RemoteRequestRules.CookieName = "sindri_device" -> string!
 const Aw.Sindri.Core.Remote.RemoteRequestRules.MarkerHeader = "X-Sindri-Remote" -> string!
 const Aw.Sindri.Core.Remote.RemoteRequestRules.MarkerValue = "1" -> string!
-const Aw.Sindri.Core.Remote.RemoteSecrets.MaxFailures = 3 -> int
 override Aw.Sindri.Core.Remote.DeviceId.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Remote.DeviceId.GetHashCode() -> int
 override Aw.Sindri.Core.Remote.DeviceId.ToString() -> string!
@@ -30474,17 +30467,15 @@ static Aw.Sindri.Core.Remote.PairedDevice.operator !=(Aw.Sindri.Core.Remote.Pair
 static Aw.Sindri.Core.Remote.PairedDevice.operator ==(Aw.Sindri.Core.Remote.PairedDevice? left, Aw.Sindri.Core.Remote.PairedDevice? right) -> bool
 static Aw.Sindri.Core.Remote.RemotePorts.From(System.Func<string!, string?>! environment) -> int
 static Aw.Sindri.Core.Remote.RemotePorts.Refusal(int port, int sindriPort) -> string?
-static Aw.Sindri.Core.Remote.RemoteRequestRules.CookieNeedsOrigin(string! method, bool upgrade) -> bool
 static Aw.Sindri.Core.Remote.RemoteRequestRules.FetchSiteAllowed(string? fetchSite) -> bool
 static Aw.Sindri.Core.Remote.RemoteRequestRules.HostAllowed(string? host) -> bool
-static Aw.Sindri.Core.Remote.RemoteRequestRules.IsWrite(string! method) -> bool
 static Aw.Sindri.Core.Remote.RemoteRequestRules.OriginAllowed(string? origin, string! host) -> bool
 static Aw.Sindri.Core.Remote.RemoteScope.Allows(Aw.Sindri.Core.Ids.ActionId action) -> bool
 static Aw.Sindri.Core.Remote.RemoteSecrets.Hash(string! secret) -> string!
 static Aw.Sindri.Core.Remote.RemoteSecrets.NewCode(Aw.Sindri.Core.Remote.IRemoteEntropy! entropy) -> string!
 static Aw.Sindri.Core.Remote.RemoteSecrets.NewToken(Aw.Sindri.Core.Remote.IRemoteEntropy! entropy) -> string!
 static Aw.Sindri.Core.Remote.RemoteSecrets.NormalizeCode(string? typed) -> string?
-static Aw.Sindri.Core.Remote.RemoteState.Off.get -> Aw.Sindri.Core.Remote.RemoteState!
+static Aw.Sindri.Core.Remote.RemoteState.Default.get -> Aw.Sindri.Core.Remote.RemoteState!
 static Aw.Sindri.Core.Remote.RemoteState.operator !=(Aw.Sindri.Core.Remote.RemoteState? left, Aw.Sindri.Core.Remote.RemoteState? right) -> bool
 static Aw.Sindri.Core.Remote.RemoteState.operator ==(Aw.Sindri.Core.Remote.RemoteState? left, Aw.Sindri.Core.Remote.RemoteState? right) -> bool
 static Aw.Sindri.Core.Remote.RemoteTunnel.Command(int port, string! sshTarget) -> string!
@@ -30515,7 +30506,6 @@ static Aw.Sindri.Core.Remote.RemoteAppAsset.operator !=(Aw.Sindri.Core.Remote.Re
 static Aw.Sindri.Core.Remote.RemoteAppAsset.operator ==(Aw.Sindri.Core.Remote.RemoteAppAsset? left, Aw.Sindri.Core.Remote.RemoteAppAsset? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.RemotePageNotFound -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Remote.IPairedDeviceStore.InstallKey(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
-static Aw.Sindri.Core.Remote.RemoteRequestRules.CookieNameFor(string! installKey) -> string!
 static Aw.Sindri.Core.Remote.RemoteScope.AllowsRead(string! pattern) -> bool
 static Aw.Sindri.Core.Remote.RemoteScope.NormalizeRoute(string! pattern) -> string!
 static Aw.Sindri.Core.Remote.RemoteScope.Reads.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
@@ -30544,3 +30534,16 @@ static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator ==(Aw.Sindri.Core.Boar
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.get -> Aw.Sindri.Core.Boards.BoardCardRunSummary?
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.init -> void
 static Aw.Sindri.Core.Sandbox.Plan.SeatbeltProfile.TraversalAncestors(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan) -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.Sindri.Core.Remote.PairAttempt.Deconstruct(out Aw.Sindri.Core.Remote.PairedDevice? Device) -> void
+Aw.Sindri.Core.Remote.PairAttempt.PairAttempt(Aw.Sindri.Core.Remote.PairedDevice? Device) -> void
+Aw.Sindri.Core.Remote.PairedDevice.ExpiresAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Remote.PairedDevice.LiveAt(System.DateTimeOffset now) -> bool
+Aw.Sindri.Core.Remote.RemoteTickets
+Aw.Sindri.Core.Remote.RemoteTickets.Issue(Aw.Sindri.Core.Remote.DeviceId device, string! path) -> (string! Ticket, System.DateTimeOffset ExpiresAt)
+Aw.Sindri.Core.Remote.RemoteTickets.Redeem(string! ticket, string! path) -> Aw.Sindri.Core.Remote.DeviceId?
+Aw.Sindri.Core.Remote.RemoteTickets.RemoteTickets(Aw.Sindri.Core.Remote.IRemoteEntropy! entropy, System.TimeProvider! clock) -> void
+const Aw.Sindri.Core.Remote.RemoteRequestRules.SocketProtocol = "sindri" -> string!
+const Aw.Sindri.Core.Remote.RemoteRequestRules.TicketProtocolPrefix = "sindri.ticket." -> string!
+static readonly Aw.Sindri.Core.Remote.RemoteSecrets.DeviceIdle -> System.TimeSpan
+static readonly Aw.Sindri.Core.Remote.RemoteSecrets.TicketLife -> System.TimeSpan
+Aw.Sindri.Core.Remote.IRemoteListener.ClosedReason.get -> string?

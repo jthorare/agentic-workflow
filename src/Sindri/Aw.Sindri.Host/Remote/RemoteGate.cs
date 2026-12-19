@@ -30,6 +30,13 @@ internal static partial class RemoteGate
 
     private static readonly object _callerKey = new();
     private static readonly TimeSpan _touchEvery = TimeSpan.FromMinutes(1);
+    private static readonly Refusal _off = new(SindriErrors.RemoteOff.Code, StatusCodes.Status503ServiceUnavailable, "Remote access is off (fix: on the host run 'sindri remote on')");
+    private static readonly Refusal _unknown = new(SindriErrors.RemoteUnauthorized.Code, StatusCodes.Status401Unauthorized,
+        "This device isn't paired, was revoked, or wasn't used for 30 days (fix: on the host run 'sindri remote pair', then pair again)");
+
+    private static readonly Refusal _closedRoute = new(SindriErrors.AuthRefused.Code, StatusCodes.Status403Forbidden,
+        "This route isn't open to a paired device: it reaches boards, what needs you, the wall, the open-PR radar and Linear (fix: run it on the host)");
+
     private static readonly string[] _callerHeaders =
         [SindriHeaders.Caller, SindriHeaders.Terminal, SindriHeaders.Client, SindriHeaders.Repo, SindriHeaders.Launch, SindriHeaders.LaunchSecret, SindriHeaders.Token];
 
@@ -53,84 +60,97 @@ internal static partial class RemoteGate
         }
 
         var request = context.Request;
-        var (method, path) = (request.Method, request.Path.Value ?? string.Empty);
         var log = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(RemoteGate));
-        var store = services.GetRequiredService<IPairedDeviceStore>();
-        var state = await store.State(context.RequestAborted).ConfigureAwait(false);
-        if (state.IsError || !state.Value.Enabled)
+        var state = await services.GetRequiredService<IPairedDeviceStore>().State(context.RequestAborted).ConfigureAwait(false);
+        if ((state.IsError || !state.Value.Enabled ? _off : HeaderRefusal(request)) is { } refusal)
         {
-            await Refuse(context, log, SindriErrors.RemoteOff.Code, StatusCodes.Status503ServiceUnavailable, "Remote access is off (fix: on the host run 'sindri remote on')").ConfigureAwait(false);
-            return;
-        }
-
-        if (!RemoteRequestRules.HostAllowed(request.Host.Value))
-        {
-            await Refuse(context, log, SindriErrors.RemoteOriginRefused.Code, StatusCodes.Status400BadRequest,
-                "The Host header isn't 127.0.0.1 or localhost (fix: open the address 'sindri remote status' prints, through the ssh tunnel)").ConfigureAwait(false);
-            return;
-        }
-
-        var origin = request.Headers.TryGetValue("Origin", out var origins) ? origins.ToString() : null;
-        var fetchSite = request.Headers.TryGetValue("Sec-Fetch-Site", out var sites) ? sites.ToString() : null;
-        if (!RemoteRequestRules.OriginAllowed(origin, request.Host.Value ?? string.Empty) || !RemoteRequestRules.FetchSiteAllowed(fetchSite))
-        {
-            await Refuse(context, log, SindriErrors.RemoteOriginRefused.Code, StatusCodes.Status403Forbidden,
-                "The request comes from another page (fix: use the page this port serves under /app)").ConfigureAwait(false);
+            await Refuse(context, log, refusal).ConfigureAwait(false);
             return;
         }
 
         var credential = Credential(request);   // read before the caller headers are dropped
+        Strip(request);
+        Harden(context.Response);
+        if (context.GetEndpoint()?.Metadata.GetMetadata<RemoteOpen>() is { } open)
+        {
+            await Unpaired(context, next, log, open).ConfigureAwait(false);
+            return;
+        }
+
+        await Paired(context, next, log, credential).ConfigureAwait(false);
+    }
+
+    // Every route that isn't open to all: a live device first, then the allow list, then the registered run.
+    private static async Task Paired(HttpContext context, RequestDelegate next, ILogger log, string? credential)
+    {
+        if (await Device(context, credential).ConfigureAwait(false) is not { } known)
+        {
+            await Refuse(context, log, _unknown).ConfigureAwait(false);
+            return;
+        }
+
+        if (!context.RequestServices.GetRequiredService<RemoteRoutes>().Allows(context.GetEndpoint(), context.Request.Method))
+        {
+            await Refuse(context, log, _closedRoute).ConfigureAwait(false);
+            return;
+        }
+
+        await Run(context, next, log, known).ConfigureAwait(false);
+    }
+
+    private static void Strip(HttpRequest request)
+    {
         foreach (var header in _callerHeaders)
         {
             _ = request.Headers.Remove(header);
         }
 
-        _ = request.Headers.Remove("Origin");   // checked above; the command routes behind refuse any Origin, which is right for Sindri's own port
-        Harden(context.Response);
-        var ids = services.GetRequiredService<IIdGenerator>();
-        var endpoint = context.GetEndpoint();
-        if (endpoint?.Metadata.GetMetadata<RemoteOpen>() is { } open)
-        {
-            var marked = request.Headers.TryGetValue(RemoteRequestRules.MarkerHeader, out var marker) && string.Equals(marker.ToString(), RemoteRequestRules.MarkerValue, StringComparison.Ordinal);
-            if (open.IsPairing && !marked)
-            {
-                await Refuse(context, log, SindriErrors.RemoteOriginRefused.Code, StatusCodes.Status403Forbidden,
-                    "Pairing needs the header 'X-Sindri-Remote: 1' (fix: pair from the page under /app)").ConfigureAwait(false);
-                return;
-            }
+        _ = request.Headers.Remove("Origin");   // checked before; the command routes behind refuse any Origin, which is right for Sindri's own port
+    }
 
-            context.Items[_callerKey] = CallerContext.Remote(device: null, ids);
-            await next(context).ConfigureAwait(false);
+    // The Host and Origin rules, the same for every route, the pairing exchange included.
+    private static Refusal? HeaderRefusal(HttpRequest request)
+    {
+        if (!RemoteRequestRules.HostAllowed(request.Host.Value))
+        {
+            return new Refusal(SindriErrors.RemoteOriginRefused.Code, StatusCodes.Status400BadRequest,
+                "The Host header isn't 127.0.0.1 or localhost (fix: open the address 'sindri remote status' prints, through the ssh tunnel)");
+        }
+
+        var origin = request.Headers.TryGetValue("Origin", out var origins) ? origins.ToString() : null;
+        var fetchSite = request.Headers.TryGetValue("Sec-Fetch-Site", out var sites) ? sites.ToString() : null;
+        return RemoteRequestRules.OriginAllowed(origin, request.Host.Value ?? string.Empty) && RemoteRequestRules.FetchSiteAllowed(fetchSite)
+            ? null
+            : new Refusal(SindriErrors.RemoteOriginRefused.Code, StatusCodes.Status403Forbidden, "The request comes from another page (fix: use the page this port serves under /app)");
+    }
+
+    // A route open to a caller with no device: the page's files, the readiness answer, and the pairing exchange after its marker header.
+    private static async Task Unpaired(HttpContext context, RequestDelegate next, ILogger log, RemoteOpen open)
+    {
+        var marked = context.Request.Headers.TryGetValue(RemoteRequestRules.MarkerHeader, out var marker)
+            && string.Equals(marker.ToString(), RemoteRequestRules.MarkerValue, StringComparison.Ordinal);
+        if (open.IsPairing && !marked)
+        {
+            await Refuse(context, log, new Refusal(SindriErrors.RemoteOriginRefused.Code, StatusCodes.Status403Forbidden,
+                "Pairing needs the header 'X-Sindri-Remote: 1' (fix: pair from the page under /app)")).ConfigureAwait(false);
             return;
         }
 
-        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
-        DeviceId? device;
+        context.Items[_callerKey] = CallerContext.Remote(device: null, context.RequestServices.GetRequiredService<IIdGenerator>());
+        await next(context).ConfigureAwait(false);
+    }
+
+    // The device a request speaks for: its header credential, or with none a page's socket ticket. Null when neither names a live device.
+    private static async ValueTask<DeviceId?> Device(HttpContext context, string? credential)
+    {
+        var services = context.RequestServices;
         if (credential is null)
         {
-            device = Ticket(context, services.GetRequiredService<RemoteTickets>());
-        }
-        else
-        {
-            var found = await store.FindByToken(RemoteSecrets.Hash(credential), context.RequestAborted).ConfigureAwait(false);
-            device = found.IsSuccess && found.Value is { } row && row.LiveAt(now) ? row.Id : null;
+            return Ticket(context, services.GetRequiredService<RemoteTickets>());
         }
 
-        if (device is not { } known)
-        {
-            await Refuse(context, log, SindriErrors.RemoteUnauthorized.Code, StatusCodes.Status401Unauthorized,
-                "This device isn't paired, was revoked, or wasn't used for 30 days (fix: on the host run 'sindri remote pair', then pair again)").ConfigureAwait(false);
-            return;
-        }
-
-        if (!services.GetRequiredService<RemoteRoutes>().Allows(endpoint, method))
-        {
-            await Refuse(context, log, SindriErrors.AuthRefused.Code, StatusCodes.Status403Forbidden,
-                "This route isn't open to a paired device: it reaches boards, what needs you, the wall, the open-PR radar and Linear (fix: run it on the host)").ConfigureAwait(false);
-            return;
-        }
-
-        await Run(context, next, log, known).ConfigureAwait(false);
+        var found = await services.GetRequiredService<IPairedDeviceStore>().FindByToken(RemoteSecrets.Hash(credential), context.RequestAborted).ConfigureAwait(false);
+        return found.IsSuccess && found.Value is { } row && row.LiveAt(services.GetRequiredService<TimeProvider>().GetUtcNow()) ? row.Id : null;
     }
 
     // A page's WebSocket: the ticket is one of the subprotocols it offers. It is used up here, taken off the request (the route behind knows no subprotocol), and the
@@ -139,7 +159,7 @@ internal static partial class RemoteGate
     {
         var request = context.Request;
         if (!(request.Headers.TryGetValue("Upgrade", out var upgrades) && upgrades.ToString().Contains("websocket", StringComparison.OrdinalIgnoreCase))
-            || !request.Headers.TryGetValue("Sec-WebSocket-Protocol", out var offered))
+            || request.Headers.SecWebSocketProtocol is not { Count: > 0 } offered)
         {
             return null;
         }
@@ -151,13 +171,13 @@ internal static partial class RemoteGate
             return null;
         }
 
-        _ = request.Headers.Remove("Sec-WebSocket-Protocol");
+        request.Headers.SecWebSocketProtocol = default;
         context.Response.OnStarting(static state =>
         {
             var response = (HttpResponse)state;
             if (response.StatusCode == StatusCodes.Status101SwitchingProtocols)
             {
-                response.Headers["Sec-WebSocket-Protocol"] = RemoteRequestRules.SocketProtocol;
+                response.Headers.SecWebSocketProtocol = RemoteRequestRules.SocketProtocol;
             }
 
             return Task.CompletedTask;
@@ -175,8 +195,8 @@ internal static partial class RemoteGate
         var state = await store.State(context.RequestAborted).ConfigureAwait(false);
         if (live.IsError || !live.Value || state.IsError || !state.Value.Enabled)
         {
-            await Refuse(context, log, SindriErrors.RemoteUnauthorized.Code, StatusCodes.Status401Unauthorized,
-                "This device was revoked, its pairing ran out, or remote access was turned off (fix: on the host run 'sindri remote status')").ConfigureAwait(false);
+            await Refuse(context, log, new Refusal(SindriErrors.RemoteUnauthorized.Code, StatusCodes.Status401Unauthorized,
+                "This device was revoked, its pairing ran out, or remote access was turned off (fix: on the host run 'sindri remote status')")).ConfigureAwait(false);
             return;
         }
 
@@ -189,14 +209,17 @@ internal static partial class RemoteGate
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, connection.Token);
         context.RequestAborted = linked.Token;
         // why: a stream or a socket may not look at its token for a long time, so a revoke also drops the connection under it
-        using var abort = connection.Token.Register(static state => ((HttpContext)state!).Abort(), context);
-        try
+        var abort = connection.Token.Register(static state => ((HttpContext)state!).Abort(), context);   // why: Register hands back the state it was given, the context
+        await using (abort.ConfigureAwait(false))
         {
-            await next(context).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (connection.Token.IsCancellationRequested)
-        {
-            LogClosed(log, context.Request.Method, context.Request.Path.Value ?? string.Empty, device.Value);
+            try
+            {
+                await next(context).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (connection.Token.IsCancellationRequested)
+            {
+                LogClosed(log, context.Request.Method, context.Request.Path.Value ?? string.Empty, device.Value);
+            }
         }
     }
 
@@ -222,11 +245,13 @@ internal static partial class RemoteGate
         response.Headers.CacheControl = "no-store";
     }
 
-    private static Task Refuse(HttpContext context, ILogger log, string code, int status, string detail)
+    private static Task Refuse(HttpContext context, ILogger log, Refusal refusal)
     {
-        LogRefused(log, code, context.Request.Method, context.Request.Path.Value ?? string.Empty, status);
-        return ApiProblems.Write(context, code, status, detail);
+        LogRefused(log, refusal.Code, context.Request.Method, context.Request.Path.Value ?? string.Empty, refusal.Status);
+        return ApiProblems.Write(context, refusal.Code, refusal.Status, refusal.Detail);
     }
+
+    private sealed record Refusal(string Code, int Status, string Detail);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Code} remote {Method} {Path} refused with {Status}")]
     private static partial void LogRefused(ILogger logger, string code, string method, string path, int status);

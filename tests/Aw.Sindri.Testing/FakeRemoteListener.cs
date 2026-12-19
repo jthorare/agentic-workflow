@@ -19,13 +19,18 @@ public sealed class FakeRemoteListener : IRemoteListener
     /// <summary>Gets or sets why the port can't open, or null when it can.</summary>
     public string? FailsToOpen { get; set; }
 
+    public string? ClosedReason { get; private set; }
+
     /// <inheritdoc/>
     public ValueTask<Result<Unit>> Open(CancellationToken cancellationToken)
     {
         if (FailsToOpen is { } why)
         {
+            ClosedReason = why;
             return ValueTask.FromResult<Result<Unit>>(SindriErrors.RemoteOff.With(why));
         }
+
+        ClosedReason = null;
 
         Listening = true;
         return ValueTask.FromResult<Result<Unit>>(Unit.Value);
@@ -34,7 +39,7 @@ public sealed class FakeRemoteListener : IRemoteListener
     /// <inheritdoc/>
     public ValueTask<Result<Unit>> Close(CancellationToken cancellationToken)
     {
-        Listening = false;
+        (Listening, ClosedReason) = (false, null);
         return ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 }

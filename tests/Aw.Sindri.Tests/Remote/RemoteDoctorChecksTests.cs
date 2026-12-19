@@ -27,9 +27,11 @@ public sealed class RemoteDoctorChecksTests
             return ValueTask.FromResult(true);
         }, daemon: "/nowhere/dev.sindri.serve.plist");
 
+        _ = await _store.SetEnabled(enabled: false, "human:cli", Ct);
+
         var row = Assert.Single(await checks.Run(Ct));
 
-        Assert.Equal(("remote", CheckState.Ok, "remote access is off"), (row.Name, row.State, row.Detail));
+        Assert.Equal(("remote", CheckState.Ok, "remote access is off: someone ran 'sindri remote off' here (turn it on: sindri remote on)"), (row.Name, row.State, row.Detail));
         Assert.False(probed);
     }
 
@@ -49,24 +51,24 @@ public sealed class RemoteDoctorChecksTests
     }
 
     [Fact]
-    public async Task On_but_closed_warns_with_the_fix()
+    public async Task A_fresh_home_is_on_and_a_closed_port_warns_with_the_fix()
     {
-        _ = await _store.SetEnabled(enabled: true, "human:cli", Ct);
 
         var row = Assert.Single(await Checks(answers: false).Run(Ct));
 
-        Assert.Equal(("remote", CheckState.Warn, "remote access is on, but 127.0.0.1:7494 doesn't answer"), (row.Name, row.State, row.Detail));
-        Assert.Contains("sindri --headless", row.Fix, StringComparison.Ordinal);
+        Assert.Equal(("remote", CheckState.Warn, "remote access is on, but 127.0.0.1:7494 doesn't answer as Sindri: serve isn't running, or another program holds the port"), (row.Name, row.State, row.Detail));
+        Assert.Contains("sindri remote status says why", row.Fix, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task On_macos_a_missing_launch_agent_warns_and_names_the_installer()
+    public async Task On_macos_a_missing_launch_agent_is_fine_because_the_login_daemon_is_optional()
     {
         _ = await _store.SetEnabled(enabled: true, "human:cli", Ct);
 
         var rows = await Checks(answers: true, daemon: "/nowhere/dev.sindri.serve.plist").Run(Ct);
 
         Assert.Equal(2, rows.Count);
-        Assert.Equal(("remote:daemon", CheckState.Warn, "sindri serve install-daemon"), (rows[1].Name, rows[1].State, rows[1].Fix));
+        Assert.Equal(("remote:daemon", CheckState.Ok, null), (rows[1].Name, rows[1].State, rows[1].Fix));
+        Assert.Contains("optional: sindri serve install-daemon", rows[1].Detail, StringComparison.Ordinal);
     }
 }

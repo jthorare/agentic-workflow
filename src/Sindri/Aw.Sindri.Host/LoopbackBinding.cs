@@ -1,11 +1,12 @@
-using System.Globalization;
-using System.Net;
-using System.Text.Json;
 using Aw.Kernel.Json;
 using Aw.Kernel.Telemetry;
 using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Server;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
 
 namespace Aw.Sindri.Host;
 
@@ -46,20 +47,7 @@ internal static class LoopbackBinding
         builder.Configuration.Sources.Clear();   // drops the ASPNETCORE_/DOTNET_ environment and command-line sources
         _ = builder.Configuration.AddInMemoryCollection();   // the host still writes its own settings somewhere
         _ = builder.WebHost.PreferHostingUrls(preferHostingUrls: false);
-        _ = builder.WebHost.UseKestrel(kestrel =>
-        {
-            if (kestrel.ApplicationServices.GetService<ServePort>() is null)   // serve adds its loopback listener once it chose the port
-            {
-                kestrel.Listen(IPAddress.Loopback, PortFrom(environment));
-            }
-
-            // The remote port (boards PR 13): one loopback endpoint Kestrel binds and unbinds while it runs, as 'sindri remote on' and 'off' set and clear it.
-            // The source is in memory, so no file is read and nothing is watched on disk; the listeners above are code, and this never changes them.
-            if (kestrel.ApplicationServices.GetService<RemoteEndpointSource>() is { } remote)
-            {
-                _ = kestrel.Configure(new ConfigurationBuilder().Add(remote).Build(), reloadOnChange: true);
-            }
-        });
+        _ = builder.WebHost.UseKestrel(kestrel => Listen(kestrel, environment));
         _ = builder.Logging.ClearProviders();   // Kernel telemetry (AddKernelTelemetry in Compose) is the only logger: scrubbed JSON lines
         _ = Composition.Compose(builder.Services, environment, clock);
         configure?.Invoke(builder.Services);
@@ -69,6 +57,21 @@ internal static class LoopbackBinding
         var app = builder.Build();
         _ = app.Services.GetRequiredService<TelemetryRuntime>();   // resolved here, so the container disposes it with the app (Program.cs and every test)
         return app;
+    }
+
+    private static void Listen(KestrelServerOptions kestrel, Func<string, string?> environment)
+    {
+        if (kestrel.ApplicationServices.GetService<ServePort>() is null)   // serve adds its loopback listener once it chose the port
+        {
+            kestrel.Listen(IPAddress.Loopback, PortFrom(environment));
+        }
+
+        // The remote port (boards PR 13): one loopback endpoint Kestrel binds and unbinds while it runs, as serve's start, 'sindri remote on' and 'off' set and clear it.
+        // The source is in memory, so no file is read and nothing is watched on disk; the listeners above are code, and this never changes them.
+        if (kestrel.ApplicationServices.GetService<RemoteEndpointSource>() is { } remote)
+        {
+            _ = kestrel.Configure(new ConfigurationBuilder().Add(remote).Build(), reloadOnChange: true);
+        }
     }
 
     private static int PortFrom(Func<string, string?> environment)

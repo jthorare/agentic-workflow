@@ -1,40 +1,56 @@
 # Remote access
 
-Remote access lets your phone or laptop use this machine's Sindri. Sindri opens a second port on `127.0.0.1`. The other machine reaches that port through an ssh tunnel. Nothing listens on a network address, and no outside service is part of it.
+Remote access lets your phone or another computer use this machine's Sindri. Whenever Sindri runs, it opens a second port on `127.0.0.1`. The other machine reaches that port through an ssh tunnel. Nothing listens on a network address, and no outside service is part of it.
 
-## Connect a computer
+## On by default
 
-On the other computer, run `sindri remote connect <user>@<host>`. That command logs in over ssh, reads `sindri remote status --json` on the host, opens the tunnel and pairs. Nobody types a code.
+Open the Sindri app on the computer. The app starts Sindri, and Sindri opens the remote port. There is no setup step and no `sindri remote on` to run.
+
+- `sindri remote off` closes the port. Sindri stores that choice, so the port stays closed after a restart and after an upgrade.
+- `sindri remote on` opens the port again after an `off`.
+- `sindri remote status` says whether the port is open. When it is closed, it says why.
+- If another program holds the port, Sindri and the app start all the same. `sindri remote status` then prints `another program holds 127.0.0.1:7411` with the fix.
+
+An open port gives nothing to a caller that isn't paired. Such a caller gets the readiness answer, the pair page and the pairing exchange, and nothing else (see "What the remote port checks").
 
 ## Connect a phone
 
-1. On the host, run `sindri remote on`. The command prints the ssh command and the address.
-2. On the phone, run the ssh command in an ssh app: `ssh -N -L 7411:127.0.0.1:7411 <user>@<host>`.
-3. On the host, run `sindri remote pair`. It prints a pair code that lives 5 minutes.
-4. On the phone, open `http://127.0.0.1:7411/app` and type the code.
+1. Open Sindri on the computer.
+2. In the Sindri mobile app, add the computer with its ssh details: host, user and port.
 
-`sindri remote status` prints the connect command, the ssh command, the address and each paired device. `sindri remote revoke <device>` ends a pairing. `sindri remote off` closes the port and keeps the pairings.
+The mobile app opens the ssh connection, reads `sindri remote status --json`, pairs through `sindri remote pair --json` and forwards the port. Nobody types a pair code.
+
+The mobile app has not shipped yet. Until it does, a client that can open an ssh tunnel follows "What a client reads over ssh" below.
 
 ## What a client reads over ssh
+
+These two commands are a contract. Their answers are pinned by golden files (`tests/Aw.Sindri.Tests/Golden/Api/remote/` and `remote-pair-codes/`).
+
+A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client tries these in order and uses the first that exists:
+
+1. `sindri`
+2. `~/.local/bin/sindri` (the wrapper `scripts/install-cs.sh` links)
+3. `~/.agentic-workflow/bin/cs/current/sindri` (the installed build, when `AW_STATE_DIR` is the default)
 
 `ssh <host> sindri remote status --json` needs no terminal. It prints one JSON document and never starts Sindri.
 
 | Field | Meaning |
 |---|---|
-| `enabled` | Remote access is on. `null` when Sindri isn't running. |
+| `enabled` | Remote access is on. It is `false` only after `sindri remote off`. `null` when Sindri isn't running. |
 | `running` | Sindri answered. |
 | `listening` | The remote port is open now. |
+| `closedReason` | Why the port is closed while `enabled` is true, with the fix. `null` when the port listens, is off, or is still opening. |
 | `remotePort` | The port on `127.0.0.1` to forward to. `null` when Sindri isn't running. |
 | `installId` | 32 hex characters, made once per Sindri home. |
 | `version` | The build stamp, or `dev`. |
-| `tunnel`, `url` | The ssh command and the address for a phone. |
-| `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `revokedAt`. |
+| `tunnel`, `url` | An ssh tunnel command and the address behind it. |
+| `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`. |
 
-Exit 0 means on and listening. Exit 1 means off, or Sindri isn't running. Exit 2 is an error or a refusal. An agent session gets `SND-AUTH-002`.
+Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. An agent session gets `SND-AUTH-002`.
 
-`sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`.
+`ssh <host> sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`. It needs no terminal. It is the owner's command: the caller is a person's ssh login, and an agent session gets `SND-AUTH-002`.
 
-`GET /app/ready` on the remote port needs no credential. It answers `{"service":"sindri-remote","installId":"<id>"}` and nothing else. A client compares that id with the one from `status --json`, so it knows the tunnel reached the right host.
+`GET /app/ready` on the remote port needs no credential. It answers `{"service":"sindri-remote","installId":"<id>"}` and nothing else. A client compares that id with the one from `status --json`, so it knows the tunnel reached the right host before it sends a credential.
 
 ## The two ports
 
@@ -43,7 +59,7 @@ Exit 0 means on and listening. Exit 1 means off, or Sindri isn't running. Exit 2
 | Sindri's port | 7410 (`AW_SINDRI_PORT`) | The CLI, the app, agent sessions on this machine | The per-start token, or a launch secret |
 | The remote port | 7411 (`AW_SINDRI_REMOTE_PORT`) | A paired device, through the tunnel | The device's credential |
 
-The remote port can't be Sindri's port, 80 or 443. Sindri's port and its rules don't change when remote access is on.
+The remote port can't be Sindri's port, 80 or 443. Sindri's port and its rules are the same whether the remote port is open or closed.
 
 A sandboxed agent can't reach the remote port. On Linux the sandbox's network namespace forwards two ports only: Sindri's and the egress proxy's. On macOS the Seatbelt profile denies the network and allows the same two ports. The egress proxy dials ports 80 and 443 only.
 
@@ -51,45 +67,72 @@ A sandboxed agent can't reach the remote port. On Linux the sandbox's network na
 
 Any local process on the host can connect to `127.0.0.1:7411`. So the port trusts nothing but a paired device's credential. It checks each request in this order:
 
-1. Remote access is off: 503 `SND-REMOTE-004`.
+1. Remote access is off (someone ran `sindri remote off`): 503 `SND-REMOTE-004`.
 2. The `Host` header is not `127.0.0.1`, `localhost` or `[::1]`, with any port: 400 `SND-REMOTE-003`.
 3. An `Origin` header that is not `http://<Host>`, or a `Sec-Fetch-Site` other than `same-origin` or `none`: 403 `SND-REMOTE-003`.
 4. The caller headers of Sindri's own port (`X-Sindri-Caller`, `X-Sindri-Token`, `X-Sindri-Launch` and the rest) are removed. They prove nothing here.
-5. `GET /app` and its page files are answered without a credential. They hold no data.
-6. `POST /app/pair` needs the header `X-Sindri-Remote: 1` and passes the rate limit of 10 attempts a minute.
-7. Every other request needs the credential. A native client sends `Authorization: Bearer <credential>` or `X-Sindri-Token: <credential>`. A page sends the device cookie. A missing, unknown or revoked credential is 401 `SND-REMOTE-001`.
-8. A request that uses the cookie and is a write or a WebSocket upgrade needs the `Origin` header. A write also needs `X-Sindri-Remote: 1`. A request with a header credential needs no `Origin`: a native client has none, and a page can't read the credential to send it.
+5. `GET /app`, its page files and `GET /app/ready` are answered without a credential. They hold no data.
+6. `POST /app/pair` needs the header `X-Sindri-Remote: 1`. A plain form post can't send it.
+7. Every other request needs the device's credential in a header: `Authorization: Bearer <credential>` or `X-Sindri-Token: <credential>`. A missing, unknown, revoked or run-out credential is 401 `SND-REMOTE-001`. The port reads no cookie and sets none.
+8. A WebSocket from a page carries a one-use ticket instead (see "Sockets from a page").
 9. The route must be on the allow list. Every other route is 403 `SND-AUTH-002`, a route that someone adds later too.
+
+The gate decides steps 5, 6 and 9 on the routed endpoint, never on the raw path. So `/app/Pair` or `/app/session/` are whatever routing makes of them.
 
 The local forwarded port may differ from the remote port (`ssh -L 18494:127.0.0.1:7411`). So step 2 accepts any port in `Host`, and step 3 compares `Origin` with the request's own `Host`.
 
 ## Pairing
 
-`POST /app/pair` takes `{"code": "...", "name": "...", "transport": "cookie" | "bearer"}`.
+`POST /app/pair` takes `{"code": "...", "name": "..."}` and answers `{"deviceId", "name", "token"}`. The token is the device's credential. Sindri shows it this once and stores only its SHA-256 hash. The client keeps it and sends it in a header.
 
-- A page (a request with an `Origin` header) gets the credential as a cookie and never reads it. `transport: "bearer"` from a page is refused.
-- A native client sends no `Origin`, asks for `bearer` and reads the credential once from the reply's `token` field.
+A pair code is 26 characters, shown in five groups. It lives 5 minutes. One code is active at a time: a new code replaces the one before it. The exchange compares and uses the code in one SQL statement inside one write transaction, so one code pairs one device.
 
-A pair code is 26 characters, shown in five groups. One code is active at a time. The exchange compares and uses the code in one SQL statement, so one code pairs one device. Three wrong tries burn the code. Sindri stores a SHA-256 hash of the code and of each credential, never the text.
+A wrong code changes nothing. A right code always pairs. Only wrong codes count toward the port's limit of 10 a minute. Past the limit a wrong code gets 429 `SND-REMOTE-005` with `Retry-After`. This departs from the first design, which burned a code after three wrong tries. A code has 128 random bits and lives 5 minutes, so a guess can't win. A burn would let any local process on the host block the owner with three requests.
 
-## The cookie over plain http
+## Where the page keeps the credential
 
-The page loads over `http://127.0.0.1`, not https. The cookie has `HttpOnly`, `SameSite=Strict`, `Path=/`, a one-year `Max-Age`, no `Domain` and no `Secure`. The traffic leaves the machine only inside the ssh tunnel.
+The page loads over `http://127.0.0.1`, not https. It keeps the credential in `localStorage`, under a key that holds the install id, and sends it in the `Authorization` header on each `fetch`. It reads the install id from `GET /app/ready` first, so it never sends one host's credential to another host.
 
-Safari has refused a `Secure` cookie on `http://localhost`, so `Secure` would lock the phone out. WebKit tracks it in [bug 232088](https://bugs.webkit.org/show_bug.cgi?id=232088) (a `Secure` cookie for localhost isn't set), [bug 231035](https://bugs.webkit.org/show_bug.cgi?id=231035) (closed as a duplicate of [bug 218980](https://bugs.webkit.org/show_bug.cgi?id=218980)) and [bug 281149](https://bugs.webkit.org/show_bug.cgi?id=281149) (WebKit disagrees with itself about whether localhost is secure).
+Sindri does not use a cookie. A browser sends a cookie to every port of a host name. With a cookie, any other server on the client's `127.0.0.1` (a dev server on port 3000) would receive the credential and could use it. `localStorage` belongs to one origin, and an origin includes the port. Safari also refuses a `Secure` cookie on `http://localhost` (WebKit [bug 232088](https://bugs.webkit.org/show_bug.cgi?id=232088), [bug 231035](https://bugs.webkit.org/show_bug.cgi?id=231035) which duplicates [bug 218980](https://bugs.webkit.org/show_bug.cgi?id=218980), and [bug 281149](https://bugs.webkit.org/show_bug.cgi?id=281149)), so a cookie could not even be marked `Secure`.
 
-The cookie's name is `sindri_device_` plus the first 8 characters of the install id. A browser keeps one cookie jar per host name and ignores the port. With one shared name, tunnels to two hosts (`127.0.0.1:7411` and `127.0.0.1:7412`) would overwrite each other's cookie.
+The price is that the page's own script can read the credential. Three rules keep other script out:
 
-Two attacks decide the rules:
+- The content policy is `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'`. No inline script runs, and no script from another origin runs.
+- The page writes text with `textContent` only, never as HTML.
+- No answer of the remote port may be cached (`Cache-Control: no-store`). A service worker must never cache an API answer.
 
-- **DNS rebinding.** A page on `evil.example` re-points its name at `127.0.0.1`. Its requests carry `Host: evil.example`, so step 2 refuses them. The cookie is host-only, so the browser never sends it for that name.
-- **Another page on localhost.** A page at `http://localhost:3000` is same-site with the remote page, so `SameSite=Strict` doesn't stop its requests and the browser attaches the cookie. Its `Origin` is `http://localhost:3000`, which differs from the request's `Host`, so step 3 refuses it. A plain form post can't set `X-Sindri-Remote`, and a `GET` changes nothing.
+Two attacks decide the header rules:
 
-One limit stays. A page on another localhost port can't read the cookie (`HttpOnly`), but it can overwrite or delete it. The result is a device that has to pair again, never a leaked credential. Keep the tunnel's port for Sindri only.
+- **DNS rebinding.** A page on `evil.example` re-points its name at `127.0.0.1`. Its requests carry `Host: evil.example`, so step 2 refuses them. Its origin is not ours, so it can't read our `localStorage`.
+- **Another page on localhost.** A page at `http://localhost:3000` can't read our storage, so it has no credential to send. Its `Origin` differs from the request's `Host`, so step 3 refuses it anyway.
+
+**One risk stays.** When the tunnel is down, another program can listen on the same local port. That program then serves the same origin and can read the stored credential. Keep the tunnel's local port for Sindri only. If a device may have leaked its credential, run `sindri remote revoke <device>`.
+
+## Sockets from a page
+
+A browser can't put a header on a WebSocket. So the page first asks for a ticket:
+
+1. `POST /app/ticket` with the credential header and `{"path": "/sindri/sessions/<provider>/<id>/terminal"}`. The answer is `{"ticket", "expiresAt"}`.
+2. The page opens the WebSocket on that path and offers two subprotocols: `sindri` and `sindri.ticket.<ticket>`. The server answers `sindri`.
+
+A ticket opens one socket, on the one path it names, for the device that asked, within 30 seconds. Sindri keeps only its hash, in memory. The ticket is never in a URL, so no log holds it. A native client needs no ticket: it sets the credential header on the upgrade request.
+
+## Expiry
+
+A device that makes no request for 30 days has to pair again. Its credential then gets 401 `SND-REMOTE-001`, like a revoked one. Each request moves the 30 days. Sindri writes a device's last-seen time at most once a minute. `sindri remote status` shows each device's last use and the date its pairing ends.
 
 ## Revoke
 
 `sindri remote revoke <device>` writes the revoke, then ends every connection the device has open: requests, event streams and WebSockets. A connection first registers itself with the device's list, then reads the revoke mark again. So a revoke either sees the connection and ends it, or the connection sees the revoke and answers 401. The TLA+ model in `specs/tla/RemotePairing/` checks both orders, and its `gaps/CheckThenRegister.cfg` shows the opposite order failing.
+
+## A lost or stolen laptop
+
+Revoking ends the device's access. It does not end the laptop's ssh access. A computer that can still log in to this account over ssh can pair again: it runs `sindri remote pair --json` over ssh and gets a new code. So do both:
+
+1. Run `sindri remote revoke <device>`.
+2. Remove the laptop's key from `~/.ssh/authorized_keys` on this host.
+
+A revoked device never pairs again by itself. It pairs again only when a person asks for it on that device.
 
 ## What a paired device may do
 
@@ -102,13 +145,15 @@ A paired device is the owner on another machine, with a short list of rights. Th
 - Linear: read issues and projects, edit, comment, triage.
 - The app's shell: ping, status, the event stream, the command catalog.
 
-Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the raw ledger, MCP, restart and stop, session launch, workflows, todos and messages. Extra-usage grants and Mate have no route on main yet, so the list doesn't name them.
+Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, session launch, workflows, todos and messages. The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants and Mate have no route on main yet, so the list doesn't name them.
 
 **A paired device can type into a session's terminal.** That is a shell on the host, as the host's user. Treat a paired device like an ssh key for this machine: pair only devices you own, and revoke one you lose.
 
-The ledger records each command with the actor `remote:<device id>`. Sindri writes a device's last-seen time at most once a minute.
+The ledger records each command with the actor `remote:<device id>`.
 
-## Start serve at login (macOS)
+## Start serve at login (macOS, optional)
+
+Remote access needs no login job: the port is open whenever Sindri runs, and opening the app starts Sindri. Install the job only when the computer must be reachable before anyone opens the app.
 
 `sindri serve install-daemon` writes `~/Library/LaunchAgents/dev.sindri.serve.plist` and loads it with `launchctl bootstrap gui/<uid>`. The job runs `sindri serve` at login and starts it again after a crash. A clean `sindri stop` stays stopped. `--dry-run` prints the plist and the commands. `--remove` unloads the job and deletes the file.
 
@@ -116,4 +161,4 @@ On Linux the command refuses with `SND-REMOTE-006` and installs nothing.
 
 ## Health
 
-`sindri doctor` has a `remote` row: off, on and answering with the count of paired devices, or on with a closed port and the fix. On macOS the `remote:daemon` row warns when remote access is on and no launchd job is installed.
+`sindri doctor` has a `remote` row: off (someone ran `sindri remote off`), on and answering with the count of paired devices, or on with a closed port and the fix. `sindri remote status` prints why a port is closed. On macOS the `remote:daemon` row says whether the optional launchd job is installed. It never warns.

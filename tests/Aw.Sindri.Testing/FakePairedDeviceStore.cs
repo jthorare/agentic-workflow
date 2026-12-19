@@ -12,7 +12,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     private readonly Lock _gate = new();
     private readonly List<Code> _codes = [];
     private readonly Dictionary<string, PairedDevice> _byHash = new(StringComparer.Ordinal);
-    private RemoteState _state = RemoteState.Off;
+    private RemoteState _state = RemoteState.Default;
     private int _next;
 
     /// <summary>The install id this fake answers; a test with two hosts gives each its own.</summary>

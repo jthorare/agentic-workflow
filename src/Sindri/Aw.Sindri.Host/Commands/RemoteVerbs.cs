@@ -23,7 +23,7 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
     internal const string Usage = "usage: sindri remote status [--json] | remote on [--json] | remote off [--json] | remote pair [--json] | remote revoke <device> [--json]";
 
     /// <summary>What 'remote status --json' prints when no control plane answers: the same keys as the route's answer, with nothing known.</summary>
-    internal const string DownJson = """{"enabled":null,"running":false,"listening":false,"remotePort":null,"installId":null,"version":null,"tunnel":null,"url":null,"devices":[]}""";
+    internal const string DownJson = """{"enabled":null,"running":false,"listening":false,"closedReason":null,"remotePort":null,"installId":null,"version":null,"tunnel":null,"url":null,"devices":[]}""";
 
     /// <summary>What 'remote status' prints when no control plane answers.</summary>
     internal const string DownText = "remote access: unknown, Sindri is not running here (start it: sindri --headless)\n";
@@ -48,6 +48,11 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
             return await output.Error(down).ConfigureAwait(false);
         }
 
+        return await Call(line, ct).ConfigureAwait(false);
+    }
+
+    private async Task<int> Call(RemoteVerbLine line, CancellationToken ct)
+    {
         var fence = !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
         return line.Verb switch
         {
@@ -66,16 +71,14 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
         var text = new StringBuilder();
         _ = (status.Enabled, status.Listening) switch
         {
-            (false, _) => text.Append("remote access: off (turn it on: sindri remote on)\n"),
+            (false, _) => text.Append("remote access: off, someone ran 'sindri remote off' here (turn it on: sindri remote on)\n"),
             (true, true) => text.Append(CultureInfo.InvariantCulture, $"remote access: on, listening on 127.0.0.1:{status.RemotePort}\n"),
-            (true, false) => text.Append(CultureInfo.InvariantCulture, $"remote access: on, but 127.0.0.1:{status.RemotePort} is not listening (fix: sindri doctor)\n"),
+            (true, false) => text.Append(CultureInfo.InvariantCulture, $"remote access: on, but 127.0.0.1:{status.RemotePort} is closed: {status.ClosedReason ?? "the port is still opening (run this again)"}\n"),
         };
         if (status.Enabled)
         {
-            // the last word of the ssh command is where to: 'user@host'
-            _ = text.Append("on another computer, run:   sindri remote connect ").Append(status.Tunnel[(status.Tunnel.LastIndexOf(' ') + 1)..]).Append('\n')
-                .Append("for a phone, run there:     ").Append(status.Tunnel).Append('\n')
-                .Append("then open on the phone:     ").Append(status.Url).Append('\n');
+            _ = text.Append("a tunnel from another machine:  ").Append(status.Tunnel).Append('\n')
+                .Append("then the address there:         ").Append(status.Url).Append('\n');
         }
 
         if (status.Devices.Count == 0)
@@ -107,7 +110,8 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
     internal static string RevokedText(RevokeDeviceResponse revoked, bool fence)
     {
         ArgumentNullException.ThrowIfNull(revoked);
-        return string.Create(CultureInfo.InvariantCulture, $"{revoked.Device.Id.Value} {Name(revoked.Device.Name, fence)} revoked; {revoked.Closed} open connection(s) ended\n");
+        return string.Create(CultureInfo.InvariantCulture, $"{revoked.Device.Id.Value} {Name(revoked.Device.Name, fence)} revoked; {revoked.Closed} open connection(s) ended\n")
+            + "a computer that can still ssh into this account can pair again: for a lost one, also remove its key from ~/.ssh/authorized_keys\n";
     }
 
     private static string At(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);

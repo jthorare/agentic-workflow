@@ -12,7 +12,7 @@ namespace Aw.Sindri.Host.Remote;
 internal sealed class RemoteRoutes(ICommandCatalog catalog)
 {
     private readonly HashSet<string> _writes = new(
-        catalog.Rows.Where(static row => row is { Method: not null, Route: not null } && RemoteScope.Allows(row.Action)).Select(static row => Key(row.Method!, row.Route!)),
+        catalog.Rows.Where(static row => RemoteScope.Allows(row.Action)).Select(static row => row is { Method: { } method, Route: { } route } ? Key(method, route) : null).OfType<string>(),
         StringComparer.Ordinal);
 
     /// <summary>Whether a paired device may call <paramref name="endpoint"/> with <paramref name="method"/>.</summary>

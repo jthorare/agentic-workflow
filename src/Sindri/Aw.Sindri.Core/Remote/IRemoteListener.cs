@@ -17,6 +17,9 @@ public interface IRemoteListener
     /// <summary>Gets 'user@host' for the ssh command the status prints.</summary>
     public string SshTarget { get; }
 
+    /// <summary>Gets why the last <see cref="Open"/> left the port closed (another program holds it, say), or null when it opened or was never tried.</summary>
+    public string? ClosedReason { get; }
+
     /// <summary>Binds 127.0.0.1:<see cref="Port"/>. Does nothing when it is bound already.</summary>
     /// <param name="cancellationToken">Cancels the wait for the bind.</param>
     /// <returns>Success, or SND-REMOTE-004 with why the port can't open.</returns>

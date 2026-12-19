@@ -2,7 +2,7 @@ namespace Aw.Sindri.Host.Remote;
 
 /// <summary>
 /// The cap on pairing attempts (boards PR 13): 10 a minute for the whole remote port, counted before a body is read. Behind an ssh tunnel every caller is
-/// 127.0.0.1, so the cap is global, not per address. It bounds how fast anyone can burn the owner's codes; a 128-bit code needs no cap to stay unguessable.
+/// 127.0.0.1, so the cap is global, not per address. Only wrong codes spend it, so it slows guessing and never locks the owner out; a 128-bit code needs no cap to stay unguessable.
 /// </summary>
 /// <param name="clock">The clock the window runs on.</param>
 internal sealed class RemotePairLimiter(TimeProvider clock)

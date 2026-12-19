@@ -7,7 +7,7 @@ namespace Aw.Sindri.Features.RemoteAccess;
 
 /// <summary>
 /// Pairs a device: a fresh 256-bit credential whose hash is stored in the same transaction that consumes the code. A text that can't be a code is refused without
-/// touching the store, so it burns nothing; a well-formed wrong code counts against the active code, and the third burns it.
+/// touching the store, and a wrong code of the right shape changes nothing either: a right code always pairs.
 /// </summary>
 /// <param name="store">The codes and devices.</param>
 /// <param name="entropy">The randomness port.</param>

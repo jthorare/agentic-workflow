@@ -28,11 +28,7 @@ internal static partial class CallerContextMiddleware
         // A request on the remote port got its caller from the remote gate (a paired device, or none yet while it pairs): no header names its class (boards PR 13).
         if (Remote.RemoteGate.Caller(context) is { } remote)
         {
-            using (context.RequestServices.GetRequiredService<ICallerContextAccessor>().Enter(remote))
-            {
-                await next(context).ConfigureAwait(false);
-            }
-
+            await As(context, next, remote).ConfigureAwait(false);
             return;
         }
 
@@ -48,12 +44,7 @@ internal static partial class CallerContextMiddleware
             return;
         }
 
-        var caller = AsLaunched(parsed.Value, headers.ContainsKey(SindriHeaders.LaunchSecret));
-        if (caller.UnknownClient is { } label)
-        {
-            LogUnknownClient(log, method, path, label);
-        }
-
+        var caller = Known(AsLaunched(parsed.Value, headers.ContainsKey(SindriHeaders.LaunchSecret)), log, method, path);
         if (Refusal(context.RequestServices, caller, Header(headers, SindriHeaders.Token)) is { } refusal)
         {
             LogRefusedHuman(log, method, path, refusal);
@@ -69,9 +60,23 @@ internal static partial class CallerContextMiddleware
             return;
         }
 
-        var accessor = context.RequestServices.GetRequiredService<ICallerContextAccessor>();
         var ids = context.RequestServices.GetRequiredService<IIdGenerator>();
-        using (accessor.Enter(CallerContext.Http(new HttpCaller(caller.Class, caller.Terminal, caller.Client, caller.Repo, caller.Launch), ids)))
+        await As(context, next, CallerContext.Http(new HttpCaller(caller.Class, caller.Terminal, caller.Client, caller.Repo, caller.Launch), ids)).ConfigureAwait(false);
+    }
+
+    private static ParsedCaller Known(ParsedCaller caller, ILogger log, string method, string path)
+    {
+        if (caller.UnknownClient is { } label)
+        {
+            LogUnknownClient(log, method, path, label);
+        }
+
+        return caller;
+    }
+
+    private static async Task As(HttpContext context, RequestDelegate next, CallerContext caller)
+    {
+        using (context.RequestServices.GetRequiredService<ICallerContextAccessor>().Enter(caller))
         {
             await next(context).ConfigureAwait(false);
         }

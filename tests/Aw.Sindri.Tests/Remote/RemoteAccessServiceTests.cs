@@ -34,6 +34,18 @@ public sealed class RemoteAccessServiceTests
     private RemoteStatusReader Reader => new(_store, _listener, new Aw.Sindri.Tests.SetupSources.FixedBuildStamps());
 
     [Fact]
+    public async Task Remote_access_is_on_until_a_person_turns_it_off_and_status_says_why_a_port_is_closed()
+    {
+        _listener.FailsToOpen = "another program holds 127.0.0.1:7494";
+        _ = await _listener.Open(Cancel);
+
+        var status = (await new GetRemoteStatusService(Reader, Owner).Handle(new GetRemoteStatusRequest(), Cancel)).Value;
+
+        Assert.Equal((true, false, "another program holds 127.0.0.1:7494"), (status.Enabled, status.Listening, status.ClosedReason));
+        Assert.Null((await _store.State(Cancel)).Value.ChangedAt);
+    }
+
+    [Fact]
     public async Task On_opens_the_port_records_it_and_answers_the_ssh_command()
     {
         var status = (await new TurnRemoteOnService(_store, _listener, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel)).Value;
@@ -48,6 +60,7 @@ public sealed class RemoteAccessServiceTests
     [Fact]
     public async Task On_records_nothing_when_the_port_cannot_open()
     {
+        _ = await _store.SetEnabled(enabled: false, "human:cli", Cancel);
         _listener.FailsToOpen = "the port is taken";
 
         var answer = await new TurnRemoteOnService(_store, _listener, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel);
@@ -74,6 +87,7 @@ public sealed class RemoteAccessServiceTests
     [Fact]
     public async Task A_code_is_minted_only_while_remote_access_is_on()
     {
+        _ = await _store.SetEnabled(enabled: false, "human:cli", Cancel);
         var answer = await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel);
 
         Assert.Equal(SindriErrors.RemoteOff.Code, answer.Error.Code);

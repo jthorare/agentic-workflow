@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 
@@ -20,7 +21,7 @@ internal sealed class ServeDaemonInstaller(DaemonTool tool, bool isMacOs, string
     internal static readonly IReadOnlyList<string> Carried = ["PATH", "AW_STATE_DIR", "AW_SINDRI_HOME", "AW_SINDRI_PORT", "AW_SINDRI_REMOTE_PORT", "AW_SINDRI_SKILLS_DIR"];
 
     /// <summary>Gets where the plist is written.</summary>
-    internal string PlistPath => LaunchdPlist.PathUnder(home);
+    internal string PlistPath { get; } = LaunchdPlist.PathUnder(home);
 
     /// <summary>What an install would write and run, for --dry-run. Writes nothing.</summary>
     /// <param name="sindri">The sindri command the job runs.</param>
@@ -63,6 +64,11 @@ internal sealed class ServeDaemonInstaller(DaemonTool tool, bool isMacOs, string
             _ = Directory.CreateDirectory(Path.GetDirectoryName(PlistPath) ?? home);
             var staged = PlistPath + ".tmp";
             await File.WriteAllTextAsync(staged, plan.Plist, cancellationToken).ConfigureAwait(false);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(staged, UnixFileMode.UserRead | UnixFileMode.UserWrite);   // 0600: the plist names paths of this home
+            }
+
             File.Move(staged, PlistPath, overwrite: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -75,7 +81,7 @@ internal sealed class ServeDaemonInstaller(DaemonTool tool, bool isMacOs, string
         var loaded = await tool(Launchctl, ["bootstrap", domain.Value, PlistPath], cancellationToken).ConfigureAwait(false);
         return loaded.ExitCode == 0
             ? Unit.Value
-            : SindriErrors.RemoteDaemonUnavailable.With($"launchctl bootstrap {domain.Value} failed with exit {loaded.ExitCode}: {Said(loaded)} (fix: read the message, then run 'sindri serve install-daemon' again; the plist is at {PlistPath})");
+            : SindriErrors.RemoteDaemonUnavailable.With($"launchctl bootstrap {domain.Value} failed with exit {loaded.ExitCode.ToString(CultureInfo.InvariantCulture)}: {Said(loaded)} (fix: read the message, then run 'sindri serve install-daemon' again; the plist is at {PlistPath})");
     }
 
     /// <summary>Unloads the job and deletes the plist. Nothing loaded and no file is success.</summary>

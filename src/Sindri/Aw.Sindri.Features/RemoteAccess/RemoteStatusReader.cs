@@ -27,7 +27,8 @@ internal sealed class RemoteStatusReader(IPairedDeviceStore store, IRemoteListen
         var devices = await store.Devices(cancellationToken).ConfigureAwait(false);
         return devices.IsError
             ? devices.Error
-            : new RemoteStatusResponse(state.Value.Enabled, Running: true, listener.Listening, listener.Port, install.Value, builds.Running() ?? "dev",
+            : new RemoteStatusResponse(state.Value.Enabled, Running: true, listener.Listening,
+                state.Value.Enabled && !listener.Listening ? listener.ClosedReason : null, listener.Port, install.Value, builds.Running() ?? "dev",
                 RemoteTunnel.Command(listener.Port, listener.SshTarget), RemoteTunnel.Url(listener.Port), [.. devices.Value.Select(RemoteDeviceView.From)]);
     }
 }

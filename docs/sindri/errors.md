@@ -240,11 +240,11 @@ The remote port and its paired devices (`docs/sindri/remote.md`). The port answe
 
 | Code | Meaning | Fix |
 |---|---|---|
-| `SND-REMOTE-001` | The device isn't paired, or its pairing was revoked. The remote port answers 401. | On the host run `sindri remote pair`, then pair the device again. |
-| `SND-REMOTE-002` | The pair code doesn't pair: it is wrong, older than 5 minutes, used already or burned by three wrong tries. A page that asks for the credential in the reply gets this code too. | On the host run `sindri remote pair` for a new code. |
+| `SND-REMOTE-001` | The device isn't paired, its pairing was revoked, or it made no request for 30 days. The remote port answers 401. | On the host run `sindri remote pair`, then pair the device again. |
+| `SND-REMOTE-002` | The pair code doesn't pair: it is wrong, older than 5 minutes, used already or replaced by a newer code. | On the host run `sindri remote pair` for a new code. |
 | `SND-REMOTE-003` | The request's `Host`, `Origin`, `Sec-Fetch-Site` or `X-Sindri-Remote` header doesn't match a page the remote port served. | Open the page at `http://127.0.0.1:<port>/app` through the tunnel. |
-| `SND-REMOTE-004` | Remote access is off, or its port can't be opened. | On the host run `sindri remote on`. `sindri doctor` says why a port stays closed. |
-| `SND-REMOTE-005` | More than 10 pairing attempts reached the port in one minute. | Wait for the seconds in `Retry-After`, then try the code again. |
+| `SND-REMOTE-004` | Remote access is off, or its port can't be opened. | On the host run `sindri remote status`: it says why the port is closed. After `sindri remote off`, run `sindri remote on`. |
+| `SND-REMOTE-005` | More than 10 wrong pair codes reached the port in one minute. A right code still pairs. | Wait for the seconds in `Retry-After`, then try the code again. |
 | `SND-REMOTE-006` | `sindri serve install-daemon` can't install the launchd job: the system isn't macOS, or `launchctl` refused. | On Linux start serve yourself with `sindri --headless`. On macOS read the `launchctl` text in the message. |
 | `SND-REMOTE-007` | No paired device has that id. | `sindri remote status` lists the ids. |
 | `SND-REMOTE-008` | The remote page has no file by that name, or the request for `/app` came through Sindri's own port. | Open `/app` on the remote port. |

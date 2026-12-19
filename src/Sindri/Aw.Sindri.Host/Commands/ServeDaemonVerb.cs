@@ -18,7 +18,7 @@ internal static class ServeDaemonVerb
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(installer);
         var (remove, dryRun) = (args.Contains("--remove", StringComparer.Ordinal), args.Contains("--dry-run", StringComparer.Ordinal));
-        if (args.Any(static a => a is not ("--remove" or "--dry-run")) || args.Distinct(StringComparer.Ordinal).Count() != args.Length)
+        if (args.Any(static a => a is not ("--remove" or "--dry-run")) || args.Length > (remove ? 1 : 0) + (dryRun ? 1 : 0))
         {
             await console.Error.WriteLineAsync(Usage).ConfigureAwait(false);
             return 2;
@@ -41,14 +41,7 @@ internal static class ServeDaemonVerb
 
         if (remove)
         {
-            var removed = await installer.Remove(ct).ConfigureAwait(false);
-            if (removed.IsError)
-            {
-                return await Fail(console.Error, removed.Error, 1).ConfigureAwait(false);
-            }
-
-            await console.Out.WriteLineAsync(removed.Value ? $"removed {plan.Value.Path}; serve no longer starts at login" : "no serve daemon was installed").ConfigureAwait(false);
-            return 0;
+            return await Remove(installer, plan.Value, console, ct).ConfigureAwait(false);
         }
 
         var installed = await installer.Install(plan.Value, ct).ConfigureAwait(false);
@@ -58,6 +51,18 @@ internal static class ServeDaemonVerb
         }
 
         await console.Out.WriteLineAsync($"installed {plan.Value.Path}; serve starts at login and after a crash (remove: sindri serve install-daemon --remove)").ConfigureAwait(false);
+        return 0;
+    }
+
+    private static async Task<int> Remove(ServeDaemonInstaller installer, ServeDaemonPlan plan, (TextWriter Out, TextWriter Error) console, CancellationToken ct)
+    {
+        var removed = await installer.Remove(ct).ConfigureAwait(false);
+        if (removed.IsError)
+        {
+            return await Fail(console.Error, removed.Error, 1).ConfigureAwait(false);
+        }
+
+        await console.Out.WriteLineAsync(removed.Value ? $"removed {plan.Path}; serve no longer starts at login" : "no serve daemon was installed").ConfigureAwait(false);
         return 0;
     }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Remote;
 using Xunit;
@@ -40,7 +41,7 @@ public abstract class PairedDeviceStoreContract
     public async Task Remote_access_is_off_until_it_is_turned_on_and_remembers_who_changed_it()
     {
         var store = Create();
-        Expect.Equal(RemoteState.Off, (await store.State(Token)).Value);
+        Expect.Equal(RemoteState.Default, (await store.State(Token)).Value);
 
         _ = await store.SetEnabled(enabled: true, Owner, Token);
         var on = (await store.State(Token)).Value;
@@ -66,8 +67,8 @@ public abstract class PairedDeviceStoreContract
         Expect.Equal(("phone", true), (found?.Name, found?.RevokedAt is null));
         Expect.Equal(found?.PairedAt + RemoteSecrets.DeviceIdle, found?.ExpiresAt);
         Expect.True(minted.ExpiresAt > found?.PairedAt);
-        Expect.Equal([attempt.Device], (await store.Devices(Token)).Value);
-        Expect.True((await store.IsLive(found?.Id ?? default, Token)).Value);
+        Expect.Equal(attempt.Device, (await store.Devices(Token)).Value.Single());
+        Expect.True(found is not null && (await store.IsLive(found.Id, Token)).Value);
         Expect.True((await store.FindByToken("token-2", Token)).Value is null);
     }
 
@@ -91,7 +92,7 @@ public abstract class PairedDeviceStoreContract
         var store = Create();
         _ = await store.Mint("code-1", _life, Token);
 
-        var attempts = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => Task.Run(async () => (await store.Pair("code-1", $"token-{i}", $"device {i}", Token)).Value, Token)));
+        var attempts = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => Task.Run(async () => (await store.Pair("code-1", "token-" + i.ToString(CultureInfo.InvariantCulture), "device " + i.ToString(CultureInfo.InvariantCulture), Token)).Value, Token)));
 
         Expect.Equal(1, attempts.Count(static a => a.Device is not null));
         Expect.Equal(1, (await store.Devices(Token)).Value.Count);
@@ -105,7 +106,7 @@ public abstract class PairedDeviceStoreContract
 
         for (var attempt = 0; attempt < 25; attempt++)
         {
-            Expect.True((await store.Pair($"wrong-{attempt}", "token-x", "x", Token)).Value.Device is null);
+            Expect.True((await store.Pair("wrong-" + attempt.ToString(CultureInfo.InvariantCulture), "token-x", "x", Token)).Value.Device is null);
         }
 
         var right = (await store.Pair("code-1", "token-1", "phone", Token)).Value;
