@@ -52,8 +52,7 @@ internal static partial class RemoteGate
     private static async Task Invoke(HttpContext context, RequestDelegate next)
     {
         var services = context.RequestServices;
-        var listener = services.GetRequiredService<IRemoteListener>();
-        if (context.Connection.LocalPort != listener.Port || !services.GetRequiredService<RemoteEndpointSource>().EverOpened)
+        if (!services.GetRequiredService<RemoteEndpointSource>().WasOpened(context.Connection.LocalPort))
         {
             await next(context).ConfigureAwait(false);   // Sindri's own port: nothing here applies
             return;

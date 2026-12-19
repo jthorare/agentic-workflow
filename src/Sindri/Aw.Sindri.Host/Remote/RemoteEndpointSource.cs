@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Aw.Sindri.Host.Remote;
 
 /// <summary>
@@ -9,11 +11,18 @@ internal sealed class RemoteEndpointSource : ConfigurationProvider, IConfigurati
 {
     private const string Key = "Endpoints:Remote:Url";
 
+    private readonly ConcurrentDictionary<int, bool> _opened = new();
+
     /// <summary>Gets the address Kestrel is asked to listen on, or null while remote access is off.</summary>
     internal string? Url { get; private set; }
 
-    /// <summary>Gets a value indicating whether the remote port was ever asked to open in this process. Until then no request is a remote one, whatever port it came in on.</summary>
-    internal bool EverOpened { get; private set; }
+    /// <summary>
+    /// Whether <paramref name="port"/> was ever the remote port in this process. The port can move to a free one and back, and Kestrel may still hold the old one for
+    /// some seconds after it was closed: a request on it stays a remote one, and never counts as a call on Sindri's own port.
+    /// </summary>
+    /// <param name="port">The local port a request came in on.</param>
+    /// <returns>True once Kestrel was asked to listen on it as the remote port.</returns>
+    internal bool WasOpened(int port) => _opened.ContainsKey(port);
 
     public IConfigurationProvider Build(IConfigurationBuilder builder) => this;
 
@@ -26,11 +35,11 @@ internal sealed class RemoteEndpointSource : ConfigurationProvider, IConfigurati
         if (url is not null)
         {
             data[Key] = url;
+            _ = _opened.TryAdd(new Uri(url).Port, value: true);   // before Kestrel hears of it, so its first request is a remote one already
         }
 
         Data = data;
         Url = url;
-        EverOpened |= url is not null;
         OnReload();
     }
 }

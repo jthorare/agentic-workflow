@@ -97,24 +97,10 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
             return Unit.Value;
         }
 
-        if (Refusal(addresses) is { } refusal)
+        var chosen = Choose(addresses);
+        if (chosen.IsError)
         {
-            if (options.Named)
-            {
-                return SindriErrors.RemoteOff.With("Remote access can't turn on: " + refusal);
-            }
-
-            _port = Free();
-        }
-        else if (Started() && (options.Taken ?? Taken)(_port))
-        {
-            if (options.Named)
-            {
-                return SindriErrors.RemoteOff.With(string.Create(CultureInfo.InvariantCulture,
-                    $"another program holds 127.0.0.1:{_port} (fix: close that program, or set {RemotePorts.Variable} to another port, then run 'sindri restart')"));
-            }
-
-            _port = Free();   // nobody named a port, so any free one serves: a client reads the number from 'sindri remote status --json'
+            return chosen;
         }
 
         if (await Bind(cancellationToken).ConfigureAwait(false))
@@ -133,6 +119,27 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
 
         return SindriErrors.RemoteOff.With(string.Create(CultureInfo.InvariantCulture,
             $"127.0.0.1:{_port} didn't open within {_wait.TotalSeconds:0} seconds: another program may hold it (fix: sindri restart; when it stays closed, set {RemotePorts.Variable} to another port)"));
+    }
+
+    // Settles which port to bind: the named or default one, or a free one when nobody named a port and the default can't be used.
+    private Result<Unit> Choose(ICollection<string> addresses)
+    {
+        var refusal = Refusal(addresses);
+        if (refusal is null && !(Started() && (options.Taken ?? Taken)(_port)))
+        {
+            return Unit.Value;
+        }
+
+        if (!options.Named)
+        {
+            _port = Free();   // nobody named a port, so any free one serves: a client reads the number from 'sindri remote status --json'
+            return Unit.Value;
+        }
+
+        return SindriErrors.RemoteOff.With(refusal is not null
+            ? "Remote access can't turn on: " + refusal
+            : string.Create(CultureInfo.InvariantCulture,
+                $"another program holds 127.0.0.1:{_port} (fix: close that program, or set {RemotePorts.Variable} to another port, then run 'sindri restart')"));
     }
 
     private async ValueTask<bool> Bind(CancellationToken cancellationToken)
