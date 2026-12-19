@@ -37,6 +37,45 @@ expect_refusal() {  # <packet> <message substring> <label>
   [ ! -e "$1/tdd-share.html" ] || fail "$3: a refused story must write nothing"
 }
 
+test_model_diagram() {
+  local p; p="$(packet erd)"
+  echo '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"/>' >"$p/diagrams/schema.svg"
+  # tables-only stays as it is: the example's model section renders its table cards
+  build "$p" >/dev/null || fail "example story should build"
+  has -F -e 'class="tbl ' "$p/tdd-share.html" || fail "a tables-only model keeps its table cards"
+  ! has -F -e 'model-diagram' "$p/tdd-share.html" "$p/deck.html" || fail "a tables-only model has no diagram figure"
+  # a model with a diagram: one full-width figure on the page and on a slide, the SVG inlined, no table cards
+  edit_story "$p" '
+for ch in s["chapters"]:
+    for sec in ch["sections"]:
+        if sec["type"] == "model":
+            sec.pop("tables", None); sec["diagram"] = {"src": "diagrams/schema.svg", "alt": "Orders schema", "caption": "6 tables, 2 domains"}'
+  build "$p" >/dev/null || fail "a model with a diagram should build"
+  has -F -e '<figure class="figure model-diagram">' "$p/tdd-share.html" || fail "the page needs the model diagram figure"
+  has -F -e '<figure class="figure model-diagram">' "$p/deck.html" || fail "the deck needs the model diagram figure"
+  has -F -e '6 tables, 2 domains' "$p/tdd-share.html" || fail "the caption should show"
+  has -F -e 'alt="Orders schema"' "$p/tdd-share.html" || fail "the alt text should show"
+  ! has -F -e 'src="diagrams/' "$p/tdd-share.html" "$p/deck.html" || fail "the diagram SVG should be inlined"
+  ! has -F -e 'class="tbl ' "$p/tdd-share.html" || fail "a diagram replaces the table cards"
+  local before; before="$(cat "$p/tdd-share.html" "$p/deck.html")"
+  build "$p" >/dev/null; [ "$before" = "$(cat "$p/tdd-share.html" "$p/deck.html")" ] || fail "a rebuild should be byte-identical"
+  # a diagram with no alt text, or a missing file, is refused
+  edit_story "$p" '
+for ch in s["chapters"]:
+    for sec in ch["sections"]:
+        if sec["type"] == "model":
+            sec["diagram"].pop("alt")'
+  rm -f "$p/tdd-share.html" "$p/deck.html"
+  expect_refusal "$p" "diagram: missing alt" "a model diagram without alt text"
+  edit_story "$p" '
+for ch in s["chapters"]:
+    for sec in ch["sections"]:
+        if sec["type"] == "model":
+            sec["diagram"]["alt"] = "x"; sec["diagram"]["src"] = "diagrams/nope.svg"'
+  expect_refusal "$p" "diagrams/nope.svg" "a model diagram whose file is missing"
+  echo "PASS: test_model_diagram"
+}
+
 test_builds_both_pages_from_the_example() {
   local p; p="$(packet example)"
   build "$p" >/dev/null || fail "example story should build"
@@ -179,6 +218,7 @@ test_slices_show_the_pr_order() {
   echo "PASS: test_slices_show_the_pr_order"
 }
 
+test_model_diagram
 test_builds_both_pages_from_the_example
 test_user_facing_needs_a_visual
 test_slices_show_the_pr_order
