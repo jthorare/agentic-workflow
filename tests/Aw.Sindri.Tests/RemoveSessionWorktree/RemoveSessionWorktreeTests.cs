@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -125,6 +126,27 @@ public sealed class RemoveSessionWorktreeTests : IDisposable
 
         Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.ToString() : null);
         Assert.Empty(_r.Worktrees.Live);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_second_remove_while_git_deletes_the_tree_is_SND_AGENT_018_and_the_next_one_is_not_blocked()
+    {
+        _ = await Started();
+        Result<RemovedWorktree>? second = null;
+        _r.Worktrees.BeforeRemove = async _ =>
+        {
+            _r.Worktrees.BeforeRemove = null;
+            second = await _r.RemoveService().Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token);
+        };
+
+        var first = await _r.RemoveService().Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token);
+
+        Assert.True(first.IsSuccess, first.IsError ? first.Error.ToString() : null);
+        Assert.NotNull(second);
+        Assert.True(second.IsError, "two removes of one tree ran at once");
+        Assert.Equal(SindriErrors.AgentWorktreeKept.Code, second.Error.Code);
+        Assert.Contains("is being removed since", second.Error.Message, StringComparison.Ordinal);
+        Assert.True((await _r.RemoveService().Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token)).IsSuccess, "the mark of a remove that ended must not block the next one");
     }
 
     [Fact, Trait("Lane", "unit")]
