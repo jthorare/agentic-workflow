@@ -28,7 +28,7 @@ public static class WorktreeCollisionRules
     /// <param name="diffs">The active worktrees' changes.</param>
     /// <param name="roots">The Terraform root directories (<see cref="RootsOf"/>).</param>
     /// <returns>One collision per pair and kind: a Blocking one per shared root, a Warning one for the shared files outside every shared root.</returns>
-    public static IReadOnlyList<WorktreeCollision> Detect(IReadOnlyList<WorktreeDiff> diffs, IReadOnlySet<string> roots)
+    public static IReadOnlyList<WorktreeCollision> Detect(IReadOnlyList<WorktreeChangeSet> diffs, IReadOnlySet<string> roots)
     {
         ArgumentNullException.ThrowIfNull(diffs);
         ArgumentNullException.ThrowIfNull(roots);
@@ -50,7 +50,7 @@ public static class WorktreeCollisionRules
     /// <param name="roots">The Terraform root directories.</param>
     /// <param name="root">The root a new launch targets.</param>
     /// <returns>The names of the worktrees that changed a file inside <paramref name="root"/>.</returns>
-    public static IReadOnlyList<string> Claimants(IReadOnlyList<WorktreeDiff> diffs, IReadOnlySet<string> roots, string root)
+    public static IReadOnlyList<string> Claimants(IReadOnlyList<WorktreeChangeSet> diffs, IReadOnlySet<string> roots, string root)
     {
         ArgumentNullException.ThrowIfNull(diffs);
         ArgumentNullException.ThrowIfNull(roots);
@@ -58,7 +58,7 @@ public static class WorktreeCollisionRules
         return [.. diffs.Where(d => d.Files.Any(f => RootFor(f, roots) is { } r && string.Equals(r, root, StringComparison.Ordinal))).Select(static d => d.Worktree)];
     }
 
-    private static IEnumerable<WorktreeCollision> Pair(WorktreeDiff a, WorktreeDiff b, IReadOnlySet<string> roots)
+    private static IEnumerable<WorktreeCollision> Pair(WorktreeChangeSet a, WorktreeChangeSet b, IReadOnlySet<string> roots)
     {
         var shared = new HashSet<string>(a.Files.Intersect(b.Files, StringComparer.Ordinal), StringComparer.Ordinal);
         var sharedRoots = a.Files.Select(f => RootFor(f, roots)).OfType<string>()
