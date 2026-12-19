@@ -11,6 +11,7 @@ internal sealed partial class BoardCardViewModel
     {
         Version = card.Card.Version;
         (IssueKey, IsHandsOff) = (BoardText.Clean(card.Card.IssueKey), card.Card.HandsOff);
+        PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
@@ -20,6 +21,7 @@ internal sealed partial class BoardCardViewModel
     /// <param name="card">The open PR as served.</param>
     internal void Update(BoardPrOnlyCardView card)
     {
+        PrimaryPr = BoardText.Clean(card.Pr.Pr);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
         Draw(card.Pr, card.Column, card.Pr.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
@@ -29,6 +31,7 @@ internal sealed partial class BoardCardViewModel
     /// <param name="card">The live session as served.</param>
     internal void Update(BoardSessionOnlyCardView card)
     {
+        PrimaryPr = string.Empty;
         var cleanTitle = BoardText.Clean(card.Title);
         var cleanIssue = BoardText.Clean(card.IssueKey);
         IssueKey = string.Equals(cleanIssue, cleanTitle, StringComparison.OrdinalIgnoreCase) ? string.Empty : cleanIssue;
@@ -110,6 +113,7 @@ internal sealed partial class BoardCardViewModel
 
         Name = BuildName();
         RaiseComputed();
+        RefreshQuickAction();
     }
 
     private void RaiseComputed()

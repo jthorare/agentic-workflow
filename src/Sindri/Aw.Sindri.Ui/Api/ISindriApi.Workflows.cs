@@ -77,6 +77,14 @@ internal partial interface ISindriApi
     /// <returns>What the trigger became (started, queued or skipped), SND-GRAPH-105 for a workflow that is off, SND-GRAPH-008 for an unknown one, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/workflows/{slug}/runs with a JSON payload object: starts a run of the active revision by hand with card or trigger context. A human action, sent once, never retried.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="slug">The workflow.</param>
+    /// <param name="payloadJson">The JSON object text handed to the workflow's manual trigger, or null for none.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>What the trigger became (started, queued or skipped), SND-GRAPH-105 for a workflow that is off, SND-GRAPH-008 for an unknown one, or SND-UI-002/003.</returns>
+    public Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, string? payloadJson, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/workflows/{slug}/runs with a revision: runs that saved revision once; the live revision stays (#3691). A human action, sent once, never retried.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="slug">The workflow.</param>

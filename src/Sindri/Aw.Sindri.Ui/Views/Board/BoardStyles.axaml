@@ -237,6 +237,77 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
   </Style>
 
+  <!-- Clawban-style Quick Action split pill (primary 1-click action + chevron menu) -->
+  <Style Selector="Border.board-qa-group">
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.board-qa-group.paused">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+  </Style>
+  <Style Selector="Border.board-qa-group.busy">
+    <Setter Property="Opacity" Value="0.72" />
+  </Style>
+  <Style Selector="Border.board-qa-sep">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="Opacity" Value="0.45" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Border.board-qa-group.paused Border.board-qa-sep">
+    <Setter Property="Background" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Border.board-qa-group Button.board-qa-primary">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+  <Style Selector="Border.board-qa-group Button.board-qa-primary:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
+  </Style>
+  <Style Selector="Border.board-qa-group Button.board-qa-primary:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimaryPressed}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
+  </Style>
+  <Style Selector="Border.board-qa-group Button.board-qa-primary:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkTertiary}" />
+  </Style>
+  <Style Selector="Border.board-qa-group Button.board-qa-menu">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="6,3" />
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="MinWidth" Value="22" />
+    <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
+  <Style Selector="Border.board-qa-group Button.board-qa-menu:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
+  </Style>
+  <Style Selector="Border.board-qa-group.paused Button.board-qa-menu:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+  <Style Selector="TextBlock.board-qa-feedback">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+  </Style>
+
   <!-- 4-stage lifecycle rail -->
   <Style Selector="TextBlock.board-rail-step">
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />

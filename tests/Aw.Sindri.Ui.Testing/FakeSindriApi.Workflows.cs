@@ -15,6 +15,7 @@ internal sealed partial class FakeSindriApi
     private readonly List<(string Slug, string Before)> _workflowRunsPages = [];
     private int _workflowRunCalls;
     private readonly List<string> _startedWorkflows = [];
+    private readonly List<(string Slug, string? Payload)> _startedWorkflowPayloads = [];
     private readonly List<string> _cancelledWorkflowRuns = [];
     private readonly List<string> _seenWorkflowRuns = [];
     private readonly List<string> _agentNodeControls = [];
@@ -59,6 +60,9 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>Every workflow a run was started for, in order.</summary>
     public IReadOnlyList<string> StartedWorkflows { get { lock (_gate) { return [.. _startedWorkflows]; } } }
+
+    /// <summary>Every workflow run started with its payload JSON (or null), in order.</summary>
+    public IReadOnlyList<(string Slug, string? Payload)> StartedWorkflowPayloads { get { lock (_gate) { return [.. _startedWorkflowPayloads]; } } }
 
     /// <summary>Every run a cancel was sent for, in order.</summary>
     public IReadOnlyList<string> CancelledWorkflowRuns { get { lock (_gate) { return [.. _cancelledWorkflowRuns]; } } }
@@ -187,11 +191,15 @@ internal sealed partial class FakeSindriApi
         return Answer<WorkflowRunView>(api, WorkflowRoutes.Run(runId), answer);
     }
 
-    public async Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, CancellationToken cancellationToken)
+    public Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, CancellationToken cancellationToken) =>
+        StartWorkflowRun(api, slug, payloadJson: null, cancellationToken);
+
+    public async Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, string? payloadJson, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _startedWorkflows.Add(slug);
+            _startedWorkflowPayloads.Add((slug, payloadJson));
         }
 
         await WaitFor(StartWorkflowRunGate, cancellationToken).ConfigureAwait(false);

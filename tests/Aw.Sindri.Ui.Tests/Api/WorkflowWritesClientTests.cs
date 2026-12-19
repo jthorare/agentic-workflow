@@ -27,6 +27,22 @@ public sealed class WorkflowWritesClientTests
     }
 
     [Fact]
+    public async Task StartWorkflowRun_with_payload_posts_the_json_payload_to_the_runs_path()
+    {
+        var canned = new Canned("""{"run":"stage-design@1:2","status":"started","reason":null}""");
+        const string payload = """{"cardId":"crd_1","title":"Ship quick actions"}""";
+
+        var started = await Client(canned).StartWorkflowRun(_api, "stage-design", payload, Token);
+
+        var sent = Assert.Single(canned.Seen);
+        Assert.Equal("POST", sent.Method);
+        Assert.Equal("/sindri/workflows/stage-design/runs", sent.Path);
+        using var doc = System.Text.Json.JsonDocument.Parse(sent.Body);
+        Assert.Equal(payload, doc.RootElement.GetProperty("payload").GetString());
+        Assert.Equal(("stage-design@1:2", "started"), (started.Value.Run, started.Value.Status));
+    }
+
+    [Fact]
     public async Task StartWorkflowRevisionRun_posts_the_revision_to_the_runs_path()
     {
         var canned = new Canned("""{"run":"morning-check@2:1","status":"started","reason":null}""");

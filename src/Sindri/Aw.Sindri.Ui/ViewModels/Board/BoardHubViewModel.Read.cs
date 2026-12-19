@@ -57,6 +57,7 @@ internal sealed partial class BoardHubViewModel
 
         Show(composed);
         await LoadBoardBindingsAsync(url, board, read, cancellationToken).ConfigureAwait(true);
+        await LoadAvailableWorkflowsForQuickActionsAsync(url, board, read, cancellationToken).ConfigureAwait(true);
     }
 
     // The last good board stays under the failed text; with none drawn, or another board's cards drawn, the failure is the page.
@@ -196,6 +197,7 @@ internal sealed partial class BoardHubViewModel
         Patch.To(AvailableColumns, [.. columns.Select(static c => c.Key)]);
         SyncOutcomeChoices();
         ApplyColumnBadges();
+        RefreshCardQuickActions();
     }
 
     // The buckets that hold a PR the radar counts, in the buckets' own order; a bucket this build doesn't know comes last, named by its word.

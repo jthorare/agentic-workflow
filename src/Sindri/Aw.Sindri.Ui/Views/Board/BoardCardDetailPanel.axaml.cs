@@ -20,6 +20,14 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     private void OnPeek(object? sender, RoutedEventArgs e) => CurrentCard?.Peek();
 
+    private void OnQuickActionMenu(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && CurrentCard is { IsDraggable: true } card)
+        {
+            BoardView.OpenQuickActionMenu(button, card);
+        }
+    }
+
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnStatusChanged(object? sender, SelectionChangedEventArgs e)
     {
@@ -70,6 +78,14 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         if (CurrentCard is { } card)
         {
             await card.Start(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnQuickActionPrimary(object? sender, RoutedEventArgs e)
+    {
+        if (CurrentCard is { } card)
+        {
+            await card.RunPrimaryQuickActionAsync(CancellationToken.None).ConfigureAwait(true);
         }
     }
 #pragma warning restore MA0155

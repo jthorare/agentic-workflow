@@ -160,6 +160,33 @@ internal static partial class Labels
     /// <summary>Card Move-to accessible name.</summary>
     internal const string BoardMoveToName = "Move card to column";
 
+    /// <summary>Card quick action chevron menu accessible name.</summary>
+    internal const string BoardQuickActionMenuName = "More quick actions";
+
+    /// <summary>Card quick action chevron menu tooltip.</summary>
+    internal const string BoardQuickActionMenuTip = "Quick actions for this card";
+
+    /// <summary>Card quick action button text while running.</summary>
+    internal const string BoardQuickActionRunning = "Running…";
+
+    /// <summary>Tooltip when a card's automation quick action is disabled by Hands-off.</summary>
+    internal const string BoardQuickActionPausedTip = "Automation paused (Hands-off) — resume from menu to run";
+
+    /// <summary>Menu item to run the active column workflow now.</summary>
+    internal const string BoardQuickActionRunColumnWorkflow = "Run column workflow now";
+
+    /// <summary>Menu item to pause automation on a card.</summary>
+    internal const string BoardQuickActionPauseAutomation = "Pause automation";
+
+    /// <summary>Menu item to resume automation on a card.</summary>
+    internal const string BoardQuickActionResumeAutomation = "Resume automation";
+
+    /// <summary>Inline feedback after pausing automation on a card.</summary>
+    internal const string BoardQuickActionPausedFeedback = "Automation paused";
+
+    /// <summary>Inline feedback after resuming automation on a card.</summary>
+    internal const string BoardQuickActionResumedFeedback = "Automation resumed";
+
     /// <summary>Detail panel close button accessible name.</summary>
     internal const string BoardDetailClose = "Close card details";
 

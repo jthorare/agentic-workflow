@@ -73,7 +73,12 @@ public sealed class BoardViewTests
     {
         var card = Card(window, "crd_1");
 
-        Assert.Equal([Labels.BoardOpenInRex, Labels.BoardPeekName, Labels.BoardMoveToName], Actions(card).Select(AutomationProperties.GetName), StringComparer.Ordinal);
+        Assert.Equal(
+            ["Move to In Review →", Labels.BoardQuickActionMenuName, Labels.BoardOpenInRex, Labels.BoardPeekName, Labels.BoardMoveToName],
+            Actions(card).Select(AutomationProperties.GetName),
+            StringComparer.Ordinal);
+        Assert.True(Action(card, "Move to In Review →").IsEffectivelyEnabled);
+        Assert.True(Action(card, Labels.BoardQuickActionMenuName).IsEffectivelyEnabled);
         Assert.True(Action(card, Labels.BoardOpenInRex).IsEffectivelyEnabled);
         Assert.True(Action(card, Labels.BoardPeekName).IsEffectivelyEnabled);
         return Task.CompletedTask;
@@ -150,7 +155,7 @@ public sealed class BoardViewTests
         Settle(window);
 
         var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(c => string.Equals(c.Name, "DetailStatusPicker", StringComparison.Ordinal));
-        _server.BoardWriteError = new Aw.Kernel.Error("SND-CARD-409", Aw.Kernel.ErrorKind.Conflict, "stale version");
+        _server.BoardWriteError = new Kernel.Error("SND-CARD-409", Kernel.ErrorKind.Conflict, "stale version");
         picker.SelectedItem = "Done";
         await Task.Delay(50, Token);
         Settle(window);
@@ -177,5 +182,30 @@ public sealed class BoardViewTests
         await Task.Delay(50, Token);
         Settle(window);
         Assert.Equal(originalColumn, prOnly.Column);
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task Quick_action_split_pill_renders_on_stored_cards_and_detail_panel_and_hides_on_PR_only_cards() => OnBoard(async (window, hub) =>
+    {
+        var stored = Card(window, "crd_1");
+        Assert.Contains(Actions(stored), b => string.Equals(AutomationProperties.GetName(b), "Move to Drafts →", StringComparison.Ordinal));
+        Assert.Contains(Actions(stored), b => string.Equals(AutomationProperties.GetName(b), Labels.BoardQuickActionMenuName, StringComparison.Ordinal));
+
+        var prOnly = Card(window, "acme/app#42");
+        Assert.DoesNotContain(Actions(prOnly), b => string.Equals(AutomationProperties.GetName(b), Labels.BoardQuickActionMenuName, StringComparison.Ordinal));
+
+        var cardVm = hub.Columns[1].Cards.Single(static c => c.IsDraggable);
+        hub.SelectCard(cardVm);
+        Settle(window);
+
+        var detailPrimary = window.GetVisualDescendants().OfType<Button>().Single(b => string.Equals(b.Name, "DetailQuickActionButton", StringComparison.Ordinal));
+        var detailMenu = window.GetVisualDescendants().OfType<Button>().Single(b => string.Equals(b.Name, "DetailQuickActionMenuButton", StringComparison.Ordinal));
+        Assert.True(detailPrimary.IsEffectivelyVisible && detailPrimary.IsEffectivelyEnabled);
+        Assert.True(detailMenu.IsEffectivelyVisible && detailMenu.IsEffectivelyEnabled);
+
+        await cardVm.SetHandsOff(on: true, Token);
+        Settle(window);
+        Assert.False(detailPrimary.IsEffectivelyEnabled);
+        Assert.True(detailMenu.IsEffectivelyEnabled);
     }, BoardSamples.Typical);
 }
