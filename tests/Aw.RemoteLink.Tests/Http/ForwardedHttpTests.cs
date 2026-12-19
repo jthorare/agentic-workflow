@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Infrastructure.Http;
@@ -11,7 +13,13 @@ public sealed class ForwardedHttpTests : IAsyncDisposable
     private const string Id = "0123456789abcdef0123456789abcdef";
     private static readonly DeviceCredential _credential = new("scratch-credential");
     private readonly CannedServer _server = new();
-    private readonly ForwardedHttp _http = new(new FakeTimeProvider());
+    private readonly FakeTimeProvider _clock = new();
+    private readonly ForwardedHttp _http;
+
+    public ForwardedHttpTests()
+    {
+        _http = new ForwardedHttp(_clock);
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -50,6 +58,42 @@ public sealed class ForwardedHttpTests : IAsyncDisposable
         Assert.Equal(ReachKind.NoAnswer, (await _http.Reached(closed, Ct)).Kind);
         Assert.Equal(CheckKind.NoAnswer, (await _http.Check(closed, _credential, Ct)).Kind);
         Assert.True((await _http.Pair(closed, new PairCode("code"), "phone", Ct)).IsError);
+    }
+
+    [Fact]
+    public async Task A_computer_that_takes_the_call_and_says_nothing_is_NoAnswer_after_the_limit_and_never_a_cancellation()
+    {
+        using var silent = Silent();
+        var port = ((IPEndPoint)silent.LocalEndpoint).Port;
+
+        var reached = _http.Reached(port, Ct).AsTask();
+        var check = _http.Check(port, _credential, Ct).AsTask();
+        var pair = _http.Pair(port, new PairCode("code"), "phone", Ct).AsTask();
+        _clock.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(ReachKind.NoAnswer, (await reached).Kind);
+        Assert.Equal(CheckKind.NoAnswer, (await check).Kind);
+        Assert.True((await pair).IsError);
+    }
+
+    [Fact]
+    public async Task The_callers_own_cancel_ends_the_call_as_a_cancellation()
+    {
+        using var silent = Silent();
+        using var person = new CancellationTokenSource();
+        var reached = _http.Reached(((IPEndPoint)silent.LocalEndpoint).Port, person.Token).AsTask();
+
+        await person.CancelAsync();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reached);
+    }
+
+    // The system takes the connection, and nobody reads it.
+    private static TcpListener Silent()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return listener;
     }
 
     [Fact]

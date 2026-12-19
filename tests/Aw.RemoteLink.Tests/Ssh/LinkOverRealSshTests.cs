@@ -18,7 +18,7 @@ public sealed class LinkOverRealSshTests : IAsyncDisposable
     private readonly CannedServer _sindri = new();
     private readonly ForwardedHttp _http = new(TimeProvider.System);
     private readonly RecordingLinkObserver _observer = new(TimeProvider.System);
-    private readonly InMemoryLinkSecrets _secrets = new();
+    private readonly InMemoryLinkSecrets _secrets = new(new FakeStepGate());
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
