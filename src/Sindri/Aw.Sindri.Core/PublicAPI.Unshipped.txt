@@ -29400,12 +29400,10 @@ Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Recorded.get -> Aw.Kernel.Result<bo
 Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Recorded.init -> void
 Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Step.get -> Aw.Sindri.Core.Reviews.Recheck.RecheckStep!
 Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Step.init -> void
-
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Deconstruct(out string! InputDigest, out long RepoId, out int Number, out string! BaseTip, out string? MergeBase, out string! Head, out string? DiffDigest, out int PolicyRevision, out bool Ready, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds, out string! ObservationDigest, out Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence? BotVerdict, out System.DateTimeOffset DecidedAt, out long? Generation) -> void
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Generation.get -> long?
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Generation.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.RecheckSlotUnreadable -> Aw.Kernel.ErrorDefinition!
-
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.ReadinessDecision(string! InputDigest, long RepoId, int Number, string! BaseTip, string? MergeBase, string! Head, string? DiffDigest, int PolicyRevision, bool Ready, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds, string! ObservationDigest, Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence? BotVerdict, System.DateTimeOffset DecidedAt, long? Generation = null) -> void
 Aw.Sindri.Core.Reviews.Recheck.RecheckSlot.Matches(Aw.Sindri.Core.Reviews.Recheck.RecheckSlot! other) -> bool
 Aw.Sindri.Core.Evolve.IProposalStore.Release(Aw.Sindri.Core.Evolve.ProposalId id, string! actor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Evolve.StoredProposal!>!>
@@ -30372,3 +30370,15 @@ static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator ==(Aw.Sindri.Core.Boar
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.get -> Aw.Sindri.Core.Boards.BoardCardRunSummary?
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.init -> void
 static Aw.Sindri.Core.Sandbox.Plan.SeatbeltProfile.TraversalAncestors(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan) -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.Sindri.Core.Launch.PromptCacheSwitchGuard
+Aw.Sindri.Core.Launch.RiskFloors
+Aw.Sindri.Core.Launches.CacheReadWeight
+const Aw.Sindri.Core.Launch.PromptCacheSwitchGuard.DefaultMinTokens = 50000 -> long
+const Aw.Sindri.Core.Launch.RiskFloors.IacTerraform = "iac:terraform" -> string!
+const Aw.Sindri.Core.Launch.RiskFloors.ProdDestroy = "prod:destroy" -> string!
+const Aw.Sindri.Core.Launch.RiskFloors.SecurityAuth = "security:auth" -> string!
+const Aw.Sindri.Core.Launches.CacheReadWeight.Factor = 0.10 -> decimal
+static Aw.Sindri.Core.Launch.PromptCacheSwitchGuard.Holds(long cacheReadTokens, int currentOrder, int candidateOrder, long minTokens = 50000) -> bool
+static Aw.Sindri.Core.Launch.RiskFloors.FloorOf(string? brief) -> Aw.Sindri.Core.Launch.ModelTier
+static Aw.Sindri.Core.Launch.RiskFloors.TagsOf(string? brief) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Launches.CacheReadWeight.Weighted(long inputTokens, long outputTokens, long? cacheReadTokens) -> long
