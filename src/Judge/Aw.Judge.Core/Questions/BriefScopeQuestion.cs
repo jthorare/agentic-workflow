@@ -74,7 +74,7 @@ public static partial class BriefScopeQuestion
         "Reply {\"decision\":\"ready\"} if this is concrete and checkable, {\"decision\":\"missing\"} if a required field is present but too vague to act on, or {\"decision\":\"needs_design\"} if it needs a design decision before it can be scoped at all.",
     ]);
 
-    // A concrete anchor: a path with a folder, a file with a known extension, a ticket key (#4248, ENG-12) or a `backticked` symbol or command.
-    [GeneratedRegex(@"[\w.-]+/[\w./-]+|\b[\w-]+\.(?:cs|ts|tsx|js|jsx|sh|md|json|ya?ml|py|go|rs|sql|props|csproj)\b|(?<![\w])#\d{2,}\b|\b[A-Z][A-Z0-9]+-\d+\b|`[^`\n]+`", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    // A concrete anchor: a path under a known top-level folder (a bare 'and/or' is not one), a file with a known extension, a ticket key (#4248, ENG-12) or a `backticked` symbol or command.
+    [GeneratedRegex(@"\b(?:src|tests?|docs|config|scripts|providers|lib|app|apps|packages|skills|\.github|\.agents)/[\w./-]+|\b[\w-]+\.(?:cs|ts|tsx|js|jsx|sh|md|json|ya?ml|py|go|rs|sql|props|csproj)\b|(?<![\w])#\d{2,}\b|\b[A-Z][A-Z0-9]+-\d+\b|`[^`\n]+`", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Anchor { get; }
 }

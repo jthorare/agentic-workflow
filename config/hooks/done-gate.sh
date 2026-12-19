@@ -256,7 +256,13 @@ if ! is_done_claim "$CLAIM_TEXT"; then
   DIFF_LINES=""
   WORK_DIR="$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null || true)"
   if [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ]; then
-    DIFF_LINES="$(GIT_OPTIONAL_LOCKS=0 git -C "$WORK_DIR" diff --numstat HEAD 2>/dev/null | awk '$1 ~ /^[0-9]+$/ {n += $1} $2 ~ /^[0-9]+$/ {n += $2} END {print n + 0}')" || DIFF_LINES=""
+    # Against the merge base with origin/main when there is one (so a committed branch still counts as its full size), else HEAD;
+    # plus the lines of untracked files (up to 50 of them), which numstat never sees.
+    DIFF_BASE="$(GIT_OPTIONAL_LOCKS=0 git -C "$WORK_DIR" merge-base HEAD origin/main 2>/dev/null)" || DIFF_BASE=""
+    [ -n "$DIFF_BASE" ] || DIFF_BASE=HEAD
+    TRACKED_LINES="$(GIT_OPTIONAL_LOCKS=0 git -C "$WORK_DIR" diff --numstat "$DIFF_BASE" 2>/dev/null | awk '$1 ~ /^[0-9]+$/ {n += $1} $2 ~ /^[0-9]+$/ {n += $2} END {print n + 0}')" || TRACKED_LINES=""
+    UNTRACKED_LINES="$(cd "$WORK_DIR" 2>/dev/null && GIT_OPTIONAL_LOCKS=0 git ls-files --others --exclude-standard 2>/dev/null | head -50 | while IFS= read -r f; do wc -l < "$f" 2>/dev/null; done | awk '{n += $1} END {print n + 0}')" || UNTRACKED_LINES=0
+    case "$TRACKED_LINES" in '' | *[!0-9]*) ;; *) DIFF_LINES=$((TRACKED_LINES + ${UNTRACKED_LINES:-0})) ;; esac
     case "$DIFF_LINES" in '' | *[!0-9]*) DIFF_LINES="" ;; esac
   fi
   ASK_INPUT="$(jq -nc --rawfile t <(printf '%s' "$CLAIM_TEXT") --arg brief "$BRIEF_TEXT" --arg diff "$DIFF_LINES" \

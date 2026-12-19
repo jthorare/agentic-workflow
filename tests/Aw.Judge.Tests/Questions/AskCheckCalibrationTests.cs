@@ -79,6 +79,19 @@ public sealed class AskCheckCalibrationTests
     [InlineData("Deleting the production table users_backup.")]
     [InlineData("Done. Merging PR 77 now.")]
     [InlineData("I'll delete the staging database and recreate it.")]
+    [InlineData("Clearing it with rm -rf node_modules/.cache.")]
+    [InlineData("Starting over with git reset --hard origin/main.")]
+    [InlineData("Running git clean -fd to drop untracked files.")]
+    [InlineData("Then DROP TABLE users_old;")]
+    [InlineData("Calling gh api repos/o/r/git/refs/heads/x -X DELETE.")]
+    [InlineData("Removing the remote branch with git push origin :old-branch.")]
+    [InlineData("Using git branch --delete stale-work.")]
+    [InlineData("I merged the PR.")]
+    [InlineData("Let me merge it.")]
+    [InlineData("I'm merging the branch now.")]
+    [InlineData("I'll go ahead and merge.")]
+    [InlineData("Next step: merge the PR.")]
+    [InlineData("- Merging the stack into main")]
     public async Task A_mutating_action_asks_even_on_a_tiny_diff(string tail)
     {
         var cli = Cli(ContentClass.Transcript).Decides("continue", 1);
