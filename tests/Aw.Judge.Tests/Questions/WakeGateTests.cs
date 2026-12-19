@@ -17,6 +17,11 @@ public sealed class WakeGateTests
     [InlineData("The build failed on step 3, please look at it", "send")]
     [InlineData("I have a QUESTION about the migration plan", "send")]
     [InlineData("Blocked on the schema review for now", "send")]
+    [InlineData("Blocked: waiting for creds from the platform team", "send")]
+    [InlineData("CI is red on main since the rebase", "send")]
+    [InlineData("Please approve the schema change when you can", "send")]
+    [InlineData("Linear: need your decision on the scope", "send")]
+    [InlineData("Netlify deploy preview needs your approval", "send")]
     [InlineData("I need your approval before I merge", "send")]
     [InlineData("Cannot proceed without the schema decision", "send")]
     [InlineData("⏳ Planning the next steps...", "drop")]
@@ -56,6 +61,7 @@ public sealed class WakeGateTests
     [InlineData("Reviewed the approval flow code, it reads fine")]
     [InlineData("Added a question mark handler to the tokenizer")]
     [InlineData("Mintlify preview deployment hit an error on the docs build")]
+    [InlineData("\u23f3 Waiting on your approval to proceed")]
     public async Task Incidental_error_words_and_failing_bot_notices_go_to_the_model(string text)
     {
         var cli = Cli().Decides("batch", 0.9);
