@@ -97,11 +97,11 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
             var check = await sandbox.SelfCheck(built.Value, TestContext.Current.CancellationToken);
             Assert.True(check.IsSuccess, check.IsError ? check.Error.Message : string.Empty);
 
-            var wrapped = sandbox.Wrap(built.Value, ["/usr/bin/perl", "-MIO::Socket::INET", "-e", "my $s = IO::Socket::INET->new(LocalAddr => '127.0.0.1', LocalPort => 0, Listen => 1, Proto => 'tcp') or die $!; my $c = IO::Socket::INET->new(PeerAddr => '127.0.0.1', PeerPort => $s->sockport(), Proto => 'tcp') or die $!;"]);
+            var wrapped = sandbox.Wrap(built.Value, ["/bin/sh", "-c", "/usr/bin/perl -MIO::Socket::INET -e 'my $s = IO::Socket::INET->new(LocalAddr => \"127.0.0.1\", LocalPort => 0, Listen => 1, Proto => \"tcp\") or die $!; my $c = IO::Socket::INET->new(PeerAddr => \"127.0.0.1\", PeerPort => $s->sockport(), Proto => \"tcp\") or die $!;' && /usr/bin/script -q /dev/null /usr/bin/true"]);
             Assert.True(wrapped.IsSuccess, wrapped.IsError ? wrapped.Error.Message : string.Empty);
 
             var run = processes.Run(wrapped.Value[0], [.. wrapped.Value.Skip(1)], TimeSpan.FromSeconds(15));
-            Assert.True(run.Succeeded, string.Create(CultureInfo.InvariantCulture, $"antigravity loopback bind failed (exit {run.ExitCode}): {run.Error}"));
+            Assert.True(run.Succeeded, string.Create(CultureInfo.InvariantCulture, $"antigravity loopback/pty failed (exit {run.ExitCode}): {run.Error}"));
         }
         finally
         {
