@@ -15,8 +15,8 @@ internal static class GraphTestWalk
 {
     /// <summary>True for the blocks the walk would park on, so a test run's node is not parked again after the block answered.</summary>
     /// <param name="type">The block type.</param>
-    /// <returns>True for 'wait' and 'ask_owner'.</returns>
-    public static bool Parks(string type) => string.Equals(type, "wait", StringComparison.Ordinal) || string.Equals(type, "ask_owner", StringComparison.Ordinal);
+    /// <returns>True for 'wait', 'ask_owner' and 'pr_wait'.</returns>
+    public static bool Parks(string type) => string.Equals(type, "wait", StringComparison.Ordinal) || string.Equals(type, "ask_owner", StringComparison.Ordinal) || string.Equals(type, PrWaitBlock.TypeName, StringComparison.Ordinal);
 
     /// <summary>Writes a test node's output so a "would have" row reads as it was recorded: an apostrophe stays an apostrophe, not \u0027.</summary>
     public static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };

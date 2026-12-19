@@ -191,6 +191,11 @@ internal sealed partial class GraphIterationWorkflow
             return await GraphWorkflow.Sleep(outcome).ConfigureAwait(true);   // why: the clock comment lives once, on Sleep
         }
 
+        if (string.Equals(node.Type, PrWaitBlock.TypeName, StringComparison.Ordinal))
+        {
+            return await GraphWorkflow.PrWait(outcome, () => RunBlock(node, _item)).ConfigureAwait(true);   // why: a new block type, so no history holds one and no patch is needed
+        }
+
         return string.Equals(node.Type, "ask_owner", StringComparison.Ordinal) && Workflow.Patched("graph-iteration-ask")
             ? await Ask(node, outcome).ConfigureAwait(true)
             : outcome;

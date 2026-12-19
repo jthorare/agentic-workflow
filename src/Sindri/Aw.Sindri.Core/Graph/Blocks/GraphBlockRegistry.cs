@@ -53,6 +53,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     public static IReadOnlyList<IGraphBlock> ParkingBlocks(IQuestionPort questions, TimeProvider clock) =>
         [new WaitBlock(clock), new AskOwnerBlock(questions, clock)];
 
+    /// <summary>The 'pr_wait' block (#5511 PR 1): waits for a pull request's checks, merge or attention on a durable timer, never a polling loop.</summary>
+    /// <param name="pulls">Reads the pull request (a plain forge GET, so a test run makes it for real).</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> PrWaitBlocks(Forge.IPullRequests pulls) => [new PrWaitBlock(pulls)];
+
     /// <summary>The 'workflow_result' block of agent-first PR 9: it reads a finished run's outputs.</summary>
     /// <param name="results">Where 'workflow_result' reads a run.</param>
     /// <returns>The block.</returns>

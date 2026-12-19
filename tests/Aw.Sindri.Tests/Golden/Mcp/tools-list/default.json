@@ -2306,6 +2306,41 @@
     }
   },
   {
+    "name": "pr_wait",
+    "description": "Wait for a pull request instead of polling it with a bash sleep loop. Blocks until the checks on its head finish (until checks_done, the default), pass (checks_pass), it merges (merged), it closes or merges (closed), or it needs attention (attention: checks failed, changes requested, a conflict or open review threads). A merged or closed pull request ends every wait. One call blocks at most 10 minutes; it answers timedOut: true when it gave up, and you call again. Answers state, checks, failing check names, reviewDecision, unresolvedThreads and headSha.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pr": {
+          "type": "string",
+          "description": "The pull request: 'owner/name#42' or its link"
+        },
+        "until": {
+          "type": "string",
+          "description": "checks_done (default), checks_pass, merged, closed or attention"
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "description": "How long this call blocks, 1 to 600 (default 300)"
+        },
+        "intervalSeconds": {
+          "type": "integer",
+          "description": "Seconds between two reads of the forge, 5 to 120 (default 20)"
+        }
+      },
+      "required": [
+        "pr"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": true
+    }
+  },
+  {
     "name": "agents_start",
     "description": "Start a one-off agent in a tmux session on Sindri's own tmux server. For the person only: an agent session is refused (SND-AUTH-002). Answers the row id, the act id, the state 'starting' and the tmux socket, session and pane.",
     "inputSchema": {

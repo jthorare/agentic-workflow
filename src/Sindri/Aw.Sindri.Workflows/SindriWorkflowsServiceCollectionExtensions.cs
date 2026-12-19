@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
@@ -84,6 +85,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
             [.. GraphBlockRegistry.FlowBlocks(GraphFence.Seen(provider.GetRequiredService<IGraphSeenStore>()), GraphFence.CreateItem(provider.GetRequiredService<ICreateItemPort>()), GraphFence.Calls(provider.GetRequiredService<IGraphCallPort>()), GraphFence.Http(provider.GetRequiredService<IGraphHttpPort>())),
              .. GraphBlockRegistry.ResultBlocks(provider.GetRequiredService<IGraphResultPort>()),
              .. GraphBlockRegistry.ParkingBlocks(GraphFence.Question(provider.GetRequiredService<IQuestionPort>()), provider.GetRequiredService<TimeProvider>()),
+             .. GraphBlockRegistry.PrWaitBlocks(provider.GetRequiredService<IPullRequests>()),   // 'pr_wait' (#5511 PR 1): a read-only forge GET; the workflow parks on a timer between reads
              .. GraphBlockRegistry.MemoryBlocks(GraphFence.Memory(provider.GetRequiredService<IGraphMemoryPort>())),
              new CallToolBlock(GraphFence.Toolkits(provider.GetService<IRunningToolkits>() ?? NoToolkits.Instance), GraphFence.ConnectionTools(provider.GetRequiredService<IConnectionToolPort>())),   // 'call_tool' (PR 16b); with no toolkit runtime registered yet it reaches connections only
              .. GraphBlockRegistry.CodeBlocks(provider.GetRequiredService<ICodeRunPort>()),   // 'code' (PR 9c): C# in the sandboxed sindri-code-runner
