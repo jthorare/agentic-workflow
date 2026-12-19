@@ -71,7 +71,8 @@ i=0; while [ "$(grep -c '^mover ' "$WORK/calls")" -lt 2 ] && [ "$i" -lt 100 ]; d
 
 # The helper still compiles, where there is a compiler. Type checked only: nothing is built or started.
 if [ "$(uname -s)" = "Darwin" ] && command -v swiftc >/dev/null 2>&1; then
-  out="$(swiftc -typecheck "$ROOT/scripts/warp-screen-layout/main.swift" 2>&1)"; rc=$?
+  # swiftc leaves a TemporaryDirectory.* in its TMPDIR, so that is this suite's own folder.
+  out="$(TMPDIR="$WORK" swiftc -typecheck "$ROOT/scripts/warp-screen-layout/main.swift" 2>&1)"; rc=$?
   check "main.swift type checks" "$rc" "0"
   [ "$rc" = 0 ] || printf '%s\n' "$out"
 fi
