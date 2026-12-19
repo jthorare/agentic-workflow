@@ -23,7 +23,6 @@ public sealed class UnconfiguredContextLinearProjectWritesTests
         var ct = TestContext.Current.CancellationToken;
 
         Assert.Equal(code, (await writes.LiveProject(_project, Scope(kind), ct)).Error.Code);
-        Assert.Equal(code, writes.AsStored(new LinearProjectView(_project, "Q3", Description: null, Url: null, State: null, LeadId: null, StartDate: null, TargetDate: null, [], default), Scope(kind)).Error.Code);
         Assert.Equal(code, (await writes.CreateProject(new LinearProjectDraft("Q3", [ExternalId.From("t")]), _clientId, Scope(kind), ct)).Error.Code);
         Assert.Equal(code, (await writes.ChangeProject(_project, new LinearProjectChange(Name: LinearFieldChange.Set("Q4")), Scope(kind), ct)).Error.Code);
         Assert.Equal(code, (await writes.PostProjectUpdate(_project, new LinearProjectUpdateDraft("onTrack", "Fine", _clientId), Scope(kind), ct)).Error.Code);

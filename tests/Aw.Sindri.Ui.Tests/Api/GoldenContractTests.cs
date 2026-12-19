@@ -208,6 +208,7 @@ public sealed class GoldenContractTests
         "library-doc",   // PR review page Ph5b: GET /sindri/library/{doc} is the CLI's `library show` for now; the app reads it when its doc sheet lands (UI lane)
         "links-resolve",   // QUERY /sindri/links/resolve (messages spec §9.3, M1g): the conversation's link rows read it with their view (M1l)
         "linear-project-create", "linear-project-change", "linear-project-update",   // #4980: the CLI's `linear project create|edit|update`; the app calls them once the project sheet has the forms
+        "linear-project-live",   // #5489: the live read `linear project edit` opens with; the owner's only, the app calls it once the project sheet has the forms
         "boards",   // POST /sindri/boards (issue 5044): the CLI's `board create`; the app has no make-a-board control yet
         "digest",   // issue 5255: GET /sindri/digest is the CLI's `sindri digest` for now; the app reads it when its digest lands
         "proposals", "proposals-id", "proposals-id-reject", "proposals-id-release",   // issue 3787: the app has no proposals page yet; the CLI's `proposals` and `proposal show|reject|release` call these

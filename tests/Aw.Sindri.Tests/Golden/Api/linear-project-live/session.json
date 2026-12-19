@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "SND-AUTH-002",
+  "status": 403,
+  "detail": "Reading a Linear project live is for the person at the keyboard (fix: run it from your own terminal or the app)",
+  "traceId": "<trace>"
+}

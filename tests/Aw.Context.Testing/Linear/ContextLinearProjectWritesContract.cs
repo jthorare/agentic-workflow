@@ -60,10 +60,6 @@ public abstract class ContextLinearProjectWritesContract<TWrites>
     private ContextScope Scope(ContextCallerKind kind) =>
         new(kind == ContextCallerKind.Human ? HumanSettings : null, [], new ContextCaller(kind, kind == ContextCallerKind.Session ? ContextRepoName.From("split-panes") : null, ContextClient.Cli));
 
-    private static LinearProjectView Raw() => new(
-        ExternalId.From("00000000-0000-4000-8000-0000000000b1"), "Retry  budget", "Read [the plan](https://docs.example/plan) first.<!-- draft -->", Url: null, "started", LeadId: null, StartDate: null, TargetDate: null, ["ENG"],
-        new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
-
     private LinearProjectDraft Draft(string name = "Q3 billing") => new(name, [TeamId]);
 
     private static LinearProjectUpdateDraft Update(string health = "atRisk", string body = "Waiting on the vendor.") => new(health, body, _updateClientId);
@@ -80,29 +76,10 @@ public abstract class ContextLinearProjectWritesContract<TWrites>
         var session = Scope(ContextCallerKind.Session);
 
         ContractCheck.Fails(_owner, await writes.LiveProject(project, session, Ct), "SND-CONTEXT-020");
-        ContractCheck.Fails(_owner, writes.AsStored(Raw(), session), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, await writes.CreateProject(Draft(), _projectClientId, session, Ct), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, await writes.ChangeProject(project, Rename("New"), session, Ct), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, await writes.PostProjectUpdate(project, Update(), session, Ct), "SND-CONTEXT-020");
         ContractCheck.That(_owner, Sent(writes) == 0, "a session's calls sent nothing");
-    }
-
-    /// <summary>A live project reads as the feed would store it: a link keeps its text, a comment goes, whitespace in the name collapses, long text is cut, and the rest is unchanged.</summary>
-    [Fact]
-    public void A_live_project_as_stored_has_its_name_and_description_cleaned_and_cut()
-    {
-        var writes = Create();
-        var human = Scope(ContextCallerKind.Human);
-        var raw = Raw();
-
-        var stored = ContractCheck.Ok(_owner, writes.AsStored(raw, human));
-        ContractCheck.That(_owner, stored == raw with { Name = "Retry budget", Description = "Read the plan first." }, "the name and the description are cleaned and nothing else changes");
-
-        var cut = ContractCheck.Ok(_owner, writes.AsStored(raw with { Name = string.Concat(Enumerable.Repeat("long ", 50)), Description = string.Concat(Enumerable.Repeat("long ", 900)) }, human));
-        ContractCheck.That(_owner, cut.Name.Length == 200 && cut.Description?.Length == 4000, "the name is cut to 200 characters and the description to 4,000");
-
-        ContractCheck.That(_owner, ContractCheck.Ok(_owner, writes.AsStored(raw with { Description = "<!-- draft -->" }, human)).Description is null, "a description with nothing left is none");
-        ContractCheck.That(_owner, Sent(writes) == 0, "reading a project as stored sent nothing");
     }
 
     /// <summary>What breaks a limit is refused before anything is sent.</summary>
