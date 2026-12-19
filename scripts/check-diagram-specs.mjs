@@ -45,6 +45,9 @@ export function semanticErrors(spec) {
     case "er-schema": {
       const cols = new Map((spec.tables ?? []).map((t) => [t.name, new Set(t.columns.map((c) => c.name))]));
       if (cols.size !== (spec.tables ?? []).length) bad("/tables", "has a duplicate table name");
+      spec.tables.forEach((t, i) => { if (new Set(t.columns.map((c) => c.name)).size !== t.columns.length) bad(`/tables/${i}/columns`, `has a duplicate column name in "${t.name}"`); });
+      const groupNames = new Set((spec.groups ?? []).map((g) => g.name));
+      spec.tables.forEach((t, i) => { if (t.group && !groupNames.has(t.group)) bad(`/tables/${i}/group`, `names group "${t.group}" that is not in groups`); });
       (spec.refs ?? []).forEach((r, i) => {
         for (const side of ["from", "to"]) {
           const [t, c] = r[side].split(".");
@@ -96,7 +99,7 @@ export function semanticErrors(spec) {
 
 /** Findings for one parsed spec: schema errors first, references only when the schema passes. */
 export function specFindings(v, spec) {
-  if (!v.validate(spec)) return v.validate.errors.filter((e) => e.keyword !== "if").map((e) => `${e.instancePath || "/"} ${e.message}${e.params?.additionalProperty ? ` (${e.params.additionalProperty})` : ""}${e.params?.unevaluatedProperty ? ` (${e.params.unevaluatedProperty})` : ""}`);
+  if (!v.validate(spec)) return [...new Set(v.validate.errors.filter((e) => e.keyword !== "if").map((e) => `${e.instancePath || "/"} ${e.message}${e.params?.additionalProperty ? ` (${e.params.additionalProperty})` : ""}${e.params?.unevaluatedProperty ? ` (${e.params.unevaluatedProperty})` : ""}`))];
   return semanticErrors(spec);
 }
 
@@ -109,6 +112,7 @@ function findingsForFile(v, file) {
 function main() {
   const argv = process.argv.slice(2);
   const ri = argv.indexOf("--root");
+  if (ri >= 0 && !argv[ri + 1]) { console.error("check-diagram-specs: --root needs a directory"); process.exit(2); }
   const ROOT = ri >= 0 ? path.resolve(argv[ri + 1]) : path.join(HERE, "..");
   const targets = argv.filter((a, i) => a !== "--root" && (ri < 0 || i !== ri + 1));
   let v;
@@ -121,6 +125,7 @@ function main() {
       if (fs.statSync(t).isDirectory()) fs.readdirSync(t).filter((f) => f.endsWith(".diagram.json")).sort().forEach((f) => files.push(path.join(t, f)));
       else files.push(t);
     }
+    if (!files.length) { console.error(`no .diagram.json files in ${targets.join(", ")}`); process.exit(2); }
     let bad = 0;
     for (const f of files) for (const m of findingsForFile(v, f)) { console.error(`${f}: ${m}`); bad++; }
     if (bad) process.exit(2);
@@ -129,47 +134,51 @@ function main() {
   }
 
   const failures = [];
-  const fail = (where, msg) => failures.push(`${where}: ${msg}`);
-  const rel = (p) => path.join(ROOT, p);
-  const ids = (a) => [...new Set(a)].sort();
-  const same = (where, got, want, label) => {
-    const miss = want.filter((x) => !got.includes(x)), extra = got.filter((x) => !want.includes(x));
-    if (miss.length) fail(where, `${label} is missing ${miss.join(", ")}`);
-    if (extra.length) fail(where, `${label} has extra ${extra.join(", ")}`);
-  };
-  const schemaIds = v.schema.$defs.formatId.enum;
-  if (schemaIds.length !== 15) fail("schemas/diagram-spec.schema.json", `formatId has ${schemaIds.length} ids, the registry has 15`);
-  const reg = JSON.parse(fs.readFileSync(rel("skills/_shared/diagram-formats.json"), "utf8"));
-  const jsonIds = reg.formats.map((f) => f.id);
-  if (ids(jsonIds).length !== jsonIds.length) fail("skills/_shared/diagram-formats.json", "has a duplicate id");
-  same("skills/_shared/diagram-formats.json", ids(jsonIds), ids(schemaIds), "ids");
-  const mdText = fs.readFileSync(rel("skills/_shared/diagram-formats.md"), "utf8");
-  const mdIds = [...mdText.matchAll(/^\| `([a-z-]+)` \|/gm)].map((m) => m[1]);
-  same("skills/_shared/diagram-formats.md", ids(mdIds), ids(schemaIds), "table ids");
-  if (!/^## No default flowchart$/m.test(mdText)) fail("skills/_shared/diagram-formats.md", 'no "## No default flowchart" section');
-  // every schema branch exists for every id
-  for (const id of schemaIds) if (!v.schema.allOf.some((b) => b.if?.properties?.format?.const === id)) fail("schemas/diagram-spec.schema.json", `no payload branch for ${id}`);
+  let schemaIds = [], listed = new Set();
+  try {
+    const fail = (where, msg) => failures.push(`${where}: ${msg}`);
+    const rel = (p) => path.join(ROOT, p);
+    const ids = (a) => [...new Set(a)].sort();
+    const same = (where, got, want, label) => {
+      const miss = want.filter((x) => !got.includes(x)), extra = got.filter((x) => !want.includes(x));
+      if (miss.length) fail(where, `${label} is missing ${miss.join(", ")}`);
+      if (extra.length) fail(where, `${label} has extra ${extra.join(", ")}`);
+    };
+    schemaIds = v.schema.$defs.formatId.enum;
+    if (schemaIds.length !== 15) fail("schemas/diagram-spec.schema.json", `formatId has ${schemaIds.length} ids, the registry has 15`);
+    const reg = JSON.parse(fs.readFileSync(rel("skills/_shared/diagram-formats.json"), "utf8"));
+    const jsonIds = reg.formats.map((f) => f.id);
+    if (ids(jsonIds).length !== jsonIds.length) fail("skills/_shared/diagram-formats.json", "has a duplicate id");
+    same("skills/_shared/diagram-formats.json", ids(jsonIds), ids(schemaIds), "ids");
+    const mdText = fs.readFileSync(rel("skills/_shared/diagram-formats.md"), "utf8");
+    const mdIds = [...mdText.matchAll(/^\| `([a-z-]+)` \|/gm)].map((m) => m[1]);
+    same("skills/_shared/diagram-formats.md", ids(mdIds), ids(schemaIds), "table ids");
+    if (!/^## No default flowchart$/m.test(mdText)) fail("skills/_shared/diagram-formats.md", 'no "## No default flowchart" section');
+    // every schema branch exists for every id
+    for (const id of schemaIds) if (!v.schema.allOf.some((b) => b.if?.properties?.format?.const === id)) fail("schemas/diagram-spec.schema.json", `no payload branch for ${id}`);
 
-  const dir = rel("tests/fixtures/diagram-specs");
-  const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
-  const listed = new Set();
-  for (const [verdict, rows] of [["valid", manifest.valid ?? []], ["invalid", manifest.invalid ?? []]]) {
-    for (const row of rows) {
-      const file = typeof row === "string" ? row : row.file;
-      listed.add(file);
-      const p = path.join(dir, file);
-      if (!fs.existsSync(p)) { fail(`tests/fixtures/diagram-specs/${file}`, "is in manifest.json but does not exist"); continue; }
-      const found = findingsForFile(v, p);
-      if (verdict === "valid" && found.length) fail(`tests/fixtures/diagram-specs/${file}`, `should be valid: ${found[0]}`);
-      if (verdict === "invalid" && !found.length) fail(`tests/fixtures/diagram-specs/${file}`, `should be invalid (${row.reason ?? "no reason given"}) but passes`);
-      if (verdict === "invalid" && !row.reason) fail("tests/fixtures/diagram-specs/manifest.json", `${file} has no reason`);
+    const dir = rel("tests/fixtures/diagram-specs");
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
+    listed = new Set();
+    for (const [verdict, rows] of [["valid", manifest.valid ?? []], ["invalid", manifest.invalid ?? []]]) {
+      for (const row of rows) {
+        const file = typeof row === "string" ? row : row.file;
+        listed.add(file);
+        const p = path.join(dir, file);
+        if (!fs.existsSync(p)) { fail(`tests/fixtures/diagram-specs/${file}`, "is in manifest.json but does not exist"); continue; }
+        const found = findingsForFile(v, p);
+        if (verdict === "valid" && found.length) fail(`tests/fixtures/diagram-specs/${file}`, `should be valid: ${found[0]}`);
+        if (verdict === "invalid" && !found.length) fail(`tests/fixtures/diagram-specs/${file}`, `should be invalid (${row.reason ?? "no reason given"}) but passes`);
+        if (verdict === "invalid" && !row.reason) fail("tests/fixtures/diagram-specs/manifest.json", `${file} has no reason`);
+      }
     }
-  }
-  for (const sub of ["valid", "invalid"]) for (const f of fs.readdirSync(path.join(dir, sub)))
-    if (!listed.has(`${sub}/${f}`)) fail(`tests/fixtures/diagram-specs/${sub}/${f}`, "is not in manifest.json");
-  const validFormats = (manifest.valid ?? []).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")).format);
-  same("tests/fixtures/diagram-specs/manifest.json", ids(validFormats), ids(schemaIds), "valid fixtures cover formats; they");
+    for (const sub of ["valid", "invalid"]) for (const f of fs.readdirSync(path.join(dir, sub)))
+      if (!listed.has(`${sub}/${f}`)) fail(`tests/fixtures/diagram-specs/${sub}/${f}`, "is not in manifest.json");
+    const validFormats = (manifest.valid ?? []).filter((f) => fs.existsSync(path.join(dir, f))).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")).format);
+    same("tests/fixtures/diagram-specs/manifest.json", ids(validFormats), ids(schemaIds), "valid fixtures cover formats; they");
 
+
+  } catch (e) { console.error(`check-diagram-specs: ${e.message}`); process.exit(2); }
   if (failures.length) { console.error(failures.join("\n")); process.exit(1); }
   console.log(`ok: ${schemaIds.length} formats agree across schema, JSON and markdown; ${listed.size} fixtures have their verdict`);
 }

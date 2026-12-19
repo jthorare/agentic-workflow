@@ -40,10 +40,20 @@ run "$FIX/valid"
 expect_rc "all valid fixtures pass" 0
 expect_out "counts 15 specs" "15 specs valid"
 
-for f in unknown-format missing-payload negative-bar dangling-er-ref; do
+for f in unknown-format missing-payload negative-bar dangling-er-ref extra-property unknown-actor short-series funnel-grows duplicate-column; do
   run "$FIX/invalid/$f.diagram.json"
   expect_rc "invalid fixture $f" 2
 done
+mkdir -p "$TMPROOT/empty"
+run "$TMPROOT/empty"
+expect_rc "a directory with no specs" 2
+printf 'null' >"$TMPROOT/null.diagram.json"
+run "$TMPROOT/null.diagram.json"
+expect_rc "a spec that is not an object" 2
+run --root
+expect_rc "--root with no value" 2
+run "$FIX/invalid/extra-property.diagram.json"
+expect_out "an unknown key is named" "bogus"
 run "$FIX/invalid/dangling-er-ref.diagram.json"
 expect_out "dangling ref names the column" 'column "a.nope"'
 run "$FIX/invalid/negative-bar.diagram.json"
@@ -71,6 +81,7 @@ copy drift-fixture
 rm "$TMPROOT/drift-fixture/tests/fixtures/diagram-specs/valid/funnel.diagram.json"
 run --root "$TMPROOT/drift-fixture"
 expect_rc "a manifest row with no file" 1
+expect_out "names the missing file" "does not exist"
 
 copy drift-extra
 cp "$FIX/valid/funnel.diagram.json" "$TMPROOT/drift-extra/tests/fixtures/diagram-specs/valid/extra.diagram.json"

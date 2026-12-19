@@ -102,7 +102,7 @@
       "id": "pie-chart",
       "category": "share of a whole",
       "question_shape": "How is one total split?",
-      "when_to_use": "2 to 7 parts of one whole that add to 100 percent: traffic split, cost split, time split.",
+      "when_to_use": "2 to 7 parts of one whole: traffic split, cost split, time split.",
       "avoid_when": "More than 7 parts, parts that do not sum to a whole, or exact comparison (bar-chart).",
       "data_shape": "slices of label and value.",
       "payload_keys": [
