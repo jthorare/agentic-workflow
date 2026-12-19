@@ -73,7 +73,7 @@ internal sealed class GitRepoLocator : IRepoLocator
     // A checkout no profiled path contains (a clove copy-on-write clone, a detached T3 tree) still names its repo through a unique matching origin remote.
     private static async Task<RepoName?> ByOrigin(string directory, IReadOnlyList<RepoEntry> repos, CancellationToken cancellationToken)
     {
-        if (await Origin(directory, cancellationToken).ConfigureAwait(false) is not { } remote)
+        if (repos.Count == 0 || await Origin(directory, cancellationToken).ConfigureAwait(false) is not { } remote)
         {
             return null;
         }
@@ -83,13 +83,14 @@ internal sealed class GitRepoLocator : IRepoLocator
         return RepoScope.ByNormalizedRemote(remote, [.. found.Select(static f => (f.Repo, f.Url)).Where(static f => f.Url is not null).Select(static f => (RepoName.From(f.Repo.Name), f.Url ?? string.Empty))]);
     }
 
-    // A profiled repo's origin changes rarely and each lookup spawns git, so the answer is kept for a minute; a repo with no origin is remembered too.
+    // A profiled repo's origin changes rarely and each lookup spawns git, so the answer is kept for a minute; a miss (no origin, or a git failure or timeout, which look the same here) is remembered for only 5 seconds so one bad read never hides the repo for a minute.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTimeOffset At, string? Url)> _origins = new(StringComparer.Ordinal);
     private static readonly TimeSpan _originTtl = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _originMissTtl = TimeSpan.FromSeconds(5);
 
     private static async Task<string?> ProfiledOrigin(string path, CancellationToken cancellationToken)
     {
-        if (_origins.TryGetValue(path, out var hit) && DateTimeOffset.UtcNow - hit.At < _originTtl)
+        if (_origins.TryGetValue(path, out var hit) && DateTimeOffset.UtcNow - hit.At < (hit.Url is null ? _originMissTtl : _originTtl))
         {
             return hit.Url;
         }
