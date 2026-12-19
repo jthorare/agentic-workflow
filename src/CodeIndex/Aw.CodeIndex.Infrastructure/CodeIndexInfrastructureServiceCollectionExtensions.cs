@@ -28,6 +28,7 @@ public static class CodeIndexInfrastructureServiceCollectionExtensions
             .AddSingleton<IRepoHeads, GitRepoHeads>()
             .AddSingleton<IRepoDiff, GitRepoDiff>()   // the duplicate check's branch diff (issue 4928)
             .AddSingleton<ISymbolParser, CSharpParser>()
+            .AddSingleton<ISymbolParser, TypeScriptParser>()   // .ts .tsx .js .jsx: the duplicate check's second language (issue 5544)
             .AddSingleton<IBodyScrubber, RedactingBodyScrubber>()
             .AddSingleton<IEmbedder, OllamaEmbedder>()
             .AddSingleton<ICodeIndexPins>(new FileCodeIndexPins(environment))

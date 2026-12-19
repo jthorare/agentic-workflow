@@ -1,0 +1,1 @@
+Agent	{"description": "duplication lens", "prompt": "You review PR #25 through one lens: duplication-and-simplification. Your lens checklist: /t/skills/review/lenses/duplication-and-simplification.md"}
