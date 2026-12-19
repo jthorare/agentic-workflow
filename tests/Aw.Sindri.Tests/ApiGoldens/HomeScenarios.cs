@@ -139,7 +139,7 @@ internal static class HomeScenarios
     private static async Task<string> Act(GoldenHost host, string scenario)
     {
         JsonNode read;
-        using (AsHuman())   // why: the read is the scenario's seeding and stays the owner's when the suite re-runs as a session, which is shown no 'ask' (golden 'decision-session-fenced')
+        using (AsHuman())   // why: the read is the scenario's seeding and stays the owner's when the suite re-runs as a session: the rig's session names the fixture map's repo (CallerRequests.SessionRepo), and HomeSessionCut hides a row of another repo from it, so its read of this decision is not found
         {
             read = JsonNode.Parse((await host.Http.Ask(Get(DecisionRoute, ItemScenarios.Human(host)))).Body)!;   // why: the view holds the decision
         }
