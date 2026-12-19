@@ -211,7 +211,7 @@ test_a_suite_that_leaves_a_temp_dir_in_its_tmpdir_fails_with_the_names() {
 # #5600: a process that outlives its suite writes into the sandbox after the runner deleted it. The folder comes back in the runner's own
 # temp dir, where tmp-leak-check can only say "tmp.XXXXXXXXXX".
 test_a_sandbox_that_comes_back_after_its_suite_names_that_suite() {
-  local d m out rc=0
+  local d m out back rc=0
   d="$(mktemp -d)"; m="$(mktemp -d)"
   git -C "$d" init -q; mkdir -p "$d/t"
   # a's leftover waits until the sandbox is gone, then writes to its HOME. b keeps the run going until that write is done.
@@ -223,6 +223,9 @@ test_a_sandbox_that_comes_back_after_its_suite_names_that_suite() {
   printf '%s\n' "$out" | has -E '^bash-tests: t/a\.test\.sh left a process that wrote to its sandbox after it ended: .*/tmp\.[A-Za-z0-9]+ \(home home/late\)$' || fail "the suite and what is in its sandbox are not named: $out"
   printf '%s\n' "$out" | has -x '  failed: t/a.test.sh' || fail "the suite is not in the failed list: $out"
   if printf '%s\n' "$out" | has 't/b.test.sh left a process'; then fail "a suite that cleaned up was blamed: $out"; fi
+  # The runner leaves the sandbox that came back on disk. macOS's mktemp ignores TMPDIR, so there it is not under $m: remove it by its name.
+  back="$(sed -n 's/^bash-tests: .* wrote to its sandbox after it ended: \(.*\) (home home\/late)$/\1/p' <<<"$out")"
+  case "$back" in */tmp.*) rm -r "$back/home"; rmdir "$back" ;; *) fail "no sandbox path in: $out" ;; esac
   rm -r "$d" "$m"
   echo "PASS: test_a_sandbox_that_comes_back_after_its_suite_names_that_suite"
 }
