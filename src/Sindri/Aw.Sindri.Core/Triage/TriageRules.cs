@@ -10,7 +10,7 @@ namespace Aw.Sindri.Core.Triage;
 /// </summary>
 public static class TriageRules
 {
-    private static readonly string[] _highRisk = ["push", "merge", "deploy", "delete", "extra usage", "extra-usage", "extra_usage", "force", "release", "publish"];
+    private static readonly string[] _highRisk = ["push", "merg", "deploy", "delet", "extra usage", "extra-usage", "extra_usage", "forc", "releas", "publish", "drop", "reset", "rebas", "overwrit", "destroy", "wipe", "rm -", "revert", "spend", "prod"];
 
     /// <summary>Gets the risk of a question.</summary>
     /// <param name="texts">The question, its choices and anything else the asker wrote.</param>
