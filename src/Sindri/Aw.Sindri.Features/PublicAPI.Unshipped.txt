@@ -6620,13 +6620,15 @@ Aw.Sindri.Features.Boards.CreateBoardRequest.CreateBoardRequest(string! Name, st
 Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest
 Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.<Clone>$() -> Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest!
 Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Equals(Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest? other) -> bool
-Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.ConnectRemoteHostRequest(string! Host, string! DeviceName) -> void
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.ConnectRemoteHostRequest(string! Host, string! DeviceName, bool Pair = true) -> void
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Pair.get -> bool
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Pair.init -> void
 override Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Equals(object? obj) -> bool
 override Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.GetHashCode() -> int
 override Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.ToString() -> string!
 static Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.operator !=(Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest? left, Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest? right) -> bool
 static Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.operator ==(Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest? left, Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest? right) -> bool
-Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Deconstruct(out string! Host, out string! DeviceName) -> void
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Deconstruct(out string! Host, out string! DeviceName, out bool Pair) -> void
 Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Host.get -> string!
 Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Host.init -> void
 Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.DeviceName.get -> string!

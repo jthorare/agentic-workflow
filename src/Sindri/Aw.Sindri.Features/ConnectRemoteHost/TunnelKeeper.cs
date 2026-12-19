@@ -15,6 +15,9 @@ internal sealed class TunnelKeeper(HostDialer dialer, KeeperPorts ports, SshHost
 {
     private RemoteHostEntry _entry = new(host.Value, TunnelPhase.Connecting, ports.Clock.GetUtcNow());
     private bool _everConnected;
+
+    /// <summary>Gets a value indicating whether a person asked for this connect, so its first dial may pair.</summary>
+    internal bool MayPair { get; init; } = true;
     private int _attempt;
 
     /// <summary>Gets what ssh resolves the host to, for the entry.</summary>
@@ -81,7 +84,7 @@ internal sealed class TunnelKeeper(HostDialer dialer, KeeperPorts ports, SshHost
     {
         try
         {
-            var dialed = await dialer.Dial(host, new DialPlan(_entry.LocalPort, deviceName), Started, cancellationToken).ConfigureAwait(false);
+            var dialed = await dialer.Dial(host, new DialPlan(_entry.LocalPort, deviceName) { MayPair = MayPair && !_everConnected }, Started, cancellationToken).ConfigureAwait(false);
             if (dialed.IsError)
             {
                 return dialed.Error;
@@ -109,11 +112,7 @@ internal sealed class TunnelKeeper(HostDialer dialer, KeeperPorts ports, SshHost
     private async ValueTask<Error> Watch(LiveTunnel live, CancellationToken cancellationToken)
     {
         (_everConnected, _attempt) = (true, 0);
-        if (live.Paired is { } paired)
-        {
-            _entry = _entry with { Device = paired.Device, PairedAt = paired.At };
-        }
-
+        _entry = live.Paired is { } paired ? _entry with { Device = paired.Device, PairedAt = paired.At } : _entry;
         var shown = live.Host;
         try
         {

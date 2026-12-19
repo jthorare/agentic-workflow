@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Aw.Kernel;
@@ -67,8 +68,10 @@ internal sealed class SshRemoteHostShell(IToolRunner runner, IProcessProbe probe
     /// <inheritdoc />
     public Result<ITunnelProcess> Open(SshHost host, TunnelPorts ports)
     {
+#pragma warning disable CA2000 // the caller owns the tunnel process and disposes it
         var child = SshTunnelProcess.Start(ChildEnvironment.Start(Ssh, SshArgv.Tunnel(host, settings.SshConfig, ports)), pid => probe.Facts(pid).StartedAt);
         return child is null ? Missing() : child;
+#pragma warning restore CA2000
     }
 
     private Task<ToolRun> Run(IReadOnlyList<string> arguments, TimeSpan within, CancellationToken cancellationToken) =>
@@ -79,6 +82,7 @@ internal sealed class SshRemoteHostShell(IToolRunner runner, IProcessProbe probe
         ToolOutcome.Missing => Missing(),
         ToolOutcome.TimedOut => SindriErrors.SshUnreachable.With($"ssh to {host} didn't finish in time (fix: check 'ssh {host}' in a terminal)"),
         ToolOutcome.Cancelled => throw new OperationCanceledException(),
+        ToolOutcome.Exited => null,
         _ => null,
     };
 
@@ -101,7 +105,7 @@ internal sealed class SshRemoteHostShell(IToolRunner runner, IProcessProbe probe
 
     // The host's Sindri ran and said something else: its own error line when it printed one (an older build without 'remote', a refusal), else the shape problem.
     private static Error Unreadable(SshHost host, string verb, ToolRun run) => SindriErrors.RemoteAnswerUnreadable.With(
-        $"'sindri {verb} --json' on {host} exited {run.ExitCode} and said: {Last(run.Error.Length > 0 ? run.Error : run.Output)} (fix: update Sindri on {host} to this build)");
+        $"'sindri {verb} --json' on {host} exited {run.ExitCode.ToString(CultureInfo.InvariantCulture)} and said: {Last(run.Error.Length > 0 ? run.Error : run.Output)} (fix: update Sindri on {host} to this build)");
 
     private static string Last(string text)
     {

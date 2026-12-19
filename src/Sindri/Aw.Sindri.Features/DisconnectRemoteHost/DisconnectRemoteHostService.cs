@@ -63,7 +63,7 @@ internal sealed class DisconnectRemoteHostService(IRemoteHostStore store, ITunne
 
             if (clock.GetElapsedTime(began) >= KeeperWait)
             {
-                return SindriErrors.HostBusy.With($"the 'sindri remote connect {host}' that keeps this tunnel didn't end within {KeeperWait.TotalSeconds:0} s (fix: end that command yourself, then run this again)");
+                return SindriErrors.HostBusy.With($"the 'sindri remote connect {host}' that keeps this tunnel didn't end within 10 s (fix: end that command yourself, then run this again)");
             }
 
             await Task.Delay(_poll, clock, cancellationToken).ConfigureAwait(false);

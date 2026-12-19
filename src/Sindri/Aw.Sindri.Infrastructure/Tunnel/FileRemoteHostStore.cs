@@ -26,7 +26,7 @@ internal sealed class FileRemoteHostStore(TunnelSettings settings) : IRemoteHost
     {
         if (!Directory.Exists(settings.HostsDirectory))
         {
-            return Array.Empty<RemoteHostEntry>();
+            return [];
         }
 
         return [.. Directory.EnumerateDirectories(settings.HostsDirectory).Order(StringComparer.Ordinal).Select(static d => ReadEntry(Path.Combine(d, EntryFile))).OfType<RemoteHostEntry>()];

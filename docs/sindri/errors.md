@@ -167,7 +167,7 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-REMOTE-015` | Sindri isn't running on the host, or its remote port isn't listening. | Start it there: `sindri --headless`. `remote connect` never starts it. |
 | `SND-REMOTE-016` | Remote access is off on the host. | Run `sindri remote on` there. |
 | `SND-REMOTE-017` | The tunnel is down: ssh exited, the forward didn't open, or the port answers as something that isn't that host's Sindri. | After a first connect Sindri reconnects. Before it, read the ssh line in the message. |
-| `SND-REMOTE-018` | The host revoked this device. Sindri stops and doesn't reconnect. | `sindri remote disconnect <host> --forget`, then connect again to pair anew. |
+| `SND-REMOTE-018` | This computer's access ended on the host: revoked there, or unused for 30 days. Or it isn't paired and the run had `--no-pair`. Sindri stops and doesn't reconnect. | Run `sindri remote connect <host>` yourself: it pairs again. |
 | `SND-REMOTE-019` | Another `sindri remote connect` already keeps this host's tunnel, or a disconnect waited 10 seconds for it. | `sindri remote list`, then `sindri remote disconnect <host>`. |
 | `SND-REMOTE-020` | No host by that name was added on this machine. | `sindri remote list` shows the names. |
 | `SND-REMOTE-021` | The host's folder under `$AW_SINDRI_HOME/remote/hosts/` can't be read or written. | Check the folder's owner and mode (700). |

@@ -16,7 +16,7 @@ ssh command. The host's side (the remote port, pairing, revoke) is in [remote.md
 
 | Verb | What it does | Exit |
 |---|---|---|
-| `sindri remote connect <ssh host> [--json] [--exit-on-stdin-close]` | Keeps the tunnel until you press Ctrl-C. Prints one line per state. | 0 stopped by you, 1 ended in "needs you", 2 refused |
+| `sindri remote connect <ssh host> [--json] [--exit-on-stdin-close] [--no-pair]` | Keeps the tunnel until you press Ctrl-C. Prints one line per state. | 0 stopped by you, 1 ended in "needs you", 2 refused |
 | `sindri remote list [--json]` | The hosts this computer knows, each with its state, and the host names of your ssh config that aren't added yet. | 0 |
 | `sindri remote disconnect <ssh host> [--forget] [--json]` | Stops that host's tunnel. `--forget` also removes the pairing kept here. | 0 done, 2 refused or unknown host |
 
@@ -46,6 +46,18 @@ An agent session that Sindri launched may run `list`. It may not run `connect` o
 ssh options, always: `BatchMode=yes`, `ConnectTimeout=10`, `ServerAliveInterval=15`, `ServerAliveCountMax=3`,
 `ExitOnForwardFailure=yes`, `RemoteCommand=none`, `RequestTTY=no`, `ControlMaster=no`, `ControlPath=none`, and `--`
 before the host. Your ssh config's `ProxyJump`, `IdentityFile` and agent settings apply as they do for plain ssh.
+
+## When it pairs
+
+Pairing over ssh needs nobody at the keyboard. So a device that the host revoked must not pair itself again. The rule:
+
+- Only the first dial of a `connect` pairs. The reconnect loop never pairs.
+- `--no-pair` turns pairing off for the whole run. The app passes it when it starts your saved hosts at launch.
+- A code goes out only after `/app/ready` showed the install id that ssh named. Another program on that port gets
+  no code, and the stored credential stays.
+
+The host answers 401 when it revoked this computer, or when this computer didn't use the pairing for 30 days. Connect
+then stops with `needs-you` and `SND-REMOTE-018`. To pair again, run `sindri remote connect <host>` yourself.
 
 ## States
 
@@ -77,4 +89,4 @@ Each host has its own folder, lock, port and credential, so several hosts stay c
 
 Connections has a "Remote hosts" section: add a host, see each host's state, and pick which Sindri the app shows with
 "Use this host". The app runs `sindri remote connect <host> --json --exit-on-stdin-close` for each host it connects
-and reads the same files. "Use this computer" goes back to the local Sindri.
+and reads the same files. At launch it adds `--no-pair`. "Use this computer" goes back to the local Sindri.

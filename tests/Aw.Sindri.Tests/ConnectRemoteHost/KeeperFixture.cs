@@ -36,8 +36,8 @@ internal sealed class KeeperFixture
     }
 
     /// <summary>Starts the keeper; it runs until <see cref="Stop"/> is cancelled or something needs the person.</summary>
-    internal Task<Result<ConnectRemoteHostResponse>> Start(string host = Host) =>
-        Task.Run(async () => await Service().Handle(new ConnectRemoteHostRequest(host, "joi-laptop"), Stop.Token));
+    internal Task<Result<ConnectRemoteHostResponse>> Start(string host = Host, bool pair = true) =>
+        Task.Run(async () => await Service().Handle(new ConnectRemoteHostRequest(host, "joi-laptop", pair), Stop.Token));
 
     /// <summary>Steps the clock a second at a time until <paramref name="done"/> holds.</summary>
     internal async Task Until(Func<bool> done)

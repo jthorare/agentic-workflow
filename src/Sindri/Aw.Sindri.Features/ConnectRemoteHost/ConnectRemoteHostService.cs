@@ -36,9 +36,9 @@ internal sealed class ConnectRemoteHostService(HostDialer dialer, IRemoteHostShe
         using var hold = held.Value;
         return hold is null
             ? SindriErrors.HostBusy.With($"another 'sindri remote connect {host.Value}' keeps this host's tunnel (fix: 'sindri remote disconnect {host.Value}' ends it)")
-            : await new TunnelKeeper(dialer, ports, host.Value, request.DeviceName) { Target = Shown(resolved.Value) }.Run(cancellationToken).ConfigureAwait(false);
+            : await new TunnelKeeper(dialer, ports, host.Value, request.DeviceName) { Target = Shown(resolved.Value), MayPair = request.Pair }.Run(cancellationToken).ConfigureAwait(false);
     }
 
     private static string Shown(SshResolved to) =>
-        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{(to.User.Length > 0 ? to.User + "@" : string.Empty)}{to.HostName}{(to.Port == 22 ? string.Empty : ":" + to.Port)}");
+        (to.User.Length > 0 ? to.User + "@" : string.Empty) + to.HostName + (to.Port == 22 ? string.Empty : ":" + to.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
 }

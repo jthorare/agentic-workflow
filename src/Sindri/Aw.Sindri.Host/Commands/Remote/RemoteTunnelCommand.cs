@@ -15,11 +15,11 @@ namespace Aw.Sindri.Host.Commands.Remote;
 /// </summary>
 internal sealed class RemoteTunnelCommand(IServiceProvider services, Output output, AgentSession session, TextReader stdin)
 {
-    internal const string ConnectUsage = "remote connect <ssh host> [--json] [--exit-on-stdin-close]";
+    internal const string ConnectUsage = "remote connect <ssh host> [--json] [--exit-on-stdin-close] [--no-pair]";
     internal const string ListUsage = "remote list [--json]";
     internal const string DisconnectUsage = "remote disconnect <ssh host> [--forget] [--json]";
 
-    private static readonly string[] _connectFlags = ["--json", "--exit-on-stdin-close"];
+    private static readonly string[] _connectFlags = ["--json", "--exit-on-stdin-close", "--no-pair"];
     private static readonly string[] _disconnectFlags = ["--json", "--forget"];
 
     /// <summary>Whether the command line is one of the three verbs (the host side's 'remote on|off|status|pair|revoke' are another command's).</summary>
@@ -56,7 +56,7 @@ internal sealed class RemoteTunnelCommand(IServiceProvider services, Output outp
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var closed = flags.Contains("--exit-on-stdin-close", StringComparer.Ordinal) ? StopWhenClosed(stop) : Task.CompletedTask;
         var ended = await services.GetRequiredService<IService<ConnectRemoteHostRequest, ConnectRemoteHostResponse>>()
-            .Handle(new ConnectRemoteHostRequest(host, Environment.MachineName), stop.Token).ConfigureAwait(false);
+            .Handle(new ConnectRemoteHostRequest(host, Environment.MachineName, Pair: !flags.Contains("--no-pair", StringComparer.Ordinal)), stop.Token).ConfigureAwait(false);
         await stop.CancelAsync().ConfigureAwait(false);
         _ = closed;   // it ends with the process: a read of a terminal can't be cancelled
         if (ended.IsError)

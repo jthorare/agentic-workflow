@@ -47,7 +47,7 @@ internal sealed class HttpTunnelLink : ITunnelLink, IDisposable
         }
 
         var ready = answer.IsSuccessStatusCode ? await Read<ReadyWire>(answer, cancellationToken).ConfigureAwait(false) : null;
-        return ready is { Service: Service } ? ready.InstallId : string.Empty;
+        return ready is not null && string.Equals(ready.Service, Service, StringComparison.Ordinal) ? ready.InstallId : string.Empty;
     }
 
     /// <inheritdoc />
@@ -83,7 +83,7 @@ internal sealed class HttpTunnelLink : ITunnelLink, IDisposable
 
         if (answer.StatusCode == HttpStatusCode.Unauthorized)   // 401 = unknown or revoked credential (SND-REMOTE-001); a 403 is a closed route or a bad header, never a revoke
         {
-            return SindriErrors.DeviceRevoked.With("the host refuses this machine's device token: the device was revoked there (fix: 'sindri remote disconnect <host> --forget', then connect again to pair anew)");
+            return SindriErrors.DeviceRevoked.With("this computer's access ended on the host: it was revoked there, or unused for 30 days (fix: pair again by running 'sindri remote connect <host>' yourself)");
         }
 
         var who = answer.IsSuccessStatusCode ? await Read<Ping>(answer, cancellationToken).ConfigureAwait(false) : null;
