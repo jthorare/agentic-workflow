@@ -47,6 +47,33 @@ internal sealed class ReviewRowViewModel : ObservableObject
     /// <summary>"claims a doc" or "no doc named".</summary>
     public string Doc { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>The PR's label names, in the order GitHub lists them; empty when it has none.</summary>
+    public IReadOnlyList<string> LabelNames { get; private set; } = [];
+
+    /// <summary>True when the PR has labels to draw.</summary>
+    public bool HasLabels => LabelNames.Count > 0;
+
+    /// <summary>"approved" or "changes requested"; empty when no reviewer gave a verdict.</summary>
+    public string DecisionText { get; private set; } = string.Empty;
+
+    /// <summary>True when the reviewers' verdicts add up to an approval.</summary>
+    public bool IsApproved { get; private set; }
+
+    /// <summary>True when a reviewer asks for changes.</summary>
+    public bool IsChangesRequested { get; private set; }
+
+    /// <summary>True when there is a decision chip to draw.</summary>
+    public bool HasDecision => DecisionText.Length > 0;
+
+    /// <summary>The comment count ("3"); empty when it is not known or zero.</summary>
+    public string Comments { get; private set; } = string.Empty;
+
+    /// <summary>True when the PR has comments to count.</summary>
+    public bool HasComments => Comments.Length > 0;
+
+    /// <summary>What the row's tooltip adds: the required checks and the design doc, which the row has no column for.</summary>
+    public string DetailTip { get; private set => Set(ref field, value); } = string.Empty;
+
     /// <summary>"review requested", "reviewed, 2 new commits"; null in Yours.</summary>
     public string? WaitingChip
     {
@@ -101,8 +128,29 @@ internal sealed class ReviewRowViewModel : ObservableObject
         Doc = row.ClaimsDoc ? Labels.ReviewsClaimsDoc : Labels.ReviewsNoDoc;
         WaitingChip = row.WaitingText;
         IsDraft = row.Draft;
+        ShowReview(row);
+        DetailTip = Labels.ReviewsDetailTip(Required, Doc);
         AutomationName = string.Join(
             ", ",
-            new[] { Title, Ref, WaitingChip, $"by {Author}", Age, $"CI {Ci}", $"required checks {Required}", Doc }.Where(p => p is not null));
+            new[] { Title, Ref, WaitingChip, LabelsName(), $"by {Author}", Age, $"CI {Ci}", HasDecision ? DecisionText : null, HasComments ? Labels.ReviewsCommentsName(row.CommentCount ?? 0) : null, $"required checks {Required}", Doc }.Where(p => p is not null));
+    }
+
+    private string? LabelsName() => HasLabels ? Labels.ReviewsLabelsName(LabelNames) : null;
+
+    // The labels, the decision and the comment count of the served row.
+    private void ShowReview(ReviewRowView row)
+    {
+        LabelNames = row.Labels ?? [];
+        (DecisionText, IsApproved, IsChangesRequested) = row.Decision switch
+        {
+            "approved" => (Labels.ReviewsDecisionApproved, true, false),
+            "changes" => (Labels.ReviewsDecisionChanges, false, true),
+            _ => (string.Empty, false, false),
+        };
+        Comments = row.CommentCount is > 0 and var count ? count.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+        foreach (var name in new[] { nameof(LabelNames), nameof(HasLabels), nameof(DecisionText), nameof(IsApproved), nameof(IsChangesRequested), nameof(HasDecision), nameof(Comments), nameof(HasComments) })
+        {
+            OnChanged(name);
+        }
     }
 }
