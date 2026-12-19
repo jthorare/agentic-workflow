@@ -41,7 +41,7 @@ Check a spec without the tldraw app:
 node "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/scripts/check-diagram-specs.mjs" <file-or-dir>...
 ```
 
-Exit 0 means every spec is valid. Exit 2 means a spec is malformed: the line names the file and the JSON path, or the dangling reference.
+Exit 0 means every spec is valid. Exit 2 means a spec has a fault: the line names the file and the JSON path, or the dangling reference.
 
 ## Lint invariants
 
