@@ -78,11 +78,11 @@ internal sealed partial class ListWorktreesService(
     {
         var tracked = (await registry.List(cancellationToken).ConfigureAwait(false)).Where(w => repo is not { } one || string.Equals(w.Repo, one.Name, StringComparison.Ordinal)).ToList();
         var mergedHeads = await ReadPullMap(ct => pulls.MergedHeads(tracked, ct), cancellationToken).ConfigureAwait(false);
+        List<(string Name, string Root)> roots = repo is { } named ? [named] : [.. tracked.Select(static w => (Name: w.Repo, Root: w.RepoRoot)).Distinct()];
+        var orphans = await Orphans(roots, tracked, cancellationToken).ConfigureAwait(false);   // why first: one git call a repo, so slow trees can't use up the list's limit before it
         var states = await reads.States(tracked, mergedHeads, cancellationToken).ConfigureAwait(false);
         var views = tracked.Select((worktree, i) => WorktreeAccess.View(worktree, states[i])).ToList();
-
-        List<(string Name, string Root)> roots = repo is { } named ? [named] : [.. tracked.Select(static w => (Name: w.Repo, Root: w.RepoRoot)).Distinct()];
-        views.AddRange(await Orphans(roots, tracked, cancellationToken).ConfigureAwait(false));
+        views.AddRange(orphans);
         return stale ? [.. views.Where(static v => v.Reclaimable || v.Missing || !v.Tracked)] : views;
     }
 

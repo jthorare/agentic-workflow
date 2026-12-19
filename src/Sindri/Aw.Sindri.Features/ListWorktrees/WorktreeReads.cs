@@ -5,7 +5,7 @@ namespace Aw.Sindri.Features.ListWorktrees;
 
 /// <summary>
 /// The list's reads of the disk and git: the state of each tracked tree and the trees of a repo nobody tracks. Each read has the time limit of <see cref="WorktreeReadLimits"/> and a few trees are read at
-/// a time (issue 5497), so a git that doesn't answer in one tree costs the list that limit once. A tree that was not read in time is <see cref="WorktreeState.Unread"/>: listed, and counted as having changes.
+/// a time (issue 5497), so a git that doesn't answer in one tree costs the list that limit once. All reads of one list share a second limit, so trees that don't answer never add up: a read that starts after it is not made. A tree that was not read in time is <see cref="WorktreeState.Unread"/>: listed, and counted as having changes.
 /// </summary>
 /// <param name="inspector">The disk and git reads.</param>
 /// <param name="limits">How long one tree may take and how many are read at a time.</param>
@@ -13,6 +13,8 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// <param name="logger">Where a read that ran out of time is logged.</param>
 internal sealed partial class WorktreeReads(IWorktreeInspector inspector, WorktreeReadLimits limits, TimeProvider clock, ILogger<WorktreeReads> logger)
 {
+    private readonly long _started = clock.GetTimestamp();   // why: one instance per list call, so the whole list's limit runs from here
+
     /// <summary>The state of each of <paramref name="tracked"/>, in its order.</summary>
     /// <param name="tracked">The records.</param>
     /// <param name="mergedHeads">The merged PR head commit of a record, by its id.</param>
@@ -28,7 +30,7 @@ internal sealed partial class WorktreeReads(IWorktreeInspector inspector, Worktr
             var read = await InTime(t => WorktreeMergedHead.Inspect(inspector, worktree, mergedHeads.GetValueOrDefault(worktree.Ref), t).AsTask(), token).ConfigureAwait(false);
             if (read is null)
             {
-                LogNotRead(logger, worktree.Path, limits.PerTree.TotalSeconds);
+                LogNotRead(logger, worktree.Path, limits.PerTree.TotalSeconds, limits.Whole.TotalSeconds);
             }
 
             states[i] = read ?? WorktreeState.Unread;
@@ -46,7 +48,7 @@ internal sealed partial class WorktreeReads(IWorktreeInspector inspector, Worktr
         var read = await InTime(t => inspector.Untracked(repoRoot, tracked, t).AsTask(), cancellationToken).ConfigureAwait(false);
         if (read is null)
         {
-            LogNotRead(logger, repoRoot, limits.PerTree.TotalSeconds);
+            LogNotRead(logger, repoRoot, limits.PerTree.TotalSeconds, limits.Whole.TotalSeconds);
         }
 
         return read ?? [];
@@ -56,11 +58,17 @@ internal sealed partial class WorktreeReads(IWorktreeInspector inspector, Worktr
     private async Task<T?> InTime<T>(Func<CancellationToken, Task<T>> read, CancellationToken cancellationToken)
         where T : class
     {
+        var left = limits.Whole - clock.GetElapsedTime(_started);
+        if (left <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
         using var late = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var reading = Task.Run(() => read(late.Token), cancellationToken);   // why: a read that blocks before its first await must not hold the limit's clock
         try
         {
-            return await reading.WaitAsync(limits.PerTree, clock, cancellationToken).ConfigureAwait(false);
+            return await reading.WaitAsync(left < limits.PerTree ? left : limits.PerTree, clock, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
@@ -70,6 +78,6 @@ internal sealed partial class WorktreeReads(IWorktreeInspector inspector, Worktr
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The worktree list did not read {Path} within {Seconds} s: it is listed as not read")]
-    private static partial void LogNotRead(ILogger logger, string path, double seconds);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The worktree list did not read {Path} in time ({Seconds} s a tree, {Whole} s for the whole list)")]
+    private static partial void LogNotRead(ILogger logger, string path, double seconds, double whole);
 }

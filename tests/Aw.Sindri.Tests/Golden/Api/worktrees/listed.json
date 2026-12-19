@@ -16,7 +16,8 @@
       "diskBytes": 4294967296,
       "prState": "open",
       "session": "claude-code/s-1",
-      "removingSince": null
+      "removingSince": null,
+      "notRead": false
     },
     {
       "worktreeId": "wt_00000000000b",
@@ -34,7 +35,8 @@
       "diskBytes": null,
       "prState": null,
       "session": null,
-      "removingSince": null
+      "removingSince": null,
+      "notRead": false
     },
     {
       "worktreeId": null,
@@ -52,7 +54,8 @@
       "diskBytes": null,
       "prState": null,
       "session": null,
-      "removingSince": null
+      "removingSince": null,
+      "notRead": false
     }
   ],
   "cap": 64
