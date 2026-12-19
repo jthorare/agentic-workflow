@@ -129,7 +129,7 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
 
         if (frame["id"] is null)
         {
-            _ = await Post(line, cancellationToken).ConfigureAwait(false);   // a notification: forwarded, no answer expected
+            _ = await Post(line, once: false, cancellationToken).ConfigureAwait(false);   // a notification: forwarded, no answer expected
             return;
         }
 
@@ -138,7 +138,7 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
 
     private async Task Answer(JsonObject frame, string method, string line, CancellationToken cancellationToken)
     {
-        var posted = await Post(line, cancellationToken).ConfigureAwait(false);
+        var posted = await Post(line, once: string.Equals(method, "tools/call", StringComparison.Ordinal), cancellationToken).ConfigureAwait(false);
         var id = frame["id"]?.DeepClone();
         if (posted is null)
         {
@@ -165,8 +165,8 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         }
     }
 
-    // POSTs the message, retrying while Sindri is unreachable or restarting; null when the deadline passes.
-    private async Task<string?> Post(string body, CancellationToken cancellationToken)
+    // POSTs the message, retrying while Sindri is unreachable or restarting; null when the deadline passes. With once set (a tools/call) it never sends again after a try that may have reached the tool.
+    private async Task<string?> Post(string body, bool once, CancellationToken cancellationToken)
     {
         var started = DateTimeOffset.UtcNow;
         var delay = options.FirstDelay;
@@ -179,10 +179,16 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
                 return null;
             }
 
-            if (await TryPost(body, left < options.TryTimeout ? left : options.TryTimeout, cancellationToken).ConfigureAwait(false) is { } answer)
+            var (answer, maybeRan) = await TryPost(body, left < options.TryTimeout ? left : options.TryTimeout, cancellationToken).ConfigureAwait(false);
+            if (answer is not null)
             {
                 _recovered |= failed;
                 return answer;
+            }
+
+            if (once && maybeRan)
+            {
+                return null;   // a tool call may have run: sending it again could run it twice, so the client gets the error and decides
             }
 
             failed = true;
@@ -198,13 +204,13 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         return null;
     }
 
-    private async Task<string?> TryPost(string body, TimeSpan timeout, CancellationToken cancellationToken)
+    private async Task<(string? Body, bool MaybeRan)> TryPost(string body, TimeSpan timeout, CancellationToken cancellationToken)
     {
         try
         {
             if (await endpoint(cancellationToken).ConfigureAwait(false) is not { } baseUrl)
             {
-                return null;
+                return (null, false);
             }
 
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUrl, McpEndpoint.Path)) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
@@ -219,64 +225,17 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, attempt.Token).ConfigureAwait(false);
             if (response.StatusCode is >= HttpStatusCode.InternalServerError or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests)
             {
-                return null;
+                return (null, response.StatusCode is not (HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.TooManyRequests));   // 502, 503 and 429: refused before the tool ran
             }
 
-            return await response.Content.ReadAsStringAsync(attempt.Token).ConfigureAwait(false);
+            return (await response.Content.ReadAsStringAsync(attempt.Token).ConfigureAwait(false), true);
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException && !cancellationToken.IsCancellationRequested)
         {
             await log.WriteLineAsync($"gateway: try failed: {ex.GetType().Name}").ConfigureAwait(false);   // the type only: a message can name a header
-            return null;
+            return (null, ex is not HttpRequestException { HttpRequestError: HttpRequestError.ConnectionError });   // a refused connection never reached the tool; a timeout or a cut stream may have
         }
     }
-
-    // Once the client has initialized, asks tools/list now and then and tells the client when the list changed or Sindri came back.
-    private async Task Watch(CancellationToken cancellationToken)
-    {
-        try
-        {
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                await Task.Delay(options.PollInterval, cancellationToken).ConfigureAwait(false);
-                if (_initialized)
-                {
-                    await Poll(cancellationToken).ConfigureAwait(false);
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // the bridge ends
-        }
-    }
-
-    private async Task Poll(CancellationToken cancellationToken)
-    {
-        var answer = await TryPost("{\"jsonrpc\":\"2.0\",\"id\":\"gw-poll\",\"method\":\"tools/list\"}", options.TryTimeout, cancellationToken).ConfigureAwait(false);
-        if (answer is null)
-        {
-            _recovered = true;
-            return;
-        }
-
-        var polled = ReplyOf(answer, id: null);
-        if (polled["result"] is null)
-        {
-            return;   // an error or a non-frame body says nothing about the catalog: keep the old hash
-        }
-
-        var hash = HashOf(polled);
-        var changed = _recovered || (_catalogHash is not null && !string.Equals(_catalogHash, hash, StringComparison.Ordinal));
-        _catalogHash = hash;
-        _recovered = false;
-        if (changed)
-        {
-            await Notify(cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private Task Notify(CancellationToken cancellationToken) => Write("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}", cancellationToken);
 
     private async Task Write(string frame, CancellationToken cancellationToken)
     {

@@ -53,7 +53,7 @@ public sealed class McpGatewayBridgeTests
     public async Task A_down_Sindri_is_retried_and_the_client_hears_list_changed_once_it_is_back()
     {
         var calls = 0;
-        var server = new FakeSindri { Reply = _ => Interlocked.Increment(ref calls) <= 3 ? throw new HttpRequestException("refused") : Json("""{"jsonrpc":"2.0","id":9,"result":{"content":[]}}""") };
+        var server = new FakeSindri { Reply = _ => Interlocked.Increment(ref calls) <= 3 ? throw new HttpRequestException(HttpRequestError.ConnectionError, "refused") : Json("""{"jsonrpc":"2.0","id":9,"result":{"content":[]}}""") };
         var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{}}""");
 
         var lines = Lines(output);
@@ -64,7 +64,7 @@ public sealed class McpGatewayBridgeTests
     [Fact]
     public async Task A_Sindri_that_stays_down_past_the_deadline_gets_the_client_error_32001()
     {
-        var server = new FakeSindri { Reply = static _ => throw new HttpRequestException("refused") };
+        var server = new FakeSindri { Reply = static _ => throw new HttpRequestException(HttpRequestError.ConnectionError, "refused") };
         var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":"abc","method":"tools/call","params":{}}""");
 
         var reply = JsonNode.Parse(Assert.Single(Lines(output)))!;
@@ -137,6 +137,23 @@ public sealed class McpGatewayBridgeTests
         var reply = JsonNode.Parse(Assert.Single(Lines(output)))!;
         Assert.Equal(-32603, (int)reply["error"]!["code"]!);
         Assert.StartsWith("SND-GW-003", (string)reply["error"]!["message"]!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_tool_call_that_got_a_500_is_not_sent_again_but_a_listing_is()
+    {
+        var calls = 0;
+        var server = new FakeSindri { Reply = _ => Interlocked.Increment(ref calls) <= 1 ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : Json("""{"jsonrpc":"2.0","id":1,"result":{}}""") };
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{}}""");
+
+        Assert.Equal(1, Volatile.Read(ref calls));
+        Assert.Contains("SND-GW-002", output, StringComparison.Ordinal);
+
+        calls = 0;
+        var (listed, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":1,"method":"tools/list"}""");
+
+        Assert.Equal(2, Volatile.Read(ref calls));
+        Assert.DoesNotContain("SND-GW-002", listed, StringComparison.Ordinal);
     }
 
     private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
