@@ -98,11 +98,35 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
 
     // The repos whose index was built under other structure rules than the parser has now (#5614): each is rebuilt on its own at the default tip. A stamp read that fails is no news.
     // This is this service's own input to the shared decision: the context-map refresh never sees it, and a single repo is never empty, so the empty-heads gate stays out of the way.
+    // The facade fails the whole read when one repo's header can't be read, so a failed read is retried repo by repo: one bad index never hides another repo's change.
     private async ValueTask<HashSet<string>> Restamped(CodeIndexScope scope, CancellationToken cancellationToken)
     {
         var stamps = await index.StructureStamps(scope, cancellationToken).ConfigureAwait(false);
-        return stamps.IsError ? [] : [.. stamps.Value.Where(static s => s.Changed).Select(static s => s.Repo.Value)];
+        if (stamps.IsSuccess)
+        {
+            return Changed(stamps.Value);
+        }
+
+        var changed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var repo in scope.Repos)
+        {
+            var one = await index.StructureStamps(scope with { Repos = [repo] }, cancellationToken).ConfigureAwait(false);
+            if (one.IsError)
+            {
+                LogStampRead(logger, repo.Name.Value, one.Error.Code, one.Error.Message);
+                continue;
+            }
+
+            changed.UnionWith(Changed(one.Value));
+        }
+
+        return changed;
     }
+
+    private static HashSet<string> Changed(IReadOnlyList<StructureStampCheck> stamps) => [.. stamps.Where(static s => s.Changed).Select(static s => s.Repo.Value)];
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "code-index-main-move: the structure stamp of {Repo} could not be read ({Code}), so a parser change does not rebuild it this tick: {Detail}")]
+    private static partial void LogStampRead(ILogger logger, string repo, string code, string? detail);
 
     // The probe runs only when a graph or embeddings layer is unavailable for a fixable cause (SND-CODEIDX-007 to 009) and that repo's newest build ended at least ten minutes ago; a probe that fails is no news.
     private async ValueTask<HashSet<string>> Buildable(CodeIndexScope scope, IReadOnlyList<JobRow> builds, CancellationToken cancellationToken)

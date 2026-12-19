@@ -248,6 +248,19 @@ public sealed class CodeIndexMainMoveServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task One_repos_unreadable_stamp_does_not_hide_another_repos_change_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithIndex(CodeIndexJobsRig.Other, CodeIndexJobsRig.Old)
+            .WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb").WithUnreadableStamp(CodeIndexJobsRig.Other);
+        _rig.Index.StructureStampsError = CodeIndexErrors.IndexNotBuilt.With("unreadable");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true).With(CodeIndexJobsRig.Other, CodeIndexJobsRig.Old, onDefaultBranch: true);
+
+        _ = await Run();
+
+        Assert.Equal(["demo"], [.. _start.Requests.Select(static r => r.Repo)], StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_stamp_triggered_rebuild_still_backs_off_after_a_failed_build_gh5614()
     {
         _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
