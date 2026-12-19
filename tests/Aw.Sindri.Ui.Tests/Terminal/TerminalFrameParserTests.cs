@@ -41,12 +41,34 @@ public sealed class TerminalFrameParserTests
     }
 
     [Fact]
-    public void Cursor_forward_cells_take_the_current_background()
+    public void Cursor_forward_cells_are_blank_in_the_default_colours_whatever_the_pen_holds()
     {
         var grid = Parse($"{Esc}[41m{Esc}[2Cx\n\n");
 
-        Assert.Equal(TerminalColor.Indexed(1), grid.Cell(0, 1).Bg);
+        Assert.Equal(TerminalColor.Default, grid.Cell(0, 1).Bg);
+        Assert.Equal(TerminalColor.Indexed(1), grid.Cell(0, 2).Bg);
         Assert.Equal("x", grid.Cell(0, 2).Text);
+    }
+
+    [Fact]
+    public void Cursor_forward_lines_in_the_shape_of_a_real_rex_vt_capture_keep_indent_and_word_gaps()
+    {
+        // The shape of lines taken from `rex capture --format=vt`: a leading move for the indent, a bare ESC[1C and a 4-wide move between SGR runs, CR at the end.
+        var capture = $"{Esc}[4C{Esc}[0m{Esc}[38;2;168;168;168mone two {Esc}[0m\r\n{Esc}[1C{Esc}[0m{Esc}[38;2;168;168;168mthree{Esc}[1Cfour{Esc}[0m\r\n";
+        var grid = Parse(capture, Status(w: 30, h: 2));
+
+        Assert.Equal("    one two", grid.RowText(0));
+        Assert.Equal(" three four", grid.RowText(1));
+    }
+
+    [Theory]
+    [InlineData("a{E}[99999999999Cb")]
+    [InlineData("a{E}[1000C{E}[1000C{E}[1000Cb")]
+    public void Cursor_forward_never_grows_a_row_past_the_cap(string line)
+    {
+        var row = TerminalRowParser.Parse(line.Replace("{E}", Esc, StringComparison.Ordinal), new TerminalPen());
+
+        Assert.True(row.Count <= 1000 + 1);   // the cap holds for moves; the one literal "b" after it still lands
     }
 
     [Theory]

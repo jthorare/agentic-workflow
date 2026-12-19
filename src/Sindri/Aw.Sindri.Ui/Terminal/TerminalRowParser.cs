@@ -8,7 +8,7 @@ internal static class TerminalRowParser
 {
     private const char Esc = '\u001b';
     private const char Bell = '\u0007';
-    private const int MaxForward = 1000;   // a bound on one move, so a bad number can't allocate without limit
+    private const int MaxRowCells = 1000;   // a bound on a whole row, so repeated or huge moves can't allocate without limit
 
     /// <summary>Parses one line.</summary>
     /// <param name="line">The line, SGR codes inline.</param>
@@ -140,16 +140,17 @@ internal static class TerminalRowParser
                 pen.Apply(parameter);
                 break;
             case 'C':
-                CursorForward(row, pen, parameter);
+                CursorForward(row, parameter);
                 break;
             default:
                 break;
         }
     }
 
-    // CSI n C (CUF): `rex capture --format=vt` writes a run of spaces as a cursor move. The row is built left to right, so the move
-    // appends n blank cells (n omitted or 0 means 1) in the current pen.
-    private static void CursorForward(List<TerminalCell> row, TerminalPen pen, ReadOnlySpan<char> parameter)
+    // CSI n C (CUF): `rex capture --format=vt` writes a run of spaces, and a line's indent, as a cursor move. The row is built left to right,
+    // so the move appends n blank cells (n omitted or 0 means 1). Like a real terminal's skipped cells they are plain blanks in the default
+    // colours, not the pen's. The row never grows past MaxRowCells.
+    private static void CursorForward(List<TerminalCell> row, ReadOnlySpan<char> parameter)
     {
         var n = 1;
         if (!parameter.IsEmpty)
@@ -157,10 +158,10 @@ internal static class TerminalRowParser
             n = int.TryParse(parameter, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : int.MaxValue;   // an overflowing number is a huge move
         }
 
-        n = Math.Clamp(n == 0 ? 1 : n, 1, MaxForward);
+        n = Math.Min(n == 0 ? 1 : n, MaxRowCells - row.Count);
         for (var k = 0; k < n; k++)
         {
-            Add(row, pen, " ", 1);
+            row.Add(TerminalCell.Blank);
         }
     }
 
