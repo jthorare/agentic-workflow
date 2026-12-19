@@ -172,9 +172,9 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
         var began = environment.Clock.GetTimestamp();
         while (environment.Clock.GetElapsedTime(began) < LinkRules.ReadyWithin)
         {
-            if (run.Session.Dropped.IsCompleted)
+            if (run.Session.Dropped(cancellationToken) is { IsCompletedSuccessfully: true } dropped)
             {
-                return DialOutcome.Stop(LinkFailure.Unreachable, await run.Session.Dropped.ConfigureAwait(false));
+                return DialOutcome.Stop(LinkFailure.Unreachable, await dropped.ConfigureAwait(false));
             }
 
             var reached = await ports.Http.Reached(port, cancellationToken).ConfigureAwait(false);
@@ -238,7 +238,9 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
 
         run.Credential = paired.Value.Credential;
         var kept = run.Stored with { Credential = paired.Value.Credential, Paired = new PairedInstall(run.Install, paired.Value.Device) };
-        await ports.Secrets.Save(computer.Id, kept, cancellationToken).ConfigureAwait(false);
+
+        // The computer has the phone paired by now, so a cancel must not lose the credential: the next connect would pair again and leave a device nobody uses.
+        await ports.Secrets.Save(computer.Id, kept, CancellationToken.None).ConfigureAwait(false);
         return null;
     }
 

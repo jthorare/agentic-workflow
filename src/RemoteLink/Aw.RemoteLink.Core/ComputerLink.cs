@@ -121,7 +121,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
                 async () =>
                 {
                     await before.ConfigureAwait(false);
-                    await BackgroundWork.Observe(async () => _ = await Operate(token => ResumeDial(closes, token), CancellationToken.None).ConfigureAwait(false), _box, "the dial after resume").ConfigureAwait(false);
+                    await BackgroundWork.Observe(async () => _ = await Operate(token => ResumeDial(closes, token), CancellationToken.None).ConfigureAwait(false), _box, "the dial after resume", CancellationToken.None).ConfigureAwait(false);
                 },
                 CancellationToken.None);
         }
@@ -160,12 +160,12 @@ public sealed partial class ComputerLink : IAsyncDisposable
             finished = true;
             return result;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException failure)
         {
+            // Only the person or Disconnect cancels this token. Any other cancellation is a port's own timeout, and the person must see it.
             finished = true;
             _pending = PendingCall.None;
-            _box.Set(LinkState.Idle);
-            return _box.Current;
+            return Rest(cts.IsCancellationRequested ? LinkState.Idle : LinkState.Failed(LinkFailure.Other, $"a step of the connect gave up: {failure.Message}"));
         }
         finally
         {
@@ -242,7 +242,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
             _keeperStop = new CancellationTokenSource();
             var token = _keeperStop.Token;
             _keeper = keeper;
-            _keeperTask = Task.Run(() => BackgroundWork.Observe(() => keeper.Run(live, token), _box, "the link keeper"), CancellationToken.None);
+            _keeperTask = Task.Run(() => BackgroundWork.Observe(() => keeper.Run(live, token), _box, "the link keeper", token), CancellationToken.None);
         }
     }
 

@@ -44,6 +44,10 @@ public sealed class AnswerParserTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void An_object_that_does_not_say_whether_sindri_runs_is_unreadable() =>
+        Assert.Equal(RemoteLinkErrors.AnswerUnreadable.Code, _parser.ReadStatus("{\"error\":\"x\"}").Error.Code);
+
+    [Fact, Trait("Lane", "unit")]
     public void A_banner_before_the_json_is_ignored()
     {
         var parsed = _parser.ReadPairCode("Last login: Tue\nWelcome\n{\"code\":\"ABCDE\",\"expiresAt\":\"x\"}\n");

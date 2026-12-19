@@ -7,7 +7,7 @@ namespace Aw.RemoteLink.Tests.Scripts;
 
 /// <summary>
 /// One temp folder per test, with a HOME inside it, a folder of stub programs that come first on PATH, and a way to run the REAL command strings the link sends
-/// (taken from the C# constants through 'AuthorizedKeysCommands' and 'SindriCommands') under sh, dash or bash --posix, as the computer's login shell
+/// (taken from the C# constants through 'AuthorizedKeysCommands' and 'SindriCommands') under sh, dash, bash --posix or zsh, as the computer's login shell
 /// does with '$SHELL -c "&lt;command&gt;"'. It never touches the real home. macOS itself is not run: the BSD behaviour is stubbed.
 /// </summary>
 internal sealed class ScriptWorld : IDisposable
@@ -26,14 +26,14 @@ internal sealed class ScriptWorld : IDisposable
         _ = Directory.CreateDirectory(Stubs);
     }
 
-    internal static TheoryData<string> Shells => ["sh", "dash", "bash"];
+    internal static TheoryData<string> Shells => ["sh", "dash", "bash", "zsh"];
 
     internal static TheoryData<string, string> ShellsAndHomes
     {
         get
         {
             var data = new TheoryData<string, string>();
-            foreach (var shell in new[] { "sh", "dash", "bash" })
+            foreach (var shell in new[] { "sh", "dash", "bash", "zsh" })
             {
                 foreach (var home in new[] { "home", "with space", "it's here" })
                 {

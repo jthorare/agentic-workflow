@@ -16,7 +16,7 @@ public sealed class LinkRig
         Gate = new FakeStepGate();
         Transport = new FakeSshTransport(Machine, Gate);
         Http = new FakeLinkHttp(Machine, Gate);
-        Secrets = new InMemoryLinkSecrets();
+        Secrets = new InMemoryLinkSecrets(Gate);
         Keys = new FakeLinkKeys();
         Observer = new RecordingLinkObserver(clock);
         Typed = A.Computer().Build();

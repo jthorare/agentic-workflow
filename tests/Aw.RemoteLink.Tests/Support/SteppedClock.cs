@@ -41,17 +41,19 @@ internal sealed class SteppedClock(FakeTimeProvider fake) : TimeProvider
         }
     }
 
-    // One wait: it counts as armed from its creation until it fires or is disposed, whichever comes first.
+    // One wait: it counts as armed once its timer exists and until it fires or is disposed. Counting it earlier would let a test step past a timer that
+    // another thread is still making, as often as that thread is paused.
     private sealed class Wait : ITimer
     {
         private readonly SteppedClock _clock;
         private readonly ITimer _timer;
-        private int _over;
+        private readonly Lock _lock = new();
+        private bool _counted;
+        private bool _over;
 
         internal Wait(SteppedClock clock, TimerCallback callback, object? state, TimeSpan dueTime)
         {
             _clock = clock;
-            _ = Interlocked.Increment(ref clock._armed);
             _timer = clock.Make(
                 s =>
                 {
@@ -60,6 +62,14 @@ internal sealed class SteppedClock(FakeTimeProvider fake) : TimeProvider
                 },
                 state,
                 dueTime);
+            lock (_lock)
+            {
+                if (!_over)
+                {
+                    _counted = true;
+                    _ = Interlocked.Increment(ref clock._armed);
+                }
+            }
         }
 
         public bool Change(TimeSpan dueTime, TimeSpan period) => _timer.Change(dueTime, period);
@@ -78,9 +88,14 @@ internal sealed class SteppedClock(FakeTimeProvider fake) : TimeProvider
 
         private void End()
         {
-            if (Interlocked.Exchange(ref _over, 1) == 0)
+            lock (_lock)
             {
-                _ = Interlocked.Decrement(ref _clock._armed);
+                _over = true;
+                if (_counted)
+                {
+                    _counted = false;
+                    _ = Interlocked.Decrement(ref _clock._armed);
+                }
             }
         }
     }

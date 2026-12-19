@@ -41,6 +41,12 @@ public sealed class FakeComputer
     /// <summary>Gets or sets a value indicating whether the remote port is open while remote access is on.</summary>
     public bool Listening { get; set; } = true;
 
+    /// <summary>Gets or sets how many status reads still find the remote port closed, as right after a start.</summary>
+    public int ReadsBeforeListening { get; set; }
+
+    /// <summary>Gets or sets what the start command prints when it fails at once; null means it works.</summary>
+    public string? StartError { get; set; }
+
     /// <summary>Gets or sets the reason the status gives when remote access is on and the port is not open; null gives none.</summary>
     public string? ClosedReason { get; set; }
 
@@ -84,7 +90,7 @@ public sealed class FakeComputer
 
         var install = NamesInstall ? $"\"{Install}\"" : "null";
         var enabled = RemoteEnabled ? "true" : "false";
-        var listening = RemoteEnabled && Listening ? "true" : "false";
+        var listening = PortOpen() ? "true" : "false";
         var closed = ClosedReason is null ? "null" : $"\"{ClosedReason}\"";
         var port = RemoteEnabled ? RemotePort.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null";
         return new SshRun(
@@ -92,6 +98,8 @@ public sealed class FakeComputer
             $"Welcome to the laptop\n{{\"enabled\":{enabled},\"running\":true,\"listening\":{listening},\"closedReason\":{closed},\"remotePort\":{port},\"installId\":{install},\"version\":\"0.1\",\"devices\":[]}}",
             string.Empty);
     }
+
+    private bool PortOpen() => ReadsBeforeListening-- <= 0 && RemoteEnabled && Listening;
 
     /// <summary>Makes the answer of the pair command.</summary>
     /// <returns>The run.</returns>

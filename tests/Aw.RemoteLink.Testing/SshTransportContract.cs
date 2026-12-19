@@ -9,7 +9,7 @@ namespace Aw.RemoteLink.Testing;
 /// What every <see cref="ISshTransport"/> does, run against the fake and, in the heavy lane, against the SSH.NET adapter and a user-level sshd.
 /// A derived class binds the hooks to one transport, says how to make the far end drop, and carries its lane.
 /// The contract: failures come back as <see cref="SshOpenFailureKind"/>, never as exceptions; the trust callback decides about the host key and its
-/// refusal returns the key that was shown; <see cref="ISshSession.Dropped"/> completes when the far end drops; and disposing a session of a dead link returns
+/// refusal returns the key that was shown; <see cref="ISshSession.Dropped(CancellationToken)"/> completes when the far end drops; and disposing a session of a dead link returns
 /// within <see cref="DisposeLimit"/>, because the ssh library's own disconnect hangs on a dropped link.
 /// </summary>
 public abstract class SshTransportContract
@@ -145,12 +145,13 @@ public abstract class SshTransportContract
     {
         var opened = await Create().Open(Reachable, GoodSignIn, static _ => true, CancellationToken.None);
         var session = opened.Session ?? throw new ContractViolationException("no session");
-        Require(!session.Dropped.IsCompleted, "Dropped completed before any drop");
+        var dropped = session.Dropped(TestContext.Current.CancellationToken);
+        Require(!dropped.IsCompleted, "Dropped completed before any drop");
 
         await DropFarEnd(session);
-        var first = await Task.WhenAny(session.Dropped, Task.Delay(DisposeLimit, TestContext.Current.CancellationToken));
+        var first = await Task.WhenAny(dropped, Task.Delay(DisposeLimit, TestContext.Current.CancellationToken));
 
-        Require(first == session.Dropped, "Dropped did not complete after the far end dropped");
+        Require(first == dropped, "Dropped did not complete after the far end dropped");
         await DisposeWithin(session);
     }
 

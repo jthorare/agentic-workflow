@@ -44,8 +44,8 @@ The in-process ssh link from the phone to one computer's Sindri: the person's ca
 | `PhoneLinkTrust.cfg` | TrustHostKey, TrustComputerChange, up to 2 host/far-end changes |
 | `PhoneLinkPassword.cfg` | InstallKey from an unpinned computer, then trust |
 | `PhoneLinkKeys.cfg` | InstallKey and RemoveKeyFromComputer on the scripts, 1 kill, 1 drop |
-| `PhoneLinkLoop.cfg` | Connect, drops, Background and Return, Resume, up to 2 tries |
-| `PhoneLinkDisconnect.cfg` | Disconnect at any point with a disposable that may hang |
+| `PhoneLinkLoop.cfg` | Connect, drops, Background and Return, Resume, Disconnect at any point, up to 2 tries |
+| `PhoneLinkDisconnect.cfg` | Connect with Disconnect at any point and a disposable that may hang |
 | `PhoneLinkLiveDrop.cfg`, `PhoneLinkLiveDisconnect.cfg` | the two liveness properties (weak fairness on every step, foreground) |
 
 ## Gaps

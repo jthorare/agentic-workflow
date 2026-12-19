@@ -3,13 +3,13 @@ namespace Aw.RemoteLink.Core;
 /// <summary>Runs work that no caller awaits, so that a failure becomes a Failed state the observer sees and never an unobserved exception.</summary>
 internal static class BackgroundWork
 {
-    internal static async Task Observe(Func<Task> work, LinkStateBox box, string what)
+    internal static async Task Observe(Func<Task> work, LinkStateBox box, string what, CancellationToken stop)
     {
         try
         {
             await work().ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
             // Ended on purpose: Disconnect or a new call cancelled it.
         }

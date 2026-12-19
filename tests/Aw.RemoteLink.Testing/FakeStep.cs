@@ -20,4 +20,7 @@ public enum FakeStep
 
     /// <summary>The credential check through the forward.</summary>
     HttpCheck,
+
+    /// <summary>Writing to the phone's store.</summary>
+    Save,
 }
