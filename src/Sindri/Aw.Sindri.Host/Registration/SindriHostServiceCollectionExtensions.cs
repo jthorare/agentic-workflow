@@ -15,6 +15,7 @@ internal static class SindriHostServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddSindriHost(this IServiceCollection services) => services
         .AddSingleton<ProcessShutdown>()
+        .AddSingleton<Commands.Remote.TunnelWatcherSwitch>().AddSingleton<Core.Tunnel.ITunnelWatcher>(static sp => sp.GetRequiredService<Commands.Remote.TunnelWatcherSwitch>())   // 'sindri remote connect' prints the keeper's changes (Ph11)
         .AddSingleton<IShutdown>(static sp => sp.GetRequiredService<ProcessShutdown>())
         .AddSingleton<IExitCode, ProcessExitCode>()
         .AddSingleton<ICommandCatalog, CommandCatalog>()
