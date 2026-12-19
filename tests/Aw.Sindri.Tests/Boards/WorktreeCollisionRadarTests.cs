@@ -17,6 +17,8 @@ public sealed class WorktreeCollisionRadarTests
 {
     private const string Checkout = "/repos/api";
 
+    private static readonly string[] _seven = ["a", "b", "c", "d", "e", "f", "g"];
+
     private readonly ViewsHarness _v = new();
     private readonly FakeWorktreeRegistry _registry = new();
     private readonly FakeWorktreeChanges _changes = new();
@@ -138,6 +140,27 @@ public sealed class WorktreeCollisionRadarTests
         Assert.True(result.IsSuccess);
         var (key, _) = Assert.Single(Collisions());
         Assert.DoesNotContain(A.Worktree("broken").Value, key, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Five_trees_that_fail_do_not_starve_two_healthy_ones()
+    {
+        // why: the five failing trees are the five whose ids sort first, so without a refreshed check time they would take every slot of every tick
+        var names = _seven.OrderBy(static n => A.Worktree(n).Value, StringComparer.Ordinal).ToList();
+        foreach (var name in names.Take(5))
+        {
+            _registry.Seed(Tree(name));   // no stamp: git can't read its HEAD
+        }
+
+        foreach (var name in names.Skip(5))
+        {
+            Seed(name, "h-" + name, "src/a.cs");
+        }
+
+        _ = await Tick();
+        _ = await Tick();
+
+        _ = Assert.Single(Collisions());
     }
 
     [Fact]

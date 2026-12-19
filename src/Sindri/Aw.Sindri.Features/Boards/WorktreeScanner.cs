@@ -59,6 +59,7 @@ internal sealed partial class WorktreeScanner(IWorktreeRegistry registry, IViewR
         if (await changes.Fingerprint(tree.Path, cancellationToken).ConfigureAwait(false) is not { } stamp)
         {
             Skipped(log, tree.Path, "its HEAD can't be read");
+            Unread(tree, before, now);
             return;
         }
 
@@ -72,16 +73,18 @@ internal sealed partial class WorktreeScanner(IWorktreeRegistry registry, IViewR
         if (read.IsError)
         {
             Skipped(log, tree.Path, read.Error.Message);
-            if (before is not null)
-            {
-                cache.Put(before with { CheckedAt = now });   // why: the old scan stays, and the tree goes to the back of the line
-            }
-
+            Unread(tree, before, now);
             return;
         }
 
         cache.Put(new WorktreeScan(tree.Ref, tree.RepoRoot, tree.Path, tree.Branch, stamp, now, now, read.Value ?? []));
     }
+
+    // why: a failed look still counts as a check, so the tree goes to the back of the line and can't take a slot of every tick. The old scan stays; a tree never read gets an empty one that the next good stamp replaces
+    private void Unread(ManagedWorktree tree, WorktreeScan? before, DateTimeOffset now) =>
+        cache.Put(before is null
+            ? new WorktreeScan(tree.Ref, tree.RepoRoot, tree.Path, tree.Branch, Fingerprint: string.Empty, DateTimeOffset.MinValue, now, [])
+            : before with { CheckedAt = now });
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "worktree-collision-radar skipped {Path}: {Reason}")]
     private static partial void Skipped(ILogger log, string path, string reason);
