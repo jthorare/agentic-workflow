@@ -300,4 +300,23 @@ public sealed class SeatbeltProfileTests
         Assert.True(denyIdx > 0, "expected per-user TMPDIR deny rule");
         Assert.True(allowIdx > denyIdx, "xcrun_db allow rule must come after TMPDIR deny in last-match-wins SBPL");
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Antigravity_opens_localhost_loopback_while_other_agents_and_processes_stay_strict()
+    {
+        var agyPlan = Plan(Req.WriteScope with { Target = AgentId.From("antigravity") });
+        var claudePlan = Plan(Req.WriteScope with { Target = AgentId.From("claude-code") });
+        var agyLines = Lines(Render(agyPlan));
+        var claudeLines = Lines(Render(claudePlan));
+        var processLines = Lines(SeatbeltProfile.RenderProcess(ProcessPlan(new PlanGroup("github", ["api.github.com"])) with { Network = ProcessPlan().Network with { AllowLoopback = true } }, Req.RunArea));
+
+        Assert.True(agyPlan.Network.AllowLoopback);
+        Assert.Contains("(deny network*)", agyLines, StringComparer.Ordinal);
+        Assert.Contains("(allow network-bind (local ip \"localhost:*\"))", agyLines, StringComparer.Ordinal);
+        Assert.Contains("(allow network-inbound (local ip \"localhost:*\"))", agyLines, StringComparer.Ordinal);
+        Assert.Contains("(allow network-outbound (remote ip \"localhost:*\"))", agyLines, StringComparer.Ordinal);
+        Assert.False(claudePlan.Network.AllowLoopback);
+        Assert.DoesNotContain(claudeLines, l => l.Contains("localhost:*", StringComparison.Ordinal));
+        Assert.DoesNotContain(processLines, l => l.Contains("localhost:*", StringComparison.Ordinal));
+    }
 }

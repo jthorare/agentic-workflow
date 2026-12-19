@@ -228,11 +228,6 @@
       "from": "payments.invoice_id",
       "to": "invoices.id",
       "cardinality": "1:N"
-    },
-    {
-      "from": "customers.id",
-      "to": "products.id",
-      "cardinality": "M:N"
     }
   ],
   "groups": [
