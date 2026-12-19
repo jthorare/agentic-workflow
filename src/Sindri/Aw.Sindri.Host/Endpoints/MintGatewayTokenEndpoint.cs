@@ -8,8 +8,11 @@ internal static class MintGatewayTokenEndpoint
 {
     internal static RouteGroupBuilder MapMintGatewayToken(this RouteGroupBuilder group)
     {
-        _ = group.MapPost("/gateway/tokens", static async (MintGatewayTokenRequest body, IService<MintGatewayTokenRequest, MintGatewayTokenResponse> service, CancellationToken ct) =>
-            (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/gateway/tokens", static async (MintGatewayTokenRequest body, IService<MintGatewayTokenRequest, MintGatewayTokenResponse> service, HttpContext http, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";   // the answer holds a bearer token
+            return (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult();
+        });
         return group;
     }
 }

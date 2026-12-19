@@ -1,7 +1,9 @@
 using System.Net.Http.Headers;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Gateway;
 using Aw.Sindri.Core.Profile;
+using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Host.Mcp;
 
@@ -81,6 +83,35 @@ internal static partial class GatewayEndpoint
 
     private static string? Bearer(string authorization) =>
         AuthenticationHeaderValue.TryParse(authorization, out var parsed) && string.Equals(parsed.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase) ? parsed.Parameter : null;
+
+    /// <summary>
+    /// A gateway token is scoped to one repo, but several tools take 'repo' as an argument: on the gateway route an explicit repo must be the token's (SND-GATEWAY-004), as a bare name or 'owner/name'.
+    /// </summary>
+    /// <param name="services">The request's services.</param>
+    /// <param name="arguments">The tool call's arguments.</param>
+    /// <returns>The refusal, or null off the gateway route or when the repo matches.</returns>
+    internal static CallToolResult? RepoMismatch(IServiceProvider services, IDictionary<string, System.Text.Json.JsonElement>? arguments)
+    {
+        if (!OnGatewayRoute(services) || NamedRepo(arguments) is not { } named)
+        {
+            return null;
+        }
+
+        var scoped = services.GetRequiredService<ICallerContextAccessor>().Current?.Repo?.Value ?? "";
+        return Names(named, scoped)
+            ? null
+            : McpResults.Failure(services, SindriErrors.GatewayRepoMismatch.With(
+                $"this gateway token is scoped to '{scoped}', the call names '{named}' (fix: drop the repo argument, or mint a token from that repo's checkout)"));
+    }
+
+    private static bool OnGatewayRoute(IServiceProvider services) =>
+        services.GetService<IHttpContextAccessor>()?.HttpContext?.GetEndpoint()?.Metadata.GetMetadata<GatewayRouteMetadata>() is not null;
+
+    private static string? NamedRepo(IDictionary<string, System.Text.Json.JsonElement>? arguments) =>
+        arguments is not null && arguments.TryGetValue("repo", out var element) && element.ValueKind == System.Text.Json.JsonValueKind.String ? element.GetString() : null;
+
+    private static bool Names(string named, string scoped) =>
+        string.Equals(named, scoped, StringComparison.OrdinalIgnoreCase) || named.EndsWith("/" + scoped, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Maps the endpoint on the already registered MCP server.</summary>
     /// <param name="app">The app.</param>

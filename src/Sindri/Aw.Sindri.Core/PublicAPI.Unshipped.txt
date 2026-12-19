@@ -30573,3 +30573,4 @@ static Aw.Sindri.Core.Profile.HarnessProfileSettings.operator ==(Aw.Sindri.Core.
 static readonly Aw.Sindri.Core.SindriErrors.GatewayNoRepo -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.GatewayOff -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.GatewayUnauthorized -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GatewayRepoMismatch -> Aw.Kernel.ErrorDefinition!

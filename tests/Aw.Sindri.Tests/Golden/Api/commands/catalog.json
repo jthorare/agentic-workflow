@@ -1245,6 +1245,24 @@
       "confirm": null
     },
     {
+      "action": "MintGatewayToken",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/gateway/tokens",
+      "cli": "sindri gateway token [--json] [--no-start]",
+      "ui": "cli-only:agent-harness-token",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "MoveBoardCard",
       "class": "desk",
       "allowedCallers": [

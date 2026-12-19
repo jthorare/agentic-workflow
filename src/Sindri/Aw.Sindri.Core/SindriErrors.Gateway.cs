@@ -13,4 +13,7 @@ public static partial class SindriErrors
 
     /// <summary>SND-GATEWAY-003: /sindri/gateway/mcp got no bearer token, an unknown one or an expired one (HTTP 401).</summary>
     public static readonly ErrorDefinition GatewayUnauthorized = new("SND-GATEWAY-003", ErrorKind.Forbidden, "The gateway token is missing, unknown or expired");
+
+    /// <summary>SND-GATEWAY-004: a call through /sindri/gateway/mcp named a repo other than the one its token is scoped to (HTTP 200 with an MCP tool error).</summary>
+    public static readonly ErrorDefinition GatewayRepoMismatch = new("SND-GATEWAY-004", ErrorKind.Forbidden, "The call names a repo other than the token's");
 }

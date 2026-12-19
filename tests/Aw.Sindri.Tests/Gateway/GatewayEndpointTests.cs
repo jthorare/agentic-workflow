@@ -76,4 +76,30 @@ public sealed class GatewayEndpointTests
 
         Assert.Equal(HttpStatusCode.BadRequest, answer.Status);
     }
+
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task The_calls_repo_comes_from_the_token_even_when_the_client_sends_no_repo_header()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await GoldenHost.Start(temporary: true, ct, On);
+        await using var mcp = await McpSession.Open(host, Path, repo: null, ct, ("Authorization", "Bearer " + Mint(host)));
+
+        var result = await mcp.Call("worktree_list", "{}", ct);
+
+        // Without the token's repo set as X-Sindri-Repo, a repo-scoped tool answers SND-CONTEXT-021 (no repo).
+        Assert.DoesNotContain("SND-CONTEXT-021", string.Join(' ', result.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>().Select(static c => c.Text)), StringComparison.Ordinal);
+    }
+
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task A_tool_argument_naming_another_repo_is_refused_SND_GATEWAY_004()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await GoldenHost.Start(temporary: true, ct, On);
+        await using var mcp = await McpSession.Open(host, Path, repo: null, ct, ("Authorization", "Bearer " + Mint(host, "alpha")));
+
+        var result = await mcp.Call("agents_start", """{"repo":"beta","agent":"claude-code","actId":"k3j9x0a1"}""", ct);
+
+        Assert.True(result.IsError);
+        Assert.Contains("SND-GATEWAY-004", string.Join(' ', result.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>().Select(static c => c.Text)), StringComparison.Ordinal);
+    }
 }

@@ -39,6 +39,11 @@ internal static class McpToolTable
     {
         var call = request.Params!;           // why: the SDK sets Params on every tools/call
         var services = request.Services!;     // why: the SDK sets the request's services on every request
+        if (GatewayEndpoint.RepoMismatch(services, call.Arguments) is { } mismatch)
+        {
+            return ValueTask.FromResult(mismatch);
+        }
+
         if (_tools.All(t => t.Name != call.Name) && ToolkitTools.IsToolkitTool(call.Name))
         {
             return ToolkitTools.Call(services, call.Name, call.Arguments, cancellationToken);
