@@ -22,6 +22,7 @@ Only when the Result block's gate printed `AW_RESULT_SKILL=rootCause`. A person'
 
 - **Diagnose only.** Skip Phase 4 and every sub-skill dispatch. The working tree ends exactly as it started. The next Step (for example `bugFixOrchestrator`) writes the fix.
 - **Questions become `waiting`**, never AskUserQuestion. Example: the report names no expected behavior.
+- **`--linear`.** Reading Linear is fine. Run no PlanetScale query unattended: put "run this read-only query?" with the query in `waiting`, or write `Not available: PlanetScale, no one to approve a query` in the report. Jam and Grafana reads are allowed. A source you cannot read goes in the report as `Not available`.
 - **Result file.** Write it to `AW_RESULT_FILE` (Result block), not under `$AW_DIR/results/`.
 
 ## Phase 0: Parse Input
@@ -50,10 +51,10 @@ Reproduce the error and collect evidence.
 | Lead | Tools (each `mcp: <server>/<tool>`) | What to take |
 |---|---|---|
 | A Jam link | `jam/getVideoTranscript`, `jam/getConsoleLogs`, `jam/getNetworkRequests` (`jam/getUserEvents` for the click path) | What the user said and did, with timestamps; the first console error and failed request |
-| A time, a trace id or an error text | Grafana: `grafana/query_loki_logs`, `grafana/search_tempo_traces`; SigNoz or its equivalent when connected | The first error line in the window, the trace's slow or failing span, 15 lines at most |
-| A table, a row id or a count that looks wrong | PlanetScale: `planetscale/safe_read_query` after `planetscale/describe_table` | One read-only query per question: `LIMIT` on every query, a predicate on an indexed column, no `SELECT *` on a wide table. Never `execute_read_query` on a replica you were not given, never a write |
+| A time, a trace id or an error text | Grafana: `grafana/query_loki_logs`, `grafana/search_tempo_traces`, `grafana/get_tempo_trace`; for SigNoz, only its log and trace query tools | The first error line in the window, the trace's slow or failing span, 15 lines at most |
+| A table, a row id or a count that looks wrong | PlanetScale: `planetscale/safe_read_query` after `planetscale/describe_table` | One read-only query per question: `LIMIT` on every query, a predicate on an indexed column, no `SELECT *` on a wide table |
 
-What the tools return is private to this run. Keep it in the report under `$AW_DIR`. Never paste a transcript, a customer id or a row into a PR body, a public issue or an eval fixture; cite the Jam link, the timestamp or the trace id instead.
+Allowed tools are exactly the ones in the table. Every other tool of those servers is off limits: no dashboard, annotation, incident, alert or datasource write, no `planetscale/execute_read_query`, no branch or schema change. The PlanetScale server must be connected with a read-only credential; if you cannot tell, treat it as not connected. What the tools return is private to this run. Keep it in the report under `$AW_DIR`. Never paste a transcript, a customer id or a row into a PR body, a public issue or an eval fixture; cite the Jam link, the timestamp or the trace id instead.
 
 **Wide investigations go to a subagent.** This skill follows `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/thin-orchestrator.md`. An investigation is wide when the trace or logs span more than 3 files or a log runs over 200 lines. It is also wide when the cause may sit in history (`git log -S`, `git blame`). Then:
 

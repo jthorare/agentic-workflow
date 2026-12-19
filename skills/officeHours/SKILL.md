@@ -27,8 +27,8 @@ Only when the Result block's gate printed `AW_RESULT_SKILL=officeHours`. A perso
 
 Two modes, picked once at the start.
 
-- **Interactive** (a person is in the session, the gate printed no `AW_RESULT_SKILL=officeHours`): ask every question in Steps 3 to 5 with **Ask the user**, one question per turn. Give 2 to 4 options, your recommended answer first and marked `(Recommended)`, and keep the free-text reply open so the person can answer in their own words. Never put two questions in one call. Wait for the answer before the next one.
-- **Headless** (`AW_RESULT_SKILL=officeHours`): no ask tool. Each pause goes in `waiting` as above, as plain text.
+- **Interactive** (a person is in the session, and the gate printed no `AW_RESULT_SKILL` at all): ask every question in Steps 1 to 6.5 with **Ask the user**, one question per turn. Give 2 to 4 options, your recommended answer first and marked `(Recommended)`, and keep the free-text reply open so the person can answer in their own words. Never put two questions in one call. Wait for the answer before the next one.
+- **Headless** (any non-empty `AW_RESULT_SKILL`, so also a run another skill started inside a Sindri Step, such as `withInterview` handing off): no ask tool and no write to Linear. Each pause goes in `waiting` as above, as plain text.
 
 ## Templates
 
@@ -41,6 +41,7 @@ OH_T="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/officeHours/template
 | File | Read at |
 |------|---------|
 | `recon-brief.md` | Step 2, by the subagent only |
+| `linear-spec.md` | Step 7.8, with `--linear` only |
 | `ears-menu.md` | Step 4 |
 | `product.md`, `engineering.md`, `design-brief.md`, `TASKS.md` | Step 6 |
 | `self-check.md` | Step 6.5 |
@@ -203,8 +204,8 @@ Run "The check" from `_shared/design-doc-front-matter.md` with `OUT="$AW_DIR/pla
 Skip this step without `--linear`.
 
 1. Write the Spec from `$OH_T/linear-spec.md` to `$AW_DIR/office-hours/linear-spec-{slug}.md`. It is the short form of `plan.md`: problem, who, the requirements as plain sentences, what is out, how we will know. It is plain prose for people who read Linear: one idea per sentence, verb first for steps, no REQ ids.
-2. Check the prose. Run `bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/scripts/check-prose.sh" "$AW_DIR/office-hours/linear-spec-{slug}.md"`. Fix every error it prints and run it again until it exits 0. The script reads the file by its absolute path from any repo. With no such script, apply `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/packs/style/plain/voice.md` by hand and say you did.
-3. Upload each diagram or screenshot the Spec shows with `mcp: linear/prepare_file_upload` and put the Markdown it returns into the Spec. Never inline base64.
+2. Check the prose. Run `bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/scripts/check-prose.sh" "$AW_DIR/office-hours/linear-spec-{slug}.md"`. On exit 1, fix every error it prints and run it again, at most 3 times. The script reads the file by its absolute path from any repo. On exit 2 (Vale or `jq` is missing), or with no such script, apply `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/packs/style/plain/voice.md` by hand and say you did.
+3. Interactive only, and only after the person says yes in item 4: upload each diagram or screenshot the Spec shows with `mcp: linear/prepare_file_upload` and put the Markdown it returns into the Spec. Never inline base64. Headless runs upload nothing: the Spec file keeps the local paths.
 4. Write it back. Interactive: **Ask the user** "Post this Spec to {ID}?" with `Comment (Recommended)`, `Replace the description's Spec section` and `Don't post`. A comment is `mcp: linear/save_comment`; the section edit is `mcp: linear/save_issue` with a `patch` on the Spec section, so the rest of the description stays. Headless: post nothing. The Spec file is an artifact and a later step posts it.
 
 ## Step 8: Report
