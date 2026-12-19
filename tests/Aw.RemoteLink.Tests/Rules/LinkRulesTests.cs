@@ -23,6 +23,7 @@ public sealed class LinkRulesTests
     [InlineData(LinkFailure.AccessEnded, false)]
     [InlineData(LinkFailure.ComputerChanged, false)]
     [InlineData(LinkFailure.RemoteOff, false)]
+    [InlineData(LinkFailure.KnownHostsRefused, false)]
     public void A_reconnect_retries_only_what_waiting_can_fix(LinkFailure failure, bool retries) => Assert.Equal(retries, LinkRules.Retries(failure, attempt: 1));
 
     [Theory, Trait("Lane", "unit")]

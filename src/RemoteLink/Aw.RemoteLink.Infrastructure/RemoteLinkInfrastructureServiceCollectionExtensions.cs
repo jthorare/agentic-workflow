@@ -1,5 +1,6 @@
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Infrastructure.Http;
+using Aw.RemoteLink.Infrastructure.OpenSsh;
 using Aw.RemoteLink.Infrastructure.Ssh;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,5 +15,17 @@ public static class RemoteLinkInfrastructureServiceCollectionExtensions
     public static IServiceCollection AddRemoteLinkInfrastructure(this IServiceCollection services) =>
         services
             .AddSingleton<ISshTransport>(static sp => new SshNetTransport(sp.GetRequiredService<LinkEnvironment>().Clock))
-            .AddSingleton<ILinkHttp>(static sp => new ForwardedHttp(sp.GetRequiredService<LinkEnvironment>().Clock));
+            .AddForwardedHttp();
+
+    /// <summary>Adds the ssh program of this computer and the HTTP calls through the forward, for a computer that links to another one.</summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="configFile">An ssh config file to read instead of the person's own, or null for theirs. Every test names one.</param>
+    /// <returns>The same collection.</returns>
+    public static IServiceCollection AddRemoteLinkOpenSshInfrastructure(this IServiceCollection services, string? configFile) =>
+        services
+            .AddSingleton<ISshTransport>(sp => new OpenSshTransport(configFile, sp.GetRequiredService<LinkEnvironment>().Clock))
+            .AddForwardedHttp();
+
+    private static IServiceCollection AddForwardedHttp(this IServiceCollection services) =>
+        services.AddSingleton<ILinkHttp>(static sp => new ForwardedHttp(sp.GetRequiredService<LinkEnvironment>().Clock));
 }

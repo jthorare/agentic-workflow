@@ -195,6 +195,7 @@ Aw.RemoteLink.Core.LinkFailure.ForwardingRefused = 13 -> Aw.RemoteLink.Core.Link
 Aw.RemoteLink.Core.LinkFailure.HostKeyChanged = 9 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.KeyRejected = 2 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.KeyRejectedAfterInstall = 3 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.KnownHostsRefused = 16 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.Other = 15 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.PasswordsNotAllowed = 1 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.RemoteOff = 8 -> Aw.RemoteLink.Core.LinkFailure
@@ -331,6 +332,7 @@ Aw.RemoteLink.Core.SshOpenFailure.Text.init -> void
 Aw.RemoteLink.Core.SshOpenFailureKind
 Aw.RemoteLink.Core.SshOpenFailureKind.HostKeyRejected = 4 -> Aw.RemoteLink.Core.SshOpenFailureKind
 Aw.RemoteLink.Core.SshOpenFailureKind.KeyRejected = 7 -> Aw.RemoteLink.Core.SshOpenFailureKind
+Aw.RemoteLink.Core.SshOpenFailureKind.KnownHostsRefused = 9 -> Aw.RemoteLink.Core.SshOpenFailureKind
 Aw.RemoteLink.Core.SshOpenFailureKind.NameNotFound = 3 -> Aw.RemoteLink.Core.SshOpenFailureKind
 Aw.RemoteLink.Core.SshOpenFailureKind.Other = 8 -> Aw.RemoteLink.Core.SshOpenFailureKind
 Aw.RemoteLink.Core.SshOpenFailureKind.PasswordsNotAllowed = 6 -> Aw.RemoteLink.Core.SshOpenFailureKind
