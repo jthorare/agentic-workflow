@@ -32,16 +32,16 @@ aw_notify() {
 # aw_started PID: when the process started, so a pid that was used again is not taken for the old process
 aw_started() { LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' | sed -e 's/^ //' -e 's/ $//'; }
 
-# aw_lock DIR: 0 when this process holds the lock now, 1 when a live process does (its pid in AW_LOCK_PID). A lock whose
+# aw_lock DIR: 0 when this process holds the lock now, 1 when a live process does (its pid in aw_lock_pid). A lock whose
 # process is gone is taken over: moved aside first, so of two processes that see it only one gets it.
-# shellcheck disable=SC2034  # AW_LOCK_PID is read by the callers
+# shellcheck disable=SC2034  # aw_lock_pid is read by the callers
 aw_lock() {
-  local pid started old
+  local pid started old; aw_lock_pid=unknown
   if ! mkdir "$1" 2>/dev/null; then
     pid=$(sed -n 1p "$1/owner" 2>/dev/null); started=$(sed -n 2p "$1/owner" 2>/dev/null)
-    AW_LOCK_PID=$pid
+    aw_lock_pid=$pid
     if [ -z "$pid" ]; then   # made a moment ago and not signed yet, or its process died in between
-      sleep 2; pid=$(sed -n 1p "$1/owner" 2>/dev/null); started=$(sed -n 2p "$1/owner" 2>/dev/null); AW_LOCK_PID=$pid
+      sleep 2; pid=$(sed -n 1p "$1/owner" 2>/dev/null); started=$(sed -n 2p "$1/owner" 2>/dev/null); aw_lock_pid=$pid
     fi
     if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ "$(aw_started "$pid")" = "$started" ]; then return 1; fi
     old=$1.stale.$$
@@ -54,24 +54,28 @@ aw_lock() {
   { echo $$; aw_started $$; } >"$1/owner"
 }
 
+aw_child=
 # aw_limit SECONDS COMMAND...: run it in its own process group and end the whole group after SECONDS (exit 124) or when
-# this shell is told to stop. macOS has no timeout(1). AW_CHILD is the group while it runs.
+# this shell is told to stop. macOS has no timeout(1). aw_child is the group while it runs.
 aw_limit() {
-  local secs=$1 rc end; shift
-  set -m; "$@" & AW_CHILD=$!; set +m
-  end=$(($(date +%s) + secs))
-  while kill -0 "$AW_CHILD" 2>/dev/null; do
-    if [ "$(date +%s)" -ge "$end" ]; then aw_end_child; wait "$AW_CHILD" 2>/dev/null; AW_CHILD=; return 124; fi
-    sleep 1
+  local secs=$1 rc end begin=$SECONDS; shift
+  set -m; "$@" & aw_child=$!; set +m
+  end=$((begin + secs))
+  while kill -0 "$aw_child" 2>/dev/null; do
+    if [ "$SECONDS" -ge "$end" ]; then aw_end_child; wait "$aw_child" 2>/dev/null; aw_child=; return 124; fi
+    if [ $((SECONDS - begin)) -lt 5 ]; then sleep 0.1; else sleep 1; fi
   done
-  wait "$AW_CHILD"; rc=$?
-  kill -KILL -- "-$AW_CHILD" 2>/dev/null   # what the command left behind in its group
-  AW_CHILD=; return $rc
+  wait "$aw_child"; rc=$?
+  kill -KILL -- "-$aw_child" 2>/dev/null   # what the command left behind in its group
+  aw_child=; return $rc
 }
 aw_end_child() {
-  [ -n "${AW_CHILD:-}" ] || return 0
-  kill -TERM -- "-$AW_CHILD" 2>/dev/null; sleep 2; kill -KILL -- "-$AW_CHILD" 2>/dev/null; return 0
+  [ -n "$aw_child" ] || return 0
+  kill -TERM -- "-$aw_child" 2>/dev/null; sleep 2; kill -KILL -- "-$aw_child" 2>/dev/null; return 0
 }
+
+# aw_dotnet ARGS...: every call that evaluates a project goes through here, so the box can put it in its sandbox
+aw_dotnet() { dotnet "$@"; }
 
 # ---- Xcode, the .NET iOS workload, simulators ----
 
@@ -91,16 +95,16 @@ aw_ios_missing() {
     miss "Xcode's first start: sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch"
   fi
   sdk=$(sed -nE 's/.*"version": *"([^"]+)".*/\1/p' "$root/global.json" | head -n 1)
-  if [ "$(cd "$root" && dotnet --version 2>/dev/null)" != "$sdk" ]; then
+  if [ "$(cd "$root" && aw_dotnet --version 2>/dev/null)" != "$sdk" ]; then
     tools=0; miss ".NET SDK $sdk (global.json pins it): curl -fsSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh && bash dotnet-install.sh --version $sdk, with ~/.dotnet first on PATH"
-  elif ! (cd "$root" && dotnet workload list 2>/dev/null) | grep -qE '^ios[[:space:]]'; then
+  elif ! (cd "$root" && aw_dotnet workload list 2>/dev/null) | grep -qE '^ios[[:space:]]'; then
     tools=0; miss "the .NET iOS workload: dotnet workload install ios (with sudo when dotnet is under /usr/local)"
   fi
   if [ ! -f "$root/$project" ]; then
     miss "this checkout has no phone app yet ($project): update to a main that has it"
   elif [ "$tools" = 1 ] && [ -n "$xc" ]; then
     # the workload builds with one Xcode major.minor only and stops the build on any other
-    want=$(cd "$root" && dotnet msbuild "$project" -getProperty:RecommendedXcodeVersion 2>/dev/null | tr -d '[:space:]')
+    want=$(cd "$root" && aw_dotnet msbuild "$project" -getProperty:RecommendedXcodeVersion 2>/dev/null | tr -d '[:space:]')
     if [ -n "$want" ] && [ "$(aw_major_minor "$want")" != "$(aw_major_minor "$xc")" ]; then
       miss "the installed .NET iOS workload needs Xcode $want and this is $xc: dotnet workload update, or install Xcode $want next to it and set DEVELOPER_DIR=/Applications/<that Xcode>.app/Contents/Developer"
     fi
@@ -111,12 +115,12 @@ aw_ios_missing() {
   [ "$n" = 0 ]
 }
 
-# aw_sim_pick NAME: "<udid>\t<name>\t<runtime id>" of the simulator to use: the named one on its newest iOS, else an iPhone that
-# is already open, else the newest iOS's iPhone Pro, else any iPhone. Nothing when there is none.
+# aw_sim_pick NAME [newest]: "<udid>\t<name>\t<runtime id>\t<device type id>" of the simulator to use: the named one on its newest iOS, else an iPhone that
+# is already open (not with newest), else the newest iOS's iPhone Pro, else any iPhone. Nothing when there is none.
 aw_sim_pick() {
   xcrun simctl list devices -j 2>/dev/null | python3 -I -c '
 import json, re, sys
-want, found = sys.argv[1], []
+want, newest, found = sys.argv[1], sys.argv[2], []
 for rt, devs in json.load(sys.stdin).get("devices", {}).items():
     m = re.search(r"iOS-(\d+)-(\d+)", rt)
     if not m: continue
@@ -125,8 +129,8 @@ for rt, devs in json.load(sys.stdin).get("devices", {}).items():
         if not d.get("isAvailable", True) or n.startswith("aw-macbox"): continue
         if want and n != want or not want and not n.startswith("iPhone"): continue
         pro = bool(re.fullmatch(r"iPhone \d+ Pro", n))
-        found.append((d.get("state") == "Booted", (int(m[1]), int(m[2])), pro, n, d["udid"], rt))
-if found: print("\t".join(max(found)[k] for k in (4, 3, 5)))' "$1" 2>/dev/null
+        found.append((d.get("state") == "Booted" and not newest, (int(m[1]), int(m[2])), pro, n, d["udid"], rt, d.get("deviceTypeIdentifier", "")))
+if found: print("\t".join(max(found)[k] for k in (4, 3, 5, 6)))' "$1" "${2:-}" 2>/dev/null
 }
 aw_sim_names() {
   xcrun simctl list devices -j 2>/dev/null | python3 -I -c '

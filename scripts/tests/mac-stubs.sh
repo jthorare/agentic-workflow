@@ -44,7 +44,7 @@ S
 case " $* " in
   *" -version "*) echo "Xcode $(cat "$F/xcode")"; echo "Build version 27A1" ;;
   *" -checkFirstLaunchStatus "*) [ ! -f "$F/first-launch" ] ;;
-  *" -exportArchive "*) cat "$F/export.out" 2>/dev/null; exit "$(cat "$F/export.exit" 2>/dev/null || echo 0)" ;;
+  *" -exportArchive "*) p=; for a; do [ "$p" = -archivePath ] && plutil -p "$a/Info.plist" >"$F/last-archive.txt" && ls -R "$a/Products/Applications" >>"$F/last-archive.txt"; p=$a; done; cat "$F/export.out" 2>/dev/null; exit "$(cat "$F/export.exit" 2>/dev/null || echo 0)" ;;
 esac
 S
   mac_stub xcrun <<'S'
@@ -65,6 +65,7 @@ d = plistlib.load(open(a[-1], "rb"))
 if a[0] == "-extract": 
     if a[1] not in d: sys.exit(1)
     print(d[a[1]])
+elif a[0] == "-p": print(d)
 P
 S
   mac_stub open </dev/null

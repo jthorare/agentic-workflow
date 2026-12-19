@@ -63,6 +63,7 @@ refused() { # refused NAME EVENT: nothing built, nothing posted, nothing labeled
 }
 fresh; issue 1 "[validate] #7 $SHA" stranger; refused "a stranger's issue" "author stranger is not in ALLOWED_AUTHORS"
 fresh; issue 1 "[validate] #7 $SHA" owner; pr 7 OPEN "$SHA" true stranger; refused "a fork's PR" "not from a branch of acme/app"
+fresh; issue 1 "[validate] #7 $SHA" owner; pr 7 OPEN "$SHA" true acme; refused "a fork whose owner has our name" "not from a branch of acme/app"
 fresh; issue 1 "[validate] #7 $SHA" owner; pr 7 OPEN "$SHA" false other; refused "another owner's head" "not from a branch of acme/app"
 fresh; issue 1 "[validate] #7 $SHA" owner; pr 7 OPEN "$MAIN" false acme; refused "the head moved" "head is now"
 fresh; issue 1 "[validate] #7 $SHA" owner; pr 7 MERGED "$SHA" false acme; refused "a merged PR" "is MERGED"
@@ -136,9 +137,9 @@ fresh; issue 1 "[validate] #7 $SHA" owner; conf AGENT_REVIEW 1; box once; conf A
 check "the model review, when on, can only read" called claude "--allowedTools Read"; check_not "and gets no text of the issue" called claude "validate"
 
 echo "== the loop"
-fresh; conf POLL 1
+fresh; conf POLL 1; rm -f "$B/now"
 (cd "$T" && exec env HOME="$H" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$B/bin/macbox.sh" loop >"$T/loop.log" 2>&1) & LOOP=$!
-for _ in $(seq 40); do [ -s "$B/heartbeat" ] && break; sleep 0.25; done
+for _ in $(seq 40); do grep -q idle "$B/now" 2>/dev/null && break; sleep 0.25; done
 box status; expect "status sees it" 0 "pid $LOOP" "idle"
 box loop; expect "only one loop" 1 "already runs"
 echo "# changed" >>"$W/scripts/mac/job.sh"; git -C "$W" commit -qam three; git -C "$W" push -q "$G" main

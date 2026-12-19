@@ -1,0 +1,144 @@
+# scripts/mac/lib.sh: helpers of the Mac box (macbox.sh, job.sh). Source it, never run it.
+# shellcheck shell=bash disable=SC2034
+#
+# State is outside the repo, in $AW_MACBOX_HOME (default ~/.aw-macbox): config, bin/ (the copy that runs), repo.git (its own
+# clone), src/ (the tree of the job), runs/<sha>/, baseline/, done/<issue>, events.log, heartbeat, now, STOP, lock/.
+MACBOX=${AW_MACBOX_HOME:-$HOME/.aw-macbox}
+CONF=$MACBOX/config
+CLONE=$MACBOX/repo.git
+SRC=$MACBOX/src
+SIM_NAME=aw-macbox
+# shellcheck source=scripts/mac/common.sh
+. "$HERE/common.sh"
+
+# ev TEXT: one line in events.log. The same text twice in a row is written once: a pass runs every two minutes.
+ev() {
+  mkdir -p "$MACBOX"
+  [ "$(tail -n 1 "$MACBOX/events.log" 2>/dev/null | cut -c13-)" = "$*" ] && return 0
+  echo "$(date '+%m-%d %H:%M') $*" | tee -a "$MACBOX/events.log" >&2
+}
+die() { echo "error: $*" >&2; exit 1; }
+
+load_config() {
+  local dev
+  [ -f "$CONF" ] || die "$CONF is missing: bash scripts/mac/macbox.sh install"
+  aw_private "$CONF" || die "others can read or write $CONF, and it decides whose code runs here: chmod 600 $CONF"
+  repo=$(aw_conf "$CONF" REPO jthorare/agentic-workflow)
+  [[ $repo =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "REPO in $CONF is not owner/name"
+  authors=$(aw_conf "$CONF" ALLOWED_AUTHORS | tr ',' ' ' | tr '[:upper:]' '[:lower:]')
+  project=$(aw_conf "$CONF" IOS_PROJECT "$IOS_PROJECT_DEFAULT")
+  screens=$(aw_conf "$CONF" SCREENS | tr -d ' ')
+  test_projects=$(aw_conf "$CONF" TEST_PROJECTS)
+  post_reports=$(aw_conf "$CONF" POST_REPORTS 1); agent_review=$(aw_conf "$CONF" AGENT_REVIEW 0); sandbox=$(aw_conf "$CONF" SANDBOX 1)
+  main_hours=$(num MAIN_EVERY_HOURS 24); poll=$(num POLL 120); min_free=$(num MIN_FREE_GB 20); keep_runs=$(num KEEP_RUNS 20)
+  build_min=$(num BUILD_MINUTES 60); test_min=$(num TEST_MINUTES 30); settle=$(num SETTLE_SECONDS 8)
+  dev=$(aw_conf "$CONF" DEVELOPER_DIR); if [ -n "$dev" ]; then export DEVELOPER_DIR="$dev"; fi
+}
+num() { local v; v=$(aw_conf "$CONF" "$1" "$2"); case "$v" in *[!0-9]*) die "$1 in $CONF is not a whole number" ;; esac; echo "$v"; }
+
+git_() { git -c credential.helper= "$@"; }   # the repo is public: no login is used, or left where a job could find it
+fetch_main() {
+  [ -d "$CLONE" ] || git_ clone -q --bare "https://github.com/$repo.git" "$CLONE" 2>/dev/null || return 1
+  git_ -C "$CLONE" fetch -q origin "+refs/heads/main:refs/heads/main" 2>/dev/null
+}
+main_sha() { git -C "$CLONE" rev-parse -q --verify 'refs/heads/main^{commit}' 2>/dev/null; }
+
+# parse_title TITLE: "<pr> <sha>" for exactly "[validate] #<pr> <40-character sha>", "main" for exactly "[validate] main"
+parse_title() {
+  if [[ $1 =~ ^\[validate\]\ \#([1-9][0-9]{0,8})\ ([0-9a-f]{40})$ ]]; then echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
+  elif [ "$1" = "[validate] main" ]; then echo main; fi
+}
+allowed() { case " $authors " in *" $(echo "$1" | tr '[:upper:]' '[:lower:]') "*) return 0 ;; esac; return 1; }
+
+# authorize ISSUE: may this request run, as GitHub has it right now? 0 and REQUEST="main" or "<pr> <sha>"; 1 and WHY when not;
+# 2 and WHY when GitHub did not answer (asked again on the next pass). The one gate between a public repo and this Mac: it
+# is called when the queue is read and once more right before the checkout.
+authorize() {
+  local n=$1 line state author title renames pr sha fork owner name head
+  REQUEST=; WHY="GitHub did not answer about #$n"
+  line=$(gh issue view "$n" -R "$repo" --json state,author,title -q '[.state, .author.login, .title] | @tsv') || return 2
+  IFS=$'\t' read -r state author title <<<"$line"
+  [ "$state" = OPEN ] || { WHY="#$n is not open"; return 1; }
+  allowed "$author" || { WHY="#$n: author ${author:-unknown} is not in ALLOWED_AUTHORS"; return 1; }
+  REQUEST=$(parse_title "$title")
+  [ -n "$REQUEST" ] || { WHY="#$n is not titled [validate] #<PR> <full sha> or [validate] main"; return 1; }
+  # anyone who can write to the repo can edit a title, so a title that changed is no longer its author's word
+  renames=$(gh api "repos/$repo/issues/$n/events?per_page=100" --paginate -q '[.[] | select(.event == "renamed")] | length') || return 2
+  [ -n "$renames" ] || return 2
+  ! echo "$renames" | grep -qv '^0$' || { WHY="#$n: its title was changed after it was opened; open a new issue"; return 1; }
+  [ "$REQUEST" != main ] || return 0
+  pr=${REQUEST% *}; sha=${REQUEST#* }
+  line=$(gh pr view "$pr" -R "$repo" --json state,isCrossRepository,headRepositoryOwner,headRepository,headRefOid \
+    -q '[.state, (.isCrossRepository | tostring), (.headRepositoryOwner.login // "-"), (.headRepository.name // "-"), .headRefOid] | @tsv') || return 2
+  IFS=$'\t' read -r state fork owner name head <<<"$line"
+  [ -n "$head" ] || return 2
+  [ "$state" = OPEN ] || { WHY="#$n: PR $pr is $state"; return 1; }
+  if [ "$fork" != false ] || [ "$(echo "$owner/$name" | tr '[:upper:]' '[:lower:]')" != "$(echo "$repo" | tr '[:upper:]' '[:lower:]')" ]; then
+    WHY="#$n: PR $pr is not from a branch of $repo"; return 1
+  fi
+  [ "$head" = "$sha" ] || { WHY="#$n: PR $pr's head is now $head, not $sha; open a new issue"; return 1; }
+}
+
+free_gb() { df -Pk "$MACBOX" | awk 'NR == 2 { print int($4 / 1048576) }'; }
+# make_room: drop the last job's tree and all but the newest KEEP_RUNS runs; 1 when MIN_FREE_GB is still not free
+make_room() {
+  # shellcheck disable=SC2012
+  ls -1dt "$MACBOX"/runs/*/ 2>/dev/null | tail -n "+$((keep_runs + 1))" | while IFS= read -r d; do rm -rf "$d"; done
+  [ "$(free_gb)" -ge "$min_free" ] && return 0
+  rm -rf "$SRC"
+  [ "$(free_gb)" -ge "$min_free" ]
+}
+
+# ---- what a job runs in ----
+real() { (cd "$1" 2>/dev/null && pwd -P) || echo "$1"; }
+# write_profile FILE: the Seatbelt profile of a job. Everything is allowed but: reading or writing the folders that hold keys
+# and logins, and writing what the box itself runs from. Seatbelt compares resolved paths.
+write_profile() {
+  local d h; h=$(real "$HOME")
+  mkdir -p "$MACBOX/denied"; echo "a job must not read this" >"$MACBOX/denied/probe"
+  {
+    echo "(version 1)"; echo "(allow default)"
+    { printf '%s\n' "$(real "$MACBOX")/denied" "$h/.aw-ios-release" "$h/.ssh" "$h/.config/gh" "$h/.gnupg" "$h/.aws" "$h/.claude" "$h/.codex"
+      [ -z "${AW_IOS_RELEASE_HOME:-}" ] || real "$AW_IOS_RELEASE_HOME"
+      aw_conf "$CONF" DENY_READ | tr ',' '\n' | sed -e 's/^ *//' -e 's/ *$//' -e "s#^~/#$h/#"; } | sort -u | while IFS= read -r d; do
+      case "$d" in "" | *[\"\\]*) continue ;; esac
+      echo "(deny file-read* file-write* (subpath \"$d\"))"
+    done
+    for d in "$(real "$MACBOX")/bin" "$(real "$MACBOX")/repo.git" "$(real "$MACBOX")/done" "$(real "$MACBOX")/baseline" "$h/Library/LaunchAgents"; do
+      echo "(deny file-write* (subpath \"$d\"))"
+    done
+    echo "(deny file-write* (literal \"$(real "$MACBOX")/config\"))"
+  } >"$1"
+}
+# boxed COMMAND...: run it with a small, named environment (no token, no ssh agent, nothing that names the key folder), under
+# Seatbelt. No build server may outlive the job.
+boxed() {
+  local e
+  e=(env -i "HOME=$HOME" "PATH=$PATH" "TMPDIR=${TMPDIR:-/tmp}" LANG=en_US.UTF-8 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+    MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false)
+  if [ -n "${DEVELOPER_DIR:-}" ]; then e+=("DEVELOPER_DIR=$DEVELOPER_DIR"); fi
+  if [ -n "${DOTNET_ROOT:-}" ]; then e+=("DOTNET_ROOT=$DOTNET_ROOT"); fi
+  if [ "$sandbox" = 0 ]; then "${e[@]}" "$@"; else "${e[@]}" sandbox-exec -f "$MACBOX/job.sb" "$@"; fi
+}
+# sandbox_holds: the profile really stops a read, tried on a probe file each time before a job
+sandbox_holds() {
+  [ "$sandbox" = 0 ] && return 0
+  write_profile "$MACBOX/job.sb" || return 1
+  boxed /bin/cat "$(real "$MACBOX")/bin/config.example" >/dev/null 2>&1 || return 1
+  ! boxed /bin/cat "$(real "$MACBOX")/denied/probe" >/dev/null 2>&1
+}
+
+# box_sim: the udid of the box's own simulator, made when missing. The owner's simulators are never used.
+box_sim() {
+  local u pick
+  u=$(xcrun simctl list devices -j 2>/dev/null | python3 -I -c '
+import json, sys
+for v in json.load(sys.stdin).get("devices", {}).values():
+    for d in v:
+        if d["name"] == sys.argv[1] and d.get("isAvailable", True): print(d["udid"]); sys.exit()' "$SIM_NAME" 2>/dev/null)
+  if [ -z "$u" ]; then
+    pick=$(aw_sim_pick "" newest); [ -n "$pick" ] || return 1
+    u=$(xcrun simctl create "$SIM_NAME" "$(echo "$pick" | cut -f4)" "$(echo "$pick" | cut -f3)" 2>/dev/null)
+  fi
+  [ -n "$u" ] && echo "$u"
+}

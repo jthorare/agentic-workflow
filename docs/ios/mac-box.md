@@ -1,0 +1,91 @@
+# The phone app on your Mac
+
+Two tools use your Mac, so GitHub never builds for iOS:
+
+- `scripts/ios-sim.sh` opens the phone app in a simulator. One command, for you.
+- The Mac box (`scripts/mac/macbox.sh`) checks pull requests in the simulator and reports on GitHub.
+
+Neither one signs anything or needs an Apple account.
+
+## Try the app in a simulator
+
+```bash
+bash scripts/ios-sim.sh --check   # prints what is missing, each with the command that installs it
+bash scripts/ios-sim.sh           # builds, opens the app, prints what to try
+```
+
+The first run on a new Mac needs three things:
+
+1. Xcode, opened once. The .NET iOS workload builds with exactly one Xcode version. `--check` compares the two.
+2. The .NET SDK that `global.json` pins.
+3. The iOS workload: `dotnet workload install ios`.
+
+If the workload wants another Xcode than yours, put that Xcode next to the first one. Then set `DEVELOPER_DIR=/Applications/<that Xcode>.app/Contents/Developer` in front of the command.
+
+## Set up the Mac box
+
+1. Sign in to GitHub: `gh auth login`.
+2. Run `bash scripts/mac/macbox.sh install`. It copies the scripts and an example config to `~/.aw-macbox`. It starts nothing.
+3. Put your GitHub login in `ALLOWED_AUTHORS` in `~/.aw-macbox/config`. An empty list runs nothing.
+4. Create the labels once: `gh label create for:mac`, `gh label create mac:pass` and `gh label create mac:fail`.
+5. Run `bash scripts/mac/macbox.sh selftest`. It names what is wrong and the fix.
+6. Run `bash scripts/mac/macbox.sh start`. The box now runs in the background, and again after each login.
+
+| Command | What it does |
+|---|---|
+| `macbox.sh status` | Says if the box is alive, what it runs now and why it waits |
+| `macbox.sh pause`, `resume` | Takes no new job, goes on |
+| `macbox.sh uninstall` | Stops it, removes the agent and its simulator, keeps the config and results |
+
+## Ask for a check
+
+Open an issue with the label `for:mac` and the full commit id in the title. The body is never read.
+
+```bash
+gh issue create --label for:mac --body "" --title "[validate] #<PR> $(gh pr view <PR> --json headRefOid -q .headRefOid)"
+```
+
+`[validate] main` checks the newest commit of main. That run also becomes the list of reds main already has, so a PR is not blamed for them.
+
+A job builds the app, runs the test projects in `TEST_PROJECTS` and opens the app on each screen in `SCREENS`. Then the box comments the report, adds `mac:pass` or `mac:fail` and closes the issue, in that order. The pictures stay in `~/.aw-macbox/runs/<commit>/shots`.
+
+A problem of the Mac itself posts and labels nothing. The box pauses, and `status` says what to fix. Examples are a wrong Xcode, no network or a full disk. After a full disk it goes on by itself.
+
+## Who can start a job
+
+This repo is public, and a job runs as you on your Mac. A job starts only when all of these hold:
+
+1. The author of the issue is in `ALLOWED_AUTHORS`.
+2. The title is exactly `[validate] #<PR> <full commit id>` or `[validate] main`, and nobody changed it since.
+3. The PR is open, and its branch is in this repo. A fork never runs.
+4. The head of the PR is the commit in the title.
+
+The box asks GitHub when it reads the queue, and again right before it writes the files. If GitHub does not answer, nothing runs.
+
+## What a job can reach
+
+A job runs the code of the PR. These things hold it back:
+
+- It gets a fresh copy of the files without `.git`, so it can't change what the box fetches or runs.
+- Its environment has no token, no ssh agent and nothing that names the folder of the signing key.
+- A Seatbelt profile denies it the key folder `~/.aw-ios-release`, `~/.ssh`, the login of `gh` and the folders in `DENY_READ`. The box tries the profile on a test file before each job and runs nothing if the read works.
+- It uses its own simulator, `aw-macbox`, erased before each job.
+
+**What this does not stop.** A job is still the same macOS user as you. The profile covers the build and the tests. It does not cover the app: the simulator starts the app itself, outside the profile, and the app can read what you can read. Seatbelt is also a tool Apple calls deprecated. So the real protection is the list above: run only code of people you trust.
+
+**Better: a separate macOS account.** Make a second, standard account for the box, with its own `gh` login that can only write issues of this repo. Keep the signing key in your own account, in a folder with mode 700. Then a job can't read the key, whatever it runs. The box needs that account to stay logged in (switch users, don't log out).
+
+## Off by default
+
+- `AGENT_REVIEW=1` lets a headless `claude -p` look at the pictures after each run. It can only read. It writes `review.txt` next to the pictures. It uses your Claude plan.
+- `POST_REPORTS=0` keeps every report on the Mac.
+
+## Not proven yet
+
+The test suites use stand-ins for Xcode, the simulator, launchd and GitHub. Only a Mac can prove these:
+
+- The real build, and opening the app in the simulator.
+- The Seatbelt profile with the iOS build tools. If a build fails under it, `SANDBOX=0` turns it off.
+- The launchd agent: start at login, restart after a crash, and a clean stop.
+
+`selftest` checks the sandbox and the simulator on your Mac.
