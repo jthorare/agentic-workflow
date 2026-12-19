@@ -76,7 +76,7 @@ internal static partial class BoardTools
     private static Tool CreateTool { get; } = new()
     {
         Name = Create,
-        Description = "Create a Sindri board with the default columns (To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
+        Description = "Create a Sindri board with the default columns (Backlog, To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["name"] = ContextTools.Property("string", "Board name, 1 to 80 characters on one line"),

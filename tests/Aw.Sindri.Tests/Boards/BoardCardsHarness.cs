@@ -58,6 +58,9 @@ internal sealed class BoardCardsHarness
     /// <summary>The per-card lock of one process, over the same views and ledger; its check folds the ledger into the views like the writer's wait.</summary>
     internal CardAutomationGate Gate() => new(Boards.Views.Views, Boards.Slice.Store, new Folding(this, lag: 0));
 
+    /// <summary>A projector status whose Wait folds the ledger into the views.</summary>
+    internal IProjectorStatus Progress() => new Folding(this, lag: 0);
+
     /// <summary>Appends an event another writer recorded (a move, a hands-off flag), without folding it.</summary>
     internal async Task Record<TPayload>(string type, TPayload payload, string key)
     {

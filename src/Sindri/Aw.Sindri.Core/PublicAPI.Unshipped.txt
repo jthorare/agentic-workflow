@@ -30340,3 +30340,10 @@ static Aw.Sindri.Core.Boards.BoardLinearColumnMap.Map(string? stateType, System.
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.BoardToCreate(string! Name, string? Repo = null, string? ProjectKey = null) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardMade.BoardMade(Aw.Sindri.Core.Ids.BoardId BoardId, string! Name, string? Repo, string? ProjectKey = null) -> void
 Aw.Sindri.Core.Events.BoardCreated.BoardCreated(Aw.Sindri.Core.Ids.BoardId Board, string! Name, System.Collections.Generic.IReadOnlyList<string!>! Columns, string? Repo, string? ProjectKey = null) -> void
+Aw.Sindri.Core.Boards.BoardCardMoving.Archive.get -> bool
+Aw.Sindri.Core.Boards.BoardCardMoving.Archive.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.Archived.get -> bool
+Aw.Sindri.Core.Boards.BoardCardRow.Archived.init -> void
+Aw.Sindri.Core.Events.BoardCardMoved.Archived.get -> bool
+Aw.Sindri.Core.Events.BoardCardMoved.Archived.init -> void
+Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort.SettleByPr(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, string! pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardSettled?>!>

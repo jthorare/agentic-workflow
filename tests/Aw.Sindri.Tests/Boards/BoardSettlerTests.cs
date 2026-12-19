@@ -246,6 +246,31 @@ public sealed class BoardSettlerTests
         Assert.True(Directory.Exists(tree.Path));
     }
 
+    [Fact]
+    public async Task Settle_by_pr_resolves_card_case_insensitively_archives_it_and_returns_null_for_untracked_prs()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+
+        var unmatched = await rig.Settler().SettleByPr(run, "acme/api#999", Token);
+        var settled = await rig.Settler().SettleByPr(run, "Acme/Api#42", Token);
+
+        Assert.True(unmatched.IsSuccess);
+        Assert.Null(unmatched.Value);
+        Assert.True(settled.IsSuccess, settled.IsError ? settled.Error.Message : null);
+        Assert.NotNull(settled.Value);
+        Assert.Equal((card, "Done", true), (settled.Value.Card, settled.Value.Column, settled.Value.Changed));
+        Assert.False(Directory.Exists(tree.Path));
+        var row = await rig.Cards.Row(card);
+        Assert.Equal(("Done", true), (row.Column, row.Archived));
+
+        var reopened = await rig.Cards.H.Cards().Reopen(new BoardCardReopening(card, "Reverted by acme/api#99", "acme/api#99"), Token);
+        Assert.True(reopened.IsSuccess, reopened.IsError ? reopened.Error.Message : null);
+        var afterReopen = await rig.Cards.Row(card);
+        Assert.Equal(("In Progress", false), (afterReopen.Column, afterReopen.Archived));
+    }
+
     private static async Task<(BoardCardId Card, WorkflowRunId Run)> Ready(BoardSettleRig rig)
     {
         await rig.Activate();

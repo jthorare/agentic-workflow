@@ -104,26 +104,26 @@ internal sealed partial class BoardCards
         }
 
         var board = await views.Get<BoardRow>(ViewNames.Boards, card.Board.Value, cancellationToken).ConfigureAwait(false);
-        return board.IsError ? board.Error : await AppendMove(card, board.Value?.Columns ?? [], move.Column, grant, cancellationToken).ConfigureAwait(false);
+        return board.IsError ? board.Error : await AppendMove(card, board.Value?.Columns ?? [], move, grant, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<BoardCardWritten?>> AppendMove(BoardCardRow card, IReadOnlyList<string> columns, string wanted, LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask<Result<BoardCardWritten?>> AppendMove(BoardCardRow card, IReadOnlyList<string> columns, BoardCardMoving move, LeaseGrant grant, CancellationToken cancellationToken)
     {
-        if (BoardCardRules.Column(columns, wanted) is not { } column)
+        if (BoardCardRules.Column(columns, move.Column) is not { } column)
         {
-            return SindriErrors.InvalidInput.With($"the board {card.Board.Value} has no column '{SafeText.Line(SafeText.Escape(wanted), 80)}' (its columns: {string.Join(", ", columns)})");
+            return SindriErrors.InvalidInput.With($"the board {card.Board.Value} has no column '{SafeText.Line(SafeText.Escape(move.Column), 80)}' (its columns: {string.Join(", ", columns)})");
         }
 
-        if (string.Equals(card.Column, column, StringComparison.Ordinal))
+        if (string.Equals(card.Column, column, StringComparison.Ordinal) && card.Archived == move.Archive)
         {
             return new BoardCardWritten(card, Sequence: null, Changed: false);
         }
 
-        var moved = new BoardCardMoved(card.Id, column, card.Version + 1);
+        var moved = new BoardCardMoved(card.Id, column, card.Version + 1) { Archived = move.Archive };
         var entry = events.Entry(EventTypes.BoardCardMoved, moved, Versioned(card.Id, moved.Version));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error
             : appended.Value.AlreadyRecorded ? Results.Success<BoardCardWritten?>(value: null)
-            : new BoardCardWritten(card with { Column = column, Version = moved.Version, UpdatedAt = entry.Envelope.OccurredAt }, appended.Value.Sequence, Changed: true);
+            : new BoardCardWritten(card with { Column = column, Version = moved.Version, UpdatedAt = entry.Envelope.OccurredAt, Archived = move.Archive }, appended.Value.Sequence, Changed: true);
     }
 }

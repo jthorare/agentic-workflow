@@ -48,7 +48,7 @@ public sealed class BoardCardsTests
         Assert.Equal((1, 6, 2), (h.Count(EventTypes.BoardCardAdded), h.Count(EventTypes.BoardCardLinked), h.Count(EventTypes.BoardCardPrBound)));
         Assert.Equal((Pr2, 3L), (replaced.Card.PrimaryPr, replaced.Card.Version));
         Assert.Equal(before, BoardCardsHarness.Json(after));
-        Assert.Equal((Pr2, "To Do", 3L), (after.Card.PrimaryPr, after.Card.Column, after.Card.Version));
+        Assert.Equal((Pr2, "Backlog", 3L), (after.Card.PrimaryPr, after.Card.Column, after.Card.Version));
         Assert.Equal(
             [("pr", Pr1, false), ("run", "r1", false), ("session", "claude-code.ab12", false), ("branch", "jthorare/agentic-workflow:fix/login", false), ("evidence", "https://example.test/proof/1", false), ("pr", Pr2, true)],
             after.Links.Select(static l => (l.Kind, l.Reference, l.Primary)));

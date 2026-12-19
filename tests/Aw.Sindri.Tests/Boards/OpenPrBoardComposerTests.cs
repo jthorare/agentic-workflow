@@ -147,6 +147,23 @@ public sealed class OpenPrBoardComposerTests
         Assert.Equal(Core.SindriErrors.AuthRefused.Code, (await Composer().Compose(_board, Token)).Error.Code);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Archived_cards_are_hidden_from_the_active_board_and_reappear_when_reopened()
+    {
+        await Board();
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "In Review", "Merged fix", IssueKey: null, Pr(7)));
+        await _h.Fold(EventTypes.BoardCardMoved, new BoardCardMoved(_card, "Done", Version: 2) { Archived = true });
+
+        var whileArchived = await Compose();
+        Assert.Empty(whileArchived.Cards);
+
+        await _h.Fold(EventTypes.BoardCardReopened, new BoardCardReopened(_card, "In Progress", "Reverted by acme/api#99", "acme/api#99", Version: 3));
+
+        var afterReopen = await Compose();
+        var shown = Assert.Single(afterReopen.Cards);
+        Assert.Equal((_card, "In Progress", false), (shown.Card.Id, shown.Card.Column, shown.Card.Archived));
+    }
+
     private sealed class Summaries : IReviewSummaries
     {
         private readonly Dictionary<int, ReviewSummary> _byNumber = [];

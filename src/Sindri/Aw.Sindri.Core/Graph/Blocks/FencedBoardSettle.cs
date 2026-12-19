@@ -18,4 +18,15 @@ internal sealed class FencedBoardSettle(IBoardSettlePort live) : IBoardSettlePor
         GraphTestRecorder.Record($"would have: settle card '{card.Value}' (remove its worktrees, move it to the last column)");
         return ValueTask.FromResult<Result<BoardSettled>>(new BoardSettled(card, "Done", [], Changed: false));
     }
+
+    public ValueTask<Result<BoardSettled?>> SettleByPr(WorkflowRunId run, string pr, CancellationToken cancellationToken)
+    {
+        if (!GraphTestRecorder.Active)
+        {
+            return live.SettleByPr(run, pr, cancellationToken);
+        }
+
+        GraphTestRecorder.Record($"would have: settle card for PR '{pr}' (remove its worktrees, move it to the last column)");
+        return ValueTask.FromResult(Results.Success<BoardSettled?>(value: null));
+    }
 }

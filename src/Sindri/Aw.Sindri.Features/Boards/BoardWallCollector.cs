@@ -61,7 +61,7 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
             return cards.Error;
         }
 
-        var boardCards = cards.Value.Where(c => c.Board == board.Id).Select(static c => c.Id).ToHashSet();
+        var boardCards = cards.Value.Where(c => c.Board == board.Id && !c.Archived).Select(static c => c.Id).ToHashSet();
         var linked = links.Value.Where(l => l.Card is { } cid && boardCards.Contains(cid)).Select(static l => l.Session.Value).ToHashSet(StringComparer.Ordinal);
         var rexBySession = ReadRexBlocks(fleet, current, cancellationToken);
         var sessions = current.Sessions

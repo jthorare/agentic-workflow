@@ -56,13 +56,33 @@ public sealed class BoardSettleBlockTests
     }
 
     [Fact]
-    public void The_config_takes_a_card_id_or_a_reference()
+    public void The_config_takes_a_card_id_a_pr_or_a_reference()
     {
         var block = new BoardSettleBlock(_port);
 
         Assert.Empty(block.CheckConfig(Config()));
+        Assert.Empty(block.CheckConfig(Config("acme/api#42")));
         Assert.Empty(block.CheckConfig(Config("{{start.payload.cardId}}")));
         _ = Assert.Single(block.CheckConfig([]));
+    }
+
+    [Fact]
+    public async Task Settles_by_pr_reference_and_returns_clean_no_op_when_no_card_holds_the_pr()
+    {
+        _port.Put(_card, new BoardSettleCase(), "acme/api#42");
+        var block = new BoardSettleBlock(_port);
+
+        var matched = await block.Execute(BlockFakes.Context(Config("Acme/Api#42")), Token);
+        var unmatched = await block.Execute(BlockFakes.Context(Config("acme/api#999")), Token);
+
+        Assert.True(matched.IsSuccess);
+        var matchedOutputs = new JsonObject(matched.Value.Outputs.Select(static o => KeyValuePair.Create(o.Key, o.Value?.DeepClone())));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"cardId":"crd-1","column":"Done","removedWorktrees":["wt_000000000001"],"changed":true}"""), matchedOutputs), matchedOutputs.ToJsonString());
+
+        Assert.True(unmatched.IsSuccess);
+        var unmatchedOutputs = new JsonObject(unmatched.Value.Outputs.Select(static o => KeyValuePair.Create(o.Key, o.Value?.DeepClone())));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"cardId":"","column":"","removedWorktrees":[],"changed":false}"""), unmatchedOutputs), unmatchedOutputs.ToJsonString());
+        Assert.Equal(["acme/api#42", "acme/api#999"], _port.AskedByPr.Select(static c => c.Pr), StringComparer.Ordinal);
     }
 
     [Fact]

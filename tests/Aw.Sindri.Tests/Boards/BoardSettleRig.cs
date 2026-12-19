@@ -47,7 +47,14 @@ internal sealed class BoardSettleRig : IDisposable
     {
         var slice = Cards.H.Boards.Slice;
         var views = Cards.H.Boards.Views.Views;
-        return new BoardSettler(Cards.Gate, new BoardSettleAuthority(Cards.Runs, Cards.Workflows, slice.Store, slice.Events), Pulls, views, new BoardSettleWorktrees(views, Trees.Registry, Trees.Removal), Cards.H.Cards(), slice.Held);
+        return new BoardSettler(
+            Cards.Gate,
+            new BoardSettleAuthority(Cards.Runs, Cards.Workflows, slice.Store, slice.Events),
+            Pulls,
+            new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
+            new BoardSettleWorktrees(views, Trees.Registry, Trees.Removal),
+            Cards.H.Cards(),
+            slice.Held);
     }
 
     internal ValueTask<Result<BoardSettled>> Settle(WorkflowRunId run, BoardCardId card) => Settler().Settle(run, card, Token);

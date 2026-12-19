@@ -51,11 +51,11 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             EventTypes.BoardCardUpdated => Change<BoardCardUpdated>(fold, static p => p.Card,
                 (c, p) => (c with { Title = p.Title, IssueKey = p.IssueKey, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated) with { Title = p.Title, IssueKey = p.IssueKey })),
             EventTypes.BoardCardMoved => Change<BoardCardMoved>(fold, static p => p.Card,
-                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column })),
+                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = p.Archived }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column })),
             EventTypes.BoardCardFlagsSet => Change<BoardCardFlagsSet>(fold, static p => p.Card,
                 (c, p) => (c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.HandsOff) with { HandsOff = p.HandsOff })),
             EventTypes.BoardCardReopened => Change<BoardCardReopened>(fold, static p => p.Card,
-                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at) },
+                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = false, Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at) },
                     fold.Line(c, BoardCardChange.Reopened) with { Column = p.Column, Reason = p.Reason, Target = PrTarget(p.RevertPr) })),
             _ => ValueTask.FromResult<Result<Unit>>(Unit.Value),
         };

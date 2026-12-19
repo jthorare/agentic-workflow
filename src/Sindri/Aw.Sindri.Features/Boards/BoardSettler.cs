@@ -5,7 +5,6 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -17,14 +16,36 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="gate">The card's lock and the hands-off check.</param>
 /// <param name="authority">Whether the run may settle the card.</param>
 /// <param name="pulls">The stored PR records.</param>
-/// <param name="views">The card's board.</param>
+/// <param name="lookup">The card and board view reads.</param>
 /// <param name="trees">The card's worktrees.</param>
 /// <param name="cards">The card writer.</param>
 /// <param name="held">The lease this host holds; checked before any disk or registry mutation.</param>
-internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthority authority, IOpenPrIndex pulls, IViewReader views, BoardSettleWorktrees trees, IBoardCards cards, HeldLease held) : IBoardSettlePort
+internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthority authority, IOpenPrIndex pulls, BoardSettleLookup lookup, BoardSettleWorktrees trees, IBoardCards cards, HeldLease held) : IBoardSettlePort
 {
     public ValueTask<Result<BoardSettled>> Settle(WorkflowRunId run, BoardCardId card, CancellationToken cancellationToken) =>
         gate.Automated(card, (row, ct) => Held(run, row, ct), cancellationToken);
+
+    public async ValueTask<Result<BoardSettled?>> SettleByPr(WorkflowRunId run, string pr, CancellationToken cancellationToken)
+    {
+        if (!BoardPr.TryParse(pr?.Trim(), out var repo, out var number))
+        {
+            return SindriErrors.GraphBlockFailed.With("board_settle needs a valid cardId or PR (owner/repo#N)");
+        }
+
+        var match = await lookup.FindByPr(BoardPr.Format(repo, number), cancellationToken).ConfigureAwait(false);
+        if (match.IsError)
+        {
+            return match.Error;
+        }
+
+        if (match.Value is not { } card)
+        {
+            return Results.Success<BoardSettled?>(value: null);
+        }
+
+        var settled = await Settle(run, card.Id, cancellationToken).ConfigureAwait(false);
+        return settled.IsError ? settled.Error : Results.Success<BoardSettled?>(settled.Value);
+    }
 
     private async ValueTask<Result<BoardSettled>> Held(WorkflowRunId run, BoardCardRow card, CancellationToken cancellationToken)
     {
@@ -39,7 +60,7 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
             return pr.Error;
         }
 
-        var column = await LastColumn(card, cancellationToken).ConfigureAwait(false);
+        var column = await lookup.LastColumn(card, cancellationToken).ConfigureAwait(false);
         if (column.IsError)
         {
             return column.Error;
@@ -56,7 +77,7 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
             return removed.Error;
         }
 
-        var moved = await cards.Move(new BoardCardMoving(card.Id, column.Value, card.Version, Automated: true), cancellationToken).ConfigureAwait(false);
+        var moved = await cards.Move(new BoardCardMoving(card.Id, column.Value, card.Version, Automated: true) { Archive = true }, cancellationToken).ConfigureAwait(false);
         return moved.IsError ? moved.Error : new BoardSettled(card.Id, moved.Value.Card.Column, removed.Value, moved.Value.Changed);
     }
 
@@ -83,19 +104,5 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
         return records.TryGetValue(pr, out var found) && found.Merged
             ? (pr, found.HeadSha)
             : SindriErrors.GraphBlockFailed.With($"board_settle: no stored record says {pr} merged; a record is stored at the next GitHub sync");
-    }
-
-    // why: the last column is where finished work ends up, as BoardCardRules.ReopenColumn reads it; boards can name it anything
-    private async ValueTask<Result<string>> LastColumn(BoardCardRow card, CancellationToken cancellationToken)
-    {
-        var board = await views.Get<BoardRow>(ViewNames.Boards, card.Board.Value, cancellationToken).ConfigureAwait(false);
-        if (board.IsError)
-        {
-            return board.Error;
-        }
-
-        return board.Value is { Columns: [.., var last] }
-            ? last
-            : SindriErrors.GraphBlockFailed.With($"board_settle: the board {card.Board.Value} has no columns");
     }
 }

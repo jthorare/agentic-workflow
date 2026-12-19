@@ -131,7 +131,24 @@ internal sealed class ConnectionToolAdapter(IConnectionStore store, IConnectionS
             return new HttpRequestMessage(HttpMethod.Get, query.Length == 0 ? url : url + "?" + query);
         }
 
+        ApplyDefaults(action, arguments);
         return new HttpRequestMessage(action.Method, url) { Content = new StringContent(arguments.ToJsonString(), Encoding.UTF8, "application/json") };
+    }
+
+    private static void ApplyDefaults(RestAction action, JsonObject arguments)
+    {
+        if (action.BodyDefaults is not { } defaults)
+        {
+            return;
+        }
+
+        foreach (var (key, value) in defaults)
+        {
+            if (!arguments.ContainsKey(key))
+            {
+                arguments[key] = value;
+            }
+        }
     }
 
     // A string is its value (not its JSON text, whose escapes would end up in the url); a number or a bool is its JSON text.
