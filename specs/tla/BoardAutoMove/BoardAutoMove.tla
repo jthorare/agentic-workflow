@@ -1,185 +1,201 @@
 ---------------------------- MODULE BoardAutoMove ----------------------------
-(* Board Auto-move (issue 5567): what happens to a card when the workflow run that a column binding started for it ends.
-   One card, one binding "enter A, outcome B", one run started when the card entered A at version 1.
+(* Board Auto-move (issue 5567): what happens to a card when the workflow run that a column binding started for it succeeds.
+   One card and two bindings that point at each other: "enter A, outcome B" and "enter B, outcome A" (a circle saved before the
+   save-time check existed). The person puts the card in A, which starts the first run; every automated entry starts the next.
 
-   Code: src/Sindri/Aw.Sindri.Features/Boards/BoardRunOutcomes.cs (Settle, MoveUnderLock, ChangedSince, Record) and
-   BoardRunOutcomeRules.cs (Decide). The settle step is called by the run's finish activity (Temporal may retry it) and by
-   the pass over ended runs at start and every minute, so several settlers can be at any step at once, and each can die
-   between its steps.
+   Code: src/Sindri/Aw.Sindri.Features/Boards/BoardRunOutcomes.cs (Settle: Move, then DispatchDetailed, then the record),
+   BoardRunOutcomeRules.cs (Decide), BoardBindingDispatcher.cs (the start of a column's workflow, keyed by the card's version) and
+   src/Sindri/Aw.Sindri.Core/Boards/BoardAutoChain.cs (Stops). The settle step is called by the run's finish activity, which Temporal may
+   retry, and by the pass over ended runs at serve start and every minute. So several settlers can be at any step at once, for the
+   same run or another one, and each can die between its steps. A restart is every settler dying.
 
-   The card's ledger is `hist`: one entry per version, with who wrote it. The settlers read the card through the view
-   (`viewVer`), which lags the ledger. A card write checks the version it read (BoardCards.Move, SND-CARD-409). *)
+   The card's ledger is `hist`: one entry per card version. A card write is refused when the version it read is no longer the
+   newest (BoardCards.Move, SND-CARD-409). *)
 EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS
-    Settlers,        \* the callers of the settle step
-    MaxPerson,       \* how many card writes the person makes
-    MaxCrashes,      \* how many times a settler dies mid-step
-    GapNoEventCheck, \* TRUE: the step only checks the column, not the ledger since the run's version (the old ApplyOutcome)
-    GapNoVersionCheck \* TRUE: the move does not check the version the settler read
+    Settlers,       \* the callers of the settle step
+    MaxPerson,      \* how many card writes the person makes after the first
+    MaxCrashes,     \* how many times a settler dies mid-step
+    GapColumnOnly,  \* TRUE: the step only checks that the card is in the run's column, not what happened since (the old ApplyOutcome)
+    GapNoVersionCheck, \* TRUE: the move does not check the version the settler read
+    GapOwnMoveUnknown, \* TRUE: a retried step does not recognise the move an earlier try of the same run made
+    GapNoChainStop  \* TRUE: a chain never stops
 
 VARIABLES
-    hist,       \* the card's ledger: hist[v] = [col, ho, by] at version v
-    viewVer,    \* the version the view shows (<= Len(hist))
-    run,        \* "running", "succeeded", "failed"
-    rev,        \* the binding's revision (the run started at 1)
-    record,     \* the recorded decision: "none", "moved", "kept"
-    pc,         \* per settler: "idle", "facts", "move", "record"
-    sawRev,     \* per settler: the binding revision it read
-    decision,   \* per settler: what it will record
-    autoMoves,  \* how many times the automation moved the card
-    cleanMove,  \* TRUE while every automated move found no person write after version 1
-    revAtMove,  \* the binding revision at the moment of the automated move (0: none)
-    readAtMove, \* the binding revision the settler that moved had read (0: none)
-    person,     \* card writes the person made
-    interfered, \* the person wrote the card or the binding after the run started
+    hist,    \* the card's ledger: hist[v] = [col, ho, by, run] at version v; run is the run whose success made the move, 0 for none
+    runs,    \* the runs in start order: [at, col, rev, old, status, rec]; at = the card version it started for
+    rev,     \* the bindings' revision
+    pc,      \* per settler: "idle", "facts", "move", "dispatch", "record"
+    job,     \* per settler: the run it settles
+    seen,    \* per settler: the card version it read
+    sawRev,  \* per settler: the bindings' revision it read
+    movedAt, \* per settler: the version of the run's move, 0 for none
+    edited,  \* an automated move happened after the bindings changed
+    person,
     crashes
 
-vars == <<hist, viewVer, run, rev, record, pc, sawRev, decision, autoMoves, cleanMove, revAtMove, readAtMove, person, interfered, crashes>>
+vars == <<hist, runs, rev, pc, job, seen, sawRev, movedAt, edited, person, crashes>>
 
 Cols == {"A", "B", "Other"}
-Entry == [col : Cols, ho : BOOLEAN, by : {"init", "person", "auto"}]
-Now == hist[Len(hist)]
-\* A person's move, hands-off change or reopen after version 1, among the versions up to v (ChangedSince; the automation's own move counts too)
-ChangedUpTo(v) == \E i \in 2..v : hist[i].by \in {"person", "auto"}
+Next_(c) == IF c = "A" THEN "B" ELSE "A"
+Len_ == Len(hist)
+RunIds == 1..Len(runs)
+
+\* Auto-move entered c in this chain: an automated entry at or before v with no person's write after it, up to v (BoardAutoChain.Stops)
+InChain(c, v) == \E i \in 1..v : /\ hist[i].by = "auto" /\ hist[i].col = c
+                                 /\ \A j \in (i + 1)..v : hist[j].by # "person"
 
 TypeOK ==
-    /\ hist \in Seq(Entry) /\ Len(hist) >= 1
-    /\ viewVer \in 1..Len(hist)
-    /\ run \in {"running", "succeeded", "failed"}
+    /\ \A v \in 1..Len_ : /\ hist[v].col \in Cols /\ hist[v].ho \in BOOLEAN /\ hist[v].by \in {"person", "auto"} /\ hist[v].run \in 0..Len(runs)
+    /\ \A r \in RunIds : /\ runs[r].at \in 1..Len_ /\ runs[r].status \in {"running", "succeeded", "failed"}
+                         /\ runs[r].rec \in {"none", "moved", "kept", "stopped"} /\ runs[r].old \in BOOLEAN
     /\ rev \in {1, 2}
-    /\ record \in {"none", "moved", "kept"}
-    /\ pc \in [Settlers -> {"idle", "facts", "move", "record"}]
-    /\ sawRev \in [Settlers -> 0..2]
-    /\ decision \in [Settlers -> {"none", "moved", "kept"}]
-    /\ autoMoves \in Nat /\ cleanMove \in BOOLEAN /\ revAtMove \in 0..2 /\ readAtMove \in 0..2
-    /\ person \in 0..MaxPerson /\ interfered \in BOOLEAN /\ crashes \in 0..MaxCrashes
+    /\ pc \in [Settlers -> {"idle", "facts", "move", "dispatch", "record"}]
 
+Run(v, old) == [at |-> v, col |-> hist[v].col, rev |-> rev, old |-> old, status |-> "running", rec |-> "none"]
+
+\* The person put the card in A; its run was started by this version, or (old) by one that did not write the card's version down.
 Init ==
-    /\ hist = <<[col |-> "A", ho |-> FALSE, by |-> "init"]>>
-    /\ viewVer = 1
-    /\ run = "running" /\ rev = 1 /\ record = "none"
-    /\ pc = [s \in Settlers |-> "idle"]
-    /\ sawRev = [s \in Settlers |-> 0]
-    /\ decision = [s \in Settlers |-> "none"]
-    /\ autoMoves = 0 /\ cleanMove = TRUE /\ revAtMove = 0 /\ readAtMove = 0
-    /\ person = 0 /\ interfered = FALSE /\ crashes = 0
+    /\ hist = <<[col |-> "A", ho |-> FALSE, by |-> "person", run |-> 0]>>
+    /\ rev = 1
+    /\ \E old \in BOOLEAN : runs = <<[at |-> 1, col |-> "A", rev |-> 1, old |-> old, status |-> "running", rec |-> "none"]>>
+    /\ pc = [s \in Settlers |-> "idle"] /\ job = [s \in Settlers |-> 1]
+    /\ seen = [s \in Settlers |-> 0] /\ sawRev = [s \in Settlers |-> 0] /\ movedAt = [s \in Settlers |-> 0]
+    /\ edited = FALSE /\ person = 0 /\ crashes = 0
 
-\* The run ends (GraphRunActivities.FinishAsync): succeeded, or failed / cancelled / timed out.
-RunEnds(how) ==
-    /\ run = "running" /\ run' = how
-    /\ UNCHANGED <<hist, viewVer, rev, record, pc, sawRev, decision, autoMoves, cleanMove, revAtMove, readAtMove, person, interfered, crashes>>
+RunEnds(r, how) ==
+    /\ runs[r].status = "running" /\ runs' = [runs EXCEPT ![r].status = how]
+    /\ UNCHANGED <<hist, rev, pc, job, seen, sawRev, movedAt, edited, person, crashes>>
 
-\* The person moves the card or flips hands-off (MoveBoardCardService, SetBoardCardHandsOffService): one ledger append under the card's lock.
+\* The person moves the card or flips hands-off. A move into a bound column with hands-off off starts that column's run.
 PersonWrites(col, ho) ==
     /\ person < MaxPerson
-    /\ <<col, ho>> # <<Now.col, Now.ho>>
-    /\ hist' = Append(hist, [col |-> col, ho |-> ho, by |-> "person"])
-    /\ person' = person + 1 /\ interfered' = TRUE
-    /\ UNCHANGED <<viewVer, run, rev, record, pc, sawRev, decision, autoMoves, cleanMove, revAtMove, readAtMove, crashes>>
+    /\ <<col, ho>> # <<hist[Len_].col, hist[Len_].ho>>
+    /\ hist' = Append(hist, [col |-> col, ho |-> ho, by |-> "person", run |-> 0])
+    /\ person' = person + 1
+    /\ runs' = IF col # hist[Len_].col /\ col # "Other" /\ ~ho
+                  THEN Append(runs, [at |-> Len_ + 1, col |-> col, rev |-> rev, old |-> FALSE, status |-> "running", rec |-> "none"])
+                  ELSE runs
+    /\ UNCHANGED <<rev, pc, job, seen, sawRev, movedAt, edited, crashes>>
 
-\* The person edits, disables or deletes the binding (BoardBindings.Save): not under the card's lock.
-PersonEditsBinding ==
-    /\ rev = 1 /\ rev' = 2 /\ interfered' = TRUE
-    /\ UNCHANGED <<hist, viewVer, run, record, pc, sawRev, decision, autoMoves, cleanMove, revAtMove, readAtMove, person, crashes>>
+\* The person edits or pauses a binding: not under the card's lock.
+PersonEditsBindings ==
+    /\ rev = 1 /\ rev' = 2
+    /\ UNCHANGED <<hist, runs, pc, job, seen, sawRev, movedAt, edited, person, crashes>>
 
-\* The projector catches the view up by one ledger event.
-Project ==
-    /\ viewVer < Len(hist) /\ viewVer' = viewVer + 1
-    /\ UNCHANGED <<hist, run, rev, record, pc, sawRev, decision, autoMoves, cleanMove, revAtMove, readAtMove, person, interfered, crashes>>
+\* Settle: the run succeeded and has no recorded decision. A run an older version started is left alone.
+Begin(s, r) ==
+    /\ pc[s] = "idle" /\ runs[r].status = "succeeded" /\ runs[r].rec = "none" /\ ~runs[r].old
+    /\ pc' = [pc EXCEPT ![s] = "facts"] /\ job' = [job EXCEPT ![s] = r] /\ movedAt' = [movedAt EXCEPT ![s] = 0]
+    /\ UNCHANGED <<hist, runs, rev, seen, sawRev, edited, person, crashes>>
 
-\* BoardRunOutcomes.Settle, first half: the run ended, no decision is recorded yet. A run that did not succeed is recorded as kept.
-Begin(s) ==
-    /\ pc[s] = "idle" /\ run # "running" /\ record = "none"
-    /\ IF run = "succeeded"
-          THEN pc' = [pc EXCEPT ![s] = "facts"] /\ UNCHANGED decision
-          ELSE pc' = [pc EXCEPT ![s] = "record"] /\ decision' = [decision EXCEPT ![s] = "kept"]
-    /\ UNCHANGED <<hist, viewVer, run, rev, record, sawRev, autoMoves, cleanMove, revAtMove, readAtMove, person, interfered, crashes>>
-
-\* MoveUnderLock, the reads of the board and the binding: a separate step from the move, and not under the binding's writer.
+\* MoveUnderLock, the reads: the card, the ledger since the run's version, the bindings.
 ReadFacts(s) ==
     /\ pc[s] = "facts"
-    /\ sawRev' = [sawRev EXCEPT ![s] = rev]
+    /\ seen' = [seen EXCEPT ![s] = Len_] /\ sawRev' = [sawRev EXCEPT ![s] = rev]
     /\ pc' = [pc EXCEPT ![s] = "move"]
-    /\ UNCHANGED <<hist, viewVer, run, rev, record, decision, autoMoves, cleanMove, revAtMove, readAtMove, person, interfered, crashes>>
+    /\ UNCHANGED <<hist, runs, rev, job, movedAt, edited, person, crashes>>
 
-\* MoveUnderLock, the decision and the move: under the card's lock, on the card the view shows, with the ledger read by version key.
-\* The move is one ledger append that is refused when the card's version is no longer the one read (then the settler tries again later).
+\* MoveUnderLock, the decision on what was read, and the move.
 Decide(s) ==
     /\ pc[s] = "move"
-    /\ LET seen == hist[viewVer]
-           ok == /\ sawRev[s] = 1
-                 /\ ~seen.ho
-                 /\ seen.col = "A"
-                 /\ (GapNoEventCheck \/ ~ChangedUpTo(viewVer))
-       IN IF ~ok
-             THEN /\ decision' = [decision EXCEPT ![s] = "kept"]
-                  /\ pc' = [pc EXCEPT ![s] = "record"]
-                  /\ UNCHANGED <<hist, autoMoves, cleanMove, revAtMove, readAtMove>>
-             ELSE IF viewVer = Len(hist) \/ GapNoVersionCheck
-                     THEN /\ hist' = Append(hist, [col |-> "B", ho |-> Now.ho, by |-> "auto"])
-                          /\ autoMoves' = autoMoves + 1
-                          /\ cleanMove' = (cleanMove /\ ~ChangedUpTo(Len(hist)) /\ ~Now.ho)
-                          /\ revAtMove' = rev
-                          /\ readAtMove' = sawRev[s]
-                          /\ decision' = [decision EXCEPT ![s] = "moved"]
-                          /\ pc' = [pc EXCEPT ![s] = "record"]
-                     ELSE /\ pc' = [pc EXCEPT ![s] = "idle"]   \* SND-CARD-409: the next pass tries again
-                          /\ UNCHANGED <<hist, autoMoves, cleanMove, revAtMove, readAtMove, decision>>
-    /\ UNCHANGED <<viewVer, run, rev, record, sawRev, person, interfered, crashes>>
+    /\ LET r == job[s]
+           v == seen[s]
+           own == {i \in (runs[r].at + 1)..v : hist[i].run = r}
+           to == Next_(runs[r].col)
+           untouched == IF GapColumnOnly THEN hist[v].col = runs[r].col ELSE v = runs[r].at
+           stays == ~untouched \/ hist[v].ho \/ sawRev[s] # runs[r].rev
+           stops == ~GapNoChainStop /\ InChain(to, v)
+       IN IF own # {} /\ ~GapOwnMoveUnknown
+             THEN /\ movedAt' = [movedAt EXCEPT ![s] = CHOOSE i \in own : TRUE]
+                  /\ pc' = [pc EXCEPT ![s] = "dispatch"] /\ UNCHANGED <<hist, edited>>
+          ELSE IF stays \/ stops
+             THEN pc' = [pc EXCEPT ![s] = "record"] /\ UNCHANGED <<hist, edited, movedAt>>
+          ELSE IF v = Len_ \/ GapNoVersionCheck
+             THEN /\ hist' = Append(hist, [col |-> to, ho |-> hist[Len_].ho, by |-> "auto", run |-> r])
+                  /\ movedAt' = [movedAt EXCEPT ![s] = Len_ + 1]
+                  /\ edited' = (edited \/ rev # runs[r].rev)
+                  /\ pc' = [pc EXCEPT ![s] = "dispatch"]
+          ELSE pc' = [pc EXCEPT ![s] = "idle"] /\ UNCHANGED <<hist, edited, movedAt>>   \* SND-CARD-409: the next pass tries again
+    /\ UNCHANGED <<runs, rev, job, seen, sawRev, person, crashes>>
 
-\* Record: append 'board.binding.settled:<run>'; the ledger keeps the first one.
+\* DispatchDetailed: the entered column's workflow starts once per card version, and not when the card moved on or is hands-off.
+Dispatch(s) ==
+    /\ pc[s] = "dispatch"
+    /\ LET v == movedAt[s] IN
+       runs' = IF v = Len_ /\ ~hist[v].ho /\ \A r \in RunIds : runs[r].at # v THEN Append(runs, Run(v, FALSE)) ELSE runs
+    /\ pc' = [pc EXCEPT ![s] = "record"]
+    /\ UNCHANGED <<hist, rev, job, seen, sawRev, movedAt, edited, person, crashes>>
+
+\* Append 'board.binding.settled:<run>': the ledger keeps the first one.
 Record(s) ==
     /\ pc[s] = "record"
-    /\ record' = IF record = "none" THEN decision[s] ELSE record
+    /\ LET r == job[s]
+           word == IF movedAt[s] # 0 THEN "moved" ELSE IF seen[s] = runs[r].at /\ InChain(Next_(runs[r].col), seen[s]) THEN "stopped" ELSE "kept"
+       IN runs' = IF runs[r].rec = "none" THEN [runs EXCEPT ![r].rec = word] ELSE runs
     /\ pc' = [pc EXCEPT ![s] = "idle"]
-    /\ UNCHANGED <<hist, viewVer, run, rev, sawRev, decision, autoMoves, cleanMove, revAtMove, readAtMove, person, interfered, crashes>>
+    /\ UNCHANGED <<hist, rev, job, seen, sawRev, movedAt, edited, person, crashes>>
 
-\* The process dies with a settler mid-step: what it did to the ledger stays, what it was about to do is lost.
+\* A settler dies mid-step: what it did to the ledger stays, what it was about to do is lost.
 Crash(s) ==
     /\ pc[s] # "idle" /\ crashes < MaxCrashes
     /\ pc' = [pc EXCEPT ![s] = "idle"] /\ crashes' = crashes + 1
-    /\ UNCHANGED <<hist, viewVer, run, rev, record, sawRev, decision, autoMoves, cleanMove, revAtMove, readAtMove, person, interfered>>
+    /\ UNCHANGED <<hist, runs, rev, job, seen, sawRev, movedAt, edited, person>>
 
-Settled == record # "none" /\ \A s \in Settlers : pc[s] = "idle"
-Finished == Settled /\ UNCHANGED vars
+Quiet == /\ \A s \in Settlers : pc[s] = "idle"
+         /\ \A r \in RunIds : runs[r].status # "running" /\ (runs[r].status = "succeeded" /\ ~runs[r].old => runs[r].rec # "none")
+Finished == Quiet /\ UNCHANGED vars
 
 Next ==
-    \/ RunEnds("succeeded") \/ RunEnds("failed")
+    \/ \E r \in RunIds : RunEnds(r, "succeeded") \/ RunEnds(r, "failed")
     \/ \E c \in Cols, h \in BOOLEAN : PersonWrites(c, h)
-    \/ PersonEditsBinding
-    \/ Project
-    \/ \E s \in Settlers : Begin(s) \/ ReadFacts(s) \/ Decide(s) \/ Record(s) \/ Crash(s)
+    \/ PersonEditsBindings
+    \/ \E s \in Settlers : (\E r \in RunIds : Begin(s, r)) \/ ReadFacts(s) \/ Decide(s) \/ Dispatch(s) \/ Record(s) \/ Crash(s)
     \/ Finished
 
-\* Fairness: the projector keeps catching up, and the pass over ended runs keeps calling the settle step (BoardRunOutcomeHost, every minute),
-\* so a settler step that stays possible is taken. Crashes are bounded by MaxCrashes.
-Spec == Init /\ [][Next]_vars /\ WF_vars(Project) /\ \A s \in Settlers : WF_vars(Begin(s) \/ ReadFacts(s) \/ Decide(s) \/ Record(s))
+\* Fairness: runs end, and the pass keeps calling the settle step. Crashes and the person's writes are bounded.
+Spec == Init /\ [][Next]_vars
+        /\ WF_vars(\E r \in RunIds : RunEnds(r, "succeeded") \/ RunEnds(r, "failed"))
+        /\ \A s \in Settlers : WF_vars((\E r \in RunIds : Begin(s, r)) \/ ReadFacts(s) \/ Decide(s) \/ Dispatch(s) \/ Record(s))
 
 \* --- Safety ---
-\* The automation moves the card at most once for the run.
-AtMostOneAutoMove == autoMoves <= 1
+AutoMoves == {v \in 1..Len_ : hist[v].by = "auto"}
+\* A run moves the card at most once.
+AtMostOneMovePerRun == \A v, w \in AutoMoves : hist[v].run = hist[w].run => v = w
 \* A run that failed, was cancelled or timed out moves nothing.
-FailedRunMovesNothing == autoMoves > 0 => run = "succeeded"
-\* The person's change wins: the automation never moves a card the person moved or set hands-off since the run started.
-PersonWins == cleanMove
-\* A binding edit that the settle step read wins: the move is only made by a settler that read the binding at the run's revision.
-ReadEditWins == autoMoves > 0 => readAtMove = 1
-\* A recorded "moved" is a real move.
-RecordedMoveIsReal == record = "moved" => autoMoves = 1
+FailedRunMovesNothing == \A v \in AutoMoves : runs[hist[v].run].status = "succeeded"
+\* A run an older version started moves nothing.
+OldRunMovesNothing == \A v \in AutoMoves : ~runs[hist[v].run].old
+\* The person's write wins: no automated move after one made since the run started, also when the card is back where it was, or while the card is hands-off.
+PersonWins == \A v \in AutoMoves : /\ ~hist[v].ho
+                                   /\ \A i \in (runs[hist[v].run].at + 1)..(v - 1) : hist[i].by # "person"
+\* A card never enters the same column twice on its own between two writes of the person.
+NoColumnTwiceInAChain == \A v, w \in AutoMoves : (v < w /\ hist[v].col = hist[w].col) => \E i \in (v + 1)..(w - 1) : hist[i].by = "person"
+\* One card entry starts at most one run.
+OneRunPerEntry == \A q, r \in RunIds : runs[q].at = runs[r].at => q = r
+\* A recorded "moved" is a real move, and the workflow of the column it entered started unless the card changed again since.
+MovedMeansNextStarted ==
+    \A r \in RunIds : runs[r].rec = "moved" =>
+        \E v \in AutoMoves : hist[v].run = r /\ (v < Len_ \/ \E q \in RunIds : runs[q].at = v)
+\* A move is never recorded as "kept".
+KeptMeansNotMoved == \A r \in RunIds : runs[r].rec \in {"kept", "stopped"} => \A v \in AutoMoves : hist[v].run # r
 
 \* --- Liveness ---
-\* A run that succeeded, with nobody touching the card or the binding, ends with the card moved.
-QuietSuccessMoves == (<>[](run = "succeeded" /\ ~interfered)) => <>(autoMoves = 1)
-\* Every ended run gets its recorded decision.
-EveryEndedRunIsSettled == (run # "running") ~> (record # "none")
+\* Every run that succeeded gets its decision.
+EverySucceededRunIsSettled == [](\A r \in 1..1 : (runs[r].status = "succeeded" /\ ~runs[r].old) => <>(runs[r].rec # "none"))
+\* The circle comes to rest: no run and no settle step goes on for ever.
+TheChainEnds == <>[]Quiet
+\* A first run that succeeds, with nobody touching the card or the bindings, moves the card.
+QuietSuccessMoves == (<>[](runs[1].status = "succeeded" /\ ~runs[1].old /\ person = 0 /\ rev = 1)) => <>(runs[1].rec = "moved")
 
 \* --- Known gap, kept as a witness (gaps/EditInWindow.cfg) ---
-\* Not held: a binding edit that lands between the settle step's read of the binding and its move does not stop the move.
-NoMoveAfterAnyEdit == revAtMove \in {0, 1}
+\* Not held: a binding edit that lands between the settle step's read of the binding and its move does not stop that move.
+NoMoveAfterAnyEdit == ~edited
 
 \* --- Reachability witnesses (gaps/Reach*.cfg), each expected to fail ---
-NeverAutoMoved == autoMoves = 0
-NeverKeptForPerson == ~(record = "kept" /\ run = "succeeded" /\ person > 0)
-NeverCrashedAfterMove == ~(autoMoves = 1 /\ record = "none" /\ crashes > 0 /\ \A s \in Settlers : pc[s] = "idle")
+NeverAutoMoved == AutoMoves = {}
+NeverStopped == \A r \in RunIds : runs[r].rec # "stopped"
+NeverKeptForPerson == \A r \in RunIds : runs[r].rec # "kept"
+NeverRecoveredMove == ~(crashes > 0 /\ \E r \in RunIds : runs[r].rec = "moved")
 =============================================================================

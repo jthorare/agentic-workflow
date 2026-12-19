@@ -19,7 +19,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
     private static readonly HashSet<string> _types =
     [
         EventTypes.BoardCardAdded, EventTypes.BoardCardUpdated, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved,
-        EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened,
+        EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened, EventTypes.BoardBindingSettled,
     ];
 
     public IReadOnlyList<string> Views => [ViewNames.BoardCards, ViewNames.BoardCardHistory];
@@ -38,6 +38,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             EventTypes.BoardCardLinked => Linked(fold),
             EventTypes.BoardCardLinkConflicted => Conflicted(fold),
             EventTypes.BoardCardRemoved => Removed(fold),
+            EventTypes.BoardBindingSettled => Settled(fold),
             _ => Field(fold),
         };
     }
@@ -51,11 +52,11 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             EventTypes.BoardCardUpdated => Change<BoardCardUpdated>(fold, static p => p.Card,
                 (c, p) => (c with { Title = p.Title, IssueKey = p.IssueKey, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated) with { Title = p.Title, IssueKey = p.IssueKey })),
             EventTypes.BoardCardMoved => Change<BoardCardMoved>(fold, static p => p.Card,
-                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = p.Archived }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column })),
+                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = p.Archived, AutoMove = null }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column, From = p.Run is { } run ? "run:" + run.Value : null })),
             EventTypes.BoardCardFlagsSet => Change<BoardCardFlagsSet>(fold, static p => p.Card,
-                (c, p) => (c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.HandsOff) with { HandsOff = p.HandsOff })),
+                (c, p) => (c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at, AutoMove = null }, fold.Line(c, BoardCardChange.HandsOff) with { HandsOff = p.HandsOff })),
             EventTypes.BoardCardReopened => Change<BoardCardReopened>(fold, static p => p.Card,
-                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = false, Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at) },
+                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = false, AutoMove = null, Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at) },
                     fold.Line(c, BoardCardChange.Reopened) with { Column = p.Column, Reason = p.Reason, Target = PrTarget(p.RevertPr) })),
             _ => ValueTask.FromResult<Result<Unit>>(Unit.Value),
         };
@@ -94,6 +95,31 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
 
         var (card, line) = change(held.Value, payload.Value);
         return await fold.Put(card with { Version = Math.Max(held.Value.Version, card.Version) }, line).ConfigureAwait(false);
+    }
+
+    // Auto-move left the card where it is: the reason shows on the card and stays as a line of its history; a decision nobody waits for (it moved, Auto-move is off) changes nothing here
+    private async ValueTask<Result<Unit>> Settled(Fold fold)
+    {
+        var payload = events.Payload<BoardBindingSettled>(fold.Recorded);
+        if (payload.IsError)
+        {
+            return payload.Error;
+        }
+
+        var p = payload.Value;
+        if (p.Moved || BoardAutoMoveReasons.Text(p.Reason, p.Column) is not { } text)
+        {
+            return Unit.Value;
+        }
+
+        var held = await fold.Card(p.Card).ConfigureAwait(false);
+        if (held.IsError || held.Value is not { } card)
+        {
+            return held.IsError ? held.Error : Unit.Value;
+        }
+
+        var target = p.Run is { } run ? BoardCardTarget.Of(BoardCardLinkKind.Run, run.Value) : null;
+        return await fold.Put(card with { AutoMove = new BoardCardAutoMove(p.Reason, text, p.Run, fold.At) }, fold.Line(card, BoardCardChange.AutoMove) with { Target = target, Reason = text }).ConfigureAwait(false);
     }
 
     // the card goes, and its history with it, so what it held is free again

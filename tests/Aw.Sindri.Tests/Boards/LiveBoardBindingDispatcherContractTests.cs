@@ -17,7 +17,7 @@ public sealed class LiveBoardBindingDispatcherContractTests : BoardBindingDispat
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    protected override async ValueTask<(IBoardBindingDispatcher Dispatcher, BoardCardRow ActiveCard, BoardCardRow HandsOffCard, BoardBindingId Binding)> Create(bool autoMove = false)
+    protected override async ValueTask<(IBoardBindingDispatcher Dispatcher, BoardCardRow ActiveCard, BoardCardRow HandsOffCard)> Create()
     {
         var harness = await BoardCardsHarness.Start();
         var workflows = new InMemoryWorkflowStore(harness.Boards.Slice.Clock);
@@ -30,19 +30,14 @@ public sealed class LiveBoardBindingDispatcherContractTests : BoardBindingDispat
         var gate = harness.Gate();
         var cards = harness.Cards(gate);
         var bindings = new BoardBindings(harness.Boards.Views.Views, harness.Boards.Slice.Store, harness.Boards.Slice.Held, harness.Boards.Slice.Events, new BoardCardsHarness.Folding(harness, lag: 0), workflows, harness.Boards.Slice.Clock);
-        var saved = (await bindings.Save(new SaveBoardBindingRequest(BoardCardsHarness.Bugs.Value, "In Progress", BoardBindingRules.EventEnter, "contract-wf", OutcomeDestination: "In Review"), Token)).Value.Binding;
-        if (autoMove)
-        {
-            _ = (await bindings.SetAutoMove(new SetBoardSettingsRequest(BoardCardsHarness.Bugs.Value, AutoMove: true), Token)).Value;
-        }
-
+        _ = (await bindings.Save(new SaveBoardBindingRequest(BoardCardsHarness.Bugs.Value, "In Progress", BoardBindingRules.EventEnter, "contract-wf", OutcomeDestination: "In Review"), Token)).Value;
         var active = (await cards.Upsert(new BoardCardUpsert(BoardCardsHarness.Bugs, BoardCardIds.Local("c-active"), "Active", "ENG-1", "In Progress"), Token)).Value.Card;
         var hoRaw = (await cards.Upsert(new BoardCardUpsert(BoardCardsHarness.Bugs, BoardCardIds.Local("c-ho"), "HandsOff", "ENG-2", "In Progress"), Token)).Value.Card;
         var handsOff = (await cards.SetHandsOff(new BoardCardFlagging(hoRaw.Id, HandsOff: true, hoRaw.Version), Token)).Value.Card;
         await harness.Boards.CatchUp();
 
         var dispatcher = new BoardBindingDispatcher(bindings, _starter, cards, gate);
-        return (dispatcher, active, handsOff, saved.Id);
+        return (dispatcher, active, handsOff);
     }
 
     private readonly StubStarter _starter = new();
@@ -50,7 +45,7 @@ public sealed class LiveBoardBindingDispatcherContractTests : BoardBindingDispat
     [Fact]
     public async Task Dispatched_trigger_payload_always_stamps_cardId_title_and_issueKey()
     {
-        var (dispatcher, card, _, _) = await Create();
+        var (dispatcher, card, _) = await Create();
         var transition = new BoardBindingTransition(card.Id, card.Version, BoardBindingRules.EventEnter, "To Do", "In Progress");
 
         var dispatched = await dispatcher.DispatchTransition(transition, Token);

@@ -59,7 +59,7 @@ public sealed partial class BoardColumnBindingTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Entering_bound_column_dispatches_links_run_on_card_and_auto_move_respects_hands_off()
+    public async Task Entering_bound_column_dispatches_and_links_the_run_on_the_card()
     {
         var rig = await Rig.Start();
         var saved = await rig.Bindings.Save(new SaveBoardBindingRequest(
@@ -77,24 +77,6 @@ public sealed partial class BoardColumnBindingTests
         var (_, runId) = Assert.Single(rig.Starter.Started);
         var detail = await rig.Harness.Detail(card.Id);
         Assert.Contains(detail.Links, l => string.Equals(l.Kind, "run", StringComparison.Ordinal) && string.Equals(l.Reference, runId.Value, StringComparison.Ordinal));
-
-        // AutoMove off by default: ApplyOutcome does not move the card.
-        var noAuto = await rig.Dispatcher.ApplyOutcome(card.Id, saved.Value.Binding.Id, succeeded: true, Token);
-        Assert.True(noAuto.IsSuccess && !noAuto.Value);
-
-        // Turn AutoMove on: ApplyOutcome moves card to In Review.
-        Assert.True((await rig.Bindings.SetAutoMove(new SetBoardSettingsRequest(BoardCardsHarness.Bugs.Value, AutoMove: true), Token)).IsSuccess);
-        await rig.CatchUp();
-        var autoMoved = await rig.Dispatcher.ApplyOutcome(card.Id, saved.Value.Binding.Id, succeeded: true, Token);
-        Assert.True(autoMoved.IsSuccess && autoMoved.Value);
-        Assert.Equal("In Review", (await rig.Harness.Detail(card.Id)).Card.Column);
-
-        // Hands-off card: ApplyOutcome is refused with SND-BOARD-003.
-        var card2 = await rig.AddCard(BoardCardsHarness.Bugs, "In Progress", "Owner driving", "ENG-13");
-        _ = await rig.Cards.SetHandsOff(new BoardCardFlagging(card2.Id, HandsOff: true, card2.Version), Token);
-        await rig.CatchUp();
-        var blocked = await rig.Dispatcher.ApplyOutcome(card2.Id, saved.Value.Binding.Id, succeeded: true, Token);
-        Assert.Equal(SindriErrors.CardHandsOff.Code, blocked.Error.Code);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -120,9 +102,14 @@ public sealed partial class BoardColumnBindingTests
         Assert.True(Assert.Single(afterRestart).Deduplicated);
         _ = Assert.Single(rig.Starter.Started);
 
-        // Genuine re-entry (move out to To Do v3, then back to In Progress v4): dispatches a new run.
-        var left = (await rig.Cards.Move(new BoardCardMoving(entered.Id, "To Do", entered.Version), Token)).Value.Card;
-        var reentered = (await rig.Cards.Move(new BoardCardMoving(left.Id, "In Progress", left.Version), Token)).Value.Card;
+        // Genuine re-entry by the person (move out to To Do v3, then back to In Progress v4): dispatches a new run.
+        BoardCardRow reentered;
+        using (rig.Harness.Boards.Human())
+        {
+            var left = (await rig.Cards.Move(new BoardCardMoving(entered.Id, "To Do", entered.Version), Token)).Value.Card;
+            reentered = (await rig.Cards.Move(new BoardCardMoving(left.Id, "In Progress", left.Version), Token)).Value.Card;
+        }
+
         await rig.CatchUp();
         var second = (await rig.Dispatcher.DispatchDetailed(new BoardBindingTransition(reentered.Id, reentered.Version, BoardBindingRules.EventEnter, "To Do", "In Progress"), Token)).Value;
         Assert.True(Assert.Single(second).Dispatched);
@@ -402,12 +389,12 @@ public sealed partial class BoardColumnBindingTests
 
         private BoardBindings BuildBindings() =>
             new(Harness.Boards.Views.Views, Harness.Boards.Slice.Store, Harness.Boards.Slice.Held, Harness.Boards.Slice.Events,
-                Harness.Boards.Views.Progress, Workflows, Clock);
+                Harness.Progress(), Workflows, Clock);   // why: the bare status waits on the fake clock, which nobody advances, so a save right after a save would hang
 
         private BoardBindingDispatcher BuildDispatcher() =>
             new(Bindings, Starter, Cards, Gate);
 
-        private static BoardRunOutcomes BuildOutcomes() => new();
+        private BoardRunOutcomes BuildOutcomes() => new(Bindings, Runs, Cards, Gate, Dispatcher, new BoardRunPass());
 
         private static GraphSpec SampleSpec(string name) => new(
             Version: 1,

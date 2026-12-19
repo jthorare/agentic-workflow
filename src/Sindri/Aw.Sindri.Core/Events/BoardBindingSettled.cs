@@ -1,13 +1,23 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Events;
 
-/// <summary>Payload of 'board.binding.settled' (issue 5567): the one decision about the card of a run that a board binding started, recorded once per run.</summary>
-/// <param name="Run">The run that ended.</param>
-/// <param name="Binding">The binding that started it.</param>
-/// <param name="Card">The card it ran for.</param>
+/// <summary>
+/// Payload of 'board.binding.settled' (issue 5567): the one decision Auto-move took about a card, recorded once per run that a binding started, or once per
+/// card version when an automated move entered a column the card already went through in the same chain and so started no workflow.
+/// </summary>
+/// <param name="Card">The card.</param>
 /// <param name="Moved">Whether the card was moved to the binding's outcome column.</param>
-/// <param name="Reason">Why: 'moved', or the reason the card was left where it is ('card-changed', 'hands-off', 'binding-changed', 'auto-move-off', 'run-not-succeeded' and the like).</param>
-/// <param name="Column">The column the card was moved to; null when it was not moved.</param>
-public sealed record BoardBindingSettled(WorkflowRunId Run, BoardBindingId Binding, BoardCardId Card, bool Moved, string Reason, string? Column = null);
+/// <param name="Reason">'moved', or why the card was left where it is (<see cref="Boards.BoardAutoMoveReasons"/>).</param>
+/// <param name="Column">The column the card moved to, would have moved to, or entered; null when there is none.</param>
+/// <param name="Run">The run that succeeded; null when an automated move was looked at.</param>
+/// <param name="Binding">The binding that started the run; null with no run.</param>
+public sealed record BoardBindingSettled(
+    BoardCardId Card,
+    bool Moved,
+    string Reason,
+    string? Column = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkflowRunId? Run = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoardBindingId? Binding = null);

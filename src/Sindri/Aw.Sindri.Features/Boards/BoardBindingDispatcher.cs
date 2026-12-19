@@ -13,7 +13,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Guarded transition dispatch, durable dedupe, explicit retry, and AutoMove outcome handling for board bindings (issue 5248).
+/// Guarded transition dispatch, durable dedupe and explicit retry for board bindings (issue 5248). What happens to the card when the run ends is <see cref="BoardRunOutcomes"/>.
 /// Evaluates bindings inside <see cref="ICardAutomationGate.Automated"/> and releases the non-reentrant per-card lock before invoking
 /// <see cref="IGraphRunStarter.Start"/> (which acquires the same gate via <c language="text">GraphRunStarter.WithCard</c>).
 /// </summary>
@@ -53,71 +53,6 @@ internal sealed class BoardBindingDispatcher(
         // Phase 2 (outside per-card lock): call starter.Start so GraphRunStarter.WithCard never self-deadlocks,
         // then record BoardBindingDispatched only after Start succeeds so transient outages never poison dedupe.
         return await ExecutePlans(planned.Value, grant, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async ValueTask<Result<bool>> ApplyOutcome(BoardCardId card, BoardBindingId binding, bool succeeded, CancellationToken cancellationToken = default)
-    {
-        if (!succeeded)
-        {
-            return false;
-        }
-
-        var moved = await gate.Automated(card, (freshCard, ct) => MoveOnOutcome(freshCard, binding, ct), cancellationToken).ConfigureAwait(false);
-        if (moved.IsError)
-        {
-            return moved.Error;
-        }
-
-        if (moved.Value.Next is { } next)
-        {
-            var chained = await DispatchDetailed(next, cancellationToken).ConfigureAwait(false);
-            if (chained.IsError)
-            {
-                return chained.Error;
-            }
-        }
-
-        return moved.Value.Changed;
-    }
-
-    private async ValueTask<Result<(bool Changed, BoardBindingTransition? Next)>> MoveOnOutcome(BoardCardRow freshCard, BoardBindingId binding, CancellationToken ct)
-    {
-        var dest = await OutcomeDestination(freshCard, binding, ct).ConfigureAwait(false);
-        if (dest.IsError || dest.Value is null)
-        {
-            return dest.IsError ? dest.Error : (false, null);
-        }
-
-        var moved = await cards.Move(new BoardCardMoving(freshCard.Id, dest.Value, freshCard.Version, Automated: true), ct).ConfigureAwait(false);
-        if (moved.IsError)
-        {
-            return moved.Error;
-        }
-
-        var next = moved.Value.Changed
-            ? new BoardBindingTransition(moved.Value.Card.Id, moved.Value.Card.Version, BoardBindingRules.EventEnter, freshCard.Column, dest.Value, OriginBinding: binding)
-            : null;
-        return (moved.Value.Changed, next);
-    }
-
-    private async ValueTask<Result<string?>> OutcomeDestination(BoardCardRow freshCard, BoardBindingId binding, CancellationToken ct)
-    {
-        var board = await store.Views.Get<BoardRow>(ViewNames.Boards, freshCard.Board.Value, ct).ConfigureAwait(false);
-        if (board.IsError || board.Value is not { AutoMove: true })
-        {
-            return board.IsError ? board.Error : Results.Success<string?>(value: null);
-        }
-
-        var row = await store.Views.Get<BoardBindingRow>(ViewNames.BoardBindings, binding.Value, ct).ConfigureAwait(false);
-        if (row.IsError || row.Value is not { Disabled: false, OutcomeDestination: { Length: > 0 } dest })
-        {
-            return row.IsError ? row.Error : Results.Success<string?>(value: null);
-        }
-
-        return string.Equals(freshCard.Column, dest, StringComparison.OrdinalIgnoreCase)
-            ? Results.Success<string?>(value: null)
-            : Results.Success<string?>(dest);
     }
 
     private async ValueTask<Result<DispatchBatch>> PlanUnderLock(BoardCardRow freshCard, BoardBindingTransition transition, CancellationToken ct)
@@ -280,15 +215,19 @@ internal sealed class BoardBindingDispatcher(
         }
         var trigger = new JsonObject
         {
-            ["kind"] = "board_binding",
+            ["kind"] = BoardRunTrigger.Kind,
             ["bindingId"] = binding.Id.Value,
             ["bindingRevision"] = binding.Revision,
             ["event"] = transitionEvent,
             ["column"] = binding.Column,
             ["cardId"] = card.Id.Value,
-            [BoardRunOutcomeRules.CardVersionField] = card.Version,   // why: the outcome move (issue 5567) happens only when nobody moved the card since this version
             ["payload"] = payload,
         };
+        if (binding.OutcomeDestination is { Length: > 0 })
+        {
+            trigger[BoardRunTrigger.CardVersionField] = card.Version;   // why: the outcome move (issue 5567) happens only when nobody moved the card since this version
+        }
+
         return trigger.ToJsonString();
     }
 

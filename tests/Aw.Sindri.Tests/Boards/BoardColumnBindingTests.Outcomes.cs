@@ -1,7 +1,10 @@
+using System.Text.Json.Nodes;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -28,7 +31,7 @@ public sealed partial class BoardColumnBindingTests
         Assert.True(again.IsSuccess && !again.Value);
         Assert.Equal("In Review", (await rig.Harness.Detail(card.Id)).Card.Column);
         Assert.Equal(2, rig.Starter.Started.Count);   // the move entered In Review, whose binding started its workflow once
-        Assert.Equal(BoardRunOutcomeRules.Moved, (await Decision(rig, run))?.Reason);
+        Assert.Equal(BoardAutoMoveReasons.Moved, (await Decision(rig, run))?.Reason);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -60,7 +63,12 @@ public sealed partial class BoardColumnBindingTests
 
         Assert.True(settled.IsSuccess && !settled.Value);
         Assert.Equal("In Progress", (await rig.Harness.Detail(card.Id)).Card.Column);
-        Assert.Equal(BoardRunOutcomeRules.CardChanged, (await Decision(rig, run))?.Reason);
+        Assert.Equal(BoardAutoMoveReasons.MovedByPerson, (await Decision(rig, run))?.Reason);
+        var shown = await rig.Harness.Detail(card.Id);
+        Assert.Equal(BoardAutoMoveReasons.MovedByPerson, shown.Card.AutoMove?.Reason);
+        Assert.Contains(shown.History, l => l.Change == BoardCardChange.AutoMove && string.Equals(l.Target, "run:" + run.Value, StringComparison.Ordinal));
+        await HumanMove(rig, card.Id, "Drafts");
+        Assert.Null((await rig.Harness.Detail(card.Id)).Card.AutoMove);   // the next move takes the note off
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -80,6 +88,21 @@ public sealed partial class BoardColumnBindingTests
         Assert.True(settled.IsSuccess && !settled.Value);
         Assert.True(later.IsSuccess && !later.Value);
         Assert.Equal("In Progress", (await rig.Harness.Detail(card.Id)).Card.Column);
+        Assert.Equal(BoardAutoMoveReasons.HandsOff, (await Decision(rig, run))?.Reason);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Hands_off_turned_on_and_off_while_the_run_goes_keeps_the_card()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        var flagged = (await rig.Cards.SetHandsOff(new BoardCardFlagging(card.Id, HandsOff: true), Token)).Value;
+        _ = (await rig.Cards.SetHandsOff(new BoardCardFlagging(card.Id, HandsOff: false, flagged.Card.Version), Token)).Value;
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+
+        var settled = await rig.Outcomes.Settle(run, Token);
+
+        Assert.True(settled.IsSuccess && !settled.Value);
+        Assert.Equal(BoardAutoMoveReasons.HandsOff, (await rig.Harness.Detail(card.Id)).Card.AutoMove?.Reason);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -110,7 +133,7 @@ public sealed partial class BoardColumnBindingTests
 
         Assert.True(settled.IsSuccess && !settled.Value);
         Assert.Equal("In Progress", (await rig.Harness.Detail(card.Id)).Card.Column);
-        Assert.Equal(BoardRunOutcomeRules.BindingChanged, (await Decision(rig, run))?.Reason);
+        Assert.Equal(BoardAutoMoveReasons.BindingChanged, (await Decision(rig, run))?.Reason);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -127,6 +150,150 @@ public sealed partial class BoardColumnBindingTests
         Assert.Equal("In Review", (await rig.Harness.Detail(card.Id)).Card.Column);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_pr_the_run_bound_to_its_card_does_not_count_as_a_move()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        _ = (await rig.Cards.Upsert(new BoardCardUpsert(card.Board, card.Source!, card.Title, card.IssueKey, PrimaryPr: "acme/api#7"), Token)).Value;   // raises the card's version, as a 'bug to PR' workflow does
+        Assert.True((await rig.Harness.Detail(card.Id)).Card.Version > card.Version);
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+
+        var settled = await rig.Outcomes.Settle(run, Token);
+
+        Assert.True(settled.IsSuccess && settled.Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_step_that_died_after_the_move_starts_the_next_workflow_when_it_is_tried_again()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        _ = (await rig.Bindings.Save(Enter("In Review", destination: null), Token)).Value;
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+        var held = (await rig.Harness.Detail(card.Id)).Card;
+        _ = (await rig.Cards.Move(new BoardCardMoving(card.Id, "In Review", held.Version, Automated: true) { Run = run }, Token)).Value;   // the move landed, then the process died
+        await rig.Restart();
+
+        var pass = await rig.Outcomes.SettleEnded(Token);
+
+        Assert.Equal(0, pass.Value);   // nothing left to move
+        Assert.Equal(2, rig.Starter.Started.Count);
+        Assert.Equal(BoardAutoMoveReasons.Moved, (await Decision(rig, run))?.Reason);
+        Assert.Equal("In Review", (await rig.Harness.Detail(card.Id)).Card.Column);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_run_an_older_version_started_moves_nothing_and_records_nothing()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        var started = (await rig.Runs.Get(run, Token)).Value;
+        var trigger = JsonNode.Parse(started.Trigger)!.AsObject();
+        Assert.True(trigger.Remove(BoardRunTrigger.CardVersionField));   // what the dispatcher wrote before this fix
+        var old = WorkflowRunId.From("bug-to-pr@1:77");
+        _ = (await rig.Runs.Insert(started with { Id = old, Trigger = trigger.ToJsonString() }, Token)).Value;
+        await End(rig, old, WorkflowRunStatus.Succeeded);
+        await rig.Restart();
+
+        var pass = await rig.Outcomes.SettleEnded(Token);
+
+        Assert.Equal(0, pass.Value);
+        Assert.Null(await Decision(rig, old));
+        var shown = (await rig.Harness.Detail(card.Id)).Card;
+        Assert.Equal(("In Progress", (BoardCardAutoMove?)null), (shown.Column, shown.AutoMove));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Auto_move_turned_on_after_the_run_ended_does_not_move_the_card_later()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        _ = (await rig.Bindings.SetAutoMove(new SetBoardSettingsRequest(BoardCardsHarness.Bugs.Value, AutoMove: false), Token)).Value;
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+        _ = (await rig.Outcomes.Settle(run, Token)).Value;
+        _ = (await rig.Bindings.SetAutoMove(new SetBoardSettingsRequest(BoardCardsHarness.Bugs.Value, AutoMove: true), Token)).Value;
+        await rig.Restart();
+
+        var pass = await rig.Outcomes.SettleEnded(Token);
+
+        Assert.Equal(0, pass.Value);
+        var shown = (await rig.Harness.Detail(card.Id)).Card;
+        Assert.Equal(("In Progress", (BoardCardAutoMove?)null), (shown.Column, shown.AutoMove));   // off means quiet: nothing to explain on the card
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Saving_a_binding_that_closes_a_circle_is_refused_and_names_every_column()
+    {
+        var rig = await Rig.Start();
+        _ = (await rig.Bindings.Save(Enter("To Do", "In Progress"), Token)).Value;
+        _ = (await rig.Bindings.Save(Enter("In Progress", "In Review"), Token)).Value;
+
+        var closed = await rig.Bindings.Save(Enter("In Review", "To Do"), Token);
+        var open = await rig.Bindings.Save(Enter("In Review", "Drafts"), Token);
+
+        Assert.Equal(SindriErrors.BoardBindingLoop.Code, closed.Error.Code);
+        Assert.Contains("In Review -> To Do -> In Progress -> In Review", closed.Error.Message, StringComparison.Ordinal);
+        Assert.True(open.IsSuccess);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Turning_a_paused_half_of_a_circle_back_on_is_refused()
+    {
+        var rig = await Rig.Start();
+        var half = (await rig.Bindings.Save(Enter("To Do", "In Progress"), Token)).Value.Binding;
+        _ = (await rig.Bindings.SetState(State(half, paused: true), Token)).Value;
+        _ = (await rig.Bindings.Save(Enter("In Progress", "To Do"), Token)).Value;   // fine while the other half is paused
+
+        var resumed = await rig.Bindings.SetState(State(half, paused: false), Token);
+
+        Assert.Equal(SindriErrors.BoardBindingLoop.Code, resumed.Error.Code);
+        Assert.Contains("To Do -> In Progress -> To Do", resumed.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_circle_saved_before_the_check_stops_and_the_card_says_so_until_a_person_moves_it()
+    {
+        var (rig, card, _) = await AutoMoveRig();
+        var first = Assert.Single((await rig.Bindings.List(BoardCardsHarness.Bugs, Token)).Value);
+        var slice = rig.Harness.Boards.Slice;
+        var back = new BoardBindingSaved(BoardBindingId.From("bnd_old-half"), first.Board, "In Review", BoardBindingRules.EventEnter, ActionName: null, Filter: null,
+            first.Workflow, first.WorkflowRevision, first.SpecHash, first.Repo, InputMap: null, OutcomeDestination: "In Progress", Revision: 1);
+        _ = (await slice.Store.Append(slice.Events.Entry(EventTypes.BoardBindingSaved, back, "board.binding:bnd_old-half:r1"), slice.Held.Current!, Token)).Value;
+        await rig.CatchUp();
+
+        for (var ended = 0; ended < rig.Starter.Started.Count && ended < 10; ended++)
+        {
+            await End(rig, rig.Starter.Started[ended].RunId, WorkflowRunStatus.Succeeded);
+            Assert.True((await rig.Outcomes.Settle(rig.Starter.Started[ended].RunId, Token)).IsSuccess);
+        }
+
+        Assert.Equal(3, rig.Starter.Started.Count);   // In Progress (the person), In Review, In Progress; a second In Review would close the circle
+        var stopped = (await rig.Harness.Detail(card.Id)).Card;
+        Assert.Equal(("In Progress", BoardAutoMoveReasons.ChainStopped), (stopped.Column, stopped.AutoMove?.Reason));
+
+        await HumanMove(rig, card.Id, "In Review");
+        Assert.Equal(4, rig.Starter.Started.Count);   // a person's move starts a new chain
+        Assert.Null((await rig.Harness.Detail(card.Id)).Card.AutoMove);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_that_moves_the_card_round_and_round_starts_each_column_once()
+    {
+        var (rig, card, _) = await AutoMoveRig();
+
+        await Move(rig, card.Id, "To Do", rig.Harness.Boards.Session);
+        await Move(rig, card.Id, "In Progress", rig.Harness.Boards.Session);
+        await Move(rig, card.Id, "To Do", rig.Harness.Boards.Session);
+        await Move(rig, card.Id, "In Progress", rig.Harness.Boards.Session);
+
+        Assert.Equal(2, rig.Starter.Started.Count);   // the person's move, and the session's first entry
+        var stopped = (await rig.Harness.Detail(card.Id)).Card;
+        Assert.Equal(("In Progress", BoardAutoMoveReasons.ChainStopped), (stopped.Column, stopped.AutoMove?.Reason));   // the move itself stands
+    }
+
+    private static SaveBoardBindingRequest Enter(string column, string? destination) =>
+        new(BoardCardsHarness.Bugs.Value, column, BoardBindingRules.EventEnter, "bug-to-pr", OutcomeDestination: destination);
+
+    private static SetBoardBindingStateRequest State(BoardBindingRow binding, bool paused) =>
+        new(BoardCardsHarness.Bugs.Value, binding.Id.Value, Paused: paused, Disabled: false);
+
     // A board with Auto-move on, a binding 'enter In Progress -> bug-to-pr, then In Review', and a card the person moved into In Progress: its run.
     private static async Task<(Rig Rig, BoardCardRow Card, WorkflowRunId Run)> AutoMoveRig()
     {
@@ -139,10 +306,12 @@ public sealed partial class BoardColumnBindingTests
         return (rig, card, run);
     }
 
-    private static async Task HumanMove(Rig rig, Core.Ids.BoardCardId card, string column)
+    private static Task HumanMove(Rig rig, BoardCardId card, string column) => Move(rig, card, column, rig.Harness.Boards.Human);
+
+    private static async Task Move(Rig rig, BoardCardId card, string column, Func<IDisposable> caller)
     {
         var current = (await rig.Harness.Detail(card)).Card;
-        using (rig.Harness.Boards.Human())
+        using (caller())
         {
             var move = new MoveBoardCardService(rig.Gate, rig.Cards, rig.Harness.Boards.Slice.Callers, rig.Dispatcher);
             Assert.True((await move.Handle(new MoveBoardCardRequest(card.Value, column, current.Version), Token)).IsSuccess);
@@ -169,7 +338,7 @@ public sealed partial class BoardColumnBindingTests
     private static async Task<BoardBindingSettled?> Decision(Rig rig, WorkflowRunId run)
     {
         var slice = rig.Harness.Boards.Slice;
-        var recorded = (await slice.Store.ByKey(BoardRunOutcomeRules.Key(run.Value), Token)).Value;
+        var recorded = (await slice.Store.ByKey(BoardRunOutcomeRules.Key(run), Token)).Value;
         return recorded is null ? null : slice.Events.Payload<BoardBindingSettled>(recorded).Value;
     }
 }
