@@ -340,6 +340,22 @@ public abstract class MemoryStoreContract
         Expect.Equal(MemoryTrustLevel.OwnerAuthored, read.Provenance.TrustLevel);
     }
 
+    /// <summary>An owner write that only resembles an agent fact (a near vector, another hash) does not raise the agent fact's trust level.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_near_match_never_raises_the_trust_level()
+    {
+        var store = Create();
+        _ = await store.Create(MemorySamples.Info(), Token);
+        var agent = Owned("user", "h1") with { TrustLevel = MemoryTrustLevel.AgentWritten };
+        _ = await store.AddOrRefresh(MemorySamples.Fact("a", "alpha", vector: [1f, 0f, 0f, 0f]) with { Provenance = agent }, Token);
+
+        var written = await store.AddOrRefresh(MemorySamples.Fact("b", "alpha, reworded", vector: [1f, 0.1f, 0f, 0f]) with { Provenance = Owned("user", "h2") }, Token);
+
+        Expect.True(written.Value.Refreshed);
+        Expect.Equal(MemoryTrustLevel.AgentWritten, Expect.Only((await store.Facts(MemorySamples.Name(), Token)).Value).Provenance.TrustLevel);
+    }
+
     private static MemoryProvenance Owned(string scope, string hash)
         => new("wf-1", "run-1", "item-1", "session-1") { Scope = scope, TrustLevel = MemoryTrustLevel.OwnerAuthored, Provider = "claude", SourcePath = "/home/u/.claude/CLAUDE.md", ContentHash = hash };
 }

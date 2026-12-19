@@ -22,6 +22,6 @@ public sealed record MemoryProvenance(string? Workflow, string? Run, string? Ite
     /// <summary>Gets the file the text was imported from, or null.</summary>
     public string? SourcePath { get; init; }
 
-    /// <summary>Gets the <see cref="MemoryContentHash.Of"/> value of the text, or null.</summary>
+    /// <summary>Gets the <see cref="MemoryContentHash.Of"/> value of the text, or null. The writer computes it; the store trusts it as the exact-duplicate key and does not recheck it against the text.</summary>
     public string? ContentHash { get; init; }
 }
