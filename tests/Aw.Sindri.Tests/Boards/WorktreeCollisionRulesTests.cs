@@ -45,4 +45,30 @@ public sealed class WorktreeCollisionRulesTests
 
         Assert.Equal(["a"], claimed);
     }
+
+    [Fact]
+    public void A_nested_root_wins_and_a_sibling_prefix_is_not_inside_it()
+    {
+        var roots = WorktreeCollisionRules.RootsOf(["infra/backend.tf", "infra/envs/prod/backend.tf"]);
+
+        Assert.Empty(WorktreeCollisionRules.Detect([new("a", ["infra/x.tf"]), new("b", ["infra/envs/prod/main.tf"])], roots));
+        Assert.Empty(WorktreeCollisionRules.Detect([new("a", ["infra/envs/prod2/main.tf"]), new("b", ["infra/envs/prod/main.tf"])], roots));
+    }
+
+    [Fact]
+    public void A_marker_at_the_repo_root_makes_the_whole_repo_one_root()
+    {
+        var roots = WorktreeCollisionRules.RootsOf(["backend.tf"]);
+
+        var one = Assert.Single(WorktreeCollisionRules.Detect([new("a", ["x.cs"]), new("b", ["y.cs"])], roots));
+        Assert.Equal((CollisionSeverity.Blocking, ""), (one.Severity, one.TerraformRoot));
+    }
+
+    [Fact]
+    public void Back_slash_paths_match_like_slash_paths()
+    {
+        var roots = WorktreeCollisionRules.RootsOf(["infra\\prod\\.terraform.lock.hcl"]);
+
+        Assert.Equal(CollisionSeverity.Blocking, Assert.Single(WorktreeCollisionRules.Detect([new("a", ["infra/prod/a.tf"]), new("b", ["infra\\prod\\b.tf"])], roots)).Severity);
+    }
 }

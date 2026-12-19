@@ -11,6 +11,7 @@ public static class WorktreeCollisionRules
     public static bool IsRootMarker(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
+        path = path.Replace('\\', '/');   // why: a Windows checkout reports back-slashes; the rules compare with '/'
         return _markers.Any(m => string.Equals(m, path, StringComparison.Ordinal) || path.EndsWith("/" + m, StringComparison.Ordinal));
     }
 
@@ -20,7 +21,7 @@ public static class WorktreeCollisionRules
     public static IReadOnlySet<string> RootsOf(IEnumerable<string> paths)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        return paths.Where(IsRootMarker).Select(static p => p.LastIndexOf('/') is var cut and >= 0 ? p[..cut] : string.Empty).ToHashSet(StringComparer.Ordinal);
+        return paths.Where(IsRootMarker).Select(static p => p.Replace('\\', '/').LastIndexOf('/') is var cut and >= 0 ? p.Replace('\\', '/')[..cut] : string.Empty).ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>Finds every pair of worktrees that overlap.</summary>
@@ -76,8 +77,10 @@ public static class WorktreeCollisionRules
         }
     }
 
+    // why: a marker at the repo root makes the whole repo one root (''), so any two trees that change a file there block each other; a nested root wins by its longer path
     private static string? RootFor(string file, IReadOnlySet<string> roots)
     {
+        file = file.Replace('\\', '/');
         string? best = null;
         foreach (var root in roots)
         {
