@@ -89,6 +89,7 @@ internal static class RunAreaPreparer
     // the box then has no such tool, as before.
     private static void WriteShims(SandboxPlan plan, string shimsDirectory)
     {
+        WriteMacOsGitShim(plan, shimsDirectory);
         var entries = PathEntries(plan);
         var heavy = HeavyOf(entries);
         if (heavy is null)
@@ -107,6 +108,33 @@ internal static class RunAreaPreparer
         }
 
         SandboxShims.Write(shimsDirectory, real, heavy);
+    }
+
+    private static readonly string[] _macOsRealGitPaths =
+    [
+        "/opt/homebrew/bin/git",
+        "/usr/local/bin/git",
+        "/Library/Developer/CommandLineTools/usr/bin/git",
+        "/Applications/Xcode.app/Contents/Developer/usr/bin/git",
+    ];
+
+    // why: Apple's /usr/bin/git is an xcrun shim that creates xcrun_db-* files inside the denied per-user DARWIN_USER_TEMP_DIR;
+    // pointing shims/git directly at the real git binary bypasses xcrun cleanly for every canary and launched agent.
+    private static void WriteMacOsGitShim(SandboxPlan plan, string shimsDirectory)
+    {
+        if (plan.Mechanism != SandboxMechanism.Seatbelt || !OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        var realGit = _macOsRealGitPaths.FirstOrDefault(ExecutableFiles.IsExecutable);
+        if (realGit is null)
+        {
+            return;
+        }
+
+        var quoted = $"'{realGit.Replace("'", "'\\''", StringComparison.Ordinal)}'";
+        WriteIfDifferent(Path.Combine(shimsDirectory, "git"), "#!/bin/sh\nexec " + quoted + " \"$@\"\n");
     }
 
     // why: the token file is in the launch's session home, which the plan carries as AW_SINDRI_HOME (rev 7); without it there is no token to point at, so no shim. gh needs no heavy,
