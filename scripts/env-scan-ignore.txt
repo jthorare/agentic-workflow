@@ -13,6 +13,7 @@ LOGNAME # login name (OS), read when USER is unset
 SUDO_USER # the account that ran sudo (sudo sets it)
 EUID # the effective user id (bash sets it)
 TMPDIR # temp directory (OS)
+AW_TMP_LEAK_SUITES # tmp-leak-check.sh sets it for the command it runs; bash-tests.sh writes its suite times there
 COLUMNS # terminal width (shell); the statusline falls back to it
 PROMPT_COMMAND # bash prompt hook; the Claude installer appends to it
 XDG_CONFIG_HOME # per-user config dir (XDG, set by the desktop session); skills/system-design's draw_diagrams.mjs finds tldraw's server.json under it

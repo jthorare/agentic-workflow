@@ -34,7 +34,7 @@ SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]
 # Runs one suite with its own log and writes <index>.rc and <index>.secs next to it.
 if [ "${1:-}" = "--run-one" ]; then
   mode="$2" suite="$3" out="$4" idx="$5"
-  start=$SECONDS
+  start=$SECONDS began="$(date +%s)"
   printf 'START %s  %s  %s\n' "$mode" "$suite" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   # Fail closed on state: every suite gets its own fresh HOME and AW_STATE_DIR (a temp dir, removed afterwards), whatever the caller
   # exported, so no suite can read or write the real ~/.agentic-workflow or a state dir a caller pointed at. What the real HOME
@@ -57,7 +57,7 @@ if [ "${1:-}" = "--run-one" ]; then
   unset_flags=()
   for v in CLAUDE_SETTINGS_FILE CLAUDE_HOOKS_DIR CLAUDE_DIR CODEX_HOOKS_FILE CODEX_HOME CURSOR_HOOKS_FILE AW_HOOKS_DIR AW_HOOK_ADAPTER_FLAGS AW_HOOK_CAPTURE_DIR \
     AW_META_CONFIG AW_SINDRI_HOME CLAUDE_LOCAL_BIN \
-    AW_META_TEAM AW_META_DIR AW_META_LANE AW_META_LANE_PID AW_META_LANE_AGENT AW_META_LANE_PROC AW_SINDRI_CHILD AW_SINDRI_LAUNCH AW_LAUNCHER_CONFIG TMUX TMUX_PANE; do
+    AW_META_TEAM AW_META_DIR AW_META_LANE AW_META_LANE_PID AW_META_LANE_AGENT AW_META_LANE_PROC AW_SINDRI_CHILD AW_SINDRI_LAUNCH AW_LAUNCHER_CONFIG TMUX TMUX_PANE AW_TMP_LEAK_SUITES; do
     unset_flags+=(-u "$v")
   done
   # TMPDIR is inside the sandbox too: every `mktemp` a suite (or a hook or tool it runs) makes lands under it and goes with it, so a
@@ -81,6 +81,8 @@ if [ "${1:-}" = "--run-one" ]; then
   # What the delete could not remove, for the check at the end: a sandbox that stayed is not one that came back.
   find "$sandbox" -delete 2>"$out/$idx.delete"
   [ -e "$sandbox" ] || : >"$out/$idx.delete"
+  # For tmp-leak-check.sh: which suites were running when a stray temp entry was made (#5600).
+  [ -z "${AW_TMP_LEAK_SUITES:-}" ] || printf '%s\t%s\t%s\n' "$began" "$(date +%s)" "$suite" >>"$AW_TMP_LEAK_SUITES"
   secs=$((SECONDS - start))
   echo "$rc" >"$out/$idx.rc"; echo "$secs" >"$out/$idx.secs"
   if [ "$rc" -eq 0 ]; then

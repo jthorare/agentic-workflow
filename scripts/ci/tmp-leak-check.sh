@@ -4,7 +4,8 @@
 # Lists the entries of ${TMPDIR:-/tmp} named `aw-*`, `sindri-*` (the Sindri tests' and app's prefix) or `tmp.*` (mktemp's default name) before the command,
 # runs it, lists them again, and names each entry that is new and still there. It never deletes anything.
 # Each is described so a log alone can name its owner (#5600): type, size, mode, when it was last written (UTC), and up to 10 names inside
-# a folder. Never contents.
+# a folder. Never contents. The command may write one "<start>\t<end>\t<suite>" row per suite (epoch seconds) to $AW_TMP_LEAK_SUITES, as
+# bash-tests.sh does: each leak then names the suites that were running when it was made.
 #
 # Usage: scripts/ci/tmp-leak-check.sh -- <command...>
 # Exit:  the command's own code when it failed (leaks are still printed);
@@ -38,11 +39,33 @@ facts() { # <path> -> "<bytes> <mode> <yyyy-mm-ddThh:mm:ssZ>"
   fi
 }
 
+# GNU %W is 0 (or "-") where the file system keeps no birth time; the last write time stands in.
+born() { # <path> -> epoch seconds
+  local b
+  if b="$(stat -c '%W %Y' "$1" 2>/dev/null)"; then case "$b" in 0\ *|-*) echo "${b#* }" ;; *) echo "${b%% *}" ;; esac; else stat -f '%B' "$1" 2>/dev/null; fi
+}
+
+suites_at() { # <path>: the suites that ran when it was made, or the last one that ended before
+  local at utc
+  [ -s "$suites" ] || return 0
+  at="$(born "$1")"
+  case "$at" in ''|*[!0-9]*) return 0 ;; esac
+  utc="$(date -u -d "@$at" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$at" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)"
+  awk -F '\t' -v at="$at" -v utc="$utc" '
+    $1 <= at && at <= $2 { ran = ran " " $3 }
+    $2 < at && $2 >= newest { newest = $2; last = $3 }
+    END {
+      if (ran != "") printf "    running when it was made (%s):%s\n", utc, ran
+      else printf "    no suite was running when it was made (%s); the last to end before: %s\n", utc, (last == "" ? "none" : last)
+    }' "$suites"
+}
+
 describe() { # <path>: one line, then the names inside a folder
   local kind=other size="" mode="" at="" n
   if [ -L "$1" ]; then kind=symlink; elif [ -d "$1" ]; then kind=folder; elif [ -f "$1" ]; then kind=file; fi
   read -r size mode at <<<"$(facts "$1")"
   printf '  leaked: %s  (%s, %s bytes, %s, modified %s)\n' "$1" "$kind" "${size:-?}" "${mode:-?}" "${at:-?}"
+  suites_at "$1"
   [ "$kind" = folder ] || return 0
   # -print0 and tr: a control character in a name (a newline too) becomes "?", so no name can start a log line of its own.
   (cd "$1" 2>/dev/null && find . -mindepth 1 -print0 2>/dev/null) | LC_ALL=C tr '\000-\037\177' '\n????????????????????????????????' | LC_ALL=C sort >"$names"
@@ -55,15 +78,16 @@ describe() { # <path>: one line, then the names inside a folder
 before="$(mktemp "$dir/aw-leak-before.XXXXXX")" || exit 2
 after="$(mktemp "$dir/aw-leak-after.XXXXXX")" || exit 2
 names="$(mktemp "$dir/aw-leak-names.XXXXXX")" || exit 2
-trap 'rm -f "$before" "$after" "$names"' EXIT
+suites="$(mktemp "$dir/aw-leak-suites.XXXXXX")" || exit 2
+trap 'rm -f "$before" "$after" "$names" "$suites"' EXIT
 
 list >"$before"
-"$@"
+AW_TMP_LEAK_SUITES="$suites" "$@"
 rc=$?
 list >"$after"
 
 # comm needs sorted input; both lists are LC_ALL=C sorted.
-leaks="$(LC_ALL=C comm -13 "$before" "$after" | grep -vxF -e "$before" -e "$after" -e "$names" || true)"
+leaks="$(LC_ALL=C comm -13 "$before" "$after" | grep -vxF -e "$before" -e "$after" -e "$names" -e "$suites" || true)"
 
 if [ -n "$leaks" ]; then
   count="$(printf '%s\n' "$leaks" | wc -l | tr -d ' ')"
