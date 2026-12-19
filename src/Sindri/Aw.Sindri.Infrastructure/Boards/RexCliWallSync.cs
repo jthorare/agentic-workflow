@@ -70,10 +70,10 @@ internal sealed class RexCliWallSync(IToolRunner runner, Func<string, string?> e
         if (native.External.Count > 0)
         {
             warnCode = SindriErrors.RexWallPartialSync.Code;
-            warnDetail = $"External non-tmux Rex block(s) cannot be tiled into {plan.SessionName}: {string.Join(", ", native.External)}";
+            warnDetail = $"External non-tmux Rex block(s) left where they are (no window of their own, or a window shared with other blocks) and not tiled into {plan.SessionName}: {string.Join(", ", native.External)}";
         }
 
-        return new RexWallSyncOutcome(plan.SessionName, tiled, native.External, finalRatios, warnCode, warnDetail);
+        return new RexWallSyncOutcome(plan.SessionName, tiled, native.External, finalRatios, warnCode, warnDetail) { Moved = native.Moved };
     }
 
     private Result<List<string>> BuildHorizontalWall(RexBinary rex, RexWallSyncPlan plan, string? existingId, CancellationToken cancellationToken)

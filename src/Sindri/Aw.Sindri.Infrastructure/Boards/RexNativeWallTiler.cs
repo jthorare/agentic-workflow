@@ -7,15 +7,17 @@ namespace Aw.Sindri.Infrastructure.Boards;
 /// <summary>
 /// Consolidates live native Rex blocks into one Wall session via `rex window move --to` (keeping every running
 /// agent alive) and tiles them in a single window via `rex block move` (1 row for &lt;= 4 panes, 2 equal rows for &gt; 4 panes).
-/// Blocks without an inspectable `window_id` fall back to focus-only partial sync (`SND-BOARD-006`).
+/// Only a window that holds just the requested block is moved: a multi-block window would drag unrelated sibling blocks out of their session
+/// (issue 5537; `rex block move` can't cross sessions). A block without an inspectable `window_id`, in a window shared with other blocks or in a window
+/// whose blocks can't be listed falls back to focus-only partial sync (`SND-BOARD-006`). Every window it moves is recorded with its original session and window.
 /// </summary>
 internal sealed class RexNativeWallTiler(RexCli cli)
 {
-    internal sealed record Result(List<string> Tiled, List<string> External, IReadOnlyList<int> Ratios);
+    internal sealed record Result(List<string> Tiled, List<string> External, IReadOnlyList<int> Ratios, IReadOnlyList<RexWallMove>? Moved = null);
 
     internal Result Tile(RexBinary rex, RexWallSyncPlan plan, string? existingSessionId, CancellationToken cancellationToken)
     {
-        var (movable, unmovable) = Partition(rex, plan.ExternalRexPanes, cancellationToken);
+        var (movable, unmovable) = Partition(rex, plan.ExternalRexPanes, existingSessionId, cancellationToken);
         if (movable.Count == 0)
         {
             return new Result([], unmovable, []);
@@ -27,7 +29,7 @@ internal sealed class RexNativeWallTiler(RexCli cli)
             return new Result([], [.. unmovable, .. movable.Select(static m => m.Block)], []);
         }
 
-        MoveWindowsIntoWall(rex, wallSid, movable, cancellationToken);
+        var moved = MoveWindowsIntoWall(rex, wallSid, movable, cancellationToken);
         var ratios = ArrangeGrid(rex, wallSid, movable, cancellationToken);
         if (placeholder is { Length: > 0 })
         {
@@ -35,10 +37,10 @@ internal sealed class RexNativeWallTiler(RexCli cli)
         }
 
         SelectWallInClient(rex, wallSid, movable, cancellationToken);
-        return new Result([.. movable.Select(static m => m.Target)], unmovable, ratios);
+        return new Result([.. movable.Select(static m => m.Target)], unmovable, ratios, moved);
     }
 
-    private (List<MovableBlock> Movable, List<string> Unmovable) Partition(RexBinary rex, IReadOnlyList<RexWallPane> panes, CancellationToken cancellationToken)
+    private (List<MovableBlock> Movable, List<string> Unmovable) Partition(RexBinary rex, IReadOnlyList<RexWallPane> panes, string? wallSessionId, CancellationToken cancellationToken)
     {
         var movable = new List<MovableBlock>();
         var unmovable = new List<string>();
@@ -51,7 +53,7 @@ internal sealed class RexNativeWallTiler(RexCli cli)
 
             if (cli.Inspect(rex, block, cancellationToken) is { } facts)
             {
-                if (facts.Window is { Length: > 0 })
+                if (facts.Window is { Length: > 0 } && CanJoinWall(rex, block, facts, wallSessionId, cancellationToken))
                 {
                     movable.Add(new MovableBlock(pane.Target, block, facts));
                 }
@@ -70,6 +72,19 @@ internal sealed class RexNativeWallTiler(RexCli cli)
         return (movable, unmovable);
     }
 
+    // A block already in the Wall session needs no move. Any other block moves only when its window holds that block alone: a window with siblings (or one Rex can't list) stays where it is.
+    private bool CanJoinWall(RexBinary rex, string block, RexBlockFacts facts, string? wallSessionId, CancellationToken cancellationToken)
+    {
+        if (string.Equals(facts.Session, wallSessionId, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return facts.Window is { } window
+            && cli.WindowBlockIds(rex, facts.Session, window, cancellationToken) is [var only]
+            && string.Equals(only, block, StringComparison.Ordinal);
+    }
+
     private (string? SessionId, string? PlaceholderBlock) EnsureWallSession(RexBinary rex, RexWallSyncPlan plan, string? existingSessionId, CancellationToken cancellationToken)
     {
         if (existingSessionId is { Length: > 0 })
@@ -81,18 +96,23 @@ internal sealed class RexNativeWallTiler(RexCli cli)
         return ParseCreatedSession(created);
     }
 
-    private void MoveWindowsIntoWall(RexBinary rex, string wallSid, List<MovableBlock> movable, CancellationToken cancellationToken)
+    private List<RexWallMove> MoveWindowsIntoWall(RexBinary rex, string wallSid, List<MovableBlock> movable, CancellationToken cancellationToken)
     {
-        var movedWindows = new HashSet<string>(StringComparer.Ordinal);
+        var moved = new List<RexWallMove>();
         foreach (var item in movable)
         {
-            if (item.Facts.Window is not { Length: > 0 } win || string.Equals(item.Facts.Session, wallSid, StringComparison.Ordinal) || !movedWindows.Add(item.Facts.Session + "|" + win))
+            if (item.Facts.Window is not { Length: > 0 } win || string.Equals(item.Facts.Session, wallSid, StringComparison.Ordinal))
             {
                 continue;
             }
 
-            _ = cli.Call(rex, RexWallArgv.MoveWindowToSession(item.Facts.Session, win, wallSid), standardInput: null, cancellationToken);
+            if (cli.Call(rex, RexWallArgv.MoveWindowToSession(item.Facts.Session, win, wallSid), standardInput: null, cancellationToken) is not null)
+            {
+                moved.Add(new RexWallMove(item.Block, item.Facts.Session, win, wallSid));
+            }
         }
+
+        return moved;
     }
 
     // <= 4 panes: one horizontal row with equal-width ratios. > 4 panes: two balanced rows (top row ceil(N/2), bottom row floor(N/2)).

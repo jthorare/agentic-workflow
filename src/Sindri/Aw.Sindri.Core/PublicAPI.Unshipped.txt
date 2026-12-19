@@ -30448,3 +30448,30 @@ static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator ==(Aw.Sindri.Core.Boar
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.get -> Aw.Sindri.Core.Boards.BoardCardRunSummary?
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.init -> void
 static Aw.Sindri.Core.Sandbox.Plan.SeatbeltProfile.TraversalAncestors(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan) -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.Sindri.Core.Events.RexWallSynced.Moved.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallMove!>?
+Aw.Sindri.Core.Events.RexWallSynced.Moved.init -> void
+Aw.Sindri.Core.Sessions.RexWallMove
+Aw.Sindri.Core.Sessions.RexWallMove.<Clone>$() -> Aw.Sindri.Core.Sessions.RexWallMove!
+Aw.Sindri.Core.Sessions.RexWallMove.Block.get -> string!
+Aw.Sindri.Core.Sessions.RexWallMove.Block.init -> void
+Aw.Sindri.Core.Sessions.RexWallMove.Deconstruct(out string! Block, out string! SourceSession, out string! SourceWindow, out string! WallSession) -> void
+Aw.Sindri.Core.Sessions.RexWallMove.Equals(Aw.Sindri.Core.Sessions.RexWallMove? other) -> bool
+Aw.Sindri.Core.Sessions.RexWallMove.RexWallMove(string! Block, string! SourceSession, string! SourceWindow, string! WallSession) -> void
+Aw.Sindri.Core.Sessions.RexWallMove.SourceSession.get -> string!
+Aw.Sindri.Core.Sessions.RexWallMove.SourceSession.init -> void
+Aw.Sindri.Core.Sessions.RexWallMove.SourceWindow.get -> string!
+Aw.Sindri.Core.Sessions.RexWallMove.SourceWindow.init -> void
+Aw.Sindri.Core.Sessions.RexWallMove.WallSession.get -> string!
+Aw.Sindri.Core.Sessions.RexWallMove.WallSession.init -> void
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.Moved.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallMove!>?
+Aw.Sindri.Core.Sessions.RexWallSyncOutcome.Moved.init -> void
+override Aw.Sindri.Core.Sessions.RexWallMove.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.RexWallMove.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.RexWallMove.ToString() -> string!
+static Aw.Sindri.Core.Sessions.RexWallMove.operator !=(Aw.Sindri.Core.Sessions.RexWallMove? left, Aw.Sindri.Core.Sessions.RexWallMove? right) -> bool
+static Aw.Sindri.Core.Sessions.RexWallMove.operator ==(Aw.Sindri.Core.Sessions.RexWallMove? left, Aw.Sindri.Core.Sessions.RexWallMove? right) -> bool
+Aw.Sindri.Core.Boards.BoardSessionScope
+static Aw.Sindri.Core.Boards.BoardSessionScope.IsDefaultRepoBoard(Aw.Sindri.Core.Boards.BoardRow! board) -> bool
+static Aw.Sindri.Core.Boards.BoardSessionScope.LinkedSessions(Aw.Sindri.Core.Boards.BoardRow! board, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardRow!>! cards, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.SessionLinkRow!>! links) -> System.Collections.Generic.IReadOnlySet<string!>!
+static Aw.Sindri.Core.Boards.BoardSessionScope.Matches(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Boards.BoardRow! board, System.Collections.Generic.IReadOnlySet<string!>! linked) -> bool
+static Aw.Sindri.Core.Boards.BoardSessionScope.MatchesRepo(string? repoName, string! boardRepo) -> bool

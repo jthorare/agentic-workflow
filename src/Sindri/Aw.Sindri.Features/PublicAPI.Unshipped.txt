@@ -6617,3 +6617,5 @@ Aw.Sindri.Features.Boards.SyncBoardLinearResponse.Total.init -> void
 Aw.Sindri.Features.Boards.SyncBoardLinearResponse.SyncBoardLinearResponse(Aw.Sindri.Core.Ids.BoardId BoardId, string! ProjectKey, int Added, int Updated, int Skipped, int Total, long? Sequence = null) -> void
 Aw.Sindri.Features.Boards.SyncBoardLinearRequest.SyncBoardLinearRequest(string! Board) -> void
 Aw.Sindri.Features.Boards.CreateBoardRequest.CreateBoardRequest(string! Name, string? Repo = null, string? ProjectKey = null) -> void
+Aw.Sindri.Features.ListSessions.ListSessionsRequest.Board.get -> Aw.Sindri.Core.Ids.BoardId?
+Aw.Sindri.Features.ListSessions.ListSessionsRequest.Board.init -> void
