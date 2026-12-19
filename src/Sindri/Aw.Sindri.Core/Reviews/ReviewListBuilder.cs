@@ -81,7 +81,19 @@ public static class ReviewListBuilder
 
     private static ReviewRow Row(ReviewPull pull, ReviewWait? wait, ReviewSummary? summary) =>
         new(pull.Repo, pull.Number, pull.Title, pull.Author, pull.Draft, pull.OpenedAt, pull.UpdatedAt, wait?.Kind, wait?.Text, wait?.NewCommits,
-            summary?.Ci ?? ReviewCi.None, summary?.RequiredOpen, RequiredState(summary), summary?.RequiredText, pull.Claims.Count > 0, string.Create(CultureInfo.InvariantCulture, $"/reviews/{pull.Repo}/{pull.Number}"));
+            summary?.Ci ?? ReviewCi.None, summary?.RequiredOpen, RequiredState(summary), summary?.RequiredText, pull.Claims.Count > 0, string.Create(CultureInfo.InvariantCulture, $"/reviews/{pull.Repo}/{pull.Number}"),
+            pull.Labels ?? [], pull.CommentCount, DecisionOf(pull));
+
+    /// <summary>What the reviewers' latest verdicts add up to, as GitHub's review decision does: a change request outweighs an approval, and a PR nobody gave a verdict has none.</summary>
+    /// <param name="pull">The PR record.</param>
+    /// <returns>One of <see cref="ReviewDecision"/>, or null.</returns>
+    public static string? DecisionOf(ReviewPull pull)
+    {
+        ArgumentNullException.ThrowIfNull(pull);
+        return pull.Reviews.Any(static r => string.Equals(r.State, "CHANGES_REQUESTED", StringComparison.OrdinalIgnoreCase)) ? ReviewDecision.Changes
+            : pull.Reviews.Any(static r => string.Equals(r.State, "APPROVED", StringComparison.OrdinalIgnoreCase)) ? ReviewDecision.Approved
+            : null;
+    }
 
     // why: a null count means three things on the row, so the word says which: no summary, or checks only the page can decide (both notRead, #5067), or a PR whose settings name no checks
     private static string RequiredState(ReviewSummary? summary) => summary switch
