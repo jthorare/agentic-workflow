@@ -108,4 +108,19 @@ public sealed class FileRemoteHostStoreTests : IDisposable
     private static RemoteHostEntry Entry() => new("box", TunnelPhase.Connected, new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero)) { Target = "joi@box.example", LocalPort = 50001 };
 
     private FileRemoteHostStore Store() => new(new TunnelSettings(HostsDirectory, SshConfig: null, UserSshDirectory: Path.Combine(_home.Path, ".ssh")));
+
+    [Fact]
+    public void Forget_under_the_lock_removes_the_entry_and_the_token_and_never_the_lock_file()
+    {
+        var store = Store();
+        _ = store.SaveToken(_box, new DeviceToken("tok-1"));
+        using var hold = store.Hold(_box).Value;
+
+        _ = store.Forget(_box);
+
+        // why: a connect that opened the lock file a moment ago would lock a deleted file while the next one locks a new file: two keepers
+        Assert.Equal(["keeper.lock"], Directory.EnumerateFiles(BoxFolder).Select(Path.GetFileName));
+        Assert.Null(store.Hold(_box).Value);
+        Assert.Empty(store.List().Value);
+    }
 }

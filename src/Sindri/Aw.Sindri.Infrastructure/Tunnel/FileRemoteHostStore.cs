@@ -108,17 +108,11 @@ internal sealed class FileRemoteHostStore(TunnelSettings settings) : IRemoteHost
             return Unit.Value;
         }
 
-        // why: the caller holds keeper.lock. The lock file goes last and the folder only when empty: a connect that starts in between makes its own
-        // lock and entry, and a recursive delete would take those from under it.
+        // why: the caller holds keeper.lock, and that file is never deleted. A connect that opened it a moment ago would lock the deleted file while the
+        // next one makes and locks a new file: two keepers for one host. An empty folder with the lock file is harmless, and List skips it.
         foreach (var file in Directory.EnumerateFiles(folder).Where(static f => !string.Equals(Path.GetFileName(f), LockFile, StringComparison.Ordinal)))
         {
             File.Delete(file);
-        }
-
-        File.Delete(Path.Combine(folder, LockFile));
-        if (!Directory.EnumerateFileSystemEntries(folder).Any())
-        {
-            Directory.Delete(folder);
         }
 
         return Unit.Value;
