@@ -29,6 +29,7 @@ internal static class LinearCommentCreateServiceCollectionExtensions
         return services
             .AddScoped<IValidator<CreateLinearProjectRequest>, AcceptAllValidator<CreateLinearProjectRequest>>().AddCommand<CreateLinearProjectRequest, CreateLinearProjectResponse, CreateLinearProjectService>()
             .AddScoped<IValidator<ChangeLinearProjectRequest>, AcceptAllValidator<ChangeLinearProjectRequest>>().AddCommand<ChangeLinearProjectRequest, LinearProjectChangeResult, ChangeLinearProjectService>()
-            .AddScoped<IValidator<PostLinearProjectUpdateRequest>, AcceptAllValidator<PostLinearProjectUpdateRequest>>().AddCommand<PostLinearProjectUpdateRequest, PostLinearProjectUpdateResponse, PostLinearProjectUpdateService>();
+            .AddScoped<IValidator<PostLinearProjectUpdateRequest>, AcceptAllValidator<PostLinearProjectUpdateRequest>>().AddCommand<PostLinearProjectUpdateRequest, PostLinearProjectUpdateResponse, PostLinearProjectUpdateService>()
+            .AddScoped<IValidator<GetLiveLinearProjectRequest>, AcceptAllValidator<GetLiveLinearProjectRequest>>().AddQuery<GetLiveLinearProjectRequest, LinearProjectWriteView, GetLiveLinearProjectService>();
     }
 }
