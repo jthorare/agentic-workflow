@@ -30281,7 +30281,6 @@ static Aw.Sindri.Core.Profile.BoardTriageSettings.operator !=(Aw.Sindri.Core.Pro
 static Aw.Sindri.Core.Profile.BoardTriageSettings.operator ==(Aw.Sindri.Core.Profile.BoardTriageSettings? left, Aw.Sindri.Core.Profile.BoardTriageSettings? right) -> bool
 Aw.Sindri.Core.Profile.BoardSettings.BoardSettings(Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync = null, Aw.Sindri.Core.Profile.BoardTriageSettings? Triage = null, Aw.Sindri.Core.Profile.BoardBabysitterSettings? Babysitter = null) -> void
 Aw.Sindri.Core.Profile.BoardSettings.Deconstruct(out Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync, out Aw.Sindri.Core.Profile.BoardTriageSettings? Triage, out Aw.Sindri.Core.Profile.BoardBabysitterSettings? Babysitter) -> void
-const Aw.Sindri.Core.Views.ViewSchema.Version = 47 -> int
 Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser
 static Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser.Parse(string? mode) -> Aw.Sindri.Core.Graph.Runs.GraphConcurrency
 Aw.Sindri.Core.Graph.Runs.GraphOccurrence
@@ -30348,6 +30347,128 @@ Aw.Sindri.Core.Boards.BoardCardRow.Archived.init -> void
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.get -> bool
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.init -> void
 Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort.SettleByPr(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, string! pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardSettled?>!>
+Aw.Sindri.Core.Memory.ReservedMemoryNames
+const Aw.Sindri.Core.Memory.ReservedMemoryNames.RouterCorrections = "router-corrections" -> string!
+const Aw.Sindri.Core.Memory.ReservedMemoryNames.StandingInstructions = "standing-instructions" -> string!
+static Aw.Sindri.Core.Memory.ReservedMemoryNames.IsReserved(Aw.Sindri.Core.Memory.MemoryName name) -> bool
+static Aw.Sindri.Core.Memory.ReservedMemoryNames.Refusal(Aw.Sindri.Core.Commands.ICallerContextAccessor! callers, Aw.Sindri.Core.Memory.MemoryName name) -> Aw.Kernel.Error?
+Aw.Sindri.Core.Events.TriageReopened
+Aw.Sindri.Core.Events.TriageReopened.<Clone>$() -> Aw.Sindri.Core.Events.TriageReopened!
+Aw.Sindri.Core.Events.TriageReopened.Deconstruct(out string! Key) -> void
+Aw.Sindri.Core.Events.TriageReopened.Equals(Aw.Sindri.Core.Events.TriageReopened? other) -> bool
+Aw.Sindri.Core.Events.TriageReopened.Key.get -> string!
+Aw.Sindri.Core.Events.TriageReopened.Key.init -> void
+Aw.Sindri.Core.Events.TriageReopened.TriageReopened(string! Key) -> void
+Aw.Sindri.Core.Triage.InboxTriageRow
+Aw.Sindri.Core.Triage.InboxTriageRow.<Clone>$() -> Aw.Sindri.Core.Triage.InboxTriageRow!
+Aw.Sindri.Core.Triage.InboxTriageRow.AnsweredBy.get -> string?
+Aw.Sindri.Core.Triage.InboxTriageRow.AnsweredBy.init -> void
+Aw.Sindri.Core.Triage.InboxTriageRow.Choices.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Triage.InboxTriageRow.Choices.init -> void
+Aw.Sindri.Core.Triage.InboxTriageRow.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out int? Item, out Aw.Sindri.Core.Triage.TriageState State, out Aw.Sindri.Core.Triage.TriageRisk Risk, out string! Question, out System.Collections.Generic.IReadOnlyList<string!>! Choices, out string? AnsweredBy, out System.DateTimeOffset UpdatedAt) -> void
+Aw.Sindri.Core.Triage.InboxTriageRow.Equals(Aw.Sindri.Core.Triage.InboxTriageRow? other) -> bool
+Aw.Sindri.Core.Triage.InboxTriageRow.InboxTriageRow(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, int? Item, Aw.Sindri.Core.Triage.TriageState State, Aw.Sindri.Core.Triage.TriageRisk Risk, string! Question, System.Collections.Generic.IReadOnlyList<string!>! Choices, string? AnsweredBy, System.DateTimeOffset UpdatedAt) -> void
+Aw.Sindri.Core.Triage.InboxTriageRow.Item.get -> int?
+Aw.Sindri.Core.Triage.InboxTriageRow.Item.init -> void
+Aw.Sindri.Core.Triage.InboxTriageRow.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Triage.InboxTriageRow.Node.init -> void
+Aw.Sindri.Core.Triage.InboxTriageRow.Question.get -> string!
+Aw.Sindri.Core.Triage.InboxTriageRow.Question.init -> void
+Aw.Sindri.Core.Triage.InboxTriageRow.Risk.get -> Aw.Sindri.Core.Triage.TriageRisk
+Aw.Sindri.Core.Triage.InboxTriageRow.Risk.init -> void
+Aw.Sindri.Core.Triage.InboxTriageRow.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Triage.InboxTriageRow.Run.init -> void
+Aw.Sindri.Core.Triage.InboxTriageRow.State.get -> Aw.Sindri.Core.Triage.TriageState
+Aw.Sindri.Core.Triage.InboxTriageRow.State.init -> void
+Aw.Sindri.Core.Triage.InboxTriageRow.UpdatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Triage.InboxTriageRow.UpdatedAt.init -> void
+Aw.Sindri.Core.Triage.TriageRisk
+Aw.Sindri.Core.Triage.TriageRisk.High = 1 -> Aw.Sindri.Core.Triage.TriageRisk
+Aw.Sindri.Core.Triage.TriageRisk.Low = 0 -> Aw.Sindri.Core.Triage.TriageRisk
+Aw.Sindri.Core.Triage.TriageRules
+Aw.Sindri.Core.Triage.TriageState
+Aw.Sindri.Core.Triage.TriageState.Held = 1 -> Aw.Sindri.Core.Triage.TriageState
+Aw.Sindri.Core.Triage.TriageState.Open = 0 -> Aw.Sindri.Core.Triage.TriageState
+Aw.Sindri.Core.Triage.TriageState.Settled = 2 -> Aw.Sindri.Core.Triage.TriageState
+const Aw.Sindri.Core.Events.EventTypes.TriageReopened = "triage.reopened" -> string!
+const Aw.Sindri.Core.Views.ViewNames.InboxTriage = "inbox-triage" -> string!
+const Aw.Sindri.Core.Views.ViewSchema.Version = 48 -> int
+override Aw.Sindri.Core.Events.TriageReopened.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.TriageReopened.GetHashCode() -> int
+override Aw.Sindri.Core.Events.TriageReopened.ToString() -> string!
+override Aw.Sindri.Core.Triage.InboxTriageRow.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Triage.InboxTriageRow.GetHashCode() -> int
+override Aw.Sindri.Core.Triage.InboxTriageRow.ToString() -> string!
+static Aw.Sindri.Core.Events.TriageReopened.operator !=(Aw.Sindri.Core.Events.TriageReopened? left, Aw.Sindri.Core.Events.TriageReopened? right) -> bool
+static Aw.Sindri.Core.Events.TriageReopened.operator ==(Aw.Sindri.Core.Events.TriageReopened? left, Aw.Sindri.Core.Events.TriageReopened? right) -> bool
+static Aw.Sindri.Core.Triage.InboxTriageRow.operator !=(Aw.Sindri.Core.Triage.InboxTriageRow? left, Aw.Sindri.Core.Triage.InboxTriageRow? right) -> bool
+static Aw.Sindri.Core.Triage.InboxTriageRow.operator ==(Aw.Sindri.Core.Triage.InboxTriageRow? left, Aw.Sindri.Core.Triage.InboxTriageRow? right) -> bool
+static Aw.Sindri.Core.Triage.TriageRules.KeyOf(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item) -> string!
+static Aw.Sindri.Core.Triage.TriageRules.ReopenRefusal(Aw.Sindri.Core.Triage.InboxTriageRow! row) -> Aw.Kernel.Error?
+static Aw.Sindri.Core.Triage.TriageRules.RiskOf(System.Collections.Generic.IEnumerable<string?>! texts) -> Aw.Sindri.Core.Triage.TriageRisk
+static readonly Aw.Sindri.Core.SindriErrors.TriageHighRisk -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.TriageNotFound -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.TriageNotHeld -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.TriageSettled -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Graph.Blocks.ITriageAnswerPort
+Aw.Sindri.Core.Graph.Blocks.ITriageAnswerPort.Answer(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk! answer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.TriageAnswered!>!>
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk!
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.Choice.get -> string?
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.Choice.init -> void
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.Deconstruct(out string! Key, out string? Text, out string? Choice) -> void
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.Equals(Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.Key.get -> string!
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.Key.init -> void
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.Text.get -> string?
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.Text.init -> void
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.TriageAnswerAsk(string! Key, string? Text, string? Choice) -> void
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerBlock
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerBlock.TriageAnswerBlock(Aw.Sindri.Core.Graph.Blocks.ITriageAnswerPort! triage) -> void
+Aw.Sindri.Core.Graph.Blocks.TriageAnswerBlock.Type.get -> string!
+Aw.Sindri.Core.Graph.Blocks.TriageAnswered
+Aw.Sindri.Core.Graph.Blocks.TriageAnswered.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.TriageAnswered!
+Aw.Sindri.Core.Graph.Blocks.TriageAnswered.Answer.get -> string?
+Aw.Sindri.Core.Graph.Blocks.TriageAnswered.Answer.init -> void
+Aw.Sindri.Core.Graph.Blocks.TriageAnswered.Deconstruct(out Aw.Sindri.Core.Graph.Blocks.TriageOutcome Outcome, out Aw.Sindri.Core.Triage.TriageRisk Risk, out string? Answer) -> void
+Aw.Sindri.Core.Graph.Blocks.TriageAnswered.Equals(Aw.Sindri.Core.Graph.Blocks.TriageAnswered? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.TriageAnswered.Outcome.get -> Aw.Sindri.Core.Graph.Blocks.TriageOutcome
+Aw.Sindri.Core.Graph.Blocks.TriageAnswered.Outcome.init -> void
+Aw.Sindri.Core.Graph.Blocks.TriageAnswered.Risk.get -> Aw.Sindri.Core.Triage.TriageRisk
+Aw.Sindri.Core.Graph.Blocks.TriageAnswered.Risk.init -> void
+Aw.Sindri.Core.Graph.Blocks.TriageAnswered.TriageAnswered(Aw.Sindri.Core.Graph.Blocks.TriageOutcome Outcome, Aw.Sindri.Core.Triage.TriageRisk Risk, string? Answer) -> void
+Aw.Sindri.Core.Graph.Blocks.TriageOutcome
+Aw.Sindri.Core.Graph.Blocks.TriageOutcome.Answered = 0 -> Aw.Sindri.Core.Graph.Blocks.TriageOutcome
+Aw.Sindri.Core.Graph.Blocks.TriageOutcome.Held = 1 -> Aw.Sindri.Core.Graph.Blocks.TriageOutcome
+const Aw.Sindri.Core.Graph.Blocks.TriageAnswerBlock.TypeName = "triage_answer" -> string!
+override Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.ToString() -> string!
+override Aw.Sindri.Core.Graph.Blocks.TriageAnswered.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.TriageAnswered.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.TriageAnswered.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.TriageBlocks(Aw.Sindri.Core.Graph.Blocks.ITriageAnswerPort! triage) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
+static Aw.Sindri.Core.Graph.Blocks.GraphFence.TriageAnswer(Aw.Sindri.Core.Graph.Blocks.ITriageAnswerPort! live) -> Aw.Sindri.Core.Graph.Blocks.ITriageAnswerPort!
+static Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.operator !=(Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk? left, Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk.operator ==(Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk? left, Aw.Sindri.Core.Graph.Blocks.TriageAnswerAsk? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.TriageAnswered.operator !=(Aw.Sindri.Core.Graph.Blocks.TriageAnswered? left, Aw.Sindri.Core.Graph.Blocks.TriageAnswered? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.TriageAnswered.operator ==(Aw.Sindri.Core.Graph.Blocks.TriageAnswered? left, Aw.Sindri.Core.Graph.Blocks.TriageAnswered? right) -> bool
+Aw.Sindri.Core.Triage.IInboxTriageDispatcher
+Aw.Sindri.Core.Triage.IInboxTriageDispatcher.Dispatch(Aw.Sindri.Core.Events.WorkflowQuestionPayload! question, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Triage.TriageDispatch>!>
+Aw.Sindri.Core.Triage.TriageDispatch
+Aw.Sindri.Core.Triage.TriageDispatch.Deduplicated = 1 -> Aw.Sindri.Core.Triage.TriageDispatch
+Aw.Sindri.Core.Triage.TriageDispatch.Held = 2 -> Aw.Sindri.Core.Triage.TriageDispatch
+Aw.Sindri.Core.Triage.TriageDispatch.NoWorkflow = 3 -> Aw.Sindri.Core.Triage.TriageDispatch
+Aw.Sindri.Core.Triage.TriageDispatch.Started = 0 -> Aw.Sindri.Core.Triage.TriageDispatch
+static Aw.Sindri.Core.Triage.TriageRules.RiskOf(Aw.Sindri.Core.Events.WorkflowQuestionPayload! question) -> Aw.Sindri.Core.Triage.TriageRisk
 Aw.Sindri.Core.Graph.Blocks.CommandGateAsk
 Aw.Sindri.Core.Graph.Blocks.CommandGateAsk.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.CommandGateAsk!
 Aw.Sindri.Core.Graph.Blocks.CommandGateAsk.Command.get -> System.Collections.Generic.IReadOnlyList<string!>!

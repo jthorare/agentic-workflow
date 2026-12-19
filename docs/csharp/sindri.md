@@ -894,6 +894,10 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 
 | Code | When |
 |---|---|
+| `SND-TRIAGE-001` | A high-risk question (push, merge, deploy, delete, extra usage) was answered by anything but the human: it stays held for the owner |
+| `SND-TRIAGE-002` | Reopen of an inbox-triage row that is already settled |
+| `SND-TRIAGE-003` | Reopen of an inbox-triage row that is not held |
+| `SND-TRIAGE-004` | No inbox-triage row for that question key |
 | `SND-LEASE-001` | Another live process holds the lease |
 | `SND-LEASE-002` | This process lost the lease (another took it after expiry) |
 | `SND-LEASE-003` | A write carried a stale epoch |

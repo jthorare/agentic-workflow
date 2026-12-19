@@ -1,0 +1,24 @@
+# `triage_answer`
+
+Answers one low-risk question in the owner's NeedsYou list. It exists for the `inbox-triage` workflow only. A high-risk question is never answered: the step takes the `held` branch and the question stays for you.
+
+| Config | Type | Meaning |
+|---|---|---|
+| `key` | text | The question key, such as `"{{trigger.payload.key}}"`. |
+| `choice` | text | The choice to answer with. Optional. |
+| `text` | text | The free text to answer with. Optional. |
+
+| Output | Type | Meaning |
+|---|---|---|
+| `risk` | string | `low` or `high`, from the question text. |
+| `answer` | string | What the step sent. Empty on the `held` branch. |
+
+Branches: `answered` and `held`.
+
+The step fails in these cases:
+
+- `SND-AUTH-002`: the run is not a live run of the workflow slug `inbox-triage`, or you did not activate its active revision.
+- `SND-TRIAGE-002`: the question is already settled.
+- `SND-TRIAGE-004`: no triage row exists for `key`.
+
+High risk means the text names push, merge, deploy, delete, release, publish, force or extra usage. You can put a held question back to open with the reopen action (`SND-TRIAGE-003` when it is not held).
