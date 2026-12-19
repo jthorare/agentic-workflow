@@ -9,19 +9,12 @@ public sealed partial class FindDuplicatesService
 {
     private static DuplicateFinding? Inside(Pass pass, List<FreshSymbol> all, int index, List<byte[]> signatures)
     {
-        var subject = all[index];
-        var symbol = subject.Symbol;
-        var own = DuplicateJudge.CalledNames(CloneTokenizer.TokenizeLines(subject.File.Text, symbol.StartLine, symbol.EndLine), symbol.Name);
-        var kind = DuplicateRules.IsTest(subject.File.Path) ? DuplicateKind.Test : DuplicateKind.Logic;
+        var subject = Subject.Of(all[index]);
         foreach (var (other, similarity) in EarlierClones(all, index, signatures))
         {
-            var earlier = other.Symbol;
-            var theirs = DuplicateJudge.CalledNames(CloneTokenizer.TokenizeLines(other.File.Text, earlier.StartLine, earlier.EndLine), earlier.Name);
-            if (DuplicateJudge.Severity(kind, similarity, DuplicateJudge.Overlap(own, theirs), symbol.Tokens.Count) is { } severity)
+            if (Judge(pass, subject, new Clone(other.File, other.Symbol, similarity)) is { } finding)
             {
-                return new DuplicateFinding(
-                    DuplicateJudge.Slug(symbol.Name, earlier.Name, pass.Slugs), subject.File.Path, symbol.StartLine, symbol.Qualified,
-                    other.File.Path, earlier.StartLine, earlier.Qualified, Math.Round(similarity, 3, MidpointRounding.AwayFromZero), kind, severity);
+                return finding;
             }
         }
 
