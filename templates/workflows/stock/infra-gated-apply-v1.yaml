@@ -1,6 +1,6 @@
 version: 1
 name: Infra gated apply
-description: Runs a Terraform plan, checks the plan counts with an exact gate, asks the owner once, and applies the saved plan only after a person says approve. Start it by hand with payload {repo, dir, pr}. Edit the repo and connection before you activate it. Only you can start it, because it has a command_gate step.
+description: Runs a Terraform plan, checks the plan counts with an exact gate, asks the owner once, and applies the saved plan only after a person says approve. Start it by hand with payload {owner, repo, dir, pr}. Edit the repo and connection before you activate it. Only you can start it, because it has a command_gate step.
 concurrency: one-per-workflow
 nodes:
   - id: start
@@ -21,7 +21,7 @@ nodes:
     config:
       format: regex
       input: "{{plan.stdout}}"
-      pattern: 'Plan:\s+(?<add>\d+)\s+to add,\s+(?<change>\d+)\s+to change,\s+(?<destroy>\d+)\s+to destroy'
+      pattern: '(?m)^Plan:\s+(?<add>\d+)\s+to add,\s+(?<change>\d+)\s+to change,\s+(?<destroy>\d+)\s+to destroy'
       assertions:
         - "destroy == 0"
         - "add <= 10"
@@ -51,8 +51,9 @@ nodes:
       connection: "github:default"
       tool: add_comment
       arguments:
+        owner: "{{trigger.payload.owner}}"
         repo: "{{trigger.payload.repo}}"
-        issue: "{{trigger.payload.pr}}"
+        number: "{{trigger.payload.pr}}"
         body: "Terraform apply finished with exit code {{apply.exitCode}}."
   - id: applied
     type: notify
@@ -77,7 +78,7 @@ nodes:
     title: Not applied
     config:
       title: "Not applied for PR {{trigger.payload.pr}}"
-      body: "The owner did not approve in 1h or said abort. Nothing ran."
+      body: "The owner did not answer in 1h. Nothing ran."
   - id: apply_stopped
     type: notify
     title: Apply stopped
@@ -117,5 +118,6 @@ edges:
   - from: apply
     to: apply_stopped
     output: refused
-  - from: comment
+  - from: apply
     to: applied
+    output: succeeded
