@@ -16,7 +16,7 @@ internal sealed class GetRemoteSessionService(IPairedDeviceStore store, ICallerC
         ArgumentNullException.ThrowIfNull(request);
         if (callers.Current?.RemoteDevice is not { } id)
         {
-            return SindriErrors.RemoteUnauthorized;
+            return SindriErrors.RemoteUnauthorized.With("This device isn't paired, or its pairing was revoked (fix: on the host run 'sindri remote pair', then pair this device again)");
         }
 
         var devices = await store.Devices(cancellationToken).ConfigureAwait(false);
@@ -25,6 +25,6 @@ internal sealed class GetRemoteSessionService(IPairedDeviceStore store, ICallerC
             return devices.Error;
         }
 
-        return devices.Value.FirstOrDefault(d => d.Id == id && d.Live) is { } device ? new RemoteSessionResponse(device.Id, device.Name) : SindriErrors.RemoteUnauthorized;
+        return devices.Value.FirstOrDefault(d => d.Id == id && d.Live) is { } device ? new RemoteSessionResponse(device.Id, device.Name) : SindriErrors.RemoteUnauthorized.With("This device isn't paired, or its pairing was revoked (fix: on the host run 'sindri remote pair', then pair this device again)");
     }
 }

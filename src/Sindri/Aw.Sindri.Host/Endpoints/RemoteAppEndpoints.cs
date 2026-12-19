@@ -28,7 +28,7 @@ internal static class RemoteAppEndpoints
         _ = group.MapGet(string.Empty, static (HttpContext context, IService<GetRemoteAppAssetRequest, RemoteAppAsset> service, CancellationToken ct) => Asset(context, string.Empty, service, ct));
         _ = group.MapGet("/session", static async (HttpContext context, IService<GetRemoteSessionRequest, RemoteSessionResponse> service, CancellationToken ct) =>
             RemoteGate.Caller(context) is null
-                ? ((Result<RemoteSessionResponse>)Core.SindriErrors.RemotePageNotFound).ToHttpResult()
+                ? ((Result<RemoteSessionResponse>)Core.SindriErrors.RemotePageNotFound.With("There is no such page here")).ToHttpResult()
                 : (await service.Handle(new GetRemoteSessionRequest(), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapGet("/{**path}", static (HttpContext context, string path, IService<GetRemoteAppAssetRequest, RemoteAppAsset> service, CancellationToken ct) => Asset(context, path, service, ct));
         _ = group.MapPost("/pair", Pair).WithMetadata(CommandRouteMetadata.Instance);
@@ -51,7 +51,7 @@ internal static class RemoteAppEndpoints
     {
         if (RemoteGate.Caller(context) is null)
         {
-            return ((Result<RemotePaired>)Core.SindriErrors.RemotePageNotFound).ToHttpResult();
+            return ((Result<RemotePaired>)Core.SindriErrors.RemotePageNotFound.With("There is no such page here")).ToHttpResult();
         }
 
         var bearer = string.Equals(body.Transport, BearerTransport, StringComparison.Ordinal);

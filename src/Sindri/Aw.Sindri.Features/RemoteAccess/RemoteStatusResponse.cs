@@ -1,8 +1,8 @@
 namespace Aw.Sindri.Features.RemoteAccess;
 
 /// <summary>
-/// Where remote access stands (GET /sindri/remote, 'sindri remote status'). A client that runs the command over ssh reads <c>enabled</c>, <c>running</c>,
-/// <c>remotePort</c> and <c>installId</c>, then opens its own tunnel to that port.
+/// Where remote access stands (GET /sindri/remote, 'sindri remote status'). A client that runs the command over ssh reads 'enabled', 'running',
+/// 'remotePort' and 'installId', then opens its own tunnel to that port.
 /// </summary>
 /// <param name="Enabled">Whether remote access is on.</param>
 /// <param name="Running">Always true in an answer of the control plane; the CLI prints false when nothing answers.</param>

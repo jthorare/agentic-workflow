@@ -21,7 +21,7 @@ internal sealed class GetRemoteAppAssetService(IRemoteAppAssets assets, IPairedD
         ArgumentNullException.ThrowIfNull(request);
         if (callers.Current is not { Class: CallerClass.RemoteHuman })
         {
-            return SindriErrors.RemotePageNotFound;
+            return SindriErrors.RemotePageNotFound.With("There is no such page here");
         }
 
         if (string.Equals(request.Path, ReadyPath, StringComparison.Ordinal))
@@ -31,6 +31,6 @@ internal sealed class GetRemoteAppAssetService(IRemoteAppAssets assets, IPairedD
             return install.IsError ? install.Error : new RemoteAppAsset("application/json", Encoding.UTF8.GetBytes($$"""{"service":"sindri-remote","installId":"{{install.Value}}"}"""));
         }
 
-        return assets.Find(request.Path) is { } asset ? asset : SindriErrors.RemotePageNotFound;
+        return assets.Find(request.Path) is { } asset ? asset : SindriErrors.RemotePageNotFound.With("There is no such page here");
     }
 }
