@@ -3555,3 +3555,4 @@ override Aw.Meta.Core.Watch.PrComments.GetHashCode() -> int
 override Aw.Meta.Core.Watch.PrComments.ToString() -> string!
 static Aw.Meta.Core.Watch.PrComments.operator !=(Aw.Meta.Core.Watch.PrComments? left, Aw.Meta.Core.Watch.PrComments? right) -> bool
 static Aw.Meta.Core.Watch.PrComments.operator ==(Aw.Meta.Core.Watch.PrComments? left, Aw.Meta.Core.Watch.PrComments? right) -> bool
+Aw.Meta.Core.Coordination.PaneSubmitter.BackgroundWait(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int?>
