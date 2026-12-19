@@ -27,6 +27,9 @@ internal sealed class ObserveServer : HttpMessageHandler
     /// <summary>The totalCount the thread connection reports when it is not <see cref="Threads"/> (a count mismatch).</summary>
     internal int? ReportedThreads { get; set; }
 
+    /// <summary>When set, every thread page says another follows and hands out a cursor never seen before (a connection that never ends).</summary>
+    internal bool EndlessThreads { get; set; }
+
     /// <summary>Thread indexes (0-based) that are unresolved; every other thread is resolved.</summary>
     internal HashSet<int> Unresolved { get; } = [];
 
@@ -225,6 +228,11 @@ internal sealed class ObserveServer : HttpMessageHandler
         }
 
         var count = Math.Min(PageSize, Threads - start);
+        if (EndlessThreads)
+        {
+            return Reply(HttpStatusCode.OK, Connection(start, count, hasNext: true, Inv($"c{start + PageSize}")));
+        }
+
         var hasNext = start + count < Threads;
         return Reply(HttpStatusCode.OK, Connection(start, count, hasNext, hasNext ? Inv($"c{start + count}") : null));
     }

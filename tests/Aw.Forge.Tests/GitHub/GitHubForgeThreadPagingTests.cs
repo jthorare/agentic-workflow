@@ -82,14 +82,15 @@ public sealed class GitHubForgeThreadPagingTests
     }
 
     [Fact]
-    public async Task More_threads_than_the_page_limit_is_an_error()
+    public async Task A_connection_that_never_ends_stops_at_the_page_limit_with_an_error()
     {
-        var server = new ObserveServer { Threads = (GitHubObservation.PageLimit * ObserveServer.PageSize) + 1 };
+        var server = new ObserveServer { Threads = 1, EndlessThreads = true };
 
         var threads = await List(server);
 
         Assert.True(threads.IsError);
         Assert.Equal(ForgeErrors.Rejected.Code, threads.Error.Code);
+        Assert.Equal(GitHubObservation.PageLimit, server.Seen.Count(s => s.Url.AbsolutePath == "/graphql"));
     }
 
     [Fact]
