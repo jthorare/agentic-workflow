@@ -73,6 +73,40 @@ function ghAndGit(branch: string, origin: string | null = 'https://github.com/ex
   }
 }
 
+// A PR with 250 review threads: the search answers the first 100 (all resolved) and says there are more.
+const BIG = {
+  data: { search: { nodes: [
+    pr({
+      id: 'PR_big',
+      number: 105,
+      headRefName: 'abc-1-sample',
+      reviewThreads: {
+        pageInfo: { hasNextPage: true, endCursor: 'c100' },
+        nodes: Array.from({ length: 100 }, () => ({ isResolved: true })),
+      },
+    }),
+  ] } },
+}
+
+// Pages 2 and 3 of PR_big: 150 more threads, 40 of them open. `broken` makes page 3 fail; `stuck` repeats its cursor.
+function threadPages(mode: 'ok' | 'broken' | 'stuck', asked: string[]) {
+  return (argv: readonly string[]): { stdout: string; exitCode: number } | null => {
+    if (!argv.includes('id=PR_big')) return null
+    const after = argv.find(a => a.startsWith('after='))?.slice(6) ?? ''
+    asked.push(after)
+    const page = (open: number, total: number, next: string | null) => ({
+      stdout: JSON.stringify({ data: { node: { reviewThreads: {
+        pageInfo: { hasNextPage: next !== null, endCursor: next },
+        nodes: Array.from({ length: total }, (_, i) => ({ isResolved: i >= open })),
+      } } } }),
+      exitCode: 0,
+    })
+    if (after === 'c100') return page(25, 100, mode === 'stuck' ? 'c100' : 'c200')
+    if (mode === 'broken') return { stdout: '', exitCode: 1 }
+    return page(15, 50, null)
+  }
+}
+
 const BAND = {
   plugin: 'pr-line',
   component: 'PromptHint',
@@ -172,4 +206,39 @@ test('a second session.start does not stack a second poll timer', { options: OPT
   await clock.advance(60_000)
   // One timer firing reads the branch once.
   expect(branchReads - before).toBe(1)
+})
+
+async function bigLine($: never, on: never, mode: 'ok' | 'broken' | 'stuck', asked: string[]) {
+  const h = on as (name: string, fn: (...a: never[]) => unknown) => void
+  mock.clock(on)
+  h('session.start', ((_: unknown, e: { cwd: string }) => ({ cwd: e.cwd })) as never)
+  h('session.cwd', () => ({ value: '/' }))
+  const pages = threadPages(mode, asked)
+  const rest = ghAndGit('abc-1-sample', 'https://github.com/example-org/app.git', BIG)
+  h('process.run', ((x: unknown, e: { readonly argv: readonly string[] }) => {
+    const paged = pages(e.argv)
+    return paged ? { value: { ...paged, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } } : rest(x, e)
+  }) as never)
+  const app = $ as { session: { start(e: unknown): Promise<unknown> }; ui: { mount(e: unknown): Promise<{ find(q: unknown): Promise<{ text: string } | undefined>; unmount(): Promise<void> }> } }
+  await app.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await app.ui.mount({ ...BAND, surface: 'terminal' })
+  const text = (await ui.find({ type: 'Text', text: /->/ }))?.text
+  await ui.unmount()
+  return text
+}
+
+test('open threads past the first 100 are counted', { options: OPTIONS }, async ($, on) => {
+  const asked: string[] = []
+  expect(await bigLine($ as never, on as never, 'ok', asked)).toBe('CI ✓   bots ✓✓   threads 40 •   -> reply to 40 threads')
+  expect(asked).toEqual(['c100', 'c200'])
+})
+
+test('a thread page that fails leaves the count with a +', { options: OPTIONS }, async ($, on) => {
+  expect(await bigLine($ as never, on as never, 'broken', [])).toBe('CI ✓   bots ✓✓   threads 0+   -> reply to threads (0+ open, not all read)')
+})
+
+test('a thread cursor that repeats is asked once', { options: OPTIONS }, async ($, on) => {
+  const asked: string[] = []
+  expect(await bigLine($ as never, on as never, 'stuck', asked)).toContain('threads 0+')
+  expect(asked).toEqual(['c100'])
 })
