@@ -34,7 +34,7 @@ public sealed class RemoteAccessServiceTests
 
     private static FixedCallerContextAccessor Device(DeviceId? id = null) => new(CallerContext.Remote(id ?? DeviceId.From("dev_" + new string('7', 32)), new SequentialIdGenerator()));
 
-    private RemoteStatusReader Reader => new(_store, _listener, new Aw.Sindri.Tests.SetupSources.FixedBuildStamps());
+    private RemoteStatusReader Reader => new(_store, _listener, new SetupSources.FixedBuildStamps());
 
     [Fact]
     public async Task Remote_access_is_on_until_a_person_turns_it_off_and_status_says_why_a_port_is_closed()

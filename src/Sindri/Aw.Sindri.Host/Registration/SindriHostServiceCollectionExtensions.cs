@@ -42,11 +42,12 @@ internal static class SindriHostServiceCollectionExtensions
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="environment">Reads AW_SINDRI_REMOTE_PORT and AW_SINDRI_REMOTE_HOST.</param>
+    /// <param name="home">The state directory, where the port it opened is recorded.</param>
     /// <returns>The same collection.</returns>
-    internal static IServiceCollection AddSindriRemote(this IServiceCollection services, Func<string, string?> environment)
+    internal static IServiceCollection AddSindriRemote(this IServiceCollection services, Func<string, string?> environment, string home)
     {
         var port = Core.Remote.RemotePorts.From(environment);
-        var portFile = Path.Combine(Infrastructure.SettingsFromEnvironment.Read(environment).Home, Remote.RemoteListenerOptions.PortFileName);
+        var portFile = Path.Combine(home, Remote.RemoteListenerOptions.PortFileName);
         var options = new Remote.RemoteListenerOptions(port, Core.Remote.RemotePorts.Named(environment), environment(Remote.RemoteListener.TargetVariable), portFile);
         return services
             .AddSingleton<Remote.RemoteEndpointSource>()

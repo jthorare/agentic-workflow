@@ -29,7 +29,7 @@ public sealed class RemoteOnByDefaultTests
     [Fact]
     public void Serve_adds_the_service_that_opens_the_port()
     {
-        var services = Aw.Sindri.Host.Registration.SindriHostServiceCollectionExtensions.AddSindriServe(new ServiceCollection());
+        var services = Host.Registration.SindriHostServiceCollectionExtensions.AddSindriServe(new ServiceCollection());
 
         Assert.Contains(services, static d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(RemoteStart));
     }

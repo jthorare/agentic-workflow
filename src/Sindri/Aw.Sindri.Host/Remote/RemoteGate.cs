@@ -247,7 +247,8 @@ internal static partial class RemoteGate
     private static Task Refuse(HttpContext context, ILogger log, Refusal refusal)
     {
         LogRefused(log, refusal.Code, context.Request.Method, context.Request.Path.Value ?? string.Empty, refusal.Status);
-        return ApiProblems.Write(context, refusal.Code, refusal.Status, refusal.Detail);
+        context.Response.Clear();
+        return TypedResults.Problem(title: refusal.Code, detail: refusal.Detail, statusCode: refusal.Status).ExecuteAsync(context);
     }
 
     private sealed record Refusal(string Code, int Status, string Detail);

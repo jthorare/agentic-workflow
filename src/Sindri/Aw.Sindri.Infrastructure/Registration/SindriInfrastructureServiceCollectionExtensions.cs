@@ -152,7 +152,7 @@ public static class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<ILinearTriageStore>(static sp => new Linear.FileLinearTriageStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "linear", "triage-state.json")))   // #5249: local triage decisions, clientId receipts and on-call intake baseline/dedup
             .AddSingleton<IWorktreeSizes>(static sp => new WorktreeSizeCache(sp.GetRequiredService<TimeProvider>()))   // issue 5042: folder sizes measured in the background, in memory
             .AddSingleton<IWorktreeInspector, GitWorktreeInspector>()   // D13: git status, merged branches, orphans and the process scan, read-only
-            .AddSingleton<Core.Graph.Resume.IWorkflowResumeSwitch>(new WorkflowResume.EnvWorkflowResumeSwitch(environment)).AddSingleton<Core.Graph.Resume.IWorktreeBranchReader, Worktrees.GitWorktreeBranchReader>()   // #5252: resume switch + live git HEAD reader
+            .AddSingleton<Core.Graph.Resume.IWorkflowResumeSwitch>(new WorkflowResume.EnvWorkflowResumeSwitch(environment)).AddSingleton<Core.Graph.Resume.IWorktreeBranchReader, GitWorktreeBranchReader>()   // #5252: resume switch + live git HEAD reader
             .AddSingleton<IWorkflowStore, SqliteWorkflowStore>()    // workflow graphs and their revisions (#2258, PR 5): workflow and workflow_revision in ledger.db
             .AddSingleton<IWorkflowRunStore, SqliteWorkflowRunStore>()    // workflow runs and node runs (#2258, PR 6): workflow_run and workflow_node_run in ledger.db
             .AddSingleton<IFrozenRunBudgets, SqliteFrozenRunBudgets>()    // the token budget a run started with (#4550): workflow_run.token_budget
@@ -209,7 +209,7 @@ public static class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton(sp => HeavyLockSettings.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))
             .AddSingleton<IHeavySlots, DirectoryHeavySlots>()
             .AddToolkitInfrastructure(environment).AddSingleton<IProposalStore, SqliteProposalStore>()   // issue 3787: the evolve proposals in the ledger
-            .AddSingleton<IHarnessVersions, CommandHarnessVersions>().AddSingleton<Aw.Sindri.Core.Remote.IPairedDeviceStore, Remote.SqlitePairedDeviceStore>().AddSingleton<Aw.Sindri.Core.Remote.IRemoteEntropy, Remote.CryptoRemoteEntropy>()   // boards PR 13: paired devices
+            .AddSingleton<IHarnessVersions, CommandHarnessVersions>().AddSingleton<Core.Remote.IPairedDeviceStore, Remote.SqlitePairedDeviceStore>().AddSingleton<Core.Remote.IRemoteEntropy, Remote.CryptoRemoteEntropy>()   // boards PR 13: paired devices
             .AddSingleton<IOsNotifier, OsascriptNotifier>()          // engine P6 unit (c): the only OS notifier (README X5, X50)
             .AddSingleton<IDeskNotices, FileDeskNotices>()           // engine P6 unit (c): notifications.jsonl
             .AddSingleton<ITextScrubber>(new RedactingScrubber(Redactor.Default))

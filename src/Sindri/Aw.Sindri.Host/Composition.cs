@@ -38,6 +38,11 @@ internal static class Composition
     internal static System.Diagnostics.ProcessStartInfo StartChild(string fileName, IEnumerable<string>? arguments = null) =>
         ChildEnvironment.Start(fileName, arguments);
 
+    /// <summary>The state directory (AW_SINDRI_HOME or its default), for the Host code that runs before or beside the container.</summary>
+    /// <param name="environment">Reads an environment variable.</param>
+    /// <returns>The directory's path.</returns>
+    internal static string StateHome(Func<string, string?> environment) => Infrastructure.SettingsFromEnvironment.Read(environment).Home;
+
     internal static IServiceCollection Compose(IServiceCollection services, Func<string, string?> environment, TimeProvider clock)
         => services
             .AddSingleton(clock)
@@ -74,7 +79,7 @@ internal static class Composition
             .AddScoped<IDoctorChecks>(sp => new ModelRoutingDoctorChecks(sp.GetRequiredService<IApprovedModels>(), sp.GetRequiredService<IModelCatalog>(), () => RoutedModelPort.InstalledHarnesses(sp.GetRequiredService<JudgeCatalog>().Get()), HarnessLogins.Of(environment)))   // the 'context:models' row (model routing spec 8.4)
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'skills:' rows (skill flows spec §3.2)
-            .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment);
+            .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment));
 
     /// <summary>
     /// The CLI's client composition (#3727): what a verb that only calls the running control plane resolves (the clock, the

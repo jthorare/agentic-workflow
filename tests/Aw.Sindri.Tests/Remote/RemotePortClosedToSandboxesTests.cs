@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
@@ -11,9 +12,10 @@ using Req = Aw.Sindri.Testing.Sandbox.SandboxRequests;
 namespace Aw.Sindri.Tests.Remote;
 
 /// <summary>
-/// The remote port is closed to sandboxed agents on both mechanisms (REQ-12). A sandbox reaches the host through exactly two loopback ports, Sindri's and the
-/// egress proxy's; the proxy dials 80 and 443 only; and the remote port may be none of those. So no rule has to name the remote port to keep it out:
-/// these tests pin the three facts that make it so.
+/// Which sandboxed agents can connect to the remote port (REQ-12). A sandbox reaches the host through two loopback ports, Sindri's and the egress proxy's; the
+/// proxy dials 80 and 443 only; and the remote port may be none of those. So no rule has to name the remote port to keep it out. One agent is different: on macOS
+/// the profile opens all of localhost to Antigravity, so it CAN connect, and pairing is the barrier there (<see cref="RemotePortHistoryAndLogTests"/>,
+/// <see cref="RemotePairCodeSecrecyTests"/>).
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed partial class RemotePortClosedToSandboxesTests
@@ -33,7 +35,7 @@ public sealed partial class RemotePortClosedToSandboxesTests
     }
 
     [Fact]
-    public void The_seatbelt_profile_denies_the_network_and_allows_sindris_port_and_the_proxys_and_no_other()
+    public void The_seatbelt_profile_of_the_default_agent_allows_sindris_port_and_the_proxys_and_no_other()
     {
         var plan = SandboxPlanner.Build(SandboxMechanism.Seatbelt, Req.WriteScope).Value;
 
@@ -43,6 +45,17 @@ public sealed partial class RemotePortClosedToSandboxesTests
         Assert.Contains("(deny network*)", profile, StringComparison.Ordinal);
         Assert.Equal([plan.Network.SindriPort, plan.Network.ProxyPort], allowed);
         Assert.DoesNotContain(RemotePorts.Default, allowed);
+    }
+
+    [Fact]
+    public void On_macos_the_sandbox_does_not_keep_antigravity_from_the_remote_port()
+    {
+        var plan = SandboxPlanner.Build(SandboxMechanism.Seatbelt, Req.WriteScope with { Target = AgentId.From("antigravity") }).Value;
+
+        var profile = SeatbeltProfile.Render(plan, Req.RunArea, canonical: null);
+
+        // why: its language server needs 127.0.0.1:0, and macOS has no network namespace; a change here changes what docs/sindri/remote.md tells the owner
+        Assert.Contains("(allow network-outbound (remote ip \"localhost:*\"))", profile, StringComparison.Ordinal);
     }
 
     [Theory]

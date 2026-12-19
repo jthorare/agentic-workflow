@@ -14,7 +14,7 @@ namespace Aw.Sindri.Tests.Remote;
 [Lane(TestLane.Integration)]
 public sealed class RemotePairingExchangeTests(RemoteHost host) : IClassFixture<RemoteHost>
 {
-    private const int RemotePairLimiterPerMinute = Aw.Sindri.Host.Remote.RemotePairLimiter.PerMinute;
+    private const int RemotePairLimiterPerMinute = Host.Remote.RemotePairLimiter.PerMinute;
     private const string Wrong = "00000-00000-00000-00000-000000";
     private static readonly (string Name, string Value) _marker = (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue);
 

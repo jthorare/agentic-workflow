@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.Sindri.Host.Daemon;
-using Aw.Sindri.Infrastructure;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -24,8 +23,7 @@ internal static class ServeDaemonVerb
             return 2;
         }
 
-        var settings = SettingsFromEnvironment.Read(environment);
-        var plan = installer.Plan(Sindri(environment), environment, Path.Combine(settings.Home, "logs", "serve-daemon.log"));
+        var plan = installer.Plan(Sindri(environment), environment, Path.Combine(Composition.StateHome(environment), "logs", "serve-daemon.log"));
         if (plan.IsError)
         {
             return await Fail(console.Error, plan.Error, 2).ConfigureAwait(false);
@@ -68,7 +66,7 @@ internal static class ServeDaemonVerb
 
     /// <summary>The installer over the real tools and this user's home.</summary>
     internal static ServeDaemonInstaller Real() =>
-        new(ProcessDaemonTool.Run, OperatingSystem.IsMacOS(), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        new(ProcessDaemonTool.Over(Composition.StartChild), OperatingSystem.IsMacOS(), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
     // why: the wrapper in ~/.local/bin follows upgrades (install-cs.sh re-points it); the running binary's own path is one build's folder
     private static string Sindri(Func<string, string?> environment)

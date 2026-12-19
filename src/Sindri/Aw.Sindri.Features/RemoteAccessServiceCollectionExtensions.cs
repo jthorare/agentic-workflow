@@ -18,7 +18,7 @@ internal static class RemoteAccessServiceCollectionExtensions
             .AddScoped<RemoteStatusReader>()
             .AddScoped<IValidator<GetRemoteStatusRequest>, AcceptAllValidator<GetRemoteStatusRequest>>().AddQuery<GetRemoteStatusRequest, RemoteStatusResponse, GetRemoteStatusService>()
             .AddScoped<IValidator<GetRemoteSessionRequest>, AcceptAllValidator<GetRemoteSessionRequest>>().AddQuery<GetRemoteSessionRequest, RemoteSessionResponse, GetRemoteSessionService>()
-            .AddScoped<IValidator<GetRemoteAppAssetRequest>, AcceptAllValidator<GetRemoteAppAssetRequest>>().AddQuery<GetRemoteAppAssetRequest, Aw.Sindri.Core.Remote.RemoteAppAsset, GetRemoteAppAssetService>()
+            .AddScoped<IValidator<GetRemoteAppAssetRequest>, AcceptAllValidator<GetRemoteAppAssetRequest>>().AddQuery<GetRemoteAppAssetRequest, Core.Remote.RemoteAppAsset, GetRemoteAppAssetService>()
             .AddScoped<IValidator<TurnRemoteOnRequest>, AcceptAllValidator<TurnRemoteOnRequest>>().AddCommand<TurnRemoteOnRequest, RemoteStatusResponse, TurnRemoteOnService>()
             .AddScoped<IValidator<TurnRemoteOffRequest>, AcceptAllValidator<TurnRemoteOffRequest>>().AddCommand<TurnRemoteOffRequest, RemoteStatusResponse, TurnRemoteOffService>()
             .AddScoped<IValidator<MintPairCodeRequest>, AcceptAllValidator<MintPairCodeRequest>>().AddCommand<MintPairCodeRequest, MintPairCodeResponse, MintPairCodeService>()

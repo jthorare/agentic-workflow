@@ -30440,7 +30440,6 @@ Aw.Sindri.Core.Remote.PairedDevice.RevokedAt.init -> void
 Aw.Sindri.Core.Remote.PairedDevice.RevokedBy.get -> string?
 Aw.Sindri.Core.Remote.PairedDevice.RevokedBy.init -> void
 Aw.Sindri.Core.Remote.RemoteConnection
-Aw.Sindri.Core.Remote.RemoteConnection.Device.get -> Aw.Sindri.Core.Remote.DeviceId
 Aw.Sindri.Core.Remote.RemoteConnection.Dispose() -> void
 Aw.Sindri.Core.Remote.RemoteConnection.Token.get -> System.Threading.CancellationToken
 Aw.Sindri.Core.Remote.RemoteConnections

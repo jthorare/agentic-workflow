@@ -14,6 +14,8 @@ Open the Sindri app on the computer. The app starts Sindri, and Sindri opens the
 
 An open port gives nothing to a caller that isn't paired. Such a caller gets the readiness answer, the pair page and the pairing exchange, and nothing else (see "What the remote port checks").
 
+Off means that nothing listens on the port. `sindri remote off` answers once the port is closed, and a connect is then refused. It holds when the off arrives while serve is still opening the port, and when its caller hangs up. An on, an off and serve's start take turns, so the port always ends as the last one left it. The TLA+ model is in `specs/tla/RemoteSwitch/`.
+
 ## Connect a phone
 
 1. Open Sindri on the computer.
@@ -62,7 +64,13 @@ Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running
 
 The remote port can't be Sindri's port, 80 or 443. Sindri's port and its rules are the same whether the remote port is open or closed.
 
-A sandboxed agent can't reach the remote port. On Linux the sandbox's network namespace forwards two ports only: Sindri's and the egress proxy's. On macOS the Seatbelt profile denies the network and allows the same two ports. The egress proxy dials ports 80 and 443 only.
+On Linux a sandboxed agent can't reach the remote port. Its network namespace forwards two ports only: Sindri's and the egress proxy's. The proxy dials ports 80 and 443 only. On macOS the Seatbelt profile allows the same two ports, for every agent but one.
+
+**On macOS, a sandboxed Antigravity session can connect to the remote port.** Antigravity runs a language server on a localhost port, so its profile opens all of localhost. The sandbox is not the barrier there. Pairing is:
+
+- A caller that isn't paired gets the page's files, the readiness answer and the pairing exchange. `tests/Aw.Sindri.Tests/Golden/Remote/unpaired-routes.txt` lists those routes. Every other route answers 401.
+- A session Sindri launched can't make a pair code or read one, through HTTP, MCP, the CLI, the events, the ledger or the logs.
+- A code has 128 random bits, lives 5 minutes and pairs one device.
 
 ## What the remote port checks
 

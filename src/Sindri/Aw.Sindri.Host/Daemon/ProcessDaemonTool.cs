@@ -6,13 +6,16 @@ namespace Aw.Sindri.Host.Daemon;
 /// <summary>The real <see cref="DaemonTool"/>: starts the tool with an argument list (no shell) and reads both streams.</summary>
 internal static class ProcessDaemonTool
 {
-    internal static async Task<DaemonToolResult> Run(string file, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    /// <summary>The tool runner over the host's child-process factory.</summary>
+    /// <param name="startChild">Makes the start info with the child environment applied (Composition.StartChild).</param>
+    /// <returns>The runner.</returns>
+    internal static DaemonTool Over(Func<string, IEnumerable<string>?, ProcessStartInfo> startChild) =>
+        (file, arguments, cancellationToken) => Run(startChild(file, arguments), file, cancellationToken);
+
+    private static async Task<DaemonToolResult> Run(ProcessStartInfo start, string file, CancellationToken cancellationToken)
     {
-        var start = new ProcessStartInfo(file) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
 
         try
         {

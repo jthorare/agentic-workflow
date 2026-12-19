@@ -20,7 +20,7 @@ public static class OwnerCaller
 
     /// <summary>
     /// SND-AUTH-002 unless the caller is the owner at the keyboard or the owner on a paired device (boards PR 13, D10). Only for a command that
-    /// <see cref="Aw.Sindri.Core.Remote.RemoteScope"/> lists: the authorization table has already refused a paired device every other command.
+    /// <see cref="Remote.RemoteScope"/> lists: the authorization table has already refused a paired device every other command.
     /// </summary>
     /// <param name="callers">The caller of the code running now.</param>
     /// <param name="what">The command, in words ("moving a card").</param>

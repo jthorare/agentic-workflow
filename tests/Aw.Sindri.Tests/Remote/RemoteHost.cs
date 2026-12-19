@@ -127,7 +127,7 @@ public sealed class RemoteHost : IAsyncLifetime
     // Test routes: an echo socket and a write that are open to a paired device by metadata, and a read nobody marked.
     private static void MapEchoSocket(WebApplication app)
     {
-        _ = app.MapPost("/sindri/test/write", static () => Results.Ok()).WithMetadata(Aw.Sindri.Host.Remote.RemoteAllowed.Instance);
+        _ = app.MapPost("/sindri/test/write", static () => Results.Ok()).WithMetadata(Host.Remote.RemoteAllowed.Instance);
         _ = app.MapGet("/sindri/test/unmarked", static () => Results.Ok());
         _ = app.MapGet("/sindri/test/echo", async context =>
         {
@@ -143,7 +143,7 @@ public sealed class RemoteHost : IAsyncLifetime
 
                 await socket.SendAsync(buffer.AsMemory(0, read.Count), WebSocketMessageType.Text, endOfMessage: true, context.RequestAborted);
             }
-        }).WithMetadata(Aw.Sindri.Host.Remote.RemoteAllowed.Instance);
+        }).WithMetadata(Host.Remote.RemoteAllowed.Instance);
     }
 
     private static int FreePort()
