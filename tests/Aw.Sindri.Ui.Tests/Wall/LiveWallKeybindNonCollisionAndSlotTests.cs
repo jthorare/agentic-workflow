@@ -171,6 +171,25 @@ public sealed class LiveWallKeybindNonCollisionAndSlotTests
     }
 
     [Fact]
+    public void Grid_button_label_shows_the_real_columns_and_rows()
+    {
+        using var wall = new LiveWallViewModel(_server, new WallLayoutStore(new Preferences(_store)), new FakeTimeProvider(A.Noon), isMac: true);
+        wall.SyncSessions([Session("claude-code", "s1"), Session("antigravity", "s2"), Session("codex", "s3"), Session("claude-code", "s4"), Session("codex", "s5"), Session("codex", "s6"), Session("codex", "s7")], _url);
+        var seen = new List<string?>();
+        wall.PropertyChanged += (_, e) => seen.Add(e.PropertyName);
+
+        wall.UpdateViewportWidth(800);
+        Assert.Equal(("Grid (2x4)", "Grid (2x4) layout"), (wall.GridLabel, wall.GridLayoutName));
+
+        wall.UpdateViewportWidth(1728);
+        Assert.Equal("Grid (4x2)", wall.GridLabel);
+        Assert.Contains(nameof(LiveWallViewModel.GridLabel), seen, StringComparer.Ordinal);
+
+        wall.FilterText = "s1";
+        Assert.Equal("Grid (4x1)", wall.GridLabel);
+    }
+
+    [Fact]
     public void Pinned_slots_sort_waiting_first_on_load_only_and_never_reorder_live_while_typing()
     {
         using var wall = new LiveWallViewModel(_server, new WallLayoutStore(new Preferences(_store)), new FakeTimeProvider(A.Noon), isMac: true);

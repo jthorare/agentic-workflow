@@ -22,10 +22,18 @@ internal sealed partial class LiveWallViewModel
                 return 360;
             }
 
-            var rows = Math.Max(1, (int)Math.Ceiling(VisiblePanes.Count / (double)Math.Max(1, GridColumns)));
-            return Math.Max(MinPaneHeight, Math.Floor(_viewportHeight / rows));
+            return Math.Max(MinPaneHeight, Math.Floor(_viewportHeight / GridRows));
         }
     }
+
+    /// <summary>Rows the Grid lays the visible panes in (at least 1).</summary>
+    public int GridRows => Math.Max(1, (int)Math.Ceiling(VisiblePanes.Count / (double)Math.Max(1, GridColumns)));
+
+    /// <summary>The Grid button's text: the real columns x rows, for example <c lang="text">Grid (4x2)</c>.</summary>
+    public string GridLabel => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Grid ({GridColumns}x{GridRows})");
+
+    /// <summary>The Grid button's accessible name.</summary>
+    public string GridLayoutName => GridLabel + " layout";
 
     /// <summary>Column width in Columns layout mode (resizable with - / + buttons).</summary>
     public double ColumnPaneWidth { get; private set => Set(ref field, value); } = 460;
@@ -45,8 +53,8 @@ internal sealed partial class LiveWallViewModel
         Changed(nameof(PaneHeight));
     }
 
-    /// <summary>Raises <see cref="PaneHeight"/> again after the row count (pane count or column count) changed.</summary>
-    private void RefillRows() => Changed(nameof(PaneHeight));
+    /// <summary>Raises <see cref="PaneHeight"/> and the Grid label again after the row count (pane count or column count) changed.</summary>
+    private void RefillRows() => Changed(nameof(PaneHeight), nameof(GridRows), nameof(GridLabel), nameof(GridLayoutName));
 
     /// <summary>Steps column count (Grid mode) or pane width (Columns mode) wider or narrower.</summary>
     internal void AdjustPaneSize(bool larger)
