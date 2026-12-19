@@ -1,0 +1,72 @@
+using Aw.Kernel;
+
+namespace Aw.RemoteLink.Core;
+
+/// <summary>
+/// The commands that edit <c>authorized_keys</c> on the computer. Design choice: shell scripts on the computer, not "read the file, edit in C#, write it back".
+/// The read-modify-write has a window in which another writer's line is lost; the script appends one line with <c>&gt;&gt;</c> (a single small write),
+/// follows a symlinked file or folder instead of replacing it, and checks for the key in the same run. The one value that goes in is validated first
+/// (<see cref="KeyLineParts"/>: letters, digits and <c>@._-+/=:</c> only) and wrapped in single quotes that nothing inside can end; a value that fails is
+/// refused, never quoted harder.
+/// </summary>
+public static class AuthorizedKeysCommands
+{
+    /// <summary>The script that adds the line in <c>$l</c>: creates <c>~/.ssh</c> (0700) and the file (0600) when missing, adds a newline when the last line has none, appends once.</summary>
+    public const string InstallScript = """b="${l#* }"; b="${b%% *}"; umask 077; d="$HOME/.ssh"; f="$d/authorized_keys"; [ -d "$d" ] || mkdir -m 700 "$d" || exit 1; [ -e "$f" ] || : > "$f" || exit 1; chmod 600 "$f" 2>/dev/null; if grep -qF -- "$b" "$f"; then echo present; exit 0; fi; if [ -s "$f" ] && [ -n "$(tail -c 1 "$f")" ]; then printf '\n' >> "$f" || exit 1; fi; printf '%s\n' "$l" >> "$f" || exit 1; echo added""";
+
+    /// <summary>The script that removes every line ending in <c> sindri-phone:$m</c>: a temp file in the same folder, then <c>cat</c> into the file so the inode and a symlink stay.</summary>
+    public const string RemoveScript = """f="$HOME/.ssh/authorized_keys"; [ -f "$f" ] || { echo none; exit 0; }; n="$(grep -cE " sindri-phone:$m[[:space:]]*\$" "$f")"; if [ "${n:-0}" -eq 0 ]; then echo none; exit 0; fi; t="$(mktemp "$HOME/.ssh/.sindri-phone.XXXXXX")" || exit 1; trap 'rm -f "$t"' EXIT; grep -vE " sindri-phone:$m[[:space:]]*\$" "$f" > "$t"; [ $? -le 1 ] || exit 1; cat "$t" > "$f" || exit 1; echo removed""";
+
+    private const string InstallHead = "l='";
+    private const string RemoveHead = "m='";
+    private const string Join = "'; ";
+
+    /// <summary>Builds the command that adds one line.</summary>
+    /// <param name="keyLine">The line the phone writes (<see cref="AuthorizedKeyLine.Render"/>).</param>
+    /// <returns>The command, or the refusal when the line fails validation.</returns>
+    public static Result<string> Install(string keyLine) =>
+        KeyLineParts.ReadStrict(keyLine).IsError
+            ? RemoteLinkErrors.KeyLineInvalid.With("the key line is not one the phone writes into authorized_keys")
+            : InstallHead + keyLine + Join + InstallScript;
+
+    /// <summary>Builds the command that removes the phone's line or lines.</summary>
+    /// <param name="marker">The marker of this phone and computer pairing.</param>
+    /// <returns>The command, or the refusal when the marker fails validation.</returns>
+    public static Result<string> Remove(string marker) =>
+        KeyLineParts.IsMarker(marker)
+            ? RemoveHead + marker + Join + RemoveScript
+            : RemoteLinkErrors.KeyLineInvalid.With("the marker is 1 to 64 letters, digits or hyphens");
+
+    /// <summary>Tells whether an install command succeeded, either by adding the line or because the key was there already.</summary>
+    /// <param name="run">What the command did.</param>
+    /// <returns>True when it exited 0 and said <c>added</c> or <c>present</c>.</returns>
+    public static bool Installed(SshRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return run.ExitCode == 0 && (run.Stdout.Contains("added", StringComparison.Ordinal) || run.Stdout.Contains("present", StringComparison.Ordinal));
+    }
+
+    /// <summary>Tells whether a remove command succeeded, with or without a line to remove.</summary>
+    /// <param name="run">What the command did.</param>
+    /// <returns>True when it exited 0 and said <c>removed</c> or <c>none</c>.</returns>
+    public static bool Removed(SshRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return run.ExitCode == 0 && (run.Stdout.Contains("removed", StringComparison.Ordinal) || run.Stdout.Contains("none", StringComparison.Ordinal));
+    }
+
+    /// <summary>Reads the key line back out of an install command this class built.</summary>
+    /// <param name="command">A command.</param>
+    /// <returns>The key line, or null when the command is not an install command.</returns>
+    internal static string? ReadInstall(string command) => Between(command, InstallHead, Join + InstallScript);
+
+    /// <summary>Reads the marker back out of a remove command this class built.</summary>
+    /// <param name="command">A command.</param>
+    /// <returns>The marker, or null when the command is not a remove command.</returns>
+    internal static string? ReadRemove(string command) => Between(command, RemoveHead, Join + RemoveScript);
+
+    private static string? Between(string command, string head, string tail) =>
+        command.StartsWith(head, StringComparison.Ordinal) && command.EndsWith(tail, StringComparison.Ordinal) && command.Length > head.Length + tail.Length
+            ? command[head.Length..^tail.Length]
+            : null;
+}

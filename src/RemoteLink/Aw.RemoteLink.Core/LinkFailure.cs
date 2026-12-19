@@ -1,0 +1,47 @@
+namespace Aw.RemoteLink.Core;
+
+/// <summary>Why a link failed: one value per failure screen the phone draws.</summary>
+public enum LinkFailure
+{
+    /// <summary>The password was refused.</summary>
+    WrongPassword,
+
+    /// <summary>The computer takes no passwords.</summary>
+    PasswordsNotAllowed,
+
+    /// <summary>The computer refused the phone's key.</summary>
+    KeyRejected,
+
+    /// <summary>The computer refused the phone's key right after the phone added it.</summary>
+    KeyRejectedAfterInstall,
+
+    /// <summary>Nothing listens for ssh there (Remote Login may be off).</summary>
+    ConnectionRefused,
+
+    /// <summary>The computer didn't answer.</summary>
+    Unreachable,
+
+    /// <summary>The computer has no <c>sindri</c> command.</summary>
+    SindriNotInstalled,
+
+    /// <summary>Sindri isn't running on the computer.</summary>
+    SindriNotRunning,
+
+    /// <summary>Remote access is off on the computer.</summary>
+    RemoteOff,
+
+    /// <summary>The computer's host key changed.</summary>
+    HostKeyChanged,
+
+    /// <summary>Another Sindri answers behind this computer than the one this phone paired with.</summary>
+    ComputerChanged,
+
+    /// <summary>The computer ended this phone's access.</summary>
+    AccessEnded,
+
+    /// <summary>The person cancelled.</summary>
+    Cancelled,
+
+    /// <summary>Anything else; the detail says what.</summary>
+    Other,
+}

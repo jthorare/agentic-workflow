@@ -72,6 +72,9 @@
     <ProjectReference Include="../../src/Transcripts/Aw.Transcripts.Core/Aw.Transcripts.Core.csproj" />
     <ProjectReference Include="../../src/Transcripts/Aw.Transcripts.Features/Aw.Transcripts.Features.csproj" />
     <ProjectReference Include="../../src/Transcripts/Aw.Transcripts.Infrastructure/Aw.Transcripts.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/RemoteLink/Aw.RemoteLink.Core/Aw.RemoteLink.Core.csproj" />
+    <ProjectReference Include="../../src/RemoteLink/Aw.RemoteLink.Features/Aw.RemoteLink.Features.csproj" />
+    <ProjectReference Include="../../src/RemoteLink/Aw.RemoteLink.Infrastructure/Aw.RemoteLink.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

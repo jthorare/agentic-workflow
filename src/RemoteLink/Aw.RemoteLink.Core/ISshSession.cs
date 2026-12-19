@@ -1,0 +1,23 @@
+using Aw.Kernel;
+
+namespace Aw.RemoteLink.Core;
+
+/// <summary>One signed-in connection. Dispose never blocks the caller beyond a short limit, even after the link died.</summary>
+public interface ISshSession : IAsyncDisposable
+{
+    /// <summary>Gets a task that completes, with a reason text, when the link dies. It never faults.</summary>
+    public Task<string> Dropped { get; }
+
+    /// <summary>Runs one command on the computer.</summary>
+    /// <param name="command">The command line.</param>
+    /// <param name="limit">How long it may take.</param>
+    /// <param name="cancellationToken">Ends the wait.</param>
+    /// <returns>What it did.</returns>
+    public ValueTask<SshRun> Run(string command, TimeSpan limit, CancellationToken cancellationToken);
+
+    /// <summary>Forwards a free loopback port on the phone to a loopback port on the computer.</summary>
+    /// <param name="remotePort">The port on the computer.</param>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <returns>The forward, or the error.</returns>
+    public ValueTask<Result<ISshForward>> Forward(int remotePort, CancellationToken cancellationToken);
+}
