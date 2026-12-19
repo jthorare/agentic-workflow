@@ -31,6 +31,8 @@ internal static class McpToolTable
     /// </summary>
     private static readonly string[] _compactNames = [SindriTools.Status, SindriTools.Queue, SindriTools.Item, SindriTools.Request, SindriTools.Handoff, BindAgentTool.Name, WorktreeTools.Create, WorkflowTools.Run];
 
+    private static readonly Lazy<IReadOnlyList<Tool>> _compact = new(static () => [.. _compactNames.Select(name => _tools.Single(t => t.Name == name))]);
+
     /// <summary>The header a loopback Executor sends to index the long tail: 'full' lists every tool whatever the profile's surface says.</summary>
     internal const string CatalogHeader = "X-Sindri-Catalog";
 
@@ -42,7 +44,7 @@ internal static class McpToolTable
     {
         if (await Compact(request.Services, cancellationToken).ConfigureAwait(false))
         {
-            return new ListToolsResult { Tools = [.. _compactNames.Select(name => _tools.Single(t => t.Name == name))] };
+            return new ListToolsResult { Tools = [.. _compact.Value] };
         }
 
         return new ListToolsResult { Tools = [.. _tools, .. ToolkitTools.Running(request.Services?.GetService<IRunningToolkits>())] };

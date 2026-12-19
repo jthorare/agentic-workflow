@@ -10,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Control;
 /// <summary>
 /// Repo resolution through git (API spec §3.1): the main checkout is the parent of 'git rev-parse --path-format=absolute
 /// --git-common-dir' (so a linked worktree, or a submodule, resolves to its repository), resolved to its real path, and
-/// matched against the entries' real paths. Outside git, without git, or when git doesn't answer within 5 s, there is no repo.
+/// matched against the entries' real paths. A checkout no entry contains (a clove clone, a detached T3 tree) falls back to a unique matching origin remote; that match is advisory (anyone can set an origin), so it gates nothing the caller's own header does not. Outside git, without git, or when git doesn't answer within 5 s, there is no repo.
 /// </summary>
 internal sealed class GitRepoLocator : IRepoLocator
 {
@@ -55,7 +55,19 @@ internal sealed class GitRepoLocator : IRepoLocator
             .Where(r => (RealPath.Of(r.Path) ?? r.Path) is var real && (Same(real, topReal) || (main is not null && Same(real, main))) && RepoName.TryFrom(r.Name, out _))
             .Select(static r => (RepoName?)RepoName.From(r.Name))
             .FirstOrDefault();
-        return new RepoPlacement(topReal, name ?? await ByOrigin(topReal, repos, cancellationToken).ConfigureAwait(false));
+        return new RepoPlacement(topReal, name ?? await Fallbacks(directory, topReal, repos, cancellationToken).ConfigureAwait(false));
+    }
+
+    // What a checkout no entry names directly may still be: a worktree of a profiled bare repo, or a clone with a unique origin.
+    private static async Task<RepoName?> Fallbacks(string directory, string top, IReadOnlyList<RepoEntry> repos, CancellationToken cancellationToken)
+    {
+        if (repos.Count > 0 && await CommonDir(directory, cancellationToken).ConfigureAwait(false) is { } commonDir
+            && await ByCheckout(directory, commonDir, [.. repos.Select(r => r with { Path = RealPath.Of(r.Path) ?? r.Path })], cancellationToken).ConfigureAwait(false) is { } found)
+        {
+            return found;
+        }
+
+        return await ByOrigin(top, repos, cancellationToken).ConfigureAwait(false);
     }
 
     // A checkout no profiled path contains (a clove copy-on-write clone, a detached T3 tree) still names its repo through a unique matching origin remote.
@@ -66,16 +78,25 @@ internal sealed class GitRepoLocator : IRepoLocator
             return null;
         }
 
-        List<(RepoName Name, string RemoteUrl)> profiled = [];
-        foreach (var repo in repos)
+        var lookups = repos.Where(r => RepoName.TryFrom(r.Name, out _) && Directory.Exists(r.Path)).Select(async r => (Repo: r, Url: await ProfiledOrigin(r.Path, cancellationToken).ConfigureAwait(false)));
+        var found = await Task.WhenAll(lookups).ConfigureAwait(false);
+        return RepoScope.ByNormalizedRemote(remote, [.. found.Select(static f => (f.Repo, f.Url)).Where(static f => f.Url is not null).Select(static f => (RepoName.From(f.Repo.Name), f.Url ?? string.Empty))]);
+    }
+
+    // A profiled repo's origin changes rarely and each lookup spawns git, so the answer is kept for a minute; a repo with no origin is remembered too.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTimeOffset At, string? Url)> _origins = new(StringComparer.Ordinal);
+    private static readonly TimeSpan _originTtl = TimeSpan.FromSeconds(60);
+
+    private static async Task<string?> ProfiledOrigin(string path, CancellationToken cancellationToken)
+    {
+        if (_origins.TryGetValue(path, out var hit) && DateTimeOffset.UtcNow - hit.At < _originTtl)
         {
-            if (RepoName.TryFrom(repo.Name, out var name) && Directory.Exists(repo.Path) && await Origin(repo.Path, cancellationToken).ConfigureAwait(false) is { } url)
-            {
-                profiled.Add((name, url));
-            }
+            return hit.Url;
         }
 
-        return RepoScope.ByNormalizedRemote(remote, profiled);
+        var url = await Origin(path, cancellationToken).ConfigureAwait(false);
+        _origins[path] = (DateTimeOffset.UtcNow, url);
+        return url;
     }
 
     private static Task<string?> Origin(string directory, CancellationToken cancellationToken) => Run(directory, ["remote", "get-url", "origin"], cancellationToken);

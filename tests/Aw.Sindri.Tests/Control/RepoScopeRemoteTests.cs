@@ -17,6 +17,10 @@ public sealed class RepoScopeRemoteTests
     [InlineData("/local/path/repo", null)]
     [InlineData("https://github.com/acme", null)]
     [InlineData("", null)]
+    [InlineData("file:///home/me/repo", null)]
+    [InlineData("../upstream/repo", null)]
+    [InlineData("https://github.com/acme/.git", null)]
+    [InlineData("https://github.com/acme/api/tree", null)]
     public void A_remote_is_reduced_to_host_owner_and_repo(string url, string? expected) => Assert.Equal(expected, RepoScope.NormalizeRemote(url));
 
     [Fact]

@@ -78,21 +78,29 @@ public static class RepoScope
         {
             text = text[(scheme + 3)..];
         }
-        else if (text.StartsWith('/'))
+        else if (text.StartsWith('/') || text.StartsWith('.'))
         {
             return null;   // a local path, not a remote
         }
 
+        if (text.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
         var parts = SplitRemote(StripUserInfo(text), scpStyle: scheme < 0);
-        if (parts.Length != 3 || parts.Any(static p => p.Length == 0))
+        if (parts.Length != 3 || !IsHost(parts[0].Split(':')[0]))
         {
             return null;
         }
 
         parts[0] = parts[0].Split(':')[0];   // a port
         parts[2] = parts[2].EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? parts[2][..^4] : parts[2];
-        return string.Join('/', parts).ToLowerInvariant();
+        return parts[2].Length == 0 ? null : string.Join('/', parts).ToLowerInvariant();
     }
+
+    // A host has a dot or is localhost; 'home/me/repo' (from a file URL or a relative path) is not a remote.
+    private static bool IsHost(string name) => name.Contains('.', StringComparison.Ordinal) || string.Equals(name, "localhost", StringComparison.OrdinalIgnoreCase);
 
     private static string StripUserInfo(string text)
     {

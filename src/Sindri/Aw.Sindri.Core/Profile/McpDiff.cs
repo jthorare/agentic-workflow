@@ -4,5 +4,5 @@ namespace Aw.Sindri.Core.Profile;
 internal static class McpDiff
 {
     internal static IEnumerable<(string Key, string Value)> Keys(McpProfileSettings? mcp) =>
-        mcp?.Surface is { } surface ? [("mcp.surface", surface)] : [];
+        mcp is null ? [] : [("mcp.surface", mcp.Surface ?? "(default)")];   // a bare "mcp: {}" changes the hash, so it shows too
 }
