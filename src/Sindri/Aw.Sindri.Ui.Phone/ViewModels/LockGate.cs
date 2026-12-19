@@ -37,11 +37,33 @@ internal sealed class LockGate
     /// <param name="on">Whether the lock is used.</param>
     /// <param name="after">How long the app may be away.</param>
     /// <returns>True when the app is locked now.</returns>
-    internal bool Return(DateTimeOffset now, bool on, TimeSpan after) => throw new NotSupportedException();
+    internal bool Return(DateTimeOffset now, bool on, TimeSpan after)
+    {
+        if (_left is { } left)
+        {
+            var away = now - left;
+            _left = null;
+            if (on && (away < TimeSpan.Zero || away >= after))
+            {
+                Lock();
+            }
+        }
+
+        return IsLocked;
+    }
 
     /// <summary>The owner answered.</summary>
     /// <param name="passed">Whether the check passed.</param>
     /// <param name="turn">The <see cref="Turn"/> the question was asked in.</param>
     /// <returns>True when this unlocked the app.</returns>
-    internal bool Answer(bool passed, int turn) => throw new NotSupportedException();
+    internal bool Answer(bool passed, int turn)
+    {
+        if (!passed || turn != Turn)
+        {
+            return false;
+        }
+
+        IsLocked = false;
+        return true;
+    }
 }
