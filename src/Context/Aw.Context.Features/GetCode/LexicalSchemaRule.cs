@@ -35,7 +35,7 @@ internal sealed class LexicalSchemaRule(LexicalCandidates candidates)
         await Name(run, forms, found.Paths, cancellationToken).ConfigureAwait(false);
     }
 
-    // Ties each candidate file (read in parallel, taken in path order) to the things whose terms its text names, at most one more than the listed files per thing (so the merge sees the cut).
+    // Ties each candidate file (read in batches, taken in path order) to the things whose terms its text names, at most one more than the listed files per thing (so the merge sees the cut).
     private async ValueTask Name(LexicalRun run, List<(CodeThing Thing, IReadOnlyList<string> Terms)> forms, List<string> paths, CancellationToken cancellationToken)
     {
         var tied = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -49,7 +49,7 @@ internal sealed class LexicalSchemaRule(LexicalCandidates candidates)
             return true;
         }
 
-        await Fanout.ForEach(paths, (path, token) => candidates.Text(run, path, token), Take, cancellationToken).ConfigureAwait(false);
+        await candidates.Texts(run, paths, Take, cancellationToken).ConfigureAwait(false);
     }
 
     private static void Tie(LexicalRun run, List<(CodeThing Thing, IReadOnlyList<string> Terms)> forms, Dictionary<string, int> tied, (string Path, string Text) file)

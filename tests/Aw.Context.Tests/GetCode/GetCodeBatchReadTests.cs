@@ -13,7 +13,7 @@ public sealed class GetCodeBatchReadTests
         var files = new Dictionary<string, string>(CodeWorld.Files, StringComparer.Ordinal);
         for (var i = 0; i < Extra; i++)
         {
-            files[$"tests/gen/g{i:D3}.test.ts"] = "import { sharedLink } from '../../src/sharing/links';";
+            files["tests/gen/g" + i.ToString("D3", System.Globalization.CultureInfo.InvariantCulture) + ".test.ts"] = "import { sharedLink } from '../../src/sharing/links';";
         }
 
         return files;
@@ -30,7 +30,7 @@ public sealed class GetCodeBatchReadTests
 
         Assert.True(view.Lexical.Sum(l => l.Read) >= Extra, "every candidate was read");
         Assert.Equal(0, counting!.Singles);
-        Assert.InRange(counting.Batches, 1, 4);   // 100 files a batch: two for the test candidates, one for the schema files
+        Assert.InRange(counting.Batches, 1, 2);   // 250 files a batch: one for the test candidates, one for the schema files
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -45,8 +45,8 @@ public sealed class GetCodeBatchReadTests
 
         var view = (await code.Code()).Value;
 
-        Assert.Equal(expected.Tests.Select(t => t.Path), view.Tests.Select(t => t.Path));
-        Assert.Equal(expected.Data.Files.Select(f => f.Path), view.Data.Files.Select(f => f.Path));
+        Assert.Equal(expected.Tests.Select(t => t.Path), view.Tests.Select(t => t.Path), StringComparer.Ordinal);
+        Assert.Equal(expected.Data.Files.Select(f => f.Path), view.Data.Files.Select(f => f.Path), StringComparer.Ordinal);
         Assert.True(counting!.Singles >= Extra);
     }
 }
