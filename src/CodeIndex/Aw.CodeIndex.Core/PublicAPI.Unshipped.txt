@@ -1572,7 +1572,7 @@ Aw.CodeIndex.Core.Similarity.DuplicateJudge
 Aw.CodeIndex.Core.Similarity.DuplicateRules
 const Aw.CodeIndex.Core.CodeIndexRules.MaxDiffFileBytes = 2097152 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.MaxDuplicateCandidates = 20 -> int
-const Aw.CodeIndex.Core.CodeIndexRules.MinDuplicateTokens = 25 -> int
+const Aw.CodeIndex.Core.CodeIndexRules.MinDuplicateTokens = 16 -> int
 const Aw.CodeIndex.Core.Similarity.DuplicateJudge.OverlapFloor = 0.25 -> double
 override Aw.CodeIndex.Core.Model.ChangedFile.Equals(object? obj) -> bool
 override Aw.CodeIndex.Core.Model.ChangedFile.GetHashCode() -> int
@@ -1684,3 +1684,23 @@ static Aw.CodeIndex.Core.Facade.DuplicatesAnswer.operator ==(Aw.CodeIndex.Core.F
 static Aw.CodeIndex.Core.Facade.DuplicatesQuery.operator !=(Aw.CodeIndex.Core.Facade.DuplicatesQuery? left, Aw.CodeIndex.Core.Facade.DuplicatesQuery? right) -> bool
 static Aw.CodeIndex.Core.Facade.DuplicatesQuery.operator ==(Aw.CodeIndex.Core.Facade.DuplicatesQuery? left, Aw.CodeIndex.Core.Facade.DuplicatesQuery? right) -> bool
 static Aw.CodeIndex.Core.Similarity.DuplicateJudge.Severity(Aw.CodeIndex.Core.Facade.DuplicateKind kind, double similarity, double overlap, int tokens) -> Aw.CodeIndex.Core.Facade.DuplicateSeverity?
+Aw.CodeIndex.Core.Facade.ICodeIndex.StructureStamps(Aw.CodeIndex.Core.Facade.CodeIndexScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Facade.StructureStampCheck!>!>!>
+Aw.CodeIndex.Core.Facade.StructureStampCheck
+Aw.CodeIndex.Core.Facade.StructureStampCheck.<Clone>$() -> Aw.CodeIndex.Core.Facade.StructureStampCheck!
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Changed.get -> bool
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Changed.init -> void
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Current.get -> string!
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Current.init -> void
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Deconstruct(out Aw.CodeIndex.Core.Values.RepoName Repo, out bool Changed, out string? Stored, out string! Current) -> void
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Equals(Aw.CodeIndex.Core.Facade.StructureStampCheck? other) -> bool
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Repo.get -> Aw.CodeIndex.Core.Values.RepoName
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Repo.init -> void
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Stored.get -> string?
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Stored.init -> void
+Aw.CodeIndex.Core.Facade.StructureStampCheck.StructureStampCheck(Aw.CodeIndex.Core.Values.RepoName Repo, bool Changed, string? Stored, string! Current) -> void
+override Aw.CodeIndex.Core.Facade.StructureStampCheck.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Facade.StructureStampCheck.GetHashCode() -> int
+override Aw.CodeIndex.Core.Facade.StructureStampCheck.ToString() -> string!
+static Aw.CodeIndex.Core.Facade.StructureStampCheck.operator !=(Aw.CodeIndex.Core.Facade.StructureStampCheck? left, Aw.CodeIndex.Core.Facade.StructureStampCheck? right) -> bool
+static Aw.CodeIndex.Core.Facade.StructureStampCheck.operator ==(Aw.CodeIndex.Core.Facade.StructureStampCheck? left, Aw.CodeIndex.Core.Facade.StructureStampCheck? right) -> bool
+static Aw.CodeIndex.Core.Planning.StructureStamp.ParserVersions(System.Collections.Generic.IEnumerable<Aw.CodeIndex.Core.Ports.ISymbolParser!>! parsers) -> string!

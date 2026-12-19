@@ -139,6 +139,9 @@ Result: `org-repo` (e.g., `myorg-myrepo`). All output paths use `$AW_DIR/<domain
 | Design | `/design-mockup`, `/design-verify`, `/design-shotgun` | `design/` (`design-shotgun` writes to `design/shotgun/`) |
 | Prototypes | `/clickable-prototype` | `prototypes/<slug>/` (brief.md, probe.mjs, shots/) |
 | Verification | `/verify-app` | `verification/` |
+| Simplify | `/simplify` | `simplify/` (lens findings) |
+| Stacked PRs | `/split-to-prs` | `split/<branch-slug>/` (plan.md) |
+| PR diagrams | `/attach-diagram-to-pr` | `diagrams/<pr>/` (source, rendered image, new body) |
 | Security | `/cso` | `security/` |
 | Videos | `/system-design-video` | `videos/<design>/<persona>/` |
 | Formal verification | `/formal-verify` | `formal-verify/<slug>/` (<Module>.tla, .cfg, .witness.cfg, properties.md, report.md) |
@@ -199,7 +202,7 @@ Every skill name and description a provider loads costs tokens in every session,
 
 | Pack | Flag | Skills |
 |------|------|--------|
-| `core` | always | Review, debugging, planning, verification, shipping, the C# scaffolds, `meta`, `judge`, plus `bootstrap` (35 + `bootstrap`) |
+| `core` | always | Review, debugging, planning, verification, shipping, the C# scaffolds, `meta`, `judge`, plus `bootstrap` (38 + `bootstrap`) |
 | `design` | `--with-design` (also turns on `external`) | The web and desktop design pipeline: `design-analyze`, `design-language`, `design-mockup`, `design-implement`, `design-refine`, `design-shotgun`, `design-verify` and their web and desktop members (14) |
 | `ios` | `--with-ios` | `design-*-ios` and `verify-ios` (6). The pack also carries the `xcodebuildmcp` MCP server (macOS) and Claude's `swift-lsp` plugin, both on macOS only: off means setup removes that MCP registration from every provider |
 | `extra` | `--with-all` | Rarely used skills: `bugReport`, `ui-before-after` (2) |

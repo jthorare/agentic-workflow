@@ -144,7 +144,7 @@ internal sealed class BoardLiveSessions
         LocalWork local)
     {
         var boardCardIds = boardCards.Select(static c => c.Id).ToHashSet();
-        var boardPrs = boardCards.Select(static c => c.PrimaryPr).OfType<string>().Select(NormalPr)
+        var boardPrs = boardCards.Select(static c => c.PrimaryPr).OfType<string>().Select(BoardSessionScope.NormalPr)
             .Concat(unboundPrs.Select(static u => u.Key)).ToHashSet(StringComparer.Ordinal);
         var linkedHere = new HashSet<string>(StringComparer.Ordinal);
         var linkedElsewhere = new HashSet<string>(StringComparer.Ordinal);
@@ -166,10 +166,10 @@ internal sealed class BoardLiveSessions
 
     private static bool IsOnThisBoard(SessionLinkRow link, HashSet<BoardCardId> boardCardIds, HashSet<string> boardPrs) =>
         (link.Card is { } cid && boardCardIds.Contains(cid))
-        || (link.PrimaryPr is { } pr && boardPrs.Contains(NormalPr(pr)));
+        || (link.PrimaryPr is { } pr && boardPrs.Contains(BoardSessionScope.NormalPr(pr)));
 
     private static bool IsBoundElsewhere(SessionLinkRow link, IReadOnlySet<string> boundByCard) =>
-        link.Card is not null || (link.PrimaryPr is { } pr && boundByCard.Contains(NormalPr(pr)));
+        link.Card is not null || (link.PrimaryPr is { } pr && boundByCard.Contains(BoardSessionScope.NormalPr(pr)));
 
     private static List<ObservedSession> CollectRelevant(
         IReadOnlyList<ObservedSession> sessions,
@@ -257,6 +257,4 @@ internal sealed class BoardLiveSessions
         SessionState.Unknown => 3,
         _ => 3,
     };
-
-    private static string NormalPr(string pr) => BoardPr.TryParse(pr, out var repo, out var number) ? BoardPr.Format(repo, number) : pr;
 }

@@ -2,12 +2,15 @@
 
 Read after `_preamble.md`, only when `${AW_PREAMBLE:-on}` is not `off`.
 
-> **Agentic Workflow** — 59 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
+> **Agentic Workflow** — 62 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
 >
 > Setup links only the core skill pack by default. It links the design, iOS and extra skills, and the external packs, only with `--with-design`, `--with-ios` or `--with-all`. `$AW_STATE_DIR/installed-packs` lists the packs it linked. A skill in this table that the host doesn't offer is in a pack that is off: say once which pack it is in, and go on without it.
 >
 > | Skill | Purpose |
 > |-------|---------|
+> | `/simplify` | Tidy the branch diff for reuse, clarity and efficiency; `--prose` fixes Markdown style hits |
+> | `/split-to-prs` | Cut a large branch into stacked PRs, lowest layer first |
+> | `/attach-diagram-to-pr` | Draw a diagram and put it in the PR description between marker comments |
 > | `/review` | Multi-agent PR code review |
 > | `/postReview` | Publish review findings to GitHub |
 > | `/addressReview` | Implement review fixes in parallel |

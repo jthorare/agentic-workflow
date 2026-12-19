@@ -22,29 +22,29 @@ internal sealed class RexCliWallSync(IToolRunner runner, Func<string, string?> e
     private readonly RexNativeWallTiler _nativeTiler = new(new RexCli(runner, environment, systemFolders));
 
     /// <inheritdoc/>
-    public ValueTask<Result<RexWallSyncOutcome>> Sync(RexWallSyncPlan plan, CancellationToken cancellationToken)
+    public async ValueTask<Result<RexWallSyncOutcome>> Sync(RexWallSyncPlan plan, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(plan);
         if (ValidatePlan(plan) is { } invalid)
         {
-            return ValueTask.FromResult<Result<RexWallSyncOutcome>>(invalid);
+            return invalid;
         }
 
         var rex = _cli.Locate();
         if (rex is null)
         {
-            return ValueTask.FromResult<Result<RexWallSyncOutcome>>(Unavailable("rex is not installed (fix: install the Rex app and its CLI)"));
+            return Unavailable("rex is not installed (fix: install the Rex app and its CLI)");
         }
 
         if (!_cli.Answers(rex, cancellationToken))
         {
-            return ValueTask.FromResult<Result<RexWallSyncOutcome>>(Unavailable("the Rex server did not answer `rex version`"));
+            return Unavailable("the Rex server did not answer `rex version`");
         }
 
-        return ValueTask.FromResult(Execute(rex, plan, cancellationToken));
+        return await Execute(rex, plan, cancellationToken).ConfigureAwait(false);
     }
 
-    private Result<RexWallSyncOutcome> Execute(RexBinary rex, RexWallSyncPlan plan, CancellationToken cancellationToken)
+    private async ValueTask<Result<RexWallSyncOutcome>> Execute(RexBinary rex, RexWallSyncPlan plan, CancellationToken cancellationToken)
     {
         var existingId = FindSessionId(rex, plan.SessionName, cancellationToken);
         var ratios = RexWallRatios.HorizontalSplits(plan.TmuxPanes.Count);
@@ -62,7 +62,18 @@ internal sealed class RexCliWallSync(IToolRunner runner, Func<string, string?> e
             existingId ??= FindSessionId(rex, plan.SessionName, cancellationToken);
         }
 
-        var native = _nativeTiler.Tile(rex, plan, existingId, cancellationToken);
+        var prepared = _nativeTiler.Prepare(rex, plan, existingId, cancellationToken);
+        if (plan.BeforeMoves is { } record && prepared.Planned.Count > 0)
+        {
+            // why: the origin of every window is on the ledger before the first one leaves its session; a failed write stops the sync with nothing moved.
+            var written = await record(prepared.Planned, cancellationToken).ConfigureAwait(false);
+            if (written.IsError)
+            {
+                return written.Error;
+            }
+        }
+
+        var native = _nativeTiler.Finish(rex, prepared, cancellationToken);
         tiled.AddRange(native.Tiled);
         var finalRatios = plan.TmuxPanes.Count > 1 ? ratios : native.Ratios;
         string? warnCode = null;
@@ -70,10 +81,10 @@ internal sealed class RexCliWallSync(IToolRunner runner, Func<string, string?> e
         if (native.External.Count > 0)
         {
             warnCode = SindriErrors.RexWallPartialSync.Code;
-            warnDetail = $"External non-tmux Rex block(s) cannot be tiled into {plan.SessionName}: {string.Join(", ", native.External)}";
+            warnDetail = $"External non-tmux Rex block(s) left where they are (no window of their own, or a window shared with other blocks) and not tiled into {plan.SessionName}: {string.Join(", ", native.External)}";
         }
 
-        return new RexWallSyncOutcome(plan.SessionName, tiled, native.External, finalRatios, warnCode, warnDetail);
+        return new RexWallSyncOutcome(plan.SessionName, tiled, native.External, finalRatios, warnCode, warnDetail) { Moved = native.Moved };
     }
 
     private Result<List<string>> BuildHorizontalWall(RexBinary rex, RexWallSyncPlan plan, string? existingId, CancellationToken cancellationToken)

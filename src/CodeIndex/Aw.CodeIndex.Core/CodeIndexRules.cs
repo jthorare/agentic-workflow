@@ -54,8 +54,12 @@ public static class CodeIndexRules
     /// <summary>The estimated Jaccard similarity at or above which two symbols are near clones.</summary>
     public const double NearCloneThreshold = 0.8;
 
-    /// <summary>A new symbol with fewer tokens is never checked for duplicates, and an indexed one with fewer is never named as one (issue 4928).</summary>
-    public const int MinDuplicateTokens = 25;
+    /// <summary>
+    /// A new symbol with fewer tokens is never checked for duplicates, and an indexed one with fewer is never named as one (issue 4928).
+    /// 16, not 25 (issue 5544): a small helper, a selector or a one-expression query fragment runs 16 to 24 tokens, and a one-line
+    /// arithmetic or accessor helper stays under 16. Below <see cref="MinCloneTokens"/> only an identical shape matches (no MinHash).
+    /// </summary>
+    public const int MinDuplicateTokens = 16;
 
     /// <summary>Most clone candidates the duplicate check reads again at the head for one new symbol, best first.</summary>
     public const int MaxDuplicateCandidates = 20;

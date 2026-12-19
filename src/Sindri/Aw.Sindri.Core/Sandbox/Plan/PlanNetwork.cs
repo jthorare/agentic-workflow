@@ -15,4 +15,9 @@ public sealed record PlanNetwork(
     int SindriPort,
     int ProxyPort,
     string NetDir,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? LearnUntil = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? LearnUntil = null)
+{
+    /// <summary>True when macOS Seatbelt opens localhost TCP bind/inbound/outbound for an agent's embedded loopback server (Antigravity binds 127.0.0.1:0); external egress stays locked to the proxy.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AllowLoopback { get; init; }
+}
