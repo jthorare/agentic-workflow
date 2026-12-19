@@ -157,6 +157,31 @@ public sealed class CheckTraitsTests
     }
 
     [Theory, Trait("Lane", "unit")]
+    [InlineData("eslint", "eslint.config.js", "{}", "package.json", "{\"devDependencies\":{\"eslint\":\"9.0.0\"}}")]
+    [InlineData("eslint", ".eslintrc.json", "{}", "package.json", "{\"devDependencies\":{\"eslint\":\"8.0.0\"}}")]
+    [InlineData("ruff", "ruff.toml", "", "pyproject.toml", "")]
+    [InlineData("ruff", "pyproject.toml", "[tool.ruff]\nline-length = 100", "README.md", "")]
+    [InlineData("dotnet-format", ".editorconfig", "root = true", "global.json", "{}")]
+    [InlineData("dotnet-format", ".editorconfig", "root = true", "Directory.Build.props", "<Project />")]
+    public async Task CheckTraits_skips_a_trait_when_the_named_linter_is_set_up(string linter, string fileA, string textA, string fileB, string textB)
+    {
+        using var repo = new TraitRepo();
+        repo.Write(".agents/traits/no-todo.yaml", TraitRepo.TraitText + "\ncovered_by_linter: " + linter);
+        repo.Write(fileA, textA);
+        if (!string.Equals(fileA, fileB, StringComparison.Ordinal))
+        {
+            repo.Write(fileB, textB);
+        }
+
+        using var harness = new CheckTraitsHarness(repo, CheckTraitsHarness.Violating());
+
+        var result = await harness.Service.Handle(A.CheckTraitsRequest().Edit("src/app.ts").Build(), _ct);
+
+        Assert.Empty(result.Value.Findings);
+        Assert.Empty(harness.Jev.Asked);
+    }
+
+    [Theory, Trait("Lane", "unit")]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]

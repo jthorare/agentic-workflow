@@ -5,7 +5,7 @@ namespace Aw.Judge.Features.CheckTraits;
 /// <summary>
 /// Whether a repo runs a linter, so a trait that duplicates the linter's rule is not worth a model call. A linter counts
 /// only when the repo has both its config file and a sign it is installed (a package.json dependency, a global.json or Directory.Build.props,
-/// a pyproject table); a stray config alone does not. An unknown linter name never counts: the trait still runs.
+/// a pyproject table); a stray config alone does not, except ruff, whose own config file (ruff.toml) is enough. An unknown linter name never counts: the trait still runs.
 /// </summary>
 /// <param name="files">The repo's files.</param>
 /// <param name="root">The repo's top-level directory.</param>
