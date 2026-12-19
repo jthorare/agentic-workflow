@@ -3,7 +3,7 @@
 Literal PR-body template with evidence embedding rules (CD13). Referenced by shipRelease and specToProvenPR.
 Referenced via: SHARED_DIR pattern (CD2).
 
-Write the body in the toolkit's plain style, `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/packs/style/plain/voice.md`: short sentences, one term per meaning, steps as numbered lists, and a tldraw diagram where a picture explains it better.
+Write the body in the toolkit's plain style, `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/packs/style/plain/voice.md`: short sentences, one term per meaning, steps as numbered lists, and a tldraw diagram where a picture explains it better (pick its format with `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/diagram-formats.md`).
 
 ```markdown
 ## Summary

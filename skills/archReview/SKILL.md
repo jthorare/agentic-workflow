@@ -56,7 +56,7 @@ Search files to discover these -- do not assume paths.
 
 ## Step 4: Generate Mandatory Diagrams
 
-Create three mermaid diagrams. These are **mandatory** -- the review is incomplete without them. Every diagram must satisfy two assertions:
+Create three diagrams (tldraw through `draw_diagrams.mjs` when it runs, mermaid otherwise; pick each format with `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/diagram-formats.md`, no default flowchart). These are **mandatory** -- the review is incomplete without them. Every diagram must satisfy two assertions:
 
 - **≥3 nodes named after real components** from Step 3 (actual module, file, service, or table names — e.g. `cli.ts`, `ledger.db`, `decisions.sqlite`)
 - **No placeholder labels** — generic labels such as "Component A", "Service", "Input", "Transform", "Store" do not count; a diagram containing them is invalid and the review is incomplete.
