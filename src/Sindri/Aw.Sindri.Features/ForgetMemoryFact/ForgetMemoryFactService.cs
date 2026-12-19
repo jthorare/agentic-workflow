@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Memory;
 
 namespace Aw.Sindri.Features.ForgetMemoryFact;
@@ -9,11 +10,13 @@ namespace Aw.Sindri.Features.ForgetMemoryFact;
 /// <param name="store">The memories.</param>
 /// <param name="time">The clock, for 'expired'.</param>
 /// <param name="events">Records who forgot the facts (#2460).</param>
-internal sealed class ForgetMemoryFactService(IMemoryStore store, TimeProvider time, MemoryEvents events) : IService<ForgetMemoryFactRequest, ForgetMemoryFactResponse>
+/// <param name="callers">Who is forgetting; the owner-only memories refuse anyone else.</param>
+internal sealed class ForgetMemoryFactService(IMemoryStore store, TimeProvider time, MemoryEvents events, ICallerContextAccessor callers) : IService<ForgetMemoryFactRequest, ForgetMemoryFactResponse>
 {
     private readonly IMemoryStore _store = store;
     private readonly TimeProvider _time = time;
     private readonly MemoryEvents _events = events;
+    private readonly ICallerContextAccessor _callers = callers;
 
     public async ValueTask<Result<ForgetMemoryFactResponse>> Handle(ForgetMemoryFactRequest request, CancellationToken cancellationToken)
     {
@@ -22,6 +25,11 @@ internal sealed class ForgetMemoryFactService(IMemoryStore store, TimeProvider t
         if (name.IsError)
         {
             return name.Error;
+        }
+
+        if (ReservedMemoryNames.Refusal(_callers, name.Value) is { } refused)
+        {
+            return refused;
         }
 
         var chosen = new[] { !string.IsNullOrWhiteSpace(request.Fact), !string.IsNullOrWhiteSpace(request.Tag), request.Expired }.Count(static c => c);

@@ -87,6 +87,39 @@ internal sealed class RexCli(IToolRunner runner, Func<string, string?> environme
             : null;
     }
 
+    /// <summary>The block ids in one window (`rex block ls -s S -w W --json`), or null when Rex failed or its answer has no `blocks` array.</summary>
+    /// <param name="rex">The binary.</param>
+    /// <param name="session">The window's session id, already checked with <see cref="Core.Sessions.RexBlockId"/>.</param>
+    /// <param name="window">The window id, already checked the same way.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    /// <returns>The ids, or null.</returns>
+    internal IReadOnlyList<string>? WindowBlockIds(RexBinary rex, string session, string window, CancellationToken cancellationToken)
+    {
+        if (Call(rex, RexArgv.ListWindowBlocks(session, window), standardInput: null, cancellationToken) is not { } json)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("blocks", out var blocks)
+                || blocks.ValueKind != System.Text.Json.JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            return [.. blocks.EnumerateArray()
+                .Select(static b => b.ValueKind == System.Text.Json.JsonValueKind.Object && b.TryGetProperty("block_id", out var id) && id.ValueKind == System.Text.Json.JsonValueKind.String ? id.GetString() : null)
+                .OfType<string>()];
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
     // Parses the tabular output of `rex block ls -A --short=false`:
     // SESSION  WINDOW  ID  FLAVOR  LABEL  PLACEMENT  OWNER
     private string? FindSessionForBlock(RexBinary rex, string block, CancellationToken cancellationToken)
