@@ -17,7 +17,7 @@ public sealed class ConnectFlowTests
         Assert.Equal(LinkPhase.Connected, state.Phase);
         Assert.True(state.LocalPort > 50000);
         Assert.Equal(1, f.Transport.ForwardsOpened);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -31,7 +31,7 @@ public sealed class ConnectFlowTests
         Assert.Equal(
             [LinkPhase.Reaching, LinkPhase.SigningIn, LinkPhase.CheckingSindri, LinkPhase.OpeningPort, LinkPhase.Pairing, LinkPhase.Connected],
             f.Phases.Distinct().ToList());
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -61,7 +61,7 @@ public sealed class ConnectFlowTests
         Assert.Equal(LinkPhase.Connected, state.Phase);
         var stored = await f.Rig.Secrets.Load(f.Rig.Typed.Id, LinkFixture.Ct);
         Assert.Equal(f.Machine.HostKey.Sha256, stored.Pin!.Sha256);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -69,13 +69,13 @@ public sealed class ConnectFlowTests
     {
         var f = new LinkFixture();
         _ = await f.Connected();
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
 
         var state = await f.Connect();
 
         Assert.Equal(LinkPhase.Connected, state.Phase);
         Assert.DoesNotContain(LinkPhase.CheckingHostKey, f.Phases);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -113,7 +113,7 @@ public sealed class ConnectFlowTests
         Assert.DoesNotContain("old-credential", f.Http.CredentialsSeen, StringComparer.Ordinal);
         var firstWriteOfNewPin = f.Rig.Secrets.Writes.First(w => w.Contains(f.Machine.HostKey.Sha256, StringComparison.Ordinal));
         Assert.EndsWith("credential= paired=", firstWriteOfNewPin, StringComparison.Ordinal);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -151,7 +151,7 @@ public sealed class ConnectFlowTests
         Assert.Equal(LinkPhase.Connected, state.Phase);
         Assert.Contains(f.Rig.KeyLine, f.Machine.AuthorizedKeys, StringComparison.Ordinal);
         Assert.Equal(["password", "key:ssh-ed25519"], f.Transport.SignIns.Take(2).ToList());
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -165,7 +165,7 @@ public sealed class ConnectFlowTests
         _ = await f.Link.InstallKey(new LinkPassword(secret), LinkFixture.Ct);
 
         Assert.DoesNotContain("unmistakable", f.Everything(), StringComparison.Ordinal);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]

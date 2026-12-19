@@ -24,13 +24,14 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
     /// <returns>A live link, a host key question or a failure.</returns>
     internal async ValueTask<DialOutcome> Dial(DialPlan plan, StoredLink stored, CancellationToken cancellationToken)
     {
+        var round = box.Round;
         var opened = await OpenSession(plan, stored.Pin, cancellationToken).ConfigureAwait(false);
         if (opened.Session is not { } session)
         {
             return opened.Stop ?? DialOutcome.Stop(LinkFailure.Other);
         }
 
-        var run = new DialRun(session, plan, stored);
+        var run = new DialRun(session, plan, stored, round);
         var outcome = DialOutcome.Stop(LinkFailure.Other);
         try
         {
@@ -125,7 +126,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
         }
 
         return run.Forward is { } forward && run.Credential is { } credential
-            ? DialOutcome.Ok(new LiveLink(run.Session, forward, run.Install, credential))
+            ? DialOutcome.Ok(new LiveLink(run.Session, forward, run.Install, credential, run.Round))
             : DialOutcome.Stop(LinkFailure.Other, "the link ended up without a forward or a credential");
     }
 

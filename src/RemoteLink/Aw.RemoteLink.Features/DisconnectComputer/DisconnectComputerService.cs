@@ -9,7 +9,7 @@ internal sealed class DisconnectComputerService(ComputerLinks links) : IService<
     public async ValueTask<Result<DisconnectComputerResponse>> Handle(DisconnectComputerRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var state = await links.Do(request.ComputerId, static (link, token) => link.Disconnect(token), cancellationToken).ConfigureAwait(false);
+        var state = await links.Do(request.ComputerId, static (link, _) => link.Disconnect(), cancellationToken).ConfigureAwait(false);
         return state.Map(static s => new DisconnectComputerResponse(s));
     }
 }

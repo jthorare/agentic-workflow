@@ -33,10 +33,10 @@ public sealed class SlicesTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Every_slice_service_resolves_from_the_registration()
+    public async Task Every_slice_service_resolves_from_the_registration()
     {
-        using var provider = Build(new LinkFixture());
-        using var scope = provider.CreateScope();
+        await using var provider = Build(new LinkFixture());
+        await using var scope = provider.CreateAsyncScope();
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<ConnectComputerRequest, ConnectComputerResponse>>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<TrustHostKeyRequest, TrustHostKeyResponse>>());

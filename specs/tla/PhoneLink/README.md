@@ -8,14 +8,14 @@ The in-process ssh link from the phone to one computer's Sindri: the person's ca
 
 - `PhoneLink.tla`: one dial machine per driver (`c1`, `c2` are call slots, `k` is the keeper's own dial). Steps: open session (pin decides), status (install id), forward, ready read, sign-in or pair, credential check, hand-over to the keeper, `SideDispose` (fire and forget; a dispose may hang and is then counted as abandoned).
 - The keeper: wait (dropped / 15 s tick / kick), probe (read the install id, then check the credential), judge (second miss or a kick ends the link), backoff, reconnect dial with `MayPair` false.
-- The host: the two scripts of `AuthorizedKeysCommands` as steps (install: grep, then append; remove: grep -v to a temp file, truncate, write), a script kill.
+- The host: the two scripts of `AuthorizedKeysCommands` as steps (install: grep, then append; remove: grep -v to a temp file, then mv over the target), a script kill.
 
 ## Actors
 
 1. The person: Connect, PairAgain, InstallKey(password), TrustHostKey, TrustComputerChange, RemoveKeyFromComputer, Disconnect. A second call while one runs is refused (the busy flag, AW-LINK-002).
 2. The keeper loop (`LinkKeeper.Run`).
 3. The environment: a session drops, the host key flips, the far end of the forward becomes another install or another program, the computer is swapped, the host revokes the device (401), sshd stops accepting the key, a dial step fails, the forward is refused.
-4. iOS: Background (no step runs; sessions may die silently), Return, then Resume (wakes a Connected keeper only).
+4. iOS: Suspend (a connected link reads Checking from here), Background (the freeze: no step runs; sessions may die silently), Return, then Resume (makes every proof that began before it old, wakes the keeper of a link, and from Idle or after ConnectionLost dials once with the stored credential).
 5. A dispose that never returns.
 
 ## Invariants
@@ -26,11 +26,14 @@ The in-process ssh link from the phone to one computer's Sindri: the person's ca
 - `PersonOnlyPairs`: a pair step runs only inside Connect or PairAgain, never in a reconnect, never in Resume, never after a 401 by itself.
 - `PasswordOnce`: the password is used in at most one session and is not held after the call returns.
 - `NoStaleLive`: while Connected over a session known dropped, in the foreground, the keeper is in a loop step that will end it (wait, probe, judge); never idle.
+- `NeverLiveUnproven`: a session that died while the app slept is never shown as Connected, before the freeze, after the return or after Resume.
 - `NothingLeftOpen`: after Disconnect, no session is open; only abandoned disposes remain, counted and at most `MaxAband`.
 - `OneDialAtATime`, `OneCallAtATime`: at most one dial in flight; at most one call running.
 - `OldCredentialNeverToNewComputer`: a credential minted for install A is never sent to install B; trusting a changed key or computer forgets the credential and the paired install in one step.
 - `RefusedForwardNeverRetried`: ForwardingRefused ends the dial; the loop does not retry it.
 - `KeyLineOnceWhenSequential`: without two overlapping install scripts `authorized_keys` holds the phone's line at most once.
+- `RemoveTakesEveryCopy`: a remove script that finished leaves none of the phone's lines, also after two overlapping installs wrote two.
+- `NoPartialFile`: a remove script that is killed leaves the old `authorized_keys` or the new one.
 - Liveness: `DropEndsConnectedOrFailed` (a drop ends Connected again or Failed, never a stall) and `DisconnectReachesIdle` (Disconnect ends Idle even with a hanging dispose).
 
 ## Configs and bounds
@@ -47,11 +50,11 @@ The in-process ssh link from the phone to one computer's Sindri: the person's ca
 
 ## Gaps
 
-Each `gaps/*.cfg` flips one constant and must fail on the invariant named on its first line: `ReconnectPairs`, `ResumePairs`, `PasswordBeforeHostKeyCheck`, `SignInAfterChange`, `InlineDispose` (liveness), `SkipIdCheck`, `NoBusyFlag`, `KeepCredentialOnTrust`, `RetryRefused`. Two witnesses show limits the code has today: `StaleAfterReturn` (after Return the state still reads Connected over a dead session until the Resume probe ends), `InstallTwoRuns` (two overlapping install scripts both pass the grep and both append) and `RemoveKilledMidWrite` (the remove script's `cat "$t" > "$f"` is not atomic).
+Each `gaps/*.cfg` flips one constant and must fail on the invariant named on its first line: `ReconnectPairs`, `ResumePairs`, `PasswordBeforeHostKeyCheck`, `SignInAfterChange`, `InlineDispose` (liveness), `SkipIdCheck`, `NoBusyFlag`, `KeepCredentialOnTrust`, `RetryRefused`, `StaleAfterReturn` (no Suspend mark: Connected over a session that died in the freeze), `RemoveKilledMidWrite` (a remove that writes over the file in place) and `RemoveOneCopy` (a remove that takes one copy only). One witness shows a limit the code has: `InstallTwoRuns` (two overlapping install scripts both pass the grep and both append). Remove takes every copy, so the limit leaves no access behind.
 
 ## Not modelled
 
-The ssh library, timeouts and the 15 s tick as data, the Http payloads, `LinkRules.Clean`, the keystore, notification delivery, and the content of `authorized_keys` beyond the count of the phone's line and a partial-file flag. `grep -qF` matches any line that contains the key body, not only the phone's own line; the model treats a match as the phone's line. Liveness with Background is not checked (strong fairness was too slow); Background is checked for safety only.
+The ssh library, timeouts and the 15 s tick as data, the Http payloads, `LinkRules.Clean`, the keystore, notification delivery, and the content of `authorized_keys` beyond the count of the phone's line and a partial-file flag. A line another program adds to `authorized_keys` between the remove script's read and its `mv` is lost. An install script that the computer still runs after the phone gave up can add the line after a later remove ended. `grep -qF` matches any line that contains the key body, not only the phone's own line; the model treats a match as the phone's line. Liveness with Background is not checked (strong fairness was too slow); Background is checked for safety only.
 
 ## Run
 

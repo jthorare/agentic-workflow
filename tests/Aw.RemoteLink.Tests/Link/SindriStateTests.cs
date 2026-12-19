@@ -43,7 +43,7 @@ public sealed class SindriStateTests
 
         Assert.Equal(LinkPhase.Connected, state.Phase);
         Assert.Contains(SindriCommands.Start, f.Transport.Commands, StringComparer.Ordinal);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]

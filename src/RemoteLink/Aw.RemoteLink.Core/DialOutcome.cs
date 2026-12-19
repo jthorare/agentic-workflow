@@ -35,9 +35,9 @@ internal sealed record DialOutcome
     /// <returns>The outcome.</returns>
     internal static DialOutcome Ask(HostKeySeen seen) => new() { HostKey = seen };
 
-    /// <summary>The state the outcome means.</summary>
+    /// <summary>The state of an outcome that isn't a live link; a live link goes through <see cref="LinkStateBox.Prove"/>.</summary>
     /// <returns>The state.</returns>
-    internal LinkState ToState() => Live is { } live
-        ? LinkState.Connected(live.LocalPort)
-        : HostKey is { } key ? LinkState.CheckingHostKey(key) : LinkState.Failed(Failure ?? LinkFailure.Other, Detail);
+    internal LinkState ToState() => HostKey is { } key
+        ? LinkState.CheckingHostKey(key)
+        : LinkState.Failed(Failure ?? LinkFailure.Other, Detail);
 }

@@ -1,7 +1,7 @@
 namespace Aw.RemoteLink.Core;
 
 /// <summary>A working link: the session, the forward on it and what was proven on the way.</summary>
-internal sealed class LiveLink(ISshSession session, ISshForward forward, InstallId install, DeviceCredential credential)
+internal sealed class LiveLink(ISshSession session, ISshForward forward, InstallId install, DeviceCredential credential, int round)
 {
     private int _released;
 
@@ -16,6 +16,9 @@ internal sealed class LiveLink(ISshSession session, ISshForward forward, Install
 
     /// <summary>Gets the credential this link uses.</summary>
     internal DeviceCredential Credential { get; } = credential;
+
+    /// <summary>Gets the <see cref="LinkStateBox.Round"/> the dial began in.</summary>
+    internal int Round { get; } = round;
 
     /// <summary>Gets the loopback port of the forward.</summary>
     internal int LocalPort => Forward.LocalPort;
