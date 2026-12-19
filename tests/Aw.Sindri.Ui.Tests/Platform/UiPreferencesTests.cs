@@ -31,6 +31,34 @@ public sealed class UiPreferencesTests
     }
 
     [Fact]
+    public void The_Reviews_queue_prefs_round_trip_through_the_file()
+    {
+        var kept = UiPreferences.Defaults with { ReviewsBoard = UiPreferences.ReviewsMine, ReviewsRepoOrder = ["b/two", "a/one"], ReviewsFoldedRepos = ["needs|a/one"], ReviewsHiddenRepos = ["c/three"] };
+
+        var read = PreferencesJson.Read(PreferencesJson.Write(kept));
+
+        Assert.Equal((UiPreferences.ReviewsMine, "b/two a/one", "needs|a/one", "c/three"), (read.ReviewsBoard, Line(read.ReviewsRepoOrder), Line(read.ReviewsFoldedRepos), Line(read.ReviewsHiddenRepos)));
+    }
+
+    [Fact]
+    public void A_file_without_the_Reviews_prefs_reads_Needs_My_Review_and_no_order()
+    {
+        var read = PreferencesJson.Read("""{"version":1}"""u8);
+
+        Assert.Equal((UiPreferences.ReviewsNeeds, string.Empty, string.Empty, string.Empty), (read.ReviewsBoard, Line(read.ReviewsRepoOrder), Line(read.ReviewsFoldedRepos), Line(read.ReviewsHiddenRepos)));
+    }
+
+    [Fact]
+    public void The_Reviews_prefs_drop_blank_and_repeated_entries_and_an_unknown_board()
+    {
+        var clamped = (UiPreferences.Defaults with { ReviewsBoard = "elsewhere", ReviewsRepoOrder = ["a/one", " ", "a/one", "b/two"], ReviewsHiddenRepos = ["", "c/three", "c/three"] }).Clamp();
+
+        Assert.Equal((UiPreferences.ReviewsNeeds, "a/one b/two", "c/three"), (clamped.ReviewsBoard, Line(clamped.ReviewsRepoOrder), Line(clamped.ReviewsHiddenRepos)));
+    }
+
+    private static string Line(IReadOnlyList<string>? entries) => string.Join(' ', entries ?? []);
+
+    [Fact]
     public void A_file_without_seen_pages_reads_them_as_empty()
     {
         var read = PreferencesJson.Read("""{"version":1,"lastPage":"Context"}"""u8);
