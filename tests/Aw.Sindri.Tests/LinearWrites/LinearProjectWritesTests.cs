@@ -379,7 +379,7 @@ public sealed class LinearProjectWritesTests
     {
         _ = await _slice.HoldLease();
         using var entered = Owner();
-        var recorder = new LedgerLinearWriteRecorder(_slice.Store, _slice.Held, _slice.Events, _slice.Callers);
+        var recorder = new LedgerLinearWriteRecorder(_slice.Store, _slice.Held, _slice.Events, _slice.Callers, Microsoft.Extensions.Logging.Abstractions.NullLogger<LedgerLinearWriteRecorder>.Instance);
 
         var failed = await recorder.RecordProject(new LinearProjectWrite("linear.project.changed", "linear:project/p1", ClientId: null, "name"), Token);
 

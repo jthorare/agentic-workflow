@@ -144,7 +144,7 @@ internal sealed class LinearStateMover(
         var result = await change.Handle(request, cancellationToken).ConfigureAwait(false);
         if (result.IsError)
         {
-            // why: after a write applied (then record/reread failed), Linear holds target; on SND-LINEAR-011 it may still hold opened; pre-read errors never touched Linear
+            // why: after a write applied (then the re-read failed; a failed record is no error since #5485, the recorder logs it), Linear holds target; on SND-LINEAR-011 it may still hold opened; pre-read errors never touched Linear
             return WasApplied(result.Error) ? Seen(result.Error, key, target.Uuid)
                 : string.Equals(result.Error.Code, LinearHubErrors.NoAnswer.Code, StringComparison.Ordinal) && !string.IsNullOrEmpty(opened) ? Seen(result.Error, key, opened)
                 : result.Error;

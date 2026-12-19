@@ -82,7 +82,7 @@ internal sealed class LinearTriageWriter(
 
         if (outcome.Value is LinearWriteApplied or LinearWriteAppliedNotStored)
         {
-            // why: Linear has the state change, so an error here would have the owner send the action again; and a caller that hangs up must not cancel the record of it (#5485)
+            // why: Linear has the state change, so an error here would have the owner send the action again; and a caller that hangs up must not cancel the record of it (#5485). The recorder logs a failed record with the issue and the sender, so the miss has a trace
             _ = await recorder.Record(new LinearWrite(EventTypes.LinearIssueChanged, key.Team, key.ToString(), ClientId: null, "state"), CancellationToken.None).ConfigureAwait(false);
             return true;
         }
