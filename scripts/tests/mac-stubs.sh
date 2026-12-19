@@ -5,11 +5,13 @@
 # DIR/env/<tool> (the environment of the last call) and DIR/fake (what each tool answers; a suite writes files there).
 # Nothing here reaches Apple, GitHub, launchd or a simulator.
 
+# shellcheck disable=SC2034  # read by the suites
 MAC_BASH="${MAC_TEST_BASH:-/bin/bash}"   # 3.2 on macOS; point MAC_TEST_BASH at a 3.2 build to try it on Linux
 
 mac_stub() { # mac_stub TOOL: the body on stdin
   { echo '#!/usr/bin/env bash'
     echo "S='$MAC'; F=\$S/fake; T=$1"
+    # shellcheck disable=SC2016  # expands inside the stub
     echo '{ for a in "$@"; do printf "%s " "$a"; done; echo; } >>"$S/calls/$T"; env >"$S/env/$T"'
     cat; } >"$MAC/bin/$1"
   chmod +x "$MAC/bin/$1"

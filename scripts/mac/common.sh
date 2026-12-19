@@ -1,0 +1,142 @@
+# scripts/mac/common.sh: what ios-sim.sh, the Mac box and the TestFlight release share. Source it, never run it.
+# shellcheck shell=bash
+# bash 3.2 (macOS /bin/bash): no associative arrays, no mapfile, no ${x,,}; an empty array under set -u is an error.
+
+# shellcheck disable=SC2034  # read by the scripts that source this
+IOS_PROJECT_DEFAULT=src/Sindri/Aw.Sindri.Ui.iOS/Aw.Sindri.Ui.iOS.csproj
+
+# aw_private PATH: 0 when nobody but the owner has any access to it
+aw_private() {
+  [ -e "$1" ] && [ -z "$(find -L "$1" -maxdepth 0 \( -perm -040 -o -perm -020 -o -perm -010 -o -perm -004 -o -perm -002 -o -perm -001 \) 2>/dev/null)" ]
+}
+
+# aw_conf FILE KEY [DEFAULT]: the value of the last KEY=value line. The file is read as text and never sourced, so a value
+# can't run anything. One pair of quotes around the value goes, and a leading ~/ or $HOME/ becomes the home folder.
+aw_conf() {
+  local v
+  v=$(sed -n "s/^[[:space:]]*$2=//p" "$1" 2>/dev/null | tail -n 1 | sed -e 's/[[:space:]]*$//')
+  case "$v" in \"*\") v=${v#\"}; v=${v%\"} ;; \'*\') v=${v#\'}; v=${v%\'} ;; esac
+  # shellcheck disable=SC2088,SC2016
+  case "$v" in '~/'*) v=$HOME/${v#'~/'} ;; '$HOME/'*) v=$HOME/${v#'$HOME/'} ;; esac
+  if [ -n "$v" ]; then printf '%s\n' "$v"; else printf '%s\n' "${3:-}"; fi
+}
+
+# aw_xml: escape stdin for a plist string
+aw_xml() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+
+# aw_notify TITLE TEXT: a macOS notification. The text is an argument of the script, never part of its source.
+aw_notify() {
+  osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run' -- "$1" "$2" >/dev/null 2>&1 || true
+}
+
+# aw_started PID: when the process started, so a pid that was used again is not taken for the old process
+aw_started() { LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' | sed -e 's/^ //' -e 's/ $//'; }
+
+# aw_lock DIR: 0 when this process holds the lock now, 1 when a live process does (its pid in AW_LOCK_PID). A lock whose
+# process is gone is taken over: moved aside first, so of two processes that see it only one gets it.
+# shellcheck disable=SC2034  # AW_LOCK_PID is read by the callers
+aw_lock() {
+  local pid started old
+  if ! mkdir "$1" 2>/dev/null; then
+    pid=$(sed -n 1p "$1/owner" 2>/dev/null); started=$(sed -n 2p "$1/owner" 2>/dev/null)
+    AW_LOCK_PID=$pid
+    if [ -z "$pid" ]; then   # made a moment ago and not signed yet, or its process died in between
+      sleep 2; pid=$(sed -n 1p "$1/owner" 2>/dev/null); started=$(sed -n 2p "$1/owner" 2>/dev/null); AW_LOCK_PID=$pid
+    fi
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ "$(aw_started "$pid")" = "$started" ]; then return 1; fi
+    old=$1.stale.$$
+    mv "$1" "$old" 2>/dev/null || return 1
+    if [ "$(sed -n 1p "$old/owner" 2>/dev/null)" != "$pid" ]; then   # someone else took it over first: give it back
+      mv "$old" "$1" 2>/dev/null; return 1
+    fi
+    rm -rf "$old"; mkdir "$1" 2>/dev/null || return 1
+  fi
+  { echo $$; aw_started $$; } >"$1/owner"
+}
+
+# aw_limit SECONDS COMMAND...: run it in its own process group and end the whole group after SECONDS (exit 124) or when
+# this shell is told to stop. macOS has no timeout(1). AW_CHILD is the group while it runs.
+aw_limit() {
+  local secs=$1 rc end; shift
+  set -m; "$@" & AW_CHILD=$!; set +m
+  end=$(($(date +%s) + secs))
+  while kill -0 "$AW_CHILD" 2>/dev/null; do
+    if [ "$(date +%s)" -ge "$end" ]; then aw_end_child; wait "$AW_CHILD" 2>/dev/null; AW_CHILD=; return 124; fi
+    sleep 1
+  done
+  wait "$AW_CHILD"; rc=$?
+  kill -KILL -- "-$AW_CHILD" 2>/dev/null   # what the command left behind in its group
+  AW_CHILD=; return $rc
+}
+aw_end_child() {
+  [ -n "${AW_CHILD:-}" ] || return 0
+  kill -TERM -- "-$AW_CHILD" 2>/dev/null; sleep 2; kill -KILL -- "-$AW_CHILD" 2>/dev/null; return 0
+}
+
+# ---- Xcode, the .NET iOS workload, simulators ----
+
+aw_major_minor() { echo "$1" | sed -E 's/^([0-9]+)(\.([0-9]+))?.*$/\1.\3/; s/\.$/.0/'; }
+aw_xcode_version() { xcodebuild -version 2>/dev/null | sed -n 's/^Xcode //p'; }
+aw_sim_rid() { if [ "$(uname -m)" = arm64 ]; then echo iossimulator-arm64; else echo iossimulator-x64; fi; }
+
+# aw_ios_missing ROOT PROJECT [sim]: one "- what: fix" line for each thing a build needs and this Mac lacks; 0 when none.
+# With sim, an iOS simulator is needed too. DEVELOPER_DIR, when set, picks the Xcode.
+aw_ios_missing() {
+  local root=$1 project=$2 n=0 sdk xc want tools=1
+  miss() { echo "- $1"; n=$((n + 1)); }
+  xc=$(aw_xcode_version)
+  if [ -z "$xc" ]; then
+    miss "Xcode: install it from the App Store or developer.apple.com, then: sudo xcode-select -s /Applications/Xcode.app (xcode-select points at $(xcode-select -p 2>/dev/null || echo nothing))"
+  elif ! xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1; then
+    miss "Xcode's first start: sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch"
+  fi
+  sdk=$(sed -nE 's/.*"version": *"([^"]+)".*/\1/p' "$root/global.json" | head -n 1)
+  if [ "$(cd "$root" && dotnet --version 2>/dev/null)" != "$sdk" ]; then
+    tools=0; miss ".NET SDK $sdk (global.json pins it): curl -fsSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh && bash dotnet-install.sh --version $sdk, with ~/.dotnet first on PATH"
+  elif ! (cd "$root" && dotnet workload list 2>/dev/null) | grep -qE '^ios[[:space:]]'; then
+    tools=0; miss "the .NET iOS workload: dotnet workload install ios (with sudo when dotnet is under /usr/local)"
+  fi
+  if [ ! -f "$root/$project" ]; then
+    miss "this checkout has no phone app yet ($project): update to a main that has it"
+  elif [ "$tools" = 1 ] && [ -n "$xc" ]; then
+    # the workload builds with one Xcode major.minor only and stops the build on any other
+    want=$(cd "$root" && dotnet msbuild "$project" -getProperty:RecommendedXcodeVersion 2>/dev/null | tr -d '[:space:]')
+    if [ -n "$want" ] && [ "$(aw_major_minor "$want")" != "$(aw_major_minor "$xc")" ]; then
+      miss "the installed .NET iOS workload needs Xcode $want and this is $xc: dotnet workload update, or install Xcode $want next to it and set DEVELOPER_DIR=/Applications/<that Xcode>.app/Contents/Developer"
+    fi
+  fi
+  if [ "${3:-}" = sim ] && [ -n "$xc" ] && [ -z "$(aw_sim_pick "")" ]; then
+    miss "an iPhone simulator: xcodebuild -downloadPlatform iOS"
+  fi
+  [ "$n" = 0 ]
+}
+
+# aw_sim_pick NAME: "<udid>\t<name>\t<runtime id>" of the simulator to use: the named one on its newest iOS, else an iPhone that
+# is already open, else the newest iOS's iPhone Pro, else any iPhone. Nothing when there is none.
+aw_sim_pick() {
+  xcrun simctl list devices -j 2>/dev/null | python3 -I -c '
+import json, re, sys
+want, found = sys.argv[1], []
+for rt, devs in json.load(sys.stdin).get("devices", {}).items():
+    m = re.search(r"iOS-(\d+)-(\d+)", rt)
+    if not m: continue
+    for d in devs:
+        n = d.get("name", "")
+        if not d.get("isAvailable", True) or n.startswith("aw-macbox"): continue
+        if want and n != want or not want and not n.startswith("iPhone"): continue
+        pro = bool(re.fullmatch(r"iPhone \d+ Pro", n))
+        found.append((d.get("state") == "Booted", (int(m[1]), int(m[2])), pro, n, d["udid"], rt))
+if found: print("\t".join(max(found)[k] for k in (4, 3, 5)))' "$1" 2>/dev/null
+}
+aw_sim_names() {
+  xcrun simctl list devices -j 2>/dev/null | python3 -I -c '
+import json, sys
+print("\n".join(sorted({d["name"] for rt, v in json.load(sys.stdin).get("devices", {}).items() if "iOS-" in rt for d in v if d.get("isAvailable", True)})))' 2>/dev/null
+}
+
+# aw_built_app PROJECT_DIR CONFIG RID: the newest .app of that build
+aw_built_app() { find "$1/bin/$2" -type d -name '*.app' -path "*/$3/*" -prune -exec ls -td {} + 2>/dev/null | head -n 1; }
+aw_plist_value() { plutil -extract "$2" raw -o - "$1" 2>/dev/null; }
+
+# aw_build_errors LOG: the distinct compiler and build errors, without the project in brackets
+aw_build_errors() { grep -hE '(: |^)error [A-Z]+[0-9]+ ?:' "$1" | sed -E 's/^[[:space:]]*//; s/ \[[^]]*\]$//' | sort -u | head -n "${2:-20}"; }
