@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ListWorktrees;
+using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -20,7 +21,7 @@ public sealed class ListWorktreeSlowTreeTests
         await rig.SeedTrackedWorktrees(12);
         var stuck = Path.Combine(rig.Root, "feat-seed-7");
         rig.ListInspector = new SlowInspector(rig.Inspector, (path, _) => string.Equals(path, stuck, StringComparison.Ordinal) ? new TaskCompletionSource().Task : Task.CompletedTask);
-        rig.Limits = new WorktreeReadLimits(TimeSpan.FromMilliseconds(300), Parallel: 4);
+        rig.Limits = new WorktreeReadLimits(TimeSpan.FromMilliseconds(300), Whole: TimeSpan.FromHours(1), Parallel: 4);
 
         var listed = await rig.List(WorktreeRig.Human()).AsTask().WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
 
@@ -40,12 +41,45 @@ public sealed class ListWorktreeSlowTreeTests
         await rig.SeedTrackedWorktrees(12);
         var gate = new Together(needed: 3);
         rig.ListInspector = new SlowInspector(rig.Inspector, (_, _) => gate.Enter());
-        rig.Limits = new WorktreeReadLimits(TimeSpan.FromSeconds(10), Parallel: 3);
+        rig.Limits = new WorktreeReadLimits(TimeSpan.FromSeconds(10), Whole: TimeSpan.FromHours(1), Parallel: 3);
 
         var listed = await rig.List(WorktreeRig.Human()).AsTask().WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(listed.Value.Worktrees, static w => w.NotRead);
         Assert.Equal(3, gate.Most);
+    }
+
+    [Fact]
+    public async Task The_list_has_one_limit_for_all_trees_together_so_a_git_that_answers_in_none_does_not_add_up()
+    {
+        using var rig = await WorktreeRig.Create();
+        await rig.SeedTrackedWorktrees(12);
+        rig.ListInspector = new SlowInspector(rig.Inspector, static (_, _) => new TaskCompletionSource().Task);
+        rig.Limits = new WorktreeReadLimits(PerTree: TimeSpan.FromHours(1), Whole: TimeSpan.FromSeconds(2), Parallel: 4);
+
+        var listed = await rig.List(WorktreeRig.Human()).AsTask().WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.Equal(12, listed.Value.Worktrees.Count(static w => w is { Tracked: true, NotRead: true, Dirty: true, Reclaimable: false }));
+    }
+
+    [Fact]
+    public async Task Reading_a_tree_never_writes_its_index_so_a_read_that_is_cut_off_leaves_no_index_lock()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var rig = await WorktreeRig.Create();
+        _ = await rig.Create(WorktreeRig.Human(), "feat/read");
+        var record = Assert.Single(await rig.Tracked());
+        var kept = Path.Combine(record.Path, "kept.txt");
+        await File.WriteAllTextAsync(kept, "one", ct);
+        _ = await GitProcess.Run(record.Path, ["add", "kept.txt"], ct);
+        File.SetLastWriteTimeUtc(kept, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));   // same bytes, another time: a plain 'git status' would lock the index and write the new time into it
+        var index = (await GitProcess.Run(record.Path, ["rev-parse", "--path-format=absolute", "--git-path", "index"], ct)).Output.Trim();
+        var before = await File.ReadAllBytesAsync(index, ct);
+
+        var state = await rig.Inspector.Inspect(record, ct);
+
+        Assert.True(state.Dirty);
+        Assert.Equal(before, await File.ReadAllBytesAsync(index, ct));
     }
 
     [Fact]
