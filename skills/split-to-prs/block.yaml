@@ -1,0 +1,17 @@
+schema: 1
+blocks:
+  - id: split-to-prs
+    sentence: Cuts a large branch into stacked pull requests, lowest layer first, and checks each slice builds alone.
+    inputs:
+      base: { type: text, label: "Base ref the stack starts from (default the repo's main branch)", required: false }
+    args:
+      - { flag: --base, input: base }
+    outputs:
+      prs:    { type: text, from: prs }
+      slices: { type: text, from: slices }
+    outcomes:
+      from: verdict
+      map: { done: done, planned: planned, not-needed: notNeeded, blocked: blocked }
+      success: done
+    pushes: true
+    maxDuration: 2h
