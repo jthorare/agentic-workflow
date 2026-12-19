@@ -30,7 +30,7 @@ mac_stubs() {
   {"name":"iPad Air","udid":"NEW-PAD","state":"Booted","isAvailable":true},
   {"name":"iPhone 18","udid":"NEW-PLAIN","state":"Shutdown","isAvailable":true},
   {"name":"iPhone 18 Pro Max","udid":"NEW-MAX","state":"Shutdown","isAvailable":true},
-  {"name":"iPhone 18 Pro","udid":"NEW-PRO","state":"Shutdown","isAvailable":true}]}}
+  {"name":"iPhone 18 Pro","udid":"NEW-PRO","deviceTypeIdentifier":"type.iPhone-18-Pro","state":"Shutdown","isAvailable":true}]}}
 J
   mac_stub uname <<'S'
 case "${1:-}" in -m) cat "$F/arch" ;; *) cat "$F/os" ;; esac
@@ -71,8 +71,31 @@ S
   mac_stub osascript </dev/null
   mac_stub sandbox-exec <<'S'
 [ "$1" = -f ] || exit 64
-cp "$2" "$S/fake/last-profile"; shift 2; exec "$@"
+cp "$2" "$F/last-profile"; prof=$2; shift 2
+[ -f "$F/sandbox-open" ] || for a; do
+  while IFS= read -r d; do case "$a" in "$d"/*) echo "$a: Operation not permitted" >&2; exit 1 ;; esac; done < <(sed -n 's/^(deny file-read\* file-write\* (subpath "\(.*\)"))$/\1/p' "$prof")
+done
+exec "$@"
 S
+  mkdir -p "$f/gh/posted"; echo '[]' >"$f/gh/issues.json"
+  mac_stub gh <<'S'
+G=$F/gh; q=.; lab=; body=; n=; prev=
+[ -f "$F/gh.exit" ] && exit "$(cat "$F/gh.exit")"
+for a; do case "$prev" in -q | --jq) q=$a ;; --add-label) lab=$a ;; --body-file) body=$a ;; view | comment | edit | close) n=$a ;; esac; prev=$a; done
+set_issue() { jq --argjson n "$n" "map(if .number == \$n then $1 else . end)" "$G/issues.json" >"$G/i.tmp" && mv "$G/i.tmp" "$G/issues.json"; }
+case "$1 $2" in
+  "auth status") [ ! -f "$F/gh-out" ] ;;
+  "issue list") jq '[.[] | select(.state == "OPEN" and ([.labels[].name] | index("for:mac")))]' "$G/issues.json" | jq -r "$q" ;;
+  "issue view") jq --argjson n "$n" '.[] | select(.number == $n)' "$G/issues.json" | jq -r "$q" ;;
+  "issue comment") [ -f "$F/no-comment" ] && exit 1; cat "$body" >>"$G/posted/$n" ;;
+  "issue edit") set_issue ".labels += [{\"name\":\"$lab\"}]" ;;
+  "issue close") set_issue '.state = "CLOSED"' ;;
+  "pr view") cat "$G/pr-$n.json" 2>/dev/null | jq -r "$q" ;;
+  api*) f=$(echo "$2" | sed 's#?.*##; s#[^A-Za-z0-9]#_#g'); [ -f "$F/api.exit" ] && exit "$(cat "$F/api.exit")"
+    if [ -f "$G/$f.json" ]; then jq -r "$q" "$G/$f.json"; else echo '[]' | jq -r "$q"; fi ;;
+esac
+S
+  mac_stub claude </dev/null
   mac_stub launchctl <<'S'
 case "$1" in
   bootstrap) touch "$F/loaded" ;;

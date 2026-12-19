@@ -19,7 +19,7 @@ sim() { mac_run "$MAC_BASH" "$R/scripts/ios-sim.sh" "$@"; }
 echo "== what is missing"
 echo Linux >"$F/os"; sim; expect "not on a Mac: says so, exit 3" 3 "runs on a Mac"; echo Darwin >"$F/os"
 sim --check; expect "--check with everything there" 0 "Xcode 27.0" "ready"
-check_not "--check builds nothing" called dotnet "build src"
+check_not "--check builds nothing" grep -q "^build " "$MAC/calls/dotnet"
 touch "$F/no-xcode"; sim --check; expect "no Xcode" 1 "Xcode" "xcode-select"; rm "$F/no-xcode"
 touch "$F/first-launch"; sim --check; expect "Xcode never opened" 1 "sudo xcodebuild -runFirstLaunch"; rm "$F/first-launch"
 : >"$F/dotnet-version"; sim --check; expect "the pinned .NET SDK is missing" 1 "10.0.403" "dotnet-install.sh"; echo 10.0.403 >"$F/dotnet-version"

@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# scripts/mac/: the Mac box against stub Mac tools and a stub gh over JSON fixtures, with a real git repo as "GitHub".
+# Who may start a job, what a job may touch, verdicts, resume, disk, install and uninstall. No Xcode, launchd or GitHub.
+# Run: bash scripts/tests/macbox.test.sh   (MAC_TEST_BASH=<bash 3.2> runs the scripts under that bash)
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# shellcheck source=scripts/tests/mac-stubs.sh
+. "$ROOT/scripts/tests/mac-stubs.sh"
+T="$(cd "$(mktemp -d)" && pwd -P)"
+LOOP=""
+trap '[ -z "$LOOP" ] || kill "$LOOP" 2>/dev/null; rm -rf "$T"' EXIT
+mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; B=$H/.aw-macbox
+P=src/Sindri/Aw.Sindri.Ui.iOS/Aw.Sindri.Ui.iOS.csproj
+mac_stub df <<'S'
+echo "Filesystem 1024-blocks Used Available Capacity Mounted"; echo "/dev/x 1 1 $(( $(cat "$F/free" 2>/dev/null || echo 100) * 1048576 )) 1% /"
+S
+
+# "GitHub": a bare repo with main, a PR branch and its refs/pull/7/head
+G="$T/gh.git"; W="$T/work"
+git init -q --bare "$G"; git init -q -b main "$W"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com GIT_CONFIG_NOSYSTEM=1
+mkdir -p "$W/scripts" "$W/$(dirname "$P")" "$W/tests/Phone.Tests"; cp -R "$ROOT/scripts/mac" "$W/scripts/"
+echo '{"sdk":{"version":"10.0.403"}}' >"$W/global.json"; echo '<Project/>' >"$W/$P"; echo '<Project/>' >"$W/tests/Phone.Tests/Phone.Tests.csproj"
+git -C "$W" add -A; git -C "$W" commit -qm one; git -C "$W" push -q "$G" main
+MAIN=$(git -C "$W" rev-parse HEAD)
+git -C "$W" checkout -qb feature; echo x >"$W/x"; git -C "$W" add -A; git -C "$W" commit -qm two; git -C "$W" push -q "$G" feature HEAD:refs/pull/7/head
+SHA=$(git -C "$W" rev-parse HEAD); git -C "$W" checkout -q main
+printf '[url "%s"]\n\tinsteadOf = https://github.com/acme/app.git\n' "$G" >"$H/.gitconfig"; unset GIT_CONFIG_GLOBAL
+
+box() { mac_run "$MAC_BASH" "$ROOT/scripts/mac/macbox.sh" "$@"; }
+conf() { sed -i.bak "/^#* *$1=/d" "$B/config"; echo "$1=$2" >>"$B/config"; chmod 600 "$B/config"; rm -f "$B/config.bak"; }
+issue() { # issue N TITLE AUTHOR
+  jq --argjson n "$1" --arg t "$2" --arg a "$3" '. + [{number:$n,title:$t,state:"OPEN",author:{login:$a},labels:[{name:"for:mac"}]}]' "$F/gh/issues.json" >"$F/i" && mv "$F/i" "$F/gh/issues.json"
+}
+pr() { # pr N STATE SHA FORK OWNER
+  jq -n --arg s "$2" --arg h "$3" --argjson x "$4" --arg o "$5" '{state:$s,headRefOid:$h,isCrossRepository:$x,headRepositoryOwner:{login:$o},headRepository:{name:"app"}}' >"$F/gh/pr-$1.json"
+}
+ctrf() { # ctrf NAME...: those tests failed, one passed
+  jq -n '{results:{tests:([{name:"N.Good.passes",status:"passed"}] + [$ARGS.positional[] | {name:.,status:"failed",message:"Expected 1 for @octocat | `x`",filePath:"/Users/someone/src/tests/A.cs",line:9}])}}' --args "$@" >"$F/ctrf.json"
+}
+fresh() { echo '[]' >"$F/gh/issues.json"; rm -rf "$F/gh/posted" "$B/runs" "$B/done" "$B/baseline" "$B/STOP" "$B/src" "$B/events.log"; mkdir "$F/gh/posted"; rm -f "$F"/gh/repos*; calls_reset; ctrf; pr 7 OPEN "$SHA" false acme; echo 0 >"$F/build.exit"; echo 0 >"$F/test.exit"; echo 'Build succeeded.' >"$F/build.out"; }
+events() { cat "$B/events.log" 2>/dev/null; }
+ev_has() { events | grep -qF -- "$1"; }
+labels() { jq -r --argjson n "$1" '.[] | select(.number == $n) | [.state] + [.labels[].name] | join(" ")' "$F/gh/issues.json"; }
+built() { grep -q "^build " "$MAC/calls/dotnet" 2>/dev/null; }
+
+echo "== install starts nothing"
+echo Linux >"$F/os"; box install; expect "not a Mac" 3 "Mac"; echo Darwin >"$F/os"
+box install; expect "install" 0 "ALLOWED_AUTHORS" "macbox.sh start"
+check "config is private" test "$(find "$B/config" -perm 600)" = "$B/config"
+check_not "no launchd agent yet" test -e "$H/Library/LaunchAgents/dev.agentic-workflow.macbox.plist"
+box start; expect "start refuses an empty allowlist" 1 "ALLOWED_AUTHORS is empty"
+box once; expect "so does a pass" 1 "ALLOWED_AUTHORS is empty"
+conf REPO acme/app; conf ALLOWED_AUTHORS "Owner, helper"; conf TEST_PROJECTS tests/Phone.Tests; conf SETTLE_SECONDS 0; conf MAIN_EVERY_HOURS 0; conf SCREENS "home,settings"
+chmod 644 "$B/config"; box once; expect "a config others can read is refused" 1 "chmod 600"; chmod 600 "$B/config"
+conf X '$(touch '"$T"'/ran)'; fresh; box once; check_not "a config value never runs" test -e "$T/ran"
+box install; check "a second install keeps the config" grep -q "Owner, helper" "$B/config"
+
+echo "== who may start a job"
+refused() { # refused NAME EVENT: nothing built, nothing posted, nothing labeled
+  box once; check "$1: $2" ev_has "$2"
+  check_not "$1: no build" built; check "$1: nothing posted" test -z "$(ls "$F/gh/posted")"; check "$1: no label" test "$(labels 1)" = "OPEN for:mac"
+}
+fresh; issue 1 "[validate] #7 $SHA" stranger; refused "a stranger's issue" "author stranger is not in ALLOWED_AUTHORS"
+fresh; issue 1 "[validate] #7 $SHA" owner; pr 7 OPEN "$SHA" true stranger; refused "a fork's PR" "not from a branch of acme/app"
+fresh; issue 1 "[validate] #7 $SHA" owner; pr 7 OPEN "$SHA" false other; refused "another owner's head" "not from a branch of acme/app"
+fresh; issue 1 "[validate] #7 $SHA" owner; pr 7 OPEN "$MAIN" false acme; refused "the head moved" "head is now"
+fresh; issue 1 "[validate] #7 $SHA" owner; pr 7 MERGED "$SHA" false acme; refused "a merged PR" "is MERGED"
+fresh; issue 1 "[validate] #7 $SHA" owner; echo '[{"event":"renamed"}]' >"$F/gh/repos_acme_app_issues_1_events.json"; refused "a renamed issue" "title was changed"
+fresh; issue 1 "[validate] #7 ${SHA:0:12}" owner; box once; check_not "a short sha is no request" built
+fresh; issue 1 "[validate] #7 $SHA; touch $T/ran" owner; box once; check_not "text after the sha is no request" built; check_not "and never runs" test -e "$T/ran"
+fresh; issue 1 "[validate] #7 $SHA" owner; echo 1 >"$F/api.exit"; box once; check_not "no answer about renames: no build" built; check_not "and it is tried again" test -e "$B/done/1"; rm "$F/api.exit"
+fresh; issue 1 "[validate] #7 $SHA" owner; echo 1 >"$F/gh.exit"; box once; check_not "GitHub does not answer: no build" built; rm "$F/gh.exit"
+# the head moves between the look at the queue and the checkout
+fresh; issue 1 "[validate] #7 $SHA" owner; cp "$MAC/bin/gh" "$T/gh"
+mac_stub gh <<S
+if [ "\$1 \$2" = "pr view" ]; then c=\$(cat "\$F/n" 2>/dev/null || echo 0); echo \$((c+1)) >"\$F/n"; [ "\$c" = 0 ] || sed -i.bak "s/$SHA/$MAIN/" "\$F/gh/pr-7.json"; fi
+exec "$T/gh" "\$@"
+S
+box once; check_not "the head moves after the first look: no build" built; check "and says why" ev_has "head is now"; cp "$T/gh" "$MAC/bin/gh"
+
+echo "== a green job"
+fresh; issue 1 "[validate] #7 $SHA" owner; box once
+check "label and close" test "$(labels 1)" = "CLOSED for:mac mac:pass"
+check "the order is comment, label, close" test "$(grep -oE '^issue (comment|edit|close)' "$MAC/calls/gh" | tr '\n' ' ')" = "issue comment issue edit issue close "
+OUT=$(cat "$F/gh/posted/1"); CODE=0; expect "the report" 0 "Mac validation: pass" "$SHA" "1 passed, 0 skipped, 0 failed" "2 screenshots"
+check "a shot per screen, on the Mac only" test "$(ls "$B/runs/$SHA/shots" | tr '\n' ' ')" = "home.png settings.png "
+check_not "nothing is pushed" grep -rq push "$MAC/calls/git" 2>/dev/null
+check "its own simulator, erased first" called xcrun "simctl erase BOX-SIM"
+check "made from the newest Pro" called xcrun "simctl create aw-macbox type.iPhone-18-Pro"
+check_not "the owner's simulators stay alone" grep -qE "NEW-PRO|OLD-PRO" "$MAC/calls/xcrun"
+check_not "no model run by default" test -e "$MAC/calls/claude"
+check_not "the tree has no .git" test -e "$B/src/.git"
+box once; check "a closed request does not run again" test "$(grep -c '^build ' "$MAC/calls/dotnet")" = 1
+
+echo "== what a job can reach"
+check_not "no key folder, token or ssh agent in its environment" grep -qiE "aw-ios-release|AW_IOS_RELEASE_HOME|TOKEN|SSH_AUTH|ASC_" "$MAC/env/dotnet"
+for d in .aw-ios-release .ssh .config/gh; do check "Seatbelt denies ~/$d" grep -qF "(deny file-read* file-write* (subpath \"$H/$d\"))" "$F/last-profile"; done
+for d in "$B/bin" "$B/repo.git" "$H/Library/LaunchAgents"; do check "and writes to $(basename "$d")" grep -qF "(deny file-write* (subpath \"$d\"))" "$F/last-profile"; done
+fresh; issue 1 "[validate] #7 $SHA" owner; OLD=${GH_TOKEN:-}; export GH_TOKEN=fixture-value SSH_AUTH_SOCK=/x; box once; unset SSH_AUTH_SOCK GH_TOKEN; [ -z "$OLD" ] || export GH_TOKEN=$OLD
+check_not "a token of the daemon's shell is not passed on" grep -qE "fixture-value|SSH_AUTH" "$MAC/env/dotnet"
+fresh; issue 1 "[validate] #7 $SHA" owner; touch "$F/sandbox-open"; box once; check_not "Seatbelt that stops nothing: no build" built
+check "pauses the box, labels nothing" test "$(labels 1)" = "OPEN for:mac"; check "and says so" ev_has "Seatbelt"; rm "$F/sandbox-open"
+fresh; issue 1 "[validate] #7 $SHA" owner; conf SANDBOX 0; box once; check "SANDBOX=0 runs without it" test "$(labels 1)" = "CLOSED for:mac mac:pass"; conf SANDBOX 1
+
+echo "== reds"
+fresh; issue 1 "[validate] #7 $SHA" owner; ctrf N.Bad.breaks; echo 2 >"$F/test.exit"; box once
+check "a red test fails it" test "$(labels 1)" = "CLOSED for:mac mac:fail"
+OUT=$(cat "$F/gh/posted/1"); expect "the report names it" 0 "N.Bad.breaks" "tests/A.cs:9" "1 passed, 0 skipped, 1 failed"
+lacks "no home path" "/Users/"; lacks "no mention of a person" "@octocat"
+fresh; ctrf N.Bad.breaks; echo 2 >"$F/test.exit"; issue 1 "[validate] main" owner; box once
+check "a run of main is the baseline" grep -qx "N.Bad.breaks" "$B/baseline/fails.txt"
+issue 2 "[validate] #7 $SHA" owner; box once; check "main's red is not blamed on a PR" test "$(labels 2)" = "CLOSED for:mac mac:pass"
+ctrf N.Bad.breaks N.New.breaks; rm -rf "$B/runs"; issue 3 "[validate] #7 $SHA" owner; box once; check "a new one is" test "$(labels 3)" = "CLOSED for:mac mac:fail"
+OUT=$(sed -n '/^New/,$p' "$F/gh/posted/3"); expect "and listed as new" 0 "N.New.breaks"; lacks "without main's" "N.Bad.breaks"
+fresh; issue 1 "[validate] #7 $SHA" owner; echo 1 >"$F/build.exit"; echo "$B/src/src/A.cs(3,4): error CS1002: ; expected [$B/src/p.csproj]" >"$F/build.out"; box once
+check "a compile error fails it" test "$(labels 1)" = "CLOSED for:mac mac:fail"; OUT=$(cat "$F/gh/posted/1"); expect "and is quoted" 0 "src/A.cs(3,4): error CS1002"; lacks "without the Mac's paths" "$H"
+fresh; issue 1 "[validate] #7 $SHA" owner; echo 999999 >"$F/app.pid"; box once; check "an app that closes by itself fails" test "$(labels 1)" = "CLOSED for:mac mac:fail"
+OUT=$(cat "$F/gh/posted/1"); expect "and the report says on which screen" 0 "closed by itself" "home"; echo 1 >"$F/app.pid"
+
+echo "== a box problem labels nothing"
+fresh; issue 1 "[validate] #7 $SHA" owner; echo 27.1 >"$F/xcode"; box once; check "another Xcode: no label" test "$(labels 1)" = "OPEN for:mac"; check_not "nothing posted" test -e "$F/gh/posted/1"
+box status; expect "status says what to fix" 0 "PAUSED" "needs Xcode 27.0"; echo 27.0 >"$F/xcode"
+calls_reset; box once; check_not "paused: no job" built; box resume; box once; check "resume runs it" test "$(labels 1)" = "CLOSED for:mac mac:pass"
+fresh; issue 1 "[validate] #7 $SHA" owner; echo 1 >"$F/build.exit"; echo "error NU1301: Unable to load the service index" >"$F/build.out"; box once; check "no network in the build: no label" test "$(labels 1)" = "OPEN for:mac"
+fresh; issue 1 "[validate] #7 $SHA" owner; echo 5 >"$F/free"; box once; check_not "a full disk starts nothing" built; check "and pauses" grep -q '^disk:' "$B/STOP"
+echo 100 >"$F/free"; box once; check "and goes on by itself once there is room" test "$(labels 1)" = "CLOSED for:mac mac:pass"
+
+echo "== resume"
+fresh; issue 1 "[validate] #7 $SHA" owner; touch "$F/no-comment"; box once; check "GitHub refused the report: still open" test "$(labels 1)" = "OPEN for:mac"; rm "$F/no-comment"
+calls_reset; box once; check_not "the next pass does not build again" built; check "it only reports" test "$(labels 1)" = "CLOSED for:mac mac:pass"
+fresh; issue 1 "[validate] #7 $SHA" owner; box once; rm "$B/runs/$SHA/verdict" "$B/done/1"; issue 2 "[validate] #7 $SHA" owner; calls_reset; box once
+check_not "after a crash the finished build is not repeated" built; check "nor the tests" test -z "$(grep '^test ' "$MAC/calls/dotnet" 2>/dev/null)"; check "and the verdict comes" test "$(labels 2)" = "CLOSED for:mac mac:pass"
+fresh; issue 1 "[validate] #7 $SHA" owner; conf POST_REPORTS 0; box once; check "POST_REPORTS=0 keeps it on the Mac" test "$(labels 1)" = "OPEN for:mac"; check "with the report there" grep -q "pass" "$B/runs/$SHA/report.md"; conf POST_REPORTS 1
+fresh; issue 1 "[validate] #7 $SHA" owner; conf AGENT_REVIEW 1; box once; conf AGENT_REVIEW 0
+check "the model review, when on, can only read" called claude "--allowedTools Read"; check_not "and gets no text of the issue" called claude "validate"
+
+echo "== the loop"
+fresh; conf POLL 1
+(cd "$T" && exec env HOME="$H" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$B/bin/macbox.sh" loop >"$T/loop.log" 2>&1) & LOOP=$!
+for _ in $(seq 40); do [ -s "$B/heartbeat" ] && break; sleep 0.25; done
+box status; expect "status sees it" 0 "pid $LOOP" "idle"
+box loop; expect "only one loop" 1 "already runs"
+echo "# changed" >>"$W/scripts/mac/job.sh"; git -C "$W" commit -qam three; git -C "$W" push -q "$G" main
+for _ in $(seq 60); do grep -q "# changed" "$B/bin/job.sh" && break; sleep 0.25; done
+check "it takes main's new scripts between jobs" grep -q "# changed" "$B/bin/job.sh"; check "and keeps its pid" kill -0 "$LOOP"
+echo 'if [ broken' >>"$W/scripts/mac/job.sh"; echo '(' >>"$W/scripts/mac/job.sh"; git -C "$W" commit -qam four; git -C "$W" push -q "$G" main
+for _ in $(seq 60); do ev_has "do not parse" && break; sleep 0.25; done
+check_not "but not scripts that do not parse" grep -q "broken" "$B/bin/job.sh"
+# a job that hangs ends with the loop, and leaves no process behind
+cat >"$T/slow" <<'S'
+[ "$1" = build ] && { sleep 300 & echo $! >"$F/slow.pid"; wait; }
+S
+cp "$MAC/bin/dotnet" "$T/dotnet"; { head -3 "$T/dotnet"; cat "$T/slow"; tail -n +4 "$T/dotnet"; } >"$T/d2"; cat "$T/d2" >"$MAC/bin/dotnet"
+issue 1 "[validate] #7 $SHA" owner
+for _ in $(seq 80); do [ -s "$F/slow.pid" ] && break; sleep 0.25; done
+HB=$(cat "$B/heartbeat"); sleep 4; check "the heartbeat goes on during a job" test "$(cat "$B/heartbeat")" -gt "$HB"
+kill "$LOOP"; wait "$LOOP" 2>/dev/null; LOOP=""
+for _ in $(seq 40); do kill -0 "$(cat "$F/slow.pid")" 2>/dev/null || break; sleep 0.25; done
+check_not "stop ends the job's processes too" kill -0 "$(cat "$F/slow.pid")"; cat "$T/dotnet" >"$MAC/bin/dotnet"
+fresh; box pause; issue 1 "[validate] #7 $SHA" owner; box once; check_not "pause" built; rm -f "$B/STOP"
+
+echo "== selftest, start, uninstall"
+box selftest; expect "selftest" 0 "gh: signed in" "Seatbelt: " "simulator: "
+touch "$F/gh-out"; box selftest; expect "selftest names what is wrong" 1 "gh auth login"; rm "$F/gh-out"
+box start; expect "start" 0 "started"
+PL=$H/Library/LaunchAgents/dev.agentic-workflow.macbox.plist
+check "a valid agent with the tools' folders on PATH" python3 -I -c 'import plistlib,sys; d=plistlib.load(open(sys.argv[1],"rb")); assert d["KeepAlive"] and d["ProgramArguments"][-1]=="loop" and sys.argv[2] in d["EnvironmentVariables"]["PATH"]; assert set(d["EnvironmentVariables"]) <= {"PATH","HOME","AW_MACBOX_HOME"}' "$PL" "$MAC/bin"
+box uninstall; expect "uninstall" 0 "removed"; check_not "no plist" test -e "$PL"; check_not "no agent" test -e "$F/loaded"
+check "its simulator is gone" called xcrun "simctl delete"; check "the results stay" test -f "$B/config"
+finish
