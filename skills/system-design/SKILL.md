@@ -136,7 +136,7 @@ Run it when a later round changes an existing packet: `/autoplan` findings, revi
 
 Uses the tldraw offline app (`./setup.sh` installs it; the app's Develop -> Install Agent Skills step adds the `tldraw-offline` skill). The app must be running, so its `server.json` exists. `draw_diagrams.mjs` looks for it at `~/Library/Application Support/tldraw/server.json` on macOS and `${XDG_CONFIG_HOME:-~/.config}/tldraw/server.json` elsewhere; set `TLDRAW_SERVER_JSON` if yours is somewhere else.
 
-1. One mermaid file per diagram in `$SD/diagrams/` (`flowchart TB|LR`, `stateDiagram-v2`), 12 nodes at most. Split a bigger picture into focused diagrams: a system overview, a worked data flow, a state lifecycle and the PR order. The PR order is `pr-dag.mmd`; the share story's build plan shows its `pr-dag.svg`. Prefer top-to-bottom when a graph is wide. Optional `colors.json`: `{ "<diagram>": [["node text substring", "blue"], ...] }`, first match wins, default grey. Roles: blue = new or primary, violet = flagged or secondary, green = outcome, red = alert, grey = existing context.
+1. One mermaid file (or `.diagram.json` spec, see below) per diagram in `$SD/diagrams/` (`flowchart TB|LR`, `stateDiagram-v2`), 12 nodes at most. Split a bigger picture into focused diagrams: a system overview, a worked data flow, a state lifecycle and the PR order. The PR order is `pr-dag.mmd`; the share story's build plan shows its `pr-dag.svg`. Prefer top-to-bottom when a graph is wide. Optional `colors.json`: `{ "<diagram>": [["node text substring", "blue"], ...] }`, first match wins, default grey. Roles: blue = new or primary, violet = flagged or secondary, green = outcome, red = alert, grey = existing context.
 2. Draw:
 
 ```bash
@@ -148,6 +148,8 @@ A diagram over 12 nodes stops the run with exit 3 before anything is drawn; `--c
 Diagrams are exported dark by default (`--theme light` for the old look): the SVG comes from tldraw's `darkMode` export option, and the colors tldraw reports for each role are swapped for Sindri's, so they sit on the dark pages. It creates your own tldraw doc (`POST /api/docs/create`; never edit another session's doc), one page per diagram, clears and redraws on rerun, forces sans font, solid strokes, semi fill and a transparent background, runs the canvas lints, saves, and writes `<key>.svg`. Fix reported lints (overlapping text) by shortening labels or splitting the diagram, then rerun.
 3. Embed as `<figure class="shot diagram"><img src="diagrams/<key>.svg" alt="..."></figure>`: linked in the TDD, inlined in the shareable page.
 4. Render each SVG to an image and read it. A diagram nobody looked at is not done.
+
+**Pick the format first.** A flowchart is never the default. Choose one of the 15 formats from the question the picture answers (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/diagram-formats.md`). A non-flowchart format is a `<key>.diagram.json` spec in `$SD/diagrams/` instead of a `.mmd`; `draw_diagrams.mjs --check` validates it. An ER schema can go in the share story as `model.diagram` (`templates/share-story.md`).
 
 ## Style and build
 

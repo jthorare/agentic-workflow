@@ -2383,6 +2383,119 @@
               "until"
             ]
           ]
+        },
+        {
+          "type": "pr_wait",
+          "title": "Wait for a PR",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "pr",
+              "type": "text",
+              "required": true,
+              "caption": "Pull request",
+              "advanced": false
+            },
+            {
+              "name": "until",
+              "type": "text",
+              "required": false,
+              "caption": "Wait until",
+              "choices": [
+                {
+                  "value": "checks_done",
+                  "label": "Checks finish (pass or fail)"
+                },
+                {
+                  "value": "checks_pass",
+                  "label": "Checks pass"
+                },
+                {
+                  "value": "merged",
+                  "label": "It merges"
+                },
+                {
+                  "value": "closed",
+                  "label": "It closes or merges"
+                },
+                {
+                  "value": "attention",
+                  "label": "It needs attention"
+                }
+              ],
+              "advanced": false
+            },
+            {
+              "name": "timeoutSeconds",
+              "type": "number",
+              "required": false,
+              "caption": "Give up after (seconds)",
+              "advanced": false
+            },
+            {
+              "name": "intervalSeconds",
+              "type": "number",
+              "required": false,
+              "caption": "Check every (seconds)",
+              "advanced": true
+            }
+          ],
+          "outputs": {
+            "met": "boolean",
+            "timedOut": "boolean",
+            "reason": "string",
+            "state": "string",
+            "checks": "string",
+            "failing": "array",
+            "reviewDecision": "string",
+            "unresolvedThreads": "number",
+            "headSha": "string"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "pr": "{{trigger.payload.pr}}",
+            "until": "checks_done",
+            "timeoutSeconds": 3600
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Tell me when CI ends",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "ci",
+                "type": "pr_wait",
+                "config": {
+                  "pr": "acme/app#42",
+                  "until": "checks_done",
+                  "timeoutSeconds": 3600
+                }
+              },
+              {
+                "id": "tell",
+                "type": "notify",
+                "config": {
+                  "title": "acme/app#42: {{ci.reason}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "ci"
+              },
+              {
+                "from": "ci",
+                "to": "tell"
+              }
+            ]
+          }
         }
       ]
     },
