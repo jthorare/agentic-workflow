@@ -27,7 +27,8 @@ public sealed class SkillProposerRunTests
     public async Task Two_matched_findings_get_one_draft_each_and_the_unmatched_one_is_counted()
     {
         var model = new MatchingModel();
-        var agents = new FakeAgentNodeRuntime { Recovered = new AgentNodeRecovered("""{"report":{"title":"Say done only after the tests ran","files":["skills/review/SKILL.md"],"checks":"selftest passed"}}""", Reason: null) };
+        // why: a draft counts only when its report names a failing example, a counterexample, an owner and a retirement condition; one without them is held (ad3cad9ab4)
+        var agents = new FakeAgentNodeRuntime { Recovered = new AgentNodeRecovered("""{"report":{"title":"Say done only after the tests ran","files":["skills/review/SKILL.md"],"checks":"selftest passed","failing_example":"said done with the suite never run","counterexample":"a docs-only change with no suite","owner":"review skill maintainers","retire_when":"the gate itself refuses an unrun suite"}}""", Reason: null) };
         var catalog = new FakeSkillCatalog([new SkillCatalogSeed("review", "Looks a pull request over."), new SkillCatalogSeed("bugHunt", "Fix-and-verify loop.")]);
         await using var rig = await GraphRig.StartAsync(agents, [new PromptBlock(model), new CodeBlock(new InProcessCodePort()), .. GraphBlockRegistry.SkillBlocks(catalog)]);
         var workflow = await rig.Define(GraphTemplates.Find("skill-proposer")!.Spec);

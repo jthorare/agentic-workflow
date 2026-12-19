@@ -94,6 +94,7 @@ public sealed class DiffCoversHashedKeysCheckTests
             ("boards.triage.defaultRepo", _approved with { Boards = new BoardSettings(Triage: new BoardTriageSettings(DefaultRepo: "acme/api")) }),
             ("boards.triage.teamRepos", _approved with { Boards = new BoardSettings(Triage: new BoardTriageSettings(TeamRepos: new Dictionary<string, string>(StringComparer.Ordinal) { ["team-eng"] = "acme/api" })) }),
             ("boards.triage.boardId", _approved with { Boards = new BoardSettings(Triage: new BoardTriageSettings(Board: "brd_oncall")) }),
+            ("boards.babysitter.allowedReviewers", _approved with { Boards = new BoardSettings(Babysitter: new BoardBabysitterSettings(AllowedReviewers: ["octocat"])) }),
         ];
 
         Array.ForEach(changed, c => AssertDiffSees(c.Key, c.Live));
