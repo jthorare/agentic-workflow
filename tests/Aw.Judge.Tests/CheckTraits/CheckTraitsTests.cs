@@ -111,17 +111,86 @@ public sealed class CheckTraitsTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task CheckTraits_reports_a_finding_only_from_the_probability_the_mode_asks_for()
+    public async Task CheckTraits_reports_from_a_probability_of_0_8_in_edit_and_stop_mode()
+    {
+        using var repo = new TraitRepo();
+        using var below = new CheckTraitsHarness(repo, CheckTraitsHarness.Violating(p: 0.75));
+        using var above = new CheckTraitsHarness(repo, CheckTraitsHarness.Violating(p: 0.82));
+
+        var editBelow = await below.Service.Handle(A.CheckTraitsRequest().Edit("src/app.ts").Build(), _ct);
+        var stopBelow = await below.Service.Handle(A.CheckTraitsRequest().Stop().Build(), _ct);
+        var editAbove = await above.Service.Handle(A.CheckTraitsRequest().Edit("src/app.ts").Build(), _ct);
+        var stopAbove = await above.Service.Handle(A.CheckTraitsRequest().Stop().Build(), _ct);
+
+        Assert.Empty(editBelow.Value.Findings);
+        Assert.Empty(stopBelow.Value.Findings);
+        _ = Assert.Single(editAbove.Value.Findings);
+        _ = Assert.Single(stopAbove.Value.Findings);
+        Assert.Contains(below.Log.Entries, entry => entry["event"]?.GetValue<string>() == "assessment" && entry["reported"]?.GetValue<bool>() == false);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task CheckTraits_min_p_still_lowers_the_edit_threshold()
     {
         using var repo = new TraitRepo();
         using var harness = new CheckTraitsHarness(repo, CheckTraitsHarness.Violating(p: 0.7));
 
-        var edit = await harness.Service.Handle(A.CheckTraitsRequest().Edit("src/app.ts").Build(), _ct);
-        var stop = await harness.Service.Handle(A.CheckTraitsRequest().Stop().Build(), _ct);
+        var result = await harness.Service.Handle(A.CheckTraitsRequest().Edit("src/app.ts").Build() with { MinProbability = 0.6 }, _ct);
 
-        _ = Assert.Single(edit.Value.Findings);
-        Assert.Empty(stop.Value.Findings);
-        Assert.Contains(harness.Log.Entries, entry => entry["event"]?.GetValue<string>() == "assessment" && entry["reported"]?.GetValue<bool>() == false);
+        _ = Assert.Single(result.Value.Findings);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task CheckTraits_skips_a_trait_the_repos_oxlint_already_enforces()
+    {
+        using var repo = new TraitRepo();
+        repo.Write(".agents/traits/no-todo.yaml", TraitRepo.TraitText + "\ncovered_by_linter: oxlint");
+        repo.Write(".oxlintrc.json", "{}");
+        repo.Write("package.json", "{\"devDependencies\":{\"oxlint\":\"1.0.0\"}}");
+        using var harness = new CheckTraitsHarness(repo, CheckTraitsHarness.Violating());
+
+        var result = await harness.Service.Handle(A.CheckTraitsRequest().Edit("src/app.ts").Build(), _ct);
+
+        Assert.Empty(result.Value.Findings);
+        Assert.Empty(harness.Jev.Asked);
+        Assert.Contains(harness.Log.Entries, entry => entry["event"]?.GetValue<string>() == "skipped" && entry["reason"]?.GetValue<string>() == "covered-by-linter" && entry["trait"]?.GetValue<string>() == "no-todo");
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task CheckTraits_still_runs_a_linter_covered_trait_when_the_linter_is_not_set_up(bool config, bool dependency)
+    {
+        using var repo = new TraitRepo();
+        repo.Write(".agents/traits/no-todo.yaml", TraitRepo.TraitText + "\ncovered_by_linter: oxlint");
+        if (config)
+        {
+            repo.Write(".oxlintrc.json", "{}");
+        }
+
+        if (dependency)
+        {
+            repo.Write("package.json", "{\"devDependencies\":{\"oxlint\":\"1.0.0\"}}");
+        }
+
+        using var harness = new CheckTraitsHarness(repo, CheckTraitsHarness.Violating());
+
+        var result = await harness.Service.Handle(A.CheckTraitsRequest().Edit("src/app.ts").Build(), _ct);
+
+        _ = Assert.Single(result.Value.Findings);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task CheckTraits_runs_a_trait_that_names_a_linter_nobody_knows()
+    {
+        using var repo = new TraitRepo();
+        repo.Write(".agents/traits/no-todo.yaml", TraitRepo.TraitText + "\ncovered_by_linter: mystery-lint");
+        using var harness = new CheckTraitsHarness(repo, CheckTraitsHarness.Violating());
+
+        var result = await harness.Service.Handle(A.CheckTraitsRequest().Edit("src/app.ts").Build(), _ct);
+
+        _ = Assert.Single(result.Value.Findings);
     }
 
     [Fact, Trait("Lane", "unit")]
