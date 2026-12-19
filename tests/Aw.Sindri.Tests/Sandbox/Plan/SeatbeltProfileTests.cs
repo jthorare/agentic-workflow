@@ -80,6 +80,7 @@ public sealed class SeatbeltProfileTests
         Assert.Equal("(allow default)", lines[1], StringComparer.Ordinal);
         Assert.True(Array.IndexOf(lines, "(deny network*)") < Array.IndexOf(lines, "(deny file-write* (subpath \"/\"))"));
         Assert.Contains("(allow file-write* (literal \"/dev/null\"))", lines, StringComparer.Ordinal);
+        Assert.Contains("(allow file-write* (literal \"/dev/ptmx\"))", lines, StringComparer.Ordinal);
         Assert.Contains("(allow file-write* (regex #\"^/dev/ttys[0-9]+$\"))", lines, StringComparer.Ordinal);
     }
 

@@ -127,6 +127,7 @@ public static class SeatbeltProfile
             .AppendLine("; the terminal and the null device")
             .AppendLine("(allow file-write* (literal \"/dev/null\"))")
             .AppendLine("(allow file-write* (literal \"/dev/tty\"))")
+            .AppendLine("(allow file-write* (literal \"/dev/ptmx\"))")
             .AppendLine("(allow file-write* (regex #\"^/dev/ttys[0-9]+$\"))");
     }
 
