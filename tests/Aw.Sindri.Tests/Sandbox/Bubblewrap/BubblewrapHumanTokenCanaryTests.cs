@@ -65,6 +65,9 @@ public sealed class BubblewrapHumanTokenCanaryTests
             var link = box.State + "/linked-home";
             _ = Directory.CreateSymbolicLink(link, box.SindriHome);
             var request = box.WriteScope();
+            var session = SessionHomePaths.For(link, request.Launch);   // the launcher makes it beside the path AW_SINDRI_HOME names, here the link
+            Directory.CreateDirectory(session + "/gh-config");
+            await File.WriteAllTextAsync(session + "/control.json", "{}", TestContext.Current.CancellationToken);
             var sandbox = BubblewrapBox.Create();
             var plan = sandbox.Plan(request with
             {
@@ -79,7 +82,7 @@ public sealed class BubblewrapHumanTokenCanaryTests
             var ran = new SandboxProcesses().Run(wrapped.Value[0], [.. wrapped.Value.Skip(1)], TimeSpan.FromSeconds(60));
 
             var all = ran.Output + ran.Error;
-            Assert.True(ran.Started && !ran.TimedOut, all);
+            Assert.True(ran.Started && !ran.TimedOut && all.Contains("read3=", StringComparison.Ordinal), all);
             Assert.All(Enumerable.Range(0, 4), i => Assert.Matches("read" + i.ToString(CultureInfo.InvariantCulture) + "=[1-9]", all));
             Assert.DoesNotContain(TokenText, all, StringComparison.Ordinal);
         }

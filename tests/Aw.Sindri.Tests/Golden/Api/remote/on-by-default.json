@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "running": true,
+  "listening": false,
+  "closedReason": null,
+  "remotePort": 7411,
+  "installId": "INSTALL",
+  "version": "dev",
+  "tunnel": "ssh -N -L 7411:127.0.0.1:7411 USER@HOST",
+  "url": "http://127.0.0.1:7411/app",
+  "devices": []
+}

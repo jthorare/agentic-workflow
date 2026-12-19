@@ -1013,6 +1013,24 @@
       "confirm": null
     },
     {
+      "action": "IssueSocketTicket",
+      "class": "issue",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/app/ticket",
+      "cli": "sindri remote pair",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "KeepTodo",
       "class": "request",
       "allowedCallers": [
@@ -1245,6 +1263,24 @@
       "confirm": null
     },
     {
+      "action": "MintPairCode",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/remote/pair-codes",
+      "cli": "sindri remote pair",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "MoveBoardCard",
       "class": "desk",
       "allowedCallers": [
@@ -1368,6 +1404,24 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "PairDevice",
+      "class": "issue",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/app/pair",
+      "cli": "sindri remote pair",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
       "shortcut": null,
       "confirm": null
     },
@@ -2245,6 +2299,24 @@
       "confirm": null
     },
     {
+      "action": "RevokeDevice",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/remote/devices/{id}/revoke",
+      "cli": "sindri remote revoke <device>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RunContextBacktest",
       "class": "job",
       "allowedCallers": [
@@ -2834,6 +2906,42 @@
       "method": "POST",
       "route": "/sindri/workflows/{slug}/test",
       "cli": "sindri wf test <slug> [--revision <n>] [--payload <json>] [--with-model] [--with-agents]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "TurnRemoteOff",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/remote/off",
+      "cli": "sindri remote off",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "TurnRemoteOn",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/remote/on",
+      "cli": "sindri remote on",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,

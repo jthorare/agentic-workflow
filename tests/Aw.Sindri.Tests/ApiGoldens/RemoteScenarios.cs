@@ -33,16 +33,17 @@ internal static partial class RemoteScenarios
         {
             (Slug, "on-by-default") => Fixed((await host.Http.Ask(Get("/sindri/remote", Human(host.Token.Value)))).Body),
             (PairSlug, "minted") => Fixed((await host.Http.Ask(Post("/sindri/remote/pair-codes", json: null, Human(host.Token.Value)))).Body),
-            (Slug, _) => await AsSessionBody(host, Get("/sindri/remote", Human(host.Token.Value))),
-            _ => await AsSessionBody(host, Post("/sindri/remote/pair-codes", json: null, Human(host.Token.Value))),
+            (Slug, _) => await AsSessionBody(host, () => Get("/sindri/remote", Human(host.Token.Value))),
+            _ => await AsSessionBody(host, () => Post("/sindri/remote/pair-codes", json: null, Human(host.Token.Value))),
         };
     }
 
-    private static async Task<string> AsSessionBody(GoldenHost host, HttpRequestMessage request)
+    // The request is built inside the scope: Human() answers a session's headers only there.
+    private static async Task<string> AsSessionBody(GoldenHost host, Func<HttpRequestMessage> request)
     {
         using (AsSession())
         {
-            return (await host.Http.Ask(request)).Body;
+            return (await host.Http.Ask(request())).Body;
         }
     }
 

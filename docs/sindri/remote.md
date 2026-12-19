@@ -47,9 +47,9 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 | `tunnel`, `url` | An ssh tunnel command and the address behind it. |
 | `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`. |
 
-Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. An agent session gets `SND-AUTH-002`.
+Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. A session Sindri launched gets `SND-AUTH-002`.
 
-`ssh <host> sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`. It needs no terminal. It is the owner's command: the caller is a person's ssh login, and an agent session gets `SND-AUTH-002`.
+`ssh <host> sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`. It needs no terminal. It is the owner's command: the caller is a person's ssh login, and a session Sindri launched gets `SND-AUTH-002`. An agent you start in your own terminal reads the same token file as you, so Sindri counts it as you, as it does for every owner command.
 
 `GET /app/ready` on the remote port needs no credential. It answers `{"service":"sindri-remote","installId":"<id>"}` and nothing else. A client compares that id with the one from `status --json`, so it knows the tunnel reached the right host before it sends a credential.
 
