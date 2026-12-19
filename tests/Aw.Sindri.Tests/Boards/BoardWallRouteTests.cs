@@ -29,7 +29,7 @@ public sealed class BoardWallRouteTests
         Assert.Equal(HttpStatusCode.OK, created.Status);
         await ViewScenarios.CatchUp(host, ct);
         using var doc = JsonDocument.Parse(created.Body);
-        var boardId = doc.RootElement.GetProperty("board").GetProperty("id").GetString()!;
+        var boardId = doc.RootElement.GetProperty("board").GetProperty("id").GetString();
 
         var sessionDenied = await host.Http.Ask(Post($"/sindri/boards/{boardId}/wall", """{"rebuild":false}""", []));
         Assert.Equal((HttpStatusCode.Forbidden, SindriErrors.AuthRefused.Code), (sessionDenied.Status, sessionDenied.Code));
