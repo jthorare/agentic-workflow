@@ -13,13 +13,13 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
 /// <param name="registry">The tracked worktrees.</param>
-/// <param name="inspector">The disk and git reads.</param>
+/// <param name="reads">The disk and git reads, each within the list's time limit.</param>
 /// <param name="sizes">The measured folder sizes; a read never walks a folder.</param>
 /// <param name="pulls">The PR state of each worktree's branch, from stored records.</param>
 /// <param name="folders">The folders' real paths and the live session in each.</param>
 /// <param name="logger">Where a PR read that threw is logged.</param>
 internal sealed partial class ListWorktreesService(
-    WorktreeAccess access, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeSizes sizes, IWorktreePulls pulls, WorktreeFolders folders, ILogger<ListWorktreesService> logger)
+    WorktreeAccess access, IWorktreeRegistry registry, WorktreeReads reads, IWorktreeSizes sizes, IWorktreePulls pulls, WorktreeFolders folders, ILogger<ListWorktreesService> logger)
     : IService<ListWorktreesRequest, ListWorktreesResponse>
 {
     public async ValueTask<Result<ListWorktreesResponse>> Handle(ListWorktreesRequest request, CancellationToken cancellationToken)
@@ -77,12 +77,8 @@ internal sealed partial class ListWorktreesService(
     {
         var tracked = (await registry.List(cancellationToken).ConfigureAwait(false)).Where(w => repo is not { } one || string.Equals(w.Repo, one.Name, StringComparison.Ordinal)).ToList();
         var mergedHeads = await ReadPullMap(ct => pulls.MergedHeads(tracked, ct), cancellationToken).ConfigureAwait(false);
-        var views = new List<WorktreeView>();
-        foreach (var worktree in tracked)
-        {
-            var state = await WorktreeMergedHead.Inspect(inspector, worktree, mergedHeads.GetValueOrDefault(worktree.Ref), cancellationToken).ConfigureAwait(false);
-            views.Add(WorktreeAccess.View(worktree, state));
-        }
+        var states = await reads.States(tracked, mergedHeads, cancellationToken).ConfigureAwait(false);
+        var views = tracked.Select((worktree, i) => WorktreeAccess.View(worktree, states[i])).ToList();
 
         List<(string Name, string Root)> roots = repo is { } named ? [named] : [.. tracked.Select(static w => (Name: w.Repo, Root: w.RepoRoot)).Distinct()];
         views.AddRange(await Orphans(roots, tracked, cancellationToken).ConfigureAwait(false));
@@ -96,7 +92,7 @@ internal sealed partial class ListWorktreesService(
         var seen = new HashSet<string>(StringComparer.Ordinal);   // why: the records of one repo can name its checkout by two paths (the real one and a link), and each is scanned (issue 5446)
         foreach (var (name, root) in roots)
         {
-            foreach (var orphan in (await inspector.Untracked(root, paths, cancellationToken).ConfigureAwait(false)).Where(o => seen.Add(o.Path)))
+            foreach (var orphan in (await reads.Untracked(root, paths, cancellationToken).ConfigureAwait(false)).Where(o => seen.Add(o.Path)))
             {
                 views.Add(new WorktreeView(WorktreeId: null, orphan.Path, name, orphan.Branch, string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty));
             }

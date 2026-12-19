@@ -19,6 +19,8 @@ internal static class WorktreeServiceCollectionExtensions
     internal static IServiceCollection AddWorktreeServices(this IServiceCollection services) => services
         .AddScoped<WorktreeAccess>()
         .AddScoped<TrackedWorktreeRemoval>()
+        .AddSingleton(WorktreeReadLimits.Default)
+        .AddScoped<WorktreeReads>()
         .AddScoped<WorktreeFolders>()   // one per list call: it keeps the real paths it resolved
         .AddScoped<IWorktreePulls, WorktreePullStates>()   // issue 5042: the list's PR state, from the stored PR records the boards read (AddBoardSlices registers what it reads with)
         .AddScoped<IWorktreeTracking, WorktreeTracking>()   // issue 5328: create, remove and sweep tell the boards at once

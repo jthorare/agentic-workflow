@@ -1,0 +1,120 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Features.ListWorktrees;
+
+namespace Aw.Sindri.Tests.Worktrees;
+
+/// <summary>
+/// The list when git doesn't answer in a tree (issue 5497): each tree has its own time limit and a few are read at a time, so one slow tree costs the list its limit once and not the list itself.
+/// A tree that was not read in time is listed as such and counts as having changes, never as clean.
+/// </summary>
+[Lane(TestLane.Integration)]
+public sealed class ListWorktreeSlowTreeTests
+{
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(10);
+
+    [Fact]
+    public async Task The_list_of_12_trees_answers_when_git_never_answers_in_one_and_says_which_was_not_read()
+    {
+        using var rig = await WorktreeRig.Create();
+        await rig.SeedTrackedWorktrees(12);
+        var stuck = Path.Combine(rig.Root, "feat-seed-7");
+        rig.ListInspector = new SlowInspector(rig.Inspector, (path, _) => string.Equals(path, stuck, StringComparison.Ordinal) ? new TaskCompletionSource().Task : Task.CompletedTask);
+        rig.Limits = new WorktreeReadLimits(TimeSpan.FromMilliseconds(300), Parallel: 4);
+
+        var listed = await rig.List(WorktreeRig.Human()).AsTask().WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
+
+        var rows = listed.Value.Worktrees.Where(static w => w.Tracked).ToList();
+        Assert.Equal(12, rows.Count);
+        var unread = Assert.Single(rows, static w => w.NotRead);
+        Assert.Equal(stuck, unread.Path);
+        Assert.True(unread.Dirty, "a tree nobody could read must count as having changes");
+        Assert.False(unread.Reclaimable);
+        Assert.False(unread.Missing);
+    }
+
+    [Fact]
+    public async Task The_list_reads_a_few_trees_at_a_time_and_never_more_than_its_limit()
+    {
+        using var rig = await WorktreeRig.Create();
+        await rig.SeedTrackedWorktrees(12);
+        var gate = new Together(needed: 3);
+        rig.ListInspector = new SlowInspector(rig.Inspector, (_, _) => gate.Enter());
+        rig.Limits = new WorktreeReadLimits(TimeSpan.FromSeconds(10), Parallel: 3);
+
+        var listed = await rig.List(WorktreeRig.Human()).AsTask().WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain(listed.Value.Worktrees, static w => w.NotRead);
+        Assert.Equal(3, gate.Most);
+    }
+
+    [Fact]
+    public void A_tree_that_was_not_read_counts_as_having_changes_so_no_sweep_takes_it()
+    {
+        Assert.True(WorktreeState.Unread.Dirty);
+        Assert.False(WorktreeState.Unread.Reclaimable);
+        Assert.False(WorktreeState.Unread.Missing);
+        Assert.False((WorktreeState.Unread with { Merged = true }).Reclaimable);
+    }
+
+    // lets a read through only in groups of 'needed': a list that reads one tree after another never gets past the first
+    private sealed class Together(int needed)
+    {
+        private readonly Lock _lock = new();
+        private TaskCompletionSource _full = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _inside;
+
+        internal int Most { get; private set; }
+
+        internal async Task Enter()
+        {
+            Task full;
+            lock (_lock)
+            {
+                _inside++;
+                Most = Math.Max(Most, _inside);
+                full = _full.Task;
+                if (_inside == needed)
+                {
+                    _full.SetResult();
+                }
+            }
+
+            await full.ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken).ConfigureAwait(false);   // why: holds the group together long enough for a fourth read to show up when the limit isn't kept
+            lock (_lock)
+            {
+                if (--_inside == 0)
+                {
+                    _full = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                }
+            }
+        }
+    }
+
+    // the real inspector, with a wait in front of each tree's state: a git that is slow, or that never answers
+    private sealed class SlowInspector(IWorktreeInspector real, Func<string, CancellationToken, Task> wait) : IWorktreeInspector
+    {
+        public async ValueTask<WorktreeState> Inspect(ManagedWorktree worktree, CancellationToken cancellationToken)
+        {
+            await wait(worktree.Path, cancellationToken).ConfigureAwait(false);
+            return await real.Inspect(worktree, cancellationToken).ConfigureAwait(false);
+        }
+
+        public ValueTask<bool> IsBranchName(string repoRoot, string branch, CancellationToken cancellationToken) => real.IsBranchName(repoRoot, branch, cancellationToken);
+
+        public bool IsContained(string root, string path) => real.IsContained(root, path);
+
+        public bool FolderExists(string path) => real.FolderExists(path);
+
+        public ValueTask<string?> Unpushed(ManagedWorktree worktree, CancellationToken cancellationToken) => real.Unpushed(worktree, cancellationToken);
+
+        public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken) => real.HeldBy(path, cancellationToken);
+
+        public ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken) => real.Untracked(repoRoot, tracked, cancellationToken);
+
+        public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken) => real.StatusSummary(path, cancellationToken);
+
+        public ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken) => real.HeadCommit(path, cancellationToken);
+    }
+}
