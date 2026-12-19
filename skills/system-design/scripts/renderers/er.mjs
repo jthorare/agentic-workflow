@@ -2,7 +2,7 @@
 // columns, a diff bar on added, changed and removed rows), dashed domain frames, and foreign-key wires that leave the row they
 // belong to and enter the row they point at. Wires are orthogonal, routed around every table by a grid search, and end in
 // crow's-foot, bar and circle markers. Wires are `line` shapes, so tldraw lints nothing about them; the router keeps them out of
-// table rectangles, so no wire crosses text.
+// table rectangles (a plain elbow is the last resort when no grid route exists), so a wire does not run over table text.
 import { roleOf } from "./layout.mjs";
 
 const ROW = 48, HDR = 56, PILL_W = 68, PILL_H = 38, PAD = 16, G = 10, CLEAR = 40;
@@ -33,8 +33,11 @@ export function renderEr(spec, S) {
     info.set(t.name, { t, used, nameW, typeW, w, h: HDR + t.columns.length * ROW, status, tag });
   }
   // clusters: one per named group, the rest together without a frame
-  const named = (spec.groups ?? []).map((g) => ({ name: g.name, tables: g.tables.filter((n) => info.has(n)) }));
-  const seen = new Set(named.flatMap((g) => g.tables));
+  // a group lists its tables in `groups`, or a table names its group in `group`; a table belongs to the first group that names it
+  const byName = new Map((spec.groups ?? []).map((g) => [g.name, { name: g.name, tables: [...g.tables] }]));
+  for (const t of spec.tables) if (t.group) (byName.get(t.group) ?? byName.set(t.group, { name: t.group, tables: [] }).get(t.group)).tables.push(t.name);
+  const seen = new Set();
+  const named = [...byName.values()].map((g) => ({ name: g.name, tables: g.tables.filter((n) => info.has(n) && !seen.has(n) && seen.add(n)) }));
   const rest = spec.tables.map((t) => t.name).filter((n) => !seen.has(n));
   const clusters = [...named, ...(rest.length ? [{ name: null, tables: rest }] : [])].filter((c) => c.tables.length);
   const depth = layerOf(spec.tables, refs);
@@ -95,6 +98,7 @@ export function renderEr(spec, S) {
   const markers = [], wires = [];
   for (const r of refs) {
     const a = rows[r.from], b = rows[r.to];
+    if (!a || !b) throw new Error(`ref ${r.from} -> ${r.to} names a table or column that is not in tables`);
     const wire = router.route(a, b);
     wires.push({ ref: r, pts: wire.pts });
     S.line({ pts: wire.pts, role: "blue", size: "s" });

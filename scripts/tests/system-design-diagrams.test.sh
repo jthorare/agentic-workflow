@@ -130,6 +130,13 @@ for (const { ref, pts } of out.wires) {
   if (sy !== a.y + a.h / 2 || (sx !== a.x && sx !== a.x + a.w)) bad.push(`${name}: does not start on the middle of ${ref.from}'s row edge`);
   if (ey !== b.y + b.h / 2 || (ex !== b.x && ex !== b.x + b.w)) bad.push(`${name}: does not end on the middle of ${ref.to}'s row edge`);
 }
+// groups: a table's own `group` works without `groups`, and a table listed in two groups is drawn once
+const grouped = (g) => { const sp = structuredClone(spec); if (g) sp.groups = g; else delete sp.groups; const S = new Scene(1); const o = renderEr(sp, S); return { o, frames: S.items.filter((i) => i.k === "box" && i.dash === "dashed").length }; };
+if (grouped(null).frames !== 2) bad.push("tables[].group should give one frame per group");
+const dup = grouped([{ name: "g", tables: ["customers"] }, { name: "h", tables: ["customers", "orders"] }]);
+if (Object.keys(dup.o.rects).length !== spec.tables.length) bad.push("a table in two groups should still be one card");
+const dangling = structuredClone(spec); dangling.refs[0].to = "zz.id";
+try { renderEr(dangling, new Scene(1)); bad.push("a ref to a missing table should throw"); } catch (e) { if (!/zz\.id/.test(e.message)) bad.push(`the error should name the ref: ${e.message}`); }
 if (bad.length) { console.error([...new Set(bad)].join("\n")); process.exit(1); }
 JS
   echo "PASS: test_er_wires"
