@@ -15,13 +15,14 @@ internal static class BackgroundWaitRow
 
     /// <summary>How many background agents the lane waits for at an empty input box.</summary>
     /// <param name="capture">The captured pane text.</param>
+    /// <param name="typed">A line the caller typed itself: a box that holds exactly it counts as empty, because its Enter may be lost. Null: only an empty box counts.</param>
     /// <returns>The number, or null when the screen does not show that wait.</returns>
-    internal static int? Agents(string capture)
+    internal static int? Agents(string capture, string? typed = null)
     {
         ArgumentNullException.ThrowIfNull(capture);
         var lines = capture.Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n');
         var prompt = PromptRow.Find(lines);
-        if (prompt < 1 || !lines[prompt - 1].StartsWith('─') || !BoxIsEmpty(lines, prompt))
+        if (prompt < 1 || !lines[prompt - 1].StartsWith('─') || !BoxIsEmpty(lines, prompt, typed))
         {
             return null;
         }
@@ -32,9 +33,10 @@ internal static class BackgroundWaitRow
     }
 
     // The box runs from its prompt row to the next rule; a row under the first one is typed text too.
-    private static bool BoxIsEmpty(string[] lines, int prompt)
+    private static bool BoxIsEmpty(string[] lines, int prompt, string? typed)
     {
-        if (!PromptRow.IsEmpty(lines[prompt][1..]))
+        var box = lines[prompt][1..];
+        if (!PromptRow.IsEmpty(box) && (typed is null || !string.Equals(box.Trim(), typed, StringComparison.Ordinal)))
         {
             return false;
         }
@@ -51,7 +53,7 @@ internal static class BackgroundWaitRow
     }
 
     // "<mark> Waiting for <n> background agent(s) to finish": the mark is one glyph at the row's start, as Claude Code draws its status row (the glyph changes).
-    // The marks of the lane's own output are not one: its text could quote the line.
+    // The marks of the lane's own output and of an echoed user message are not one: their text could quote the line.
     private static int? Count(string row)
     {
         if (!HasMark(row) || !row.AsSpan(2).StartsWith(Before, StringComparison.Ordinal))
@@ -64,5 +66,5 @@ internal static class BackgroundWaitRow
         return after is not null && int.TryParse(rest[..^after.Length], NumberStyles.None, CultureInfo.InvariantCulture, out var agents) && agents > 0 ? agents : null;
     }
 
-    private static bool HasMark(string row) => row.Length > 2 && row[1] == ' ' && !char.IsWhiteSpace(row[0]) && row[0] is not ('●' or '⏺');
+    private static bool HasMark(string row) => row.Length > 2 && row[1] == ' ' && !char.IsWhiteSpace(row[0]) && row[0] is not ('●' or '⏺' or '❯');
 }

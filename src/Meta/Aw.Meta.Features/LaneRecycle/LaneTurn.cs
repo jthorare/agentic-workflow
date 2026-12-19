@@ -25,13 +25,15 @@ internal static class LaneTurn
     // Whether a turn may be running: Claude Code says one is, or it can't be asked right now. That time does not count against a typed line, which waits in Claude Code's queue.
     internal static bool MayRun(Result<LaneClaude?> read) => read.IsError || Is(read, Busy);
 
-    // The same, with the screen asked when the record says busy: a lane that waits for its background agents at its prompt runs no turn, so a typed line is not in a queue.
-    internal static async ValueTask<bool> MayRun(Result<LaneClaude?> read, PaneSubmitter pane, string session, CancellationToken cancellationToken) =>
-        MayRun(read) && (read.IsError || await pane.BackgroundWait(session, cancellationToken).ConfigureAwait(false) is null);
+    // The same after `typed` was typed, with the screen asked when the record says busy: a lane that waits for its background agents at its prompt runs no turn, so a typed
+    // line is not in a queue. A box that still holds the typed line (its Enter was lost) is that lane too.
+    internal static async ValueTask<bool> MayRun(Result<LaneClaude?> read, PaneSubmitter pane, (string Session, string Typed) lane, CancellationToken cancellationToken) =>
+        MayRun(read) && (read.IsError || await pane.BackgroundWait(lane.Session, lane.Typed, cancellationToken).ConfigureAwait(false) is null);
 
     // The session the lane's Claude runs once it is at its prompt; AW-META-021 when that takes longer than the limit or a dialog is open (it may be a turn's own question).
     // After a turn, or a read that failed, it must be at its prompt in two polls in a row: Claude Code may show "idle" for a moment before it runs a /clear from its queue.
     // A busy lane that waits for background agents must show that wait in two polls in a row too, whatever came before: an agent that ends starts a turn.
+    // For the same reason a wait followed by "idle" needs a second idle poll: that is the moment the last agent ended.
     internal static async ValueTask<Result<SessionId>> End(RecyclePlan plan, LaneLook look, BackgroundAgents agents, CancellationToken cancellationToken)
     {
         var deadline = look.Clock.GetUtcNow() + Limit;
@@ -56,7 +58,7 @@ internal static class LaneTurn
                 return Outlasted(plan, seen.Read);
             }
 
-            settled = atPrompt is not null;
+            settled = seen.Settles;
             waited = seen.Waits is not null;
             await look.Delay.Wait(_poll, cancellationToken).ConfigureAwait(false);
         }
@@ -66,6 +68,9 @@ internal static class LaneTurn
     private readonly record struct Seen(Result<LaneClaude?> Read, int? Waits)
     {
         internal SessionId? AtPrompt => Waits is null ? LaneTurn.AtPrompt(Read) : Read.Value?.Session;
+
+        // At its prompt with no wait shown: the first of the two polls a lane needs after a turn. A wait is no such poll.
+        internal bool Settles => Waits is null && LaneTurn.AtPrompt(Read) is not null;
     }
 
     private static async ValueTask<Seen> Look(RecyclePlan plan, LaneLook look, CancellationToken cancellationToken)

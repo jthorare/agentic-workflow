@@ -137,7 +137,7 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
 
     // Polls the lane's Claude until it reports a session id other than the old one; null when the time runs out. A turn that started under the /clear
     // holds it in Claude Code's queue, so the time starts again while one may run (a read that fails can't rule one out), for at most LaneTurn.Limit.
-    // A lane that waits for background agents at its prompt is busy with no turn (#5491): a /clear that did not go through there is in no queue, so the time runs on.
+    // A lane that waits for background agents at its prompt is busy with no turn (#5491): a /clear that did not go through there is in no queue, so the time runs on, also when it still sits in the box.
     private async ValueTask<string?> NewSession(RecyclePlan plan, CancellationToken cancellationToken)
     {
         var deadline = clock.GetUtcNow() + Wait;
@@ -151,7 +151,7 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
             }
 
             var now = clock.GetUtcNow();
-            if (now < last && await LaneTurn.MayRun(read, pane, plan.Session, cancellationToken).ConfigureAwait(false))
+            if (now < last && await LaneTurn.MayRun(read, pane, (plan.Session, ClearLine), cancellationToken).ConfigureAwait(false))
             {
                 deadline = now + Wait;
             }

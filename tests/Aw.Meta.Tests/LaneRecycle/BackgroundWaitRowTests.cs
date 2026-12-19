@@ -25,9 +25,17 @@ public sealed class BackgroundWaitRowTests
         Assert.Null(BackgroundWaitRow.Agents(RecycleBackgroundAgentTests.Waiting().Replace("\n❯ \n", "\n❯ one more thing\n", StringComparison.Ordinal)));
 
     [Theory, Trait("Lane", "unit")]
+    [InlineData("/clear", 1)]
+    [InlineData("/clear and more", null)]
+    [InlineData("one more thing", null)]
+    public void A_box_that_holds_exactly_the_line_the_caller_typed_counts_as_empty(string inBox, int? agents) =>
+        Assert.Equal(agents, BackgroundWaitRow.Agents(RecycleBackgroundAgentTests.Waiting().Replace("\n❯ \n", $"\n❯ {inBox}\n", StringComparison.Ordinal), typed: "/clear"));
+
+    [Theory, Trait("Lane", "unit")]
     [InlineData("● Waiting for 1 background agent to finish is what the screen said")]
     [InlineData("● Waiting for 1 background agent to finish")]
     [InlineData("⏺ Waiting for 1 background agent to finish")]
+    [InlineData("❯ Waiting for 1 background agent to finish")]
     [InlineData("✻ Waiting for some background agents to finish")]
     [InlineData("✻ Waiting for 0 background agents to finish")]
     [InlineData("  Waiting for 1 background agent to finish")]

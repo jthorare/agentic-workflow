@@ -145,6 +145,62 @@ public sealed class RecycleBackgroundAgentTests
         Assert.Empty(_world.Panes.Woken);
     }
 
+    // The last agent ended: the record says idle for a moment, then the "Agent ... finished" turn starts. One idle look is not a prompt yet.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_wait_line_followed_by_one_idle_look_gets_no_key_when_a_turn_starts_after_it()
+    {
+        await Ready(Waiting());
+
+        var result = await Run(elapsed =>
+        {
+            if (elapsed <= TimeSpan.FromSeconds(2))
+            {
+                _world.LaneSessions.SetStatus(Pane, "idle");
+            }
+            else
+            {
+                _world.LaneSessions.SetStatus(Pane, "busy");
+                _world.Panes.Show(Pane, InTurn());
+            }
+        });
+
+        Assert.Equal(MetaErrors.RecycleRefused.Code, result.Error.Code);
+        Assert.Empty(_world.Panes.Woken);
+        Assert.Equal(0, _world.Panes.Enters);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_wait_line_followed_by_two_idle_looks_is_recycled()
+    {
+        await Ready(Waiting());
+
+        var result = await Run(_ =>
+        {
+            _world.LaneSessions.SetStatus(Pane, "idle");
+            ClearGoesThrough();
+        });
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal("s-new", await Recorded());
+    }
+
+    // The Enter is lost and the Ctrl+U after it too: /clear stays in the box, which hides nothing of the wait line above it.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_clear_left_in_the_input_box_times_out_after_180_s_when_the_lane_still_waits_at_its_prompt()
+    {
+        await Ready(Waiting());
+        _world.Panes.SwallowEnters = int.MaxValue;
+        _world.Panes.IgnoreClear = true;
+        var start = _world.Clock.GetUtcNow();
+
+        var result = await Run();
+
+        Assert.True(result.IsError);
+        Assert.Equal("/clear", _world.Panes.InputBox(Pane));
+        Assert.True(_world.Clock.GetUtcNow() - start < TimeSpan.FromMinutes(5), $"took {_world.Clock.GetUtcNow() - start}");
+        Assert.Equal("s-old", await Recorded());
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_clear_that_does_not_go_through_times_out_after_180_s_when_the_lane_still_waits_at_its_prompt()
     {
