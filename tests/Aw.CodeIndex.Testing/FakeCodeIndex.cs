@@ -152,10 +152,18 @@ public sealed class FakeCodeIndex : ICodeIndex
     /// <summary>How many times <see cref="ProbeLayers"/> was called.</summary>
     public int ProbeCalls { get; private set; }
 
+    /// <summary>When set, <see cref="StructureStamps"/> answers this error.</summary>
+    public Error? StructureStampsError { get; set; }
+
     public ValueTask<Result<IReadOnlyList<StructureStampCheck>>> StructureStamps(CodeIndexScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
         _scopes.Add(scope);
+        if (StructureStampsError is { } error)
+        {
+            return ValueTask.FromResult<Result<IReadOnlyList<StructureStampCheck>>>(error);
+        }
+
         return Ok<IReadOnlyList<StructureStampCheck>>([.. scope.Repos.Select(r => StampOf(r.Name))]);
     }
 

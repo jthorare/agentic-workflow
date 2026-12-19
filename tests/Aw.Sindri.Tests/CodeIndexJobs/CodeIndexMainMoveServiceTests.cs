@@ -1,3 +1,4 @@
+using Aw.CodeIndex.Core;
 using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Services;
@@ -230,6 +231,32 @@ public sealed class CodeIndexMainMoveServiceTests
         var alarm = await Run();
 
         Assert.Equal(SindriErrors.ServiceFailed.Code, alarm.Error.Code);
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_stamp_read_is_no_news_and_starts_nothing_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _rig.Index.StructureStampsError = CodeIndexErrors.IndexNotBuilt.With("unreadable");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true);
+
+        var result = await Run();
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stamp_triggered_rebuild_still_backs_off_after_a_failed_build_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true);
+        _rig.Job("demo", JobState.Failed, _minute);
+
+        var result = await Run();
+
+        Assert.True(result.IsSuccess);
         Assert.Empty(_start.Requests);
     }
 
