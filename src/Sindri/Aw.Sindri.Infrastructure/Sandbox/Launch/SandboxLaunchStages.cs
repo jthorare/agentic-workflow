@@ -134,6 +134,14 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             var config = login.Handle.Value + "/config";
             OwnerOnly.EnsureDirectory(config);
             OwnerOnly.WriteAtomically(config + "/mcp_config.json", McpLaunchConfig.Render(target, request.Launch));
+            var cliDir = login.Handle.Value + "/antigravity-cli";
+            OwnerOnly.EnsureDirectory(cliDir);
+            var cliSettings = cliDir + "/settings.json";
+            if (!File.Exists(cliSettings))
+            {
+                OwnerOnly.WriteAtomically(cliSettings, "{}\n"u8.ToArray());
+            }
+
             if (request.Step?.Policy?.TurnMarkers == true || request.Skill is not null)
             {
                 OwnerOnly.WriteAtomically(config + "/hooks.json", AntigravityTurnHooks.Render());
