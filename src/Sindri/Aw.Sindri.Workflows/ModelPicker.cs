@@ -4,8 +4,10 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Judge;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Workflow.Ids;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
 
@@ -19,7 +21,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="judge">The judge's model-pick question.</param>
 /// <param name="store">Writes and reads back the pick's events.</param>
 /// <param name="clock">Times the judge call.</param>
-internal sealed class ModelPicker(IModelPickSettings settings, IModelCatalog catalog, IModelPickHistory history, IModelPickJudge judge, ModelPickStore store, TimeProvider clock)
+internal sealed partial class ModelPicker(IModelPickSettings settings, IModelCatalog catalog, IModelPickHistory history, IModelPickJudge judge, ModelPickStore store, TimeProvider clock)
 {
     /// <summary>Picks the model for <paramref name="work"/>.</summary>
     /// <param name="work">The run and its launch request.</param>
@@ -37,52 +39,58 @@ internal sealed class ModelPicker(IModelPickSettings settings, IModelCatalog cat
         var run = work.Run;
         var agent = work.Target.Agent;
         var state = run.Run.Step.State;
+        var context = WorkContext(work);
         if (run.Model is { } named)
         {
-            return await Record(work, Picked(work, named, ModelPickedBy.Constraint, [named], "step"), cancellationToken).ConfigureAwait(false);   // the recipe names the model: nothing to choose
+            return await Record(context, Picked(context, named, ModelPickedBy.Constraint, [named], "step"), cancellationToken).ConfigureAwait(false);   // the recipe names the model: nothing to choose
         }
 
         var enabled = await settings.PickEnabled(cancellationToken).ConfigureAwait(false);
         var config = enabled ? await settings.For(agent, state, cancellationToken).ConfigureAwait(false) : ModelPickSettings.Off;
         if (!config.PickOn)
         {
-            return await Record(work, await PickOff(work, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+            return await Record(context, await PickOff(work, context, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
         }
 
         var models = config.Models ?? await catalog.ModelsOf(agent, cancellationToken).ConfigureAwait(false);
         var ladder = ModelBands.Rank(models);
-        var selection = ModelCandidates.For(ladder, new ModelConstraints(Floor(run.Floor), config.Cap, config.Pin, work.Drafter, run.Previous?.Model));
         if (ladder.Count == 0)
         {
-            return await Record(work, Picked(work, model: null, ModelPickedBy.Default, []), cancellationToken).ConfigureAwait(false);   // the agent reports no models: its own default
+            return await Record(context, Picked(context, model: null, ModelPickedBy.Default, []), cancellationToken).ConfigureAwait(false);   // the agent reports no models: its own default
         }
 
+        var selection = ModelCandidates.For(ladder, new ModelConstraints(Floor(run.Floor), config.Cap, config.Pin, work.Drafter, run.Previous?.Model));
+        return await ResolveSelection(context, config, selection, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ModelPickOutcome> ResolveSelection(PickContext context, ModelPickSettings config, ModelSelection selection, CancellationToken cancellationToken)
+    {
         var left = selection.Candidates;
         if (left.Count == 0)
         {
-            return new ModelPickOutcome(Model: null, Refusal(agent, state, selection));
+            return new ModelPickOutcome(Model: null, Refusal(context.Agent, context.State, selection));
         }
 
         if (left.Count == 1)
         {
-            return await Record(work, Picked(work, left[0].Model.Slug, ModelPickedBy.Constraint, [left[0].Model.Slug], RuleOf(selection)), cancellationToken).ConfigureAwait(false);
+            return await Record(context, Picked(context, left[0].Model.Slug, ModelPickedBy.Constraint, [left[0].Model.Slug], RuleOf(selection)), cancellationToken).ConfigureAwait(false);
         }
 
-        return await Choose(work, config, left, cancellationToken).ConfigureAwait(false);
+        return await Choose(context, config, left, cancellationToken).ConfigureAwait(false);
     }
 
     // With the pick off the agent runs its own default, except that a step's floor still holds (model-pick M-9): a step with a floor runs on the cheapest model at or above it, so an install that never
     // turned the pick on does not draft below strong. The agent's own default is unknown here (the profile's list is read only when the pick is on), so the floor model is passed, not compared.
-    private async Task<ModelPicked> PickOff(ModelPickWork work, CancellationToken cancellationToken)
+    private async Task<ModelPicked> PickOff(ModelPickWork work, PickContext context, CancellationToken cancellationToken)
     {
         var floor = Floor(work.Run.Floor);
         if (floor != ModelTier.None && await catalog.ModelsOf(work.Target.Agent, cancellationToken).ConfigureAwait(false) is { Count: > 0 } models
             && ModelCandidates.For(ModelBands.Rank(models), new ModelConstraints(floor)).Candidates is [{ } cheapest, ..])
         {
-            return Picked(work, cheapest.Model.Slug, ModelPickedBy.Constraint, [cheapest.Model.Slug], "floor");
+            return Picked(context, cheapest.Model.Slug, ModelPickedBy.Constraint, [cheapest.Model.Slug], "floor");
         }
 
-        return Picked(work, model: null, ModelPickedBy.Default, [], "pick-off");
+        return Picked(context, model: null, ModelPickedBy.Default, [], "pick-off");
     }
 
     // Whether the one retry may follow a failure of the picked model (spec 7.1): a model above it is still allowed inside the pin, the cap and the floor. A Step that names its model, one that reads
@@ -105,11 +113,11 @@ internal sealed class ModelPicker(IModelPickSettings settings, IModelCatalog cat
         return ModelCandidates.For(ModelBands.Rank(models), new ModelConstraints(Floor(run.Floor), config.Cap, config.Pin, work.Drafter, model)).Candidates.Count > 0;
     }
 
-    private async Task<ModelPickOutcome> Choose(ModelPickWork work, ModelPickSettings config, IReadOnlyList<RankedModel> left, CancellationToken cancellationToken)
+    private async Task<ModelPickOutcome> Choose(PickContext context, ModelPickSettings config, IReadOnlyList<RankedModel> left, CancellationToken cancellationToken)
     {
-        var launch = work.Request.Launch;
+        var launch = context.Launch;
         var started = clock.GetUtcNow();
-        var picking = new ModelPicking(launch, work.Request.Item, work.Run.Run.Address, work.Run.Run.Step.State, work.Request.Run?.Number ?? 0, started);
+        var picking = new ModelPicking(launch, context.Item, context.Instance, context.State, context.Attempt, started);
         var appended = await store.Picking(picking, cancellationToken).ConfigureAwait(false);
         if (appended.AlreadyRecorded && await store.Find(appended.Sequence, launch, cancellationToken).ConfigureAwait(false) is { } prior)
         {
@@ -118,15 +126,15 @@ internal sealed class ModelPicker(IModelPickSettings settings, IModelCatalog cat
 
         var candidates = left.Select(static (c, i) => new PickCandidate("m" + (i + 1).ToString(CultureInfo.InvariantCulture), c.Model.Slug, Tier(c.Tiers))).ToList();
         var slugs = candidates.Select(static c => c.Model).ToList();
-        var rows = work.Run.Recipe is { } recipe
-            ? await history.For(recipe, work.Run.RecipeVersion, work.Run.Run.Step.State, slugs, cancellationToken).ConfigureAwait(false)
+        var rows = context.Recipe is { } recipe
+            ? await history.For(recipe, context.RecipeVersion, context.State, slugs, cancellationToken).ConfigureAwait(false)
             : [];
-        var ask = new ModelPickAsk(work.Run.Run.Step.Block + " " + work.Run.Run.Step.State, Kind(work.Run.Run.Step.Block), Brief(work.Request), work.Files, candidates, config.DenyPaths ?? [], rows);
+        var ask = new ModelPickAsk(context.StepLabel, context.Kind, context.Brief, context.Files, candidates, config.DenyPaths ?? [], rows);
         var clockStart = clock.GetTimestamp();
         var reply = await judge.Pick(ask, cancellationToken).ConfigureAwait(false);
         var elapsed = (int)Math.Min(int.MaxValue, clock.GetElapsedTime(clockStart).TotalMilliseconds);
         var (chosen, by, reason) = Decide(reply, candidates);
-        var picked = Picked(work, chosen.Model, by, [.. candidates.Select(static c => c.Key + "=" + c.Model)]) with
+        var picked = Picked(context, chosen.Model, by, [.. candidates.Select(static c => c.Key + "=" + c.Model)]) with
         {
             Reason = reason,
             Decision = reply.DecisionRef,
@@ -134,9 +142,9 @@ internal sealed class ModelPicker(IModelPickSettings settings, IModelCatalog cat
             JevCalls = 1,
             ContentSent = string.Equals(by, ModelPickedBy.Jev, StringComparison.Ordinal),
             Unusual = rows.Any(r => string.Equals(r.Model, chosen.Model, StringComparison.Ordinal) && r.Unusual),
-            Files = [.. work.Files.Select(static f => new PickedFile(f.Path, f.Text.Length))],
+            Files = [.. context.Files.Select(static f => new PickedFile(f.Path, f.Text.Length))],
         };
-        return await Record(work, picked, cancellationToken).ConfigureAwait(false);
+        return await Record(context, picked, cancellationToken).ConfigureAwait(false);
     }
 
     // Jev's key when it is one of the candidates; the cheapest candidate otherwise, with the reason Jev did not decide.
@@ -157,7 +165,7 @@ internal sealed class ModelPicker(IModelPickSettings settings, IModelCatalog cat
     }
 
     // Stores the pick; when the key was written already (a retry, a race) the stored pick wins and is what runs.
-    private async Task<ModelPickOutcome> Record(ModelPickWork work, ModelPicked picked, CancellationToken cancellationToken)
+    private async Task<ModelPickOutcome> Record(PickContext context, ModelPicked picked, CancellationToken cancellationToken)
     {
         var appended = await store.Picked(picked, cancellationToken).ConfigureAwait(false);
         if (!appended.AlreadyRecorded)
@@ -165,13 +173,28 @@ internal sealed class ModelPicker(IModelPickSettings settings, IModelCatalog cat
             return new ModelPickOutcome(picked.Model);
         }
 
-        var stored = await store.Find(appended.Sequence - 1, work.Request.Launch, cancellationToken).ConfigureAwait(false);
+        var stored = await store.Find(appended.Sequence - 1, context.Launch, cancellationToken).ConfigureAwait(false);
         return new ModelPickOutcome(stored is null ? picked.Model : stored.Model);
     }
 
-    private static ModelPicked Picked(ModelPickWork work, string? model, string by, IReadOnlyList<string> candidates, string? reason = null) => new(
-        work.Request.Launch, work.Request.Item, work.Run.Run.Address, work.Run.Run.Step.State, work.Request.Run?.Number ?? 0, work.Target.Agent, model, by, reason, Decision: null,
-        candidates, BriefHash(Brief(work.Request)), Files: [], Omitted: [], JevMs: 0, JevCalls: 0, ContentSent: false, Unusual: false, work.Run.Previous?.Model, work.Run.Previous?.Kind);
+    private static PickContext WorkContext(ModelPickWork work) => new(
+        work.Request.Launch,
+        work.Request.Item,
+        work.Run.Run.Address,
+        work.Run.Run.Step.State,
+        work.Request.Run?.Number ?? 0,
+        work.Target.Agent,
+        work.Run.Run.Step.Block + " " + work.Run.Run.Step.State,
+        Kind(work.Run.Run.Step.Block),
+        Brief(work.Request),
+        work.Files,
+        work.Run.Recipe,
+        work.Run.RecipeVersion,
+        work.Run.Previous);
+
+    private static ModelPicked Picked(PickContext context, string? model, string by, IReadOnlyList<string> candidates, string? reason = null) => new(
+        context.Launch, context.Item, context.Instance, context.State, context.Attempt, context.Agent, model, by, reason, Decision: null,
+        candidates, BriefHash(context.Brief), Files: [], Omitted: [], JevMs: 0, JevCalls: 0, ContentSent: false, Unusual: false, context.Previous?.Model, context.Previous?.Kind);
 
     // The rule that left one model, for the Why sentence: the pin, else the cap, else the floor, else the challenger rule; 'only-model' when the agent offers one model and nothing removed it.
     private static string? RuleOf(ModelSelection selection) =>
@@ -210,4 +233,19 @@ internal sealed class ModelPicker(IModelPickSettings settings, IModelCatalog cat
         return SindriErrors.ModelNoneAllowed.With(
             $"No model is allowed for step '{state}' on {agent.Value}. The rules removed every model: {removed}. Fix: raise workflow.agent.cap, lower the step's floor, or give the agent more models in workflow.agent.models; then run the step again with 'sindri workflow answer <address> --resume'.");
     }
+
+    private sealed record PickContext(
+        LaunchId Launch,
+        ItemId Item,
+        InstanceAddress Instance,
+        string State,
+        int Attempt,
+        AgentId Agent,
+        string StepLabel,
+        string Kind,
+        string Brief,
+        IReadOnlyList<PickFileText> Files,
+        RecipeId? Recipe,
+        int RecipeVersion,
+        PreviousRun? Previous);
 }
