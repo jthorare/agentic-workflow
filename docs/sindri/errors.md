@@ -152,6 +152,27 @@ Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit
 | `SND-TRACKER-404` | The tracker has no such item. | Check the id with `sindri observe`. |
 | `SND-TRACKER-405` | This tracker can't write. | The plan-file tracker is read-only; edit the plan file. |
 
+## SND-REMOTE-010 to 022 (`sindri remote connect`)
+
+The client side of a tunnel: the machine that runs `sindri remote connect <ssh host>`. Codes 001 to 009 are the host's.
+The message of each code carries ssh's own last line when ssh said something.
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `SND-REMOTE-010` | No `ssh` program is on PATH. | Install OpenSSH's client. |
+| `SND-REMOTE-011` | ssh doesn't trust the host's key: the host is new, or its key changed. Sindri never answers that prompt for you. | Run `ssh <host>` once in a terminal and answer it, then connect again. |
+| `SND-REMOTE-012` | ssh can't log in without asking: no key or agent has access, or the login needs a password or a second factor. | Make `ssh <host>` log in with a key and no prompt. |
+| `SND-REMOTE-013` | ssh can't reach the host, or the host didn't answer in 30 seconds. | Check the name with `ssh <host>`. After a first connect Sindri keeps trying. |
+| `SND-REMOTE-014` | The host has no `sindri` command. | Install Sindri there. `remote connect` never installs it. |
+| `SND-REMOTE-015` | Sindri isn't running on the host, or its remote port isn't listening. | Start it there: `sindri --headless`. `remote connect` never starts it. |
+| `SND-REMOTE-016` | Remote access is off on the host. | Run `sindri remote on` there. |
+| `SND-REMOTE-017` | The tunnel is down: ssh exited, the forward didn't open, or the port answers as something that isn't that host's Sindri. | After a first connect Sindri reconnects. Before it, read the ssh line in the message. |
+| `SND-REMOTE-018` | The host revoked this device. Sindri stops and doesn't reconnect. | `sindri remote disconnect <host> --forget`, then connect again to pair anew. |
+| `SND-REMOTE-019` | Another `sindri remote connect` already keeps this host's tunnel, or a disconnect waited 10 seconds for it. | `sindri remote list`, then `sindri remote disconnect <host>`. |
+| `SND-REMOTE-020` | No host by that name was added on this machine. | `sindri remote list` shows the names. |
+| `SND-REMOTE-021` | The host's folder under `$AW_SINDRI_HOME/remote/hosts/` can't be read or written. | Check the folder's owner and mode (700). |
+| `SND-REMOTE-022` | The host's `sindri remote status` or `sindri remote pair` answered something this build can't read, or refused. | Run the same command on the host. Update the older of the two builds. |
+
 ## Retired (reserved, never reused)
 
 These codes went with Onyx (#1598). They are never given to a new error, so an old log line can't be read as something else.
