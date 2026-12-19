@@ -51,6 +51,9 @@ public static partial class EventTypes
     /// <summary>A tracked worktree was removed.</summary>
     public const string WorktreeReleased = "worktree.released";
 
+    /// <summary>The collision radar found two active worktrees that change the same files or one Terraform root (#5511 PR 4).</summary>
+    public const string CollisionDetected = "collision.detected";
+
     /// <summary>The owner asked to focus a Rex block, and it did or did not work (audit row, not public).</summary>
     public const string RexFocusAttempted = "rex.focus.attempted";
 

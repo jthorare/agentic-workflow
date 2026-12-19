@@ -30070,9 +30070,13 @@ Aw.Sindri.Core.Sessions.RexWallSyncPlan.TmuxPanes.init -> void
 Aw.Sindri.Core.Sessions.SessionHostRow.RexBlock.get -> string?
 Aw.Sindri.Core.Sessions.SessionHostRow.RexBlock.init -> void
 const Aw.Sindri.Core.Events.EventTypes.RexWallSynced = "rex.wall.synced" -> string!
+const Aw.Sindri.Core.Events.EventTypes.CollisionDetected = "collision.detected" -> string!
 override Aw.Sindri.Core.Events.RexWallSynced.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.RexWallSynced.GetHashCode() -> int
 override Aw.Sindri.Core.Events.RexWallSynced.ToString() -> string!
+override Aw.Sindri.Core.Events.WorktreeCollisionDetected.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.WorktreeCollisionDetected.GetHashCode() -> int
+override Aw.Sindri.Core.Events.WorktreeCollisionDetected.ToString() -> string!
 override Aw.Sindri.Core.Sessions.RexWallPane.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Sessions.RexWallPane.GetHashCode() -> int
 override Aw.Sindri.Core.Sessions.RexWallPane.ToString() -> string!
@@ -30084,6 +30088,8 @@ override Aw.Sindri.Core.Sessions.RexWallSyncPlan.GetHashCode() -> int
 override Aw.Sindri.Core.Sessions.RexWallSyncPlan.ToString() -> string!
 static Aw.Sindri.Core.Events.RexWallSynced.operator !=(Aw.Sindri.Core.Events.RexWallSynced? left, Aw.Sindri.Core.Events.RexWallSynced? right) -> bool
 static Aw.Sindri.Core.Events.RexWallSynced.operator ==(Aw.Sindri.Core.Events.RexWallSynced? left, Aw.Sindri.Core.Events.RexWallSynced? right) -> bool
+static Aw.Sindri.Core.Events.WorktreeCollisionDetected.operator !=(Aw.Sindri.Core.Events.WorktreeCollisionDetected? left, Aw.Sindri.Core.Events.WorktreeCollisionDetected? right) -> bool
+static Aw.Sindri.Core.Events.WorktreeCollisionDetected.operator ==(Aw.Sindri.Core.Events.WorktreeCollisionDetected? left, Aw.Sindri.Core.Events.WorktreeCollisionDetected? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallPane.operator !=(Aw.Sindri.Core.Sessions.RexWallPane? left, Aw.Sindri.Core.Sessions.RexWallPane? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallPane.operator ==(Aw.Sindri.Core.Sessions.RexWallPane? left, Aw.Sindri.Core.Sessions.RexWallPane? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallRatios.HorizontalSplits(int paneCount) -> System.Collections.Generic.IReadOnlyList<int>!
@@ -30378,6 +30384,23 @@ Aw.Sindri.Core.Boards.BoardCardRow.Archived.get -> bool
 Aw.Sindri.Core.Boards.BoardCardRow.Archived.init -> void
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.get -> bool
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.<Clone>$() -> Aw.Sindri.Core.Events.WorktreeCollisionDetected!
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Deconstruct(out string! Repo, out Aw.Sindri.Core.Ids.WorktreeId First, out Aw.Sindri.Core.Ids.WorktreeId Second, out System.Collections.Generic.IReadOnlyList<string!>! Files, out string? TerraformRoot, out Aw.Sindri.Core.Boards.CollisionSeverity Severity) -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Equals(Aw.Sindri.Core.Events.WorktreeCollisionDetected? other) -> bool
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Files.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Files.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.First.get -> Aw.Sindri.Core.Ids.WorktreeId
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.First.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Repo.get -> string!
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Repo.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Second.get -> Aw.Sindri.Core.Ids.WorktreeId
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Second.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Severity.get -> Aw.Sindri.Core.Boards.CollisionSeverity
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Severity.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.TerraformRoot.get -> string?
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.TerraformRoot.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.WorktreeCollisionDetected(string! Repo, Aw.Sindri.Core.Ids.WorktreeId First, Aw.Sindri.Core.Ids.WorktreeId Second, System.Collections.Generic.IReadOnlyList<string!>! Files, string? TerraformRoot, Aw.Sindri.Core.Boards.CollisionSeverity Severity) -> void
 Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort.SettleByPr(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, string! pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardSettled?>!>
 Aw.Sindri.Core.Graph.Blocks.PrWaitBlock
 Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
