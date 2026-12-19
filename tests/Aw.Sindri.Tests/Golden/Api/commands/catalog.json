@@ -1957,6 +1957,24 @@
       "confirm": null
     },
     {
+      "action": "RestoreRexWall",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/wall/restore",
+      "cli": "sindri board wall <board> --restore [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ResumeJob",
       "class": "desk",
       "allowedCallers": [
@@ -2764,24 +2782,6 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
-      "shortcut": null,
-      "confirm": null
-    },
-    {
-      "action": "RestoreRexWall",
-      "class": "desk",
-      "allowedCallers": [
-        "human+terminal",
-        "human",
-        "session"
-      ],
-      "terminal": false,
-      "method": "POST",
-      "route": "/sindri/boards/{board}/wall/restore",
-      "cli": "sindri board wall <board> --restore [--json] [--no-start]",
-      "ui": "ready",
-      "destructive": false,
-      "readsViews": false,
       "shortcut": null,
       "confirm": null
     },
