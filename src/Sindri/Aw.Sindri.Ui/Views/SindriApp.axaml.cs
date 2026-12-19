@@ -114,6 +114,10 @@ public sealed partial class SindriApp : Application, IDisposable
             _listener = new InstanceListener(platform.Instance);
             _ = _listener.Listen(_listening.Token);
             desktop.Exit += (_, _) => Dispose();
+            if (OperatingSystem.IsMacOS())
+            {
+                AddWallMenu(Shell);
+            }
 
             // Started on the UI thread, so the view models' awaits come back to it. Its failure is observed there: logged,
             // then the app ends with FailedExitCode.
