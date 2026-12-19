@@ -17161,7 +17161,7 @@ Aw.Sindri.Core.Reviews.ReviewPageStored
 Aw.Sindri.Core.Reviews.ReviewPageStored.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewPageStored!
 Aw.Sindri.Core.Reviews.ReviewPageStored.Author.get -> string?
 Aw.Sindri.Core.Reviews.ReviewPageStored.Author.init -> void
-Aw.Sindri.Core.Reviews.ReviewPageStored.Deconstruct(out string? Title, out string? Author, out bool Draft, out string? Url, out System.DateTimeOffset? UpdatedAt, out System.Collections.Generic.IReadOnlyList<string!>! IssueKeys, out Aw.Sindri.Core.Reviews.ReviewPageLibraryFacts! Library) -> void
+Aw.Sindri.Core.Reviews.ReviewPageStored.Deconstruct(out string? Title, out string? Author, out bool Draft, out string? Url, out System.DateTimeOffset? UpdatedAt, out System.Collections.Generic.IReadOnlyList<string!>! IssueKeys, out Aw.Sindri.Core.Reviews.ReviewPageLibraryFacts! Library, out System.Collections.Generic.IReadOnlyList<string!>? LinearTeams) -> void
 Aw.Sindri.Core.Reviews.ReviewPageStored.Draft.get -> bool
 Aw.Sindri.Core.Reviews.ReviewPageStored.Draft.init -> void
 Aw.Sindri.Core.Reviews.ReviewPageStored.Equals(Aw.Sindri.Core.Reviews.ReviewPageStored? other) -> bool
@@ -17169,7 +17169,9 @@ Aw.Sindri.Core.Reviews.ReviewPageStored.IssueKeys.get -> System.Collections.Gene
 Aw.Sindri.Core.Reviews.ReviewPageStored.IssueKeys.init -> void
 Aw.Sindri.Core.Reviews.ReviewPageStored.Library.get -> Aw.Sindri.Core.Reviews.ReviewPageLibraryFacts!
 Aw.Sindri.Core.Reviews.ReviewPageStored.Library.init -> void
-Aw.Sindri.Core.Reviews.ReviewPageStored.ReviewPageStored(string? Title, string? Author, bool Draft, string? Url, System.DateTimeOffset? UpdatedAt, System.Collections.Generic.IReadOnlyList<string!>! IssueKeys, Aw.Sindri.Core.Reviews.ReviewPageLibraryFacts! Library) -> void
+Aw.Sindri.Core.Reviews.ReviewPageStored.LinearTeams.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Reviews.ReviewPageStored.LinearTeams.init -> void
+Aw.Sindri.Core.Reviews.ReviewPageStored.ReviewPageStored(string? Title, string? Author, bool Draft, string? Url, System.DateTimeOffset? UpdatedAt, System.Collections.Generic.IReadOnlyList<string!>! IssueKeys, Aw.Sindri.Core.Reviews.ReviewPageLibraryFacts! Library, System.Collections.Generic.IReadOnlyList<string!>? LinearTeams = null) -> void
 Aw.Sindri.Core.Reviews.ReviewPageStored.Title.get -> string?
 Aw.Sindri.Core.Reviews.ReviewPageStored.Title.init -> void
 Aw.Sindri.Core.Reviews.ReviewPageStored.UpdatedAt.get -> System.DateTimeOffset?
@@ -30726,3 +30728,5 @@ Aw.Sindri.Core.Reviews.ReviewDecision
 const Aw.Sindri.Core.Reviews.ReviewDecision.Approved = "approved" -> string!
 const Aw.Sindri.Core.Reviews.ReviewDecision.Changes = "changes" -> string!
 static Aw.Sindri.Core.Reviews.ReviewListBuilder.DecisionOf(Aw.Sindri.Core.Reviews.ReviewPull! pull) -> string?
+Aw.Sindri.Core.Reviews.LinearIssueLinks
+static Aw.Sindri.Core.Reviews.LinearIssueLinks.Find(string? title, string? body, string? branch, System.Collections.Generic.IReadOnlyCollection<string!>! teams) -> System.Collections.Generic.IReadOnlyList<string!>!
