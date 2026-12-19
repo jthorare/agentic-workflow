@@ -11,8 +11,10 @@
 #      count), each with its own log;
 #   2. the serial phase: the SERIAL suites, one at a time, after the pool has drained, so
 #      a suite that measures time or races signals runs on a quiet machine.
-# One line per suite as it finishes (`PASS|FAIL  par|ser  <path>  <n>s`), then each failed
-# suite's failing assertions and log tail, the slowest suites, and a summary.
+# One line per suite as it starts (`START  par|ser  <path>  <UTC time>`) and one as it finishes
+# (`PASS|FAIL  par|ser  <path>  <n>s`), then each failed suite's failing assertions and log tail,
+# the slowest suites, and a summary. A suite whose sandbox is back after the runner deleted it
+# fails by name: it left a process that still writes there (#5600).
 #
 # Usage: scripts/ci/bash-tests.sh              run the suites
 #        scripts/ci/bash-tests.sh --list       print the suites it would run
@@ -33,6 +35,7 @@ SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]
 if [ "${1:-}" = "--run-one" ]; then
   mode="$2" suite="$3" out="$4" idx="$5"
   start=$SECONDS
+  printf 'START %s  %s  %s\n' "$mode" "$suite" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   # Fail closed on state: every suite gets its own fresh HOME and AW_STATE_DIR (a temp dir, removed afterwards), whatever the caller
   # exported, so no suite can read or write the real ~/.agentic-workflow or a state dir a caller pointed at. What the real HOME
   # holds for tools stays reachable by explicit pointers (git identity and config, the .NET SDK, the NuGet and npm caches).
@@ -40,6 +43,7 @@ if [ "${1:-}" = "--run-one" ]; then
     echo "bash-tests: could not make a sandbox for $suite" > "$out/$idx.log"; echo 2 > "$out/$idx.rc"; echo 0 > "$out/$idx.secs"
     printf 'FAIL  %s  %s  0s  exit 2 (no sandbox)\n' "$mode" "$suite"; exit 0
   }
+  printf '%s\n' "$sandbox" >"$out/$idx.sandbox"
   real_home="$HOME"
   [ ! -f "$real_home/.gitconfig" ] || export GIT_CONFIG_GLOBAL="${GIT_CONFIG_GLOBAL:-$real_home/.gitconfig}"
   [ ! -d "$real_home/.dotnet" ] || export DOTNET_ROOT="${DOTNET_ROOT:-$real_home/.dotnet}" PATH="$real_home/.dotnet:$PATH"
@@ -212,6 +216,13 @@ count=0
 while IFS=$'\t' read -r mode s idx; do
   count=$((count + 1))
   rc="$(cat "$OUT/$idx.rc" 2>/dev/null || echo missing)"
+  # Looked at now, after every suite, so a late write counts too. It stays on disk: tmp-leak-check describes it.
+  sandbox="$(cat "$OUT/$idx.sandbox" 2>/dev/null)"
+  if [ -n "$sandbox" ] && [ -e "$sandbox" ]; then
+    inside="$(cd "$sandbox" 2>/dev/null && find . -mindepth 1 2>/dev/null | LC_ALL=C sort | head -10 | sed 's|^\./||' | tr '\n' ' ')"
+    printf '\nbash-tests: %s left a process that wrote to its sandbox after it ended: %s (%s)\n' "$s" "$sandbox" "${inside% }"
+    [ "$rc" != 0 ] || rc=sandbox
+  fi
   secs="$(cat "$OUT/$idx.secs" 2>/dev/null || echo 0)"
   printf '%s\t%s\t%s\n' "$secs" "$mode" "$s" >>"$OUT/times"
   if [ "$rc" != 0 ]; then
