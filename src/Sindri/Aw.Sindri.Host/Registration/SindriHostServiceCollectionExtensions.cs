@@ -69,6 +69,8 @@ internal static class SindriHostServiceCollectionExtensions
         .AddSingleton<ServePort>()
         .AddHostedService<ServeListenerCheck>()
         .AddHostedService<Remote.RemoteStart>()   // the remote port opens whenever serve runs, unless a person turned it off (issue 5561)
+        .AddSingleton<Remote.ISleepGuard>(static _ => new Remote.SystemSleepGuard(Daemon.ProcessDaemonTool.Run, OperatingSystem.IsMacOS()))
+        .AddHostedService<Remote.StayAwakeHost>()   // no idle sleep while the remote port is open and the computer is on power
         .AddHostedService<QueuedClockStart>()   // the queued count starts at serve start (#3480)
         .AddHostedService<SourceSyncClockStart>()   // the source look's first-pass limit counts from serve start (#3832)
         .AddHostedService<SchedulerHost>()

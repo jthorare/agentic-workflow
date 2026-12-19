@@ -1,0 +1,112 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Aw.Kernel;
+using Aw.Sindri.Core.Control;
+
+namespace Aw.Sindri.Host.Daemon;
+
+/// <summary>
+/// Starting serve from an ssh login (issue 5561). macOS keeps the login keychain from a process of an ssh session, so serve is handed to launchd as a one-shot job in
+/// the owner's login session. It is not installed: it doesn't start at the next login and launchd doesn't start it again. Linux needs no such step, because serve runs
+/// in its own session and outlives the ssh one, except where logind is set to kill a user's processes at logout: there the start says what to run. Sindri never changes
+/// that setting, and never turns lingering on.
+/// </summary>
+/// <param name="tool">Runs 'id', 'launchctl' and 'busctl'.</param>
+/// <param name="isMacOs">Whether this is macOS.</param>
+/// <param name="sindri">The sindri binary to run.</param>
+/// <param name="home">The state directory.</param>
+/// <param name="environment">Reads the variables the job carries.</param>
+internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, string home, Func<string, string?> environment)
+{
+    private const string Launchctl = "/bin/launchctl";
+
+    /// <summary>Set by sshd in every session it opens.</summary>
+    internal const string Variable = "SSH_CONNECTION";
+
+    /// <summary>Gets the job's label: one per state directory, so a second Sindri never replaces the first one's job.</summary>
+    internal string Label { get; } = LaunchdPlist.Label + ".once." + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(home)))[..12];
+
+    private string PlistPath => Path.Combine(home, "serve-once.plist");
+
+    private string Log => Path.Combine(home, "logs", "serve.log");
+
+    /// <summary>Hands serve to the owner's macOS login session.</summary>
+    /// <param name="cancellationToken">Stops the wait for a tool.</param>
+    /// <returns>The job, or null when this isn't macOS or launchd has no login session to run it in: the caller then starts serve the ordinary way.</returns>
+    internal async Task<Result<ILaunchedProcess>?> InLoginSession(CancellationToken cancellationToken)
+    {
+        if (!isMacOs || await Domain(cancellationToken).ConfigureAwait(false) is not { } domain)
+        {
+            return null;
+        }
+
+        var start = File.Exists(Log) ? new FileInfo(Log).Length : 0;
+        var before = await Print(domain, cancellationToken).ConfigureAwait(false);
+        if (Pid(before) is { } running)
+        {
+            return new LoginJob(running, exited: false, Log, start);   // another start was first; replacing the job would kill that serve
+        }
+
+        Write();
+        _ = await tool(Launchctl, ["bootout", $"{domain}/{Label}"], cancellationToken).ConfigureAwait(false);   // an ended job keeps its old arguments; "not loaded" is the usual answer
+        var loaded = await tool(Launchctl, ["bootstrap", domain, PlistPath], cancellationToken).ConfigureAwait(false);
+        if (loaded.ExitCode != 0)
+        {
+            return null;
+        }
+
+        var now = await Print(domain, cancellationToken).ConfigureAwait(false);
+        return new LoginJob(Pid(now) ?? 0, Ended(now), Log, start);
+    }
+
+    /// <summary>What the owner should know about a serve started in this ssh session itself.</summary>
+    /// <param name="cancellationToken">Stops the wait for a tool.</param>
+    /// <returns>One line, or null when there is nothing to say.</returns>
+    internal async Task<string?> Warning(CancellationToken cancellationToken)
+    {
+        if (isMacOs)
+        {
+            return "note: serve runs in this ssh session, because macOS has no login session of yours to run it in. It can't read your login keychain until you log in at the Mac and run 'sindri stop', then 'sindri'";
+        }
+
+        var kills = await tool("/usr/bin/busctl",
+            ["get-property", "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "KillUserProcesses"], cancellationToken).ConfigureAwait(false);
+        return kills is { ExitCode: 0, Output: "b true" }
+            ? "note: this system ends your processes when you log out (KillUserProcesses=yes), and serve with them. To keep it, run 'loginctl enable-linger' once, then start it with 'systemd-run --user --scope sindri --headless'"
+            : null;
+    }
+
+    private async Task<string?> Domain(CancellationToken cancellationToken)
+    {
+        var id = await tool("/usr/bin/id", ["-u"], cancellationToken).ConfigureAwait(false);
+        return id.ExitCode == 0 && uint.TryParse(id.Output, NumberStyles.None, CultureInfo.InvariantCulture, out var uid)
+            ? "gui/" + uid.ToString(CultureInfo.InvariantCulture)
+            : null;
+    }
+
+    private async Task<string> Print(string domain, CancellationToken cancellationToken)
+    {
+        var answer = await tool(Launchctl, ["print", $"{domain}/{Label}"], cancellationToken).ConfigureAwait(false);
+        return answer.ExitCode == 0 ? answer.Output : string.Empty;
+    }
+
+    private void Write()
+    {
+        _ = Directory.CreateDirectory(Path.Combine(home, "logs"));
+        var carried = ServeDaemonInstaller.Carried.Select(name => KeyValuePair.Create(name, environment(name) ?? string.Empty)).Where(static pair => pair.Value.Length > 0).ToList();
+        File.WriteAllText(PlistPath, LaunchdPlist.Text(sindri, carried, Log, Label));
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(PlistPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    // 'launchctl print' has one 'name = value' line per fact: "pid = 812" while it runs, "last exit code = 1" once it ended, "(never exited)" before
+    private static int? Pid(string print) => int.TryParse(Fact(print, "pid"), NumberStyles.None, CultureInfo.InvariantCulture, out var pid) ? pid : null;
+
+    private static bool Ended(string print) => Pid(print) is null && Fact(print, "last exit code") is { } code && code != "(never exited)";
+
+    private static string? Fact(string print, string name) =>
+        print.Split('\n', StringSplitOptions.TrimEntries).FirstOrDefault(l => l.StartsWith(name + " = ", StringComparison.Ordinal))?[(name.Length + 3)..];
+}
