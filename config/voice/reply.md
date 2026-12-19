@@ -36,8 +36,8 @@ The first 3 rules hold in 80% of explanation sentences (the rest carry tone). Th
 - Active voice, simple tenses. Keep "the", "a", "this". No noun stack over 3 words.
 - One word per meaning: pick a term and keep it. No vague verbs ("handle", "manage"). Say the action.
 - Steps go in a numbered list.
-- A picture beats text: draw it in tldraw (toolkit's `skills/system-design/scripts/draw_diagrams.mjs`), Mermaid only when tldraw isn't running.
-  Pick the format from the question, not from habit: `skills/_shared/diagram-formats.md`. No default flowchart.
+- A flow, architecture, state or before / after: draw it in tldraw (toolkit's `skills/system-design/scripts/draw_diagrams.mjs`), Mermaid only when tldraw isn't running.
+  Pick the format from the question, not from habit: toolkit's `skills/_shared/diagram-formats.md`. No default flowchart.
 
 ## Examples (all 15 in `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/voice/reply-examples.md`: read it before a long or complex reply)
 ✗ The issue stems from a race condition in the idempotency layer under horizontal scaling.
