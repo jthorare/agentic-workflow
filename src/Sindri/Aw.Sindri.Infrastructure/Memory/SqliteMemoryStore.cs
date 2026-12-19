@@ -10,7 +10,7 @@ using Microsoft.Data.Sqlite;
 namespace Aw.Sindri.Infrastructure.Memory;
 
 /// <summary>
-/// IMemoryStore over the 'memory' and 'memory_fact' tables of ledger.db (migration 11): embeddings packed in the VectorCodec format, tags as sorted JSON.
+/// IMemoryStore over the 'memory' and 'memory_fact' tables of ledger.db (migrations 11 and 28): embeddings packed in the VectorCodec format, tags as sorted JSON.
 /// A read never creates or migrates the file and finds nothing on a file older than the tables.
 /// </summary>
 /// <param name="database">The ledger file.</param>
@@ -61,7 +61,7 @@ internal sealed class SqliteMemoryStore(LedgerDatabase database) : IMemoryStore
 
     public async ValueTask<Result<IReadOnlyList<MemoryFact>>> Facts(MemoryName name, CancellationToken cancellationToken)
     {
-        var read = await RecipeSessions.Read(_database, LedgerDatabase.MemoryVersion, empty: null, async (session, token) =>
+        var read = await RecipeSessions.Read(_database, LedgerDatabase.MemoryProvenanceVersion, empty: null, async (session, token) =>
         {
             var exists = await RecipeSessions.Exists(session, Named(MemorySql.MemoryExists, name), token).ConfigureAwait(false);
             if (exists.IsError)
@@ -125,7 +125,8 @@ internal sealed class SqliteMemoryStore(LedgerDatabase database) : IMemoryStore
             }
 
             // the read, the decision and the write sit in this one write transaction, so a concurrent near-same write sees this fact
-            var duplicate = fact.Embedding.IsEmpty ? null : MemoryDedupe.FindDuplicate(fact.Embedding, fact.Tags, [.. rows.Value.Where(f => !f.IsExpired(fact.RefreshedAt))]);
+            var live = rows.Value.Where(f => !f.IsExpired(fact.RefreshedAt)).ToList();
+            var duplicate = MemoryDedupe.FindExact(fact.Provenance, live) ?? (fact.Embedding.IsEmpty ? null : MemoryDedupe.FindDuplicate(fact.Embedding, fact.Tags, live));
             var statement = duplicate is null
                 ? new SqlStatement(MemorySql.InsertFact, c => BindFact(c, fact), $"fact {fact.Key}")
                 : new SqlStatement(MemorySql.Refresh, c => c.Bind("$name", fact.Store.Value).Bind("$key", duplicate.Key).Bind("$refreshedAt", fact.RefreshedAt).Bind("$expiresAt", Iso(fact.ExpiresAt)).Bind("$refreshedBy", fact.WrittenBy), $"fact {duplicate.Key}");
@@ -135,7 +136,7 @@ internal sealed class SqliteMemoryStore(LedgerDatabase database) : IMemoryStore
     }
 
     public async ValueTask<Result<IReadOnlyList<MemoryFact>>> Unembedded(int limit, CancellationToken cancellationToken)
-        => await RecipeSessions.Read(_database, LedgerDatabase.MemoryVersion, [],
+        => await RecipeSessions.Read(_database, LedgerDatabase.MemoryProvenanceVersion, [],
             (session, token) => RecipeSessions.List(session, new SqlStatement(MemorySql.SelectUnembedded, c => c.Bind("$limit", limit)), MemoryFactMapper.Instance, token), cancellationToken).ConfigureAwait(false);
 
     public ValueTask<Result<bool>> SetEmbedding(MemoryName memory, string key, ReadOnlyMemory<float> vector, string? model, CancellationToken cancellationToken)
@@ -204,5 +205,10 @@ internal sealed class SqliteMemoryStore(LedgerDatabase database) : IMemoryStore
         .Bind("$model", fact.Embedding.IsEmpty ? null : fact.Model)
         .Bind("$dimension", fact.Embedding.IsEmpty ? null : fact.Embedding.Length)
         .Bind("$writtenBy", fact.WrittenBy)
-        .Bind("$refreshedBy", (string?)null);
+        .Bind("$refreshedBy", (string?)null)
+        .Bind("$scope", fact.Provenance.Scope)
+        .Bind("$trustLevel", fact.Provenance.TrustLevel?.ToString())
+        .Bind("$provider", fact.Provenance.Provider)
+        .Bind("$sourcePath", fact.Provenance.SourcePath)
+        .Bind("$contentHash", fact.Provenance.ContentHash);
 }

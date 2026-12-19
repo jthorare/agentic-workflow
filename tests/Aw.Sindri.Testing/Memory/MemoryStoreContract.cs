@@ -273,4 +273,56 @@ public abstract class MemoryStoreContract
         Expect.Equal(2, read.Dimension);
         Expect.Equal("model@sha", read.Model);
     }
+
+    /// <summary>Scope, trust level, provider, source path and content hash read back whole.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task Provenance_columns_read_back_whole()
+    {
+        var store = Create();
+        _ = await store.Create(MemorySamples.Info(), Token);
+        var fact = MemorySamples.Fact("p1") with { Provenance = Owned("repo:acme/api", "hash-1") };
+
+        _ = await store.Add(fact, Token);
+
+        var read = Expect.Only((await store.Facts(MemorySamples.Name(), Token)).Value);
+        Expect.Equal(fact.Provenance, read.Provenance);
+        Expect.Equal(MemoryTrustLevel.OwnerAuthored, read.Provenance.TrustLevel);
+    }
+
+    /// <summary>The same scope and content hash is one fact, even when the vectors are unrelated or missing.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task AddOrRefresh_refreshes_the_same_scope_and_hash_before_comparing_vectors()
+    {
+        var store = Create();
+        _ = await store.Create(MemorySamples.Info(), Token);
+        var first = MemorySamples.Fact("a", "alpha", vector: [1f, 0f, 0f, 0f]) with { Provenance = Owned("repo:acme/api", "h1") };
+        var again = MemorySamples.Fact("b", "alpha", vector: []) with { Provenance = Owned("repo:acme/api", "h1") };
+
+        _ = await store.AddOrRefresh(first, Token);
+        var written = await store.AddOrRefresh(again, Token);
+
+        Expect.True(written.Value.Refreshed);
+        Expect.Equal("a", written.Value.Key);
+        Expect.Equal(1, (await store.Facts(MemorySamples.Name(), Token)).Value.Count);
+    }
+
+    /// <summary>The same content hash in another scope is a separate fact.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task AddOrRefresh_keeps_the_same_hash_in_another_scope()
+    {
+        var store = Create();
+        _ = await store.Create(MemorySamples.Info(), Token);
+        _ = await store.AddOrRefresh(MemorySamples.Fact("a", "alpha", vector: []) with { Provenance = Owned("user", "h1") }, Token);
+
+        var written = await store.AddOrRefresh(MemorySamples.Fact("b", "alpha", vector: []) with { Provenance = Owned("repo:acme/api", "h1") }, Token);
+
+        Expect.True(!written.Value.Refreshed);
+        Expect.Equal(2, (await store.Facts(MemorySamples.Name(), Token)).Value.Count);
+    }
+
+    private static MemoryProvenance Owned(string scope, string hash)
+        => new("wf-1", "run-1", "item-1", "session-1") { Scope = scope, TrustLevel = MemoryTrustLevel.OwnerAuthored, Provider = "claude", SourcePath = "/home/u/.claude/CLAUDE.md", ContentHash = hash };
 }

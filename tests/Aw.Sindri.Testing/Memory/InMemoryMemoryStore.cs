@@ -105,7 +105,8 @@ public sealed class InMemoryMemoryStore : IMemoryStore
                 return ValueTask.FromResult<Result<FactWritten>>(NotFound(fact.Store));
             }
 
-            var duplicate = fact.Embedding.IsEmpty ? null : MemoryDedupe.FindDuplicate(fact.Embedding, fact.Tags, [.. _facts.Where(f => f.Store == fact.Store && !f.IsExpired(fact.RefreshedAt))]);
+            var live = _facts.Where(f => f.Store == fact.Store && !f.IsExpired(fact.RefreshedAt)).ToList();
+            var duplicate = MemoryDedupe.FindExact(fact.Provenance, live) ?? (fact.Embedding.IsEmpty ? null : MemoryDedupe.FindDuplicate(fact.Embedding, fact.Tags, live));
             if (duplicate is null)
             {
                 _facts.Add(fact with { RefreshedBy = null });

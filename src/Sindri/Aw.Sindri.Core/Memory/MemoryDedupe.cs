@@ -68,4 +68,22 @@ public static class MemoryDedupe
 
         return best;
     }
+
+    /// <summary>Finds the existing fact with the same scope and content hash, which needs no vector.</summary>
+    /// <param name="provenance">The new fact's provenance.</param>
+    /// <param name="existing">The unexpired facts of the memory.</param>
+    /// <returns>The first fact with the same non-null scope and hash, or null when the new fact has none.</returns>
+    public static MemoryFact? FindExact(MemoryProvenance provenance, IReadOnlyList<MemoryFact> existing)
+    {
+        ArgumentNullException.ThrowIfNull(provenance);
+        ArgumentNullException.ThrowIfNull(existing);
+        if (provenance.Scope is null || provenance.ContentHash is null)
+        {
+            return null;
+        }
+
+        return existing.FirstOrDefault(f =>
+            string.Equals(f.Provenance.Scope, provenance.Scope, StringComparison.Ordinal) &&
+            string.Equals(f.Provenance.ContentHash, provenance.ContentHash, StringComparison.Ordinal));
+    }
 }

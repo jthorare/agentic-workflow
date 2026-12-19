@@ -5,7 +5,7 @@ internal static class MemorySql
 {
     internal const string MemoryColumns = "name, description, created_by, created_at";
 
-    internal const string FactColumns = "id, memory_id, text, embedding, tags, workflow_id, run_id, item_id, session_id, expires_at, created_at, refreshed_at, model, dimension, written_by, refreshed_by";
+    internal const string FactColumns = "id, memory_id, text, embedding, tags, workflow_id, run_id, item_id, session_id, expires_at, created_at, refreshed_at, model, dimension, written_by, refreshed_by, scope, trust_level, provider, source_path, content_hash";
 
     internal const string InsertMemory = "INSERT INTO memory (id, name, description, created_by, created_at) VALUES ($name, $name, $description, $createdBy, $createdAt)";
 
@@ -20,8 +20,8 @@ internal static class MemorySql
     internal const string SelectFacts = "SELECT " + FactColumns + " FROM memory_fact WHERE memory_id = $name ORDER BY created_at, rowid";
 
     internal const string InsertFact =
-        "INSERT INTO memory_fact (id, memory_id, text, embedding, tags, workflow_id, run_id, item_id, session_id, expires_at, created_at, refreshed_at, model, dimension, written_by, refreshed_by) " +
-        "VALUES ($key, $name, $text, $embedding, $tags, $workflow, $run, $item, $session, $expiresAt, $createdAt, $refreshedAt, $model, $dimension, $writtenBy, $refreshedBy)";
+        "INSERT INTO memory_fact (id, memory_id, text, embedding, tags, workflow_id, run_id, item_id, session_id, expires_at, created_at, refreshed_at, model, dimension, written_by, refreshed_by, scope, trust_level, provider, source_path, content_hash) " +
+        "VALUES ($key, $name, $text, $embedding, $tags, $workflow, $run, $item, $session, $expiresAt, $createdAt, $refreshedAt, $model, $dimension, $writtenBy, $refreshedBy, $scope, $trustLevel, $provider, $sourcePath, $contentHash)";
 
     internal const string Refresh =
         "UPDATE memory_fact SET refreshed_at = $refreshedAt, expires_at = COALESCE($expiresAt, expires_at), refreshed_by = COALESCE($refreshedBy, refreshed_by) WHERE memory_id = $name AND id = $key";
