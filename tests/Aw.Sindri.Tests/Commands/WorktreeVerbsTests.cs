@@ -29,6 +29,15 @@ public sealed class WorktreeVerbsTests : IDisposable
         Assert.Equal("wt_0123456789ab  demo  feat/slow  /wt/demo/slow  not read in time", WorktreeVerbs.One(unread));
     }
 
+    [Fact]
+    public void A_tree_git_is_deleting_is_printed_as_being_removed_with_the_time_its_remove_began()
+    {
+        var removing = new WorktreeView(WorktreeId.From("wt_0123456789ab"), "/wt/demo/big", "demo", "feat/big", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human:cli",
+            RemovingSince: new DateTimeOffset(2026, 12, 18, 21, 4, 5, TimeSpan.Zero));
+
+        Assert.Equal("wt_0123456789ab  demo  feat/big  /wt/demo/big  being removed since 21:04:05 UTC", WorktreeVerbs.One(removing));
+    }
+
     private readonly StringWriter _out = new();
     private readonly StringWriter _error = new();
 

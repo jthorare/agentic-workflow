@@ -96,6 +96,7 @@ Write this JSON to `{result_file}`:
 {
   "module": "{module}",
   "changed_files": ["src/export/csv.js", "src/export/csv.test.js"],
+  "reuse": ["reused escapeCell at src/export/cells.js:12", "new quoteHeader: no existing helper quotes a header row"],
   "results": [
     {"id": "export-csv-cells-not-escaped", "status": "fixed",
      "reply": "Cells are quoted and inner quotes doubled; csv.test.js covers a comma and a quote.",
@@ -121,6 +122,8 @@ Write this JSON to `{result_file}`:
   "decision_needed": null
 }
 ```
+
+`reuse` lists one line per new file, helper, hook, query, schema or shared constant you added (`reused <symbol> at <path:line>` or `new <symbol>: <why distinct>`), after the lookup in part 1 of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/reuse-gate.md`. Use `[]` when you added none.
 
 `status` is `fixed`, `answered` or `rejected`, and for a proof gate item also `n/a`; there is no skip or defer status.
 `reason` is required for `rejected` and `n/a`: a result without one stays open, even with a `reply`. `evidence` is the

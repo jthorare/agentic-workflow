@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Core.Resources;
@@ -40,6 +41,11 @@ internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflo
         if (revision.IsError)
         {
             return revision.Error;
+        }
+
+        if (RunSkillStartGuard.ActivationRefusal(revision.Value.Spec, callers.Current?.Class) is { } refusedActivation)
+        {
+            return SindriErrors.AuthRefused.With(refusedActivation);
         }
 
         var validator = await checker.Validator(cancellationToken).ConfigureAwait(false);

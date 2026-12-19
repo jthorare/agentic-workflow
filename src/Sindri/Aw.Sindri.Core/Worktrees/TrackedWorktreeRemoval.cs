@@ -1,34 +1,93 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Worktrees;
 
 /// <summary>
-/// Removes one tracked worktree, never forced: the one sequence 'sindri worktree remove' and the 'board_settle' block share. It checks no caller; whoever calls it has. A process that still works inside the
-/// tree is SND-WT-007; uncommitted or untracked files are SND-WT-004 with the status lines, unpushed commits SND-WT-004 with their count, and the tree stays as it is. The record is dropped only after the
-/// tree is gone; a tree whose folder is gone already only loses its record. Once the tree is gone the record and the boards follow also for a caller that went away meanwhile (issue 5497):
-/// a remove is never left half done.
+/// Removes one tracked worktree, never forced: the one sequence 'sindri worktree remove', a sweep and the 'board_settle' block share. It checks no caller; whoever calls it decided who may remove.
+/// It runs in three steps (issue 5497; model: specs/tla/WorktreeRemove), and its caller must not hold the command gate:
+/// 1. under the gate: the record is still tracked and no other remove works on the tree, so the tree is marked (<see cref="WorktreeRemovals"/>);
+/// 2. outside the gate: the checks (a process in the tree, unpushed commits), then the strategy's remove. git takes as long as the tree is big and may never end, and meanwhile every other command
+///    runs. It ends with the process (<see cref="ICommandGate.Stopping"/>) and with nothing else: not with a time limit and not with the caller, because a git that is killed while it deletes
+///    leaves a folder without '.git' that nothing can check;
+/// 3. under the gate again: the record is dropped and the boards are told.
+/// The mark is cleared when the remove ends, however it ends. A process that died took its marks with it: the next remove finds a folder that is gone (and drops the record), a whole tree
+/// (and removes it) or a folder without '.git' (SND-WT-004, see <see cref="IWorktreeInspector.Unpushed"/>).
 /// </summary>
 /// <param name="worktrees">Removes through the strategy that made it.</param>
 /// <param name="registry">The tracked worktrees.</param>
 /// <param name="inspector">The live-process scan, the unpushed commits and the status lines.</param>
 /// <param name="tracking">Tells the boards; it never fails the call.</param>
-public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking)
+/// <param name="gate">The command gate, taken around the mark and around the record's drop only.</param>
+/// <param name="removals">The trees a remove is working on.</param>
+public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking, ICommandGate gate, WorktreeRemovals removals)
 {
-    /// <summary>Removes <paramref name="worktree"/> and its record.</summary>
+    private const int DropTries = 3;   // why: the tree is gone by then; three waits of 5 s for the gate, then the record is left for the next remove or sweep
+
+    /// <summary>Removes <paramref name="worktree"/>: a live process in it is SND-WT-007, unpushed commits and changes are SND-WT-004 with the status lines, and a tree another remove works on is SND-WT-007.</summary>
     /// <param name="worktree">The tracked record.</param>
-    /// <param name="cancellationToken">Cancels the git or clove calls.</param>
-    /// <returns>Success, or why the tree was left as it is.</returns>
+    /// <param name="cancellationToken">Cancels the wait for the gate and the checks. Once git deletes, the remove goes on to its end without it.</param>
+    /// <returns>Nothing, or the refusal.</returns>
     public ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, CancellationToken cancellationToken) =>
         Remove(worktree, mergedHead: null, cancellationToken);
 
-    /// <summary>Removes <paramref name="worktree"/> and its record; when <paramref name="mergedHead"/> matches HEAD (issue 5336), commits already in that merged PR do not count as unpushed.</summary>
+    /// <summary>Removes <paramref name="worktree"/>, treating local commits as safe when its HEAD matches <paramref name="mergedHead"/> (issue 5336).</summary>
     /// <param name="worktree">The tracked record.</param>
     /// <param name="mergedHead">The merged PR's head commit sha, or null.</param>
-    /// <param name="cancellationToken">Cancels the git or clove calls.</param>
-    /// <returns>Success, or why the tree was left as it is.</returns>
+    /// <param name="cancellationToken">Cancels the wait for the gate and the checks. Once git deletes, the remove goes on to its end without it.</param>
+    /// <returns>Nothing, or the refusal.</returns>
     public async ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(worktree);
+        var id = WorktreeId.From(worktree.Ref);
+        if (await Mark(worktree, id, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return refused;
+        }
+
+        try
+        {
+            var deleted = await Delete(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
+            return deleted.IsError ? deleted.Error : await Drop(worktree).ConfigureAwait(false);
+        }
+        finally
+        {
+            removals.End(id);
+        }
+    }
+
+    // step 1, under the gate: a record another remove dropped meanwhile is SND-WT-006, a tree another remove works on SND-WT-007
+    private async ValueTask<Error?> Mark(ManagedWorktree worktree, WorktreeId id, CancellationToken cancellationToken)
+    {
+        using var held = await gate.Enter(cancellationToken).ConfigureAwait(false);
+        if (held is null)
+        {
+            return SindriErrors.CommandBusy.With($"another command held the command gate for 5 s; {worktree.Ref} was not touched");
+        }
+
+        if (removals.Since(id) is { } since)
+        {
+            return WorktreeRemovals.Busy(id, since);
+        }
+
+        var tracked = await registry.ReadForWrite(cancellationToken).ConfigureAwait(false);
+        if (tracked.IsError)
+        {
+            return tracked.Error;
+        }
+
+        if (!tracked.Value.Any(w => string.Equals(w.Ref, worktree.Ref, StringComparison.Ordinal)))
+        {
+            return SindriErrors.WorktreeUnknown.With($"{worktree.Ref} is not a tracked worktree any more: another remove took it");
+        }
+
+        return removals.TryBegin(id) ? null : WorktreeRemovals.Busy(id, removals.Since(id) ?? default);
+    }
+
+    // step 2, outside the gate: only this tree is busy
+    private async ValueTask<Result<Unit>> Delete(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
+    {
         if (await inspector.HeldBy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } holder)
         {
             return SindriErrors.WorktreeInUse.With($"{holder} still works in {worktree.Path}; end it first");
@@ -40,21 +99,38 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
             return SindriErrors.WorktreeDirty.With($"{worktree.Path} was left as it is: {unpushed}");
         }
 
-        var removed = await worktrees.Remove(worktree.Path, matchedMergedHead, cancellationToken).ConfigureAwait(false);
-        if (removed.IsError)
+        // why: git's own check still guards a tree that became dirty since the checks above; its refusal comes back here
+        var removed = await worktrees.Remove(worktree.Path, matchedMergedHead, gate.Stopping).ConfigureAwait(false);
+        if (removed.IsSuccess)
         {
-            var summary = removed.Error.Code == SindriErrors.WorktreeDirty.Code ? await inspector.StatusSummary(worktree.Path, cancellationToken).ConfigureAwait(false) : string.Empty;
-            return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}") : removed.Error;
+            return Unit.Value;
         }
 
-        // why: the tree is gone; a caller that left meanwhile must not leave its record behind
-        var dropped = await registry.Remove(worktree, CancellationToken.None).ConfigureAwait(false);
-        if (dropped.IsError)
+        var summary = removed.Error.Code == SindriErrors.WorktreeDirty.Code ? await inspector.StatusSummary(worktree.Path, CancellationToken.None).ConfigureAwait(false) : string.Empty;
+        return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}") : removed.Error;
+    }
+
+    // step 3, under the gate: the tree is gone, so a caller that left meanwhile must not leave its record behind
+    private async ValueTask<Result<Unit>> Drop(ManagedWorktree worktree)
+    {
+        for (var attempt = 1; attempt <= DropTries; attempt++)
         {
-            return dropped.Error;
+            using var held = await gate.Enter(CancellationToken.None).ConfigureAwait(false);
+            if (held is null)
+            {
+                continue;
+            }
+
+            var dropped = await registry.Remove(worktree, CancellationToken.None).ConfigureAwait(false);
+            if (dropped.IsError)
+            {
+                return dropped.Error;
+            }
+
+            await tracking.Release(worktree, CancellationToken.None).ConfigureAwait(false);
+            return Unit.Value;
         }
 
-        await tracking.Release(worktree, CancellationToken.None).ConfigureAwait(false);
-        return Unit.Value;
+        return SindriErrors.CommandBusy.With($"{worktree.Path} is removed, but its record {worktree.Ref} is still there: other commands held the command gate (fix: sindri worktree remove {worktree.Ref} again, or a sweep)");
     }
 }

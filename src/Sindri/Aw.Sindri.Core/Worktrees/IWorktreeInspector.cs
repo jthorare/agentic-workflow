@@ -21,6 +21,16 @@ public interface IWorktreeInspector
     /// <returns>True when the folder exists; false when it is gone or can't be seen.</returns>
     public bool FolderExists(string path);
 
+    /// <summary>Whether the folder is what a 'git worktree remove' that was cut off part-way leaves (issue 5497): it is there, it holds files and its '.git' is gone. Nothing can check what is in such a folder.</summary>
+    /// <param name="path">The worktree's absolute path.</param>
+    /// <returns>True for such a leftover; false for a worktree, an empty folder and a folder that is gone.</returns>
+    public bool IsLeftover(string path) => false;
+
+    /// <summary>Whether the folder is there and has its own '.git', so git commands run in it answer for it and not for a checkout above it.</summary>
+    /// <param name="path">The worktree's absolute path.</param>
+    /// <returns>True when it has; false for a folder that is gone, is empty or lost its '.git'.</returns>
+    public bool HasGit(string path) => FolderExists(path);
+
     /// <summary>What the worktree is like now.</summary>
     /// <param name="worktree">The tracked record.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>

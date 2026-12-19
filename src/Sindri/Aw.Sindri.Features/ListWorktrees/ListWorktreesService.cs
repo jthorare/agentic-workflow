@@ -52,6 +52,7 @@ internal sealed partial class ListWorktreesService(
             DiskBytes = v.Missing ? null : sizes.Read(v.Path),
             PrState = states.GetValueOrDefault(v.Path),
             Session = live.GetValueOrDefault(v.Path),
+            RemovingSince = folders.RemovingSince(v),
         })];
     }
 
