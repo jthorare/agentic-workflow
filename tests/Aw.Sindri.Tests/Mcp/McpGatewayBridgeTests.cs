@@ -116,6 +116,29 @@ public sealed class McpGatewayBridgeTests
         bridge.Dispose();
     }
 
+    [Fact]
+    public async Task A_method_that_is_not_a_string_is_answered_not_left_hanging()
+    {
+        var server = new FakeSindri { Reply = static _ => Json("{}") };
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":4,"method":5}""");
+
+        var reply = JsonNode.Parse(Assert.Single(Lines(output)))!;
+        Assert.Equal(4, (int)reply["id"]!);
+        Assert.Equal(-32600, (int)reply["error"]!["code"]!);
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task A_body_that_is_not_a_reply_is_an_error_frame_with_the_gateway_code()
+    {
+        var server = new FakeSindri { Reply = static _ => Json("<html>nope</html>") };
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":6,"method":"tools/list"}""");
+
+        var reply = JsonNode.Parse(Assert.Single(Lines(output)))!;
+        Assert.Equal(-32603, (int)reply["error"]!["code"]!);
+        Assert.StartsWith("SND-GW-003", (string)reply["error"]!["message"]!, StringComparison.Ordinal);
+    }
+
     private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
     private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries);

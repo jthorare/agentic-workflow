@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core;
@@ -18,11 +17,14 @@ namespace Aw.Sindri.Host.Mcp;
 /// <param name="options">The backoff and deadline.</param>
 /// <param name="headers">The headers every request carries (X-Sindri-Repo, X-Sindri-Catalog).</param>
 /// <param name="log">Where diagnostics go (stderr).</param>
-internal sealed class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> endpoint, HttpMessageHandler handler, McpGatewayOptions options, IReadOnlyDictionary<string, string> headers, TextWriter log) : IDisposable
+internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> endpoint, HttpMessageHandler handler, McpGatewayOptions options, IReadOnlyDictionary<string, string> headers, TextWriter log) : IDisposable
 {
     private const int Unreachable = -32001;
     private const int ParseError = -32700;
+    private const int MaxInFlight = 32;
+
     private readonly SemaphoreSlim _write = new(1, 1);
+    private readonly SemaphoreSlim _slots = new(MaxInFlight, MaxInFlight);
     private readonly HttpClient _http = new(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
     private TextWriter? _out;
     private volatile bool _initialized;
@@ -34,6 +36,7 @@ internal sealed class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> 
     {
         _http.Dispose();
         _write.Dispose();
+        _slots.Dispose();
     }
 
     /// <summary>Reads messages from <paramref name="input"/> until it ends, answering each on <paramref name="output"/>.</summary>
@@ -55,6 +58,7 @@ internal sealed class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> 
             {
                 if (line.Length > 0)
                 {
+                    await _slots.WaitAsync(cancellationToken).ConfigureAwait(false);   // a client that floods lines waits here, not in a pile of retrying tasks
                     pending.Add(Handle(line, cancellationToken));
                 }
 
@@ -66,13 +70,40 @@ internal sealed class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> 
             // SIGTERM: stop reading, finish below
         }
 
-        await Task.WhenAll(pending).ConfigureAwait(false);
-        await stop.CancelAsync().ConfigureAwait(false);
-        await watcher.ConfigureAwait(false);
+        try
+        {
+            await Task.WhenAll(pending).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // SIGTERM while requests were retrying: they end with the token
+        }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            await watcher.ConfigureAwait(false);
+        }
+
         return 0;
     }
 
     private async Task Handle(string line, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Dispatch(line, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await log.WriteLineAsync($"gateway: request failed: {ex.GetType().Name}").ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _slots.Release();
+        }
+    }
+
+    private async Task Dispatch(string line, CancellationToken cancellationToken)
     {
         JsonNode? message;
         try
@@ -81,7 +112,7 @@ internal sealed class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> 
         }
         catch (System.Text.Json.JsonException)
         {
-            await Write(ErrorFrame(id: null, ParseError, "SND-GW-001: the line is not JSON").ToJsonString(), cancellationToken).ConfigureAwait(false);
+            await Write(ErrorFrame(id: null, ParseError, $"{SindriErrors.GatewayBadFrame.Code}: the line is not JSON").ToJsonString(), cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -90,7 +121,12 @@ internal sealed class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> 
             return;   // a client's reply to a server request: the stateless endpoint sends none
         }
 
-        var name = method.GetValue<string>();
+        if (!method.TryGetValue<string>(out var name))
+        {
+            await Write(ErrorFrame(frame["id"]?.DeepClone(), -32600, $"{SindriErrors.GatewayBadFrame.Code}: method is not a string").ToJsonString(), cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         if (frame["id"] is null)
         {
             _ = await Post(line, cancellationToken).ConfigureAwait(false);   // a notification: forwarded, no answer expected
@@ -129,52 +165,6 @@ internal sealed class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> 
         }
     }
 
-    // The JSON-RPC reply in a POST body: plain JSON, or an event stream whose last 'data:' frame names the id.
-    private static JsonObject ReplyOf(string body, JsonNode? id)
-    {
-        foreach (var candidate in Candidates(body))
-        {
-            try
-            {
-                if (JsonNode.Parse(candidate) is JsonObject reply && reply["id"] is not null)
-                {
-                    return reply;
-                }
-            }
-            catch (System.Text.Json.JsonException)
-            {
-                // not a frame: try the next
-            }
-        }
-
-        return ErrorFrame(id, -32603, "SND-GW-003: Sindri's answer was not a JSON-RPC reply");
-    }
-
-    private static List<string> Candidates(string body)
-    {
-        var data = body.Split('\n').Select(static l => l.TrimEnd('\r')).Where(static l => l.StartsWith("data:", StringComparison.Ordinal)).Select(static l => l[5..].TrimStart()).Reverse().ToList();
-        return data.Count > 0 ? data : [body];
-    }
-
-    private static void AdvertiseListChanged(JsonObject reply)
-    {
-        if (reply["result"] is JsonObject result)
-        {
-            var capabilities = result["capabilities"] as JsonObject ?? [];
-            var tools = capabilities["tools"] as JsonObject ?? [];
-            tools["listChanged"] = true;
-            capabilities["tools"] = tools;
-            result["capabilities"] = capabilities;
-        }
-    }
-
-    private static JsonObject ErrorFrame(JsonNode? id, int code, string message) => new()
-    {
-        ["jsonrpc"] = "2.0",
-        ["id"] = id,
-        ["error"] = new JsonObject { ["code"] = code, ["message"] = message },
-    };
-
     // POSTs the message, retrying while Sindri is unreachable or restarting; null when the deadline passes.
     private async Task<string?> Post(string body, CancellationToken cancellationToken)
     {
@@ -183,7 +173,13 @@ internal sealed class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> 
         var failed = false;
         while (!cancellationToken.IsCancellationRequested)
         {
-            if (await TryPost(body, cancellationToken).ConfigureAwait(false) is { } answer)
+            var left = options.CallDeadline - (DateTimeOffset.UtcNow - started);
+            if (left <= TimeSpan.Zero)
+            {
+                return null;
+            }
+
+            if (await TryPost(body, left < options.TryTimeout ? left : options.TryTimeout, cancellationToken).ConfigureAwait(false) is { } answer)
             {
                 _recovered |= failed;
                 return answer;
@@ -202,7 +198,7 @@ internal sealed class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> 
         return null;
     }
 
-    private async Task<string?> TryPost(string body, CancellationToken cancellationToken)
+    private async Task<string?> TryPost(string body, TimeSpan timeout, CancellationToken cancellationToken)
     {
         try
         {
@@ -219,7 +215,7 @@ internal sealed class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> 
             }
 
             using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            attempt.CancelAfter(options.TryTimeout);
+            attempt.CancelAfter(timeout);
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, attempt.Token).ConfigureAwait(false);
             if (response.StatusCode is >= HttpStatusCode.InternalServerError or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests)
             {
@@ -257,14 +253,20 @@ internal sealed class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> 
 
     private async Task Poll(CancellationToken cancellationToken)
     {
-        var answer = await TryPost("{\"jsonrpc\":\"2.0\",\"id\":\"gw-poll\",\"method\":\"tools/list\"}", cancellationToken).ConfigureAwait(false);
+        var answer = await TryPost("{\"jsonrpc\":\"2.0\",\"id\":\"gw-poll\",\"method\":\"tools/list\"}", options.TryTimeout, cancellationToken).ConfigureAwait(false);
         if (answer is null)
         {
             _recovered = true;
             return;
         }
 
-        var hash = HashOf(ReplyOf(answer, id: null));
+        var polled = ReplyOf(answer, id: null);
+        if (polled["result"] is null)
+        {
+            return;   // an error or a non-frame body says nothing about the catalog: keep the old hash
+        }
+
+        var hash = HashOf(polled);
         var changed = _recovered || (_catalogHash is not null && !string.Equals(_catalogHash, hash, StringComparison.Ordinal));
         _catalogHash = hash;
         _recovered = false;
@@ -273,8 +275,6 @@ internal sealed class McpGatewayBridge(Func<CancellationToken, ValueTask<Uri?>> 
             await Notify(cancellationToken).ConfigureAwait(false);
         }
     }
-
-    private static string HashOf(JsonObject reply) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reply["result"]?.ToJsonString() ?? string.Empty)));
 
     private Task Notify(CancellationToken cancellationToken) => Write("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}", cancellationToken);
 
