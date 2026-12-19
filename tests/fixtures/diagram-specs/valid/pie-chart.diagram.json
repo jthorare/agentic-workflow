@@ -1,0 +1,26 @@
+{
+  "format": "pie-chart",
+  "title": "Where review time goes",
+  "slices": [
+    {
+      "label": "Waiting",
+      "value": 52,
+      "role": "red"
+    },
+    {
+      "label": "Reading",
+      "value": 23,
+      "role": "blue"
+    },
+    {
+      "label": "Fixing",
+      "value": 17,
+      "role": "violet"
+    },
+    {
+      "label": "Merging",
+      "value": 8,
+      "role": "green"
+    }
+  ]
+}

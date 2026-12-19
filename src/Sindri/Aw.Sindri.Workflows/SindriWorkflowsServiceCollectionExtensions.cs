@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
@@ -84,6 +85,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
             [.. GraphBlockRegistry.FlowBlocks(GraphFence.Seen(provider.GetRequiredService<IGraphSeenStore>()), GraphFence.CreateItem(provider.GetRequiredService<ICreateItemPort>()), GraphFence.Calls(provider.GetRequiredService<IGraphCallPort>()), GraphFence.Http(provider.GetRequiredService<IGraphHttpPort>())),
              .. GraphBlockRegistry.ResultBlocks(provider.GetRequiredService<IGraphResultPort>()),
              .. GraphBlockRegistry.ParkingBlocks(GraphFence.Question(provider.GetRequiredService<IQuestionPort>()), provider.GetRequiredService<TimeProvider>()),
+             .. GraphBlockRegistry.PrWaitBlocks(provider.GetRequiredService<IPullRequests>()),   // 'pr_wait' (#5511 PR 1): a read-only forge GET; the workflow parks on a timer between reads
              .. GraphBlockRegistry.MemoryBlocks(GraphFence.Memory(provider.GetRequiredService<IGraphMemoryPort>())),
              new CallToolBlock(GraphFence.Toolkits(provider.GetService<IRunningToolkits>() ?? NoToolkits.Instance), GraphFence.ConnectionTools(provider.GetRequiredService<IConnectionToolPort>())),   // 'call_tool' (PR 16b); with no toolkit runtime registered yet it reaches connections only
              .. GraphBlockRegistry.CodeBlocks(provider.GetRequiredService<ICodeRunPort>()),   // 'code' (PR 9c): C# in the sandboxed sindri-code-runner
@@ -94,7 +96,8 @@ public static class SindriWorkflowsServiceCollectionExtensions
              .. GraphBlockRegistry.SkillBlocks(provider.GetRequiredService<ISkillCatalogPort>()),   // 'skill_catalog' (issue 3787, piece 4): the toolkit's skills; read-only, so no fence
              .. GraphBlockRegistry.LinearStateBlocks(GraphFence.LinearState(provider.GetRequiredService<ILinearStatePort>())),   // 'linear_move_state' (boards REQ-9, REQ-10): behind the card's gate
              .. GraphBlockRegistry.RunSkillBlocks(provider.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance),   // 'run_skill' (#4915): reads the loaded skill blocks; its session runs in the agent loop
-             .. GraphBlockRegistry.MetaGateBlocks(GraphFence.MetaGate(provider.GetRequiredService<IMetaGatePort>()))]);   // 'meta_gate_run' (D12): a test run records gate-run and merge-run
+             .. GraphBlockRegistry.MetaGateBlocks(GraphFence.MetaGate(provider.GetRequiredService<IMetaGatePort>())),
+             .. GraphBlockRegistry.GateBlocks(GraphFence.CommandGate(provider.GetRequiredService<ICommandGatePort>()), provider.GetRequiredService<TimeProvider>())]);   // 'invariant_gate', 'command_gate' (a test run starts no process) and 'schedule_once' (issue 5514)   // 'meta_gate_run' (D12): a test run records gate-run and merge-run
 
     // Engine P8 U3: LaunchAgentStep, WatchAgentStep, CloseAgentStep and what they use, and the worker's set of activity classes.
     private static IServiceCollection AddAgentRuntime(this IServiceCollection services)

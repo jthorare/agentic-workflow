@@ -41,13 +41,37 @@ public sealed class LiveBoardBindingDispatcherContractTests : BoardBindingDispat
         var handsOff = (await cards.SetHandsOff(new BoardCardFlagging(hoRaw.Id, HandsOff: true, hoRaw.Version), Token)).Value.Card;
         await harness.Boards.CatchUp();
 
-        var dispatcher = new BoardBindingDispatcher(bindings, new StubStarter(), cards, gate);
+        var dispatcher = new BoardBindingDispatcher(bindings, _starter, cards, gate);
         return (dispatcher, active, handsOff, saved.Id);
+    }
+
+    private readonly StubStarter _starter = new();
+
+    [Fact]
+    public async Task Dispatched_trigger_payload_always_stamps_cardId_title_and_issueKey()
+    {
+        var (dispatcher, card, _, _) = await Create();
+        var transition = new BoardBindingTransition(card.Id, card.Version, BoardBindingRules.EventEnter, "To Do", "In Progress");
+
+        var dispatched = await dispatcher.DispatchTransition(transition, Token);
+
+        Assert.True(dispatched.IsSuccess);
+        var started = Assert.Single(_starter.Started);
+        using var doc = System.Text.Json.JsonDocument.Parse(started.Trigger);
+        var payload = doc.RootElement.GetProperty("payload");
+        Assert.Equal(card.Id.Value, payload.GetProperty("cardId").GetString());
+        Assert.Equal("Active", payload.GetProperty("title").GetString());
+        Assert.Equal("ENG-1", payload.GetProperty("issueKey").GetString());
     }
 
     private sealed class StubStarter : IGraphRunStarter
     {
-        public ValueTask<Result<GraphStart>> Start(GraphStartRequest request, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(Results.Success(new GraphStart(GraphStartKind.Started, WorkflowRunId.Of(request.Slug, request.Revision, request.Occurrence))));
+        public List<GraphStartRequest> Started { get; } = [];
+
+        public ValueTask<Result<GraphStart>> Start(GraphStartRequest request, CancellationToken cancellationToken)
+        {
+            Started.Add(request);
+            return ValueTask.FromResult(Results.Success(new GraphStart(GraphStartKind.Started, WorkflowRunId.Of(request.Slug, request.Revision, request.Occurrence))));
+        }
     }
 }

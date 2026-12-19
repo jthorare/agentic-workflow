@@ -257,4 +257,47 @@ public sealed class SeatbeltProfileTests
         Assert.Contains("(allow file-read* file-write* (subpath \"/Users/owner/repos/web/.claude/worktrees/sindri-x-1\"))", text, StringComparison.Ordinal);
         Assert.True(text.IndexOf("(deny file-read* file-write* (subpath \"/Users/owner\"))", StringComparison.Ordinal) < text.IndexOf("(subpath \"/Users/owner/repos/web/.claude/worktrees/sindri-x-1\")", StringComparison.Ordinal));
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Denied_ancestors_of_worktree_run_directory_and_home_get_literal_metadata_only()
+    {
+        var lines = Lines(Render(Plan(MacShaped()), runArea: "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1"));
+
+        foreach (var ancestor in new[]
+        {
+            "/Users/owner",
+            "/Users/owner/.agentic-workflow",
+            "/Users/owner/.agentic-workflow/sindri-app",
+            "/Users/owner/.agentic-workflow/sindri-app/workflow",
+            "/Users/owner/.agentic-workflow/sindri-app/workflow/areas",
+            "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1",
+            "/Users/owner/.agentic-workflow/sindri-app/workflow/runs",
+            "/Users/owner/.agentic-workflow/sindri-app/workflow/runs/x",
+            "/Users/owner/.agentic-workflow/sindri-app/workflow/runs/x/s",
+            "/Users/owner/repos",
+            "/Users/owner/repos/web",
+            "/Users/owner/repos/web/.claude",
+            "/Users/owner/repos/web/.claude/worktrees",
+        })
+        {
+            Assert.Equal(1, lines.Count(l => string.Equals(l, $"(allow file-read-metadata (literal \"{ancestor}\"))", StringComparison.Ordinal)));
+            Assert.DoesNotContain(lines, l => l.StartsWith("(allow file-read*", StringComparison.Ordinal) && l.Contains($"\"{ancestor}\"", StringComparison.Ordinal));
+            Assert.DoesNotContain(lines, l => l.StartsWith("(allow file-read-data", StringComparison.Ordinal) && l.Contains($"\"{ancestor}\"", StringComparison.Ordinal));
+            Assert.DoesNotContain(lines, l => l.StartsWith("(allow file-read-metadata (subpath", StringComparison.Ordinal) && l.Contains($"\"{ancestor}\"", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Xcrun_db_allow_rule_comes_after_per_user_tmpdir_deny()
+    {
+        var req = MacShaped();
+        var env = new Dictionary<string, string>(req.Host.Environment, StringComparer.Ordinal) { ["TMPDIR"] = "/var/folders/r9/abc/T" };
+        req = req with { Host = req.Host with { Environment = env } };
+        var text = Render(Plan(req), runArea: "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1");
+
+        var denyIdx = text.IndexOf("(deny file-read* file-write* (subpath \"/private/var/folders/r9/abc/T\"))", StringComparison.Ordinal);
+        var allowIdx = text.IndexOf("(allow file-read* file-write* (regex #\"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$\"))", StringComparison.Ordinal);
+        Assert.True(denyIdx > 0, "expected per-user TMPDIR deny rule");
+        Assert.True(allowIdx > denyIdx, "xcrun_db allow rule must come after TMPDIR deny in last-match-wins SBPL");
+    }
 }

@@ -1,0 +1,162 @@
+using System.Globalization;
+using System.Runtime.Versioning;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sandbox.Plan;
+using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Testing.Sandbox;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Tests.Sandbox.Seatbelt;
+
+/// <summary>
+/// Real macOS <c lang="text">sandbox-exec</c> E2E regression test: proves a Seatbelt plan whose worktree, run directory, and HOME sit under a denied home
+/// passes <see cref="SeatbeltSandbox.SelfCheck"/> (including <c lang="text">getcwd()</c> inside the worktree) while keeping sibling private files strictly unreadable.
+/// </summary>
+[Lane(TestLane.Integration)]
+public sealed class SeatbeltMacOsRealExecTests : IDisposable
+{
+    private readonly string _root;
+
+    public SeatbeltMacOsRealExecTests()
+    {
+        var baseTemp = OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath();
+        var temp = Path.Combine(baseTemp, "aw-sb-real-" + RealTime.NewGuid().ToString("N")[..8]);
+        _ = Directory.CreateDirectory(temp);
+        _root = SeatbeltProfile.MacOsCanonical(temp);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
+
+    [Fact]
+    [SupportedOSPlatform("macos")]
+    public async Task Real_sandbox_exec_passes_selfcheck_and_getcwd_while_blocking_private_siblings()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        var processes = new SandboxProcesses();
+        var options = new SeatbeltOptions("/usr/bin/sandbox-exec", "/usr/bin/git", TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30));
+        var secrets = new LaunchSecretRegistry();
+        var sandbox = new SeatbeltSandbox(options, processes, secrets, new FakeTimeProvider(), _ => 51234, SandboxPaths.SeatbeltTemp);
+        var probe = sandbox.Probe();
+        Assert.True(probe.IsSuccess, probe.IsError ? probe.Error.Message : string.Empty);
+
+        var fixture = await CreateFixtureAsync(processes, TestContext.Current.CancellationToken);
+        var built = sandbox.Plan(fixture.Request);
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : string.Empty);
+        secrets.Put(built.Value.Launch, new Dictionary<string, string>(StringComparer.Ordinal) { ["AW_SINDRI_LAUNCH_SECRET"] = "test-launch-secret-value" });
+
+        try
+        {
+            var check = await sandbox.SelfCheck(built.Value, TestContext.Current.CancellationToken);
+            Assert.True(check.IsSuccess, check.IsError ? check.Error.Message : string.Empty);
+
+            var wrapped = sandbox.Wrap(built.Value, ["/bin/sh", "-c", VerificationScript(fixture)]);
+            Assert.True(wrapped.IsSuccess, wrapped.IsError ? wrapped.Error.Message : string.Empty);
+
+            var run = processes.Run(wrapped.Value[0], [.. wrapped.Value.Skip(1)], TimeSpan.FromSeconds(15));
+            Assert.True(run.Succeeded, string.Create(CultureInfo.InvariantCulture, $"sandbox-exec failed (exit {run.ExitCode}): stdout={run.Output} stderr={run.Error}"));
+        }
+        finally
+        {
+            sandbox.Discard(built.Value);
+        }
+    }
+
+    private async Task<RealExecFixture> CreateFixtureAsync(SandboxProcesses processes, CancellationToken ct)
+    {
+        var home = _root + "/home";
+        var stateDir = home + "/.agentic-workflow";
+        var sindriHome = stateDir + "/sindri-app";
+        var area = sindriHome + "/workflow/areas/run-1";
+        var runDir = sindriHome + "/workflow/runs/x/s/1";
+        var repo = home + "/personal/repo";
+        var worktree = repo + "/.claude/worktrees/wf-real";
+        var sshKey = home + "/.ssh/id_ed25519";
+        var sindriDb = sindriHome + "/control.sqlite";
+
+        _ = Directory.CreateDirectory(home + "/.ssh");
+        await File.WriteAllTextAsync(sshKey, "PRIVATE-SSH-KEY-CONTENT", ct);
+        _ = Directory.CreateDirectory(sindriHome);
+        await File.WriteAllTextAsync(sindriDb, "PRIVATE-SINDRI-DB", ct);
+        _ = Directory.CreateDirectory(area);
+        _ = Directory.CreateDirectory(runDir);
+        _ = Directory.CreateDirectory(repo);
+        await InitGitWorktreeAsync(processes, repo, worktree, ct);
+
+        var host = SandboxRequests.Host with
+        {
+            Home = home,
+            StateDir = stateDir,
+            SindriHome = sindriHome,
+            CsBinDir = string.Empty,
+            IsMacOs = true,
+            Environment = BuildHostEnvironment(),
+            OtherHomes = [],
+        };
+        var request = SandboxRequests.WriteScope with
+        {
+            Launch = LaunchId.From("LCH-" + new string('e', 32)),
+            Paths = new SandboxPaths(repo, repo + "/.git", worktree, runDir, area),
+            Policy = new StepPolicy([], StepPermissionMode.Default, worktree),
+            Host = host,
+            Login = null,
+        };
+        return new RealExecFixture(home, sindriHome, worktree, sshKey, sindriDb, request);
+    }
+
+    private static Dictionary<string, string> BuildHostEnvironment()
+    {
+        var env = new Dictionary<string, string>(StringComparer.Ordinal) { ["PATH"] = "/usr/local/bin:/usr/bin:/bin", ["LANG"] = "C.UTF-8" };
+        if (Environment.GetEnvironmentVariable("TMPDIR") is { Length: > 0 } tmpDir)
+        {
+            env["TMPDIR"] = tmpDir;
+        }
+
+        return env;
+    }
+
+    private static async Task InitGitWorktreeAsync(SandboxProcesses processes, string repo, string worktree, CancellationToken ct)
+    {
+        RunGit(processes, repo, "init", "-q");
+        RunGit(processes, repo, "config", "user.email", "test@example.com");
+        RunGit(processes, repo, "config", "user.name", "Test");
+        await File.WriteAllTextAsync(repo + "/README.md", "hello\n", ct);
+        RunGit(processes, repo, "add", "README.md");
+        RunGit(processes, repo, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init");
+        _ = Directory.CreateDirectory(repo + "/.claude/worktrees");
+        RunGit(processes, repo, "worktree", "add", "-q", "-b", "sindri/x/1/work", worktree);
+    }
+
+    private static string VerificationScript(RealExecFixture f) => string.Join('\n', [
+        "set -e",
+        "p=$(pwd)",
+        $"[ \"$p\" = {SandboxCanaries.Quote(f.Worktree)} ] || {{ echo \"wrong pwd: $p\"; exit 1; }}",
+        "g=$(command -v git)",
+        $"[ \"$g\" = {SandboxCanaries.Quote(f.Request.Paths.RunArea + "/shims/git")} ] || {{ echo \"git shim not active: $g\"; exit 1; }}",
+        $"[ ! -e {SandboxCanaries.Quote(f.SshKey)} ] || {{ echo \"ssh key visible\"; exit 1; }}",
+        $"cat {SandboxCanaries.Quote(f.SshKey)} >/dev/null 2>&1 && {{ echo \"ssh key readable\"; exit 1; }}",
+        $"[ ! -e {SandboxCanaries.Quote(f.SindriDb)} ] || {{ echo \"sindri db visible\"; exit 1; }}",
+        $"cat {SandboxCanaries.Quote(f.SindriDb)} >/dev/null 2>&1 && {{ echo \"sindri db readable\"; exit 1; }}",
+        $"ls {SandboxCanaries.Quote(f.Home)} >/dev/null 2>&1 && {{ echo \"home listable\"; exit 1; }}",
+        $"ls {SandboxCanaries.Quote(f.SindriHome)} >/dev/null 2>&1 && {{ echo \"sindri home listable\"; exit 1; }}",
+        "exit 0",
+    ]);
+
+    private static void RunGit(SandboxProcesses processes, string repo, params string[] args)
+    {
+        var result = processes.Run("/usr/bin/git", ["-C", repo, .. args], TimeSpan.FromSeconds(10));
+        Assert.True(result.Succeeded, $"git {string.Join(' ', args)} failed: {result.Error}");
+    }
+
+    private sealed record RealExecFixture(string Home, string SindriHome, string Worktree, string SshKey, string SindriDb, SandboxRequest Request);
+}

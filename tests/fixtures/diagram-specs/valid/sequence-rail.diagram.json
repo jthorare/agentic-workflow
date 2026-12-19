@@ -1,0 +1,53 @@
+{
+  "format": "sequence-rail",
+  "title": "Save with debounce",
+  "actors": [
+    "Editor",
+    "Debounce",
+    "API",
+    "Store"
+  ],
+  "messages": [
+    {
+      "from": "Editor",
+      "to": "Debounce",
+      "label": "keystroke"
+    },
+    {
+      "from": "Editor",
+      "to": "Debounce",
+      "label": "keystroke"
+    },
+    {
+      "from": "Debounce",
+      "to": "API",
+      "label": "PUT /doc",
+      "role": "blue"
+    },
+    {
+      "from": "API",
+      "to": "Store",
+      "label": "upsert"
+    },
+    {
+      "from": "Store",
+      "to": "API",
+      "label": "ok",
+      "dashed": true
+    },
+    {
+      "from": "API",
+      "to": "Editor",
+      "label": "200 saved",
+      "dashed": true,
+      "role": "green"
+    }
+  ],
+  "windows": [
+    {
+      "label": "500 ms debounce",
+      "from": 0,
+      "to": 1
+    }
+  ]
+}

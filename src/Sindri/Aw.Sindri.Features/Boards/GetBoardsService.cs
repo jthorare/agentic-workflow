@@ -70,6 +70,12 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
         }
 
         var joined = await CardDecisions.Join(composed.Value, views, caller, cancellationToken).ConfigureAwait(false);
-        return joined.IsError ? joined.Error : list with { Board = joined.Value };
+        if (joined.IsError)
+        {
+            return joined.Error;
+        }
+
+        var withRuns = await CardRuns.Join(joined.Value, views, cancellationToken).ConfigureAwait(false);
+        return withRuns.IsError ? withRuns.Error : list with { Board = withRuns.Value };
     }
 }

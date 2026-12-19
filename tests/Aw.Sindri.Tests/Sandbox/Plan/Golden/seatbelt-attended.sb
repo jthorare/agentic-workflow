@@ -101,6 +101,12 @@
 (deny file-read* file-write* (subpath "/home/owner/.agentic-workflow/sindri-app"))
 ; HOME for this run: links to the home entries the session may use, thrown away with the run
 (allow file-read* file-write* (subpath "/home/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/home"))
+(allow file-read-metadata (literal "/home/owner/.agentic-workflow/sindri-app/workflow/areas/run-1"))
+(allow file-read-metadata (literal "/home/owner/.agentic-workflow/sindri-app/workflow/areas"))
+(allow file-read-metadata (literal "/home/owner/.agentic-workflow/sindri-app/workflow"))
+(allow file-read-metadata (literal "/home/owner/.agentic-workflow/sindri-app"))
+(allow file-read-metadata (literal "/home/owner/.agentic-workflow"))
+(allow file-read-metadata (literal "/home/owner"))
 ; the agent home, from the owner-copy login source
 (allow file-read* file-write* (subpath "/home/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/login"))
 ; lib/failopen.sh appends failopen.log; the launcher reads the per-launch log into the run's denial summary
@@ -137,6 +143,9 @@
 (allow file-read* (subpath "/home/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/sandbox-plan.json"))
 ; the Step's outputs
 (allow file-read* file-write* (subpath "/home/owner/.agentic-workflow/sindri-app/workflow/runs/x/s/1"))
+(allow file-read-metadata (literal "/home/owner/.agentic-workflow/sindri-app/workflow/runs/x/s"))
+(allow file-read-metadata (literal "/home/owner/.agentic-workflow/sindri-app/workflow/runs/x"))
+(allow file-read-metadata (literal "/home/owner/.agentic-workflow/sindri-app/workflow/runs"))
 ; the run's worktree
 (allow file-write* (subpath "/work/web/.claude/worktrees/sindri-x-1"))
 ; a commit writes objects
@@ -147,3 +156,5 @@
 (allow file-write* (subpath "/work/web/.git/refs/heads/sindri/x/1"))
 ; the run's reflog directory
 (allow file-write* (subpath "/work/web/.git/logs/refs/heads/sindri/x/1"))
+; Apple Command Line Tools shims (/usr/bin/git, xcrun) write xcrun_db in DARWIN_USER_TEMP_DIR
+(allow file-read* file-write* (regex #"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$"))
