@@ -1,0 +1,57 @@
+{
+  "valid": [
+    "valid/calendar.diagram.json",
+    "valid/queue.diagram.json",
+    "valid/bar-chart.diagram.json",
+    "valid/line-chart.diagram.json",
+    "valid/pie-chart.diagram.json",
+    "valid/quadrant.diagram.json",
+    "valid/swimlane-timeline.diagram.json",
+    "valid/sequence-rail.diagram.json",
+    "valid/before-after-split.diagram.json",
+    "valid/layered-stack.diagram.json",
+    "valid/er-schema.diagram.json",
+    "valid/concentric-rings.diagram.json",
+    "valid/funnel.diagram.json",
+    "valid/heatmap-matrix.diagram.json",
+    "valid/anatomy-callout.diagram.json"
+  ],
+  "invalid": [
+    {
+      "file": "invalid/unknown-format.diagram.json",
+      "reason": "unknown format"
+    },
+    {
+      "file": "invalid/missing-payload.diagram.json",
+      "reason": "bar-chart without bars"
+    },
+    {
+      "file": "invalid/negative-bar.diagram.json",
+      "reason": "bar value below 0"
+    },
+    {
+      "file": "invalid/dangling-er-ref.diagram.json",
+      "reason": "er ref to a column that does not exist"
+    },
+    {
+      "file": "invalid/extra-property.diagram.json",
+      "reason": "funnel with an unknown key"
+    },
+    {
+      "file": "invalid/unknown-actor.diagram.json",
+      "reason": "sequence message from an actor not in actors"
+    },
+    {
+      "file": "invalid/short-series.diagram.json",
+      "reason": "line series shorter than x"
+    },
+    {
+      "file": "invalid/funnel-grows.diagram.json",
+      "reason": "funnel stage larger than the stage before"
+    },
+    {
+      "file": "invalid/duplicate-column.diagram.json",
+      "reason": "er table with two columns of one name"
+    }
+  ]
+}
