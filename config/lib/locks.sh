@@ -29,7 +29,7 @@
 # Self-directory that works sourced from bash (BASH_SOURCE) and zsh (empty BASH_SOURCE; $0 is the sourced file at top level).
 _aw_locks_self="${BASH_SOURCE[0]:-$0}"
 _aw_locks_dir="$(cd "$(dirname "$_aw_locks_self")" 2>/dev/null && pwd)"
-[ -f "$_aw_locks_dir/heavy-config.sh" ] || _aw_locks_dir="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/lib"
+[ -f "$_aw_locks_dir/heavy-config.sh" ] || _aw_locks_dir="${AW_TOOLKIT:-${HOME:-/nonexistent}/.agentic-workflow/toolkit}/config/lib"
 . "$_aw_locks_dir/heavy-config.sh"
 unset _aw_locks_self _aw_locks_dir
 

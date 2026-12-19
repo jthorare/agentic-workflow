@@ -10,7 +10,7 @@
 _aw_ev_self="${BASH_SOURCE[0]:-$0}"
 _aw_ev_dir="$(cd "$(dirname "$_aw_ev_self")" 2>/dev/null && pwd)"
 _aw_ev_canon="$_aw_ev_dir/../../../../config/lib/locks.sh"
-[ -f "$_aw_ev_canon" ] || _aw_ev_canon="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/lib/locks.sh"
+[ -f "$_aw_ev_canon" ] || _aw_ev_canon="${AW_TOOLKIT:-${HOME:-/nonexistent}/.agentic-workflow/toolkit}/config/lib/locks.sh"
 source "$_aw_ev_canon"
 unset _aw_ev_self _aw_ev_dir _aw_ev_canon
 
