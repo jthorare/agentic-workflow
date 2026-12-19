@@ -414,6 +414,7 @@
             "cardId": "string",
             "boardId": "string",
             "boardRepo": "string?",
+            "title": "string",
             "version": "number",
             "handsOff": "boolean",
             "issueKey": "string?",
@@ -1413,6 +1414,121 @@
       "group": "Logic",
       "blocks": [
         {
+          "type": "invariant_gate",
+          "title": "Check an invariant",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "format",
+              "type": "text",
+              "required": true,
+              "caption": "Input format",
+              "choices": [
+                {
+                  "value": "json",
+                  "label": "JSON"
+                },
+                {
+                  "value": "regex",
+                  "label": "Text with a regex"
+                }
+              ],
+              "advanced": false
+            },
+            {
+              "name": "input",
+              "type": "text",
+              "required": true,
+              "caption": "Text to check",
+              "advanced": false
+            },
+            {
+              "name": "assertions",
+              "type": "text list",
+              "required": true,
+              "caption": "Assertions",
+              "advanced": false
+            },
+            {
+              "name": "pattern",
+              "type": "text",
+              "required": false,
+              "caption": "Regex with named groups",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "passed": "boolean",
+            "reason": "string",
+            "checked": "number"
+          },
+          "branches": [
+            "pass",
+            "fail"
+          ],
+          "exampleConfig": {
+            "format": "regex",
+            "input": "{{plan.stdout}}",
+            "pattern": "(?<add>\\d+) to add, (?<change>\\d+) to change, (?<destroy>\\d+) to destroy",
+            "assertions": [
+              "destroy == 0"
+            ]
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Plan gate",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "check",
+                "type": "invariant_gate",
+                "config": {
+                  "format": "regex",
+                  "input": "Plan: 2 to add, 0 to change, 0 to destroy.",
+                  "pattern": "(?<add>\\d+) to add, (?<change>\\d+) to change, (?<destroy>\\d+) to destroy",
+                  "assertions": [
+                    "destroy == 0"
+                  ]
+                }
+              },
+              {
+                "id": "ok",
+                "type": "notify",
+                "config": {
+                  "title": "Plan is safe to apply"
+                }
+              },
+              {
+                "id": "stop",
+                "type": "notify",
+                "config": {
+                  "title": "Plan is not safe: {{check.reason}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "check"
+              },
+              {
+                "from": "check",
+                "output": "pass",
+                "to": "ok"
+              },
+              {
+                "from": "check",
+                "output": "fail",
+                "to": "stop"
+              }
+            ]
+          }
+        },
+        {
           "type": "code",
           "title": "Code",
           "isTrigger": false,
@@ -2104,6 +2220,89 @@
           }
         },
         {
+          "type": "schedule_once",
+          "title": "Schedule once",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "delay",
+              "type": "text",
+              "required": false,
+              "caption": "Continue after",
+              "advanced": false
+            },
+            {
+              "name": "at",
+              "type": "text",
+              "required": false,
+              "caption": "Continue at (UTC)",
+              "advanced": false
+            },
+            {
+              "name": "label",
+              "type": "text",
+              "required": false,
+              "caption": "What the timer is for",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "timerId": "string",
+            "fireAt": "string",
+            "waitedSeconds": "number",
+            "label": "string"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "delay": "+10m",
+            "label": "post-deploy check"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Post-deploy soak",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "soak",
+                "type": "schedule_once",
+                "config": {
+                  "delay": "+10m",
+                  "label": "post-deploy check"
+                }
+              },
+              {
+                "id": "tell",
+                "type": "notify",
+                "config": {
+                  "title": "Time to check: {{soak.label}} (fired {{soak.fireAt}})"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "soak"
+              },
+              {
+                "from": "soak",
+                "to": "tell"
+              }
+            ]
+          },
+          "oneOf": [
+            [
+              "delay",
+              "at"
+            ]
+          ]
+        },
+        {
           "type": "wait",
           "title": "Wait",
           "isTrigger": false,
@@ -2184,6 +2383,119 @@
               "until"
             ]
           ]
+        },
+        {
+          "type": "pr_wait",
+          "title": "Wait for a PR",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "pr",
+              "type": "text",
+              "required": true,
+              "caption": "Pull request",
+              "advanced": false
+            },
+            {
+              "name": "until",
+              "type": "text",
+              "required": false,
+              "caption": "Wait until",
+              "choices": [
+                {
+                  "value": "checks_done",
+                  "label": "Checks finish (pass or fail)"
+                },
+                {
+                  "value": "checks_pass",
+                  "label": "Checks pass"
+                },
+                {
+                  "value": "merged",
+                  "label": "It merges"
+                },
+                {
+                  "value": "closed",
+                  "label": "It closes or merges"
+                },
+                {
+                  "value": "attention",
+                  "label": "It needs attention"
+                }
+              ],
+              "advanced": false
+            },
+            {
+              "name": "timeoutSeconds",
+              "type": "number",
+              "required": false,
+              "caption": "Give up after (seconds)",
+              "advanced": false
+            },
+            {
+              "name": "intervalSeconds",
+              "type": "number",
+              "required": false,
+              "caption": "Check every (seconds)",
+              "advanced": true
+            }
+          ],
+          "outputs": {
+            "met": "boolean",
+            "timedOut": "boolean",
+            "reason": "string",
+            "state": "string",
+            "checks": "string",
+            "failing": "array",
+            "reviewDecision": "string",
+            "unresolvedThreads": "number",
+            "headSha": "string"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "pr": "{{trigger.payload.pr}}",
+            "until": "checks_done",
+            "timeoutSeconds": 3600
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Tell me when CI ends",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "ci",
+                "type": "pr_wait",
+                "config": {
+                  "pr": "acme/app#42",
+                  "until": "checks_done",
+                  "timeoutSeconds": 3600
+                }
+              },
+              {
+                "id": "tell",
+                "type": "notify",
+                "config": {
+                  "title": "acme/app#42: {{ci.reason}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "ci"
+              },
+              {
+                "from": "ci",
+                "to": "tell"
+              }
+            ]
+          }
         }
       ]
     },
@@ -2525,6 +2837,165 @@
               {
                 "from": "start",
                 "to": "move"
+              }
+            ]
+          }
+        },
+        {
+          "type": "command_gate",
+          "title": "Run a command once",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "command",
+              "type": "text list",
+              "required": true,
+              "caption": "Program and arguments",
+              "advanced": false
+            },
+            {
+              "name": "cwd",
+              "type": "text",
+              "required": true,
+              "caption": "Folder",
+              "advanced": false
+            },
+            {
+              "name": "risk",
+              "type": "text",
+              "required": true,
+              "caption": "Risk",
+              "choices": [
+                {
+                  "value": "low",
+                  "label": "Low: runs at once"
+                },
+                {
+                  "value": "high",
+                  "label": "High: needs your yes first"
+                }
+              ],
+              "advanced": false
+            },
+            {
+              "name": "approvalNode",
+              "type": "text",
+              "required": false,
+              "caption": "The ask_owner step that asked",
+              "advanced": false
+            },
+            {
+              "name": "approveChoice",
+              "type": "text",
+              "required": false,
+              "caption": "Answer that approves",
+              "advanced": true
+            },
+            {
+              "name": "timeout",
+              "type": "text",
+              "required": false,
+              "caption": "Stop it after",
+              "advanced": true
+            }
+          ],
+          "outputs": {
+            "executed": "boolean",
+            "exitCode": "number",
+            "stdout": "string",
+            "stderr": "string",
+            "reason": "string"
+          },
+          "branches": [
+            "succeeded",
+            "failed",
+            "refused"
+          ],
+          "exampleConfig": {
+            "command": [
+              "terraform",
+              "apply",
+              "tfplan"
+            ],
+            "cwd": "/work/infra",
+            "risk": "high",
+            "approvalNode": "approve"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Apply a saved plan",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "approve",
+                "type": "ask_owner",
+                "config": {
+                  "question": "Apply tfplan?",
+                  "choices": [
+                    "approve",
+                    "reject"
+                  ],
+                  "timeout": "1h",
+                  "default": "reject"
+                }
+              },
+              {
+                "id": "apply",
+                "type": "command_gate",
+                "config": {
+                  "command": [
+                    "terraform",
+                    "apply",
+                    "tfplan"
+                  ],
+                  "cwd": "/work/infra",
+                  "risk": "high",
+                  "approvalNode": "approve"
+                }
+              },
+              {
+                "id": "done",
+                "type": "notify",
+                "config": {
+                  "title": "Applied"
+                }
+              },
+              {
+                "id": "held",
+                "type": "notify",
+                "config": {
+                  "title": "Not applied: {{apply.reason}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "approve"
+              },
+              {
+                "from": "approve",
+                "output": "answered",
+                "to": "apply"
+              },
+              {
+                "from": "apply",
+                "output": "succeeded",
+                "to": "done"
+              },
+              {
+                "from": "apply",
+                "output": "failed",
+                "to": "held"
+              },
+              {
+                "from": "apply",
+                "output": "refused",
+                "to": "held"
               }
             ]
           }

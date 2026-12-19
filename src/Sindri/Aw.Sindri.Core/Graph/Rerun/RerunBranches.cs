@@ -5,7 +5,7 @@ using Aw.Sindri.Core.Graph.Runs;
 namespace Aw.Sindri.Core.Graph.Rerun;
 
 /// <summary>
-/// Reads the branch a step took from its own stored row (<see cref="RerunPlan.Branches"/>). Only two block types leave by named branches: a condition stores
+/// Reads the branch a step took from its own stored row (<see cref="RerunPlan.Branches"/>). Four block types leave by named branches: an invariant_gate (pass or fail from its stored 'passed'), a command_gate (succeeded, failed or refused from 'executed' and 'exitCode'), a condition stores
 /// its 'result' (true or false) and an ask_owner stores who answered, 'timeout' when nobody did (ConditionBlock, AskOwnerBlock.Resolve); every other step leaves by 'out'.
 /// </summary>
 internal static class RerunBranches
@@ -27,7 +27,17 @@ internal static class RerunBranches
             return OfCondition(row.Output);
         }
 
-        return string.Equals(node.Type, AskOwner, StringComparison.Ordinal) ? OfAskOwner(row.Output) : ["out"];
+        if (string.Equals(node.Type, AskOwner, StringComparison.Ordinal))
+        {
+            return OfAskOwner(row.Output);
+        }
+
+        return node.Type switch
+        {
+            "invariant_gate" => OfInvariantGate(row.Output),
+            "command_gate" => OfCommandGate(row.Output),
+            _ => ["out"],
+        };
     }
 
     private static List<string>? OfCondition(string? output)
@@ -38,6 +48,21 @@ internal static class RerunBranches
         }
 
         return null;
+    }
+
+    private static List<string>? OfInvariantGate(string? output) =>
+        Parse(output)?["passed"] is JsonValue value && value.TryGetValue<bool>(out var passed) ? [passed ? "pass" : "fail"] : null;
+
+    private static List<string>? OfCommandGate(string? output)
+    {
+        var parsed = Parse(output);
+        if (parsed?["executed"] is not JsonValue ran || !ran.TryGetValue<bool>(out var executed))
+        {
+            return null;
+        }
+
+        var ok = parsed["exitCode"] is JsonValue code && code.TryGetValue<int>(out var exit) && exit == 0;
+        return [!executed ? "refused" : ok ? "succeeded" : "failed"];
     }
 
     private static List<string>? OfAskOwner(string? output)

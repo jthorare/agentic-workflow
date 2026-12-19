@@ -7,6 +7,8 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.ActivateWorkflow;
@@ -15,6 +17,7 @@ using Aw.Sindri.Host;
 using Aw.Sindri.Tests.WorkflowWrites;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
+using static Aw.Sindri.Tests.Graph.GraphFixtures;
 using static Aw.Sindri.Tests.WorkflowWrites.WorkflowWriteRig;
 using HostWorkflowTools = Aw.Sindri.Host.Mcp.WorkflowTools;
 
@@ -52,6 +55,30 @@ public sealed class SessionRefusalTests : IDisposable
 
     private static ValueTask<CallToolResult> Call(IServiceProvider services, string tool) =>
         HostWorkflowTools.Call(tool, services, new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["slug"] = JsonSerializer.SerializeToElement(Slug.Value) }, Token);
+
+    private static GraphSpec WithCommandGate() => Spec(
+        [Trigger("daily"), new GraphNode(NodeId.From("go"), "command_gate", Title: null, new JsonObject { ["command"] = new JsonArray("true"), ["cwd"] = "/", ["risk"] = "low" }, OnFailure: null)],
+        [Edge("daily", "go")]);
+
+    [Fact]
+    public async Task A_session_can_not_activate_a_workflow_with_a_command_gate_but_the_human_is_not_refused()
+    {
+        await _rig.Seed();
+        _ = (await _rig.Workflows.Save(Id, 1, WithCommandGate(), "owner", Token)).Value;
+
+        using (EnterSession())
+        {
+            var refused = await Activate().Handle(new ActivateWorkflowRequest(Slug, Revision: 2, "session:s1"), Token);
+
+            Assert.True(refused.IsError);
+            Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
+            Assert.Contains("command_gate", refused.Error.Message, StringComparison.Ordinal);
+        }
+
+        using var human = EnterHuman();
+        var answer = await Activate().Handle(new ActivateWorkflowRequest(Slug, Revision: 2, "human:cli"), Token);
+        Assert.True(answer.IsSuccess || answer.Error.Code != SindriErrors.AuthRefused.Code);
+    }
 
     [Fact]
     public async Task A_session_can_activate_the_latest_revision_and_resume_after_a_pause()
