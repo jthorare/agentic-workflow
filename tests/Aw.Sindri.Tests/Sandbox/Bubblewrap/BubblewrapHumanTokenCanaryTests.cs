@@ -79,13 +79,7 @@ public sealed class BubblewrapHumanTokenCanaryTests
             var session = SessionHomePaths.For(link, request.Launch);   // the launcher makes it beside the path AW_SINDRI_HOME names, here the link
             _ = Directory.CreateDirectory(session + "/gh-config");
             await File.WriteAllTextAsync(session + "/control.json", AllowedText, TestContext.Current.CancellationToken);
-            var linked = request with
-            {
-                Host = request.Host with { SindriHome = link },
-                Paths = request.Paths with { RunDirectory = link + box.RunDirectory[box.SindriHome.Length..], RunArea = link + box.RunArea[box.SindriHome.Length..] },
-            };
-
-            var all = ReadInside(linked, session + "/control.json", [target + "/auth/human.token", target + "/ledger.db", link + "/auth/human.token", link + "/ledger.db"]);
+            var all = ReadInside(Behind(link, box, request), session + "/control.json", [target + "/auth/human.token", target + "/ledger.db", link + "/auth/human.token", link + "/ledger.db"]);
 
             Assert.Contains(AllowedText, all, StringComparison.Ordinal);
             Assert.Contains("allowed=0", all, StringComparison.Ordinal);
@@ -101,6 +95,13 @@ public sealed class BubblewrapHumanTokenCanaryTests
             }
         }
     }
+
+    // The same request with the Sindri home, and the run's folders under it, named through the link.
+    private static SandboxRequest Behind(string link, SandboxBox box, SandboxRequest request) => request with
+    {
+        Host = request.Host with { SindriHome = link },
+        Paths = request.Paths with { RunDirectory = link + box.RunDirectory[box.SindriHome.Length..], RunArea = link + box.RunArea[box.SindriHome.Length..] },
+    };
 
     // Runs 'cat' on each file inside the box; the output says allowed=<exit> for the first and read<i>=<exit> for the others.
     private static string ReadInside(SandboxRequest request, string allowed, string[] closed)
