@@ -15,6 +15,12 @@ public sealed class RiskFloorsTests
     [InlineData("then rm -rf /var/lib/prod-data", "prod:destroy")]
     [InlineData("Rotate the JWT signing key", "security:auth")]
     [InlineData("tighten the IAM policy", "security:auth")]
+    [InlineData("Destroy the production database", "prod:destroy")]
+    [InlineData("Drop the users table", "prod:destroy")]
+    [InlineData("Tear down prod", "prod:destroy")]
+    [InlineData("kubectl delete namespace payments", "prod:destroy")]
+    [InlineData("Rotate the secrets", "security:auth")]
+    [InlineData("Add RBAC to the admin routes", "security:auth")]
     public void A_brief_that_names_a_risk_is_tagged(string brief, string tag)
     {
         Assert.Contains(RiskFloors.TagsOf(brief), t => string.Equals(t, tag, StringComparison.Ordinal));
@@ -27,6 +33,8 @@ public sealed class RiskFloorsTests
     [InlineData("Rename the authorize button label")]
     [InlineData("then rm -rf the build dir")]
     [InlineData("no secrets in the logs")]
+    [InlineData("then rm -rf /tmp/build")]
+    [InlineData("Restyle the password field label")]
     [InlineData("")]
     [InlineData(null)]
     public void An_ordinary_brief_has_no_floor(string? brief)
