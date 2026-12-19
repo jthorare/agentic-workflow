@@ -233,3 +233,18 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-133` | A prompt step's answer said `couldNotAnswer: true`; the message carries the model's `couldNotAnswerWhy` |
 | `SND-GRAPH-134` | A runs read's filter can't be read: a status that is not running, ended, succeeded, failed, cancelled, queued or waiting; a `since` or `until` that is not an ISO-8601 instant; `since` after `until`; or a `before` run of another workflow (#4334) |
 | `SND-GRAPH-135` | A `prompt`, `run_agent` or `run_skill` node did not start: the run used its whole token budget (`budget.tokens`, else `workflow.budget.tokens`); the message names the tokens used and the budget |
+
+## SND-REMOTE (remote access)
+
+The remote port and its paired devices (`docs/sindri/remote.md`). The port answers on `127.0.0.1` only. Another machine reaches it through an ssh tunnel.
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `SND-REMOTE-001` | The device isn't paired, or its pairing was revoked. The remote port answers 401. | On the host run `sindri remote pair`, then pair the device again. |
+| `SND-REMOTE-002` | The pair code doesn't pair: it is wrong, older than 5 minutes, used already or burned by three wrong tries. A page that asks for the credential in the reply gets this code too. | On the host run `sindri remote pair` for a new code. |
+| `SND-REMOTE-003` | The request's `Host`, `Origin`, `Sec-Fetch-Site` or `X-Sindri-Remote` header doesn't match a page the remote port served. | Open the page at `http://127.0.0.1:<port>/app` through the tunnel. |
+| `SND-REMOTE-004` | Remote access is off, or its port can't be opened. | On the host run `sindri remote on`. `sindri doctor` says why a port stays closed. |
+| `SND-REMOTE-005` | More than 10 pairing attempts reached the port in one minute. | Wait for the seconds in `Retry-After`, then try the code again. |
+| `SND-REMOTE-006` | `sindri serve install-daemon` can't install the launchd job: the system isn't macOS, or `launchctl` refused. | On Linux start serve yourself with `sindri --headless`. On macOS read the `launchctl` text in the message. |
+| `SND-REMOTE-007` | No paired device has that id. | `sindri remote status` lists the ids. |
+| `SND-REMOTE-008` | The remote page has no file by that name, or the request for `/app` came through Sindri's own port. | Open `/app` on the remote port. |

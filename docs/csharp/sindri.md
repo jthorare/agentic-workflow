@@ -1134,6 +1134,32 @@ A failure that names an expected policy refusal gets no draft: the list is `Self
 
 The status leaves `selfHeal` out while there is no draft and the folder can be read, or is not there yet. A draft is not a health problem: `health.word` does not change. The System page shows the field as one line and a toast (`docs/csharp/sindri-ui.md`, "What the Health page shows").
 
+## Remote access (issue 5561)
+
+`sindri remote on` opens a second port on `127.0.0.1` (default 7411, `AW_SINDRI_REMOTE_PORT`). Another machine reaches it through `ssh -N -L 7411:127.0.0.1:7411 <user>@<host>`. The full rules are in `docs/sindri/remote.md`.
+
+| Command | What it does | Exit |
+|---|---|---|
+| `sindri remote status [--json]` | Prints on or off, `sindri remote connect <host>`, the ssh command, the address and each paired device. `GET /sindri/remote`. Never starts serve. Works over `ssh <host> sindri remote status --json`. | 0 on and listening, 1 off or not running, 2 refused |
+| `sindri remote on [--json]` | Opens the port and records that remote access is on. `POST /sindri/remote/on`. | 0 ok, 1 not running, 2 refused |
+| `sindri remote off [--json]` | Ends every open remote connection and closes the port. The pairings stay. `POST /sindri/remote/off`. | 0 ok, 1 not running, 2 refused |
+| `sindri remote pair [--json]` | Prints a pair code that lives 5 minutes. `POST /sindri/remote/pair-codes`. | 0 ok, 1 not running, 2 refused (`SND-REMOTE-004` when off) |
+| `sindri remote revoke <device> [--json]` | Revokes the device and ends its open connections. `POST /sindri/remote/devices/{id}/revoke`. | 0 ok, 1 not running, 2 refused or `SND-REMOTE-007` |
+| `sindri serve install-daemon [--remove] [--dry-run]` | macOS: installs or removes the launchd job that runs `sindri serve` at login. In process. | 0 ok, 1 `launchctl` failed, 2 usage or not macOS (`SND-REMOTE-006`) |
+
+The four writes are the owner's. An agent session and a paired device get `SND-AUTH-002`.
+
+The remote port serves these routes of its own. A paired device also reaches the API routes on the allow list in `RemoteScope`.
+
+| Route | Credential | What it answers |
+|---|---|---|
+| `GET /app`, `GET /app/{path}` | none | The page files. They hold no data. |
+| `GET /app/ready` | none | `{"service":"sindri-remote","installId":"..."}` |
+| `POST /app/pair` | the pair code | `{deviceId, name}` and the device cookie, or `token` for a native client that sent `transport: "bearer"`. |
+| `GET /app/session` | the device | `{deviceId, name}` of the calling device. |
+
+Ledger table `paired_devices` (migration 0028) holds each device's id, name, credential hash and times. `pair_codes` holds each code's hash, its expiry and its failed tries. `remote_state` holds on or off. `remote_install` holds the install id.
+
 ## Outcome cohort contract (issue 5262, PR 1)
 
 `Aw.Sindri.Core.Outcomes` says how outcome metrics count their units. It is pure code: nothing registers it, stores it or shows it yet.
