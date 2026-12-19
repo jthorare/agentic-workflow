@@ -30347,3 +30347,28 @@ Aw.Sindri.Core.Boards.BoardCardRow.Archived.init -> void
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.get -> bool
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.init -> void
 Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort.SettleByPr(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, string! pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardSettled?>!>
+Aw.Sindri.Core.Boards.BoardCardRunSummary
+Aw.Sindri.Core.Boards.BoardCardRunSummary.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardRunSummary!
+Aw.Sindri.Core.Boards.BoardCardRunSummary.BoardCardRunSummary(Aw.Sindri.Core.Graph.Ids.WorkflowRunId RunId, string! Workflow, string! Status, string? Error, System.DateTimeOffset StartedAt, System.DateTimeOffset? EndedAt = null) -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.RunId.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Boards.BoardCardRunSummary.RunId.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Workflow.get -> string!
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Workflow.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Status.get -> string!
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Status.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Error.get -> string?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Error.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.StartedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.BoardCardRunSummary.StartedAt.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.EndedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.EndedAt.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId RunId, out string! Workflow, out string! Status, out string? Error, out System.DateTimeOffset StartedAt, out System.DateTimeOffset? EndedAt) -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Equals(Aw.Sindri.Core.Boards.BoardCardRunSummary? other) -> bool
+override Aw.Sindri.Core.Boards.BoardCardRunSummary.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardRunSummary.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardRunSummary.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator !=(Aw.Sindri.Core.Boards.BoardCardRunSummary? left, Aw.Sindri.Core.Boards.BoardCardRunSummary? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator ==(Aw.Sindri.Core.Boards.BoardCardRunSummary? left, Aw.Sindri.Core.Boards.BoardCardRunSummary? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardView.LatestRun.get -> Aw.Sindri.Core.Boards.BoardCardRunSummary?
+Aw.Sindri.Core.Boards.BoardCardView.LatestRun.init -> void
+static Aw.Sindri.Core.Sandbox.Plan.SeatbeltProfile.TraversalAncestors(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan) -> System.Collections.Generic.IReadOnlySet<string!>!

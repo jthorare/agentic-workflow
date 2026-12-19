@@ -69,8 +69,8 @@ public sealed class BoardCardQuickActionTests
     }
 
     [Theory]
-    [InlineData("Backlog", "Start Design →", "To Do")]
-    [InlineData("To Do", "Start Build →", "In Progress")]
+    [InlineData("Backlog", "Start → To Do", "To Do")]
+    [InlineData("To Do", "Start → In Progress", "In Progress")]
     [InlineData("In Progress", "Move to Drafts →", "Drafts")]
     [InlineData("Drafts", "Advance → In Review", "In Review")]
     [InlineData("In Review", "Advance → Done", "Done")]
@@ -158,7 +158,7 @@ public sealed class BoardCardQuickActionTests
 
         card.SetQuickActionContext(ctx);
 
-        Assert.Equal(("Start Build →", BoardCardQuickActionKind.MoveToColumn, "In Progress"), (card.PrimaryQuickAction?.Label, card.PrimaryQuickAction?.Kind, card.PrimaryQuickAction?.TargetColumn));
+        Assert.Equal(("Start → In Progress", BoardCardQuickActionKind.MoveToColumn, "In Progress"), (card.PrimaryQuickAction?.Label, card.PrimaryQuickAction?.Kind, card.PrimaryQuickAction?.TargetColumn));
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public sealed class BoardCardQuickActionTests
             SixColumnBoard(BoardSamples.Card("crd_backlog", "Backlog", "Scope card actions", issue: "SIN-121")));
         var card = hub.Columns[0].Cards.Single();
 
-        Assert.Equal(("Start Design →", BoardCardQuickActionKind.MoveToColumn, "To Do"), (card.PrimaryQuickActionLabel, card.PrimaryQuickAction?.Kind, card.PrimaryQuickAction?.TargetColumn));
+        Assert.Equal(("Start → To Do", BoardCardQuickActionKind.MoveToColumn, "To Do"), (card.PrimaryQuickActionLabel, card.PrimaryQuickAction?.Kind, card.PrimaryQuickAction?.TargetColumn));
 
         await card.RunPrimaryQuickActionAsync(Token);
 
@@ -287,5 +287,44 @@ public sealed class BoardCardQuickActionTests
         Assert.Equal(("Review", "stage-drafts-review-3x"), (draft.PrimaryQuickActionLabel, draft.PrimaryQuickAction?.WorkflowSlug));
         Assert.Equal(("Champion", "stage-in-review-champion"), (review.PrimaryQuickActionLabel, review.PrimaryQuickAction?.WorkflowSlug));
         Assert.Equal((Labels.BoardOpenPr, BoardCardQuickActionKind.OpenLink), (done.PrimaryQuickActionLabel, done.PrimaryQuickAction?.Kind));   // inactive workflow is skipped
+    }
+
+    [Fact]
+    public void Ordinal_column_progression_never_jumps_columns_even_with_custom_or_reordered_columns()
+    {
+        var ports = new BoardCardPorts((_, _) => Task.FromResult<Error?>(null), _launcher.OpenUri);
+        var customColumns = new[] { "Backlog", "Triage", "Spec", "In Progress", "In Review", "Done", "Drafts" };
+        var ctx = new BoardCardQuickActionContext(customColumns, [], new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+        // Backlog must advance to Triage (index 1), never jumping to In Progress
+        var backlog = new BoardCardViewModel(BoardSamples.Card("crd_b", "Backlog", "Item"), ports);
+        backlog.SetQuickActionContext(ctx);
+        Assert.Equal(("Start → Triage", "Triage"), (backlog.PrimaryQuickAction?.Label, backlog.PrimaryQuickAction?.TargetColumn));
+        Assert.Equal("Triage", backlog.QuickActionMenuItems[0].TargetColumn);
+
+        // In Progress must advance to In Review (index 4), never jumping past Done to Drafts at index 6
+        var prog = new BoardCardViewModel(BoardSamples.Card("crd_p", "In Progress", "Item"), ports);
+        prog.SetQuickActionContext(ctx);
+        Assert.Equal(("Move to In Review →", "In Review"), (prog.PrimaryQuickAction?.Label, prog.PrimaryQuickAction?.TargetColumn));
+        Assert.Equal("In Review", prog.QuickActionMenuItems[0].TargetColumn);
+
+        // Drafts at the end has no next ordinal column
+        var drafts = new BoardCardViewModel(BoardSamples.Card("crd_d", "Drafts", "Item"), ports);
+        drafts.SetQuickActionContext(ctx);
+        Assert.Null(drafts.PrimaryQuickAction);
+        Assert.DoesNotContain(drafts.QuickActionMenuItems, static a => a.Kind == BoardCardQuickActionKind.MoveToColumn);
+    }
+
+    [Fact]
+    public async Task StartCard_advances_Backlog_to_To_Do_ordinally_never_skipping_to_In_Progress()
+    {
+        var hub = await OpenBoard(
+            SixColumnBoard(BoardSamples.Card("crd_backlog", "Backlog", "Ordinal start test", issue: "SIN-200")));
+        var card = hub.Columns[0].Cards.Single();
+
+        await card.Start(Token);
+
+        Assert.Contains("move-card crd_backlog|To Do", _server.BoardCallLog, StringComparer.Ordinal);
+        Assert.Equal("To Do", card.Column);
     }
 }
