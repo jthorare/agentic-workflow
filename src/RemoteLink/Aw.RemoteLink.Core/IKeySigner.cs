@@ -14,6 +14,6 @@ public interface IKeySigner
 
     /// <summary>Signs data.</summary>
     /// <param name="data">What to sign.</param>
-    /// <returns>The raw signature in the form of <see cref="Algorithm"/>.</returns>
+    /// <returns>The raw signature: 64 bytes for Ed25519; r and s of equal length, one after the other, for ECDSA (not the DER form).</returns>
     public byte[] Sign(ReadOnlySpan<byte> data);
 }
