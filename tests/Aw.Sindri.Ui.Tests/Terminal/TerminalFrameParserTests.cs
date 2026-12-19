@@ -29,6 +29,27 @@ public sealed class TerminalFrameParserTests
     }
 
     [Theory]
+    [InlineData("The{E}[1CPR{E}[1Cdone", "The PR done")]
+    [InlineData("a{E}[3Cb", "a   b")]
+    [InlineData("a{E}[Cb", "a b")]
+    [InlineData("a{E}[0Cb", "a b")]
+    public void Cursor_forward_moves_right_over_blank_cells_so_words_keep_their_spaces(string line, string expected)
+    {
+        var grid = Parse(line.Replace("{E}", Esc, StringComparison.Ordinal) + "\n\n", Status(w: 20));
+
+        Assert.Equal(expected, grid.RowText(0));
+    }
+
+    [Fact]
+    public void Cursor_forward_cells_take_the_current_background()
+    {
+        var grid = Parse($"{Esc}[41m{Esc}[2Cx\n\n");
+
+        Assert.Equal(TerminalColor.Indexed(1), grid.Cell(0, 1).Bg);
+        Assert.Equal("x", grid.Cell(0, 2).Text);
+    }
+
+    [Theory]
     [InlineData("31", 1)]
     [InlineData("37", 7)]
     [InlineData("91", 9)]
