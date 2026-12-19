@@ -1,0 +1,27 @@
+{
+  "format": "funnel",
+  "title": "CI stages",
+  "stages": [
+    {
+      "label": "PRs opened",
+      "value": 200
+    },
+    {
+      "label": "Build passes",
+      "value": 164,
+      "note": "18% fail"
+    },
+    {
+      "label": "Tests pass",
+      "value": 131
+    },
+    {
+      "label": "Review clears",
+      "value": 96
+    },
+    {
+      "label": "Merged",
+      "value": 90
+    }
+  ]
+}

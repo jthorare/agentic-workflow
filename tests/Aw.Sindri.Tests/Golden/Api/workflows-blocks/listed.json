@@ -414,6 +414,7 @@
             "cardId": "string",
             "boardId": "string",
             "boardRepo": "string?",
+            "title": "string",
             "version": "number",
             "handsOff": "boolean",
             "issueKey": "string?",

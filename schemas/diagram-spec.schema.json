@@ -1,0 +1,1338 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-workflow.local/schemas/diagram-spec.schema.json",
+  "title": "Diagram spec (.diagram.json)",
+  "description": "One non-flowchart diagram for skills/system-design/scripts/draw_diagrams.mjs. `format` picks the payload. The 15 ids match skills/_shared/diagram-formats.json and diagram-formats.md; scripts/check-diagram-specs.mjs fails when they drift.",
+  "type": "object",
+  "required": [
+    "format",
+    "title"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "$ref": "#/$defs/formatId"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "subtitle": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "theme": {
+      "enum": [
+        "dark",
+        "light"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "calendar"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/calendar"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "queue"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/queue"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "bar-chart"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/barChart"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "line-chart"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/lineChart"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "pie-chart"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/pieChart"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "quadrant"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/quadrant"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "swimlane-timeline"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/swimlaneTimeline"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "sequence-rail"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/sequenceRail"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "before-after-split"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/beforeAfterSplit"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "layered-stack"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/layeredStack"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "er-schema"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/erSchema"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "concentric-rings"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/concentricRings"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "funnel"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/funnel"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "heatmap-matrix"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/heatmapMatrix"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "anatomy-callout"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/anatomyCallout"
+      }
+    }
+  ],
+  "$defs": {
+    "formatId": {
+      "enum": [
+        "calendar",
+        "queue",
+        "bar-chart",
+        "line-chart",
+        "pie-chart",
+        "quadrant",
+        "swimlane-timeline",
+        "sequence-rail",
+        "before-after-split",
+        "layered-stack",
+        "er-schema",
+        "concentric-rings",
+        "funnel",
+        "heatmap-matrix",
+        "anatomy-callout"
+      ]
+    },
+    "role": {
+      "enum": [
+        "blue",
+        "violet",
+        "green",
+        "red",
+        "grey"
+      ],
+      "description": "blue primary or new, violet flagged, green outcome, red alert, grey existing or context"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "calendar": {
+      "type": "object",
+      "required": [
+        "slots",
+        "events"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "slots": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 31,
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "description": "Column headers in time order: days, weeks or months."
+        },
+        "events": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "start"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/label"
+              },
+              "start": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Index into slots."
+              },
+              "end": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Exclusive end index; default start + 1."
+              },
+              "kind": {
+                "enum": [
+                  "event",
+                  "window",
+                  "cron"
+                ],
+                "description": "window is a shaded soak or freeze window; cron is a repeating tick."
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              }
+            }
+          }
+        },
+        "markers": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/label"
+              },
+              "at": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              }
+            }
+          }
+        }
+      }
+    },
+    "queue": {
+      "type": "object",
+      "required": [
+        "lanes"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "lanes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "items"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/label"
+              },
+              "capacity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12,
+                "description": "WIP cap: empty slots are drawn up to it."
+              },
+              "items": {
+                "type": "array",
+                "maxItems": 12,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "label"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "$ref": "#/$defs/label"
+                    },
+                    "role": {
+                      "$ref": "#/$defs/role"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deadLetter": {
+          "type": "object",
+          "required": [
+            "name",
+            "items"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/label"
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 6,
+              "items": {
+                "$ref": "#/$defs/label"
+              }
+            }
+          }
+        },
+        "retry": {
+          "type": "object",
+          "required": [
+            "label"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "$ref": "#/$defs/label"
+            }
+          }
+        }
+      }
+    },
+    "barChart": {
+      "type": "object",
+      "required": [
+        "bars"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "unit": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "bars": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/label"
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              }
+            }
+          }
+        }
+      }
+    },
+    "lineChart": {
+      "type": "object",
+      "required": [
+        "x",
+        "series"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "unit": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "x": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/$defs/label"
+          }
+        },
+        "series": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "values"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/label"
+              },
+              "values": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 24,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              }
+            }
+          }
+        },
+        "threshold": {
+          "type": "object",
+          "required": [
+            "label",
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "$ref": "#/$defs/label"
+            },
+            "value": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "pieChart": {
+      "type": "object",
+      "required": [
+        "slices"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "slices": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 7,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/label"
+              },
+              "value": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              }
+            }
+          }
+        }
+      }
+    },
+    "quadrant": {
+      "type": "object",
+      "required": [
+        "xAxis",
+        "yAxis",
+        "quadrants",
+        "items"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "xAxis": {
+          "$ref": "#/$defs/axis"
+        },
+        "yAxis": {
+          "$ref": "#/$defs/axis"
+        },
+        "quadrants": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "description": "Top-left, top-right, bottom-left, bottom-right."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 14,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "x",
+              "y"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/label"
+              },
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              }
+            }
+          }
+        }
+      }
+    },
+    "axis": {
+      "type": "object",
+      "required": [
+        "label",
+        "low",
+        "high"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "low": {
+          "$ref": "#/$defs/label"
+        },
+        "high": {
+          "$ref": "#/$defs/label"
+        }
+      }
+    },
+    "swimlaneTimeline": {
+      "type": "object",
+      "required": [
+        "ticks",
+        "lanes"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "ticks": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/label"
+          }
+        },
+        "lanes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "bars"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/label"
+              },
+              "bars": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "label",
+                    "start",
+                    "end"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "$ref": "#/$defs/label"
+                    },
+                    "start": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "end": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Exclusive index into ticks."
+                    },
+                    "role": {
+                      "$ref": "#/$defs/role"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sequenceRail": {
+      "type": "object",
+      "required": [
+        "actors",
+        "messages"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "actors": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "uniqueItems": true
+        },
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 14,
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "$ref": "#/$defs/label"
+              },
+              "to": {
+                "$ref": "#/$defs/label"
+              },
+              "label": {
+                "$ref": "#/$defs/label"
+              },
+              "dashed": {
+                "type": "boolean",
+                "description": "A reply or async event."
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              }
+            }
+          }
+        },
+        "windows": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/label"
+              },
+              "from": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Message index."
+              },
+              "to": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Message index, inclusive."
+              }
+            }
+          },
+          "description": "Timed spans such as a debounce window, drawn behind the messages."
+        }
+      }
+    },
+    "beforeAfterSplit": {
+      "type": "object",
+      "required": [
+        "before",
+        "after"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "before": {
+          "$ref": "#/$defs/side"
+        },
+        "after": {
+          "$ref": "#/$defs/side"
+        }
+      }
+    },
+    "side": {
+      "type": "object",
+      "required": [
+        "title",
+        "items"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "$ref": "#/$defs/label"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "required": [
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/label"
+              },
+              "detail": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              }
+            }
+          }
+        }
+      }
+    },
+    "layeredStack": {
+      "type": "object",
+      "required": [
+        "layers"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "layers": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 7,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "items"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/label"
+              },
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 6,
+                "items": {
+                  "$ref": "#/$defs/label"
+                }
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              }
+            }
+          },
+          "description": "Top layer first."
+        }
+      }
+    },
+    "erSchema": {
+      "type": "object",
+      "required": [
+        "tables"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "tables": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 14,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "columns"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/label"
+              },
+              "status": {
+                "enum": [
+                  "new",
+                  "changed",
+                  "existing"
+                ],
+                "default": "existing"
+              },
+              "group": {
+                "$ref": "#/$defs/label"
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "columns": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 14,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "$ref": "#/$defs/label"
+                    },
+                    "type": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 24
+                    },
+                    "constraints": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "items": {
+                        "enum": [
+                          "PK",
+                          "FK",
+                          "UK",
+                          "NN",
+                          "IDX"
+                        ]
+                      }
+                    },
+                    "change": {
+                      "enum": [
+                        "added",
+                        "changed",
+                        "removed"
+                      ],
+                      "description": "Diff highlight on this row."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "refs": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "cardinality"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string",
+                "pattern": "^[^.]+\\.[^.]+$",
+                "description": "table.column of the foreign key."
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[^.]+\\.[^.]+$",
+                "description": "table.column it points at."
+              },
+              "cardinality": {
+                "enum": [
+                  "1:1",
+                  "1:N",
+                  "0..1:N",
+                  "M:N"
+                ]
+              }
+            }
+          }
+        },
+        "groups": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "tables"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/label"
+              },
+              "tables": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "dbml": {
+          "type": "string",
+          "description": "Reserved for DBML-lite shorthand; ignored in v1."
+        }
+      }
+    },
+    "concentricRings": {
+      "type": "object",
+      "required": [
+        "rings"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "rings": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "items"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/label"
+              },
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 5,
+                "items": {
+                  "$ref": "#/$defs/label"
+                }
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              }
+            }
+          },
+          "description": "Innermost ring first."
+        }
+      }
+    },
+    "funnel": {
+      "type": "object",
+      "required": [
+        "stages"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "stages": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 7,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/label"
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 60
+              }
+            }
+          },
+          "description": "Widest stage first; values should not increase."
+        }
+      }
+    },
+    "heatmapMatrix": {
+      "type": "object",
+      "required": [
+        "rows",
+        "columns",
+        "cells"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/label"
+          }
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/label"
+          }
+        },
+        "cells": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "description": "cells[row][column], 0 to 1."
+        },
+        "legend": {
+          "type": "object",
+          "required": [
+            "low",
+            "high"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "low": {
+              "$ref": "#/$defs/label"
+            },
+            "high": {
+              "$ref": "#/$defs/label"
+            }
+          }
+        }
+      }
+    },
+    "anatomyCallout": {
+      "type": "object",
+      "required": [
+        "artifact",
+        "callouts"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "$schema": true,
+        "format": true,
+        "title": true,
+        "subtitle": true,
+        "theme": true,
+        "artifact": {
+          "type": "object",
+          "required": [
+            "title",
+            "lines"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/label"
+            },
+            "lines": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "items": {
+                "type": "string",
+                "maxLength": 70
+              }
+            }
+          }
+        },
+        "callouts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": [
+              "line",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "line": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Index into artifact.lines the pin points at."
+              },
+              "label": {
+                "$ref": "#/$defs/label"
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

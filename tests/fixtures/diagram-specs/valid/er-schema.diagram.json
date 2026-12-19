@@ -1,0 +1,110 @@
+{
+  "format": "er-schema",
+  "title": "Orders schema",
+  "tables": [
+    {
+      "name": "customers",
+      "status": "existing",
+      "group": "Sales",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "constraints": [
+            "PK"
+          ]
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "constraints": [
+            "UK",
+            "NN"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "status": "changed",
+      "group": "Sales",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "constraints": [
+            "PK"
+          ]
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "constraints": [
+            "FK",
+            "NN",
+            "IDX"
+          ]
+        },
+        {
+          "name": "tax_cents",
+          "type": "int",
+          "constraints": [
+            "NN"
+          ],
+          "change": "added"
+        }
+      ]
+    },
+    {
+      "name": "order_items",
+      "status": "new",
+      "group": "Sales",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "constraints": [
+            "PK"
+          ]
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "constraints": [
+            "FK",
+            "NN"
+          ]
+        },
+        {
+          "name": "sku",
+          "type": "text",
+          "constraints": [
+            "NN"
+          ]
+        }
+      ]
+    }
+  ],
+  "refs": [
+    {
+      "from": "orders.customer_id",
+      "to": "customers.id",
+      "cardinality": "1:N"
+    },
+    {
+      "from": "order_items.order_id",
+      "to": "orders.id",
+      "cardinality": "1:N"
+    }
+  ],
+  "groups": [
+    {
+      "name": "Sales",
+      "tables": [
+        "customers",
+        "orders",
+        "order_items"
+      ]
+    }
+  ]
+}

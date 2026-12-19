@@ -1,0 +1,32 @@
+{
+  "format": "bar-chart",
+  "title": "Build time by stage",
+  "unit": "s",
+  "bars": [
+    {
+      "label": "Restore",
+      "value": 42,
+      "role": "grey"
+    },
+    {
+      "label": "Compile",
+      "value": 118,
+      "role": "blue"
+    },
+    {
+      "label": "Unit",
+      "value": 64,
+      "role": "blue"
+    },
+    {
+      "label": "Integration",
+      "value": 187,
+      "role": "violet"
+    },
+    {
+      "label": "Publish",
+      "value": 31,
+      "role": "green"
+    }
+  ]
+}
