@@ -180,7 +180,8 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         var claude = Path.Combine(repoRoot, ".claude", "worktrees");
         if (Directory.Exists(claude))
         {
-            foreach (var folder in Directory.EnumerateDirectories(claude).Select(static d => d.TrimEnd('/')).Where(d => !IsTracked(d, tracked)))
+            // why: git lists a worktree by its real path, so a folder is keyed by its real path too; read through a checkout the profile names by a link, it would be listed a second time (issue 5446)
+            foreach (var folder in Directory.EnumerateDirectories(claude).Select(static d => (RealPath.Of(d) ?? d).TrimEnd('/')).Where(d => !IsTracked(d, tracked)))
             {
                 _ = found.TryAdd(folder, string.Empty);
             }
