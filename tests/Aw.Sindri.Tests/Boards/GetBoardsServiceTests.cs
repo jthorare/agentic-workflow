@@ -237,6 +237,9 @@ public sealed class GetBoardsServiceTests
         var waitingCard = Assert.Single((await Service().Handle(new GetBoardsRequest("brd-1"), Token)).Value.Board!.Cards);
         Assert.Equal(("waiting", expectedSession, "Should we increase LineHeight to 52?"),
             (waitingCard.LatestRun?.Status, waitingCard.LatestRun?.LaunchSession, waitingCard.LatestRun?.WaitingQuestion));
+        var wire = AwJson.Serialize(waitingCard.LatestRun!, SliceHarness.Json);
+        Assert.DoesNotContain("\"error\"", System.Text.Encoding.UTF8.GetString(wire), StringComparison.Ordinal);
+        Assert.Equal(waitingCard.LatestRun, AwJson.Deserialize<Core.Boards.BoardCardRunSummary>(wire, SliceHarness.Json).Value);
 
         // Owner replies -> PreInvocation clears .turn-ended -> card returns to "running" without the old prompt
         _launchFiles.StartTurn(launchId);
