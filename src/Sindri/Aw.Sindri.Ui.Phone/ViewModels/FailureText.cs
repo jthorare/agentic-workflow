@@ -36,9 +36,9 @@ internal static class FailureText
         [LinkFailure.PasswordsNotAllowed] = static c => Card(
             PhoneTone.Warning, $"{c.Name} only takes keys", "It doesn't accept passwords over ssh. Add this phone's key by hand instead.", new("Use a key", FailureAction.UseKey)),
         [LinkFailure.KeyRejected] = static c => Card(
-            PhoneTone.Error, $"{c.Name} no longer knows this phone", "The phone's key was removed from the computer. Enter the computer's password once to add it again.", new("Enter password", FailureAction.EnterPassword)),
+            PhoneTone.Warning, $"{c.Name} no longer knows this phone", "The phone's key was removed from the computer. Enter the computer's password once to add it again.", new("Enter password", FailureAction.EnterPassword)),
         [LinkFailure.KeyRejectedAfterInstall] = static c => Card(
-            PhoneTone.Error, $"{c.Name} has this phone's key but refuses it", $"Check on the computer that ssh allows key sign-in for {c.User} and that ~/.ssh is only yours to write.", _again),
+            PhoneTone.Warning, $"{c.Name} has this phone's key but refuses it", $"Check on the computer that ssh allows key sign-in for {c.User} and that ~/.ssh is only yours to write.", _again),
         [LinkFailure.ConnectionRefused] = static c => Card(
             PhoneTone.Warning, $"{c.Name} refused the connection", "Remote Login is probably off. On the Mac: System Settings › General › Sharing › Remote Login, turn it on. On Linux: start sshd.", _again),
         [LinkFailure.Unreachable] = static c => Card(
@@ -58,7 +58,7 @@ internal static class FailureText
             ["Another Sindri install answers under this name. Either Sindri was reinstalled on your computer, or another computer is answering for it. Nothing was sent."],
             [new("Don't connect", FailureAction.DontConnect), new("It's a new install: use it", FailureAction.UseNewInstall, ButtonLook.Quiet)]),
         [LinkFailure.AccessEnded] = static c => Card(
-            PhoneTone.Error, "This phone's access ended", $"{c.Name} no longer accepts this phone. Pair it again to keep going. Your ssh sign-in still works.", new("Pair again", FailureAction.PairAgain)),
+            PhoneTone.Warning, "This phone's access ended", $"{c.Name} no longer accepts this phone. Pair it again to keep going. Your ssh sign-in still works.", new("Pair again", FailureAction.PairAgain)),
         [LinkFailure.ForwardingRefused] = static c => new FailureCard(
             PhoneTone.Warning,
             Stop,

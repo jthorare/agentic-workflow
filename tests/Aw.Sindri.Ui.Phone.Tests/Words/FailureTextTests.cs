@@ -21,6 +21,22 @@ public sealed class FailureTextTests
     }
 
     [Theory]
+    [InlineData(LinkFailure.WrongPassword, nameof(PhoneTone.Error))]
+    [InlineData(LinkFailure.HostKeyChanged, nameof(PhoneTone.Error))]
+    [InlineData(LinkFailure.ComputerChanged, nameof(PhoneTone.Error))]
+    [InlineData(LinkFailure.PasswordsNotAllowed, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.KeyRejected, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.KeyRejectedAfterInstall, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.ConnectionRefused, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.Unreachable, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.SindriNotInstalled, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.RemoteOff, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.AccessEnded, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.ForwardingRefused, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.SindriNotRunning, nameof(PhoneTone.Primary))]
+    public void Red_is_for_a_wrong_password_and_a_computer_that_may_be_another_one(LinkFailure failure, string tone) => Assert.Equal(tone, Card(failure).Tone.ToString());
+
+    [Theory]
     [InlineData(LinkFailure.WrongPassword, "That password didn't work", nameof(FailureAction.EnterPassword))]
     [InlineData(LinkFailure.PasswordsNotAllowed, "studio-mac only takes keys", nameof(FailureAction.UseKey))]
     [InlineData(LinkFailure.KeyRejected, "studio-mac no longer knows this phone", nameof(FailureAction.EnterPassword))]
