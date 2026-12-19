@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Testing.Sandbox;
 
@@ -66,7 +67,7 @@ public sealed class BubblewrapHumanTokenCanaryTests
             _ = Directory.CreateSymbolicLink(link, box.SindriHome);
             var request = box.WriteScope();
             var session = SessionHomePaths.For(link, request.Launch);   // the launcher makes it beside the path AW_SINDRI_HOME names, here the link
-            Directory.CreateDirectory(session + "/gh-config");
+            _ = Directory.CreateDirectory(session + "/gh-config");
             await File.WriteAllTextAsync(session + "/control.json", "{}", TestContext.Current.CancellationToken);
             var sandbox = BubblewrapBox.Create();
             var plan = sandbox.Plan(request with
