@@ -203,7 +203,7 @@ aw_print_unlinked_skills() {
   aw_dry && verb="this run would unlink"
   echo ""
   echo "Skills $verb (their pack is off; your own skill dirs and links are left alone):"
-  for p in ${AW_NATIVE_PACKS:-}; do
+  for p in $AW_NATIVE_PACKS; do
     line=""
     for s in $u; do
       [ "$(aw_skill_pack "$s" 2>/dev/null)" = "$p" ] && line="$line, $s"
