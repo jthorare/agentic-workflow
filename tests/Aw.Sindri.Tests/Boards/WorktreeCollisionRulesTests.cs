@@ -71,4 +71,24 @@ public sealed class WorktreeCollisionRulesTests
 
         Assert.Equal(CollisionSeverity.Blocking, Assert.Single(WorktreeCollisionRules.Detect([new("a", ["infra/prod/a.tf"]), new("b", ["infra\\prod\\b.tf"])], roots)).Severity);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_null_file_list_counts_as_empty()
+    {
+        Assert.Empty(WorktreeCollisionRules.Detect([new("a", null!), new("b", ["x.cs"])], _roots));
+        Assert.Empty(WorktreeCollisionRules.Claimants([new("a", null!)], _roots, "infra/envs/prod"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Two_trees_with_one_name_never_pair_against_each_other()
+        => Assert.Empty(WorktreeCollisionRules.Detect([new("api", ["a.cs"]), new("api", ["a.cs"])], _roots));
+
+    [Fact, Trait("Lane", "unit")]
+    public void Trees_that_share_a_display_name_still_pair_by_their_ids()
+    {
+        var found = WorktreeCollisionRules.Detect([new("wt_000000000001", ["a.cs"]), new("wt_000000000002", ["a.cs"])], _roots);
+
+        var one = Assert.Single(found);
+        Assert.Equal(("wt_000000000001", "wt_000000000002"), (one.First, one.Second));
+    }
 }
