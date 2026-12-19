@@ -61,31 +61,15 @@ public sealed class GitRepoLocatorContractTests : RepoLocatorContract, IDisposab
     }
 
     [Fact]
-    public async Task A_standalone_clone_resolves_through_a_unique_matching_origin()
+    public async Task A_directory_with_a_spoofed_origin_url_gets_no_repo()
     {
         var main = await RepoWithOrigin("main", "git@github.com:Acme/api.git");
-        var clone = await RepoWithOrigin("cow-clone", "https://github.com/acme/api");
-        var other = await RepoWithOrigin("other", "https://github.com/acme/web.git");
+        var spoof = await RepoWithOrigin("scratch", "https://github.com/acme/api");
         var locator = new GitRepoLocator();
-        var repos = new[] { new RepoEntry("api", main), new RepoEntry("web", other) };
+        var repos = new[] { new RepoEntry("api", main) };
 
-        var located = await locator.Locate(clone, repos, TestContext.Current.CancellationToken);
-        var placed = await locator.Place(clone, repos, TestContext.Current.CancellationToken);
-
-        Assert.Equal(RepoName.From("api"), located);
-        Assert.Equal(RepoName.From("api"), placed?.Repo);
-    }
-
-    [Fact]
-    public async Task A_standalone_clone_with_an_ambiguous_origin_has_no_repo()
-    {
-        var one = await RepoWithOrigin("one", "https://github.com/acme/api.git");
-        var two = await RepoWithOrigin("two", "git@github.com:acme/api.git");
-        var clone = await RepoWithOrigin("clone", "https://github.com/acme/api");
-
-        var located = await new GitRepoLocator().Locate(clone, [new RepoEntry("first", one), new RepoEntry("second", two)], TestContext.Current.CancellationToken);
-
-        Assert.Null(located);
+        Assert.Null(await locator.Locate(spoof, repos, TestContext.Current.CancellationToken));
+        Assert.Null((await locator.Place(spoof, repos, TestContext.Current.CancellationToken))?.Repo);
     }
 
     private async Task<string> RepoWithOrigin(string name, string remote)

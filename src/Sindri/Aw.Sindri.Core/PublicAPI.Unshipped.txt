@@ -30361,8 +30361,6 @@ const Aw.Sindri.Core.Profile.McpProfileSettings.Full = "full" -> string!
 override Aw.Sindri.Core.Profile.McpProfileSettings.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Profile.McpProfileSettings.GetHashCode() -> int
 override Aw.Sindri.Core.Profile.McpProfileSettings.ToString() -> string!
-static Aw.Sindri.Core.Control.RepoScope.ByNormalizedRemote(string! remoteUrl, System.Collections.Generic.IReadOnlyList<(Aw.Sindri.Core.Ids.RepoName Name, string! RemoteUrl)>! profiled) -> Aw.Sindri.Core.Ids.RepoName?
-static Aw.Sindri.Core.Control.RepoScope.NormalizeRemote(string! url) -> string?
 static Aw.Sindri.Core.Profile.McpProfileSettings.IsCompact(Aw.Sindri.Core.Profile.McpProfileSettings? settings) -> bool
 static Aw.Sindri.Core.Profile.McpProfileSettings.operator !=(Aw.Sindri.Core.Profile.McpProfileSettings? left, Aw.Sindri.Core.Profile.McpProfileSettings? right) -> bool
 static Aw.Sindri.Core.Profile.McpProfileSettings.operator ==(Aw.Sindri.Core.Profile.McpProfileSettings? left, Aw.Sindri.Core.Profile.McpProfileSettings? right) -> bool
