@@ -6,7 +6,6 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Graph.Blocks;
-using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Launches;
@@ -123,6 +122,7 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddScoped<IService<StartProcessRequest, StartProcessResponse>, StartProcessService>()
             .AddWorkflowServices().AddWorktreeServices().AddWorkflowResume()   // D13: worktree manager; #5252: exact-once workflow resume
             .AddAnswerQuestion()   // 'sindri answer' and a Home decision (#5251)
+            .AddInboxTriage()   // 'triage_answer' and the owner's reopen of a held question (Boards PR 7)
             .AddScoped<IValidator<ListResourcesRequest>, AcceptAllValidator<ListResourcesRequest>>().AddQuery<ListResourcesRequest, ListResourcesResponse, ListResourcesService>()   // agent-first PR 14: the owner is parsed in the service (SND-RES-006)
             .AddScoped<IValidator<PurgeResourcesRequest>, AcceptAllValidator<PurgeResourcesRequest>>().AddCommand<PurgeResourcesRequest, PurgeResourcesResponse, PurgeResourcesService>()
             .AddScoped<IService<RecordHeartbeatRequest, RecordHeartbeatResponse>, RecordHeartbeatService>()
@@ -282,19 +282,4 @@ public static class SindriFeaturesServiceCollectionExtensions
         .AddScoped<IDoctorChecks, CatchUpDoctorChecks>()                   // #2437: `connections:catchup`, the last capped or gapped read per connection and kind
         .AddScoped<IDoctorChecks, SetupDoctor>()                                          // SO-A6: `setup`, ok when every step is done or skipped
         .AddScoped<IDoctorChecks, Leftovers.OnyxLeftoverDoctor>();                                // #1598: `index:onyx-leftover`, only while an old `onyx up` left something
-
-    /// <summary>The engine's singleton <see cref="IRunItemRepair"/>: each call runs the scoped <see cref="RunItemRepair"/> in its own scope (#2588).</summary>
-    private static IServiceCollection AddRunItemRepair(this IServiceCollection services) => services
-        .AddSingleton<IRunItemRepair>(static sp =>
-        {
-            var scopes = sp.GetRequiredService<IServiceScopeFactory>();
-            return new ScopedRunItemRepair(async work =>
-            {
-                var scope = scopes.CreateAsyncScope();
-                await using (scope.ConfigureAwait(false))
-                {
-                    return await work(scope.ServiceProvider.GetRequiredService<RunItemRepair>()).ConfigureAwait(false);
-                }
-            });
-        });
 }

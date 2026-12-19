@@ -60,6 +60,7 @@ internal static class ViewSql
         [ViewNames.Worktrees] = new ViewTable("view_worktrees", Columns(ViewNames.Worktrees)),
         [ViewNames.BoardCardHistory] = new ViewTable("view_board_card_history", Columns(ViewNames.BoardCardHistory)),
         [ViewNames.BoardBindings] = new ViewTable("view_board_bindings", Columns(ViewNames.BoardBindings)),
+        [ViewNames.InboxTriage] = new ViewTable("view_inbox_triage", Columns(ViewNames.InboxTriage)),
     };
 
     /// <summary>The columns migrations 0003, 0004 and 0005 generate for <paramref name="view"/>: the ones <see cref="ViewColumns"/> maps, named after the column.</summary>
