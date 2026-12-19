@@ -50,6 +50,7 @@ public sealed class BoardCardAttributionTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await JobHost.Start(ct);
+        await ViewScenarios.CatchUp(host, ct);   // a write that reads views is refused (503, SND-API-010) until the first projector pass ends (#5615)
         LaunchSecrets.Write(host.App.Services.GetRequiredService<LauncherOptions>().SecretsDirectory, LaunchId.From(Launch), "proof");
 
         var boardJson = await PostAndCatchUp(host, "/sindri/boards", """{"name":"Agent Parity Board"}""", ct);
@@ -74,6 +75,7 @@ public sealed class BoardCardAttributionTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await JobHost.Start(ct);
+        await ViewScenarios.CatchUp(host, ct);   // a write that reads views is refused (503, SND-API-010) until the first projector pass ends (#5615)
         LaunchSecrets.Write(host.App.Services.GetRequiredService<LauncherOptions>().SecretsDirectory, LaunchId.From(Launch), "proof");
 
         var workflows = host.App.Services.GetRequiredService<IWorkflowStore>();
