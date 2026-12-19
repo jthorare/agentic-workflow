@@ -54,7 +54,7 @@ internal static class McpToolTable
     private static async ValueTask<bool> Compact(IServiceProvider? services, CancellationToken cancellationToken)
     {
         var headers = services?.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Headers;
-        if (headers is not null && string.Equals(headers[CatalogHeader].ToString(), "full", StringComparison.OrdinalIgnoreCase))
+        if (headers is not null && string.Equals(headers[CatalogHeader].ToString(), McpProfileSettings.Full, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }

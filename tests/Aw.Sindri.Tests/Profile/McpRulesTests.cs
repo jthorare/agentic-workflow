@@ -33,4 +33,13 @@ public sealed class McpRulesTests
         Assert.False(McpProfileSettings.IsCompact(new McpProfileSettings("full")));
         Assert.True(McpProfileSettings.IsCompact(new McpProfileSettings("compact")));
     }
+
+    [Fact]
+    public void A_profile_with_an_unknown_mcp_surface_is_refused_through_ProfileRules()
+    {
+        var error = ProfileRules.Check(new SindriProfile(1, "thor", Mcp: new McpProfileSettings("tiny"))).Error;
+
+        Assert.Equal("SND-PROFILE-002", error.Code);
+        Assert.Contains("mcp.surface", error.Message, StringComparison.Ordinal);
+    }
 }
