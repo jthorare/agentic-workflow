@@ -19,4 +19,11 @@ public interface IBoardSettlePort
     /// the PR merged, SND-WT-004 for a worktree with changes or unpushed commits and SND-WT-007 for one in use. After an error the card has not moved.
     /// </returns>
     public ValueTask<Result<BoardSettled>> Settle(WorkflowRunId run, BoardCardId card, CancellationToken cancellationToken);
+
+    /// <summary>Settles the stored card whose primary PR matches <paramref name="pr"/> ('owner/repo#42', case-insensitive); returns null when no stored card holds that PR.</summary>
+    /// <param name="run">The run the node belongs to.</param>
+    /// <param name="pr">The pull request reference ('owner/repo#42').</param>
+    /// <param name="cancellationToken">Cancels the wait for the card and the work.</param>
+    /// <returns>What was done, or null when no stored card holds <paramref name="pr"/>.</returns>
+    public ValueTask<Result<BoardSettled?>> SettleByPr(WorkflowRunId run, string pr, CancellationToken cancellationToken);
 }

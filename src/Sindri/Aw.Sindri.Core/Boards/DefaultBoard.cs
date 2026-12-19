@@ -17,7 +17,7 @@ public static class DefaultBoard
     private const string Prefix = "repo:";
 
     /// <summary>Gets the columns of a new board, left to right: the two an open PR with no card lands in (<see cref="BoardPrOnlyCard.Drafts"/>, <see cref="BoardPrOnlyCard.InReview"/>) are among them.</summary>
-    public static IReadOnlyList<string> Columns { get; } = ["To Do", "In Progress", BoardPrOnlyCard.Drafts, BoardPrOnlyCard.InReview, "Done"];
+    public static IReadOnlyList<string> Columns { get; } = ["Backlog", "To Do", "In Progress", BoardPrOnlyCard.Drafts, BoardPrOnlyCard.InReview, "Done"];
 
     /// <summary>The id of the default board of <paramref name="repo"/>.</summary>
     /// <param name="repo">The repo as 'owner/name'.</param>

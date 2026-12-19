@@ -30,7 +30,7 @@ public sealed class CreateBoardTests
         Assert.Equal((EventTypes.BoardCreated, "board.created:" + payload.Board.Value), (recorded.Envelope.Type, recorded.IdempotencyKey));
         Assert.StartsWith("brd_", payload.Board.Value, StringComparison.Ordinal);
         Assert.Equal(("Sprint 12", "JThorare/Agentic-Workflow"), (payload.Name, payload.Repo));   // the repo as the origin spells it
-        Assert.Equal(["To Do", "In Progress", "Drafts", "In Review", "Done"], payload.Columns);
+        Assert.Equal(["Backlog", "To Do", "In Progress", "Drafts", "In Review", "Done"], payload.Columns);
         Assert.Equal((recorded.Sequence, payload.Board, "Sprint 12", payload.Repo), (made.Value.Accepted.Sequence, made.Value.Board.Id, made.Value.Board.Name, made.Value.Board.Repo));
         Assert.Equal(payload.Columns, made.Value.Board.Columns);
     }

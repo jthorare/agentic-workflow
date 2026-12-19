@@ -28,7 +28,7 @@ public sealed class DefaultBoardsTests
         Assert.Equal(["board.created:" + BoardsHarness.AwBoard, "board.created:" + BoardsHarness.WebBoard], recorded.Select(static e => e.IdempotencyKey), StringComparer.Ordinal);
         var aw = h.Created()[0];
         Assert.Equal((BoardsHarness.AwBoard, "Agentic-Workflow", "JThorare/Agentic-Workflow"), (aw.Board.Value, aw.Name, aw.Repo));
-        Assert.Equal(["To Do", "In Progress", "Drafts", "In Review", "Done"], aw.Columns);
+        Assert.Equal(["Backlog", "To Do", "In Progress", "Drafts", "In Review", "Done"], aw.Columns);
     }
 
     [Fact, Trait("Lane", "unit")]

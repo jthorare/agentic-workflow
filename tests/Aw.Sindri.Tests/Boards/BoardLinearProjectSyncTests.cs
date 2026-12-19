@@ -65,7 +65,7 @@ public sealed class BoardLinearProjectSyncTests
         var cardA = Assert.Single(allAfterCreate, c => c.IssueKey == "ENG-1");
         var cardB = Assert.Single(allAfterCreate, c => c.IssueKey == "ENG-2");
         var cardC = Assert.Single(allAfterCreate, c => c.IssueKey == "ENG-3");
-        Assert.Equal(("To Do", BoardCardIds.For(made.Board.Id, BoardCardIds.Linear(IssueA, "acme")!)), (cardA.Column, cardA.Id));
+        Assert.Equal(("Backlog", BoardCardIds.For(made.Board.Id, BoardCardIds.Linear(IssueA, "acme")!)), (cardA.Column, cardA.Id));
         Assert.Equal(("In Progress", "acme"), (cardB.Column, cardB.Source?.Workspace));
         Assert.Equal("Done", cardC.Column);
 
@@ -109,6 +109,25 @@ public sealed class BoardLinearProjectSyncTests
 
         var detailB = await h.Detail(cardB.Id);
         Assert.Equal(("Retry failed charges", "In Progress", true), (detailB.Card.Title, detailB.Card.Column, detailB.Card.HandsOff));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Sync_skips_archived_cards_so_stale_linear_state_never_unarchives_them()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        List<LinearIssueRow> currentIssues = [Issue(IssueA, "ENG-1", "Build checkout API", "started")];
+        var (create, sync, cards) = Wiring(h, Engine(currentIssues));
+
+        var made = (await create.Handle(new CreateBoardRequest("Checkout rewrite", Repo: null, ProjectKey), Token)).Value;
+        var card = Assert.Single(await h.AllCards());
+        _ = (await cards.Move(new BoardCardMoving(card.Id, "Done", card.Version, Automated: true) { Archive = true }, Token)).Value;
+
+        var resync = (await sync.SyncBoard(made.Board, Token)).Value;
+
+        Assert.Equal((0, 0, 1, 1), (resync.Added, resync.Updated, resync.Skipped, resync.Total));
+        var after = await h.Detail(card.Id);
+        Assert.Equal(("Done", true), (after.Card.Column, after.Card.Archived));
     }
 
     [Fact, Trait("Lane", "unit")]

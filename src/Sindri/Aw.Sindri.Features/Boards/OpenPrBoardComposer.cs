@@ -84,7 +84,7 @@ internal sealed class OpenPrBoardComposer(
             .Where(p => board.Repo is null || string.Equals(p.Repo, board.Repo, StringComparison.OrdinalIgnoreCase))
             .GroupBy(static p => BoardPr.Format(p.Repo, p.Number), StringComparer.Ordinal)
             .ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal);
-        var boardCards = local.Cards.Where(c => c.Board == board.Id).ToList();
+        var boardCards = local.Cards.Where(c => ActiveOn(c, board.Id)).ToList();
         var unbound = open.Where(o => !local.BoundByCard.Contains(o.Key) && inputs.Mine.Shows(o.Value, o.Key)).ToList();
         var live = BoardLiveSessions.Resolve(new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos), collector.Current, fleet, cancellationToken);
         var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
@@ -127,6 +127,8 @@ internal sealed class OpenPrBoardComposer(
 
         return prOnly;
     }
+
+    private static bool ActiveOn(BoardCardRow card, BoardId board) => card.Board == board && !card.Archived;
 
     private static string Key(string pr) => BoardPr.TryParse(pr, out var repo, out var number) ? BoardPr.Format(repo, number) : pr;
 

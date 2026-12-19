@@ -8,16 +8,26 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed class BoardLinearColumnMapTests
 {
     private static readonly IReadOnlyList<string> _withBacklog = ["Backlog", "To Do", "In Progress", "In Review", "Done"];
+    private static readonly IReadOnlyList<string> _withoutBacklog = ["To Do", "In Progress", "Drafts", "In Review", "Done"];
     private static readonly IReadOnlyList<string> _custom = ["Intake", "Working", "Shipped"];
 
     [Theory]
     [InlineData("triage", "Backlog")]
     [InlineData("backlog", "Backlog")]
-    [InlineData("unstarted", "To Do")]
+    [InlineData("unstarted", "Backlog")]
     [InlineData("started", "In Progress")]
     [InlineData("completed", "Done")]
     public void Maps_linear_state_types_to_matching_columns(string stateType, string expected) =>
         Assert.Equal(expected, BoardLinearColumnMap.Map(stateType, _withBacklog, alreadyOnBoard: false));
+
+    [Theory]
+    [InlineData("triage", "Backlog")]
+    [InlineData("backlog", "Backlog")]
+    [InlineData("unstarted", "Backlog")]
+    [InlineData("started", "In Progress")]
+    [InlineData("completed", "Done")]
+    public void Maps_backlog_triage_and_unstarted_to_backlog_on_default_columns(string stateType, string expected) =>
+        Assert.Equal(expected, BoardLinearColumnMap.Map(stateType, DefaultBoard.Columns, alreadyOnBoard: false));
 
     [Theory]
     [InlineData("triage", "To Do")]
@@ -25,8 +35,8 @@ public sealed class BoardLinearColumnMapTests
     [InlineData("unstarted", "To Do")]
     [InlineData("started", "In Progress")]
     [InlineData("completed", "Done")]
-    public void Falls_back_to_first_column_for_backlog_when_board_uses_default_columns(string stateType, string expected) =>
-        Assert.Equal(expected, BoardLinearColumnMap.Map(stateType, DefaultBoard.Columns, alreadyOnBoard: false));
+    public void Falls_back_to_to_do_on_older_boards_without_backlog(string stateType, string expected) =>
+        Assert.Equal(expected, BoardLinearColumnMap.Map(stateType, _withoutBacklog, alreadyOnBoard: false));
 
     [Fact]
     public void Canceled_is_skipped_when_not_on_board_and_maps_to_done_when_already_on_board()

@@ -13,7 +13,7 @@ internal sealed class LocalWork
         Cards = cards;
         Worktrees = worktrees;
         Links = links;
-        BoundByCard = cards.Select(static c => c.PrimaryPr).OfType<string>().Select(Normal).ToHashSet(StringComparer.Ordinal);
+        BoundByCard = cards.Where(static c => !c.Archived).Select(static c => c.PrimaryPr).OfType<string>().Select(Normal).ToHashSet(StringComparer.Ordinal);
         Bound = worktrees.Select(static w => w.PrimaryPr).Concat(links.Select(static l => l.PrimaryPr)).OfType<string>().Select(Normal).Concat(BoundByCard).ToHashSet(StringComparer.Ordinal);
     }
 

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
@@ -21,4 +22,9 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Reopened">Why the card was last reopened, or null when it never was.</param>
 public sealed record BoardCardRow(
     BoardCardId Id, BoardId Board, string Column, string Title, string? IssueKey, string? PrimaryPr, bool HandsOff, long Version, DateTimeOffset UpdatedAt,
-    BoardCardSource? Source = null, IReadOnlyList<BoardCardConflict>? Conflicts = null, BoardCardReopen? Reopened = null);
+    BoardCardSource? Source = null, IReadOnlyList<BoardCardConflict>? Conflicts = null, BoardCardReopen? Reopened = null)
+{
+    /// <summary>Whether the card was archived (settled after its PR merged); filtered out of active board views while kept for revert-reopen.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Archived { get; init; }
+}

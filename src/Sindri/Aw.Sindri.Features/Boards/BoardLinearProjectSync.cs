@@ -117,7 +117,7 @@ internal sealed class BoardLinearProjectSync(
         var cardId = BoardCardIds.For(target.Board.Id, source);
         var hasCard = target.Existing.TryGetValue(cardId, out var current);
         var column = BoardLinearColumnMap.Map(issue.Fields.StateType, target.Board.Columns, hasCard);
-        if (column is null || current is { HandsOff: true })
+        if (column is null || current is { HandsOff: true } or { Archived: true })
         {
             return IssueOutcome.Skip();
         }
@@ -154,6 +154,11 @@ internal sealed class BoardLinearProjectSync(
 
     private async ValueTask<Result<IssueOutcome>> UpdateGuarded(BoardCardRow fresh, BoardCardUpsert upsert, string column, CancellationToken cancellationToken)
     {
+        if (fresh.Archived)
+        {
+            return IssueOutcome.Skip();
+        }
+
         var upserted = await cards.Upsert(upsert, cancellationToken).ConfigureAwait(false);
         if (upserted.IsError)
         {

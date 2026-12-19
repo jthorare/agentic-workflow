@@ -7,4 +7,8 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Column">The column to move it to, one of its board's.</param>
 /// <param name="Version">The card version the caller saw; null writes on whatever the card is now.</param>
 /// <param name="Automated">True for a move automation makes (a workflow step): a hands-off card refuses it with SND-BOARD-003. False for the owner's move.</param>
-public sealed record BoardCardMoving(BoardCardId Card, string Column, long? Version = null, bool Automated = false);
+public sealed record BoardCardMoving(BoardCardId Card, string Column, long? Version = null, bool Automated = false)
+{
+    /// <summary>True to archive the card as part of the move (post-merge settle); false keeps or restores it on the active board.</summary>
+    public bool Archive { get; init; }
+}

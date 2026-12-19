@@ -13,8 +13,9 @@ public sealed class FakeBoardSettlePort : IBoardSettlePort
     public const string LastColumn = "Done";
 
     private readonly Lock _gate = new();
-    private readonly Dictionary<BoardCardId, (BoardSettleCase Seed, bool Settled)> _cards = [];
+    private readonly Dictionary<BoardCardId, (BoardSettleCase Seed, bool Settled, string? PrimaryPr)> _cards = [];
     private readonly List<(WorkflowRunId Run, BoardCardId Card)> _asked = [];
+    private readonly List<(WorkflowRunId Run, string Pr)> _askedByPr = [];
 
     /// <summary>Gets every call, in order, with the run that made it.</summary>
     public IReadOnlyList<(WorkflowRunId Run, BoardCardId Card)> Asked
@@ -28,15 +29,33 @@ public sealed class FakeBoardSettlePort : IBoardSettlePort
         }
     }
 
+    /// <summary>Gets every PR-lookup call, in order, with the run that made it.</summary>
+    public IReadOnlyList<(WorkflowRunId Run, string Pr)> AskedByPr
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _askedByPr];
+            }
+        }
+    }
+
     /// <summary>Adds a card that is not settled yet.</summary>
     /// <param name="card">The card.</param>
     /// <param name="seed">What its PR, its worktree and its run look like.</param>
-    public void Put(BoardCardId card, BoardSettleCase seed)
+    public void Put(BoardCardId card, BoardSettleCase seed) => Put(card, seed, primaryPr: null);
+
+    /// <summary>Adds a card that is not settled yet, optionally bound to a primary PR.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="seed">What its PR, its worktree and its run look like.</param>
+    /// <param name="primaryPr">The card's primary PR ('owner/repo#N'), or null.</param>
+    public void Put(BoardCardId card, BoardSettleCase seed, string? primaryPr)
     {
         ArgumentNullException.ThrowIfNull(seed);
         lock (_gate)
         {
-            _cards[card] = (seed, Settled: false);
+            _cards[card] = (seed, Settled: false, primaryPr);
         }
     }
 
@@ -46,19 +65,43 @@ public sealed class FakeBoardSettlePort : IBoardSettlePort
         lock (_gate)
         {
             _asked.Add((run, card));
-            if (!_cards.TryGetValue(card, out var held))
-            {
-                return ValueTask.FromResult<Result<BoardSettled>>(SindriErrors.CardNotFound.With($"No card {card.Value}"));
-            }
-
-            if (Refusal(held.Seed) is { } refused)
-            {
-                return ValueTask.FromResult<Result<BoardSettled>>(refused);
-            }
-
-            _cards[card] = held with { Settled = true };
-            return ValueTask.FromResult<Result<BoardSettled>>(new BoardSettled(card, LastColumn, held.Settled ? [] : ["wt_000000000001"], !held.Settled));
+            return ValueTask.FromResult(SettleLocked(card));
         }
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<BoardSettled?>> SettleByPr(WorkflowRunId run, string pr, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _askedByPr.Add((run, pr));
+            foreach (var (cardId, entry) in _cards)
+            {
+                if (entry.PrimaryPr is { } bound && string.Equals(bound, pr, StringComparison.OrdinalIgnoreCase))
+                {
+                    var settled = SettleLocked(cardId);
+                    return ValueTask.FromResult<Result<BoardSettled?>>(settled.IsError ? settled.Error : settled.Value);
+                }
+            }
+
+            return ValueTask.FromResult(Results.Success<BoardSettled?>(value: null));
+        }
+    }
+
+    private Result<BoardSettled> SettleLocked(BoardCardId card)
+    {
+        if (!_cards.TryGetValue(card, out var held))
+        {
+            return SindriErrors.CardNotFound.With($"No card {card.Value}");
+        }
+
+        if (Refusal(held.Seed) is { } refused)
+        {
+            return refused;
+        }
+
+        _cards[card] = held with { Settled = true };
+        return new BoardSettled(card, LastColumn, held.Settled ? [] : ["wt_000000000001"], !held.Settled);
     }
 
     private static Error? Refusal(BoardSettleCase seed) => seed switch

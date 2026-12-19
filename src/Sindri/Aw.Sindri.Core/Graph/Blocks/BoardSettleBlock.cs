@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
@@ -47,32 +48,50 @@ public sealed class BoardSettleBlock(IBoardSettlePort boards) : IGraphBlock
     public IReadOnlyList<(string Field, string Problem)> CheckConfig(JsonObject config)
     {
         ArgumentNullException.ThrowIfNull(config);
-        return config["cardId"] is JsonValue value && value.TryGetValue<string>(out var text) && (ConfigValues.IsReference(text) || BoardCardId.TryFrom(text, out _))
+        return config["cardId"] is JsonValue value && value.TryGetValue<string>(out var text)
+            && (ConfigValues.IsReference(text) || BoardCardId.TryFrom(text, out _) || BoardPr.TryParse(text, out _, out _))
             ? []
-            : [("cardId", "Use a board card ID or a reference to one")];
+            : [("cardId", "Use a board card ID, a PR (owner/repo#N), or a reference to one")];
     }
 
     /// <inheritdoc />
     public async ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (context.Config["cardId"] is not JsonValue value || !value.TryGetValue<string>(out var text) || !BoardCardId.TryFrom(text, out var card))
+        if (context.Config["cardId"] is not JsonValue value || !value.TryGetValue<string>(out var raw))
         {
             return SindriErrors.GraphBlockFailed.With("board_settle needs a valid cardId");
         }
 
-        var settled = await boards.Settle(context.RunId, card, cancellationToken).ConfigureAwait(false);
-        if (settled.IsError)
+        var text = raw.Trim();
+        if (BoardCardId.TryFrom(text, out var card))
         {
-            return settled.Error;
+            var settled = await boards.Settle(context.RunId, card, cancellationToken).ConfigureAwait(false);
+            return settled.IsError ? settled.Error : ToResult(settled.Value);
         }
 
-        return new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+        if (BoardPr.TryParse(text, out var repo, out var number))
         {
-            ["cardId"] = settled.Value.Card.Value,
-            ["column"] = settled.Value.Column,
-            ["removedWorktrees"] = new JsonArray([.. settled.Value.Removed.Select(static id => (JsonNode?)JsonValue.Create(id))]),
-            ["changed"] = settled.Value.Changed,
-        });
+            var settled = await boards.SettleByPr(context.RunId, BoardPr.Format(repo, number), cancellationToken).ConfigureAwait(false);
+            return settled.IsError ? settled.Error : ToResult(settled.Value);
+        }
+
+        return SindriErrors.GraphBlockFailed.With("board_settle needs a valid cardId or PR (owner/repo#N)");
     }
+
+    private static BlockResult ToResult(BoardSettled? settled) => settled is null
+        ? new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+        {
+            ["cardId"] = string.Empty,
+            ["column"] = string.Empty,
+            ["removedWorktrees"] = new JsonArray(),
+            ["changed"] = false,
+        })
+        : new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+        {
+            ["cardId"] = settled.Card.Value,
+            ["column"] = settled.Column,
+            ["removedWorktrees"] = new JsonArray([.. settled.Removed.Select(static id => (JsonNode?)JsonValue.Create(id))]),
+            ["changed"] = settled.Changed,
+        });
 }

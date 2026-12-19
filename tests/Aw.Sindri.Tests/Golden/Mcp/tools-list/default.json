@@ -811,7 +811,7 @@
   },
   {
     "name": "board_create",
-    "description": "Create a Sindri board with the default columns (To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
+    "description": "Create a Sindri board with the default columns (Backlog, To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,

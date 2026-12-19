@@ -1,0 +1,10 @@
+schema: 1
+blocks:
+  - id: with-interview
+    sentence: Runs a structured interview to pin down requirements and writes interview and context artifacts.
+    inputs: { request: { type: text, label: "The ticket or request to interview on", required: true } }
+    args: ["{request}"]
+    outputs: { context: { type: path, from: artifact } }
+    outcomes: { success: done }
+    pushes: false
+    maxDuration: 4h

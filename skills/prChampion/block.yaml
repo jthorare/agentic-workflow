@@ -1,0 +1,23 @@
+schema: 1
+blocks:
+  - id: pr-champion
+    sentence: Drives an open pull request to merge-ready by clearing checks, conflicts, bot reviews and open threads.
+    inputs: { pr: { type: text, label: "Pull request (number or URL)", required: true } }
+    args: ["{pr}"]
+    outputs:
+      pr:      { type: text, from: pr }
+      summary: { type: text, from: summary }
+      headSha: { type: text, from: head_sha }
+    outcomes:
+      from: verdict
+      map:
+        merge-ready: mergeReady
+        merged: merged
+        waiting-on-ci: waitingOnCi
+        held-as-draft: heldAsDraft
+        blocked: blocked
+        closed: closed
+        timeout: timeout
+      success: mergeReady
+    pushes: true
+    maxDuration: 4h

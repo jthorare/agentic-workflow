@@ -32,8 +32,7 @@ public static class BoardLinearColumnMap
             "canceled" => alreadyOnBoard ? Find(columns, Done) ?? columns[^1] : null,
             "completed" => Find(columns, Done) ?? columns[^1],
             "started" => Find(columns, InProgress) ?? columns[0],
-            "unstarted" => Find(columns, ToDo) ?? columns[0],
-            "triage" or "backlog" => Find(columns, Backlog) ?? columns[0],
+            "triage" or "backlog" or "unstarted" => Find(columns, Backlog) ?? Find(columns, ToDo) ?? columns[0],
             _ => columns[0],
         };
     }

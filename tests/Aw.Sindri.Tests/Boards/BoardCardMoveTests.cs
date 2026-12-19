@@ -78,7 +78,7 @@ public sealed class BoardCardMoveTests
 
         Assert.Equal(SindriErrors.CardHandsOff.Code, moved.Error.Code);
         Assert.Equal((0, 1), (h.Count(EventTypes.BoardCardMoved), h.Count(EventTypes.BoardCardFlagsSet)));
-        Assert.Equal(("To Do", true, 2L), ((await h.Detail(card)).Card.Column, (await h.Detail(card)).Card.HandsOff, (await h.Detail(card)).Card.Version));
+        Assert.Equal(("Backlog", true, 2L), ((await h.Detail(card)).Card.Column, (await h.Detail(card)).Card.HandsOff, (await h.Detail(card)).Card.Version));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -111,7 +111,7 @@ public sealed class BoardCardMoveTests
         Assert.True(moved.Value.Accepted.Sequence > 0);
         Assert.Equal((false, 2L, 0L), (same.Value.Changed, same.Value.Card.Version, same.Value.Accepted.Sequence));
         Assert.Equal(SindriErrors.InvalidInput.Code, unknown.Error.Code);
-        Assert.Contains("To Do, In Progress, Drafts, In Review, Done", unknown.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("Backlog, To Do, In Progress, Drafts, In Review, Done", unknown.Error.Message, StringComparison.Ordinal);
         Assert.Equal(1, rig.H.Count(EventTypes.BoardCardMoved));
     }
 
