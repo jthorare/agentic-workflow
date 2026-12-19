@@ -4,6 +4,7 @@ using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
+using static Aw.Sindri.Ui.Frames.SystemPage.Tests.Views.SystemPageFrames;
 
 namespace Aw.Sindri.Ui.Frames.Services.Tests.Views;
 
@@ -42,11 +43,11 @@ public sealed partial class SystemCardAndServiceScreenshotTests
     {
         var list = Named<ItemsControl>(window, "ServicesList");
         var tick = Assert.Single(list.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("run-tick") && b.IsEffectivelyVisible);
-        Assert.Contains("heartbeat", SystemPublicationFramesTests.Words(Assert.IsType<Grid>(tick.Parent)), StringComparison.Ordinal);
+        Assert.Contains("heartbeat", Words(Assert.IsType<Grid>(tick.Parent)), StringComparison.Ordinal);
         var rows = list.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("data-row")).ToList();
         Assert.All(rows, row => Assert.Equal(36, row.Bounds.Height));
-        var noRun = Assert.Single(rows, row => SystemPublicationFramesTests.Words(row).Contains("context-upkeep", StringComparison.Ordinal));
-        Assert.Contains("not run yet", SystemPublicationFramesTests.Words(noRun), StringComparison.Ordinal);
+        var noRun = Assert.Single(rows, row => Words(row).Contains("context-upkeep", StringComparison.Ordinal));
+        Assert.Contains("not run yet", Words(noRun), StringComparison.Ordinal);
         var blank = Assert.Single(Assert.IsType<Grid>(noRun.Parent).Children.OfType<Border>());
         Assert.False(blank.IsEffectivelyVisible);
         Assert.IsType<Grid>(tick.Parent).BringIntoView();
@@ -72,7 +73,7 @@ public sealed partial class SystemCardAndServiceScreenshotTests
         Frame(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-agent-counts-{width}"), prefix: "");
         var rows = Named<ItemsControl>(window, "AgentsRows").GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("data-row"));
         Assert.Collection(rows, row => CheckCount(row, "Working", "12"), row => CheckCount(row, "Asking you", "3"), row => CheckCount(row, "Problems", "0"));
-        Assert.Contains("30 of 60 records embedded", SystemPublicationFramesTests.Words(Named<Border>(window, "ContextIndexPanel")), StringComparison.Ordinal);
+        Assert.Contains("30 of 60 records embedded", Words(Named<Border>(window, "ContextIndexPanel")), StringComparison.Ordinal);
     });
 
     private static void CheckCount(Grid row, string name, string count)
