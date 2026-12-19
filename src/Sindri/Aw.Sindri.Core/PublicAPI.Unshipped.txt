@@ -26788,6 +26788,9 @@ Aw.Sindri.Core.Worktrees.WorktreeView.WorktreeId.init -> void
 override Aw.Sindri.Core.Worktrees.WorktreeView.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Worktrees.WorktreeView.GetHashCode() -> int
 override Aw.Sindri.Core.Worktrees.WorktreeView.ToString() -> string!
+override Aw.Sindri.Core.Worktrees.TerraformClaim.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Worktrees.TerraformClaim.GetHashCode() -> int
+override Aw.Sindri.Core.Worktrees.TerraformClaim.ToString() -> string!
 static Aw.Sindri.Core.Worktrees.WorktreeAccess.MayTouch(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, Aw.Sindri.Core.Commands.CallerContext! caller) -> Aw.Kernel.Error?
 static Aw.Sindri.Core.Worktrees.WorktreeAccess.View(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, Aw.Sindri.Core.Worktrees.WorktreeState! state) -> Aw.Sindri.Core.Worktrees.WorktreeView!
 static Aw.Sindri.Core.Worktrees.WorktreeView.operator !=(Aw.Sindri.Core.Worktrees.WorktreeView? left, Aw.Sindri.Core.Worktrees.WorktreeView? right) -> bool
@@ -28570,6 +28573,8 @@ Aw.Sindri.Core.Worktrees.WorktreeMergedHead
 static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.Inspect(Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Worktrees.WorktreeState!>
 static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.IsFullSha(string? sha) -> bool
 static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.Matches(Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, string! path, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+static Aw.Sindri.Core.Worktrees.TerraformClaim.operator !=(Aw.Sindri.Core.Worktrees.TerraformClaim? left, Aw.Sindri.Core.Worktrees.TerraformClaim? right) -> bool
+static Aw.Sindri.Core.Worktrees.TerraformClaim.operator ==(Aw.Sindri.Core.Worktrees.TerraformClaim? left, Aw.Sindri.Core.Worktrees.TerraformClaim? right) -> bool
 Aw.Sindri.Core.Views.ViewsReady
 static Aw.Sindri.Core.Views.ViewsReady.Wait(Aw.Sindri.Core.Views.IProjectorStatus! views, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, string! notDone, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static readonly Aw.Sindri.Core.Views.ViewsReady.Limit -> System.TimeSpan
@@ -28598,9 +28603,20 @@ static Aw.Sindri.Core.Boards.WorktreeTrackingRules.PrFor(Aw.Sindri.Core.Boards.W
 Aw.Sindri.Core.Worktrees.IWorktreeTracking
 Aw.Sindri.Core.Worktrees.IWorktreeTracking.Release(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Worktrees.IWorktreeTracking.Track(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Worktrees.ITerraformClaims
+Aw.Sindri.Core.Worktrees.ITerraformClaims.Conflict(string! worktreePath, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Worktrees.TerraformClaim?>
 Aw.Sindri.Core.Worktrees.IWorktreeChanges
 Aw.Sindri.Core.Worktrees.IWorktreeChanges.Changed(string! path, string! baseCommit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
 Aw.Sindri.Core.Worktrees.IWorktreeChanges.Fingerprint(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Worktrees.TerraformClaim
+Aw.Sindri.Core.Worktrees.TerraformClaim.<Clone>$() -> Aw.Sindri.Core.Worktrees.TerraformClaim!
+Aw.Sindri.Core.Worktrees.TerraformClaim.Deconstruct(out string! Root, out System.Collections.Generic.IReadOnlyList<string!>! Holders) -> void
+Aw.Sindri.Core.Worktrees.TerraformClaim.Equals(Aw.Sindri.Core.Worktrees.TerraformClaim? other) -> bool
+Aw.Sindri.Core.Worktrees.TerraformClaim.Holders.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Worktrees.TerraformClaim.Holders.init -> void
+Aw.Sindri.Core.Worktrees.TerraformClaim.Root.get -> string!
+Aw.Sindri.Core.Worktrees.TerraformClaim.Root.init -> void
+Aw.Sindri.Core.Worktrees.TerraformClaim.TerraformClaim(string! Root, System.Collections.Generic.IReadOnlyList<string!>! Holders) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardMade
 Aw.Sindri.Core.Graph.Blocks.BoardCardMade.BoardId.get -> Aw.Sindri.Core.Ids.BoardId
 Aw.Sindri.Core.Graph.Blocks.BoardCardMade.CardId.get -> Aw.Sindri.Core.Ids.BoardCardId
@@ -30103,6 +30119,7 @@ static Aw.Sindri.Core.Sessions.RexWallSyncPlan.operator !=(Aw.Sindri.Core.Sessio
 static Aw.Sindri.Core.Sessions.RexWallSyncPlan.operator ==(Aw.Sindri.Core.Sessions.RexWallSyncPlan? left, Aw.Sindri.Core.Sessions.RexWallSyncPlan? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.AgentTerminalLimitReached -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RexWallPartialSync -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorktreeTerraformRootClaimed -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.Connections.Polling.PrBurstDebounce.DefaultWindow -> System.TimeSpan
 static Aw.Sindri.Core.Sessions.TmuxAttachLine.DefaultArgv(string! session) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Sessions.TmuxAttachLine.NamedArgv(string! server, string! session) -> System.Collections.Generic.IReadOnlyList<string!>!
