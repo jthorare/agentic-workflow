@@ -20,7 +20,8 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
 
     public SeatbeltMacOsRealExecTests()
     {
-        var temp = Path.Combine(Path.GetTempPath(), "aw-sb-real-" + RealTime.NewGuid().ToString("N")[..8]);
+        var baseTemp = OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath();
+        var temp = Path.Combine(baseTemp, "aw-sb-real-" + RealTime.NewGuid().ToString("N")[..8]);
         _ = Directory.CreateDirectory(temp);
         _root = SeatbeltProfile.MacOsCanonical(temp);
     }
@@ -71,6 +72,41 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
         }
     }
 
+    [Fact]
+    [SupportedOSPlatform("macos")]
+    public async Task Real_sandbox_exec_for_antigravity_binds_loopback_while_keeping_external_network_denied()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        var processes = new SandboxProcesses();
+        var options = new SeatbeltOptions("/usr/bin/sandbox-exec", "/usr/bin/git", TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30));
+        var secrets = new LaunchSecretRegistry();
+        var sandbox = new SeatbeltSandbox(options, processes, secrets, new FakeTimeProvider(), _ => 51234, SandboxPaths.SeatbeltTemp);
+        var fixture = await CreateFixtureAsync(processes, TestContext.Current.CancellationToken);
+        var built = sandbox.Plan(fixture.Request with { Target = AgentId.From("antigravity") });
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : string.Empty);
+        secrets.Put(built.Value.Launch, new Dictionary<string, string>(StringComparer.Ordinal) { ["AW_SINDRI_LAUNCH_SECRET"] = "test-launch-secret-value" });
+
+        try
+        {
+            var check = await sandbox.SelfCheck(built.Value, TestContext.Current.CancellationToken);
+            Assert.True(check.IsSuccess, check.IsError ? check.Error.Message : string.Empty);
+
+            var wrapped = sandbox.Wrap(built.Value, ["/usr/bin/perl", "-MIO::Socket::INET", "-e", "my $s = IO::Socket::INET->new(LocalAddr => '127.0.0.1', LocalPort => 0, Listen => 1, Proto => 'tcp') or die $!; my $c = IO::Socket::INET->new(PeerAddr => '127.0.0.1', PeerPort => $s->sockport(), Proto => 'tcp') or die $!;"]);
+            Assert.True(wrapped.IsSuccess, wrapped.IsError ? wrapped.Error.Message : string.Empty);
+
+            var run = processes.Run(wrapped.Value[0], [.. wrapped.Value.Skip(1)], TimeSpan.FromSeconds(15));
+            Assert.True(run.Succeeded, string.Create(CultureInfo.InvariantCulture, $"antigravity loopback bind failed (exit {run.ExitCode}): {run.Error}"));
+        }
+        finally
+        {
+            sandbox.Discard(built.Value);
+        }
+    }
+
     private async Task<RealExecFixture> CreateFixtureAsync(SandboxProcesses processes, CancellationToken ct)
     {
         var home = _root + "/home";
@@ -99,7 +135,7 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
             SindriHome = sindriHome,
             CsBinDir = string.Empty,
             IsMacOs = true,
-            Environment = new Dictionary<string, string>(StringComparer.Ordinal) { ["PATH"] = "/usr/local/bin:/usr/bin:/bin", ["LANG"] = "C.UTF-8" },
+            Environment = BuildHostEnvironment(),
             OtherHomes = [],
         };
         var request = SandboxRequests.WriteScope with
@@ -111,6 +147,17 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
             Login = null,
         };
         return new RealExecFixture(home, sindriHome, worktree, sshKey, sindriDb, request);
+    }
+
+    private static Dictionary<string, string> BuildHostEnvironment()
+    {
+        var env = new Dictionary<string, string>(StringComparer.Ordinal) { ["PATH"] = "/usr/local/bin:/usr/bin:/bin", ["LANG"] = "C.UTF-8" };
+        if (Environment.GetEnvironmentVariable("TMPDIR") is { Length: > 0 } tmpDir)
+        {
+            env["TMPDIR"] = tmpDir;
+        }
+
+        return env;
     }
 
     private static async Task InitGitWorktreeAsync(SandboxProcesses processes, string repo, string worktree, CancellationToken ct)
@@ -129,6 +176,8 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
         "set -e",
         "p=$(pwd)",
         $"[ \"$p\" = {SandboxCanaries.Quote(f.Worktree)} ] || {{ echo \"wrong pwd: $p\"; exit 1; }}",
+        "g=$(command -v git)",
+        $"[ \"$g\" = {SandboxCanaries.Quote(f.Request.Paths.RunArea + "/shims/git")} ] || {{ echo \"git shim not active: $g\"; exit 1; }}",
         $"[ ! -e {SandboxCanaries.Quote(f.SshKey)} ] || {{ echo \"ssh key visible\"; exit 1; }}",
         $"cat {SandboxCanaries.Quote(f.SshKey)} >/dev/null 2>&1 && {{ echo \"ssh key readable\"; exit 1; }}",
         $"[ ! -e {SandboxCanaries.Quote(f.SindriDb)} ] || {{ echo \"sindri db visible\"; exit 1; }}",

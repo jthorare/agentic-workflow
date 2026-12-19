@@ -1572,7 +1572,7 @@ Aw.CodeIndex.Core.Similarity.DuplicateJudge
 Aw.CodeIndex.Core.Similarity.DuplicateRules
 const Aw.CodeIndex.Core.CodeIndexRules.MaxDiffFileBytes = 2097152 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.MaxDuplicateCandidates = 20 -> int
-const Aw.CodeIndex.Core.CodeIndexRules.MinDuplicateTokens = 25 -> int
+const Aw.CodeIndex.Core.CodeIndexRules.MinDuplicateTokens = 16 -> int
 const Aw.CodeIndex.Core.Similarity.DuplicateJudge.OverlapFloor = 0.25 -> double
 override Aw.CodeIndex.Core.Model.ChangedFile.Equals(object? obj) -> bool
 override Aw.CodeIndex.Core.Model.ChangedFile.GetHashCode() -> int
