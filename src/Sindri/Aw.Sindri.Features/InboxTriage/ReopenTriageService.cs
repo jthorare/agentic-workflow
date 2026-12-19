@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -51,8 +52,7 @@ internal sealed class ReopenTriageService(ICallerContextAccessor callers, IViewR
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
-        var command = callers.Current is { } caller ? caller.CommandId.Value.ToString() : "none";
-        var appended = await ledger.Append(events.Entry(EventTypes.TriageReopened, new TriageReopened(request.Key), $"{EventTypes.TriageReopened}:{command}"), grant, cancellationToken).ConfigureAwait(false);
+        var appended = await ledger.Append(events.Entry(EventTypes.TriageReopened, new TriageReopened(request.Key), string.Create(CultureInfo.InvariantCulture, $"{EventTypes.TriageReopened}:{request.Key}:{row.Attempt}")), grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
             return appended.Error;

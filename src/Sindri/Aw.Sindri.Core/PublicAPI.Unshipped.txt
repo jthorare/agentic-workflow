@@ -30581,3 +30581,5 @@ Aw.Sindri.Core.Triage.InboxTriageRow.OwnerCleared.get -> bool
 Aw.Sindri.Core.Triage.InboxTriageRow.OwnerCleared.init -> void
 const Aw.Sindri.Core.Triage.TriageRules.TriageWorkflowSlug = "inbox-triage" -> string!
 static Aw.Sindri.Core.Triage.TriageRules.IsTriageRun(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run) -> bool
+Aw.Sindri.Core.Graph.WorkflowActivationScan
+static Aw.Sindri.Core.Graph.WorkflowActivationScan.Newest(Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Graph.Ids.WorkflowId workflow, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Events.WorkflowChangedPayload?>!>

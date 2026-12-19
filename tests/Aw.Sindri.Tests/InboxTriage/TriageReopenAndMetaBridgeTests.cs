@@ -46,6 +46,19 @@ public sealed class TriageReopenAndMetaBridgeTests
     }
 
     [Fact]
+    public async Task A_second_reopen_before_the_view_folds_the_first_adds_no_second_event()
+    {
+        var rig = await TriageRig.Start();
+        var key = await rig.Question(await rig.AskerRun(), "Push the branch?", "yes", "no");
+        using var owner = rig.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        _ = await Service(rig).Handle(new ReopenTriageRequest(key), Token);
+        _ = await Service(rig).Handle(new ReopenTriageRequest(key), Token);
+
+        _ = Assert.Single(rig.Slice.Store.Events, static e => e.Envelope.Type == EventTypes.TriageReopened);
+    }
+
+    [Fact]
     public async Task Reopen_on_a_settled_row_is_snd_triage_002_and_records_nothing()
     {
         var rig = await TriageRig.Start();

@@ -59,6 +59,16 @@ internal sealed class TriageRig
         await Record(EventTypes.WorkflowActivated, new WorkflowChangedPayload(Triage, TriageSlug, revision, SpecHash: null, by), string.Create(CultureInfo.InvariantCulture, $"test.activated:{by}:{revision}"));
     }
 
+    /// <summary>Records <paramref name="count"/> activations of other workflows, so the scan for the triage workflow's own has to read past a page.</summary>
+    internal async Task ActivateOthers(int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var other = WorkflowId.From(string.Create(CultureInfo.InvariantCulture, $"WF-{i + 100:D32}"));
+            await Record(EventTypes.WorkflowActivated, new WorkflowChangedPayload(other, WorkflowSlug.From("other"), 1, SpecHash: null, "human:cli"), string.Create(CultureInfo.InvariantCulture, $"test.noise:{i}"));
+        }
+    }
+
     /// <summary>A running run of the triage workflow's revision 1.</summary>
     internal async Task<WorkflowRunId> TriageRun(string mode = WorkflowRunMode.Live) => await Insert(Triage, TriageSlug, mode);
 

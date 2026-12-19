@@ -88,6 +88,18 @@ public sealed class TriageAnswerTrustBoundaryTests
     }
 
     [Fact]
+    public async Task A_session_activation_on_the_second_page_of_the_scan_still_beats_the_owners_on_the_first()
+    {
+        var rig = await TriageRig.Start();
+        await rig.Activate();
+        await rig.ActivateOthers(450);
+        await rig.Activate(by: "session:abc", revision: 1);
+        await rig.ActivateOthers(30);
+
+        await Refuses(rig);
+    }
+
+    [Fact]
     public async Task The_triage_run_refuses_a_question_that_a_triage_run_asked()
     {
         var rig = await TriageRig.Start();

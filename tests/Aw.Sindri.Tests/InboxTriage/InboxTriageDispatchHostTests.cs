@@ -5,7 +5,9 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Features.InboxTriage;
 using Aw.Sindri.Host.Server;
+using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.InboxTriage;
 
@@ -20,7 +22,7 @@ public sealed class InboxTriageDispatchHostTests
     {
         var queue = new InboxTriageQueue();
         var dispatcher = new Dispatcher();
-        using var host = new InboxTriageDispatchHost(queue, dispatcher, NullLogger<InboxTriageDispatchHost>.Instance);
+        using var host = new InboxTriageDispatchHost(queue, dispatcher, new ViewsHarness().Views, new FakeTimeProvider(), NullLogger<InboxTriageDispatchHost>.Instance);
         await host.StartAsync(Token);
 
         queue.Schedule(Question("boom"), attempt: 1);
@@ -29,6 +31,25 @@ public sealed class InboxTriageDispatchHostTests
         await host.StopAsync(Token);
 
         Assert.Equal(2, seen);
+    }
+
+    [Fact]
+    public async Task The_sweep_queues_every_open_question_at_start_and_again_every_five_minutes_and_skips_held_and_settled_ones()
+    {
+        var rig = await TriageRig.Start();
+        var open = await rig.Question(await rig.AskerRun(), "Which style?", "short");
+        _ = await rig.Question(await rig.AskerRun(), "Push the branch?", "yes", "no");
+        var dispatcher = new CountingDispatcher();
+        var clock = new FakeTimeProvider();
+        using var host = new InboxTriageDispatchHost(new InboxTriageQueue(), dispatcher, rig.V.Views, clock, NullLogger<InboxTriageDispatchHost>.Instance);
+        await host.StartAsync(Token);
+
+        await dispatcher.WaitFor(1);
+        clock.Advance(InboxTriageDispatchHost.SweepEvery);
+        await dispatcher.WaitFor(2);
+        await host.StopAsync(Token);
+
+        Assert.All(dispatcher.Keys, k => Assert.Equal(open, k));
     }
 
     [Fact]
@@ -65,6 +86,42 @@ public sealed class InboxTriageDispatchHostTests
             var (seen, attempt) = await _done.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
             Assert.Equal(text, seen);
             return attempt;
+        }
+    }
+
+    private sealed class CountingDispatcher : IInboxTriageDispatcher
+    {
+        private readonly List<string> _keys = [];
+
+        public IReadOnlyList<string> Keys
+        {
+            get
+            {
+                lock (_keys)
+                {
+                    return [.. _keys];
+                }
+            }
+        }
+
+        public ValueTask<Result<TriageDispatch>> Dispatch(WorkflowQuestionPayload question, int attempt, CancellationToken cancellationToken)
+        {
+            lock (_keys)
+            {
+                _keys.Add(TriageRules.KeyOf(question.Run, question.Node, question.Item));
+            }
+
+            return ValueTask.FromResult<Result<TriageDispatch>>(TriageDispatch.Deduplicated);
+        }
+
+        public async Task WaitFor(int count)
+        {
+            for (var i = 0; i < 400 && Keys.Count < count; i++)
+            {
+                await Task.Delay(10, Token);
+            }
+
+            Assert.True(Keys.Count >= count);
         }
     }
 }
