@@ -16,20 +16,22 @@ namespace Aw.Sindri.Tests.Sandbox.Seatbelt;
 [Lane(TestLane.Integration)]
 public sealed class SeatbeltMacOsRealExecTests : IDisposable
 {
+    private readonly string _created;
     private readonly string _root;
 
     public SeatbeltMacOsRealExecTests()
     {
-        var temp = Path.Combine(Path.GetTempPath(), "aw-sb-real-" + RealTime.NewGuid().ToString("N")[..8]);
-        _ = Directory.CreateDirectory(temp);
-        _root = SeatbeltProfile.MacOsCanonical(temp);
+        _created = Path.Combine(Path.GetTempPath(), "aw-sb-real-" + RealTime.NewGuid().ToString("N")[..8]);
+        _ = Directory.CreateDirectory(_created);
+        _root = SeatbeltProfile.MacOsCanonical(_created);
     }
 
+    // why: the folder made is the one removed. Off macOS the canonical form names a path that was never made (/private/tmp/...), and removing that one left the real folder in /tmp on every run (#5576)
     public void Dispose()
     {
-        if (Directory.Exists(_root))
+        if (Directory.Exists(_created))
         {
-            Directory.Delete(_root, recursive: true);
+            Directory.Delete(_created, recursive: true);
         }
     }
 
