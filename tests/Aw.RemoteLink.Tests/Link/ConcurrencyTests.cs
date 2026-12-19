@@ -21,7 +21,7 @@ public sealed class ConcurrencyTests
         Assert.Equal(RemoteLinkErrors.Busy.Code, second.Error.Code);
         f.Rig.Gate.Release(FakeStep.Open);
         _ = await first;
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -34,7 +34,7 @@ public sealed class ConcurrencyTests
 
         Assert.Equal(connected, again);
         Assert.Equal(1, f.Transport.SessionsOpened);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -51,7 +51,7 @@ public sealed class ConcurrencyTests
         var connecting = f.Link.Connect(LinkFixture.Ct).AsTask();
         await f.Rig.Gate.Reached(step);
 
-        var closed = LinkFixture.Unwrap(await f.Link.Disconnect(LinkFixture.Ct));
+        var closed = LinkFixture.Unwrap(await f.Link.Disconnect());
         var ended = await connecting;
 
         Assert.Equal(LinkPhase.Idle, closed.Phase);
@@ -66,12 +66,12 @@ public sealed class ConcurrencyTests
     {
         var f = new LinkFixture();
         _ = await f.Connected();
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
         f.Rig.Gate.PauseAt(FakeStep.HttpCheck);
         var connecting = f.Link.Connect(LinkFixture.Ct).AsTask();
         await f.Rig.Gate.Reached(FakeStep.HttpCheck);
 
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
         _ = await connecting;
 
         Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
@@ -88,9 +88,9 @@ public sealed class ConcurrencyTests
         f.Transport.Drop();
         await f.UntilPhase(LinkPhase.Reconnecting);
 
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
         var opens = f.Transport.Opens;
-        await f.Clock.Step(TimeSpan.FromMinutes(1));
+        f.Clock.Advance(TimeSpan.FromMinutes(1));
 
         Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
         Assert.Equal(opens, f.Transport.Opens);
@@ -125,17 +125,17 @@ public sealed class ConcurrencyTests
 
         Assert.Equal(LinkPhase.Connected, f.Link.State.Phase);
         Assert.NotEqual(LinkPhase.Connected, state.Value.Phase);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
-        _ = await other.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
+        _ = await other.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Disconnect_with_a_cancelled_token_still_ends_the_link_before_it_says_idle()
+    public async Task Disconnect_has_closed_the_session_and_the_forward_when_it_says_idle()
     {
         var f = new LinkFixture();
         _ = await f.Connected();
 
-        _ = await f.Link.Disconnect(new CancellationToken(canceled: true));
+        _ = await f.Link.Disconnect();
 
         Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
         Assert.Equal(f.Transport.SessionsOpened, f.Transport.SessionsDisposed);
@@ -159,6 +159,6 @@ public sealed class ConcurrencyTests
 
         var connected = f.Phases.ToList().LastIndexOf(LinkPhase.Connected);
         Assert.True(connected < f.Phases.ToList().IndexOf(LinkPhase.Reconnecting), string.Join(", ", f.Phases));
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 }

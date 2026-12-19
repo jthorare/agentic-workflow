@@ -11,7 +11,7 @@ public sealed class ResumeTests
     {
         var f = new LinkFixture();
         _ = await f.Connected();
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
         var phases = f.Phases.Count;
 
         _ = f.Link.Resume();
@@ -20,7 +20,7 @@ public sealed class ResumeTests
         Assert.Equal(1, f.Machine.PairsMinted);
         Assert.Equal(0, f.Transport.PasswordUses);
         Assert.DoesNotContain(LinkPhase.Pairing, f.Phases.Skip(phases));
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -51,7 +51,7 @@ public sealed class ResumeTests
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
 
         Assert.Equal(1, f.Machine.PairsMinted);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -59,7 +59,7 @@ public sealed class ResumeTests
     {
         var f = new LinkFixture();
         _ = await f.Connected();
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
         f.Machine.HostKey = new HostKeyOffer("ssh-ed25519", "SHA256other", 256);
 
         _ = f.Link.Resume();
@@ -77,7 +77,7 @@ public sealed class ResumeTests
     {
         var f = new LinkFixture();
         _ = await f.Connected();
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
         f.Machine.RemoteEnabled = reason != LinkFailure.RemoteOff;
         if (reason == LinkFailure.AccessEnded)
         {
@@ -104,7 +104,7 @@ public sealed class ResumeTests
     {
         var f = new LinkFixture();
         _ = await f.Connected();
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
         f.Machine.Install = FakeComputer.OtherInstall;
 
         var state = await f.Connect();
@@ -119,12 +119,12 @@ public sealed class ResumeTests
     {
         var f = new LinkFixture();
         _ = await f.Connected();
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
 
         for (var round = 0; round < 25; round++)
         {
             _ = f.Link.Resume();
-            _ = await f.Link.Disconnect(LinkFixture.Ct);
+            _ = await f.Link.Disconnect();
             await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, LinkFixture.Ct);
 
             Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);

@@ -19,7 +19,7 @@ public sealed class SuspendTests
         Assert.Null(state.LocalPort);
         Assert.Equal(LinkPhase.CheckingLink, f.Phases[^1]);
         Assert.Equal(0, f.Transport.SessionsDisposed);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -27,6 +27,7 @@ public sealed class SuspendTests
     {
         var f = new LinkFixture();
         _ = await f.Connected();
+        await f.Clock.Armed();
         _ = f.Link.Suspend();
         var calls = f.Http.Calls.Count;
 
@@ -35,7 +36,7 @@ public sealed class SuspendTests
 
         Assert.Equal(calls, f.Http.Calls.Count);
         Assert.Equal(LinkPhase.CheckingLink, f.Link.State.Phase);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -55,7 +56,7 @@ public sealed class SuspendTests
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
         Assert.Equal(first.LocalPort, f.Link.State.LocalPort);
         Assert.Equal(1, f.Transport.SessionsOpened);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -73,7 +74,7 @@ public sealed class SuspendTests
         f.Http.Up = true;
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
         Assert.Equal(2, f.Transport.SessionsOpened);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     // The answer left the computer before the app slept and is read after it came back: it says nothing about now.
@@ -93,7 +94,7 @@ public sealed class SuspendTests
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
 
         Assert.True(f.Http.CredentialsSeen.Count >= checks + 2, "the old answer and then one of a new probe");
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -113,7 +114,7 @@ public sealed class SuspendTests
         _ = f.Link.Resume();
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
         Assert.Equal(1, f.Transport.SessionsOpened);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -130,7 +131,7 @@ public sealed class SuspendTests
         Assert.Equal(1, f.Phases.Count(static p => p == LinkPhase.Connected));
         _ = f.Link.Resume();
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -142,7 +143,7 @@ public sealed class SuspendTests
         Assert.Equal(LinkPhase.CheckingLink, f.Link.Resume().Phase);
 
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -156,7 +157,7 @@ public sealed class SuspendTests
 
         Assert.Equal(LinkPhase.CheckingLink, state.Phase);
         Assert.Equal(1, f.Transport.Opens);
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -166,7 +167,7 @@ public sealed class SuspendTests
         _ = await f.Connected();
         _ = f.Link.Suspend();
 
-        var state = LinkFixture.Unwrap(await f.Link.Disconnect(LinkFixture.Ct));
+        var state = LinkFixture.Unwrap(await f.Link.Disconnect());
 
         Assert.Equal(LinkPhase.Idle, state.Phase);
         Assert.Equal(f.Transport.SessionsOpened, f.Transport.SessionsDisposed);
@@ -181,14 +182,14 @@ public sealed class SuspendTests
 
         for (var round = 0; round < 25; round++)
         {
-            _ = await f.Link.Disconnect(LinkFixture.Ct);
+            _ = await f.Link.Disconnect();
             _ = f.Link.Resume();
-            _ = await f.Link.Disconnect(LinkFixture.Ct);
+            _ = await f.Link.Disconnect();
             _ = f.Link.Resume();
             await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
         }
 
-        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
     }
 
     private static Task Settle() => Task.Delay(TimeSpan.FromMilliseconds(150), TimeProvider.System, LinkFixture.Ct);

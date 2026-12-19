@@ -24,12 +24,12 @@ public sealed class BsdToolsRemoveScriptTests
         var target = Path.Combine(world.Root, "dotfiles-ak");
         await File.WriteAllTextAsync(target, $"{RemoveScriptTests.A}\n{RemoveScriptTests.Mine}\n", TestContext.Current.CancellationToken);
         File.SetUnixFileMode(target, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
-        _ = File.CreateSymbolicLink(world.AuthorizedKeys, "../dotfiles-ak");
+        _ = File.CreateSymbolicLink(world.AuthorizedKeys, "../../dotfiles-ak");
 
         var run = await world.Run(shell, _command);
 
         Assert.Equal((0, "removed"), (run.ExitCode, run.Stdout));
-        Assert.Equal("../dotfiles-ak", new FileInfo(world.AuthorizedKeys).LinkTarget);
+        Assert.Equal("../../dotfiles-ak", new FileInfo(world.AuthorizedKeys).LinkTarget);
         Assert.Equal($"{RemoveScriptTests.A}\n", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead, File.GetUnixFileMode(target));
     }

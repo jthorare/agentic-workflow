@@ -84,17 +84,22 @@ public sealed partial class ComputerLink
     // A live link starts its keeper; a host key question stays pending for the trust call; anything else is a resting failure.
     private Result<LinkState> Finish(DialOutcome outcome)
     {
-        if (outcome.Live is { } live)
-        {
-            StartKeeper(live);
-        }
-
         if (outcome.HostKey is null)
         {
             _pending = PendingCall.None;
         }
 
-        _box.Set(outcome.ToState());
+        // The state comes before the keeper: a link that drops at once must not read connected after the keeper said reconnecting.
+        if (outcome.Live is { } live)
+        {
+            _box.Prove(live.LocalPort, live.Round);
+            StartKeeper(live);
+        }
+        else
+        {
+            _box.Set(outcome.ToState());
+        }
+
         return _box.Current;
     }
 
@@ -120,9 +125,9 @@ public sealed partial class ComputerLink
     }
 
     // Resume's dial: the reconnect's rules (no pairing, no password) on a link that is idle or lost. No credential stored: nothing to dial with, so it stays as it is.
-    private async ValueTask<Result<LinkState>> ResumeDial(CancellationToken cancellationToken)
+    private async ValueTask<Result<LinkState>> ResumeDial(int closes, CancellationToken cancellationToken)
     {
-        if (_box.Current is not ({ Phase: LinkPhase.Idle } or { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost }))
+        if (ClosedSince(closes) || _box.Current is not ({ Phase: LinkPhase.Idle } or { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost }))
         {
             return _box.Current;
         }

@@ -71,7 +71,13 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
                 return new WatchEnd(Final: null, await live.Session.Dropped.ConfigureAwait(false));
             }
 
+            var round = box.Round;
             var probe = await Probe(live, stop).ConfigureAwait(false);
+            if (probe == ProbeResult.Good)
+            {
+                box.Prove(live.LocalPort, round);
+            }
+
             if (Judge(probe, woke == Woke.Kicked, ref failures) is { } end)
             {
                 return end;
@@ -79,26 +85,44 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
         }
     }
 
+    // While the app sleeps nothing is probed: an answer then says nothing about the link after the return. A link in doubt is probed without a wait.
     private async ValueTask<Woke> Wait(LiveLink live, CancellationToken stop)
     {
-        var kick = Volatile.Read(ref _kick);
-        using var round = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        var tick = Task.Delay(LinkRules.ProbeEvery, environment.Clock, round.Token);
-        var first = await Task.WhenAny(live.Session.Dropped, tick, kick.Task).ConfigureAwait(false);
-        await round.CancelAsync().ConfigureAwait(false);
+        while (true)
+        {
+            var kick = Volatile.Read(ref _kick);
+            if (box.WantsProof && !live.Session.Dropped.IsCompleted)
+            {
+                _ = Interlocked.Exchange(ref _kick, NewKick());
+                return Woke.Kicked;
+            }
+
+            var woke = await WaitOnce(live, kick.Task, stop).ConfigureAwait(false);
+            if (woke == Woke.Kicked)
+            {
+                _ = Interlocked.Exchange(ref _kick, NewKick());
+            }
+
+            if (woke == Woke.Dropped || !box.Suspended)
+            {
+                return woke;
+            }
+        }
+    }
+
+    private async ValueTask<Woke> WaitOnce(LiveLink live, Task kick, CancellationToken stop)
+    {
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var tick = Task.Delay(box.Suspended ? Timeout.InfiniteTimeSpan : LinkRules.ProbeEvery, environment.Clock, wait.Token);
+        var first = await Task.WhenAny(live.Session.Dropped, tick, kick).ConfigureAwait(false);
+        await wait.CancelAsync().ConfigureAwait(false);
         stop.ThrowIfCancellationRequested();
         if (first == live.Session.Dropped)
         {
             return Woke.Dropped;
         }
 
-        if (first != kick.Task)
-        {
-            return Woke.Tick;
-        }
-
-        _ = Interlocked.Exchange(ref _kick, NewKick());
-        return Woke.Kicked;
+        return first == kick ? Woke.Kicked : Woke.Tick;
     }
 
     // A good probe starts the failure count and the backoff over. A probe that finds nothing ends the link on the second miss in a row, or at once
@@ -162,7 +186,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
             var outcome = await dialer.Dial(plan, stored, stop).ConfigureAwait(false);
             if (outcome.Live is { } live)
             {
-                box.Set(LinkState.Connected(live.LocalPort));
+                box.Prove(live.LocalPort, live.Round);
                 return live;
             }
 

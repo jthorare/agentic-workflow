@@ -1,7 +1,7 @@
 namespace Aw.RemoteLink.Core;
 
 /// <summary>What one dial has learned so far; the steps of the dial read and add to it.</summary>
-internal sealed class DialRun(ISshSession session, DialPlan plan, StoredLink stored)
+internal sealed class DialRun(ISshSession session, DialPlan plan, StoredLink stored, int round)
 {
     /// <summary>Gets the session the dial runs on.</summary>
     internal ISshSession Session { get; } = session;
@@ -11,6 +11,9 @@ internal sealed class DialRun(ISshSession session, DialPlan plan, StoredLink sto
 
     /// <summary>Gets what the phone had stored when the dial began.</summary>
     internal StoredLink Stored { get; } = stored;
+
+    /// <summary>Gets the <see cref="LinkStateBox.Round"/> the dial began in.</summary>
+    internal int Round { get; } = round;
 
     /// <summary>Gets or sets the install id the computer's status named.</summary>
     internal InstallId Install { get; set; }

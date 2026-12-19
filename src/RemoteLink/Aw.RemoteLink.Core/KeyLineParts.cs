@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using Aw.Kernel;
 
 namespace Aw.RemoteLink.Core;
@@ -42,5 +43,5 @@ internal sealed record KeyLineParts(string Algorithm, string Blob, string? Marke
 
     private static bool IsAlgorithm(string text) => text.Length is > 0 and <= 64 && text.All(static c => char.IsAsciiLetterOrDigit(c) || c is '@' or '.' or '_' or '-');
 
-    private static bool IsBlob(string text) => text.Length is > 0 and <= 4096 && text.All(static c => char.IsAsciiLetterOrDigit(c) || c is '+' or '/' or '=');
+    private static bool IsBlob(string text) => text.Length is > 0 and <= 4096 && Base64.IsValid(text);
 }

@@ -58,7 +58,7 @@ Aw.RemoteLink.Core.ComputerLink
 Aw.RemoteLink.Core.ComputerLink.Computer.get -> Aw.RemoteLink.Core.Computer!
 Aw.RemoteLink.Core.ComputerLink.ComputerLink(Aw.RemoteLink.Core.Computer! computer, Aw.RemoteLink.Core.LinkPorts! ports, Aw.RemoteLink.Core.LinkEnvironment! environment) -> void
 Aw.RemoteLink.Core.ComputerLink.Connect(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
-Aw.RemoteLink.Core.ComputerLink.Disconnect(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
+Aw.RemoteLink.Core.ComputerLink.Disconnect() -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
 Aw.RemoteLink.Core.ComputerLink.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Aw.RemoteLink.Core.ComputerLink.InstallKey(Aw.RemoteLink.Core.LinkPassword! password, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
 Aw.RemoteLink.Core.ComputerLink.PairAgain(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
@@ -363,8 +363,6 @@ Aw.RemoteLink.Core.StoredLink.Pin.get -> Aw.RemoteLink.Core.HostKeyPin?
 Aw.RemoteLink.Core.StoredLink.Pin.init -> void
 Aw.RemoteLink.Core.StoredLink.StoredLink(Aw.RemoteLink.Core.HostKeyPin? Pin = null, Aw.RemoteLink.Core.DeviceCredential? Credential = null, Aw.RemoteLink.Core.PairedInstall? Paired = null) -> void
 const Aw.RemoteLink.Core.AuthorizedKeyLine.CommentPrefix = "sindri-phone:" -> string!
-const Aw.RemoteLink.Core.AuthorizedKeysCommands.InstallScript = "b=\"${l#* }\"; b=\"${b%% *}\"; umask 077; d=\"$HOME/.ssh\"; f=\"$d/authorized_keys\"; [ -d \"$d\" ] || mkdir -m 700 \"$d\" || exit 1; [ -e \"$f\" ] || : > \"$f\" || exit 1; if grep -qF -- \"$b\" \"$f\"; then echo present; exit 0; fi; if [ -s \"$f\" ] && [ -n \"$(tail -c 1 \"$f\")\" ]; then printf '\\n' >> \"$f\" || exit 1; fi; printf '%s\\n' \"$l\" >> \"$f\" || exit 1; echo added" -> string!
-const Aw.RemoteLink.Core.AuthorizedKeysCommands.RemoveScript = "f=\"$HOME/.ssh/authorized_keys\"; [ -e \"$f\" ] || { echo none; exit 0; }; r=\"$(readlink -f \"$f\" 2>/dev/null)\"; if [ -z \"$r\" ]; then r=\"$f\"; while [ -L \"$r\" ]; do x=\"$(readlink \"$r\")\"; case \"$x\" in /*) r=\"$x\";; *) r=\"$(dirname \"$r\")/$x\";; esac; done; fi; [ -f \"$r\" ] || { echo none; exit 0; }; n=\"$(grep -cE \" sindri-phone:$m[[:space:]]*\\$\" \"$r\")\"; if [ \"${n:-0}\" -eq 0 ]; then echo none; exit 0; fi; t=\"$(mktemp \"$r.sindri-phone.XXXXXX\")\" || exit 1; trap 'rm -f \"$t\"' EXIT; grep -vE \" sindri-phone:$m[[:space:]]*\\$\" \"$r\" > \"$t\"; [ $? -le 1 ] || exit 1; chmod \"$(stat -c %a \"$r\" 2>/dev/null || stat -f %Lp \"$r\")\" \"$t\" 2>/dev/null; chown \"$(stat -c %u:%g \"$r\" 2>/dev/null || stat -f %u:%g \"$r\")\" \"$t\" 2>/dev/null; mv -f \"$t\" \"$r\" || exit 1; echo removed" -> string!
 const Aw.RemoteLink.Core.LinkRules.CleanLimit = 300 -> int
 const Aw.RemoteLink.Core.LinkRules.ProbeFailures = 2 -> int
 const Aw.RemoteLink.Core.LinkRules.ReconnectTries = 20 -> int

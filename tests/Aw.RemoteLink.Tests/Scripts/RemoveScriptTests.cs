@@ -1,6 +1,7 @@
 using System.Text;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Testing;
 
 namespace Aw.RemoteLink.Tests.Scripts;
 
@@ -135,14 +136,15 @@ public sealed class RemoveScriptTests
         var grep = ScriptWorld.Find("grep")!;
         var looked = Path.Combine(world.Root, "looked");
         _ = world.Stub("grep", $"{grep} \"$@\"; rc=$?\necho x >> '{looked}'\ni=0; while [ \"$(wc -l < '{looked}')\" -lt 2 ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done\nexit $rc\n");
-        var install = AuthorizedKeysCommands.Install(Mine).Value;
+        var line = AuthorizedKeyLine.Render(new FakeKeySigner("phone"), "laptop").Value;
+        var install = AuthorizedKeysCommands.Install(line).Value;
 
         var runs = await Task.WhenAll(world.Run(shell, install), world.Run(shell, install));
         var twice = await File.ReadAllLinesAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken);
         var removed = await world.Run(shell, _command);
 
         Assert.All(runs, static r => Assert.Equal((0, "added"), (r.ExitCode, r.Stdout)));
-        Assert.Equal([A, Mine, Mine], twice);
+        Assert.Equal([A, line, line], twice);
         Assert.Equal((0, "removed"), (removed.ExitCode, removed.Stdout));
         Assert.Equal($"{A}\n", await File.ReadAllTextAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
     }
@@ -207,12 +209,12 @@ public sealed class RemoveScriptTests
         var target = Path.Combine(world.Root, "dotfiles-ak");
         await File.WriteAllTextAsync(target, $"{A}\n{Mine}\n", TestContext.Current.CancellationToken);
         File.SetUnixFileMode(target, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
-        _ = File.CreateSymbolicLink(world.AuthorizedKeys, "../dotfiles-ak");
+        _ = File.CreateSymbolicLink(world.AuthorizedKeys, "../../dotfiles-ak");
 
         var run = await world.Run(shell, _command);
 
         Assert.Equal((0, "removed"), (run.ExitCode, run.Stdout));
-        Assert.Equal("../dotfiles-ak", new FileInfo(world.AuthorizedKeys).LinkTarget);
+        Assert.Equal("../../dotfiles-ak", new FileInfo(world.AuthorizedKeys).LinkTarget);
         Assert.Equal($"{A}\n", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead, File.GetUnixFileMode(target));
         Assert.Empty(Directory.GetFiles(world.Root, "*sindri-phone*", SearchOption.AllDirectories));

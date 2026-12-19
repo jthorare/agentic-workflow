@@ -4,7 +4,7 @@ namespace Aw.RemoteLink.Tests.Rules;
 
 public sealed class AuthorizedKeysEditTests
 {
-    private const string Blob = "AAAAC3NzaC1lZDI1NTE5AAAAIPhoneKeyBlobForTests0123456789abcdef";
+    private const string Blob = "AAAAC3NzaC1lZDI1NTE5AAAAIPhoneKeyBlobForTests0123456789abcdef000";
     private const string Line = "ssh-ed25519 " + Blob;
     private const string Mine = Line + " sindri-phone:laptop";
     private const string Other = "ssh-rsa AAAAB3NzaC1yc2EotherPerson person@host";
