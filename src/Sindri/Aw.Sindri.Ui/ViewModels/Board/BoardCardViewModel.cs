@@ -17,6 +17,8 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(LinkText), nameof(CanOpenInRex), nameof(RexTip),
         nameof(ShowStart), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
+        nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
+        nameof(LatestRunText), nameof(LatestRunTooltip), nameof(LatestRunError), nameof(HasLatestRunError),
         nameof(BranchText), nameof(HasBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
     ];
 
@@ -147,18 +149,19 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>The 4-stage Clawban lifecycle rail: Todo · Agent · PR · Merged.</summary>
     public IReadOnlyList<BoardLifecycleStage> Stages { get; private set => Set(ref field, value); } = [];
 
-    /// <summary>True when the PR is broken: a failing check or a conflict (the red border).</summary>
-    public bool IsFailed => _pr is not null && (string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) || _pr.Conflict == true);
+    /// <summary>True when the PR is broken (failing check or conflict) or the latest workflow run failed (the red border).</summary>
+    public bool IsFailed => (_pr is not null && (string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) || _pr.Conflict == true)) || IsRunFailed;
 
-    /// <summary>True when the PR waits on a reviewer or on the author after a review, or a live session is asking (the amber border).</summary>
+    /// <summary>True when the PR waits on a reviewer or on the author after a review, a live session is asking, or a workflow run waits on the owner (the amber border).</summary>
     public bool IsWaiting => !IsFailed && (
         (_pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal)))
-        || (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase)));
+        || (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase))
+        || IsRunWaiting);
 
-    /// <summary>True when a session works on it and nothing is in its way (the blue border).</summary>
+    /// <summary>True when a session or workflow run works on it and nothing is in its way (the blue border).</summary>
     public bool IsActive => !IsFailed && !IsWaiting && (
         IsSessionOnly ? string.Equals(SessionState, "running", StringComparison.OrdinalIgnoreCase)
-        : (SessionCount > 0 || IsStarting));
+        : (SessionCount > 0 || IsStarting || IsRunRunning));
 
     /// <summary>True while a Start action is in flight.</summary>
     public bool IsStarting

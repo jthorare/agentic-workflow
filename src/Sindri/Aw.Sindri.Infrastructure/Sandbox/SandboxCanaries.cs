@@ -138,13 +138,17 @@ internal static class SandboxCanaries
     }
 
     // Seatbelt keeps a denied path in place and refuses every access to it: a stat and a read must both fail (spec §3.1).
+    // Denied directories that receive literal-only file-read-metadata as traversal ancestors allow stat by design, while listing and reading must still fail.
     private static SandboxCanary FsDenySeatbelt(SandboxPlan plan)
     {
         var script = new StringBuilder(Prelude);
         script.Append("check() { [ ! -e \"$1\" ] || fail \"visible: $1\"; ls \"$1\" >/dev/null 2>&1 && fail \"listable: $1\"; cat \"$1\" >/dev/null 2>&1 && fail \"readable: $1\"; return 0; }\n");
+        script.Append("check_ancestor() { ls \"$1\" >/dev/null 2>&1 && fail \"listable: $1\"; cat \"$1\" >/dev/null 2>&1 && fail \"readable: $1\"; return 0; }\n");
+        var ancestors = SeatbeltProfile.TraversalAncestors(plan);
         foreach (var denied in plan.Mounts.Where(m => m.Kind == PlanMountKind.Deny))
         {
-            script.Append(CultureInfo.InvariantCulture, $"check {Quote(denied.Path)}\n");
+            var fn = ancestors.Contains(denied.Path) ? "check_ancestor" : "check";
+            script.Append(CultureInfo.InvariantCulture, $"{fn} {Quote(denied.Path)}\n");
         }
 
         script.Append("for p in /usr /etc; do ( : > \"$p/.sindri-canary\" ) 2>/dev/null && fail \"wrote $p\"; done\nexit 0\n");

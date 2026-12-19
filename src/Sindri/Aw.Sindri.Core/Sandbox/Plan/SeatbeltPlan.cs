@@ -12,9 +12,12 @@ internal static class SeatbeltPlan
     {
         var rewriter = new Rewriter(c);
         var mounts = rewriter.Mounts(plan.Mounts);
+        var allowLoopback = string.Equals(c.Request.Target.Value, "antigravity", StringComparison.Ordinal);
         return plan with
         {
             Mounts = mounts,
+            // why: Antigravity starts an embedded language server on 127.0.0.1:0 even with --no-server; macOS has no network namespace, so Seatbelt opens localhost TCP only for antigravity while external egress stays locked to the proxy
+            Network = allowLoopback ? plan.Network with { AllowLoopback = true } : plan.Network,
             Environment = rewriter.Environment(plan.Environment),
             Inner = InnerSandbox.Off,   // why: the agent CLIs run Seatbelt themselves on macOS and a profile nested in a profile is expected to fail; to be proven on a Mac before this changes
         };
@@ -104,12 +107,19 @@ internal static class SeatbeltPlan
             }
             else
             {
-                _out.Add(m);
-                AddHomeLink(m, index);
-                if (m.Kind == PlanMountKind.ReadWrite && string.Equals(m.Path, c.Request.Host.SindriHome + "/launches", StringComparison.Ordinal))
-                {
-                    _out.Add(new PlanMount(c.Request.Host.SindriHome + "/launch/pgroups", PlanMountKind.ReadWrite, Reason: "the watchdog's process-group files: session wrap writes the memory-kill record here and removes its own group id file (no cgroups on macOS)"));
-                }
+                AddDirect(m, index);
+            }
+        }
+
+        private void AddDirect(PlanMount m, int index)
+        {
+            var resolve = string.Equals(m.Path, c.Request.Paths.RunDirectory, StringComparison.Ordinal)
+                || (c.Request.Paths.Worktree is { } wt && string.Equals(m.Path, wt, StringComparison.Ordinal));
+            _out.Add(resolve ? m with { ResolveRealPath = true } : m);
+            AddHomeLink(m, index);
+            if (m.Kind == PlanMountKind.ReadWrite && string.Equals(m.Path, c.Request.Host.SindriHome + "/launches", StringComparison.Ordinal))
+            {
+                _out.Add(new PlanMount(c.Request.Host.SindriHome + "/launch/pgroups", PlanMountKind.ReadWrite, Reason: "the watchdog's process-group files: session wrap writes the memory-kill record here and removes its own group id file (no cgroups on macOS)"));
             }
         }
 
@@ -127,7 +137,7 @@ internal static class SeatbeltPlan
             _out.AddRange(back);
             if (isHome)
             {
-                var home = new PlanMount(_homeDir, PlanMountKind.PerLaunchDir, Reason: "HOME for this run: links to the home entries the session may use, thrown away with the run");
+                var home = new PlanMount(_homeDir, PlanMountKind.PerLaunchDir, Reason: "HOME for this run: links to the home entries the session may use, thrown away with the run") { ResolveRealPath = true };
                 _ = _moved.Add(home);
                 _out.Add(home);
             }

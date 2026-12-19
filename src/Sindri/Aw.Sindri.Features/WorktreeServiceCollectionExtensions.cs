@@ -6,6 +6,7 @@ using Aw.Sindri.Features.CreateWorktree;
 using Aw.Sindri.Features.ListWorktrees;
 using Aw.Sindri.Features.RemoveWorktree;
 using Aw.Sindri.Features.SweepWorktrees;
+using Aw.Sindri.Features.WaitForPullRequest;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Features;
@@ -25,6 +26,7 @@ internal static class WorktreeServiceCollectionExtensions
         .AddScoped<IWorktreeTracking, WorktreeTracking>()   // issue 5328: create, remove and sweep tell the boards at once
         .AddScoped<IValidator<CreateWorktreeRequest>, AcceptAllValidator<CreateWorktreeRequest>>().AddCommand<CreateWorktreeRequest, WorktreeView, CreateWorktreeService>()
         .AddScoped<IValidator<ListWorktreesRequest>, AcceptAllValidator<ListWorktreesRequest>>().AddQuery<ListWorktreesRequest, ListWorktreesResponse, ListWorktreesService>()
+        .AddScoped<IValidator<WaitForPullRequestRequest>, AcceptAllValidator<WaitForPullRequestRequest>>().AddQuery<WaitForPullRequestRequest, WaitForPullRequestResponse, WaitForPullRequestService>()   // #5511 PR 1: MCP pr_wait
         .AddScoped<IValidator<RemoveWorktreeRequest>, AcceptAllValidator<RemoveWorktreeRequest>>().AddUngatedCommand<RemoveWorktreeRequest, RemovedManagedWorktree, RemoveWorktreeService>()   // why: git deletes outside the gate; TrackedWorktreeRemoval takes it around its two writes (issue 5497)
         .AddScoped<IValidator<SweepWorktreesRequest>, AcceptAllValidator<SweepWorktreesRequest>>().AddUngatedCommand<SweepWorktreesRequest, SweepWorktreesResponse, SweepWorktreesService>();
 }

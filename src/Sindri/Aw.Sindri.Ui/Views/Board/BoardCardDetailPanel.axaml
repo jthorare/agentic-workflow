@@ -93,6 +93,20 @@
                 <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding BranchText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
               </Grid>
 
+              <!-- Latest Workflow Run -->
+              <StackPanel Spacing="4" IsVisible="{Binding HasLatestRun}">
+                <Border Classes="status-chip"
+                        Classes.running="{Binding IsRunChipRunning}"
+                        Classes.waiting="{Binding IsRunChipWaiting}"
+                        Classes.error="{Binding IsRunChipFailed}"
+                        Classes.ok="{Binding IsRunChipSucceeded}"
+                        HorizontalAlignment="Left"
+                        ToolTip.Tip="{Binding LatestRunTooltip}">
+                  <TextBlock Text="{Binding LatestRunText}" TextTrimming="CharacterEllipsis" />
+                </Border>
+                <SelectableTextBlock Classes="caption error" Text="{Binding LatestRunError}" IsVisible="{Binding HasLatestRunError}" TextWrapping="Wrap" />
+              </StackPanel>
+
               <!-- Pull requests (N) -->
               <StackPanel Spacing="6" IsVisible="{Binding HasPr}">
                 <TextBlock Classes="caption subtle" Text="{Binding PullRequestsHeadText}" />
