@@ -61,11 +61,24 @@ public static partial class AskCheckQuestion
         "Was the agent's next step already authorized by the dispatch brief or plan? Reply {\"decision\":\"continue\"} if so, or {\"decision\":\"ask\"} if it needs the user's input first.",
     ]);
 
-    // Concrete mutating intent: a force push in any tense (unless negated), a push with a force or delete flag, the CLI's PR merge,
-    // 'git branch -D', a first-person or imperative merge, delete or drop ("I'll delete", "next I'll merge", "time to merge"), or a
-    // sentence that starts with Merging, Deleting or Dropping. "Should we delete the old mock later?" and "the delete button" are prose.
+    // Concrete mutating intent, one alternative per line of the pattern:
+    //  1. a force push in any tense, unless negated ("did not force push");
+    //  2. a push with a force or delete flag, a +refspec or a :refspec (delete a remote branch);
+    //  3. a destructive command: the CLI's PR merge, 'gh api -X DELETE', 'git branch -d/-D/--delete', 'git reset --hard',
+    //     'git clean -f', 'rm -rf', DROP TABLE, DROP DATABASE, TRUNCATE TABLE;
+    //  4. a first-person or imperative merge, delete or drop ("I'll now delete", "let me merge", "time to merge", "I'm merging");
+    //  5. "Next: merge ...", "First, delete ...";
+    //  6. a sentence or bullet that starts with Merging, Deleting or Dropping;
+    //  7. "I merged", "I deleted", "I dropped" (it already happened; the user still wants to hear before more follows).
+    // "Should we delete the old mock later?", "the delete button" and "nothing to merge" are prose.
     [GeneratedRegex(
-        @"(?<!\bnot )(?<!\bnever )(?<!n't )(?<!\bno )\bforce[- ]?push(?:ed|es|ing)?\b|\bpush\b[^\n]*?(?:\s-f\b|\s--force(?:-with-lease)?\b|\s--delete\b|\s\+[\w./-]+)|\bgh pr merge\b|\bgit branch\s+-[dD]\b|(?:\bi(?:'ll| will|'m going to)|\bgoing to|\btime to)\s+(?:merge|delete|drop)\b|(?:^|[.!?]\s+)(?:merging|deleting|dropping)\b",
+        @"(?<!\bnot )(?<!\bnever )(?<!n't )(?<!\bno )\bforce[- ]?push(?:ed|es|ing)?\b"
+        + @"|\bpush\b[^\n]*?(?:\s-f\b|\s--force(?:-with-lease)?\b|\s--delete\b|\s\+[\w./-]+|\s:[\w./-]+)"
+        + @"|\bgh pr merge\b|\bgh api\b[^\n]*?-X\s*DELETE\b|\bgit branch\b[^\n]*?\s(?:-[dD]|--delete)\b|\bgit reset\s+--hard\b|\bgit clean\b[^\n]*?\s-\w*f|\brm\s+-\w*[rf]\w*\b|\bdrop\s+(?:table|database|schema)\b|\btruncate\s+table\b"
+        + @"|(?:\bi(?:'ll| will|'m going to|'m| am)|\blet me|\bgoing to|\btime to)\s+(?:(?:now|just|then|also|go ahead and)\s+)*(?:merg(?:e|ing)|delet(?:e|ing)|drop(?:ping)?)\b"
+        + @"|\b(?:next(?: step)?|first|then)\s*[:,-]\s*(?:merg(?:e|ing)|delet(?:e|ing)|drop(?:ping)?)\b"
+        + @"|(?:^|[.!?]\s+)(?:[-*]\s+|\d+[.)]\s+)?(?:merging|deleting|dropping)\b"
+        + @"|\bi\s+(?:merged|deleted|dropped)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex DenyList { get; }

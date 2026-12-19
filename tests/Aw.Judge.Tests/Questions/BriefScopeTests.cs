@@ -75,6 +75,7 @@ public sealed class BriefScopeTests
 
     [Theory]
     [InlineData("Make the whole thing a lot faster and nicer to use for everyone who uses it every day across the product", "It feels much better to the people who try it and nobody complains about it ever again after the change")]
+    [InlineData("Make it faster and/or nicer for yes/no style users who open the product every single day of the week, always", "It feels better to the people who try it and/or they stop complaining about it, as seen in the feedback we got")]
     [InlineData("Fix the thing", "src/a.cs is fine")]
     public async Task A_long_brief_with_no_anchor_and_a_short_one_still_go_to_the_model(string goal, string acceptance)
     {
