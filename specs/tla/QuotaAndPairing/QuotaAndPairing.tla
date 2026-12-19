@@ -70,9 +70,8 @@ Expire(s) ==
     /\ IF ReclaimAfterAbort
           THEN /\ st' = [st EXCEPT ![s] = "aborting"]
                /\ UNCHANGED <<live, spent>>
-          ELSE /\ st' = [st EXCEPT ![s] = "done"]
-               /\ spent' = spent + Worst
-               /\ UNCHANGED live
+          ELSE /\ st' = [st EXCEPT ![s] = "done"]   \* the slot is freed with the stream still running and no cost booked
+               /\ UNCHANGED <<live, spent>>
     /\ UNCHANGED <<lease, now>>
 
 AbortDone(s) ==

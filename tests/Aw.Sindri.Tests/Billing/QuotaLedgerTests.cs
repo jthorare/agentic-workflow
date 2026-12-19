@@ -63,7 +63,7 @@ public sealed class QuotaLedgerTests
         Assert.Equal(SindriErrors.QuotaCapReached.Code, ledger.Reserve("run-2", 1m, _t0.AddMinutes(5)).Error.Code);
         Assert.False(ledger.Heartbeat(held.Id, _t0.AddMinutes(5)));
         Assert.False(ledger.Settle(held.Id, 0.2m));
-        Assert.Empty(ledger.Expire(_t0.AddMinutes(6)));
+        Assert.Equal(held.Id, Assert.Single(ledger.Expire(_t0.AddMinutes(6))).Id);   // still aborting: listed again until Aborted releases it
 
         Assert.True(ledger.Aborted(held.Id, 0.9m));
         Assert.Equal(0m, ledger.HeldUsd);
@@ -105,5 +105,16 @@ public sealed class QuotaLedgerTests
 
         Assert.Equal(1.5m, ledger.SpentUsd);
         Assert.Equal(SindriErrors.QuotaCapReached.Code, ledger.Reserve("run-2", 1m, _t0).Error.Code);
+    }
+
+    [Fact]
+    public void A_negative_settled_cost_never_lowers_the_spend()
+    {
+        var ledger = new QuotaLedger(1m, _ttl);
+        var held = ledger.Reserve("run-1", 0.5m, _t0).Value;
+
+        Assert.True(ledger.Settle(held.Id, -5m));
+
+        Assert.Equal(0m, ledger.SpentUsd);
     }
 }

@@ -12,7 +12,7 @@ A stream reserves its worst-case cost before it starts. The ledger refuses a res
 4. `Expire` finds leases that ran out and moves them to `Aborting`. The slot is still held.
 5. The caller cuts the upstream HTTP stream, then calls `Aborted`. Only that releases the slot.
 
-So a stream that is still running always holds a reservation, and a slow stream past 5 minutes can't push the day's spend over the cap. `specs/tla/QuotaAndPairing` checks both rules with TLC; `gaps/ReclaimBeforeAbort.cfg` shows what breaks when the slot is reclaimed at lease expiry instead.
+So a stream that is still running always holds a reservation, and a slow stream past 5 minutes can't push the day's spend over the cap, as long as each stream stays within its reserved worst case: the proxy must cut a stream at that amount, because the ledger records a settled cost above it as it was. The ledger is in memory and never resets: whoever creates it owns the day boundary, and a restart reopens the cap. `Expire` lists an aborting reservation again on every call until `Aborted` releases it, so a sweeper that crashed or an abort that failed is retried; the abort must be safe to repeat. `specs/tla/QuotaAndPairing` checks both rules with TLC; `gaps/ReclaimBeforeAbort.cfg` shows what breaks when the slot is reclaimed at lease expiry instead.
 
 ## Stage choice (`QuotaStages.Choose`)
 

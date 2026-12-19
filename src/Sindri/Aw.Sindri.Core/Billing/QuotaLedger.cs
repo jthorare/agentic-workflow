@@ -8,7 +8,8 @@ namespace Aw.Sindri.Core.Billing;
 /// The daily cap and the reservations against it (Boards PR 10; spec specs/tla/QuotaAndPairing). A stream reserves its worst-case cost
 /// before it starts, renews the lease on a heartbeat and settles when it ends. A lease that runs out moves the reservation to
 /// <see cref="QuotaReservationState.Aborting"/>, which still holds the slot: it is released only by <see cref="Aborted"/>, after the caller cut
-/// the upstream stream. So a stream that is still running always holds a reservation, and spent plus held never passes the cap.
+/// the upstream stream. So a stream that is still running always holds a reservation, and spent plus held never passes the cap while each stream stays within its reserved worst case (a cost settled above it is recorded as it was, and the proxy must cut a stream at that amount).
+/// The ledger lives in memory and never resets: its creator owns the day boundary, and a restart reopens the cap. A retried <see cref="Reserve"/> holds a second slot, so the caller must not retry it.
 /// The caller passes the time on each call, so the ledger has no clock to fake.
 /// </summary>
 /// <param name="dailyCapUsd">The cap, in US dollars.</param>
@@ -98,21 +99,20 @@ public sealed class QuotaLedger(decimal dailyCapUsd, TimeSpan leaseTtl)
     /// <returns>True when a held reservation was settled; false for an unknown or aborting one (use <see cref="Aborted"/>).</returns>
     public bool Settle(QuotaReservationId id, decimal actualUsd) => Release(id, actualUsd, QuotaReservationState.Held);
 
-    /// <summary>Moves every held reservation whose lease ran out to aborting. The slot stays held.</summary>
+    /// <summary>Moves every held reservation whose lease ran out to aborting (the slot stays held) and lists every aborting one.</summary>
     /// <param name="now">The time of the call.</param>
-    /// <returns>The reservations whose upstream streams the caller must abort now, then report with <see cref="Aborted"/>.</returns>
+    /// <returns>The reservations whose upstream streams the caller must abort, then report with <see cref="Aborted"/>. One whose abort failed or whose sweeper crashed is listed again on the next call until <see cref="Aborted"/> releases it, so the abort must be safe to repeat.</returns>
     public IReadOnlyList<QuotaReservation> Expire(DateTimeOffset now)
     {
         lock (_gate)
         {
             var expired = _held.Values.Where(r => r.State == QuotaReservationState.Held && r.ExpiresAt <= now).ToList();
-            var aborting = expired.Select(static r => r with { State = QuotaReservationState.Aborting }).ToList();
-            foreach (var r in aborting)
+            foreach (var r in expired)
             {
-                _held[r.Id] = r;
+                _held[r.Id] = r with { State = QuotaReservationState.Aborting };
             }
 
-            return aborting;
+            return [.. _held.Values.Where(static r => r.State == QuotaReservationState.Aborting)];
         }
     }
 
@@ -132,8 +132,8 @@ public sealed class QuotaLedger(decimal dailyCapUsd, TimeSpan leaseTtl)
                 return false;
             }
 
+            _spent += Math.Max(0m, actualUsd);   // first: an overflow here throws with the slot still held, never frees it unbooked
             _ = _held.Remove(id);
-            _spent += Math.Max(0m, actualUsd);
             return true;
         }
     }

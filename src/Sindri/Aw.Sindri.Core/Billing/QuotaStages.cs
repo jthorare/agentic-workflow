@@ -16,6 +16,8 @@ public static class QuotaStages
     /// <returns>The stage the usage calls for (extra usage still needs the owner's grant before anything is spent), or SND-QUOTA-002 when a reader the choice needs can't say (fail closed: the caller waits or pauses).</returns>
     public static Result<QuotaStage> Choose(double? primaryUsed, bool cheaperTierAvailable, (double? Used, bool Present)? secondary, double softCap = DefaultSoftCap)
     {
+        softCap = Fraction(softCap);
+
         if (primaryUsed is not { } used || double.IsNaN(used))
         {
             return SindriErrors.QuotaUnknown.With("The primary provider's usage can't be read.");
@@ -40,4 +42,7 @@ public static class QuotaStages
             ? SindriErrors.QuotaUnknown.With("The secondary provider's usage can't be read.")
             : otherUsed < softCap ? QuotaStage.CheaperOrSecondary : QuotaStage.ExtraUsage;
     }
+
+    // An unreadable soft cap must not jump the choice to a paid stage: anything but a fraction above 0 and up to 1 is the default.
+    private static double Fraction(double softCap) => double.IsNaN(softCap) || softCap is <= 0 or > 1 ? DefaultSoftCap : softCap;
 }
