@@ -230,6 +230,21 @@ test_a_sandbox_that_comes_back_after_its_suite_names_that_suite() {
   echo "PASS: test_a_sandbox_that_comes_back_after_its_suite_names_that_suite"
 }
 
+# The rows tmp-leak-check reads to name the suites that ran when a leak was made. A suite itself never sees the file.
+test_each_suites_start_and_end_go_to_the_leak_checks_file() {
+  local d m out rc=0 start end name
+  d="$(mktemp -d)"; m="$(mktemp -d)"
+  git -C "$d" init -q; mkdir -p "$d/t"
+  printf '%s\n' '[ -z "${AW_TMP_LEAK_SUITES+set}" ]' > "$d/t/a.test.sh"
+  git -C "$d" add t
+  out="$(AW_TMP_LEAK_SUITES="$m/rows" BASH_TESTS_ROOT="$d" BASH_TESTS_JOBS=1 BASH_TESTS_SERIAL="" BASH_TESTS_EXCLUDED="" bash "$RUNNER" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || fail "the suite saw AW_TMP_LEAK_SUITES (exit $rc): $out"
+  IFS=$'\t' read -r start end name < "$m/rows" || fail "no row was written"
+  [ "$name" = t/a.test.sh ] && [ "$start" -gt 1700000000 ] && [ "$end" -ge "$start" ] || fail "wrong row: $(cat "$m/rows")"
+  rm -r "$d" "$m"
+  echo "PASS: test_each_suites_start_and_end_go_to_the_leak_checks_file"
+}
+
 # A sandbox the runner could not delete is a leak too, but no process wrote it back: the line gives the delete's own error.
 test_a_sandbox_that_cannot_be_deleted_is_not_blamed_on_a_process() {
   local d m out back rc=0
@@ -574,6 +589,7 @@ test_every_suite_gets_its_own_fresh_home_and_state_dir_whatever_the_caller_expor
 test_a_suites_temp_files_and_nuget_cache_stay_in_its_sandbox
 test_a_suite_that_leaves_a_temp_dir_in_its_tmpdir_fails_with_the_names
 test_a_sandbox_that_comes_back_after_its_suite_names_that_suite
+test_each_suites_start_and_end_go_to_the_leak_checks_file
 test_a_sandbox_that_cannot_be_deleted_is_not_blamed_on_a_process
 test_every_suite_prints_when_it_starts
 test_a_suite_whose_sandbox_cannot_be_made_fails_instead_of_running

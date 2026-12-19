@@ -84,5 +84,15 @@ run -- bash -c 'mkdir "$TMPDIR/tmp.many"; i=0; while [ $i -lt 13 ]; do i=$((i + 
 [ "$(grep -cE '^    n[0-9]+$' "$W/err")" = 10 ] && grep -qx '    ... and 3 more' "$W/err" && ok "10 names at most, then how many more" || fail "long folder: $(cat "$W/err")"
 if grep -q '^::error::' "$W/err"; then fail "a newline in a name started a new log line"; else ok "a newline in a name stays on its line"; fi
 
+# 12. The command may write "<start>\t<end>\t<suite>" rows (epoch seconds) to $AW_TMP_LEAK_SUITES: each leak then names the suites that ran when it was made.
+run -- bash -c 'n="$(date +%s)"; : > "$TMPDIR/tmp.made12"
+  printf "%s\t%s\t%s\n" $((n - 50)) $((n - 20)) t/before.test.sh $((n - 5)) $((n + 5)) t/one.test.sh $((n - 1)) $((n + 9)) t/two.test.sh $((n + 20)) $((n + 30)) t/after.test.sh > "$AW_TMP_LEAK_SUITES"'
+grep -Eq '^    running when it was made \([0-9T:Z-]+\): t/one\.test\.sh t/two\.test\.sh$' "$W/err" && ok "a leak names the suites that were running when it was made" || fail "suites not named: $(cat "$W/err")"
+run -- bash -c 'n="$(date +%s)"; : > "$TMPDIR/tmp.late12"
+  printf "%s\t%s\t%s\n" $((n - 90)) $((n - 60)) t/old.test.sh $((n - 50)) $((n - 20)) t/last.test.sh > "$AW_TMP_LEAK_SUITES"'
+grep -Eq '^    no suite was running when it was made \([0-9T:Z-]+\); the last to end before: t/last\.test\.sh$' "$W/err" && ok "a leak made between suites names the last one that ended" || fail "last suite not named: $(cat "$W/err")"
+run -- bash -c ': > "$TMPDIR/tmp.plain12"'
+if grep -q 'was made' "$W/err"; then fail "suites named with no rows: $(cat "$W/err")"; else ok "a command that writes no rows gets no suite line"; fi
+
 if [ "$fails" = 0 ]; then echo "all passed"; exit 0; fi
 echo "$fails failed"; exit 1
