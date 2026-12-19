@@ -169,6 +169,36 @@ public sealed class RunAreaPreparerTests
         Assert.True(File.Exists(area.Root + "/area/shims/dotnet"));
     }
 
+    [Fact]
+    public async Task Seatbelt_link_mounts_are_created_reprepared_safely_and_skip_missing_optional_targets()
+    {
+        using var area = new TempRunArea();
+        var loginDir = area.Root + "/login";
+        _ = Directory.CreateDirectory(loginDir + "/antigravity-cli");
+        await File.WriteAllTextAsync(loginDir + "/antigravity-cli/antigravity-oauth-token", "{\"token\":\"ok\"}", TestContext.Current.CancellationToken);
+        var geminiLink = area.Root + "/area/home/.gemini";
+        var missingOptionalLink = area.Root + "/area/home/.cargo";
+        var plan = area.Plan with
+        {
+            Mounts =
+            [
+                .. area.Plan.Mounts,
+                new PlanMount(geminiLink, PlanMountKind.Link, loginDir, Reason: "antigravity login"),
+                new PlanMount(missingOptionalLink, PlanMountKind.Link, area.Root + "/missing-cargo", Optional: true, Reason: "optional toolchain"),
+            ],
+        };
+
+        Assert.Null(RunAreaPreparer.Prepare(plan));
+        Assert.Equal(loginDir, new DirectoryInfo(geminiLink).LinkTarget);
+        Assert.True(File.Exists(geminiLink + "/antigravity-cli/antigravity-oauth-token"));
+        Assert.False(Path.Exists(missingOptionalLink));
+
+        // Re-preparing replaces the symlink itself without touching files inside the target login directory.
+        Assert.Null(RunAreaPreparer.Prepare(plan));
+        Assert.Equal(loginDir, new DirectoryInfo(geminiLink).LinkTarget);
+        Assert.True(File.Exists(loginDir + "/antigravity-cli/antigravity-oauth-token"));
+    }
+
     // A plan whose PATH is what the planner builds: <run area>/shims, <state>/bin-r1b, then the host's toolchain directories.
     private static SandboxPlan WithToolPath(TempRunArea area, params string[] tools)
     {
