@@ -33,7 +33,7 @@ public interface IWorktreeInspector
     /// </summary>
     /// <param name="worktree">The tracked record.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>
-    /// <returns>The reason for the SND-WT-004 message, or null when nothing is unpushed. Commits that can't be counted are a reason.</returns>
+    /// <returns>The reason for the SND-WT-004 message, or null when nothing is unpushed. Commits that can't be counted are a reason; so is a folder that lost its '.git' (a remove that was cut off part-way), which nothing can check.</returns>
     public ValueTask<string?> Unpushed(ManagedWorktree worktree, CancellationToken cancellationToken);
 
     /// <summary>A process whose working folder is inside the worktree, for the release refusal.</summary>

@@ -5,7 +5,8 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <summary>
 /// Removes one tracked worktree, never forced: the one sequence 'sindri worktree remove' and the 'board_settle' block share. It checks no caller; whoever calls it has. A process that still works inside the
 /// tree is SND-WT-007; uncommitted or untracked files are SND-WT-004 with the status lines, unpushed commits SND-WT-004 with their count, and the tree stays as it is. The record is dropped only after the
-/// tree is gone; a tree whose folder is gone already only loses its record.
+/// tree is gone; a tree whose folder is gone already only loses its record. Once the tree is gone the record and the boards follow also for a caller that went away meanwhile (issue 5497):
+/// a remove is never left half done.
 /// </summary>
 /// <param name="worktrees">Removes through the strategy that made it.</param>
 /// <param name="registry">The tracked worktrees.</param>
@@ -46,13 +47,14 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
             return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}") : removed.Error;
         }
 
-        var dropped = await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
+        // why: the tree is gone; a caller that left meanwhile must not leave its record behind
+        var dropped = await registry.Remove(worktree, CancellationToken.None).ConfigureAwait(false);
         if (dropped.IsError)
         {
             return dropped.Error;
         }
 
-        await tracking.Release(worktree, cancellationToken).ConfigureAwait(false);
+        await tracking.Release(worktree, CancellationToken.None).ConfigureAwait(false);
         return Unit.Value;
     }
 }

@@ -98,6 +98,12 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
             return null;   // why: clove's own remove counts a clone's unpushed commits (CloveWorktrees.Unsafe), and a folder that is gone holds none
         }
 
+        if (!Path.Exists(Path.Combine(worktree.Path, ".git")))
+        {
+            // why: 'git worktree remove' deletes '.git' first, so this is what one that was killed part-way leaves (issue 5497). Git can't check what is in it, so Sindri never deletes it.
+            return $"it is no longer a git worktree: its '.git' is gone, as a remove that was cut off part-way leaves it, so nothing can check what is in it (fix: look at what is left, delete the folder yourself, then run sindri worktree remove {worktree.Ref} again)";
+        }
+
         var upstream = await GitProcess.Run(worktree.Path, ["rev-parse", "--verify", "--quiet", "@{u}^{commit}"], cancellationToken).ConfigureAwait(false);
         string[] count = upstream.Exit == 0
             ? ["rev-list", "--count", "@{u}..HEAD"]
