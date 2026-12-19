@@ -89,6 +89,7 @@ internal sealed partial class GraphWorkflow
         return node.Type switch
         {
             "wait" => await Sleep(outcome).ConfigureAwait(true),
+            "schedule_once" when Workflow.Patched("graph-schedule-once-1") => await Sleep(outcome).ConfigureAwait(true),   // why: a run that started before this block existed replays without the timer
             "ask_owner" => await Ask(node, outcome).ConfigureAwait(true),
             _ => outcome,
         };

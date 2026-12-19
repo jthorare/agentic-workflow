@@ -1,0 +1,41 @@
+{
+  "format": "layered-stack",
+  "title": "Sindri layers",
+  "layers": [
+    {
+      "name": "UI",
+      "items": [
+        "Avalonia app",
+        "Tray"
+      ],
+      "role": "violet"
+    },
+    {
+      "name": "Host",
+      "items": [
+        "HTTP API",
+        "CLI",
+        "MCP"
+      ],
+      "role": "blue"
+    },
+    {
+      "name": "Features",
+      "items": [
+        "Workflows",
+        "Boards",
+        "Context"
+      ],
+      "role": "blue"
+    },
+    {
+      "name": "Infrastructure",
+      "items": [
+        "SQLite",
+        "Temporal",
+        "Git"
+      ],
+      "role": "grey"
+    }
+  ]
+}
