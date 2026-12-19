@@ -2,6 +2,7 @@
 # Tests for scripts/check-diagram-registry.sh: the repo passes; a copy fails when a skill drops the registry link,
 # when a file naming draw_diagrams.mjs lacks it, when reply.md grows past 60 lines, and on a bad --root.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/lib/test-grep.sh"
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 CHECK="$REPO/scripts/check-diagram-registry.sh"
@@ -15,7 +16,7 @@ fail() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }
 
 run() { set +e; OUT="$(bash "$CHECK" "$@" 2>&1)"; RC=$?; set -e; }
 expect_rc() { if [ "$RC" -eq "$2" ]; then ok "$1 (exit $RC)"; else fail "$1: exit $RC, want $2"; printf '%s\n' "$OUT" | sed 's/^/      | /'; fi; }
-expect_out() { if printf '%s\n' "$OUT" | grep -qF -- "$2"; then ok "$1"; else fail "$1: output lacks '$2'"; printf '%s\n' "$OUT" | sed 's/^/      | /'; fi; }
+expect_out() { if printf '%s\n' "$OUT" | has -F -- "$2"; then ok "$1"; else fail "$1: output lacks '$2'"; printf '%s\n' "$OUT" | sed 's/^/      | /'; fi; }
 
 # A minimal passing tree: every required file links the registry.
 mk() {
