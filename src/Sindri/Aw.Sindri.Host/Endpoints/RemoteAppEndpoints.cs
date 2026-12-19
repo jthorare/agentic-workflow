@@ -4,6 +4,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.RemoteAccess;
 using Aw.Sindri.Host.Remote;
+using Aw.Sindri.Host.Statuses;
 
 namespace Aw.Sindri.Host.Endpoints;
 
@@ -45,7 +46,7 @@ internal static class RemoteAppEndpoints
         var asset = await service.Handle(new GetRemoteAppAssetRequest(path), ct).ConfigureAwait(false);
         if (asset.IsError)
         {
-            return asset.ToHttpResult();
+            return Refused(asset.Error);
         }
 
         context.Response.Headers.ContentSecurityPolicy = PageSecurityPolicy;
@@ -58,7 +59,7 @@ internal static class RemoteAppEndpoints
     {
         if (RemoteGate.Caller(context) is null)
         {
-            return ((Result<RemotePaired>)Core.SindriErrors.RemotePageNotFound.With("There is no such page here")).ToHttpResult();
+            return Refused(Core.SindriErrors.RemotePageNotFound.With("There is no such page here"));
         }
 
         var paired = await service.Handle(new PairDeviceRequest(body.Code, body.Name), ct).ConfigureAwait(false);
@@ -69,12 +70,16 @@ internal static class RemoteAppEndpoints
 
         if (!string.Equals(paired.Error.Code, Core.SindriErrors.RemotePairRefused.Code, StringComparison.Ordinal) || limiter.Take() is not { } wait)
         {
-            return ((Result<RemotePaired>)paired.Error).ToHttpResult();
+            return Refused(paired.Error);
         }
 
         var seconds = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds));
         context.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
-        return ((Result<RemotePaired>)Core.SindriErrors.RemotePairRateLimited.With(
-            string.Create(CultureInfo.InvariantCulture, $"Too many wrong pair codes: {RemotePairLimiter.PerMinute} a minute (fix: wait {seconds} seconds, then type the code on the host's screen)"))).ToHttpResult();
+        return Refused(Core.SindriErrors.RemotePairRateLimited.With(
+            string.Create(CultureInfo.InvariantCulture, $"Too many wrong pair codes: {RemotePairLimiter.PerMinute} a minute (fix: wait {seconds} seconds, then type the code on the host's screen)")));
     }
+
+    // why: HttpResults sits in the host's root namespace, which depends on this one, so a named method here that calls it makes a namespace cycle (ARCH-CYCLE-001)
+    private static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult Refused(Error error) =>
+        TypedResults.Problem(title: error.Code, detail: error.Message, statusCode: ErrorStatus.Of(error.Kind));
 }

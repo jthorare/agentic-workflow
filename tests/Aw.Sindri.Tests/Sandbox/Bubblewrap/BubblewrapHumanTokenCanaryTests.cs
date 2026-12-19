@@ -79,21 +79,14 @@ public sealed class BubblewrapHumanTokenCanaryTests
             var session = SessionHomePaths.For(link, request.Launch);   // the launcher makes it beside the path AW_SINDRI_HOME names, here the link
             _ = Directory.CreateDirectory(session + "/gh-config");
             await File.WriteAllTextAsync(session + "/control.json", AllowedText, TestContext.Current.CancellationToken);
-            var sandbox = BubblewrapBox.Create();
-            var plan = sandbox.Plan(request with
+            var linked = request with
             {
                 Host = request.Host with { SindriHome = link },
                 Paths = request.Paths with { RunDirectory = link + box.RunDirectory[box.SindriHome.Length..], RunArea = link + box.RunArea[box.SindriHome.Length..] },
-            });
-            Assert.True(plan.IsSuccess, plan.IsError ? plan.Error.ToString() : null);
-            var script = $"cat '{session}/control.json'; echo \"allowed=$?\"; " + string.Join("; ", new[] { target, link }.SelectMany(static h => new[] { h + "/auth/human.token", h + "/ledger.db" }).Select(static (f, i) => string.Create(CultureInfo.InvariantCulture, $"cat '{f}'; echo \"read{i}=$?\"")));
-            var wrapped = sandbox.Wrap(plan.Value, ["/bin/sh", "-c", script]);
-            Assert.True(wrapped.IsSuccess, wrapped.IsError ? wrapped.Error.ToString() : null);
+            };
 
-            var ran = new SandboxProcesses().Run(wrapped.Value[0], [.. wrapped.Value.Skip(1)], TimeSpan.FromSeconds(60));
+            var all = ReadInside(linked, session + "/control.json", [target + "/auth/human.token", target + "/ledger.db", link + "/auth/human.token", link + "/ledger.db"]);
 
-            var all = ran.Output + ran.Error;
-            Assert.True(ran.Started && !ran.TimedOut && all.Contains("read3=", StringComparison.Ordinal), all);
             Assert.Contains(AllowedText, all, StringComparison.Ordinal);
             Assert.Contains("allowed=0", all, StringComparison.Ordinal);
             Assert.All(Enumerable.Range(0, 4), i => Assert.Matches("read" + i.ToString(CultureInfo.InvariantCulture) + "=[1-9]", all));
@@ -107,5 +100,21 @@ public sealed class BubblewrapHumanTokenCanaryTests
                 Directory.Delete(elsewhere, recursive: true);
             }
         }
+    }
+
+    // Runs 'cat' on each file inside the box; the output says allowed=<exit> for the first and read<i>=<exit> for the others.
+    private static string ReadInside(SandboxRequest request, string allowed, string[] closed)
+    {
+        var sandbox = BubblewrapBox.Create();
+        var plan = sandbox.Plan(request);
+        Assert.True(plan.IsSuccess, plan.IsError ? plan.Error.ToString() : null);
+        var script = $"cat '{allowed}'; echo \"allowed=$?\"; " + string.Join("; ", closed.Select(static (f, i) => string.Create(CultureInfo.InvariantCulture, $"cat '{f}'; echo \"read{i}=$?\"")));
+        var wrapped = sandbox.Wrap(plan.Value, ["/bin/sh", "-c", script]);
+        Assert.True(wrapped.IsSuccess, wrapped.IsError ? wrapped.Error.ToString() : null);
+
+        var ran = new SandboxProcesses().Run(wrapped.Value[0], [.. wrapped.Value.Skip(1)], TimeSpan.FromSeconds(60));
+        var all = ran.Output + ran.Error;
+        Assert.True(ran.Started && !ran.TimedOut && all.Contains("read3=", StringComparison.Ordinal), all);
+        return all;
     }
 }

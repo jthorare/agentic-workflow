@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
-using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.Ledger;
@@ -31,6 +30,7 @@ public sealed class RemotePairCodeSecrecyTests(PlainMcpHost plain) : IClassFixtu
     [Fact(Timeout = 60_000)]
     public async Task A_session_reads_that_a_code_was_made_and_never_the_code()
     {
+        var ct = TestContext.Current.CancellationToken;
         var host = plain.Host;
         await using var stream = await EventStreamClient.Open(host, "/sindri/events", _session);
 
@@ -40,7 +40,7 @@ public sealed class RemotePairCodeSecrecyTests(PlainMcpHost plain) : IClassFixtu
         var streamed = new StringBuilder();
         while (!streamed.ToString().Contains("MintPairCode", StringComparison.Ordinal))
         {
-            _ = streamed.AppendLine(await stream.Line() ?? throw new InvalidOperationException("the stream ended before the event"));
+            _ = streamed.AppendLine(await stream.Line().WaitAsync(ct) ?? throw new InvalidOperationException("the stream ended before the event"));
         }
 
         var ledger = await host.Http.Ask(CallerRequests.Get("/sindri/ledger?type=command.handled&max=200", _session));
