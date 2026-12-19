@@ -266,6 +266,9 @@ public sealed class BoardCardHttpHostTests
 
     private static async Task<string> CreateBoard(GoldenHost host, string name)
     {
+        // why: a fresh host's first projector pass creates views.db, and while that pass runs every command that reads views answers 503
+        // SND-API-010 at once (ViewsReady.Blocked). The pump runs that pass on its own thread, so the first write waits for it here.
+        await ViewScenarios.CatchUp(host, TestContext.Current.CancellationToken);
         var answer = await host.Http.Ask(Post("/sindri/boards", $$"""{"name":"{{name}}"}""", JobHost.Human(host)));
         Assert.Equal(HttpStatusCode.OK, answer.Status);
         await ViewScenarios.CatchUp(host, TestContext.Current.CancellationToken);
