@@ -68,7 +68,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
             var woke = await Wait(live, stop).ConfigureAwait(false);
             if (woke == Woke.Dropped)
             {
-                return new WatchEnd(null, await live.Session.Dropped.ConfigureAwait(false));
+                return new WatchEnd(Final: null, await live.Session.Dropped.ConfigureAwait(false));
             }
 
             var probe = await Probe(live, stop).ConfigureAwait(false);
@@ -105,18 +105,23 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
     // when the app just came back (a phone that slept keeps a dead session for a while).
     private WatchEnd? Judge(ProbeResult probe, bool kicked, ref int failures)
     {
-        switch (probe)
+        if (probe == ProbeResult.Good)
         {
-            case ProbeResult.Good:
-                (failures, _attempt) = (0, 0);
-                return null;
-            case ProbeResult.ComputerChanged:
-                return new WatchEnd(LinkFailure.ComputerChanged, "another Sindri answers behind this computer than the one this link was made for");
-            case ProbeResult.AccessEnded:
-                return new WatchEnd(LinkFailure.AccessEnded, "the computer no longer knows this phone");
-            default:
-                return kicked || ++failures >= LinkRules.ProbeFailures ? new WatchEnd(null, "nothing answered through the link") : null;
+            (failures, _attempt) = (0, 0);
+            return null;
         }
+
+        if (probe == ProbeResult.ComputerChanged)
+        {
+            return new WatchEnd(LinkFailure.ComputerChanged, "another Sindri answers behind this computer than the one this link was made for");
+        }
+
+        if (probe == ProbeResult.AccessEnded)
+        {
+            return new WatchEnd(LinkFailure.AccessEnded, "the computer no longer knows this phone");
+        }
+
+        return kicked || ++failures >= LinkRules.ProbeFailures ? new WatchEnd(Final: null, "nothing answered through the link") : null;
     }
 
     // Who answers on the local port must still be the install this link was made for, before the credential is sent: the name may point elsewhere now.
@@ -138,6 +143,8 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
         {
             CheckKind.Ok => ProbeResult.Good,
             CheckKind.Lost => ProbeResult.AccessEnded,
+            CheckKind.NoAnswer => ProbeResult.Bad,
+            CheckKind.Other => ProbeResult.Bad,
             _ => ProbeResult.Bad,
         };
     }
@@ -162,6 +169,13 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
             if (!LinkRules.Retries(outcome.Failure ?? LinkFailure.Other))
             {
                 box.Set(outcome.ToState());
+                return null;
+            }
+
+            // The loop has a bound: after the tries run out the link is lost, with the last cause. A later Connect or Resume starts again.
+            if (_attempt >= environment.ReconnectTries)
+            {
+                box.Set(LinkState.Failed(LinkFailure.ConnectionLost, outcome.Detail));
                 return null;
             }
         }

@@ -20,7 +20,7 @@ public sealed class ComputerLinks(LinkPorts ports, LinkEnvironment environment)
             return checkedComputer.Error;
         }
 
-        var link = _links.GetOrAdd(computer.Id, _ => new ComputerLink(computer, ports, environment));
+        var link = _links.GetOrAdd(computer.Id, static (_, args) => new ComputerLink(args.Computer, args.Ports, args.Environment), (Computer: computer, Ports: ports, Environment: environment));
         if (link.Computer == computer)
         {
             return link;

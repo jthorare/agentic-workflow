@@ -8,6 +8,7 @@ using Aw.RemoteLink.Features.PairAgain;
 using Aw.RemoteLink.Features.RemoveKeyFromComputer;
 using Aw.RemoteLink.Features.ResumeComputer;
 using Aw.RemoteLink.Features.StartSindri;
+using Aw.RemoteLink.Features.TrustComputerChange;
 using Aw.RemoteLink.Features.TrustHostKey;
 using Aw.RemoteLink.Testing;
 using Aw.RemoteLink.Tests.Support;
@@ -38,6 +39,7 @@ public sealed class SlicesTests
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<ConnectComputerRequest, ConnectComputerResponse>>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<TrustHostKeyRequest, TrustHostKeyResponse>>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<TrustComputerChangeRequest, TrustComputerChangeResponse>>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<InstallKeyRequest, InstallKeyResponse>>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<StartSindriRequest, StartSindriResponse>>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<PairAgainRequest, PairAgainResponse>>());

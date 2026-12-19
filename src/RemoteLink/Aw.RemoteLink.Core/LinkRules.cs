@@ -27,6 +27,9 @@ public static class LinkRules
     /// <summary>Failed probes in a row that make a connected link a dropped one (a phone that slept keeps a dead session for a while).</summary>
     public const int ProbeFailures = 2;
 
+    /// <summary>How many reconnect tries a lost link makes by default before it ends as <see cref="LinkFailure.ConnectionLost"/>: the backoff reaches 15 s on the fifth.</summary>
+    public const int ReconnectTries = 20;
+
     /// <summary>The cleaned text is cut to this many characters.</summary>
     public const int CleanLimit = 300;
 
@@ -79,9 +82,9 @@ public static class LinkRules
     /// <summary>
     /// Says why a command's answer couldn't be read. What the computer wrote on standard output is never shown or stored (a pair answer holds the code):
     /// only the last line of standard error, cleaned. Three cases are told apart: a Sindri answered in a shape this build can't read, a Sindri said an
-    /// <c>SND-</c> line, or the login shell couldn't run the command at all.
+    /// 'SND-' line, or the login shell couldn't run the command at all.
     /// </summary>
-    /// <param name="verb">The command's name for the message, such as <c>remote status</c>.</param>
+    /// <param name="verb">The command's name for the message, such as 'remote status'.</param>
     /// <param name="run">What the command did.</param>
     /// <returns>One clean line.</returns>
     public static string Unreadable(string verb, SshRun run)
@@ -99,7 +102,7 @@ public static class LinkRules
             : Clean($"the login shell on the computer couldn't run 'sindri {verb} --json': exit {exit}, {said}. It needs sh, bash or zsh as login shell.");
     }
 
-    /// <summary>Whether a command ended because the computer has no <c>sindri</c> command.</summary>
+    /// <summary>Whether a command ended because the computer has no 'sindri' command.</summary>
     /// <param name="run">What the command did.</param>
     /// <returns>True when the exit code is 127.</returns>
     public static bool NoSindri(SshRun run)

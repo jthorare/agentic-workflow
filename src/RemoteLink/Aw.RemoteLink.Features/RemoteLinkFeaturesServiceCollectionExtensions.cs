@@ -8,6 +8,7 @@ using Aw.RemoteLink.Features.PairAgain;
 using Aw.RemoteLink.Features.RemoveKeyFromComputer;
 using Aw.RemoteLink.Features.ResumeComputer;
 using Aw.RemoteLink.Features.StartSindri;
+using Aw.RemoteLink.Features.TrustComputerChange;
 using Aw.RemoteLink.Features.TrustHostKey;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -41,6 +42,7 @@ public static class RemoteLinkFeaturesServiceCollectionExtensions
                     sp.GetRequiredService<ConnectComputerService>(),
                     sp.GetRequiredService<IValidator<ConnectComputerRequest>>()))
             .AddScoped<IService<TrustHostKeyRequest, TrustHostKeyResponse>, TrustHostKeyService>()
+            .AddScoped<IService<TrustComputerChangeRequest, TrustComputerChangeResponse>, TrustComputerChangeService>()
             .AddScoped<IService<InstallKeyRequest, InstallKeyResponse>, InstallKeyService>()
             .AddScoped<IService<StartSindriRequest, StartSindriResponse>, StartSindriService>()
             .AddScoped<IService<PairAgainRequest, PairAgainResponse>, PairAgainService>()

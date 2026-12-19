@@ -9,10 +9,10 @@ namespace Aw.RemoteLink.Tests.Support;
 /// <summary>One computer link over fakes and a clock the test steps.</summary>
 internal sealed class LinkFixture
 {
-    internal LinkFixture()
+    internal LinkFixture(string deviceName = "joi-phone", int reconnectTries = LinkRules.ReconnectTries)
     {
         Clock = new SteppedClock(new FakeTimeProvider(KnownInstants.Epoch));
-        Rig = new LinkRig(Clock);
+        Rig = new LinkRig(Clock, deviceName, reconnectTries);
     }
 
     internal static CancellationToken Ct => TestContext.Current.CancellationToken;

@@ -27,7 +27,7 @@ internal static class FileLines
         return lines;
     }
 
-    /// <summary>The line end this file uses: its first one, or <c>\n</c> for a file with none.</summary>
+    /// <summary>The line end this file uses: its first one, or '\n' for a file with none.</summary>
     /// <param name="lines">The lines of the file.</param>
     /// <returns>The line end.</returns>
     internal static string LineEnd(List<FileLine> lines) => lines.Select(static l => l.Terminator).FirstOrDefault(static t => t.Length > 0) ?? "\n";

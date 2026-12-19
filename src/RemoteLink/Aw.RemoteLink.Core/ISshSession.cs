@@ -15,9 +15,14 @@ public interface ISshSession : IAsyncDisposable
     /// <returns>What it did.</returns>
     public ValueTask<SshRun> Run(string command, TimeSpan limit, CancellationToken cancellationToken);
 
-    /// <summary>Forwards a free loopback port on the phone to a loopback port on the computer.</summary>
+    /// <summary>
+    /// Forwards a free loopback port on the phone to any loopback port on the computer. A session may hold several forwards at once; each one disposes on its own.
+    /// </summary>
     /// <param name="remotePort">The port on the computer.</param>
     /// <param name="cancellationToken">Ends the call.</param>
-    /// <returns>The forward, or the error.</returns>
+    /// <returns>
+    /// The forward, or the error. A computer that refuses forwards (administratively prohibited, or open failed) gives <see cref="RemoteLinkErrors.ForwardRefused"/>;
+    /// any other failure gives <see cref="RemoteLinkErrors.ForwardFailed"/>.
+    /// </returns>
     public ValueTask<Result<ISshForward>> Forward(int remotePort, CancellationToken cancellationToken);
 }

@@ -18,6 +18,14 @@ public sealed class AnswerParserTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_status_gives_the_closed_reason()
+    {
+        var parsed = _parser.ReadStatus("{\"enabled\":true,\"running\":true,\"listening\":false,\"closedReason\":\"port in use\",\"remotePort\":7411,\"installId\":null,\"version\":\"1\",\"tunnel\":null,\"url\":null,\"devices\":[]}");
+
+        Assert.Equal("port in use", parsed.Value.ClosedReason);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_status_with_a_malformed_install_id_reads_as_no_install_id()
     {
         var parsed = _parser.ReadStatus("{\"enabled\":true,\"running\":true,\"listening\":true,\"remotePort\":7411,\"installId\":\"not-hex\"}");

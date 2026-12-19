@@ -21,7 +21,7 @@ public sealed record SshOpenResult
     public static SshOpenResult Opened(ISshSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return new SshOpenResult(session, null);
+        return new SshOpenResult(session, failure: null);
     }
 
     /// <summary>Makes a failure.</summary>
@@ -30,6 +30,6 @@ public sealed record SshOpenResult
     public static SshOpenResult Refused(SshOpenFailure failure)
     {
         ArgumentNullException.ThrowIfNull(failure);
-        return new SshOpenResult(null, failure);
+        return new SshOpenResult(session: null, failure);
     }
 }

@@ -12,7 +12,7 @@ public sealed class AuthorizedKeysEditTests
     [Fact, Trait("Lane", "unit")]
     public void Adding_to_a_missing_file_makes_a_file_of_one_line()
     {
-        var change = AuthorizedKeysEdit.Add(null, Line, "laptop").Value;
+        var change = AuthorizedKeysEdit.Add(existingFileText: null, Line, "laptop").Value;
 
         Assert.Equal(Mine + "\n", change.Text);
         Assert.Equal(AuthorizedKeysOutcome.Added, change.Outcome);
@@ -51,7 +51,7 @@ public sealed class AuthorizedKeysEditTests
     [Fact, Trait("Lane", "unit")]
     public void Adding_twice_changes_nothing_the_second_time()
     {
-        var once = AuthorizedKeysEdit.Add(null, Line, "laptop").Value.Text;
+        var once = AuthorizedKeysEdit.Add(existingFileText: null, Line, "laptop").Value.Text;
 
         var twice = AuthorizedKeysEdit.Add(once, Line, "laptop").Value;
 
@@ -84,7 +84,7 @@ public sealed class AuthorizedKeysEditTests
     [InlineData("ssh-ed25519 AAAA\nssh-rsa BBBB")]
     public void A_key_line_that_is_not_algorithm_and_blob_is_refused(string line)
     {
-        var change = AuthorizedKeysEdit.Add(null, line, "laptop");
+        var change = AuthorizedKeysEdit.Add(existingFileText: null, line, "laptop");
 
         Assert.True(change.IsError);
         Assert.Equal(RemoteLinkErrors.KeyLineInvalid.Code, change.Error.Code);
@@ -96,7 +96,7 @@ public sealed class AuthorizedKeysEditTests
     [InlineData("a;b")]
     [InlineData("a'b")]
     public void A_marker_with_anything_but_letters_digits_and_hyphens_is_refused(string marker) =>
-        Assert.True(AuthorizedKeysEdit.Add(null, Line, marker).IsError);
+        Assert.True(AuthorizedKeysEdit.Add(existingFileText: null, Line, marker).IsError);
 
     [Fact, Trait("Lane", "unit")]
     public void Removing_takes_out_only_the_line_with_the_marker()

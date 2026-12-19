@@ -4,15 +4,15 @@ using Aw.Kernel;
 namespace Aw.RemoteLink.Core;
 
 /// <summary>
-/// The text rules for the phone's line in <c>authorized_keys</c>. Every other byte of the file is kept: other keys, comments, option prefixes
-/// (<c>command="..." ssh-ed25519 ...</c>), blank lines, CRLF line ends and a missing final newline. The shell scripts in
+/// The text rules for the phone's line in 'authorized_keys'. Every other byte of the file is kept: other keys, comments, option prefixes
+/// ('command="..." ssh-ed25519 ...'), blank lines, CRLF line ends and a missing final newline. The shell scripts in
 /// <see cref="AuthorizedKeysCommands"/> do the edit on the computer with the same rules; these functions define them and the tests hold both to them.
 /// </summary>
 public static class AuthorizedKeysEdit
 {
     /// <summary>Appends the phone's line once.</summary>
     /// <param name="existingFileText">The file's text, or null when the file doesn't exist.</param>
-    /// <param name="keyLine">The key: <c>&lt;algorithm&gt; &lt;base64 blob&gt;</c>, a comment after it is ignored.</param>
+    /// <param name="keyLine">The key: '&lt;algorithm&gt; &lt;base64 blob&gt;', a comment after it is ignored.</param>
     /// <param name="marker">An id of this phone and computer pairing: 1 to 64 letters, digits or hyphens.</param>
     /// <returns>The new text and what happened, or the refusal for a key line or marker that fails validation.</returns>
     public static Result<AuthorizedKeysChange> Add(string? existingFileText, string keyLine, string marker)
@@ -42,7 +42,7 @@ public static class AuthorizedKeysEdit
         return new AuthorizedKeysChange(text + line + end, AuthorizedKeysOutcome.Added);
     }
 
-    /// <summary>Removes the line or lines whose comment ends with <c> sindri-phone:&lt;marker&gt;</c>, exactly.</summary>
+    /// <summary>Removes the line or lines whose comment ends with ' sindri-phone:&lt;marker&gt;', exactly.</summary>
     /// <param name="existingFileText">The file's text.</param>
     /// <param name="marker">The marker.</param>
     /// <returns>The new text and what happened, or the refusal for a marker that fails validation.</returns>

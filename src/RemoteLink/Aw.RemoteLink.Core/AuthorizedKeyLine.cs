@@ -2,13 +2,13 @@ using Aw.Kernel;
 
 namespace Aw.RemoteLink.Core;
 
-/// <summary>Writes the one line the phone adds to the computer's <c>authorized_keys</c>.</summary>
+/// <summary>Writes the one line the phone adds to the computer's 'authorized_keys'.</summary>
 public static class AuthorizedKeyLine
 {
-    /// <summary>The comment prefix that marks a line as the phone's: the line ends with <c>sindri-phone:&lt;marker&gt;</c>.</summary>
+    /// <summary>The comment prefix that marks a line as the phone's: the line ends with 'sindri-phone:&lt;marker&gt;'.</summary>
     public const string CommentPrefix = "sindri-phone:";
 
-    /// <summary>Renders <c>&lt;algorithm&gt; &lt;base64 blob&gt; sindri-phone:&lt;marker&gt;</c>.</summary>
+    /// <summary>Renders '&lt;algorithm&gt; &lt;base64 blob&gt; sindri-phone:&lt;marker&gt;'.</summary>
     /// <param name="signer">The phone's key.</param>
     /// <param name="marker">An id of this phone and computer pairing: 1 to 64 letters, digits or hyphens.</param>
     /// <returns>The line, or the refusal.</returns>

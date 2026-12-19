@@ -2,10 +2,10 @@ using Aw.Kernel;
 
 namespace Aw.RemoteLink.Core;
 
-/// <summary>An <c>authorized_keys</c> line the phone writes or finds: <c>&lt;algorithm&gt; &lt;base64 blob&gt; [sindri-phone:&lt;marker&gt;]</c>.</summary>
-/// <param name="Algorithm">The key algorithm, letters, digits and <c>@._-</c>.</param>
+/// <summary>An 'authorized_keys' line the phone writes or finds: '&lt;algorithm&gt; &lt;base64 blob&gt; [sindri-phone:&lt;marker&gt;]'.</summary>
+/// <param name="Algorithm">The key algorithm, letters, digits and '@._-'.</param>
 /// <param name="Blob">The base64 of the public key blob.</param>
-/// <param name="Marker">The marker after <c>sindri-phone:</c>, or null when the line has no such comment.</param>
+/// <param name="Marker">The marker after 'sindri-phone:', or null when the line has no such comment.</param>
 internal sealed record KeyLineParts(string Algorithm, string Blob, string? Marker)
 {
     private static readonly char[] _gaps = [' ', '\t'];
@@ -18,11 +18,11 @@ internal sealed record KeyLineParts(string Algorithm, string Blob, string? Marke
         ArgumentNullException.ThrowIfNull(line);
         var tokens = line.Split(_gaps, StringSplitOptions.RemoveEmptyEntries);
         return tokens.Length >= 2 && IsAlgorithm(tokens[0]) && IsBlob(tokens[1])
-            ? new KeyLineParts(tokens[0], tokens[1], null)
+            ? new KeyLineParts(tokens[0], tokens[1], Marker: null)
             : RemoteLinkErrors.KeyLineInvalid.With("a key line is '<algorithm> <base64 key>'");
     }
 
-    /// <summary>Reads exactly the line the phone writes: three tokens, the last one <c>sindri-phone:&lt;marker&gt;</c>.</summary>
+    /// <summary>Reads exactly the line the phone writes: three tokens, the last one 'sindri-phone:&lt;marker&gt;'.</summary>
     /// <param name="line">The line.</param>
     /// <returns>The parts, or the refusal.</returns>
     internal static Result<KeyLineParts> ReadStrict(string line)

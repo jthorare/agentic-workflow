@@ -2,7 +2,7 @@ using Aw.RemoteLink.Core;
 
 namespace Aw.RemoteLink.Testing;
 
-/// <summary>The computer behind the fakes: its Sindri, its sshd and its <c>authorized_keys</c>. Tests set what they need before a call.</summary>
+/// <summary>The computer behind the fakes: its Sindri, its sshd and its 'authorized_keys'. Tests set what they need before a call.</summary>
 public sealed class FakeComputer
 {
     /// <summary>The install id a Sindri on this computer names.</summary>
@@ -26,10 +26,10 @@ public sealed class FakeComputer
     /// <summary>Gets or sets the password sshd accepts.</summary>
     public string Password { get; set; } = "correct-horse-battery";
 
-    /// <summary>Gets or sets the <c>authorized_keys</c> text; null means no file.</summary>
+    /// <summary>Gets or sets the 'authorized_keys' text; null means no file.</summary>
     public string? AuthorizedKeys { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether the <c>sindri</c> command exists.</summary>
+    /// <summary>Gets or sets a value indicating whether the 'sindri' command exists.</summary>
     public bool SindriInstalled { get; set; } = true;
 
     /// <summary>Gets or sets a value indicating whether Sindri runs.</summary>
@@ -37,6 +37,12 @@ public sealed class FakeComputer
 
     /// <summary>Gets or sets a value indicating whether remote access is on.</summary>
     public bool RemoteEnabled { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether the remote port is open while remote access is on.</summary>
+    public bool Listening { get; set; } = true;
+
+    /// <summary>Gets or sets the reason the status gives when remote access is on and the port is not open; null gives none.</summary>
+    public string? ClosedReason { get; set; }
 
     /// <summary>Gets or sets a value indicating whether the status names an install id.</summary>
     public bool NamesInstall { get; set; } = true;
@@ -77,9 +83,14 @@ public sealed class FakeComputer
         }
 
         var install = NamesInstall ? $"\"{Install}\"" : "null";
-        var listening = RemoteEnabled ? "true" : "false";
+        var enabled = RemoteEnabled ? "true" : "false";
+        var listening = RemoteEnabled && Listening ? "true" : "false";
+        var closed = ClosedReason is null ? "null" : $"\"{ClosedReason}\"";
         var port = RemoteEnabled ? RemotePort.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null";
-        return new SshRun(0, $"Welcome to the laptop\n{{\"enabled\":{listening},\"running\":true,\"listening\":{listening},\"remotePort\":{port},\"installId\":{install},\"version\":\"0.1\",\"devices\":[]}}", string.Empty);
+        return new SshRun(
+            0,
+            $"Welcome to the laptop\n{{\"enabled\":{enabled},\"running\":true,\"listening\":{listening},\"closedReason\":{closed},\"remotePort\":{port},\"installId\":{install},\"version\":\"0.1\",\"devices\":[]}}",
+            string.Empty);
     }
 
     /// <summary>Makes the answer of the pair command.</summary>

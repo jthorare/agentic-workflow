@@ -7,7 +7,7 @@ using Aw.RemoteLink.Core;
 namespace Aw.RemoteLink.Features.Answers;
 
 /// <summary>
-/// Reads what <c>sindri remote status --json</c> and <c>sindri remote pair --json</c> print. A login shell may print a banner before the JSON (an rc file),
+/// Reads what 'sindri remote status --json' and 'sindri remote pair --json' print. A login shell may print a banner before the JSON (an rc file),
 /// so the answer is the last standard-output line that starts with a brace; JSON over several lines is read whole.
 /// </summary>
 internal sealed class SindriAnswerParser : ISindriAnswers
@@ -24,7 +24,7 @@ internal sealed class SindriAnswerParser : ISindriAnswers
 
         var status = wire.Value;
         var install = InstallId.Create(status.InstallId);
-        return new SindriStatus(status.Enabled, status.Running, status.Listening, status.RemotePort, install.IsSuccess ? install.Value : null);
+        return new SindriStatus(status.Enabled, status.Running, status.Listening, status.RemotePort, install.IsSuccess ? install.Value : null, status.ClosedReason);
     }
 
     public Result<PairCode> ReadPairCode(string stdout)

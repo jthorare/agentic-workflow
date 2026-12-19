@@ -1,6 +1,6 @@
 namespace Aw.RemoteLink.Core;
 
-/// <summary>The answer to <c>GET /sindri/ping</c> sent with the credential.</summary>
+/// <summary>The answer to 'GET /sindri/ping' sent with the credential.</summary>
 /// <param name="Kind">What happened.</param>
 /// <param name="Pid">The Sindri's process id, for <see cref="CheckKind.Ok"/>.</param>
 /// <param name="Epoch">The Sindri's start epoch, for <see cref="CheckKind.Ok"/>.</param>

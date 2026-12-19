@@ -3,8 +3,8 @@ using Aw.Kernel;
 namespace Aw.RemoteLink.Core;
 
 /// <summary>
-/// The HTTP calls through the forward, on loopback: <c>GET /app/ready</c>, <c>POST /app/pair</c> (header <c>X-Sindri-Remote: 1</c>, no Origin) and
-/// <c>GET /sindri/ping</c> with <c>X-Sindri-Token</c>. An adapter follows no redirect, reads at most 64 KB and maps 401 to <see cref="CheckKind.Lost"/> only.
+/// The HTTP calls through the forward, on loopback: 'GET /app/ready', 'POST /app/pair' (header 'X-Sindri-Remote: 1', no Origin) and
+/// 'GET /sindri/ping' with 'X-Sindri-Token'. An adapter follows no redirect, reads at most 64 KB and maps 401 to <see cref="CheckKind.Lost"/> only.
 /// </summary>
 public interface ILinkHttp
 {

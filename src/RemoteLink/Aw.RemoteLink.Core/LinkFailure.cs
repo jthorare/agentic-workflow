@@ -21,7 +21,7 @@ public enum LinkFailure
     /// <summary>The computer didn't answer.</summary>
     Unreachable,
 
-    /// <summary>The computer has no <c>sindri</c> command.</summary>
+    /// <summary>The computer has no 'sindri' command.</summary>
     SindriNotInstalled,
 
     /// <summary>Sindri isn't running on the computer.</summary>
@@ -38,6 +38,12 @@ public enum LinkFailure
 
     /// <summary>The computer ended this phone's access.</summary>
     AccessEnded,
+
+    /// <summary>The phone was connected, the link went, and the reconnect tries ran out (<see cref="LinkRules.ReconnectTries"/>). A first connect that never reached the computer is <see cref="Unreachable"/>.</summary>
+    ConnectionLost,
+
+    /// <summary>The sign-in worked, but the computer refuses port forwards (sshd 'AllowTcpForwarding no'). Never retried.</summary>
+    ForwardingRefused,
 
     /// <summary>The person cancelled.</summary>
     Cancelled,

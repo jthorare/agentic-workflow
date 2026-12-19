@@ -1,6 +1,6 @@
 namespace Aw.RemoteLink.Core;
 
-/// <summary>How to sign in: with the phone's key, or with a password (the transport tries <c>password</c>, then <c>keyboard-interactive</c>).</summary>
+/// <summary>How to sign in: with the phone's key, or with a password (the transport tries 'password', then 'keyboard-interactive').</summary>
 public sealed record SshSignIn
 {
     private SshSignIn(IKeySigner? signer, LinkPassword? password)
@@ -21,7 +21,7 @@ public sealed record SshSignIn
     public static SshSignIn WithKey(IKeySigner signer)
     {
         ArgumentNullException.ThrowIfNull(signer);
-        return new SshSignIn(signer, null);
+        return new SshSignIn(signer, password: null);
     }
 
     /// <summary>Signs in with a password.</summary>
@@ -30,6 +30,6 @@ public sealed record SshSignIn
     public static SshSignIn WithPassword(LinkPassword password)
     {
         ArgumentNullException.ThrowIfNull(password);
-        return new SshSignIn(null, password);
+        return new SshSignIn(signer: null, password);
     }
 }

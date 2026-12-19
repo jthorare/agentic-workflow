@@ -119,6 +119,24 @@ public abstract class SshTransportContract
         await DisposeWithin(session);
     }
 
+    /// <summary>A session holds two forwards at once, each with its own local port, and each disposes on its own.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_session_holds_two_forwards_that_dispose_on_their_own()
+    {
+        var opened = await Create().Open(Reachable, GoodSignIn, static _ => true, CancellationToken.None);
+        var session = opened.Session ?? throw new ContractViolationException("no session");
+
+        var first = await session.Forward(RemotePort, CancellationToken.None);
+        var second = await session.Forward(RemotePort, CancellationToken.None);
+
+        Require(first.IsSuccess && second.IsSuccess && first.Value.LocalPort != second.Value.LocalPort, "two forwards need two local ports");
+        await DisposeWithin(first.Value);
+        Require(second.Value.LocalPort > 0, "the second forward must outlive the first");
+        await DisposeWithin(second.Value);
+        await DisposeWithin(session);
+    }
+
     /// <summary>Dropped completes when the far end drops.</summary>
     /// <returns>A task.</returns>
     [Fact]

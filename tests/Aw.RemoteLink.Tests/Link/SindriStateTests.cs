@@ -113,7 +113,7 @@ public sealed class SindriStateTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_refused_forward_ends_with_Other_and_nothing_stays_open()
+    public async Task A_computer_that_refuses_port_forwards_ends_with_ForwardingRefused_and_nothing_stays_open()
     {
         var f = new LinkFixture();
         await f.Known();
@@ -121,7 +121,8 @@ public sealed class SindriStateTests
 
         var state = await f.Connect();
 
-        Assert.Equal(LinkFailure.Other, state.Failure);
+        Assert.Equal(LinkFailure.ForwardingRefused, state.Failure);
+        Assert.False(LinkRules.Retries(LinkFailure.ForwardingRefused));
         Assert.Equal(f.Transport.SessionsOpened, f.Transport.SessionsDisposed);
     }
 }

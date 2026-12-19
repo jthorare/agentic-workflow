@@ -111,6 +111,8 @@ public sealed class ConnectFlowTests
         var stored = await f.Rig.Secrets.Load(f.Rig.Typed.Id, LinkFixture.Ct);
         Assert.Equal(f.Machine.HostKey.Sha256, stored.Pin!.Sha256);
         Assert.DoesNotContain("old-credential", f.Http.CredentialsSeen);
+        var firstWriteOfNewPin = f.Rig.Secrets.Writes.First(w => w.Contains(f.Machine.HostKey.Sha256, StringComparison.Ordinal));
+        Assert.EndsWith("credential= paired=", firstWriteOfNewPin, StringComparison.Ordinal);
         await f.Link.Disconnect(LinkFixture.Ct);
     }
 

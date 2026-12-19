@@ -75,6 +75,48 @@ public sealed class LinkRulesTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void Every_sindri_command_looks_for_sindri_in_the_three_places_in_order()
+    {
+        Assert.All([SindriCommands.Status, SindriCommands.Pair, SindriCommands.Start], static command =>
+        {
+            var path = command.IndexOf("for c in sindri ", StringComparison.Ordinal);
+            var local = command.IndexOf("$HOME/.local/bin/sindri", StringComparison.Ordinal);
+            var toolkit = command.IndexOf("$HOME/.agentic-workflow/bin/cs/current/sindri", StringComparison.Ordinal);
+            Assert.True(path >= 0 && path < local && local < toolkit, command);
+            Assert.Contains("exit 127", command, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_linux_start_uses_setsid_when_there_is_one_and_nohup_either_way()
+    {
+        Assert.Contains("command -v setsid", SindriCommands.Start, StringComparison.Ordinal);
+        Assert.Contains("setsid nohup", SindriCommands.Start, StringComparison.Ordinal);
+        Assert.Contains("</dev/null", SindriCommands.Start, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_remove_script_renames_a_temp_file_beside_the_real_target_and_never_copies_over_it()
+    {
+        var script = AuthorizedKeysCommands.RemoveScript;
+
+        Assert.Contains("readlink -f", script, StringComparison.Ordinal);
+        Assert.Contains("mktemp \"$r.sindri-phone.", script, StringComparison.Ordinal);
+        Assert.Contains("mv -f \"$t\" \"$r\"", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("cat \"$t\" >", script, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_install_script_appends_and_never_rewrites_the_file()
+    {
+        var script = AuthorizedKeysCommands.InstallScript;
+
+        Assert.Contains(">> \"$f\"", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("mv ", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("> \"$t\"", script, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void Every_sindri_command_puts_the_local_bin_directory_on_the_path_and_never_asks_a_question()
     {
         Assert.All([SindriCommands.Status, SindriCommands.Pair, SindriCommands.Start], static command =>

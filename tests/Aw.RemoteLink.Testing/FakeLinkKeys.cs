@@ -3,7 +3,7 @@ using Aw.RemoteLink.Core;
 
 namespace Aw.RemoteLink.Testing;
 
-/// <summary>Gives each computer its own deterministic key, so a test can put that key's line in a computer's <c>authorized_keys</c>.</summary>
+/// <summary>Gives each computer its own deterministic key, so a test can put that key's line in a computer's 'authorized_keys'.</summary>
 public sealed class FakeLinkKeys : ILinkKeys
 {
     private readonly ConcurrentDictionary<ComputerId, FakeKeySigner> _keys = new();

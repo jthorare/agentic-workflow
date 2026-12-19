@@ -4,7 +4,7 @@ namespace Aw.RemoteLink.Testing;
 
 /// <summary>
 /// The ssh transport over a <see cref="FakeComputer"/>. It checks the host key through the trust callback, signs in by password or by a key that is in the
-/// computer's <c>authorized_keys</c>, and keeps counters and logs so a test can say what was opened, what was disposed and what was sent.
+/// computer's 'authorized_keys', and keeps counters and logs so a test can say what was opened, what was disposed and what was sent.
 /// </summary>
 public sealed class FakeSshTransport(FakeComputer computer, FakeStepGate gate) : ISshTransport
 {
@@ -12,6 +12,7 @@ public sealed class FakeSshTransport(FakeComputer computer, FakeStepGate gate) :
     private readonly Queue<SshOpenFailure?> _scripted = [];
     private readonly List<string> _commands = [];
     private readonly List<string> _signIns = [];
+    private readonly List<int> _forwarded = [];
     private readonly List<FakeSshSession> _sessions = [];
     private int _nextPort = 50000;
     private int _sessionsDisposed;
@@ -22,6 +23,9 @@ public sealed class FakeSshTransport(FakeComputer computer, FakeStepGate gate) :
 
     /// <summary>Gets or sets a value indicating whether a dispose of a session or forward never ends, as the real library's does after a drop.</summary>
     public bool HangOnDispose { get; set; }
+
+    /// <summary>Gets or sets an exception every open throws, to prove that a failure in background work reaches the observer.</summary>
+    public Exception? ThrowOnOpen { get; set; }
 
     /// <summary>Gets how many opens were asked for, failed ones included.</summary>
     public int Opens => Volatile.Read(ref _opens);
@@ -62,7 +66,19 @@ public sealed class FakeSshTransport(FakeComputer computer, FakeStepGate gate) :
         }
     }
 
-    /// <summary>Gets one line per sign-in: <c>key:&lt;algorithm&gt;</c> or <c>password</c>. Never the password.</summary>
+    /// <summary>Gets the remote port of every forward that was opened, in order.</summary>
+    public IReadOnlyList<int> ForwardedPorts
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _forwarded];
+            }
+        }
+    }
+
+    /// <summary>Gets one line per sign-in: 'key:&lt;algorithm&gt;' or 'password'. Never the password.</summary>
     public IReadOnlyList<string> SignIns
     {
         get
@@ -104,7 +120,7 @@ public sealed class FakeSshTransport(FakeComputer computer, FakeStepGate gate) :
     {
         lock (_lock)
         {
-            _scripted.Enqueue(null);
+            _scripted.Enqueue(item: null);
         }
     }
 
@@ -119,6 +135,11 @@ public sealed class FakeSshTransport(FakeComputer computer, FakeStepGate gate) :
         ArgumentNullException.ThrowIfNull(trust);
         await gate.Pass(FakeStep.Open, cancellationToken).ConfigureAwait(false);
         _ = Interlocked.Increment(ref _opens);
+        if (ThrowOnOpen is { } thrown)
+        {
+            throw thrown;
+        }
+
         if (Refusal(endpoint, trust) is { } refused)
         {
             return SshOpenResult.Refused(refused);
@@ -146,8 +167,13 @@ public sealed class FakeSshTransport(FakeComputer computer, FakeStepGate gate) :
         }
     }
 
-    internal FakeSshForward NewForward()
+    internal FakeSshForward NewForward(int remotePort)
     {
+        lock (_lock)
+        {
+            _forwarded.Add(remotePort);
+        }
+
         _ = Interlocked.Increment(ref _forwardsOpened);
         return new FakeSshForward(this, Interlocked.Increment(ref _nextPort));
     }

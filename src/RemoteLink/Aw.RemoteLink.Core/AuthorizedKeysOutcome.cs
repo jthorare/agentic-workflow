@@ -1,6 +1,6 @@
 namespace Aw.RemoteLink.Core;
 
-/// <summary>What an edit of the <c>authorized_keys</c> text did.</summary>
+/// <summary>What an edit of the 'authorized_keys' text did.</summary>
 public enum AuthorizedKeysOutcome
 {
     /// <summary>One line was appended.</summary>

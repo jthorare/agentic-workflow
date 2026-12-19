@@ -30,12 +30,17 @@ public sealed class FakeSshSession(FakeSshTransport transport, FakeComputer comp
     public async ValueTask<Result<ISshForward>> Forward(int remotePort, CancellationToken cancellationToken)
     {
         await gate.Pass(FakeStep.Forward, cancellationToken).ConfigureAwait(false);
-        if (_dropped.Task.IsCompleted || computer.RefuseForward || remotePort != computer.RemotePort)
+        if (_dropped.Task.IsCompleted)
         {
-            return RemoteLinkErrors.ForwardFailed.With("administratively prohibited");
+            return RemoteLinkErrors.ForwardFailed.With("connection lost");
         }
 
-        return transport.NewForward();
+        if (computer.RefuseForward)
+        {
+            return RemoteLinkErrors.ForwardRefused.With("administratively prohibited");
+        }
+
+        return transport.NewForward(remotePort);
     }
 
     /// <inheritdoc />

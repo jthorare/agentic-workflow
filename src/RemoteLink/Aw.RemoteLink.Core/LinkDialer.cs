@@ -56,7 +56,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
         Say(plan, LinkState.Reaching);
         var endpoint = new SshEndpoint(computer.Host, computer.Port, computer.User);
         var opened = await ports.Transport.Open(endpoint, plan.SignIn, offer => Trusted(plan, pin, offer), cancellationToken).ConfigureAwait(false);
-        return opened.Session is { } session ? new OpenedSession(session, null) : new OpenedSession(null, OpenFailed(opened.Failure, plan, pin));
+        return opened.Session is { } session ? new OpenedSession(session, Stop: null) : new OpenedSession(Session: null, OpenFailed(opened.Failure, plan, pin));
     }
 
     private bool Trusted(DialPlan plan, HostKeyPin? pin, HostKeyOffer offer)
@@ -85,12 +85,14 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
             return DialOutcome.Stop(LinkFailure.Other, "the ssh library gave no session and no reason");
         }
 
-        return failure.Kind switch
+        if (failure.Kind == SshOpenFailureKind.HostKeyRejected)
         {
-            SshOpenFailureKind.HostKeyRejected => KeyQuestion(failure, plan, pin),
-            SshOpenFailureKind.KeyRejected => DialOutcome.Stop(plan.AfterInstall ? LinkFailure.KeyRejectedAfterInstall : LinkFailure.KeyRejected, failure.Text),
-            _ => DialOutcome.Stop(_plain.GetValueOrDefault(failure.Kind, LinkFailure.Other), failure.Text),
-        };
+            return KeyQuestion(failure, plan, pin);
+        }
+
+        return failure.Kind == SshOpenFailureKind.KeyRejected
+            ? DialOutcome.Stop(plan.AfterInstall ? LinkFailure.KeyRejectedAfterInstall : LinkFailure.KeyRejected, failure.Text)
+            : DialOutcome.Stop(_plain.GetValueOrDefault(failure.Kind, LinkFailure.Other), failure.Text);
     }
 
     // A person is at the keyboard for connect and pair again: ask. A reconnect has nobody to ask: a key that is not the pinned one ends it.
@@ -99,6 +101,12 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
         if (failure.Offered is not { } offered)
         {
             return DialOutcome.Stop(LinkFailure.Other, "the computer showed no host key");
+        }
+
+        // The password goes only to a host key that is already pinned: with no pin the person is asked first, with another key the call stops.
+        if (plan.SignIn.Password is not null && pin is not null)
+        {
+            return DialOutcome.Stop(LinkFailure.HostKeyChanged, "the computer's host key is not the one this phone trusts");
         }
 
         return plan.MayPair
@@ -141,40 +149,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
             return DialOutcome.Stop(LinkFailure.Other, LinkRules.Unreadable("remote status", ran));
         }
 
-        return Unusable(parsed.Value) ?? Remember(run, parsed.Value);
-    }
-
-    private static DialOutcome? Unusable(SindriStatus status)
-    {
-        if (!status.Running)
-        {
-            return DialOutcome.Stop(LinkFailure.SindriNotRunning, "Sindri isn't running on the computer");
-        }
-
-        return status.Enabled == true && status.Listening
-            ? null
-            : status.Enabled == true
-                ? DialOutcome.Stop(LinkFailure.Other, "remote access is on, but its port isn't listening (run 'sindri doctor' on the computer)")
-                : DialOutcome.Stop(LinkFailure.RemoteOff, "remote access is off on the computer");
-    }
-
-    // No install id, no traffic: nothing could tell this Sindri from another program on the port, so no forward and no secret.
-    // A paired phone also stops here when another install answers: the credential belongs to one install.
-    private static DialOutcome? Remember(DialRun run, SindriStatus status)
-    {
-        if (status.Install is not { } install || status.RemotePort is not { } port)
-        {
-            return DialOutcome.Stop(LinkFailure.Other, "the computer named no install id or no remote port (update Sindri on the computer)");
-        }
-
-        if (run.Stored.Paired is { } paired && paired.Install != install)
-        {
-            return DialOutcome.Stop(LinkFailure.ComputerChanged, "another Sindri answers behind this computer than the one this phone paired with");
-        }
-
-        run.Install = install;
-        run.RemotePort = port;
-        return null;
+        return StatusJudge.Unusable(parsed.Value) ?? StatusJudge.Remember(run, parsed.Value);
     }
 
     private async ValueTask<DialOutcome?> OpenPort(DialRun run, CancellationToken cancellationToken)
@@ -183,7 +158,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
         var forward = await run.Session.Forward(run.RemotePort, cancellationToken).ConfigureAwait(false);
         if (forward.IsError)
         {
-            return DialOutcome.Stop(LinkFailure.Other, forward.Error.Message);
+            return DialOutcome.Stop(forward.Error.Code == RemoteLinkErrors.ForwardRefused.Code ? LinkFailure.ForwardingRefused : LinkFailure.Other, forward.Error.Message);
         }
 
         run.Forward = forward.Value;
@@ -206,7 +181,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
             {
                 return reached is { Kind: ReachKind.Sindri, Install: { } id } && id == run.Install
                     ? null
-                    : DialOutcome.Stop(LinkFailure.ComputerChanged, "the forward reached something that is not that computer's Sindri");
+                    : DialOutcome.Stop(LinkFailure.ComputerChanged, StatusJudge.Changed(run.Install, reached.Install));
             }
 
             await Task.Delay(LinkRules.PollEvery, environment.Clock, cancellationToken).ConfigureAwait(false);
@@ -292,6 +267,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
             CheckKind.Ok => null,
             CheckKind.Lost => DialOutcome.Stop(LinkFailure.AccessEnded, "the computer no longer knows this phone"),
             CheckKind.NoAnswer => DialOutcome.Stop(LinkFailure.Unreachable, "nothing answered through the forward"),
+            CheckKind.Other => DialOutcome.Stop(LinkFailure.Other, "the computer's Sindri gave an answer this app doesn't take"),
             _ => DialOutcome.Stop(LinkFailure.Other, "the computer's Sindri gave an answer this app doesn't take"),
         };
     }

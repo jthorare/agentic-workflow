@@ -7,15 +7,13 @@ public readonly record struct InstallId
 {
     private const int HexLength = 32;
 
-    private readonly string? _value;
-
     private InstallId(string value)
     {
-        _value = value;
+        Value = value;
     }
 
     /// <summary>Gets the id text; empty for a default value.</summary>
-    public string Value => _value ?? string.Empty;
+    public string Value { get => field ?? string.Empty; }
 
     /// <summary>Checks the text and makes the id.</summary>
     /// <param name="text">The id text.</param>

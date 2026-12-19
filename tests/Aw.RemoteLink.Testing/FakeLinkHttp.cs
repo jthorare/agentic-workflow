@@ -22,7 +22,7 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
     /// <summary>Gets or sets what a check says when it does not end access (a 403 or a 503): <see cref="CheckKind.Other"/> when set.</summary>
     public bool CheckSaysOther { get; set; }
 
-    /// <summary>Gets one line per call, such as <c>ready:50001</c>.</summary>
+    /// <summary>Gets one line per call, such as 'ready:50001'.</summary>
     public IReadOnlyList<string> Calls
     {
         get

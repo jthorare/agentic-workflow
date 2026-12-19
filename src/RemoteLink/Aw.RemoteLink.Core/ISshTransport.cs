@@ -3,10 +3,14 @@ namespace Aw.RemoteLink.Core;
 /// <summary>
 /// The ssh client the link runs on: in process, because iOS has no ssh program. The adapter (SSH.NET) fills this port.
 /// <para>
-/// Contract (<c>SshTransportContract</c>): a failure is one of <see cref="SshOpenFailureKind"/>, never an exception; <see cref="Open"/> calls the
+/// Contract ('SshTransportContract'): a failure is one of <see cref="SshOpenFailureKind"/>, never an exception; <see cref="Open"/> calls the
 /// trust callback on the thread of the library's host-key event and waits for no person (the answer is a plain bool); a refused key ends the open
 /// with <see cref="SshOpenFailureKind.HostKeyRejected"/> and the key that was shown. Disposing a session or a forward never blocks the caller beyond
 /// a short limit, even when the link is dead: the library's own disconnect hangs on a dropped link, so the adapter disposes on the side.
+/// </para>
+/// <para>
+/// Today the carrier is a TCP port forward: <see cref="ISshSession.Forward"/> gives a local port. A stdio carrier (a channel the app reads and writes
+/// directly) may replace it later, so nothing else in Core assumes the forward is the only way to reach the computer's Sindri.
 /// </para>
 /// </summary>
 public interface ISshTransport

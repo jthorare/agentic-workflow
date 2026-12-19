@@ -5,12 +5,11 @@ namespace Aw.RemoteLink.Core;
 /// <summary>
 /// The ssh link from this phone to one computer's Sindri. One object per computer; the view model reads <see cref="State"/> (the observer is told of
 /// every change) and makes the calls. Calls end in a resting state: connected, waiting for the person to trust a host key, or failed. One call runs at a
-/// time (a second one is refused with <c>AW-LINK-002</c>); <see cref="Disconnect"/> and <see cref="Resume"/> are always accepted.
+/// time (a second one is refused with 'AW-LINK-002'); <see cref="Disconnect"/> and <see cref="Resume"/> are always accepted.
 /// </summary>
 public sealed partial class ComputerLink
 {
     private readonly Lock _lock = new();
-    private readonly Computer _computer;
     private readonly LinkPorts _ports;
     private readonly LinkEnvironment _environment;
     private readonly LinkStateBox _box;
@@ -21,6 +20,7 @@ public sealed partial class ComputerLink
     private LinkKeeper? _keeper;
     private CancellationTokenSource? _keeperStop;
     private Task _keeperTask = Task.CompletedTask;
+    private Task _resumed = Task.CompletedTask;
     private PendingCall _pending;
 
     /// <summary>Makes the link of one computer. It does nothing until <see cref="Connect"/>.</summary>
@@ -32,13 +32,13 @@ public sealed partial class ComputerLink
         ArgumentNullException.ThrowIfNull(computer);
         ArgumentNullException.ThrowIfNull(ports);
         ArgumentNullException.ThrowIfNull(environment);
-        (_computer, _ports, _environment) = (computer, ports, environment);
+        (Computer, _ports, _environment) = (computer, ports, environment);
         _box = new LinkStateBox(computer.Id, environment.Observer);
         _dialer = new LinkDialer(computer, ports, environment, _box);
     }
 
     /// <summary>Gets the computer this link goes to.</summary>
-    public Computer Computer => _computer;
+    public Computer Computer { get; }
 
     /// <summary>Gets where the link stands now.</summary>
     public LinkState State => _box.Current;
@@ -62,7 +62,7 @@ public sealed partial class ComputerLink
 
     /// <summary>
     /// Tells the link the app is back in the foreground. A connected link probes at once and, when the session died while the phone slept, goes the same way
-    /// as a drop: reconnecting, then connected again, maybe on another local port. It never pairs and never needs a password. In every other state it does nothing.
+    /// as a drop: reconnecting, then connected again, maybe on another local port. It never pairs and never needs a password. From idle, and after <see cref="LinkFailure.ConnectionLost"/>, it dials again in the background when a device credential is stored (no pairing, no password); with none stored, idle stays idle. In every other state it does nothing.
     /// </summary>
     /// <returns>The state now; the change follows through the observer.</returns>
     public LinkState Resume()
@@ -78,7 +78,26 @@ public sealed partial class ComputerLink
             keeper.Wake();
         }
 
+        // The phone calls Disconnect when the app locks and Resume on unlock: from Idle, or after the reconnect tries ran out, Resume dials again in the
+        // background with the stored credential. It never pairs and never needs a password. A call that is already running makes it a no-op.
+        if (_box.Current is { Phase: LinkPhase.Idle } or { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost })
+        {
+            StartConnectAgain();
+        }
+
         return _box.Current;
+    }
+
+    // The dial that Resume starts from Idle or after ConnectionLost runs in the background. The task is kept, and a failure ends in a Failed state, never unobserved.
+    private void StartConnectAgain()
+    {
+        lock (_lock)
+        {
+            if (_resumed.IsCompleted)
+            {
+                _resumed = Task.Run(() => BackgroundWork.Observe(async () => _ = await Operate(ResumeDial, CancellationToken.None).ConfigureAwait(false), _box, "the dial after resume"), CancellationToken.None);
+            }
+        }
     }
 
     private bool KeeperRuns => _box.Current.Phase is LinkPhase.Connected or LinkPhase.Reconnecting;
@@ -88,14 +107,9 @@ public sealed partial class ComputerLink
         var finished = false;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(caller);
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        lock (_lock)
+        if (!TryBegin(cts, done.Task))
         {
-            if (_busy)
-            {
-                return RemoteLinkErrors.Busy.With("another call on this computer's link is still running");
-            }
-
-            (_busy, _running, _active) = (true, cts, done.Task);
+            return RemoteLinkErrors.Busy.With("another call on this computer's link is still running");
         }
 
         try
@@ -124,6 +138,20 @@ public sealed partial class ComputerLink
             }
 
             _ = done.TrySetResult();
+        }
+    }
+
+    private bool TryBegin(CancellationTokenSource running, Task active)
+    {
+        lock (_lock)
+        {
+            if (_busy)
+            {
+                return false;
+            }
+
+            (_busy, _running, _active) = (true, running, active);
+            return true;
         }
     }
 
@@ -167,12 +195,13 @@ public sealed partial class ComputerLink
 
     private void StartKeeper(LiveLink live)
     {
-        var stop = new CancellationTokenSource();
-        var keeper = new LinkKeeper(_computer, _ports, _environment, _box, _dialer);
-        var task = Task.Run(() => keeper.Run(live, stop.Token), CancellationToken.None);
+        var keeper = new LinkKeeper(Computer, _ports, _environment, _box, _dialer);
         lock (_lock)
         {
-            (_keeper, _keeperStop, _keeperTask) = (keeper, stop, task);
+            _keeperStop = new CancellationTokenSource();
+            var token = _keeperStop.Token;
+            _keeper = keeper;
+            _keeperTask = Task.Run(() => BackgroundWork.Observe(() => keeper.Run(live, token), _box, "the link keeper"), CancellationToken.None);
         }
     }
 

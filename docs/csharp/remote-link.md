@@ -1,0 +1,109 @@
+# RemoteLink
+
+`RemoteLink` is the ssh link from the phone app to the Sindri on the person's computer. It signs in, pins the host key, pairs the phone, opens a port forward to Sindri and reconnects when the link drops.
+
+The package holds no ssh library. iOS has no ssh program, so the head supplies the transport (SSH.NET, written apart from this package) through four ports. The package is Core, Features and Infrastructure like any full package, and the head is the Avalonia phone app.
+
+## What it is made of
+
+| Part | Holds |
+|------|-------|
+| `Aw.RemoteLink.Core` | Pure rules, the ports, and the link state machine (`ComputerLink`, `ComputerLinks`, `LinkDialer`, `LinkKeeper`). No I/O. |
+| `Aw.RemoteLink.Features` | One slice per call a view model makes. Each slice is a thin wrapper over `ComputerLinks`. Also the parser for the two JSON answers. |
+| `Aw.RemoteLink.Infrastructure` | Only what the scaffold generated. |
+| `Aw.RemoteLink.Testing` | Fakes (`FakeSshTransport`, `FakeLinkHttp`, `InMemoryLinkSecrets`, `FakeLinkKeys`), `LinkRig`, and the abstract `SshTransportContract`. |
+
+## The port for the head
+
+The head implements these and registers them, together with a `LinkEnvironment`, before it calls `AddRemoteLinkFeatures()`.
+
+| Port | Job |
+|------|-----|
+| `ISshTransport` | `Open(endpoint, signIn, trust, ct)` opens a connection and signs in. The `trust` callback decides about the host key before any sign-in. A refusal returns `HostKeyRejected` with the key that was shown. |
+| `ISshSession` | `Run(command, limit, ct)` runs one command. `Forward(remotePort, ct)` forwards a local loopback port to any loopback port on the computer. A session may hold several forwards, and each disposes on its own. `Dropped` completes when the link dies. |
+| `ILinkSecrets` | `Load`, `Save` and `Remove` one `StoredLink` per computer: the host key pin, the device credential, and the install the phone paired with. |
+| `ILinkKeys` | `KeyFor(computer)` gives the phone's own key as an `IKeySigner`. The private half stays in the platform. |
+| `ILinkHttp` | `Reached`, `Pair` and `Check` talk to Sindri through the forward. |
+
+The forward is the carrier today. A stdio carrier may replace it later, so nothing else in Core assumes TCP forwarding.
+
+A dispose of a session or forward must return within a short limit even after the link died. The ssh library's own disconnect hangs on a dropped link, so the adapter disposes on the side. The state machine never awaits a dispose. `SshTransportContract` checks this.
+
+## Calls
+
+`ComputerLink` answers each call with the `LinkState` it ended in.
+
+| Call | Does |
+|------|------|
+| `Connect` | Reaches the computer, signs in with the key, checks Sindri, opens the forward, pairs if the phone has no credential, and keeps the link. |
+| `TrustHostKey` | Pins the key that was shown and carries on with the call that waited. |
+| `InstallKey(password)` | Signs in once with the password and adds the phone's key to `authorized_keys`. Reachable only after the host key is pinned. |
+| `StartSindri` | Starts Sindri over ssh and connects when it runs. |
+| `PairAgain` | Pairs anew after the computer ended the phone's access. |
+| `TrustComputerChange` | Accepts another Sindri behind the computer, forgets the old credential, and connects. |
+| `RemoveKeyFromComputer` | Removes the phone's line from `authorized_keys` and ends idle. |
+| `Disconnect` | Ends the link from any state with nothing left undisposed. |
+| `Resume` | The phone calls `Disconnect` when the app locks and `Resume` on unlock. Connected: probes at once. Idle, or failed with `ConnectionLost`: dials in the background with the stored credential, never pairing and never using a password. With no credential stored, idle stays idle. Any other failure: does nothing. |
+
+## States
+
+`LinkPhase`: Idle, Reaching, SigningIn, InstallingKey, CheckingHostKey, CheckingSindri, OpeningPort, Pairing, Connected, Reconnecting, Failed. `Connected` carries the local port. `Reconnecting` carries the attempt number. `CheckingHostKey` carries what the person must judge, including the old key when it changed.
+
+## Failure reasons
+
+| `LinkFailure` | Meaning | Retried by the reconnect loop |
+|---------------|---------|-------------------------------|
+| `WrongPassword` | The password was refused. | No |
+| `PasswordsNotAllowed` | The computer takes no passwords. | No |
+| `KeyRejected` | The computer does not know the phone's key. The app offers to add it. | No |
+| `KeyRejectedAfterInstall` | The key was added and still refused. | No |
+| `ConnectionRefused` | Nothing listens on the ssh port. | Yes |
+| `Unreachable` | The first connect could not reach the computer. | Yes |
+| `ConnectionLost` | The link was up, then went, and the tries ran out. | Ended |
+| `SindriNotInstalled` | No `sindri` command on the computer. | No |
+| `SindriNotRunning` | Sindri is installed and does not run. The app offers to start it. | No |
+| `RemoteOff` | A person ran `sindri remote off`. | No |
+| `ForwardingRefused` | Sign-in works, and sshd refuses the port forward. | No |
+| `HostKeyChanged` | The computer shows another host key than the pin. | No |
+| `ComputerChanged` | Another Sindri answers than the one the phone paired with. | No |
+| `AccessEnded` | The computer no longer knows this phone. The credential stays until the person pairs again. | No |
+| `Other` | Anything else. The detail has the cleaned text. | Yes |
+
+Every text that comes from the computer or the library goes through `LinkRules.Clean` before it reaches a state: no control characters, one space per whitespace run, at most 300 characters.
+
+## Rules
+
+1. The install id comes before every secret. The status names it, the forward must answer with the same id, and a paired phone must see the id it paired with. Only then does the credential or a pair code go out.
+2. The phone pairs only inside `Connect` and `PairAgain`, which a person calls. A reconnect never pairs.
+3. A check that answers 401 ends the link as `AccessEnded` and keeps the credential. A 403 or 503 is not `AccessEnded`.
+4. The password is never stored, logged, shown or put in a command. It goes only to a session whose host key matches the pin. With no pin the person is asked first. With another key the call stops.
+5. The pair code travels only through the forward. The phone's name and the computer's display name never enter a shell command.
+6. Shell lines hold only a validated key line and a validated marker (letters, digits and hyphens).
+7. Adding to `authorized_keys` appends on the computer: it checks the key is not there, adds a newline when the file lacks one, then appends with `>>`. Removing is the only rewrite: a temp file beside the real target, the target's mode and owner, then `mv` over it. A symlink stays a symlink.
+8. Accepting a changed host key or another computer replaces the pin or the paired install and forgets the credential in the same store write.
+9. The remote port comes from `remotePort` in the status on every dial. No constant is used.
+10. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause.
+11. One call at a time per computer. A second call gets `AW-LINK-002`. `Connect` while connected is a no-op. `Disconnect` is always accepted.
+12. Sindri is found as `sindri` on the PATH, then `$HOME/.local/bin/sindri`, then `$HOME/.agentic-workflow/bin/cs/current/sindri`. None gives exit 127 and `SindriNotInstalled`.
+13. A failed `ComputerChanged` names the old and the new install id in the detail.
+14. Start on Linux uses `setsid nohup`. Whether Sindri survives a logout without `loginctl enable-linger` is to be proven on a real box. The macOS start form is to be proven on a real Mac.
+
+## Shell script tests
+
+The commands the link sends are fixed strings in `AuthorizedKeysCommands` and `SindriCommands`. The tests in `tests/Aw.RemoteLink.Tests/Scripts` run those exact strings under `sh`, `dash` and `bash --posix`, each test in its own temp HOME (integration lane). They skip a shell that is not installed and skip everything on Windows.
+
+- Add: no file, empty file, no final newline, key already there, file symlink, `.ssh` symlink, missing `.ssh` (0700 and 0600).
+- Remove: line first, middle, last or alone, absent, two phones, symlink, mode kept, CRLF kept, unwritable folder, failed `mv`, failed write.
+- BSD tools: stubs for `stat` and `readlink` that act like the macOS ones prove the fallback path.
+- HOME with a space and HOME with a quote, for add, remove, find and both start forms.
+- Find sindri on PATH, in `$HOME/.local/bin`, in the toolkit folder, or nowhere (exit 127).
+- Start: a stub `sindri` records its path, its arguments and its session id. `uname` and `launchctl` are stubs.
+
+Not simulated: macOS itself (`stat` and `readlink` are stubbed), a file owner other than the current user (needs root), and a real full disk (stubs that fail stand in). One known byte change: a kept last line that had no final newline gains one, because `grep -v` writes it.
+
+## Not built
+
+- The SSH.NET adapter for `ISshTransport`.
+- The iOS head and its view models.
+- Extra-forward calls on `ComputerLink`. The transport already allows several forwards.
+- The heavy-lane run of `SshTransportContract` against a user-level sshd.

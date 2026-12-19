@@ -1,6 +1,6 @@
 namespace Aw.RemoteLink.Core;
 
-/// <summary>The answer to <c>GET /app/ready</c>.</summary>
+/// <summary>The answer to 'GET /app/ready'.</summary>
 /// <param name="Kind">What answered.</param>
 /// <param name="Install">The install id it named, for <see cref="ReachKind.Sindri"/>.</param>
 public sealed record ReachedAnswer(ReachKind Kind, InstallId? Install = null)

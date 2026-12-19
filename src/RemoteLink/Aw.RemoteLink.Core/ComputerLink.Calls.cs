@@ -24,7 +24,7 @@ public sealed partial class ComputerLink
     public ValueTask<Result<LinkState>> TrustHostKey(CancellationToken cancellationToken) => Operate(Trust, cancellationToken);
 
     /// <summary>
-    /// Signs in with the password once, adds the phone's own key to the computer's <c>authorized_keys</c>, closes, signs in again with the key and goes on as
+    /// Signs in with the password once, adds the phone's own key to the computer's 'authorized_keys', closes, signs in again with the key and goes on as
     /// <see cref="Connect"/> does. The password lives only in this call: no field, state, error, log line or command holds it. With no pinned host key the call
     /// ends in <see cref="LinkPhase.CheckingHostKey"/>; after <see cref="TrustHostKey"/> the caller asks again.
     /// </summary>
@@ -36,6 +36,14 @@ public sealed partial class ComputerLink
         ArgumentNullException.ThrowIfNull(password);
         return Operate(token => KeeperRuns ? NotNow() : Install(password, token), cancellationToken);
     }
+
+    /// <summary>
+    /// Accepts another Sindri behind the computer (the state is Failed <see cref="LinkFailure.ComputerChanged"/>): in one store write it forgets the paired install
+    /// and the device credential, so an old credential never goes to the new computer, then connects. Connect is a person's call, so it pairs anew.
+    /// </summary>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <returns>The state the connect ended in.</returns>
+    public ValueTask<Result<LinkState>> TrustComputerChange(CancellationToken cancellationToken) => Operate(AcceptChange, cancellationToken);
 
     /// <summary>Starts Sindri on the computer (a person's tap, offered after <see cref="LinkFailure.SindriNotRunning"/>), waits until it runs and connects.</summary>
     /// <param name="cancellationToken">Ends the call.</param>
@@ -49,7 +57,7 @@ public sealed partial class ComputerLink
     public ValueTask<Result<LinkState>> PairAgain(CancellationToken cancellationToken) =>
         Operate(token => KeeperRuns ? NotNow() : Begin(PendingCall.PairAgain, token), cancellationToken);
 
-    /// <summary>Removes the phone's line from the computer's <c>authorized_keys</c> (exactly the lines with this computer's marker) and ends idle.</summary>
+    /// <summary>Removes the phone's line from the computer's 'authorized_keys' (exactly the lines with this computer's marker) and ends idle.</summary>
     /// <param name="cancellationToken">Ends the call.</param>
     /// <returns>The state the call ended in.</returns>
     public ValueTask<Result<LinkState>> RemoveKeyFromComputer(CancellationToken cancellationToken) => Operate(RemoveKey, cancellationToken);
@@ -67,8 +75,8 @@ public sealed partial class ComputerLink
 
     private async ValueTask<Result<LinkState>> DialWithKey(bool pairAgain, bool afterInstall, CancellationToken cancellationToken)
     {
-        var stored = await _ports.Secrets.Load(_computer.Id, cancellationToken).ConfigureAwait(false);
-        var signer = await _ports.Keys.KeyFor(_computer.Id, cancellationToken).ConfigureAwait(false);
+        var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
+        var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
         var plan = new DialPlan(SshSignIn.WithKey(signer), MayPair: true, ForcePair: pairAgain, AfterInstall: afterInstall);
         return Finish(await _dialer.Dial(plan, stored, cancellationToken).ConfigureAwait(false));
     }
@@ -98,8 +106,8 @@ public sealed partial class ComputerLink
         }
 
         var pin = new HostKeyPin(seen.Type, seen.Sha256);
-        var stored = await _ports.Secrets.Load(_computer.Id, cancellationToken).ConfigureAwait(false);
-        await _ports.Secrets.Save(_computer.Id, seen.IsChanged ? new StoredLink(pin) : stored with { Pin = pin }, cancellationToken).ConfigureAwait(false);
+        var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
+        await _ports.Secrets.Save(Computer.Id, seen.IsChanged ? new StoredLink(pin) : stored with { Pin = pin }, cancellationToken).ConfigureAwait(false);
         var call = _pending;
         if (call is PendingCall.Connect or PendingCall.PairAgain)
         {
@@ -111,12 +119,42 @@ public sealed partial class ComputerLink
         return _box.Current;
     }
 
+    // Resume's dial: the reconnect's rules (no pairing, no password) on a link that is idle or lost. No credential stored: nothing to dial with, so it stays as it is.
+    private async ValueTask<Result<LinkState>> ResumeDial(CancellationToken cancellationToken)
+    {
+        if (_box.Current is not ({ Phase: LinkPhase.Idle } or { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost }))
+        {
+            return _box.Current;
+        }
+
+        var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
+        if (stored.Credential is null)
+        {
+            return _box.Current;
+        }
+
+        var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
+        return Finish(await _dialer.Dial(new DialPlan(SshSignIn.WithKey(signer), MayPair: false), stored, cancellationToken).ConfigureAwait(false));
+    }
+
+    private async ValueTask<Result<LinkState>> AcceptChange(CancellationToken cancellationToken)
+    {
+        if (_box.Current is not { Phase: LinkPhase.Failed, Failure: LinkFailure.ComputerChanged })
+        {
+            return RemoteLinkErrors.NotNow.With("no change of computer waits for an answer");
+        }
+
+        var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
+        await _ports.Secrets.Save(Computer.Id, stored with { Credential = null, Paired = null }, cancellationToken).ConfigureAwait(false);
+        return await Begin(PendingCall.Connect, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask<Result<LinkState>> Install(LinkPassword password, CancellationToken cancellationToken)
     {
         _pending = PendingCall.Install;
-        var stored = await _ports.Secrets.Load(_computer.Id, cancellationToken).ConfigureAwait(false);
-        var signer = await _ports.Keys.KeyFor(_computer.Id, cancellationToken).ConfigureAwait(false);
-        var command = AuthorizedKeyLine.Render(signer, _computer.Id.Value).Bind(AuthorizedKeysCommands.Install);
+        var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
+        var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
+        var command = AuthorizedKeyLine.Render(signer, Computer.Id.Value).Bind(AuthorizedKeysCommands.Install);
         if (command.IsError)
         {
             return Rest(LinkFailure.Other, command.Error.Message);
@@ -142,8 +180,8 @@ public sealed partial class ComputerLink
     private async ValueTask<Result<LinkState>> Start(CancellationToken cancellationToken)
     {
         _pending = PendingCall.None;
-        var stored = await _ports.Secrets.Load(_computer.Id, cancellationToken).ConfigureAwait(false);
-        var signer = await _ports.Keys.KeyFor(_computer.Id, cancellationToken).ConfigureAwait(false);
+        var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
+        var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
         var opened = await _dialer.OpenSession(new DialPlan(SshSignIn.WithKey(signer), MayPair: true), stored.Pin, cancellationToken).ConfigureAwait(false);
         if (opened.Session is not { } session)
         {
@@ -191,14 +229,14 @@ public sealed partial class ComputerLink
     private async ValueTask<Result<LinkState>> RemoveKey(CancellationToken cancellationToken)
     {
         await StopKeeper().ConfigureAwait(false);
-        var command = AuthorizedKeysCommands.Remove(_computer.Id.Value);
+        var command = AuthorizedKeysCommands.Remove(Computer.Id.Value);
         if (command.IsError)
         {
             return Rest(LinkFailure.Other, command.Error.Message);
         }
 
-        var stored = await _ports.Secrets.Load(_computer.Id, cancellationToken).ConfigureAwait(false);
-        var signer = await _ports.Keys.KeyFor(_computer.Id, cancellationToken).ConfigureAwait(false);
+        var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
+        var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
         var opened = await _dialer.OpenSession(new DialPlan(SshSignIn.WithKey(signer), MayPair: true), stored.Pin, cancellationToken).ConfigureAwait(false);
         if (opened.Session is not { } session)
         {
@@ -210,7 +248,7 @@ public sealed partial class ComputerLink
         return AuthorizedKeysCommands.Removed(ran) ? Rest(LinkState.Idle) : Rest(LinkFailure.Other, $"removing the key failed: {LinkRules.LastLine(ran.Stderr)}");
     }
 
-    private async ValueTask<SshRun> RunAndRelease(ISshSession session, string command, CancellationToken cancellationToken)
+    private static async ValueTask<SshRun> RunAndRelease(ISshSession session, string command, CancellationToken cancellationToken)
     {
         try
         {

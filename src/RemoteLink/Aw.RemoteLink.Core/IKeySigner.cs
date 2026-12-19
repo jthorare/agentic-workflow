@@ -6,10 +6,10 @@ namespace Aw.RemoteLink.Core;
 /// </summary>
 public interface IKeySigner
 {
-    /// <summary>Gets the ssh algorithm name, such as <c>ecdsa-sha2-nistp256</c> or <c>ssh-ed25519</c>.</summary>
+    /// <summary>Gets the ssh algorithm name, such as 'ecdsa-sha2-nistp256' or 'ssh-ed25519'.</summary>
     public string Algorithm { get; }
 
-    /// <summary>Gets the public key in ssh wire form (the bytes behind the base64 in an <c>authorized_keys</c> line).</summary>
+    /// <summary>Gets the public key in ssh wire form (the bytes behind the base64 in an 'authorized_keys' line).</summary>
     public ReadOnlyMemory<byte> PublicBlob { get; }
 
     /// <summary>Signs data.</summary>

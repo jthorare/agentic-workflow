@@ -27,7 +27,7 @@ public sealed class FakeKeySigner : IKeySigner
     /// <summary>Gets how many signatures were asked for.</summary>
     public int Signed { get; private set; }
 
-    /// <summary>Gets the base64 of the public blob, as it appears in an <c>authorized_keys</c> line.</summary>
+    /// <summary>Gets the base64 of the public blob, as it appears in an 'authorized_keys' line.</summary>
     public string Base64 => Convert.ToBase64String(_blob);
 
     /// <inheritdoc />

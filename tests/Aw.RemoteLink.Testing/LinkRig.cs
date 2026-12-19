@@ -8,7 +8,9 @@ public sealed class LinkRig
 {
     /// <summary>Makes the rig.</summary>
     /// <param name="clock">The clock every wait of the link uses.</param>
-    public LinkRig(TimeProvider clock)
+    /// <param name="deviceName">The device name the phone shows when it pairs.</param>
+    /// <param name="reconnectTries">How many reconnect tries before the link is lost.</param>
+    public LinkRig(TimeProvider clock, string deviceName = "joi-phone", int reconnectTries = LinkRules.ReconnectTries)
     {
         Machine = new FakeComputer();
         Gate = new FakeStepGate();
@@ -18,7 +20,7 @@ public sealed class LinkRig
         Keys = new FakeLinkKeys();
         Observer = new RecordingLinkObserver(clock);
         Typed = A.Computer().Build();
-        Links = new ComputerLinks(new LinkPorts(Transport, Http, Secrets, Keys, new SindriAnswerParser()), new LinkEnvironment(Observer, clock, "joi-phone"));
+        Links = new ComputerLinks(new LinkPorts(Transport, Http, Secrets, Keys, new SindriAnswerParser()), new LinkEnvironment(Observer, clock, deviceName, reconnectTries));
     }
 
     /// <summary>Gets the fake computer.</summary>
@@ -51,7 +53,7 @@ public sealed class LinkRig
     /// <summary>Gets the link of the typed computer.</summary>
     public ComputerLink Link => Links.For(Typed).Value;
 
-    /// <summary>Gets the line the phone's key makes in <c>authorized_keys</c>.</summary>
+    /// <summary>Gets the line the phone's key makes in 'authorized_keys'.</summary>
     public string KeyLine => $"{Keys.Of(Typed.Id).Algorithm} {Keys.Of(Typed.Id).Base64} sindri-phone:{Typed.Id}";
 
     /// <summary>Lets the phone's key into the computer, as if the person had added it by hand.</summary>

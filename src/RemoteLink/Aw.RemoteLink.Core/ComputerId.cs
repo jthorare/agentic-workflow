@@ -4,21 +4,19 @@ namespace Aw.RemoteLink.Core;
 
 /// <summary>
 /// Names one computer on this phone: 1 to 64 letters, digits or hyphens. It keys the stored secrets and it ends the comment of the key line
-/// the phone adds on the computer (<c>sindri-phone:&lt;id&gt;</c>), so it never holds a character the shell commands would have to quote.
+/// the phone adds on the computer ('sindri-phone:&lt;id&gt;'), so it never holds a character the shell commands would have to quote.
 /// </summary>
 public readonly record struct ComputerId
 {
     private const int MaxLength = 64;
 
-    private readonly string? _value;
-
     private ComputerId(string value)
     {
-        _value = value;
+        Value = value;
     }
 
     /// <summary>Gets the id text; empty for a default value.</summary>
-    public string Value => _value ?? string.Empty;
+    public string Value { get => field ?? string.Empty; }
 
     /// <summary>Checks the text and makes the id.</summary>
     /// <param name="text">The id text.</param>

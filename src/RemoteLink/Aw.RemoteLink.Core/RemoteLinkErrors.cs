@@ -29,6 +29,9 @@ public static class RemoteLinkErrors
     /// <summary>AW-LINK-008.</summary>
     public static readonly ErrorDefinition ForwardFailed = new("AW-LINK-008", ErrorKind.Unavailable, "The port forward could not be opened");
 
+    /// <summary>AW-LINK-009.</summary>
+    public static readonly ErrorDefinition ForwardRefused = new("AW-LINK-009", ErrorKind.Forbidden, "The computer refuses port forwards");
+
     /// <summary>Every RemoteLink error, for ErrorCatalogue.Validate.</summary>
-    public static IReadOnlyList<ErrorDefinition> All { get; } = [Invalid, Busy, NotNow, UnknownComputer, KeyLineInvalid, AnswerUnreadable, PairRefused, ForwardFailed];
+    public static IReadOnlyList<ErrorDefinition> All { get; } = [Invalid, Busy, NotNow, UnknownComputer, KeyLineInvalid, AnswerUnreadable, PairRefused, ForwardFailed, ForwardRefused];
 }
