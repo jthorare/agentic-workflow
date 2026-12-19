@@ -80,6 +80,13 @@ public sealed partial class SindriApp : Application, IDisposable
     /// <summary>The shell the app was built over; null for the theme-only app.</summary>
     internal ShellViewModel? Shell { get; }
 
+    /// <summary>
+    /// The top level the app shows in, which Copy, open-link and the pickers act on; null while nothing is shown. A stub
+    /// for now: the desktop's main window only.
+    /// </summary>
+    /// <returns>The top level, or null.</returns>
+    internal Avalonia.Controls.TopLevel? TopLevel() => (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+
     /// <summary>The head's adapters, or null for the theme-only app.</summary>
     internal SindriPlatform? Platform { get; }
 
