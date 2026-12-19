@@ -9,7 +9,8 @@ Open the Sindri app on the computer. The app starts Sindri, and Sindri opens the
 - `sindri remote off` closes the port. Sindri stores that choice, so the port stays closed after a restart and after an upgrade.
 - `sindri remote on` opens the port again after an `off`.
 - `sindri remote status` says whether the port is open. When it is closed, it says why.
-- If another program holds the port, Sindri and the app start all the same. `sindri remote status` then prints `another program holds 127.0.0.1:7411` with the fix.
+- The port is 7411 when it is free. If another program holds 7411, Sindri picks a free port and `sindri remote status` names it. A client reads the port from `sindri remote status --json` on every connect and never assumes a number.
+- A port you name with `AW_SINDRI_REMOTE_PORT` is never swapped. If another program holds it, Sindri and the app start all the same, the port stays closed, and `sindri remote status` prints `another program holds 127.0.0.1:<port>` with the fix.
 
 An open port gives nothing to a caller that isn't paired. Such a caller gets the readiness answer, the pair page and the pairing exchange, and nothing else (see "What the remote port checks").
 
@@ -40,7 +41,7 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 | `running` | Sindri answered. |
 | `listening` | The remote port is open now. |
 | `closedReason` | Why the port is closed while `enabled` is true, with the fix. `null` when the port listens, is off, or is still opening. |
-| `remotePort` | The port on `127.0.0.1` to forward to. `null` when Sindri isn't running. |
+| `remotePort` | The port on `127.0.0.1` to forward to. Read it on every connect: it is 7411, a port the owner named, or a free port Sindri picked when 7411 was taken. `null` when Sindri isn't running. |
 | `installId` | 32 hex characters, made once per Sindri home. |
 | `version` | The build stamp, or `dev`. |
 | `tunnel`, `url` | An ssh tunnel command and the address behind it. |
@@ -57,7 +58,7 @@ Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running
 | Port | Default | Who may call it | How a caller is known |
 |---|---|---|---|
 | Sindri's port | 7410 (`AW_SINDRI_PORT`) | The CLI, the app, agent sessions on this machine | The per-start token, or a launch secret |
-| The remote port | 7411 (`AW_SINDRI_REMOTE_PORT`) | A paired device, through the tunnel | The device's credential |
+| The remote port | 7411, or a free port when 7411 is taken (`AW_SINDRI_REMOTE_PORT` names one) | A paired device, through the tunnel | The device's credential |
 
 The remote port can't be Sindri's port, 80 or 443. Sindri's port and its rules are the same whether the remote port is open or closed.
 
@@ -65,7 +66,7 @@ A sandboxed agent can't reach the remote port. On Linux the sandbox's network na
 
 ## What the remote port checks
 
-Any local process on the host can connect to `127.0.0.1:7411`. So the port trusts nothing but a paired device's credential. It checks each request in this order:
+Any local process on the host can connect to the remote port. So the port trusts nothing but a paired device's credential. It checks each request in this order:
 
 1. Remote access is off (someone ran `sindri remote off`): 503 `SND-REMOTE-004`.
 2. The `Host` header is not `127.0.0.1`, `localhost` or `[::1]`, with any port: 400 `SND-REMOTE-003`.
@@ -79,7 +80,7 @@ Any local process on the host can connect to `127.0.0.1:7411`. So the port trust
 
 The gate decides steps 5, 6 and 9 on the routed endpoint, never on the raw path. So `/app/Pair` or `/app/session/` are whatever routing makes of them.
 
-The local forwarded port may differ from the remote port (`ssh -L 18494:127.0.0.1:7411`). So step 2 accepts any port in `Host`, and step 3 compares `Origin` with the request's own `Host`.
+The local forwarded port may differ from the remote port (`ssh -L 18494:127.0.0.1:<remotePort>`). So step 2 accepts any port in `Host`, and step 3 compares `Origin` with the request's own `Host`.
 
 ## Pairing
 

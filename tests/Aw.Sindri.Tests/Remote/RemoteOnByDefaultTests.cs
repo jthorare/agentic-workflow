@@ -16,7 +16,8 @@ namespace Aw.Sindri.Tests.Remote;
 
 /// <summary>
 /// Remote access is on by default (issue 5561, the owner's 2026-12-18 decision): whenever serve runs, the remote port is open on 127.0.0.1, with no
-/// 'sindri remote on'. A person's 'remote off' holds over a restart. A port another program holds leaves serve running and status says why.
+/// 'sindri remote on'. A person's 'remote off' holds over a restart. With no port named, a taken default port moves remote access to a free one that status names; a port a
+/// person named that is taken stays closed, serve runs, and status says why.
 /// Each test starts the host with <see cref="RemoteStart"/>, the hosted service 'sindri serve' adds, on a home of its own.
 /// </summary>
 [Lane(TestLane.Integration)]
@@ -77,7 +78,7 @@ public sealed class RemoteOnByDefaultTests
     }
 
     [Fact]
-    public async Task A_port_another_program_holds_leaves_serve_running_and_status_says_why()
+    public async Task A_port_a_person_named_that_another_program_holds_leaves_serve_running_and_status_says_why()
     {
         using var home = new TempHome();
         using var other = new TcpListener(IPAddress.Loopback, 0);
@@ -86,22 +87,71 @@ public sealed class RemoteOnByDefaultTests
 
         await using var app = await Start(home.Path, port);
         using var owner = Owner(app);
-        var status = JsonDocument.Parse((await owner.Ask(CallerRequests.Get("/sindri/remote", CallerRequests.Human(_token.Value)))).Body).RootElement;
+        var status = await Status(owner);
         var ping = await owner.Ask(CallerRequests.Get("/sindri/ping", CallerRequests.Human(_token.Value)));
 
         Assert.Equal(HttpStatusCode.OK, ping.Status);
-        Assert.Equal((true, false), (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean()));
+        Assert.Equal((true, false, port), (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean(), status.GetProperty("remotePort").GetInt32()));
         Assert.StartsWith($"another program holds 127.0.0.1:{port}", status.GetProperty("closedReason").GetString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task With_no_port_named_a_taken_default_port_moves_remote_access_to_a_free_port_that_status_names()
+    {
+        using var home = new TempHome();
+        using var other = new TcpListener(IPAddress.Loopback, 0);
+        other.Start();
+        var taken = ((IPEndPoint)other.LocalEndpoint).Port;
+
+        await using var app = await Start(home.Path, taken, new RemoteListenerOptions(taken, Named: false, PortFile: Path.Combine(home.Path, RemoteListenerOptions.PortFileName)));
+        using var owner = Owner(app);
+        var status = await Status(owner);
+        var port = status.GetProperty("remotePort").GetInt32();
+        using var remote = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(15) };
+
+        Assert.NotEqual(taken, port);
+        Assert.Equal((true, true, JsonValueKind.Null), (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean(), status.GetProperty("closedReason").ValueKind));
+        Assert.Contains($"-L {port}:127.0.0.1:{port} ", status.GetProperty("tunnel").GetString(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, (await remote.Ask(CallerRequests.Get("/app/ready"))).Status);
+        Assert.Equal(port, RemoteListenerOptions.Recorded(Path.Combine(home.Path, RemoteListenerOptions.PortFileName), fallback: -1));   // what 'sindri doctor' probes
+    }
+
+    [Fact]
+    public async Task A_default_port_taken_between_the_look_and_the_bind_moves_to_a_free_port_too()
+    {
+        using var home = new TempHome();
+        using var other = new TcpListener(IPAddress.Loopback, 0);
+        other.Start();
+        var taken = ((IPEndPoint)other.LocalEndpoint).Port;
+
+        // the look says the port is free; the bind then meets the other program
+        await using var app = await Start(home.Path, taken, new RemoteListenerOptions(taken, Named: false, Taken: static _ => false));
+        using var owner = Owner(app);
+        var status = await Status(owner);
+
+        Assert.NotEqual(taken, status.GetProperty("remotePort").GetInt32());
+        Assert.Equal((true, true), (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean()));
+    }
+
     // The host the API tests use, plus the service 'sindri serve' adds to open the remote port; it answers once that one attempt is over.
-    private static async Task<WebApplication> Start(string home, int port)
+    private static async Task<WebApplication> Start(string home, int port, RemoteListenerOptions? listener = null)
     {
         var app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => home, RemotePorts.Variable => port.ToString(CultureInfo.InvariantCulture), _ => null }, _token,
-            more: static services => services.AddHostedService<RemoteStart>());
+            more: services =>
+            {
+                _ = services.AddHostedService<RemoteStart>();
+                if (listener is not null)
+                {
+                    // why: the variable above always names a port; a test of "nobody named one" passes the listener its own options
+                    _ = services.AddSingleton<IRemoteListener>(sp => new RemoteListener(sp.GetRequiredService<RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), listener));
+                }
+            });
         await app.Services.GetServices<IHostedService>().OfType<RemoteStart>().Single().Opened;
         return app;
     }
+
+    private static async Task<JsonElement> Status(HttpClient owner) =>
+        JsonDocument.Parse((await owner.Ask(CallerRequests.Get("/sindri/remote", CallerRequests.Human(_token.Value)))).Body).RootElement;
 
     private static HttpClient Owner(WebApplication app) => new() { BaseAddress = new Uri(app.Urls.First()), Timeout = TimeSpan.FromSeconds(15) };
 

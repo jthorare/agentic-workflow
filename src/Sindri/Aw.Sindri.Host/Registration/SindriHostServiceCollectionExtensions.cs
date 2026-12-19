@@ -38,7 +38,7 @@ internal static class SindriHostServiceCollectionExtensions
 
     /// <summary>
     /// Adds the remote port (boards PR 13): the endpoint Kestrel watches, the listener over it, the pairing cap, the last-seen throttle and the page's files.
-    /// The port is AW_SINDRI_REMOTE_PORT, default 7411; nothing listens on it until 'sindri remote on'.
+    /// The port is AW_SINDRI_REMOTE_PORT; with none named it is 7411, or a free port when that one is taken. Serve opens it (RemoteStart).
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="environment">Reads AW_SINDRI_REMOTE_PORT and AW_SINDRI_REMOTE_HOST.</param>
@@ -46,14 +46,16 @@ internal static class SindriHostServiceCollectionExtensions
     internal static IServiceCollection AddSindriRemote(this IServiceCollection services, Func<string, string?> environment)
     {
         var port = Core.Remote.RemotePorts.From(environment);
+        var portFile = Path.Combine(Infrastructure.SettingsFromEnvironment.Read(environment).Home, Remote.RemoteListenerOptions.PortFileName);
+        var options = new Remote.RemoteListenerOptions(port, Core.Remote.RemotePorts.Named(environment), environment(Remote.RemoteListener.TargetVariable), portFile);
         return services
             .AddSingleton<Remote.RemoteEndpointSource>()
-            .AddSingleton<Core.Remote.IRemoteListener>(sp => new Remote.RemoteListener(sp.GetRequiredService<Remote.RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), port, environment(Remote.RemoteListener.TargetVariable)))
+            .AddSingleton<Core.Remote.IRemoteListener>(sp => new Remote.RemoteListener(sp.GetRequiredService<Remote.RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), options))
             .AddSingleton<Remote.RemotePairLimiter>()
             .AddSingleton<Remote.RemoteRoutes>()
             .AddSingleton<Remote.RemoteLastSeen>()
             .AddSingleton<Core.Remote.IRemoteAppAssets, Remote.BuiltInRemoteApp>()
-            .AddScoped<Core.Doctor.IDoctorChecks>(sp => new Remote.RemoteDoctorChecks(sp.GetRequiredService<Core.Remote.IPairedDeviceStore>(), port, Remote.LoopbackPortProbe.Answers,
+            .AddScoped<Core.Doctor.IDoctorChecks>(sp => new Remote.RemoteDoctorChecks(sp.GetRequiredService<Core.Remote.IPairedDeviceStore>(), Remote.RemoteListenerOptions.Recorded(portFile, port), Remote.LoopbackPortProbe.Answers,
                 OperatingSystem.IsMacOS() ? Daemon.LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null));   // the 'remote' rows
     }
 

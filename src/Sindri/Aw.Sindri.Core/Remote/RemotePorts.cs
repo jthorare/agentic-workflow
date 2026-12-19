@@ -27,6 +27,15 @@ public static class RemotePorts
     /// <param name="port">The remote port.</param>
     /// <param name="sindriPort">Sindri's own port.</param>
     /// <returns>The reason, or null.</returns>
+    /// <summary>Whether a person named the remote port. A named port that is taken stays closed; the default one falls back to a free port.</summary>
+    /// <param name="environment">Reads the variable.</param>
+    /// <returns>True when <see cref="Variable"/> holds a port number.</returns>
+    public static bool Named(Func<string, string?> environment)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        return int.TryParse(environment(Variable), NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port is >= 1 and <= 65535;
+    }
+
     public static string? Refusal(int port, int sindriPort) =>
         port == sindriPort ? string.Create(CultureInfo.InvariantCulture, $"the remote port {port} is Sindri's own port (fix: set {Variable} to another port)")
         : port is 80 or 443 ? string.Create(CultureInfo.InvariantCulture, $"the remote port can't be {port}: the sandbox proxy dials 80 and 443 (fix: set {Variable} to another port)")

@@ -30547,3 +30547,4 @@ const Aw.Sindri.Core.Remote.RemoteRequestRules.TicketProtocolPrefix = "sindri.ti
 static readonly Aw.Sindri.Core.Remote.RemoteSecrets.DeviceIdle -> System.TimeSpan
 static readonly Aw.Sindri.Core.Remote.RemoteSecrets.TicketLife -> System.TimeSpan
 Aw.Sindri.Core.Remote.IRemoteListener.ClosedReason.get -> string?
+static Aw.Sindri.Core.Remote.RemotePorts.Named(System.Func<string!, string?>! environment) -> bool
