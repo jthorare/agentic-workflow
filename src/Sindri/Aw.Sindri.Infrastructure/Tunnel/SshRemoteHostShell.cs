@@ -123,13 +123,20 @@ internal sealed class SshRemoteHostShell(IToolRunner runner, IProcessProbe probe
         return last is { IsSuccess: true } ? last : AwJson.Deserialize<T>(Encoding.UTF8.GetBytes(output), _json);
     }
 
-    // The host's Sindri ran and said something else: its own error line when it printed one (an older build without 'remote', a refusal), else the shape problem.
-    // The pair call never quotes stdout: that is where a pair code would be. Every quoted line is cleaned of control characters and cut.
-    // why: what the host wrote on stdout is never shown or stored (a pair answer holds the code); only its stderr, cleaned and cut
+    // Three cases, told apart by what came back. What the host wrote on stdout is never shown or stored (a pair answer holds the code): only its
+    // stderr, cleaned and cut. "Update Sindri" is said only when a Sindri answered: saying it to a host whose shell couldn't run the command sends the person the wrong way.
     private static Error Unreadable(SshHost host, string verb, ToolRun run)
     {
+        var exit = run.ExitCode.ToString(CultureInfo.InvariantCulture);
         var said = Last(run.Error, "nothing on stderr");
-        return SindriErrors.RemoteAnswerUnreadable.With($"'sindri {verb} --json' on {host} exited {run.ExitCode.ToString(CultureInfo.InvariantCulture)} and said: {said} (fix: update Sindri on {host} to this build)");
+        if (run.Output.Split('\n').Any(static l => l.TrimStart().StartsWith('{')))
+        {
+            return SindriErrors.RemoteAnswerUnreadable.With($"'sindri {verb} --json' on {host} answered in a shape this build can't read (exit {exit}, stderr: {said}) (fix: update the older Sindri, there or here)");
+        }
+
+        return run.Error.Contains("SND-", StringComparison.Ordinal)
+            ? SindriErrors.RemoteAnswerUnreadable.With($"'sindri {verb} --json' on {host} said: {said} (exit {exit}) (fix: run 'sindri {verb}' on {host}; a Sindri without that verb needs an update)")
+            : SindriErrors.RemoteAnswerUnreadable.With($"the login shell on {host} couldn't run 'sindri {verb} --json': exit {exit}, {said} (fix: the host needs sh, bash or zsh as login shell; csh, tcsh and fish before 3.1 aren't supported)");
     }
 
     private static string Last(string text, string none = "nothing")

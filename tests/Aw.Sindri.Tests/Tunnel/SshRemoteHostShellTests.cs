@@ -163,4 +163,27 @@ public sealed class SshRemoteHostShellTests
     private static ToolRun Exited(int code, string output, string error = "") => new(ToolOutcome.Exited, code, output, error);
 
     private static SshRemoteHostShell Shell(FakeToolRunner runner) => new(runner, new FakeProcessProbe(), _settings);
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_login_shell_that_cant_run_the_command_is_named_as_that_and_never_as_update_sindri()
+    {
+        var state = await Shell(new FakeToolRunner(Exited(1, string.Empty, "PATH=/home/joi/.local/bin:/usr/bin: Command not found."))).Status(_box, Token);
+
+        Assert.Equal(SindriErrors.RemoteAnswerUnreadable.Code, state.Error.Code);
+        Assert.Contains("the login shell on box couldn't run", state.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("exit 1", state.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("Command not found.", state.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("update", state.Error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_sindri_that_answers_json_of_another_shape_is_the_one_case_that_says_update()
+    {
+        var state = await Shell(new FakeToolRunner(Exited(0, "{\"running\":\"yes\",\"remotePort\":\"a-port\"}\n"))).Status(_box, Token);
+
+        Assert.Equal(SindriErrors.RemoteAnswerUnreadable.Code, state.Error.Code);
+        Assert.Contains("a shape this build can't read", state.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("update the older Sindri", state.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("a-port", state.Error.Message, StringComparison.Ordinal);
+    }
 }

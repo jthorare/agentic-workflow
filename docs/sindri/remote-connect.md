@@ -9,7 +9,9 @@ ssh command. The host's side (the remote port, pairing, revoke) is in [remote.md
 1. Sindri runs on the host, and remote access is on there: `sindri remote on`.
 2. `ssh <host>` logs in from this computer with a key and no prompt. Passwords and second factors don't work: ssh runs
    with `BatchMode=yes`.
-3. ssh already trusts the host's key. Sindri never accepts a host key for you. For a new host, run `ssh <host>` once in
+3. The host's login shell is sh, bash or zsh. csh, tcsh and fish before 3.1 can't run the command Sindri sends; connect
+   then says so with the shell's own words (`SND-REMOTE-022`).
+4. ssh already trusts the host's key. Sindri never accepts a host key for you. For a new host, run `ssh <host>` once in
    a terminal and answer ssh's question.
 
 ## The three verbs
