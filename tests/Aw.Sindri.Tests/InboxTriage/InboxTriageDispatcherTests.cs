@@ -86,9 +86,12 @@ public sealed class InboxTriageDispatcherTests
     [Fact]
     public async Task An_owner_reopen_is_the_next_attempt_and_starts_a_second_run_of_the_same_question()
     {
-        var (rig, starter, question) = await Ready("Push the branch?");
+        var rig = await TriageRig.Start();
+        await rig.Activate();
+        var starter = new Starter(rig);
+        var question = Question("Which style?");
         var dispatcher = Dispatcher(rig, starter);
-        await rig.V.Fold(EventTypes.TriageReopened, new TriageReopened("question:morning-check@1:1:ask"));
+        await rig.V.Fold(EventTypes.TriageReopened, new TriageReopened(await rig.HeldLowRisk(question.Run)));
 
         var first = await dispatcher.Dispatch(question, 2, Token);
         var again = await dispatcher.Dispatch(question, 2, Token);

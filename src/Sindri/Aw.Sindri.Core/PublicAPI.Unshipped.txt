@@ -30575,11 +30575,9 @@ Aw.Sindri.Core.Triage.IInboxTriageScheduler
 Aw.Sindri.Core.Triage.IInboxTriageScheduler.Schedule(Aw.Sindri.Core.Events.WorkflowQuestionPayload! question, int attempt) -> void
 Aw.Sindri.Core.Triage.InboxTriageRow.Attempt.get -> int
 Aw.Sindri.Core.Triage.InboxTriageRow.Attempt.init -> void
-Aw.Sindri.Core.Triage.InboxTriageRow.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out int? Item, out Aw.Sindri.Core.Triage.TriageState State, out Aw.Sindri.Core.Triage.TriageRisk Risk, out string! Question, out System.Collections.Generic.IReadOnlyList<string!>! Choices, out string? AnsweredBy, out System.DateTimeOffset UpdatedAt, out int Attempt, out bool OwnerCleared) -> void
-Aw.Sindri.Core.Triage.InboxTriageRow.InboxTriageRow(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, int? Item, Aw.Sindri.Core.Triage.TriageState State, Aw.Sindri.Core.Triage.TriageRisk Risk, string! Question, System.Collections.Generic.IReadOnlyList<string!>! Choices, string? AnsweredBy, System.DateTimeOffset UpdatedAt, int Attempt = 1, bool OwnerCleared = false) -> void
-Aw.Sindri.Core.Triage.InboxTriageRow.OwnerCleared.get -> bool
-Aw.Sindri.Core.Triage.InboxTriageRow.OwnerCleared.init -> void
 const Aw.Sindri.Core.Triage.TriageRules.TriageWorkflowSlug = "inbox-triage" -> string!
 static Aw.Sindri.Core.Triage.TriageRules.IsTriageRun(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run) -> bool
 Aw.Sindri.Core.Graph.WorkflowActivationScan
 static Aw.Sindri.Core.Graph.WorkflowActivationScan.Newest(Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Graph.Ids.WorkflowId workflow, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Events.WorkflowChangedPayload?>!>
+Aw.Sindri.Core.Triage.InboxTriageRow.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out int? Item, out Aw.Sindri.Core.Triage.TriageState State, out Aw.Sindri.Core.Triage.TriageRisk Risk, out string! Question, out System.Collections.Generic.IReadOnlyList<string!>! Choices, out string? AnsweredBy, out System.DateTimeOffset UpdatedAt, out int Attempt) -> void
+Aw.Sindri.Core.Triage.InboxTriageRow.InboxTriageRow(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, int? Item, Aw.Sindri.Core.Triage.TriageState State, Aw.Sindri.Core.Triage.TriageRisk Risk, string! Question, System.Collections.Generic.IReadOnlyList<string!>! Choices, string? AnsweredBy, System.DateTimeOffset UpdatedAt, int Attempt = 1) -> void

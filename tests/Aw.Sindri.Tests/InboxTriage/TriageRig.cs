@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel;
 using Aw.Redaction;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Events;
@@ -24,6 +25,7 @@ internal sealed class TriageRig
     internal static readonly NodeId Ask = NodeId.From("ask");
 
     private int _runs;
+    private int _seeds;
 
     private TriageRig()
     {
@@ -88,6 +90,27 @@ internal sealed class TriageRig
     {
         await V.Fold(EventTypes.WorkflowQuestion, payload);
         return Core.Triage.TriageRules.KeyOf(payload.Run, payload.Node, payload.Item);
+    }
+
+    /// <summary>A low-risk question that is Held, as a dispatch failure or a missing row would leave it; the fold alone never makes one, so the row is seeded. Returns its triage key.</summary>
+    internal async Task<string> HeldLowRisk(WorkflowRunId run, int? item = null)
+    {
+        var row = new Core.Triage.InboxTriageRow(run, Ask, item, Core.Triage.TriageState.Held, Core.Triage.TriageRisk.Low, "Which style?", ["short", "long"], AnsweredBy: null, Slice.Clock.GetUtcNow());
+        var key = Core.Triage.TriageRules.KeyOf(run, Ask, item);
+        _ = (await V.Views.Open(Core.Views.ViewSchema.Version, Token)).Value;
+        var applied = (await V.Views.Apply([Recorded.Of(Slice.Events, "test.seed", new TriageReopened(key), 9_000 + ++_seeds)], [new SeedProjection(key, row)], Slice.Clock.GetUtcNow(), Token)).Value;
+        Assert.Null(applied.Stall);
+        return key;
+    }
+
+    private sealed class SeedProjection(string key, Core.Triage.InboxTriageRow row) : Core.Views.IProjection
+    {
+        public IReadOnlyList<string> Views => [Core.Views.ViewNames.InboxTriage];
+
+        public bool Handles(string eventType) => string.Equals(eventType, "test.seed", StringComparison.Ordinal);
+
+        public async ValueTask<Result<Unit>> Apply(Core.Ledger.LedgerEvent recorded, Core.Views.IViewRows rows, CancellationToken cancellationToken) =>
+            await rows.Put(Core.Views.ViewNames.InboxTriage, key, row, cancellationToken).ConfigureAwait(false);
     }
 
     internal TriageAuthority Authority() => new(Runs, Workflows, Slice.Store, Slice.Events);

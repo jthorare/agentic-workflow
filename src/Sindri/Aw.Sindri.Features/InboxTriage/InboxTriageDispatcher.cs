@@ -63,7 +63,7 @@ internal sealed class InboxTriageDispatcher(IWorkflowStore workflows, IGraphRunS
             return SindriErrors.TriageNotFound.With($"the triage row of '{key}' is not in the views yet");
         }
 
-        if (row.State != TriageState.Open || (row.Risk == TriageRisk.High && !row.OwnerCleared))
+        if (row.State != TriageState.Open || row.Risk == TriageRisk.High)
         {
             return TriageDispatch.Held;
         }

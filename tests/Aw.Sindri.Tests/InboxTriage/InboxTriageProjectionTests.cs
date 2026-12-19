@@ -47,11 +47,10 @@ public sealed class InboxTriageProjectionTests
     }
 
     [Fact]
-    public async Task A_reopen_puts_a_held_row_back_to_open_and_leaves_a_settled_row_alone()
+    public async Task A_reopen_puts_a_held_low_risk_row_back_to_open_and_leaves_a_settled_row_alone()
     {
         var rig = await TriageRig.Start();
-        var asker = await rig.AskerRun();
-        var held = await rig.Question(asker, "Push the branch?", "yes", "no");
+        var held = await rig.HeldLowRisk(await rig.AskerRun());
         var other = await rig.AskerRun();
         var settled = await rig.Question(other, "Merge it?", "yes", "no");
         await rig.V.Fold(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(other, TriageRig.Ask, "no", "human:ui"));
@@ -64,18 +63,28 @@ public sealed class InboxTriageProjectionTests
     }
 
     [Fact]
-    public async Task A_reopen_clears_the_row_for_triage_and_counts_one_more_attempt_once_per_reopen()
+    public async Task A_reopen_counts_one_more_attempt_and_a_repeat_after_it_changes_nothing()
     {
         var rig = await TriageRig.Start();
-        var key = await rig.Question(await rig.AskerRun(), "Push the branch?", "yes", "no");
-        var before = await Row(rig, key);
+        var key = await rig.HeldLowRisk(await rig.AskerRun());
 
         await rig.V.Fold(EventTypes.TriageReopened, new TriageReopened(key));
         await rig.V.Fold(EventTypes.TriageReopened, new TriageReopened(key));
 
         var row = await Row(rig, key);
-        Assert.Equal((1, false, TriageRisk.High), (before.Attempt, before.OwnerCleared, before.Risk));
-        Assert.Equal((2, true, TriageRisk.High), (row.Attempt, row.OwnerCleared, row.Risk));
+        Assert.Equal((TriageState.Open, 2), (row.State, row.Attempt));
+    }
+
+    [Fact]
+    public async Task A_reopen_event_never_frees_a_high_risk_row()
+    {
+        var rig = await TriageRig.Start();
+        var key = await rig.Question(await rig.AskerRun(), "Push the branch?", "yes", "no");
+
+        await rig.V.Fold(EventTypes.TriageReopened, new TriageReopened(key));
+
+        var row = await Row(rig, key);
+        Assert.Equal((TriageState.Held, TriageRisk.High, 1), (row.State, row.Risk, row.Attempt));
     }
 
     [Fact]

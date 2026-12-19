@@ -62,7 +62,7 @@ public sealed class TriageAnswerTrustBoundaryTests
     }
 
     [Fact]
-    public async Task A_high_risk_question_the_owner_reopened_is_answered()
+    public async Task A_high_risk_question_stays_held_even_when_a_reopen_event_names_it()
     {
         var rig = await TriageRig.Start();
         await rig.Activate();
@@ -71,7 +71,8 @@ public sealed class TriageAnswerTrustBoundaryTests
 
         var done = await rig.Port().Answer(await rig.TriageRun(), new TriageAnswerAsk(key, Text: null, "no"), Token);
 
-        Assert.Equal((TriageOutcome.Answered, TriageRisk.High, "no"), (done.Value.Outcome, done.Value.Risk, done.Value.Answer));
+        Assert.Equal((TriageOutcome.Held, TriageRisk.High, null), (done.Value.Outcome, done.Value.Risk, done.Value.Answer));
+        Assert.Empty(rig.Answerer.Answers);
     }
 
     [Fact]
@@ -167,7 +168,7 @@ public sealed class TriageAnswerTrustBoundaryTests
         var key = await rig.Question(asker, "Which style?", "short");
         var triage = await rig.TriageRun();
         _ = (await rig.Port().Answer(triage, new TriageAnswerAsk(key, Text: null, "short"), Token)).Value;
-        await rig.V.Fold(Core.Events.EventTypes.WorkflowAnswered, new Core.Events.WorkflowAnsweredPayload(asker, TriageRig.Ask, "short", "service:inbox-triage"));
+        await rig.V.Fold(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(asker, TriageRig.Ask, "short", "service:inbox-triage"));
 
         var again = await rig.Port().Answer(triage, new TriageAnswerAsk(key, Text: null, "short"), Token);
 

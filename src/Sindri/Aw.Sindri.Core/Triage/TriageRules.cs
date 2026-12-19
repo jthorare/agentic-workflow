@@ -54,15 +54,18 @@ public static class TriageRules
     /// <returns>The key.</returns>
     public static string KeyOf(WorkflowRunId run, NodeId node, int? item) => NeedsYouRowIds.WorkflowQuestion(run, node, item).Value;
 
-    /// <summary>Whether the owner may take a row back for triage: only a held row. A settled row is answered, so there is nothing to reopen.</summary>
+    /// <summary>Whether the owner may take a row back for triage: only a held, low-risk row (held for a passing reason). A high-risk row is the owner's to answer. A settled row is answered, so there is nothing to reopen.</summary>
     /// <param name="row">The row.</param>
-    /// <returns>Null when it may reopen; else SND-TRIAGE-002 for a settled row and SND-TRIAGE-003 for an open one.</returns>
+    /// <returns>Null when it may reopen; else SND-TRIAGE-001 for a high-risk row, SND-TRIAGE-002 for a settled row and SND-TRIAGE-003 for an open one.</returns>
     public static Error? ReopenRefusal(InboxTriageRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
         if (row.State == TriageState.Held)
         {
-            return null;
+            // why: a high-risk question is always the owner's, so reopening it would hand it to automation; it stays in the owner's NeedsYou queue
+            return row.Risk == TriageRisk.High
+                ? SindriErrors.TriageHighRisk.With("a high-risk question stays with the owner and triage never answers it (fix: answer it from your NeedsYou queue)")
+                : null;
         }
 
         return row.State == TriageState.Settled

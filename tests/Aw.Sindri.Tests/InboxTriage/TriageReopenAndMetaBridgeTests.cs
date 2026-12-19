@@ -14,10 +14,10 @@ public sealed class TriageReopenAndMetaBridgeTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Reopen_succeeds_on_a_held_row_and_the_view_folds_it_back_to_open()
+    public async Task Reopen_succeeds_on_a_held_low_risk_row_and_the_view_folds_it_back_to_open()
     {
         var rig = await TriageRig.Start();
-        var key = await rig.Question(await rig.AskerRun(), "Push the branch?", "yes", "no");
+        var key = await rig.HeldLowRisk(await rig.AskerRun());
         using var owner = rig.Slice.Callers.Enter(A.Caller().Human().Build());
 
         var reopened = await Service(rig).Handle(new ReopenTriageRequest(key), Token);
@@ -26,7 +26,7 @@ public sealed class TriageReopenAndMetaBridgeTests
         var recorded = Assert.Single(rig.Slice.Store.Events, static e => e.Envelope.Type == EventTypes.TriageReopened);
         await rig.V.Apply([recorded]);
         var row = (await rig.V.Views.Get<InboxTriageRow>(Core.Views.ViewNames.InboxTriage, key, Token)).Value!;
-        Assert.Equal((TriageState.Open, 2, true), (row.State, row.Attempt, row.OwnerCleared));
+        Assert.Equal((TriageState.Open, 2), (row.State, row.Attempt));
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public sealed class TriageReopenAndMetaBridgeTests
     {
         var rig = await TriageRig.Start();
         var asker = await rig.AskerRun();
-        var key = await rig.Question(new WorkflowQuestionPayload(asker, TriageRig.Ask, "Push the branch?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow") { Item = 2 });
+        var key = await rig.HeldLowRisk(asker, item: 2);
         var scheduler = new RecordingScheduler();
         using var owner = rig.Slice.Callers.Enter(A.Caller().Human().Build());
 
@@ -42,20 +42,35 @@ public sealed class TriageReopenAndMetaBridgeTests
         _ = await Service(rig, scheduler).Handle(new ReopenTriageRequest("question:nobody@1:1:ask"), Token);
 
         var (queued, attempt) = Assert.Single(scheduler.Queued);
-        Assert.Equal((asker, TriageRig.Ask, 2, "Push the branch?", 2), (queued.Run, queued.Node, queued.Item, queued.Question, attempt));
+        Assert.Equal((asker, TriageRig.Ask, 2, "Which style?", 2), (queued.Run, queued.Node, queued.Item, queued.Question, attempt));
     }
 
     [Fact]
     public async Task A_second_reopen_before_the_view_folds_the_first_adds_no_second_event()
     {
         var rig = await TriageRig.Start();
-        var key = await rig.Question(await rig.AskerRun(), "Push the branch?", "yes", "no");
+        var key = await rig.HeldLowRisk(await rig.AskerRun());
         using var owner = rig.Slice.Callers.Enter(A.Caller().Human().Build());
 
         _ = await Service(rig).Handle(new ReopenTriageRequest(key), Token);
         _ = await Service(rig).Handle(new ReopenTriageRequest(key), Token);
 
         _ = Assert.Single(rig.Slice.Store.Events, static e => e.Envelope.Type == EventTypes.TriageReopened);
+    }
+
+    [Fact]
+    public async Task Reopen_of_a_high_risk_row_is_refused_for_the_owner_too_and_queues_and_records_nothing()
+    {
+        var rig = await TriageRig.Start();
+        var key = await rig.Question(await rig.AskerRun(), "Push the branch?", "yes", "no");
+        var scheduler = new RecordingScheduler();
+        using var owner = rig.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var reopened = await Service(rig, scheduler).Handle(new ReopenTriageRequest(key), Token);
+
+        Assert.Equal(SindriErrors.TriageHighRisk.Code, reopened.Error.Code);
+        Assert.Empty(rig.Slice.Store.Events);
+        Assert.Empty(scheduler.Queued);
     }
 
     [Fact]

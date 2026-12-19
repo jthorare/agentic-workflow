@@ -51,8 +51,8 @@ internal sealed class TriageAnswerPort(TriageAuthority authority, IViewReader vi
             return SindriErrors.AuthRefused.With("triage_answer: the 'inbox-triage' workflow does not answer its own questions");
         }
 
-        // why: the stored risk decides, never the node's config; a held row, or a high-risk one the owner did not clear by reopening it, stays with the owner
-        if (row.State == TriageState.Held || (row.Risk == TriageRisk.High && !row.OwnerCleared))
+        // why: the stored risk decides, never the node's config; a held row or a high-risk one stays with the owner, whoever reopened what
+        if (row.State == TriageState.Held || row.Risk == TriageRisk.High)
         {
             return new TriageAnswered(TriageOutcome.Held, row.Risk, Answer: null);
         }
