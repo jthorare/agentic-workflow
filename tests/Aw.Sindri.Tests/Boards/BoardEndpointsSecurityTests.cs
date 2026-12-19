@@ -18,7 +18,7 @@ using static Aw.Sindri.Tests.Callers.CallerRequests;
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>
-/// Shipped HTTP route guards, fencing, ViewsReady rebuild/stall safety, and reopen/revert edge cases for board cards (#5468).
+/// Shipped HTTP route fencing and write attribution, ViewsReady rebuild/stall safety, and reopen/revert edge cases for board cards (#5468).
 /// </summary>
 public sealed class BoardEndpointsSecurityTests
 {
@@ -27,21 +27,57 @@ public sealed class BoardEndpointsSecurityTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    // Every write route of the boards' catalog (BoardRows), by name, with who may call it. A route added to BoardRows fails
+    // Every_board_write_route_is_listed_with_who_may_call_it until it is put in one of the two lists: that is the decision of who may call it.
+    private static readonly string[] _sessionMayWrite =
+    [
+        "POST /sindri/boards",
+        "POST /sindri/boards/{board}/sync-linear",
+        "POST /sindri/boards/{board}/bindings",
+        "POST /sindri/boards/{board}/bindings/{binding}/state",
+        "POST /sindri/boards/{board}/settings",
+        "POST /sindri/board-cards",
+        "POST /sindri/board-cards/link",
+        "POST /sindri/board-cards/reopen",
+        "POST /sindri/board-cards/hands-off",
+        "POST /sindri/board-cards/move",
+        "POST /sindri/agents/bind",   // a session binds itself, and only itself (boards spec D6)
+    ];
+
+    // The owner's alone: both act on the owner's own Rex windows (OwnerCaller, SND-AUTH-002).
+    private static readonly string[] _ownerOnly =
+    [
+        "POST /sindri/rex/focus",
+        "POST /sindri/boards/{board}/wall",
+    ];
+
+    [Fact, Trait("Lane", "unit")]
+    public void Every_board_write_route_is_listed_with_who_may_call_it()
+    {
+        var rows = Host.Catalog.BoardRows.All;
+
+        Assert.Equal(_sessionMayWrite.Concat(_ownerOnly).Order(StringComparer.Ordinal), rows.Select(static r => $"{r.Method} {r.Route}").Order(StringComparer.Ordinal));
+        Assert.Equal(_sessionMayWrite.Order(StringComparer.Ordinal), rows.Where(static r => r.SessionOk).Select(static r => $"{r.Method} {r.Route}").Order(StringComparer.Ordinal));
+    }
+
+    // #5508 gave an agent session the owner's board and card writes (BoardRows: SessionOk), so a session is no longer refused here. What still guards the owner:
+    // the session's answers are fenced, and every event its writes append names the session, never the human.
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]
-    public async Task Shipped_board_card_endpoints_enforce_owner_writes_and_fence_session_reads()
+    public async Task Shipped_board_card_endpoints_fence_a_sessions_writes_and_reads_and_record_the_session_as_their_actor()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await GoldenHost.Start(temporary: true, ct);
         await ViewScenarios.Approve(host, ct);
         await ViewScenarios.CatchUp(host, ct);
-        var (cardId, upsertBody) = await SeedBoardAndCard(host, ct);
+        var (boardId, cardId, upsertBody) = await SeedBoardAndCard(host, ct);
         var ledger = host.App.Services.GetRequiredService<ILedgerReader>();
         var headBefore = (await ledger.Head(ct)).Value;
 
         using (AsSession())
         {
             var session = Human(host.Token.Value);
-            await AssertSessionDenied(host, session, cardId, upsertBody, ct);
+            await AssertSessionWritesFenced(host, session, cardId, upsertBody, ct);
+            await AssertOwnerOnlyRefused(host, session, boardId, ct);
 
             var sessionRead = await host.Http.Ask(Get($"/sindri/board-cards/{cardId}", session));
             Assert.Equal(HttpStatusCode.OK, sessionRead.Status);
@@ -49,8 +85,9 @@ public sealed class BoardEndpointsSecurityTests
         }
 
         var tail = (await ledger.ReadAfter(headBefore, 100, ct)).Value;
-        Assert.NotEmpty(tail);
-        Assert.All(tail, static e => Assert.Equal(EventTypes.CommandHandled, e.Envelope.Type));
+        var written = tail.Where(static e => e.Envelope.Type != EventTypes.CommandHandled).ToList();
+        Assert.NotEmpty(written);   // the session's link, move and hands-off each appended an event
+        Assert.All(tail, static e => Assert.StartsWith("session:", e.Envelope.Actor, StringComparison.Ordinal));
 
         var fenced = await host.Http.Ask(Get($"/sindri/board-cards/{cardId}?fence=1", Human(host.Token.Value)));
         Assert.Equal(HttpStatusCode.OK, fenced.Status);
@@ -70,7 +107,7 @@ public sealed class BoardEndpointsSecurityTests
         Assert.StartsWith(Fence, card.GetProperty("source").GetProperty("workspace").GetString(), StringComparison.Ordinal);
     }
 
-    private static async Task<(string CardId, string UpsertBody)> SeedBoardAndCard(GoldenHost host, CancellationToken ct)
+    private static async Task<(string BoardId, string CardId, string UpsertBody)> SeedBoardAndCard(GoldenHost host, CancellationToken ct)
     {
         var human = Human(host.Token.Value);
         var createdBoard = await host.Http.Ask(Post("/sindri/boards", """{"name":"Work"}""", human));
@@ -82,23 +119,47 @@ public sealed class BoardEndpointsSecurityTests
         Assert.Equal(HttpStatusCode.OK, createdCard.Status);
         await ViewScenarios.CatchUp(host, ct);
         var cardId = JsonDocument.Parse(createdCard.Body).RootElement.GetProperty("card").GetProperty("id").GetString()!;
-        return (cardId, upsertBody);
+        return (boardId, cardId, upsertBody);
     }
 
-    private static async Task AssertSessionDenied(GoldenHost host, (string Name, string Value)[] session, string cardId, string upsertBody, CancellationToken ct)
+    private static async Task AssertSessionWritesFenced(GoldenHost host, (string Name, string Value)[] session, string cardId, string upsertBody, CancellationToken ct)
     {
         var writes = new (string Path, string Body)[]
         {
             ("/sindri/board-cards", upsertBody),
             ("/sindri/board-cards/link", $$"""{"card":"{{cardId}}","kind":"pr","reference":"a/b#7"}"""),
-            ("/sindri/board-cards/reopen", $$"""{"card":"{{cardId}}","reason":"retest"}"""),
-            ("/sindri/board-cards/hands-off", $$"""{"card":"{{cardId}}","on":true}"""),
             ("/sindri/board-cards/move", $$"""{"card":"{{cardId}}","column":"In Progress"}"""),
+            ("/sindri/board-cards/hands-off", $$"""{"card":"{{cardId}}","on":true}"""),
+        };
+        foreach (var (path, body) in writes)
+        {
+            // why: a move that changed the column waits for the views before it looks for bindings to start (CardAutomationGate.Fresh), and this host projects only when asked
+            var asked = host.Http.Ask(Post(path, body, session));
+            while (!asked.IsCompleted)
+            {
+                await ViewScenarios.CatchUp(host, ct);
+                await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
+            }
+
+            var answered = await asked;
+            Assert.True(answered.Status == HttpStatusCode.OK, path + " answered " + answered.Status + ": " + answered.Body);
+            using var doc = JsonDocument.Parse(answered.Body);
+            Assert.StartsWith(Fence, doc.RootElement.GetProperty("card").GetProperty("title").GetString(), StringComparison.Ordinal);
+            await ViewScenarios.CatchUp(host, ct);
+        }
+    }
+
+    private static async Task AssertOwnerOnlyRefused(GoldenHost host, (string Name, string Value)[] session, string boardId, CancellationToken ct)
+    {
+        var writes = new (string Path, string Body)[]
+        {
+            ("/sindri/rex/focus", """{"block":"block-1"}"""),
+            ($"/sindri/boards/{boardId}/wall", "{}"),
         };
         foreach (var (path, body) in writes)
         {
             var denied = await host.Http.Ask(Post(path, body, session));
-            Assert.Equal(HttpStatusCode.Forbidden, denied.Status);
+            Assert.True(denied.Status == HttpStatusCode.Forbidden, path + " answered " + denied.Status + ": " + denied.Body);
             Assert.Contains(SindriErrors.AuthRefused.Code, denied.Body, StringComparison.Ordinal);
             await ViewScenarios.CatchUp(host, ct);
         }
