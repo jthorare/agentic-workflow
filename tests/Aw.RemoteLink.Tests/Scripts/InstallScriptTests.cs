@@ -6,7 +6,7 @@ using Aw.RemoteLink.Testing;
 namespace Aw.RemoteLink.Tests.Scripts;
 
 /// <summary>
-/// Runs the real add command (<see cref="AuthorizedKeysCommands.Install"/>) under sh, dash, bash --posix and zsh, each test in its own temp HOME.
+/// Runs the real add command (<see cref="AuthorizedKeysCommands.Install"/>) under sh, dash, bash --posix, zsh and busybox sh, each test in its own temp HOME.
 /// The command string carries its values; nothing is read from stdin, so stdin is closed. macOS itself: not run.
 /// </summary>
 [Lane(TestLane.Integration)]
@@ -156,5 +156,21 @@ public sealed class InstallScriptTests
         File.SetUnixFileMode(world.AuthorizedKeys, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         Assert.Equal(1, run.ExitCode);
         Assert.Equal("ssh-rsa AAAAB3a a@h", await File.ReadAllTextAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public async Task A_link_to_a_file_that_is_not_there_gets_no_new_file(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+        _ = Directory.CreateDirectory(world.Ssh);
+        var target = Path.Combine(world.Root, "keys");
+        _ = File.CreateSymbolicLink(world.AuthorizedKeys, target);
+
+        var run = await world.Run(shell, _command);
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains("isn't there", run.Stderr, StringComparison.Ordinal);
+        Assert.False(File.Exists(target));
     }
 }

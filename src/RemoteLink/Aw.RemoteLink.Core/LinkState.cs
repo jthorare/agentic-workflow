@@ -50,6 +50,9 @@ public sealed record LinkState
     /// <summary>Gets a cleaned line from the computer or the transport that says more, in <see cref="LinkPhase.Failed"/>; never a secret.</summary>
     public string? Detail { get; private init; }
 
+    /// <summary>Gets which install was expected and which one answered, when <see cref="Failure"/> is <see cref="LinkFailure.ComputerChanged"/>.</summary>
+    public InstallChange? InstallChange { get; private init; }
+
     /// <summary>Makes the state that waits for the person to trust a host key.</summary>
     /// <param name="seen">The key and, for a changed key, the old one.</param>
     /// <returns>The state.</returns>
@@ -71,4 +74,13 @@ public sealed record LinkState
     /// <returns>The state.</returns>
     public static LinkState Failed(LinkFailure failure, string? detail = null) =>
         new(LinkPhase.Failed) { Failure = failure, Detail = detail is null ? null : LinkRules.Clean(detail) };
+
+    /// <summary>Makes the failed state of a computer behind which another Sindri answers.</summary>
+    /// <param name="change">The two installs.</param>
+    /// <returns>The state.</returns>
+    public static LinkState Failed(InstallChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return new(LinkPhase.Failed) { Failure = LinkFailure.ComputerChanged, Detail = LinkRules.Clean(change.ToString()), InstallChange = change };
+    }
 }

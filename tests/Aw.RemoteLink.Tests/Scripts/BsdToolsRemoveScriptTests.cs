@@ -11,9 +11,9 @@ namespace Aw.RemoteLink.Tests.Scripts;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class BsdToolsRemoveScriptTests
 {
-    private static readonly string _command = AuthorizedKeysCommands.Remove("laptop").Value;
+    private static readonly string _command = AuthorizedKeysCommands.Remove(RemoveScriptTests.Mine).Value;
 
-    public static TheoryData<string> Shells => ScriptWorld.Shells;
+    public static TheoryData<string> Shells => ScriptWorld.StubShells;
 
     [Theory]
     [MemberData(nameof(Shells))]

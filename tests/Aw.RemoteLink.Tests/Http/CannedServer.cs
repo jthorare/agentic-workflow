@@ -72,8 +72,9 @@ internal sealed class CannedServer : IAsyncDisposable
             {
                 return;
             }
-            catch (ObjectDisposedException)
+            catch (InvalidOperationException)
             {
+                // Stopped between two calls, or disposed.
                 return;
             }
         }

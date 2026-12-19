@@ -40,14 +40,11 @@ internal static class StatusJudge
 
         if (run.Stored.Paired is { } paired && paired.Install != install)
         {
-            return DialOutcome.Stop(LinkFailure.ComputerChanged, Changed(paired.Install, install));
+            return DialOutcome.Stop(new InstallChange(paired.Install, install));
         }
 
         run.Install = install;
         run.RemotePort = port;
         return null;
     }
-
-    internal static string Changed(InstallId? was, InstallId? now) =>
-        LinkRules.Clean($"another Sindri answers behind this computer than the one this phone paired with (was install {was?.Value ?? "unknown"}, now install {now?.Value ?? "unknown"})");
 }

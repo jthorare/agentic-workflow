@@ -7,7 +7,7 @@ namespace Aw.RemoteLink.Tests.Scripts;
 
 /// <summary>
 /// One temp folder per test, with a HOME inside it, a folder of stub programs that come first on PATH, and a way to run the REAL command strings the link sends
-/// (taken from the C# constants through 'AuthorizedKeysCommands' and 'SindriCommands') under sh, dash, bash --posix or zsh, as the computer's login shell
+/// (taken from the C# constants through 'AuthorizedKeysCommands' and 'SindriCommands') under sh, dash, bash --posix, zsh or busybox sh, as the computer's login shell
 /// does with '$SHELL -c "&lt;command&gt;"'. It never touches the real home. macOS itself is not run: the BSD behaviour is stubbed.
 /// </summary>
 internal sealed class ScriptWorld : IDisposable
@@ -26,23 +26,27 @@ internal sealed class ScriptWorld : IDisposable
         _ = Directory.CreateDirectory(Stubs);
     }
 
-    internal static TheoryData<string> Shells => ["sh", "dash", "bash", "zsh"];
+    internal static TheoryData<string> Shells => ["sh", "dash", "bash", "zsh", "busybox"];
 
-    internal static TheoryData<string, string> ShellsAndHomes
+    /// <summary>Gets the shells that run the programs on PATH. busybox sh runs its own grep, mv and stat whatever PATH says, so a stub would prove nothing there.</summary>
+    internal static TheoryData<string> StubShells => ["sh", "dash", "bash", "zsh"];
+
+    internal static TheoryData<string, string> ShellsAndHomes => With(Shells);
+
+    internal static TheoryData<string, string> StubShellsAndHomes => With(StubShells);
+
+    private static TheoryData<string, string> With(TheoryData<string> shells)
     {
-        get
+        var data = new TheoryData<string, string>();
+        foreach (var shell in shells.Select(static row => row.Data))
         {
-            var data = new TheoryData<string, string>();
-            foreach (var shell in new[] { "sh", "dash", "bash", "zsh" })
+            foreach (var home in new[] { "home", "with space", "it's here" })
             {
-                foreach (var home in new[] { "home", "with space", "it's here" })
-                {
-                    data.Add(shell, home);
-                }
+                data.Add(shell, home);
             }
-
-            return data;
         }
+
+        return data;
     }
 
     internal string Root => _root.FullName;
@@ -90,6 +94,10 @@ internal sealed class ScriptWorld : IDisposable
         if (shell == "bash")
         {
             info.ArgumentList.Add("--posix");
+        }
+        else if (shell == "busybox")
+        {
+            info.ArgumentList.Add("sh");
         }
 
         info.ArgumentList.Add("-c");

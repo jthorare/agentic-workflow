@@ -10,7 +10,7 @@ public static class SindriCommands
     // Sets $S to the first of the three that is an executable; exits 127 when none is.
     private const string Locate =
         "S=; for c in sindri \"$HOME/.local/bin/sindri\" \"$HOME/.agentic-workflow/bin/cs/current/sindri\"; do " +
-        "if command -v \"$c\" >/dev/null 2>&1; then S=\"$c\"; break; fi; done; [ -n \"$S\" ] || exit 127; ";
+        "case \"$c\" in */*) [ -f \"$c\" ] && [ -x \"$c\" ];; *) command -v \"$c\" >/dev/null 2>&1;; esac && { S=\"$c\"; break; }; done; [ -n \"$S\" ] || exit 127; ";
 
     // Detached so the ssh exec returns: no stdin, stdout and stderr to /dev/null, in the background. 'setsid' (when there is one) starts a new session, so
     // closing the ssh session sends no hangup to it. Whether Sindri also survives the person logging out of that box without 'loginctl enable-linger' is to be

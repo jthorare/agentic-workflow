@@ -49,9 +49,18 @@ public sealed class LinkOverRealSshTests : IAsyncDisposable
         Assert.Equal(LinkPhase.CheckingLink, link.Resume().Phase);
         await Until(() => link.State.Phase == LinkPhase.Connected);
 
-        await File.AppendAllTextAsync(server.AuthorizedKeys, _key.Line("sindri-phone:" + link.Computer.Id), Ct);
+        // While another line holds the same key the phone would keep its access, so nothing changes and the phone says so.
+        var mine = _key.Line("sindri-phone:" + link.Computer.Id);
+        await File.AppendAllTextAsync(server.AuthorizedKeys, mine, Ct);
+        var refused = (await link.RemoveKeyFromComputer(Ct)).Value;
+        Assert.Contains("another line", refused.Detail, StringComparison.Ordinal);
+        Assert.Equal(_key.Line("scratch") + mine, await File.ReadAllTextAsync(server.AuthorizedKeys, Ct));
+
+        const string Other = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDeskPhn desk\n";
+        await File.WriteAllTextAsync(server.AuthorizedKeys, Other + mine, Ct);
         Assert.Equal(LinkPhase.Idle, (await link.RemoveKeyFromComputer(Ct)).Value.Phase);
-        Assert.Equal(_key.Line("scratch"), await File.ReadAllTextAsync(server.AuthorizedKeys, Ct));
+        Assert.Equal(Other, await File.ReadAllTextAsync(server.AuthorizedKeys, Ct));
+        Assert.Equal(LinkFailure.KeyRejected, (await link.Connect(Ct)).Value.Failure);
     }
 
     [Fact]

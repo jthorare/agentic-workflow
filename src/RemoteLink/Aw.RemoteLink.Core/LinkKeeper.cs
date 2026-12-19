@@ -9,6 +9,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
 {
     private TaskCompletionSource _kick = NewKick();
     private int _attempt;
+    private InstallChange? _change;
 
     /// <summary>Asks for a probe now (the app came back from the background).</summary>
     internal void Wake() => _ = Volatile.Read(ref _kick).TrySetResult();
@@ -29,7 +30,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
                 live.Release();
                 if (end.Final is { } final)
                 {
-                    box.Set(LinkState.Failed(final, end.Detail));
+                    box.Set(end.Change is { } change ? LinkState.Failed(change) : LinkState.Failed(final, end.Detail));
                     ended = true;
                     return;
                 }
@@ -151,7 +152,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
 
         if (probe == ProbeResult.ComputerChanged)
         {
-            return new WatchEnd(LinkFailure.ComputerChanged, "another Sindri answers behind this computer than the one this link was made for");
+            return new WatchEnd(LinkFailure.ComputerChanged, "another Sindri answers", _change);
         }
 
         if (probe == ProbeResult.AccessEnded)
@@ -173,6 +174,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
 
         if (reached is not { Kind: ReachKind.Sindri, Install: { } id } || id != live.Install)
         {
+            _change = new InstallChange(live.Install, reached.Install);
             return ProbeResult.ComputerChanged;
         }
 
@@ -204,7 +206,7 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
                 return live;
             }
 
-            if (!LinkRules.Retries(outcome.Failure ?? LinkFailure.Other))
+            if (!LinkRules.Retries(outcome.Failure ?? LinkFailure.Other, _attempt))
             {
                 box.Set(outcome.ToState());
                 return null;
