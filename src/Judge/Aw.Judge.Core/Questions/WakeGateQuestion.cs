@@ -80,12 +80,12 @@ public static partial class WakeGateQuestion
     private static partial Regex BotNoise { get; }
 
     // A bot notice that reports a failure is still worth a look: it never drops on the bot rule alone.
-    [GeneratedRegex(@"\b(?:fail(?:ed|ing|ure)?|error|blocked)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\b(?:fail(?:ed|ing|ure)?|error|blocked|blocker|approv(?:e|al)|decision|stuck|cannot|can'?t|broken|red|need(?:s)?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Failure { get; }
 
     // An explicit blocker or decision request. An incidental word ("fixed the error", "0 tests failed", "no blocker") goes to the model.
     [GeneratedRegex(
-        @"\b(?:blocked (?:on|by)|i(?:'m| am) blocked|cannot (?:continue|proceed)|needs? (?:your )?approv(?:al|e)|awaiting (?:your )?approval|question (?:for you|about)\b|question:)|(?<!\b(?:0|no|zero) )\b(?:build|tests?|ci|deploy(?:ment)?) (?:has |have )?failed\b",
+        @"\b(?:blocked(?: on| by|:|\s+[-—])|blocker:|please approve|need(?:s)? (?:your )?decision|(?:ci|build) is red|(?:tests|ci|build) (?:are|is) failing|i(?:'m| am) blocked|cannot (?:continue|proceed)|needs? (?:your )?approv(?:al|e)|awaiting (?:your )?approval|question (?:for you|about)\b|question:)|(?<!\b(?:0|no|zero) )\b(?:build|tests?|ci|lint|migration|deploy(?:ment)?) (?:has |have )?failed\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex Urgent { get; }

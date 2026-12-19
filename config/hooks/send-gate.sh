@@ -145,13 +145,13 @@ if [ "$DECISION" = "send" ] && [ "$DEBOUNCE_SEC" -gt 0 ]; then
   REASON_CODE="$(printf '%s' "$JUDGE_OUT" | jq -r '.reason_code // .reasonCode // empty' 2>/dev/null || true)"
   if [ "$REASON_CODE" != "pre-rule" ] && [ -s "$DEBOUNCE_FILE" ]; then
     LAST_SEND="$(jq -r --arg to "$TO" '.[$to] // empty' "$DEBOUNCE_FILE" 2>/dev/null || true)"
-    case "$LAST_SEND" in '' | *[!0-9]*) ;; *) [ $((NOW_EPOCH - LAST_SEND)) -lt "$DEBOUNCE_SEC" ] && DECISION=batch ;; esac
+    case "$LAST_SEND" in '' | *[!0-9]*) ;; *) [ "${#LAST_SEND}" -le 12 ] && [ "$((10#$LAST_SEND))" -le "$NOW_EPOCH" ] && [ $((NOW_EPOCH - 10#$LAST_SEND)) -lt "$DEBOUNCE_SEC" ] && DECISION=batch ;; esac
   fi
 fi
 
 case "$DECISION" in
   send)
-    # Record when this recipient last got a send, for the debounce above. Under the same lock as the outbox (RF-4); a lock we
+    # Record when this recipient last got a send, for the debounce above. Under the outbox lock (RF-4, taken on its own here); a lock we
     # can't take skips the record, which only means the next send isn't debounced.
     if [ "$DEBOUNCE_SEC" -gt 0 ] && acquire_lock "$LOCK_DIR" 5; then
       { jq -c --arg to "$TO" --argjson ts "$NOW_EPOCH" '(if type == "object" then . else {} end) | .[$to] = $ts' "$DEBOUNCE_FILE" 2>/dev/null || jq -nc --arg to "$TO" --argjson ts "$NOW_EPOCH" '{($to): $ts}'; } > "$DEBOUNCE_FILE.tmp" 2>/dev/null && mv "$DEBOUNCE_FILE.tmp" "$DEBOUNCE_FILE" 2>/dev/null
