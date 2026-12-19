@@ -636,9 +636,13 @@ Aw.Judge.Core.Evaluation.RulesProvider.Name.get -> Aw.Judge.Core.Providers.Provi
 Aw.Judge.Core.Evaluation.RulesProvider.RulesProvider() -> void
 Aw.Judge.Core.Questions.AskCheckInput
 Aw.Judge.Core.Questions.AskCheckInput.<Clone>$() -> Aw.Judge.Core.Questions.AskCheckInput!
-Aw.Judge.Core.Questions.AskCheckInput.AskCheckInput(string! TranscriptTail) -> void
-Aw.Judge.Core.Questions.AskCheckInput.Deconstruct(out string! TranscriptTail) -> void
+Aw.Judge.Core.Questions.AskCheckInput.AskCheckInput(string! TranscriptTail, string? Brief = null, int? DiffLines = null) -> void
+Aw.Judge.Core.Questions.AskCheckInput.Deconstruct(out string! TranscriptTail, out string? Brief, out int? DiffLines) -> void
 Aw.Judge.Core.Questions.AskCheckInput.Equals(Aw.Judge.Core.Questions.AskCheckInput? other) -> bool
+Aw.Judge.Core.Questions.AskCheckInput.Brief.get -> string?
+Aw.Judge.Core.Questions.AskCheckInput.Brief.init -> void
+Aw.Judge.Core.Questions.AskCheckInput.DiffLines.get -> int?
+Aw.Judge.Core.Questions.AskCheckInput.DiffLines.init -> void
 Aw.Judge.Core.Questions.AskCheckInput.TranscriptTail.get -> string!
 Aw.Judge.Core.Questions.AskCheckInput.TranscriptTail.init -> void
 Aw.Judge.Core.Questions.AskCheckQuestion
@@ -778,6 +782,8 @@ const Aw.Judge.Core.Evaluation.RulesProvider.NoRule = "no-rules-fallback-configu
 const Aw.Judge.Core.Questions.AskCheckQuestion.Ask = "ask" -> string!
 const Aw.Judge.Core.Questions.AskCheckQuestion.Continue = "continue" -> string!
 const Aw.Judge.Core.Questions.AskCheckQuestion.Name = "ask-check" -> string!
+const Aw.Judge.Core.Questions.BriefScopeQuestion.ConcreteLength = 120 -> int
+const Aw.Judge.Core.Questions.AskCheckQuestion.SmallDiffLines = 25 -> int
 const Aw.Judge.Core.Questions.BriefScopeQuestion.Missing = "missing" -> string!
 const Aw.Judge.Core.Questions.BriefScopeQuestion.Name = "brief-scope" -> string!
 const Aw.Judge.Core.Questions.BriefScopeQuestion.NeedsDesign = "needs_design" -> string!
