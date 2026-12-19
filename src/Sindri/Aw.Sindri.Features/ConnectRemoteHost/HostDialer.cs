@@ -1,0 +1,150 @@
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Tunnel;
+
+namespace Aw.Sindri.Features.ConnectRemoteHost;
+
+/// <summary>
+/// One try at a working tunnel (tunnel design 3 to 6): read the host's RemotePort over ssh, start the forward, wait until the host answers through it or ssh
+/// exits, pair over the same ssh login when this machine has no token, then ask the host who it is. An ssh it started and can't hand back is ended before it returns.
+/// </summary>
+internal sealed class HostDialer(IRemoteHostShell shell, ITunnelLink link, ILocalPorts ports, IRemoteHostStore store, TimeProvider clock)
+{
+    private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>Dials the host.</summary>
+    /// <param name="host">The host.</param>
+    /// <param name="plan">The last local port and the device name to pair as.</param>
+    /// <param name="started">Told the ssh process the moment it starts, so the keeper can record it.</param>
+    /// <param name="cancellationToken">Cancels the dial; a started ssh is ended first.</param>
+    /// <returns>The live tunnel, or the error the person reads.</returns>
+    internal async ValueTask<Result<LiveTunnel>> Dial(SshHost host, DialPlan plan, Action<ProcessMark> started, CancellationToken cancellationToken)
+    {
+        var remote = await Remote(host, cancellationToken).ConfigureAwait(false);
+        if (remote.IsError)
+        {
+            return remote.Error;
+        }
+
+        var local = plan.LastPort is { } last && ports.IsFree(last) ? last : ports.Free();
+        var opened = shell.Open(host, new TunnelPorts(local, remote.Value.Port));
+        if (opened.IsError)
+        {
+            return opened.Error;
+        }
+
+        var process = opened.Value;
+        var kept = false;
+        try
+        {
+            started(process.Mark);
+            var live = await Through(host, plan with { InstallId = remote.Value.InstallId }, (process, local), cancellationToken).ConfigureAwait(false);
+            kept = live.IsSuccess;
+            return live;
+        }
+        finally
+        {
+            if (!kept)
+            {
+                await process.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async ValueTask<Result<(int Port, string? InstallId)>> Remote(SshHost host, CancellationToken cancellationToken)
+    {
+        var status = await shell.Status(host, cancellationToken).ConfigureAwait(false);
+        if (status.IsError)
+        {
+            return status.Error;
+        }
+
+        if (!status.Value.Running)
+        {
+            return SindriErrors.RemoteSindriStopped.With($"Sindri isn't running on {host} (fix: start it there, 'ssh {host} sindri --headless'; Sindri never starts it from here)");
+        }
+
+        if (!status.Value.Enabled)
+        {
+            return SindriErrors.RemoteAccessOff.With($"remote access is off on {host} (fix: run 'sindri remote on' there)");
+        }
+
+        return status.Value is { Listening: true, RemotePort: { } port }
+            ? (port, status.Value.Install)
+            : SindriErrors.RemoteSindriStopped.With($"remote access is on on {host}, but its port isn't listening (fix: run 'sindri doctor' there)");
+    }
+
+    private async ValueTask<Result<LiveTunnel>> Through(SshHost host, DialPlan plan, (ITunnelProcess Process, int Port) tunnel, CancellationToken cancellationToken)
+    {
+        if (await Ready(host, plan.InstallId, tunnel, cancellationToken).ConfigureAwait(false) is { } notReady)
+        {
+            return notReady;
+        }
+
+        var stored = store.Token(host);
+        if (stored.IsError)
+        {
+            return stored.Error;
+        }
+
+        (string Device, DateTimeOffset At)? paired = null;
+        var token = stored.Value;
+        if (token is null)
+        {
+            var fresh = await Pair(host, plan.DeviceName, tunnel.Port, cancellationToken).ConfigureAwait(false);
+            if (fresh.IsError)
+            {
+                return fresh.Error;
+            }
+
+            (token, paired) = (fresh.Value.Token, (fresh.Value.Device, clock.GetUtcNow()));
+        }
+
+        var who = await link.Check(tunnel.Port, token, cancellationToken).ConfigureAwait(false);
+        return who.IsError ? who.Error : new LiveTunnel(tunnel.Process, tunnel.Port, who.Value, token) { Paired = paired };
+    }
+
+    // Ready = ssh is up AND that host's Sindri answers through the forward, raced against ssh exiting (tunnel design 6).
+    private async ValueTask<Error?> Ready(SshHost host, string? installId, (ITunnelProcess Process, int Port) tunnel, CancellationToken cancellationToken)
+    {
+        var began = clock.GetTimestamp();
+        while (clock.GetElapsedTime(began) < TunnelRules.ReadyWithin)
+        {
+            if (tunnel.Process.Exited.IsCompleted)
+            {
+                return TunnelRules.SshFailure(host, tunnel.Process.Said());
+            }
+
+            if (await link.Reached(tunnel.Port, cancellationToken).ConfigureAwait(false) is { } reached)
+            {
+                // The far end must be the Sindri that ssh just talked to: a stale forward or another program on that port is not it.
+                return installId is null || string.Equals(reached, installId, StringComparison.Ordinal)
+                    ? null
+                    : SindriErrors.TunnelFailed.With($"the tunnel to {host} reached something that is not that host's Sindri (fix: check what listens on its remote port, 'sindri remote status' there)");
+            }
+
+            await Task.Delay(_poll, clock, cancellationToken).ConfigureAwait(false);
+        }
+
+        return SindriErrors.TunnelFailed.With($"the tunnel to {host} didn't answer within {TunnelRules.ReadyWithin.TotalSeconds:0} s (fix: check 'sindri remote status' on {host})");
+    }
+
+    // ssh already proved who the person is, so the code is minted over that login and exchanged through the tunnel (tunnel design 4).
+    private async ValueTask<Result<PairedLink>> Pair(SshHost host, string deviceName, int port, CancellationToken cancellationToken)
+    {
+        var code = await shell.Pair(host, cancellationToken).ConfigureAwait(false);
+        if (code.IsError)
+        {
+            return code.Error;
+        }
+
+        var paired = await link.Pair(port, code.Value, deviceName, cancellationToken).ConfigureAwait(false);
+        if (paired.IsError)
+        {
+            return paired.Error;
+        }
+
+        var saved = store.SaveToken(host, paired.Value.Token);
+        return saved.IsError ? saved.Error : paired.Value;
+    }
+}
