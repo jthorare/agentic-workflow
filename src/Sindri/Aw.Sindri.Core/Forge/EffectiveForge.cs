@@ -45,7 +45,7 @@ public sealed class EffectiveForge(IApprovedProfile approved, IConnectionStore? 
         var hasGitHub = await HasGitHubConnection(cancellationToken).ConfigureAwait(false);
         return hasGitHub.IsError
             ? hasGitHub.Error
-            : Results.Success<ForgeSettings?>(hasGitHub.Value ? _connectedGitHub : null);
+            : Results.Success(hasGitHub.Value ? _connectedGitHub : null);
     }
 
     private async ValueTask<Result<bool>> HasGitHubConnection(CancellationToken cancellationToken)
