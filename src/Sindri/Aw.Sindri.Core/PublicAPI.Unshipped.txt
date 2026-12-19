@@ -13214,6 +13214,8 @@ Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.Deconstruct(out Aw.Sindri.Core.Sandbox.N
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.PlanNetwork(Aw.Sindri.Core.Sandbox.NetworkMode Mode, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sandbox.Plan.PlanGroup!>! Groups, int SindriPort, int ProxyPort, string! NetDir, System.DateTimeOffset? LearnUntil = null) -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.LearnUntil.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.LearnUntil.init -> void
+Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.AllowLoopback.get -> bool
+Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.AllowLoopback.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.Deconstruct(out Aw.Sindri.Core.Launch.LaunchId Launch, out Aw.Sindri.Core.Ids.ItemId Item, out Aw.Sindri.Core.Launch.AgentId Target, out Aw.Sindri.Core.Ids.RepoName Repo, out Aw.Sindri.Core.Launch.InstanceAddress? Instance, out Aw.Sindri.Core.Sandbox.Plan.SandboxPaths! Paths, out string! RunNamespace, out Aw.Sindri.Core.Launch.StepPolicy? Policy, out bool Attended, out System.TimeSpan? StepTimeout, out System.TimeSpan? LongMax, out bool SlotHeld, out Aw.Sindri.Core.Sandbox.Plan.SandboxNetFacts! Net, out Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts! Host, out Aw.Sindri.Core.Profile.SandboxSettings? Settings, out Aw.Sindri.Core.Sandbox.Credentials.PreparedLogin? Login, out System.Collections.Generic.IReadOnlyList<string!>? OmitGroups, out System.Collections.Generic.IReadOnlyList<string!>? ExtraDeny, out Aw.Sindri.Core.Sandbox.Plan.LearnContext? Learn) -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.SandboxRequest(Aw.Sindri.Core.Launch.LaunchId Launch, Aw.Sindri.Core.Ids.ItemId Item, Aw.Sindri.Core.Launch.AgentId Target, Aw.Sindri.Core.Ids.RepoName Repo, Aw.Sindri.Core.Launch.InstanceAddress? Instance, Aw.Sindri.Core.Sandbox.Plan.SandboxPaths! Paths, string! RunNamespace, Aw.Sindri.Core.Launch.StepPolicy? Policy, bool Attended, System.TimeSpan? StepTimeout, System.TimeSpan? LongMax, bool SlotHeld, Aw.Sindri.Core.Sandbox.Plan.SandboxNetFacts! Net, Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts! Host, Aw.Sindri.Core.Profile.SandboxSettings? Settings, Aw.Sindri.Core.Sandbox.Credentials.PreparedLogin? Login, System.Collections.Generic.IReadOnlyList<string!>? OmitGroups = null, System.Collections.Generic.IReadOnlyList<string!>? ExtraDeny = null, Aw.Sindri.Core.Sandbox.Plan.LearnContext? Learn = null) -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.Learn.get -> Aw.Sindri.Core.Sandbox.Plan.LearnContext?
@@ -23497,6 +23499,8 @@ Aw.Sindri.Core.Connections.Polling.EventKindSchema.Kind.init -> void
 Aw.Sindri.Core.Connections.Polling.EventKindSchema.Sample.get -> System.Text.Json.Nodes.JsonObject!
 Aw.Sindri.Core.Connections.Polling.EventKindSchema.Sample.init -> void
 Aw.Sindri.Core.Connections.Polling.EventKindSchemas
+Aw.Sindri.Core.Connections.Polling.PrBurstDebounce
+Aw.Sindri.Core.Connections.Polling.PrWatchEventFilter
 override Aw.Sindri.Core.Connections.Polling.EventKindSchema.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Connections.Polling.EventKindSchema.GetHashCode() -> int
 override Aw.Sindri.Core.Connections.Polling.EventKindSchema.ToString() -> string!
@@ -27757,6 +27761,17 @@ Aw.Sindri.Core.Graph.Blocks.ILinearStatePort
 Aw.Sindri.Core.Graph.Blocks.ILinearStatePort.Move(Aw.Sindri.Core.Graph.Blocks.LinearStateMove! move, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.LinearStateMoved!>!>
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock
 const Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.TypeName = "linear_move_state" -> string!
+const Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.DefaultIntervalSeconds = 60 -> int
+const Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.DefaultTimeoutSeconds = 3600 -> int
+const Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.MaxIntervalSeconds = 600 -> int
+const Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.MaxTimeoutSeconds = 43200 -> int
+const Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.MinIntervalSeconds = 30 -> int
+const Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.TypeName = "pr_wait" -> string!
+const Aw.Sindri.Core.Graph.Blocks.PrWaitCondition.Attention = "attention" -> string!
+const Aw.Sindri.Core.Graph.Blocks.PrWaitCondition.ChecksDone = "checks_done" -> string!
+const Aw.Sindri.Core.Graph.Blocks.PrWaitCondition.ChecksPass = "checks_pass" -> string!
+const Aw.Sindri.Core.Graph.Blocks.PrWaitCondition.Closed = "closed" -> string!
+const Aw.Sindri.Core.Graph.Blocks.PrWaitCondition.Merged = "merged" -> string!
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.Example.get -> string!
 Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
@@ -28631,6 +28646,7 @@ Aw.Sindri.Core.Graph.Blocks.IBoardWritePort
 Aw.Sindri.Core.Graph.Blocks.IBoardWritePort.CreateBoard(Aw.Sindri.Core.Graph.Blocks.BoardToCreate! board, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardMade!>!>
 Aw.Sindri.Core.Graph.Blocks.IBoardWritePort.UpsertCard(Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardCardMade!>!>
 static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.BoardWriteBlocks(Aw.Sindri.Core.Graph.Blocks.IBoardWritePort! boards) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
+static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.PrWaitBlocks(Aw.Sindri.Core.Forge.IPullRequests! pulls) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
 static Aw.Sindri.Core.Graph.Blocks.GraphFence.BoardWrites(Aw.Sindri.Core.Graph.Blocks.IBoardWritePort! live) -> Aw.Sindri.Core.Graph.Blocks.IBoardWritePort!
 Aw.Sindri.Core.Graph.Blocks.BoardCardMade.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardCardMade!
 Aw.Sindri.Core.Graph.Blocks.BoardCardMade.BoardCardMade(Aw.Sindri.Core.Ids.BoardCardId CardId, Aw.Sindri.Core.Ids.BoardId BoardId, string! Column, long Version, bool Changed) -> void
@@ -28673,6 +28689,9 @@ override Aw.Sindri.Core.Graph.Blocks.BoardMade.ToString() -> string!
 override Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Graph.Blocks.BoardToCreate.GetHashCode() -> int
 override Aw.Sindri.Core.Graph.Blocks.BoardToCreate.ToString() -> string!
+override Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.PrWaitReport.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.PrWaitReport.ToString() -> string!
 static Aw.Sindri.Core.Graph.Blocks.BoardCardMade.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardCardMade? left, Aw.Sindri.Core.Graph.Blocks.BoardCardMade? right) -> bool
 static Aw.Sindri.Core.Graph.Blocks.BoardCardMade.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardCardMade? left, Aw.Sindri.Core.Graph.Blocks.BoardCardMade? right) -> bool
 static Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert? left, Aw.Sindri.Core.Graph.Blocks.BoardCardToUpsert? right) -> bool
@@ -28681,6 +28700,15 @@ static Aw.Sindri.Core.Graph.Blocks.BoardMade.operator !=(Aw.Sindri.Core.Graph.Bl
 static Aw.Sindri.Core.Graph.Blocks.BoardMade.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardMade? left, Aw.Sindri.Core.Graph.Blocks.BoardMade? right) -> bool
 static Aw.Sindri.Core.Graph.Blocks.BoardToCreate.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardToCreate? left, Aw.Sindri.Core.Graph.Blocks.BoardToCreate? right) -> bool
 static Aw.Sindri.Core.Graph.Blocks.BoardToCreate.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardToCreate? left, Aw.Sindri.Core.Graph.Blocks.BoardToCreate? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.IntervalOf(System.Text.Json.Nodes.JsonObject! config) -> System.TimeSpan
+static Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.LinkOf(string! text) -> string!
+static Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.TimeoutOf(System.Text.Json.Nodes.JsonObject! config) -> System.TimeSpan
+static Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.UntilOf(System.Text.Json.Nodes.JsonObject! config) -> string!
+static Aw.Sindri.Core.Graph.Blocks.PrWaitCondition.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Graph.Blocks.PrWaitCondition.Decide(Aw.Sindri.Core.Forge.PullView! pull, string! until) -> (bool Met, string! Reason)
+static Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Of(Aw.Sindri.Core.Forge.PullView! pull, string! until) -> Aw.Sindri.Core.Graph.Blocks.PrWaitReport!
+static Aw.Sindri.Core.Graph.Blocks.PrWaitReport.operator !=(Aw.Sindri.Core.Graph.Blocks.PrWaitReport? left, Aw.Sindri.Core.Graph.Blocks.PrWaitReport? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.PrWaitReport.operator ==(Aw.Sindri.Core.Graph.Blocks.PrWaitReport? left, Aw.Sindri.Core.Graph.Blocks.PrWaitReport? right) -> bool
 Aw.Sindri.Core.Reviews.IReviewGuideClassifier
 Aw.Sindri.Core.Reviews.IReviewGuideClassifier.Classify(Aw.Sindri.Core.Reviews.ReviewGuideInput! input, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Reviews.ReviewGuide?>
 Aw.Sindri.Core.Reviews.ReviewGuide
@@ -30068,6 +30096,7 @@ static Aw.Sindri.Core.Sessions.RexWallSyncPlan.operator !=(Aw.Sindri.Core.Sessio
 static Aw.Sindri.Core.Sessions.RexWallSyncPlan.operator ==(Aw.Sindri.Core.Sessions.RexWallSyncPlan? left, Aw.Sindri.Core.Sessions.RexWallSyncPlan? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.AgentTerminalLimitReached -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RexWallPartialSync -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Connections.Polling.PrBurstDebounce.DefaultWindow -> System.TimeSpan
 static Aw.Sindri.Core.Sessions.TmuxAttachLine.DefaultArgv(string! session) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Sessions.TmuxAttachLine.NamedArgv(string! server, string! session) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Linear.ILinearTriageStore
@@ -30260,6 +30289,10 @@ override Aw.Sindri.Core.Profile.BoardTriageSettings.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Profile.BoardTriageSettings.GetHashCode() -> int
 override Aw.Sindri.Core.Profile.BoardTriageSettings.ToString() -> string!
 static Aw.Sindri.Core.Connections.Polling.EventKind.LinearIssueAssigned.get -> Aw.Sindri.Core.Connections.Polling.EventKind
+static Aw.Sindri.Core.Connections.Polling.PrBurstDebounce.IsBurstKind(Aw.Sindri.Core.Connections.Polling.EventKind kind) -> bool
+static Aw.Sindri.Core.Connections.Polling.PrBurstDebounce.Settle(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Connections.Polling.PolledEvent!>! events, System.DateTimeOffset now, System.TimeSpan window) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Connections.Polling.PolledEvent!>!
+static Aw.Sindri.Core.Connections.Polling.PrWatchEventFilter.IsNoise(Aw.Sindri.Core.Connections.Polling.PolledEvent! polled) -> bool
+static Aw.Sindri.Core.Connections.Polling.PrWatchEventFilter.IsNoise(string? login, string? body) -> bool
 static Aw.Sindri.Core.Linear.LinearTriageActionKind.IsKnown(string? action) -> bool
 static Aw.Sindri.Core.Linear.LinearTriageReceipt.operator !=(Aw.Sindri.Core.Linear.LinearTriageReceipt? left, Aw.Sindri.Core.Linear.LinearTriageReceipt? right) -> bool
 static Aw.Sindri.Core.Linear.LinearTriageReceipt.operator ==(Aw.Sindri.Core.Linear.LinearTriageReceipt? left, Aw.Sindri.Core.Linear.LinearTriageReceipt? right) -> bool
@@ -30348,6 +30381,40 @@ Aw.Sindri.Core.Boards.BoardCardRow.Archived.init -> void
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.get -> bool
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.init -> void
 Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort.SettleByPr(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, string! pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardSettled?>!>
+Aw.Sindri.Core.Graph.Blocks.PrWaitBlock
+Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.PrWaitBlock(Aw.Sindri.Core.Forge.IPullRequests! pulls) -> void
+Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.Type.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrWaitCondition
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.PrWaitReport!
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Checks.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Checks.init -> void
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Deconstruct(out bool Met, out string! Reason, out string! State, out string! Checks, out System.Collections.Generic.IReadOnlyList<string!>! Failing, out string! ReviewDecision, out int UnresolvedThreads, out string! HeadSha) -> void
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Equals(Aw.Sindri.Core.Graph.Blocks.PrWaitReport? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Failing.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Failing.init -> void
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.HeadSha.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.HeadSha.init -> void
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Met.get -> bool
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Met.init -> void
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.PrWaitReport(bool Met, string! Reason, string! State, string! Checks, System.Collections.Generic.IReadOnlyList<string!>! Failing, string! ReviewDecision, int UnresolvedThreads, string! HeadSha) -> void
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Reason.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Reason.init -> void
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.ReviewDecision.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.ReviewDecision.init -> void
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.State.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.State.init -> void
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.ToOutputs() -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>!
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.UnresolvedThreads.get -> int
+Aw.Sindri.Core.Graph.Blocks.PrWaitReport.UnresolvedThreads.init -> void
 Aw.Sindri.Core.Graph.Blocks.CommandGateAsk
 Aw.Sindri.Core.Graph.Blocks.CommandGateAsk.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.CommandGateAsk!
 Aw.Sindri.Core.Graph.Blocks.CommandGateAsk.Command.get -> System.Collections.Generic.IReadOnlyList<string!>!

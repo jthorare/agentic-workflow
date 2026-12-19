@@ -1,0 +1,5 @@
+Review complete for PR #25: "Show overdue loans on a member's page"
+Sprawl & Duplication Gate: BLOCKED (1 blocking: members-loan-overdue-repeats-existing-helper)
+
+Findings (1, 0 cut by the cap of 8):
+  [blocking] members-loan-overdue-repeats-existing-helper: loan_overdue repeats is_overdue in src/loans.py:1
