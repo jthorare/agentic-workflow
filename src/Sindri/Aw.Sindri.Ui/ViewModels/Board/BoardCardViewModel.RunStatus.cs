@@ -53,6 +53,12 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when the latest workflow run recorded an error message.</summary>
     public bool HasLatestRunError => LatestRunError.Length > 0;
 
+    /// <summary>Why Auto-move left the card where it is (issue 5567), cleaned; empty when there is nothing to say.</summary>
+    public string AutoMoveNote { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>True when Auto-move left the card and says why.</summary>
+    public bool HasAutoMoveNote => AutoMoveNote.Length > 0;
+
     private string BuildLatestRunText()
     {
         if (_latestRun is not { } run)

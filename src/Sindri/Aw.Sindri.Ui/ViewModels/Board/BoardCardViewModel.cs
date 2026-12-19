@@ -18,7 +18,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         nameof(ShowStart), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
         nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
-        nameof(LatestRunText), nameof(LatestRunTooltip), nameof(LatestRunError), nameof(HasLatestRunError),
+        nameof(LatestRunText), nameof(LatestRunTooltip), nameof(LatestRunError), nameof(HasLatestRunError), nameof(HasAutoMoveNote),
         nameof(BranchText), nameof(HasBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
     ];
 

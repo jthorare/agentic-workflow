@@ -30563,3 +30563,20 @@ Aw.Sindri.Core.Boards.BoardCardMoving.Run.init -> void
 Aw.Sindri.Core.Boards.BoardCardRow.AutoMove.get -> Aw.Sindri.Core.Boards.BoardCardAutoMove?
 Aw.Sindri.Core.Boards.BoardCardRow.AutoMove.init -> void
 Aw.Sindri.Core.Boards.BoardCardChange.AutoMove = 8 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardAutoChain
+Aw.Sindri.Core.Boards.BoardAutoMoveReasons
+Aw.Sindri.Core.Boards.BoardBindingCircles
+static Aw.Sindri.Core.Boards.BoardAutoChain.IsPerson(string! actor) -> bool
+static Aw.Sindri.Core.Boards.BoardAutoChain.Stops(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardCardHistoryRow!>! history, string! column, bool entered) -> bool
+static Aw.Sindri.Core.Boards.BoardAutoMoveReasons.Text(string! reason, string? column) -> string?
+static Aw.Sindri.Core.Boards.BoardBindingCircles.Find(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardBindingRow!>! bindings, Aw.Sindri.Core.Ids.BoardBindingId self, string! column, string! destination) -> System.Collections.Generic.IReadOnlyList<string!>?
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.Moved = "moved" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.RunNotSucceeded = "run-not-succeeded" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.AutoMoveOff = "auto-move-off" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.BindingChanged = "binding-changed" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MovedByPerson = "moved-by-person" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MovedMeanwhile = "moved-meanwhile" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.HandsOff = "hands-off" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.ChainStopped = "chain-stopped" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.AlreadyThere = "already-there" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.CardGone = "card-gone" -> string!
