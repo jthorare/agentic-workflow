@@ -34,7 +34,8 @@ while [ $# -gt 0 ]; do
 done
 case "$runs$limit" in *[!0-9]* | "") echo "run-e2e: --runs and --timeout are whole numbers ($usage)" >&2; exit 2 ;; esac
 [ "$runs" -ge 1 ] || { echo "run-e2e: --runs is at least 1" >&2; exit 2; }
-if [ $# -gt 0 ]; then command=("$@"); else command=(bash "$ROOT/tests/ui-checks/board-e2e.sh"); fi
+own_command=0
+if [ $# -gt 0 ]; then command=("$@"); own_command=1; else command=(bash "$ROOT/tests/ui-checks/board-e2e.sh"); fi
 
 if [ "$build" = 1 ]; then
   heavy="${AW_HEAVY:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin-r1b/heavy}"
@@ -50,9 +51,11 @@ export SINDRI="${SINDRI:-$bin/Aw.Sindri.Host/debug/sindri}"
 export AW_SINDRI_UI="${AW_SINDRI_UI:-$bin/Aw.Sindri.Ui.Desktop/debug/sindri-ui}"
 export AW_UI_DRIVER_BIN="${AW_UI_DRIVER_BIN:-$bin/Aw.UiDriver.Cli/debug/aw-ui-driver}"
 export AW_FORGE_FAKE="${AW_FORGE_FAKE:-$bin/Aw.Forge.Host/debug/aw-forge-fake}"
-for built in "$SINDRI" "$AW_SINDRI_UI" "$AW_UI_DRIVER_BIN" "$AW_FORGE_FAKE"; do
-  [ -x "${built%% *}" ] || { echo "run-e2e: no binary at ${built%% *} (run with --build, or build it through heavy)" >&2; exit 2; }
-done
+if [ "$own_command" = 0 ]; then   # a command of the caller's own needs none of them
+  for built in "$SINDRI" "$AW_SINDRI_UI" "$AW_UI_DRIVER_BIN" "$AW_FORGE_FAKE"; do
+    [ -x "${built%% *}" ] || { echo "run-e2e: no binary at ${built%% *} (run with --build, or build it through heavy)" >&2; exit 2; }
+  done
+fi
 
 [ -n "$out" ] || out="$(mktemp -d "${TMPDIR:-/tmp}/board-e2e-XXXXXX")" || exit 2
 mkdir -p "$out" || exit 2
