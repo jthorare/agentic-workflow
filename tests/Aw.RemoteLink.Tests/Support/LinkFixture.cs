@@ -60,7 +60,7 @@ internal sealed class LinkFixture
     {
         for (var steps = 0; !done(); steps++)
         {
-            Assert.True(steps < 600, "the link didn't get there in 600 steps");
+            Assert.True(steps < 600, $"the link didn't get there in 600 steps: {Link.State}, {string.Join(' ', Phases)}");
             await Clock.Armed(done);
             if (!done())
             {

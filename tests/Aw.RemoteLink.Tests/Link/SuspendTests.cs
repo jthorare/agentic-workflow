@@ -122,9 +122,12 @@ public sealed class SuspendTests
     {
         var f = new LinkFixture();
         _ = await f.Connected();
+        f.Rig.Gate.PauseAt(FakeStep.Open);
+        var redialing = f.Rig.Gate.Reached(FakeStep.Open);
         f.Transport.Drop();
-        await f.UntilPhase(LinkPhase.Reconnecting);
+        await f.Until(() => redialing.IsCompleted);
         _ = f.Link.Suspend();
+        f.Rig.Gate.Release(FakeStep.Open);
 
         await f.Until(() => f.Link.State.Phase == LinkPhase.CheckingLink);
 
