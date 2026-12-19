@@ -134,8 +134,29 @@ JUDGE_OUT="$(printf '%s' "$JUDGE_INPUT" | AW_SESSION_ID="$SESSION_ID" judge wake
 DECISION="$(printf '%s' "$JUDGE_OUT" | jq -r '.decision // empty' 2>/dev/null)" || { failopen judge-output-unparsable; allow; }
 [ -n "$DECISION" ] || { failopen judge-decision-missing; allow; }
 
+# Burst debounce (packet judge-gate-calibration PR 2): a model-classified send to the same recipient within
+# AW_SEND_GATE_DEBOUNCE_SEC (default 90; 0 turns it off) of the last allowed send is queued like a batch item and rides along
+# on the next real send. A pre-rule send (an explicit blocker or decision request) never waits. Per session and recipient.
+DEBOUNCE_SEC="${AW_SEND_GATE_DEBOUNCE_SEC:-90}"
+case "$DEBOUNCE_SEC" in '' | *[!0-9]*) DEBOUNCE_SEC=90 ;; esac
+DEBOUNCE_FILE="$OUTBOX_DIR/$SESSION_ID.debounce.json"
+NOW_EPOCH="$(date +%s)"
+if [ "$DECISION" = "send" ] && [ "$DEBOUNCE_SEC" -gt 0 ]; then
+  REASON_CODE="$(printf '%s' "$JUDGE_OUT" | jq -r '.reason_code // .reasonCode // empty' 2>/dev/null || true)"
+  if [ "$REASON_CODE" != "pre-rule" ] && [ -s "$DEBOUNCE_FILE" ]; then
+    LAST_SEND="$(jq -r --arg to "$TO" '.[$to] // empty' "$DEBOUNCE_FILE" 2>/dev/null || true)"
+    case "$LAST_SEND" in '' | *[!0-9]*) ;; *) [ $((NOW_EPOCH - LAST_SEND)) -lt "$DEBOUNCE_SEC" ] && DECISION=batch ;; esac
+  fi
+fi
+
 case "$DECISION" in
   send)
+    # Record when this recipient last got a send, for the debounce above. Under the same lock as the outbox (RF-4); a lock we
+    # can't take skips the record, which only means the next send isn't debounced.
+    if [ "$DEBOUNCE_SEC" -gt 0 ] && acquire_lock "$LOCK_DIR" 5; then
+      { jq -c --arg to "$TO" --argjson ts "$NOW_EPOCH" '(if type == "object" then . else {} end) | .[$to] = $ts' "$DEBOUNCE_FILE" 2>/dev/null || jq -nc --arg to "$TO" --argjson ts "$NOW_EPOCH" '{($to): $ts}'; } > "$DEBOUNCE_FILE.tmp" 2>/dev/null && mv "$DEBOUNCE_FILE.tmp" "$DEBOUNCE_FILE" 2>/dev/null
+      release_lock "$LOCK_DIR"
+    fi
     # RF-4: mkdir-based lock around the read-then-rewrite (no flock on macOS).
     if acquire_lock "$LOCK_DIR" 5; then
       if [ -s "$OUTBOX_FILE" ]; then
