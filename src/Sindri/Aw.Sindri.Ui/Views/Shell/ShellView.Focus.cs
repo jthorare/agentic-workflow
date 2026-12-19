@@ -2,7 +2,6 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Queue;
@@ -28,19 +27,9 @@ internal sealed partial class ShellView
     // Focus the window places itself (the page region on open, a tab left selected by a command) draws a ring only once the keyboard has been used.
     private NavigationMethod RestMethod() => _keyboardSeen ? NavigationMethod.Tab : NavigationMethod.Pointer;
 
-    private void WatchNavigationKeys()
-    {
-        AddHandler(KeyDownEvent, (_, _) => _keyboardSeen = true, RoutingStrategies.Tunnel);
-        AddHandler(KeyDownEvent, OnNavigationKeyDown, RoutingStrategies.Tunnel);
-        AddHandler(PointerPressedEvent, (_, _) =>
-        {
-            _navArrowing = _navKey = false;
-            _keyboardSeen = false;
-        }, RoutingStrategies.Tunnel);
-        TopBar.Get<ListBox>("Navigation").AddHandler(GotFocusEvent, OnNavigationGotFocus, RoutingStrategies.Bubble);
-    }
+    private void OnPointerPress(object? sender, PointerPressedEventArgs e) => _navArrowing = _navKey = _keyboardSeen = false;
 
-    private void OnNavigationKeyDown(object? sender, KeyEventArgs e) =>
+    private void NoteNavigationKey(KeyEventArgs e) =>
         _navArrowing = _navKey = e is { Key: Key.Left or Key.Right or Key.Home or Key.End, KeyModifiers: KeyModifiers.None }
             && FocusManager?.GetFocusedElement() is Visual focused
             && TopBar.Get<ListBox>("Navigation").IsVisualAncestorOf(focused);

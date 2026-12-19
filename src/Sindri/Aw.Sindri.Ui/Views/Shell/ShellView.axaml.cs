@@ -43,7 +43,7 @@ internal sealed partial class ShellView : UserControl
         AddHandler(GotFocusEvent, OnGotFocus, handledEventsToo: true);
         AddHandler(OpenerNote.NotedEvent, NoteInvoker);
         PagePanel.SizeChanged += (_, e) => PageLayout.SetTier(PagePanel, PageLayout.For(e.NewSize.Width));
-        WatchNavigationKeys();
+        TopBar.Get<ListBox>("Navigation").AddHandler(GotFocusEvent, OnNavigationGotFocus, RoutingStrategies.Bubble);
     }
 
     private ShellViewModel? Shell => DataContext as ShellViewModel;
@@ -85,7 +85,15 @@ internal sealed partial class ShellView : UserControl
         base.OnSizeChanged(e);
     }
 
-    private void OnHostKeyDown(object? sender, KeyEventArgs e)
+    // An override runs before the handlers of the top level, so the shell's Tab rules come before Avalonia's own Tab step, which the top level adds when it is made.
+    /// <inheritdoc />
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        TakeKey(e);
+        base.OnKeyDown(e);
+    }
+
+    private void TakeKey(KeyEventArgs e)
     {
         var chordWaiting = Shell?.IsChordPending == true;
         if (!IsChordStep(e))
