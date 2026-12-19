@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# scripts/ios-sim.sh against stub Mac tools: what it says is missing (each with its fix), the simulator it picks, the build
+# and launch commands, and what a failed build prints. No Xcode, no simulator, no real dotnet.
+# Run: bash scripts/tests/ios-sim.test.sh   (MAC_TEST_BASH=<bash 3.2> runs the script under that bash)
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# shellcheck source=scripts/tests/mac-stubs.sh
+. "$ROOT/scripts/tests/mac-stubs.sh"
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+mac_stubs "$T/mac"
+F=$MAC/fake
+
+# a repo with the scripts and a phone project
+R="$T/re po"; P=src/Sindri/Aw.Sindri.Ui.iOS/Aw.Sindri.Ui.iOS.csproj
+mkdir -p "$R/scripts" "$R/$(dirname "$P")"; cp "$ROOT/scripts/ios-sim.sh" "$R/scripts/" 2>/dev/null; cp -R "$ROOT/scripts/mac" "$R/scripts/"
+echo '{"sdk":{"version":"10.0.403"}}' >"$R/global.json"; echo '<Project/>' >"$R/$P"
+sim() { mac_run "$MAC_BASH" "$R/scripts/ios-sim.sh" "$@"; }
+
+echo "== what is missing"
+echo Linux >"$F/os"; sim; expect "not on a Mac: says so, exit 3" 3 "runs on a Mac"; echo Darwin >"$F/os"
+sim --check; expect "--check with everything there" 0 "Xcode 27.0" "ready"
+check_not "--check builds nothing" called dotnet "build"
+touch "$F/no-xcode"; sim --check; expect "no Xcode" 1 "Xcode" "xcode-select"; rm "$F/no-xcode"
+touch "$F/first-launch"; sim --check; expect "Xcode never opened" 1 "sudo xcodebuild -runFirstLaunch"; rm "$F/first-launch"
+: >"$F/dotnet-version"; sim --check; expect "the pinned .NET SDK is missing" 1 "10.0.403" "dotnet-install.sh"; echo 10.0.403 >"$F/dotnet-version"
+cp "$F/workloads" "$T/w"; : >"$F/workloads"; sim --check; expect "no iOS workload" 1 "dotnet workload install ios"; cp "$T/w" "$F/workloads"
+echo 27.1 >"$F/xcode"; sim --check; expect "another Xcode than the workload wants" 1 "needs Xcode 27.0" "this is 27.1" "DEVELOPER_DIR"; echo 27.0.1 >"$F/xcode"
+sim --check; expect "a patch release of the same Xcode is fine" 0 "ready"
+touch "$F/no-runtime"; sim --check; expect "no iOS simulator" 1 "xcodebuild -downloadPlatform iOS"; rm "$F/no-runtime"
+touch "$F/first-launch"; : >"$F/workloads"; sim --check; expect "every missing thing in one go" 1 "runFirstLaunch" "workload install ios"
+rm "$F/first-launch"; cp "$T/w" "$F/workloads"
+mv "$R/$P" "$T/p"; sim --check; expect "a checkout without the phone app" 1 "has no phone app"; mv "$T/p" "$R/$P"
+sim --nope; expect "an unknown flag is usage" 2 "usage"
+
+echo "== build and launch"
+calls_reset; sim; expect "builds, installs, opens, prints the checklist" 0 "Try this" "Face ID"
+check "unsigned Debug build for the simulator" called dotnet "-c Debug -p:RuntimeIdentifier=iossimulator-arm64"
+check "boots the newest plain Pro, not the iPad, the Max or the older one" called xcrun "simctl bootstatus NEW-PRO -b"
+check "installs the app that was built" called xcrun "simctl install NEW-PRO $R/$(dirname "$P")/bin/Debug/net10.0-ios/iossimulator-arm64/Phone.app"
+check "launches the bundle id read from the built app" called xcrun "simctl launch --terminate-running-process NEW-PRO com.example.fixture"
+check_not "no signing anywhere" grep -rqiE "codesign|authenticationKey" "$MAC/calls"
+sed -i.bak 's/"udid":"OLD-PRO","state":"Shutdown"/"udid":"OLD-PRO","state":"Booted"/' "$F/devices.json"
+calls_reset; sim; check "an iPhone that is already open wins" called xcrun "simctl install OLD-PRO"
+calls_reset; sim --device "iPhone 18"; check "--device by exact name" called xcrun "simctl install NEW-PLAIN"
+sim --device "iPhone 3"; expect "an unknown device lists the known ones" 1 "iPhone 18 Pro Max"
+calls_reset; sim --screen "home"; expect "--screen passes the fixture screen" 0; check "as SIMCTL_CHILD_AW_PHONE_FIXTURE" grep -qx "SIMCTL_CHILD_AW_PHONE_FIXTURE=home" "$MAC/env/xcrun"
+echo x86_64 >"$F/arch"; calls_reset; sim; check "an Intel Mac builds x64" called dotnet "iossimulator-x64"; echo arm64 >"$F/arch"
+
+echo "== a failed build"
+echo 1 >"$F/build.exit"; echo "/x/A.cs(3,4): error CS1002: ; expected [/x/p.csproj]" >"$F/build.out"
+calls_reset; sim; expect "names the error and the log" 1 "error CS1002" "log:"
+check_not "and installs nothing" called xcrun "simctl install"
+echo 0 >"$F/build.exit"; echo 7 >"$F/launch.exit"; sim; expect "an app that does not launch" 1 "did not open"
+finish
