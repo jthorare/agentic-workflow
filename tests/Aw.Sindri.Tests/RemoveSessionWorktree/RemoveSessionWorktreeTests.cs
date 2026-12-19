@@ -155,7 +155,7 @@ public sealed class RemoveSessionWorktreeTests : IDisposable
         _ = await Started();
         var afterRestart = new StartedSessions(_r.Base.Store, _r.Base.Events);   // a new process: nothing in memory
 
-        var removed = await new RemoveSessionWorktreeService(afterRestart, _r.Worktrees, _r.Base.Callers, _r.Host).Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token);
+        var removed = await new RemoveSessionWorktreeService(afterRestart, _r.Worktrees, _r.Base.Callers, _r.Host, new OpenGate(), _r.Removals).Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token);
 
         Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.ToString() : null);
         _ = Assert.Single(_r.Worktrees.Removed);

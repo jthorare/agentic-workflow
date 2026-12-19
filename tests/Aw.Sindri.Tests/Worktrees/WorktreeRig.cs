@@ -120,7 +120,7 @@ internal sealed class WorktreeRig : IDisposable
             var branch = "feat/seed-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var path = Path.Combine(Root, WorktreeNames.Slug(branch));
             _ = Directory.CreateDirectory(path);
-            var row = new ManagedWorktree(CreateWorktreeService.IdOf(path), "demo", Repo.Path, branch, path, owner, baseCommit, strategy, DateTimeOffset.UnixEpoch.AddSeconds(i));
+            var row = new ManagedWorktree(WorktreeNames.IdOf(path), "demo", Repo.Path, branch, path, owner, baseCommit, strategy, DateTimeOffset.UnixEpoch.AddSeconds(i));
             _ = (await _registry.Add(row, token)).Value;
         }
     }

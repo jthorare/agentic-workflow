@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -176,7 +174,7 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
         }
 
         var path = root.Value + "/" + WorktreeNames.Slug(request.Branch, request.Issue);
-        var spot = new Spot(repo.Name, repo.Root, path, IdOf(path));
+        var spot = new Spot(repo.Name, repo.Root, path, WorktreeNames.IdOf(path));
         return !inspector.IsContained(root.Value, path) ? SindriErrors.WorktreeInvalid.With($"{path} is not inside the worktree root {root.Value}")
             : Unusable(spot) is { } unusable ? unusable : spot;
     }
@@ -288,9 +286,4 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
             ? SindriErrors.WorktreeQuota.With($"this session already holds {WorktreeNames.PerSessionCap} worktrees (fix: worktree_release one)")
             : null;
     }
-
-    /// <summary>The id of a path: 'wt_' and the first 12 hex digits of its SHA-256, so the same path always has the same id.</summary>
-    /// <param name="path">The worktree path.</param>
-    /// <returns>The id.</returns>
-    internal static string IdOf(string path) => "wt_" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..12];
 }

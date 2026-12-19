@@ -54,5 +54,7 @@ internal sealed class StartRig : IDisposable
             new StartRecord(Choices, Base.Store, Base.Held, Base.Events, new OpenGate()),
             Host, Book, Base.Callers);
 
-    public Features.RemoveSessionWorktree.RemoveSessionWorktreeService RemoveService() => new(Book, Worktrees, Base.Callers, Host);
+    public Features.RemoveSessionWorktree.RemoveSessionWorktreeService RemoveService() => new(Book, Worktrees, Base.Callers, Host, new OpenGate(), Removals);
+
+    public Core.Worktrees.WorktreeRemovals Removals => field ??= new(Base.Clock);
 }
