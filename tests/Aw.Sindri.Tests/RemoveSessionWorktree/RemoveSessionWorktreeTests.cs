@@ -111,6 +111,23 @@ public sealed class RemoveSessionWorktreeTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Remove_goes_on_when_its_caller_leaves_while_git_deletes_the_tree()
+    {
+        _ = await Started();
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        _r.Worktrees.BeforeRemove = async git =>
+        {
+            await caller.CancelAsync();
+            Assert.False(git.IsCancellationRequested, "a git that is killed while it deletes leaves a folder without '.git' (issue 5497)");
+        };
+
+        var removed = await _r.RemoveService().Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), caller.Token);
+
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.ToString() : null);
+        Assert.Empty(_r.Worktrees.Live);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Remove_finds_the_path_in_the_ledger_after_a_restart()
     {
         _ = await Started();

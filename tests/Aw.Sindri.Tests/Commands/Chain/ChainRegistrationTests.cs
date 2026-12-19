@@ -122,13 +122,14 @@ public sealed class ChainRegistrationTests : IDisposable
     public void The_board_card_gate_writes_are_audited_and_authorized_but_do_not_hold_the_command_gate_while_waiting_on_a_card() =>
         AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 4);
 
-    // A remove and a sweep wait for 'git worktree remove', which takes as long as the tree is big and is never killed on a timer (issue 5497): TrackedWorktreeRemoval takes the gate around its mark and around the record's drop only.
+    // A remove and a sweep wait for 'git worktree remove', which takes as long as the tree is big and is never killed on a timer (issue 5497): TrackedWorktreeRemoval takes the gate around its mark and around the record's drop only, and the remove of a session's one-off tree writes nothing under it.
     [Fact, Trait("Lane", "unit")]
     public void The_worktree_remove_and_sweep_are_audited_and_authorized_but_do_not_hold_the_gate_while_git_deletes() =>
-        AssertUngatedCommands(IsWorktreeRemove, expectedCount: 2);
+        AssertUngatedCommands(IsWorktreeRemove, expectedCount: 3);
 
     private static bool IsWorktreeRemove(Type service) => service.GenericTypeArguments[0] == typeof(Features.RemoveWorktree.RemoveWorktreeRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.SweepWorktrees.SweepWorktreesRequest);
+        || service.GenericTypeArguments[0] == typeof(Features.SweepWorktrees.SweepWorktreesRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.RemoveSessionWorktree.RemoveSessionWorktreeRequest);
 
     private void AssertUngatedCommands(Func<Type, bool> match, int expectedCount)
     {
