@@ -36,7 +36,7 @@ internal sealed partial class LiveWallViewModel
     /// <summary>Updates the Grid row height from the Grid viewport's height.</summary>
     internal void UpdateViewportHeight(double height)
     {
-        if (Math.Abs(height - _viewportHeight) < 0.5)
+        if (height <= 0 || Math.Abs(height - _viewportHeight) < 0.5)   // a hidden grid reports 0: keep the last real height
         {
             return;
         }

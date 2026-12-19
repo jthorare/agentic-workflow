@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Aw.Sindri.Ui.Terminal;
@@ -150,7 +151,12 @@ internal static class TerminalRowParser
     // appends n blank cells (n omitted or 0 means 1) in the current pen.
     private static void CursorForward(List<TerminalCell> row, TerminalPen pen, ReadOnlySpan<char> parameter)
     {
-        var n = parameter.IsEmpty ? 1 : int.TryParse(parameter, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed) ? parsed : 1;
+        var n = 1;
+        if (!parameter.IsEmpty)
+        {
+            n = int.TryParse(parameter, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : int.MaxValue;   // an overflowing number is a huge move
+        }
+
         n = Math.Clamp(n == 0 ? 1 : n, 1, MaxForward);
         for (var k = 0; k < n; k++)
         {
