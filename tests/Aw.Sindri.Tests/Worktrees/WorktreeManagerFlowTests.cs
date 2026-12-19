@@ -58,6 +58,28 @@ public sealed class WorktreeManagerFlowTests
         _ = Assert.Single((await rig.List(WorktreeRig.Human())).Value.Worktrees, w => w.Tracked);
     }
 
+    // issue 5488: 'feat/x' and 'feat-x' share the folder 'feat-x' and so the id
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Create_for_the_branch_a_person_switched_the_tree_to_moves_the_record_to_that_branch(bool committed)
+    {
+        using var rig = await WorktreeRig.Create();
+        var first = await rig.Create(WorktreeRig.Human(), "feat/x");
+        await TempGitRepo.GitIn(first.Value.Path, "switch", "-q", "-c", "feat-x");
+        if (committed)
+        {
+            await WorktreeRig.Commit(first.Value.Path);
+        }
+
+        var again = await rig.Create(WorktreeRig.Human(), "feat-x");
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal((first.Value.WorktreeId, first.Value.Path, "feat-x"), (again.Value.WorktreeId, again.Value.Path, again.Value.Branch));
+        Assert.Equal("feat-x", Assert.Single(await rig.Tracked()).Branch);
+        Assert.Equal("feat-x", Assert.Single((await rig.List(WorktreeRig.Human())).Value.Worktrees).Branch);
+    }
+
     [Fact]
     public async Task Create_with_a_base_commit_starts_the_new_branch_at_that_commit_and_not_at_main()
     {

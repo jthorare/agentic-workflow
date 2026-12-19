@@ -11,7 +11,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// Worktrees through git ('git worktree add' and 'remove'). It never fetches, forces or resets: a branch that exists at the
 /// base is reused, one at another commit is a conflict; a dirty tree is refused, not discarded. Create is idempotent through
 /// 'git worktree list --porcelain': the path is already a worktree of that branch with HEAD at the base. Each git call but
-/// the 'worktree add' itself is bounded to 30 s.
+/// the 'worktree add' and the 'worktree remove' themselves is bounded to 30 s. A 'worktree remove' that started is never killed: not at 30 s and not when its caller goes away (issue 5497).
 /// </summary>
 internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
 {
@@ -98,7 +98,7 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
         var removed = await RemoveWorktree(path, cancellationToken).ConfigureAwait(false);
         if (removed.IsSuccess && trust is not null)
         {
-            _ = await trust.Untrust(path, cancellationToken).ConfigureAwait(false);   // the agent CLI's trust entry goes with the worktree; a file that can't be edited is left, the worktree is gone either way
+            _ = await trust.Untrust(path, CancellationToken.None).ConfigureAwait(false);   // the agent CLI's trust entry goes with the worktree; a file that can't be edited is left, the worktree is gone either way
         }
 
         return removed;
@@ -123,7 +123,8 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
             return problem;
         }
 
-        var removed = await GitProcess.Run(repository, ["worktree", "remove", path], cancellationToken).ConfigureAwait(false);
+        // why: git deletes '.git' first and the files after; killed part-way (30 s is short for a tree of several GB, or the caller left) it leaves a folder git no longer knows, that nothing can check and that keeps its quota place (issue 5497). So: no time bound, and it does not end with the caller.
+        var removed = await GitProcess.Run(repository, ["worktree", "remove", path], CancellationToken.None, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);
         if (removed.Exit != 0)
         {
             return removed.Error.Contains("modified or untracked", StringComparison.Ordinal)
@@ -132,7 +133,7 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
         }
 
         _ = _repos.TryRemove(Normal(path), out _);
-        var pruned = await GitProcess.Run(repository, ["worktree", "prune"], cancellationToken).ConfigureAwait(false);
+        var pruned = await GitProcess.Run(repository, ["worktree", "prune"], CancellationToken.None).ConfigureAwait(false);   // why: the tree is gone, so the remove is finished for a caller that left too
         return pruned.Exit == 0
             ? Results.Ok()
             : SindriErrors.WorktreeGitFailed.With($"git worktree prune failed in {repository}: {Reason(pruned)}");
