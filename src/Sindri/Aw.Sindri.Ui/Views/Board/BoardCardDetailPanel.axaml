@@ -115,8 +115,29 @@
                 </Border>
               </StackPanel>
 
-              <!-- Action bar: Open in Rex, >_ Peek, ▶ Start -->
+              <!-- Action bar: Quick Action, Open in Rex, >_ Peek, ▶ Start -->
               <WrapPanel Orientation="Horizontal">
+                <Border Classes="board-qa-group" Classes.paused="{Binding IsHandsOff}" Classes.busy="{Binding IsRunningQuickAction}"
+                        IsVisible="{Binding ShowQuickAction}" Margin="0,0,6,4">
+                  <StackPanel Orientation="Horizontal">
+                    <Button x:Name="DetailQuickActionButton" Classes="board-qa-primary" Click="OnQuickActionPrimary"
+                            IsVisible="{Binding HasPrimaryQuickAction}" IsEnabled="{Binding CanRunPrimaryQuickAction}"
+                            ToolTip.Tip="{Binding PrimaryQuickActionTip}" ToolTip.ShowOnDisabled="True"
+                            AutomationProperties.Name="{Binding PrimaryQuickActionName}"
+                            AutomationProperties.HelpText="{Binding PrimaryQuickActionTip}">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="⚡" IsVisible="{Binding ShowQuickActionWorkflowGlyph}" VerticalAlignment="Center" />
+                        <TextBlock Text="⋯" IsVisible="{Binding IsRunningQuickAction}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding PrimaryQuickActionDisplayText}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                    <Border Classes="board-qa-sep" IsVisible="{Binding HasPrimaryQuickAction}" />
+                    <Button x:Name="DetailQuickActionMenuButton" Classes="board-qa-menu" Content="▾" Click="OnQuickActionMenu"
+                            IsEnabled="{Binding CanOpenQuickActionMenu}"
+                            ToolTip.Tip="{Binding QuickActionMenuTip}" ToolTip.ShowOnDisabled="True"
+                            AutomationProperties.Name="{Binding QuickActionMenuName}" />
+                  </StackPanel>
+                </Border>
                 <Button Classes="board-btn-primary" Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}" Margin="0,0,6,4"
                         ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding OpenInRexText}" />
                 <Button Classes="board-btn-rex" Click="OnPeek" IsVisible="{Binding CanPeek}" Margin="0,0,6,4"
@@ -127,6 +148,7 @@
                         AutomationProperties.Name="{Binding StartName}" />
               </WrapPanel>
 
+              <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
               <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
             </StackPanel>
           </Border>

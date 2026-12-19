@@ -213,14 +213,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        var slugs = (listed.Value.Workflows ?? [])
-            .OrderByDescending(static w => w.ActiveRevision is not null)
-            .ThenBy(static w => w.Slug, StringComparer.Ordinal)
-            .Select(static w => w.Slug)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-        Patch.To(AvailableWorkflowSlugs, slugs);
-        OnChanged(nameof(HasAvailableWorkflows));
+        ApplyWorkflowList(listed.Value.Workflows ?? []);
     }
 
     private void ApplyBindings(IReadOnlyList<BoardBindingRowView> rows)
@@ -229,6 +222,7 @@ internal sealed partial class BoardHubViewModel
         var visible = rows.Where(static b => !b.Disabled).Select(static b => new BoardBindingItemViewModel(b)).ToList();
         Patch.To(Bindings, visible);
         ApplyColumnBadges();
+        RefreshCardQuickActions();
         Changed(nameof(HasBindings), nameof(ShowsNoBindings), nameof(ActiveBindingsCount), nameof(WorkflowsButtonText));
     }
 
@@ -265,6 +259,7 @@ internal sealed partial class BoardHubViewModel
         IsSettingsOpen = false;
         BoardAutoMove = false;
         _rawBindings = [];
+        ClearQuickActionWorkflows();
         Bindings.Clear();
         OutcomeColumnChoices.Clear();
         OutcomeColumnChoices.Add(Labels.BoardSettingsNoOutcome);

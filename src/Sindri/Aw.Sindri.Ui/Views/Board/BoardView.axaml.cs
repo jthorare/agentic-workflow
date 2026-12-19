@@ -277,13 +277,5 @@ internal sealed partial class BoardView : UserControl
             _ = await card.OpenLink(CancellationToken.None).ConfigureAwait(true);
         }
     }
-
-    private async void OnStartCard(object? sender, RoutedEventArgs e)
-    {
-        if (Card(sender) is { } card)
-        {
-            await card.Start(CancellationToken.None).ConfigureAwait(true);
-        }
-    }
 #pragma warning restore MA0155
 }

@@ -147,6 +147,7 @@ internal sealed partial class BoardHubViewModel
         column.CancelAddCard();
         var id = "crd_local_" + Guid.NewGuid().ToString("N")[..8];
         var card = new BoardCardViewModel(new BoardCardView(new BoardCardRowView(id, column.Key, title, Version: 1)), _ports);
+        card.SetQuickActionContext(BuildQuickActionContext());
         _cards[(0, id)] = card;
         column.Show([.. column.All, card], IsRadarOn, FilterQuery);
         RecomputeStripMetrics();
