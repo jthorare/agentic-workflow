@@ -32,9 +32,13 @@ internal sealed class HttpTunnelLink : ITunnelLink, IDisposable
     internal HttpTunnelLink(HttpMessageHandler? handler = null)
     {
 #pragma warning disable CA2000 // the client owns the handler it is given and disposes it
-        _client = new HttpClient(handler ?? new SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(2) }, disposeHandler: true) { Timeout = TimeSpan.FromSeconds(5) };
+        _client = new HttpClient(handler ?? Handler(), disposeHandler: true) { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 64 * 1024 };
 #pragma warning restore CA2000
     }
+
+    /// <summary>The production transport: loopback only, no proxy, and no redirect is followed (a redirect would send the pair code or the token to the URL it names).</summary>
+    /// <returns>A new handler.</returns>
+    internal static SocketsHttpHandler Handler() => new() { UseProxy = false, AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(2) };
 
     /// <inheritdoc />
     public async ValueTask<string?> Reached(int localPort, CancellationToken cancellationToken)

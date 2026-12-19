@@ -19,6 +19,13 @@ public static class SshArgv
         "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
     ];
 
+    // Never forward an agent or X11, never run a LocalCommand from the person's config.
+    private static readonly string[] _safe = ["-o", "PermitLocalCommand=no", "-o", "ForwardAgent=no", "-o", "ForwardX11=no"];
+
+    // For the short runs (-G and a remote command): a RemoteCommand in the config would make ssh refuse a command line, and the person's own LocalForward
+    // lines must not break a status read. The tunnel can't take ClearAllForwardings: it clears the -L that is the tunnel.
+    private static readonly string[] _short = ["-o", "RemoteCommand=none", "-o", "ClearAllForwardings=yes"];
+
     /// <summary>'ssh -G': what ssh resolves the host to, with no connection.</summary>
     /// <param name="host">The host.</param>
     /// <param name="config">An ssh config file to read instead of the person's own, or null.</param>
@@ -26,7 +33,7 @@ public static class SshArgv
     public static IReadOnlyList<string> Resolve(SshHost host, string? config)
     {
         ArgumentNullException.ThrowIfNull(host);
-        return [.. Config(config), "-G", "--", host.Value];
+        return [.. Config(config), .. _options, .. _safe, .. _short, "-G", "--", host.Value];
     }
 
     /// <summary>One command on the host, its output on stdout, no terminal.</summary>
@@ -37,7 +44,7 @@ public static class SshArgv
     public static IReadOnlyList<string> Command(SshHost host, string? config, string command)
     {
         ArgumentNullException.ThrowIfNull(host);
-        return [.. Config(config), .. _options, "-o", "RequestTTY=no", "-o", "ControlMaster=no", "-o", "ControlPath=none", "-n", "--", host.Value, command];
+        return [.. Config(config), .. _options, .. _safe, .. _short, "-o", "RequestTTY=no", "-o", "ControlMaster=no", "-o", "ControlPath=none", "-n", "--", host.Value, command];
     }
 
     /// <summary>The port forward: no remote command, no shared connection, both ends on loopback, and ssh exits when the forward can't be made.</summary>
@@ -52,7 +59,7 @@ public static class SshArgv
         var forward = string.Create(CultureInfo.InvariantCulture, $"127.0.0.1:{ports.Local}:127.0.0.1:{ports.Remote}");
         return
         [
-            .. Config(config), .. _options, "-o", "RemoteCommand=none", "-o", "RequestTTY=no", "-o", "ExitOnForwardFailure=yes", "-o", "ControlMaster=no", "-o", "ControlPath=none",
+            .. Config(config), .. _options, .. _safe, "-o", "RemoteCommand=none", "-o", "RequestTTY=no", "-o", "ExitOnForwardFailure=yes", "-o", "ControlMaster=no", "-o", "ControlPath=none",
             "-n", "-N", "-L", forward, "--", host.Value,
         ];
     }

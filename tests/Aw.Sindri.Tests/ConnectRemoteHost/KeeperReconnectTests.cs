@@ -88,12 +88,12 @@ public sealed class KeeperReconnectTests
     {
         _ = _f.Start();
         await _f.UntilPhase(TunnelPhase.Connected);
-        var before = _f.Link.Checks;
+        var before = _f.Link.Reaches;
 
         _f.Link.Up = false;
-        await _f.Until(() => _f.Link.Checks > before);
+        await _f.Until(() => _f.Link.Reaches > before);
         _f.Link.Up = true;
-        await _f.Until(() => _f.Link.Checks > before + 2);
+        await _f.Until(() => _f.Link.Reaches > before + 2);
 
         Assert.Equal([TunnelPhase.Connecting, TunnelPhase.Connected], _f.Watcher.Phases);
         Assert.False(_f.Shell.Opened[0].Disposed);
@@ -204,10 +204,55 @@ public sealed class KeeperReconnectTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_far_end_that_changes_while_connected_ends_the_watch_before_the_credential_is_sent()
+    {
+        var run = _f.Start();
+        await _f.UntilPhase(TunnelPhase.Connected);
+        var sent = _f.Link.Checks;
+
+        _f.Link.Answering = "ffffffffffffffffffffffffffffffff";
+        await _f.Until(() => run.IsCompleted);
+
+        var ended = (await run).Value;
+        Assert.Equal((TunnelPhase.NeedsYou, SindriErrors.HostChanged.Code), (ended.Phase, ended.Code));
+        Assert.True(Assert.Single(_f.Shell.Opened).Disposed);
+        Assert.Equal(sent, _f.Link.Checks);
+        Assert.Null(_f.Store.Published(KeeperFixture.Host));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_tunnel_that_connects_and_drops_before_its_first_probe_waits_longer_each_time()
+    {
+        _ = _f.Start();
+        var waits = new List<int>();
+        for (var round = 1; round <= 3; round++)
+        {
+            await _f.UntilPhase(TunnelPhase.Connected, round);
+            _f.Shell.Opened[^1].Exit("Connection reset");
+            var down = _f.Clock.GetUtcNow();
+            await _f.UntilPhase(TunnelPhase.Connected, round + 1);
+            waits.Add((int)(_f.Clock.GetUtcNow() - down).TotalSeconds);
+        }
+
+        Assert.Equal([1, 2, 4], waits);
+        await _f.Stop.CancelAsync();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_install_id_is_kept_in_the_entry_once_connected()
+    {
+        _ = _f.Start();
+        await _f.UntilPhase(TunnelPhase.Connected);
+
+        Assert.Equal(FakeTunnelLink.Install, _f.Entry().Install);
+        await _f.Stop.CancelAsync();
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void Only_a_lost_tunnel_an_unreachable_host_and_a_stopped_sindri_are_tried_again_and_only_after_a_first_connect()
     {
         var retried = new[] { SindriErrors.SshUnreachable, SindriErrors.RemoteSindriStopped, SindriErrors.TunnelFailed };
-        var needsYou = new[] { SindriErrors.SshHostKey, SindriErrors.SshLogin, SindriErrors.RemoteSindriMissing, SindriErrors.RemoteAccessOff, SindriErrors.DeviceRevoked, SindriErrors.RemoteAnswerUnreadable, SindriErrors.SshMissing };
+        var needsYou = new[] { SindriErrors.SshHostKey, SindriErrors.SshLogin, SindriErrors.RemoteSindriMissing, SindriErrors.RemoteAccessOff, SindriErrors.DeviceRevoked, SindriErrors.RemoteAnswerUnreadable, SindriErrors.SshMissing, SindriErrors.HostChanged, SindriErrors.ForwardConflict };
 
         Assert.All(retried, e => Assert.True(TunnelRules.Retries(e.With("x"), everConnected: true)));
         Assert.All(retried, e => Assert.False(TunnelRules.Retries(e.With("x"), everConnected: false)));

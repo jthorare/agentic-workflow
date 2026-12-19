@@ -30439,6 +30439,8 @@ Aw.Sindri.Core.Tunnel.RemoteHostEntry.Device.init -> void
 Aw.Sindri.Core.Tunnel.RemoteHostEntry.Equals(Aw.Sindri.Core.Tunnel.RemoteHostEntry? other) -> bool
 Aw.Sindri.Core.Tunnel.RemoteHostEntry.Host.get -> string!
 Aw.Sindri.Core.Tunnel.RemoteHostEntry.Host.init -> void
+Aw.Sindri.Core.Tunnel.RemoteHostEntry.Install.get -> string?
+Aw.Sindri.Core.Tunnel.RemoteHostEntry.Install.init -> void
 Aw.Sindri.Core.Tunnel.RemoteHostEntry.Keeper.get -> Aw.Sindri.Core.Tunnel.ProcessMark?
 Aw.Sindri.Core.Tunnel.RemoteHostEntry.Keeper.init -> void
 Aw.Sindri.Core.Tunnel.RemoteHostEntry.LocalPort.get -> int?
@@ -30574,11 +30576,14 @@ static Aw.Sindri.Core.Tunnel.SshResolved.Parse(string! output) -> Aw.Sindri.Core
 static Aw.Sindri.Core.Tunnel.TunnelPorts.operator !=(Aw.Sindri.Core.Tunnel.TunnelPorts? left, Aw.Sindri.Core.Tunnel.TunnelPorts? right) -> bool
 static Aw.Sindri.Core.Tunnel.TunnelPorts.operator ==(Aw.Sindri.Core.Tunnel.TunnelPorts? left, Aw.Sindri.Core.Tunnel.TunnelPorts? right) -> bool
 static Aw.Sindri.Core.Tunnel.TunnelRules.Backoff(int attempt) -> System.TimeSpan
+static Aw.Sindri.Core.Tunnel.TunnelRules.Clean(string! text) -> string!
 static Aw.Sindri.Core.Tunnel.TunnelRules.Retries(Aw.Kernel.Error! failure, bool everConnected) -> bool
 static Aw.Sindri.Core.Tunnel.TunnelRules.SshFailure(Aw.Sindri.Core.Tunnel.SshHost! host, string! stderr) -> Aw.Kernel.Error!
 static Aw.Sindri.Core.Tunnel.TunnelStatus.operator !=(Aw.Sindri.Core.Tunnel.TunnelStatus? left, Aw.Sindri.Core.Tunnel.TunnelStatus? right) -> bool
 static Aw.Sindri.Core.Tunnel.TunnelStatus.operator ==(Aw.Sindri.Core.Tunnel.TunnelStatus? left, Aw.Sindri.Core.Tunnel.TunnelStatus? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.DeviceRevoked -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.ForwardConflict -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.HostChanged -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.HostBusy -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.HostStoreUnavailable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.HostUnknown -> Aw.Kernel.ErrorDefinition!

@@ -60,12 +60,62 @@ public sealed class TunnelRulesTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void A_taken_local_port_is_a_tunnel_failure()
+    public void A_forward_that_cannot_listen_is_a_forward_conflict_that_names_the_ssh_config_fix()
     {
         var error = TunnelRules.SshFailure(_box, "bind [127.0.0.1]:50001: Address already in use");
 
-        Assert.Equal(TunnelFailed.Code, error.Code);
+        Assert.Equal(ForwardConflict.Code, error.Code);
         Assert.Contains("Address already in use", error.Message, StringComparison.Ordinal);
+        Assert.Contains("LocalForward, RemoteForward or DynamicForward for box", error.Message, StringComparison.Ordinal);
+        Assert.Contains("close that session", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("Could not request local forwarding.")]
+    [InlineData("Error: remote port forwarding failed for listen port 7411")]
+    [InlineData("channel_setup_fwd_listener_tcpip: cannot listen to port: 50001")]
+    public void The_other_forward_lines_of_ssh_are_forward_conflicts_too(string stderr)
+    {
+        Assert.Equal(ForwardConflict.Code, TunnelRules.SshFailure(_box, stderr).Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_forward_conflict_is_never_tried_again()
+    {
+        Assert.False(TunnelRules.Retries(ForwardConflict.With("x"), everConnected: true));
+        Assert.False(TunnelRules.Retries(HostChanged.With("x"), everConnected: true));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Clean_drops_every_control_character_and_keeps_the_words()
+    {
+        var clean = TunnelRules.Clean("\u001b[31mred\u001b[0m\u0007 text\u009b");
+
+        Assert.Equal("[31mred[0m text", clean);
+        Assert.DoesNotContain(clean, static c => char.IsControl(c));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Clean_turns_each_whitespace_run_into_one_space()
+    {
+        Assert.Equal("a b c", TunnelRules.Clean("  a\t\t b\r\n\n c  "));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Clean_cuts_a_long_line_to_300_characters_and_an_ellipsis()
+    {
+        var clean = TunnelRules.Clean(new string('x', 5000));
+
+        Assert.Equal(301, clean.Length);
+        Assert.EndsWith("…", clean, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_escape_sequence_in_sshs_stderr_never_reaches_the_message()
+    {
+        var error = TunnelRules.SshFailure(_box, "ssh: connect to host box port 22: \u001b]0;pwned\u0007Connection refused");
+
+        Assert.DoesNotContain(error.Message, static c => char.IsControl(c));
     }
 
     [Fact, Trait("Lane", "unit")]

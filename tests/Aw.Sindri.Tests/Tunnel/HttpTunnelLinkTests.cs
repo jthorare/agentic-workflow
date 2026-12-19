@@ -144,4 +144,53 @@ public sealed class HttpTunnelLinkTests
         Assert.Equal(SindriErrors.TunnelFailed.Code, paired.Error.Code);
         Assert.DoesNotContain(Code, paired.Error.Message, StringComparison.Ordinal);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_production_transport_follows_no_redirect()
+    {
+        using var handler = HttpTunnelLink.Handler();
+
+        Assert.False(handler.AllowAutoRedirect);
+        Assert.False(handler.UseProxy);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(HttpStatusCode.TemporaryRedirect)]
+    [InlineData(HttpStatusCode.PermanentRedirect)]
+    public async Task A_redirect_to_a_pair_ends_in_an_error_after_one_request(HttpStatusCode status)
+    {
+        var handler = new TunnelHandler(status, string.Empty);
+        using var link = new HttpTunnelLink(handler);
+
+        var paired = await link.Pair(50001, new PairCode(Code), "joi-laptop", Token);
+
+        Assert.True(paired.IsError);
+        Assert.Single(handler.Seen);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(HttpStatusCode.TemporaryRedirect)]
+    [InlineData(HttpStatusCode.PermanentRedirect)]
+    public async Task A_redirect_to_a_probe_ends_in_an_error_after_one_request(HttpStatusCode status)
+    {
+        var handler = new TunnelHandler(status, string.Empty);
+        using var link = new HttpTunnelLink(handler);
+
+        var ping = await link.Check(50001, new DeviceToken(Secret), Token);
+
+        Assert.True(ping.IsError);
+        Assert.Single(handler.Seen);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(HttpStatusCode.TemporaryRedirect)]
+    [InlineData(HttpStatusCode.PermanentRedirect)]
+    public async Task A_redirect_to_the_ready_check_is_not_a_sindri_remote_port(HttpStatusCode status)
+    {
+        var handler = new TunnelHandler(status, string.Empty);
+        using var link = new HttpTunnelLink(handler);
+
+        Assert.Equal(string.Empty, await link.Reached(50001, Token));
+        Assert.Single(handler.Seen);
+    }
 }

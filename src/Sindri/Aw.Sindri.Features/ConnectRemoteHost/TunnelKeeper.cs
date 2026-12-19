@@ -84,7 +84,7 @@ internal sealed class TunnelKeeper(HostDialer dialer, KeeperPorts ports, SshHost
     {
         try
         {
-            var dialed = await dialer.Dial(host, new DialPlan(_entry.LocalPort, deviceName) { MayPair = MayPair && !_everConnected }, Started, cancellationToken).ConfigureAwait(false);
+            var dialed = await dialer.Dial(host, new DialPlan(_entry.LocalPort, deviceName) { MayPair = MayPair && !_everConnected, Known = _entry.Install }, Started, cancellationToken).ConfigureAwait(false);
             if (dialed.IsError)
             {
                 return dialed.Error;
@@ -111,8 +111,9 @@ internal sealed class TunnelKeeper(HostDialer dialer, KeeperPorts ports, SshHost
 
     private async ValueTask<Error> Watch(LiveTunnel live, CancellationToken cancellationToken)
     {
-        (_everConnected, _attempt) = (true, 0);
+        _everConnected = true;   // the backoff starts over only after this watch's first good probe: a tunnel that drops at once must not redial every second for ever
         _entry = live.Paired is { } paired ? _entry with { Device = paired.Device, PairedAt = paired.At } : _entry;
+        _entry = _entry.Install is null || live.Paired is not null ? _entry with { Install = live.InstallId } : _entry;
         var shown = live.Host;
         try
         {
@@ -126,15 +127,15 @@ internal sealed class TunnelKeeper(HostDialer dialer, KeeperPorts ports, SshHost
                     return TunnelRules.SshFailure(host, live.Process.Said());
                 }
 
-                var who = await ports.Link.Check(live.LocalPort, live.Token, cancellationToken).ConfigureAwait(false);
-                if (who.IsError && (who.Error.Code == SindriErrors.DeviceRevoked.Code || ++failures >= TunnelRules.ProbeFailures))
+                var who = await Probe(live, cancellationToken).ConfigureAwait(false);
+                if (who.IsError && (Final(who.Error) || ++failures >= TunnelRules.ProbeFailures))
                 {
                     return who.Error;
                 }
 
                 if (who.IsSuccess)
                 {
-                    failures = 0;
+                    (failures, _attempt) = (0, 0);
                     if (who.Value != shown)
                     {
                         shown = who.Value;   // the host's Sindri restarted behind the same tunnel
@@ -148,6 +149,22 @@ internal sealed class TunnelKeeper(HostDialer dialer, KeeperPorts ports, SshHost
             _ = ports.Store.Publish(host, endpoint: null);
         }
     }
+
+    // Who answers on the local port must still be the Sindri this dial reached, before the credential is sent: the name may have been repointed meanwhile.
+    private async ValueTask<Result<Ping>> Probe(LiveTunnel live, CancellationToken cancellationToken)
+    {
+        var reached = await ports.Link.Reached(live.LocalPort, cancellationToken).ConfigureAwait(false);
+        if (reached is null)
+        {
+            return SindriErrors.TunnelFailed.With(string.Create(CultureInfo.InvariantCulture, $"nothing answered through the tunnel on 127.0.0.1:{live.LocalPort}"));
+        }
+
+        return string.Equals(reached, live.InstallId, StringComparison.Ordinal)
+            ? await ports.Link.Check(live.LocalPort, live.Token, cancellationToken).ConfigureAwait(false)
+            : SindriErrors.HostChanged.With($"the tunnel to {host} now reaches another Sindri than the one it was made for (fix: 'sindri remote disconnect {host} --forget', then 'sindri remote connect {host}')");
+    }
+
+    private static bool Final(Error error) => error.Code == SindriErrors.DeviceRevoked.Code || error.Code == SindriErrors.HostChanged.Code;
 
     private async ValueTask<bool> SshExitedWithin(LiveTunnel live, TimeSpan wait, CancellationToken cancellationToken)
     {

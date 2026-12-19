@@ -76,21 +76,68 @@ public sealed class KeeperPairingTests
         var run = _f.Start();
         await _f.Until(() => run.IsCompleted);
 
-        Assert.Equal(SindriErrors.TunnelFailed.Code, (await run).Value.Code);
+        Assert.Equal(SindriErrors.HostChanged.Code, (await run).Value.Code);
         Assert.Equal((0, 0, Old), (_f.Shell.PairCalls, _f.Link.Checks, Stored));
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_host_that_names_no_install_id_gets_no_pair_code()
+    public async Task A_far_end_that_is_not_a_sindri_remote_port_is_refused_before_any_credential_is_sent()
     {
-        _f.Shell.State = new HostRemoteState(Enabled: true, Running: true, Listening: true, RemotePort: 7411, Install: null);
+        _ = _f.Store.SaveToken(_host, new DeviceToken(Old));
+        _f.Link.Answering = string.Empty;
+
+        var run = _f.Start();
+        await _f.Until(() => run.IsCompleted);
+
+        Assert.Equal(SindriErrors.HostChanged.Code, (await run).Value.Code);
+        Assert.Equal((0, 0, Old), (_f.Shell.PairCalls, _f.Link.Checks, Stored));
+        Assert.True(Assert.Single(_f.Shell.Opened).Disposed);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_alias_that_now_reaches_another_install_gets_no_credential_no_ssh_and_no_pairing()
+    {
+        _ = _f.Store.SaveToken(_host, new DeviceToken(Old));
+        _ = _f.Store.Save(new RemoteHostEntry(KeeperFixture.Host, TunnelPhase.Disconnected, default) { Install = "ffffffffffffffffffffffffffffffff" });
 
         var run = _f.Start();
         await _f.Until(() => run.IsCompleted);
 
         var ended = (await run).Value;
-        Assert.Equal((TunnelPhase.NeedsYou, SindriErrors.DeviceRevoked.Code), (ended.Phase, ended.Code));
+        Assert.Equal((TunnelPhase.NeedsYou, SindriErrors.HostChanged.Code), (ended.Phase, ended.Code));
+        Assert.Contains("--forget", ended.Reason, StringComparison.Ordinal);
+        Assert.Empty(_f.Shell.Opened);
+        Assert.Equal((0, 0, Old), (_f.Shell.PairCalls, _f.Link.Checks, Stored));
+        Assert.Empty(_f.Link.Codes);
+        Assert.Equal("ffffffffffffffffffffffffffffffff", _f.Entry().Install);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_new_pairing_records_the_install_it_paired_with()
+    {
+        var run = _f.Start();
+        await _f.UntilPhase(TunnelPhase.Connected);
+
+        Assert.Equal(FakeTunnelLink.Install, _f.Entry().Install);
+        await _f.Stop.CancelAsync();
+        _ = await run;
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task A_host_that_names_no_install_id_gets_no_tunnel_no_probe_and_no_pair_code(string? install)
+    {
+        _ = _f.Store.SaveToken(_host, new DeviceToken(Old));
+        _f.Shell.State = new HostRemoteState(Enabled: true, Running: true, Listening: true, RemotePort: 7411, Install: install);
+
+        var run = _f.Start();
+        await _f.Until(() => run.IsCompleted);
+
+        var ended = (await run).Value;
+        Assert.Equal((TunnelPhase.NeedsYou, SindriErrors.RemoteAnswerUnreadable.Code), (ended.Phase, ended.Code));
         Assert.Contains("named no install id", ended.Reason, StringComparison.Ordinal);
-        Assert.Equal(0, _f.Shell.PairCalls);
+        Assert.Empty(_f.Shell.Opened);
+        Assert.Equal((0, 0, 0, Old), (_f.Shell.PairCalls, _f.Link.Checks, _f.Link.Reaches, Stored));
     }
 }

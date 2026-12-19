@@ -20,7 +20,7 @@ internal sealed class HostDialer(IRemoteHostShell shell, ITunnelLink link, ILoca
     /// <returns>The live tunnel, or the error the person reads.</returns>
     internal async ValueTask<Result<LiveTunnel>> Dial(SshHost host, DialPlan plan, Action<ProcessMark> started, CancellationToken cancellationToken)
     {
-        var remote = await Remote(host, cancellationToken).ConfigureAwait(false);
+        var remote = await Remote(host, plan.Known, cancellationToken).ConfigureAwait(false);
         if (remote.IsError)
         {
             return remote.Error;
@@ -38,7 +38,7 @@ internal sealed class HostDialer(IRemoteHostShell shell, ITunnelLink link, ILoca
         try
         {
             started(process.Mark);
-            var live = await Through(host, plan with { InstallId = remote.Value.InstallId }, (process, local), cancellationToken).ConfigureAwait(false);
+            var live = await Through(host, plan, remote.Value.InstallId, (process, local), cancellationToken).ConfigureAwait(false);
             kept = live.IsSuccess;
             return live;
         }
@@ -51,7 +51,7 @@ internal sealed class HostDialer(IRemoteHostShell shell, ITunnelLink link, ILoca
         }
     }
 
-    private async ValueTask<Result<(int Port, string? InstallId)>> Remote(SshHost host, CancellationToken cancellationToken)
+    private async ValueTask<Result<(int Port, string InstallId)>> Remote(SshHost host, string? known, CancellationToken cancellationToken)
     {
         var status = await shell.Status(host, cancellationToken).ConfigureAwait(false);
         if (status.IsError)
@@ -69,14 +69,29 @@ internal sealed class HostDialer(IRemoteHostShell shell, ITunnelLink link, ILoca
             return SindriErrors.RemoteAccessOff.With($"remote access is off on {host} (fix: run 'sindri remote on' there)");
         }
 
-        return status.Value is { Listening: true, RemotePort: { } port }
-            ? (port, status.Value.Install)
-            : SindriErrors.RemoteSindriStopped.With($"remote access is on on {host}, but its port isn't listening (fix: run 'sindri doctor' there)");
+        if (status.Value is not { Listening: true, RemotePort: { } port })
+        {
+            return SindriErrors.RemoteSindriStopped.With($"remote access is on on {host}, but its port isn't listening (fix: run 'sindri doctor' there)");
+        }
+
+        // No install id, no traffic: nothing could tell this host's Sindri from another program on the port, so no ssh tunnel, no probe and no pair code.
+        if (string.IsNullOrEmpty(status.Value.Install))
+        {
+            return SindriErrors.RemoteAnswerUnreadable.With($"{host} named no install id (fix: update Sindri on {host})");
+        }
+
+        // The credential belongs to one install: an alias that now reaches another Sindri never gets it, and nothing pairs.
+        return known is not null && !string.Equals(known, status.Value.Install, StringComparison.Ordinal)
+            ? Changed(host)
+            : (port, status.Value.Install);
     }
 
-    private async ValueTask<Result<LiveTunnel>> Through(SshHost host, DialPlan plan, (ITunnelProcess Process, int Port) tunnel, CancellationToken cancellationToken)
+    private static Error Changed(SshHost host) => SindriErrors.HostChanged.With(
+        $"{host} now reaches another Sindri than the one this computer paired with (fix: 'sindri remote disconnect {host} --forget', then 'sindri remote connect {host}')");
+
+    private async ValueTask<Result<LiveTunnel>> Through(SshHost host, DialPlan plan, string installId, (ITunnelProcess Process, int Port) tunnel, CancellationToken cancellationToken)
     {
-        if (await Ready(host, plan.InstallId, tunnel, cancellationToken).ConfigureAwait(false) is { } notReady)
+        if (await Ready(host, installId, tunnel, cancellationToken).ConfigureAwait(false) is { } notReady)
         {
             return notReady;
         }
@@ -87,10 +102,10 @@ internal sealed class HostDialer(IRemoteHostShell shell, ITunnelLink link, ILoca
             return stored.Error;
         }
 
-        Result<Ping> who = stored.Value is { } kept ? await link.Check(tunnel.Port, kept, cancellationToken).ConfigureAwait(false) : Lost(host, plan);
-        if (who.IsSuccess || who.Error.Code != SindriErrors.DeviceRevoked.Code || !plan.MayPair || plan.InstallId is null)
+        Result<Ping> who = stored.Value is { } kept ? await link.Check(tunnel.Port, kept, cancellationToken).ConfigureAwait(false) : Lost(host);
+        if (who.IsSuccess || who.Error.Code != SindriErrors.DeviceRevoked.Code || !plan.MayPair)
         {
-            return who.IsError ? who.Error : new LiveTunnel(tunnel.Process, tunnel.Port, who.Value, stored.Value!);
+            return who.IsError ? who.Error : new LiveTunnel(tunnel.Process, tunnel.Port, who.Value, stored.Value!, installId);
         }
 
         // A person asked for this connect, and Ready just saw the expected install id: only now is a new pairing made (it replaces the lost credential).
@@ -101,17 +116,13 @@ internal sealed class HostDialer(IRemoteHostShell shell, ITunnelLink link, ILoca
         }
 
         var again = await link.Check(tunnel.Port, fresh.Value.Token, cancellationToken).ConfigureAwait(false);
-        return again.IsError ? again.Error : new LiveTunnel(tunnel.Process, tunnel.Port, again.Value, fresh.Value.Token) { Paired = (fresh.Value.Device, clock.GetUtcNow()) };
+        return again.IsError ? again.Error : new LiveTunnel(tunnel.Process, tunnel.Port, again.Value, fresh.Value.Token, installId) { Paired = (fresh.Value.Device, clock.GetUtcNow()) };
     }
 
-    private static Error Lost(SshHost host, DialPlan plan) => SindriErrors.DeviceRevoked.With(plan.InstallId switch
-    {
-        null => $"{host} named no install id, so no pair code is sent (fix: update Sindri on {host})",
-        _ => $"this computer isn't paired with {host} (fix: pair by running 'sindri remote connect {host}' yourself)",
-    });
+    private static Error Lost(SshHost host) => SindriErrors.DeviceRevoked.With($"this computer isn't paired with {host} (fix: pair by running 'sindri remote connect {host}' yourself)");
 
     // Ready = ssh is up AND that host's Sindri answers through the forward, raced against ssh exiting (tunnel design 6).
-    private async ValueTask<Error?> Ready(SshHost host, string? installId, (ITunnelProcess Process, int Port) tunnel, CancellationToken cancellationToken)
+    private async ValueTask<Error?> Ready(SshHost host, string installId, (ITunnelProcess Process, int Port) tunnel, CancellationToken cancellationToken)
     {
         var began = clock.GetTimestamp();
         while (clock.GetElapsedTime(began) < TunnelRules.ReadyWithin)
@@ -124,9 +135,10 @@ internal sealed class HostDialer(IRemoteHostShell shell, ITunnelLink link, ILoca
             if (await link.Reached(tunnel.Port, cancellationToken).ConfigureAwait(false) is { } reached)
             {
                 // The far end must be the Sindri that ssh just talked to: a stale forward or another program on that port is not it.
-                return installId is null || string.Equals(reached, installId, StringComparison.Ordinal)
+                // An empty answer is something that is not a Sindri remote port: always a refusal.
+                return reached.Length > 0 && string.Equals(reached, installId, StringComparison.Ordinal)
                     ? null
-                    : SindriErrors.TunnelFailed.With($"the tunnel to {host} reached something that is not that host's Sindri (fix: check what listens on its remote port, 'sindri remote status' there)");
+                    : SindriErrors.HostChanged.With($"the tunnel to {host} reached something that is not that host's Sindri (fix: check what listens on its remote port, 'sindri remote status' there, then 'sindri remote disconnect {host} --forget' and connect again)");
             }
 
             await Task.Delay(_poll, clock, cancellationToken).ConfigureAwait(false);

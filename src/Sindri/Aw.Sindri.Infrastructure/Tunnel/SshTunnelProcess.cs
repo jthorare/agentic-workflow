@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Text;
+using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Tunnel;
 using Aw.Sindri.Infrastructure.Locks;
 
@@ -40,8 +42,8 @@ internal sealed class SshTunnelProcess : ITunnelProcess
     /// <summary>Starts the child.</summary>
     /// <param name="start">How to start it (from <see cref="Processes.ChildEnvironment"/>).</param>
     /// <param name="startedAt">Reads a pid's start time as the record keeps it.</param>
-    /// <returns>The running child, or null when the program can't be started.</returns>
-    internal static SshTunnelProcess? Start(ProcessStartInfo start, Func<int, DateTimeOffset?> startedAt)
+    /// <returns>The running child; null when the program can't be started; SND-REMOTE-017 when the child's start time can't be read (its mark would be useless, so it is ended at once).</returns>
+    internal static Result<SshTunnelProcess>? Start(ProcessStartInfo start, Func<int, DateTimeOffset?> startedAt)
     {
         start.RedirectStandardError = true;
         start.RedirectStandardOutput = true;
@@ -55,12 +57,33 @@ internal sealed class SshTunnelProcess : ITunnelProcess
             }
 
             process.StandardInput.Close();
-            return new SshTunnelProcess(process, new ProcessMark(process.Id, startedAt(process.Id) ?? DateTimeOffset.UnixEpoch));
+            return startedAt(process.Id) is { } began
+                ? new SshTunnelProcess(process, new ProcessMark(process.Id, began))
+                : Unmarked(process);
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
         {
             return null;
         }
+    }
+
+    // Nobody could end this ssh after a kill -9 of the keeper without its start time: end it now, with its own Process object.
+    private static Error Unmarked(Process process)
+    {
+        try
+        {
+            process.Kill();
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // it exited already
+        }
+        finally
+        {
+            process.Dispose();
+        }
+
+        return SindriErrors.TunnelFailed.With("couldn't read the start time of the ssh that was started, so it was ended again (fix: connect again; if it repeats, check that this machine lets Sindri read process start times)");
     }
 
     /// <inheritdoc />

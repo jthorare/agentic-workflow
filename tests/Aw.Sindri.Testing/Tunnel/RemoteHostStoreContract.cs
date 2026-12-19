@@ -42,6 +42,7 @@ public abstract class RemoteHostStoreContract
             Target = "joi@box.example",
             LocalPort = 50001,
             Device = "dev_1",
+            Install = "0123456789abcdef0123456789abcdef",
             PairedAt = Moment.AddMinutes(-5),
             Code = "SND-REMOTE-013",
             Reason = "ssh couldn't reach box",

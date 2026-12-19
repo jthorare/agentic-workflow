@@ -8,7 +8,8 @@ namespace Aw.Sindri.Features.ConnectRemoteHost;
 /// <param name="LocalPort">The forward's local port.</param>
 /// <param name="Host">The host's pid and epoch.</param>
 /// <param name="Token">This machine's device token.</param>
-internal sealed record LiveTunnel(ITunnelProcess Process, int LocalPort, Ping Host, DeviceToken Token) : IAsyncDisposable
+/// <param name="InstallId">The install id of the host's Sindri this dial reached; every probe must see the same one.</param>
+internal sealed record LiveTunnel(ITunnelProcess Process, int LocalPort, Ping Host, DeviceToken Token, string InstallId) : IAsyncDisposable
 {
     /// <summary>Gets the device and when it paired, when this dial paired; null when it used the stored token.</summary>
     internal (string Device, DateTimeOffset At)? Paired { get; init; }

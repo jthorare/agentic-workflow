@@ -38,10 +38,14 @@ public sealed class FakeTunnelLink : ITunnelLink
     /// <summary>Gets how many probes were made as a device.</summary>
     public int Checks { get; private set; }
 
+    /// <summary>Gets how many times the local port was asked who answers.</summary>
+    public int Reaches { get; private set; }
+
     /// <inheritdoc />
     public ValueTask<string?> Reached(int localPort, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        Reaches++;
         return ValueTask.FromResult(Up ? Answering : null);
     }
 

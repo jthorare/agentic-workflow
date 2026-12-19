@@ -18,6 +18,9 @@ public sealed record RemoteHostEntry(string Host, TunnelPhase Phase, DateTimeOff
     /// <summary>Gets when this machine paired, or null.</summary>
     public DateTimeOffset? PairedAt { get; init; }
 
+    /// <summary>Gets the install id of the Sindri this computer paired with (the credential belongs to that install, not only to the alias), or null before the first connect.</summary>
+    public string? Install { get; init; }
+
     /// <summary>Gets the error code behind a reconnect or a stop, or null.</summary>
     public string? Code { get; init; }
 

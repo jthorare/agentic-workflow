@@ -115,6 +115,51 @@ public sealed class SshRemoteHostShellTests
         Assert.Equal(SindriErrors.SshUnreachable.Code, failed.Error.Code);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_banner_line_before_the_json_does_not_stop_status_or_pair()
+    {
+        var state = await Shell(new FakeToolRunner(Exited(0, "Welcome to box\nlast login: today\n" + StatusJson + "\n"))).Status(_box, Token);
+        var code = await Shell(new FakeToolRunner(Exited(0, "Welcome to box\n" + PairJson + "\n"))).Pair(_box, Token);
+
+        Assert.Equal(7411, state.Value.RemotePort);
+        Assert.Equal("ABCDE-FGHJK-MNPQR-STVWX-YZ0123", code.Value.Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_pair_answer_this_build_cant_read_never_puts_the_code_in_the_message_or_argv()
+    {
+        var runner = new FakeToolRunner(Exited(0, "welcome\n{\"kode\":\"ABCDE-FGHJK-MNPQR-STVWX-YZ0123\"}\n"));
+
+        var paired = await Shell(runner).Pair(_box, Token);
+
+        Assert.Equal(SindriErrors.RemoteAnswerUnreadable.Code, paired.Error.Code);
+        Assert.Contains("nothing on stderr", paired.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("ABCDE", paired.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("FGHJK", paired.Error.Message, StringComparison.Ordinal);
+        Assert.All(runner.Calls, static c => Assert.DoesNotContain(c.Arguments, static a => a.Contains("ABCDE", StringComparison.Ordinal)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_pair_that_printed_the_code_on_stdout_quotes_only_stderr()
+    {
+        var withStderr = await Shell(new FakeToolRunner(Exited(2, PairJson, "SND-REMOTE-001 pairing is off"))).Pair(_box, Token);
+        var without = await Shell(new FakeToolRunner(Exited(2, PairJson))).Pair(_box, Token);
+
+        Assert.Contains("SND-REMOTE-001 pairing is off", withStderr.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("ABCDE", withStderr.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("nothing on stderr", without.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("ABCDE", without.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task What_the_host_wrote_is_cleaned_before_it_reaches_a_message()
+    {
+        var state = await Shell(new FakeToolRunner(Exited(2, string.Empty, "\u001b[31mboom\u001b[0m\u0007 " + new string('x', 5000)))).Status(_box, Token);
+
+        Assert.DoesNotContain(state.Error.Message, static c => char.IsControl(c));
+        Assert.True(state.Error.Message.Length < 500);
+    }
+
     private static ToolRun Exited(int code, string output, string error = "") => new(ToolOutcome.Exited, code, output, error);
 
     private static SshRemoteHostShell Shell(FakeToolRunner runner) => new(runner, new FakeProcessProbe(), _settings);

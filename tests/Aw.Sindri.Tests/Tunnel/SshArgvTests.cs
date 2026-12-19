@@ -90,6 +90,46 @@ public sealed class SshArgvTests
     [Fact, Trait("Lane", "unit")]
     public void Resolve_asks_ssh_for_its_config_dump_of_the_host()
     {
-        Assert.Equal(["-G", "--", "box"], SshArgv.Resolve(_box, config: null));
+        var argv = SshArgv.Resolve(_box, config: null);
+
+        Assert.Equal(["-G", "--", "box"], argv.TakeLast(3));
+        Assert.Contains("RemoteCommand=none", argv);
+        Assert.Contains("ClearAllForwardings=yes", argv);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("PermitLocalCommand=no")]
+    [InlineData("ForwardAgent=no")]
+    [InlineData("ForwardX11=no")]
+    public void Every_argv_turns_off_local_commands_agent_and_x11_forwarding(string option)
+    {
+        foreach (var argv in new[] { SshArgv.Tunnel(_box, config: null, new TunnelPorts(50001, 7411)), SshArgv.Command(_box, config: null, SshArgv.StatusCommand), SshArgv.Resolve(_box, config: null) })
+        {
+            var at = argv.ToList().IndexOf(option);
+            Assert.True(at > 0);
+            Assert.Equal("-o", argv[at - 1]);
+        }
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("RemoteCommand=none")]
+    [InlineData("ClearAllForwardings=yes")]
+    public void The_short_runs_ignore_the_persons_own_remote_command_and_forwards(string option)
+    {
+        foreach (var argv in new[] { SshArgv.Command(_box, config: null, SshArgv.StatusCommand), SshArgv.Command(_box, config: null, SshArgv.PairCommand), SshArgv.Resolve(_box, config: null) })
+        {
+            var at = argv.ToList().IndexOf(option);
+            Assert.True(at > 0);
+            Assert.Equal("-o", argv[at - 1]);
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_tunnel_never_clears_forwardings_because_that_would_clear_its_own_L()
+    {
+        var argv = SshArgv.Tunnel(_box, config: null, new TunnelPorts(50001, 7411));
+
+        Assert.DoesNotContain(argv, static a => a.StartsWith("ClearAllForwardings", StringComparison.Ordinal));
+        Assert.Contains("-L", argv);
     }
 }

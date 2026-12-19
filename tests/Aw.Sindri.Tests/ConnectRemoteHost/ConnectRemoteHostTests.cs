@@ -146,7 +146,7 @@ public sealed class ConnectRemoteHostTests
 
         var ended = await _f.Start();
 
-        Assert.Equal(SindriErrors.TunnelFailed.Code, ended.Value.Code);
+        Assert.Equal(SindriErrors.HostChanged.Code, ended.Value.Code);
         Assert.Contains("not that host's Sindri", ended.Value.Reason, StringComparison.Ordinal);
         Assert.Equal(0, _f.Shell.PairCalls);
         Assert.Equal(0, _f.Link.Checks);
@@ -161,7 +161,7 @@ public sealed class ConnectRemoteHostTests
 
         var ended = await _f.Start();
 
-        Assert.Equal(SindriErrors.TunnelFailed.Code, ended.Value.Code);
+        Assert.Equal(SindriErrors.ForwardConflict.Code, ended.Value.Code);
         Assert.Contains("Could not request local forwarding.", ended.Value.Reason, StringComparison.Ordinal);
         Assert.True(Assert.Single(_f.Shell.Opened).Disposed);
         Assert.Null(_f.Store.Published(KeeperFixture.Host));

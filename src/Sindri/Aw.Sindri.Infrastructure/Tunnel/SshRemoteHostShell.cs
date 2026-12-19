@@ -46,9 +46,9 @@ internal sealed class SshRemoteHostShell(IToolRunner runner, IProcessProbe probe
             return failed;
         }
 
-        var state = AwJson.Deserialize<HostStatusWire>(Encoding.UTF8.GetBytes(run.Output), _json);
+        var state = Parse<HostStatusWire>(run.Output);
         return state.IsError
-            ? Unreadable(host, "remote status", run)
+            ? Unreadable(host, "remote status", run, quoteOutput: true)
             : new HostRemoteState(state.Value.Enabled == true, state.Value.Running, state.Value.Listening, state.Value.RemotePort, state.Value.InstallId);
     }
 
@@ -61,8 +61,8 @@ internal sealed class SshRemoteHostShell(IToolRunner runner, IProcessProbe probe
             return failed;
         }
 
-        var code = AwJson.Deserialize<PairCodeWire>(Encoding.UTF8.GetBytes(run.Output), _json);
-        return code.IsError || run.ExitCode != 0 ? Unreadable(host, "remote pair", run) : new PairCode(code.Value.Code);
+        var code = Parse<PairCodeWire>(run.Output);
+        return code.IsError || run.ExitCode != 0 ? Unreadable(host, "remote pair", run, quoteOutput: false) : new PairCode(code.Value.Code);
     }
 
     /// <inheritdoc />
@@ -70,7 +70,17 @@ internal sealed class SshRemoteHostShell(IToolRunner runner, IProcessProbe probe
     {
 #pragma warning disable CA2000 // the caller owns the tunnel process and disposes it
         var child = SshTunnelProcess.Start(ChildEnvironment.Start(Ssh, SshArgv.Tunnel(host, settings.SshConfig, ports)), pid => probe.Facts(pid).StartedAt);
-        return child is null ? Missing() : child;
+        if (child is null)
+        {
+            return Missing();
+        }
+
+        if (child.IsError)
+        {
+            return child.Error;
+        }
+
+        return child.Value;
 #pragma warning restore CA2000
     }
 
@@ -103,13 +113,27 @@ internal sealed class SshRemoteHostShell(IToolRunner runner, IProcessProbe probe
 
     private static Error Missing() => SindriErrors.SshMissing.With("this machine has no 'ssh' on PATH (fix: install the OpenSSH client)");
 
-    // The host's Sindri ran and said something else: its own error line when it printed one (an older build without 'remote', a refusal), else the shape problem.
-    private static Error Unreadable(SshHost host, string verb, ToolRun run) => SindriErrors.RemoteAnswerUnreadable.With(
-        $"'sindri {verb} --json' on {host} exited {run.ExitCode.ToString(CultureInfo.InvariantCulture)} and said: {Last(run.Error.Length > 0 ? run.Error : run.Output)} (fix: update Sindri on {host} to this build)");
+    // The host's shell may print a banner before the JSON (an rc file): the answer is the last line that starts with '{'. A host that prints its JSON over
+    // several lines is read whole.
+    private static Result<T> Parse<T>(string output)
+        where T : class
+    {
+        var line = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault(static l => l.StartsWith('{'));
+        var last = line is null ? null : AwJson.Deserialize<T>(Encoding.UTF8.GetBytes(line), _json);
+        return last is { IsSuccess: true } ? last : AwJson.Deserialize<T>(Encoding.UTF8.GetBytes(output), _json);
+    }
 
-    private static string Last(string text)
+    // The host's Sindri ran and said something else: its own error line when it printed one (an older build without 'remote', a refusal), else the shape problem.
+    // The pair call never quotes stdout: that is where a pair code would be. Every quoted line is cleaned of control characters and cut.
+    private static Error Unreadable(SshHost host, string verb, ToolRun run, bool quoteOutput)
+    {
+        var said = run.Error.Length > 0 || !quoteOutput ? Last(run.Error, "nothing on stderr") : Last(run.Output);
+        return SindriErrors.RemoteAnswerUnreadable.With($"'sindri {verb} --json' on {host} exited {run.ExitCode.ToString(CultureInfo.InvariantCulture)} and said: {said} (fix: update Sindri on {host} to this build)");
+    }
+
+    private static string Last(string text, string none = "nothing")
     {
         var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return lines.Length == 0 ? "nothing" : lines[^1];
+        return lines.Length == 0 ? none : TunnelRules.Clean(lines[^1]);
     }
 }
