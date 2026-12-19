@@ -763,6 +763,18 @@ The `board-pr-sweep` service repairs what a command missed on its next run (ever
 
 A tree keeps its PR while that PR is open. When the PR closes, the tree turns `reclaimable` in the view. When the branch then gets a second PR, the tree binds to that one and is live again. The `reclaimable` in the view removes nothing on its own. `sindri worktree sweep` and `worktree list` also check stored merged PR records for bound trees (#5336): a clean tree whose `HEAD` still equals its bound merged PR's head commit is marked merged and swept, while any dirty tree, tree with a commit added after merge, or unmerged tree stays.
 
+### Worktree collision radar (#5511)
+
+The `worktree-collision-radar` service runs every 30 seconds. It reads no model and no ledger. It records `collision.detected` when two active worktrees of one repo overlap.
+
+1. It takes the registry's worktrees, drops rows marked `reclaimable` and folders that are gone, and looks at the 5 checked longest ago.
+2. For each one it reads a stamp: the HEAD commit and the folder's modification time. A tree with the same stamp as last time is not read again, except every 5 minutes.
+3. It reads `git diff --name-only <base>...HEAD` and `git status --porcelain` for a tree whose stamp moved. A tree git can't read keeps its last scan and is logged, and the pass goes on.
+4. For a repo with two trees that have changes, it lists the tracked files once and takes each directory with a `backend.tf` or `.terraform.lock.hcl` as a Terraform root.
+5. It records `collision.detected` for each pair: severity `Blocking` for a shared Terraform root, `Warning` for a shared file outside one. The key holds the pair, the sorted files and the severity, so a tick that finds the same overlap writes nothing.
+
+Pause the radar with `sindri services pause worktree-collision-radar`.
+
 ## Board cards (`sindri board card`)
 
 One piece of work is one card. Its id comes from the board and the work (the Linear issue's id, or `--local-key` for work with no ticket), so the same work sent twice is one card. `IBoardCards` is the only writer: the verbs, MCP `board_*` tools, workflows (`board_create`, `board_card_upsert`) and the PR sweep all write through it. Both the owner and an authenticated agent session may run every board and card verb (no caller gets `SND-AUTH-002`); every ledger event carries the real caller (`human:*`, `session:*`, or `service:workflow`). Background automation (workflow runs, PR sweep, revert watch) still obeys `hands_off` (`SND-BOARD-003`).

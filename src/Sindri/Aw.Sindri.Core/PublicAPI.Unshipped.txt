@@ -28598,6 +28598,9 @@ static Aw.Sindri.Core.Boards.WorktreeTrackingRules.PrFor(Aw.Sindri.Core.Boards.W
 Aw.Sindri.Core.Worktrees.IWorktreeTracking
 Aw.Sindri.Core.Worktrees.IWorktreeTracking.Release(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Worktrees.IWorktreeTracking.Track(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Worktrees.IWorktreeChanges
+Aw.Sindri.Core.Worktrees.IWorktreeChanges.Changed(string! path, string! baseCommit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
+Aw.Sindri.Core.Worktrees.IWorktreeChanges.Fingerprint(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Graph.Blocks.BoardCardMade
 Aw.Sindri.Core.Graph.Blocks.BoardCardMade.BoardId.get -> Aw.Sindri.Core.Ids.BoardId
 Aw.Sindri.Core.Graph.Blocks.BoardCardMade.CardId.get -> Aw.Sindri.Core.Ids.BoardCardId

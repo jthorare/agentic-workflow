@@ -58,6 +58,8 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<BoardLinearProjectSync>()
             .AddScoped<IValidator<SyncBoardLinearRequest>, AcceptAllValidator<SyncBoardLinearRequest>>().AddUngatedCommand<SyncBoardLinearRequest, SyncBoardLinearResponse, SyncBoardLinearService>()
             .AddScoped<IScheduledService, BoardLinearSyncService>().AddSingleton(BoardLinearSyncService.BuiltIn)   // 'board-linear-sync' (issue 5524): pulls Linear issues onto project-backed boards every 2m
+            .AddSingleton<WorktreeChangeCache>().AddScoped<WorktreeScanner>().AddScoped<WorktreeCollisionRadar>()   // #5511 PR 4: the radar's memory is one per process
+            .AddScoped<IScheduledService, WorktreeCollisionRadarService>().AddSingleton(WorktreeCollisionRadarService.BuiltIn)   // 'worktree-collision-radar': collision.detected every 30s
             .AddScoped<IScheduledService, BoardPrSweepService>().AddSingleton(BoardPrSweepService.BuiltIn);   // 'board-pr-sweep' (D14): a closed PR's bound worktrees turn reclaimable
     }
 
