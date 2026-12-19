@@ -41,13 +41,14 @@ if [ -z "${AW_HOOK_WD_INNER:-}" ] && [ -z "${AW_SINDRI_CHILD:-}" ]; then
     [ -n "$_aw_wd" ] || [ "$!" = "$_aw_child" ] || _aw_wd="$!"
     # A watchdog that fired may be inside its kill pass: it has sent STOP to a process and not yet its KILL. Ended there, it leaves
     # that process stopped for good (#5432). So it is left to finish, as the normal end below leaves it. STOP first: .wd-fired is
-    # written before the pass starts, so a watchdog that stopped without it has not sent a STOP yet and is safe to end.
+    # written before the pass starts, so a watchdog that stopped without it has not sent a STOP yet and is ended right here, before
+    # the pass over the script's tree: a wrapper that dies in that pass must not leave it stopped. With no temp dir there is no
+    # .wd-fired to read, so the watchdog is left too: one that has not fired finds the script gone at its budget and ends.
     if [ -z "$_aw_fired" ] && [ -n "$_aw_wd" ]; then
       kill -STOP "$_aw_wd"
-      if [ -n "$_aw_tmp" ] && [ -e "$_aw_tmp/.wd-fired" ]; then _aw_fired=1; kill -CONT "$_aw_wd"; fi
+      if [ -z "$_aw_tmp" ] || [ -e "$_aw_tmp/.wd-fired" ]; then _aw_fired=1; kill -CONT "$_aw_wd"; else _aw_kill_tree "$_aw_wd"; fi
     fi
     [ -z "$_aw_child" ] || _aw_kill_tree "$_aw_child"
-    [ -n "$_aw_fired" ] || [ -z "$_aw_wd" ] || _aw_kill_tree "$_aw_wd"
     [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"
     exit 0
   }
@@ -65,6 +66,7 @@ if [ -z "${AW_HOOK_WD_INNER:-}" ] && [ -z "${AW_SINDRI_CHILD:-}" ]; then
     trap '' TERM; set +eu
     [ -z "$_aw_tmp" ] || : > "$_aw_tmp/.wd-up"
     printf -v _aw_s '%d.%03d' "$((_aw_ms / 1000))" "$((_aw_ms % 1000))"; sleep "$_aw_s" || exit 0
+    kill -0 "$_aw_child" 2> /dev/null || exit 0   # the script is gone: a wrapper with no temp dir left this watchdog (#5432)
     [ -z "$_aw_tmp" ] || : > "$_aw_tmp/.wd-fired"
     failopen timeout
     _aw_kill_tree "$_aw_child"
@@ -75,8 +77,9 @@ if [ -z "${AW_HOOK_WD_INNER:-}" ] && [ -z "${AW_SINDRI_CHILD:-}" ]; then
   while [ -n "$_aw_tmp" ] && [ ! -e "$_aw_tmp/.wd-up" ] && [ "$_aw_n" -lt 20000 ] && kill -0 "$_aw_wd" 2> /dev/null; do _aw_n=$((_aw_n + 1)); done
   _aw_rc=0
   { wait "$_aw_child"; } 2> /dev/null || _aw_rc=$?
-  # A watchdog that fired is left to finish killing the tree under the script; any other is ended here.
-  if [ -z "$_aw_tmp" ] || [ ! -e "$_aw_tmp/.wd-fired" ]; then
+  # A watchdog that fired is left to finish killing the tree under the script; any other is ended here. With no temp dir there is
+  # no .wd-fired: a script that died of a KILL (137) then counts as killed by the watchdog.
+  if { [ -n "$_aw_tmp" ] && [ ! -e "$_aw_tmp/.wd-fired" ]; } || { [ -z "$_aw_tmp" ] && [ "$_aw_rc" -ne 137 ]; }; then
     # KILL, not TERM: when the host starts the hook with TERM ignored, the watchdog and its sleep ignore it too (#5356). STOP first, so
     # it can't start its sleep in between. Reaped here with stderr closed, or bash prints the "Killed" notice.
     { kill -STOP "$_aw_wd"; pkill -9 -P "$_aw_wd"; kill -9 "$_aw_wd"; wait "$_aw_wd"; } 2> /dev/null
