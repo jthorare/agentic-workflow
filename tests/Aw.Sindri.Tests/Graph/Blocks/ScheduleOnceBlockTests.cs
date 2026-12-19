@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Blocks;
 using Microsoft.Extensions.Time.Testing;
@@ -13,7 +14,7 @@ public sealed class ScheduleOnceBlockTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static async Task<Aw.Kernel.Result<BlockResult>> Run(JsonObject config) =>
+    private static async Task<Result<BlockResult>> Run(JsonObject config) =>
         await new ScheduleOnceBlock(new FakeTimeProvider(_now)).Execute(BlockFakes.Context(config), Token);
 
     [Theory]
