@@ -26,14 +26,14 @@ internal sealed class SyncRexWallService(ICallerContextAccessor callers, BoardWa
 
         if (OwnerCaller.Refusal(callers, "Syncing Rex wall") is { } refused)
         {
-            var deniedAudit = await audit.Record(request.Board, refused.Code, 0, 0, cancellationToken).ConfigureAwait(false);
+            var deniedAudit = await audit.Record(new WallAuditEntry(request.Board, refused.Code, 0, 0), cancellationToken).ConfigureAwait(false);
             return deniedAudit.IsError ? deniedAudit.Error : refused;
         }
 
         var plan = await collector.Collect(boardId, request.Rebuild, cancellationToken).ConfigureAwait(false);
         return plan.IsError
             ? plan.Error
-            : await SyncAndAudit(request.Board, plan.Value, cancellationToken).ConfigureAwait(false);
+            : await SyncAndAudit(request.Board, plan.Value with { BeforeMoves = (planned, ct) => audit.Record(new WallAuditEntry(request.Board, RexWallOutstanding.MovingCode, 0, 0, planned), ct) }, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<SyncRexWallResponse>> SyncAndAudit(string board, RexWallSyncPlan plan, CancellationToken cancellationToken)
@@ -42,7 +42,7 @@ internal sealed class SyncRexWallService(ICallerContextAccessor callers, BoardWa
         var (code, tiled, external) = synced.IsError
             ? (synced.Error.Code, 0, 0)
             : (synced.Value.WarningCode ?? "ok", synced.Value.TiledTargets.Count, synced.Value.ExternalRexBlocks.Count);
-        var recorded = await audit.Record(board, code, tiled, external, cancellationToken).ConfigureAwait(false);
+        var recorded = await audit.Record(new WallAuditEntry(board, code, tiled, external, synced.IsError ? null : synced.Value.Moved), cancellationToken).ConfigureAwait(false);
         if (recorded.IsError)
         {
             return recorded.Error;
