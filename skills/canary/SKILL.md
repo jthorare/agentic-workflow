@@ -169,7 +169,7 @@ Write `.agentic-workflow/canary.json`. Exit without monitoring.
    ```
 
 10. Branch on verdict:
-    - **HEALTHY:** if `--skip-docs` was passed (directly or propagated from shipRelease/landAndDeploy), print "skipping /syncDocs auto-chain (--skip-docs)" and exit. Otherwise **Invoke skill `syncDocs`**, passing the release-id and `--since <merge-sha>` (from `deploy.md`) so docs-sync scopes to exactly this release.
+    - **HEALTHY:** if `--skip-docs` was passed (directly or propagated from shipRelease/landAndDeploy), print "skipping /syncDocs auto-chain (--skip-docs)" and exit. Otherwise **Invoke skill `syncDocs`**, passing the release-id and `--since <merge-sha>` (from `deploy.md`) so docs-sync scopes to exactly this release. `syncDocs` is in the extra pack: when it is not among your installed skills, read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/syncDocs/SKILL.md` and follow it in this session with the same arguments.
     - **DEGRADED:** print warning to stdout. Do NOT auto-chain and do NOT roll back; name the rollback path for the person to run.
     - **UNHEALTHY:** print alert and suggest `/rootCause`, passing **structured incident context** (rootCause's production-incident entry point) instead of a bare suggestion:
       ```json

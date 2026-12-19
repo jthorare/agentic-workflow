@@ -36,7 +36,7 @@ If resolution or `ls` fails, stop and report through the [Done checklist](#done-
 0. Run the file's "UI-surface gate" in auto mode (`auto` or no arguments) and whenever `--no-ui-evidence` is given: `git diff --name-only HEAD~3..HEAD | bash "$SHARED_DIR/ui-surface.sh" - [--no-ui-evidence]`. Exit 1 ends the run with no dispatch: verdict `SKIPPED`, the gate's line 1 as the reason, no question. SKIPPED is not FAIL, so it blocks nothing. `--journey`, `--screens` or explicit criteria skip the gate.
 1. Pick the sub-skill: iOS → `verify-ios`, web → `verify-web`, desktop → `verify-desktop`, several/none → **Ask the user**. When the request already names the platform ("the iOS app", "the web app", "the desktop app"), that is the answer: take it without asking, even when detection finds none.
 2. Write `dispatch: <sub-skill> args=<args>` as its own line of reply text, in the same message as the Skill call. Every dispatch has it. A Bash `echo` does not count: the person reads your reply, not tool output.
-3. Dispatch literally: **Invoke skill `<sub-skill>`** with args `"<original args verbatim>"`.
+3. Dispatch literally: **Invoke skill `<sub-skill>`** with args `"<original args verbatim>"`. `verify-web` is in the extra pack and `verify-desktop` in the design pack. When the sub-skill is not among your installed skills, read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/<sub-skill>/SKILL.md` and follow it in this session with the same args.
 
 ## Argument Spec (pass-through)
 

@@ -3,21 +3,25 @@
 #
 # Every skill dir under skills/ belongs to exactly one native pack (providers/tests/skill-packs.test.sh checks it).
 # `core` is always installed; the others are opt-in:
-#   core      daily engineering: review, debugging, planning, verification, shipping, scaffolds (+ bootstrap)
+#   core      the 18 daily skills: debugging, review, PR loop, shipping, verification (+ bootstrap)
+#   planning  plan reviews and design docs                  ./setup.sh --with-planning
+#   scaffolds the C# generators                             ./setup.sh --with-scaffolds
 #   design    the web and desktop design pipeline           ./setup.sh --with-design (also turns on external)
 #   ios       the iOS design pipeline and verify-ios         ./setup.sh --with-ios
 #             (also, on macOS only, the xcodebuildmcp MCP server and Claude's swift-lsp plugin, #4940)
-#   extra     rarely used skills                             ./setup.sh --with-all
+#   extra     rarely used skills                             ./setup.sh --with-extra (./setup.sh --with-meta links meta alone)
 #   external  the fetched packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk)
 #             ./setup.sh --with-external, --with-design or --with-all
 # --with-all turns on every pack. setup.sh writes the packs it installed to $AW_STATE_DIR/installed-packs, one per line.
 #
 # Sourced by setup.sh, providers/install-skills.sh and the tests. Bash 3.2 compatible: no associative arrays.
 
-CORE_SKILLS=(simplify split-to-prs attach-diagram-to-pr review postReview addressReview prChampion enhancePrompt rootCause bugHunt shipRelease syncDocs weeklyRetro officeHours productReview archReview withInterview verify-app verify-web verify-desktop autoplan planDesignReview planDevexReview cso landAndDeploy canary specToProvenPR testAudit judge ui-evidence bugFixOrchestrator new-package new-slice new-toolkit meta system-design system-design-video clickable-prototype formal-verify)
-DESIGN_SKILLS=(design-analyze design-analyze-web design-language design-evolve design-evolve-web design-mockup design-mockup-web design-implement design-implement-web design-refine design-shotgun design-verify design-verify-web design-verify-desktop)
+CORE_SKILLS=(simplify split-to-prs attach-diagram-to-pr rootCause bugHunt officeHours withInterview enhancePrompt review postReview addressReview prChampion specToProvenPR shipRelease landAndDeploy canary verify-app ui-evidence)
+PLANNING_SKILLS=(autoplan productReview archReview planDesignReview planDevexReview cso system-design system-design-video formal-verify)
+SCAFFOLD_SKILLS=(new-package new-slice new-toolkit)
+DESIGN_SKILLS=(design-analyze design-analyze-web design-language design-evolve design-evolve-web design-mockup design-mockup-web design-implement design-implement-web design-refine design-shotgun design-verify design-verify-web design-verify-desktop clickable-prototype verify-desktop)
 IOS_SKILLS=(design-analyze-ios design-evolve-ios design-mockup-ios design-implement-ios design-verify-ios verify-ios)
-EXTRA_SKILLS=(bugReport ui-before-after)
+EXTRA_SKILLS=(bugReport ui-before-after meta judge bugFixOrchestrator testAudit syncDocs weeklyRetro verify-web)
 
 # Retire Prism skills, then stale standalone copies of impeccable skills from an older setup.sh that
 # copied (cp -r) individual skills. Canonical pbakaus/impeccable v3.1.1+ is a
@@ -25,19 +29,30 @@ EXTRA_SKILLS=(bugReport ui-before-after)
 # Removed from every provider skills dir on each run (idempotent).
 DEPRECATED_SKILLS=(prismStatus prism-startup reflect correct bolder critique audit polish animate distill colorize typeset arrange quieter harden onboard delight clarify normalize extract adapt optimize overdrive teach-impeccable)
 
-AW_NATIVE_PACKS="core design ios extra"
-AW_ALL_PACKS="core design ios extra external"
+AW_NATIVE_PACKS="core planning scaffolds design ios extra"
+AW_ALL_PACKS="core planning scaffolds design ios extra external"
 
 # Print the skills of one native pack, one per line (external has none: its skills come from the fetched clones).
 aw_pack_skills() {
   case "$1" in
     core) printf '%s\n' "${CORE_SKILLS[@]}" ;;
+    planning) printf '%s\n' "${PLANNING_SKILLS[@]}" ;;
+    scaffolds) printf '%s\n' "${SCAFFOLD_SKILLS[@]}" ;;
     design) printf '%s\n' "${DESIGN_SKILLS[@]}" ;;
     ios) printf '%s\n' "${IOS_SKILLS[@]}" ;;
     extra) printf '%s\n' "${EXTRA_SKILLS[@]}" ;;
     external) ;;
     *) return 1 ;;
   esac
+}
+
+# Print the native pack that holds <skill>, or return 1 when no pack does (bootstrap, an unknown name).
+aw_skill_pack() {
+  local p
+  for p in $AW_NATIVE_PACKS; do
+    aw_pack_skills "$p" | grep -qx -- "$1" && { echo "$p"; return 0; }
+  done
+  return 1
 }
 
 # Is <pack> one of the space-separated packs in AW_PACKS?

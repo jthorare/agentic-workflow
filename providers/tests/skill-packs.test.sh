@@ -32,6 +32,10 @@ check "every pack entry is a skill dir" "$(comm -13 <(printf '%s\n' "$on_disk") 
 check "bootstrap is in no pack (it is always linked)" "$(printf '%s\n' "$in_packs" | grep -cx bootstrap)" "0"
 check "no deprecated skill is in a pack" "$(comm -12 <(printf '%s\n' "$in_packs" | sort -u) <(printf '%s\n' "${DEPRECATED_SKILLS[@]}" | sort -u))" ""
 check "aw_pack_skills refuses an unknown pack" "$(aw_pack_skills nope; echo $?)" "1"
+check "core is the 18 daily skills" "${#CORE_SKILLS[@]}" "18"
+check "the native packs are core, planning, scaffolds, design, ios, extra" "$AW_NATIVE_PACKS" "core planning scaffolds design ios extra"
+check "aw_skill_pack names a skill's pack" "$(aw_skill_pack system-design) $(aw_skill_pack new-slice) $(aw_skill_pack verify-web) $(aw_skill_pack review)" "planning scaffolds extra core"
+check "aw_skill_pack refuses a name in no pack" "$(aw_skill_pack bootstrap; echo $?)" "1"
 
 # --- 2. which skills a pack set links ---
 AW_PACKS="design"; aw_set_managed_skills
@@ -39,7 +43,7 @@ check "core is always added" "$AW_PACKS" "core design"
 check "core + design links both lists" "${#MANAGED_SKILLS[@]}" "$(( ${#CORE_SKILLS[@]} + ${#DESIGN_SKILLS[@]} ))"
 AW_PACKS="core"; aw_set_managed_skills
 check "core alone links only core" "${#MANAGED_SKILLS[@]}" "${#CORE_SKILLS[@]}"
-AW_PACKS="core design ios extra external"; aw_set_managed_skills; aw_set_all_native_skills
+AW_PACKS="core planning scaffolds design ios extra external"; aw_set_managed_skills; aw_set_all_native_skills
 check "every pack links every native skill" "${#MANAGED_SKILLS[@]}" "${#ALL_NATIVE_SKILLS[@]}"
 check "ALL_NATIVE_SKILLS is every skill dir" "$(printf '%s\n' "${ALL_NATIVE_SKILLS[@]}" | sort)" "$on_disk"
 
@@ -82,6 +86,19 @@ check "external off: the external pack's link is removed" "$([ -L "$D/impeccable
 check "external off: a user's link stays" "$(readlink "$D/my-skill")" "$WORK/mine/other"
 check "external off: a user's link under a design name stays" "$(readlink "$D/design-shotgun")" "$WORK/mine/design-shotgun"
 
+# setup.sh's last lines name each unlinked skill with its pack's flag.
+AW_UNLINKED_SKILLS=""
+AW_PACKS="core planning extra"; aw_set_managed_skills
+aw_install_skills_into "$D" </dev/null >/dev/null 2>&1
+AW_PACKS="core"; aw_set_managed_skills
+aw_install_skills_into "$D" </dev/null >/dev/null 2>&1
+out="$(aw_print_unlinked_skills)"
+check "unlinked notice: names a planning skill with --with-planning" "$(printf '%s\n' "$out" | grep -c 'planning: .*system-design.*(./setup.sh --with-planning)')" "1"
+check "unlinked notice: names an extra skill with --with-extra" "$(printf '%s\n' "$out" | grep -c 'extra: .*syncDocs.*(./setup.sh --with-extra)')" "1"
+check "unlinked notice: a core skill is never named" "$(printf '%s\n' "$out" | grep -c 'review')" "0"
+AW_UNLINKED_SKILLS=""
+check "unlinked notice: silent when nothing was unlinked" "$(aw_print_unlinked_skills)" ""
+
 # A dry run prints the unlink and removes nothing.
 AW_PACKS="core design"; aw_set_managed_skills
 aw_install_skills_into "$D" </dev/null >/dev/null 2>&1
@@ -103,12 +120,17 @@ bash "$ROOT/providers/install-skills.sh" --target-dir "$T" </dev/null >/dev/null
 check "install-skills, back to core: verify-ios is unlinked" "$([ -L "$T/skills/verify-ios" ] && echo yes || echo no)" "no"
 
 # --- 6. setup.sh wiring (static: a dry run of setup.sh is too slow for a unit suite) ---
-for flag in --with-design --with-ios --with-external --with-all; do
+usage_end="$(grep -n '^set -euo pipefail' "$ROOT/setup.sh" | head -1 | cut -d: -f1)"
+check "setup.sh usage() prints the whole header" "$(grep -c "sed -n '2,$((usage_end - 1))p'" "$ROOT/setup.sh")" "1"
+for flag in --with-planning --with-scaffolds --with-design --with-ios --with-extra --with-external --with-all; do
   check "setup.sh parses $flag" "$(grep -c -- "^    $flag) AW_PACKS=" "$ROOT/setup.sh")" "1"
-  check "setup.sh usage names $flag" "$(sed -n '2,36p' "$ROOT/setup.sh" | grep -c -- "$flag ")" "1"
+  check "setup.sh usage names $flag" "$(sed -n "2,$((usage_end - 1))p" "$ROOT/setup.sh" | grep -c -- "$flag ")" "1"
 done
+check "--with-all turns on every pack" "$(grep -c -- '^    --with-all) AW_PACKS="$AW_PACKS planning scaffolds design ios extra external"' "$ROOT/setup.sh")" "1"
+check "--with-meta links the meta skill" "$(grep -c 'WITH_META" = "1" ] && ! aw_pack_on extra; then MANAGED_SKILLS+=(meta)' "$ROOT/setup.sh")" "1"
+check "setup.sh prints the unlinked skills" "$(grep -c '^aw_print_unlinked_skills$' "$ROOT/setup.sh")" "1"
 check "setup.sh parses --prune-plugins" "$(grep -c -- '^    --prune-plugins) AW_PRUNE_PLUGINS=1' "$ROOT/setup.sh")" "1"
-check "setup.sh usage names --prune-plugins" "$(sed -n '2,36p' "$ROOT/setup.sh" | grep -c -- '--prune-plugins ')" "1"
+check "setup.sh usage names --prune-plugins" "$(sed -n "2,$((usage_end - 1))p" "$ROOT/setup.sh" | grep -c -- '--prune-plugins ')" "1"
 check "setup.sh takes the MCP catalog from the packs (#4940)" "$(grep -c '^aw_set_mcp_catalog "\$XCODEBUILDMCP_VERSION"$' "$ROOT/setup.sh")" "1"
 check "setup.sh sources the pack lists" "$(grep -c 'source "$SCRIPT_DIR/providers/skill-packs.sh"' "$ROOT/setup.sh")" "1"
 check "setup.sh has no skill list of its own" "$(grep -c '^MANAGED_SKILLS=(' "$ROOT/setup.sh")" "0"
