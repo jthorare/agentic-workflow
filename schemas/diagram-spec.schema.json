@@ -557,7 +557,8 @@
                 "minItems": 2,
                 "maxItems": 24,
                 "items": {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 0
                 }
               },
               "role": {
@@ -578,7 +579,8 @@
               "$ref": "#/$defs/label"
             },
             "value": {
-              "type": "number"
+              "type": "number",
+              "minimum": 0
             }
           }
         }

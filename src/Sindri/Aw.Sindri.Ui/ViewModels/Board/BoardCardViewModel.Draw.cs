@@ -12,6 +12,8 @@ internal sealed partial class BoardCardViewModel
         Version = card.Card.Version;
         (IssueKey, IsHandsOff) = (BoardText.Clean(card.Card.IssueKey), card.Card.HandsOff);
         PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);
+        _decisions = card.Decisions ?? [];
+        _latestRun = card.LatestRun;
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
@@ -135,11 +137,20 @@ internal sealed partial class BoardCardViewModel
     private string BuildStatusLine() =>
         IsStarting ? "Starting agent…"
         : IsFailed ? FailedStatusLine()
-        : IsWaiting ? (IsSessionOnly && RexBlock is { Length: > 0 } ? $"Waiting for you · {RexBlock}" : "Waiting for you")
+        : IsWaiting ? WaitingStatusLine()
         : BuildIdleOrPrStatusLine();
 
     private string FailedStatusLine() =>
-        _pr?.Conflict == true ? $"Conflicts · {PrNumberText}" : $"CI failing · {PrNumberText}";
+        _pr?.Conflict == true ? $"Conflicts · {PrNumberText}"
+        : _pr is not null && string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) ? $"CI failing · {PrNumberText}"
+        : string.Empty;
+
+    private string WaitingStatusLine() =>
+        _pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal))
+            ? "Waiting for you"
+        : IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase)
+            ? (RexBlock is { Length: > 0 } ? $"Waiting for you · {RexBlock}" : "Waiting for you")
+        : string.Empty;
 
     private string BuildIdleOrPrStatusLine()
     {
@@ -264,5 +275,5 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    private string BuildName() => string.Join(", ", new[] { Title, PrText }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText]).Where(static t => t.Length > 0));
+    private string BuildName() => string.Join(", ", new[] { Title, PrText, LatestRunText }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText]).Where(static t => t.Length > 0));
 }
