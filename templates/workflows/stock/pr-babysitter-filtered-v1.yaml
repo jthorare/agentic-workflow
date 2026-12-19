@@ -21,7 +21,7 @@ nodes:
       agent: claude-code
       timeout: "4h"
       inputs:
-        pr: "{{opened.number}}"
+        pr: "{{opened.url}}"
   - id: verify
     type: run_agent
     title: Report the three merge rules
