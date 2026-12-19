@@ -129,7 +129,7 @@ public sealed class LinkRulesTests
     [Fact, Trait("Lane", "unit")]
     public void The_key_line_the_phone_writes_ends_with_its_marker_and_has_three_fields()
     {
-        var signer = new Aw.RemoteLink.Testing.FakeKeySigner("seed");
+        var signer = new Testing.FakeKeySigner("seed");
 
         var line = AuthorizedKeyLine.Render(signer, "laptop").Value;
 

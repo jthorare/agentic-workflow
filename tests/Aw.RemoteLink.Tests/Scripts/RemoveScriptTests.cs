@@ -133,7 +133,7 @@ public sealed class RemoveScriptTests
     {
         using var world = ScriptWorld.For(shell);
         Write(world, $"{A}\n");
-        var grep = ScriptWorld.Find("grep")!;
+        var grep = ScriptWorld.Find("grep");
         var looked = Path.Combine(world.Root, "looked");
         _ = world.Stub("grep", $"{grep} \"$@\"; rc=$?\necho x >> '{looked}'\ni=0; while [ \"$(wc -l < '{looked}')\" -lt 2 ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done\nexit $rc\n");
         var line = AuthorizedKeyLine.Render(new FakeKeySigner("phone"), "laptop").Value;
@@ -258,7 +258,7 @@ public sealed class RemoveScriptTests
     public async Task A_write_that_fails_while_the_temp_file_fills_leaves_the_old_file_and_removes_the_temp_file(string shell)
     {
         using var world = ScriptWorld.For(shell);
-        var grep = ScriptWorld.Find("grep")!;
+        var grep = ScriptWorld.Find("grep");
         var bytes = Encoding.ASCII.GetBytes($"{A}\n{Mine}\n");
         Write(world, bytes);
         _ = world.Stub("grep", $"case \"$1\" in -vE) echo 'grep: write error: No space left on device' >&2; exit 2;; esac\nexec {grep} \"$@\"\n");
