@@ -208,7 +208,8 @@ It prints `tier`, `lenses`, `risky` and `risky_reasons`:
 
 1. **`tier=tiny`**: every changed file is a test, or the diff has at most 150 changed lines in at most 6 files.
    `lenses=reviewer`: one subagent reviewer with the merged checklist, dispatched like a lens in Step 5. Never
-   review the diff yourself in place of it.
+   review the diff yourself in place of it. When a non-test code file changed, `lenses` also names
+   `duplication-and-simplification`, so a tiny diff gets the sprawl check too (Step 6.5).
 2. **`tier=normal`**: one subagent per lens in `lenses`, from [lenses/](lenses/). Two to four is typical.
 3. **`risky=true`**: the non-test diff has more than 800 source lines, or touches one of these surfaces. Step 6 then
    runs the verifier. A tiny diff can be risky.
@@ -225,7 +226,7 @@ It prints `tier`, `lenses`, `risky` and `risky_reasons`:
 | [`fault-handling`](lenses/fault-handling.md) | Backend, service, script or IO code changes, or added lines catch, await or open files |
 | [repo-standards](lenses/repo-standards.md) | The rules bundle is non-empty, or source changes |
 | [proof-and-performance](lenses/proof-and-performance.md) | Any non-test source changes. Checks proof on real artifacts, the old-vs-new diff and the production baseline (`_shared/review-proof-gates.md`) |
-| [duplication-and-simplification](lenses/duplication-and-simplification.md) | 40 or more added source lines define new functions or classes, or the diff adds or copies a file that is no test, doc or data file (JSON, YAML, TOML, XML, a lock file) |
+| [duplication-and-simplification](lenses/duplication-and-simplification.md) | Always, at every tier, when any file that is no test, doc or data file (JSON, YAML, TOML, XML, a lock file) changes, however few lines it adds. It feeds the [Sprawl & Duplication Gate](#step-65-sprawl--duplication-gate). A test-only, doc-only or data-only diff skips it |
 | [product-experience](lenses/product-experience.md) | UI files, routes, templates or views change |
 | [architecture](lenses/architecture.md) | A new package manifest or module, or a schema, RPC or migration file |
 
@@ -277,12 +278,12 @@ reviewer, when assigned, runs in the same batch at the `default` tier. Each brie
 |-------------|-------|
 | `{number}`, `{title}` | From Step 2 |
 | `{lens}`, `{focus}` | The lens name and its file's "Focus" line. For a `--lens` name with no file, that name twice |
-| `{lens_files}` | The absolute path of `lenses/<lens>.md`. For `reviewer`: the paths of `logic-and-invariants.md`, `fault-handling.md`, `repo-standards.md`, `proof-and-performance.md` and `duplication-and-simplification.md` (the Look for and Proof sections only, no code index), plus `product-experience.md` when UI files changed |
+| `{lens_files}` | The absolute path of `lenses/<lens>.md`. For `reviewer`: the paths of `logic-and-invariants.md`, `fault-handling.md`, `repo-standards.md`, `proof-and-performance.md` and `duplication-and-simplification.md` (the Look for and Proof sections only, no code index), plus `product-experience.md` when UI files changed. Leave out `duplication-and-simplification.md`: that lens runs on its own |
 | `{prevention}` | The absolute path of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md`, the same for every lens |
 | `{patch}`, `{diffstat}`, `{diff_index}` | The absolute paths from Step 3 |
 | `{rules}`, `{learnings}` | `$AW_DIR/reviews/{number}-rules.md` and `{number}-learnings.txt` |
 | `{evidence}` | The evidence paths from Step 3, or `none` |
-| `{duplicates}` | For `duplication-and-simplification`, or the tiny tier's `reviewer`: the absolute path of `{number}-duplicates.json` (`{number}-deps.json` sits beside it). Otherwise `none` |
+| `{duplicates}` | For `duplication-and-simplification`: the absolute path of `{number}-duplicates.json` (`{number}-deps.json` sits beside it). Otherwise `none` |
 | `{output}` | `$AW_DIR/reviews/{number}-lens-<lens>.json` |
 | `{scope_note}` | On `incremental`: the `note` from Step 3, and "review only this diff; open the surrounding code for context". Otherwise empty |
 
@@ -307,6 +308,45 @@ isn't a real repeat gets dropped there.
 The verifier drops each first-pass finding it can't back with a concrete breaking input or state. It also hunts for
 missed bugs in the risky files. When `risky=false`, skip this step and say so in the report: "Verifier: skipped (not
 risky)".
+
+## Step 6.5: Sprawl & Duplication Gate
+
+Mandatory whenever the gate's `lenses` names `duplication-and-simplification` (any non-test code change, tiny or not).
+It is its own step, not one lens among several: its findings are never cut by the 5-finding cap of a lens or by the
+8-finding cap of Step 7, and the report always carries one line, `Sprawl & Duplication Gate: PASS` or
+`Sprawl & Duplication Gate: BLOCKED`. A test-only, doc-only or data-only diff has nothing to repeat: print
+`Sprawl & Duplication Gate: PASS (no code change)`.
+
+The evidence has three parts. All three come from files and tools, not from a reading of the diff:
+
+1. **The code index.** `{number}-duplicates.json` from Step 5 (`dup-index.sh`, which runs `sindri index duplicates`).
+2. **Sindri context lookups.** For each helper, hook, query, component or block of constants the diff adds, the
+   duplication lens asks Sindri what the repo already has: MCP `context_query` with the symbol's name and job in plain
+   words, then `context_neighbors` on the best hit. Without MCP, `sindri context query "<words>" --json`. It
+   also runs `rg` in the sibling folders and the shared packages. The lens writes each lookup in its `search` field.
+3. **The diff itself,** for copies inside the diff.
+
+Three classes of sprawl:
+
+| Class | Severity | Slug (`gate: "sprawl"`) |
+|-------|----------|-------------------------|
+| A repo-wide duplicate: a new helper or block that repeats one the repo already exports. The fix is to call the existing shared module | `blocking` | `repeats-existing-helper` |
+| Sibling or intra-diff copy-paste: a block pasted next to its twin, or twice in the diff. `blocking` with 2 or more copies, or when the copies already differ on an edge case. A single copy that agrees today is an `issue` | `blocking` or `issue` | `copies-sibling-code` |
+| Needless indirection: a wrapper with one caller that adds nothing, a layer that only forwards, a second schema for a shape that has one | `issue`, `blocking` when it forks a schema or contract | none (no `gate` field) |
+
+When the index and the lookups can't run, the gate says so. It never passes in silence:
+
+- `dup-index.sh` state `ok`: the index answered for this merge base. An empty findings list is a real clean answer.
+- State `stale`, `uncovered` or `unavailable` (`sindri` missing, the repo not indexed, 0 symbols checked): the lens must
+  run its own search and write the commands in `search`. The report line then reads
+  `Sprawl & Duplication Gate: PASS (own search: <reason_code>)` when the search found nothing, and
+  `BLOCKED` when it found a class 1 or 2 finding. With no `search` field, Step 7 adds the blocking
+  `duplicate-scan-<reason_code>` finding, and the gate is `BLOCKED` until a search exists.
+- Sindri MCP and CLI both missing: say `context lookups: skipped (sindri unavailable)` in the line and rely on `rg`.
+
+The gate is `BLOCKED` when the merged findings hold any open `blocking` finding with `gate: "sprawl"`, any open
+index duplicate (`from_index`, `open: true`), or a `duplicate-scan-*` finding. Otherwise it is `PASS`. An author's
+`reuse` or `intentional` disposition (with a reason) closes an index duplicate (Step 5).
 
 ## Step 7: Merge the findings
 
@@ -453,7 +493,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      run the script on it.
 4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`), and at one severity put a defect finding before a
    gate finding (one with a `gate` field). Keep the first **8**, so the cap cuts gate findings before defects. Count the rest as `cut` for the
-   report.
+   report. The cap never cuts a `blocking` sprawl finding (`gate: "sprawl"`, `from_index`, or `duplicate-scan-*`): keep
+   those on top of the 8, so the Sprawl & Duplication Gate is never squeezed out. Set the gate's line for Step 9 from them.
 5. Set `source: "review"`, `addressed: false`, `posted_comment_id: null` and `thread_id: null` on each new finding.
 6. Keep a rule conflict as its own finding. A `suggestion` whose `summary` starts with `[rule-conflict]` keeps that tag
    and the rule's `path:line` through every merge (`reviewer-prompt.md` "Precedence when rules and practice disagree").
@@ -603,6 +644,7 @@ Findings saved to $AW_DIR/reviews/{number}.json
 Run #{review_run} (previous run findings: {previous_run_finding_count}), diff: {mode} ({note})
 Size gate: {tier}, {changed_lines} changed lines in {files} files, risky: {risky} ({risky_reasons})
 Lenses: {lenses, comma-joined}
+Sprawl & Duplication Gate: PASS | PASS (own search: {reason_code}) | PASS (no code change) | BLOCKED ({n} blocking: {ids})
 Duplicates: code index at {index_commit}, {checked} checked, {findings} found, {open_blocking} open | own search ({reason_code}) | not run (test-only diff)
 Dependencies: {deps state} ({reason_code})
 Verifier: kept {K} of {N}, dropped {D}, {M} new | skipped (not risky)
