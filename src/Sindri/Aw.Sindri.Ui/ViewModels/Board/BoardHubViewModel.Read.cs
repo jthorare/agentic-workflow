@@ -127,6 +127,7 @@ internal sealed partial class BoardHubViewModel
         (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
         HasBoard = true;
         RecomputeStripMetrics();
+        SyncDetailChat(SelectedCard);
         Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
     }
 
