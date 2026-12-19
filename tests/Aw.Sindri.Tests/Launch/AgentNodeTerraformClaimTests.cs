@@ -17,6 +17,7 @@ using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Testing.Worktrees;
 
 namespace Aw.Sindri.Tests.Launch;
 
@@ -29,7 +30,7 @@ public sealed class AgentNodeTerraformClaimTests
     [Fact]
     public async Task A_launch_into_a_claimed_terraform_root_is_refused_with_SND_WT_011_and_starts_nothing()
     {
-        var (launcher, started) = await Launch(new Claims(new TerraformClaim("infra/envs/prod", ["feat/other"])));
+        var (launcher, started) = await Launch(new FakeTerraformClaims { Claim = new TerraformClaim("infra/envs/prod", ["feat/other"]) });
 
         var failure = Assert.IsType<AgentLaunchFailure>(started.Launched.Failure);
         Assert.Equal(SindriErrors.WorktreeTerraformRootClaimed.Code, failure.Code);
@@ -42,7 +43,7 @@ public sealed class AgentNodeTerraformClaimTests
     [Fact]
     public async Task A_launch_with_no_claim_starts_the_session()
     {
-        var (launcher, started) = await Launch(new Claims(Claim: null));
+        var (launcher, started) = await Launch(new FakeTerraformClaims());
 
         Assert.Null(started.Launched.Failure);
         _ = Assert.Single(launcher.Requests);
@@ -55,11 +56,6 @@ public sealed class AgentNodeTerraformClaimTests
 
         Assert.Null(started.Launched.Failure);
         _ = Assert.Single(launcher.Requests);
-    }
-
-    private sealed class Claims(TerraformClaim? Claim) : ITerraformClaims
-    {
-        public ValueTask<TerraformClaim?> Conflict(string worktreePath, CancellationToken cancellationToken) => ValueTask.FromResult(Claim);
     }
 
     private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims)
