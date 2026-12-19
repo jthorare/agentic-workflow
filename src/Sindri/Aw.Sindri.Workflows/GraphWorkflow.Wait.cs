@@ -153,7 +153,7 @@ internal sealed partial class GraphWorkflow
         ArgumentNullException.ThrowIfNull(reread);
         var config = JsonNode.Parse(first.Input ?? "{}") as JsonObject ?? [];
         var (interval, deadline) = (PrWaitBlock.IntervalOf(config), Workflow.UtcNow + PrWaitBlock.TimeoutOf(config));
-        var outcome = first;
+        var (outcome, failures) = (first, 0);
         while (!Met(outcome))
         {
             var left = deadline - Workflow.UtcNow;
@@ -166,14 +166,22 @@ internal sealed partial class GraphWorkflow
             var next = await reread().ConfigureAwait(true);
             if (next.Status != NodeRunStatus.Succeeded)
             {
-                return next;
+                // why: the block activity gets one attempt, so one forge hiccup hours into a wait must not fail the node; five in a row do
+                if (++failures >= MaxReadFailures)
+                {
+                    return next;
+                }
+
+                continue;
             }
 
-            outcome = next;
+            (outcome, failures) = (next, 0);
         }
 
         return outcome;
     }
+
+    private const int MaxReadFailures = 5;
 
     private static bool Met(GraphBlockOutcome outcome) => JsonNode.Parse(outcome.Output ?? "{}")?["met"] is JsonValue v && v.TryGetValue<bool>(out var met) && met;
 

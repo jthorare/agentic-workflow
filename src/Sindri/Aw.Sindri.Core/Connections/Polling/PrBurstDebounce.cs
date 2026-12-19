@@ -3,7 +3,7 @@ namespace Aw.Sindri.Core.Connections.Polling;
 /// <summary>
 /// The burst rule of a pull request's events (#5511 PR 1): a push, the inline review threads and the checks that follow arrive within seconds, and one wake per event
 /// would start one model turn per event. A pull request's events of the burst kinds go out only once that pull request has been quiet for the window (90 seconds by default).
-/// A merge or a close is never a burst kind, so it goes out at once. A held event is not lost: the poller re-reads the feed's overlap on each poll and a repeated delivery key is
+/// The hold is per pull request and per event kind: the poller polls one kind at a time, so a push and a comment on one PR can go out one poll apart. A merge or a close is never a burst kind, so it goes out at once. A held event is not lost: the poller re-reads the feed's overlap on each poll and a repeated delivery key is
 /// harmless, so the event goes out on the first poll after the quiet period. The 'updated' events of one head collapse to the newest, since only the head matters.
 /// </summary>
 public static class PrBurstDebounce

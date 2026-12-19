@@ -8,7 +8,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// </summary>
 public static class PrWaitCondition
 {
-    /// <summary>The checks on the head passed.</summary>
+    /// <summary>The checks on the head passed (the wait also ends early, with reason checks_failed, when they finished red).</summary>
     public const string ChecksPass = "checks_pass";
 
     /// <summary>The checks on the head finished, green or red.</summary>
@@ -20,7 +20,7 @@ public static class PrWaitCondition
     /// <summary>The pull request closed or merged.</summary>
     public const string Closed = "closed";
 
-    /// <summary>Anything that needs a person or an agent: checks finished red, changes requested, a conflict, open review threads, or the pull request ended.</summary>
+    /// <summary>Anything that needs a person or an agent, checked as it stands now (a standing CHANGES_REQUESTED or open thread is met at once, so act on it before waiting again): checks finished red, changes requested, a conflict, open review threads, or the pull request ended.</summary>
     public const string Attention = "attention";
 
     /// <summary>The values 'until' takes.</summary>
@@ -42,7 +42,7 @@ public static class PrWaitCondition
         var done = onHead && pull.Checks.State is PullChecksState.Passing or PullChecksState.Failing && pull.Checks.Pending == 0;
         return until switch
         {
-            ChecksPass => onHead && pull.Checks.State == PullChecksState.Passing && pull.Checks.Pending == 0 ? (true, "checks_passed") : (false, string.Empty),
+            ChecksPass => done ? (true, pull.Checks.State == PullChecksState.Passing ? "checks_passed" : "checks_failed") : (false, string.Empty),   // why: red checks can never turn green on this head, so waiting for green would sit out the whole timeout
             ChecksDone => done ? (true, pull.Checks.State == PullChecksState.Passing ? "checks_passed" : "checks_failed") : (false, string.Empty),
             Attention => Attending(pull, done),
             _ => (false, string.Empty),   // 'merged' and 'closed' wait on the state alone

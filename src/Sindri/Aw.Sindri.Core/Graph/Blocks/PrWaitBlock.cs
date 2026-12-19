@@ -29,7 +29,7 @@ public sealed class PrWaitBlock(IPullRequests pulls) : IGraphBlock
     /// <summary>The default timeout: one hour.</summary>
     public const int DefaultTimeoutSeconds = 3600;
 
-    /// <summary>The longest timeout: 12 hours, which keeps a run's history well under Temporal's event cap.</summary>
+    /// <summary>The longest timeout: 12 hours; with the stretched interval that is about 150 reads, so the run's history stays small.</summary>
     public const int MaxTimeoutSeconds = 43200;
 
     private static readonly BlockChoice[] _untilChoices =
@@ -95,13 +95,14 @@ public sealed class PrWaitBlock(IPullRequests pulls) : IGraphBlock
         return TimeSpan.FromSeconds(Math.Clamp(ConfigValues.Int(config["timeoutSeconds"]) ?? DefaultTimeoutSeconds, 1, MaxTimeoutSeconds));
     }
 
-    /// <summary>Reads how long the workflow sleeps between two reads.</summary>
+    /// <summary>Reads how long the workflow sleeps between two reads. A long timeout stretches it (at most about 150 reads), which keeps the run's history small.</summary>
     /// <param name="config">The node's config.</param>
     /// <returns>The interval, clamped to the allowed range.</returns>
     public static TimeSpan IntervalOf(JsonObject config)
     {
         ArgumentNullException.ThrowIfNull(config);
-        return TimeSpan.FromSeconds(Math.Clamp(ConfigValues.Int(config["intervalSeconds"]) ?? DefaultIntervalSeconds, MinIntervalSeconds, MaxIntervalSeconds));
+        var asked = Math.Clamp(ConfigValues.Int(config["intervalSeconds"]) ?? DefaultIntervalSeconds, MinIntervalSeconds, MaxIntervalSeconds);
+        return TimeSpan.FromSeconds(Math.Max(asked, TimeoutOf(config).TotalSeconds / 150));
     }
 
     /// <summary>Turns the config's 'pr' into the link the forge port reads: 'owner/name#42' becomes a github.com pull URL, any other text passes as it is.</summary>

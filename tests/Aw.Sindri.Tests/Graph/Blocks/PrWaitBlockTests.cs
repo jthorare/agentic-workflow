@@ -58,6 +58,23 @@ public sealed class PrWaitBlockTests
     }
 
     [Fact]
+    public async Task Waiting_for_green_ends_at_once_when_the_checks_finished_red()
+    {
+        var pull = Open();
+        pull.ChecksState = PullChecksState.Failing;
+        pull.FailingChecks.Add("build");
+
+        var outputs = await Run("checks_pass");
+
+        Assert.True(outputs["met"]!.GetValue<bool>());
+        Assert.Equal("checks_failed", outputs["reason"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void A_long_timeout_stretches_the_interval() =>
+        Assert.Equal(TimeSpan.FromSeconds(288), PrWaitBlock.IntervalOf(new JsonObject { ["timeoutSeconds"] = 43200 }));
+
+    [Fact]
     public async Task A_merged_pull_request_ends_every_wait()
     {
         Open().State = PullState.Merged;

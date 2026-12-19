@@ -9,15 +9,17 @@ Waits for a pull request, then lets the run go on. It replaces a bash `sleep` lo
 | `pr` | text | The pull request: `owner/name#42` or its link. Takes `{{...}}` references. |
 | `until` | text, optional | What to wait for (see below). Default `checks_done`. |
 | `timeoutSeconds` | number, optional | When the run gives up, 1 to 43200. Default 3600. |
-| `intervalSeconds` | number, optional | Seconds between two reads, 30 to 600. Default 60. |
+| `intervalSeconds` | number, optional | Seconds between two reads, 30 to 600. Default 60. A long timeout stretches it so the run makes about 150 reads at most. |
+
+A failed read after the first (a forge hiccup) is retried on the next interval; five in a row fail the node. A repo with no checks never finishes `checks_done`: use `merged` or a timeout there.
 
 `until` is one of:
 
 - `checks_done`: the checks on the head commit finished, green or red.
-- `checks_pass`: the checks on the head commit passed.
+- `checks_pass`: the checks on the head commit passed. If they finished red, the wait ends at once with `reason: checks_failed`, because red checks cannot turn green on that head.
 - `merged`: the pull request merged.
 - `closed`: the pull request closed or merged.
-- `attention`: checks finished red, changes were requested, the pull request conflicts, or review threads are open.
+- `attention`: checks finished red, changes were requested, the pull request conflicts, or review threads are open. It reads the state as it stands, so a `CHANGES_REQUESTED` that is still there after your push ends the wait at once; act on it before you wait again.
 
 A pull request that merged or closed ends every wait, because nothing more will happen on it; read `state` to see which. Checks count only when they ran on the head the pull request has now, so a push does not leave the old head's green standing.
 
