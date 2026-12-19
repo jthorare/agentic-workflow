@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # tests/ui-checks/run-e2e.sh — runs the end-to-end regression check (tests/ui-checks/board-e2e.sh) the only way it may run: under
 # scripts/run-test-guard.sh, with this checkout's own binaries, and then proves that nothing the run started is still alive.
+# Run it as `heavy tests/ui-checks/run-e2e.sh` where the heavy wrapper is installed, so it holds a slot of the heavy-job lock.
 # Heavy lane: by hand only, by a lane or the owner on their own box, never on CI (.agents/rules/csharp-testing.md "Lanes"). It starts the real
 # `sindri serve` with Temporal, `sindri-ui` under its own Xvfb and `aw-ui-driver`; the forge is the file-backed fake and no model is called.
 #
@@ -12,7 +13,7 @@
 #     --out DIR        where each run's folder goes (run-1, run-2, ...: screenshots, logs, pids.txt, results.txt); default a new temp dir
 #     -- <command...>  run this instead of the check (the cleanup proofs use it); it gets the same environment and the same pid report
 # After each run it prints one line per process the run recorded, "gone <pid> <what>" or "ALIVE <pid> <what>", and the run's result line.
-# Exit: 0 every run passed and left nothing; 1 a check failed; 2 the setup broke or usage; 3 a recorded process outlived its run; 124 a timeout;
+# Exit: 0 every run passed and left nothing; 1 a check failed; 2 the setup broke or usage; 3 a recorded process outlived its run; 124 a timeout; 137 the check was killed;
 # 130, 143 or 129 when INT, TERM or HUP stopped it (the run is stopped, its pids are still listed, and no further run starts).
 # Env: SINDRI, AW_SINDRI_UI, AW_UI_DRIVER_BIN, AW_FORGE_FAKE name other binaries; BOARD_E2E_FAIL_AT=<check id> fails that check on purpose.
 set -uo pipefail
@@ -60,7 +61,7 @@ fi
 [ -n "$out" ] || out="$(mktemp -d "${TMPDIR:-/tmp}/board-e2e-XXXXXX")" || exit 2
 mkdir -p "$out" || exit 2
 # shellcheck source=e2e-lib.sh
-source "$ROOT/tests/ui-checks/e2e-lib.sh"   # for e2e_pids_left and e2e_start_ticks only: it starts nothing
+source "$ROOT/tests/ui-checks/e2e-lib.sh"   # for e2e_pids_left and e2e_remove_scratch only: it starts nothing
 
 worst=0
 stopped=0
@@ -93,6 +94,7 @@ for n in $(seq 1 "$runs"); do
   else
     echo "run-e2e: run $n recorded no pid ($dir/pids.txt is missing)" >&2
   fi
+  [ "$left" = 1 ] || e2e_remove_scratch "$dir/scratch.txt"   # a check killed outright (137) never ran its own cleanup
   echo "run $n: exit $code in ${took}s, $(grep -c . "$dir/pids.txt" 2> /dev/null || echo 0) process(es) recorded, $([ "$left" = 0 ] && echo "none left" || echo "SOME LEFT") (output in $dir)"
   [ "$left" = 0 ] || code=3
   [ "$code" -le "$worst" ] || worst=$code

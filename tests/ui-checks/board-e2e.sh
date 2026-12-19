@@ -2,7 +2,8 @@
 # tests/ui-checks/board-e2e.sh — the end-to-end regression check of the boards (issue 5561, Track B). It drives the REAL binaries: `sindri serve`
 # with its Temporal dev server, `sindri-ui` with the UI driver on (docs/csharp/ui-driver.md) and `aw-ui-driver`, against a guarded fixture home
 # (scripts/sindri-ui-fixture.sh through scripts/sindri-prove.sh). The forge is the file-backed fake and the agents are the fixture's session
-# files: no GitHub, Linear or model call is made, and nothing is spent (e2e-lib.sh drops the caller's keys and points Jev at a dead loopback port).
+# files: no GitHub, Linear or model call is made, and nothing is spent (e2e-lib.sh drops the
+# caller's keys, points Jev at a dead loopback port and puts stubs of codex, cursor-agent, agy, claude and gh first on PATH).
 #
 # Checks (each has its own card, so one red check does not hide the next; every check reads the screen AND the API):
 #   c1 columns      the board `sindri board create` makes shows its six columns in order: Backlog, To Do, In Progress, Drafts, In Review, Done
@@ -15,6 +16,8 @@
 #                   longer shows it
 #   c6 live-wall    Work -> Wall shows the fixture's 8 panes; "Waiting only" leaves the 2 asking ones; the filter leaves the one it names
 #   c7 reviews      Reviews lists the fixture's open pull requests; opening one shows its review page with the changed file
+#
+#   c8 no-real-cli  the stubs of the agent CLIs and gh got only serve's three model-list probes, so nothing else asked for a real one
 #
 #   bash tests/ui-checks/board-e2e.sh     exit 0 every check passed; 1 a check failed (one FAIL line each); 2 the setup broke
 # Run it guarded, never bare (it starts an Xvfb, serve and Temporal): tests/ui-checks/run-e2e.sh, which is
@@ -226,6 +229,11 @@ c7_reviews() {
   wait_until 20 review_page_titled "Add a retry budget to sync" || { miss "the review page's title is not the pull request's 'Add a retry budget to sync'"; return 1; }
 }
 
+c8_no_real_cli() {
+  local odd
+  odd="$(e2e_cli_calls_ok)" || { miss "the stub CLIs got other calls than the three known probes: $(printf '%s' "$odd" | tr '\n' ';')"; return 1; }
+}
+
 # --- setup ----------------------------------------------------------------------------------------------------------------------------------
 [ -n "${SINDRI:-}" ] || setup_fail "SINDRI is not set (a built sindri; tests/ui-checks/run-e2e.sh sets it)"
 [ -n "${AW_FORGE_FAKE:-}" ] || setup_fail "AW_FORGE_FAKE is not set (a built aw-forge-fake; tests/ui-checks/run-e2e.sh sets it)"
@@ -271,5 +279,6 @@ check c4 "hands-off stops automation for one card" c4_hands_off
 check c5 "board_settle archives a merged card" c5_settle
 check c6 "the Live Wall" c6_live_wall
 check c7 "Reviews" c7_reviews
+check c8 "no real agent CLI or gh is run" c8_no_real_cli
 shot final
 e2e_finish

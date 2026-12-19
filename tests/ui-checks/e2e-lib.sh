@@ -11,6 +11,10 @@
 #                              scripts/run-test-guard.sh, else this run's AW_SINDRI_HOME. It finds children nobody named (a probe serve started)
 #   e2e_app_start [<w> <h>]    Xvfb (xvfb-lib.sh, never xvfb-run), this checkout's sindri-ui in its own process group, the driver ready, the window sized
 #   e2e_no_outside_calls       drop the caller's keys and tokens and point Jev at a dead loopback port (e2e_init calls it first)
+#   e2e_stub_clis              stubs for codex, cursor-agent, agy, claude and gh first on PATH (in $OUT/stub-bin): each adds its name and arguments to
+#                              $OUT/cli-calls.txt and exits 1, so no real CLI runs under the owner's sign-in (e2e_init calls it before anything starts)
+#   e2e_cli_calls_ok           0 when the stubs got only the calls the check knows (E2E_KNOWN_CLI_CALLS) and got each of them; else the difference is
+#                              printed and it returns 1. A new probe somebody adds to serve shows up here
 #   e2e_cleanup                the EXIT trap: snapshot, stop the app's group, `fixture down`, reap by AW_SINDRI_HOME (ctx_reap), stop the Xvfb,
 #                              remove the run's home and driver dir (BOARD_E2E_KEEP_HOME=1 keeps them)
 #   e2e_pids_left [<file>]     print "<pid> <what>" for each ledger process that is still alive; exit 1 when there is one
@@ -46,13 +50,41 @@ e2e_no_outside_calls() {
   export AW_JUDGE_JEV_URL="$E2E_DEAD_URL"
 }
 
+# What serve asks the agent CLIs for at each start: their model lists (ProbedModelCatalog.cs). Nothing else may run one.
+E2E_KNOWN_CLI_CALLS="agy models
+codex debug models
+cursor-agent --list-models"
+e2e_stub_clis() {
+  local dir="$OUT/stub-bin" name
+  mkdir -p "$dir" && : > "$OUT/cli-calls.txt" || return 1
+  for name in codex cursor-agent agy claude gh; do
+    # The record's path is quoted into the stub, so it needs nothing from the environment it is started with.
+    printf '#!/bin/sh\nprintf "%%s\\n" "%s $*" >> %s\nexit 1\n' "$name" "$(printf '%q' "$OUT/cli-calls.txt")" > "$dir/$name" || return 1
+    chmod +x "$dir/$name" || return 1
+  done
+  export PATH="$dir:$PATH"
+  for name in codex cursor-agent agy claude gh; do
+    [ "$(command -v "$name")" = "$dir/$name" ] || return 1
+  done
+}
+e2e_cli_calls_ok() {
+  local got
+  got="$(sed 's/ *$//' "$OUT/cli-calls.txt" 2> /dev/null | LC_ALL=C sort -u)"
+  [ "$got" != "$E2E_KNOWN_CLI_CALLS" ] || return 0
+  LC_ALL=C comm -13 <(printf '%s\n' "$E2E_KNOWN_CLI_CALLS") <(printf '%s\n' "$got") | sed '/^$/d; s/^/unexpected: /'
+  LC_ALL=C comm -23 <(printf '%s\n' "$E2E_KNOWN_CLI_CALLS") <(printf '%s\n' "$got") | sed 's/^/never reached the stub: /'
+  return 1
+}
+
 e2e_init() {
   e2e_no_outside_calls
   ctx_init "$1"
+  e2e_stub_clis || setup_fail "could not put the stub CLIs first on PATH ($OUT/stub-bin)"
   E2E_PIDS="$OUT/pids.txt"
   E2E_RESULTS="$OUT/results.txt"
   : > "$E2E_PIDS"
   : > "$E2E_RESULTS"
+  printf '%s\n' "$AW_SINDRI_HOME" "$AW_SINDRI_HOME-sessions" "$AW_UI_DRIVER_DIR" > "$OUT/scratch.txt"
   trap e2e_cleanup EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
@@ -145,14 +177,18 @@ e2e_cleanup() {
   exit "$code"
 }
 
-# The run's own scratch folders (the home, the fixture's sessions copy beside it, the driver dir): each is a mktemp name of this run under the temp
-# root, so nothing else is ever removed. BOARD_E2E_KEEP_HOME=1 keeps them for a look after a red run. $OUT stays: it holds the evidence.
+# The run's own scratch folders (the home, the fixture's sessions copy beside it, the driver dir), read from the list e2e_init wrote ($OUT/scratch.txt, or
+# the file named): each is a mktemp name of this run under the temp root, so nothing else is ever removed. run-e2e.sh calls it too, for a check that was
+# killed before its EXIT trap ran. BOARD_E2E_KEEP_HOME=1 keeps them for a look after a red run. $OUT stays: it holds the evidence.
 e2e_remove_scratch() {
   [ "${BOARD_E2E_KEEP_HOME:-}" != 1 ] || return 0
   local tmp="${TMPDIR:-/tmp}" dir
-  for dir in "${AW_SINDRI_HOME:-}" "${AW_SINDRI_HOME:+$AW_SINDRI_HOME-sessions}" "${AW_UI_DRIVER_DIR:-}"; do
-    case "$dir" in "${tmp%/}/$CTX_NAME-home-"?* | "${tmp%/}/$CTX_NAME-driver-"?*) rm -rf -- "$dir" ;; esac
-  done
+  while IFS= read -r dir; do
+    case "$dir" in
+      */../* | */..) ;;
+      "${tmp%/}/"*-home-?????? | "${tmp%/}/"*-home-??????-sessions | "${tmp%/}/"*-driver-??????) rm -rf -- "$dir" ;;
+    esac
+  done < <(cat "${1:-$OUT/scratch.txt}" 2> /dev/null)
 }
 
 wait_until() {

@@ -3,6 +3,8 @@
 `tests/ui-checks/board-e2e.sh` is the regression check of the boards against the real binaries. It starts `sindri serve` with its Temporal dev
 server, opens `sindri-ui` under its own Xvfb with the UI driver on, and drives the app with `aw-ui-driver` (`docs/csharp/ui-driver.md`).
 The forge is the file-backed fake and the agent sessions are fixture files. The check calls no GitHub, Linear or model API and spends nothing.
+It drops the caller's keys, points Jev at a dead loopback port and puts stubs of `codex`, `cursor-agent`, `agy`, `claude` and `gh` first on
+`PATH`. Each stub writes its call to `cli-calls.txt` in the run's output folder and exits 1, so no real CLI runs.
 
 It is a heavy-lane check. A lane lead or the owner runs it by hand on their own box. No CI job runs it (`.agents/rules/csharp-testing.md`, "Lanes").
 
@@ -10,6 +12,7 @@ It is a heavy-lane check. A lane lead or the owner runs it by hand on their own 
 
 ```bash
 tests/ui-checks/run-e2e.sh --build            # build the four debug binaries through heavy, then one run
+heavy tests/ui-checks/run-e2e.sh      # hold a slot of the heavy-job lock for the run (the rule on a shared box)
 tests/ui-checks/run-e2e.sh --runs 3           # three runs in a row, each with its own home, display and output folder
 tests/ui-checks/run-e2e.sh --out <dir>        # keep the screenshots, logs, pids.txt and results.txt under <dir>/run-<n>
 ```
@@ -22,7 +25,7 @@ A run takes about 3 minutes. It prints one line per check, then one line per pro
 ```text
 PASS c1 the six columns
 ...
-6 passed, 0 skipped, 1 failed
+7 passed, 0 skipped, 1 failed
 gone 426896 sindri serve
 gone 427235 temporal server start-dev
 gone 436840 Xvfb :90
@@ -37,6 +40,7 @@ run 1: exit 1 in 192s, 10 process(es) recorded, none left (output in <dir>/run-1
 | 2 | The setup broke (a fixture step, a missing binary) or the arguments are wrong |
 | 3 | A recorded process outlived its run (`ALIVE <pid> <what>`) |
 | 124 | The guard stopped the run at the time limit |
+| 137 | The check was killed outright; `run-e2e.sh` still lists its processes and removes its scratch folders |
 | 130, 143, 129 | INT, TERM or HUP stopped it; the run's processes are stopped and still listed |
 
 ## What it checks
@@ -52,10 +56,15 @@ Each check uses its own card, so one red check does not hide the next. Each chec
 | `c5` | A `board_settle` run for a card whose pull request merged moves the card to Done and archives it; the board stops showing it |
 | `c6` | Work, Wall shows the fixture's 8 panes; "Waiting only" leaves the 2 asking panes; the filter leaves the pane it names |
 | `c7` | Reviews lists the fixture's open pull requests and not the merged one; opening a row shows the review page with its changed file |
+| `c8` | The stubs of the agent CLIs and `gh` got serve's three model-list probes and no other call |
 
-The views have no automation ids. The check finds controls by the automation name or the `x:Name` the driver reports
-(`BoardColumns`, `WallSummaryText`, `PaneTitle`, `ReviewsSubLine`, `ReviewDiffFile`). A rename of one of them makes its check fail with the
-name in the `FAIL` line.
+The views have no automation ids. The check finds controls by the `x:Name` or the automation name that the driver reports.
+
+- By `x:Name`: `BoardSidebarBoards` and `BoardName` (setup), `WallSummaryText` and `PaneTitle` (`c6`), `ReviewsSubLine`, `ReviewDiffFile` and
+  `ReviewPageRoot` (`c7`).
+- By automation name: a column ("To Do, 3 cards"), a card (its title), the buttons, switches and boxes the checks click.
+
+After a rename the check that uses the name fails. Its `FAIL` line says what the screen showed, not which name is missing, so look the name up here.
 
 ## How it cleans up
 

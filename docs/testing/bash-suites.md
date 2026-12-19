@@ -160,7 +160,7 @@ bash scripts/tests/ci-lane-budgets.test.sh
 bash scripts/tests/tmux-isolation.test.sh   # scripts/ci/tmux-isolation.sh: no test runs a tmux outside scripts/test-tmux.sh, -L, -S or AW_TMUX
 bash scripts/tests/test-ports.test.sh   # scripts/ci/test-ports.sh: no *.test.sh binds a literal listener port or assigns digits to a *PORT variable without a "test-ports: ok <reason>" waiver (#2597)
 bash scripts/tests/ui-checks-xvfb-lib.test.sh   # tests/ui-checks/xvfb-lib.sh with a fake Xvfb: the display is stopped by pid on exit and an existing EXIT trap still runs
-bash scripts/tests/ui-checks-e2e-lib.test.sh   # tests/ui-checks/e2e-lib.sh and run-e2e.sh with no Sindri binary: the pid ledger (live, gone, reused pid), wait_until's deadline, a failed check counted without stopping the next, BOARD_E2E_FAIL_AT, and run-e2e.sh listing every process a command started as gone after a pass, a failure and a timeout
+bash scripts/tests/ui-checks-e2e-lib.test.sh   # Linux only, by hand: it skips on CI's macOS bash job. tests/ui-checks/e2e-lib.sh and run-e2e.sh with no Sindri binary: the pid ledger (live, gone, reused pid), wait_until's deadline, a failed check counted without stopping the next, BOARD_E2E_FAIL_AT, and run-e2e.sh listing every process a command started as gone after a pass, a failure, a timeout and a kill, ALIVE and exit 3 for one that outlived its run, and the stub CLIs
 bash scripts/tests/test-tmux.test.sh
 bash scripts/tests/sindri-smoke-normalize.test.sh
 bash scripts/tests/aot-smoke-helpers.test.sh   # src/Sindri/aot-smoke/helpers.sh with a fake sindri: a session's manual service run gets past a scheduled run's SND-JOB-409 (#1949)

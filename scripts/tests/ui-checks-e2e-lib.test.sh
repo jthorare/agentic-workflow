@@ -79,12 +79,13 @@ cat > "$W/standin.sh" <<STANDIN
 #!/usr/bin/env bash
 source "$LIB"
 OUT="\$CTXUX_OUT"; E2E_PIDS="\$OUT/pids.txt"; : > "\$E2E_PIDS"
-export AW_SINDRI_HOME="$W/no-home"
+export AW_SINDRI_HOME="$W/standin-home-abcdef"
+mkdir -p "\$AW_SINDRI_HOME"; echo "\$AW_SINDRI_HOME" > "\$OUT/scratch.txt"
 setsid sleep 300 </dev/null >/dev/null 2>&1 &
 sleep 300 </dev/null >/dev/null 2>&1 &
 two() { e2e_snapshot; [ "\$(grep -c 'sleep 300' "\$E2E_PIDS")" -ge 2 ]; }
 wait_until 5 two
-case "\$1" in pass) exit 0 ;; fail) exit 1 ;; hang) sleep 300 ;; esac
+case "\$1" in pass) exit 0 ;; fail) exit 1 ;; hang) sleep 300 ;; killed) kill -KILL \$\$ ;; esac
 STANDIN
 run_case() { # $1 mode, $2 timeout: prints "exit=<code> recorded=<n> alive=<n>"
   local log="$W/run-$1.log"
@@ -94,6 +95,36 @@ run_case() { # $1 mode, $2 timeout: prints "exit=<code> recorded=<n> alive=<n>"
 check_eq "a passing run: both processes it started are listed as gone" "$(run_case pass 60)" "exit=0 recorded=2 alive=0"
 check_eq "a failing run: exit 1 and nothing left" "$(run_case fail 60)" "exit=1 recorded=2 alive=0"
 check_eq "a run that hits the time limit: exit 124 and nothing left" "$(run_case hang 3)" "exit=124 recorded=2 alive=0"
+
+check_eq "a check killed outright: exit 137, nothing left and its scratch home removed" \
+  "$(run_case killed 60) home=$([ -e "$W/standin-home-abcdef" ] && echo there || echo gone)" "exit=137 recorded=2 alive=0 home=gone"
+# A process that this test owns, not the run (so the guard can't sweep it), in the run's ledger: it outlived the run.
+sleep 300 </dev/null >/dev/null 2>&1 &
+OUTLIVES=$!
+cat > "$W/outlived.sh" <<OUTLIVED
+#!/usr/bin/env bash
+source "$LIB"
+E2E_PIDS="\$CTXUX_OUT/pids.txt"; : > "\$E2E_PIDS"
+e2e_record $OUTLIVES "a process that outlives the run"
+OUTLIVED
+bash "$RUN" --timeout 60 --out "$W/out-alive" -- bash "$W/outlived.sh" > "$W/run-alive.log" 2>&1
+check_eq "a recorded process that outlived its run is ALIVE and the exit is 3" "exit=$? $(grep '^ALIVE ' "$W/run-alive.log")" "exit=3 ALIVE $OUTLIVES a process that outlives the run"
+kill "$OUTLIVES" 2>/dev/null; wait "$OUTLIVES" 2>/dev/null
+
+# 4b. The stub CLIs: first on PATH, they record the call and fail; only the three known probes pass, and a missing one or a new one is named.
+out="$(
+  source "$LIB"
+  OUT="$W/stub clis"; mkdir -p "$OUT"
+  e2e_stub_clis || echo "no stubs"
+  codex debug models; echo "codex=$?"; cursor-agent --list-models
+  e2e_cli_calls_ok; echo "missing=$?"
+  env -i PATH="$PATH" agy models
+  e2e_cli_calls_ok; echo "known=$?"
+  claude -p "hello"; gh api user
+  e2e_cli_calls_ok; echo "extra=$?"
+)"
+check_eq "the stub CLIs record every call, and only the known probes are accepted" "$(echo "$out" | tr '\n' ';')" \
+  "codex=1;never reached the stub: agy models;missing=1;known=0;unexpected: claude -p hello;unexpected: gh api user;extra=1;"
 
 # 5. Usage errors exit 2 and start nothing.
 bash "$RUN" --runs 0 > /dev/null 2>&1; check_eq "--runs 0 is a usage error" "$?" "2"
