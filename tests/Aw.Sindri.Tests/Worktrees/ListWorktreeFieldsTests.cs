@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ListWorktrees;
 using Aw.Sindri.Infrastructure.Worktrees;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -135,6 +136,27 @@ public sealed class ListWorktreeFieldsTests
 
         var row = Assert.Single(listed.Value.Worktrees);
         Assert.Equal((CanonicalPath.Of(tree), false, "side"), (row.Path, row.Tracked, row.Branch));
+    }
+
+    // issue 5446, case 1 with every repo listed: the records of one repo name its checkout by two paths (made before and after the profile's path became a link), so the repo is scanned twice
+    [Fact]
+    public async Task An_untracked_tree_is_listed_once_when_the_records_of_its_repo_name_the_checkout_by_two_paths()
+    {
+        using var rig = await WorktreeRig.Create();
+        var before = await rig.Create(WorktreeRig.Human(), "feat/before");
+        var link = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(rig.Root)!)!, "demo-link");
+        _ = Directory.CreateSymbolicLink(link, rig.Repo.Path);
+        rig.RepoPath = link;
+        var after = await rig.Create(WorktreeRig.Human(), "feat/after");
+        var tree = Path.Combine(rig.Repo.Path, ".claude", "worktrees", "side");
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "side", tree);
+
+        var listed = await rig.List(new CallerContextBuilder().Human().Build());   // no repo named: every repo that has a tracked worktree
+
+        Assert.True(before.IsSuccess && after.IsSuccess);
+        Assert.Equal(2, (await rig.Tracked()).Select(static w => w.RepoRoot).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(3, listed.Value.Worktrees.Count);
+        _ = Assert.Single(listed.Value.Worktrees, w => !w.Tracked);
     }
 
     // issue 5446, case 2: the repo's whole folder under the linked root is gone, not only the tree's own folder
