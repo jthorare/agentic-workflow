@@ -1,0 +1,127 @@
+using Aw.Forge.Core;
+using Aw.Kernel;
+using Aw.Kernel.Json;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.GetReviewPage;
+using Aw.Sindri.Features.ListReviews;
+using Aw.Sindri.Features.SendReviewFix;
+using Aw.Sindri.Infrastructure.Reviews;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Ledger;
+using Aw.Sindri.Tests.Reviews;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Aw.Sindri.Tests.Forge;
+
+/// <summary>
+/// How often Sindri reads a pull request's whole thread list (issue 5604): once for the review page, which shows the threads, and never for a list row or a fix task, which don't.
+/// One read of a pull request with 890 threads takes over 30 s. These run over the real port adapter, so a read hidden inside another port call counts too.
+/// </summary>
+[Lane(TestLane.Integration)]
+public sealed class ThreadReadCountTests : IDisposable
+{
+    private const string Login = "joi-example";
+    private readonly SliceHarness _h = new();
+    private readonly TempHome _home = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose() => _home.Dispose();
+
+    private async Task Approve()
+    {
+        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Review: new PrReviewSettings(Login))).Value;
+        _ = await _h.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
+    }
+
+    private async Task<ReviewPageModel> Page(OnePullForge world)
+    {
+        await Approve();
+        var home = new FakeSindriHome(_home.Path);
+        var service = new GetReviewPageService(
+            _h.Profiles, new FakeReviewPageStore().Syncing("acme/api"), new ReviewPageReader(world.Pulls), new ReviewPageFactsReader(world.Pulls, new FakeReviewEvidence(), new Status(), _h.Clock),
+            new ReviewPageCache(new FileReviewPages(home, _h.Clock), new FileReviewSummaries(home), new Status(), _h.Clock), new FakeGitHubAccount());
+        return (await service.Handle(new GetReviewPageRequest("acme", "api", 1), Token)).Value;
+    }
+
+    [Fact]
+    public async Task A_page_load_reads_the_threads_once()
+    {
+        using var world = await OnePullForge.Open(Token);
+        world.Comment();
+
+        var page = await Page(world);
+
+        Assert.Equal(2, Assert.IsType<ConversationData>(Conversation(page).Data).Threads.Count);
+        Assert.Equal(1, world.Forge.ThreadReads);
+    }
+
+    [Fact]
+    public async Task A_page_load_reads_them_once_more_when_the_head_moves()
+    {
+        using var world = await OnePullForge.Open(Token);
+        world.Forge.BeforeThreads = world.MoveHead;
+
+        var page = await Page(world);
+
+        Assert.Equal(OnePullForge.NextHead, page.Pr.Head.Sha);
+        Assert.Equal(2, world.Forge.ThreadReads);
+    }
+
+    [Fact]
+    public async Task A_thread_read_that_fails_is_the_panels_error_and_the_page_still_loads()
+    {
+        using var world = await OnePullForge.Open(Token);
+        world.Forge.ThreadsFailure = ForgeErrors.Rejected.With("more than 3000 comments");
+
+        var page = await Page(world);
+
+        Assert.Equal((OnePullForge.Head, null), (page.Pr.Head.Sha, page.Offline));
+        Assert.Equal(("error", "Couldn't read threads: AW-FORGE-007: more than 3000 comments"), (Conversation(page).State, Conversation(page).Text));
+    }
+
+    [Fact]
+    public async Task A_list_row_never_reads_the_threads()
+    {
+        using var world = await OnePullForge.Open(Token);
+        var reader = new ReviewSummaryReader(new FileReviewSummaries(new FakeSindriHome(_home.Path)), world.Pulls, _h.Clock, NullLogger<ReviewSummaryReader>.Instance);
+
+        var rows = await reader.Read([ReviewPulls.Pull(url: OnePullForge.Link)], review: null, Token);
+
+        Assert.Equal(ReviewCi.Pass, rows[("acme/api", 1)].Ci);
+        Assert.Equal(0, world.Forge.ThreadReads);
+    }
+
+    [Fact]
+    public async Task Finding_the_target_of_a_fix_never_reads_the_threads()
+    {
+        using var world = await OnePullForge.Open(Token);
+        await Approve();
+        var facts = new FakeReviewFacts().With(new ReviewFactsSnapshot([ReviewPulls.Pull(author: Login, url: OnePullForge.Link)], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, [])));
+        var targets = new FixTargets(_h.Profiles, new Synced(), facts, world.Pulls, NullLogger<FixTargets>.Instance);
+
+        var target = await targets.Resolve(new SendReviewFixRequest("acme", "api", 1, "line", "Guard the null.", OnePullForge.Head, Source: null, "src/a.cs", 42, Side: null, Item: null), Token);
+
+        Assert.True(target.IsSuccess);
+        Assert.Equal(0, world.Forge.ThreadReads);
+    }
+
+    private static ReviewPagePanel Conversation(ReviewPageModel page) => Assert.Single(page.Panels, static p => string.Equals(p.Key, "conversation", StringComparison.Ordinal));
+
+    private sealed class Synced : IReviewRepos
+    {
+        private static readonly string[] _synced = ["acme/api"];
+
+        ValueTask<Result<IReadOnlyList<string>>> IReviewRepos.Synced(CancellationToken cancellationToken) => ValueTask.FromResult<Result<IReadOnlyList<string>>>(_synced);
+    }
+
+    private sealed class Status : IProjectorStatus
+    {
+        public ViewsStatus Current { get; } = new(1, 1, ProjectedAt: null, Rebuilding: false, Stalled: false, StalledAt: null, StalledType: null);
+
+        public ValueTask<Result<Unit>> WaitFor(long sequence, TimeSpan limit, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Unit.Value));
+    }
+}
