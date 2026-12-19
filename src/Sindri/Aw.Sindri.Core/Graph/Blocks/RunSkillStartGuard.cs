@@ -30,8 +30,14 @@ public static class RunSkillStartGuard
             return draftRefused;
         }
 
-        return PushingAgentRefusal(spec) ?? SkillRefusal(spec, draft, pushes);
+        return CommandGateRefusal(spec) ?? PushingAgentRefusal(spec) ?? SkillRefusal(spec, draft, pushes);
     }
+
+    // why: a command_gate runs any program on this machine, so a session may not start a workflow that has one, active or not; the engine's own triggers (no caller) and the human still may
+    private static string? CommandGateRefusal(GraphSpec spec) =>
+        spec.Nodes.Any(static n => string.Equals(n.Type, CommandGateBlock.TypeName, StringComparison.Ordinal))
+            ? "a command_gate step runs a program on this machine, so only you may start a run of this workflow"
+            : null;
 
     private static string? PushingAgentRefusal(GraphSpec spec) =>
         spec.Nodes.Any(static n => string.Equals(n.Type, "run_agent", StringComparison.Ordinal) && RunAgentConfig.AllowsPush(n.Config))
