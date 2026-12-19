@@ -13,8 +13,11 @@ public static class RemoteSecrets
     /// <summary>How long a pair code pairs for.</summary>
     public static readonly TimeSpan CodeLife = TimeSpan.FromMinutes(5);
 
-    /// <summary>Wrong attempts that burn the active code.</summary>
-    public const int MaxFailures = 3;
+    /// <summary>How long a paired device may stay unused: after 30 days without a request its credential stops working and it has to pair again.</summary>
+    public static readonly TimeSpan DeviceIdle = TimeSpan.FromDays(30);
+
+    /// <summary>How long a socket ticket can be redeemed.</summary>
+    public static readonly TimeSpan TicketLife = TimeSpan.FromSeconds(30);
 
     private const int CodeBytes = 16;
     private const int TokenBytes = 32;

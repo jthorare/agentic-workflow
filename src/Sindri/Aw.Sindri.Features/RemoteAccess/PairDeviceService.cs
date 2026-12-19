@@ -23,12 +23,6 @@ internal sealed class PairDeviceService(IPairedDeviceStore store, IRemoteEntropy
             return SindriErrors.RemotePairRefused.With("That isn't a pair code: it is 26 letters and digits (fix: type the code 'sindri remote pair' printed)");
         }
 
-        var install = await store.InstallKey(cancellationToken).ConfigureAwait(false);
-        if (install.IsError)
-        {
-            return install.Error;
-        }
-
         var fresh = RemoteSecrets.NewToken(entropy);
         var attempt = await store.Pair(RemoteSecrets.Hash(code), RemoteSecrets.Hash(fresh), Name(request.Name), cancellationToken).ConfigureAwait(false);
         if (attempt.IsError)
@@ -37,10 +31,8 @@ internal sealed class PairDeviceService(IPairedDeviceStore store, IRemoteEntropy
         }
 
         return attempt.Value.Device is { } device
-            ? new PairDeviceResponse(device.Id, device.Name, fresh, RemoteRequestRules.CookieNameFor(install.Value))
-            : SindriErrors.RemotePairRefused.With(attempt.Value.Burned
-                ? "Three wrong codes burned the pair code (fix: on the host run 'sindri remote pair' for a new one)"
-                : "That pair code doesn't pair: it is wrong, expired, used or burned (fix: on the host run 'sindri remote pair' for a new one)");
+            ? new PairDeviceResponse(device.Id, device.Name, fresh)
+            : SindriErrors.RemotePairRefused.With("That pair code doesn't pair: it is wrong, expired, used or replaced by a newer one (fix: on the host run 'sindri remote pair' for a new one)");
     }
 
     // why: the name is shown to the owner in a terminal and the app, so it carries no control characters and has a length

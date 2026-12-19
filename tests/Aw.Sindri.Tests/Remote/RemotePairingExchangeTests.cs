@@ -7,87 +7,77 @@ using Aw.Sindri.Tests.Callers;
 namespace Aw.Sindri.Tests.Remote;
 
 /// <summary>
-/// The pairing exchange on the remote port (REQ-13): POST /app/pair with the code from 'sindri remote pair'. A page gets an HttpOnly, SameSite=Strict cookie
-/// without Secure (the page is plain http on loopback) and never reads the credential; a native client asks for it once as a bearer. Three wrong codes burn
-/// the code, and the whole port takes 10 attempts a minute.
+/// The pairing exchange on the remote port (REQ-13): POST /app/pair with the code from 'sindri remote pair'. Every client, a page too, gets the credential
+/// once in the answer and keeps it itself; the port sets no cookie. A right code always pairs. Only wrong codes spend the port's 10 a minute, so nothing a
+/// stranger sends can lock the owner out.
 /// </summary>
 [Lane(TestLane.Integration)]
 public sealed class RemotePairingExchangeTests(RemoteHost host) : IClassFixture<RemoteHost>
 {
+    private const int RemotePairLimiterPerMinute = Aw.Sindri.Host.Remote.RemotePairLimiter.PerMinute;
+    private const string Wrong = "00000-00000-00000-00000-000000";
     private static readonly (string Name, string Value) _marker = (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue);
 
-    // why: the tests of this class share one host and its 10-a-minute cap, so they run as one journey in a fixed order
+    // why: the steps share one host and its 10-a-minute cap on wrong codes, so they run as one journey in a fixed order
     [Fact]
-    public async Task A_page_and_a_native_client_pair_wrong_codes_burn_and_the_cap_holds()
+    public async Task A_page_and_a_native_client_pair_wrong_codes_meet_the_cap_and_a_right_code_still_pairs()
     {
         Assert.Equal(HttpStatusCode.OK, (await host.On()).Status);
         var ct = TestContext.Current.CancellationToken;
 
-        // no marker header: refused before the attempt counts (a plain form post can't send the header)
+        // no marker header: refused (a plain form post can't send the header)
         var plainForm = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(await host.MintCode())));
         Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-003"), (plainForm.Status, plainForm.Code));
 
-        // attempt 1: a page pairs and gets the cookie, not the credential
-        using var paired = await host.Remote.SendAsync(CallerRequests.Post("/app/pair", Body(await host.MintCode(), "my phone"), ("Origin", host.RemoteOrigin), _marker), ct);
-        var pairedBody = await paired.Content.ReadAsStringAsync(ct);
+        // a page pairs: the credential is in the answer, once, and there is no cookie
+        using var paired = await host.Remote.SendAsync(CallerRequests.Post("/app/pair", Body(await host.MintCode(), "my phone"), host.Page()), ct);
+        var pairedBody = JsonDocument.Parse(await paired.Content.ReadAsStringAsync(ct)).RootElement;
         Assert.Equal(HttpStatusCode.OK, paired.StatusCode);
-        var cookie = Assert.Single(paired.Headers.GetValues("Set-Cookie"));
-        Assert.StartsWith(host.CookieName + "=", cookie, StringComparison.Ordinal);
-        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("samesite=strict", cookie, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("path=/", cookie, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("secure", cookie, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("domain=", cookie, StringComparison.OrdinalIgnoreCase);
-        var credential = cookie[(host.CookieName.Length + 1)..cookie.IndexOf(';', StringComparison.Ordinal)];
+        Assert.False(paired.Headers.Contains("Set-Cookie"));
+        Assert.Equal("no-store", paired.Headers.CacheControl?.ToString());
+        var credential = pairedBody.GetProperty("token").GetString() ?? string.Empty;
         Assert.Equal(43, credential.Length);
-        Assert.DoesNotContain(credential, pairedBody, StringComparison.Ordinal);
-        Assert.Equal("my phone", JsonDocument.Parse(pairedBody).RootElement.GetProperty("name").GetString());
-        var session = await host.Remote.Ask(CallerRequests.Get("/app/session", ("Cookie", host.CookieName + "=" + credential)));
+        Assert.Equal("my phone", pairedBody.GetProperty("name").GetString());
+        var session = await host.Remote.Ask(CallerRequests.Get("/app/session", [.. RemoteHost.Bearer(credential), ("Origin", host.RemoteOrigin)]));
         Assert.Equal("my phone", JsonDocument.Parse(session.Body).RootElement.GetProperty("name").GetString());
 
-        // attempt 2: a page may not ask for the credential in the body
-        var pageBearer = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(await host.MintCode(), transport: "bearer"), ("Origin", host.RemoteOrigin), _marker));
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-002"), (pageBearer.Status, pageBearer.Code));
-
-        // attempt 3: a native client gets it once and uses it as a bearer
-        var native = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(await host.MintCode(), "laptop", "bearer"), _marker));
+        // a native client sends no Origin; a body that still names a transport parses
+        var native = await host.Remote.Ask(CallerRequests.Post("/app/pair", JsonSerializer.Serialize(new { code = await host.MintCode(), name = "laptop", transport = "bearer" }), _marker));
         Assert.Equal(HttpStatusCode.OK, native.Status);
         var bearer = JsonDocument.Parse(native.Body).RootElement.GetProperty("token").GetString() ?? string.Empty;
         Assert.Equal(HttpStatusCode.OK, (await host.Remote.Ask(CallerRequests.Get("/sindri/status", RemoteHost.Bearer(bearer)))).Status);
 
-        // attempt 4: a text that can't be a code is refused and burns nothing
+        // a used code pairs nobody else
         var code = await host.MintCode();
-        var notACode = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body("12345"), _marker));
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-002"), (notACode.Status, notACode.Code));
+        Assert.Equal(HttpStatusCode.OK, (await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(code), _marker))).Status);
+        var again = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(code), _marker));   // wrong code 1
+        Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-002"), (again.Status, again.Code));
 
-        // attempts 5 to 7: three well-formed wrong codes burn the minted code; attempt 8: the right code no longer pairs
-        const string Wrong = "00000-00000-00000-00000-000000";
-        var first = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(Wrong), _marker));
-        _ = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(Wrong), _marker));
-        var third = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(Wrong), _marker));
-        var right = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(code), _marker));
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-002"), (first.Status, first.Code));
-        Assert.Contains("burned", third.Body, StringComparison.Ordinal);
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-002"), (right.Status, right.Code));
+        // wrong codes 2 to 10 are refused one by one; the 11th in the minute is told when to come back
+        var owners = await host.MintCode();
+        for (var attempt = 2; attempt <= RemotePairLimiterPerMinute; attempt++)
+        {
+            var wrong = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(attempt % 2 == 0 ? Wrong : "12345"), _marker));
+            Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-002"), (wrong.Status, wrong.Code));
+        }
 
-        // a used code pairs nobody else (attempt 9), and the audit holds the attempts without a code or a credential
-        var ledger = await host.Owner.Ask(CallerRequests.Get("/sindri/ledger?type=command.handled&max=200", CallerRequests.Human(host.Token.Value)));
-        Assert.Contains("PairDevice", ledger.Body, StringComparison.Ordinal);
-        Assert.Contains("remote:pairing", ledger.Body, StringComparison.Ordinal);
-        Assert.Contains("SND-REMOTE-002", ledger.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain(credential, ledger.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain(bearer, ledger.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain(code, ledger.Body, StringComparison.Ordinal);
-
-        // attempts 9 and 10 pass the cap, the 11th is refused with when to come back; a paired device still works
-        _ = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(Wrong), _marker));
-        _ = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(Wrong), _marker));
-        using var capped = await host.Remote.SendAsync(CallerRequests.Post("/app/pair", Body(await host.MintCode()), _marker), ct);
+        using var capped = await host.Remote.SendAsync(CallerRequests.Post("/app/pair", Body(Wrong), _marker), ct);
         Assert.Equal(HttpStatusCode.TooManyRequests, capped.StatusCode);
         Assert.Contains("SND-REMOTE-005", await capped.Content.ReadAsStringAsync(ct), StringComparison.Ordinal);
         Assert.InRange(int.Parse(Assert.Single(capped.Headers.GetValues("Retry-After")), System.Globalization.CultureInfo.InvariantCulture), 1, 60);
-        Assert.Equal(HttpStatusCode.OK, (await host.Remote.Ask(CallerRequests.Get("/sindri/status", RemoteHost.Bearer(bearer)))).Status);
+
+        // the owner's code still pairs: no number of wrong codes burns it or blocks it
+        var owner = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(owners, "after the storm"), _marker));
+        Assert.Equal(HttpStatusCode.OK, owner.Status);
+
+        // the audit holds the attempts without a code or a credential
+        var ledger = await host.Owner.Ask(CallerRequests.Get("/sindri/ledger?type=command.handled&max=200", CallerRequests.Human(host.Token.Value)));
+        Assert.Contains("PairDevice", ledger.Body, StringComparison.Ordinal);
+        Assert.Contains("remote:pairing", ledger.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(credential, ledger.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(bearer, ledger.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(owners, ledger.Body, StringComparison.Ordinal);
     }
 
-    private static string Body(string code, string? name = null, string? transport = null) => JsonSerializer.Serialize(new { code, name, transport });
+    private static string Body(string code, string? name = null) => JsonSerializer.Serialize(new { code, name });
 }

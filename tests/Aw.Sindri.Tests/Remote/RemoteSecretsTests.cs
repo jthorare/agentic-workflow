@@ -68,8 +68,8 @@ public sealed class RemoteSecretsTests
         Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", RemoteSecrets.Hash("abc"));
 
     [Fact]
-    public void A_code_lives_five_minutes_and_three_wrong_attempts_burn_it() =>
-        Assert.Equal((TimeSpan.FromMinutes(5), 3), (RemoteSecrets.CodeLife, RemoteSecrets.MaxFailures));
+    public void A_code_lives_five_minutes_a_ticket_30_seconds_and_an_unused_device_30_days() =>
+        Assert.Equal((TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(30), TimeSpan.FromDays(30)), (RemoteSecrets.CodeLife, RemoteSecrets.TicketLife, RemoteSecrets.DeviceIdle));
 
     private sealed class Fixed(byte value) : IRemoteEntropy
     {

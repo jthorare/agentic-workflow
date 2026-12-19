@@ -161,57 +161,53 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
     {
         _ = await host.On();
         var (_, credential) = await host.Device();
-        var read = CallerRequests.Get("/sindri/status", ("Cookie", host.CookieName + "=" + credential));
+        var read = CallerRequests.Get("/sindri/status", RemoteHost.Bearer(credential));
         read.Headers.Host = "127.0.0.1:18494";
-        var write = CallerRequests.Post("/sindri/test/write", Todo, ("Cookie", host.CookieName + "=" + credential), ("Origin", "http://127.0.0.1:18494"),
-            (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue));
+        var write = CallerRequests.Post("/sindri/test/write", Todo, [.. RemoteHost.Bearer(credential), ("Origin", "http://127.0.0.1:18494")]);
         write.Headers.Host = "127.0.0.1:18494";
 
         var readAnswer = await host.Remote.Ask(read);
         var writeAnswer = await host.Remote.Ask(write);
 
         Assert.Equal(HttpStatusCode.OK, readAnswer.Status);
-        Assert.True((int)writeAnswer.Status is >= 200 and < 300, $"the write answered {(int)writeAnswer.Status} {writeAnswer.Code}: {writeAnswer.Body}");
+        Assert.Equal(HttpStatusCode.OK, writeAnswer.Status);
     }
 
     [Theory]
-    [InlineData("Origin", "http://127.0.0.1:3000")]       // another page on localhost
+    [InlineData("Origin", "http://127.0.0.1:3000")]
     [InlineData("Origin", "http://localhost:3000")]
-    [InlineData("Origin", "http://attacker.example")]    // refused by the loopback guard already
+    [InlineData("Origin", "https://evil.example")]
     [InlineData("Origin", "null")]
     [InlineData("Sec-Fetch-Site", "cross-site")]
     [InlineData("Sec-Fetch-Site", "same-site")]
-    public async Task Another_pages_request_is_refused_even_with_the_devices_cookie(string header, string value)
+    public async Task Another_pages_request_is_refused_even_with_a_right_credential(string header, string value)
     {
         _ = await host.On();
         var (_, credential) = await host.Device();
 
-        var read = await host.Remote.Ask(CallerRequests.Get("/sindri/status", ("Cookie", host.CookieName + "=" + credential), (header, value)));
-        var write = await host.Remote.Ask(CallerRequests.Post("/sindri/test/write", Todo, ("Cookie", host.CookieName + "=" + credential), (header, value),
-            (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue)));
+        var read = await host.Remote.Ask(CallerRequests.Get("/sindri/status", [.. RemoteHost.Bearer(credential), (header, value)]));
+        var write = await host.Remote.Ask(CallerRequests.Post("/sindri/test/write", Todo, [.. RemoteHost.Bearer(credential), (header, value)]));
+        var page = await host.Remote.Ask(CallerRequests.Get("/app", (header, value)));
+        var pair = await host.Remote.Ask(CallerRequests.Post("/app/pair", """{"code":"x"}""", (header, value), (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue)));
 
-        Assert.Equal(HttpStatusCode.Forbidden, read.Status);
-        Assert.Equal(HttpStatusCode.Forbidden, write.Status);
+        Assert.All((Answer[])[read, write, page, pair], static answer => Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-003"), (answer.Status, answer.Code)));
     }
 
     [Fact]
-    public async Task A_cookie_writes_only_with_this_pages_origin_and_the_marker_header()
+    public async Task A_cookie_is_never_a_credential_and_the_port_sets_none()
     {
         _ = await host.On();
         var (_, credential) = await host.Device();
-        var cookie = ("Cookie", host.CookieName + "=" + credential);
+        var ct = TestContext.Current.CancellationToken;
 
-        var bare = await host.Remote.Ask(CallerRequests.Post("/sindri/test/write", Todo, cookie));
-        var noMarker = await host.Remote.Ask(CallerRequests.Post("/sindri/test/write", Todo, cookie, ("Origin", host.RemoteOrigin)));
-        var noOrigin = await host.Remote.Ask(CallerRequests.Post("/sindri/test/write", Todo, cookie, (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue)));
-        var page = await host.Remote.Ask(CallerRequests.Post("/sindri/test/write", Todo, host.Page(credential)));
-        var read = await host.Remote.Ask(CallerRequests.Get("/sindri/status", cookie));
+        var asCookie = await host.Remote.Ask(CallerRequests.Get("/sindri/status", ("Cookie", "sindri_device=" + credential), ("Origin", host.RemoteOrigin)));
+        using var paired = await host.Remote.SendAsync(CallerRequests.Post("/app/pair", JsonSerializer.Serialize(new { code = await host.MintCode() }), host.Page()), ct);
+        using var page = await host.Remote.GetAsync("/app", ct);
 
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-003"), (bare.Status, bare.Code));
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-003"), (noMarker.Status, noMarker.Code));
-        Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-003"), (noOrigin.Status, noOrigin.Code));
-        Assert.True((int)page.Status is >= 200 and < 300, $"the page's todo answered {(int)page.Status} {page.Code}: {page.Body}");
-        Assert.Equal(HttpStatusCode.OK, read.Status);
+        Assert.Equal((HttpStatusCode.Unauthorized, "SND-REMOTE-001"), (asCookie.Status, asCookie.Code));   // a cookie would go to every port of 127.0.0.1 on the client
+        Assert.Equal(HttpStatusCode.OK, paired.StatusCode);
+        Assert.False(paired.Headers.Contains("Set-Cookie"));
+        Assert.False(page.Headers.Contains("Set-Cookie"));
     }
 
     [Fact]

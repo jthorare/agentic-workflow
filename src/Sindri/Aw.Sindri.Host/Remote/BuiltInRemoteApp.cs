@@ -46,33 +46,52 @@ internal sealed class BuiltInRemoteApp : IRemoteAppAssets
         :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
         """;
 
+    // The page keeps the device's credential in localStorage (an origin's storage: this host and this port), under the install id the readiness answer names,
+    // and sends it in a header. It writes text with textContent only, and the content policy lets no inline script and no script of another origin run.
     private const string Script = """
         (function () {
           'use strict';
           var status = document.getElementById('status');
           var form = document.getElementById('pair');
+          var key = null;
           function say(text) { status.textContent = text; }
+          function down() { say('The host did not answer. Is the ssh tunnel up?'); }
+          function unpaired(code) {
+            form.hidden = false;
+            say(code === 503 ? 'Remote access is off on the host.' : 'This device is not paired.');
+          }
           function session() {
-            return fetch('/app/session', { credentials: 'same-origin' }).then(function (answer) {
+            var credential = key && localStorage.getItem(key);
+            if (!credential) { unpaired(401); return Promise.resolve(); }
+            return fetch('/app/session', { credentials: 'omit', cache: 'no-store', headers: { 'Authorization': 'Bearer ' + credential } }).then(function (answer) {
               if (answer.ok) { return answer.json().then(function (device) { form.hidden = true; say('Paired as ' + device.name + '.'); }); }
-              form.hidden = false;
-              say(answer.status === 503 ? 'Remote access is off on the host.' : 'This device is not paired.');
+              if (answer.status === 401) { localStorage.removeItem(key); }
+              unpaired(answer.status);
             });
           }
           form.addEventListener('submit', function (event) {
             event.preventDefault();
+            if (!key) { down(); return; }
             say('Pairing…');
             fetch('/app/pair', {
               method: 'POST',
-              credentials: 'same-origin',
+              credentials: 'omit',
+              cache: 'no-store',
               headers: { 'Content-Type': 'application/json', 'X-Sindri-Remote': '1' },
               body: JSON.stringify({ code: form.elements.code.value, name: form.elements.name.value || null })
             }).then(function (answer) {
-              if (answer.ok) { return session(); }
+              if (answer.ok) { return answer.json().then(function (paired) { localStorage.setItem(key, paired.token); form.reset(); return session(); }); }
               return answer.json().then(function (problem) { say(problem.detail || 'Pairing failed.'); document.getElementById('code').focus(); });
-            }).catch(function () { say('The host did not answer. Is the ssh tunnel up?'); });
+            }).catch(down);
           });
-          session().catch(function () { say('The host did not answer. Is the ssh tunnel up?'); });
+          fetch('/app/ready', { credentials: 'omit', cache: 'no-store' }).then(function (answer) {
+            if (!answer.ok) { unpaired(answer.status); return null; }
+            return answer.json().then(function (ready) {
+              if (ready.service !== 'sindri-remote' || !/^[0-9a-f]{32}$/.test(ready.installId)) { say('This address is not Sindri.'); return null; }
+              key = 'sindri.device.' + ready.installId;
+              return session();
+            });
+          }).catch(down);
         }());
         """;
 

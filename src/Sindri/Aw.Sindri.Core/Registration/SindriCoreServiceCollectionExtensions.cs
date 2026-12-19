@@ -46,7 +46,7 @@ public static class SindriCoreServiceCollectionExtensions
             .AddSingleton<BlockCatalog>()
             .AddSingleton<ILedgerSignal, LedgerSignal>()
             .AddSingleton<IStreamSlots, StreamSlots>()
-            .AddSingleton<Aw.Sindri.Core.Remote.RemoteConnections>()
+            .AddSingleton<Aw.Sindri.Core.Remote.RemoteConnections>().AddSingleton<Aw.Sindri.Core.Remote.RemoteTickets>()
             .AddScoped<CallerEventView>()
             .AddSingleton<EffectiveForge>()
             .AddSingleton<IItemRepos, LedgerItemRepos>()

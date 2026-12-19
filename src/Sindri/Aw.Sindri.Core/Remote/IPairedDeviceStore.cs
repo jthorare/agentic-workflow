@@ -33,8 +33,8 @@ public interface IPairedDeviceStore
     public ValueTask<Result<PairCodeMinted>> Mint(string codeHash, TimeSpan life, CancellationToken cancellationToken);
 
     /// <summary>
-    /// One pairing attempt, in one transaction: the code is consumed only by the statement that also tests that it is unused, unburned and unexpired, and the device row
-    /// is inserted with it. A wrong code counts against the active code, and the third failure burns it.
+    /// One pairing attempt, in one transaction: the code is consumed only by the statement that also tests that it is unused, not replaced and unexpired, and the device row
+    /// is inserted with it. A wrong code changes nothing: a 128-bit code that lives 5 minutes needs no lockout, and a lockout would let any local process block the owner.
     /// </summary>
     /// <param name="codeHash">The presented code's SHA-256.</param>
     /// <param name="tokenHash">The new device token's SHA-256.</param>

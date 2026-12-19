@@ -9,7 +9,7 @@ using Aw.Sindri.Tests.Callers;
 namespace Aw.Sindri.Tests.Remote;
 
 /// <summary>
-/// Revoke on a real listener (REQ-14, R5-03; model specs/tla/RemotePairing): the revoke commits, then cancels what the device has open; a connection
+/// A page's sockets open with a one-use ticket offered as a subprotocol (a browser can put no header on a WebSocket), a native client's with its header. Revoke on a real listener (REQ-14, R5-03; model specs/tla/RemotePairing): the revoke commits, then cancels what the device has open; a connection
 /// registers before it re-reads the revoke mark, so an open socket and an open stream end within the test's wait and the next request is a 401.
 /// </summary>
 [Lane(TestLane.Integration)]
@@ -44,24 +44,65 @@ public sealed class RegisterBeforeRecheckRevokeTests(RemoteHost host) : IClassFi
     {
         _ = await host.On();
         var (id, credential) = await host.Device();
+        var ticket = await host.Ticket(credential, EchoPath);   // issued while the device was still paired
         _ = await host.Revoke(id);
 
-        var refused = await Assert.ThrowsAsync<WebSocketException>(() => Connect(credential));
+        var refused = await Assert.ThrowsAsync<WebSocketException>(() => ConnectWithTicket(ticket));
+        var header = await Assert.ThrowsAsync<WebSocketException>(() => ConnectWithHeader("Authorization", "Bearer " + credential));
+        var newTicket = await host.Remote.Ask(CallerRequests.Post("/app/ticket", """{"path":"/sindri/test/echo"}""", RemoteHost.Bearer(credential)));
+
+        Assert.Contains("401", header.Message, StringComparison.Ordinal);
+        Assert.Equal((HttpStatusCode.Unauthorized, "SND-REMOTE-001"), (newTicket.Status, newTicket.Code));
 
         Assert.Contains("401", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task A_socket_needs_the_pages_own_origin_with_a_cookie()
+    public async Task A_ticket_opens_one_socket_on_its_own_path_and_only_from_this_pages_origin()
+    {
+        _ = await host.On();
+        var (_, credential) = await host.Device();
+        var forOtherPath = await host.Ticket(credential, "/sindri/sessions/claude-code/abc/terminal");
+        var forOtherOrigin = await host.Ticket(credential, EchoPath);
+        var good = await host.Ticket(credential, EchoPath);
+
+        var wrongPath = await Assert.ThrowsAsync<WebSocketException>(() => ConnectWithTicket(forOtherPath));
+        var foreign = await Assert.ThrowsAsync<WebSocketException>(() => ConnectWithTicket(forOtherOrigin, origin: "http://127.0.0.1:3000"));
+        var unknown = await Assert.ThrowsAsync<WebSocketException>(() => ConnectWithTicket("not-a-ticket"));
+        var none = await Assert.ThrowsAsync<WebSocketException>(() => ConnectWithHeader("Origin", host.RemoteOrigin));
+        using var socket = await ConnectWithTicket(good);
+        await Echo(socket, "through a ticket");
+        var reused = await Assert.ThrowsAsync<WebSocketException>(() => ConnectWithTicket(good));
+
+        Assert.Contains("401", wrongPath.Message, StringComparison.Ordinal);
+        Assert.Contains("403", foreign.Message, StringComparison.Ordinal);   // the Origin rule holds on a real upgrade request
+        Assert.Contains("401", unknown.Message, StringComparison.Ordinal);
+        Assert.Contains("401", none.Message, StringComparison.Ordinal);
+        Assert.Contains("401", reused.Message, StringComparison.Ordinal);
+        Assert.Equal(RemoteRequestRules.SocketProtocol, socket.SubProtocol);
+    }
+
+    [Fact]
+    public async Task A_ticket_is_issued_to_a_paired_device_only_and_never_put_in_a_url()
     {
         _ = await host.On();
         var (_, credential) = await host.Device();
 
-        var noOrigin = await Assert.ThrowsAsync<WebSocketException>(() => Connect(credential, origin: null));
-        var foreign = await Assert.ThrowsAsync<WebSocketException>(() => Connect(credential, origin: "http://127.0.0.1:3000"));
+        var noDevice = await host.Remote.Ask(CallerRequests.Post("/app/ticket", """{"path":"/sindri/test/echo"}"""));
+        var withQuery = await host.Remote.Ask(CallerRequests.Post("/app/ticket", """{"path":"/sindri/test/echo?ticket=1"}""", RemoteHost.Bearer(credential)));
+        var asOwner = await host.Owner.Ask(CallerRequests.Post("/app/ticket", """{"path":"/sindri/test/echo"}""", CallerRequests.Human(host.Token.Value)));
+        var ticket = await host.Ticket(credential, EchoPath);
+        var inUrl = await Assert.ThrowsAsync<WebSocketException>(async () =>
+        {
+            using var socket = new ClientWebSocket();
+            socket.Options.SetRequestHeader("Origin", host.RemoteOrigin);
+            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{host.RemotePort}{EchoPath}?ticket={ticket}"), TestContext.Current.CancellationToken);
+        });
 
-        Assert.Contains("403", noOrigin.Message, StringComparison.Ordinal);
-        Assert.Contains("403", foreign.Message, StringComparison.Ordinal);
+        Assert.Equal((HttpStatusCode.Unauthorized, "SND-REMOTE-001"), (noDevice.Status, noDevice.Code));
+        Assert.Equal(HttpStatusCode.BadRequest, withQuery.Status);
+        Assert.NotEqual(HttpStatusCode.OK, asOwner.Status);
+        Assert.Contains("401", inUrl.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -135,18 +176,20 @@ public sealed class RegisterBeforeRecheckRevokeTests(RemoteHost host) : IClassFi
         Assert.Equal(HttpStatusCode.OK, (await host.Remote.Ask(CallerRequests.Get("/sindri/status", RemoteHost.Bearer(credential)))).Status);
     }
 
-    private async Task<ClientWebSocket> Connect(string credential, string? origin = "")
+    private const string EchoPath = "/sindri/test/echo";
+
+    // The page's way in: a ticket asked for with the credential, then offered beside 'sindri' as a subprotocol, with the page's Origin.
+    private async Task<ClientWebSocket> Connect(string credential) => await ConnectWithTicket(await host.Ticket(credential, EchoPath));
+
+    private async Task<ClientWebSocket> ConnectWithTicket(string ticket, string? origin = null)
     {
         var socket = new ClientWebSocket();
-        socket.Options.SetRequestHeader("Cookie", host.CookieName + "=" + credential);
-        if ((origin?.Length == 0 ? host.RemoteOrigin : origin) is { } sent)
-        {
-            socket.Options.SetRequestHeader("Origin", sent);
-        }
-
+        socket.Options.SetRequestHeader("Origin", origin ?? host.RemoteOrigin);
+        socket.Options.AddSubProtocol(RemoteRequestRules.SocketProtocol);
+        socket.Options.AddSubProtocol(RemoteRequestRules.TicketProtocolPrefix + ticket);
         try
         {
-            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{host.RemotePort}/sindri/test/echo"), TestContext.Current.CancellationToken);
+            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{host.RemotePort}{EchoPath}"), TestContext.Current.CancellationToken);
             return socket;
         }
         catch

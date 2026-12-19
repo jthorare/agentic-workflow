@@ -54,6 +54,7 @@ internal static partial class Labels
         ["MintPairCode"] = "Make a pair code",
         ["RevokeDevice"] = "Revoke device",
         ["PairDevice"] = "Pair device",
+        ["IssueSocketTicket"] = "Open a remote socket",
         ["CreateWorkflow"] = "Create workflow",
         ["ReplaceWorkflow"] = "Replace workflow",
         ["ApplyWorkflowOps"] = "Edit workflow",

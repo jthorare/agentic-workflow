@@ -6,14 +6,14 @@ namespace Aw.Sindri.Core.Remote;
 /// What a paired device may do (boards PR 13, D10; issue 5561): two allow lists, so a command or a route added later is closed to a paired device until
 /// someone adds it here. The set is the spec's: Boards, NeedsYou, the Wall with its terminals, the open-PR radar and Linear edits, plus what the shell of
 /// the app reads (ping, status, events, the catalog). Never on a list: pairing and revoking devices, turning remote access on or off, restart and stop, the
-/// profile, connections and their keys, setup, the raw ledger, MCP, the sandbox, toolkits, workflows and their runs, todos and messages.
+/// profile, connections and their keys, setup, the ledger route, MCP, the sandbox, toolkits, workflows and their runs, todos and messages.
 /// </summary>
 public static class RemoteScope
 {
     private static readonly HashSet<string> _allowed = new(StringComparer.Ordinal)
     {
-        // pairing itself, before a device exists
-        "PairDevice",
+        // pairing itself, before a device exists, and a paired page's ticket for one WebSocket
+        "PairDevice", "IssueSocketTicket",
         // boards and the wall
         "MoveBoardCard", "ReopenBoardCard", "UpsertBoardCard", "LinkBoardCard", "SetBoardCardHandsOff", "SyncBoardLinear", "SyncRexWall", "FocusRexSession", "FocusSession",
         // what needs you

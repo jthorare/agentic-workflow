@@ -109,7 +109,7 @@ public sealed class RemoteAccessServiceTests
     [InlineData("")]
     [InlineData("12345")]
     [InlineData("not a code at all, not a code!")]
-    public async Task A_text_that_cannot_be_a_code_is_refused_and_burns_nothing(string? typed)
+    public async Task A_text_that_cannot_be_a_code_is_refused_and_changes_nothing(string? typed)
     {
         _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
         var minted = (await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel)).Value;
@@ -124,23 +124,22 @@ public sealed class RemoteAccessServiceTests
     }
 
     [Fact]
-    public async Task Three_wrong_codes_burn_the_code_and_the_answer_says_so()
+    public async Task Wrong_codes_are_refused_and_the_right_code_still_pairs()
     {
         _ = await _store.SetEnabled(enabled: true, "human:cli", Cancel);
         var minted = (await new MintPairCodeService(_store, _entropy, _listener, Owner).Handle(new MintPairCodeRequest(), Cancel)).Value;
         var service = new PairDeviceService(_store, _entropy);
         var wrong = RemoteSecrets.NewCode(_entropy);
 
-        var first = await service.Handle(new PairDeviceRequest(wrong, "x"), Cancel);
-        _ = await service.Handle(new PairDeviceRequest(wrong, "x"), Cancel);
-        var third = await service.Handle(new PairDeviceRequest(wrong, "x"), Cancel);
+        for (var attempt = 0; attempt < 12; attempt++)
+        {
+            Assert.Equal(SindriErrors.RemotePairRefused.Code, (await service.Handle(new PairDeviceRequest(wrong, "x"), Cancel)).Error.Code);
+        }
+
         var right = await service.Handle(new PairDeviceRequest(minted.Code, "phone"), Cancel);
 
-        Assert.Equal(SindriErrors.RemotePairRefused.Code, first.Error.Code);
-        Assert.DoesNotContain("burned the pair code", first.Error.Message, StringComparison.Ordinal);
-        Assert.Contains("Three wrong codes burned the pair code", third.Error.Message, StringComparison.Ordinal);
-        Assert.Equal(SindriErrors.RemotePairRefused.Code, right.Error.Code);
-        Assert.Empty((await _store.Devices(Cancel)).Value);
+        Assert.True(right.IsSuccess);
+        Assert.Single((await _store.Devices(Cancel)).Value);
     }
 
     [Fact]

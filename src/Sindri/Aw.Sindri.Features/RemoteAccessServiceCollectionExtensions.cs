@@ -23,6 +23,7 @@ internal static class RemoteAccessServiceCollectionExtensions
             .AddScoped<IValidator<TurnRemoteOffRequest>, AcceptAllValidator<TurnRemoteOffRequest>>().AddCommand<TurnRemoteOffRequest, RemoteStatusResponse, TurnRemoteOffService>()
             .AddScoped<IValidator<MintPairCodeRequest>, AcceptAllValidator<MintPairCodeRequest>>().AddCommand<MintPairCodeRequest, MintPairCodeResponse, MintPairCodeService>()
             .AddScoped<IValidator<RevokeDeviceRequest>, AcceptAllValidator<RevokeDeviceRequest>>().AddCommand<RevokeDeviceRequest, RevokeDeviceResponse, RevokeDeviceService>()
-            .AddScoped<IValidator<PairDeviceRequest>, AcceptAllValidator<PairDeviceRequest>>().AddIssue<PairDeviceRequest, PairDeviceResponse, PairDeviceService>();
+            .AddScoped<IValidator<PairDeviceRequest>, AcceptAllValidator<PairDeviceRequest>>().AddIssue<PairDeviceRequest, PairDeviceResponse, PairDeviceService>()
+            .AddScoped<IValidator<IssueSocketTicketRequest>, AcceptAllValidator<IssueSocketTicketRequest>>().AddIssue<IssueSocketTicketRequest, IssueSocketTicketResponse, IssueSocketTicketService>();
     }
 }

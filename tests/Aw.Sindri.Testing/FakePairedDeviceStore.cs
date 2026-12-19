@@ -67,21 +67,10 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
                 right.ConsumedAt = now;
                 var device = new PairedDevice(DeviceId.From("dev_" + (++_next).ToString("x32", CultureInfo.InvariantCulture)), name, now, LastSeenAt: null, RevokedAt: null, RevokedBy: null);
                 _byHash[tokenHash] = device;
-                return Done(new PairAttempt(device, Burned: false));
+                return Done(new PairAttempt(device));
             }
 
-            if (_codes.FirstOrDefault(c => c.Open && c.ExpiresAt > now) is not { } active)
-            {
-                return Done(new PairAttempt(Device: null, Burned: false));
-            }
-
-            active.Failures++;
-            if (active.Failures >= RemoteSecrets.MaxFailures)
-            {
-                active.BurnedAt = now;
-            }
-
-            return Done(new PairAttempt(Device: null, active.BurnedAt is not null));
+            return Done(new PairAttempt(Device: null));   // a wrong code changes nothing
         }
     }
 
@@ -108,7 +97,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     {
         lock (_gate)
         {
-            return Done(_byHash.Values.Any(d => d.Id == id && d.Live));
+            return Done(_byHash.Values.Any(d => d.Id == id && d.LiveAt(clock.GetUtcNow())));
         }
     }
 
@@ -122,7 +111,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
                 return ValueTask.FromResult<Result<PairedDevice>>(SindriErrors.RemoteDeviceNotFound.With(id.Value));
             }
 
-            if (device.Live)
+            if (device.RevokedAt is null)
             {
                 device = device with { RevokedAt = clock.GetUtcNow(), RevokedBy = actor };
                 _byHash[hash] = device;
@@ -137,7 +126,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     {
         lock (_gate)
         {
-            if (_byHash.FirstOrDefault(p => p.Value.Id == id) is { Key: { } hash, Value: { } device })
+            if (_byHash.FirstOrDefault(p => p.Value.Id == id) is { Key: { } hash, Value: { } device } && device.LiveAt(clock.GetUtcNow()))
             {
                 _byHash[hash] = device with { LastSeenAt = clock.GetUtcNow() };
             }
@@ -153,8 +142,6 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
         public string Hash { get; } = hash;
 
         public DateTimeOffset ExpiresAt { get; } = expiresAt;
-
-        public int Failures { get; set; }
 
         public DateTimeOffset? ConsumedAt { get; set; }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Remote;
@@ -18,20 +19,24 @@ namespace Aw.Sindri.Host.Endpoints;
 /// </summary>
 internal static class RemoteAppEndpoints
 {
-    private const string BearerTransport = "bearer";
-    private const string PageSecurityPolicy = "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
-    private static readonly TimeSpan _cookieLife = TimeSpan.FromDays(365);
+    private const string PageSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
     internal static WebApplication MapRemoteApp(this WebApplication app)
     {
         var group = app.MapGroup(RemoteGate.AppPath);
-        _ = group.MapGet(string.Empty, static (HttpContext context, IService<GetRemoteAppAssetRequest, RemoteAppAsset> service, CancellationToken ct) => Asset(context, string.Empty, service, ct));
+        _ = group.MapGet(string.Empty, static (HttpContext context, IService<GetRemoteAppAssetRequest, RemoteAppAsset> service, CancellationToken ct) => Asset(context, string.Empty, service, ct))
+            .WithMetadata(RemoteOpen.Instance);
         _ = group.MapGet("/session", static async (HttpContext context, IService<GetRemoteSessionRequest, RemoteSessionResponse> service, CancellationToken ct) =>
             RemoteGate.Caller(context) is null
                 ? ((Result<RemoteSessionResponse>)Core.SindriErrors.RemotePageNotFound.With("There is no such page here")).ToHttpResult()
                 : (await service.Handle(new GetRemoteSessionRequest(), ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapGet("/{**path}", static (HttpContext context, string path, IService<GetRemoteAppAssetRequest, RemoteAppAsset> service, CancellationToken ct) => Asset(context, path, service, ct));
-        _ = group.MapPost("/pair", Pair).WithMetadata(CommandRouteMetadata.Instance);
+        _ = group.MapGet("/{**path}", static (HttpContext context, string path, IService<GetRemoteAppAssetRequest, RemoteAppAsset> service, CancellationToken ct) => Asset(context, path, service, ct))
+            .WithMetadata(RemoteOpen.Instance);
+        _ = group.MapPost("/pair", Pair).WithMetadata(CommandRouteMetadata.Instance, RemoteOpen.Pairing);
+        _ = group.MapPost("/ticket", static async (HttpContext context, SocketTicketBody body, IService<IssueSocketTicketRequest, IssueSocketTicketResponse> service, CancellationToken ct) =>
+            RemoteGate.Caller(context) is null
+                ? ((Result<IssueSocketTicketResponse>)Core.SindriErrors.RemotePageNotFound.With("There is no such page here")).ToHttpResult()
+                : (await service.Handle(new IssueSocketTicketRequest(body.Path), ct).ConfigureAwait(false)).ToHttpResult()).WithMetadata(CommandRouteMetadata.Instance);
         return app;
     }
 
@@ -47,32 +52,29 @@ internal static class RemoteAppEndpoints
         return TypedResults.Bytes(asset.Value.Body, asset.Value.ContentType);
     }
 
-    private static async Task<IResult> Pair(HttpContext context, PairDeviceBody body, IService<PairDeviceRequest, PairDeviceResponse> service, CancellationToken ct)
+    // A right code always pairs. A wrong one counts against the port's 10 a minute, and past that the answer is 429 with when to come back: the cap slows
+    // guessing and never locks the owner out, because nothing but wrong codes spends it.
+    private static async Task<IResult> Pair(HttpContext context, PairDeviceBody body, IService<PairDeviceRequest, PairDeviceResponse> service, RemotePairLimiter limiter, CancellationToken ct)
     {
         if (RemoteGate.Caller(context) is null)
         {
             return ((Result<RemotePaired>)Core.SindriErrors.RemotePageNotFound.With("There is no such page here")).ToHttpResult();
         }
 
-        var bearer = string.Equals(body.Transport, BearerTransport, StringComparison.Ordinal);
-        if (bearer && RemoteGate.FromBrowser(context))
+        var paired = await service.Handle(new PairDeviceRequest(body.Code, body.Name), ct).ConfigureAwait(false);
+        if (paired.IsSuccess)
         {
-            return ((Result<RemotePaired>)Core.SindriErrors.RemotePairRefused.With("A page pairs with the cookie, never with transport \"bearer\" (fix: leave 'transport' out)")).ToHttpResult();
+            return TypedResults.Ok(new RemotePaired(paired.Value.DeviceId, paired.Value.Name, paired.Value.Token));
         }
 
-        var paired = await service.Handle(new PairDeviceRequest(body.Code, body.Name), ct).ConfigureAwait(false);
-        if (paired.IsError)
+        if (!string.Equals(paired.Error.Code, Core.SindriErrors.RemotePairRefused.Code, StringComparison.Ordinal) || limiter.Take() is not { } wait)
         {
             return ((Result<RemotePaired>)paired.Error).ToHttpResult();
         }
 
-        if (!bearer)
-        {
-            // why: no Secure (the page is plain http on loopback, and Safari drops Secure cookies there) and no Domain (host-only); SameSite=Strict keeps every other site from sending it
-            context.Response.Cookies.Append(paired.Value.CookieName, paired.Value.Token,
-                new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = false, Path = "/", MaxAge = _cookieLife, IsEssential = true });
-        }
-
-        return TypedResults.Ok(new RemotePaired(paired.Value.DeviceId, paired.Value.Name, bearer ? paired.Value.Token : null));
+        var seconds = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds));
+        context.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
+        return ((Result<RemotePaired>)Core.SindriErrors.RemotePairRateLimited.With(
+            string.Create(CultureInfo.InvariantCulture, $"Too many wrong pair codes: {RemotePairLimiter.PerMinute} a minute (fix: wait {seconds} seconds, then type the code on the host's screen)"))).ToHttpResult();
     }
 }

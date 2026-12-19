@@ -9,6 +9,7 @@ namespace Aw.Sindri.Features.RemoteAccess;
 
 /// <summary>Serves the remote page's files to a caller on the remote port only: on Sindri's own port there is no such page.</summary>
 /// <param name="assets">The files.</param>
+/// <param name="store">Reads the install id for the readiness answer.</param>
 /// <param name="callers">The current caller.</param>
 internal sealed class GetRemoteAppAssetService(IRemoteAppAssets assets, IPairedDeviceStore store, ICallerContextAccessor callers) : IService<GetRemoteAppAssetRequest, RemoteAppAsset>
 {

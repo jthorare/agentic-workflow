@@ -32,7 +32,7 @@ internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Fun
         }
 
         var devices = await store.Devices(cancellationToken).ConfigureAwait(false);
-        var live = devices.IsSuccess ? devices.Value.Count(static d => d.Live) : 0;
+        var live = devices.IsSuccess ? devices.Value.Count(static d => d.RevokedAt is null) : 0;
         var rows = new List<DoctorCheck>
         {
             await answers(port, cancellationToken).ConfigureAwait(false)

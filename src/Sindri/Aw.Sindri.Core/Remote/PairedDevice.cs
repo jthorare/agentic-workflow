@@ -9,6 +9,11 @@ namespace Aw.Sindri.Core.Remote;
 /// <param name="RevokedBy">The actor that revoked it, or null.</param>
 public sealed record PairedDevice(DeviceId Id, string Name, DateTimeOffset PairedAt, DateTimeOffset? LastSeenAt, DateTimeOffset? RevokedAt, string? RevokedBy)
 {
-    /// <summary>Gets a value indicating whether the device may connect: it is not revoked.</summary>
-    public bool Live => RevokedAt is null;
+    /// <summary>Gets when the pairing ends unless the device is used before then: <see cref="RemoteSecrets.DeviceIdle"/> after its last use (its pairing, when it was never used).</summary>
+    public DateTimeOffset ExpiresAt => (LastSeenAt ?? PairedAt) + RemoteSecrets.DeviceIdle;
+
+    /// <summary>Whether the device may connect at <paramref name="now"/>: it is not revoked and it was used within <see cref="RemoteSecrets.DeviceIdle"/>.</summary>
+    /// <param name="now">The time of the request.</param>
+    /// <returns>True when it may connect.</returns>
+    public bool LiveAt(DateTimeOffset now) => RevokedAt is null && now < ExpiresAt;
 }

@@ -7,6 +7,7 @@ namespace Aw.Sindri.Features.RemoteAccess;
 /// <summary>Builds the status from the stored state, the listener and the devices: the one place the remote slices share.</summary>
 /// <param name="store">The state and the devices.</param>
 /// <param name="listener">The remote port.</param>
+/// <param name="builds">Names the build that answers.</param>
 internal sealed class RemoteStatusReader(IPairedDeviceStore store, IRemoteListener listener, IBuildStamps builds)
 {
     internal async ValueTask<Result<RemoteStatusResponse>> Read(CancellationToken cancellationToken)

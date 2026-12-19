@@ -6,15 +6,13 @@ EXTENDS Naturals, FiniteSets
 CONSTANTS
     Devices,          \* the clients that try to pair, e.g. {"d1", "d2"}
     Conns,            \* the connections a paired device opens, e.g. {"c1", "c2"}
-    MaxFail,          \* wrong codes that burn the active code (3)
     RegisterFirst,    \* TRUE: register the connection, then re-check revoked_at (the design). FALSE: the planted gap
     AtomicConsume     \* TRUE: the code is consumed and the device inserted in one transaction. FALSE: the planted gap
 
 NoDev == "none"
 
 VARIABLES
-    code,        \* the one pair code: "none" | "active" | "consumed" | "burned" | "expired"
-    failures,    \* wrong attempts against the active code
+    code,        \* the one pair code: "none" | "active" | "consumed" | "expired"
     pairPc,      \* per device, only for the non-atomic gap: "idle" | "read"
     paired,      \* devices with a paired_devices row
     revoked,     \* devices whose revoked_at is committed
@@ -24,11 +22,10 @@ VARIABLES
     registered,  \* connections in the device registry (each holds a cancellation source)
     cancelled    \* connections whose source was cancelled
 
-vars == <<code, failures, pairPc, paired, revoked, revokePc, pc, dev, registered, cancelled>>
+vars == <<code, pairPc, paired, revoked, revokePc, pc, dev, registered, cancelled>>
 
 TypeOK ==
-    /\ code \in {"none", "active", "consumed", "burned", "expired"}
-    /\ failures \in 0..MaxFail
+    /\ code \in {"none", "active", "consumed", "expired"}
     /\ pairPc \in [Devices -> {"idle", "read"}]
     /\ paired \subseteq Devices
     /\ revoked \subseteq paired
@@ -40,7 +37,6 @@ TypeOK ==
 
 Init ==
     /\ code = "none"
-    /\ failures = 0
     /\ pairPc = [d \in Devices |-> "idle"]
     /\ paired = {}
     /\ revoked = {}
@@ -56,7 +52,7 @@ Init ==
 Mint ==
     /\ code = "none"
     /\ code' = "active"
-    /\ UNCHANGED <<failures, pairPc, paired, revoked, revokePc, pc, dev, registered, cancelled>>
+    /\ UNCHANGED <<pairPc, paired, revoked, revokePc, pc, dev, registered, cancelled>>
 
 \* SqlitePairedDeviceStore.cs Pair — the right code: UPDATE pair_codes .. WHERE still active, and the device INSERT, one transaction
 PairOk(d) ==
@@ -65,7 +61,7 @@ PairOk(d) ==
     /\ d \notin paired
     /\ code' = "consumed"
     /\ paired' = paired \cup {d}
-    /\ UNCHANGED <<failures, pairPc, revoked, revokePc, pc, dev, registered, cancelled>>
+    /\ UNCHANGED <<pairPc, revoked, revokePc, pc, dev, registered, cancelled>>
 
 \* The gap: read "the code is active" in one statement ...
 PairRead(d) ==
@@ -74,7 +70,7 @@ PairRead(d) ==
     /\ pairPc[d] = "idle"
     /\ d \notin paired
     /\ pairPc' = [pairPc EXCEPT ![d] = "read"]
-    /\ UNCHANGED <<code, failures, paired, revoked, revokePc, pc, dev, registered, cancelled>>
+    /\ UNCHANGED <<code, paired, revoked, revokePc, pc, dev, registered, cancelled>>
 
 \* ... and consume it and insert the device in a later one
 PairWrite(d) ==
@@ -83,20 +79,20 @@ PairWrite(d) ==
     /\ pairPc' = [pairPc EXCEPT ![d] = "idle"]
     /\ code' = "consumed"
     /\ paired' = paired \cup {d}
-    /\ UNCHANGED <<failures, revoked, revokePc, pc, dev, registered, cancelled>>
+    /\ UNCHANGED <<revoked, revokePc, pc, dev, registered, cancelled>>
 
-\* SqlitePairedDeviceStore.cs Pair — a wrong code: failures + 1, burned at MaxFail, one statement
-PairFail ==
+\* SqlitePairedDeviceStore.cs Pair — a wrong code: the consuming UPDATE matches no row and nothing is written. There is no
+\* failure count and no burn: a 128-bit code that lives 5 minutes needs none, and a burn would let any local process on the
+\* host block the owner (issue 5561, a departure from pr-13.md).
+PairWrong ==
     /\ code = "active"
-    /\ failures' = failures + 1
-    /\ code' = IF failures + 1 = MaxFail THEN "burned" ELSE "active"
-    /\ UNCHANGED <<pairPc, paired, revoked, revokePc, pc, dev, registered, cancelled>>
+    /\ UNCHANGED vars
 
 \* The 5 minutes pass (expires_at is compared inside the consuming statement)
 Expire ==
     /\ code = "active"
     /\ code' = "expired"
-    /\ UNCHANGED <<failures, pairPc, paired, revoked, revokePc, pc, dev, registered, cancelled>>
+    /\ UNCHANGED <<pairPc, paired, revoked, revokePc, pc, dev, registered, cancelled>>
 
 \* ---- a connection on RemotePort ----
 
@@ -106,7 +102,7 @@ Lookup(c, d) ==
     /\ d \in paired
     /\ pc' = [pc EXCEPT ![c] = "looked"]
     /\ dev' = [dev EXCEPT ![c] = d]
-    /\ UNCHANGED <<code, failures, pairPc, paired, revoked, revokePc, registered, cancelled>>
+    /\ UNCHANGED <<code, pairPc, paired, revoked, revokePc, registered, cancelled>>
 
 \* RemoteGate.cs — register the connection's cancellation source under the device, BEFORE the re-check
 Register(c) ==
@@ -114,7 +110,7 @@ Register(c) ==
     /\ pc[c] = "looked"
     /\ registered' = registered \cup {c}
     /\ pc' = [pc EXCEPT ![c] = "registered"]
-    /\ UNCHANGED <<code, failures, pairPc, paired, revoked, revokePc, dev, cancelled>>
+    /\ UNCHANGED <<code, pairPc, paired, revoked, revokePc, dev, cancelled>>
 
 \* RemoteGate.cs — re-read revoked_at IS NULL; only then run the request
 Recheck(c) ==
@@ -125,14 +121,14 @@ Recheck(c) ==
               /\ registered' = registered \ {c}
          ELSE /\ pc' = [pc EXCEPT ![c] = "active"]
               /\ UNCHANGED registered
-    /\ UNCHANGED <<code, failures, pairPc, paired, revoked, revokePc, dev, cancelled>>
+    /\ UNCHANGED <<code, pairPc, paired, revoked, revokePc, dev, cancelled>>
 
 \* The gap: check revoked_at first ...
 CheckFirst(c) ==
     /\ ~RegisterFirst
     /\ pc[c] = "looked"
     /\ pc' = [pc EXCEPT ![c] = IF dev[c] \in revoked THEN "closed" ELSE "checked"]
-    /\ UNCHANGED <<code, failures, pairPc, paired, revoked, revokePc, dev, registered, cancelled>>
+    /\ UNCHANGED <<code, pairPc, paired, revoked, revokePc, dev, registered, cancelled>>
 
 \* ... and register afterwards
 RegisterLate(c) ==
@@ -140,14 +136,14 @@ RegisterLate(c) ==
     /\ pc[c] = "checked"
     /\ registered' = registered \cup {c}
     /\ pc' = [pc EXCEPT ![c] = "active"]
-    /\ UNCHANGED <<code, failures, pairPc, paired, revoked, revokePc, dev, cancelled>>
+    /\ UNCHANGED <<code, pairPc, paired, revoked, revokePc, dev, cancelled>>
 
 \* The request or socket ends: by itself, or because its source was cancelled
 Close(c) ==
     /\ pc[c] = "active"
     /\ pc' = [pc EXCEPT ![c] = "closed"]
     /\ registered' = registered \ {c}
-    /\ UNCHANGED <<code, failures, pairPc, paired, revoked, revokePc, dev, cancelled>>
+    /\ UNCHANGED <<code, pairPc, paired, revoked, revokePc, dev, cancelled>>
 
 \* ---- revoke ----
 
@@ -157,20 +153,20 @@ RevokeCommit(d) ==
     /\ d \notin revoked
     /\ revoked' = revoked \cup {d}
     /\ revokePc' = [revokePc EXCEPT ![d] = "committed"]
-    /\ UNCHANGED <<code, failures, pairPc, paired, pc, dev, registered, cancelled>>
+    /\ UNCHANGED <<code, pairPc, paired, pc, dev, registered, cancelled>>
 
 \* RevokeDeviceService.cs — then cancel every source registered under the device (one call under the registry's lock)
 RevokeCancel(d) ==
     /\ revokePc[d] = "committed"
     /\ cancelled' = cancelled \cup {c \in registered : dev[c] = d}
     /\ revokePc' = [revokePc EXCEPT ![d] = "done"]
-    /\ UNCHANGED <<code, failures, pairPc, paired, revoked, pc, dev, registered>>
+    /\ UNCHANGED <<code, pairPc, paired, revoked, pc, dev, registered>>
 
 \* Nothing left to do: stutter, so TLC reports no deadlock
 Done == UNCHANGED vars
 
 Next ==
-    \/ Mint \/ PairFail \/ Expire
+    \/ Mint \/ PairWrong \/ Expire
     \/ \E d \in Devices : PairOk(d) \/ PairRead(d) \/ PairWrite(d) \/ RevokeCommit(d) \/ RevokeCancel(d)
     \/ \E c \in Conns : Register(c) \/ Recheck(c) \/ CheckFirst(c) \/ RegisterLate(c) \/ Close(c)
     \/ \E c \in Conns, d \in Devices : Lookup(c, d)
@@ -187,8 +183,11 @@ NoLiveConnectionAfterRevoke ==
 \* One code pairs at most one device.
 AtMostOneDevicePerCode == Cardinality(paired) <= 1
 
-\* A burned or expired code never pairs a device.
-DeadCodeNeverPairs == (code \in {"burned", "expired"}) => (paired = {})
+\* An expired code never pairs a device.
+ExpiredCodeNeverPairs == (code = "expired") => (paired = {})
+
+\* While the code is active the right code can pair, whatever wrong codes came before: nothing a stranger sends locks the owner out.
+ActiveCodeCanPair == (AtomicConsume /\ code = "active") => (\E d \in Devices : ENABLED PairOk(d))
 
 \* A running connection always has its source in the registry, so a revoke can find it.
 ActiveIsRegistered == \A c \in Conns : pc[c] = "active" => c \in registered
@@ -196,6 +195,6 @@ ActiveIsRegistered == \A c \in Conns : pc[c] = "active" => c \in registered
 \* ---- Reachability witnesses: each must be VIOLATED (gaps/Reach*.cfg) ----
 NeverActive == \A c \in Conns : pc[c] # "active"
 NeverCancels == cancelled = {}
-NeverBurns == code # "burned"
+NeverExpires == code # "expired"
 NeverClosedByRecheck == \A c \in Conns : ~(pc[c] = "closed" /\ c \notin cancelled /\ dev[c] \in revoked /\ revokePc[dev[c]] = "committed")
 ====

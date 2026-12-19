@@ -41,14 +41,14 @@ internal static class SindriHostServiceCollectionExtensions
     /// The port is AW_SINDRI_REMOTE_PORT, default 7411; nothing listens on it until 'sindri remote on'.
     /// </summary>
     /// <param name="services">The service collection.</param>
-    /// <param name="environment">Reads AW_SINDRI_REMOTE_PORT.</param>
+    /// <param name="environment">Reads AW_SINDRI_REMOTE_PORT and AW_SINDRI_REMOTE_HOST.</param>
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddSindriRemote(this IServiceCollection services, Func<string, string?> environment)
     {
         var port = Core.Remote.RemotePorts.From(environment);
         return services
             .AddSingleton<Remote.RemoteEndpointSource>()
-            .AddSingleton<Core.Remote.IRemoteListener>(sp => new Remote.RemoteListener(sp.GetRequiredService<Remote.RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), port))
+            .AddSingleton<Core.Remote.IRemoteListener>(sp => new Remote.RemoteListener(sp.GetRequiredService<Remote.RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), port, environment(Remote.RemoteListener.TargetVariable)))
             .AddSingleton<Remote.RemotePairLimiter>()
             .AddSingleton<Remote.RemoteRoutes>()
             .AddSingleton<Remote.RemoteLastSeen>()

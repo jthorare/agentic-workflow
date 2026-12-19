@@ -5,7 +5,7 @@ namespace Aw.Sindri.Tests.Remote;
 
 /// <summary>
 /// The remote port's request rules for plain loopback http behind an ssh tunnel (issue 5561): the Host must be a loopback name on any port (a rebound DNS name
-/// isn't), an Origin must be this page's own, and a cookie may not write or open a socket without one.
+/// isn't), and an Origin must be this page's own. There is no cookie: a credential is a header, or a one-use ticket for a page's socket.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class RemoteRequestRulesTests
@@ -57,18 +57,7 @@ public sealed class RemoteRequestRulesTests
     public void Only_a_same_origin_or_typed_address_fetch_is_allowed(string? fetchSite, bool allowed) =>
         Assert.Equal(allowed, RemoteRequestRules.FetchSiteAllowed(fetchSite));
 
-    [Theory]
-    [InlineData("GET", false, false)]
-    [InlineData("HEAD", false, false)]
-    [InlineData("GET", true, true)]   // a WebSocket upgrade: the browser always sends Origin on it
-    [InlineData("POST", false, true)]
-    [InlineData("PUT", false, true)]
-    [InlineData("DELETE", false, true)]
-    [InlineData("QUERY", false, true)]   // a read with a body: a browser sends Origin on it too
-    public void A_cookie_needs_an_origin_to_write_or_to_open_a_socket(string method, bool upgrade, bool needs) =>
-        Assert.Equal(needs, RemoteRequestRules.CookieNeedsOrigin(method, upgrade));
-
     [Fact]
     public void The_names_a_client_sends_are_fixed() =>
-        Assert.Equal(("X-Sindri-Remote", "1", "sindri_device"), (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue, RemoteRequestRules.CookieName));
+        Assert.Equal(("X-Sindri-Remote", "1", "sindri", "sindri.ticket."), (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue, RemoteRequestRules.SocketProtocol, RemoteRequestRules.TicketProtocolPrefix));
 }

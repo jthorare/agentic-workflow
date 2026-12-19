@@ -6,7 +6,7 @@ namespace Aw.Sindri.Testing;
 
 /// <summary>
 /// The pairing and revoke rules every <see cref="IPairedDeviceStore"/> honours (boards PR 13; model specs/tla/RemotePairing), run against the fake and the SQLite store:
-/// a code pairs one device, three wrong codes burn it, it expires, a new code retires the old one, and a revoked device stays found but not live.
+/// a code pairs one device, wrong codes change nothing, it expires, a new code retires the old one, and a revoked device stays found but not live.
 /// </summary>
 public abstract class PairedDeviceStoreContract
 {
@@ -63,7 +63,8 @@ public abstract class PairedDeviceStoreContract
 
         Expect.True(attempt.Device is not null);
         Expect.Equal(attempt.Device, found);
-        Expect.Equal(("phone", true, false), (found?.Name, found?.Live, attempt.Burned));
+        Expect.Equal(("phone", true), (found?.Name, found?.RevokedAt is null));
+        Expect.Equal(found?.PairedAt + RemoteSecrets.DeviceIdle, found?.ExpiresAt);
         Expect.True(minted.ExpiresAt > found?.PairedAt);
         Expect.Equal([attempt.Device], (await store.Devices(Token)).Value);
         Expect.True((await store.IsLive(found?.Id ?? default, Token)).Value);
@@ -97,34 +98,42 @@ public abstract class PairedDeviceStoreContract
     }
 
     [Fact]
-    public async Task Two_wrong_codes_leave_the_code_usable()
+    public async Task Wrong_codes_however_many_never_stop_the_right_code_from_pairing()
     {
         var store = Create();
         _ = await store.Mint("code-1", _life, Token);
 
-        var first = (await store.Pair("wrong-1", "token-x", "x", Token)).Value;
-        var second = (await store.Pair("wrong-2", "token-x", "x", Token)).Value;
+        for (var attempt = 0; attempt < 25; attempt++)
+        {
+            Expect.True((await store.Pair($"wrong-{attempt}", "token-x", "x", Token)).Value.Device is null);
+        }
+
         var right = (await store.Pair("code-1", "token-1", "phone", Token)).Value;
 
-        Expect.Equal((false, false), (first.Burned, second.Burned));
-        Expect.True(first.Device is null && second.Device is null);
-        Expect.True(right.Device is not null);
+        Expect.True(right.Device is not null);   // why: a lockout would let any local process block the owner; 128 bits and 5 minutes need none
+        Expect.Equal(1, (await store.Devices(Token)).Value.Count);
     }
 
     [Fact]
-    public async Task The_third_wrong_code_burns_the_code_and_the_right_code_no_longer_pairs()
+    public async Task A_device_unused_for_30_days_is_no_longer_live_and_a_use_moves_the_30_days()
     {
         var store = Create();
         _ = await store.Mint("code-1", _life, Token);
-        _ = await store.Pair("wrong-1", "token-x", "x", Token);
-        _ = await store.Pair("wrong-2", "token-x", "x", Token);
+        var device = (await store.Pair("code-1", "token-1", "phone", Token)).Value.Device ?? throw new InvalidOperationException("the code didn't pair");
+        Advance(TimeSpan.FromDays(29));
+        _ = await store.Touch(device.Id, Token);
+        Advance(TimeSpan.FromDays(29));
+        var used = (await store.IsLive(device.Id, Token)).Value;
+        Advance(TimeSpan.FromDays(1));
 
-        var third = (await store.Pair("wrong-3", "token-x", "x", Token)).Value;
-        var right = (await store.Pair("code-1", "token-1", "phone", Token)).Value;
+        var idle = (await store.IsLive(device.Id, Token)).Value;
+        _ = await store.Touch(device.Id, Token);   // a touch after the pairing ran out changes nothing
+        var row = (await store.FindByToken("token-1", Token)).Value;
 
-        Expect.True(third.Burned);
-        Expect.True(right.Device is null);
-        Expect.Equal(0, (await store.Devices(Token)).Value.Count);
+        Expect.True(used);
+        Expect.True(!idle);
+        Expect.Equal(device.PairedAt + TimeSpan.FromDays(29), row?.LastSeenAt);
+        Expect.True(row?.RevokedAt is null);   // run out, not revoked: 'sindri remote status' tells the two apart
     }
 
     [Fact]
@@ -137,7 +146,6 @@ public abstract class PairedDeviceStoreContract
         var late = (await store.Pair("code-1", "token-1", "phone", Token)).Value;
 
         Expect.True(late.Device is null);
-        Expect.True(!late.Burned);
     }
 
     [Fact]
@@ -161,7 +169,7 @@ public abstract class PairedDeviceStoreContract
 
         var attempt = (await store.Pair("wrong-1", "token-x", "x", Token)).Value;
 
-        Expect.True(attempt.Device is null && !attempt.Burned);
+        Expect.True(attempt.Device is null);
     }
 
     [Fact]
@@ -177,7 +185,7 @@ public abstract class PairedDeviceStoreContract
         var again = (await store.Revoke(device.Id, "human:ui", Token)).Value;
         var found = (await store.FindByToken("token-1", Token)).Value;
 
-        Expect.Equal((false, Owner), (revoked.Live, revoked.RevokedBy));
+        Expect.Equal((false, Owner), (revoked.RevokedAt is null, revoked.RevokedBy));
         Expect.Equal(revoked, again);
         Expect.Equal(revoked, found);
         Expect.True(!(await store.IsLive(device.Id, Token)).Value);
@@ -207,5 +215,21 @@ public abstract class PairedDeviceStoreContract
         var seen = (await store.FindByToken("token-1", Token)).Value;
 
         Expect.Equal(device.PairedAt + TimeSpan.FromMinutes(3), seen?.LastSeenAt);
+    }
+
+    [Fact]
+    public async Task A_touch_after_the_revoke_changes_nothing()
+    {
+        var store = Create();
+        _ = await store.Mint("code-1", _life, Token);
+        var device = (await store.Pair("code-1", "token-1", "phone", Token)).Value.Device ?? throw new InvalidOperationException("the code didn't pair");
+        _ = await store.Revoke(device.Id, Owner, Token);
+        Advance(TimeSpan.FromMinutes(3));
+
+        _ = await store.Touch(device.Id, Token);
+        var seen = (await store.Devices(Token)).Value.Single();
+
+        Expect.True(seen.LastSeenAt is null);
+        Expect.True(seen.RevokedAt is not null);
     }
 }

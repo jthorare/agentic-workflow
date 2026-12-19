@@ -20,20 +20,11 @@ public static class RemoteRequestRules
     /// <summary>The marker header's one value.</summary>
     public const string MarkerValue = "1";
 
-    /// <summary>The device token's cookie. HttpOnly, SameSite=Strict, host-only, and not Secure: Safari drops a Secure cookie on http://localhost (WebKit bugs 232088, 218980).</summary>
-    public const string CookieName = "sindri_device";
+    /// <summary>The WebSocket subprotocol a page offers and the server answers; the ticket rides beside it as a second offered protocol.</summary>
+    public const string SocketProtocol = "sindri";
 
-    /// <summary>
-    /// The device cookie's name for one install: 'sindri_device_' and the first 8 characters of the install id. A browser keeps one cookie jar per host name
-    /// whatever the port, so tunnels to two hosts (127.0.0.1:7411 and 127.0.0.1:7412) would overwrite one shared name.
-    /// </summary>
-    /// <param name="installKey">The install id (<see cref="IPairedDeviceStore.InstallKey"/>).</param>
-    /// <returns>The name.</returns>
-    public static string CookieNameFor(string installKey)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(installKey);
-        return CookieName + "_" + (installKey.Length > 8 ? installKey[..8] : installKey);
-    }
+    /// <summary>The prefix of the offered protocol that carries a socket ticket: 'sindri.ticket.&lt;ticket&gt;'. A browser can put no header on a WebSocket, and a URL ends up in logs.</summary>
+    public const string TicketProtocolPrefix = "sindri.ticket.";
 
     /// <summary>Whether a Host header names loopback: '127.0.0.1', 'localhost' or '[::1]', with or without a port.</summary>
     /// <param name="host">The Host header's value, or null.</param>
@@ -77,27 +68,4 @@ public static class RemoteRequestRules
     /// <returns>True for null, 'same-origin' and 'none'.</returns>
     public static bool FetchSiteAllowed(string? fetchSite) =>
         fetchSite is null || string.Equals(fetchSite, "same-origin", StringComparison.Ordinal) || string.Equals(fetchSite, "none", StringComparison.Ordinal);
-
-    /// <summary>
-    /// Whether a request authenticated by the cookie must carry an Origin: every write, and every WebSocket upgrade (a browser sends the cookie on a cross-site
-    /// WebSocket, and only the Origin tells the pages apart). A bearer token is never sent by a browser on its own, so it needs none.
-    /// </summary>
-    /// <param name="method">The HTTP method.</param>
-    /// <param name="upgrade">True for a WebSocket upgrade.</param>
-    /// <returns>True when a missing Origin refuses the request.</returns>
-    public static bool CookieNeedsOrigin(string method, bool upgrade)
-    {
-        ArgumentNullException.ThrowIfNull(method);
-        return upgrade || IsWrite(method);
-    }
-
-    /// <summary>Whether a method changes state: anything but GET, HEAD and OPTIONS.</summary>
-    /// <param name="method">The HTTP method.</param>
-    /// <returns>True for a write.</returns>
-    public static bool IsWrite(string method)
-    {
-        ArgumentNullException.ThrowIfNull(method);
-        return !(string.Equals(method, "GET", StringComparison.OrdinalIgnoreCase) || string.Equals(method, "HEAD", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(method, "OPTIONS", StringComparison.OrdinalIgnoreCase));
-    }
 }

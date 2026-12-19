@@ -20,6 +20,9 @@ internal static class RemoteRows
         new(ActionId.From("PairDevice"), typeof(PairDeviceRequest), Variant: null, ActionClass.Issue, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/app/pair", ShellRows.Form("sindri remote pair"), "ready"),
+        new(ActionId.From("IssueSocketTicket"), typeof(IssueSocketTicketRequest), Variant: null, ActionClass.Issue, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/app/ticket", ShellRows.Form("sindri remote pair"), "ready"),
     ];
 
     private static CommandRow Desk(string action, Type type, string route, string cli) =>

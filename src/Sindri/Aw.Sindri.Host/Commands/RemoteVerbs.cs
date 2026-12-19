@@ -87,7 +87,7 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
         {
             _ = text.Append(device.Id.Value).Append("  ").Append(Name(device.Name, fence)).Append("  paired ").Append(At(device.PairedAt))
                 .Append(device.LastSeenAt is { } seen ? "  last seen " + At(seen) : "  never seen")
-                .Append(device.RevokedAt is { } revoked ? "  revoked " + At(revoked) : string.Empty).Append('\n');
+                .Append(device.RevokedAt is { } revoked ? "  revoked " + At(revoked) : "  ends " + At(device.ExpiresAt) + " unless used").Append('\n');
         }
 
         return text.ToString();
@@ -98,7 +98,7 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
         ArgumentNullException.ThrowIfNull(minted);
         return new StringBuilder()
             .Append("pair code: ").Append(minted.Code).Append('\n')
-            .Append("it pairs one device and stops working at ").Append(At(minted.ExpiresAt)).Append(" (5 minutes); three wrong tries burn it\n")
+            .Append("it pairs one device and stops working at ").Append(At(minted.ExpiresAt)).Append(" (5 minutes)\n")
             .Append("1. on the other machine, run:  ").Append(minted.Tunnel).Append('\n')
             .Append("2. open there:                 ").Append(minted.Url).Append('\n')
             .Append("3. type the code\n").ToString();

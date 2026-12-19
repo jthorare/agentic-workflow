@@ -16,7 +16,7 @@ namespace Aw.Sindri.Host.Remote;
 /// <param name="services">The container: the web server is resolved from it when a call needs it, so a host without one (the CLI's) still composes.</param>
 /// <param name="clock">Paces the wait for the bind.</param>
 /// <param name="port">The remote port (AW_SINDRI_REMOTE_PORT, default 7411).</param>
-internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvider services, TimeProvider clock, int port) : IRemoteListener
+internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvider services, TimeProvider clock, int port, string? sshTarget = null) : IRemoteListener
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(6);   // Kestrel gives its open connections 5 seconds when an endpoint stops
     private static readonly TimeSpan _step = TimeSpan.FromMilliseconds(25);
@@ -27,7 +27,10 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
 
     public bool Listening => Addresses()?.Contains(Url) == true;
 
-    public string SshTarget => Environment.UserName + "@" + Dns.GetHostName();
+    /// <summary>The environment variable that names this host as another machine reaches it over ssh ('me@box.local', an ssh config alias).</summary>
+    internal const string TargetVariable = "AW_SINDRI_REMOTE_HOST";
+
+    public string SshTarget { get; } = string.IsNullOrWhiteSpace(sshTarget) ? Environment.UserName + "@" + Dns.GetHostName() : sshTarget.Trim();
 
     private string Url => string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}");
 

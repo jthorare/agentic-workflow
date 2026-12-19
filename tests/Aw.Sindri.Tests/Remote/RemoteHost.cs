@@ -33,9 +33,6 @@ public sealed class RemoteHost : IAsyncLifetime
 
     public HttpClient Remote { get; private set; } = new();
 
-    /// <summary>The device cookie's name on this host's install.</summary>
-    public string CookieName { get; private set; } = string.Empty;
-
     /// <summary>This host's install id.</summary>
     public string InstallId { get; private set; } = string.Empty;
 
@@ -45,7 +42,6 @@ public sealed class RemoteHost : IAsyncLifetime
     {
         _app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => _home.Path, RemotePorts.Variable => RemotePort.ToString(System.Globalization.CultureInfo.InvariantCulture), _ => null }, Token, MapEchoSocket);
         InstallId = (await _app.Services.GetRequiredService<IPairedDeviceStore>().InstallKey(CancellationToken.None)).Value;
-        CookieName = RemoteRequestRules.CookieNameFor(InstallId);
         Owner = new HttpClient { BaseAddress = new Uri(_app.Urls.First()), Timeout = TimeSpan.FromSeconds(15) };
         // why: no cookie container and no redirects, so a test sees exactly the headers it sent and the ones that came back
         Remote = new HttpClient(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false }) { BaseAddress = new Uri(RemoteOrigin), Timeout = TimeSpan.FromSeconds(15) };
@@ -101,8 +97,16 @@ public sealed class RemoteHost : IAsyncLifetime
     public static (string Name, string Value)[] Bearer(string credential) => [("Authorization", "Bearer " + credential)];
 
     /// <summary>The headers of a page's call: the device cookie, this page's Origin and the marker header.</summary>
-    public (string Name, string Value)[] Page(string credential) =>
-        [("Cookie", CookieName + "=" + credential), ("Origin", RemoteOrigin), (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue)];
+    /// <summary>The headers the page under /app adds to a pairing request: its own Origin and the marker.</summary>
+    public (string Name, string Value)[] Page() => [("Origin", RemoteOrigin), (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue)];
+
+    /// <summary>Asks for a socket ticket as the device, the way the page does before it opens a WebSocket.</summary>
+    public async Task<string> Ticket(string credential, string path)
+    {
+        var issued = await Remote.Ask(CallerRequests.Post("/app/ticket", System.Text.Json.JsonSerializer.Serialize(new { path }), [.. Bearer(credential), ("Origin", RemoteOrigin)]));
+        Assert.Equal(HttpStatusCode.OK, issued.Status);
+        return System.Text.Json.JsonDocument.Parse(issued.Body).RootElement.GetProperty("ticket").GetString() ?? throw new InvalidOperationException("no ticket in the answer");
+    }
 
     /// <summary>Whether something accepts a TCP connection on the remote port.</summary>
     public async Task<bool> RemotePortAnswers()
