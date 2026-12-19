@@ -97,7 +97,7 @@ aw_ios_missing() {
   sdk=$(sed -nE 's/.*"version": *"([^"]+)".*/\1/p' "$root/global.json" | head -n 1)
   if [ "$(cd "$root" && aw_dotnet --version 2>/dev/null)" != "$sdk" ]; then
     tools=0; miss ".NET SDK $sdk (global.json pins it): curl -fsSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh && bash dotnet-install.sh --version $sdk, with ~/.dotnet first on PATH"
-  elif ! (cd "$root" && aw_dotnet workload list 2>/dev/null) | grep -qE '^ios[[:space:]]'; then
+  elif ! (cd "$root" && aw_dotnet workload list 2>/dev/null) | grep -E '^ios[[:space:]]' >/dev/null; then
     tools=0; miss "the .NET iOS workload: dotnet workload install ios (with sudo when dotnet is under /usr/local)"
   fi
   if [ ! -f "$root/$project" ]; then

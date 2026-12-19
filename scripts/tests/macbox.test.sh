@@ -39,8 +39,7 @@ ctrf() { # ctrf NAME...: those tests failed, one passed
   jq -n '{results:{tests:([{name:"N.Good.passes",status:"passed"}] + [$ARGS.positional[] | {name:.,status:"failed",message:"Expected 1 for @octocat | `x`",filePath:"/Users/someone/src/tests/A.cs",line:9}])}}' --args "$@" >"$F/ctrf.json"
 }
 fresh() { echo '[]' >"$F/gh/issues.json"; rm -rf "$F/gh/posted" "$B/runs" "$B/done" "$B/baseline" "$B/STOP" "$B/src" "$B/events.log"; mkdir "$F/gh/posted"; rm -f "$F"/gh/repos*; calls_reset; ctrf; pr 7 OPEN "$SHA" false acme; echo 0 >"$F/build.exit"; echo 0 >"$F/test.exit"; echo 'Build succeeded.' >"$F/build.out"; }
-events() { cat "$B/events.log" 2>/dev/null; }
-ev_has() { events | grep -qF -- "$1"; }
+ev_has() { grep -qF -- "$1" "$B/events.log" 2>/dev/null; }
 labels() { jq -r --argjson n "$1" '.[] | select(.number == $n) | [.state] + [.labels[].name] | join(" ")' "$F/gh/issues.json"; }
 built() { grep -q "^build " "$MAC/calls/dotnet" 2>/dev/null; }
 

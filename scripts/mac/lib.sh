@@ -65,7 +65,7 @@ authorize() {
   # anyone who can write to the repo can edit a title, so a title that changed is no longer its author's word
   renames=$(gh api "repos/$repo/issues/$n/events?per_page=100" --paginate -q '[.[] | select(.event == "renamed")] | length') || return 2
   [ -n "$renames" ] || return 2
-  ! echo "$renames" | grep -qv '^0$' || { WHY="#$n: its title was changed after it was opened; open a new issue"; return 1; }
+  ! echo "$renames" | grep -v '^0$' >/dev/null || { WHY="#$n: its title was changed after it was opened; open a new issue"; return 1; }
   [ "$REQUEST" != main ] || return 0
   pr=${REQUEST% *}; sha=${REQUEST#* }
   line=$(gh pr view "$pr" -R "$repo" --json state,isCrossRepository,headRepositoryOwner,headRepository,headRefOid \
