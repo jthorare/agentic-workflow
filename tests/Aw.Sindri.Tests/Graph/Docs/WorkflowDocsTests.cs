@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Graph.Schedule;
 using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Infrastructure.WorkflowDocs;
 using Aw.Sindri.Testing.Boards;
+using Aw.Sindri.Testing.Forge;
 using Aw.Sindri.Testing.Skills;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Graph.Blocks;
@@ -28,6 +29,7 @@ public sealed class WorkflowDocsTests
         more: [.. GraphBlockRegistry.FlowBlocks(new FlowFakes.MemorySeenStore(), new FlowFakes.RecordingItemPort(), new FlowFakes.ScriptedCallPort(), new FlowFakes.ScriptedHttpPort()),
             .. GraphBlockRegistry.ParkingBlocks(new BlockFakes.RecordingQuestionPort(), new FakeTimeProvider()),
             .. GraphBlockRegistry.ResultBlocks(new FlowFakes.ScriptedResultPort()),
+            .. GraphBlockRegistry.PrWaitBlocks(new FakePullRequests(["github.com"])),
             .. GraphBlockRegistry.MemoryBlocks(new BlockFakes.RecordingMemoryPort()),
             new BoardCardBlock(views: null!, ledger: null!, progress: null!),
             .. GraphBlockRegistry.BoardWriteBlocks(new FakeBoardWritePort()),
