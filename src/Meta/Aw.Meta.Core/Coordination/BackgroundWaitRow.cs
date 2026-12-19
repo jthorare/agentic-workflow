@@ -7,7 +7,8 @@ namespace Aw.Meta.Core.Coordination;
 /// "busy" then, as it does in a turn (#5491), and its screen is what differs: the row right above the input box reads
 /// "Waiting for N background agent(s) to finish" (seen on Claude Code 2.1.353). In a turn that row is the turn's own.
 /// The row is 42 to 44 columns and a pane may be 40 (<see cref="PaneSubmitter.MinPaneWidth"/>), so it is also read when it is split over two rows at
-/// a space or cut short, as long as "Waiting for N background agent" is all there. Those two forms were not seen on a live pane.
+/// a space or cut short, as long as "Waiting for N background agent" is all there. The pane's width is not read, so
+/// those two forms count at any width. They were not seen on a live pane.
 /// </summary>
 internal static class BackgroundWaitRow
 {

@@ -53,9 +53,10 @@ internal static class LaneTurn
                 return seen.Waits is { } running && agents == BackgroundAgents.End ? WouldEnd(plan, running) : session;
             }
 
-            if (atPrompt is null && look.Clock.GetUtcNow() >= deadline)
+            // On every poll that doesn't return: a lane that flips between the wait and idle is at its prompt each time and settles on neither.
+            if (look.Clock.GetUtcNow() >= deadline)
             {
-                return Outlasted(plan, seen.Read);
+                return Outlasted(plan, seen);
             }
 
             settled = seen.Settles;
@@ -86,13 +87,16 @@ internal static class LaneTurn
     private static Error WouldEnd(RecyclePlan plan, int running) =>
         MetaErrors.RecycleRefused.With(string.Create(CultureInfo.InvariantCulture, $"lane {plan.Lane}'s Claude is at its prompt and waits for {running} background agent{(running == 1 ? string.Empty : "s")}: the lane moves to {plan.SwitchTo}, and the /exit that does it would end them and lose their work; nothing was typed. Run it again once they have finished: {plan.Command}"));
 
-    private static Error Outlasted(RecyclePlan plan, Result<LaneClaude?> read)
+    private static Error Outlasted(RecyclePlan plan, Seen seen)
     {
+        var read = seen.Read;
         var why = read.IsError
             ? $"lane {plan.Lane}'s Claude can't be read ({read.Error.Message}), so nothing shows whether its turn ended within {LimitText}"
             : read.Value is null
                 ? $"no Claude was found under tmux session {plan.Session} at the end of {LimitText}"
-                : $"lane {plan.Lane}'s turn did not end within {LimitText}";
+                : seen.AtPrompt is not null
+                    ? $"lane {plan.Lane}'s Claude was not at its prompt in two checks in a row within {LimitText}"
+                    : $"lane {plan.Lane}'s turn did not end within {LimitText}";
         return MetaErrors.RecycleRefused.With($"{why}; nothing was typed. Run it again once the lane is at a safe point: {plan.Command}");
     }
 }
