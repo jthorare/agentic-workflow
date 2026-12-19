@@ -94,7 +94,9 @@ export function renderEr(spec, S) {
     });
   }
   // wires
-  const router = makeRouter([...rects.values()], Object.values(rows));
+  // a frame's title is an obstacle too: no wire runs through its text
+  const titles = frames.map((f) => ({ x: f.x + 8, y: f.y, w: S.tw(f.name) + 24, h: 44 }));
+  const router = makeRouter([...rects.values(), ...titles], Object.values(rows));
   const markers = [], wires = [];
   for (const r of refs) {
     const a = rows[r.from], b = rows[r.to];
@@ -155,10 +157,10 @@ function makeRouter(tables, rowList) {
   const stub = new Uint8Array(W * H);
   const mark = (x0, x1, y) => { const j = Math.round((y - minY - G / 2) / G); for (let i = Math.round((Math.min(x0, x1) - minX - G / 2) / G); i <= Math.round((Math.max(x0, x1) - minX - G / 2) / G); i++) if (i >= 0 && i < W && j >= 0 && j < H) stub[j * W + i] = 1; };
   for (const r of rowList) { mark(r.x - CLEAR, r.x, r.y + r.h / 2); mark(r.x + r.w, r.x + r.w + CLEAR, r.y + r.h / 2); }
-  // cells within 70 px of a card: a crossing there hides which marker belongs to which wire
+  // cells within 110 px of a card: a crossing there hides which marker belongs to which wire
   const nearCard = new Uint8Array(W * H);
   for (const t of tables) {
-    const x0 = Math.floor((t.x - 70 - minX) / G), x1 = Math.ceil((t.x + t.w + 70 - minX) / G), y0 = Math.floor((t.y - 70 - minY) / G), y1 = Math.ceil((t.y + t.h + 70 - minY) / G);
+    const x0 = Math.floor((t.x - 110 - minX) / G), x1 = Math.ceil((t.x + t.w + 110 - minX) / G), y0 = Math.floor((t.y - 110 - minY) / G), y1 = Math.ceil((t.y + t.h + 110 - minY) / G);
     for (let j = Math.max(0, y0); j < Math.min(H, y1); j++) for (let i = Math.max(0, x0); i < Math.min(W, x1); i++) nearCard[j * W + i] = 1;
   }
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];

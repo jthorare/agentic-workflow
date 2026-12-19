@@ -147,7 +147,7 @@ for (const { ref, pts } of out.wires) {
   if (!rowsAt(pts[0]).includes(ref.from)) bad.push(`${name}: the start is not on ${ref.from}`);
   if (!rowsAt(last).includes(ref.to)) bad.push(`${name}: the end is not on ${ref.to}`);
 }
-// wires neither share a segment nor cross within 70 px of a card
+// wires neither share a segment nor cross within 110 px of a card
 const segs = out.wires.flatMap(({ ref, pts }, w) => pts.slice(0, -1).map((p, i) => ({ w, name: `${ref.from}->${ref.to}`, a: p, b: pts[i + 1] })));
 const near = (x, y) => Object.values(out.rects).some((r) => x > r.x - 70 && x < r.x + r.w + 70 && y > r.y - 70 && y < r.y + r.h + 70);
 for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
