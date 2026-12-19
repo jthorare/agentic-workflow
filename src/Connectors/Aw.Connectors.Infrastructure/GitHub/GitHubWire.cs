@@ -62,7 +62,8 @@ internal static partial class GitHubWire
     public static GitHubPullDetail ReadPull(JsonElement e, IReadOnlyList<string> paths)
     {
         var head = e.TryGetProperty("head", out var h) && h.ValueKind == JsonValueKind.Object ? h : (JsonElement?)null;
-        var entry = ReadIssue(e) is { } issue ? issue with { IsPullRequest = true } : null;
+        // why: the issue entry counts conversation comments only; a pull request's review comments ("review_comments") are comments too, so the queue's count matches GitHub's
+        var entry = ReadIssue(e) is { } issue ? issue with { IsPullRequest = true, Comments = (int)Math.Clamp(issue.Comments + Long(e, "review_comments").GetValueOrDefault(), 0, int.MaxValue) } : null;
         return new(Flag(e, "merged"), Flag(e, "draft"), Date(e, "merged_at"), paths, RequestedLogins(e), head is { } sha ? Text(sha, "sha") : null, NullableFlag(e, "mergeable"), head is { } branch ? Text(branch, "ref") : null, entry, HeadRepo(head));
     }
 
