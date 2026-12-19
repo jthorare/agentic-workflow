@@ -651,6 +651,61 @@ term_watchdog() { # <hook> <stdin>
 term_watchdog done-gate '{"session_id":"s1","last_assistant_message":"Still working on the parser."}'
 term_watchdog prompt-sort '{"session_id":"s1","prompt":"hi"}'
 term_watchdog sindri-tasks '{"session_id":"s1"}'
+# A TERM while the watchdog is inside its kill pass (#5432). The budget is spent: the watchdog has killed the script and sent STOP to
+# the script's child, and has not yet sent that child its KILL. A wrapper that ends the watchdog there leaves the child stopped for
+# good, because a stopped process acts on no signal but KILL and CONT. The row holds that gap open instead of hoping to hit it: the
+# stub pgrep lets the watchdog's 1st call through (the script) and holds its 2nd (the script's child, whose pid it records) until
+# $KP.go; the stub rm holds the wrapper 0.5 s at the removal of its temp dir, so the wrapper is still there to get the TERM. The
+# group TERM reaches the trap while the temp dir is there, the pid TERM after the rm removed it. Both stubs ignore TERM, as a
+# stopped process does. The hook runs in its own session, for the reason given at term_in_gap.
+KP_BIN="$(mktemp -d)"
+cat > "$KP_BIN/pgrep" <<EOF2
+#!/usr/bin/env bash
+trap '' TERM
+if mkdir "\$KP.1" 2> /dev/null; then :; elif mkdir "\$KP.2" 2> /dev/null; then
+  echo "\$2" > "\$KP.held"
+  i=0; while [ ! -e "\$KP.go" ] && [ "\$i" -lt 400 ]; do sleep 0.05; i=\$((i + 1)); done
+fi
+PATH="$BASE_PATH" exec pgrep "\$@"
+EOF2
+cat > "$KP_BIN/rm" <<EOF2
+#!/usr/bin/env bash
+trap '' TERM
+case "\$1:\$2" in -rf:*/aw-hook.*) if mkdir "\$KP.rm" 2> /dev/null; then sleep 0.5; fi ;; esac
+PATH="$BASE_PATH" exec rm "\$@"
+EOF2
+chmod +x "$KP_BIN/pgrep" "$KP_BIN/rm"
+term_in_kill_pass() { # <hook> <stdin> <group|pid> <expected log>
+  local cur st p got held="" left=none set_up=no i=0 q
+  cur="$(stage_current 1)"; st="$(mktemp -d)"; mkdir "$st/tmp"; printf '%s' "$2" > "$st/in"
+  perl -MPOSIX=setsid -e 'setsid(); exec @ARGV' env PATH="$KP_BIN:$HANG_BIN:$BASE_PATH" AW_STATE_DIR="$st" TMPDIR="$st/tmp" TERM_MARK="$st/mark" KP="$st/kp" \
+    AW_DONE_GATE_BUDGET_MS=1500 AW_PROMPT_SORT_BUDGET_MS=1500 AW_SINDRI_TASKS_BUDGET_MS=1500 bash "$cur/$1.sh" < "$st/in" > "$st/out" 2> "$st/err" &
+  p=$!
+  while { [ ! -s "$st/kp.held" ] || [ ! -e "$st/kp.rm" ]; } && [ "$i" -lt 400 ] && kill -0 "$p" 2> /dev/null; do sleep 0.05; i=$((i + 1)); done
+  held="$(cat "$st/kp.held" 2> /dev/null)"
+  if [ -n "$held" ] && [ -e "$st/kp.rm" ] && [ "$(ps -o stat= -p "$held" 2> /dev/null | cut -c1)" = T ]; then set_up=yes; fi
+  if [ "$3" = group ]; then kill -TERM -- "-$p" 2> /dev/null; else kill -TERM "$p" 2> /dev/null; fi
+  i=0; while kill -0 "$p" 2> /dev/null && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  kill -9 "$p" 2> /dev/null; { wait "$p"; } 2> /dev/null; got="rc=$?"
+  # The hook is gone. Now the held pgrep answers, and a watchdog that is still there sends the KILL.
+  : > "$st/kp.go"
+  if [ -n "$held" ]; then
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      case "$(ps -o stat= -p "$held" 2> /dev/null | tr -d ' ')" in '' | Z*) break ;; esac; sleep 0.1
+    done
+    case "$(ps -o stat= -p "$held" 2> /dev/null | tr -d ' ')" in '' | Z*) ;; T*) left=stopped ;; *) left=running ;; esac
+  fi
+  for q in $(ps -A -o sid= -o pid= | awk -v s="$p" '$1 == s { print $2 }'); do kill -9 "$q" 2> /dev/null; done
+  got="$got set-up=$set_up out=$(cat "$st/out") err=$(cat "$st/err") left=$left log=$(jq -r '.hook + " " + .cause' "$st/logs/failopen.log" 2> /dev/null | paste -sd';' -)"
+  if [ "$got" = "rc=0 set-up=yes out= err= left=none log=$4" ]; then echo "PASS: $1: TERM to the $3 while the watchdog is inside its kill pass leaves no stopped process"; else
+    echo "FAIL: $1: TERM to the $3 while the watchdog is inside its kill pass — expected exit 0, no output, no process left and the log '$4'"; echo "  got: $got"; fail=1
+  fi
+}
+for to in group pid; do
+  term_in_kill_pass done-gate '{"session_id":"s1","last_assistant_message":"Still working on the parser."}' "$to" "done-gate timeout;done-gate host-term"
+  term_in_kill_pass prompt-sort '{"session_id":"s1","prompt":"hi"}' "$to" "prompt-sort timeout"
+  term_in_kill_pass sindri-tasks '{"session_id":"s1"}' "$to" "sindri-tasks timeout"
+done
 # The wrapper makes its temp dir after its trap is set. A group TERM that ends that mkdir must not put bash's "Terminated" notice on
 # stderr. The stub hangs on the wrapper's mkdir only (it has -m); failopen's own mkdir runs.
 MKDIR_BIN="$(mktemp -d)"
