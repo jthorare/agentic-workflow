@@ -250,7 +250,9 @@ if PERL="$(type -P perl)"; then
   printf '#!/usr/bin/env bash\ntrap "" TERM\necho "$2" > "%s.held"\ni=0; while [ ! -e "%s.go" ] && [ "$i" -lt 400 ]; do sleep 0.05; i=$((i + 1)); done\nexec "%s" "$@"\n' \
     "$HOLD" "$HOLD" "$(type -P pgrep)" > "$HOLDPG/pgrep"; chmod +x "$HOLDPG/pgrep"
   printf '{"version":1}' > "$RG/s-1.json"; : > "$CALLS"; rm -f "$FLOG" "$HOLD.held" "$HOLD.go"; printf '%s' "$P" > "$WORK/in"
-  PATH="$HOLDPG:$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=300 STUB_SYNC_SLEEP=30 "$PERL" -MPOSIX=setsid -e 'setsid(); exec @ARGV' \
+  # Its own TMPDIR: a hook that TERM ends leaves its output file and the watchdog's .fired mark behind, as before this row.
+  mkdir -p "$WORK/hold-tmp"
+  TMPDIR="$WORK/hold-tmp" PATH="$HOLDPG:$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=300 STUB_SYNC_SLEEP=30 "$PERL" -MPOSIX=setsid -e 'setsid(); exec @ARGV' \
     bash "$HOOKS/meta-stop-gate.sh" < "$WORK/in" > /dev/null 2> "$WORK/err" &
   hp=$!
   i=0; while [ ! -s "$HOLD.held" ] && [ "$i" -lt 200 ] && kill -0 "$hp" 2> /dev/null; do sleep 0.05; i=$((i + 1)); done
