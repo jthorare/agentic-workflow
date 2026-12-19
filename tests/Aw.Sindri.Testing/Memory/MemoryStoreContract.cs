@@ -297,8 +297,8 @@ public abstract class MemoryStoreContract
     {
         var store = Create();
         _ = await store.Create(MemorySamples.Info(), Token);
-        var first = MemorySamples.Fact("a", "alpha", vector: [1f, 0f, 0f, 0f]) with { Provenance = Owned("repo:acme/api", "h1") };
-        var again = MemorySamples.Fact("b", "alpha", vector: []) with { Provenance = Owned("repo:acme/api", "h1") };
+        var first = MemorySamples.Fact("a", "alpha", vector: [1f, 0f, 0f, 0f]) with { Provenance = Owned("repo:acme/api", MemoryContentHash.Of("alpha")) };
+        var again = MemorySamples.Fact("b", "alpha", vector: []) with { Provenance = Owned("repo:acme/api", MemoryContentHash.Of("alpha")) };
 
         _ = await store.AddOrRefresh(first, Token);
         var written = await store.AddOrRefresh(again, Token);
@@ -315,9 +315,9 @@ public abstract class MemoryStoreContract
     {
         var store = Create();
         _ = await store.Create(MemorySamples.Info(), Token);
-        _ = await store.AddOrRefresh(MemorySamples.Fact("a", "alpha", vector: []) with { Provenance = Owned("user", "h1") }, Token);
+        _ = await store.AddOrRefresh(MemorySamples.Fact("a", "alpha", vector: []) with { Provenance = Owned("user", MemoryContentHash.Of("alpha")) }, Token);
 
-        var written = await store.AddOrRefresh(MemorySamples.Fact("b", "alpha", vector: []) with { Provenance = Owned("repo:acme/api", "h1") }, Token);
+        var written = await store.AddOrRefresh(MemorySamples.Fact("b", "alpha", vector: []) with { Provenance = Owned("repo:acme/api", MemoryContentHash.Of("alpha")) }, Token);
 
         Expect.True(!written.Value.Refreshed);
         Expect.Equal(2, (await store.Facts(MemorySamples.Name(), Token)).Value.Count);
@@ -330,10 +330,10 @@ public abstract class MemoryStoreContract
     {
         var store = Create();
         _ = await store.Create(MemorySamples.Info(), Token);
-        var agent = Owned("user", "h1") with { TrustLevel = MemoryTrustLevel.AgentWritten };
+        var agent = Owned("user", MemoryContentHash.Of("alpha")) with { TrustLevel = MemoryTrustLevel.AgentWritten };
         _ = await store.AddOrRefresh(MemorySamples.Fact("a", "alpha", vector: []) with { Provenance = agent }, Token);
 
-        _ = await store.AddOrRefresh(MemorySamples.Fact("b", "alpha", vector: []) with { Provenance = Owned("user", "h1") }, Token);
+        _ = await store.AddOrRefresh(MemorySamples.Fact("b", "alpha", vector: []) with { Provenance = Owned("user", MemoryContentHash.Of("alpha")) }, Token);
         _ = await store.AddOrRefresh(MemorySamples.Fact("c", "alpha", vector: []) with { Provenance = agent }, Token);
 
         var read = Expect.Only((await store.Facts(MemorySamples.Name(), Token)).Value);
@@ -347,13 +347,28 @@ public abstract class MemoryStoreContract
     {
         var store = Create();
         _ = await store.Create(MemorySamples.Info(), Token);
-        var agent = Owned("user", "h1") with { TrustLevel = MemoryTrustLevel.AgentWritten };
+        var agent = Owned("user", MemoryContentHash.Of("alpha")) with { TrustLevel = MemoryTrustLevel.AgentWritten };
         _ = await store.AddOrRefresh(MemorySamples.Fact("a", "alpha", vector: [1f, 0f, 0f, 0f]) with { Provenance = agent }, Token);
 
-        var written = await store.AddOrRefresh(MemorySamples.Fact("b", "alpha, reworded", vector: [1f, 0.1f, 0f, 0f]) with { Provenance = Owned("user", "h2") }, Token);
+        var written = await store.AddOrRefresh(MemorySamples.Fact("b", "alpha, reworded", vector: [1f, 0.1f, 0f, 0f]) with { Provenance = Owned("user", MemoryContentHash.Of("alpha, reworded")) }, Token);
 
         Expect.True(written.Value.Refreshed);
         Expect.Equal(MemoryTrustLevel.AgentWritten, Expect.Only((await store.Facts(MemorySamples.Name(), Token)).Value).Provenance.TrustLevel);
+    }
+
+    /// <summary>A hash that isn't the hash of the fact's own text never swallows a write: the new text is added, and the stored fact is not refreshed.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_content_hash_that_is_not_the_hash_of_the_text_matches_nothing()
+    {
+        var store = Create();
+        _ = await store.Create(MemorySamples.Info(), Token);
+        _ = await store.AddOrRefresh(MemorySamples.Fact("a", "Use tabs", vector: []) with { Provenance = Owned("user", MemoryContentHash.Of("Use tabs")) }, Token);
+
+        var written = await store.AddOrRefresh(MemorySamples.Fact("b", "Use spaces", vector: []) with { Provenance = Owned("user", MemoryContentHash.Of("Use tabs")) }, Token);
+
+        Expect.True(!written.Value.Refreshed);
+        Expect.Equal(2, (await store.Facts(MemorySamples.Name(), Token)).Value.Count);
     }
 
     private static MemoryProvenance Owned(string scope, string hash)

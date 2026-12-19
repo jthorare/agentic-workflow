@@ -192,7 +192,7 @@ internal sealed class SqliteMemoryStore(LedgerDatabase database) : IMemoryStore
     private static MemoryFact? DuplicateOf(MemoryFact fact, IReadOnlyList<MemoryFact> stored)
     {
         var live = stored.Where(f => !f.IsExpired(fact.RefreshedAt)).ToList();
-        return MemoryDedupe.FindExact(fact.Provenance, live) ?? (fact.Embedding.IsEmpty ? null : MemoryDedupe.FindDuplicate(fact.Embedding, fact.Tags, live));
+        return MemoryDedupe.FindExact(fact, live) ?? (fact.Embedding.IsEmpty ? null : MemoryDedupe.FindDuplicate(fact.Embedding, fact.Tags, live));
     }
 
     // The same text written again by a more trusted writer lifts the stored fact's trust level; it never lowers it.

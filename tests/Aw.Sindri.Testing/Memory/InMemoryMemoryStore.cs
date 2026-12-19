@@ -106,7 +106,7 @@ public sealed class InMemoryMemoryStore : IMemoryStore
             }
 
             var live = _facts.Where(f => f.Store == fact.Store && !f.IsExpired(fact.RefreshedAt)).ToList();
-            var duplicate = MemoryDedupe.FindExact(fact.Provenance, live) ?? (fact.Embedding.IsEmpty ? null : MemoryDedupe.FindDuplicate(fact.Embedding, fact.Tags, live));
+            var duplicate = MemoryDedupe.FindExact(fact, live) ?? (fact.Embedding.IsEmpty ? null : MemoryDedupe.FindDuplicate(fact.Embedding, fact.Tags, live));
             if (duplicate is null)
             {
                 _facts.Add(fact with { RefreshedBy = null });

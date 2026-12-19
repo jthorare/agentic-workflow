@@ -87,6 +87,25 @@ public static class MemoryDedupe
             string.Equals(f.Provenance.ContentHash, provenance.ContentHash, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// <see cref="FindExact(MemoryProvenance, IReadOnlyList{MemoryFact})"/> for a fact about to be written, with the hash checked against the text on both sides: a caller's hash that isn't the hash of its own text, or a stored fact whose
+    /// hash isn't the hash of its text, is no match. So a wrong or forged hash never swallows a write or attaches it to another fact's text; the fact is added, or caught by the vector check.
+    /// </summary>
+    /// <param name="incoming">The fact being written.</param>
+    /// <param name="existing">The unexpired facts of the memory.</param>
+    /// <returns>The existing fact with the same scope whose text hashes to the incoming text's hash, or null.</returns>
+    public static MemoryFact? FindExact(MemoryFact incoming, IReadOnlyList<MemoryFact> existing)
+    {
+        ArgumentNullException.ThrowIfNull(incoming);
+        ArgumentNullException.ThrowIfNull(existing);
+        if (incoming.Provenance.ContentHash is not { } hash || !string.Equals(hash, MemoryContentHash.Of(incoming.Text), StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return FindExact(incoming.Provenance, existing) is { } found && string.Equals(MemoryContentHash.Of(found.Text), hash, StringComparison.Ordinal) ? found : null;
+    }
+
     /// <summary>The trust level a refresh raises an existing fact to: the same text written again by a more trusted writer (the owner after an agent) must not stay at the lower level.</summary>
     /// <param name="existing">The fact already stored.</param>
     /// <param name="incoming">The fact whose write refreshed it.</param>
