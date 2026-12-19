@@ -12,7 +12,7 @@ public sealed class RiskFloorsTests
     [InlineData("Run terraform plan in infra/", "iac:terraform")]
     [InlineData("edit modules/vpc/main.tf", "iac:terraform")]
     [InlineData("DROP TABLE orders in prod", "prod:destroy")]
-    [InlineData("then rm -rf the build dir", "prod:destroy")]
+    [InlineData("then rm -rf /var/lib/prod-data", "prod:destroy")]
     [InlineData("Rotate the JWT signing key", "security:auth")]
     [InlineData("tighten the IAM policy", "security:auth")]
     public void A_brief_that_names_a_risk_is_tagged(string brief, string tag)
@@ -25,6 +25,8 @@ public sealed class RiskFloorsTests
     [InlineData("Fix the flaky test")]
     [InlineData("Credit the author in the changelog")]
     [InlineData("Rename the authorize button label")]
+    [InlineData("then rm -rf the build dir")]
+    [InlineData("no secrets in the logs")]
     [InlineData("")]
     [InlineData(null)]
     public void An_ordinary_brief_has_no_floor(string? brief)

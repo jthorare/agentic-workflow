@@ -54,9 +54,9 @@ public static partial class RiskFloors
     [GeneratedRegex(@"\b(terraform|tofu|terragrunt|tfstate|tfvars)\b|\.tf\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Terraform { get; }
 
-    [GeneratedRegex(@"\b(drop\s+(database|table|schema)|rm\s+-rf|destroy(ing)?\s+(prod|production|the\s+(database|cluster|stack))|terraform\s+destroy|delete\s+(the\s+)?(prod|production)\b|truncate\s+table)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\b(drop\s+(database|table|schema)|rm\s+-rf\s+(/|~|\S*prod)|destroy(ing)?\s+(prod|production|the\s+(database|cluster|stack))|terraform\s+destroy|delete\s+(the\s+)?(prod|production)\b|truncate\s+table)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Destroy { get; }
 
-    [GeneratedRegex(@"\b(oauth2?|authn|authz|authentication|authorization|iam|jwt|sso|saml|secrets?|credentials?|api[ _-]?keys?|password(s)?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\b(oauth2?|authn|authz|authentication|authorization|iam|jwt|sso|saml|secret\s+(key|manager|rotation)|credential\s+(rotation|store)|api[ _-]?keys?|password(s)?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Auth { get; }
 }
