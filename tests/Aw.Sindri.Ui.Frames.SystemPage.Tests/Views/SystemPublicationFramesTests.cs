@@ -10,6 +10,7 @@ using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Shell;
+using static Aw.Sindri.Ui.Frames.SystemPage.Tests.Views.SystemPageFrames;
 
 namespace Aw.Sindri.Ui.Frames.SystemPage.Tests.Views;
 
@@ -39,7 +40,7 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
             Health = new HealthView("degraded", [new HealthProblemView(Code, Lag)]),
             Sessions = new SessionCountsView(2, 1, 1, Running: 1, ProblemRows: [source]),
         };
-        Server.IndexStatusAnswer = SystemCardAndServiceScreenshotTests.CleanIndex(typical: true);
+        Server.IndexStatusAnswer = CleanIndex(typical: true);
         Server.CodeIndexStatusAnswer = Index(stale: true);
     }
 
@@ -157,9 +158,6 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
         Assert.Contains(message, Words(row), StringComparison.Ordinal);
         Assert.Contains(repoAndCommit, Words(Named<ItemsControl>(overview, "CodeIndexLines")), StringComparison.Ordinal);
     }
-
-    internal static string Words(Control root) =>
-        string.Join(' ', root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
 
     private static RouteAnswer Index(bool stale, string repo = "orchard", string lag = Lag, string previous = "abcdef0123456789abcdef0123456789abcdef01")
     {

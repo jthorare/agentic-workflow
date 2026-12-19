@@ -8,6 +8,7 @@ using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.Views.Icons;
+using static Aw.Sindri.Ui.Frames.SystemPage.Tests.Views.SystemPageFrames;
 
 namespace Aw.Sindri.Ui.Frames.SystemPage.Tests.Views;
 
@@ -66,7 +67,7 @@ public sealed partial class SystemPublicationFramesTests
         var origin = Assert.NotNull(row.TranslatePoint(default, window));
         Assert.InRange(origin.Y, 48, window.ClientSize.Height - row.Bounds.Height);
         Assert.InRange(origin.X, 0, window.ClientSize.Width - row.Bounds.Width);
-        SystemCardAndServiceScreenshotTests.CheckScreenshot(window, pixels => pixels.CheckAmberWarning(glyph));
+        CheckScreenshot(window, pixels => pixels.CheckAmberWarning(glyph));
     }
 
     private static void CheckDemoRow(StackPanel overview)
