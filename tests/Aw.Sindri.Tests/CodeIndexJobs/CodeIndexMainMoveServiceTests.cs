@@ -133,6 +133,43 @@ public sealed class CodeIndexMainMoveServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_changed_structure_stamp_rebuilds_that_repo_at_the_default_tip_off_the_default_branch_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.Old);
+
+        _ = await Run();
+
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.Old.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_repo_with_an_unchanged_stamp_is_not_rebuilt_when_another_repos_stamp_changed_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithIndex(CodeIndexJobsRig.Other, CodeIndexJobsRig.Old)
+            .WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true).With(CodeIndexJobsRig.Other, CodeIndexJobsRig.Old, onDefaultBranch: true);
+
+        _ = await Run();
+
+        Assert.Equal(["demo"], [.. _start.Requests.Select(static r => r.Repo)], StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_second_tick_after_the_stamp_rebuild_starts_nothing_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.Old);
+        _ = await Run();
+        _start.Requests.Clear();
+        _ = _rig.Index.WithStructureStamps(CodeIndexJobsRig.Demo, "fake-2:bbbb", "fake-2:bbbb");   // the rebuild wrote the new stamp
+
+        _ = await Run();
+
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_checkout_on_main_behind_the_default_tip_with_the_index_at_the_tip_starts_nothing_gh5614()
     {
         _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New);
