@@ -4,7 +4,10 @@
 //
 // Usage: node draw_diagrams.mjs --spec <dir> --out <dir> [--name <doc-name>] [--only <key>] [--theme dark|light] [--max-nodes N]
 //        node draw_diagrams.mjs --spec <dir> --check [--only <key>] [--max-nodes N]     the node cap only; no tldraw needed
-//   <dir>/<key>.mmd      mermaid source (flowchart TB|LR, stateDiagram-v2)
+//   <dir>/<key>.mmd      mermaid source (flowchart TB|LR, stateDiagram-v2): branching control flow and state machines only
+//   <dir>/<key>.diagram.json   one of the 15 formats of skills/_shared/diagram-formats.md (calendar, queue, bar-chart, ...), laid out by
+//                        renderers/ and drawn straight into tldraw. Checked against schemas/diagram-spec.schema.json first. A key may be
+//                        a .mmd or a .diagram.json, never both.
 //   <dir>/colors.json    optional { "<key>": [["substring of node text", "blue"], ...] }; first match wins, default grey
 //   --out                where <name>.tldraw (created via POST /api/docs/create) and <key>.svg land
 //   --theme              dark (default) or light. dark exports the SVG with tldraw's darkMode export option, then swaps tldraw's
@@ -13,11 +16,16 @@
 //   --max-nodes          the node cap per diagram (default 12). A diagram over it is not drawn: split it into focused diagrams
 //                        (system overview, worked data flow, state lifecycle, PR order as pr-dag.mmd) so each stays legible at
 //                        1280 px without zooming. Raise the cap only for a diagram that must show every node.
-// Needs the tldraw offline app running (not for --check). Exit: 0 drawn (or --check passed), 1 app not running or API error,
-// 2 bad arguments or no .mmd files, 3 a diagram over the node cap (nothing drawn).
+// Needs the tldraw offline app running (not for --check). Exit: 0 drawn (or --check passed), 1 app not running, API error, or a
+// .diagram.json that still has growY or lint findings after one retry with wider text (nothing exported for it), 2 bad arguments,
+// no diagrams, a key in both formats, or an invalid .diagram.json (schema or reference; --check needs no tldraw), 3 a diagram over
+// the node cap (nothing drawn).
 // Colors are tldraw's names. Role mapping: blue = primary/new, violet = secondary/flagged, green = outcome, red = alert, grey = existing/context.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildScene } from "./renderers/index.mjs";
+import { execCode } from "./renderers/layout.mjs";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
 const SPEC = arg("spec"), OUT = arg("out"), ONLY = arg("only"), THEME = arg("theme", "dark");
@@ -68,11 +76,26 @@ const SINDRI = {
 // back from the app: one shape per used color is exported alone with darkMode, and its stroke and fill are the pair to swap.
 function remapPalette(svg, found) {
   let out = svg;
+  const hex = (h) => (h ?? "").toLowerCase();
+  const rgb = (h) => (/^#[0-9a-f]{6}$/i.test(h ?? "") ? `rgb(${parseInt(h.slice(1, 3), 16)}, ${parseInt(h.slice(3, 5), 16)}, ${parseInt(h.slice(5, 7), 16)})` : null);
+  // tldraw's dark `semi` fill is one hex for every color, so a shape's role is only known from its stroke: each export writes
+  // `<path fill=SEMI/>` and then `<path ... stroke=SOLID/>` inside one <g>. Rewrite those fills by stroke first.
+  const byStroke = new Map(Object.entries(found).filter(([r, v]) => SINDRI[r] && v.solid).map(([r, v]) => [hex(v.solid), r]));
+  const semis = new Set(Object.values(found).map((v) => hex(v.semi)).filter(Boolean));
+  out = out.replace(/<path fill="(#[0-9a-fA-F]{6})"([^>]*)\/>(<path [^>]*?stroke="(#[0-9a-fA-F]{6})")/g, (m, fill, rest, tail, stroke) => {
+    const role = byStroke.get(hex(stroke));
+    return role && semis.has(hex(fill)) ? `<path fill="${SINDRI[role].semi}"${rest}/>${tail}` : m;
+  });
   for (const [role, { solid, semi }] of Object.entries(found)) {
     const to = SINDRI[role];
     if (!to) continue;
-    if (solid) out = out.replaceAll(new RegExp(solid, "gi"), to.solid);
-    if (semi) out = out.replaceAll(new RegExp(semi, "gi"), to.semi);
+    if (solid) {
+      out = out.replaceAll(new RegExp(solid, "gi"), to.solid);
+      const from = rgb(solid);
+      if (from) out = out.replaceAll(from, rgb(to.solid)); // text colors are written as rgb()
+    }
+    // a semi fill shared by every role stays for shapes the pairing did not reach: the neutral grey one
+    if (semi && (role === "grey" || semis.size > 1)) out = out.replaceAll(new RegExp(semi, "gi"), to.semi);
   }
   return out;
 }
@@ -88,15 +111,36 @@ async function call(method, p, body) {
   return json;
 }
 
-const diagrams = Object.fromEntries(
-  fs.readdirSync(SPEC).filter((f) => f.endsWith(".mmd")).map((f) => [f.slice(0, -4), fs.readFileSync(path.join(SPEC, f), "utf8")]),
-);
-if (!Object.keys(diagrams).length) { console.error(`no .mmd files in ${SPEC}`); process.exit(2); }
+const files = fs.readdirSync(SPEC);
+const diagrams = Object.fromEntries(files.filter((f) => f.endsWith(".mmd")).map((f) => [f.slice(0, -4), fs.readFileSync(path.join(SPEC, f), "utf8")]));
+const specFiles = files.filter((f) => f.endsWith(".diagram.json")).sort();
+const specs = {};
+if (specFiles.length) {
+  // skills/system-design/scripts/ -> the toolkit root that holds schemas/ and scripts/check-diagram-specs.mjs
+  const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+  const { makeValidator, specFindings } = await import(path.join(ROOT, "scripts/check-diagram-specs.mjs"));
+  const v = makeValidator(ROOT);
+  let invalid = 0;
+  for (const f of specFiles) {
+    const key = f.slice(0, -".diagram.json".length);
+    if (key in diagrams) { console.error(`${key}: both ${key}.mmd and ${f} exist; keep one`); invalid++; continue; }
+    let spec;
+    try { spec = JSON.parse(fs.readFileSync(path.join(SPEC, f), "utf8")); } catch (e) { console.error(`${f}: / is not JSON: ${e.message}`); invalid++; continue; }
+    const found = specFindings(v, spec);
+    for (const m of found) console.error(`${f}: ${m}`);
+    if (found.length) invalid++; else specs[key] = spec;
+  }
+  if (invalid) process.exit(2);
+}
+if (!Object.keys(diagrams).length && !Object.keys(specs).length) { console.error(`no .mmd or .diagram.json files in ${SPEC}`); process.exit(2); }
 const over = Object.entries(diagrams).filter(([k]) => !ONLY || k === ONLY).map(([k, src]) => [k, countNodes(src)]).filter(([, n]) => n > MAX_NODES);
 for (const [k, n] of over)
   console.error(`${k}: ${n} nodes, the cap is ${MAX_NODES}; split it into focused diagrams (overview, data flow, lifecycle, pr-dag)`);
 if (over.length) process.exit(3);
-if (CHECK) { console.log(`ok: every diagram has at most ${MAX_NODES} nodes`); process.exit(0); }
+if (CHECK) {
+  console.log(`ok: ${Object.keys(diagrams).length} mermaid diagram(s) have at most ${MAX_NODES} nodes; ${Object.keys(specs).length} format spec(s) valid`);
+  process.exit(0);
+}
 const NAME = arg("name", path.basename(path.resolve(OUT)));
 // Where the running app writes its port and token. Override with TLDRAW_SERVER_JSON.
 const SJ = process.env.TLDRAW_SERVER_JSON ?? (process.platform === "darwin"
@@ -172,3 +216,61 @@ for (const [key, src] of Object.entries(diagrams)) {
   fs.writeFileSync(path.join(OUT, `${key}.svg`), svg);
   console.log(key, "shapes", shapes, "lints", JSON.stringify(lints).slice(0, 300), "svg bytes", svg.length);
 }
+
+// .diagram.json: lay out in Node, draw in tldraw, read back growY and lints. A miss retries once with text estimates 20% wider.
+const darkFor = (spec) => (process.argv.includes("--theme") ? THEME : spec.theme ?? THEME) === "dark";
+async function drawSpec(key, spec) {
+  const dark = darkFor(spec);
+  const run = async (k) => {
+    const scene = buildScene(spec, k);
+    const code = `
+      let page = editor.getPages().find(p => p.name === ${JSON.stringify(key)});
+      if (!page) { editor.createPage({ name: ${JSON.stringify(key)} }); page = editor.getPages().find(p => p.name === ${JSON.stringify(key)}); }
+      editor.setCurrentPage(page.id);
+      const old = [...editor.getCurrentPageShapeIds()];
+      if (old.length) editor.deleteShapes(old);
+      ${execCode(scene)}
+      const ids = [...editor.getCurrentPageShapeIds()];
+      const DARK = ${dark};
+      const svg = await editor.getSvgString(ids, { background: false, padding: 24, darkMode: DARK });
+      // tldraw's dark hex per role: one probe shape per role, exported alone, deleted again
+      const found = {};
+      if (DARK) {
+        const { createShapeId } = await import('tldraw');
+        for (const role of ['blue', 'violet', 'green', 'red', 'grey']) {
+          const pid = createShapeId('probe-' + role);
+          editor.createShape({ id: pid, type: 'geo', x: -9000, y: -9000, props: { geo: 'rectangle', w: 40, h: 40, color: role, fill: 'semi', size: 's' } });
+          const one = (await editor.getSvgString([pid], { background: false, padding: 0, darkMode: true }))?.svg ?? '';
+          const solid = (one.match(/stroke="(#[0-9a-fA-F]{6})"/) ?? [])[1];
+          const semi = [...one.matchAll(/fill="(#[0-9a-fA-F]{6})"/g)].map((m) => m[1]).find((h) => h.toLowerCase() !== (solid ?? '').toLowerCase());
+          found[role] = { solid, semi };
+          editor.deleteShapes([pid]);
+        }
+      }
+      await helpers.saveDoc();
+      return { shapes: ids.length, growY, lints, svg: svg?.svg, found };
+    `;
+    return (await call("POST", `/api/doc/${docId}/exec`, { code })).result;
+  };
+  let out = await run(1);
+  if (out.growY.length || out.lints.length) out = await run(1.2);
+  if (out.growY.length || out.lints.length) {
+    console.error(`${key}: ${out.growY.length} shape(s) with growY and ${out.lints.length} lint(s) after the retry; nothing exported`);
+    console.error(JSON.stringify({ growY: out.growY.slice(0, 5), lints: out.lints.slice(0, 5) }));
+    return false;
+  }
+  let svg = out.svg;
+  if (dark) {
+    if (!Object.values(out.found ?? {}).filter((p) => p.solid).length) console.error(`${key}: could not read tldraw's dark palette; kept its own dark colors`);
+    else svg = remapPalette(svg, out.found);
+  }
+  fs.writeFileSync(path.join(OUT, `${key}.svg`), svg);
+  console.log(key, spec.format, "shapes", out.shapes, "lints", JSON.stringify(out.lints), "growY", out.growY.length, "svg bytes", svg.length);
+  return true;
+}
+let failed = 0;
+for (const [key, spec] of Object.entries(specs)) {
+  if (ONLY && key !== ONLY) continue;
+  if (!(await drawSpec(key, spec))) failed++;
+}
+if (failed) process.exit(1);
