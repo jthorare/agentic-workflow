@@ -8,45 +8,55 @@ namespace Aw.Forge.Infrastructure.GitHub;
 /// <summary>What ListThreads reads in full or not at all (issue 5444): the inline comments and the thread flags.</summary>
 internal sealed partial class GitHubForge
 {
-    // Every inline comment of the pull: a thread's root comment is one of them, so a list cut short would drop threads without a word.
-    private async ValueTask<Result<IReadOnlyList<JsonElement>>> InlineComments(ForgeRef pull, CancellationToken cancellationToken)
+    // Every item of one list of the pull (inline comments, reviews, top-level comments), or an error: never the first pages alone.
+    // A thread's root is an inline comment and Reply looks for its marker in these lists, so a list cut short would drop threads
+    // or post a reply twice without a word.
+    private async ValueTask<Result<IReadOnlyList<JsonElement>>> Whole(ForgeRef pull, string path, string what, CancellationToken cancellationToken)
     {
-        var pages = await _api.Pages(pull.Host, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}/comments?per_page=100"), GitHubObservation.PageLimit, static _ => false, cancellationToken).ConfigureAwait(false);
+        var pages = await _api.Pages(pull.Host, path + "?per_page=100", GitHubObservation.PageLimit, static _ => false, cancellationToken).ConfigureAwait(false);
         if (pages.IsError)
         {
             return pages.Error;
         }
 
         return pages.Value.More
-            ? ForgeErrors.Rejected.With(Inv.S($"the pull request has more than {GitHubObservation.PageLimit * 100} inline comments; they were not all read"))
+            ? ForgeErrors.Rejected.With(Inv.S($"the pull request has more than {GitHubObservation.PageLimit * 100} {what}; they were not all read"))
             : Results.Success<IReadOnlyList<JsonElement>>([.. pages.Value.Replies.SelectMany(static r => r.Body.Items())]);
     }
 
+    private ValueTask<Result<IReadOnlyList<JsonElement>>> InlineComments(ForgeRef pull, CancellationToken cancellationToken) =>
+        Whole(pull, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}/comments"), "inline comments", cancellationToken);
+
+    private ValueTask<Result<IReadOnlyList<JsonElement>>> Reviews(ForgeRef pull, CancellationToken cancellationToken) =>
+        Whole(pull, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}/reviews"), "reviews", cancellationToken);
+
+    private ValueTask<Result<IReadOnlyList<JsonElement>>> TopLevelComments(ForgeRef pull, CancellationToken cancellationToken) =>
+        Whole(pull, Inv.S($"{RepoPath(pull)}/issues/{pull.Number}/comments"), "top-level comments", cancellationToken);
+
     // The resolved and outdated flag of every review thread, keyed by its root comment (issue 5444). It reads every page of the
     // connection; a page that fails, a cursor that is missing or repeats and pages past the limit are errors, because a thread
-    // with no flag reads as open. A count that differs from the forge's own is read once more (a thread added or deleted while
-    // the pages were read is normal on a busy pull request), then it is an error too.
+    // with no flag reads as open. A count that differs from the forge's totalCount is read once more (a thread added or deleted
+    // while the pages were read is normal on a busy pull request). When the second read ends on its last page with the same
+    // number of threads, the threads are what the forge holds and its totalCount is the odd one: they are trusted, so a pull
+    // whose totalCount is wrong for good still answers. Two reads that disagree with each other are an error.
     private async ValueTask<Result<Dictionary<long, (bool Resolved, bool Outdated)>>> ThreadFlags(ForgeRef pull, CancellationToken cancellationToken)
     {
-        for (var attempt = 1; ; attempt++)
+        var first = await WalkThreadFlags(pull, cancellationToken).ConfigureAwait(false);
+        if (first.IsError || first.Value.Total is not { } expected || expected == first.Value.Nodes)
         {
-            var read = await WalkThreadFlags(pull, cancellationToken).ConfigureAwait(false);
-            if (read.IsError)
-            {
-                return read.Error;
-            }
-
-            var walk = read.Value;
-            if (walk.Total is not { } expected || expected == walk.Nodes)
-            {
-                return walk.Flags;
-            }
-
-            if (attempt == 2)
-            {
-                return ForgeErrors.Rejected.With(Inv.S($"read {walk.Nodes} of the {expected} review threads the forge reported, twice"));
-            }
+            return first.IsError ? first.Error : first.Value.Flags;
         }
+
+        var second = await WalkThreadFlags(pull, cancellationToken).ConfigureAwait(false);
+        if (second.IsError)
+        {
+            return second.Error;
+        }
+
+        var again = second.Value;
+        return again.Total == again.Nodes || again.Nodes == first.Value.Nodes
+            ? again.Flags
+            : ForgeErrors.Rejected.With(Inv.S($"two reads of the review threads disagree: {first.Value.Nodes} of {expected}, then {again.Nodes} of {again.Total}"));
     }
 
     private async ValueTask<Result<ThreadFlagPages.Walk>> WalkThreadFlags(ForgeRef pull, CancellationToken cancellationToken)

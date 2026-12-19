@@ -254,8 +254,9 @@ export function toRows(
     const threads = pr.reviewThreads.nodes.filter(t => !t.isResolved).length
     const hasMoreThreads = pr.reviewThreads.pageInfo?.hasNextPage === true
     const before = memory[key]
-    const raisedAt = before && threads > before.count ? now : (before?.raisedAt ?? 0)
-    nextMemory[key] = { count: threads, raisedAt }
+    const raisedAt = !hasMoreThreads && before && threads > before.count ? now : (before?.raisedAt ?? 0)
+    // A part read counts only the pages it got. Storing that would make the next full read look like new threads.
+    nextMemory[key] = hasMoreThreads && before ? before : { count: threads, raisedAt }
     const people = peopleOf(pr)
     return {
       key,

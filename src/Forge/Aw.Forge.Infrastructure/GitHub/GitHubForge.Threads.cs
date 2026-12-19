@@ -21,13 +21,13 @@ internal sealed partial class GitHubForge
             return inline.Error;
         }
 
-        var reviews = await _api.All(pull.Host, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}/reviews"), cancellationToken).ConfigureAwait(false);
+        var reviews = await Reviews(pull, cancellationToken).ConfigureAwait(false);
         if (reviews.IsError)
         {
             return reviews.Error;
         }
 
-        var comments = await _api.All(pull.Host, Inv.S($"{RepoPath(pull)}/issues/{pull.Number}/comments"), cancellationToken).ConfigureAwait(false);
+        var comments = await TopLevelComments(pull, cancellationToken).ConfigureAwait(false);
         if (comments.IsError)
         {
             return comments.Error;
@@ -85,13 +85,13 @@ internal sealed partial class GitHubForge
             return bad.Error;
         }
 
-        var inline = await _api.All(pull.Host, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}/comments"), cancellationToken).ConfigureAwait(false);
+        var inline = await InlineComments(pull, cancellationToken).ConfigureAwait(false);
         if (inline.IsError)
         {
             return inline.Error;
         }
 
-        var issue = await _api.All(pull.Host, Inv.S($"{RepoPath(pull)}/issues/{pull.Number}/comments"), cancellationToken).ConfigureAwait(false);
+        var issue = await TopLevelComments(pull, cancellationToken).ConfigureAwait(false);
         if (issue.IsError)
         {
             return issue.Error;

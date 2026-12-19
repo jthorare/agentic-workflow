@@ -94,15 +94,27 @@ public sealed class GitHubForgeThreadPagingTests
     }
 
     [Fact]
-    public async Task A_count_that_differs_from_the_forges_twice_is_an_error()
+    public async Task A_total_that_is_wrong_for_good_is_read_twice_and_the_threads_are_trusted()
     {
         var server = new ObserveServer { Threads = 250, ReportedThreads = 251 };
+        server.Unresolved.UnionWith(Enumerable.Range(150, 40));
+
+        var threads = await List(server);
+
+        Assert.True(threads.IsSuccess, threads.IsError ? threads.Error.Message : null);
+        Assert.Equal(40, Open(threads.Value));
+        Assert.Equal(6, server.Seen.Count(s => s.Url.AbsolutePath == "/graphql"));
+    }
+
+    [Fact]
+    public async Task Two_reads_that_disagree_with_the_total_and_each_other_are_an_error()
+    {
+        var server = new ObserveServer { Threads = 250, ReportedThreads = 400, ThreadsOnSecondWalk = 260 };
 
         var threads = await List(server);
 
         Assert.True(threads.IsError);
-        Assert.Contains("250 of the 251", threads.Error.Message, StringComparison.Ordinal);
-        Assert.Equal(6, server.Seen.Count(s => s.Url.AbsolutePath == "/graphql"));
+        Assert.Contains("250 of 400, then 260 of 400", threads.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -117,15 +129,18 @@ public sealed class GitHubForgeThreadPagingTests
         Assert.Equal(40, Open(threads.Value));
     }
 
-    [Fact]
-    public async Task An_inline_comment_list_longer_than_the_page_limit_is_an_error()
+    [Theory]
+    [InlineData("pulls/7/comments", "inline comments")]
+    [InlineData("pulls/7/reviews", "reviews")]
+    [InlineData("issues/7/comments", "top-level comments")]
+    public async Task A_list_longer_than_the_page_limit_is_an_error(string list, string named)
     {
-        var server = new ObserveServer { Threads = 1, FillerPages = 200 };
+        var server = new ObserveServer { Threads = 1, FillerPages = 200, FillerList = list };
 
         var threads = await List(server);
 
         Assert.True(threads.IsError);
-        Assert.Contains("inline comments", threads.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(named, threads.Error.Message, StringComparison.Ordinal);
     }
 
     private sealed class Credentials : ICredentialSource

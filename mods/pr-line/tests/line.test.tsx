@@ -1,5 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+import { MAX_THREAD_PAGES, readAllThreads, toRows } from '../hooks/rows'
+
 const HEAD = 'abc123'
 const OPTIONS = {
   bots: JSON.stringify({
@@ -241,4 +243,45 @@ test('a thread cursor that repeats is asked once', { options: OPTIONS }, async (
   const asked: string[] = []
   expect(await bigLine($ as never, on as never, 'stuck', asked)).toContain('threads 0+')
   expect(asked).toEqual(['c100'])
+})
+
+// rows.ts on its own: the page limit and the thread memory across a part read.
+const NO_CONFIG = { bots: {}, botCheckRuns: new Set<string>(), stripPrefixes: [], homeRepo: null }
+
+function bigPr(open: number, hasNextPage: boolean) {
+  return { data: { search: { nodes: [
+    pr({
+      id: 'PR_big',
+      number: 105,
+      reviewThreads: {
+        pageInfo: { hasNextPage, endCursor: hasNextPage ? 'c100' : null },
+        nodes: Array.from({ length: 100 }, (_, i) => ({ isResolved: i >= open })),
+      },
+    }),
+  ] } } }
+}
+
+test('a thread connection that never ends is read for 30 pages, then the count keeps its +', async () => {
+  const json = bigPr(0, true)
+  let calls = 0
+  await readAllThreads(json, async () => {
+    calls++
+    return { data: { node: { reviewThreads: { pageInfo: { hasNextPage: true, endCursor: `n${calls}` }, nodes: [{ isResolved: false }] } } } }
+  })
+  expect(calls).toBe(MAX_THREAD_PAGES - 1)
+  expect(toRows(json, {}, {}, 0, NO_CONFIG).rows[0]?.hasMoreThreads).toBe(true)
+})
+
+test('a full read after a part read does not look like new threads', async () => {
+  const MIN = 60_000
+  // Poll 1 read every page: 40 open, raised long ago.
+  const first = toRows(bigPr(40, false), {}, {}, 0, NO_CONFIG)
+  // Poll 2: a later page failed, so only page 1 counts (0 open) and the row has its +.
+  const part = toRows(bigPr(0, true), {}, first.memory, 20 * MIN, NO_CONFIG)
+  expect(part.rows[0]?.hasMoreThreads).toBe(true)
+  expect(part.memory).toEqual(first.memory)
+  // Poll 3 reads every page again: still 40 open, nothing new.
+  const full = toRows(bigPr(40, false), {}, part.memory, 21 * MIN, NO_CONFIG)
+  expect(full.rows[0]?.threads).toBe(40)
+  expect(full.rows[0]?.isNewThread).toBe(false)
 })

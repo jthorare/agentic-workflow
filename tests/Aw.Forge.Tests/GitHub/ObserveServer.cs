@@ -31,6 +31,9 @@ internal sealed class ObserveServer : HttpMessageHandler
     /// <summary>How many reads of the thread connection (each starts at the first page) report <see cref="ReportedThreads"/>; later ones report the true count.</summary>
     internal int MismatchedWalks { get; set; } = int.MaxValue;
 
+    /// <summary>When set, the second read of the thread connection serves this many threads (a pull that changes between two reads).</summary>
+    internal int? ThreadsOnSecondWalk { get; set; }
+
     /// <summary>When set, every thread page says another follows and hands out a cursor never seen before (a connection that never ends).</summary>
     internal bool EndlessThreads { get; set; }
 
@@ -75,6 +78,9 @@ internal sealed class ObserveServer : HttpMessageHandler
 
     /// <summary>Extra filler pages served on the inline comments list, past the real ones (for the page limit).</summary>
     internal int FillerPages { get; set; }
+
+    /// <summary>The list <see cref="FillerPages"/> lengthens: the inline comments unless a test names the reviews or the conversation comments.</summary>
+    internal string FillerList { get; set; } = "pulls/7/comments";
 
     internal static string Head { get; } = new('a', 40);
 
@@ -192,7 +198,7 @@ internal sealed class ObserveServer : HttpMessageHandler
             return Faulted(url, fault.Fault, page);
         }
 
-        var pages = Math.Max(1, (items.Count + PageSize - 1) / PageSize) + (key == "pulls/7/comments" ? FillerPages : 0);
+        var pages = Math.Max(1, (items.Count + PageSize - 1) / PageSize) + (key == FillerList ? FillerPages : 0);
         var slice = items.Skip((page - 1) * PageSize).Take(PageSize);
         var link = page < pages ? NextLink(url, page + 1) : null;
         return Reply(HttpStatusCode.OK, "[" + string.Join(',', slice) + "]", link is null ? [] : [("Link", link)]);
@@ -223,7 +229,7 @@ internal sealed class ObserveServer : HttpMessageHandler
         var variables = document.RootElement.GetProperty("variables");
         var cursor = variables.TryGetProperty("c", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
         var start = cursor is null ? 0 : int.Parse(cursor[1..], CultureInfo.InvariantCulture);
-        _threadWalks += cursor is null ? 1 : 0;
+        CountWalk(cursor);
         var page = (start / PageSize) + 1;
         if (ThreadFault is { } fault && fault.Page == page)
         {
@@ -233,6 +239,21 @@ internal sealed class ObserveServer : HttpMessageHandler
         }
 
         return Reply(HttpStatusCode.OK, PlainPage(start));
+    }
+
+    // A request with no cursor starts a read of the connection.
+    private void CountWalk(string? cursor)
+    {
+        if (cursor is not null)
+        {
+            return;
+        }
+
+        _threadWalks++;
+        if (_threadWalks == 2 && ThreadsOnSecondWalk is { } changed)
+        {
+            Threads = changed;
+        }
     }
 
     private string PlainPage(int start)
