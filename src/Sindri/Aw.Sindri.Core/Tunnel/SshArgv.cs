@@ -59,7 +59,7 @@ public static class SshArgv
         var forward = string.Create(CultureInfo.InvariantCulture, $"127.0.0.1:{ports.Local}:127.0.0.1:{ports.Remote}");
         return
         [
-            .. Config(config), .. _options, .. _safe, "-o", "RemoteCommand=none", "-o", "RequestTTY=no", "-o", "ExitOnForwardFailure=yes", "-o", "ControlMaster=no", "-o", "ControlPath=none",
+            .. Config(config), .. _options, .. _safe, "-o", "RemoteCommand=none", "-o", "RequestTTY=no", "-o", "ControlMaster=no", "-o", "ControlPath=none",
             "-n", "-N", "-L", forward, "--", host.Value,
         ];
     }

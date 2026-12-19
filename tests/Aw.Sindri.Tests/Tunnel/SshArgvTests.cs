@@ -27,7 +27,6 @@ public sealed class SshArgvTests
     [InlineData("ServerAliveCountMax=3")]
     [InlineData("RemoteCommand=none")]
     [InlineData("RequestTTY=no")]
-    [InlineData("ExitOnForwardFailure=yes")]
     [InlineData("ControlMaster=no")]
     [InlineData("ControlPath=none")]
     public void Tunnel_sets_each_safety_option_as_an_o_pair(string option)
@@ -131,5 +130,13 @@ public sealed class SshArgvTests
 
         Assert.DoesNotContain(argv, static a => a.StartsWith("ClearAllForwardings", StringComparison.Ordinal));
         Assert.Contains("-L", argv);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void No_argv_ends_ssh_on_a_failed_forward_because_the_persons_own_config_forwards_may_fail()
+    {
+        var all = SshArgv.Tunnel(_box, config: null, new TunnelPorts(50001, 7411)).Concat(SshArgv.Command(_box, config: null, SshArgv.StatusCommand)).Concat(SshArgv.Resolve(_box, config: null));
+
+        Assert.DoesNotContain(all, static a => a.StartsWith("ExitOnForwardFailure", StringComparison.Ordinal));
     }
 }

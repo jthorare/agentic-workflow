@@ -102,9 +102,23 @@ internal sealed class FileRemoteHostStore(TunnelSettings settings) : IRemoteHost
     /// <inheritdoc />
     public Result<Unit> Forget(SshHost host) => Guarded(() =>
     {
-        if (Directory.Exists(Folder(host)))
+        var folder = Folder(host);
+        if (!Directory.Exists(folder))
         {
-            Directory.Delete(Folder(host), recursive: true);
+            return Unit.Value;
+        }
+
+        // why: the caller holds keeper.lock. The lock file goes last and the folder only when empty: a connect that starts in between makes its own
+        // lock and entry, and a recursive delete would take those from under it.
+        foreach (var file in Directory.EnumerateFiles(folder).Where(static f => !string.Equals(Path.GetFileName(f), LockFile, StringComparison.Ordinal)))
+        {
+            File.Delete(file);
+        }
+
+        File.Delete(Path.Combine(folder, LockFile));
+        if (!Directory.EnumerateFileSystemEntries(folder).Any())
+        {
+            Directory.Delete(folder);
         }
 
         return Unit.Value;

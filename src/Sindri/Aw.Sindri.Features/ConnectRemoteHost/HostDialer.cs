@@ -82,12 +82,12 @@ internal sealed class HostDialer(IRemoteHostShell shell, ITunnelLink link, ILoca
 
         // The credential belongs to one install: an alias that now reaches another Sindri never gets it, and nothing pairs.
         return known is not null && !string.Equals(known, status.Value.Install, StringComparison.Ordinal)
-            ? Changed(host)
+            ? Changed(host, known, status.Value.Install)
             : (port, status.Value.Install);
     }
 
-    private static Error Changed(SshHost host) => SindriErrors.HostChanged.With(
-        $"{host} now reaches another Sindri than the one this computer paired with (fix: 'sindri remote disconnect {host} --forget', then 'sindri remote connect {host}')");
+    private static Error Changed(SshHost host, string paired, string now) => SindriErrors.HostChanged.With(
+        $"{host} now reaches another Sindri (install {TunnelRules.Clean(now)}) than the one this computer paired with (install {paired}) (fix: 'sindri remote disconnect {host} --forget', then 'sindri remote connect {host}')");
 
     private async ValueTask<Result<LiveTunnel>> Through(SshHost host, DialPlan plan, string installId, (ITunnelProcess Process, int Port) tunnel, CancellationToken cancellationToken)
     {
@@ -144,7 +144,11 @@ internal sealed class HostDialer(IRemoteHostShell shell, ITunnelLink link, ILoca
             await Task.Delay(_poll, clock, cancellationToken).ConfigureAwait(false);
         }
 
-        return SindriErrors.TunnelFailed.With($"the tunnel to {host} didn't answer within 20 s (fix: check 'sindri remote status' on {host})");
+        // why: ssh runs without ExitOnForwardFailure (a taken port of the person's own LocalForward lines must not end it), so a forward of ours that
+        // didn't open shows only here: ssh is still up, nothing answers on our port, and ssh's stderr says why.
+        return tunnel.Process.Said() is { Length: > 0 } said
+            ? TunnelRules.SshFailure(host, said)
+            : SindriErrors.TunnelFailed.With($"the tunnel to {host} didn't answer within 20 s (fix: check 'sindri remote status' on {host})");
     }
 
     // ssh already proved who the person is, so the code is minted over that login and exchanged through the tunnel (tunnel design 4).

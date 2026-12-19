@@ -59,30 +59,21 @@ public sealed class TunnelRulesTests
         Assert.Contains("ssh gave no reason", error.Message, StringComparison.Ordinal);
     }
 
-    [Fact, Trait("Lane", "unit")]
-    public void A_forward_that_cannot_listen_is_a_forward_conflict_that_names_the_ssh_config_fix()
-    {
-        var error = TunnelRules.SshFailure(_box, "bind [127.0.0.1]:50001: Address already in use");
-
-        Assert.Equal(ForwardConflict.Code, error.Code);
-        Assert.Contains("Address already in use", error.Message, StringComparison.Ordinal);
-        Assert.Contains("LocalForward, RemoteForward or DynamicForward for box", error.Message, StringComparison.Ordinal);
-        Assert.Contains("close that session", error.Message, StringComparison.Ordinal);
-    }
-
     [Theory, Trait("Lane", "unit")]
+    [InlineData("bind [127.0.0.1]:50001: Address already in use")]
     [InlineData("Could not request local forwarding.")]
-    [InlineData("Error: remote port forwarding failed for listen port 7411")]
     [InlineData("channel_setup_fwd_listener_tcpip: cannot listen to port: 50001")]
-    public void The_other_forward_lines_of_ssh_are_forward_conflicts_too(string stderr)
+    public void A_forward_that_did_not_open_is_a_failed_tunnel_with_sshs_line(string stderr)
     {
-        Assert.Equal(ForwardConflict.Code, TunnelRules.SshFailure(_box, stderr).Code);
+        var error = TunnelRules.SshFailure(_box, stderr);
+
+        Assert.Equal(TunnelFailed.Code, error.Code);
+        Assert.Contains(stderr, error.Message, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void A_forward_conflict_is_never_tried_again()
+    public void Another_install_behind_the_name_is_never_tried_again()
     {
-        Assert.False(TunnelRules.Retries(ForwardConflict.With("x"), everConnected: true));
         Assert.False(TunnelRules.Retries(HostChanged.With("x"), everConnected: true));
     }
 

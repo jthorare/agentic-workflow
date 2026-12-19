@@ -25,6 +25,10 @@ public sealed class FakeTunnelProcess(ProcessMark mark) : ITunnelProcess
         _ = _exited.TrySetResult();
     }
 
+    /// <summary>ssh writes <paramref name="stderr"/> and keeps running.</summary>
+    /// <param name="stderr">What ssh wrote.</param>
+    public void Say(string stderr) => _said = stderr;
+
     /// <inheritdoc />
     public string Said() => _said;
 

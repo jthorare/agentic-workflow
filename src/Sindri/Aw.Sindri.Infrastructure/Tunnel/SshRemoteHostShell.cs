@@ -48,7 +48,7 @@ internal sealed class SshRemoteHostShell(IToolRunner runner, IProcessProbe probe
 
         var state = Parse<HostStatusWire>(run.Output);
         return state.IsError
-            ? Unreadable(host, "remote status", run, quoteOutput: true)
+            ? Unreadable(host, "remote status", run)
             : new HostRemoteState(state.Value.Enabled == true, state.Value.Running, state.Value.Listening, state.Value.RemotePort, state.Value.InstallId);
     }
 
@@ -62,7 +62,7 @@ internal sealed class SshRemoteHostShell(IToolRunner runner, IProcessProbe probe
         }
 
         var code = Parse<PairCodeWire>(run.Output);
-        return code.IsError || run.ExitCode != 0 ? Unreadable(host, "remote pair", run, quoteOutput: false) : new PairCode(code.Value.Code);
+        return code.IsError || run.ExitCode != 0 ? Unreadable(host, "remote pair", run) : new PairCode(code.Value.Code);
     }
 
     /// <inheritdoc />
@@ -125,9 +125,10 @@ internal sealed class SshRemoteHostShell(IToolRunner runner, IProcessProbe probe
 
     // The host's Sindri ran and said something else: its own error line when it printed one (an older build without 'remote', a refusal), else the shape problem.
     // The pair call never quotes stdout: that is where a pair code would be. Every quoted line is cleaned of control characters and cut.
-    private static Error Unreadable(SshHost host, string verb, ToolRun run, bool quoteOutput)
+    // why: what the host wrote on stdout is never shown or stored (a pair answer holds the code); only its stderr, cleaned and cut
+    private static Error Unreadable(SshHost host, string verb, ToolRun run)
     {
-        var said = run.Error.Length > 0 || !quoteOutput ? Last(run.Error, "nothing on stderr") : Last(run.Output);
+        var said = Last(run.Error, "nothing on stderr");
         return SindriErrors.RemoteAnswerUnreadable.With($"'sindri {verb} --json' on {host} exited {run.ExitCode.ToString(CultureInfo.InvariantCulture)} and said: {said} (fix: update Sindri on {host} to this build)");
     }
 

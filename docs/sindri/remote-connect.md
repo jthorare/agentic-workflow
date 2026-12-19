@@ -50,14 +50,15 @@ An agent session that Sindri launched may run `list`. It may not run `connect` o
 ssh options, always, on the tunnel and on the two short runs (`ssh -G` and the status and pair commands):
 `BatchMode=yes`, `ConnectTimeout=10`, `ServerAliveInterval=15`, `ServerAliveCountMax=3`, `PermitLocalCommand=no`,
 `ForwardAgent=no`, `ForwardX11=no`, `RemoteCommand=none`, and `--` before the host. The tunnel adds
-`ExitOnForwardFailure=yes`, `RequestTTY=no`, `ControlMaster=no` and `ControlPath=none`. The short runs add
+`RequestTTY=no`, `ControlMaster=no` and `ControlPath=none`. The short runs add
 `ClearAllForwardings=yes`, so a `LocalForward` line in your config can't break a status read. The tunnel never sets it:
 it would clear the tunnel's own `-L`. Your ssh config's `ProxyJump`, `IdentityFile` and agent settings apply as they do
 for plain ssh.
 
-A `LocalForward`, `RemoteForward` or `DynamicForward` line in your config for that host can take a port the tunnel
-needs, usually because you have another ssh session to it open. ssh then says "Address already in use". Sindri reports
-`SND-REMOTE-024` and doesn't try again. Close that session, or move those lines to another `Host` entry.
+A `LocalForward`, `RemoteForward` or `DynamicForward` line in your config for that host can fail, usually because you
+have another ssh session to it open. ssh then says "Address already in use" and keeps running. The tunnel runs
+without `ExitOnForwardFailure`, so that failure doesn't end it. Whether the tunnel's own forward works is decided by
+the `/app/ready` answer on its port, within 20 seconds.
 
 Text from ssh and from the host goes through one filter before it reaches a message: control characters are dropped,
 runs of whitespace become one space, and the text is cut to 300 characters. A pair code never goes into a message. When
@@ -91,7 +92,7 @@ then stops with `needs-you` and `SND-REMOTE-018`. To pair again, run `sindri rem
 
 Sindri reconnects only after a first connect, and only for an unreachable host (`SND-REMOTE-013`), a stopped Sindri
 (`SND-REMOTE-015`) or a dropped tunnel (`SND-REMOTE-017`). A revoked device (`SND-REMOTE-018`), another install behind
-the name (`SND-REMOTE-023`), a forward that conflicts with your ssh config (`SND-REMOTE-024`), a changed host key and a
+the name (`SND-REMOTE-023`), a changed host key and a
 failed login end in `needs-you` at once.
 
 ## What ends, and what stays

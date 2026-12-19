@@ -69,7 +69,7 @@ public static class TunnelRules
         }
 
         return HasAny(stderr, _forward)
-            ? SindriErrors.ForwardConflict.With($"ssh couldn't open the forward to {host}: {said} (fix: your ssh config has a LocalForward, RemoteForward or DynamicForward for {host} whose port is taken, likely by your own open ssh session; close that session, or move those lines to another Host entry)")
+            ? SindriErrors.TunnelFailed.With($"ssh couldn't open the forward to {host}: {said} (fix: connect again; if it repeats, find what holds the local port with 'ss -ltnp')")
             : SindriErrors.SshUnreachable.With($"ssh couldn't reach {host}: {said} (fix: check 'ssh {host}' in a terminal)");
     }
 

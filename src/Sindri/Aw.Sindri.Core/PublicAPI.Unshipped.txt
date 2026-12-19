@@ -30582,7 +30582,6 @@ static Aw.Sindri.Core.Tunnel.TunnelRules.SshFailure(Aw.Sindri.Core.Tunnel.SshHos
 static Aw.Sindri.Core.Tunnel.TunnelStatus.operator !=(Aw.Sindri.Core.Tunnel.TunnelStatus? left, Aw.Sindri.Core.Tunnel.TunnelStatus? right) -> bool
 static Aw.Sindri.Core.Tunnel.TunnelStatus.operator ==(Aw.Sindri.Core.Tunnel.TunnelStatus? left, Aw.Sindri.Core.Tunnel.TunnelStatus? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.DeviceRevoked -> Aw.Kernel.ErrorDefinition!
-static readonly Aw.Sindri.Core.SindriErrors.ForwardConflict -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.HostChanged -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.HostBusy -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.HostStoreUnavailable -> Aw.Kernel.ErrorDefinition!

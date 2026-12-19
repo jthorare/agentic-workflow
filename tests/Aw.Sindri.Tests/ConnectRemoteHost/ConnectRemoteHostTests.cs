@@ -161,7 +161,7 @@ public sealed class ConnectRemoteHostTests
 
         var ended = await _f.Start();
 
-        Assert.Equal(SindriErrors.ForwardConflict.Code, ended.Value.Code);
+        Assert.Equal(SindriErrors.TunnelFailed.Code, ended.Value.Code);
         Assert.Contains("Could not request local forwarding.", ended.Value.Reason, StringComparison.Ordinal);
         Assert.True(Assert.Single(_f.Shell.Opened).Disposed);
         Assert.Null(_f.Store.Published(KeeperFixture.Host));
@@ -177,6 +177,33 @@ public sealed class ConnectRemoteHostTests
 
         Assert.Equal(SindriErrors.TunnelFailed.Code, (await run).Value.Code);
         Assert.True(Assert.Single(_f.Shell.Opened).Disposed);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_forward_of_ours_that_did_not_open_shows_sshs_reason_after_twenty_seconds_though_ssh_stays_up()
+    {
+        _f.Link.Up = false;
+        _f.Shell.OnOpen = () => _f.Shell.Opened[^1].Say("bind [127.0.0.1]:50001: Address already in use");
+
+        var run = _f.Start();
+        await _f.Until(() => run.IsCompleted);
+
+        var ended = (await run).Value;
+        Assert.Equal(SindriErrors.TunnelFailed.Code, ended.Code);
+        Assert.Contains("Address already in use", ended.Reason, StringComparison.Ordinal);
+        Assert.True(Assert.Single(_f.Shell.Opened).Disposed);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_forward_of_the_persons_own_config_does_not_stop_a_tunnel_that_answers()
+    {
+        _f.Shell.OnOpen = () => _f.Shell.Opened[^1].Say("bind [127.0.0.1]:8080: Address already in use\nCould not request local forwarding.");
+
+        var run = _f.Start();
+        await _f.UntilPhase(TunnelPhase.Connected);
+
+        await _f.Stop.CancelAsync();
+        Assert.Equal(TunnelPhase.Disconnected, (await run).Value.Phase);
     }
 
     [Fact, Trait("Lane", "unit")]

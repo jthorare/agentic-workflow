@@ -252,7 +252,7 @@ public sealed class KeeperReconnectTests
     public void Only_a_lost_tunnel_an_unreachable_host_and_a_stopped_sindri_are_tried_again_and_only_after_a_first_connect()
     {
         var retried = new[] { SindriErrors.SshUnreachable, SindriErrors.RemoteSindriStopped, SindriErrors.TunnelFailed };
-        var needsYou = new[] { SindriErrors.SshHostKey, SindriErrors.SshLogin, SindriErrors.RemoteSindriMissing, SindriErrors.RemoteAccessOff, SindriErrors.DeviceRevoked, SindriErrors.RemoteAnswerUnreadable, SindriErrors.SshMissing, SindriErrors.HostChanged, SindriErrors.ForwardConflict };
+        var needsYou = new[] { SindriErrors.SshHostKey, SindriErrors.SshLogin, SindriErrors.RemoteSindriMissing, SindriErrors.RemoteAccessOff, SindriErrors.DeviceRevoked, SindriErrors.RemoteAnswerUnreadable, SindriErrors.SshMissing, SindriErrors.HostChanged };
 
         Assert.All(retried, e => Assert.True(TunnelRules.Retries(e.With("x"), everConnected: true)));
         Assert.All(retried, e => Assert.False(TunnelRules.Retries(e.With("x"), everConnected: false)));

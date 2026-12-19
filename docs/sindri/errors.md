@@ -152,7 +152,7 @@ Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit
 | `SND-TRACKER-404` | The tracker has no such item. | Check the id with `sindri observe`. |
 | `SND-TRACKER-405` | This tracker can't write. | The plan-file tracker is read-only; edit the plan file. |
 
-## SND-REMOTE-010 to 024 (`sindri remote connect`)
+## SND-REMOTE-010 to 023 (`sindri remote connect`)
 
 The client side of a tunnel: the machine that runs `sindri remote connect <ssh host>`. Codes 001 to 009 are the host's.
 The message of each code carries ssh's own last line when ssh said something.
@@ -173,7 +173,6 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-REMOTE-021` | The host's folder under `$AW_SINDRI_HOME/remote/hosts/` can't be read or written. | Check the folder's owner and mode (700). |
 | `SND-REMOTE-022` | The host's `sindri remote status` or `sindri remote pair` answered something this build can't read, or refused, or the status named no install id. | Run the same command on the host. Update the older of the two builds. |
 | `SND-REMOTE-023` | The name now reaches another Sindri than the one this computer paired with, or the tunnel's far end isn't that host's Sindri. | `sindri remote disconnect <host> --forget`, then `sindri remote connect <host>`. |
-| `SND-REMOTE-024` | Your ssh config has a `LocalForward`, `RemoteForward` or `DynamicForward` for the host whose port is taken, likely by your own open ssh session. Sindri doesn't try again. | Close that session, or move those lines to another `Host` entry. |
 
 ## Retired (reserved, never reused)
 
