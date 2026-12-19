@@ -90,7 +90,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
             return Failed(input, placed.Error);
         }
 
-        var target = placed.Value.Target.Agent.Value.StartsWith("codex", StringComparison.Ordinal) ? SkillTarget.Codex : SkillTarget.ClaudeCode;
+        var target = SkillLaunches.TargetOf(placed.Value.Target.Agent);
         var launch = prepared.Loaded.LaunchWith(target, prepared.Text) with { FileOnly = prepared.FileOnly };
         var pushApproved = prepared.Loaded.Manifest.Pushes && !launch.Trial && placed.Value.RepoAllowsPush && !string.Equals(read.Run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal);
         var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved);

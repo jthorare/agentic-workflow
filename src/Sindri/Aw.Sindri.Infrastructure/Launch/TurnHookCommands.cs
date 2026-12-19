@@ -35,5 +35,14 @@ internal static class TurnHookCommands
     /// <summary>A tool call returned or failed.</summary>
     internal static string PostTool => Run("rm -f " + Tool);
 
+    /// <summary>The same command printing <paramref name="json"/> on stdout before exiting 0 (Antigravity's PreToolUse denies any tool call when a hook prints nothing or '{}').</summary>
+    /// <param name="command">A command built by this class.</param>
+    /// <param name="json">The single-line JSON document to print (must contain no single quotes).</param>
+    /// <returns>The command with the stdout print before exit 0.</returns>
+    internal static string Printing(string command, string json) =>
+        command.EndsWith("; exit 0", StringComparison.Ordinal)
+            ? $"{command[..^"; exit 0".Length]}; printf '%s\\n' '{json}'; exit 0"
+            : $"{command}; printf '%s\\n' '{json}'; exit 0";
+
     private static string Run(string commands) => Guard + commands + "; fi; exit 0";
 }

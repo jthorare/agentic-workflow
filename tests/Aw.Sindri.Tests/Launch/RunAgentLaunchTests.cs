@@ -81,6 +81,33 @@ public sealed class RunAgentLaunchTests
         Assert.Contains(args, static a => a.Contains("command(gh issue)", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Agy_run_skill_nodes_normalize_agent_keep_slash_commands_and_build_valid_print_argv()
+    {
+        var skillConfig = RunSkillConfig.Parse(new System.Text.Json.Nodes.JsonObject
+        {
+            ["skill"] = "review",
+            ["repo"] = "web",
+            ["inputs"] = new System.Text.Json.Nodes.JsonObject { ["pr"] = "42" },
+            ["agent"] = "agy",
+            ["timeout"] = "2h",
+        }).Value;
+        Assert.Equal("antigravity", skillConfig.Agent);
+        var agentConfig = new RunAgentConfig(skillConfig.Repo, [], skillConfig.Agent, string.Empty, new Dictionary<string, string>(StringComparer.Ordinal), skillConfig.Timeout, skillConfig.Connections, Wall: null);
+        var launch = new Core.Skills.SkillLaunch("review", Infrastructure.Workflows.SkillLaunches.TargetOf(AgentId.From(skillConfig.Agent!)), Testing.Skills.SkillFixtures.Review, skillConfig.Inputs);
+        var request = RunSkillLaunches.RequestFor(_address, _target, agentConfig, launch, pushApproved: false);
+
+        Assert.Equal("antigravity", request.Agent.Value);
+        Assert.Equal("/review 42", request.Step!.Brief);
+        Assert.True(request.Step.Policy!.TurnMarkers);
+        var args = Core.Launch.Argv.ArgvBuilder.Build(ConfigEntry(), LaunchMode.Open,
+            new Core.Launch.Argv.ArgvInputs(request.Item, request.Worktree!, "test", request.Step.Brief!, Step: request.Step)).Value;
+        Assert.Equal("agy", args[0]);
+        Assert.DoesNotContain("--disable-slash-commands", args, StringComparer.Ordinal);
+        Assert.Equal("--print", args[^2]);
+        Assert.Equal("/review 42", args[^1]);
+    }
+
     private static AgentEntry ConfigEntry() =>
         Launch.Config.LauncherText.Entry(Launch.Config.LauncherText.Strict("""{ "schema": 1 }"""), "antigravity");
 

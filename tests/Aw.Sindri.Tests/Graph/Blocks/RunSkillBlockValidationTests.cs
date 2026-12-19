@@ -24,6 +24,8 @@ public sealed class RunSkillBlockValidationTests
     {
         Assert.Empty(Problems(_block.Example));
         Assert.Empty(Problems("""{"skill":"bug-fix-orchestrator","repo":"api","inputs":{"bug":"{{trigger.issue}}"},"timeout":"48h","agent":"codex","connections":["linear"]}"""));
+        Assert.Empty(Problems("""{"skill":"review","repo":"web","inputs":{"pr":"42"},"timeout":"2h","agent":"antigravity"}"""));
+        Assert.Empty(Problems("""{"skill":"review","repo":"web","inputs":{"pr":"42"},"timeout":"2h","agent":"agy"}"""));
     }
 
     [Fact]
@@ -142,6 +144,17 @@ public sealed class RunSkillBlockValidationTests
         Assert.Equal(["linear"], config.Value.Connections);
         Assert.True(RunSkillConfig.Parse(Config("""{"skill":"review","repo":"web","timeout":"49h"}""")).IsError);
         Assert.Equal("bug-fix-orchestrator", RunSkillConfig.Kebab("bugFixOrchestrator"));
+    }
+
+    [Theory]
+    [InlineData("antigravity", "antigravity")]
+    [InlineData("agy", "antigravity")]
+    public void Antigravity_and_agy_parse_and_normalize_to_antigravity(string written, string expected)
+    {
+        var config = RunSkillConfig.Parse(Config($$"""{"skill":"review","repo":"web","inputs":{"pr":"42"},"agent":"{{written}}","timeout":"2h"}"""));
+
+        Assert.True(config.IsSuccess, config.IsError ? config.Error.Message : null);
+        Assert.Equal(expected, config.Value.Agent);
     }
 
     [Fact]

@@ -499,6 +499,95 @@ public sealed class SandboxLaunchStagesTests : IDisposable
         Expect.True(!File.Exists(StepPolicyFile.PathFor(Home, plan.Launch)));
     }
 
+    private void SeedAntigravityLogin(string ownerHome)
+    {
+        _ = Directory.CreateDirectory(Path.Combine(ownerHome, ".gemini", "antigravity-cli"));
+        File.WriteAllText(Path.Combine(ownerHome, ".gemini", "antigravity-cli", "antigravity-oauth-token"),
+            $$$"""{"token":{"access_token":"tok","expiry":"{{{_clock.GetUtcNow().AddHours(2):O}}}"}}""");
+    }
+
+    private string SeedAntigravitySkills(string ownerHome)
+    {
+        var toolkitSkills = Path.Combine(_temp.Path, "toolkit", "skills");
+        _ = Directory.CreateDirectory(Path.Combine(toolkitSkills, "review"));
+        _ = Directory.CreateDirectory(Path.Combine(toolkitSkills, "formal-verify"));
+        _ = Directory.CreateDirectory(Path.Combine(toolkitSkills, "_shared"));
+        File.WriteAllText(Path.Combine(toolkitSkills, "review", "SKILL.md"), "# review\n");
+        File.WriteAllText(Path.Combine(toolkitSkills, "review", "block.yaml"), "schema: 1\n");
+        File.WriteAllText(Path.Combine(toolkitSkills, "review", "requires.yaml"), "skills: [formal-verify]\n");
+        File.WriteAllText(Path.Combine(toolkitSkills, "formal-verify", "SKILL.md"), "# formal\n");
+        File.WriteAllText(Path.Combine(toolkitSkills, "_shared", "helper.sh"), "#!/bin/sh\n");
+        _ = Directory.CreateDirectory(Path.Combine(ownerHome, ".gemini", "config", "skills"));
+        _ = Directory.CreateSymbolicLink(Path.Combine(ownerHome, ".gemini", "config", "skills", "review"), Path.Combine(toolkitSkills, "review"));
+        _ = Directory.CreateSymbolicLink(Path.Combine(ownerHome, ".gemini", "config", "skills", "formal-verify"), Path.Combine(toolkitSkills, "formal-verify"));
+        return toolkitSkills;
+    }
+
+    [Fact]
+    public async Task Antigravity_run_skill_stages_mcp_hooks_and_real_skill_files_into_the_login_dir()
+    {
+        var ownerHome = Path.Combine(_temp.Path, "owner");
+        var sindriHome = Path.Combine(_temp.Path, "sindri");
+        SeedAntigravityLogin(ownerHome);
+        var toolkitSkills = SeedAntigravitySkills(ownerHome);
+        _inputs.HostOverride = SandboxRequests.Host with { Home = ownerHome, SindriHome = sindriHome };
+        var source = new OwnerCopyCredentialSource(new OwnerCopyOptions(ownerHome, sindriHome), _clock);
+        var sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("# review\n")));
+        var skill = new SkillLaunch("review", SkillTarget.Antigravity, SkillFixtures.Review, new Dictionary<string, string>(StringComparer.Ordinal) { ["pr"] = "42" })
+        {
+            ManifestPath = Path.Combine(toolkitSkills, "review", "block.yaml"),
+            SkillMdSha = sha,
+        };
+        var request = PlannedStep() with
+        {
+            Agent = AgentId.From("antigravity"),
+            Step = PlannedStep().Step! with { Policy = new StepPolicy([], StepPermissionMode.Default, "/work/web", TurnMarkers: true) },
+            Skill = skill,
+        };
+
+        var built = await Make(source).Request(request, chosenSession: null, CancellationToken.None);
+
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : null);
+        var loginDir = built.Value.Login!.Handle.Value;
+        Assert.True(File.Exists(Path.Combine(loginDir, "config", "mcp_config.json")));
+        using var hooksDoc = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(loginDir, "config", "hooks.json"), Token));
+        var named = hooksDoc.RootElement.GetProperty("aw:sindri-turn-hooks");
+        Assert.Contains(LaunchFiles.TurnEndedSuffix, named.GetProperty("Stop")[0].GetProperty("command").GetString(), StringComparison.Ordinal);
+        Assert.Contains(LaunchFiles.PromptedSuffix, named.GetProperty("PreInvocation")[0].GetProperty("command").GetString(), StringComparison.Ordinal);
+        var preToolCmd = named.GetProperty("PreToolUse")[0].GetProperty("hooks")[0].GetProperty("command").GetString();
+        Assert.Contains(LaunchFiles.ToolRunningSuffix, preToolCmd, StringComparison.Ordinal);
+        Assert.Contains("""{"decision":"allow"}""", preToolCmd, StringComparison.Ordinal);
+        Assert.Contains(LaunchFiles.ToolRunningSuffix, named.GetProperty("PostToolUse")[0].GetProperty("hooks")[0].GetProperty("command").GetString(), StringComparison.Ordinal);
+        Assert.Equal("# review\n", await File.ReadAllTextAsync(Path.Combine(loginDir, "config", "skills", "review", "SKILL.md"), Token));
+        Assert.Equal("# formal\n", await File.ReadAllTextAsync(Path.Combine(loginDir, "config", "skills", "formal-verify", "SKILL.md"), Token));
+        Assert.Equal("#!/bin/sh\n", await File.ReadAllTextAsync(Path.Combine(loginDir, "config", "skills", "_shared", "helper.sh"), Token));
+        Assert.Null(new FileInfo(Path.Combine(loginDir, "config", "skills", "review", "SKILL.md")).LinkTarget);
+        Assert.Null(new DirectoryInfo(Path.Combine(loginDir, "config", "skills", "review")).LinkTarget);
+    }
+
+    [Fact]
+    public async Task Antigravity_plain_step_without_turn_markers_stages_mcp_only_without_hooks_or_skills()
+    {
+        var ownerHome = Path.Combine(_temp.Path, "owner-plain");
+        var sindriHome = Path.Combine(_temp.Path, "sindri-plain");
+        SeedAntigravityLogin(ownerHome);
+        _inputs.HostOverride = SandboxRequests.Host with { Home = ownerHome, SindriHome = sindriHome };
+        var source = new OwnerCopyCredentialSource(new OwnerCopyOptions(ownerHome, sindriHome), _clock);
+        var request = PlannedStep() with
+        {
+            Agent = AgentId.From("antigravity"),
+            Step = PlannedStep().Step! with { Policy = new StepPolicy([], StepPermissionMode.Default, "/work/web", TurnMarkers: false) },
+        };
+
+        var built = await Make(source).Request(request, chosenSession: null, CancellationToken.None);
+
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : null);
+        var loginDir = built.Value.Login!.Handle.Value;
+        Assert.True(File.Exists(Path.Combine(loginDir, "config", "mcp_config.json")));
+        Assert.False(File.Exists(Path.Combine(loginDir, "config", "hooks.json")));
+        Assert.False(Directory.Exists(Path.Combine(loginDir, "config", "skills")));
+    }
+
     [Fact]
     public void Extra_arguments_go_right_after_the_program_and_before_the_prompt()
     {
@@ -545,13 +634,15 @@ public sealed class SandboxLaunchStagesTests : IDisposable
     {
         public PolicyForm Form { get; set; }
 
+        public SandboxHostFacts? HostOverride { get; set; }
+
         public string PolicyDirectory() => directory;
 
         public PolicyForm PolicyFormOf(AgentId agent) => Form;
 
         public DenialCounter? DenialCounterFor(LaunchId launch) => null;
 
-        public SandboxHostFacts Host() => SandboxRequests.Host;
+        public SandboxHostFacts Host() => HostOverride ?? SandboxRequests.Host;
 
         public ValueTask<string> GitCommonDir(string repoPath, CancellationToken cancellationToken) => ValueTask.FromResult(repoPath + "/.git");
 

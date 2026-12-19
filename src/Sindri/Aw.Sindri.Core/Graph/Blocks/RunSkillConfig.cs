@@ -11,7 +11,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="Skill">The skill block's id ('review', 'bug-fix-orchestrator').</param>
 /// <param name="Repo">The profile repo the session works in (a fresh worktree on its own branch).</param>
 /// <param name="Inputs">The block's input values by key, interpolated.</param>
-/// <param name="Agent">'claude-code' or 'codex', or null for the profile's agent.</param>
+/// <param name="Agent">'claude-code', 'codex', 'antigravity' or 'agy', or null for the profile's agent.</param>
 /// <param name="Timeout">How long the node may run (taken-over time excluded); at most <see cref="MaxTimeout"/>.</param>
 /// <param name="Connections">The connections the node names; each one adds its sandbox host group.</param>
 public sealed record RunSkillConfig(string Skill, string Repo, IReadOnlyDictionary<string, string> Inputs, string? Agent, TimeSpan Timeout, IReadOnlyList<string> Connections)
@@ -19,8 +19,8 @@ public sealed record RunSkillConfig(string Skill, string Repo, IReadOnlyDictiona
     /// <summary>The longest a 'run_skill' node may run: a skill session that waits on the owner still ends, and its worktree is freed.</summary>
     public static TimeSpan MaxTimeout { get; } = TimeSpan.FromHours(48);
 
-    /// <summary>The agents a node may name: the two whose skill invocation form the seed knows ('/review 42' and '$review 42').</summary>
-    public static IReadOnlyList<string> Agents { get; } = ["claude-code", "codex"];
+    /// <summary>The agents a node may name: those whose skill invocation form the seed knows ('/review 42' for Claude Code and Antigravity, '$review 42' for Codex).</summary>
+    public static IReadOnlyList<string> Agents { get; } = ["claude-code", "codex", "antigravity", "agy"];
 
     /// <summary>Reads a node's interpolated config.</summary>
     /// <param name="config">The config, with every reference replaced.</param>
@@ -61,8 +61,10 @@ public sealed record RunSkillConfig(string Skill, string Repo, IReadOnlyDictiona
         }
 
         var timeout = RecipeDuration.From(Text(config["timeout"]) ?? string.Empty).Span;
-        return new RunSkillConfig(skill, repo, inputs, agent, timeout, Strings(config["connections"]));
+        return new RunSkillConfig(skill, repo, inputs, NormalizeAgent(agent), timeout, Strings(config["connections"]));
     }
+
+    private static string? NormalizeAgent(string? agent) => agent == "agy" ? "antigravity" : agent;
 
     /// <summary>What is wrong with a node's 'timeout', or null: it is required, written literally (a reference can't be bounded before the run), and at most <see cref="MaxTimeout"/>.</summary>
     /// <param name="node">The 'timeout' value as written.</param>

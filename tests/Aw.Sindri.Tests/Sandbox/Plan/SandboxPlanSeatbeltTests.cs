@@ -320,4 +320,22 @@ public sealed class SandboxPlanSeatbeltTests
         Assert.Equal("/tmp", Env(plan, "TMPDIR"));
         Assert.Contains(plan.Mounts, m => m.Path == "/tmp" && m.Kind == PlanMountKind.ReadWrite && m.Source == RunTmp);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_antigravity_login_links_run_home_dot_gemini_to_the_staged_login_directory()
+    {
+        const string StagedLogin = Req.SindriHome + "/launches/LCH-0123456789abcdef0123456789abcdef/login";
+        var login = new Core.Sandbox.Credentials.PreparedLogin(
+            ModelLoginSource.OwnerCopy,
+            [new Core.Sandbox.Credentials.LoginMount(StagedLogin, Req.Home + "/.gemini", MountMode.ReadWrite)],
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            [Req.Home + "/.gemini"],
+            new Core.Sandbox.Credentials.LoginHandle(StagedLogin));
+        var plan = Build(Req.WriteScope with { Target = AgentId.From("antigravity"), Login = login });
+
+        var link = Assert.Single(plan.Mounts, m => m.Kind == PlanMountKind.Link && m.Path == RunHome + "/.gemini");
+        Assert.Equal(StagedLogin, link.Source);
+        Assert.True(IndexOf(plan, StagedLogin, PlanMountKind.ReadWrite) > IndexOf(plan, Req.SindriHome, PlanMountKind.Deny));
+        Assert.Null(SeatbeltPlan.Check(plan, Req.RunArea, _session));
+    }
 }

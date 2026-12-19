@@ -117,24 +117,29 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         if (request.Agent.Value == "antigravity" && login.Source == ModelLoginSource.OwnerCopy && request.Step is not null)
         {
             var target = new McpTarget(repo.Value, inputs.SindriPort(), request.Instance?.Value, request.Run?.Value);
-            if (!StageAntigravityConfig(login, target, request.Launch))
+            if (!StageAntigravityConfig(login, target, request, inputs.Host().Home))
             {
                 logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
-                return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Antigravity MCP settings");
+                return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Antigravity launch settings");
             }
         }
 
         return null;
     }
 
-    private static bool StageAntigravityConfig(PreparedLogin login, McpTarget target, LaunchId launch)
+    private static bool StageAntigravityConfig(PreparedLogin login, McpTarget target, LaunchRequest request, string ownerHome)
     {
         try
         {
             var config = login.Handle.Value + "/config";
             OwnerOnly.EnsureDirectory(config);
-            OwnerOnly.WriteAtomically(config + "/mcp_config.json", McpLaunchConfig.Render(target, launch));
-            return true;
+            OwnerOnly.WriteAtomically(config + "/mcp_config.json", McpLaunchConfig.Render(target, request.Launch));
+            if (request.Step?.Policy?.TurnMarkers == true || request.Skill is not null)
+            {
+                OwnerOnly.WriteAtomically(config + "/hooks.json", AntigravityTurnHooks.Render());
+            }
+
+            return request.Skill is not { } skill || AntigravitySkillStaging.Stage(config, skill, ownerHome);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -154,13 +159,18 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         return SkillLaunchGate.Check(skill, new FileAgentHome(AgentHomeFolder(login, skill.Target, host.Home), skill.Target, host.Home, host.Environment.GetValueOrDefault("PATH", string.Empty)));
     }
 
-    /// <summary>The agent home a skill launch's checks read on the host: a separate login's own folder, else the owner's '~/.claude' or '~/.codex'.</summary>
+    /// <summary>The agent home a skill launch's checks read on the host: a separate login's own folder, else the owner's '~/.claude', '~/.codex' or '~/.gemini/config'.</summary>
     /// <param name="login">The launch's prepared login.</param>
     /// <param name="target">The agent the launch runs.</param>
     /// <param name="home">The owner's home on the host.</param>
     /// <returns>The folder.</returns>
     internal static string AgentHomeFolder(PreparedLogin login, SkillTarget target, string home)
     {
+        if (target == SkillTarget.Antigravity)
+        {
+            return Path.Combine(home, ".gemini", "config");
+        }
+
         // why: only a separate login's folder is bound at its own path; the owner copy's ('~/.claude-run') exists inside the sandbox only, and holds the owner's agent home bound read-only
         var variable = target == SkillTarget.Codex ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR";
         return login.Source == ModelLoginSource.SeparateLogin && login.Environment.TryGetValue(variable, out var separate) && separate.Length > 0
