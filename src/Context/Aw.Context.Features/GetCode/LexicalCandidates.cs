@@ -9,7 +9,7 @@ internal sealed class LexicalCandidates(ICodeSearch search, IRepoReader repos)
 {
     private const int Chunk = CodeRules.MaxTermsPerCall;
 
-    /// <summary>The most candidate files one batch read holds: a batch is one answer in memory and one git call inside its time limit. The candidate cap is 500, so a rule reads in two batches at most.</summary>
+    /// <summary>The most candidate files one batch read names: its paths are the arguments of one git call, and it has one time limit. The candidate cap is 500, so a rule reads in two batches at most.</summary>
     internal const int ReadBatchSize = 250;
 
     /// <summary>The files within the query's paths that name any term, in ordinal order, at most the query's cap.</summary>
@@ -39,59 +39,44 @@ internal sealed class LexicalCandidates(ICodeSearch search, IRepoReader repos)
     }
 
     /// <summary>
-    /// Reads the candidates' texts at the run's commit and gives each to <paramref name="take"/> in candidate order until it returns false. The files are read
-    /// <see cref="ReadBatchSize"/> at a time through the reader's batch call: with git that is two processes a batch, where one read a file was one process a file
-    /// (issue 5500: 107 of them for one request, and a process start costs far more on macOS than on Linux). A batch the reader can't give falls back to one read a file,
-    /// so one unreadable file costs only itself. When the token ends the run, the batches already taken stay taken.
+    /// Reads the candidates' texts (at most 512,000 characters each) at the run's commit and gives each to <paramref name="take"/> in candidate order, null when it can't be read.
+    /// The files are read <see cref="ReadBatchSize"/> at a time through the reader's batch call: with git that is two processes a batch, where one read a file was one process a file
+    /// (issue 5500: 107 of them for one request, and a process start costs far more on macOS than on Linux). No text is kept after <paramref name="take"/> returns, so the
+    /// files' sizes don't add up. When a batch stops early, the rest of it is read one file at a time. When the token ends the run, the files already taken stay taken.
     /// </summary>
-    internal async ValueTask Texts(LexicalRun run, IReadOnlyList<string> paths, Func<string, string?, bool> take, CancellationToken cancellationToken)
+    internal async ValueTask Texts(LexicalRun run, IReadOnlyList<string> paths, Action<string, string?> take, CancellationToken cancellationToken)
     {
         foreach (var batch in paths.Chunk(ReadBatchSize))
         {
-            var unread = batch.Where(p => !run.Texts.ContainsKey(p)).Distinct(StringComparer.Ordinal).ToList();
-            if (unread.Count > 0)
+            var taken = 0;
+            var read = await repos.ReadEach(run.Repo, run.Commit, batch, new FileTake(CodeRules.MaxFileChars, (path, text) =>
             {
-                await Read(run, unread, cancellationToken).ConfigureAwait(false);
-            }
-
-            foreach (var path in batch)
+                taken++;
+                take(path, text);
+            }), cancellationToken).ConfigureAwait(false);
+            if (read.IsError)
             {
-                if (!take(path, run.Texts.GetValueOrDefault(path)))
-                {
-                    return;
-                }
+                await Singles(run, batch[taken..], take, cancellationToken).ConfigureAwait(false);
             }
         }
     }
 
-    private async ValueTask Read(LexicalRun run, List<string> unread, CancellationToken cancellationToken)
+    // A few files at a time, so only those few are in memory and a deadline costs only the ones in flight.
+    private async ValueTask Singles(LexicalRun run, string[] paths, Action<string, string?> take, CancellationToken cancellationToken)
     {
-        var read = await repos.ReadBatch(run.Repo, run.Commit, unread, cancellationToken).ConfigureAwait(false);
-        if (read.IsError)
+        foreach (var few in paths.Chunk(Fanout.Degree))
         {
-            await Fanout.ForEach(unread, (path, token) => Text(run, path, token), static (_, _) => true, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        foreach (var file in read.Value)
-        {
-            run.Texts[file.Path] = Cut(file.Text);
+            await Fanout.ForEach(few, (path, token) => Text(run, path, token), (path, text) =>
+            {
+                take(path, text);
+                return true;
+            }, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    /// <summary>A file's text at the run's commit (at most 512,000 characters), or null when it can't be read.</summary>
-    internal async ValueTask<string?> Text(LexicalRun run, string path, CancellationToken cancellationToken)
+    private async ValueTask<string?> Text(LexicalRun run, string path, CancellationToken cancellationToken)
     {
-        if (run.Texts.TryGetValue(path, out var known))
-        {
-            return known;
-        }
-
         var read = await repos.Read(run.Repo, run.Commit, path, cancellationToken).ConfigureAwait(false);
-        var text = read.IsError ? null : Cut(read.Value);
-        run.Texts[path] = text;
-        return text;
+        return read.IsError ? null : read.Value.Length > CodeRules.MaxFileChars ? read.Value[..CodeRules.MaxFileChars] : read.Value;
     }
-
-    private static string Cut(string text) => text.Length > CodeRules.MaxFileChars ? text[..CodeRules.MaxFileChars] : text;
 }

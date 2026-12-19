@@ -39,14 +39,12 @@ internal sealed class LexicalSchemaRule(LexicalCandidates candidates)
     private async ValueTask Name(LexicalRun run, List<(CodeThing Thing, IReadOnlyList<string> Terms)> forms, List<string> paths, CancellationToken cancellationToken)
     {
         var tied = new Dictionary<string, int>(StringComparer.Ordinal);
-        bool Take(string path, string? text)
+        void Take(string path, string? text)
         {
             if (text is not null)
             {
                 Tie(run, forms, tied, (path, text));
             }
-
-            return true;
         }
 
         await candidates.Texts(run, paths, Take, cancellationToken).ConfigureAwait(false);

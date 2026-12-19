@@ -35,21 +35,23 @@ public sealed class GetCodeBatchReadTests
         Assert.InRange(counting.Batches, 1, 2);   // 250 files a batch: one for the test candidates, one for the schema files
     }
 
-    [Fact, Trait("Lane", "unit")]
-    public async Task A_batch_that_fails_falls_back_to_one_read_a_file_and_gives_the_same_answer()
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(0)]
+    [InlineData(40)]
+    public async Task A_batch_that_fails_falls_back_to_one_read_for_each_file_left_and_gives_the_same_answer(int handedBeforeFailure)
     {
         using var plain = new CodeWorld(ManyTests());
         _ = await plain.ImportSharing();
         var expected = (await plain.Code()).Value;
         CountingRepo? counting = null;
-        using var code = new CodeWorld(ManyTests(), decorateRepo: inner => counting = new CountingRepo(inner, static _ => true));
+        using var code = new CodeWorld(ManyTests(), decorateRepo: inner => counting = new CountingRepo(inner, static _ => true, handedBeforeFailure: handedBeforeFailure));
         _ = await code.ImportSharing();
 
         var view = (await code.Code()).Value;
 
         Assert.Equal(expected.Tests.Select(t => t.Path), view.Tests.Select(t => t.Path), StringComparer.Ordinal);
         Assert.Equal(expected.Data.Files.Select(f => f.Path), view.Data.Files.Select(f => f.Path), StringComparer.Ordinal);
-        Assert.True(counting!.Singles >= Extra);
+        Assert.InRange(counting!.Singles, Extra - handedBeforeFailure, Extra - handedBeforeFailure + 10);
     }
 
     [Fact, Trait("Lane", "unit")]

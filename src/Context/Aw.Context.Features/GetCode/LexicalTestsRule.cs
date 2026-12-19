@@ -34,11 +34,11 @@ internal sealed class LexicalTestsRule(LexicalCandidates candidates)
     private async ValueTask<int> Imports(LexicalRun run, Dictionary<string, IReadOnlyList<string>> forms, List<string> paths, CancellationToken cancellationToken)
     {
         var read = 0;
-        bool Take(string candidate, string? text)
+        void Take(string candidate, string? text)
         {
             if (text is null)
             {
-                return true;
+                return;
             }
 
             read++;
@@ -47,8 +47,6 @@ internal sealed class LexicalTestsRule(LexicalCandidates candidates)
             {
                 run.Pass.Tests.Add(new LexicalTest(candidate, CodeBasis.Imports, named));
             }
-
-            return true;
         }
 
         await candidates.Texts(run, paths, Take, cancellationToken).ConfigureAwait(false);
