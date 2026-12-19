@@ -8,19 +8,13 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Reads a board's Rex Wall moves from the ledger (issue 5537): the windows its syncs moved out of other sessions and no restore has undone.</summary>
 internal sealed class RexWallMoveLog(ILedgerStore ledger, EventFactory events)
 {
-    private const int PageSize = 500;
-    private const int TailWindow = 100_000;
+    private const int PageSize = 1000;
 
     internal async ValueTask<Result<IReadOnlyList<RexWallMove>>> Outstanding(string board, CancellationToken cancellationToken)
     {
-        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
-        if (head.IsError)
-        {
-            return head.Error;
-        }
-
+        // why: the whole ledger, never a tail: a move recorded long ago is still in another person's wall until a restore undoes it. Only an owner's restore or rebuild reads it.
         var found = new List<RexWallSynced>();
-        var cursor = Math.Max(0, head.Value - TailWindow);
+        var cursor = 0L;
         while (true)
         {
             var page = await ledger.ReadAfter(cursor, PageSize, cancellationToken).ConfigureAwait(false);

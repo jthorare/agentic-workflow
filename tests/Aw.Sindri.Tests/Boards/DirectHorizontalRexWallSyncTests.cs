@@ -168,7 +168,7 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
 
             var collector = new BoardWallCollector(h.Views.Views, snapshot, new FakeFleetStates(), h.Slice.Profiles);
             var audit = new BoardWallAudit(h.Slice.Callers, h.Slice.Held, h.Slice.Store, h.Slice.Events);
-            var service = new SyncRexWallService(h.Slice.Callers, collector, new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []), audit);
+            var service = new SyncRexWallService(h.Slice.Callers, collector, new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []), audit, new RexWallMoveLog(h.Slice.Store, h.Slice.Events));
 
             var synced = await service.Handle(new SyncRexWallRequest(boardId, Rebuild: false), Token);
             Assert.True(synced.IsSuccess, synced.IsError ? synced.Error.ToString() : null);
@@ -403,7 +403,7 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
             snapshot.Publish(new SessionSnapshot([Observed("antigravity", "s2", new HostInfo("rex", "Rex") { RexBlock = "blk-solo" }, now)], [], [], now));
             var collector = new BoardWallCollector(h.Views.Views, snapshot, new FakeFleetStates(), h.Slice.Profiles);
             var audit = new BoardWallAudit(h.Slice.Callers, h.Slice.Held, h.Slice.Store, h.Slice.Events);
-            var service = new SyncRexWallService(h.Slice.Callers, collector, new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []), audit);
+            var service = new SyncRexWallService(h.Slice.Callers, collector, new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []), audit, new RexWallMoveLog(h.Slice.Store, h.Slice.Events));
 
             var synced = await service.Handle(new SyncRexWallRequest(BoardsHarness.AwBoard, Rebuild: false), Token);
 
@@ -413,6 +413,28 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
             var auditEvent = h.Slice.Store.Events.Last(e => string.Equals(e.Envelope.Type, EventTypes.RexWallSynced, StringComparison.Ordinal));
             var payload = h.Slice.Events.Payload<RexWallSynced>(auditEvent).Value;
             Assert.Equal(new RexWallMove("blk-solo", "sess-a", "win-solo", "sess-wall"), Assert.Single(payload.Moved ?? []));
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_rebuild_is_refused_while_the_wall_holds_moved_windows_and_kills_nothing()
+    {
+        var h = await BoardsHarness.Start();
+        using (h.Human())
+        {
+            _ = await h.Reads().Handle(new GetBoardsRequest(), Token);
+            await h.CatchUp();
+            var collector = new BoardWallCollector(h.Views.Views, new InMemorySessionSnapshot(), new FakeFleetStates(), h.Slice.Profiles);
+            var audit = new BoardWallAudit(h.Slice.Callers, h.Slice.Held, h.Slice.Store, h.Slice.Events);
+            _ = await audit.Record(new WallAuditEntry(BoardsHarness.AwBoard, "ok", 1, 0, [new RexWallMove("blk-solo", "sess-a", "win-solo", "sess-wall")]), Token);
+            var service = new SyncRexWallService(h.Slice.Callers, collector, new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []), audit, new RexWallMoveLog(h.Slice.Store, h.Slice.Events));
+
+            var rebuilt = await service.Handle(new SyncRexWallRequest(BoardsHarness.AwBoard, Rebuild: true), Token);
+
+            Assert.True(rebuilt.IsError);
+            Assert.Equal(SindriErrors.InvalidInput.Code, rebuilt.Error.Code);
+            Assert.Contains("--restore", rebuilt.Error.Message, StringComparison.Ordinal);
+            Assert.Empty(_runner.Calls);
         }
     }
 
