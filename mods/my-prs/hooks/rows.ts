@@ -256,7 +256,8 @@ export function toRows(
     const before = memory[key]
     const raisedAt = !hasMoreThreads && before && threads > before.count ? now : (before?.raisedAt ?? 0)
     // A part read counts only the pages it got. Storing that would make the next full read look like new threads.
-    nextMemory[key] = hasMoreThreads && before ? before : { count: threads, raisedAt }
+    if (!hasMoreThreads) nextMemory[key] = { count: threads, raisedAt }
+    else if (before) nextMemory[key] = before
     const people = peopleOf(pr)
     return {
       key,

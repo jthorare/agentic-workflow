@@ -269,3 +269,12 @@ test('a full read after a part read does not look like new threads', async () =>
   expect(full.rows[0]?.threads).toBe(40)
   expect(full.rows[0]?.isNewThread).toBe(false)
 })
+
+test('a full read after a first read that was only part does not look like new threads', async () => {
+  const MIN = 60_000
+  const part = toRows(bigPr(0, true), {}, {}, 20 * MIN, NO_CONFIG)
+  expect(part.memory).toEqual({})
+  const full = toRows(bigPr(40, false), {}, part.memory, 21 * MIN, NO_CONFIG)
+  expect(full.rows[0]?.threads).toBe(40)
+  expect(full.rows[0]?.isNewThread).toBe(false)
+})
