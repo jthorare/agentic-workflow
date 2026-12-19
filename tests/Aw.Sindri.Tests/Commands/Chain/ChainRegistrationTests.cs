@@ -118,9 +118,11 @@ public sealed class ChainRegistrationTests : IDisposable
         AssertUngatedCommands(IsWorkflowWrite, expectedCount: 3);
 
     // Board hands-off, move, link and reopen wait on per-card ICardAutomationGate.Owner (which LinearStateMover and BoardSettler hold across Linear HTTPS / git worktree writes); holding the 5 s process-wide CommandGateLock while waiting would fail unrelated commands with SND-API-009.
+    // The Linear sync of a board (#5528) is the fifth: it pages through the project's stored issues and waits on ICardAutomationGate.Automated once per card it updates, the same path its
+    // scheduled service ('board-linear-sync') runs every two minutes with no command gate at all.
     [Fact, Trait("Lane", "unit")]
     public void The_board_card_gate_writes_are_audited_and_authorized_but_do_not_hold_the_command_gate_while_waiting_on_a_card() =>
-        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 4);
+        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 5);
 
     private void AssertUngatedCommands(Func<Type, bool> match, int expectedCount)
     {
@@ -139,7 +141,8 @@ public sealed class ChainRegistrationTests : IDisposable
     private static bool IsBoardCardGateCommand(Type service) => service.GenericTypeArguments[0] == typeof(Features.Boards.SetBoardCardHandsOffRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.MoveBoardCardRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.LinkBoardCardRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.ReopenBoardCardRequest);
+        || service.GenericTypeArguments[0] == typeof(Features.Boards.ReopenBoardCardRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.Boards.SyncBoardLinearRequest);
 
     private static bool IsWorkflowWrite(Type service) => service.GenericTypeArguments[0] == typeof(Features.CreateWorkflow.CreateWorkflowRequest)
         || service.GenericTypeArguments[0] == typeof(Features.ApplyWorkflowOps.ApplyWorkflowOpsRequest)

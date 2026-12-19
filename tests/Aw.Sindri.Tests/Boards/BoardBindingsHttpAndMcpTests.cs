@@ -153,8 +153,11 @@ public sealed class BoardBindingsHttpAndMcpTests
 
     private static async Task<string> CreateBoard(GoldenHost host, (string Name, string Value)[] human, string name, CancellationToken ct)
     {
+        // why: a fresh host's first projector pass creates views.db, and while that pass runs every command that reads views answers 503
+        // SND-API-010 at once (ViewsReady.Blocked). The pump runs that pass on its own thread, so the first write waits for it here.
+        await ViewScenarios.CatchUp(host, ct);
         var created = await host.Http.Ask(Post("/sindri/boards", $$"""{"name":"{{name}}"}""", human));
-        Assert.Equal(HttpStatusCode.OK, created.Status);
+        Assert.True(created.Status == HttpStatusCode.OK, "POST /sindri/boards answered " + created.Status + ": " + created.Body);   // the body names the refusal's code
         await ViewScenarios.CatchUp(host, ct);
         return JsonDocument.Parse(created.Body).RootElement.GetProperty("board").GetProperty("id").GetString()!;
     }

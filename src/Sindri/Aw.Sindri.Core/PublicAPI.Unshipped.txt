@@ -28572,6 +28572,7 @@ static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.IsFullSha(string? sha) -> boo
 static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.Matches(Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, string! path, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Views.ViewsReady
 static Aw.Sindri.Core.Views.ViewsReady.Wait(Aw.Sindri.Core.Views.IProjectorStatus! views, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, string! notDone, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+static Aw.Sindri.Core.Views.ViewsReady.WaitAsQuery(Aw.Sindri.Core.Views.IProjectorStatus! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, string! notDone, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static readonly Aw.Sindri.Core.Views.ViewsReady.Limit -> System.TimeSpan
 Aw.Sindri.Core.Boards.OpenPrHead
 Aw.Sindri.Core.Boards.OpenPrHead.<Clone>$() -> Aw.Sindri.Core.Boards.OpenPrHead!
@@ -30312,7 +30313,7 @@ static Aw.Sindri.Core.Profile.BoardTriageSettings.operator !=(Aw.Sindri.Core.Pro
 static Aw.Sindri.Core.Profile.BoardTriageSettings.operator ==(Aw.Sindri.Core.Profile.BoardTriageSettings? left, Aw.Sindri.Core.Profile.BoardTriageSettings? right) -> bool
 Aw.Sindri.Core.Profile.BoardSettings.BoardSettings(Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync = null, Aw.Sindri.Core.Profile.BoardTriageSettings? Triage = null, Aw.Sindri.Core.Profile.BoardBabysitterSettings? Babysitter = null) -> void
 Aw.Sindri.Core.Profile.BoardSettings.Deconstruct(out Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync, out Aw.Sindri.Core.Profile.BoardTriageSettings? Triage, out Aw.Sindri.Core.Profile.BoardBabysitterSettings? Babysitter) -> void
-const Aw.Sindri.Core.Views.ViewSchema.Version = 47 -> int
+const Aw.Sindri.Core.Views.ViewSchema.Version = 48 -> int
 Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser
 static Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser.Parse(string? mode) -> Aw.Sindri.Core.Graph.Runs.GraphConcurrency
 Aw.Sindri.Core.Graph.Runs.GraphOccurrence
