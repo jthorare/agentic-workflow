@@ -39,7 +39,7 @@ BACKEND_RE='\.(sh|bash|py|go|rb|cs|java|kt|rs|php|ex|exs|scala|sql)$|(^|/)(api|s
 # A data file holds no function and no module, so an added lock file, workflow yml or rules yaml can't repeat one (#5180).
 # Any other added file can, so the list names the data files and not the code files: a .razor, a .tf or a script with no
 # extension counts (#5302).
-DATA_RE='\.(json|jsonc|json5|jsonl|ya?ml|toml|lock|sum|xml|csv|tsv|ini|cfg|conf|properties)$|(^|/)\.(gitignore|gitattributes|editorconfig)$'
+DATA_RE='\.(json|jsonc|json5|jsonl|ya?ml|toml|lock|sum|xml|csv|tsv|ini|cfg|conf|properties|props|targets|csproj|slnx)$|(^|/)\.(gitignore|gitattributes|editorconfig)$'
 MANIFEST_RE='(^|/)(package\.json|[^/]*\.csproj|go\.mod|Cargo\.toml|pyproject\.toml|setup\.py|__init__\.py|[^/]*\.gemspec|build\.gradle(\.kts)?|pom\.xml)$|\.(proto|graphql|gql)$|(^|/)(openapi|swagger)[^/]*\.(ya?ml|json)$|(^|/)migrations?/'
 
 # Risk tags as a space-padded word list (bash 3.2 has no associative arrays): " auth money ".

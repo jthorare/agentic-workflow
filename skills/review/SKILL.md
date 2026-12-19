@@ -266,7 +266,7 @@ It prints `ran=no` for a test-only diff. Otherwise it runs two scripts:
 The dispositions come from this PR's review file: /addressReview's `rejected` outcome with a reason makes a duplicate
 `intentional`, and `fixed` makes it `reuse`. Any other duplicate the index marks blocking stays `open`.
 
-On any duplicate state but `ok`, the reviewer with `{duplicates}` searches siblings itself and writes the commands in
+On any duplicate state but `ok`, the duplication lens searches siblings itself and writes the commands in
 its `search` field. Step 7 turns the rest into findings. The bad case: a PR copies an existing price check into a new
 module, and the review passes because the index was a week old.
 
@@ -278,7 +278,7 @@ reviewer, when assigned, runs in the same batch at the `default` tier. Each brie
 |-------------|-------|
 | `{number}`, `{title}` | From Step 2 |
 | `{lens}`, `{focus}` | The lens name and its file's "Focus" line. For a `--lens` name with no file, that name twice |
-| `{lens_files}` | The absolute path of `lenses/<lens>.md`. For `reviewer`: the paths of `logic-and-invariants.md`, `fault-handling.md`, `repo-standards.md`, `proof-and-performance.md` and `duplication-and-simplification.md` (the Look for and Proof sections only, no code index), plus `product-experience.md` when UI files changed. Leave out `duplication-and-simplification.md`: that lens runs on its own |
+| `{lens_files}` | The absolute path of `lenses/<lens>.md`. For `reviewer`: the paths of `logic-and-invariants.md`, `fault-handling.md`, `repo-standards.md` and `proof-and-performance.md`, plus `product-experience.md` when UI files changed. The duplication lens runs on its own |
 | `{prevention}` | The absolute path of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md`, the same for every lens |
 | `{patch}`, `{diffstat}`, `{diff_index}` | The absolute paths from Step 3 |
 | `{rules}`, `{learnings}` | `$AW_DIR/reviews/{number}-rules.md` and `{number}-learnings.txt` |
@@ -312,7 +312,7 @@ risky)".
 ## Step 6.5: Sprawl & Duplication Gate
 
 Mandatory whenever the gate's `lenses` names `duplication-and-simplification` (any non-test code change, tiny or not).
-It is its own step, not one lens among several: its findings are never cut by the 5-finding cap of a lens or by the
+It is its own step, not one lens among several: its blocking findings count toward neither the 5-finding cap of a lens (`reviewer-prompt.md`) nor the
 8-finding cap of Step 7, and the report always carries one line, `Sprawl & Duplication Gate: PASS` or
 `Sprawl & Duplication Gate: BLOCKED`. A test-only, doc-only or data-only diff has nothing to repeat: print
 `Sprawl & Duplication Gate: PASS (no code change)`.
@@ -344,7 +344,7 @@ When the index and the lookups can't run, the gate says so. It never passes in s
   `duplicate-scan-<reason_code>` finding, and the gate is `BLOCKED` until a search exists.
 - Sindri MCP and CLI both missing: say `context lookups: skipped (sindri unavailable)` in the line and rely on `rg`.
 
-The gate is `BLOCKED` when the merged findings hold any open `blocking` finding with `gate: "sprawl"`, any open
+The gate is `BLOCKED` when the duplication lens's output file is missing, empty or not valid JSON: nothing was checked, so it never reads PASS. It is also `BLOCKED` when the merged findings hold any open `blocking` finding with `gate: "sprawl"`, any open
 index duplicate (`from_index`, `open: true`), or a `duplicate-scan-*` finding. Otherwise it is `PASS`. An author's
 `reuse` or `intentional` disposition (with a reason) closes an index duplicate (Step 5).
 

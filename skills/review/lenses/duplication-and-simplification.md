@@ -74,6 +74,6 @@ the sprawl list in `skills/_shared/review-proof-gates.md`, "Problem slugs" (`rep
 ## Proof
 
 Name both places as `file:line` and the input on which they behave the same. Severity: `blocking` when your own search finds an existing shared
-helper that does the job (the author should call it), `issue` when copies of sibling code already disagree on a case,
-`suggestion` when they agree today. A finding from the code index keeps the index's severity. A duplicate in test code
+helper that does the job (the author should call it), or when sibling or intra-diff copies number two or more or already
+disagree on a case; `issue` for one copy that agrees today. A finding from the code index keeps the index's severity. A duplicate in test code
 is never `blocking`.
