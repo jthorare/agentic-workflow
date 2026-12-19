@@ -34,6 +34,18 @@ public sealed class WallBoardScopeTests
         Assert.Equal(("brd_1", "brd_2"), (first, _server.LastSessionsQuery?.Board));
     }, Token);
 
+    [Fact]
+    public Task With_no_board_the_wall_still_asks_for_every_live_session() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+
+        _ = shell.PressKey("G");
+        _ = shell.PressKey("L");
+        await WaitFor(() => _server.LastSessionsQuery is not null);
+
+        Assert.Null(_server.LastSessionsQuery?.Board);
+    }, Token);
+
     private static ComposedBoardView Board(string id, string name) =>
         new(new BoardRowView(id, name, ["Backlog", "In Progress", "Done"], "acme/app"), [], [], 0, Github: null);
 

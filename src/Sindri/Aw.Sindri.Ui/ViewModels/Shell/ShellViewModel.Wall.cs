@@ -100,13 +100,12 @@ internal sealed partial class ShellViewModel
         }
 
         var board = Board.CurrentBoardId();
-        if (board is null)
+        if (board is null && Board.IsReading)
         {
-            // why: no board picked yet (still reading, failed, or none exist): an unscoped read would show every session of every board; the pick or the end of the read asks again.
-            Wall.SyncSessions([], api);
-            return;
+            return;   // why: the boards aren't read yet and the Wall would flash every session before the pick; the pick or the end of the read asks again.
         }
 
+        // why: with no board picked (none exist, or the read failed) the Wall shows every live session, as it did before boards.
         Result<SessionList> read;
         try
         {
