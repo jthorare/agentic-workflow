@@ -89,3 +89,10 @@ REPLY # the shell sets it (bash: read with no name fills it); scripts/worktree-k
 LC_ALL # the locale override, set by the OS or shell (config/hooks/hook-run.sh saves and restores it around its stdin read, #4621)
 AW_HOOKS_FLAT # internal: set by aw_hooks_init in config/hooks/adapters/install-lib.sh (0 nested, 1 Cursor flat, 2 Antigravity named), never by a person
 AWS_PROFILE # the AWS CLI profile, set by the person or their shell (read by skills/ui-before-after/scripts/stack.sh)
+AW_PR_DESCRIPTION_OFFLINE # set by tests or offline runs of scripts/ci/check-pr-description.mjs to skip GitHub API calls
+GITHUB_ACTIONS # GitHub Actions sets it; scripts/ci/check-pr-description.mjs checks it for CI annotation mode
+GITHUB_API_URL # GitHub Actions sets it; scripts/ci/check-pr-description.mjs queries the GitHub API against it
+GITHUB_EVENT_NAME # GitHub Actions sets it; scripts/ci/check-pr-description.mjs branches on pull_request events
+GITHUB_EVENT_PATH # GitHub Actions sets it; scripts/ci/check-pr-description.mjs reads the pull_request payload from it
+GITHUB_REPOSITORY # GitHub Actions sets it; scripts/ci/check-pr-description.mjs resolves owner/repo from it
+GITHUB_TOKEN # GitHub Actions sets it; scripts/ci/check-pr-description.mjs authenticates GitHub API reads with it
