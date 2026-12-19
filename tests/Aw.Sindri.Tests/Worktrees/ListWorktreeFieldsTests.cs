@@ -120,6 +120,38 @@ public sealed class ListWorktreeFieldsTests
         Assert.Equal((made.Value.Path, true, gone), (row.Path, row.Tracked, row.Missing));
     }
 
+    // issue 5446, case 1: git lists a worktree by its real path, and the '.claude/worktrees' scan read the folder through the profile's linked checkout path
+    [Fact]
+    public async Task An_untracked_tree_of_a_repo_the_profile_names_through_a_link_is_listed_once()
+    {
+        using var rig = await WorktreeRig.Create();
+        var link = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(rig.Root)!)!, "demo-link");   // why: the root is <home>/aw-wt/demo, so the link sits in the home
+        _ = Directory.CreateSymbolicLink(link, rig.Repo.Path);
+        rig.RepoPath = link;   // a checkout path written into the profile by hand: Sindri's own repo check stores the real one
+        var tree = Path.Combine(rig.Repo.Path, ".claude", "worktrees", "side");
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "side", tree);
+
+        var listed = await rig.List(WorktreeRig.Human());
+
+        var row = Assert.Single(listed.Value.Worktrees);
+        Assert.Equal((CanonicalPath.Of(tree), false, "side"), (row.Path, row.Tracked, row.Branch));
+    }
+
+    // issue 5446, case 2: the repo's whole folder under the linked root is gone, not only the tree's own folder
+    [Fact]
+    public async Task A_tracked_tree_whose_repo_folder_under_a_linked_root_is_gone_is_not_listed_again_as_untracked()
+    {
+        using var rig = await WorktreeRig.Create();
+        LinkRoot(rig);
+        var made = await rig.Create(WorktreeRig.Human(), "feat/linked");
+        Directory.Delete(rig.Root, recursive: true);   // <root>/demo and the tree in it; git still lists the tree, under its real path
+
+        var listed = await rig.List(WorktreeRig.Human());
+
+        var row = Assert.Single(listed.Value.Worktrees);
+        Assert.Equal((made.Value.Path, true, true), (row.Path, row.Tracked, row.Missing));
+    }
+
     [Fact]
     public async Task A_pr_read_that_throws_costs_the_pr_states_and_not_the_list()
     {
