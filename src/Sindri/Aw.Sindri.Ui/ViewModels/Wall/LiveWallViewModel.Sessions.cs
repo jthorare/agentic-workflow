@@ -85,6 +85,8 @@ internal sealed partial class LiveWallViewModel
             VisiblePanes.Add(pane);
         }
 
+        RefillRows();
+
         if (ActivePane is null || !VisiblePanes.Contains(ActivePane))
         {
             var first = VisiblePanes.FirstOrDefault();

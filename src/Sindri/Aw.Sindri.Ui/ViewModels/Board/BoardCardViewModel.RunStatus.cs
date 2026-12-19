@@ -53,6 +53,15 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when the latest workflow run recorded an error message.</summary>
     public bool HasLatestRunError => LatestRunError.Length > 0;
 
+    /// <summary>Cleaned question text when the run's live skill session waits on the owner, or empty.</summary>
+    public string WaitingQuestion => _latestRun is { WaitingQuestion: { Length: > 0 } question } ? BoardText.Clean(question) : string.Empty;
+
+    /// <summary>True when the run's live skill session is waiting with a question to show in the side rail.</summary>
+    public bool HasWaitingQuestion => IsRunWaiting && WaitingQuestion.Length > 0;
+
+    /// <summary>Live workflow launch session ref ('&lt;agent&gt;/snd-&lt;launchId&gt;'), or empty when none runs.</summary>
+    internal string LatestRunLaunchSession => _latestRun is { LaunchSession: { Length: > 0 } session } ? BoardText.Clean(session) : string.Empty;
+
     private string BuildLatestRunText()
     {
         if (_latestRun is not { } run)

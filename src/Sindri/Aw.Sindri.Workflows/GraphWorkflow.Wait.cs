@@ -79,7 +79,7 @@ internal sealed partial class GraphWorkflow
     }
 
     // why: the node's block ran as an activity and succeeded; what is left is the waiting, which only the workflow may do
-    private async Task<GraphBlockOutcome> Park(GraphNode node, GraphBlockOutcome outcome)
+    private async Task<GraphBlockOutcome> Park(GraphSpec spec, GraphNode node, GraphBlockOutcome outcome)
     {
         if (outcome.Status != NodeRunStatus.Succeeded || outcome.Fenced)
         {
@@ -91,6 +91,7 @@ internal sealed partial class GraphWorkflow
             "wait" => await Sleep(outcome).ConfigureAwait(true),
             "schedule_once" when Workflow.Patched("graph-schedule-once-1") => await Sleep(outcome).ConfigureAwait(true),   // why: a run that started before this block existed replays without the timer
             "ask_owner" => await Ask(node, outcome).ConfigureAwait(true),
+            PrWaitBlock.TypeName when Workflow.Patched("graph-pr-wait-1") => await PrWait(outcome, () => RunBlock(spec, node)).ConfigureAwait(true),
             _ => outcome,
         };
     }
@@ -136,5 +137,58 @@ internal sealed partial class GraphWorkflow
             ? AskOwnerBlock.Resolve(config, given.Text ?? given.Choice, given.By)
             : AskOwnerBlock.Resolve(config, answer: null, answeredBy: "timeout");
         return outcome with { Output = resolved.Outputs.ToJsonString(), Taken = [resolved.Branch] };
+    }
+
+    /// <summary>
+    /// Parks a 'pr_wait' node (#5511 PR 1). The block answered once; while its answer says the wait is not over, the workflow sleeps on a Temporal timer, runs the block again, and gives up at the
+    /// node's 'timeoutSeconds' with timedOut: true (the node still succeeds: the caller branches on 'met'). A block that fails on a re-read ends the wait with that failure.
+    /// The deadline reads Workflow.UtcNow only, so replay is deterministic.
+    /// </summary>
+    /// <param name="first">What the block answered the first time.</param>
+    /// <param name="reread">Runs the block again.</param>
+    /// <returns>The last answer.</returns>
+    internal static async Task<GraphBlockOutcome> PrWait(GraphBlockOutcome first, Func<Task<GraphBlockOutcome>> reread)
+    {
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(reread);
+        var config = JsonNode.Parse(first.Input ?? "{}") as JsonObject ?? [];
+        var (interval, deadline) = (PrWaitBlock.IntervalOf(config), Workflow.UtcNow + PrWaitBlock.TimeoutOf(config));
+        var (outcome, failures) = (first, 0);
+        while (!Met(outcome))
+        {
+            var left = deadline - Workflow.UtcNow;
+            if (left <= TimeSpan.Zero)
+            {
+                return outcome with { Output = Mark(outcome.Output, "timedOut") };
+            }
+
+            await Workflow.DelayAsync(left < interval ? left : interval).ConfigureAwait(true);
+            var next = await reread().ConfigureAwait(true);
+            if (next.Status != NodeRunStatus.Succeeded)
+            {
+                // why: the block activity gets one attempt, so one forge hiccup hours into a wait must not fail the node; five in a row do
+                if (++failures >= MaxReadFailures)
+                {
+                    return next;
+                }
+
+                continue;
+            }
+
+            (outcome, failures) = (next, 0);
+        }
+
+        return outcome;
+    }
+
+    private const int MaxReadFailures = 5;
+
+    private static bool Met(GraphBlockOutcome outcome) => JsonNode.Parse(outcome.Output ?? "{}")?["met"] is JsonValue v && v.TryGetValue<bool>(out var met) && met;
+
+    private static string? Mark(string? output, string flag)
+    {
+        var node = JsonNode.Parse(output ?? "{}") as JsonObject ?? [];
+        node[flag] = true;
+        return node.ToJsonString();
     }
 }

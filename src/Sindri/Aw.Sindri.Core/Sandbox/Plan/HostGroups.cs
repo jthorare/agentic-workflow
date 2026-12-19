@@ -99,7 +99,7 @@ public static class HostGroups
     private static string[] ModelHosts(string target) => target switch
     {
         "claude-code" => ["api.anthropic.com"],
-        "antigravity" => ["daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com", "jetski-webchannel.googleapis.com"],
+        "antigravity" => ["daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com", "jetski-webchannel.googleapis.com", "www.googleapis.com", "aicode.googleapis.com"],
         "codex" => ["api.openai.com", "chatgpt.com"],
         _ => [],
     };
