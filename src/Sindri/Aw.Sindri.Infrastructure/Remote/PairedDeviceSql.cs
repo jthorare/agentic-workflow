@@ -1,0 +1,59 @@
+using System.Globalization;
+using Aw.Kernel.Data;
+using Aw.Sindri.Core.Remote;
+using Microsoft.Data.Sqlite;
+
+namespace Aw.Sindri.Infrastructure.Remote;
+
+/// <summary>The statements and row mapping of the paired-device store.</summary>
+internal static class PairedDeviceSql
+{
+    internal const string SelectDevice = "SELECT id, name, paired_at, last_seen_at, revoked_at, revoked_by FROM paired_devices";
+
+    // why: the test "still unused, not replaced and unexpired" sits in the UPDATE itself, so two attempts with the same code can't both change the row (specs/tla/RemotePairing, gaps/ReadThenConsume)
+    internal const string Consume =
+        "UPDATE pair_codes SET consumed_at = $now, device_id = $device WHERE code_hash = $hash AND consumed_at IS NULL AND burned_at IS NULL AND expires_at > $now";
+
+    internal const string RetireOlder = "UPDATE pair_codes SET burned_at = $now WHERE consumed_at IS NULL AND burned_at IS NULL";
+
+    internal const string DropOld = "DELETE FROM pair_codes WHERE created_at < $before";
+
+    internal const string InsertCode = "INSERT INTO pair_codes (id, code_hash, created_at, expires_at) VALUES ($id, $hash, $now, $expires)";
+
+    internal const string InsertDevice = "INSERT INTO paired_devices (id, name, token_hash, paired_at) VALUES ($id, $name, $hash, $now)";
+
+    internal const string SetState =
+        "INSERT INTO remote_state (id, enabled, changed_at, changed_by) VALUES (1, $enabled, $now, $by) " +
+        "ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled, changed_at = excluded.changed_at, changed_by = excluded.changed_by";
+
+    internal static string Stamp(DateTimeOffset at) => at.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+
+    internal static DateTimeOffset Time(string text) => DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+
+    internal sealed class DeviceMapper : IRowMapper<PairedDevice>
+    {
+        internal static readonly DeviceMapper Instance = new();
+
+        public PairedDevice Map(SqliteDataReader reader) => new(
+            DeviceId.From(reader.GetString(0)),
+            reader.GetString(1),
+            Time(reader.GetString(2)),
+            reader.IsDBNull(3) ? null : Time(reader.GetString(3)),
+            reader.IsDBNull(4) ? null : Time(reader.GetString(4)),
+            reader.IsDBNull(5) ? null : reader.GetString(5));
+    }
+
+    internal sealed class TextMapper : IRowMapper<string>
+    {
+        internal static readonly TextMapper Instance = new();
+
+        public string Map(SqliteDataReader reader) => reader.GetString(0);
+    }
+
+    internal sealed class StateMapper : IRowMapper<RemoteState>
+    {
+        internal static readonly StateMapper Instance = new();
+
+        public RemoteState Map(SqliteDataReader reader) => new(reader.GetInt32(0) != 0, Time(reader.GetString(1)), reader.GetString(2));
+    }
+}
