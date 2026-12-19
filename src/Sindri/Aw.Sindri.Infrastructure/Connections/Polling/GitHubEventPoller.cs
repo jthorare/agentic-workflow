@@ -20,7 +20,8 @@ namespace Aw.Sindri.Infrastructure.Connections.Polling;
 /// <param name="secrets">The connection secrets.</param>
 /// <param name="clock">The clock a baseline falls back to when the provider has no events.</param>
 /// <param name="pageCap">The most pages one poll reads.</param>
-internal sealed class GitHubEventPoller(HttpClient http, IConnectionSecrets secrets, TimeProvider clock, int pageCap = PollLimits.DefaultPageCap) : IEventPoller
+/// <param name="burstWindow">How long a pull request must be quiet before its burst events (updated, review, comment) go out; null is <see cref="PrBurstDebounce.DefaultWindow"/>, zero turns the hold off (#5511 PR 1).</param>
+internal sealed class GitHubEventPoller(HttpClient http, IConnectionSecrets secrets, TimeProvider clock, int pageCap = PollLimits.DefaultPageCap, TimeSpan? burstWindow = null) : IEventPoller
 {
     internal static readonly TimeSpan Overlap = TimeSpan.FromHours(6);
 
@@ -87,7 +88,9 @@ internal sealed class GitHubEventPoller(HttpClient http, IConnectionSecrets secr
     private async ValueTask<Result<PollResult>> Finish(PollTarget target, GitHubFeed feed, string? cursor, bool gap, CancellationToken cancellationToken)
     {
         var newest = feed.Newest.Later(cursor);
-        var events = PollJson.Time(cursor) is null ? [] : feed.Events.DistinctBy(static e => e.DeliveryKey, StringComparer.Ordinal).OrderBy(static e => e.OccurredAt).ThenBy(static e => e.DeliveryKey, StringComparer.Ordinal).ToList();
+        var ordered = PollJson.Time(cursor) is null ? [] : feed.Events.DistinctBy(static e => e.DeliveryKey, StringComparer.Ordinal).OrderBy(static e => e.OccurredAt).ThenBy(static e => e.DeliveryKey, StringComparer.Ordinal).ToList();
+        // why: a pull request still in a burst holds its events back; the cursor moves on, and the feed's 6 h overlap brings them again on a later poll once it is quiet
+        var events = PrBurstDebounce.Settle(ordered, clock.GetUtcNow(), burstWindow ?? PrBurstDebounce.DefaultWindow).ToList();
         // Only the newest MaxEnriched get a GET /pulls/{n}: in a burst those are the ones a person acts on next; older ones go out as the feed had them.
         for (var i = events.Count - 1; i >= 0 && i >= events.Count - MaxEnriched; i--)
         {
