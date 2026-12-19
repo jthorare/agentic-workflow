@@ -150,23 +150,23 @@ internal sealed partial class ReviewsPageViewModel
     /// <summary>Puts the repo first.</summary>
     /// <param name="repo">The repo (owner/name).</param>
     /// <returns>A task that completes when the order is written.</returns>
-    internal Task MoveToTop(string repo) => Reorder(arranged => ReviewRepoOrder.ToTop(arranged, repo));
+    internal Task MoveToTop(string repo) => Reorder(repo, arranged => ReviewRepoOrder.ToTop(arranged, repo));
 
     /// <summary>Moves the repo above the repo shown before it.</summary>
     /// <param name="repo">The repo (owner/name).</param>
     /// <returns>A task that completes when the order is written.</returns>
-    internal Task MoveUp(string repo) => Reorder(arranged => ReviewRepoOrder.Up(arranged, repo, IsShown));
+    internal Task MoveUp(string repo) => Reorder(repo, arranged => ReviewRepoOrder.Up(arranged, repo, IsShown));
 
     /// <summary>Moves the repo below the repo shown after it.</summary>
     /// <param name="repo">The repo (owner/name).</param>
     /// <returns>A task that completes when the order is written.</returns>
-    internal Task MoveDown(string repo) => Reorder(arranged => ReviewRepoOrder.Down(arranged, repo, IsShown));
+    internal Task MoveDown(string repo) => Reorder(repo, arranged => ReviewRepoOrder.Down(arranged, repo, IsShown));
 
     /// <summary>A heading was dragged onto another: the dragged repo takes that place.</summary>
     /// <param name="repo">The repo that was dragged.</param>
     /// <param name="target">The repo whose heading it was dropped on.</param>
     /// <returns>A task that completes when the order is written.</returns>
-    internal Task MoveOnto(string repo, string target) => Reorder(arranged => ReviewRepoOrder.Onto(arranged, repo, target));
+    internal Task MoveOnto(string repo, string target) => Reorder(repo, arranged => ReviewRepoOrder.Onto(arranged, repo, target));
 
     /// <summary>Forgets the viewer's order: every repo is A to Z again. Folds and hidden repos stay.</summary>
     /// <returns>A task that completes when it is written.</returns>
@@ -187,7 +187,7 @@ internal sealed partial class ReviewsPageViewModel
         return group?.Sections.SelectMany(static s => s.Rows) ?? [];
     }
 
-    private Task Reorder(Func<IReadOnlyList<string>, IReadOnlyList<string>> move)
+    private Task Reorder(string repo, Func<IReadOnlyList<string>, IReadOnlyList<string>> move)
     {
         var rows = PicksRows().ToList();
         var arranged = ReviewRepoOrder.Arrange(rows.Select(static r => r.Repo), _order);
@@ -197,14 +197,15 @@ internal sealed partial class ReviewsPageViewModel
             return Task.CompletedTask;
         }
 
-        _order = ReviewRepoOrder.Keep(moved, _order);
-        RebuildQueue();
+        var whole = ReviewRepoOrder.Arrange(Groups.SelectMany(static g => g.Sections).SelectMany(static s => s.Rows).Select(static r => r.Repo), _order);
+        _order = ReviewRepoOrder.Keep(ReviewRepoOrder.Place(whole, moved), _order);
+        RebuildQueue(stays: repo);
         var kept = _order;
         return Remember(p => p with { ReviewsRepoOrder = kept });
     }
 
     // The sidebar counts and the picked entry's repo headings, from the groups as served: reuses the heading and row objects so a refresh leaves a fold and the focus where they were.
-    private void RebuildQueue()
+    private void RebuildQueue(string? stays = null)
     {
         var waiting = Groups.FirstOrDefault(static g => g.IsWaiting);
         var mine = Groups.FirstOrDefault(static g => !g.IsWaiting);
@@ -231,7 +232,8 @@ internal sealed partial class ReviewsPageViewModel
             shown.Add(heading);
         }
 
-        Patch.To(Repos, shown);
+        // the heading that was moved keeps its controls, so keyboard focus stays on it
+        Patch.To(Repos, shown, stays is not null && _repos.TryGetValue(FoldKey(stays), out var held) ? held : null);
         Patch.To(HiddenRepos, [.. _hidden.Order(StringComparer.OrdinalIgnoreCase)]);
         BoardEmptyText = Groups.Count > 0 && rows.Count == 0 ? (SelectedBoard == ReviewBoard.NeedsMyReview ? Labels.ReviewsBoardNeedsEmpty : Labels.ReviewsBoardMineEmpty) : string.Empty;
         OnChanged(nameof(ShowBoardEmpty));

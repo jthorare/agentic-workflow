@@ -25,6 +25,26 @@ internal static class ReviewRepoOrder
     internal static IReadOnlyList<string> Keep(IReadOnlyList<string> arranged, IReadOnlyList<string> saved) =>
         [.. arranged, .. saved.Where(s => !arranged.Contains(s, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal)];
 
+    /// <summary>Puts the moved repos into the slots the same repos held in the whole order, so repos that only another board shows keep their place.</summary>
+    /// <param name="whole">The order of every repo on both boards.</param>
+    /// <param name="moved">The repos of one board, in their new order.</param>
+    /// <returns>The whole order with only those slots rearranged.</returns>
+    internal static IReadOnlyList<string> Place(IReadOnlyList<string> whole, IReadOnlyList<string> moved)
+    {
+        var inMoved = new HashSet<string>(moved, StringComparer.Ordinal);
+        var result = whole.ToList();
+        var next = 0;
+        for (var i = 0; i < result.Count && next < moved.Count; i++)
+        {
+            if (inMoved.Contains(result[i]))
+            {
+                result[i] = moved[next++];
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>Puts <paramref name="repo"/> first.</summary>
     /// <param name="arranged">The repos in order.</param>
     /// <param name="repo">The repo to move.</param>

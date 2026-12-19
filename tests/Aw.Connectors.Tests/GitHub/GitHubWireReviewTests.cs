@@ -34,7 +34,7 @@ public sealed class GitHubWireReviewTests
     {
         var detail = GitHubWire.ReadPull(Json("""{"id":9,"number":4,"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-02T00:00:00Z","comments":2,"review_comments":3,"labels":[{"name":"bug"},{"name":"api"}]}"""), []);
 
-        Assert.Equal((5, "bug,api"), (detail.Entry!.Comments, string.Join(',', detail.Entry.Labels)));
+        Assert.Equal((2, 3, "bug,api"), (detail.Entry!.Comments, detail.ReviewComments, string.Join(',', detail.Entry.Labels)));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -42,7 +42,7 @@ public sealed class GitHubWireReviewTests
     {
         var detail = GitHubWire.ReadPull(Json("""{"id":9,"number":4,"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-02T00:00:00Z","comments":2}"""), []);
 
-        Assert.Equal(2, detail.Entry!.Comments);
+        Assert.Equal((2, 0), (detail.Entry!.Comments, detail.ReviewComments));
     }
 
     [Fact, Trait("Lane", "unit")]

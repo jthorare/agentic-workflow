@@ -71,4 +71,16 @@ public sealed class ReviewRepoOrderTests
         Assert.Equal(Line(arranged), Line(ReviewRepoOrder.Onto(arranged, "acme/api", "acme/api")));
         Assert.Equal(Line(arranged), Line(ReviewRepoOrder.Onto(arranged, "acme/api", "nobody/none")));
     }
+
+    [Fact]
+    public void A_move_on_one_board_leaves_repos_only_the_other_board_shows_where_they_were()
+    {
+        string[] whole = ["c/c", "a/a", "b/b"];   // one board shows a/a and b/b, the other c/c and a/a
+        var moved = ReviewRepoOrder.ToTop(["a/a", "b/b"], "b/b");
+
+        var order = ReviewRepoOrder.Place(whole, moved);
+
+        Assert.Equal("c/c b/b a/a", Line(order));
+        Assert.Equal("c/c a/a", Line(ReviewRepoOrder.Arrange(["c/c", "a/a"], order)));
+    }
 }

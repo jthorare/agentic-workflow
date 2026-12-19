@@ -40,7 +40,7 @@ public sealed class PullGitHubReviewsTests : IDisposable
     public async Task A_pull_request_counts_its_review_comments_with_its_conversation_comments()
     {
         _ = _server.Add(Repo, A.GitHubIssue(12).AsPullRequest().WithComments(1).UpdatedAt(_t))
-            .AddPull(Repo, 12, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, [], [], "head1", Entry: A.GitHubIssue(12).AsPullRequest().WithComments(4).UpdatedAt(_t).Build()));
+            .AddPull(Repo, 12, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, [], [], "head1", ReviewComments: 4));
 
         var item = Assert.Single((await Service().Handle(Request(), Ct)).Value.Items);
 

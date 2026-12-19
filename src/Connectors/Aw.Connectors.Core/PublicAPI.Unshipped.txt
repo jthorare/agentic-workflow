@@ -430,7 +430,7 @@ Aw.Connectors.Core.ConnectorReview.NewCommits.get -> int?
 Aw.Connectors.Core.ConnectorReview.NewCommits.init -> void
 Aw.Connectors.Core.ConnectorReview.State.get -> string?
 Aw.Connectors.Core.ConnectorReview.State.init -> void
-Aw.Connectors.Core.GitHub.GitHubPullDetail.Deconstruct(out bool Merged, out bool Draft, out System.DateTimeOffset? MergedAt, out System.Collections.Generic.IReadOnlyList<string!>! Paths, out System.Collections.Generic.IReadOnlyList<string!>? RequestedReviewers, out string? HeadSha, out bool? Mergeable, out string? HeadRef, out Aw.Connectors.Core.GitHub.GitHubIssue? Entry, out string? HeadRepo) -> void
+Aw.Connectors.Core.GitHub.GitHubPullDetail.Deconstruct(out bool Merged, out bool Draft, out System.DateTimeOffset? MergedAt, out System.Collections.Generic.IReadOnlyList<string!>! Paths, out System.Collections.Generic.IReadOnlyList<string!>? RequestedReviewers, out string? HeadSha, out bool? Mergeable, out string? HeadRef, out Aw.Connectors.Core.GitHub.GitHubIssue? Entry, out string? HeadRepo, out int ReviewComments) -> void
 Aw.Connectors.Core.GitHub.GitHubPullDetail.RequestedReviewers.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Connectors.Core.GitHub.GitHubPullDetail.RequestedReviewers.init -> void
 Aw.Connectors.Core.GitHub.GitHubPullDetail.HeadSha.get -> string?
@@ -441,6 +441,8 @@ Aw.Connectors.Core.GitHub.GitHubPullDetail.HeadRef.get -> string?
 Aw.Connectors.Core.GitHub.GitHubPullDetail.HeadRef.init -> void
 Aw.Connectors.Core.GitHub.GitHubPullDetail.HeadRepo.get -> string?
 Aw.Connectors.Core.GitHub.GitHubPullDetail.HeadRepo.init -> void
+Aw.Connectors.Core.GitHub.GitHubPullDetail.ReviewComments.get -> int
+Aw.Connectors.Core.GitHub.GitHubPullDetail.ReviewComments.init -> void
 Aw.Connectors.Core.GitHub.GitHubReviewRead
 override Aw.Connectors.Core.GitHub.GitHubReviewRead.ToString() -> string!
 static Aw.Connectors.Core.GitHub.GitHubReviewRead.operator !=(Aw.Connectors.Core.GitHub.GitHubReviewRead? left, Aw.Connectors.Core.GitHub.GitHubReviewRead? right) -> bool
@@ -459,7 +461,7 @@ Aw.Connectors.Core.ConnectorReview.ConnectorReview(string! Login, string! Commit
 Aw.Connectors.Core.ConnectorPullFacts.ConnectorPullFacts(System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, string? HeadSha, System.Collections.Generic.IReadOnlyList<Aw.Connectors.Core.ConnectorReview!>! Reviews, bool? Mergeable = null, string? HeadRef = null, string? HeadRepo = null, System.Collections.Generic.IReadOnlyList<string!>? Labels = null, int? Comments = null) -> void
 Aw.Connectors.Core.ConnectorItem.ConnectorItem(string! Key, string! Kind, string! Title, string! Text, string? Author, string? Url, string! State, string! StateRaw, System.DateTimeOffset CreatedAt, System.DateTimeOffset UpdatedAt, System.DateTimeOffset? ClosedAt, string! Version, System.Collections.Generic.IReadOnlyList<Aw.Connectors.Core.ConnectorLink!>! Links, string? Repo, Aw.Connectors.Core.ConnectorPullFacts? Pull = null) -> void
 Aw.Connectors.Core.GitHub.GitHubReviewRead.GitHubReviewRead(System.Collections.Generic.IReadOnlyList<Aw.Connectors.Core.ConnectorReview!>! Reviews, System.DateTimeOffset? RateLimitedUntil) -> void
-Aw.Connectors.Core.GitHub.GitHubPullDetail.GitHubPullDetail(bool Merged, bool Draft, System.DateTimeOffset? MergedAt, System.Collections.Generic.IReadOnlyList<string!>! Paths, System.Collections.Generic.IReadOnlyList<string!>? RequestedReviewers = null, string? HeadSha = null, bool? Mergeable = null, string? HeadRef = null, Aw.Connectors.Core.GitHub.GitHubIssue? Entry = null, string? HeadRepo = null) -> void
+Aw.Connectors.Core.GitHub.GitHubPullDetail.GitHubPullDetail(bool Merged, bool Draft, System.DateTimeOffset? MergedAt, System.Collections.Generic.IReadOnlyList<string!>! Paths, System.Collections.Generic.IReadOnlyList<string!>? RequestedReviewers = null, string? HeadSha = null, bool? Mergeable = null, string? HeadRef = null, Aw.Connectors.Core.GitHub.GitHubIssue? Entry = null, string? HeadRepo = null, int ReviewComments = 0) -> void
 Aw.Connectors.Core.IPullRereader
 Aw.Connectors.Core.IPullRereader.Reread(System.Collections.Generic.IReadOnlyList<string!>! keys, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Connectors.Core.PullReread!>
 Aw.Connectors.Core.PullReread
