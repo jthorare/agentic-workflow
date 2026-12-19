@@ -10,7 +10,7 @@ using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 
-namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
+namespace Aw.Sindri.Ui.Frames.Services.Tests.Views;
 
 /// <summary>Compare actual Skia pixels at 1000, 1280 and 1728 for typical, empty and recorded service runs.</summary>
 [Lane(TestLane.Integration)]

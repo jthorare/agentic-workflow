@@ -272,7 +272,8 @@ test_frame_suites_have_separate_90_second_rows() {
   local d="$WORK/frames" p
   make_fixture "$d"
   local projects=(Aw.Sindri.Ui.Frames.Tests Aw.Sindri.Ui.Frames.Panels.Tests Aw.Sindri.Ui.Frames.Home.Tests
-                  Aw.Sindri.Ui.Frames.Pages.Tests Aw.Sindri.Ui.Frames.Workflows.Tests Aw.Sindri.Ui.Frames.Shell.Tests)
+                  Aw.Sindri.Ui.Frames.Pages.Tests Aw.Sindri.Ui.Frames.Workflows.Tests Aw.Sindri.Ui.Frames.Shell.Tests
+                  Aw.Sindri.Ui.Frames.Services.Tests Aw.Sindri.Ui.Frames.SystemPage.Tests)
   printf '  - id: SindriUi\n    kind: package\n    tier: 4\n    projectPrefix: Aw.Sindri.Ui\n' >> "$d/deps.yaml"
   for p in Aw.Sindri.Ui.Tests "${projects[@]}"; do
     grep -Fq "Path=\"tests/$p/$p.csproj\"" "$ROOT/AgenticWorkflow.slnx" || fail "CI does not run $p from the solution"

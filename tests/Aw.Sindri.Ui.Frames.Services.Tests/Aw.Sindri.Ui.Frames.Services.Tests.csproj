@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The System page's Services card and the cards that share its rows. -->
+  <Import Project="../Aw.Sindri.Ui.Frames.props" />
+</Project>

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Agents, queues, jobs, projects, resources, services and settings. -->
+  <!-- Agents, queues, jobs, projects, resources and settings. -->
   <Import Project="../Aw.Sindri.Ui.Frames.props" />
   <ItemGroup>
     <Compile Include="../Aw.Sindri.Ui.Tests/Jobs/JobsFixture.cs" Link="Shared/JobsFixture.cs" />

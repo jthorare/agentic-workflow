@@ -9,7 +9,7 @@ using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.Views.Icons;
 
-namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
+namespace Aw.Sindri.Ui.Frames.SystemPage.Tests.Views;
 
 public sealed partial class SystemPublicationFramesTests
 {
