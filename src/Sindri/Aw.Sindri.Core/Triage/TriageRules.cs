@@ -5,11 +5,18 @@ using Aw.Sindri.Core.NeedsYou;
 namespace Aw.Sindri.Core.Triage;
 
 /// <summary>
-/// The pure triage rules (Boards PR 7, REQ-11). The risk is read from what the question says, never from a flag the asker sets: a question about a push, a merge, a deploy, a delete or extra usage is
-/// <see cref="TriageRisk.High"/>, and so is one with a choice that names them. The match is on the word stems, so it holds a question it should not before it lets one through.
+/// The pure triage rules (Boards PR 7, REQ-11). The risk comes from two facts, and either can make a question <see cref="TriageRisk.High"/>. First, the verb the asking node declares it will take once
+/// answered (<see cref="Events.WorkflowQuestionPayload.Action"/>): a verb not in the short harmless list is high-risk, so an unknown verb fails closed. Second, what the question says: a push, a merge, a deploy,
+/// a delete or extra usage in any of its texts. There is no flag the asker can set to say "low". The text match is on word stems, so it holds a question it should not before it lets one through.
 /// </summary>
 public static class TriageRules
 {
+    /// <summary>The slug of the workflow the owner activates to let triage answer.</summary>
+    public const string TriageWorkflowSlug = "inbox-triage";
+
+    // why: a closed list of verbs known to leave nothing outside the box and destroy nothing; every other verb, spelled any way, is the owner's
+    private static readonly HashSet<string> _harmlessActions = new(["comment", "label", "note", "record", "report", "read", "review", "answer", "triage", "retry", "rerun", "continue", "skip"], StringComparer.Ordinal);
+
     private static readonly string[] _highRisk = ["push", "merg", "deploy", "delet", "extra usage", "extra-usage", "extra_usage", "forc", "releas", "publish", "drop", "reset", "rebas", "overwrit", "destroy", "wipe", "rm -", "revert", "spend", "prod"];
 
     /// <summary>Gets the risk of a question.</summary>
@@ -27,8 +34,18 @@ public static class TriageRules
     public static TriageRisk RiskOf(Events.WorkflowQuestionPayload question)
     {
         ArgumentNullException.ThrowIfNull(question);
+        if (question.Action is { Length: > 0 } action && (string.IsNullOrWhiteSpace(action) || !_harmlessActions.Contains(action.Trim().ToLowerInvariant())))
+        {
+            return TriageRisk.High;
+        }
+
         return RiskOf([question.Question, question.Observed, question.Recommended, question.Tradeoff, .. question.Choices]);
     }
+
+    /// <summary>Whether a run is a run of the 'inbox-triage' workflow itself, whose questions are the owner's: triage must never answer its own.</summary>
+    /// <param name="run">The run that asks.</param>
+    /// <returns>True for a run of 'inbox-triage' at any revision.</returns>
+    public static bool IsTriageRun(WorkflowRunId run) => run.Value.StartsWith(TriageWorkflowSlug + "@", StringComparison.Ordinal);
 
     /// <summary>The view key of a question's triage row: the id of its needs-you row, so the two join.</summary>
     /// <param name="run">The run that asks.</param>

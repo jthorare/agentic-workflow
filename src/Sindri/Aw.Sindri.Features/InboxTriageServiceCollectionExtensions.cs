@@ -19,6 +19,7 @@ internal static class InboxTriageServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         return services
             .AddSingleton<IInboxTriageDispatcher, InboxTriageDispatcher>()
+            .AddSingleton<InboxTriageQueue>().AddSingleton<IInboxTriageScheduler>(static sp => sp.GetRequiredService<InboxTriageQueue>())
             .AddScoped<TriageAuthority>().AddScoped<TriageAnswerPort>()
             .AddSingleton<ITriageAnswerPort>(static sp => new ScopedTriageAnswerPort((run, answer, ct) => AnswerScoped(sp, run, answer, ct)))
             .AddScoped<IService<ReopenTriageRequest, ReopenTriageResponse>, ReopenTriageService>();

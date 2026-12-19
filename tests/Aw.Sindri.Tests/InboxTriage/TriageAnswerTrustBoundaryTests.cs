@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Triage;
@@ -57,6 +58,45 @@ public sealed class TriageAnswerTrustBoundaryTests
         var done = await rig.Port().Answer(await rig.TriageRun(), new TriageAnswerAsk(key, Text: null, "wait"), Token);
 
         Assert.Equal(TriageOutcome.Held, done.Value.Outcome);
+        Assert.Empty(rig.Answerer.Answers);
+    }
+
+    [Fact]
+    public async Task A_high_risk_question_the_owner_reopened_is_answered()
+    {
+        var rig = await TriageRig.Start();
+        await rig.Activate();
+        var key = await rig.Question(await rig.AskerRun(), "Push the fix branch to origin?", "yes", "no");
+        await rig.V.Fold(EventTypes.TriageReopened, new TriageReopened(key));
+
+        var done = await rig.Port().Answer(await rig.TriageRun(), new TriageAnswerAsk(key, Text: null, "no"), Token);
+
+        Assert.Equal((TriageOutcome.Answered, TriageRisk.High, "no"), (done.Value.Outcome, done.Value.Risk, done.Value.Answer));
+    }
+
+    [Fact]
+    public async Task A_question_whose_node_declares_an_unknown_verb_is_held()
+    {
+        var rig = await TriageRig.Start();
+        await rig.Activate();
+        var key = await rig.Question(new WorkflowQuestionPayload(await rig.AskerRun(), TriageRig.Ask, "Which style?", ["short", "long"], Default: null, TimeoutAt: null, "service:workflow") { Action = "nuke-the-cache" });
+
+        var done = await rig.Port().Answer(await rig.TriageRun(), new TriageAnswerAsk(key, Text: null, "short"), Token);
+
+        Assert.Equal(TriageOutcome.Held, done.Value.Outcome);
+        Assert.Empty(rig.Answerer.Answers);
+    }
+
+    [Fact]
+    public async Task The_triage_run_refuses_a_question_that_a_triage_run_asked()
+    {
+        var rig = await TriageRig.Start();
+        await rig.Activate();
+        var key = await rig.Question(await rig.TriageRun(), "Which style?", "short", "long");
+
+        var done = await rig.Port().Answer(await rig.TriageRun(), new TriageAnswerAsk(key, Text: null, "short"), Token);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, done.Error.Code);
         Assert.Empty(rig.Answerer.Answers);
     }
 

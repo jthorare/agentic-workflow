@@ -1,8 +1,6 @@
 using System.Text.Json.Nodes;
-using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Redaction;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
@@ -126,32 +124,26 @@ public sealed class LedgerQuestionPortTests
 
         _ = await Port().Post(new QuestionAsk(_run, _node, "Which style?", ["short", "long"], Default: null, TimeoutAt: null), Token);
 
-        var handed = Assert.Single(_triage.Questions);
+        var (handed, _) = Assert.Single(_triage.Questions);
         Assert.Equal(("Which style?", 1), (handed.Question, _h.Store.Events.Count));
     }
 
     [Fact]
-    public async Task A_triage_that_fails_leaves_the_question_posted()
+    public async Task A_posted_question_is_queued_as_the_first_attempt_and_keeps_its_scrubbed_action()
     {
         _ = await _h.HoldLease();
-        _triage.Fail = SindriErrors.GraphRunIdTaken.With("no");
 
-        var posted = await Port().Post(new QuestionAsk(_run, _node, "Which style?", [], Default: null, TimeoutAt: null), Token);
+        _ = await Port().Post(new QuestionAsk(_run, _node, "Which style?", [], Default: null, TimeoutAt: null) { Action = "push" }, Token);
 
-        Assert.True(posted.IsSuccess);
-        _ = Assert.Single(_h.Store.Events);
+        var (queued, attempt) = Assert.Single(_triage.Questions);
+        Assert.Equal(("push", 1), (queued.Action, attempt));
+        Assert.Contains("\"Action\":\"push\"", Assert.Single(_h.Store.Events).Envelope.Payload, StringComparison.OrdinalIgnoreCase);
     }
 
-    private sealed class RecordingTriage : IInboxTriageDispatcher
+    private sealed class RecordingTriage : IInboxTriageScheduler
     {
-        public List<WorkflowQuestionPayload> Questions { get; } = [];
+        public List<(WorkflowQuestionPayload Question, int Attempt)> Questions { get; } = [];
 
-        public Error? Fail { get; set; }
-
-        public ValueTask<Result<TriageDispatch>> Dispatch(WorkflowQuestionPayload question, CancellationToken cancellationToken)
-        {
-            Questions.Add(question);
-            return ValueTask.FromResult<Result<TriageDispatch>>(Fail is { } error ? error : TriageDispatch.Started);
-        }
+        public void Schedule(WorkflowQuestionPayload question, int attempt) => Questions.Add((question, attempt));
     }
 }

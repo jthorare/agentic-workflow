@@ -2485,6 +2485,13 @@
               "advanced": false
             },
             {
+              "name": "action",
+              "type": "text",
+              "required": false,
+              "caption": "What the node does once answered",
+              "advanced": false
+            },
+            {
               "name": "proof",
               "type": "text list",
               "required": false,

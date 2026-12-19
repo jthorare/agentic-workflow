@@ -21,4 +21,4 @@ The step fails in these cases:
 - `SND-TRIAGE-002`: the question is already settled.
 - `SND-TRIAGE-004`: no triage row exists for `key`.
 
-High risk means the text names push, merge, deploy, delete, release, publish, force or extra usage. You can put a held question back to open with the reopen action (`SND-TRIAGE-003` when it is not held).
+High risk means the asking node's `action` is not a known harmless verb, or the text names push, merge, deploy, delete, release, publish, force or extra usage. You can hand a held question to triage with `sindri triage reopen <key>` (`SND-TRIAGE-003` when it is not held). A question that the `inbox-triage` workflow asked itself is refused with `SND-AUTH-002`.

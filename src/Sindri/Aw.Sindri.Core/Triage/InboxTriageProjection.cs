@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Triage;
 
 /// <summary>
 /// Folds the question events into the 'inbox-triage' view (views.db 0021): a question is Open when it is low-risk and Held when it is high-risk, an answer settles it (whoever gave it), and the owner's
-/// 'triage.reopened' puts a Held row back to Open. A reopen of a row that is not Held changes nothing, so a replay cannot undo a settle.
+/// 'triage.reopened' puts a Held row back to Open, marks it owner-cleared (triage may answer it) and counts one more attempt. A reopen of a row that is not Held changes nothing, so a replay cannot undo a settle.
 /// </summary>
 /// <param name="events">Reads the payloads through the package's AwJson options.</param>
 internal sealed class InboxTriageProjection(EventFactory events) : IProjection
@@ -64,7 +64,7 @@ internal sealed class InboxTriageProjection(EventFactory events) : IProjection
         var at = recorded.Envelope.OccurredAt;
         return payload.IsError
             ? payload.Error
-            : await Edit(rows, payload.Value.Key, row => row.State == TriageState.Held ? row with { State = TriageState.Open, UpdatedAt = at } : row, cancellationToken).ConfigureAwait(false);
+            : await Edit(rows, payload.Value.Key, row => row.State == TriageState.Held ? row with { State = TriageState.Open, OwnerCleared = true, Attempt = row.Attempt + 1, UpdatedAt = at } : row, cancellationToken).ConfigureAwait(false);
     }
 
     // a question the view doesn't hold (it predates the view, or the node is not an ask) is skipped

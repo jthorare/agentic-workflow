@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Triage;
 
 namespace Aw.Sindri.Features.InboxTriage;
 
@@ -20,7 +21,7 @@ namespace Aw.Sindri.Features.InboxTriage;
 internal sealed class TriageAuthority(IWorkflowRunStore runs, IWorkflowStore workflows, ILedgerReader ledger, EventFactory events)
 {
     /// <summary>The slug of the workflow the owner activates to let triage answer.</summary>
-    internal const string WorkflowSlug = "inbox-triage";
+    internal const string WorkflowSlug = TriageRules.TriageWorkflowSlug;
 
     private const int Page = 200;
 

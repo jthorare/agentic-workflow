@@ -25,7 +25,24 @@ public sealed class TriageReopenAndMetaBridgeTests
         Assert.Equal(TriageState.Open, reopened.Value.State);
         var recorded = Assert.Single(rig.Slice.Store.Events, static e => e.Envelope.Type == EventTypes.TriageReopened);
         await rig.V.Apply([recorded]);
-        Assert.Equal(TriageState.Open, (await rig.V.Views.Get<InboxTriageRow>(Core.Views.ViewNames.InboxTriage, key, Token)).Value!.State);
+        var row = (await rig.V.Views.Get<InboxTriageRow>(Core.Views.ViewNames.InboxTriage, key, Token)).Value!;
+        Assert.Equal((TriageState.Open, 2, true), (row.State, row.Attempt, row.OwnerCleared));
+    }
+
+    [Fact]
+    public async Task A_reopen_queues_the_next_triage_attempt_of_that_question_and_a_refused_one_queues_nothing()
+    {
+        var rig = await TriageRig.Start();
+        var asker = await rig.AskerRun();
+        var key = await rig.Question(new WorkflowQuestionPayload(asker, TriageRig.Ask, "Push the branch?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow") { Item = 2 });
+        var scheduler = new RecordingScheduler();
+        using var owner = rig.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        _ = await Service(rig, scheduler).Handle(new ReopenTriageRequest(key), Token);
+        _ = await Service(rig, scheduler).Handle(new ReopenTriageRequest("question:nobody@1:1:ask"), Token);
+
+        var (queued, attempt) = Assert.Single(scheduler.Queued);
+        Assert.Equal((asker, TriageRig.Ask, 2, "Push the branch?", 2), (queued.Run, queued.Node, queued.Item, queued.Question, attempt));
     }
 
     [Fact]
@@ -79,5 +96,12 @@ public sealed class TriageReopenAndMetaBridgeTests
         Assert.Empty(rig.Slice.Store.Events);
     }
 
-    private static ReopenTriageService Service(TriageRig rig) => new(rig.Slice.Callers, rig.V.Views, rig.Slice.Held, rig.Slice.Store, rig.Slice.Events);
+    private static ReopenTriageService Service(TriageRig rig, RecordingScheduler? scheduler = null) => new(rig.Slice.Callers, rig.V.Views, rig.Slice.Held, rig.Slice.Store, rig.Slice.Events, scheduler ?? new RecordingScheduler());
+
+    private sealed class RecordingScheduler : IInboxTriageScheduler
+    {
+        public List<(WorkflowQuestionPayload Question, int Attempt)> Queued { get; } = [];
+
+        public void Schedule(WorkflowQuestionPayload question, int attempt) => Queued.Add((question, attempt));
+    }
 }

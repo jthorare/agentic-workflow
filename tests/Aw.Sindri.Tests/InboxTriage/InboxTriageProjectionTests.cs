@@ -23,6 +23,17 @@ public sealed class InboxTriageProjectionTests
     }
 
     [Fact]
+    public async Task A_declared_unknown_verb_holds_a_question_with_a_plain_text()
+    {
+        var rig = await TriageRig.Start();
+        var asker = await rig.AskerRun();
+
+        var key = await rig.Question(new WorkflowQuestionPayload(asker, TriageRig.Ask, "Which style?", [], Default: null, TimeoutAt: null, "service:workflow") { Action = "nuke-the-cache" });
+
+        Assert.Equal((TriageState.Held, TriageRisk.High), Shape(await Row(rig, key)));
+    }
+
+    [Fact]
     public async Task An_answer_settles_the_row_whoever_gave_it()
     {
         var rig = await TriageRig.Start();
@@ -50,6 +61,21 @@ public sealed class InboxTriageProjectionTests
 
         Assert.Equal(TriageState.Open, (await Row(rig, held)).State);
         Assert.Equal(TriageState.Settled, (await Row(rig, settled)).State);
+    }
+
+    [Fact]
+    public async Task A_reopen_clears_the_row_for_triage_and_counts_one_more_attempt_once_per_reopen()
+    {
+        var rig = await TriageRig.Start();
+        var key = await rig.Question(await rig.AskerRun(), "Push the branch?", "yes", "no");
+        var before = await Row(rig, key);
+
+        await rig.V.Fold(EventTypes.TriageReopened, new TriageReopened(key));
+        await rig.V.Fold(EventTypes.TriageReopened, new TriageReopened(key));
+
+        var row = await Row(rig, key);
+        Assert.Equal((1, false, TriageRisk.High), (before.Attempt, before.OwnerCleared, before.Risk));
+        Assert.Equal((2, true, TriageRisk.High), (row.Attempt, row.OwnerCleared, row.Risk));
     }
 
     [Fact]

@@ -21,13 +21,11 @@ public sealed class InboxTriageDispatcherTests
     [Fact]
     public async Task A_low_risk_question_starts_one_triage_run_and_a_repeat_is_a_dedupe()
     {
-        var rig = await TriageRig.Start();
-        await rig.Activate();
-        var starter = new Starter(rig);
+        var (rig, starter, question) = await Ready("Which style?");
         var dispatcher = Dispatcher(rig, starter);
 
-        var first = await dispatcher.Dispatch(Question("Which style?"), Token);
-        var second = await dispatcher.Dispatch(Question("Which style?"), Token);
+        var first = await dispatcher.Dispatch(question, 1, Token);
+        var second = await dispatcher.Dispatch(question, 1, Token);
 
         Assert.Equal((TriageDispatch.Started, TriageDispatch.Deduplicated), (first.Value, second.Value));
         var started = Assert.Single(starter.Started);
@@ -38,11 +36,20 @@ public sealed class InboxTriageDispatcherTests
     [Fact]
     public async Task A_high_risk_question_starts_nothing()
     {
-        var rig = await TriageRig.Start();
-        await rig.Activate();
-        var starter = new Starter(rig);
+        var (rig, starter, question) = await Ready("Deploy to prod?");
 
-        var done = await Dispatcher(rig, starter).Dispatch(Question("Deploy to prod?"), Token);
+        var done = await Dispatcher(rig, starter).Dispatch(question, 1, Token);
+
+        Assert.Equal(TriageDispatch.Held, done.Value);
+        Assert.Empty(starter.Started);
+    }
+
+    [Fact]
+    public async Task A_question_whose_node_declares_an_unknown_verb_starts_nothing()
+    {
+        var (rig, starter, question) = await Ready("Which style?", action: "nuke-the-cache");
+
+        var done = await Dispatcher(rig, starter).Dispatch(question, 1, Token);
 
         Assert.Equal(TriageDispatch.Held, done.Value);
         Assert.Empty(starter.Started);
@@ -55,8 +62,9 @@ public sealed class InboxTriageDispatcherTests
         await rig.Activate();
         var starter = new Starter(rig);
         var own = Question("Which style?") with { Run = WorkflowRunId.From("inbox-triage@1:5") };
+        _ = await rig.Question(own);
 
-        var done = await Dispatcher(rig, starter).Dispatch(own, Token);
+        var done = await Dispatcher(rig, starter).Dispatch(own, 1, Token);
 
         Assert.Equal(TriageDispatch.Held, done.Value);
         Assert.Empty(starter.Started);
@@ -67,21 +75,71 @@ public sealed class InboxTriageDispatcherTests
     {
         var rig = await TriageRig.Start();
         var starter = new Starter(rig);
+        _ = await rig.Question(Question("Which style?"));
 
-        var done = await Dispatcher(rig, starter).Dispatch(Question("Which style?"), Token);
+        var done = await Dispatcher(rig, starter).Dispatch(Question("Which style?"), 1, Token);
 
         Assert.Equal(TriageDispatch.NoWorkflow, done.Value);
         Assert.Empty(starter.Started);
     }
 
     [Fact]
-    public async Task A_failed_start_is_tried_again_after_one_second_then_four_and_then_gives_up()
+    public async Task An_owner_reopen_is_the_next_attempt_and_starts_a_second_run_of_the_same_question()
+    {
+        var (rig, starter, question) = await Ready("Push the branch?");
+        var dispatcher = Dispatcher(rig, starter);
+        await rig.V.Fold(EventTypes.TriageReopened, new TriageReopened("question:morning-check@1:1:ask"));
+
+        var first = await dispatcher.Dispatch(question, 2, Token);
+        var again = await dispatcher.Dispatch(question, 2, Token);
+
+        Assert.Equal((TriageDispatch.Started, TriageDispatch.Deduplicated), (first.Value, again.Value));
+        _ = Assert.Single(starter.Started);
+        Assert.NotEqual(GraphOccurrence.Of("triage:question:morning-check@1:1:ask:1"), starter.Started[0].Occurrence);
+    }
+
+    [Fact]
+    public async Task A_question_the_views_have_not_folded_yet_waits_and_then_starts()
     {
         var rig = await TriageRig.Start();
         await rig.Activate();
-        var starter = new Starter(rig) { Failures = 99 };
+        var starter = new Starter(rig);
         var clock = new FakeTimeProvider();
-        var pending = Dispatcher(rig, starter, clock).Dispatch(Question("Which style?"), Token).AsTask();
+        var pending = Dispatcher(rig, starter, clock).Dispatch(Question("Which style?"), 1, Token).AsTask();
+
+        await Task.Delay(50, Token);
+        Assert.False(pending.IsCompleted);
+        Assert.Equal(0, starter.Calls);
+        _ = await rig.Question(Question("Which style?"));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var done = await pending;
+
+        Assert.Equal(TriageDispatch.Started, done.Value);
+    }
+
+    [Fact]
+    public async Task A_question_that_never_reaches_the_views_gives_up_with_not_found_after_the_tries()
+    {
+        var rig = await TriageRig.Start();
+        await rig.Activate();
+        var clock = new FakeTimeProvider();
+        var pending = Dispatcher(rig, new Starter(rig), clock).Dispatch(Question("Which style?"), 1, Token).AsTask();
+
+        await Task.Delay(50, Token);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await Task.Delay(50, Token);
+        clock.Advance(TimeSpan.FromSeconds(4));
+        var done = await pending;
+
+        Assert.Equal(SindriErrors.TriageNotFound.Code, done.Error.Code);
+    }
+
+    [Fact]
+    public async Task A_failed_start_is_tried_again_after_one_second_then_four_and_then_gives_up()
+    {
+        var (rig, starter, question) = await Ready("Which style?", failures: 99);
+        var clock = new FakeTimeProvider();
+        var pending = Dispatcher(rig, starter, clock).Dispatch(question, 1, Token).AsTask();
 
         await Settle(starter, tries: 1);
         Assert.False(pending.IsCompleted);
@@ -98,11 +156,9 @@ public sealed class InboxTriageDispatcherTests
     [Fact]
     public async Task A_start_that_works_on_the_second_try_is_started()
     {
-        var rig = await TriageRig.Start();
-        await rig.Activate();
-        var starter = new Starter(rig) { Failures = 1 };
+        var (rig, starter, question) = await Ready("Which style?", failures: 1);
         var clock = new FakeTimeProvider();
-        var pending = Dispatcher(rig, starter, clock).Dispatch(Question("Which style?"), Token).AsTask();
+        var pending = Dispatcher(rig, starter, clock).Dispatch(question, 1, Token).AsTask();
 
         await Settle(starter, tries: 1);
         clock.Advance(TimeSpan.FromSeconds(1));
@@ -112,7 +168,16 @@ public sealed class InboxTriageDispatcherTests
         Assert.Equal(2, starter.Calls);
     }
 
-    private static InboxTriageDispatcher Dispatcher(TriageRig rig, Starter starter, FakeTimeProvider? clock = null) => new(rig.Workflows, starter, clock ?? new FakeTimeProvider());
+    private static async Task<(TriageRig Rig, Starter Starter, WorkflowQuestionPayload Question)> Ready(string text, string? action = null, int failures = 0)
+    {
+        var rig = await TriageRig.Start();
+        await rig.Activate();
+        var question = Question(text) with { Action = action };
+        _ = await rig.Question(question);
+        return (rig, new Starter(rig) { Failures = failures }, question);
+    }
+
+    private static InboxTriageDispatcher Dispatcher(TriageRig rig, Starter starter, FakeTimeProvider? clock = null) => new(rig.Workflows, starter, rig.V.Views, clock ?? new FakeTimeProvider());
 
     private static WorkflowQuestionPayload Question(string text) =>
         new(_asker, NodeId.From("ask"), text, ["short", "long"], Default: null, TimeoutAt: null, "service:workflow");

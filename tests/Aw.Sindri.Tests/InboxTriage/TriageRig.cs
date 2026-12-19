@@ -73,6 +73,13 @@ internal sealed class TriageRig
         return Core.Triage.TriageRules.KeyOf(run, Ask, item: null);
     }
 
+    /// <summary>A question exactly as the test built it (a declared action, an item), folded into the views; returns its triage key.</summary>
+    internal async Task<string> Question(WorkflowQuestionPayload payload)
+    {
+        await V.Fold(EventTypes.WorkflowQuestion, payload);
+        return Core.Triage.TriageRules.KeyOf(payload.Run, payload.Node, payload.Item);
+    }
+
     internal TriageAuthority Authority() => new(Runs, Workflows, Slice.Store, Slice.Events);
 
     internal TriageAnswerPort Port() =>

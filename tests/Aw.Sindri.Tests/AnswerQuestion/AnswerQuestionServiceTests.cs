@@ -119,31 +119,60 @@ public sealed class AnswerQuestionServiceTests
     }
 
     [Fact]
-    public async Task An_agent_session_is_refused_with_auth_and_nothing_is_delivered()
+    public async Task An_agent_session_answers_a_low_risk_question_and_the_answer_carries_its_actor()
     {
         _ = await _h.HoldLease();
         var run = await Insert(2, WorkflowRunStatus.Running);
+        await _v.Fold(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Which style?", ["short", "long"], Default: null, TimeoutAt: null, "service:workflow"));
         using var scope = _h.Callers.Enter(A.Caller().Session().Build());
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "session:abc123"), Token);
+        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, Text: null, "short", "session:abc123"), Token);
 
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Empty(_answerer.Answers);
-        Assert.Empty(_h.Store.Events);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("session:abc123", Assert.Single(_answerer.Answers).By);
     }
 
-    [Fact]
-    public async Task A_session_answering_a_high_risk_question_gets_the_triage_refusal()
+    [Theory]
+    [InlineData("Deploy to prod?", null)]
+    [InlineData("Which style?", "push")]
+    [InlineData("Which style?", "nuke-the-cache")]
+    public async Task A_session_answering_a_high_risk_question_gets_the_triage_refusal(string question, string? action)
     {
         _ = await _h.HoldLease();
         var run = await Insert(2, WorkflowRunStatus.Running);
-        await _v.Fold(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Deploy to prod?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow"));
+        await _v.Fold(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, question, ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow") { Action = action });
         using var scope = _h.Callers.Enter(A.Caller().Session().Build());
 
         var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "session:abc123"), Token);
 
         Assert.Equal(SindriErrors.TriageHighRisk.Code, result.Error.Code);
         Assert.Empty(_answerer.Answers);
+        Assert.Empty(_h.Store.Events);
+    }
+
+    [Fact]
+    public async Task A_session_answering_a_question_the_views_do_not_know_yet_is_held_for_the_owner()
+    {
+        _ = await _h.HoldLease();
+        var run = await Insert(2, WorkflowRunStatus.Running);
+        using var scope = _h.Callers.Enter(A.Caller().Session().Build());
+
+        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "session:abc123"), Token);
+
+        Assert.Equal(SindriErrors.TriageHighRisk.Code, result.Error.Code);
+        Assert.Empty(_answerer.Answers);
+    }
+
+    [Fact]
+    public async Task The_owner_answers_a_high_risk_question()
+    {
+        _ = await _h.HoldLease();
+        var run = await Insert(2, WorkflowRunStatus.Running);
+        await _v.Fold(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Deploy to prod?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow"));
+
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "owner"));
+
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]

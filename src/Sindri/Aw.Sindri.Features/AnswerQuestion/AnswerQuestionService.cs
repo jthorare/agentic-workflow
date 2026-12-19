@@ -10,33 +10,41 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.AnswerQuestion;
 
 /// <summary>
-/// Answers a question by run and node ('sindri answer', the workflow_answer tool): only the person at the keyboard may (Boards PR 7). A session or service gets 'SND-AUTH-002', and
-/// 'SND-TRIAGE-001' when the question is a high-risk one; <see cref="QuestionDelivery"/> then checks, delivers and records the answer. The inbox-triage workflow answers through its own port, not here.
+/// Answers a question by run and node ('sindri answer', the workflow_answer tool). Any caller may answer a low-risk question, and the answer carries the caller's actor. A high-risk question (a push, merge,
+/// deploy, delete or extra usage, or an unknown verb the asking node declared; <see cref="TriageRules"/>) is for the person at the keyboard: a session or service gets 'SND-TRIAGE-001'. A question whose
+/// risk the views can't confirm counts as high, so a gap in the views never opens a door. <see cref="QuestionDelivery"/> then checks, delivers and records the answer.
 /// </summary>
 /// <param name="delivery">Delivers the answer.</param>
 /// <param name="callers">The caller's class.</param>
-/// <param name="views">Reads the triage row, to name a refused high-risk answer.</param>
+/// <param name="views">Reads the triage row, which holds the question's risk.</param>
 internal sealed class AnswerQuestionService(QuestionDelivery delivery, ICallerContextAccessor callers, IViewReader views) : IService<AnswerQuestionRequest, AnswerQuestionResponse>
 {
     public async ValueTask<Result<AnswerQuestionResponse>> Handle(AnswerQuestionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "answering a question") is { } refused)
+        if (OwnerCaller.Refusal(callers, "answering a high-risk question") is not null && await HighRisk(request, cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            return await Refused(request, refused, cancellationToken).ConfigureAwait(false);
+            return refused;
         }
 
         var delivered = await delivery.Deliver(new GraphAnswer(request.Run, request.Node, request.Text, request.Choice, request.By) { Item = request.Item }, request.Ask, cancellationToken).ConfigureAwait(false);
         return delivered.IsError ? delivered.Error : new AnswerQuestionResponse(request.Run, request.Node, delivered.Value, request.By);
     }
 
-    /// <summary>A non-human caller: 'SND-TRIAGE-001' when the stored triage row says high risk, else the plain refusal.</summary>
-    private async ValueTask<Result<AnswerQuestionResponse>> Refused(AnswerQuestionRequest request, Error plain, CancellationToken cancellationToken)
+    /// <summary>For a non-human caller: null when the stored triage row says low risk, else 'SND-TRIAGE-001' (or the read's error).</summary>
+    private async ValueTask<Error?> HighRisk(AnswerQuestionRequest request, CancellationToken cancellationToken)
     {
         var key = TriageRules.KeyOf(request.Run, request.Node, request.Item);
         var row = await views.Get<InboxTriageRow>(ViewNames.InboxTriage, key, cancellationToken).ConfigureAwait(false);
-        return row is { IsError: false, Value.Risk: TriageRisk.High }
-            ? SindriErrors.TriageHighRisk.With("a high-risk question is for the person at the keyboard (fix: answer it from your own terminal or the app)")
-            : plain;
+        if (row.IsError)
+        {
+            return row.Error;
+        }
+
+        return row.Value is { Risk: TriageRisk.Low }
+            ? null
+            : SindriErrors.TriageHighRisk.With(row.Value is null
+                ? "the question's risk isn't known yet, so it is held for the person at the keyboard (fix: wait a moment and answer again, or answer from your own terminal or the app)"
+                : "a high-risk question is for the person at the keyboard (fix: answer it from your own terminal or the app)");
     }
 }
