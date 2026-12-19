@@ -91,6 +91,7 @@ internal sealed partial class BoardCardViewModel
 
     private void Draw(BoardPrStatusView? pr, string column, string title, (int Sessions, int Worktrees) work, IReadOnlyList<string>? rexBlocks)
     {
+        ForgetMoveOf(Column, column);
         (_pr, Column) = (pr, column);
         Title = BoardText.Clean(title) is { Length: > 0 } clean ? clean : Id;
         Bucket = BoardBucket.Of(pr?.Radar);
