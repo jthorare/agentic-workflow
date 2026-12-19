@@ -1,9 +1,12 @@
 using System.Text.Json.Nodes;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Redaction;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Host.Models;
 using Aw.Sindri.Infrastructure.Text;
 
@@ -20,7 +23,9 @@ public sealed class LedgerQuestionPortTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private LedgerQuestionPort Port() => new(_h.Store, _h.Held, _h.Events, _h.Callers, new RedactingScrubber(Redactor.Default));
+    private readonly RecordingTriage _triage = new();
+
+    private LedgerQuestionPort Port() => new(_h.Store, _h.Held, _h.Events, _h.Callers, new RedactingScrubber(Redactor.Default), _triage);
 
     [Fact]
     public async Task A_post_appends_one_event_with_the_question_choices_default_and_deadline()
@@ -112,5 +117,41 @@ public sealed class LedgerQuestionPortTests
 
         Assert.True(posted.IsError);
         Assert.Empty(_h.Store.Events);
+    }
+
+    [Fact]
+    public async Task A_posted_question_is_handed_to_the_triage_after_it_is_in_the_ledger()
+    {
+        _ = await _h.HoldLease();
+
+        _ = await Port().Post(new QuestionAsk(_run, _node, "Which style?", ["short", "long"], Default: null, TimeoutAt: null), Token);
+
+        var handed = Assert.Single(_triage.Questions);
+        Assert.Equal(("Which style?", 1), (handed.Question, _h.Store.Events.Count));
+    }
+
+    [Fact]
+    public async Task A_triage_that_fails_leaves_the_question_posted()
+    {
+        _ = await _h.HoldLease();
+        _triage.Fail = SindriErrors.GraphRunIdTaken.With("no");
+
+        var posted = await Port().Post(new QuestionAsk(_run, _node, "Which style?", [], Default: null, TimeoutAt: null), Token);
+
+        Assert.True(posted.IsSuccess);
+        _ = Assert.Single(_h.Store.Events);
+    }
+
+    private sealed class RecordingTriage : IInboxTriageDispatcher
+    {
+        public List<WorkflowQuestionPayload> Questions { get; } = [];
+
+        public Error? Fail { get; set; }
+
+        public ValueTask<Result<TriageDispatch>> Dispatch(WorkflowQuestionPayload question, CancellationToken cancellationToken)
+        {
+            Questions.Add(question);
+            return ValueTask.FromResult<Result<TriageDispatch>>(Fail is { } error ? error : TriageDispatch.Started);
+        }
     }
 }

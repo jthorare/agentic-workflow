@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Triage;
 
 namespace Aw.Sindri.Host.Models;
 
@@ -16,7 +17,8 @@ namespace Aw.Sindri.Host.Models;
 /// <param name="events">Builds the entry.</param>
 /// <param name="callers">The caller, when there is one.</param>
 /// <param name="scrubber">Scrubs every text of the question before the ledger stores them.</param>
-internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, EventFactory events, ICallerContextAccessor callers, ITextScrubber scrubber) : IQuestionPort
+/// <param name="triage">Hands a posted question to the owner-activated 'inbox-triage' workflow (Boards PR 7).</param>
+internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, EventFactory events, ICallerContextAccessor callers, ITextScrubber scrubber, IInboxTriageDispatcher triage) : IQuestionPort
 {
     public async ValueTask<Result<Unit>> Post(QuestionAsk ask, CancellationToken cancellationToken)
     {
@@ -38,7 +40,14 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
         };
         var entry = events.Entry(EventTypes.WorkflowQuestion, payload, QuestionAsks.Key(EventTypes.WorkflowQuestion, ask.Run, ask.Node, ask.Item));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : Unit.Value;
+        if (appended.IsError)
+        {
+            return appended.Error;
+        }
+
+        // why: the question is in the ledger and shows to the owner whatever the triage does, so a start that fails after its tries costs the owner nothing but the help
+        _ = await triage.Dispatch(payload, cancellationToken).ConfigureAwait(false);
+        return Unit.Value;
     }
 
     private string? Scrubbed(string? text) => text is null ? null : scrubber.Scrub(text);

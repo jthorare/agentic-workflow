@@ -386,3 +386,13 @@ Limits: `forEach.maxItems` (profile `workflow.forEach.maxItems`, default 200, at
 ### Rebuild jobs
 
 The job runner shares one turn across code indexing, code embedding, map builds, map refreshes and concept scans, including manual jobs. A queued job keeps its normal job id and can be cancelled. Other job kinds bypass this turn. Before starting service work, the runner checks the last GC sample against the runtime's high memory load threshold. It waits 30 seconds between checks, up to five minutes because the sample can be stale. Job progress records the wait. This delays new work and leaves running work alone.
+
+## The `triage_answer` block (inbox triage, #4918 M4 PR 7)
+
+One node run answers one low-risk question in the owner's NeedsYou list. `TriageAnswerBlock` (Core) reads `key`, `choice` and `text` and calls `ITriageAnswerPort`. The live port is `TriageAnswerPort` (`Features/InboxTriage`), behind `ScopedTriageAnswerPort`. It refuses with `SND-AUTH-002` unless the run is live, belongs to the workflow slug `inbox-triage`, and that slug's active revision was activated by the human (same rule as `board_settle`). A high-risk row (the text names push, merge, deploy, delete, release, publish, force or extra usage) is never answered: the node takes the `held` branch. A settled row gets `SND-TRIAGE-002`.
+
+`InboxTriageDispatcher` starts the `inbox-triage` run after `LedgerQuestionPort` appends `workflow.question`. The run id comes from `GraphOccurrence.Of("triage:<key>")`, so a repeat is `SND-GRAPH-100` and counts as deduplicated. A failed start retries after 1 s and 4 s, then gives up. The `inbox-triage` workflow's own questions are never dispatched.
+
+The `view_inbox_triage` table (views.db migration 0021, view `inbox-triage`) holds one row per question key with state Open, Held or Settled and its risk. `triage.reopened` moves a Held row to Open (`ReopenTriageService`, owner only); a Settled row is `SND-TRIAGE-002`.
+
+`standing-instructions` and `router-corrections` memories are writable only by the human (`ReservedMemoryNames`, checked in the create, write and forget services).
