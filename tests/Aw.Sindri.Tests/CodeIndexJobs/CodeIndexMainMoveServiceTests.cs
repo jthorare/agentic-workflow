@@ -133,6 +133,17 @@ public sealed class CodeIndexMainMoveServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_checkout_on_main_behind_the_default_tip_with_the_index_at_the_tip_starts_nothing_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true, defaultTip: CodeIndexJobsRig.New);
+
+        _ = await Run();
+
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_repo_off_its_default_branch_with_no_default_branch_commit_starts_nothing_gh3181()
     {
         _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: null);

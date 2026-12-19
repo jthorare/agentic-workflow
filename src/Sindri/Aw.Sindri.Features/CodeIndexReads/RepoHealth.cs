@@ -125,9 +125,9 @@ public sealed record RepoHealth(string Repo, string State, int? EmbeddingsPercen
         return Word(waiting: null, missing, behind: missing || Moved(status, live), live);
     }
 
-    // The index answers for the default branch: off it, "behind" is the default tip against the index, not the checkout's feature head (#5614); with no tip to compare, the head decides.
+    // The index answers for the default branch: "behind" is the default tip against the index, on or off the default branch, as the build service decides (#5614); with no tip to compare, the head decides.
     private static bool Moved(RepoStatus status, IndexRepoHead? live) =>
-        live is { OnDefaultBranch: false, DefaultTip: { } tip } ? tip != status.Commit : live?.Head is { } head && head != status.Commit;
+        live is { DefaultTip: { } tip } ? tip != status.Commit : live?.Head is { } head && head != status.Commit;
 
     private static string Word(string? waiting, bool missing, bool behind, IndexRepoHead? live) =>
         waiting is not null ? "waiting" : missing ? MissingWord(live) : behind ? "stale" : "ok";

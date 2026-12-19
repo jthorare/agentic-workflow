@@ -2,7 +2,7 @@ namespace Aw.Sindri.Core.Scheduling;
 
 /// <summary>
 /// The pure decision of a service that acts when a repo's checkout moves along its default branch (owner F1: the context map refresh now, the code index build later; each repo compared by name).
-/// A running job first, then nothing when none moved since the last success (or no repo is on its default branch), unless the rules changed: a rules change starts a job whatever branch the checkouts are on (#5614), then the backoff after failures in a row
+/// A running job first, then nothing when no repo is on its default branch or none moved since the last success, then the backoff after failures in a row
 /// (the same 5, 10, 20, 40, then 60 minutes as <see cref="SyncGapDecision"/>, counted from the newest failure; any other outcome resets it).
 /// A repo that was removed or left its default branch is no reason to start by itself; one that was added or moved is.
 /// </summary>
@@ -33,7 +33,7 @@ public static class MainMoveDecision
             return MainMoveAction.JobRunning;
         }
 
-        if (!input.RulesChanged && (input.OnDefaultHeads.Count == 0 || !Moved(input.OnDefaultHeads, input.LastSucceededHeads)))
+        if (input.OnDefaultHeads.Count == 0 || !(input.RulesChanged || Moved(input.OnDefaultHeads, input.LastSucceededHeads)))
         {
             return MainMoveAction.Nothing;
         }
