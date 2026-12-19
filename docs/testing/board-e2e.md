@@ -5,6 +5,8 @@ server, opens `sindri-ui` under its own Xvfb with the UI driver on, and drives t
 The forge is the file-backed fake and the agent sessions are fixture files. The check calls no GitHub, Linear or model API and spends nothing.
 It drops the caller's keys, points Jev at a dead loopback port and puts stubs of `codex`, `cursor-agent`, `agy`, `claude` and `gh` first on
 `PATH`. Each stub writes its call to `cli-calls.txt` in the run's output folder and exits 1, so no real CLI runs.
+It also sets `context.labeling.enabled: false` in the scratch profile. Labeling is on by default, and the map build would send three prompts to the
+first agent CLI that answers.
 
 It is a heavy-lane check. A lane lead or the owner runs it by hand on their own box. No CI job runs it (`.agents/rules/csharp-testing.md`, "Lanes").
 

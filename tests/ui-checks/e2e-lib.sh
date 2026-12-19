@@ -11,8 +11,8 @@
 #                              scripts/run-test-guard.sh, else this run's AW_SINDRI_HOME. It finds children nobody named (a probe serve started)
 #   e2e_app_start [<w> <h>]    Xvfb (xvfb-lib.sh, never xvfb-run), this checkout's sindri-ui in its own process group, the driver ready, the window sized
 #   e2e_no_outside_calls       drop the caller's keys and tokens and point Jev at a dead loopback port (e2e_init calls it first)
-#   e2e_stub_clis              stubs for codex, cursor-agent, agy, claude and gh first on PATH (in $OUT/stub-bin): each adds its name and arguments to
-#                              $OUT/cli-calls.txt and exits 1, so no real CLI runs under the owner's sign-in (e2e_init calls it before anything starts)
+#   e2e_stub_clis              stubs for codex, cursor-agent, agy, claude and gh first on PATH (in $OUT/stub-bin): each adds its name and arguments, as
+#                              one line, to $OUT/cli-calls.txt and exits 1, so no real CLI runs under the owner's sign-in (e2e_init calls it before anything starts)
 #   e2e_cli_calls_ok           0 when the stubs got only the calls the check knows (E2E_KNOWN_CLI_CALLS) and got each of them; else the difference is
 #                              printed and it returns 1. A new probe somebody adds to serve shows up here
 #   e2e_cleanup                the EXIT trap: snapshot, stop the app's group, `fixture down`, reap by AW_SINDRI_HOME (ctx_reap), stop the Xvfb,
@@ -58,8 +58,8 @@ e2e_stub_clis() {
   local dir="$OUT/stub-bin" name
   mkdir -p "$dir" && : > "$OUT/cli-calls.txt" || return 1
   for name in codex cursor-agent agy claude gh; do
-    # The record's path is quoted into the stub, so it needs nothing from the environment it is started with.
-    printf '#!/bin/sh\nprintf "%%s\\n" "%s $*" >> %s\nexit 1\n' "$name" "$(printf '%q' "$OUT/cli-calls.txt")" > "$dir/$name" || return 1
+    # The record's path is quoted into the stub, so it needs nothing from the environment it is started with. A prompt has line ends: they become spaces.
+    printf '#!/bin/sh\nline="$(printf "%%s" "%s $*" | tr "\\r\\n" "  ")"\nprintf "%%s\\n" "$line" >> %s\nexit 1\n' "$name" "$(printf '%q' "$OUT/cli-calls.txt")" > "$dir/$name" || return 1
     chmod +x "$dir/$name" || return 1
   done
   export PATH="$dir:$PATH"

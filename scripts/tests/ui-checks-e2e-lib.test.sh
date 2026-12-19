@@ -120,11 +120,12 @@ out="$(
   e2e_cli_calls_ok; echo "missing=$?"
   env -i PATH="$PATH" agy models
   e2e_cli_calls_ok; echo "known=$?"
-  claude -p "hello"; gh api user
+  claude -p "hello
+there"; gh api user
   e2e_cli_calls_ok; echo "extra=$?"
 )"
 check_eq "the stub CLIs record every call, and only the known probes are accepted" "$(echo "$out" | tr '\n' ';')" \
-  "codex=1;never reached the stub: agy models;missing=1;known=0;unexpected: claude -p hello;unexpected: gh api user;extra=1;"
+  "codex=1;never reached the stub: agy models;missing=1;known=0;unexpected: claude -p hello there;unexpected: gh api user;extra=1;"
 
 # 5. Usage errors exit 2 and start nothing.
 bash "$RUN" --runs 0 > /dev/null 2>&1; check_eq "--runs 0 is a usage error" "$?" "2"

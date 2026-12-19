@@ -231,7 +231,7 @@ c7_reviews() {
 
 c8_no_real_cli() {
   local odd
-  odd="$(e2e_cli_calls_ok)" || { miss "the stub CLIs got other calls than the three known probes: $(printf '%s' "$odd" | tr '\n' ';')"; return 1; }
+  odd="$(e2e_cli_calls_ok)" || { miss "the stub CLIs got other calls than the three known probes: $(printf '%s' "$odd" | cut -c1-160 | tr '\n' ';')"; return 1; }
 }
 
 # --- setup ----------------------------------------------------------------------------------------------------------------------------------
@@ -246,6 +246,11 @@ fixture() { # $1 log name, then the fixture verb: every verb that starts or rest
   e2e_record_serve
 }
 fixture up up
+# The map build names its features with the first agent CLI that answers (context.labeling, on by default): off before the first build, so nothing asks a
+# model; c8 checks it. `reviews up` takes a context: block only with the fixture's own sources in it (projects_profile), so they are written here too.
+profile="$AW_SINDRI_HOME/profile/profile.yaml"
+awk '{print} /^user:/ {print "context:\n  labeling: { enabled: false }\n  sources:\n    linear: { teams: [SPL] }\n    github: { repos: [acme/api, acme/web] }"}' "$profile" > "$OUT/profile.yaml" \
+  && cp "$OUT/profile.yaml" "$profile" && bash "$PROVE" profile validate > "$OUT/profile-validate.log" 2>&1 || setup_fail "could not turn the map's labeling off in $profile"
 fixture context context up
 fixture reviews reviews up
 fixture wall wall up
