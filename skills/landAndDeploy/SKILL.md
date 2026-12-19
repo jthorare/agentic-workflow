@@ -190,7 +190,7 @@ source "$SHARED_DIR/repo-slug.sh"
 
 14. Branch on verdict:
     - **SUCCESS:** auto-**Invoke skill `canary`**, passing the release-id. When this skill received `--schedule +<n>h`, forward it to `/canary` unchanged, so the soak check runs after the main window. Never add a schedule that was not asked for. If this skill received `--skip-docs` (directly or propagated from `/shipRelease`), forward `--skip-docs` to `/canary` so it suppresses its own `/syncDocs` auto-chain on HEALTHY.
-    - **DEGRADED:** do NOT silently stop and never roll back on your own — **Ask the user:** "Deploy is DEGRADED ({reason}). Proceed to /canary monitoring, roll back, or stop?" Options: `Proceed to canary` (invoke `/canary` with the release-id), `Roll back` (print the rollback path, `gh pr revert` or repo-specific, and stop), `Stop` (record the choice in deploy.md and exit).
+    - **DEGRADED:** do NOT silently stop and never roll back on your own — **Ask the user:** "Deploy is DEGRADED ({reason}). Proceed to /canary monitoring, roll back, or stop?" Options: `Proceed to canary` (invoke `/canary` with the release-id, plus `--skip-docs` and `--schedule` when this run had them), `Roll back` (print the rollback path, `gh pr revert` or repo-specific, and stop), `Stop` (record the choice in deploy.md and exit).
     - **FAILED:** already covered in step 9.
 
 ## Outputs

@@ -77,7 +77,7 @@ WT=$("$SHARED_DIR/worktree-path.sh" pr-<n>) && git worktree add "$WT" <head> && 
 ```
 
    It prints the path, which is `WT`.
-4. Read or create the state file `$OUT/<n>.json`: `started_at`, `last_head`, `initial_review` (`done` or `skipped`), and `attempts` (a count per item, such as `check:e2e`, `conflict` or `thread:<id>`). A resumed run keeps its `started_at`, so the time cap counts from the first pass.
+4. Read or create the state file `$OUT/<n>.json`: `started_at`, `last_head`, `initial_review` (`done` or `skipped`), `flake_reruns` (item keys already rerun once) and `attempts` (a count per item, such as `check:e2e`, `conflict` or `thread:<id>`). A resumed run keeps its `started_at`, so the time cap counts from the first pass.
 
 ## Repo config
 
@@ -172,12 +172,14 @@ Proof command: <the local command that runs the failing step>
 Answer: verdict, artifact path, up to 5 lines
 ```
 
-**A red check, flake or real?** Before a red check counts as an attempt, **Spawn a subagent** (tier: fast) that classifies it from the log. Call it a flake only on one of two proofs:
+**A red check, flake or real?** Before a red check counts as an attempt, **Spawn a subagent** (tier: fast) that classifies it from the log and the history. It calls the check a flake only when both hold:
 
-- The same test or step passed in a run on one of the last 5 commits of the base branch.
-- One isolated retry fails with a different failure signature than the first run.
+- The failing test or step is outside the code this PR changes (no changed file or its tests names it), and
+- the base branch shows it unstable: it both passed and failed in runs of the last 5 base commits, or the single rerun below passes.
 
-A check with neither proof is real: fix it. For a flake, run `gh run rerun <run-id> --failed` at most once per check per head SHA, add nothing to the attempts count, and say `flake` with the proof in the report. A second red on the same SHA is real.
+A check the PR could have broken is real, even if it passed on base. Never call a check a flake because it passed on base alone.
+
+The classifier does not rerun anything. For a flake, you run `gh run rerun <run-id> --failed` once per check per head SHA and count it in `flake_reruns` in the state file (the item key, such as `check:e2e@<sha>`). The rerun is the single retry: if the check is red again on the same SHA, it is real and Step 4 fixes it. A rerun that passes is recorded as `flake` with its run link in the report and adds nothing to `attempts`.
 
 **A red check.** Read the provider from the check's `link`, then **Spawn a subagent** (tier: default; `lean-coder` where installed). Its brief names the log file `$AW_DIR/pr-champion/<n>-ci-<check-slug>.log` and how to fill it:
 
@@ -199,13 +201,13 @@ The fixer writes the log to the file and reads only the failing lines. It finds 
 
 ## Step 5: Wait, then pass again
 
-Use the **Wait, then run again** capability (`capabilities.md`), every `--interval` seconds, until the time cap. When the wait is a shell command, use the read-only watcher. It returns early when the PR merges or closes, and the first `change` line in its JSON stream (a check, thread or review moved) is the signal to run Step 3 at once, without waiting out the interval:
+Use the **Wait, then run again** capability (`capabilities.md`), every `--interval` seconds, until the time cap. When the wait is a shell command, use the read-only watcher. It returns early when the PR merges or closes, and a watcher run in the background can wake Step 3 before the interval ends:
 
 ```bash
 aw-pr-watch --repo "$OWNER_NAME" --pr "$PR" --interval 60 --deadline "${INTERVAL}s" --json > "$OUT/$PR-watch.jsonl"
 ```
 
-Give that shell call a timeout above the interval. Read `$OUT/$PR-watch.jsonl` as it grows when the host can stream it. A `change` line ends the wait early: run Step 3. Exit 4 means the interval passed with the PR still open: run Step 3. Exit 0 means it merged or closed (the last line says which): report that. On exit 3 (another watcher holds the PR), 5 (reads failed) or a missing `aw-pr-watch`, run `sleep "$INTERVAL"` instead.
+Give that shell call a timeout above the interval. When the host can run the watcher in the background (a Monitor-style capability), start it that way and run Step 3 on the first `change` line that is a check reaching a final state, a new thread or review, or a new head commit. Ignore a check moving from pending to running. Without a background watcher, this call blocks until the watcher exits. Exit 4 means the interval passed with the PR still open: run Step 3. Exit 0 means it merged or closed (the last line says which): report that. On exit 3 (another watcher holds the PR), 5 (reads failed) or a missing `aw-pr-watch`, run `sleep "$INTERVAL"` instead.
 
 **Don't ask the user early.** While a check is pending, a fixer is running or a bot has not reviewed `HEAD`, say nothing and wait. The run speaks to the person only in Step 6.
 
