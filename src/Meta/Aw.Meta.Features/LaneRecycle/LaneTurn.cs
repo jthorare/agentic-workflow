@@ -1,8 +1,9 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Meta.Core;
+using Aw.Meta.Core.Coordination;
 using Aw.Meta.Core.Ids;
 using Aw.Meta.Core.Lanes;
-using Aw.Meta.Core.Ports;
 
 namespace Aw.Meta.Features.LaneRecycle;
 
@@ -10,6 +11,8 @@ namespace Aw.Meta.Features.LaneRecycle;
 /// Waits until the lane's Claude is not in a turn, so no key is typed into one: Claude Code queues a /clear typed mid-turn and runs it
 /// when the turn ends, long after the recycle stopped looking (#5400). The status comes from Claude Code's sessions record. A record
 /// with no status (an older Claude Code) counts as no turn; a read that fails or finds no Claude says nothing, so the wait goes on.
+/// A lane whose turn ended with background agents still running stays "busy" in that record for as long as they run (#5491): its screen
+/// decides then, by the wait line right above an empty input box.
 /// </summary>
 internal static class LaneTurn
 {
@@ -22,39 +25,61 @@ internal static class LaneTurn
     // Whether a turn may be running: Claude Code says one is, or it can't be asked right now. That time does not count against a typed line, which waits in Claude Code's queue.
     internal static bool MayRun(Result<LaneClaude?> read) => read.IsError || Is(read, Busy);
 
+    // The same, with the screen asked when the record says busy: a lane that waits for its background agents at its prompt runs no turn, so a typed line is not in a queue.
+    internal static async ValueTask<bool> MayRun(Result<LaneClaude?> read, PaneSubmitter pane, string session, CancellationToken cancellationToken) =>
+        MayRun(read) && (read.IsError || await pane.BackgroundWait(session, cancellationToken).ConfigureAwait(false) is null);
+
     // The session the lane's Claude runs once it is at its prompt; AW-META-021 when that takes longer than the limit or a dialog is open (it may be a turn's own question).
     // After a turn, or a read that failed, it must be at its prompt in two polls in a row: Claude Code may show "idle" for a moment before it runs a /clear from its queue.
-    internal static async ValueTask<Result<SessionId>> End(RecyclePlan plan, ILaneSessions sessions, IDelay delay, TimeProvider clock, CancellationToken cancellationToken)
+    // A busy lane that waits for background agents must show that wait in two polls in a row too, whatever came before: an agent that ends starts a turn.
+    internal static async ValueTask<Result<SessionId>> End(RecyclePlan plan, LaneLook look, BackgroundAgents agents, CancellationToken cancellationToken)
     {
-        var deadline = clock.GetUtcNow() + Limit;
+        var deadline = look.Clock.GetUtcNow() + Limit;
         var settled = true;
+        var waited = false;
         while (true)
         {
-            var read = await sessions.Read(plan.Session, cancellationToken).ConfigureAwait(false);
-            if (Is(read, DialogOpen))
+            var seen = await Look(plan, look, cancellationToken).ConfigureAwait(false);
+            if (Is(seen.Read, DialogOpen))
             {
                 return MetaErrors.RecycleRefused.With($"lane {plan.Lane}'s Claude has a dialog open; nothing was typed. Answer or close it in the pane (tmux -L {plan.Team} attach -t '={plan.Session}'), then run it again: {plan.Command}");
             }
 
-            var atPrompt = AtPrompt(read);
-            if (settled && atPrompt is { } session)
+            var atPrompt = seen.AtPrompt;
+            if ((seen.Waits is null ? settled : waited) && atPrompt is { } session)
             {
-                return session;
+                return seen.Waits is { } running && agents == BackgroundAgents.End ? WouldEnd(plan, running) : session;
             }
 
-            if (atPrompt is null && clock.GetUtcNow() >= deadline)
+            if (atPrompt is null && look.Clock.GetUtcNow() >= deadline)
             {
-                return Outlasted(plan, read);
+                return Outlasted(plan, seen.Read);
             }
 
             settled = atPrompt is not null;
-            await delay.Wait(_poll, cancellationToken).ConfigureAwait(false);
+            waited = seen.Waits is not null;
+            await look.Delay.Wait(_poll, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // One poll: the record, and for a busy lane how many background agents its screen says it waits for (null: none shown).
+    private readonly record struct Seen(Result<LaneClaude?> Read, int? Waits)
+    {
+        internal SessionId? AtPrompt => Waits is null ? LaneTurn.AtPrompt(Read) : Read.Value?.Session;
+    }
+
+    private static async ValueTask<Seen> Look(RecyclePlan plan, LaneLook look, CancellationToken cancellationToken)
+    {
+        var read = await look.Sessions.Read(plan.Session, cancellationToken).ConfigureAwait(false);
+        return new Seen(read, Is(read, Busy) ? await look.Pane.BackgroundWait(plan.Session, cancellationToken).ConfigureAwait(false) : null);
     }
 
     private static bool Is(Result<LaneClaude?> read, string status) => read.IsSuccess && string.Equals(read.Value?.Status, status, StringComparison.Ordinal);
 
     private static SessionId? AtPrompt(Result<LaneClaude?> read) => read.IsSuccess && !Is(read, Busy) ? read.Value?.Session : null;
+
+    private static Error WouldEnd(RecyclePlan plan, int running) =>
+        MetaErrors.RecycleRefused.With(string.Create(CultureInfo.InvariantCulture, $"lane {plan.Lane}'s Claude is at its prompt and waits for {running} background agent{(running == 1 ? string.Empty : "s")}: the lane moves to {plan.SwitchTo}, and the /exit that does it would end them and lose their work; nothing was typed. Run it again once they have finished: {plan.Command}"));
 
     private static Error Outlasted(RecyclePlan plan, Result<LaneClaude?> read)
     {
