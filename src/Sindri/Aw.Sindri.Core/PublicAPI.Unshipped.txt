@@ -30507,3 +30507,4 @@ static Aw.Sindri.Core.Sessions.RexWallRestoreFailure.operator !=(Aw.Sindri.Core.
 static Aw.Sindri.Core.Sessions.RexWallRestoreFailure.operator ==(Aw.Sindri.Core.Sessions.RexWallRestoreFailure? left, Aw.Sindri.Core.Sessions.RexWallRestoreFailure? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallRestoreOutcome.operator !=(Aw.Sindri.Core.Sessions.RexWallRestoreOutcome? left, Aw.Sindri.Core.Sessions.RexWallRestoreOutcome? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallRestoreOutcome.operator ==(Aw.Sindri.Core.Sessions.RexWallRestoreOutcome? left, Aw.Sindri.Core.Sessions.RexWallRestoreOutcome? right) -> bool
+static Aw.Sindri.Core.Boards.BoardSessionScope.NormalPr(string! pr) -> string!

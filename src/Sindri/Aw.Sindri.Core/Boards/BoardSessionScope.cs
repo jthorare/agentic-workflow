@@ -41,5 +41,8 @@ public static class BoardSessionScope
         && (string.Equals(repoName, boardRepo, StringComparison.OrdinalIgnoreCase)
             || boardRepo.EndsWith("/" + repoName, StringComparison.OrdinalIgnoreCase));
 
-    private static string NormalPr(string pr) => BoardPr.TryParse(pr, out var repo, out var number) ? BoardPr.Format(repo, number) : pr;
+    /// <summary>A PR reference in its one canonical form (<c lang="text">owner/name#N</c>) when it parses, else as given.</summary>
+    /// <param name="pr">The PR reference.</param>
+    /// <returns>The canonical form.</returns>
+    public static string NormalPr(string pr) => BoardPr.TryParse(pr, out var repo, out var number) ? BoardPr.Format(repo, number) : pr;
 }
