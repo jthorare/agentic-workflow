@@ -31,13 +31,15 @@ state names and the disposition rules are the same:
 ```bash
 TK="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}"
 source "$TK/skills/_shared/repo-slug.sh"
-bash "$TK/skills/review/scripts/dup-index.sh" --repo "$(git rev-parse --show-toplevel)" --base origin/main --head HEAD \
-  --out "$AW_DIR/reuse/$(git rev-parse --abbrev-ref HEAD | tr / -)-duplicates.json" \
-  --source-lines "$(git diff --numstat origin/main...HEAD | awk '{s+=$1+$2} END {print s+0}')"
+REPO="<the checkout or worktree that holds the commits>"   # never assume the current directory
+BASE="<the branch or commit the work stacks on>"             # origin/main, the stage's parent branch, or the run's base commit
+SRC="$(git -C "$REPO" diff --numstat "$BASE"...HEAD | grep -vE '(^|/)(tests?|__tests__|specs?|fixtures)/|[._-](test|spec)s?\.|\.(md|json|ya?ml|lock)\b' | awk '{s+=$1+$2} END {print s+0}')"
+bash "$TK/skills/review/scripts/dup-index.sh" --repo "$REPO" --base "$BASE" --head HEAD \
+  --out "$AW_DIR/reuse/$(git -C "$REPO" rev-parse --abbrev-ref HEAD | tr / -)-duplicates.json" --source-lines "$SRC"
 ```
 
 It runs `sindri index duplicates --repo . --base origin/main --head HEAD --json` once and writes the answer to the file.
-Use the repo's real default branch for `origin/main`. It prints `state`, `findings` and `open_blocking`.
+`BASE` is the repo's real default branch (`origin/main` for most repos), or the parent branch of a stacked stage, or the run's base commit when the sandbox cannot fetch. `--source-lines` counts changed lines outside tests, docs and data files, as `/review` does. It prints `state`, `findings` and `open_blocking`.
 
 | State | What it means | What you do |
 |-------|---------------|-------------|
