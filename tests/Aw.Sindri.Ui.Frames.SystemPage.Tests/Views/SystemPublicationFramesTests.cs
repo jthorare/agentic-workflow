@@ -11,7 +11,7 @@ using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Shell;
 
-namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
+namespace Aw.Sindri.Ui.Frames.SystemPage.Tests.Views;
 
 /// <summary>With both status endpoints available, the warning appears once and the indexed commit remains inspectable.</summary>
 [Lane(TestLane.Integration)]

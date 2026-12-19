@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 
-namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
+namespace Aw.Sindri.Ui.Frames.Services.Tests.Views;
 
 public sealed partial class SystemCardAndServiceScreenshotTests
 {

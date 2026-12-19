@@ -10,7 +10,7 @@ using Aw.Sindri.Ui.Theme;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
 
-namespace Aw.Sindri.Ui.Frames.Pages.Tests.Views;
+namespace Aw.Sindri.Ui.Frames.Services.Tests.Views;
 
 /// <summary>The System page's Services card puts cadence and last run in their own columns: last run starts at one x on every row, clear of the cadence (#4000).</summary>
 [Lane(TestLane.Integration)]
