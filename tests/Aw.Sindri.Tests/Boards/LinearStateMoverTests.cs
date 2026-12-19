@@ -191,7 +191,7 @@ public sealed class LinearStateMoverTests
     {
         var rig = await LinearStateRig.Start();
         var card = await rig.Card();
-        _ = (await rig.Cards.H.Cards().Link(new Aw.Sindri.Core.Boards.BoardCardLinking(card, Aw.Sindri.Core.Events.BoardCardLinkKind.Pr, "jthorare/agentic-workflow#5526", Primary: true), TestContext.Current.CancellationToken)).Value;
+        _ = (await rig.Cards.H.Cards().Link(new Core.Boards.BoardCardLinking(card, Core.Events.BoardCardLinkKind.Pr, "jthorare/agentic-workflow#5526", Primary: true), TestContext.Current.CancellationToken)).Value;
         await rig.Cards.H.Boards.CatchUp();
 
         const string prMergedTrigger = """{"kind":"connection_event","event":"github.pr.merged","repo":"jthorare/agentic-workflow","number":5526}""";
