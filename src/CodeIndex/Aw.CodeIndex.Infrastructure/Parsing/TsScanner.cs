@@ -15,7 +15,7 @@ internal sealed partial class TsScanner(string text, CancellationToken cancellat
 
     private static readonly HashSet<string> _regexAfterWords = ["return", "typeof", "case", "do", "else", "in", "of", "void", "delete", "throw", "new", "yield", "await"];
 
-    private static readonly HashSet<string> _regexAfterPunct = ["(", ",", "=", ":", "[", "!", "&", "|", "?", "{", "}", ";", "+", "-", "*", "%", "~", "^", "&&", "||", "??", "=>", "==", "===", "!=", "!==", "+=", "-=", "*=", "/="];
+    private static readonly HashSet<string> _regexAfterPunct = ["(", ",", "=", ":", "[", "!", "&", "|", "?", "{", ";", "+", "-", "*", "%", "~", "^", "&&", "||", "??", "=>", "==", "===", "!=", "!==", "+=", "-=", "*=", "/="];
 
     private readonly List<TsToken> _tokens = [];
     private int _i;

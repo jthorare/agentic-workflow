@@ -9,6 +9,9 @@ namespace Aw.CodeIndex.Infrastructure.Parsing;
 /// </summary>
 internal sealed partial class TsFinder(TsCode code, ParseLimits limits, CancellationToken cancellationToken)
 {
+    // Calls that wrap a component or callback and hand it back: 'memo(() => ...)' is a symbol, 'list.map(x => ...)' is not.
+    private static readonly HashSet<string> _wrappers = new(StringComparer.Ordinal) { "memo", "forwardRef", "useCallback", "observer", "lazy" };
+
     private readonly List<SymbolDraft> _drafts = [];
 
     /// <summary>Walks the file.</summary>
@@ -170,7 +173,7 @@ internal sealed partial class TsFinder(TsCode code, ParseLimits limits, Cancella
             j += 2;
         }
 
-        j = code.IsWord(j) ? SkipGenerics(j + 1) : j;
+        j = code.IsWord(j) && _wrappers.Contains(code[j].Text) ? SkipGenerics(j + 1) : -1;
         if (!code.Punct(j, "(") || FunctionLike(j + 1, to) is not { } inner)
         {
             return null;

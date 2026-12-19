@@ -89,10 +89,49 @@ public sealed class TypeScriptParserTests
             export const Cell = forwardRef<HTMLDivElement, Props>((props, ref) => <div ref={ref} />);
 
             export const plain = createThing(config);
+
+            export const handler = useCallback(async (id: string) => { await go(id); }, []);
+
+            export const names = people.filter((p) => p.ok).map((p) => p.name);
             """;
 
-        Assert.Equal(["Cell", "Row"], Symbols(text).Select(s => s.Qualified).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal(["Cell", "Row", "handler"], Symbols(text).Select(s => s.Qualified).Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.Equal((1, 3), (Symbol(text, "Row").Arity, Symbol(text, "Row").EndLine));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_signature_with_no_body_and_no_semicolon_does_not_take_the_next_member()
+    {
+        const string text = """
+            abstract class A {
+                abstract area(): number
+                bar() { return 1; }
+            }
+            """;
+
+        Assert.Equal(["A", "A.bar"], Symbols(text).Select(s => s.Qualified), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_slash_after_a_closing_brace_in_jsx_is_division_not_a_regex()
+    {
+        const string text = """
+            export const Count = () => <p>{done}/{total}</p>;
+            export const Next = () => 1;
+            """;
+
+        Assert.Equal(["Count", "Next"], Symbols(text).Select(s => s.Qualified), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Many_unmatched_angle_brackets_parse_in_linear_time()
+    {
+        var text = "class A extends B " + string.Concat(Enumerable.Repeat("< ", 200_000)) + "{ m() {} }";
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        _ = Parse(text);
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"took {watch.Elapsed}");
     }
 
     [Fact, Trait("Lane", "unit")]

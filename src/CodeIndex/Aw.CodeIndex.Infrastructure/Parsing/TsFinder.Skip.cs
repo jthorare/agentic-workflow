@@ -14,6 +14,9 @@ internal sealed partial class TsFinder
         "**", "^", "<<", "+=", "-=", "*=", "/=", "&&=", "||=", "??=",
     ];
 
+    // A '<' that finds no '>' within this many tokens is a comparison, not a generic list: the scan stays linear on hostile text.
+    private const int MaxAngleScan = 512;
+
     private static readonly HashSet<string> _stops = [";"];
 
     private static readonly HashSet<string> _valueEnds = [")", "]", "}", "++", "--"];
@@ -24,7 +27,7 @@ internal sealed partial class TsFinder
     private int SkipAngles(int open)
     {
         var depth = 0;
-        for (var k = open; k < code.Count; k++)
+        for (var k = open; k < Math.Min(code.Count, open + MaxAngleScan); k++)
         {
             if (code[k].Kind != TsTokenKind.Punct)
             {
@@ -127,7 +130,7 @@ internal sealed partial class TsFinder
                 return k;
             }
 
-            if (code.Punct(k, ";") || code.Punct(k, "}"))
+            if (code.Punct(k, ";") || code.Punct(k, "}") || EndsSignature(k, j))
             {
                 return -1;
             }
@@ -144,6 +147,10 @@ internal sealed partial class TsFinder
 
         return -1;
     }
+
+    // A signature with no body ends at a line break that no operator continues ('abstract area(): number' then the next member).
+    private bool EndsSignature(int k, int from)
+        => k > from && !code.Punct(k, "{") && code[k].Line > code[k - 1].EndLine && EndsValue(code[k - 1]) && !Continues(code[k]);
 
     // The '=>' of an arrow whose '(...)' ends just before k, after an optional return type; -1 when there is none.
     private int FindArrow(int k, int to)
