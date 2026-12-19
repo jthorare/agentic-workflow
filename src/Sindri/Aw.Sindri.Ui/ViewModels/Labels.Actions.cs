@@ -47,6 +47,8 @@ internal static partial class Labels
         ["StopToolkit"] = "Stop toolkit",
         ["PauseToolkit"] = "Pause toolkit",
         ["ResumeToolkit"] = "Resume toolkit",
+        ["ResumeWorkflow"] = "Resume workflow run",
+        ["RecordReviewReceipt"] = "Record review receipt",
         ["RejectProposal"] = "Reject proposal",
         ["ReleaseProposal"] = "Release proposal",
         ["CreateWorkflow"] = "Create workflow",
