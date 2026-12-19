@@ -275,6 +275,7 @@ Then **Dispatch in parallel** one implementer per group (per `_shared/parallel-d
 - `{evidence_dir}`: `$AW_DIR/reviews/{N}-evidence`.
 - `{number}` and `{branch}`.
 - `{dirty_files}`: the dirty files of a put-back group, or `none`.
+- The reuse check: before an implementer creates a new file, helper, hook, query, schema or shared constant, it follows part 1 of `$SHARED_DIR/reuse-gate.md` (Sindri `context_query` and `context_neighbors`, then `rg` in `packages/` and the sibling folders), and calls what the repo already has. It adds a `reuse` list to its result file, one line per new thing: `reused <symbol> at <path:line>` or `new <symbol>: <why distinct>`. A fix that edits existing lines needs no lookup.
 
 Implementers edit files only. They don't commit, push or call `gh`. With no subagent capability, do each group's work yourself in order, following the implementer prompt.
 
@@ -330,7 +331,7 @@ A `fail` verdict keeps the items of the groups it names open. When you can't tie
 
 ## Step 8: Push once
 
-Only after a `pass`: `git push origin {branch}`. Implementers never push, so there is one push and no race.
+Only after a `pass`, and before the push, run the duplicate gate: part 2 of `$SHARED_DIR/reuse-gate.md` (`sindri index duplicates --repo . --base origin/main --head HEAD --json`, through `/review`'s `dup-index.sh`). Skip it for a run whose fixes only edited existing lines and added no new symbol. Collapse each blocking or issue logic duplicate your fixes added into the existing helper and commit that, or record an `intentional` disposition with its reason in the report. An `unavailable` answer is written down, never a pass. Then `git push origin {branch}`. Implementers never push, so there is one push and no race.
 
 Then read the head to save. Step 10 writes it on each gate item it closes, and `/review` compares with it to see if the code changed after the close. Run this after the push, whether it landed, was rejected or did not run:
 ```bash

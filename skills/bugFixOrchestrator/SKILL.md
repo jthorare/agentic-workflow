@@ -223,6 +223,7 @@ Every implementer is a **Spawn a subagent** of type `lean-coder`. Its brief cont
   only to iterate; the recorded run is yours);
 - whether the worktree needs a one-time dependency install (say so explicitly; the agent otherwise
   won't install);
+- the reuse check: before it creates a new file, helper, hook, query, schema or shared constant, it follows part 1 of `$SHARED_DIR/reuse-gate.md` (Sindri `context_query` and `context_neighbors`, then `rg` in `packages/` and the sibling folders) and reports each `reused <symbol>` or `new <symbol>: <why distinct>` line in its final reply, for `resolution.md`;
 - the handoff block (Failure class, Invariant, Affected scope, Prevention decision, Mitigation, Proof) verbatim, and
   the instruction to ask the prevention question in `$SHARED_DIR/prevent-the-class.md` and build the chosen mechanism
   beside the instance fix, with its own proof (a second representative bad instance rejected, or more than one case
@@ -321,6 +322,7 @@ Outcome:
    not use it. Then `git -C "$REPO" checkout bugfix/<ticket-slug>`. In a meta lane (`AW_META_TEAM` and
    `AW_META_LANE` set) don't remove it: ship from that worktree, where the branch is checked out; the tree
    goes away through meta's merge and close triggers or a sweep meta runs.
+4a. **Duplicate gate, before any push.** Run part 2 of `$SHARED_DIR/reuse-gate.md` against the winning branch (`--repo` the winning worktree, or `$REPO` once it is checked out). A blocking or issue logic duplicate goes back to the implementer to collapse into the existing helper, as a new commit that keeps the frozen check passing; or it gets an `intentional` disposition with a reason. Add the gate's state and each disposition to `resolution.md`. An `unavailable` answer is written down, never a pass. Under Sindri this runs before the push in the Push bullet above.
 5. **Ship (default).** A resolved fix ships unless the person said not to. An explicit "do not open a PR" or "stop at the branch" wins over everything here.
    - **Spawn a subagent** (tier: default) whose brief is **Invoke skill `shipRelease`** with args `--no-deploy --skip-docs` for the winning branch. Outside a meta lane it runs in the main checkout; in one, in the worktree that holds the branch.
    - `shipRelease` opens the PR and runs `/prChampion` on it (one review, then the watch until all four HEAD gates hold). `--no-champion` passes on to it.
