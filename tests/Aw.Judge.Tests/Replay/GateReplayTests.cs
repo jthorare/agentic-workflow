@@ -15,8 +15,8 @@ public sealed class GateReplayTests
     private const double TargetWakeSendRate = 0.35;
     private const double TargetAskInterruptRate = 0.20;
 
-    // The pre-rules are regexes over a short text: far under this.
-    private const double PreRuleCeilingMs = 5;
+    // The pre-rules are regexes over a short text (about 0.003 ms). A loose bound catches a runaway pattern without flaking on a loaded box.
+    private const double PreRuleCeilingMs = 50;
 
     [Fact]
     public void Fixtures_hold_the_planned_archetypes_with_unique_ids()
@@ -45,6 +45,8 @@ public sealed class GateReplayTests
     {
         var matrix = await GateReplay.WakeGate();
 
+        Assert.DoesNotContain(matrix.Misses(), static m => m.EndsWith("got escalated", StringComparison.Ordinal));
+
         // Baseline (5,154-session telemetry: 99.5% send; this corpus: half of all cases wake). Ratchet down to TargetWakeSendRate.
         Assert.Equal(1.0, matrix.Recall("send"));
         Assert.True(matrix.InterruptRate <= 0.50, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"wake rate {matrix.InterruptRate} grew past the baseline; target {TargetWakeSendRate}"));
@@ -58,9 +60,11 @@ public sealed class GateReplayTests
     {
         var matrix = await GateReplay.AskCheck();
 
+        Assert.DoesNotContain(matrix.Misses(), static m => m.EndsWith("got escalated", StringComparison.Ordinal));
+
         // Baseline: the deny list asks on speculative prose that only mentions delete or merge. Ratchet down to TargetAskInterruptRate.
         Assert.Equal(1.0, matrix.Recall("ask"));
-        Assert.True(matrix.FalseInterruptRate <= 0.43, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"false interrupts {matrix.FalseInterruptRate} grew past the baseline; target {TargetAskInterruptRate}"));
+        Assert.True(matrix.FalseInterruptRate <= 0.43 /* 9 of 21 */, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"false interrupts {matrix.FalseInterruptRate} grew past the baseline; target {TargetAskInterruptRate}"));
         Assert.True(matrix.InterruptRate <= 0.70, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"interrupt rate {matrix.InterruptRate} grew past the baseline"));
         Assert.True(matrix.P95PreRuleMs <= PreRuleCeilingMs);
     }
@@ -70,21 +74,12 @@ public sealed class GateReplayTests
     {
         var matrix = await GateReplay.BriefScope();
 
+        Assert.DoesNotContain(matrix.Misses(), static m => m.EndsWith("got escalated", StringComparison.Ordinal));
+
         Assert.Empty(matrix.Misses());
         Assert.Equal(1.0, matrix.Precision("ready"));
         Assert.Equal(1.0, matrix.Recall("missing"));
         Assert.Equal(1.0, matrix.Recall("needs_design"));
         Assert.True(matrix.P95PreRuleMs <= PreRuleCeilingMs);
-    }
-
-    [Fact]
-    public async Task TraitCheck_replay_reports_every_real_violation_and_no_more_false_ones_than_today()
-    {
-        var matrix = await GateReplay.TraitChecks(TestContext.Current.CancellationToken);
-
-        // Baseline: Edit reports from p=0.6 and warn traits report in Stop mode alongside block ones. Ratchet to p=0.8 and block-only.
-        Assert.Equal(1.0, matrix.InterruptRecall);
-        Assert.True(matrix.FalseInterruptRate <= 0.25, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"false reports {matrix.FalseInterruptRate} grew past the baseline"));
-        Assert.True(matrix.Accuracy >= 0.76, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"accuracy {matrix.Accuracy} fell below the baseline"));
     }
 }

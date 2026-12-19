@@ -12,7 +12,7 @@ internal sealed class ReplayMatrix(IReadOnlyList<ReplayRow> rows, Func<string, b
     /// <summary>Correct decisions over all cases.</summary>
     public double Accuracy => Rows.Count == 0 ? 0 : (double)Rows.Count(static r => r.Expected == r.Actual) / Rows.Count;
 
-    /// <summary>Of the cases the gate interrupted on, the share that should not have been (over the cases that should not).</summary>
+    /// <summary>The false-positive rate: the cases that should not interrupt and did, over all cases that should not.</summary>
     public double FalseInterruptRate => Rate(
         Rows.Count(r => !IsInterrupt(r.Expected) && IsInterrupt(r.Actual)),
         Rows.Count(r => !IsInterrupt(r.Expected)));

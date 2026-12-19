@@ -67,7 +67,13 @@ internal static class GateReplay
     public static async Task<ReplayMatrix> TraitChecks(CancellationToken cancellationToken)
     {
         using var repo = new TraitRepo();
-        repo.Write(".agents/traits/no-console.yaml", TraitRepo.TraitText.Replace("no-todo", "no-console", StringComparison.Ordinal).Replace("severity: block", "severity: warn", StringComparison.Ordinal));
+        var warnTrait = TraitRepo.TraitText.Replace("no-todo", "no-console", StringComparison.Ordinal).Replace("severity: block", "severity: warn", StringComparison.Ordinal);
+        if (!warnTrait.Contains("name: no-console", StringComparison.Ordinal) || !warnTrait.Contains("severity: warn", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("TraitRepo.TraitText changed shape; update the warn trait");
+        }
+
+        repo.Write(".agents/traits/no-console.yaml", warnTrait);
 
         List<ReplayRow> rows = [];
         foreach (var replayCase in ReplayFixture.Load(TraitCheck))
