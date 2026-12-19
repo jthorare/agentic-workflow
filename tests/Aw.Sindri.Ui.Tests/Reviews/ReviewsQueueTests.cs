@@ -214,6 +214,17 @@ public sealed class ReviewsQueueTests
     }
 
     [Fact]
+    public async Task A_hidden_repo_stays_in_the_hidden_list_on_a_board_where_it_has_no_pull_requests()
+    {
+        var page = await _f.ShownWithPreferences(Token);
+        await page.HideRepo("acme/api");
+
+        await page.SelectBoard(ReviewBoard.MyPrs);
+
+        Assert.Equal("acme/api", Line(page.HiddenRepos));
+    }
+
+    [Fact]
     public async Task The_entry_picked_last_is_the_one_shown_after_a_restart()
     {
         var page = await _f.ShownWithPreferences(Token);

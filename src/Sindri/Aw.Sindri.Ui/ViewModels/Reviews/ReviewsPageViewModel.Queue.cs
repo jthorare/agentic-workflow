@@ -232,7 +232,7 @@ internal sealed partial class ReviewsPageViewModel
         }
 
         Patch.To(Repos, shown);
-        Patch.To(HiddenRepos, [.. arranged.Where(_hidden.Contains).Order(StringComparer.OrdinalIgnoreCase)]);
+        Patch.To(HiddenRepos, [.. _hidden.Order(StringComparer.OrdinalIgnoreCase)]);
         BoardEmptyText = Groups.Count > 0 && rows.Count == 0 ? (SelectedBoard == ReviewBoard.NeedsMyReview ? Labels.ReviewsBoardNeedsEmpty : Labels.ReviewsBoardMineEmpty) : string.Empty;
         OnChanged(nameof(ShowBoardEmpty));
         OnChanged(nameof(ShowQueue));

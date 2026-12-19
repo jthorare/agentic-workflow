@@ -232,6 +232,12 @@ public sealed class FakeGitHubServer : HttpMessageHandler
             }
         }
 
+        if (d.Entry is { } reviewed)
+        {
+            // a pull request's own review comments, which GitHub keeps apart from the conversation count; a test gives them as the detail entry's Comments
+            json["review_comments"] = reviewed.Comments;
+        }
+
         return json;
     }
 
