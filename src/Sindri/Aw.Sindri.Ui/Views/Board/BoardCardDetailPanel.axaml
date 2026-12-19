@@ -14,8 +14,8 @@
       <StackPanel Grid.Row="0" Spacing="8">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
           <StackPanel Spacing="2">
-            <TextBlock Classes="caption mono subtle" Text="{Binding IssueKey}" IsVisible="{Binding HasIssue}" />
-            <TextBlock x:Name="DetailCardTitle" Classes="section-title" Text="{Binding Title}" TextWrapping="Wrap" />
+            <TextBlock Classes="caption mono subtle" Text="{Binding DisplayIssueTag}" IsVisible="{Binding HasIssue}" />
+            <TextBlock x:Name="DetailCardTitle" Classes="section-title" Text="{Binding DisplayTitle}" TextWrapping="Wrap" />
           </StackPanel>
           <Button x:Name="DetailCloseButton" Grid.Column="1" Classes="board-col-icon" Content="×" Click="OnClose" VerticalAlignment="Top"
                   AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailCloseName}" />
