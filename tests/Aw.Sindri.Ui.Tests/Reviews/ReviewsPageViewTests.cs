@@ -129,7 +129,7 @@ public sealed class ReviewsPageViewTests : FrameHost
         Settle(window);
         var row = window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ReviewRowFrame" && b.IsEffectivelyVisible);
         var model = (ViewModels.Reviews.ReviewRowViewModel)row.DataContext!;
-        var center = row.TranslatePoint(new Avalonia.Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+        var center = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
 
         window.MouseDown(center, MouseButton.Right);
         window.MouseUp(center, MouseButton.Right);
@@ -140,8 +140,8 @@ public sealed class ReviewsPageViewTests : FrameHost
         Settle(window);
         Assert.False(shell.IsReviewPageShown);
 
-        window.MouseMove(new Avalonia.Point(1, 1));
-        window.MouseUp(new Avalonia.Point(1, 1), MouseButton.Left);
+        window.MouseMove(new Point(1, 1));
+        window.MouseUp(new Point(1, 1), MouseButton.Left);
         Settle(window);
         Assert.False(shell.IsReviewPageShown);
 
