@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Tunnel;
 
 namespace Aw.Sindri.Features.ConnectRemoteHost;
@@ -105,6 +106,7 @@ internal sealed class HostDialer(IRemoteHostShell shell, ITunnelLink link, ILoca
         Result<Ping> who = stored.Value is { } kept ? await link.Check(tunnel.Port, kept, cancellationToken).ConfigureAwait(false) : Lost(host);
         if (who.IsSuccess || who.Error.Code != SindriErrors.DeviceRevoked.Code || !plan.MayPair)
         {
+            // why: a successful Check ran with the stored credential, so there is one
             return who.IsError ? who.Error : new LiveTunnel(tunnel.Process, tunnel.Port, who.Value, stored.Value!, installId);
         }
 

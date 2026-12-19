@@ -112,8 +112,7 @@ internal sealed class TunnelKeeper(HostDialer dialer, KeeperPorts ports, SshHost
     private async ValueTask<Error> Watch(LiveTunnel live, CancellationToken cancellationToken)
     {
         _everConnected = true;   // the backoff starts over only after this watch's first good probe: a tunnel that drops at once must not redial every second for ever
-        _entry = live.Paired is { } paired ? _entry with { Device = paired.Device, PairedAt = paired.At } : _entry;
-        _entry = _entry.Install is null || live.Paired is not null ? _entry with { Install = live.InstallId } : _entry;
+        Remember(live);
         var shown = live.Host;
         try
         {
@@ -136,11 +135,7 @@ internal sealed class TunnelKeeper(HostDialer dialer, KeeperPorts ports, SshHost
                 if (who.IsSuccess)
                 {
                     (failures, _attempt) = (0, 0);
-                    if (who.Value != shown)
-                    {
-                        shown = who.Value;   // the host's Sindri restarted behind the same tunnel
-                        _ = ports.Store.Publish(host, Endpoint(live.LocalPort, shown));
-                    }
+                    shown = Shown(live, shown, who.Value);
                 }
             }
         }
@@ -148,6 +143,28 @@ internal sealed class TunnelKeeper(HostDialer dialer, KeeperPorts ports, SshHost
         {
             _ = ports.Store.Publish(host, endpoint: null);
         }
+    }
+
+    // What a new pairing and a first connect add to the entry: the device, and the install the credential belongs to.
+    private void Remember(LiveTunnel live)
+    {
+        if (live.Paired is { } paired)
+        {
+            _entry = _entry with { Device = paired.Device, PairedAt = paired.At, Install = live.InstallId };
+        }
+
+        _entry = _entry.Install is null ? _entry with { Install = live.InstallId } : _entry;
+    }
+
+    // The host's Sindri may restart behind the same tunnel: the published record follows its new pid and epoch.
+    private Ping Shown(LiveTunnel live, Ping shown, Ping now)
+    {
+        if (now != shown)
+        {
+            _ = ports.Store.Publish(host, Endpoint(live.LocalPort, now));
+        }
+
+        return now;
     }
 
     // Who answers on the local port must still be the Sindri this dial reached, before the credential is sent: the name may have been repointed meanwhile.

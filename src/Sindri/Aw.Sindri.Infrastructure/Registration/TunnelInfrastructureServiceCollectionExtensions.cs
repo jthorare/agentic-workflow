@@ -4,7 +4,7 @@ using Aw.Sindri.Infrastructure.Processes;
 using Microsoft.Extensions.DependencyInjection;
 using Aw.Sindri.Infrastructure.Tunnel;
 
-namespace Aw.Sindri.Infrastructure.Toolkits;   // why: the composition file is at its line limit, and this namespace is already imported there
+namespace Aw.Sindri.Infrastructure.Registration;
 
 /// <summary>Registers the tunnel client's adapters (Ph11): ssh, the hosts folder, the link through the tunnel, loopback ports, the ssh config and the recorded processes.</summary>
 internal static class TunnelInfrastructureServiceCollectionExtensions
