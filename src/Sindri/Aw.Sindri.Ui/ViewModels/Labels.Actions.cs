@@ -70,6 +70,7 @@ internal static partial class Labels
         ["ActLinearTriage"] = "Triage Linear issue",
         ["SetLinearTriageOnCall"] = "Toggle on-call auto-triage",
         ["FocusRexSession"] = "Open in Rex",
+        ["MintGatewayToken"] = "Mint a gateway token",
         ["BindAgent"] = "Bind this agent to its work",
         ["SyncRexWall"] = "Sync to Rex",
         ["SendReviewFix"] = "Send review fix",

@@ -116,6 +116,10 @@ public sealed class DiffCoversHashedKeysCheckTests
         AssertDiffSees("digest.quiet", _approved with { Digest = new DigestSettings(Quiet: ["nightly/notify"]) });
     }
 
+    [Fact]
+    public void Every_change_to_a_harness_key_changes_the_diff() =>
+        AssertDiffSees("harness.gateway.enabled", _approved with { Harness = new HarnessProfileSettings(new GatewayProfileSettings(Enabled: true)) });
+
     private static void AssertDiffSees(string key, SindriProfile live)
     {
         Assert.True(Hash(live) != Hash(_approved), $"{key}: the premise is that the hash changes");
