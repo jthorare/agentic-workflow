@@ -20,6 +20,8 @@ nodes:
       repo: app
       agent: claude-code
       timeout: "2h"
+      connections:
+        - "linear:default"
       inputs:
         bug: "Linear issue {{labeled.identifier}}: {{labeled.title}} ({{labeled.url}}). Read the issue and its comments with the linear connection. Collect Jam, Grafana and PlanetScale evidence when the issue links any."
   - id: pick_question
@@ -69,6 +71,12 @@ nodes:
     config:
       title: "Spec saved for {{labeled.identifier}}"
       body: "{{labeled.title}} has a Spec document in Linear."
+  - id: not_diagnosed
+    type: notify
+    title: Root cause not proven
+    config:
+      title: "No root cause for {{labeled.identifier}}"
+      body: "The root-cause pass ended with {{root_cause.outcome}}. No question was asked and no Spec was written."
   - id: unanswered
     type: notify
     title: Owner did not answer
@@ -80,6 +88,16 @@ edges:
     to: root_cause
   - from: root_cause
     to: pick_question
+    output: diagnosed
+  - from: root_cause
+    to: not_diagnosed
+    output: unfixed
+  - from: root_cause
+    to: not_diagnosed
+    output: fixed
+  - from: root_cause
+    to: not_diagnosed
+    output: scopeBreach
   - from: pick_question
     to: grill
   - from: grill
