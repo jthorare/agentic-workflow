@@ -10493,8 +10493,6 @@ Aw.Sindri.Core.Forge.PullView.Mergeable.get -> bool?
 Aw.Sindri.Core.Forge.PullView.Mergeable.init -> void
 Aw.Sindri.Core.Forge.PullView.ReviewDecision.get -> string?
 Aw.Sindri.Core.Forge.PullView.ReviewDecision.init -> void
-Aw.Sindri.Core.Forge.PullView.UnresolvedThreads.get -> int
-Aw.Sindri.Core.Forge.PullView.UnresolvedThreads.init -> void
 Aw.Sindri.Core.Forge.PullView.Checks.get -> Aw.Sindri.Core.Forge.PullChecks!
 Aw.Sindri.Core.Forge.PullView.Checks.init -> void
 Aw.Sindri.Core.Forge.PullView.Equals(Aw.Sindri.Core.Forge.PullView? other) -> bool
@@ -16645,12 +16643,12 @@ Aw.Sindri.Core.Forge.PullView.Author.get -> string!
 Aw.Sindri.Core.Forge.PullView.Author.init -> void
 Aw.Sindri.Core.Forge.PullView.Body.get -> string?
 Aw.Sindri.Core.Forge.PullView.Body.init -> void
-Aw.Sindri.Core.Forge.PullView.Deconstruct(out string! Link, out Aw.Sindri.Core.Forge.PullState State, out string! HeadSha, out bool? Mergeable, out string? ReviewDecision, out int UnresolvedThreads, out Aw.Sindri.Core.Forge.PullChecks! Checks, out System.Collections.Generic.IReadOnlyList<string!>! Labels, out string! Base, out string? BaseSha, out string! Title, out string! Author, out bool Draft, out string! HeadRef, out string? Body, out string? HeadRepo) -> void
+Aw.Sindri.Core.Forge.PullView.Deconstruct(out string! Link, out Aw.Sindri.Core.Forge.PullState State, out string! HeadSha, out bool? Mergeable, out string? ReviewDecision, out Aw.Sindri.Core.Forge.PullChecks! Checks, out System.Collections.Generic.IReadOnlyList<string!>! Labels, out string! Base, out string? BaseSha, out string! Title, out string! Author, out bool Draft, out string! HeadRef, out string? Body, out string? HeadRepo) -> void
 Aw.Sindri.Core.Forge.PullView.Draft.get -> bool
 Aw.Sindri.Core.Forge.PullView.Draft.init -> void
 Aw.Sindri.Core.Forge.PullView.HeadRef.get -> string!
 Aw.Sindri.Core.Forge.PullView.HeadRef.init -> void
-Aw.Sindri.Core.Forge.PullView.PullView(string! Link, Aw.Sindri.Core.Forge.PullState State, string! HeadSha, bool? Mergeable, string? ReviewDecision, int UnresolvedThreads, Aw.Sindri.Core.Forge.PullChecks! Checks, System.Collections.Generic.IReadOnlyList<string!>! Labels, string! Base, string? BaseSha = null, string! Title = "", string! Author = "", bool Draft = false, string! HeadRef = "", string? Body = null, string? HeadRepo = null) -> void
+Aw.Sindri.Core.Forge.PullView.PullView(string! Link, Aw.Sindri.Core.Forge.PullState State, string! HeadSha, bool? Mergeable, string? ReviewDecision, Aw.Sindri.Core.Forge.PullChecks! Checks, System.Collections.Generic.IReadOnlyList<string!>! Labels, string! Base, string? BaseSha = null, string! Title = "", string! Author = "", bool Draft = false, string! HeadRef = "", string? Body = null, string? HeadRepo = null) -> void
 Aw.Sindri.Core.Forge.PullView.Title.get -> string!
 Aw.Sindri.Core.Forge.PullView.Title.init -> void
 Aw.Sindri.Core.Reviews.CachedReviewPage
@@ -28705,8 +28703,9 @@ static Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.LinkOf(string! text) -> string!
 static Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.TimeoutOf(System.Text.Json.Nodes.JsonObject! config) -> System.TimeSpan
 static Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.UntilOf(System.Text.Json.Nodes.JsonObject! config) -> string!
 static Aw.Sindri.Core.Graph.Blocks.PrWaitCondition.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
-static Aw.Sindri.Core.Graph.Blocks.PrWaitCondition.Decide(Aw.Sindri.Core.Forge.PullView! pull, string! until) -> (bool Met, string! Reason)
-static Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Of(Aw.Sindri.Core.Forge.PullView! pull, string! until) -> Aw.Sindri.Core.Graph.Blocks.PrWaitReport!
+static Aw.Sindri.Core.Graph.Blocks.PrWaitCondition.Decide(Aw.Sindri.Core.Forge.PullView! pull, int openThreads, string! until) -> (bool Met, string! Reason)
+static Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Of(Aw.Sindri.Core.Forge.PullView! pull, int openThreads, string! until) -> Aw.Sindri.Core.Graph.Blocks.PrWaitReport!
+static Aw.Sindri.Core.Graph.Blocks.PrWaitReport.Read(Aw.Sindri.Core.Forge.IPullRequests! pulls, string! link, string! until, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.PrWaitReport!>!>
 static Aw.Sindri.Core.Graph.Blocks.PrWaitReport.operator !=(Aw.Sindri.Core.Graph.Blocks.PrWaitReport? left, Aw.Sindri.Core.Graph.Blocks.PrWaitReport? right) -> bool
 static Aw.Sindri.Core.Graph.Blocks.PrWaitReport.operator ==(Aw.Sindri.Core.Graph.Blocks.PrWaitReport? left, Aw.Sindri.Core.Graph.Blocks.PrWaitReport? right) -> bool
 Aw.Sindri.Core.Reviews.IReviewGuideClassifier

@@ -99,6 +99,20 @@ public sealed class PrWaitBlockTests
     }
 
     [Fact]
+    public async Task Attention_counts_only_the_threads_that_are_still_open()
+    {
+        var pull = Open();
+        _ = _pulls.SeedThread(pull.Link, "Fixed already");
+        _ = _pulls.SeedThread(pull.Link, "Please fix this");
+        pull.Threads[0] = pull.Threads[0] with { Resolved = true };
+
+        var outputs = await Run("attention");
+
+        Assert.Equal("open_threads", outputs["reason"]!.GetValue<string>());
+        Assert.Equal(1, outputs["unresolvedThreads"]!.GetValue<int>());
+    }
+
+    [Fact]
     public void The_config_is_checked()
     {
         var block = new PrWaitBlock(_pulls);

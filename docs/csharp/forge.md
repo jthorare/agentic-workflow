@@ -132,7 +132,7 @@ Sindri does not hand `IForge` to its steps and effects. `Aw.Sindri.Core.Forge.IP
 
 The adapter lives in `Aw.Sindri.Host/Forge` (the one project that references this package):
 
-- `ForgePullRequests` maps the port onto `IForge`. `Get` joins `GetPull` and `ListThreads` (open threads are the unresolved `Thread` comments). `Push` pushes to the pull request's own repository on the host the link names, never to the worktree's remote, and refuses a head on a fork; a push the remote turns away (`AW-FORGE-008`) is the outcome `Rejected`, a lost lease is `HeadMoved`. `Open` adds the marker to the body with `ForgeMarker.Append`, and `Find` matches it, so a retried effect finds the pull request it opened.
+- `ForgePullRequests` maps the port onto `IForge`. `Get` is `GetPull` alone, and `Threads` is `ListThreads`: reading every thread can take over 30 s, so only a caller that needs the threads asks for them (#5604). `pr_wait` calls both and counts the unresolved `Thread` comments itself. `Push` pushes to the pull request's own repository on the host the link names, never to the worktree's remote, and refuses a head on a fork; a push the remote turns away (`AW-FORGE-008`) is the outcome `Rejected`, a lost lease is `HeadMoved`. `Open` adds the marker to the body with `ForgeMarker.Append`, and `Find` matches it, so a retried effect finds the pull request it opened.
 - `ConfiguredPullRequests` is what Sindri registers. Each call reads the approved profile's `workflow.forge` block and builds the adapter it names once (`file` or `github`, `hosts`, `credential`, with the choices `aw-forge-fake` makes), so approving a profile switches the forge without a restart.
 - `NoForgePullRequests` answers `SND-FORGE-001` for every call when the block names no adapter.
 
