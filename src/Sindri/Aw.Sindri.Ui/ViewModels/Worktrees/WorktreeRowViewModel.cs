@@ -86,7 +86,6 @@ internal sealed class WorktreeRowViewModel : ObservableObject
     public string DirtyText => View.NotRead ? Labels.WorktreeNotRead : Labels.WorktreeDirty;
 
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
-
     /// <summary>The missing badge's words.</summary>
     public string MissingText => Labels.WorktreeMissing;
 

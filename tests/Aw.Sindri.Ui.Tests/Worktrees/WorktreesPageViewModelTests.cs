@@ -57,7 +57,7 @@ public sealed class WorktreesPageViewModelTests
 
         var page = await Shown();
 
-        Assert.Equal(["Not read in time", "Uncommitted changes"], page.Rows.Select(static r => r.DirtyText));
+        Assert.Equal(["Not read in time", "Uncommitted changes"], page.Rows.Select(static r => r.DirtyText), StringComparer.Ordinal);
         Assert.Equal([true, true], page.Rows.Select(static r => r.IsDirty));
         Assert.Contains("Not read in time", page.Rows[0].AccessibleName, StringComparison.Ordinal);
     }
