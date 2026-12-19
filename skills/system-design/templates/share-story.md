@@ -59,7 +59,7 @@ Every section has `type` and `title`, and may have `id`, `eyebrow`, `nav` (short
 | `walkthrough` | Walkthrough | `steps: [{who?, title, sub?, note, image? or html?, notes?}]` | 1 slide per step |
 | `lifecycle` | Lifecycle | `states: [{name, desc?, tone?}]` (tone: good, warn, bad, mute), `start`, `actions: [{actor?, label, from?: [state or "*"], to}]`, `rule` (monospace) | states + actions |
 | `compare` | Before and after | `before`, `after`: `[{name, sub?, hi?}]`; `before_label`, `after_label`; `side: [{label?, title, sub?}]` | side by side |
-| `model` | Data | `tables: [{name, status: new, changed or exists, note?, cols: [{name, type?, key?, added?}]}]`, `rules: [{title, text}]` | tables; rules |
+| `model` | Data | `tables: [{name, status: new, changed or exists, note?, cols: [{name, type?, key?, added?}]}]`, `rules: [{title, text}]`. Or, in place of `tables`, `diagram: {src, alt, caption?}`: an `er-schema` SVG from `draw_diagrams.mjs` (`diagrams/schema.svg`), shown full width | tables or diagram; rules |
 | `diagram` | Diagram | `src` (`diagrams/<key>.svg`), `alt`, `caption?` | 1 slide |
 | `decisions` | Locked decisions | `items: [{q, a, text?}]`: the owner's current answers, `a` in a few words | 6 per slide |
 | `slices` | Build plan | `items: [{title, text, tags?}]` (each a reviewable PR), `done`, `questions`, `dag: {src, alt, caption?}` (default `diagrams/pr-dag.svg` when it exists) | PR order picture; 5 per slide; done + questions |
