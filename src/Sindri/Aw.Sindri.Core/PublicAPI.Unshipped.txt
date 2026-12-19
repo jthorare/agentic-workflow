@@ -30347,3 +30347,8 @@ Aw.Sindri.Core.Boards.BoardCardRow.Archived.init -> void
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.get -> bool
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.init -> void
 Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort.SettleByPr(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, string! pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardSettled?>!>
+Aw.Sindri.Core.Memory.ReservedMemoryNames
+const Aw.Sindri.Core.Memory.ReservedMemoryNames.RouterCorrections = "router-corrections" -> string!
+const Aw.Sindri.Core.Memory.ReservedMemoryNames.StandingInstructions = "standing-instructions" -> string!
+static Aw.Sindri.Core.Memory.ReservedMemoryNames.IsReserved(Aw.Sindri.Core.Memory.MemoryName name) -> bool
+static Aw.Sindri.Core.Memory.ReservedMemoryNames.Refusal(Aw.Sindri.Core.Commands.ICallerContextAccessor! callers, Aw.Sindri.Core.Memory.MemoryName name) -> Aw.Kernel.Error?
