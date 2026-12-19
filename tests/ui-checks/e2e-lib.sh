@@ -1,0 +1,202 @@
+# tests/ui-checks/e2e-lib.sh — sourced by the end-to-end regression checks (tests/ui-checks/board-e2e.sh). It adds to context-lib.sh (the
+# guarded fixture home, the driver dir, $OUT, fail and setup_fail) and xvfb-lib.sh (an Xvfb whose pid the check holds) what a run over the REAL
+# binaries needs: `sindri serve` with its Temporal dev server, `sindri-ui` with the UI driver on, and `aw-ui-driver`.
+#
+#   e2e_init <name>            ctx_init, the pid ledger ($OUT/pids.txt), the results file ($OUT/results.txt), cleanup on EXIT, and INT, TERM and HUP
+#                              turned into an exit (130, 143, 129) so the EXIT trap runs for them too
+#   e2e_record <pid> <what>    add one process to the pid ledger: "<pid> <start ticks> <what>". The start ticks (/proc/<pid>/stat field 22) tell
+#                              the same process from a later one that got its pid
+#   e2e_record_serve           record `sindri serve` and its Temporal server from <home>/control.json (call it after every start or restart)
+#   e2e_snapshot               record every process of this user that carries this run's tag in its environment: AW_RUN_GUARD=<token> under
+#                              scripts/run-test-guard.sh, else this run's AW_SINDRI_HOME. It finds children nobody named (a probe serve started)
+#   e2e_app_start [<w> <h>]    Xvfb (xvfb-lib.sh, never xvfb-run), this checkout's sindri-ui in its own process group, the driver ready, the window sized
+#   e2e_no_outside_calls       drop the caller's keys and tokens and point Jev at a dead loopback port (e2e_init calls it first)
+#   e2e_cleanup                the EXIT trap: snapshot, stop the app's group, `fixture down`, reap by AW_SINDRI_HOME (ctx_reap), stop the Xvfb,
+#                              remove the run's home and driver dir (BOARD_E2E_KEEP_HOME=1 keeps them)
+#   e2e_pids_left [<file>]     print "<pid> <what>" for each ledger process that is still alive; exit 1 when there is one
+#   wait_until <secs> <cmd...> run the command every 0.2 s until it succeeds; 1 when the deadline passes. Every wait of a check goes through it or
+#                              through the driver's wait-for: a check never sleeps a fixed time
+#   d <driver args>            aw-ui-driver, at most 120 s a call; a timeout is a setup failure
+#   prove_get <path>           GET as the owner (sindri-prove.sh curl), the body on stdout
+#   prove_post <path> <json>   POST as the owner, the body on stdout
+#   human <sindri args>        the CLI as the owner (sindri-prove.sh human), the last line of its output on stdout
+#   check <id> <title> <fn>    run one check function: "PASS <id> <title>" or "FAIL <id> <title>: <reason>" on stdout and in $OUT/results.txt.
+#                              A check function reports a failure with `miss <reason>` and returns 1; it never exits, so the checks after it still run
+#   e2e_finish                 print the tally "N passed, 0 skipped, M failed"; exit 0 when none failed, else 1
+# Env: BOARD_E2E_FAIL_AT=<check id> fails that check on purpose after its steps (the cleanup proof's failed run).
+# Linux only: it reads /proc.
+# shellcheck source=context-lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/context-lib.sh"
+# shellcheck source=xvfb-lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/xvfb-lib.sh"
+
+E2E_PIDS=""
+E2E_RESULTS=""
+E2E_PASSED=0
+E2E_FAILED=0
+E2E_MISS=""
+
+# Nothing the run starts may reach a model, GitHub or Linear. The serve it starts inherits this shell's environment, and with a Jev key in it the
+# review page asks the real Jev for its guide (JevReviewGuideClassifier). So: every key and token of the caller's is dropped, and Jev's address is
+# a loopback port where nothing listens (AW_JUDGE_JEV_URL takes loopback only), which makes each classifier fall back to its rules.
+E2E_DEAD_URL="http://127.0.0.1:9"
+e2e_no_outside_calls() {
+  unset TYPESAFE_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY GOOGLE_API_KEY LINEAR_API_KEY GH_TOKEN GITHUB_TOKEN \
+    AW_FORGE_TOKEN AW_REVIEW_GITHUB_TOKEN
+  export AW_JUDGE_JEV_URL="$E2E_DEAD_URL"
+}
+
+e2e_init() {
+  e2e_no_outside_calls
+  ctx_init "$1"
+  E2E_PIDS="$OUT/pids.txt"
+  E2E_RESULTS="$OUT/results.txt"
+  : > "$E2E_PIDS"
+  : > "$E2E_RESULTS"
+  trap e2e_cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  [ -r /proc/self/stat ] || setup_fail "the pid ledger needs /proc (Linux only)"
+}
+
+# The start time of a pid in clock ticks since boot; empty when it is gone. The command name (field 2) may hold spaces and brackets, so the fields are counted after its last ')'.
+e2e_start_ticks() {
+  local stat
+  stat="$(cat "/proc/$1/stat" 2>/dev/null)" || return 0
+  stat="${stat##*) }"
+  # shellcheck disable=SC2086 # split into fields on purpose
+  set -- $stat
+  printf '%s\n' "${20:-}"
+}
+
+e2e_record() {
+  local pid="$1" what="$2" ticks
+  case "$pid" in '' | *[!0-9]*) return 0 ;; esac
+  ticks="$(e2e_start_ticks "$pid")"
+  [ -n "$ticks" ] || return 0
+  grep -q "^$pid $ticks " "$E2E_PIDS" 2>/dev/null || printf '%s %s %s\n' "$pid" "$ticks" "$what" >> "$E2E_PIDS"
+}
+
+e2e_record_serve() {
+  local control="$AW_SINDRI_HOME/control.json"
+  [ -f "$control" ] || return 0
+  e2e_record "$(jq -r '.pid // empty' "$control" 2>/dev/null)" "sindri serve"
+  e2e_record "$(jq -r '.temporal.pid // empty' "$control" 2>/dev/null)" "temporal server start-dev"
+}
+
+e2e_snapshot() {
+  local tag dir pid skip=" $$ $BASHPID " p="$$"
+  if [ -n "${AW_RUN_GUARD:-}" ]; then tag="AW_RUN_GUARD=$AW_RUN_GUARD"; else tag="AW_SINDRI_HOME=$AW_SINDRI_HOME"; fi
+  # The check's own shell and its ancestors are not what the check started.
+  while [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null; do
+    skip="$skip$p "
+    p="$(awk '{ print $4 }' "/proc/$p/stat" 2>/dev/null)"
+  done
+  for dir in /proc/[0-9]*; do
+    pid="${dir#/proc/}"
+    case "$skip" in *" $pid "*) continue ;; esac
+    [ -O "$dir" ] || continue
+    if tr '\0' '\n' 2>/dev/null < "$dir/environ" | grep -qxF "$tag"; then
+      e2e_record "$pid" "$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline" | cut -c1-120)"
+    fi
+  done
+  e2e_record_serve
+}
+
+e2e_pids_left() {
+  local file="${1:-$E2E_PIDS}" pid ticks what left=0
+  [ -f "$file" ] || return 0
+  while read -r pid ticks what; do
+    [ -n "$pid" ] || continue
+    if [ "$(e2e_start_ticks "$pid")" = "$ticks" ]; then
+      printf '%s %s\n' "$pid" "$what"
+      left=1
+    fi
+  done < "$file"
+  return "$left"
+}
+
+e2e_app_start() {
+  local w="${1:-1680}" h="${2:-1000}"
+  [ -n "${AW_SINDRI_UI:-}" ] || setup_fail "AW_SINDRI_UI is not set: build src/Sindri/Aw.Sindri.Ui.Desktop and name its sindri-ui (tests/ui-checks/run-e2e.sh does)"
+  [ -x "$AW_SINDRI_UI" ] || setup_fail "no sindri-ui at $AW_SINDRI_UI"
+  # A screen larger than the window, whatever DISPLAY the caller has: sizes must be the same everywhere.
+  unset DISPLAY
+  xvfb_start 2200x1400x24 || setup_fail "no Xvfb display came up"
+  trap e2e_cleanup EXIT   # xvfb_start chained its own stop first; e2e_cleanup stops the app before the Xvfb
+  e2e_record "$XVFB_PID" "Xvfb $DISPLAY"
+  setsid bash "$CTX_ROOT/scripts/sindri-ui-app.sh" > "$OUT/app.log" 2>&1 &
+  APP_WRAPPER_PID=$!
+  e2e_record "$APP_WRAPPER_PID" "sindri-ui"
+  "$DRIVER" ready --wait-ms 120000 > /dev/null 2>&1 || setup_fail "the app's driver never answered (see $OUT/app.log)"
+  e2e_record "$(sed -n 's/.*"pid":\([0-9][0-9]*\).*/\1/p' "$AW_UI_DRIVER_DIR/driver.json" 2>/dev/null)" "sindri-ui (driver.json)"
+  "$DRIVER" window --width "$w" --height "$h" > /dev/null 2>&1 || setup_fail "could not size the window"
+  e2e_snapshot
+}
+
+e2e_cleanup() {
+  local code=$?
+  trap - EXIT INT TERM HUP
+  e2e_snapshot
+  ctx_cleanup
+  xvfb_stop
+  e2e_remove_scratch
+  exit "$code"
+}
+
+# The run's own scratch folders (the home, the fixture's sessions copy beside it, the driver dir): each is a mktemp name of this run under the temp
+# root, so nothing else is ever removed. BOARD_E2E_KEEP_HOME=1 keeps them for a look after a red run. $OUT stays: it holds the evidence.
+e2e_remove_scratch() {
+  [ "${BOARD_E2E_KEEP_HOME:-}" != 1 ] || return 0
+  local tmp="${TMPDIR:-/tmp}" dir
+  for dir in "${AW_SINDRI_HOME:-}" "${AW_SINDRI_HOME:+$AW_SINDRI_HOME-sessions}" "${AW_UI_DRIVER_DIR:-}"; do
+    case "$dir" in "${tmp%/}/$CTX_NAME-home-"?* | "${tmp%/}/$CTX_NAME-driver-"?*) rm -rf -- "$dir" ;; esac
+  done
+}
+
+wait_until() {
+  local secs="$1" end
+  shift
+  end=$(($(date +%s) + secs))
+  while :; do
+    if "$@"; then return 0; fi
+    [ "$(date +%s)" -lt "$end" ] || return 1
+    sleep 0.2
+  done
+}
+
+d() {
+  timeout 120 "$DRIVER" "$@"
+  local rc=$?
+  [ "$rc" -ne 124 ] || setup_fail "the driver timed out: $*"
+  return "$rc"
+}
+
+prove_get() { bash "$PROVE" curl GET "$1" 2> /dev/null; }
+prove_post() { bash "$PROVE" curl POST "$1" "$2" 2> /dev/null; }
+human() { bash "$PROVE" human "$@" 2>&1 | tail -n 1; }
+
+miss() {
+  E2E_MISS="$*"
+  return 1
+}
+
+check() {
+  local id="$1" title="$2" fn="$3" line
+  E2E_MISS=""
+  if "$fn" && { [ "${BOARD_E2E_FAIL_AT:-}" != "$id" ] || miss "failed on purpose (BOARD_E2E_FAIL_AT=$id)"; }; then
+    line="PASS $id $title"
+    E2E_PASSED=$((E2E_PASSED + 1))
+  else
+    shot "failed-$id"
+    line="FAIL $id $title: ${E2E_MISS:-no reason given} (screenshot $OUT/failed-$id.png)"
+    E2E_FAILED=$((E2E_FAILED + 1))
+  fi
+  printf '%s\n' "$line" | tee -a "$E2E_RESULTS"
+}
+
+e2e_finish() {
+  printf '%s passed, 0 skipped, %s failed\n' "$E2E_PASSED" "$E2E_FAILED" | tee -a "$E2E_RESULTS"
+  [ "$E2E_FAILED" -eq 0 ]
+}
