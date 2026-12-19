@@ -23,7 +23,7 @@ Takes a finished branch and turns its diff into a stack of PRs a person can revi
 - `full`: do everything below.
 - `readonly`: do steps 1 to 3 (read the diff, write the plan). Make no branch, worktree, commit, push, PR or PR comment, and change no remote ref. Print each git or gh command steps 4 and 5 would run under a `Would run:` heading, and set `verdict` to `planned`.
 
-`--plan-only` behaves like `readonly` for this run.
+`--plan-only` behaves like `readonly` for this run. So does a Sindri Step (`AW_RESULT_SKILL=split-to-prs`): its sandbox allows no new worktree and writes only its own branch, so the skill writes the plan, reports `verdict: planned` and stops. The plan's file `plan.md` is the Step's output; a person or a later step opens the stack.
 
 ## Steps
 
@@ -31,7 +31,9 @@ Takes a finished branch and turns its diff into a stack of PRs a person can revi
 
 ```bash
 SRC="${1:-$(git branch --show-current)}"
-BASE="${BASE_ARG:-$(git symbolic-ref -q --short refs/remotes/origin/HEAD || echo main)}"
+BASE="${BASE_ARG:-$(git symbolic-ref -q --short refs/remotes/origin/HEAD || echo origin/main)}"
+git rev-parse -q --verify "$BASE" >/dev/null || BASE=main
+BASE_BRANCH="${BASE#origin/}"   # gh and git push want the branch name, not origin/<name>
 MB="$(git merge-base "$BASE" "$SRC")"
 git diff --stat "$MB" "$SRC"
 git log --oneline "$MB..$SRC"
@@ -61,8 +63,8 @@ A slice must build and pass tests without the slices above it. For each layer, a
 For each layer in order, `n` from 1:
 
 1. Branch name: `<source-branch>-stack-<n>-<layer>`.
-2. Make a worktree for it. Take the path from `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/sindri-worktree.sh create <branch> <start>` in a Sindri-profiled repo (exit 3 means not profiled; then use `git worktree add -b <branch> "$(bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/worktree-path.sh" <branch>)" <start>`). `<start>` is the base for slice 1 and the previous slice's branch after that.
-3. Bring in the layer's files from the source: `git checkout <source> -- <files>` for whole files, `git apply` of the filtered patch for split files.
+2. Make a worktree for it. Take the path from `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/sindri-worktree.sh create <branch> <start>` in a Sindri-profiled repo (exit 3 means not profiled; then use `git worktree add -b <branch> "$(bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/worktree-path.sh" <branch>)" <start>`). `<start>` is the merge base `$MB` for slice 1 (so base commits that landed after the fork never show up as differences) and the previous slice's branch after that.
+3. Bring in the layer's files from the source: `git checkout <source> -- <files>` for added and changed files, `git rm` for each file `git diff --name-status $MB <source>` marks deleted (a rename is a delete plus an add), and `git apply` of the filtered patch for split files.
 4. Commit once: `type: short description` of the layer.
 5. Run the build and the narrowest tests that cover the layer (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/test-runner-detection.md`). One heavy job at a time. If it fails because a symbol lives in a later layer, go back to step 3.
 
@@ -76,10 +78,10 @@ A difference means a file was lost between layers. Fix the plan, never the sourc
 
 ### 5. Open the stack
 
-Push each branch, then open its PR on the branch below it:
+Push each branch (`git push -u origin <branch>`), then open its PR on the branch below it:
 
 ```bash
-gh pr create --base "<previous-branch or base>" --head "<branch>" --title "<type: layer summary> (n/N)" --body-file "<body>"
+gh pr create --base "<previous-branch or $BASE_BRANCH>" --head "<branch>" --title "<type: layer summary> (n/N)" --body-file "<body>"
 ```
 
 Each body follows `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/pr-body.md` and adds one line: "Part n of N. Depends on #<previous PR>. Source branch: `<branch>`." Open the PRs in order so each one can name the one below it. When a host has a stack tool (`gh stack`), use it for the base chain instead of hand-set bases.
@@ -119,7 +121,7 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write the result file with the Write tool, and every other file the run writes, first; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`. The file path is `$AW_DIR/results/split-to-prs-<timestamp>.json` (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front), except when the gate printed `AW_RESULT_SKILL=split-to-prs`: then the path is the `AW_RESULT_FILE` it printed, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
-Keys: `skill` (`split-to-prs`), `artifacts` (absolute paths: the plan file), `summary` (one line), plus `verdict` (`done` when the stack is open and the tree check passed, `planned` when git mode or `--plan-only` stopped before any branch, `not-needed` when one PR is fine, `blocked` otherwise); `prs` (the PR numbers in stack order, comma-separated, empty when none); `slices` (how many PRs the plan has).
+Keys: `skill` (`split-to-prs`), `artifacts` (absolute paths: the plan file), `summary` (one line), plus `verdict` (`done` when the stack is open and the tree check passed, `planned` when git mode, `--plan-only` or a Sindri Step stopped before any branch, `not-needed` when one PR is fine, `blocked` otherwise); `prs` (the PR numbers in stack order, comma-separated, empty when none); `slices` (how many PRs the plan has).
 
 ```aw-result
 {

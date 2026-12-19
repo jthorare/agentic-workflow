@@ -30,8 +30,9 @@ The PR template asks for a diagram in its Media section for any change that has 
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 PR="${PR_ARG:-$(gh pr view --json number -q .number)}"
+KEY="${KEY_ARG:-overview}"
 gh pr view "$PR" --json number,title,body,headRefName,baseRefName,url
-git diff --stat "origin/<baseRefName>...HEAD"
+gh pr diff "$PR" --name-only
 ```
 
 With no PR for the current branch, stop: `verdict: blocked`, summary "no open PR for this branch".
@@ -53,7 +54,7 @@ node "$D/draw_diagrams.mjs" --spec "$AW_DIR/diagrams/$PR" --out "$AW_DIR/diagram
 
 Exit 0 writes `out/<key>.svg`. Exit 1 means the tldraw app is not running, and exit 3 means a diagram over the node cap: split it. When tldraw is not available, render the `.mmd` with `mmdc -i <key>.mmd -o out/<key>.svg` if `mmdc` exists; with neither, stop with `blocked` and say what to start. Never draw the picture by hand-writing SVG.
 
-A `.tldraw` file you were given exports to SVG with the tldraw tools. Convert the SVG to PNG when `rsvg-convert` or `magick` is present: PNG renders everywhere on GitHub. Look at the image once before you upload it. A diagram with overlapping labels is not done.
+A `.tldraw` file you were given exports to SVG with the tldraw tools. Convert the SVG to PNG with `rsvg-convert` or `magick`: PNG renders everywhere on GitHub. With neither installed, stop with `blocked` and name them, before you touch the description. Look at the image once before you upload it. A diagram with overlapping labels is not done.
 
 ### 3. Splice it into the description
 

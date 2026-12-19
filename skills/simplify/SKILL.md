@@ -38,8 +38,11 @@ Cleans up the code a branch changed, and nothing else. It looks for three things
 
 ### 1. Find the scope
 
+Both modes start here. Set the base once:
+
 ```bash
-BASE="${BASE_ARG:-$(git symbolic-ref -q --short refs/remotes/origin/HEAD || echo main)}"
+BASE="${BASE_ARG:-$(git symbolic-ref -q --short refs/remotes/origin/HEAD || echo origin/main)}"
+git rev-parse -q --verify "$BASE" >/dev/null || BASE=main
 git rev-parse -q --verify "$BASE" >/dev/null || BASE=master
 MB="$(git merge-base "$BASE" HEAD)"
 { git diff --name-only --diff-filter=ACMR "$MB"; git ls-files --others --exclude-standard; } | sort -u
@@ -79,7 +82,7 @@ Find the test command with `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skill
 
 ## Steps (`--prose`)
 
-1. Run the checker from the repo's own checkout:
+1. Set `BASE` as in code mode step 1, then run the checker from the repo's own checkout:
 
    ```bash
    ROOT="$(git rev-parse --show-toplevel)"
