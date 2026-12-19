@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
@@ -27,9 +29,8 @@ internal sealed partial class ShellView
         base.OnDetachedFromVisualTree(e);
     }
 
-    // The shell's keys are its top level's (§8): a key pressed with focus on nothing reaches the top level and never this view. The handler
-    // runs after the focused control and its parents had the key, and not for a key one of them handled. A view taken out of its top level
-    // and put back (a phone does that) listens once: the old top level is let go first.
+    // The shell's keys are its top level's (§8): a key pressed with focus on nothing reaches the top level and never this view, so the view listens on
+    // the way down there too (OnHostKey). A view taken out of its top level and put back (a phone does that) listens once: the old one is let go first.
     private void Host(TopLevel? host)
     {
         if (ReferenceEquals(_host, host))
@@ -37,14 +38,28 @@ internal sealed partial class ShellView
             return;
         }
 
-        _host?.RemoveHandler(KeyDownEvent, OnHostKeyDown);
+        _host?.RemoveHandler(KeyDownEvent, OnHostKey);
+        _host?.RemoveHandler(PointerPressedEvent, OnPointerPress);
         WatchWindow(_host as Window, on: false);
         _host = host;
-        _host?.AddHandler(KeyDownEvent, OnHostKeyDown);
+        _host?.AddHandler(KeyDownEvent, OnHostKey, RoutingStrategies.Tunnel);
+        _host?.AddHandler(PointerPressedEvent, OnPointerPress, RoutingStrategies.Tunnel);
         WatchWindow(_host as Window, on: true);
         if (_host is not null and not ShellWindow)
         {
             HostOpened();   // the shell window says when it opened; any other top level shows the view as soon as it holds it
+        }
+    }
+
+    // Every key, before the focused control has it. One aimed at the top level itself (focus on nothing) never comes to the view, so it is taken here; any other
+    // key is taken in OnKeyDown, after the focused control and its parents had it, and not when one of them handled it.
+    private void OnHostKey(object? sender, KeyEventArgs e)
+    {
+        _keyboardSeen = true;
+        NoteNavigationKey(e);
+        if (e.Source is Visual aimed && aimed.IsVisualAncestorOf(this))
+        {
+            TakeKey(e);
         }
     }
 

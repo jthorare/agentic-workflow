@@ -170,7 +170,7 @@ already has focus it pulses `Page.IsEnabled` false and true (focus drops) and fo
 the screen reader speaks. From the palette, opened from the region, it raises two (the palette's close hands focus back, then the re-announce); the page changes before the palette closes, so both carry the new page's name. Over a
 covering sheet the page is disabled and the usual keep-focus rule applies. ⌘, keeps its own rule (Settings' filter box,
 once, via `_openingSettings`). The nav tabs are a tabs pattern with automatic activation: Right, Left, Home and End on a focused tab select the neighbouring
-tab and focus stays on that tab (`ShellView.WatchNavigationKeys`; only a pointer click on a tab moves focus to the region).
+tab and focus stays on that tab (`ShellView.NoteNavigationKey`; only a pointer click on a tab moves focus to the region).
 Other page changes that are not a navigation command (`LeaveSettings`, the Home health strip, the pill's `GoTo(System)`) take the
 same path as a chord; any new one would too unless it says otherwise. Whether the OS screen reader speaks it is not provable headless.
 
