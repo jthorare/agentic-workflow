@@ -6,8 +6,13 @@
 # at most two heavy jobs at a time), taken together and released even on
 # failure (Global Constraints — a real Playwright run is a heavy job, and
 # :3000/:5002/Postgres/Redis are shared by every session on the box).
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$DIR/../../../../config/lib/locks.sh"
+# Self-directory that works sourced from bash (BASH_SOURCE) and zsh (empty BASH_SOURCE; $0 is the sourced file at top level).
+_aw_ev_self="${BASH_SOURCE[0]:-$0}"
+_aw_ev_dir="$(cd "$(dirname "$_aw_ev_self")" 2>/dev/null && pwd)"
+_aw_ev_canon="$_aw_ev_dir/../../../../config/lib/locks.sh"
+[ -f "$_aw_ev_canon" ] || _aw_ev_canon="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/lib/locks.sh"
+source "$_aw_ev_canon"
+unset _aw_ev_self _aw_ev_dir _aw_ev_canon
 
 with_stack_lock_and_heavy_job_lock() {
   local timeout_s="$1"; shift
@@ -26,9 +31,11 @@ with_stack_lock_and_heavy_job_lock() {
   fi
 
   # Both locks are freed no matter how the command exits (crash, timeout, or
-  # normal failure) — Global Constraints requires this.
+  # normal failure) — Global Constraints requires this. Released explicitly
+  # after the command: zsh has no RETURN trap, and the command always returns here.
   local rc=0
-  trap 'release_lock "'"$heavy_slot"'"; release_lock "'"$stack_lock"'"' RETURN
   "$@" || rc=$?
+  release_lock "$heavy_slot"
+  release_lock "$stack_lock"
   return $rc
 }
