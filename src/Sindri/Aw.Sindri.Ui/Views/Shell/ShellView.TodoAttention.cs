@@ -10,10 +10,10 @@ using Aw.Sindri.Ui.Views.Todo;
 namespace Aw.Sindri.Ui.Views.Shell;
 
 /// <summary>
-/// The Todo panel's attention rows in the window (<see cref="ShellWindow"/>, continued; todo spec §3.3, D13): 1 and 2 pick, Enter opens the line and moves focus onto its first button, Enter on the
+/// The Todo panel's attention rows in the window (<see cref="ShellView"/>, continued; todo spec §3.3, D13): 1 and 2 pick, Enter opens the line and moves focus onto its first button, Enter on the
 /// "Sort out N more" line shows the next row, X, Space and Delete send nothing, and focus follows each change.
 /// </summary>
-internal sealed partial class ShellWindow
+internal sealed partial class ShellView
 {
     private const string AttentionLineName = "TodoAttentionLine";
     private const string AttentionFormName = "TodoAttentionForm";
@@ -31,7 +31,7 @@ internal sealed partial class ShellWindow
         }, DispatcherPriority.Loaded);
 
     private bool FocusMayMoveToAttention() =>
-        FocusManager?.GetFocusedElement() is not Visual focused || ReferenceEquals(focused, this) || GetTopLevel(focused) is null || AttentionStopOf(focused) is not null;
+        FocusManager?.GetFocusedElement() is not Visual focused || focused is TopLevel || TopLevel.GetTopLevel(focused) is null || AttentionStopOf(focused) is not null;
 
     // A pick took its row away: focus goes to the next attention line, else to the todo row the panel selected, else to the panel.
     private void OnTodoPicked(object? sender, TodoPickedEventArgs e) =>

@@ -4,8 +4,8 @@ using Aw.Sindri.Ui.ViewModels.Agents;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
-/// <summary>Focus when the session sheet closes (<see cref="ShellWindow"/>, continued; U11a): Esc returns it to the Agents row that opened the sheet.</summary>
-internal sealed partial class ShellWindow
+/// <summary>Focus when the session sheet closes (<see cref="ShellView"/>, continued; U11a): Esc returns it to the Agents row that opened the sheet.</summary>
+internal sealed partial class ShellView
 {
     // The first visible, focusable control of the page whose data is the row for the session that opened the sheet (the row's own frame, outermost first).
     private Control? OpenerSessionFrame() => Shell?.OpenerSession is { } reference

@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
         xmlns:shell="using:Aw.Sindri.Ui.ViewModels.Shell"
@@ -25,14 +25,11 @@
         xmlns:ny="using:Aw.Sindri.Ui.Views.NeedsYou"
         xmlns:hv="using:Aw.Sindri.Ui.Views.Home"
         xmlns:tdv="using:Aw.Sindri.Ui.Views.Todo"
-        x:Class="Aw.Sindri.Ui.Views.Shell.ShellWindow"
-        x:DataType="shell:ShellViewModel"
-        Title="{Binding WindowTitle}"
-        Width="1280" Height="800"
-        MinWidth="{StaticResource Size.WindowMinWidth}" MinHeight="{StaticResource Size.WindowMinHeight}">
+             x:Class="Aw.Sindri.Ui.Views.Shell.ShellView"
+             x:DataType="shell:ShellViewModel">
   <!-- The shell (UI spec §3.2, §4.1): a top bar, the page, and the detail sheet over it; a version mismatch takes the whole
-       window. Each pre-API state is a panel the view model makes visible; the view decides nothing. -->
-  <Window.Styles>
+       view. Each pre-API state is a panel the view model makes visible; the view decides nothing. -->
+  <UserControl.Styles>
     <StyleInclude Source="avares://Aw.Sindri.Ui/Views/Shell/ShellStyles.axaml" />
     <!-- The state live regions below are live only while their state holds, so their resting text, set once the gate is
          off, is never spoken (docs/csharp/sindri-ui.md "LiveSetting on macOS"). -->
@@ -43,7 +40,7 @@
     <Style Selector="ScrollViewer#Pages.fixed-page">
       <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
     </Style>
-  </Window.Styles>
+  </UserControl.Styles>
 
   <Panel>
     <!-- Version mismatch (§4.1, states.html): a full-window card, no data, no actions: the sentence, both versions as
@@ -583,4 +580,4 @@
       </controls:Deferred>
     </Panel>
   </Panel>
-</Window>
+</UserControl>

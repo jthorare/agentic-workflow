@@ -6,7 +6,7 @@ using Avalonia.VisualTree;
 namespace Aw.Sindri.Ui.Views.Shell;
 
 /// <summary>The shell window (continued): F6 and the chord's key names (UI spec §8, §11.2).</summary>
-internal sealed partial class ShellWindow
+internal sealed partial class ShellView
 {
     // F6, or ⌘⌥→ and ⌘⌥← on macOS (§8, §11.2): the next region (top bar, page, sheet when open) gets focus: the
     // region itself, so Tab then moves inside it (or its first focusable control when the region itself can't take focus).

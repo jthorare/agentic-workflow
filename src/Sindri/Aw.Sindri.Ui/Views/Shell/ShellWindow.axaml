@@ -1,0 +1,12 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="using:Aw.Sindri.Ui.ViewModels.Shell"
+        xmlns:views="using:Aw.Sindri.Ui.Views.Shell"
+        x:Class="Aw.Sindri.Ui.Views.Shell.ShellWindow"
+        x:DataType="shell:ShellViewModel"
+        Title="{Binding WindowTitle}"
+        Width="1280" Height="800"
+        MinWidth="{StaticResource Size.WindowMinWidth}" MinHeight="{StaticResource Size.WindowMinHeight}">
+  <!-- The desktop's window around the shell (UI spec §3.2): the title, the size and the bounds are the window's; everything in it is ShellView's. -->
+  <views:ShellView x:Name="View" />
+</Window>

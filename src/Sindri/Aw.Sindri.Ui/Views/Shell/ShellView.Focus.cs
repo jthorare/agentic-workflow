@@ -11,8 +11,8 @@ using Banner = Aw.Sindri.Ui.ViewModels.Shell.ViewsBanner;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
-/// <summary>Keeping focus somewhere sensible, and what the window listens to (<see cref="ShellWindow"/>, continued).</summary>
-internal sealed partial class ShellWindow
+/// <summary>Keeping focus somewhere sensible, and what the window listens to (<see cref="ShellView"/>, continued).</summary>
+internal sealed partial class ShellView
 {
     // Right, Left, Home or End pressed with focus on a nav tab selects a tab by itself (a tabs pattern with automatic
     // activation, review re-check Y1): the page changes and focus stays on the tab. Any other key, or a pointer press, clears it.
@@ -293,7 +293,7 @@ internal sealed partial class ShellWindow
     }
 
     // Focus on a visible, enabled control. The window itself is no focus: an activated desktop window puts focus on its own scope first.
-    private bool HasRealFocus => HasUsableFocus && FocusManager?.GetFocusedElement() is not ShellWindow;
+    private bool HasRealFocus => HasUsableFocus && FocusManager?.GetFocusedElement() is not TopLevel;
 
     private bool HasUsableFocus => FocusManager?.GetFocusedElement() is Control { IsEffectivelyVisible: true, IsEffectivelyEnabled: true };
 }

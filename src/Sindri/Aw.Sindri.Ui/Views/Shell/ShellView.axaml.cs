@@ -5,22 +5,22 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
 /// <summary>
-/// The shell window (UI spec §3.2): binds to the shell view model. The code here is view plumbing only: the keys of §8
+/// The shell as a view (UI spec §3.2), with no window of its own: the desktop's <see cref="ShellWindow"/> shows it, and a
+/// head with one view (a phone) shows it directly. It binds to the shell view model. The code here is view plumbing only: the keys of §8
 /// that U0 serves (F6 and Shift+F6 cycle top bar, page and sheet, and on macOS ⌘⌥→ and ⌘⌥← too; Esc closes the sheet,
 /// or Settings over the Not running card; ⌘, opens Settings), the sheet's drag and its covering below 1100 px, handing
-/// the window's bounds and the sheet's width to the view model to remember, and keeping focus somewhere sensible (§11.2)
+/// the sheet's width to the view model to remember, and keeping focus somewhere sensible (§11.2)
 /// when the focused control disappears: closing the sheet returns it to what opened the sheet (the edge tab) or the page
 /// region, and a state change that hides it moves it to its region's neighbour (the health pill in the top bar, the page
 /// region in the page). It never goes nowhere.
 /// </summary>
-internal sealed partial class ShellWindow : Window
+internal sealed partial class ShellView : UserControl
 {
     private static readonly string[] _regions = ["TopBar", "Page", "Sheet", "Toast"];
 
@@ -37,7 +37,7 @@ internal sealed partial class ShellWindow : Window
     private Control? _overlayOpener;
     private Control? _invoker;   // the button that is opening an overlay, noted just before it opens
 
-    public ShellWindow()
+    public ShellView()
     {
         InitializeComponent();
         AddHandler(GotFocusEvent, OnGotFocus, handledEventsToo: true);
@@ -69,35 +69,11 @@ internal sealed partial class ShellWindow : Window
         this.GetVisualDescendants().OfType<T>().FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal));
 
     /// <inheritdoc />
-    protected override void OnOpened(EventArgs e)
-    {
-        base.OnOpened(e);
-
-        // A relaunch restores the last page before the window exists, so no page change lands focus on its region: do it once the window is open.
-        Dispatcher.UIThread.Post(() =>
-        {
-            // A sheet a deep link opened meanwhile (IsSheetOpen: the shell is not connected yet, so IsSheetShown is still false) has its own focus rule (FocusOpenedSheet).
-            if (!HasRealFocus && Shell is not { IsSheetOpen: true })
-            {
-                LandOnPage();
-            }
-        }, DispatcherPriority.Loaded);
-    }
-
-    /// <inheritdoc />
     protected override void OnDataContextChanged(EventArgs e)
     {
         Listen(_shell, on: false);
         _shell = Shell;
         Listen(_shell, on: true);
-        if (_shell?.Window is { } bounds)
-        {
-            WindowStartupLocation = WindowStartupLocation.Manual;
-            Position = PixelPoint.FromPoint(new Point(bounds.X, bounds.Y), DesktopScaling);
-            Width = bounds.Width;
-            Height = bounds.Height;
-        }
-
         Cover(Bounds.Width);
         base.OnDataContextChanged(e);
     }
@@ -109,22 +85,7 @@ internal sealed partial class ShellWindow : Window
         base.OnSizeChanged(e);
     }
 
-    /// <inheritdoc />
-    protected override void OnClosing(WindowClosingEventArgs e)
-    {
-        RememberBounds();
-        base.OnClosing(e);
-    }
-
-    /// <summary>Hands the window's bounds to the view model to remember (on closing, and before the app ends).</summary>
-    internal void RememberBounds()
-    {
-        var at = Position.ToPoint(DesktopScaling);
-        Shell?.RememberWindow(new WindowBounds(at.X, at.Y, ClientSize.Width, ClientSize.Height));
-    }
-
-    /// <inheritdoc />
-    protected override void OnKeyDown(KeyEventArgs e)
+    private void OnHostKeyDown(object? sender, KeyEventArgs e)
     {
         var chordWaiting = Shell?.IsChordPending == true;
         if (!IsChordStep(e))
@@ -136,7 +97,6 @@ internal sealed partial class ShellWindow : Window
         e.Handled = RegionStep(e.Key, e.KeyModifiers, OperatingSystem.IsMacOS()) is { } step ? CycleRegion(back: step < 0)
             : e.Key == Key.Escape ? chordWaiting || Escape()
             : RowKeys(e) || OpenByKey(e) || (!OverlayOpen && PageKey(e));
-        base.OnKeyDown(e);
     }
 
     // The Live Wall chords, Todo panel's keys, and Tab out of the open row.
@@ -148,7 +108,7 @@ internal sealed partial class ShellWindow : Window
         || e.Key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin;
 
     // Below Size.SheetCoversBelow the sheet covers the page, with a back affordance; otherwise it keeps its width. When
-    // an open sheet starts or stops covering (the window narrowed or widened), focus left on the page it now disables
+    // an open sheet starts or stops covering (the view narrowed or widened), focus left on the page it now disables
     // moves on (review run 4, accessibility-tester-1).
     private void Cover(double width)
     {
