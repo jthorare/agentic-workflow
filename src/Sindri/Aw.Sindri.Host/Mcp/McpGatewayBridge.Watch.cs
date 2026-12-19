@@ -30,9 +30,9 @@ internal sealed partial class McpGatewayBridge
         {
             await Poll(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        catch (Exception ex) when (ex is not OperationCanceledException)   // boundary: one bad poll must not end the watcher, or list_changed stops and Run rethrows at exit
         {
-            await log.WriteLineAsync($"gateway: poll write failed: {ex.GetType().Name}").ConfigureAwait(false);
+            await log.WriteLineAsync($"gateway: poll failed: {ex.GetType().Name}").ConfigureAwait(false);
         }
     }
 

@@ -156,6 +156,34 @@ public sealed class McpGatewayBridgeTests
         Assert.DoesNotContain("SND-GW-002", listed, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_tool_call_that_runs_longer_than_the_try_cap_is_waited_for()
+    {
+        var options = new McpGatewayOptions(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(50));
+        var server = new FakeSindri { Delay = TimeSpan.FromMilliseconds(250), Reply = static _ => Json("""{"jsonrpc":"2.0","id":5,"result":{"content":[]}}""") };
+        var output = new StringWriter();
+        using var bridge = new McpGatewayBridge(_ => ValueTask.FromResult<Uri?>(_base), server, options, new Dictionary<string, string>(StringComparer.Ordinal), TextWriter.Null);
+
+        _ = await bridge.Run(new StringReader("""{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{}}""" + "\n"), output, Token);
+
+        var reply = JsonNode.Parse(Assert.Single(Lines(output.ToString())))!;
+        Assert.NotNull(reply["result"]);   // not cancelled at the 50 ms try cap and not reported as an outage
+        _ = Assert.Single(server.Requests);
+    }
+
+    [Fact]
+    public async Task An_unexpected_failure_still_answers_a_request_that_has_an_id()
+    {
+        var output = new StringWriter();
+        using var bridge = new McpGatewayBridge(_ => throw new InvalidOperationException("boom"), new FakeSindri(), _fast, new Dictionary<string, string>(StringComparer.Ordinal), TextWriter.Null);
+
+        _ = await bridge.Run(new StringReader("""{"jsonrpc":"2.0","id":11,"method":"tools/list"}""" + "\n"), output, Token);
+
+        var reply = JsonNode.Parse(Assert.Single(Lines(output.ToString())))!;
+        Assert.Equal(11, (int)reply["id"]!);
+        Assert.Equal(-32603, (int)reply["error"]!["code"]!);
+    }
+
     private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
     private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -188,6 +216,8 @@ public sealed class McpGatewayBridgeTests
     {
         private readonly List<Seen> _requests = [];
 
+        public TimeSpan Delay { get; init; }
+
         public Func<Seen, HttpResponseMessage> Reply { get; init; } = static _ => new HttpResponseMessage(HttpStatusCode.Accepted);
 
         public IReadOnlyList<Seen> Requests { get { lock (_requests) { return [.. _requests]; } } }
@@ -199,6 +229,11 @@ public sealed class McpGatewayBridgeTests
             lock (_requests)
             {
                 _requests.Add(seen);
+            }
+
+            if (Delay > TimeSpan.Zero)
+            {
+                await Task.Delay(Delay, cancellationToken);   // a slow tool: the try's cancellation ends it
             }
 
             return Reply(seen);

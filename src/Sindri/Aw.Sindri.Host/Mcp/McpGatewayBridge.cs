@@ -96,10 +96,27 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await log.WriteLineAsync($"gateway: request failed: {ex.GetType().Name}").ConfigureAwait(false);
+            await AnswerFailure(line, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _ = _slots.Release();
+        }
+    }
+
+    // A request with an id always gets an answer: a harness waits on it with no timeout of its own.
+    private async Task AnswerFailure(string line, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (JsonNode.Parse(line) is JsonObject { } frame && frame["id"] is { } id && frame["method"] is not null)
+            {
+                await Write(ErrorFrame(id.DeepClone(), -32603, "the bridge failed on this request (its stderr names the cause)").ToJsonString(), cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or ObjectDisposedException)
+        {
+            await log.WriteLineAsync($"gateway: no answer written: {ex.GetType().Name}").ConfigureAwait(false);
         }
     }
 
@@ -165,7 +182,7 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         }
     }
 
-    // POSTs the message, retrying while Sindri is unreachable or restarting; null when the deadline passes. With once set (a tools/call) it never sends again after a try that may have reached the tool.
+    // POSTs the message, retrying while Sindri is unreachable or restarting; null when the deadline passes. A tools/call (once) has no per-try cap: a healthy tool can run longer than the cap, and only a cut connection ends the try. With once set (a tools/call) it never sends again after a try that may have reached the tool.
     private async Task<string?> Post(string body, bool once, CancellationToken cancellationToken)
     {
         var started = DateTimeOffset.UtcNow;
@@ -179,7 +196,7 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
                 return null;
             }
 
-            var (answer, maybeRan) = await TryPost(body, left < options.TryTimeout ? left : options.TryTimeout, cancellationToken).ConfigureAwait(false);
+            var (answer, maybeRan) = await TryPost(body, once ? Timeout.InfiniteTimeSpan : (left < options.TryTimeout ? left : options.TryTimeout), cancellationToken).ConfigureAwait(false);
             if (answer is not null)
             {
                 _recovered |= failed;
