@@ -1,6 +1,7 @@
 using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
 using Aw.CodeIndex.Core.Values;
+using Aw.CodeIndex.Features;
 using Aw.CodeIndex.Testing;
 
 namespace Aw.CodeIndex.Tests.Build;
@@ -54,6 +55,80 @@ public sealed class CodeIndexFacadeTests
 
         Assert.Equal(IndexState.Damaged, status.State);
         Assert.Null(heads.Single().Commit);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stamp_written_by_the_current_parser_reads_unchanged()
+    {
+        var harness = await Built();
+
+        var check = (await harness.Facade.StructureStamps(harness.Scope, Token)).Value.Single();
+
+        Assert.False(check.Changed);
+        Assert.Equal(check.Current, check.Stored);
+        Assert.StartsWith("fake-1:", check.Current, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stamp_written_by_an_older_parser_version_reads_changed_with_both_stamps()
+    {
+        var harness = await Built();
+        var upgraded = new CodeIndexFacade(harness.Service, harness.Store, harness.Embedder, harness.Graph, parsers: [new FakeSymbolParser { Version = "fake-2" }]);
+
+        var check = (await upgraded.StructureStamps(harness.Scope, Token)).Value.Single();
+
+        Assert.True(check.Changed);
+        Assert.StartsWith("fake-1:", check.Stored, StringComparison.Ordinal);
+        Assert.StartsWith("fake-2:", check.Current, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_second_parser_changes_the_stamp()
+    {
+        var harness = await Built();
+        var added = new CodeIndexFacade(harness.Service, harness.Store, harness.Embedder, harness.Graph, parsers: [harness.Parser, new FakeSymbolParser { Version = "script-1" }]);
+
+        var check = (await added.StructureStamps(harness.Scope, Token)).Value.Single();
+
+        Assert.True(check.Changed);
+        Assert.StartsWith("fake-1+script-1:", check.Current, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_changed_utility_glob_reads_changed()
+    {
+        var harness = await Built();
+        var scope = new CodeIndexScope([harness.Repo with { Settings = harness.Settings with { UtilityGlobs = ["src/util/**"] } }], harness.Scope.Caller);
+
+        var check = (await harness.Facade.StructureStamps(scope, Token)).Value.Single();
+
+        Assert.True(check.Changed);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_missing_or_damaged_index_is_not_changed_and_has_no_stored_stamp()
+    {
+        var missing = new BuildHarness();
+        var damaged = await Built();
+        damaged.Store.Damage(BuildHarness.Name);
+
+        var none = (await missing.Facade.StructureStamps(missing.Scope, Token)).Value.Single();
+        var broken = (await damaged.Facade.StructureStamps(damaged.Scope, Token)).Value.Single();
+
+        Assert.Equal((false, null), (none.Changed, none.Stored));
+        Assert.Equal((false, null), (broken.Changed, broken.Stored));
+        Assert.StartsWith("fake-1:", none.Current, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Without_parsers_the_check_answers_index_not_built()
+    {
+        var harness = await Built();
+        var bare = new CodeIndexFacade(harness.Service, harness.Store, harness.Embedder, harness.Graph);
+
+        var result = await bare.StructureStamps(harness.Scope, Token);
+
+        Assert.True(result.IsError);
     }
 
     [Fact, Trait("Lane", "unit")]
