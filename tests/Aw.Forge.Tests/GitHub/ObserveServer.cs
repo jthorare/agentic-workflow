@@ -24,6 +24,9 @@ internal sealed class ObserveServer : HttpMessageHandler
     /// <summary>Review threads on the pull request; thread i's root comment id is 1000 + i.</summary>
     internal int Threads { get; set; }
 
+    /// <summary>The totalCount the thread connection reports when it is not <see cref="Threads"/> (a count mismatch).</summary>
+    internal int? ReportedThreads { get; set; }
+
     /// <summary>Thread indexes (0-based) that are unresolved; every other thread is resolved.</summary>
     internal HashSet<int> Unresolved { get; } = [];
 
@@ -231,7 +234,7 @@ internal sealed class ObserveServer : HttpMessageHandler
         var nodes = Enumerable.Range(start, Math.Max(0, count)).Select(i =>
             Inv($"{{\"isResolved\":{(Unresolved.Contains(i) ? "false" : "true")},\"isOutdated\":false,\"comments\":{{\"nodes\":[{{\"databaseId\":{1000 + i}}}]}}}}"));
         var end = cursor is null ? "null" : "\"" + cursor + "\"";
-        return Inv($"{{\"data\":{{\"repository\":{{\"pullRequest\":{{\"reviewThreads\":{{\"totalCount\":{Threads},\"pageInfo\":{{\"hasNextPage\":{(hasNext ? "true" : "false")},\"endCursor\":{end}}},\"nodes\":[{string.Join(',', nodes)}]}}}}}}}}}}");
+        return Inv($"{{\"data\":{{\"repository\":{{\"pullRequest\":{{\"reviewThreads\":{{\"totalCount\":{ReportedThreads ?? Threads},\"pageInfo\":{{\"hasNextPage\":{(hasNext ? "true" : "false")},\"endCursor\":{end}}},\"nodes\":[{string.Join(',', nodes)}]}}}}}}}}}}");
     }
 
     private static HttpResponseMessage Reply(HttpStatusCode status, string body, params (string Name, string Value)[] headers)
