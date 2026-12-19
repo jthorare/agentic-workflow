@@ -8,9 +8,6 @@ namespace Aw.Forge.Infrastructure.GitHub;
 
 internal sealed partial class GitHubForge
 {
-    private const string ThreadsQuery =
-        "query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved isOutdated comments(first:1){nodes{databaseId}}}}}}}";
-
     public async ValueTask<Result<IReadOnlyList<ForgeThread>>> ListThreads(ForgeRef pull, CancellationToken cancellationToken)
     {
         if (_api.Guard(pull.Host) is { } refused)
@@ -18,7 +15,7 @@ internal sealed partial class GitHubForge
             return refused;
         }
 
-        var inline = await _api.All(pull.Host, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}/comments"), cancellationToken).ConfigureAwait(false);
+        var inline = await InlineComments(pull, cancellationToken).ConfigureAwait(false);
         if (inline.IsError)
         {
             return inline.Error;
@@ -168,44 +165,6 @@ internal sealed partial class GitHubForge
         }
 
         return reply.Value.Ok ? success : GitHubApi.Fail(reply.Value);
-    }
-
-    private async ValueTask<Result<Dictionary<long, (bool Resolved, bool Outdated)>>> ThreadFlags(ForgeRef pull, CancellationToken cancellationToken)
-    {
-        var body = J.Object(w =>
-        {
-            w.WriteString("query", ThreadsQuery);
-            w.WriteStartObject("variables");
-            w.WriteString("o", pull.Owner);
-            w.WriteString("r", pull.Repo);
-            w.WriteNumber("n", pull.Number);
-            w.WriteEndObject();
-        });
-        var reply = await _api.Query(pull.Host, body, cancellationToken).ConfigureAwait(false);
-        if (reply.IsError)
-        {
-            return reply.Error;
-        }
-
-        if (!reply.Value.Ok || reply.Value.Body.At("errors") is not null)
-        {
-            return ForgeErrors.Rejected.With("the thread flags could not be read");
-        }
-
-        return ParseFlags(reply.Value.Body);
-    }
-
-    private static Dictionary<long, (bool Resolved, bool Outdated)> ParseFlags(JsonElement body)
-    {
-        var flags = new Dictionary<long, (bool Resolved, bool Outdated)>();
-        var nodes = body.At("data")?.At("repository")?.At("pullRequest")?.At("reviewThreads")?.At("nodes") ?? default;
-        foreach (var node in nodes.Items())
-        {
-            var first = (node.At("comments")?.At("nodes") ?? default).Items().FirstOrDefault();
-            flags[first.Long("databaseId")] = (node.Flag("isResolved"), node.Flag("isOutdated"));
-        }
-
-        return flags;
     }
 
     private static IReadOnlyList<ForgeThread> Assemble(

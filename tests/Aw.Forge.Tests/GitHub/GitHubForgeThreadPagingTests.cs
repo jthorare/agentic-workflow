@@ -94,7 +94,7 @@ public sealed class GitHubForgeThreadPagingTests
     }
 
     [Fact]
-    public async Task Fewer_threads_read_than_the_forge_reported_is_an_error()
+    public async Task A_count_that_differs_from_the_forges_twice_is_an_error()
     {
         var server = new ObserveServer { Threads = 250, ReportedThreads = 251 };
 
@@ -102,6 +102,19 @@ public sealed class GitHubForgeThreadPagingTests
 
         Assert.True(threads.IsError);
         Assert.Contains("250 of the 251", threads.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(6, server.Seen.Count(s => s.Url.AbsolutePath == "/graphql"));
+    }
+
+    [Fact]
+    public async Task A_count_that_differs_once_is_read_again_and_answers()
+    {
+        var server = new ObserveServer { Threads = 250, ReportedThreads = 251, MismatchedWalks = 1 };
+        server.Unresolved.UnionWith(Enumerable.Range(150, 40));
+
+        var threads = await List(server);
+
+        Assert.True(threads.IsSuccess, threads.IsError ? threads.Error.Message : null);
+        Assert.Equal(40, Open(threads.Value));
     }
 
     [Fact]

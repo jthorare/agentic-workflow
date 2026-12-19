@@ -20,12 +20,16 @@ internal sealed class ObserveServer : HttpMessageHandler
     private readonly List<(HttpMethod Method, Uri Url, string? Authorization)> _seen = [];
     private int _pullReads;
     private int _branchReads;
+    private int _threadWalks;
 
     /// <summary>Review threads on the pull request; thread i's root comment id is 1000 + i.</summary>
     internal int Threads { get; set; }
 
     /// <summary>The totalCount the thread connection reports when it is not <see cref="Threads"/> (a count mismatch).</summary>
     internal int? ReportedThreads { get; set; }
+
+    /// <summary>How many reads of the thread connection (each starts at the first page) report <see cref="ReportedThreads"/>; later ones report the true count.</summary>
+    internal int MismatchedWalks { get; set; } = int.MaxValue;
 
     /// <summary>When set, every thread page says another follows and hands out a cursor never seen before (a connection that never ends).</summary>
     internal bool EndlessThreads { get; set; }
@@ -219,6 +223,7 @@ internal sealed class ObserveServer : HttpMessageHandler
         var variables = document.RootElement.GetProperty("variables");
         var cursor = variables.TryGetProperty("c", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
         var start = cursor is null ? 0 : int.Parse(cursor[1..], CultureInfo.InvariantCulture);
+        _threadWalks += cursor is null ? 1 : 0;
         var page = (start / PageSize) + 1;
         if (ThreadFault is { } fault && fault.Page == page)
         {
@@ -227,14 +232,19 @@ internal sealed class ObserveServer : HttpMessageHandler
                 : Faulted(new Uri("https://api.github.com/graphql"), fault.Fault, page);
         }
 
+        return Reply(HttpStatusCode.OK, PlainPage(start));
+    }
+
+    private string PlainPage(int start)
+    {
         var count = Math.Min(PageSize, Threads - start);
         if (EndlessThreads)
         {
-            return Reply(HttpStatusCode.OK, Connection(start, count, hasNext: true, Inv($"c{start + PageSize}")));
+            return Connection(start, count, hasNext: true, Inv($"c{start + PageSize}"));
         }
 
         var hasNext = start + count < Threads;
-        return Reply(HttpStatusCode.OK, Connection(start, count, hasNext, hasNext ? Inv($"c{start + count}") : null));
+        return Connection(start, count, hasNext, hasNext ? Inv($"c{start + count}") : null);
     }
 
     private string Connection(int start, int count, bool hasNext, string? cursor)
@@ -242,7 +252,7 @@ internal sealed class ObserveServer : HttpMessageHandler
         var nodes = Enumerable.Range(start, Math.Max(0, count)).Select(i =>
             Inv($"{{\"isResolved\":{(Unresolved.Contains(i) ? "false" : "true")},\"isOutdated\":false,\"comments\":{{\"nodes\":[{{\"databaseId\":{1000 + i}}}]}}}}"));
         var end = cursor is null ? "null" : "\"" + cursor + "\"";
-        return Inv($"{{\"data\":{{\"repository\":{{\"pullRequest\":{{\"reviewThreads\":{{\"totalCount\":{ReportedThreads ?? Threads},\"pageInfo\":{{\"hasNextPage\":{(hasNext ? "true" : "false")},\"endCursor\":{end}}},\"nodes\":[{string.Join(',', nodes)}]}}}}}}}}}}");
+        return Inv($"{{\"data\":{{\"repository\":{{\"pullRequest\":{{\"reviewThreads\":{{\"totalCount\":{(_threadWalks <= MismatchedWalks ? ReportedThreads : null) ?? Threads},\"pageInfo\":{{\"hasNextPage\":{(hasNext ? "true" : "false")},\"endCursor\":{end}}},\"nodes\":[{string.Join(',', nodes)}]}}}}}}}}}}");
     }
 
     private static HttpResponseMessage Reply(HttpStatusCode status, string body, params (string Name, string Value)[] headers)
