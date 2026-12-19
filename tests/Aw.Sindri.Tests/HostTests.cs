@@ -56,7 +56,7 @@ public sealed class HostTests : IDisposable
 
         var hosted = provider.GetServices<IHostedService>().ToList();
 
-        Assert.Equal(21, hosted.Count);
+        Assert.Equal(22, hosted.Count);
         _ = Assert.Single(hosted.OfType<ServeListenerCheck>());
         _ = Assert.Single(hosted.OfType<QueuedClockStart>());
         _ = Assert.Single(hosted.OfType<SourceSyncClockStart>());
@@ -78,6 +78,7 @@ public sealed class HostTests : IDisposable
         _ = Assert.Single(hosted.OfType<ContextWarmHost>());
         _ = Assert.Single(hosted.OfType<SpendWarmHost>());
         _ = Assert.Single(hosted.OfType<RunItemRepairHost>());
+        _ = Assert.Single(hosted.OfType<BoardRunOutcomesHost>());
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -153,6 +153,7 @@ public sealed class BoardBindingsHttpAndMcpTests
 
     private static async Task<string> CreateBoard(GoldenHost host, (string Name, string Value)[] human, string name, CancellationToken ct)
     {
+        await ViewScenarios.CatchUp(host, ct);   // a write that reads views is refused (503, SND-API-010) until the first projector pass ends (#5615)
         var created = await host.Http.Ask(Post("/sindri/boards", $$"""{"name":"{{name}}"}""", human));
         Assert.Equal(HttpStatusCode.OK, created.Status);
         await ViewScenarios.CatchUp(host, ct);

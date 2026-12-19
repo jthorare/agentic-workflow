@@ -55,6 +55,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<GraphRunRecoveryHost>()
         .AddHostedService<WorkflowResumeRecoveryHost>()
         .AddHostedService<RunItemRepairHost>()
+        .AddHostedService<BoardRunOutcomesHost>()   // Auto-move of runs that ended while nothing could move their card (issue 5567)
         .AddHostedService<LostSessionsHost>()
         .AddHostedService<SessionUsageHost>()
         .AddHostedService<WorktreeSizeHost>()   // the worktree list's folder sizes (issue 5042)

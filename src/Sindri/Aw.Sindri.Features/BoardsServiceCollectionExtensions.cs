@@ -41,7 +41,8 @@ internal static class BoardsServiceCollectionExtensions
             .AddSingleton<ICardAutomationGate, CardAutomationGate>()   // the per-card lock (REQ-9): one for the process, so every start, move and hands-off write meets on it
             .AddScoped<ICardRuns, CardRunsPort>().AddScoped<BoardCardRunStop>().AddScoped<BoardHandsOffSweep>()
             .AddScoped<IValidator<SetBoardCardHandsOffRequest>, AcceptAllValidator<SetBoardCardHandsOffRequest>>().AddUngatedCommand<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse, SetBoardCardHandsOffService>()   // waits on per-card ICardAutomationGate.Owner (which LinearStateMover holds across Linear HTTPS writes); ungated so it never starves CommandGateLock
-            .AddScoped<BoardBindings>().AddScoped<BoardBindingDispatcher>().AddScoped<BoardRunOutcomes>().AddScoped<IBoardBindingDispatcher>(static sp => sp.GetRequiredService<BoardBindingDispatcher>())   // column-to-workflow bindings (issue 5248)
+            .AddScoped<BoardBindings>().AddScoped<BoardBindingDispatcher>().AddSingleton<BoardRunPass>().AddScoped<BoardRunOutcomes>().AddScoped<IBoardBindingDispatcher>(static sp => sp.GetRequiredService<BoardBindingDispatcher>())   // column-to-workflow bindings (issue 5248)
+            .AddSingleton<IBoardRunOutcomes>(static sp => new ScopedBoardRunOutcomes((run, ct) => SettleRunScoped(sp, run, ct), ct => SettleEndedScoped(sp, ct)))   // Auto-move (issue 5567): the finish step and the pass over ended runs
             .AddScoped<IValidator<ListBoardBindingsRequest>, AcceptAllValidator<ListBoardBindingsRequest>>().AddQuery<ListBoardBindingsRequest, ListBoardBindingsResponse, ListBoardBindingsService>()
             .AddScoped<IValidator<SaveBoardBindingRequest>, AcceptAllValidator<SaveBoardBindingRequest>>().AddCommand<SaveBoardBindingRequest, BoardBindingResponse, SaveBoardBindingService>()
             .AddScoped<IValidator<SetBoardBindingStateRequest>, AcceptAllValidator<SetBoardBindingStateRequest>>().AddCommand<SetBoardBindingStateRequest, BoardBindingResponse, SetBoardBindingStateService>()
@@ -103,6 +104,24 @@ internal static class BoardsServiceCollectionExtensions
         await using (scope.ConfigureAwait(false))
         {
             return await scope.ServiceProvider.GetRequiredService<LinearStateMover>().Move(move, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async ValueTask<Result<bool>> SettleRunScoped(IServiceProvider provider, WorkflowRunId run, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<BoardRunOutcomes>().Settle(run, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async ValueTask<Result<int>> SettleEndedScoped(IServiceProvider provider, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<BoardRunOutcomes>().SettleEnded(cancellationToken).ConfigureAwait(false);
         }
     }
 }

@@ -355,6 +355,10 @@
                                            Classes.failed="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" Classes.done="{Binding IsStatusDone}"
                                            Text="{Binding StatusLine}" IsVisible="{Binding HasStatusLine}" TextTrimming="CharacterEllipsis" />
 
+                                <!-- Why Auto-move left the card here (issue 5567) -->
+                                <TextBlock x:Name="AutoMoveNote" Classes="board-card-status waiting" Text="{Binding AutoMoveNote}" IsVisible="{Binding HasAutoMoveNote}"
+                                           TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AutoMoveNote}" />
+
                                 <TextBlock Classes="caption subtle" Text="{Binding WorkText}" IsVisible="{Binding HasWork}" />
 
                                 <!-- Clawban Working Actions: Quick Action split pill, Blue Review N, Open in Rex, >_ Peek, Move -->

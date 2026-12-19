@@ -72,6 +72,21 @@ public sealed partial class BoardColumnBindingTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_card_the_person_already_put_in_the_outcome_column_stays_there_without_a_note()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        await HumanMove(rig, card.Id, "In Review");
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+
+        var settled = await rig.Outcomes.Settle(run, Token);
+
+        Assert.True(settled.IsSuccess && !settled.Value);
+        var shown = (await rig.Harness.Detail(card.Id)).Card;
+        Assert.Equal(("In Review", null), (shown.Column, shown.AutoMove));
+        Assert.Equal(BoardAutoMoveReasons.AlreadyThere, (await Decision(rig, run))?.Reason);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Hands_off_set_during_the_run_keeps_the_card_also_after_it_is_turned_off_again()
     {
         var (rig, card, run) = await AutoMoveRig();
@@ -198,7 +213,7 @@ public sealed partial class BoardColumnBindingTests
         Assert.Equal(0, pass.Value);
         Assert.Null(await Decision(rig, old));
         var shown = (await rig.Harness.Detail(card.Id)).Card;
-        Assert.Equal(("In Progress", (BoardCardAutoMove?)null), (shown.Column, shown.AutoMove));
+        Assert.Equal(("In Progress", null), (shown.Column, shown.AutoMove));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -215,7 +230,7 @@ public sealed partial class BoardColumnBindingTests
 
         Assert.Equal(0, pass.Value);
         var shown = (await rig.Harness.Detail(card.Id)).Card;
-        Assert.Equal(("In Progress", (BoardCardAutoMove?)null), (shown.Column, shown.AutoMove));   // off means quiet: nothing to explain on the card
+        Assert.Equal(("In Progress", null), (shown.Column, shown.AutoMove));   // off means quiet: nothing to explain on the card
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -76,7 +76,36 @@ internal sealed class BoardBindingDispatcher(
             return bindings.Error;
         }
 
-        return await EvaluateBindings(freshCard, board.Value, transition, bindings.Value, ct).ConfigureAwait(false);
+        var batch = await EvaluateBindings(freshCard, board.Value, transition, bindings.Value, ct).ConfigureAwait(false);
+        return batch is { IsSuccess: true, Value.Plans.Count: > 0 } && board.Value.AutoMove && transition.RetryAttempt == 0 && string.Equals(transition.Event, BoardBindingRules.EventEnter, StringComparison.OrdinalIgnoreCase)
+            ? await StopChain(freshCard, batch.Value, ct).ConfigureAwait(false)
+            : batch;
+    }
+
+    // a card that came back on its own to a column it already entered on its own starts nothing (issue 5567); the decision is recorded, so the card says why
+    private async ValueTask<Result<DispatchBatch>> StopChain(BoardCardRow card, DispatchBatch batch, CancellationToken ct)
+    {
+        var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, ct).ConfigureAwait(false);
+        if (history.IsError)
+        {
+            return history.Error;
+        }
+
+        if (!BoardAutoChain.Stops(history.Value, card.Column, entered: true))
+        {
+            return batch;
+        }
+
+        if (store.Held.Current is not { } grant)
+        {
+            return BoardBindings.NotRunning();
+        }
+
+        var decision = new BoardBindingSettled(card.Id, Moved: false, BoardAutoMoveReasons.ChainStopped, card.Column);
+        var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, decision, BoardRunOutcomeRules.Key(card)), grant, ct).ConfigureAwait(false);
+        return recorded.IsError
+            ? recorded.Error
+            : new DispatchBatch([.. batch.ImmediateEntries, new BoardBindingDispatchEntry("*", Dispatched: false, Deduplicated: false, Code: BoardAutoMoveReasons.ChainStopped, Reason: BoardAutoMoveReasons.Text(BoardAutoMoveReasons.ChainStopped, card.Column))], []);
     }
 
     private async ValueTask<Result<DispatchBatch>> EvaluateBindings(

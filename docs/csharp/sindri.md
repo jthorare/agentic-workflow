@@ -800,6 +800,28 @@ A cancel that fails doesn't stop the others. The card stays hands-off, the verb 
 - **Called runs.** `run_workflow` writes the calling run's card as `cardId` beside `parentRun` in the new run's trigger. So hands-off refuses and cancels called runs too, at any depth. A card in the call's own payload wins. When Sindri can't read the calling run, the step fails and starts nothing.
 - **Runs an agent session starts.** A session of a card-bound run can start or re-run a workflow itself. The new run then takes the session's card, as `launchCard` in its trigger. A session of one card cannot start or re-run a workflow for another card (`SND-BOARD-003`). When Sindri can't tell which run launched the session, nothing starts. A run the owner starts takes no card.
 
+### Auto-move
+
+A column can start a workflow when a card enters it, and name the column the card goes to when that workflow succeeds (the outcome column). Sindri makes that move only while the board's Auto-move is on.
+
+When a run that a column started succeeds, `IBoardRunOutcomes.Settle` does this:
+
+1. It takes the card's lock and reads the card's history since the run started.
+2. It moves the card, or decides why not. The move carries the run's id.
+3. It starts the workflow of the column the card entered.
+4. It records the decision once per run, as `board.binding.settled`.
+
+The run's finish calls it. `BoardRunOutcomesHost` also does a pass at serve start and every minute, so a crash between two steps only delays the rest. The finish never fails because of this step.
+
+- **A person's move wins.** A card that a person moved or reopened during the run stays where it is, also when they put it back in the same column.
+- **Other reasons to stay.** The card was hands-off during the run, something else moved it, or the binding changed after it started the run.
+- **The card says why.** A card that stayed for one of these reasons shows one sentence. The sentence goes when the card moves.
+- **Circles are refused.** Bindings whose outcome columns lead back to a column are `SND-BOARD-008`. Sindri checks this on save, on preview and when a binding is switched back on.
+- **A stop for what the check can't see.** An edit while a run is open can still close a circle. So Sindri starts no workflow when a card enters the same column a second time on its own since a person last moved it. The card says so, and a move by hand starts it again.
+- **Old runs.** A run that started before this feature has no card version in its trigger. Sindri never moves a card for it.
+
+The TLA+ model is `specs/tla/BoardAutoMove`.
+
 ## Scheduler
 
 The control plane runs the services the live profile names, on their cadence. It re-reads the profile once a

@@ -1,5 +1,4 @@
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Ids;
 using Xunit;
 
 namespace Aw.Sindri.Testing.Boards;

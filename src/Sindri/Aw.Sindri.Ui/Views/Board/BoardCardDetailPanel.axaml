@@ -107,6 +107,9 @@
                 <SelectableTextBlock Classes="caption error" Text="{Binding LatestRunError}" IsVisible="{Binding HasLatestRunError}" TextWrapping="Wrap" />
               </StackPanel>
 
+              <!-- Why Auto-move left the card where it is -->
+              <TextBlock x:Name="DetailAutoMoveNote" Classes="board-card-status waiting" Text="{Binding AutoMoveNote}" IsVisible="{Binding HasAutoMoveNote}" TextWrapping="Wrap" />
+
               <!-- Pull requests (N) -->
               <StackPanel Spacing="6" IsVisible="{Binding HasPr}">
                 <TextBlock Classes="caption subtle" Text="{Binding PullRequestsHeadText}" />

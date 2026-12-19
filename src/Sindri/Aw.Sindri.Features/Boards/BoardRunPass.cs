@@ -8,6 +8,9 @@ internal sealed class BoardRunPass : IDisposable
     /// <summary>One pass at a time.</summary>
     internal SemaphoreSlim Turn { get; } = new(1, 1);
 
+    /// <summary>One run settled at a time, by the pass or by a run's finish.</summary>
+    internal SemaphoreSlim Settling { get; } = new(1, 1);
+
     /// <summary>The last ledger sequence a pass read.</summary>
     internal long Cursor { get; set; }
 
@@ -15,5 +18,9 @@ internal sealed class BoardRunPass : IDisposable
     internal HashSet<WorkflowRunId> Pending { get; } = [];
 
     /// <inheritdoc />
-    public void Dispose() => Turn.Dispose();
+    public void Dispose()
+    {
+        Turn.Dispose();
+        Settling.Dispose();
+    }
 }

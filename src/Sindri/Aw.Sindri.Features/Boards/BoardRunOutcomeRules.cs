@@ -1,4 +1,6 @@
+using Aw.Kernel.Events;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 
 namespace Aw.Sindri.Features.Boards;
@@ -10,6 +12,11 @@ internal static class BoardRunOutcomeRules
     /// <param name="run">The run id.</param>
     /// <returns>The key.</returns>
     internal static string Key(WorkflowRunId run) => $"board.binding.settled:{run.Value}";
+
+    /// <summary>The idempotency key of the recorded stop of a chain: one per version of the card.</summary>
+    /// <param name="card">The card as it entered the column.</param>
+    /// <returns>The key.</returns>
+    internal static string Key(BoardCardRow card) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"board.binding.settled:{card.Id.Value}:v{card.Version}");
 
     /// <summary>Decides whether the card moves. What a person did to the card, its board or the binding since the run started wins.</summary>
     /// <param name="trigger">What the binding wrote at the start.</param>
@@ -23,12 +30,36 @@ internal static class BoardRunOutcomeRules
         {
             { Card.Archived: true } => BoardAutoMoveReasons.CardGone,
             { Board: null or { AutoMove: false } } => BoardAutoMoveReasons.AutoMoveOff,
+            { Binding.OutcomeDestination: { } destination } when string.Equals(destination, facts.Card.Column, StringComparison.OrdinalIgnoreCase) => BoardAutoMoveReasons.AlreadyThere,
             { Touched: { } touched } => touched,
             { Binding: null } => BoardAutoMoveReasons.BindingChanged,
             { Binding: { } binding } when binding.Revision != trigger.BindingRevision || binding.OutcomeDestination is not { Length: > 0 } => BoardAutoMoveReasons.BindingChanged,
-            { Binding.OutcomeDestination: { } destination } when string.Equals(destination, facts.Card.Column, StringComparison.OrdinalIgnoreCase) => BoardAutoMoveReasons.AlreadyThere,
             { Binding.OutcomeDestination: { } destination } when BoardAutoChain.Stops(facts.History, destination, entered: false) => BoardAutoMoveReasons.ChainStopped,
             _ => BoardAutoMoveReasons.Moved,
+        };
+    }
+
+    /// <summary>What one more change of the card since the run started means for it: a person's move says more than a hands-off flag, which says more than another automated move.</summary>
+    /// <param name="so">The reason so far, or null.</param>
+    /// <param name="change">The change; null when the ledger has no event for that card version.</param>
+    /// <returns>The reason the card stays, or null while only a PR was bound to it.</returns>
+    internal static string? Stronger(string? so, EventEnvelope<string>? change)
+    {
+        var next = change?.Type switch
+        {
+            EventTypes.BoardCardPrBound => null,
+            EventTypes.BoardCardFlagsSet => BoardAutoMoveReasons.HandsOff,
+            _ when change is { } moved && BoardAutoChain.IsPerson(moved.Actor) => BoardAutoMoveReasons.MovedByPerson,
+            _ => BoardAutoMoveReasons.MovedMeanwhile,
+        };
+        return Rank(next) > Rank(so) ? next : so;
+
+        static int Rank(string? reason) => reason switch
+        {
+            null => 0,
+            BoardAutoMoveReasons.MovedMeanwhile => 1,
+            BoardAutoMoveReasons.HandsOff => 2,
+            _ => 3,
         };
     }
 }

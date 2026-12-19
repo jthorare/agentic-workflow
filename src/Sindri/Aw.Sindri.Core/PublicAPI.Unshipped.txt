@@ -30540,8 +30540,8 @@ static Aw.Sindri.Core.Events.BoardBindingSettled.operator !=(Aw.Sindri.Core.Even
 static Aw.Sindri.Core.Events.BoardBindingSettled.operator ==(Aw.Sindri.Core.Events.BoardBindingSettled? left, Aw.Sindri.Core.Events.BoardBindingSettled? right) -> bool
 Aw.Sindri.Core.Boards.BoardCardAutoMove
 Aw.Sindri.Core.Boards.BoardCardAutoMove.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardAutoMove!
-Aw.Sindri.Core.Boards.BoardCardAutoMove.BoardCardAutoMove(string! Reason, string! Text, Aw.Sindri.Core.Graph.Ids.WorkflowRunId? Run, System.DateTimeOffset At) -> void
-Aw.Sindri.Core.Boards.BoardCardAutoMove.Deconstruct(out string! Reason, out string! Text, out Aw.Sindri.Core.Graph.Ids.WorkflowRunId? Run, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Boards.BoardCardAutoMove.BoardCardAutoMove(string! Reason, string! Text, System.DateTimeOffset At, Aw.Sindri.Core.Graph.Ids.WorkflowRunId? Run = null) -> void
+Aw.Sindri.Core.Boards.BoardCardAutoMove.Deconstruct(out string! Reason, out string! Text, out System.DateTimeOffset At, out Aw.Sindri.Core.Graph.Ids.WorkflowRunId? Run) -> void
 Aw.Sindri.Core.Boards.BoardCardAutoMove.Equals(Aw.Sindri.Core.Boards.BoardCardAutoMove? other) -> bool
 Aw.Sindri.Core.Boards.BoardCardAutoMove.Reason.get -> string!
 Aw.Sindri.Core.Boards.BoardCardAutoMove.Reason.init -> void

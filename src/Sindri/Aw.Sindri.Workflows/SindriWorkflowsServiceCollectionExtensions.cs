@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -76,6 +77,8 @@ public static class SindriWorkflowsServiceCollectionExtensions
             .AddSingleton<GraphRunRecovery>()
             .AddSingleton<IGraphRunRecovery>(static provider => provider.GetRequiredService<GraphRunRecovery>())
             .AddSingleton(static provider => new GraphRunItemRepair(provider.GetService<IRunItemRepair>(), provider.GetRequiredService<ILogger<GraphRunItemRepair>>()))
+            .AddSingleton(static provider => new GraphRunBoardOutcome(provider.GetService<IBoardRunOutcomes>(), provider.GetRequiredService<ILogger<GraphRunBoardOutcome>>()))
+            .AddSingleton<GraphRunAftermath>()
             .AddSingleton<GraphRunActivities>().AddSingleton<GraphBlockActivities>().AddSingleton<GraphActivities>();
     }
 

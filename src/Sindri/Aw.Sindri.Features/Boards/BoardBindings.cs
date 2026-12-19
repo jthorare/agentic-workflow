@@ -16,7 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Manages column-to-workflow bindings, board `auto_move` settings, and dry-run previews (issue 5248).
 /// Every write is durable in the ledger and projected into `view_board_bindings` / `view_boards`, so restarts preserve bindings.
 /// </summary>
-internal sealed class BoardBindings(
+internal sealed partial class BoardBindings(
     IViewReader views,
     ILedgerStore ledger,
     HeldLease held,
@@ -81,6 +81,16 @@ internal sealed class BoardBindings(
             return SindriErrors.BoardBindingNotFound.With($"No binding '{request.BindingId}' on board '{request.Board}'");
         }
 
+        if (await ClosedBySwitchingOn(request, current, cancellationToken).ConfigureAwait(false) is { } circle)
+        {
+            return circle;
+        }
+
+        return await WriteState(request, current, grant, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<BoardBindingResponse>> WriteState(SetBoardBindingStateRequest request, BoardBindingRow current, LeaseGrant grant, CancellationToken cancellationToken)
+    {
         var nextRev = current.Revision + 1;
         var payload = new BoardBindingStateSet(current.Id, current.Board, request.Paused, request.Disabled, nextRev);
         var entry = Events.Entry(EventTypes.BoardBindingStateSet, payload, RevisionKey(current.Id, nextRev));
@@ -130,6 +140,11 @@ internal sealed class BoardBindings(
 
         var r = resolved.Value;
         var previewId = ParseOrDeriveId(request.Binding, r);
+        if (await ClosedCircle(previewId, r.Board.Id, (r.Column, r.Event, r.OutcomeDestination), cancellationToken).ConfigureAwait(false) is { } circle)
+        {
+            return new PreviewBoardBindingResponse(WouldDispatch: false, circle.Code, circle.Message, PinnedRevision: null, PinnedSpecHash: null, PinnedRepo: null, MappedInputs: null);
+        }
+
         var actionName = NormalizedAction(r.Event, request.Binding.ActionName);
         var candidate = new BoardBindingRow(
             previewId, r.Board.Id, r.Column, r.Event, actionName, request.Binding.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo,
@@ -193,6 +208,11 @@ internal sealed class BoardBindings(
             return existing.Error;
         }
 
+        if (await ClosedBySaving(existing.Value, id, r, cancellationToken).ConfigureAwait(false) is { } circle)
+        {
+            return circle;
+        }
+
         var nextRev = (existing.Value?.Revision ?? 0) + 1;
         var saved = new BoardBindingSaved(
             id, r.Board.Id, r.Column, r.Event, NormalizedAction(r.Event, request.ActionName),
@@ -209,83 +229,13 @@ internal sealed class BoardBindings(
             return Conflict(id, nextRev);
         }
 
-        var row = new BoardBindingRow(
-            saved.Id, saved.Board, saved.Column, saved.Event, saved.ActionName, saved.Filter, saved.Workflow, saved.WorkflowRevision,
-            saved.SpecHash, saved.Repo, saved.InputMap, saved.OutcomeDestination,
-            Paused: existing.Value?.Paused ?? false, Disabled: existing.Value?.Disabled ?? false, Revision: nextRev, UpdatedAt: entry.Envelope.OccurredAt);
-        return new BoardBindingResponse(row, appended.Value.Sequence);
+        return new BoardBindingResponse(Row(saved, existing.Value, entry.Envelope.OccurredAt), appended.Value.Sequence);
     }
 
-    private async ValueTask<Result<ResolvedBinding>> ResolveForSave(SaveBoardBindingRequest request, CancellationToken cancellationToken)
-    {
-        if (!WorkflowSlug.TryFrom(request.Workflow, out var slug))
-        {
-            return SindriErrors.InvalidInput.With($"'{request.Workflow}' is not a valid workflow slug");
-        }
-
-        var board = await LoadBoard(request.Board, cancellationToken).ConfigureAwait(false);
-        if (board.IsError)
-        {
-            return board.Error;
-        }
-
-        var pinned = await ResolveActiveWorkflow(slug, cancellationToken).ConfigureAwait(false);
-        if (pinned.IsError)
-        {
-            return pinned.Error;
-        }
-
-        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, pinned.Value.SpecHash));
-        return validated.IsError
-            ? validated.Error
-            : new ResolvedBinding(board.Value, slug, pinned.Value.Revision, pinned.Value.SpecHash, validated.Value.Column, validated.Value.Event, validated.Value.OutcomeDestination);
-    }
-
-    private async ValueTask<Result<(int Revision, string SpecHash)>> ResolveActiveWorkflow(WorkflowSlug slug, CancellationToken cancellationToken)
-    {
-        var wf = await FindWorkflow(slug, cancellationToken).ConfigureAwait(false);
-        if (wf.IsError)
-        {
-            return wf.Error;
-        }
-
-        if (wf.Value.ActiveRevision is not { } activeRev)
-        {
-            return SindriErrors.BoardBindingStale.With($"Workflow '{slug.Value}' has no active revision; activate a revision before binding it to a board");
-        }
-
-        var rev = await workflows.GetRevision(wf.Value.Id, activeRev, cancellationToken).ConfigureAwait(false);
-        return rev.IsError ? rev.Error : (activeRev, GraphJson.Hash(rev.Value.Spec));
-    }
-
-    private async ValueTask<Result<BoardRow>> LoadBoard(string boardText, CancellationToken cancellationToken)
-    {
-        if (!BoardId.TryFrom(boardText, out var boardId))
-        {
-            return SindriErrors.InvalidInput.With($"'{boardText}' is not a valid board id");
-        }
-
-        var ready = await ViewsReady.Wait(progress, Ledger, "board wasn't read", cancellationToken).ConfigureAwait(false);
-        if (ready.IsError)
-        {
-            return ready.Error;
-        }
-
-        var board = await Views.Get<BoardRow>(ViewNames.Boards, boardId.Value, cancellationToken).ConfigureAwait(false);
-        return board.IsError ? board.Error : board.Value ?? (Result<BoardRow>)SindriErrors.BoardNotFound.With($"No board {boardId.Value}");
-    }
-
-    private async ValueTask<Result<WorkflowRecord>> FindWorkflow(WorkflowSlug slug, CancellationToken cancellationToken)
-    {
-        var listed = await workflows.List(includeArchived: false, cancellationToken).ConfigureAwait(false);
-        if (listed.IsError)
-        {
-            return listed.Error;
-        }
-
-        return listed.Value.FirstOrDefault(w => string.Equals(w.Slug.Value, slug.Value, StringComparison.Ordinal))
-            ?? (Result<WorkflowRecord>)SindriErrors.GraphNotFound.With($"No workflow '{slug.Value}'");
-    }
+    private static BoardBindingRow Row(BoardBindingSaved saved, BoardBindingRow? before, DateTimeOffset at) => new(
+        saved.Id, saved.Board, saved.Column, saved.Event, saved.ActionName, saved.Filter, saved.Workflow, saved.WorkflowRevision,
+        saved.SpecHash, saved.Repo, saved.InputMap, saved.OutcomeDestination,
+        Paused: before?.Paused ?? false, Disabled: before?.Disabled ?? false, Revision: saved.Revision, UpdatedAt: at);
 
     private static Error Conflict(BoardBindingId id, long revision) =>
         SindriErrors.CardConflict.With(string.Create(CultureInfo.InvariantCulture, $"Binding '{id.Value}' changed concurrently at revision {revision}; retry"));

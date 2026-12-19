@@ -119,7 +119,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         }
 
         var target = p.Run is { } run ? BoardCardTarget.Of(BoardCardLinkKind.Run, run.Value) : null;
-        return await fold.Put(card with { AutoMove = new BoardCardAutoMove(p.Reason, text, p.Run, fold.At) }, fold.Line(card, BoardCardChange.AutoMove) with { Target = target, Reason = text }).ConfigureAwait(false);
+        return await fold.Put(card with { AutoMove = new BoardCardAutoMove(p.Reason, text, fold.At, p.Run) }, fold.Line(card, BoardCardChange.AutoMove) with { Target = target, Reason = text }).ConfigureAwait(false);
     }
 
     // the card goes, and its history with it, so what it held is free again
