@@ -5,7 +5,7 @@ namespace Aw.Sindri.Tests.Worktrees;
 
 /// <summary>
 /// A remove in three steps (issue 5497, PR 5587 review): it marks its tree under the command gate, lets git delete outside the gate and drops the record under the gate again. While git deletes,
-/// every other command gets the gate and only that tree is busy. The mark goes when the remove ends, however it ends, and a stop is the one thing that ends git. Model: specs/tla/WorktreeRemove.
+/// every other command gets the gate and only that tree is busy. The mark goes when the remove ends, however it ends, and nothing ends git: not its caller and not a stop. Model: specs/tla/WorktreeRemove.
 /// </summary>
 [Lane(TestLane.Integration)]
 public sealed class WorktreeRemoveGateTests
@@ -86,17 +86,20 @@ public sealed class WorktreeRemoveGateTests
     }
 
     [Fact]
-    public async Task Git_ends_with_a_stop_and_not_with_the_caller_and_the_mark_goes_with_it()
+    public async Task Neither_the_caller_nor_a_stop_ends_git_and_a_stop_answers_the_caller_at_once()
     {
         using var rig = await WorktreeRig.Create();
         var tree = (await rig.Create(WorktreeRig.Human(), "feat/endless")).Value;
         var id = tree.WorktreeId!.Value.Value;
         var record = Assert.Single(await rig.Tracked());
         var reached = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         rig.BeforeGitRemove = async (folder, stop) =>
         {
             _ = reached.TrySetResult(stop);
-            await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, stop).ConfigureAwait(false);   // a git that never ends
+            await go.Task.WaitAsync(stop).ConfigureAwait(false);   // a git that takes long
+            _ = ended.TrySetResult();
         };
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
@@ -113,10 +116,53 @@ public sealed class WorktreeRemoveGateTests
 
         rig.GateLock.Stop();   // what 'sindri stop' does
 
-        Assert.True(gitToken.IsCancellationRequested, "a stop ends the git child");
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => removing.WaitAsync(_patience, TimeProvider.System, Token));
+        var answered = await removing.WaitAsync(_patience, TimeProvider.System, Token);
+        Assert.True(answered.IsError, "git has not ended, so the remove is not done");
+        Assert.Equal(SindriErrors.CommandBusy.Code, answered.Error.Code);
+        Assert.Contains("the process is stopping", answered.Error.Message, StringComparison.Ordinal);
+        Assert.False(gitToken.IsCancellationRequested, "a git that is killed while it deletes leaves a folder without '.git' that nothing can check");
         Assert.Null(rig.Removals.Since(tree.WorktreeId.Value));
-        _ = Assert.Single(await rig.Tracked());
+        _ = Assert.Single(await rig.Tracked());   // the next remove drops it: After_a_restart_the_next_remove_finishes_a_remove_whose_folder_is_gone_already
+
+        _ = go.TrySetResult();
+        await ended.Task.WaitAsync(_patience, TimeProvider.System, Token);   // git itself went on
+    }
+
+    [Fact]
+    public async Task A_remove_that_a_stop_refuses_says_so_and_never_blames_another_command()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = (await rig.Create(WorktreeRig.Human(), "feat/stopped")).Value;
+        rig.GateLock.Stop();
+
+        var refused = await rig.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value);
+
+        Assert.True(refused.IsError);
+        Assert.Equal(SindriErrors.CommandBusy.Code, refused.Error.Code);
+        Assert.Contains("the process is stopping", refused.Error.Message, StringComparison.Ordinal);
+        Assert.True(Directory.Exists(tree.Path));
+    }
+
+    [Theory]
+    [InlineData("feat/again")]   // the same branch, made again
+    [InlineData("feat-again")]   // another branch in the same folder: the id comes from the path, so it is the same
+    public async Task A_remove_decided_before_the_tree_was_made_again_leaves_the_new_tree(string branch)
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = (await rig.Create(WorktreeRig.Human(), "feat/again")).Value;
+        var seen = Assert.Single(await rig.Tracked());   // what a sweep or board_settle read before it waited for the gate
+        Directory.Delete(tree.Path, recursive: true);
+        var made = (await rig.Create(WorktreeRig.Human(), branch)).Value;
+        Assert.Equal(tree.WorktreeId, made.WorktreeId);
+
+        var refused = await rig.Removal.Remove(seen, Token);
+
+        Assert.True(refused.IsError, "it deleted the tree that was just created");
+        Assert.Equal(SindriErrors.WorktreeInUse.Code, refused.Error.Code);
+        Assert.Contains("made again", refused.Error.Message, StringComparison.Ordinal);
+        Assert.True(Directory.Exists(made.Path));
+        Assert.Equal(branch, Assert.Single(await rig.Tracked()).Branch);
+        Assert.True((await rig.Remove(WorktreeRig.Human(), made.WorktreeId!.Value.Value)).IsSuccess, "a remove that reads the new record goes through");
     }
 
     [Fact]

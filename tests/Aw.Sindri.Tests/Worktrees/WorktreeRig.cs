@@ -66,8 +66,8 @@ internal sealed class WorktreeRig : IDisposable
     /// <summary>The process-wide command gate, as the composed app has one.</summary>
     internal Features.Commands.CommandGateLock GateLock { get; }
 
-    /// <summary>The gate as a handler takes it.</summary>
-    internal ICommandGate Gate { get; }
+    /// <summary>The gate as a handler takes it; a test may put one with a hook here.</summary>
+    internal ICommandGate Gate { get; set; }
 
     /// <summary>The trees a remove is deleting; one per rig, as the app has one per process.</summary>
     internal WorktreeRemovals Removals { get; } = new(TimeProvider.System);

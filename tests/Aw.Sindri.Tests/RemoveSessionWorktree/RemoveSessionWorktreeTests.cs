@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.RemoveSessionWorktree;
@@ -126,6 +127,34 @@ public sealed class RemoveSessionWorktreeTests : IDisposable
 
         Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.ToString() : null);
         Assert.Empty(_r.Worktrees.Live);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stop_while_git_deletes_the_tree_answers_the_caller_and_leaves_git_to_its_end()
+    {
+        _ = await Started();
+        using var stopping = new CancellationTokenSource();
+        var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _r.Worktrees.BeforeRemove = async git =>
+        {
+            await stopping.CancelAsync();   // 'sindri stop' as git deletes
+            await go.Task.WaitAsync(git);
+        };
+        var service = new RemoveSessionWorktreeService(_r.Book, _r.Worktrees, _r.Base.Callers, _r.Host, new StoppingGate(stopping.Token), _r.Removals);
+
+        var answered = await service.Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token);
+
+        Assert.True(answered.IsError);
+        Assert.Equal(SindriErrors.CommandBusy.Code, answered.Error.Code);
+        Assert.Contains("the process is stopping", answered.Error.Message, StringComparison.Ordinal);
+        _ = go.TrySetResult();
+    }
+
+    private sealed class StoppingGate(CancellationToken stopping) : ICommandGate
+    {
+        public CancellationToken Stopping => stopping;
+
+        public ValueTask<IDisposable?> Enter(CancellationToken cancellationToken) => ValueTask.FromResult<IDisposable?>(null);
     }
 
     [Fact, Trait("Lane", "unit")]
