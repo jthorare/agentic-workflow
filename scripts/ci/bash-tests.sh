@@ -14,7 +14,7 @@
 # One line per suite as it starts (`START  par|ser  <path>  <UTC time>`) and one as it finishes
 # (`PASS|FAIL  par|ser  <path>  <n>s`), then each failed suite's failing assertions and log tail,
 # the slowest suites, and a summary. A suite whose sandbox is back after the runner deleted it
-# fails by name: it left a process that still writes there (#5600).
+# fails by name: it left a process that still writes there (#5600). One the runner could not delete fails with the delete's own error.
 #
 # Usage: scripts/ci/bash-tests.sh              run the suites
 #        scripts/ci/bash-tests.sh --list       print the suites it would run
@@ -78,7 +78,9 @@ if [ "${1:-}" = "--run-one" ]; then
     [ "$rc" -ne 0 ] || rc=1
     note="  (left files in TMPDIR)"
   fi
-  find "$sandbox" -delete 2>/dev/null
+  # What the delete could not remove, for the check at the end: a sandbox that stayed is not one that came back.
+  find "$sandbox" -delete 2>"$out/$idx.delete"
+  [ -e "$sandbox" ] || : >"$out/$idx.delete"
   secs=$((SECONDS - start))
   echo "$rc" >"$out/$idx.rc"; echo "$secs" >"$out/$idx.secs"
   if [ "$rc" -eq 0 ]; then
@@ -220,7 +222,11 @@ while IFS=$'\t' read -r mode s idx; do
   sandbox="$(cat "$OUT/$idx.sandbox" 2>/dev/null)"
   if [ -n "$sandbox" ] && [ -e "$sandbox" ]; then
     inside="$(cd "$sandbox" 2>/dev/null && find . -mindepth 1 2>/dev/null | LC_ALL=C sort | head -10 | sed 's|^\./||' | tr '\n' ' ')"
-    printf '\nbash-tests: %s left a process that wrote to its sandbox after it ended: %s (%s)\n' "$s" "$sandbox" "${inside% }"
+    if [ -s "$OUT/$idx.delete" ]; then
+      printf '\nbash-tests: the sandbox of %s could not be deleted: %s (%s): %s\n' "$s" "$sandbox" "${inside% }" "$(head -1 "$OUT/$idx.delete")"
+    else
+      printf '\nbash-tests: %s left a process that wrote to its sandbox after it ended: %s (%s)\n' "$s" "$sandbox" "${inside% }"
+    fi
     [ "$rc" != 0 ] || rc=sandbox
   fi
   secs="$(cat "$OUT/$idx.secs" 2>/dev/null || echo 0)"
