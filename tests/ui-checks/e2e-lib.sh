@@ -10,6 +10,7 @@
 #   e2e_snapshot               record every process of this user that carries this run's tag in its environment: AW_RUN_GUARD=<token> under
 #                              scripts/run-test-guard.sh, else this run's AW_SINDRI_HOME. It finds children nobody named (a probe serve started)
 #   e2e_app_start [<w> <h>]    Xvfb (xvfb-lib.sh, never xvfb-run), this checkout's sindri-ui in its own process group, the driver ready, the window sized
+#   e2e_no_outside_calls       drop the caller's keys and tokens and point Jev at a dead loopback port (e2e_init calls it first)
 #   e2e_cleanup                the EXIT trap: snapshot, stop the app's group, `fixture down`, reap by AW_SINDRI_HOME (ctx_reap), stop the Xvfb,
 #                              remove the run's home and driver dir (BOARD_E2E_KEEP_HOME=1 keeps them)
 #   e2e_pids_left [<file>]     print "<pid> <what>" for each ledger process that is still alive; exit 1 when there is one
@@ -35,7 +36,18 @@ E2E_PASSED=0
 E2E_FAILED=0
 E2E_MISS=""
 
+# Nothing the run starts may reach a model, GitHub or Linear. The serve it starts inherits this shell's environment, and with a Jev key in it the
+# review page asks the real Jev for its guide (JevReviewGuideClassifier). So: every key and token of the caller's is dropped, and Jev's address is
+# a loopback port where nothing listens (AW_JUDGE_JEV_URL takes loopback only), which makes each classifier fall back to its rules.
+E2E_DEAD_URL="http://127.0.0.1:9"
+e2e_no_outside_calls() {
+  unset TYPESAFE_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY GOOGLE_API_KEY LINEAR_API_KEY GH_TOKEN GITHUB_TOKEN \
+    AW_FORGE_TOKEN AW_REVIEW_GITHUB_TOKEN
+  export AW_JUDGE_JEV_URL="$E2E_DEAD_URL"
+}
+
 e2e_init() {
+  e2e_no_outside_calls
   ctx_init "$1"
   E2E_PIDS="$OUT/pids.txt"
   E2E_RESULTS="$OUT/results.txt"

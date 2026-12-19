@@ -2,7 +2,7 @@
 # tests/ui-checks/board-e2e.sh — the end-to-end regression check of the boards (issue 5561, Track B). It drives the REAL binaries: `sindri serve`
 # with its Temporal dev server, `sindri-ui` with the UI driver on (docs/csharp/ui-driver.md) and `aw-ui-driver`, against a guarded fixture home
 # (scripts/sindri-ui-fixture.sh through scripts/sindri-prove.sh). The forge is the file-backed fake and the agents are the fixture's session
-# files: no GitHub, Linear or model call is made, and nothing is spent.
+# files: no GitHub, Linear or model call is made, and nothing is spent (e2e-lib.sh drops the caller's keys and points Jev at a dead loopback port).
 #
 # Checks (each has its own card, so one red check does not hide the next; every check reads the screen AND the API):
 #   c1 columns      the board `sindri board create` makes shows its six columns in order: Backlog, To Do, In Progress, Drafts, In Review, Done
@@ -87,6 +87,8 @@ review_page_titled() {
     | (first($all[] | select(.name == "ReviewPageRoot") | .id) // "") as $page
     | if $page == "" then "" else (first($all[] | select(.type == "TextBlock" and (.id | startswith($page + "/")) and ((.text // "") | contains($t))) | .id) // "") end')" ]
 }
+screen_text_with() { screen | jq -r --arg t "$1" 'first(.matches[] | select(.visible and ((.text // "") | contains($t))) | .text) // ""'; }
+screen_has_text() { [ -n "$(screen_text_with "$1")" ]; }
 has_review_row() { [ -n "$(review_row_id "$1")" ]; }
 
 # --- reading and writing through the API --------------------------------------------------------------------------------------------------
@@ -219,6 +221,8 @@ c7_reviews() {
   id="$(review_row_id "acme/api#1")"
   d click --node-id "$id" > /dev/null 2>&1 || { miss "could not open the row of acme/api#1"; return 1; }
   d wait-for --name ReviewDiffFile --state textEquals --expect-text "src/Sync.cs" --wait-ms 30000 > /dev/null 2>&1 || { miss "the review page of acme/api#1 does not show its changed file src/Sync.cs"; return 1; }
+  # The guide's line names who triaged the files. With no model reachable it is the rules ("Heuristic triage"), never "Triaged by <model>".
+  wait_until 30 screen_has_text "Heuristic triage" || { miss "the review guide does not say 'Heuristic triage': a model may have been asked ('$(screen_text_with "riag")')"; return 1; }
   wait_until 20 review_page_titled "Add a retry budget to sync" || { miss "the review page's title is not the pull request's 'Add a retry budget to sync'"; return 1; }
 }
 
