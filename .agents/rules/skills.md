@@ -212,7 +212,7 @@ Every skill name and description a provider loads costs tokens in every session,
 
 `--with-all` turns on every pack: use it for CI and for anything that needs every skill linked. Skill evals stage `skills/` directly and never depend on the packs.
 
-A core skill that hands off to a skill in another pack (`canary` to `syncDocs`, `verify-app` to `verify-web`) reads the other skill's `SKILL.md` from the toolkit when that skill isn't linked. The toolkit link always holds every skill, so the handoff works on a core install.
+A core skill that hands off to a skill in another pack (`canary` to `syncDocs`, `rootCause` to `formal-verify`) still works on a core install. `skills/_preamble.md` tells the agent to read the missing skill's `SKILL.md` through the toolkit link, which holds every skill.
 
 Each run decides the packs on its own. A run without `--with-design` unlinks the design skills a previous run linked:
 1. It removes a symlink only when it points into this toolkit (a native skill) or into `$AW_STATE_DIR/external-skills/` (an external pack that is off).

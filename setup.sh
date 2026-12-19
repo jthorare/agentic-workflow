@@ -177,7 +177,7 @@ while [ $# -gt 0 ]; do
     --install-agents) MODE="agents"; shift ;;
     --dry-run) AW_DRY_RUN=1; shift ;;
     --with-sindri) WITH_SINDRI=1; echo "--with-sindri: accepted, does nothing (the C# Sindri is always installed)"; shift ;;
-    --with-meta) WITH_META=1; shift ;;
+    --with-meta) WITH_META=1; AW_PACKS="$AW_PACKS meta"; shift ;;
     --no-onyx) shift ;;
     --with-fleet) WITH_FLEET=1; shift ;;
     --no-fleet) WITH_FLEET=0; shift ;;
@@ -261,14 +261,12 @@ fi
 source "$SCRIPT_DIR/providers/skill-packs.sh"
 # One copy of each pack, in AW_ALL_PACKS order (no case inside $(...): bash 3.2 ends $( at a bare pattern's ')').
 _aw_packs=""
-for _pk in $AW_ALL_PACKS; do
+for _pk in $AW_ALL_PACKS $AW_PACK_MARKERS; do
   if aw_pack_on "$_pk"; then _aw_packs="$_aw_packs $_pk"; fi
 done
 AW_PACKS="${_aw_packs# }"
 aw_set_managed_skills
 aw_set_all_native_skills
-# --with-meta links the meta skill (extra pack) without the rest of extra, so a meta coordinator keeps /meta on a core install.
-if [ "$WITH_META" = "1" ] && ! aw_pack_on extra; then MANAGED_SKILLS+=(meta); fi
 if aw_pack_on external; then AW_UNLINK_EXTERNAL=0; else AW_UNLINK_EXTERNAL=1; fi
 export AW_UNLINK_EXTERNAL
 

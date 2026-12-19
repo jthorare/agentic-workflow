@@ -55,6 +55,9 @@ aw_skill_pack() {
   return 1
 }
 
+# `meta` in AW_PACKS is not a pack: it is ./setup.sh --with-meta, which links the meta skill without the rest of extra.
+AW_PACK_MARKERS="meta"
+
 # Is <pack> one of the space-separated packs in AW_PACKS?
 aw_pack_on() { case " ${AW_PACKS:-core} " in *" $1 "*) return 0 ;; esac; return 1; }
 
@@ -67,6 +70,7 @@ aw_set_managed_skills() {
     aw_pack_on "$p" || continue
     for s in $(aw_pack_skills "$p"); do MANAGED_SKILLS+=("$s"); done
   done
+  if aw_pack_on meta && ! aw_pack_on extra; then MANAGED_SKILLS+=(meta); fi
 }
 
 # Set ALL_NATIVE_SKILLS to every native skill of every pack (bootstrap excluded, like MANAGED_SKILLS).
@@ -83,7 +87,7 @@ aw_read_installed_packs() {
   local f="${AW_STATE_DIR:-$HOME/.agentic-workflow}/installed-packs" line out=""
   if [ -f "$f" ]; then
     while IFS= read -r line || [ -n "$line" ]; do
-      case " $AW_ALL_PACKS " in *" $line "*) out="$out $line" ;; esac
+      case " $AW_ALL_PACKS $AW_PACK_MARKERS " in *" $line "*) out="$out $line" ;; esac
     done < "$f"
   fi
   out="${out# }"

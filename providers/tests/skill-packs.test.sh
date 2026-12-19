@@ -43,6 +43,10 @@ check "core is always added" "$AW_PACKS" "core design"
 check "core + design links both lists" "${#MANAGED_SKILLS[@]}" "$(( ${#CORE_SKILLS[@]} + ${#DESIGN_SKILLS[@]} ))"
 AW_PACKS="core"; aw_set_managed_skills
 check "core alone links only core" "${#MANAGED_SKILLS[@]}" "${#CORE_SKILLS[@]}"
+AW_PACKS="core meta"; aw_set_managed_skills
+check "the meta marker adds only the meta skill" "$(( ${#MANAGED_SKILLS[@]} - ${#CORE_SKILLS[@]} )) ${MANAGED_SKILLS[${#MANAGED_SKILLS[@]}-1]}" "1 meta"
+AW_PACKS="core extra meta"; aw_set_managed_skills
+check "the meta marker with extra on links meta once" "$(printf '%s\n' "${MANAGED_SKILLS[@]}" | grep -cx meta)" "1"
 AW_PACKS="core planning scaffolds design ios extra external"; aw_set_managed_skills; aw_set_all_native_skills
 check "every pack links every native skill" "${#MANAGED_SKILLS[@]}" "${#ALL_NATIVE_SKILLS[@]}"
 check "ALL_NATIVE_SKILLS is every skill dir" "$(printf '%s\n' "${ALL_NATIVE_SKILLS[@]}" | sort)" "$on_disk"
@@ -51,6 +55,8 @@ check "ALL_NATIVE_SKILLS is every skill dir" "$(printf '%s\n' "${ALL_NATIVE_SKIL
 check "no installed-packs file reads as core" "$(aw_read_installed_packs)" "core"
 printf 'core\ndesign\nbogus\nios' > "$AW_STATE_DIR/installed-packs"
 check "installed-packs keeps known packs, drops the rest, reads a last line with no newline" "$(aw_read_installed_packs)" "core design ios"
+printf 'core\nmeta\n' > "$AW_STATE_DIR/installed-packs"
+check "installed-packs keeps the meta marker" "$(aw_read_installed_packs)" "core meta"
 printf 'bogus\n' > "$AW_STATE_DIR/installed-packs"
 check "installed-packs with no known pack reads as core" "$(aw_read_installed_packs)" "core"
 rm -f "$AW_STATE_DIR/installed-packs"
@@ -127,7 +133,8 @@ for flag in --with-planning --with-scaffolds --with-design --with-ios --with-ext
   check "setup.sh usage names $flag" "$(sed -n "2,$((usage_end - 1))p" "$ROOT/setup.sh" | grep -c -- "$flag ")" "1"
 done
 check "--with-all turns on every pack" "$(grep -c -- '^    --with-all) AW_PACKS="$AW_PACKS planning scaffolds design ios extra external"' "$ROOT/setup.sh")" "1"
-check "--with-meta links the meta skill" "$(grep -c 'WITH_META" = "1" ] && ! aw_pack_on extra; then MANAGED_SKILLS+=(meta)' "$ROOT/setup.sh")" "1"
+check "--with-meta adds the meta marker" "$(grep -c -- '^    --with-meta) WITH_META=1; AW_PACKS="$AW_PACKS meta"' "$ROOT/setup.sh")" "1"
+check "setup.sh keeps the meta marker in AW_PACKS" "$(grep -c '^for _pk in $AW_ALL_PACKS $AW_PACK_MARKERS; do$' "$ROOT/setup.sh")" "1"
 check "setup.sh prints the unlinked skills" "$(grep -c '^aw_print_unlinked_skills$' "$ROOT/setup.sh")" "1"
 check "setup.sh parses --prune-plugins" "$(grep -c -- '^    --prune-plugins) AW_PRUNE_PLUGINS=1' "$ROOT/setup.sh")" "1"
 check "setup.sh usage names --prune-plugins" "$(sed -n "2,$((usage_end - 1))p" "$ROOT/setup.sh" | grep -c -- '--prune-plugins ')" "1"

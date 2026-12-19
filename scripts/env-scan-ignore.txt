@@ -44,7 +44,7 @@ AW_ADAPTER_EVENT # set by the hook adapters' argument parser
 AW_FAILOPEN_INPUT_LOGGED # set by the adapters after they log a bad hook input once
 AW_HOOK_ADAPTER_FLAGS # passed by the hook installer to the adapter command line it writes
 AW_DRY_RUN # set by setup.sh --dry-run for the installers it calls
-AW_PACKS # set by setup.sh from its --with-design, --with-ios, --with-external and --with-all flags (providers/skill-packs.sh)
+AW_PACKS # set by setup.sh from its --with-planning, --with-scaffolds, --with-design, --with-ios, --with-extra, --with-external, --with-all and --with-meta flags (providers/skill-packs.sh)
 AW_UNLINK_EXTERNAL # set by setup.sh when the external skill pack is off, for the provider installers it calls
 AW_PRUNE_PLUGINS # set by setup.sh from its --prune-plugins flag, for the provider installers it calls
 AW_MCP_SERVERS # set by setup.sh (the MCP server list) for the provider installers
