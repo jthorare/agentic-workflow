@@ -45,47 +45,7 @@ public sealed class ServeDaemonInstallerTests : IDisposable
         var plan = MacOs.Plan(Sindri, Env, Log).Value;
 
         Assert.Equal(Plist, plan.Path);
-        Assert.Equal(
-            """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-            <plist version="1.0">
-            <dict>
-              <key>Label</key>
-              <string>dev.sindri.serve</string>
-              <key>ProgramArguments</key>
-              <array>
-                <string>/Users/owner/.local/bin/sindri</string>
-                <string>serve</string>
-              </array>
-              <key>RunAtLoad</key>
-              <true/>
-              <key>KeepAlive</key>
-              <dict>
-                <key>SuccessfulExit</key>
-                <false/>
-              </dict>
-              <key>ThrottleInterval</key>
-              <integer>30</integer>
-              <key>ProcessType</key>
-              <string>Interactive</string>
-              <key>EnvironmentVariables</key>
-              <dict>
-                <key>PATH</key>
-                <string>/opt/homebrew/bin:/usr/bin:/bin</string>
-                <key>AW_SINDRI_HOME</key>
-                <string>/Users/owner/.agentic-workflow/sindri-app</string>
-                <key>AW_SINDRI_REMOTE_PORT</key>
-                <string>7494</string>
-              </dict>
-              <key>StandardOutPath</key>
-              <string>/Users/owner/.agentic-workflow/sindri-app/logs/serve-daemon.log</string>
-              <key>StandardErrorPath</key>
-              <string>/Users/owner/.agentic-workflow/sindri-app/logs/serve-daemon.log</string>
-            </dict>
-            </plist>
-
-            """, plan.Plist);
+        Golden.Match(plan.Plist, typeof(ServeDaemonInstallerTests).Assembly, "Golden/Remote/serve-daemon.plist", Normalization.None);
         Assert.Equal(["/bin/launchctl bootout gui/<uid>/dev.sindri.serve", "/bin/launchctl bootstrap gui/<uid> " + Plist], plan.Commands);
         Assert.False(File.Exists(Plist));   // a plan writes nothing
         Assert.Empty(_ran);
@@ -229,7 +189,7 @@ public sealed class ServeDaemonInstallerTests : IDisposable
         return Task.FromResult(arguments switch
         {
             ["-u"] => new DaemonToolResult(0, _uid, string.Empty),
-            ["bootout", ..] => new DaemonToolResult(_ran.Count(static c => c.Contains(" bootstrap ", StringComparison.Ordinal)) == 0 ? 3 : 0, string.Empty, "Boot-out failed: 3: No such process"),
+            ["bootout", ..] => new DaemonToolResult(_ran.Exists(static c => c.Contains(" bootstrap ", StringComparison.Ordinal)) ? 0 : 3, string.Empty, "Boot-out failed: 3: No such process"),
             ["bootstrap", ..] => new DaemonToolResult(_bootstrapExit, string.Empty, _bootstrapExit == 0 ? string.Empty : "Bootstrap failed: 5: Input/output error"),
             _ => new DaemonToolResult(-1, string.Empty, "unexpected tool call"),
         });

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Aw.Kernel.Testing;
@@ -240,8 +241,8 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
         var root = JsonDocument.Parse(status.Body).RootElement;
         Assert.Equal((true, true, host.RemotePort), (root.GetProperty("enabled").GetBoolean(), root.GetProperty("listening").GetBoolean(), root.GetProperty("remotePort").GetInt32()));
         Assert.Equal((true, host.InstallId), (root.GetProperty("running").GetBoolean(), root.GetProperty("installId").GetString()));
-        Assert.StartsWith($"ssh -N -L {host.RemotePort}:127.0.0.1:{host.RemotePort} ", root.GetProperty("tunnel").GetString(), StringComparison.Ordinal);
-        Assert.Equal($"http://127.0.0.1:{host.RemotePort}/app", root.GetProperty("url").GetString());
+        Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"ssh -N -L {host.RemotePort}:127.0.0.1:{host.RemotePort} "), root.GetProperty("tunnel").GetString(), StringComparison.Ordinal);
+        Assert.Equal(host.RemoteOrigin + "/app", root.GetProperty("url").GetString());
         Assert.Contains(id.Value, status.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(credential, status.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(RemoteSecrets.Hash(credential), status.Body, StringComparison.Ordinal);

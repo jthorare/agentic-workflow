@@ -21,7 +21,10 @@ public sealed class RemoteAccessServiceTests
     private readonly RemoteConnections _connections = new();
     private readonly SequentialRemoteEntropy _entropy = new();
 
-    public RemoteAccessServiceTests() => _store = new FakePairedDeviceStore(_clock);
+    public RemoteAccessServiceTests()
+    {
+        _store = new FakePairedDeviceStore(_clock);
+    }
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
@@ -153,7 +156,7 @@ public sealed class RemoteAccessServiceTests
         var right = await service.Handle(new PairDeviceRequest(minted.Code, "phone"), Cancel);
 
         Assert.True(right.IsSuccess);
-        Assert.Single((await _store.Devices(Cancel)).Value);
+        _ = Assert.Single((await _store.Devices(Cancel)).Value);
     }
 
     [Fact]
@@ -168,7 +171,7 @@ public sealed class RemoteAccessServiceTests
         var revoked = (await new RevokeDeviceService(_store, _connections, Owner).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).Value;
 
         Assert.Equal(2, revoked.Closed);
-        Assert.NotNull(revoked.Device.RevokedAt);
+        _ = Assert.NotNull(revoked.Device.RevokedAt);
         Assert.True(first.Token.IsCancellationRequested && second.Token.IsCancellationRequested);
         Assert.False(other.Token.IsCancellationRequested);
         Assert.False((await _store.IsLive(phone.DeviceId, Cancel)).Value);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
@@ -36,11 +37,11 @@ public sealed class RemoteHost : IAsyncLifetime
     /// <summary>This host's install id.</summary>
     public string InstallId { get; private set; } = string.Empty;
 
-    public string RemoteOrigin => $"http://127.0.0.1:{RemotePort}";
+    public string RemoteOrigin => string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{RemotePort}");
 
     public async ValueTask InitializeAsync()
     {
-        _app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => _home.Path, RemotePorts.Variable => RemotePort.ToString(System.Globalization.CultureInfo.InvariantCulture), _ => null }, Token, MapEchoSocket);
+        _app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => _home.Path, RemotePorts.Variable => RemotePort.ToString(CultureInfo.InvariantCulture), _ => null }, Token, MapEchoSocket);
         InstallId = (await _app.Services.GetRequiredService<IPairedDeviceStore>().InstallKey(CancellationToken.None)).Value;
         Owner = new HttpClient { BaseAddress = new Uri(_app.Urls.First()), Timeout = TimeSpan.FromSeconds(15) };
         // why: no cookie container and no redirects, so a test sees exactly the headers it sent and the ones that came back
@@ -61,10 +62,10 @@ public sealed class RemoteHost : IAsyncLifetime
     }
 
     /// <summary>The owner turns remote access on ('sindri remote on').</summary>
-    public async Task<Answer> On() => await Owner.Ask(CallerRequests.Post("/sindri/remote/on", json: null, CallerRequests.Human(Token.Value)));
+    internal async Task<Answer> On() => await Owner.Ask(CallerRequests.Post("/sindri/remote/on", json: null, CallerRequests.Human(Token.Value)));
 
     /// <summary>The owner turns remote access off ('sindri remote off').</summary>
-    public async Task<Answer> Off() => await Owner.Ask(CallerRequests.Post("/sindri/remote/off", json: null, CallerRequests.Human(Token.Value)));
+    internal async Task<Answer> Off() => await Owner.Ask(CallerRequests.Post("/sindri/remote/off", json: null, CallerRequests.Human(Token.Value)));
 
     /// <summary>The owner mints a pair code ('sindri remote pair') and answers the code.</summary>
     public async Task<string> MintCode()
@@ -82,7 +83,7 @@ public sealed class RemoteHost : IAsyncLifetime
     {
         var ct = TestContext.Current.CancellationToken;
         var store = App.Services.GetRequiredService<IPairedDeviceStore>();
-        var number = Interlocked.Increment(ref _devices);
+        var number = Interlocked.Increment(ref _devices).ToString(CultureInfo.InvariantCulture);
         var (code, credential) = ($"test-code-{number}", $"test-credential-{number}-of-this-host");
         _ = (await store.Mint(RemoteSecrets.Hash(code), RemoteSecrets.CodeLife, ct)).Value;
         var device = (await store.Pair(RemoteSecrets.Hash(code), RemoteSecrets.Hash(credential), name, ct)).Value.Device ?? throw new InvalidOperationException("the test code didn't pair");
@@ -90,13 +91,12 @@ public sealed class RemoteHost : IAsyncLifetime
     }
 
     /// <summary>The owner revokes <paramref name="device"/> ('sindri remote revoke').</summary>
-    public async Task<Answer> Revoke(DeviceId device) =>
+    internal async Task<Answer> Revoke(DeviceId device) =>
         await Owner.Ask(CallerRequests.Post($"/sindri/remote/devices/{device.Value}/revoke", json: null, CallerRequests.Human(Token.Value)));
 
     /// <summary>The headers of a call with the device's credential as a bearer.</summary>
     public static (string Name, string Value)[] Bearer(string credential) => [("Authorization", "Bearer " + credential)];
 
-    /// <summary>The headers of a page's call: the device cookie, this page's Origin and the marker header.</summary>
     /// <summary>The headers the page under /app adds to a pairing request: its own Origin and the marker.</summary>
     public (string Name, string Value)[] Page() => [("Origin", RemoteOrigin), (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue)];
 
@@ -129,7 +129,7 @@ public sealed class RemoteHost : IAsyncLifetime
     {
         _ = app.MapPost("/sindri/test/write", static () => Results.Ok()).WithMetadata(Aw.Sindri.Host.Remote.RemoteAllowed.Instance);
         _ = app.MapGet("/sindri/test/unmarked", static () => Results.Ok());
-        _ = app.MapGet("/sindri/test/echo", async (HttpContext context) =>
+        _ = app.MapGet("/sindri/test/echo", async context =>
         {
             using var socket = await context.WebSockets.AcceptWebSocketAsync();
             var buffer = new byte[256];

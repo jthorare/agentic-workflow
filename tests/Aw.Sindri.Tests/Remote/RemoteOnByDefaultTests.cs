@@ -40,7 +40,7 @@ public sealed class RemoteOnByDefaultTests
         var port = FreePort();
         await using var app = await Start(home.Path, port);
         using var owner = Owner(app);
-        using var remote = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(15) };
+        using var remote = new HttpClient { BaseAddress = Local(port), Timeout = TimeSpan.FromSeconds(15) };
 
         var status = JsonDocument.Parse((await owner.Ask(CallerRequests.Get("/sindri/remote", CallerRequests.Human(_token.Value)))).Body).RootElement;
         var ready = await remote.Ask(CallerRequests.Get("/app/ready"));
@@ -92,7 +92,7 @@ public sealed class RemoteOnByDefaultTests
 
         Assert.Equal(HttpStatusCode.OK, ping.Status);
         Assert.Equal((true, false, port), (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean(), status.GetProperty("remotePort").GetInt32()));
-        Assert.StartsWith($"another program holds 127.0.0.1:{port}", status.GetProperty("closedReason").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"another program holds 127.0.0.1:{port}"), status.GetProperty("closedReason").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -107,11 +107,11 @@ public sealed class RemoteOnByDefaultTests
         using var owner = Owner(app);
         var status = await Status(owner);
         var port = status.GetProperty("remotePort").GetInt32();
-        using var remote = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(15) };
+        using var remote = new HttpClient { BaseAddress = Local(port), Timeout = TimeSpan.FromSeconds(15) };
 
         Assert.NotEqual(taken, port);
         Assert.Equal((true, true, JsonValueKind.Null), (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean(), status.GetProperty("closedReason").ValueKind));
-        Assert.Contains($"-L {port}:127.0.0.1:{port} ", status.GetProperty("tunnel").GetString(), StringComparison.Ordinal);
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"-L {port}:127.0.0.1:{port} "), status.GetProperty("tunnel").GetString(), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, (await remote.Ask(CallerRequests.Get("/app/ready"))).Status);
         Assert.Equal(port, RemoteListenerOptions.Recorded(Path.Combine(home.Path, RemoteListenerOptions.PortFileName), fallback: -1));   // what 'sindri doctor' probes
     }
@@ -154,6 +154,8 @@ public sealed class RemoteOnByDefaultTests
         JsonDocument.Parse((await owner.Ask(CallerRequests.Get("/sindri/remote", CallerRequests.Human(_token.Value)))).Body).RootElement;
 
     private static HttpClient Owner(WebApplication app) => new() { BaseAddress = new Uri(app.Urls.First()), Timeout = TimeSpan.FromSeconds(15) };
+
+    private static Uri Local(int port) => new(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}"));
 
     private static bool Answers(int port)
     {

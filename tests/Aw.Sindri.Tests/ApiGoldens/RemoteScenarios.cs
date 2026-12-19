@@ -46,14 +46,14 @@ internal static partial class RemoteScenarios
         }
     }
 
-    private static string Fixed(string body) => Code().Replace(Target().Replace(Install().Replace(body, "\"installId\":\"INSTALL\""), "127.0.0.1:$1 USER@HOST\""), "\"code\":\"CODE\"");
+    private static string Fixed(string body) => Code.Replace(Target.Replace(Install.Replace(body, "\"installId\":\"INSTALL\""), "127.0.0.1:${port} USER@HOST\""), "\"code\":\"CODE\"");
 
     [GeneratedRegex("\"code\":\"[0-9A-Za-z-]+\"", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Code();
+    private static partial Regex Code { get; }
 
     [GeneratedRegex("\"installId\":\"[0-9a-f]{32}\"", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Install();
+    private static partial Regex Install { get; }
 
-    [GeneratedRegex("127\\.0\\.0\\.1:(\\d+) [^\"\\\\ ]+\"", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Target();
+    [GeneratedRegex("127\\.0\\.0\\.1:(?<port>\\d+) [^\"\\\\ ]+\"", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Target { get; }
 }

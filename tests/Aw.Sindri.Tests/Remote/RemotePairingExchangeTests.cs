@@ -53,8 +53,18 @@ public sealed class RemotePairingExchangeTests(RemoteHost host) : IClassFixture<
         var again = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(code), _marker));   // wrong code 1
         Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-002"), (again.Status, again.Code));
 
-        // wrong codes 2 to 10 are refused one by one; the 11th in the minute is told when to come back
         var owners = await host.MintCode();
+        await WrongCodesMeetTheCap(ct);
+
+        // the owner's code still pairs: no number of wrong codes burns it or blocks it
+        var owner = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(owners, "after the storm"), _marker));
+        Assert.Equal(HttpStatusCode.OK, owner.Status);
+        await TheAuditHoldsNoneOf(credential, bearer, owners);
+    }
+
+    // Wrong codes 2 to 10 are refused one by one; the 11th in the minute is told when to come back.
+    private async Task WrongCodesMeetTheCap(CancellationToken ct)
+    {
         for (var attempt = 2; attempt <= RemotePairLimiterPerMinute; attempt++)
         {
             var wrong = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(attempt % 2 == 0 ? Wrong : "12345"), _marker));
@@ -65,18 +75,15 @@ public sealed class RemotePairingExchangeTests(RemoteHost host) : IClassFixture<
         Assert.Equal(HttpStatusCode.TooManyRequests, capped.StatusCode);
         Assert.Contains("SND-REMOTE-005", await capped.Content.ReadAsStringAsync(ct), StringComparison.Ordinal);
         Assert.InRange(int.Parse(Assert.Single(capped.Headers.GetValues("Retry-After")), System.Globalization.CultureInfo.InvariantCulture), 1, 60);
+    }
 
-        // the owner's code still pairs: no number of wrong codes burns it or blocks it
-        var owner = await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(owners, "after the storm"), _marker));
-        Assert.Equal(HttpStatusCode.OK, owner.Status);
-
-        // the audit holds the attempts without a code or a credential
+    // The ledger holds the attempts without a code or a credential.
+    private async Task TheAuditHoldsNoneOf(params string[] secrets)
+    {
         var ledger = await host.Owner.Ask(CallerRequests.Get("/sindri/ledger?type=command.handled&max=200", CallerRequests.Human(host.Token.Value)));
         Assert.Contains("PairDevice", ledger.Body, StringComparison.Ordinal);
         Assert.Contains("remote:pairing", ledger.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain(credential, ledger.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain(bearer, ledger.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain(owners, ledger.Body, StringComparison.Ordinal);
+        Assert.All(secrets, secret => Assert.DoesNotContain(secret, ledger.Body, StringComparison.Ordinal));
     }
 
     private static string Body(string code, string? name = null) => JsonSerializer.Serialize(new { code, name });

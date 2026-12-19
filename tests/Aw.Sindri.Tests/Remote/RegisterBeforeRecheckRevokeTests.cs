@@ -96,7 +96,7 @@ public sealed class RegisterBeforeRecheckRevokeTests(RemoteHost host) : IClassFi
         {
             using var socket = new ClientWebSocket();
             socket.Options.SetRequestHeader("Origin", host.RemoteOrigin);
-            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{host.RemotePort}{EchoPath}?ticket={ticket}"), TestContext.Current.CancellationToken);
+            await socket.ConnectAsync(EchoOn(host.RemoteOrigin, "?ticket=" + ticket), TestContext.Current.CancellationToken);
         });
 
         Assert.Equal((HttpStatusCode.Unauthorized, "SND-REMOTE-001"), (noDevice.Status, noDevice.Code));
@@ -178,6 +178,8 @@ public sealed class RegisterBeforeRecheckRevokeTests(RemoteHost host) : IClassFi
 
     private const string EchoPath = "/sindri/test/echo";
 
+    private static Uri EchoOn(string origin, string query = "") => new(origin.Replace("http://", "ws://", StringComparison.Ordinal) + EchoPath + query);
+
     // The page's way in: a ticket asked for with the credential, then offered beside 'sindri' as a subprotocol, with the page's Origin.
     private async Task<ClientWebSocket> Connect(string credential) => await ConnectWithTicket(await host.Ticket(credential, EchoPath));
 
@@ -189,7 +191,7 @@ public sealed class RegisterBeforeRecheckRevokeTests(RemoteHost host) : IClassFi
         socket.Options.AddSubProtocol(RemoteRequestRules.TicketProtocolPrefix + ticket);
         try
         {
-            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{host.RemotePort}{EchoPath}"), TestContext.Current.CancellationToken);
+            await socket.ConnectAsync(EchoOn(host.RemoteOrigin), TestContext.Current.CancellationToken);
             return socket;
         }
         catch
@@ -205,7 +207,7 @@ public sealed class RegisterBeforeRecheckRevokeTests(RemoteHost host) : IClassFi
         socket.Options.SetRequestHeader(name, value);
         try
         {
-            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{host.RemotePort}/sindri/test/echo"), TestContext.Current.CancellationToken);
+            await socket.ConnectAsync(EchoOn(host.RemoteOrigin), TestContext.Current.CancellationToken);
             return socket;
         }
         catch

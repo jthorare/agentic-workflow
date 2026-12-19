@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Testing.Sandbox;
@@ -36,6 +37,50 @@ public sealed class BubblewrapHumanTokenCanaryTests
             Assert.True(ran.Started && !ran.TimedOut, all);
             Assert.Matches("real=[1-9]", all);
             Assert.Matches("session=[1-9]", all);
+            Assert.DoesNotContain(TokenText, all, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// A person may keep the Sindri home behind a link (a bigger disk, a dotfiles folder), so AW_SINDRI_HOME names the link while the token lies at the target. The box reads neither,
+    /// and not the ledger either, which holds the paired devices (issue 5561).
+    /// </summary>
+    [Fact]
+    public async Task A_command_inside_the_box_can_not_read_the_human_token_or_the_ledger_of_a_home_reached_through_a_link()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the bubblewrap sandbox is Linux-only");
+        Assert.SkipUnless(BubblewrapBox.Unavailable is null, BubblewrapBox.Unavailable ?? string.Empty);
+        var home = Path.Combine(BubblewrapBox.FixtureParent, "home-" + RealTime.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(home);
+        try
+        {
+            using var box = SandboxBox.Create(BubblewrapBox.FixtureParent, home);
+            Directory.CreateDirectory(box.SindriHome + "/auth");
+            await File.WriteAllTextAsync(box.SindriHome + "/auth/human.token", TokenText, TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(box.SindriHome + "/ledger.db", TokenText, TestContext.Current.CancellationToken);
+            var link = box.State + "/linked-home";
+            _ = Directory.CreateSymbolicLink(link, box.SindriHome);
+            var request = box.WriteScope();
+            var sandbox = BubblewrapBox.Create();
+            var plan = sandbox.Plan(request with
+            {
+                Host = request.Host with { SindriHome = link },
+                Paths = request.Paths with { RunDirectory = link + box.RunDirectory[box.SindriHome.Length..], RunArea = link + box.RunArea[box.SindriHome.Length..] },
+            });
+            Assert.True(plan.IsSuccess, plan.IsError ? plan.Error.ToString() : null);
+            var script = string.Join("; ", new[] { box.SindriHome, link }.SelectMany(static h => new[] { h + "/auth/human.token", h + "/ledger.db" }).Select(static (f, i) => string.Create(CultureInfo.InvariantCulture, $"cat '{f}'; echo \"read{i}=$?\"")));
+            var wrapped = sandbox.Wrap(plan.Value, ["/bin/sh", "-c", script]);
+            Assert.True(wrapped.IsSuccess, wrapped.IsError ? wrapped.Error.ToString() : null);
+
+            var ran = new SandboxProcesses().Run(wrapped.Value[0], [.. wrapped.Value.Skip(1)], TimeSpan.FromSeconds(60));
+
+            var all = ran.Output + ran.Error;
+            Assert.True(ran.Started && !ran.TimedOut, all);
+            Assert.All(Enumerable.Range(0, 4), i => Assert.Matches("read" + i.ToString(CultureInfo.InvariantCulture) + "=[1-9]", all));
             Assert.DoesNotContain(TokenText, all, StringComparison.Ordinal);
         }
         finally

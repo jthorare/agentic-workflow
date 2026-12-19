@@ -26,7 +26,7 @@ public sealed partial class RemotePortClosedToSandboxesTests
     {
         var script = EgressInit.Render(new PlanNetwork(NetworkMode.Enforce, [], SindriPort, ProxyPort, "/run/user/1000/sindri/a1b2c3d4"), "socat", "/dev/null");
 
-        var listened = Listen().Matches(script).Select(static m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).Order().ToArray();
+        var listened = Listen.Matches(script).Select(static m => int.Parse(m.Groups["port"].Value, System.Globalization.CultureInfo.InvariantCulture)).Order().ToArray();
 
         Assert.Equal([SindriPort, ProxyPort], listened);
         Assert.DoesNotContain(RemotePorts.Default, listened);
@@ -38,7 +38,7 @@ public sealed partial class RemotePortClosedToSandboxesTests
         var plan = SandboxPlanner.Build(SandboxMechanism.Seatbelt, Req.WriteScope).Value;
 
         var profile = SeatbeltProfile.Render(plan, Req.RunArea, canonical: null);
-        var allowed = LoopbackPort().Matches(profile).Select(static m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).Distinct().Order().ToArray();
+        var allowed = LoopbackPort.Matches(profile).Select(static m => int.Parse(m.Groups["port"].Value, System.Globalization.CultureInfo.InvariantCulture)).Distinct().Order().ToArray();
 
         Assert.Contains("(deny network*)", profile, StringComparison.Ordinal);
         Assert.Equal([plan.Network.SindriPort, plan.Network.ProxyPort], allowed);
@@ -65,9 +65,9 @@ public sealed partial class RemotePortClosedToSandboxesTests
     [InlineData(443)]
     public void The_remote_port_can_be_none_of_the_ports_a_sandbox_reaches(int port) => Assert.NotNull(RemotePorts.Refusal(port, SindriPort));
 
-    [GeneratedRegex(@"TCP-LISTEN:(\d+),", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Listen();
+    [GeneratedRegex(@"TCP-LISTEN:(?<port>\d+),", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Listen { get; }
 
-    [GeneratedRegex("\"localhost:(\\d+)\"", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex LoopbackPort();
+    [GeneratedRegex("\"localhost:(?<port>\\d+)\"", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex LoopbackPort { get; }
 }

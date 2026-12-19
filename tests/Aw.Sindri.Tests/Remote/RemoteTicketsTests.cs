@@ -14,7 +14,10 @@ public sealed class RemoteTicketsTests
 
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
 
-    public RemoteTicketsTests() => Tickets = new RemoteTickets(new SequentialRemoteEntropy(), _clock);
+    public RemoteTicketsTests()
+    {
+        Tickets = new RemoteTickets(new SequentialRemoteEntropy(), _clock);
+    }
 
     private RemoteTickets Tickets { get; }
 
@@ -69,7 +72,7 @@ public sealed class RemoteTicketsTests
         var (first, _) = Tickets.Issue(_phone, Path);
         var (second, _) = Tickets.Issue(laptop, Path);
 
-        Assert.NotEqual(first, second);
+        Assert.NotEqual(first, second, StringComparer.Ordinal);
         Assert.Equal(laptop, Tickets.Redeem(second, Path));
         Assert.Equal(_phone, Tickets.Redeem(first, Path));
     }

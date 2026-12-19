@@ -50,7 +50,7 @@ public sealed class RemoteConnectionsTests
     }
 
     [Fact]
-    public void Cancelling_and_ending_at_once_never_throws()
+    public async Task Cancelling_and_ending_at_once_never_throws()
     {
         var connections = new RemoteConnections();
 
@@ -59,7 +59,7 @@ public sealed class RemoteConnectionsTests
             var connection = connections.Register(_phone);
             var cancel = Task.Run(() => connections.Cancel(_phone), TestContext.Current.CancellationToken);
             connection.Dispose();
-            cancel.GetAwaiter().GetResult();
+            _ = await cancel;
         }
 
         Assert.Equal(0, connections.Count);

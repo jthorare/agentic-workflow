@@ -34,8 +34,8 @@ public sealed class RemoteSecretsTests
     {
         var entropy = new SequentialRemoteEntropy();
 
-        Assert.NotEqual(RemoteSecrets.NewCode(entropy), RemoteSecrets.NewCode(entropy));
-        Assert.NotEqual(RemoteSecrets.NewToken(entropy), RemoteSecrets.NewToken(entropy));
+        Assert.NotEqual(RemoteSecrets.NewCode(entropy), RemoteSecrets.NewCode(entropy), StringComparer.Ordinal);
+        Assert.NotEqual(RemoteSecrets.NewToken(entropy), RemoteSecrets.NewToken(entropy), StringComparer.Ordinal);
     }
 
     [Fact]
