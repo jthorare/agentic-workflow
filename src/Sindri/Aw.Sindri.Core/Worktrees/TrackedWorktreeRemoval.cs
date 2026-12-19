@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Core.Worktrees;
 
@@ -11,8 +12,10 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <param name="worktrees">Removes through the strategy that made it.</param>
 /// <param name="registry">The tracked worktrees.</param>
 /// <param name="inspector">The live-process scan, the unpushed commits and the status lines.</param>
+/// <param name="gate">The command gate, taken around the mark and around the record's drop only.</param>
+/// <param name="removals">The trees a remove is working on.</param>
 /// <param name="tracking">Tells the boards; it never fails the call.</param>
-public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking)
+public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking, ICommandGate gate, WorktreeRemovals removals)
 {
     /// <summary>Removes <paramref name="worktree"/> and its record.</summary>
     /// <param name="worktree">The tracked record.</param>
@@ -29,6 +32,8 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
     public async ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(worktree);
+        ArgumentNullException.ThrowIfNull(gate);
+        ArgumentNullException.ThrowIfNull(removals);
         if (await inspector.HeldBy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } holder)
         {
             return SindriErrors.WorktreeInUse.With($"{holder} still works in {worktree.Path}; end it first");

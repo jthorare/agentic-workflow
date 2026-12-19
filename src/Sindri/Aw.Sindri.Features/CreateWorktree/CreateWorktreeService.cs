@@ -21,7 +21,8 @@ namespace Aw.Sindri.Features.CreateWorktree;
 /// <param name="inspector">The git ref check, the containment check, the folder check of the quota and the state of a tree asked for again.</param>
 /// <param name="clock">The time of the record.</param>
 /// <param name="tracking">Tells the boards; it never fails the call.</param>
-internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock, IWorktreeTracking tracking)
+/// <param name="removals">The trees a remove is deleting: a create in such a folder is refused.</param>
+internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock, IWorktreeTracking tracking, WorktreeRemovals removals)
     : IService<CreateWorktreeRequest, WorktreeView>
 {
     private static readonly string[] _bases = ["refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master", "HEAD"];   // why: full refs, so a local branch named 'origin/main' never stands in for the remote one
@@ -31,6 +32,7 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
     public async ValueTask<Result<WorktreeView>> Handle(CreateWorktreeRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(removals);
         var caller = access.Caller();
         if (caller.IsError)
         {

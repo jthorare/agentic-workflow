@@ -18,6 +18,7 @@ internal static class WorktreeServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddWorktreeServices(this IServiceCollection services) => services
         .AddScoped<WorktreeAccess>()
+        .AddSingleton<WorktreeRemovals>()   // issue 5497: the trees a remove is deleting; in memory, so a restart starts with none
         .AddScoped<TrackedWorktreeRemoval>()
         .AddScoped<WorktreeFolders>()   // one per list call: it keeps the real paths it resolved
         .AddScoped<IWorktreePulls, WorktreePullStates>()   // issue 5042: the list's PR state, from the stored PR records the boards read (AddBoardSlices registers what it reads with)
