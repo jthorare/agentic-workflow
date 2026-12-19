@@ -27,9 +27,17 @@ public sealed class MainMoveRulesDecisionTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Changed_rules_with_no_repo_on_trunk_do_nothing()
+    public void Changed_rules_start_a_job_although_no_repo_is_on_its_default_branch()
     {
         var action = MainMoveDecision.Decide(new MainMoveInput(new Dictionary<string, string>(StringComparer.Ordinal), _heads, RulesChanged: true), running: false, [], _now);
+
+        Assert.Equal(MainMoveAction.Start, action);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Unchanged_rules_with_no_repo_on_its_default_branch_still_do_nothing()
+    {
+        var action = MainMoveDecision.Decide(new MainMoveInput(new Dictionary<string, string>(StringComparer.Ordinal), _heads, RulesChanged: false), running: false, [], _now);
 
         Assert.Equal(MainMoveAction.Nothing, action);
     }

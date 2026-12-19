@@ -111,15 +111,25 @@ public sealed class CodeIndexMainMoveServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_repo_off_its_default_branch_that_has_an_index_starts_nothing_until_the_checkout_is_back_on_the_default_branch_gh3181()
+    public async Task A_repo_off_its_default_branch_whose_index_is_behind_the_default_tip_rebuilds_at_the_tip_gh5614()
     {
         _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
-        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.New);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.New);
 
-        var result = await Run();
+        _ = await Run();
+
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_repo_off_its_default_branch_whose_index_is_at_the_default_tip_starts_nothing_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.Old);
+
+        _ = await Run();
 
         Assert.Empty(_start.Requests);
-        Assert.Contains("demo", result.Value.Summary, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
