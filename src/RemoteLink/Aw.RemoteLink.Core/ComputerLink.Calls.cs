@@ -246,14 +246,15 @@ public sealed partial class ComputerLink
     private async ValueTask<Result<LinkState>> RemoveKey(CancellationToken cancellationToken)
     {
         await StopKeeper().ConfigureAwait(false);
-        var command = AuthorizedKeysCommands.Remove(Computer.Id.Value);
+        var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
+        var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
+        var line = AuthorizedKeyLine.Render(signer, Computer.Id.Value);
+        var command = line.IsError ? line.Error : AuthorizedKeysCommands.Remove(line.Value);
         if (command.IsError)
         {
             return Rest(LinkFailure.Other, command.Error.Message);
         }
 
-        var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
-        var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
         var opened = await _dialer.OpenSession(new DialPlan(SshSignIn.WithKey(signer), MayPair: true), stored.Pin, cancellationToken).ConfigureAwait(false);
         if (opened.Session is not { } session)
         {
@@ -262,7 +263,14 @@ public sealed partial class ComputerLink
 
         _box.Set(LinkState.InstallingKey);
         var ran = await RunAndRelease(session, command.Value, cancellationToken).ConfigureAwait(false);
-        return AuthorizedKeysCommands.Removed(ran) ? Rest(LinkState.Idle) : Rest(LinkFailure.Other, $"removing the key failed: {LinkRules.LastLine(ran.Stderr)}");
+        if (AuthorizedKeysCommands.Removed(ran))
+        {
+            return Rest(LinkState.Idle);
+        }
+
+        return Rest(LinkFailure.Other, ran.ExitCode == 0
+            ? "the computer still takes this phone's key, but the key isn't in ~/.ssh/authorized_keys"
+            : $"removing the key failed: {LinkRules.LastLine(ran.Stderr)}");
     }
 
     private static async ValueTask<SshRun> RunAndRelease(ISshSession session, string command, CancellationToken cancellationToken)

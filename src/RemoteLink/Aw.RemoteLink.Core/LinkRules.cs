@@ -30,6 +30,9 @@ public static class LinkRules
     /// <summary>How many reconnect tries a lost link makes by default before it ends as <see cref="LinkFailure.ConnectionLost"/>: the backoff reaches 15 s on the fifth.</summary>
     public const int ReconnectTries = 20;
 
+    /// <summary>How many reconnect tries a Sindri that isn't running gets before the link ends as <see cref="LinkFailure.SindriNotRunning"/>: 30 seconds of waiting.</summary>
+    public const int RestartTries = 5;
+
     /// <summary>The cleaned text is cut to this many characters.</summary>
     public const int CleanLimit = 300;
 
@@ -47,10 +50,15 @@ public static class LinkRules
         _ => 15,
     });
 
-    /// <summary>Whether a reconnect tries again by itself after this failure. Anything a person must fix ends the reconnect.</summary>
+    /// <summary>
+    /// Whether a reconnect tries again by itself after this failure. Anything a person must fix ends the reconnect. A Sindri that isn't running gets the first
+    /// <see cref="RestartTries"/> tries: 'sindri restart' and an update take it away for a moment.
+    /// </summary>
     /// <param name="failure">What went wrong.</param>
+    /// <param name="attempt">The try that failed, from 1.</param>
     /// <returns>True to wait and try again.</returns>
-    public static bool Retries(LinkFailure failure) => failure is LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.Other;
+    public static bool Retries(LinkFailure failure, int attempt) =>
+        failure is LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.Other || (failure == LinkFailure.SindriNotRunning && attempt < RestartTries);
 
     /// <summary>
     /// Makes text from a remote machine safe to show: drops every control character (C0 and C1, so no terminal escape survives), turns each run

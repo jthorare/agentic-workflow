@@ -159,6 +159,15 @@ Aw.RemoteLink.Core.ISshSession.Forward(int remotePort, System.Threading.Cancella
 Aw.RemoteLink.Core.ISshSession.Run(string! command, System.TimeSpan limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.SshRun!>
 Aw.RemoteLink.Core.ISshTransport
 Aw.RemoteLink.Core.ISshTransport.Open(Aw.RemoteLink.Core.SshEndpoint! endpoint, Aw.RemoteLink.Core.SshSignIn! signIn, System.Func<Aw.RemoteLink.Core.HostKeyOffer!, bool>! trust, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.SshOpenResult!>
+Aw.RemoteLink.Core.InstallChange
+Aw.RemoteLink.Core.InstallChange.<Clone>$() -> Aw.RemoteLink.Core.InstallChange!
+Aw.RemoteLink.Core.InstallChange.Deconstruct(out Aw.RemoteLink.Core.InstallId? Was, out Aw.RemoteLink.Core.InstallId? Now) -> void
+Aw.RemoteLink.Core.InstallChange.Equals(Aw.RemoteLink.Core.InstallChange? other) -> bool
+Aw.RemoteLink.Core.InstallChange.InstallChange(Aw.RemoteLink.Core.InstallId? Was, Aw.RemoteLink.Core.InstallId? Now) -> void
+Aw.RemoteLink.Core.InstallChange.Now.get -> Aw.RemoteLink.Core.InstallId?
+Aw.RemoteLink.Core.InstallChange.Now.init -> void
+Aw.RemoteLink.Core.InstallChange.Was.get -> Aw.RemoteLink.Core.InstallId?
+Aw.RemoteLink.Core.InstallChange.Was.init -> void
 Aw.RemoteLink.Core.InstallId
 Aw.RemoteLink.Core.InstallId.Equals(Aw.RemoteLink.Core.InstallId other) -> bool
 Aw.RemoteLink.Core.InstallId.InstallId() -> void
@@ -236,6 +245,7 @@ Aw.RemoteLink.Core.LinkState.Detail.get -> string?
 Aw.RemoteLink.Core.LinkState.Equals(Aw.RemoteLink.Core.LinkState? other) -> bool
 Aw.RemoteLink.Core.LinkState.Failure.get -> Aw.RemoteLink.Core.LinkFailure?
 Aw.RemoteLink.Core.LinkState.HostKey.get -> Aw.RemoteLink.Core.HostKeySeen?
+Aw.RemoteLink.Core.LinkState.InstallChange.get -> Aw.RemoteLink.Core.InstallChange?
 Aw.RemoteLink.Core.LinkState.LocalPort.get -> int?
 Aw.RemoteLink.Core.LinkState.Phase.get -> Aw.RemoteLink.Core.LinkPhase
 Aw.RemoteLink.Core.PairCode
@@ -366,6 +376,7 @@ const Aw.RemoteLink.Core.AuthorizedKeyLine.CommentPrefix = "sindri-phone:" -> st
 const Aw.RemoteLink.Core.LinkRules.CleanLimit = 300 -> int
 const Aw.RemoteLink.Core.LinkRules.ProbeFailures = 2 -> int
 const Aw.RemoteLink.Core.LinkRules.ReconnectTries = 20 -> int
+const Aw.RemoteLink.Core.LinkRules.RestartTries = 5 -> int
 override Aw.RemoteLink.Core.AuthorizedKeysChange.Equals(object? obj) -> bool
 override Aw.RemoteLink.Core.AuthorizedKeysChange.GetHashCode() -> int
 override Aw.RemoteLink.Core.AuthorizedKeysChange.ToString() -> string!
@@ -392,6 +403,9 @@ override Aw.RemoteLink.Core.HostKeyPin.ToString() -> string!
 override Aw.RemoteLink.Core.HostKeySeen.Equals(object? obj) -> bool
 override Aw.RemoteLink.Core.HostKeySeen.GetHashCode() -> int
 override Aw.RemoteLink.Core.HostKeySeen.ToString() -> string!
+override Aw.RemoteLink.Core.InstallChange.Equals(object? obj) -> bool
+override Aw.RemoteLink.Core.InstallChange.GetHashCode() -> int
+override Aw.RemoteLink.Core.InstallChange.ToString() -> string!
 override Aw.RemoteLink.Core.InstallId.GetHashCode() -> int
 override Aw.RemoteLink.Core.InstallId.ToString() -> string!
 override Aw.RemoteLink.Core.LinkEnvironment.Equals(object? obj) -> bool
@@ -444,7 +458,7 @@ static Aw.RemoteLink.Core.AuthorizedKeysChange.operator !=(Aw.RemoteLink.Core.Au
 static Aw.RemoteLink.Core.AuthorizedKeysChange.operator ==(Aw.RemoteLink.Core.AuthorizedKeysChange? left, Aw.RemoteLink.Core.AuthorizedKeysChange? right) -> bool
 static Aw.RemoteLink.Core.AuthorizedKeysCommands.Install(string! keyLine) -> Aw.Kernel.Result<string!>!
 static Aw.RemoteLink.Core.AuthorizedKeysCommands.Installed(Aw.RemoteLink.Core.SshRun! run) -> bool
-static Aw.RemoteLink.Core.AuthorizedKeysCommands.Remove(string! marker) -> Aw.Kernel.Result<string!>!
+static Aw.RemoteLink.Core.AuthorizedKeysCommands.Remove(string! keyLine) -> Aw.Kernel.Result<string!>!
 static Aw.RemoteLink.Core.AuthorizedKeysCommands.Removed(Aw.RemoteLink.Core.SshRun! run) -> bool
 static Aw.RemoteLink.Core.AuthorizedKeysEdit.Add(string? existingFileText, string! keyLine, string! marker) -> Aw.Kernel.Result<Aw.RemoteLink.Core.AuthorizedKeysChange!>!
 static Aw.RemoteLink.Core.AuthorizedKeysEdit.Remove(string! existingFileText, string! marker) -> Aw.Kernel.Result<Aw.RemoteLink.Core.AuthorizedKeysChange!>!
@@ -467,6 +481,8 @@ static Aw.RemoteLink.Core.HostKeyRule.Decide(Aw.RemoteLink.Core.HostKeyPin? pin,
 static Aw.RemoteLink.Core.HostKeySeen.From(Aw.RemoteLink.Core.HostKeyOffer! offer, Aw.RemoteLink.Core.HostKeyPin? pin) -> Aw.RemoteLink.Core.HostKeySeen!
 static Aw.RemoteLink.Core.HostKeySeen.operator !=(Aw.RemoteLink.Core.HostKeySeen? left, Aw.RemoteLink.Core.HostKeySeen? right) -> bool
 static Aw.RemoteLink.Core.HostKeySeen.operator ==(Aw.RemoteLink.Core.HostKeySeen? left, Aw.RemoteLink.Core.HostKeySeen? right) -> bool
+static Aw.RemoteLink.Core.InstallChange.operator !=(Aw.RemoteLink.Core.InstallChange? left, Aw.RemoteLink.Core.InstallChange? right) -> bool
+static Aw.RemoteLink.Core.InstallChange.operator ==(Aw.RemoteLink.Core.InstallChange? left, Aw.RemoteLink.Core.InstallChange? right) -> bool
 static Aw.RemoteLink.Core.InstallId.Create(string? text) -> Aw.Kernel.Result<Aw.RemoteLink.Core.InstallId>!
 static Aw.RemoteLink.Core.InstallId.operator !=(Aw.RemoteLink.Core.InstallId left, Aw.RemoteLink.Core.InstallId right) -> bool
 static Aw.RemoteLink.Core.InstallId.operator ==(Aw.RemoteLink.Core.InstallId left, Aw.RemoteLink.Core.InstallId right) -> bool
@@ -480,12 +496,13 @@ static Aw.RemoteLink.Core.LinkRules.Backoff(int attempt) -> System.TimeSpan
 static Aw.RemoteLink.Core.LinkRules.Clean(string! text) -> string!
 static Aw.RemoteLink.Core.LinkRules.LastLine(string! text) -> string!
 static Aw.RemoteLink.Core.LinkRules.NoSindri(Aw.RemoteLink.Core.SshRun! run) -> bool
-static Aw.RemoteLink.Core.LinkRules.Retries(Aw.RemoteLink.Core.LinkFailure failure) -> bool
+static Aw.RemoteLink.Core.LinkRules.Retries(Aw.RemoteLink.Core.LinkFailure failure, int attempt) -> bool
 static Aw.RemoteLink.Core.LinkRules.Unreadable(string! verb, Aw.RemoteLink.Core.SshRun! run) -> string!
 static Aw.RemoteLink.Core.LinkState.CheckingHostKey(Aw.RemoteLink.Core.HostKeySeen! seen) -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.CheckingLink.get -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.CheckingSindri.get -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.Connected(int localPort) -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.Failed(Aw.RemoteLink.Core.InstallChange! change) -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.Failed(Aw.RemoteLink.Core.LinkFailure failure, string? detail = null) -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.Idle.get -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.InstallingKey.get -> Aw.RemoteLink.Core.LinkState!

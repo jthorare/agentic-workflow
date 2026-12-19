@@ -71,7 +71,7 @@ public sealed class FakeSshSession(FakeSshTransport transport, FakeComputer comp
 
         return AuthorizedKeysCommands.ReadInstall(command) is { } line
             ? Install(line)
-            : AuthorizedKeysCommands.ReadRemove(command) is { } marker ? Remove(marker) : new SshRun(2, string.Empty, "fake shell: unknown command");
+            : AuthorizedKeysCommands.ReadRemove(command) is { } mine ? Remove(KeyLineParts.ReadStrict(mine).Value.Marker ?? string.Empty) : new SshRun(2, string.Empty, "fake shell: unknown command");
     }
 
     private SshRun Start()

@@ -17,6 +17,9 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
         [SshOpenFailureKind.PasswordsNotAllowed] = LinkFailure.PasswordsNotAllowed,
     };
 
+    // sshd (StrictModes) skips the file without a word in that case. The phone doesn't change the modes: that would bring keys back to life that others could write.
+    private const string LooseModes = "the key was added, and the computer ignores it. Others may be able to write to the home folder, ~/.ssh or authorized_keys: ";
+
     /// <summary>Runs one try.</summary>
     /// <param name="plan">What the try may do.</param>
     /// <param name="stored">What the phone has stored for this computer.</param>
@@ -92,7 +95,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
         }
 
         return failure.Kind == SshOpenFailureKind.KeyRejected
-            ? DialOutcome.Stop(plan.AfterInstall ? LinkFailure.KeyRejectedAfterInstall : LinkFailure.KeyRejected, failure.Text)
+            ? DialOutcome.Stop(plan.AfterInstall ? LinkFailure.KeyRejectedAfterInstall : LinkFailure.KeyRejected, plan.AfterInstall ? LooseModes + failure.Text : failure.Text)
             : DialOutcome.Stop(_plain.GetValueOrDefault(failure.Kind, LinkFailure.Other), failure.Text);
     }
 
@@ -182,7 +185,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
             {
                 return reached is { Kind: ReachKind.Sindri, Install: { } id } && id == run.Install
                     ? null
-                    : DialOutcome.Stop(LinkFailure.ComputerChanged, StatusJudge.Changed(run.Install, reached.Install));
+                    : DialOutcome.Stop(new InstallChange(run.Install, reached.Install));
             }
 
             await Task.Delay(LinkRules.PollEvery, environment.Clock, cancellationToken).ConfigureAwait(false);

@@ -106,6 +106,7 @@ public sealed class PairingTests
         var state = await f.Connect();
 
         Assert.Equal(LinkFailure.ComputerChanged, state.Failure);
+        Assert.NotNull(state.InstallChange);
         Assert.Equal(checksBefore, f.Http.CredentialsSeen.Count);
         Assert.Equal(1, f.Machine.PairsMinted);
     }
@@ -120,6 +121,7 @@ public sealed class PairingTests
         var state = await f.Connect();
 
         Assert.Equal(LinkFailure.ComputerChanged, state.Failure);
+        Assert.NotNull(state.InstallChange);
         Assert.Empty(f.Http.CodesSeen);
         Assert.Empty(f.Http.CredentialsSeen);
     }

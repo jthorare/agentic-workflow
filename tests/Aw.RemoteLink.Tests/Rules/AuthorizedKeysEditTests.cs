@@ -164,11 +164,11 @@ public sealed class AuthorizedKeysEditTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void The_remote_remove_command_carries_the_marker_and_reads_back_to_it()
+    public void The_remote_remove_command_carries_the_line_and_reads_back_to_it()
     {
-        var command = AuthorizedKeysCommands.Remove("laptop").Value;
+        var command = AuthorizedKeysCommands.Remove(Mine).Value;
 
-        Assert.Equal("laptop", AuthorizedKeysCommands.ReadRemove(command));
+        Assert.Equal(Mine, AuthorizedKeysCommands.ReadRemove(command));
         Assert.Null(AuthorizedKeysCommands.ReadInstall(command));
     }
 
@@ -177,7 +177,7 @@ public sealed class AuthorizedKeysEditTests
     [InlineData("a b")]
     [InlineData("")]
     public void A_remote_command_is_never_built_from_a_marker_that_could_break_out_of_its_quotes(string marker) =>
-        Assert.True(AuthorizedKeysCommands.Remove(marker).IsError);
+        Assert.True(AuthorizedKeysCommands.Remove($"ssh-ed25519 AAAA sindri-phone:{marker}").IsError);
 
     [Fact, Trait("Lane", "unit")]
     public void A_remote_install_command_is_never_built_from_a_line_with_a_quote_or_a_second_line() =>
@@ -193,9 +193,9 @@ public sealed class AuthorizedKeysEditTests
 
     [Theory, Trait("Lane", "unit")]
     [InlineData(0, "removed", true)]
-    [InlineData(0, "none", true)]
+    [InlineData(0, "none", false)]
     [InlineData(1, "removed", false)]
     [InlineData(0, "", false)]
-    public void A_remove_counts_only_on_exit_0_with_removed_or_none(int exit, string stdout, bool expected) =>
+    public void A_remove_counts_only_on_exit_0_with_removed(int exit, string stdout, bool expected) =>
         Assert.Equal(expected, AuthorizedKeysCommands.Removed(new SshRun(exit, stdout, string.Empty)));
 }

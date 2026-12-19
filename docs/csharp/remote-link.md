@@ -2,7 +2,7 @@
 
 `RemoteLink` is the ssh link from the phone app to the Sindri on the person's computer. It signs in, pins the host key, pairs the phone, opens a port forward to Sindri and reconnects when the link drops.
 
-The package holds no ssh library. iOS has no ssh program, so the head supplies the transport (SSH.NET, written apart from this package) through four ports. The package is Core, Features and Infrastructure like any full package, and the head is the Avalonia phone app.
+The package holds no ssh library. iOS has no ssh program, so the head supplies the transport (SSH.NET, written apart from this package) through five ports. The package is Core, Features and Infrastructure like any full package, and the head is the Avalonia phone app.
 
 ## What it is made of
 
@@ -66,12 +66,13 @@ An app that closes the link when it locks calls `Disconnect` at the lock, waits 
 | `Unreachable` | The first connect could not reach the computer. | Yes |
 | `ConnectionLost` | The link was up, then went, and the tries ran out. | Ended |
 | `SindriNotInstalled` | No `sindri` command on the computer. | No |
-| `SindriNotRunning` | Sindri is installed and does not run. The app offers to start it. | No |
+| `SindriNotRunning` | Sindri is installed and does not run. The app offers to start it. | For the first 5 tries (30 seconds), because `sindri restart` takes it away for a moment |
 | `RemoteOff` | A person ran `sindri remote off`. | No |
 | `ForwardingRefused` | Sign-in works, and sshd refuses the port forward. | No |
 | `HostKeyChanged` | The computer shows another host key than the pin. | No |
 | `ComputerChanged` | Another Sindri answers than the one the phone paired with. | No |
 | `AccessEnded` | The computer no longer knows this phone. The credential stays until the person pairs again. | No |
+| `Cancelled` | The person cancelled. The link itself ends idle on a cancel and never sets this one. | No |
 | `Other` | Anything else. The detail has the cleaned text. | Yes |
 
 Every text that comes from the computer or the library goes through `LinkRules.Clean` before it reaches a state: no control characters, one space per whitespace run, at most 300 characters.
@@ -84,27 +85,31 @@ Every text that comes from the computer or the library goes through `LinkRules.C
 4. The password is never stored, logged, shown or put in a command. It goes only to a session whose host key matches the pin. With no pin the person is asked first. With another key the call stops.
 5. The pair code travels only through the forward. The phone's name and the computer's display name never enter a shell command.
 6. Shell lines hold only a validated key line and a validated marker (letters, digits and hyphens).
-7. Adding to `authorized_keys` appends on the computer: it checks the key is not there, adds a newline when the file lacks one, then appends with `>>`. Removing is the only rewrite: a temp file beside the real target, the target's mode and owner, then `mv` over it. A symlink stays a symlink. Removing takes every copy of the phone's line. Two adds that overlap, such as one cut off by a drop and its retry, can both write the line. A line another program adds between the read and the `mv` is lost, as with any editor that saves the file. Comment lines are never counted as the phone's.
-8. Accepting a changed host key or another computer replaces the pin or the paired install and forgets the credential in the same store write.
-9. The remote port comes from `remotePort` in the status on every dial. No constant is used.
-10. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause.
-11. One call at a time per computer. A second call gets `AW-LINK-002`. `Connect` while connected is a no-op. `Disconnect` is always accepted.
-12. Sindri is found as `sindri` on the PATH, then `$HOME/.local/bin/sindri`, then `$HOME/.agentic-workflow/bin/cs/current/sindri`. None gives exit 127 and `SindriNotInstalled`.
-13. A failed `ComputerChanged` names the old and the new install id in the detail.
-14. Start on Linux uses `setsid nohup`. Whether Sindri survives a logout without `loginctl enable-linger` is to be proven on a real box. The macOS start form is to be proven on a real Mac.
+7. Adding to `authorized_keys` appends on the computer. It checks the key is not there, adds a newline when the file lacks one, appends with `>>` and looks for the line again. It writes nothing to a file it can't read or a link to a missing file. It leaves the file modes alone.
+8. Removing is the only rewrite, and it fails closed. A temp file beside the real target gets every line but the phone's. Those two parts must add up to the old file in lines and bytes, and no other line may hold the key. Then the temp file gets the target's mode and owner and replaces it with `mv`. A symlink stays a symlink. Last, the script reads the file again. On a failed check the old file stays as it was.
+9. The phone reports a removed key only for `removed`. It signed in with that key, so `none` means that the computer takes the key from somewhere else, and that is a failure.
+10. Accepting a changed host key or another computer replaces the pin or the paired install and forgets the credential in the same store write.
+11. The remote port comes from `remotePort` in the status on every dial. No constant is used.
+12. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause.
+13. One call at a time per computer. A second call gets `AW-LINK-002`. `Connect` while connected is a no-op. `Disconnect` is always accepted.
+14. Sindri is found as `sindri` on the PATH, then `$HOME/.local/bin/sindri`, then `$HOME/.agentic-workflow/bin/cs/current/sindri`. None gives exit 127 and `SindriNotInstalled`.
+15. A failed `ComputerChanged` carries the old and the new install id in `LinkState.InstallChange`, and the detail names them.
+16. Start on Linux uses `setsid nohup`. Whether Sindri survives a logout without `loginctl enable-linger` is to be proven on a real box. The macOS start form is to be proven on a real Mac.
 
 ## Shell script tests
 
-The commands the link sends are fixed strings in `AuthorizedKeysCommands` and `SindriCommands`. The tests in `tests/Aw.RemoteLink.Tests/Scripts` run those exact strings under `sh`, `dash`, `bash --posix` and `zsh`, each test in its own temp HOME (integration lane). They skip a shell that is not installed and skip everything on Windows.
+The commands the link sends are fixed strings in `AuthorizedKeysCommands` and `SindriCommands`. The tests in `tests/Aw.RemoteLink.Tests/Scripts` run those exact strings under `sh`, `dash`, `bash --posix`, `zsh` and `busybox sh`, each test in its own temp HOME (integration lane). They skip a shell that is not installed and skip everything on Windows.
 
 - Add: no file, empty file, no final newline, key already there, file symlink, `.ssh` symlink, missing `.ssh` (0700 and 0600).
 - Remove: line first, middle, last or alone, several copies, two adds that overlap for real, a comment line, absent, two phones, symlink, mode kept, CRLF kept, unwritable folder, unreadable file, failed `mv`, an `mv` that does nothing, failed write, a byte that is no text under a UTF-8 locale.
+- Remove fails closed: a folder it can't enter, a link to a missing file, a `grep` that leaves out one line too many, and the key in another line.
+- `busybox sh` runs its own `grep`, `mv` and `stat`, so the tests with stubs leave it out. A shell that isn't installed is a skip that names it.
 - BSD tools: stubs for `stat` and `readlink` that act like the macOS ones prove the fallback path.
 - HOME with a space and HOME with a quote, for add, remove, find and both start forms.
 - Find sindri on PATH, in `$HOME/.local/bin`, in the toolkit folder, or nowhere (exit 127).
 - Start: a stub `sindri` records its path, its arguments and its session id. `uname` and `launchctl` are stubs.
 
-Not simulated: macOS itself (`stat` and `readlink` are stubbed), a file owner other than the current user (needs root), and a real full disk (stubs that fail stand in). One known byte change: a kept last line that had no final newline gains one, because `grep -v` writes it.
+Not simulated: macOS itself (`stat` and `readlink` are stubbed), a file owner other than the current user (needs root), a file ACL (a remove drops it), and a real full disk (stubs that fail stand in). One known byte change: a kept last line that had no final newline gains one, because `grep -v` writes it.
 
 ## Not built
 

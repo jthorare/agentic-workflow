@@ -160,6 +160,7 @@ public sealed class SindriStateTests
         var state = await f.Connect();
 
         Assert.Equal(LinkFailure.ComputerChanged, state.Failure);
+        Assert.NotNull(state.InstallChange);
         Assert.Empty(f.Http.CodesSeen);
     }
 
@@ -187,7 +188,7 @@ public sealed class SindriStateTests
         var state = await f.Connect();
 
         Assert.Equal(LinkFailure.ForwardingRefused, state.Failure);
-        Assert.False(LinkRules.Retries(LinkFailure.ForwardingRefused));
+        Assert.False(LinkRules.Retries(LinkFailure.ForwardingRefused, attempt: 1));
         Assert.Equal(f.Transport.SessionsOpened, f.Transport.SessionsDisposed);
     }
 }
