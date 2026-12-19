@@ -203,6 +203,27 @@ public sealed class RecycleBackgroundAgentTests
         Assert.Equal("s-new", await Recorded());
     }
 
+    // The wait and idle each need a second look, so a lane that flips between them on every look settles on neither: the 30 min limit must still end the wait.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_lane_that_flips_between_the_wait_and_idle_on_every_look_is_refused_at_the_limit()
+    {
+        await Ready(Waiting());
+        var idle = false;
+
+        var result = await Run(elapsed =>
+        {
+            Assert.True(elapsed < TimeSpan.FromMinutes(31), "still waiting after the 30 min limit");
+            idle = !idle;
+            _world.LaneSessions.SetStatus(Pane, idle ? "idle" : "busy");
+        });
+
+        Assert.Equal(MetaErrors.RecycleRefused.Code, result.Error.Code);
+        Assert.Contains("two checks in a row within 30 min", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(Again, result.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_world.Panes.Woken);
+        Assert.Equal(0, _world.Panes.Enters);
+    }
+
     // The Enter is lost and the Ctrl+U after it too: /clear stays in the box, which hides nothing of the wait line above it.
     [Fact, Trait("Lane", "unit")]
     public async Task A_clear_left_in_the_input_box_times_out_after_180_s_when_the_lane_still_waits_at_its_prompt()
