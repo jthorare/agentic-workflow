@@ -81,6 +81,11 @@ public sealed class FakeSshSession(FakeSshTransport transport, FakeComputer comp
             return new SshRun(127, string.Empty, "sh: sindri: not found");
         }
 
+        if (computer.StartError is { } error)
+        {
+            return new SshRun(1, string.Empty, error);
+        }
+
         computer.SindriRunning = true;
         return new SshRun(0, string.Empty, string.Empty);
     }

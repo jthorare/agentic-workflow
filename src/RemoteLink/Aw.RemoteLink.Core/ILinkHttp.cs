@@ -5,6 +5,7 @@ namespace Aw.RemoteLink.Core;
 /// <summary>
 /// The HTTP calls through the forward, on loopback: 'GET /app/ready', 'POST /app/pair' (header 'X-Sindri-Remote: 1', no Origin) and
 /// 'GET /sindri/ping' with 'X-Sindri-Token'. An adapter follows no redirect, reads at most 64 KB and maps 401 to <see cref="CheckKind.Lost"/> only.
+/// A timeout of the adapter is an answer ('NoAnswer', or an error from <see cref="Pair"/>). It throws a cancellation only for the caller's own token.
 /// </summary>
 public interface ILinkHttp
 {

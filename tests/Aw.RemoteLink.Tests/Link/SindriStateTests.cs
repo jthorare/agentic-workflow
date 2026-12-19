@@ -47,6 +47,71 @@ public sealed class SindriStateTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Starting_sindri_waits_until_its_port_is_open()
+    {
+        var f = await Stopped();
+        f.Machine.ReadsBeforeListening = 3;
+
+        var start = f.Link.StartSindri(LinkFixture.Ct).AsTask();
+        await f.Until(() => start.IsCompleted);
+
+        Assert.Equal(LinkPhase.Connected, LinkFixture.Unwrap(await start).Phase);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_port_that_never_opens_ends_the_start_after_its_limit_and_says_so()
+    {
+        var f = await Stopped();
+        f.Machine.Listening = false;
+
+        var start = f.Link.StartSindri(LinkFixture.Ct).AsTask();
+        await f.Until(() => start.IsCompleted);
+
+        Assert.Contains("isn't listening", LinkFixture.Unwrap(await start).Detail, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_start_whose_port_is_closed_for_a_reason_ends_at_once_with_the_reason()
+    {
+        var f = await Stopped();
+        (f.Machine.Listening, f.Machine.ClosedReason) = (false, "port 7411 is taken");
+
+        var state = LinkFixture.Unwrap(await f.Link.StartSindri(LinkFixture.Ct));
+
+        Assert.Contains("port 7411 is taken", state.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_start_with_remote_access_off_ends_at_once_with_RemoteOff()
+    {
+        var f = await Stopped();
+        f.Machine.RemoteEnabled = false;
+
+        Assert.Equal(LinkFailure.RemoteOff, LinkFixture.Unwrap(await f.Link.StartSindri(LinkFixture.Ct)).Failure);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_start_command_that_fails_ends_at_once_with_what_it_printed()
+    {
+        var f = await Stopped();
+        f.Machine.StartError = "Could not switch to audit session";
+
+        var state = LinkFixture.Unwrap(await f.Link.StartSindri(LinkFixture.Ct));
+
+        Assert.Equal(LinkFailure.SindriNotRunning, state.Failure);
+        Assert.Contains("Could not switch to audit session", state.Detail, StringComparison.Ordinal);
+    }
+
+    private static async Task<LinkFixture> Stopped()
+    {
+        var f = new LinkFixture();
+        await f.Known();
+        f.Machine.SindriRunning = false;
+        return f;
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Starting_sindri_on_a_computer_without_it_ends_with_SindriNotInstalled()
     {
         var f = new LinkFixture();

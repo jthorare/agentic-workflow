@@ -38,7 +38,7 @@ A dispose of a session or forward must return within a short limit even after th
 | `Connect` | Reaches the computer, signs in with the key, checks Sindri, opens the forward, pairs if the phone has no credential, and keeps the link. |
 | `TrustHostKey` | Pins the key that was shown and carries on with the call that waited. |
 | `InstallKey(password)` | Signs in once with the password and adds the phone's key to `authorized_keys`. Reachable only after the host key is pinned. |
-| `StartSindri` | Starts Sindri over ssh and connects when it runs. |
+| `StartSindri` | Starts Sindri over ssh and connects when its remote port is open. It ends early when the start fails, remote access is off or the port is closed for a reason. |
 | `PairAgain` | Pairs anew after the computer ended the phone's access. |
 | `TrustComputerChange` | Accepts another Sindri behind the computer, forgets the old credential, and connects. |
 | `RemoveKeyFromComputer` | Removes the phone's line from `authorized_keys` and ends idle. |
@@ -118,10 +118,10 @@ An sshd without root can't check a password, so the password sign-in is tried by
 
 ## Shell script tests
 
-The commands the link sends are fixed strings in `AuthorizedKeysCommands` and `SindriCommands`. The tests in `tests/Aw.RemoteLink.Tests/Scripts` run those exact strings under `sh`, `dash` and `bash --posix`, each test in its own temp HOME (integration lane). They skip a shell that is not installed and skip everything on Windows.
+The commands the link sends are fixed strings in `AuthorizedKeysCommands` and `SindriCommands`. The tests in `tests/Aw.RemoteLink.Tests/Scripts` run those exact strings under `sh`, `dash`, `bash --posix` and `zsh`, each test in its own temp HOME (integration lane). They skip a shell that is not installed and skip everything on Windows.
 
 - Add: no file, empty file, no final newline, key already there, file symlink, `.ssh` symlink, missing `.ssh` (0700 and 0600).
-- Remove: line first, middle, last or alone, several copies, two adds that overlap for real, a comment line, absent, two phones, symlink, mode kept, CRLF kept, unwritable folder, failed `mv`, failed write.
+- Remove: line first, middle, last or alone, several copies, two adds that overlap for real, a comment line, absent, two phones, symlink, mode kept, CRLF kept, unwritable folder, unreadable file, failed `mv`, an `mv` that does nothing, failed write, a byte that is no text under a UTF-8 locale.
 - BSD tools: stubs for `stat` and `readlink` that act like the macOS ones prove the fallback path.
 - HOME with a space and HOME with a quote, for add, remove, find and both start forms.
 - Find sindri on PATH, in `$HOME/.local/bin`, in the toolkit folder, or nowhere (exit 127).

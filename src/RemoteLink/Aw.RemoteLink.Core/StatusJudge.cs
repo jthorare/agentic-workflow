@@ -21,6 +21,9 @@ internal static class StatusJudge
             : DialOutcome.Stop(LinkFailure.RemoteOff, "remote access is off on the computer");
     }
 
+    /// <summary>Tells whether a running Sindri is past opening its remote port: it listens, remote access is off, or it says why the port is closed.</summary>
+    internal static bool Settled(SindriStatus status) => status.Listening || status.Enabled == false || !string.IsNullOrWhiteSpace(status.ClosedReason);
+
     private static string ClosedText(string? reason) =>
         string.IsNullOrWhiteSpace(reason)
             ? "remote access is on, but its port isn't listening (run 'sindri doctor' on the computer)"

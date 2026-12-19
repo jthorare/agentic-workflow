@@ -23,6 +23,9 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
     /// <summary>Gets or sets what a check says when it does not end access (a 403 or a 503): <see cref="CheckKind.Other"/> when set.</summary>
     public bool CheckSaysOther { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the ready call breaks the contract: it throws a cancellation nobody asked for, as a bare HttpClient does on a timeout.</summary>
+    public bool ThrowsOnTimeout { get; set; }
+
     /// <summary>Gets one line per call, such as 'ready:50001'.</summary>
     public IReadOnlyList<string> Calls
     {
@@ -73,6 +76,11 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
     {
         await gate.Pass(FakeStep.HttpReached, cancellationToken).ConfigureAwait(false);
         Log(string.Create(CultureInfo.InvariantCulture, $"ready:{localPort}"));
+        if (ThrowsOnTimeout)
+        {
+            throw new TaskCanceledException("the request timed out");
+        }
+
         if (!Up)
         {
             return ReachedAnswer.NoAnswer;

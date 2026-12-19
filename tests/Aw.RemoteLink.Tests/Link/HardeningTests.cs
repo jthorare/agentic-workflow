@@ -9,6 +9,39 @@ public sealed class HardeningTests
     private const string Hostile = "'; rm -rf ~ #";
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_cancellation_nobody_asked_for_is_a_failure_and_not_the_persons_own_cancel()
+    {
+        var f = new LinkFixture();
+        await f.Known();
+        f.Http.ThrowsOnTimeout = true;
+
+        var state = await f.Connect();
+
+        Assert.Equal((LinkPhase.Failed, LinkFailure.Other), (state.Phase, state.Failure));
+        Assert.NotEmpty(state.Detail ?? string.Empty);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_disconnect_while_the_new_credential_is_written_keeps_it_so_the_phone_pairs_once()
+    {
+        var f = new LinkFixture();
+        await f.Known();
+        f.Rig.Gate.PauseAt(FakeStep.Save);
+        var connect = f.Link.Connect(LinkFixture.Ct).AsTask();
+        await f.Rig.Gate.Reached(FakeStep.Save);
+
+        var disconnect = f.Link.Disconnect().AsTask();
+        f.Rig.Gate.Release(FakeStep.Save);
+        _ = await connect;
+        _ = await disconnect;
+        var again = await f.Connect();
+
+        Assert.Equal(LinkPhase.Connected, again.Phase);
+        Assert.Equal(1, f.Machine.PairsMinted);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_device_name_with_shell_text_is_in_no_command_and_only_in_the_http_pair_call()
     {
         var f = new LinkFixture(deviceName: Hostile);

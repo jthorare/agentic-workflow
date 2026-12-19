@@ -6,7 +6,7 @@ using Aw.RemoteLink.Testing;
 namespace Aw.RemoteLink.Tests.Scripts;
 
 /// <summary>
-/// Runs the real add command (<see cref="AuthorizedKeysCommands.Install"/>) under sh, dash and bash --posix, each test in its own temp HOME.
+/// Runs the real add command (<see cref="AuthorizedKeysCommands.Install"/>) under sh, dash, bash --posix and zsh, each test in its own temp HOME.
 /// The command string carries its values; nothing is read from stdin, so stdin is closed. macOS itself: not run.
 /// </summary>
 [Lane(TestLane.Integration)]
@@ -123,5 +123,38 @@ public sealed class InstallScriptTests
         Assert.Equal(0, run.ExitCode);
         Assert.Equal(real, new DirectoryInfo(world.Ssh).LinkTarget);
         Assert.Equal(_line + "\n", await File.ReadAllTextAsync(Path.Combine(real, "authorized_keys"), TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public async Task A_key_that_is_there_is_found_in_a_file_with_a_byte_that_is_no_text(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+        byte[] bytes = [.. Encoding.ASCII.GetBytes("ssh-rsa AAAAB3c jos"), 0xE9, .. Encoding.ASCII.GetBytes($"@caf\n{_line}\n")];
+        _ = Directory.CreateDirectory(world.Ssh);
+        await File.WriteAllBytesAsync(world.AuthorizedKeys, bytes, TestContext.Current.CancellationToken);
+
+        var run = await world.Run(shell, _command, new Dictionary<string, string>(StringComparer.Ordinal) { ["LC_ALL"] = "C.UTF-8" });
+
+        Assert.Equal((0, "present"), (run.ExitCode, run.Stdout));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
+    }
+
+    // Nothing could tell whether the last line ends in a newline, so an append could join two keys into one broken line.
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public async Task A_file_that_cannot_be_read_gets_no_line(string shell)
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "root ignores file permissions");
+        using var world = ScriptWorld.For(shell);
+        _ = Directory.CreateDirectory(world.Ssh);
+        await File.WriteAllTextAsync(world.AuthorizedKeys, "ssh-rsa AAAAB3a a@h", TestContext.Current.CancellationToken);
+        File.SetUnixFileMode(world.AuthorizedKeys, UnixFileMode.UserWrite);
+
+        var run = await world.Run(shell, _command);
+
+        File.SetUnixFileMode(world.AuthorizedKeys, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        Assert.Equal(1, run.ExitCode);
+        Assert.Equal("ssh-rsa AAAAB3a a@h", await File.ReadAllTextAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
     }
 }

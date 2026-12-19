@@ -238,7 +238,9 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
 
         run.Credential = paired.Value.Credential;
         var kept = run.Stored with { Credential = paired.Value.Credential, Paired = new PairedInstall(run.Install, paired.Value.Device) };
-        await ports.Secrets.Save(computer.Id, kept, cancellationToken).ConfigureAwait(false);
+
+        // The computer has the phone paired by now, so a cancel must not lose the credential: the next connect would pair again and leave a device nobody uses.
+        await ports.Secrets.Save(computer.Id, kept, CancellationToken.None).ConfigureAwait(false);
         return null;
     }
 
