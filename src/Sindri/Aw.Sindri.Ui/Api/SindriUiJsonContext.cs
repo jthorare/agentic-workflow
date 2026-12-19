@@ -8,6 +8,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(StatusView))]
 [JsonSerializable(typeof(EventView))]
 [JsonSerializable(typeof(PreferencesFile))]
+[JsonSerializable(typeof(KeeperLineView))]   // 'sindri remote connect --json' state lines
+[JsonSerializable(typeof(RemoteHostListView))]   // 'sindri remote list --json'
 [JsonSerializable(typeof(CommandList))]
 [JsonSerializable(typeof(ServiceList))]
 [JsonSerializable(typeof(StopAcceptedView))]

@@ -72,13 +72,16 @@ public abstract class FrameHost : IDisposable
     /// <summary>The terminal socket the shell is given; null (no live pane) unless a test sets it before <see cref="Connected"/>.</summary>
     private protected FakeTerminalConnector? Terminal { get; set; }
 
+    /// <summary>The remote hosts port the shell is given; null (the Remote hosts section says it is unavailable) unless a test sets it before <see cref="Connected"/>.</summary>
+    private protected Aw.Sindri.Ui.Platform.IRemoteHosts? RemoteHosts { get; set; }
+
     /// <summary>The folder chooser the shell is given: available unless a test turns it off.</summary>
     private protected FakeFolderPicker Folders { get; } = new();
 
     private protected async Task<(ShellWindow Window, ShellViewModel Shell)> Connected(Func<ShellViewModel, bool>? ready = null, double? width = null, double? height = null)
     {
         _records.Write(A.Record());
-        var shell = new ShellViewModel(_records, Server, Clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard(), Motion, new WindowPorts(NullLauncher.Instance, Files, Folders, Terminal));
+        var shell = new ShellViewModel(_records, Server, Clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard(), Motion, new WindowPorts(NullLauncher.Instance, Files, Folders, Terminal) { RemoteHosts = RemoteHosts, HostSelection = RemoteHosts is null ? null : new Aw.Sindri.Ui.Platform.CurrentHostSelection() });
         await shell.Restore(Token);
         var window = new ShellWindow { DataContext = shell };
         if (width is { } w)

@@ -26,6 +26,16 @@ internal sealed class SindriStarter(IProcessStarter starter, Func<string, bool> 
     /// <summary>The number of the last launch (0 before the first).</summary>
     public int Launch { get; private set; }
 
+    /// <summary>The 'sindri' program the app runs: the installed one when it exists (decision 2), else the one beside the app. The remote hosts adapter runs the same one.</summary>
+    /// <returns>The path, or null when none is installed.</returns>
+    internal string? Executable()
+    {
+        var beside = Path.Combine(AppDirectory, "sindri");
+        return installedBinary is { Length: > 0 } && FileExists(installedBinary) ? installedBinary
+            : FileExists(beside) ? beside
+            : null;
+    }
+
     /// <summary>Starts 'sindri --headless' from beside the app, unless this run already did.</summary>
     /// <returns>What happened, or why the program didn't start.</returns>
     public Result<StartOutcome> Start()
@@ -35,10 +45,7 @@ internal sealed class SindriStarter(IProcessStarter starter, Func<string, bool> 
             return StartOutcome.AlreadyStarted;
         }
 
-        var beside = Path.Combine(AppDirectory, "sindri");
-        var executable = installedBinary is { Length: > 0 } && FileExists(installedBinary) ? installedBinary
-            : FileExists(beside) ? beside
-            : null;
+        var executable = Executable();
         if (executable is null)
         {
             return StartOutcome.NotInstalled;

@@ -12,6 +12,9 @@ internal sealed partial class ShellWindow
     // Start Sindri and Retry on the Not running card (first-run spec §4.1).
     private void OnStartSindri(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.Start.Start();
 
+    // Use this computer on the Not running card, while the app shows a remote host it can't reach.
+    private void OnUseThisComputer(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.UseHost(host: null);
+
     // Memory is not a tab either: System's link goes to it.
     private void OnMemoryLink(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.GoTo(PageId.Memory);
 

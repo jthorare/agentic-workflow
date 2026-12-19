@@ -195,18 +195,27 @@
                            TextTrimming="PrefixCharacterEllipsis" IsVisible="{Binding ReasonDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            AutomationProperties.Name="{Binding ReasonDetail}" />
                 </StackPanel>
-                <TextBlock x:Name="StartMessageText" Classes="body" Text="{Binding Start.Message}" TextWrapping="Wrap"
-                           IsVisible="{Binding Start.HasMessage}" AutomationProperties.Name="{Binding Start.Message}" />
-                <TextBlock x:Name="StartDetailsText" Classes="mono subtle" Text="{Binding Start.Details}" TextWrapping="Wrap"
-                           IsVisible="{Binding Start.HasDetails}" AutomationProperties.Name="{Binding Start.Details}" />
-                <Button x:Name="StartSindriButton" Classes="accent" Click="OnStartSindri" HorizontalAlignment="Left" Content="{Binding Start.Primary}"
-                        IsVisible="{Binding Start.HasPrimary}" AutomationProperties.Name="{Binding Start.Primary}" />
-                <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Start.ShowsTerminalCommand}">
-                  <TextBlock Classes="body subtle" Text="{Binding Text.StartIt}" AutomationProperties.Name="{Binding Text.StartIt}" VerticalAlignment="Center" />
-                  <Border Classes="command">
-                    <TextBlock x:Name="FixText" Classes="mono" Text="{Binding Text.StartFix}"
-                               AutomationProperties.Name="{Binding Text.StartFix}" />
-                  </Border>
+                <!-- Remote access: the app shows another computer's Sindri and can't reach it. Start Sindri would start this computer's, so the card offers the way back instead. -->
+                <StackPanel x:Name="NotRunningRemote" Spacing="{StaticResource Space.SM}" IsVisible="{Binding IsRemoteHost}">
+                  <TextBlock x:Name="NotRunningRemoteText" Classes="body" Text="{Binding NotConnectedHostText}" TextWrapping="Wrap"
+                             AutomationProperties.Name="{Binding NotConnectedHostText}" />
+                  <Button x:Name="UseThisComputerButton" Click="OnUseThisComputer" HorizontalAlignment="Left" Content="{Binding UseThisComputerText}"
+                          AutomationProperties.Name="{Binding UseThisComputerName}" />
+                </StackPanel>
+                <StackPanel x:Name="NotRunningLocal" Spacing="{StaticResource Space.SM}" IsVisible="{Binding IsThisComputer}">
+                  <TextBlock x:Name="StartMessageText" Classes="body" Text="{Binding Start.Message}" TextWrapping="Wrap"
+                             IsVisible="{Binding Start.HasMessage}" AutomationProperties.Name="{Binding Start.Message}" />
+                  <TextBlock x:Name="StartDetailsText" Classes="mono subtle" Text="{Binding Start.Details}" TextWrapping="Wrap"
+                             IsVisible="{Binding Start.HasDetails}" AutomationProperties.Name="{Binding Start.Details}" />
+                  <Button x:Name="StartSindriButton" Classes="accent" Click="OnStartSindri" HorizontalAlignment="Left" Content="{Binding Start.Primary}"
+                          IsVisible="{Binding Start.HasPrimary}" AutomationProperties.Name="{Binding Start.Primary}" />
+                  <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Start.ShowsTerminalCommand}">
+                    <TextBlock Classes="body subtle" Text="{Binding Text.StartIt}" AutomationProperties.Name="{Binding Text.StartIt}" VerticalAlignment="Center" />
+                    <Border Classes="command">
+                      <TextBlock x:Name="FixText" Classes="mono" Text="{Binding Text.StartFix}"
+                                 AutomationProperties.Name="{Binding Text.StartFix}" />
+                    </Border>
+                  </StackPanel>
                 </StackPanel>
                 <!-- §12.4, states.html's help line: the follower's retry wait (HealthViewModel.RetryEvery), in caption type. -->
                 <TextBlock x:Name="LooksAgainText" Classes="caption subtle" Text="{Binding Text.LooksAgain}" IsVisible="{Binding !Start.HidesNotRunningReason}"

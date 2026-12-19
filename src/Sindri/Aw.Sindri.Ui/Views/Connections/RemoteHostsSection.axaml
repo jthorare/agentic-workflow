@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cb="using:Aw.Sindri.Ui.ViewModels.Connections"
+             xmlns:cv="using:Aw.Sindri.Ui.Views.Connections"
+             x:Class="Aw.Sindri.Ui.Views.Connections.RemoteHostsSection"
+             x:DataType="cb:RemoteHostsViewModel">
+  <!-- The Remote hosts section: the Sindri that runs on another computer, over ssh. The add box (Enter adds) with the ssh config's names to pick from, one row per host, and while the app
+       shows a remote host a line saying so with the way back. It never shows a pair code or a token. -->
+  <UserControl.Styles>
+    <!-- The panel already draws the top edge: the first row draws none, so the row has ONE 1 px border like the Connections rows. -->
+    <Style Selector="ItemsControl#RemoteHostRows > ContentPresenter:nth-child(1) Border.item-row">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel x:Name="RemoteHostsRoot" Spacing="{StaticResource Space.XS}">
+    <TextBlock x:Name="RemoteHostsTitle" Classes="body-strong" Text="{Binding Title}" AutomationProperties.Name="{Binding Title}" />
+    <StackPanel x:Name="RemoteHostsShowing" Orientation="Horizontal" Spacing="{StaticResource Space.SM}" IsVisible="{Binding ShowsRemote}">
+      <Border x:Name="RemoteHostsShowingName" VerticalAlignment="Center" AutomationProperties.Name="{Binding ShowingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+        <TextBlock Classes="body" Text="{Binding ShowingText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+      </Border>
+      <Button x:Name="RemoteHostsUseThisComputer" Content="{Binding Text.UseThisComputer}" Click="OnUseThisComputer" AutomationProperties.Name="{Binding UseThisComputerName}" />
+    </StackPanel>
+    <StackPanel x:Name="RemoteHostsAddRow" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" IsVisible="{Binding !Unavailable}">
+      <TextBox x:Name="RemoteHostsAddBox" Text="{Binding HostText, Mode=TwoWay}" PlaceholderText="{Binding Text.Watermark}" MinWidth="280" KeyDown="OnAddKeyDown" AutomationProperties.Name="{Binding Text.AddBoxName}" />
+      <ComboBox x:Name="RemoteHostsSuggestions" ItemsSource="{Binding Suggestions}" SelectedItem="{Binding PickedSuggestion, Mode=TwoWay}" IsVisible="{Binding HasSuggestions}" MinWidth="200" AutomationProperties.Name="{Binding Text.SuggestionsName}" />
+      <Button x:Name="RemoteHostsAdd" Classes="command-control primary" Content="{Binding Text.Add}" Click="OnAdd" IsEnabled="{Binding CanAdd}" AutomationProperties.Name="{Binding Text.AddName}" />
+    </StackPanel>
+    <Border x:Name="RemoteHostsAddErrorName" IsVisible="{Binding HasAddError}" AutomationProperties.Name="{Binding AddError}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <TextBlock Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding AddError}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+    <Border x:Name="RemoteHostsUnavailableName" IsVisible="{Binding Unavailable}" AutomationProperties.Name="{Binding UnavailableText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <TextBlock Classes="caption quiet" Text="{Binding UnavailableText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+    <Border x:Name="RemoteHostsUnreadableName" IsVisible="{Binding HasUnreadable}" AutomationProperties.Name="{Binding UnreadableText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <TextBlock Classes="caption quiet" Text="{Binding UnreadableText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+    <Border x:Name="RemoteHostsEmptyName" IsVisible="{Binding ShowsEmpty}" AutomationProperties.Name="{Binding EmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <TextBlock x:Name="RemoteHostsEmpty" Classes="caption quiet" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+    <Border x:Name="RemoteHostsPanel" Classes="panel" IsVisible="{Binding !IsEmpty}" AutomationProperties.Name="{Binding Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+      <ItemsControl x:Name="RemoteHostRows" ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="cb:RemoteHostRowViewModel">
+            <cv:RemoteHostRowView />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+  </StackPanel>
+</UserControl>

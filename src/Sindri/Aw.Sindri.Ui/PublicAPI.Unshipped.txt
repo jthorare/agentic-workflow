@@ -183,3 +183,45 @@ Aw.Sindri.Ui.Platform.SindriStartOutcome.Started = 0 -> Aw.Sindri.Ui.Platform.Si
 Aw.Sindri.Ui.Platform.ISindriStarter.Release() -> void
 Aw.Sindri.Ui.Platform.SindriPlatform.EvolutionReport.get -> string?
 Aw.Sindri.Ui.Platform.SindriPlatform.EvolutionReport.init -> void
+Aw.Sindri.Ui.Platform.RemoteHostPhase
+Aw.Sindri.Ui.Platform.RemoteHostPhase.Connected = 2 -> Aw.Sindri.Ui.Platform.RemoteHostPhase
+Aw.Sindri.Ui.Platform.RemoteHostPhase.Connecting = 1 -> Aw.Sindri.Ui.Platform.RemoteHostPhase
+Aw.Sindri.Ui.Platform.RemoteHostPhase.Disconnected = 0 -> Aw.Sindri.Ui.Platform.RemoteHostPhase
+Aw.Sindri.Ui.Platform.RemoteHostPhase.NeedsYou = 4 -> Aw.Sindri.Ui.Platform.RemoteHostPhase
+Aw.Sindri.Ui.Platform.RemoteHostPhase.Reconnecting = 3 -> Aw.Sindri.Ui.Platform.RemoteHostPhase
+Aw.Sindri.Ui.Platform.RemoteHostRow
+Aw.Sindri.Ui.Platform.RemoteHostRow.Code.get -> string?
+Aw.Sindri.Ui.Platform.RemoteHostRow.Host.get -> string!
+Aw.Sindri.Ui.Platform.RemoteHostRow.LocalPort.get -> int?
+Aw.Sindri.Ui.Platform.RemoteHostRow.Paired.get -> bool
+Aw.Sindri.Ui.Platform.RemoteHostRow.Phase.get -> Aw.Sindri.Ui.Platform.RemoteHostPhase
+Aw.Sindri.Ui.Platform.RemoteHostRow.Reason.get -> string?
+Aw.Sindri.Ui.Platform.RemoteHostRow.RemoteHostRow(string! host, Aw.Sindri.Ui.Platform.RemoteHostPhase phase, string? target = null, int? localPort = null, bool paired = false, string? code = null, string? reason = null) -> void
+Aw.Sindri.Ui.Platform.RemoteHostRow.Target.get -> string?
+Aw.Sindri.Ui.Platform.RemoteHostRow.WithState(Aw.Sindri.Ui.Platform.RemoteHostPhase phase, int? localPort, string? code, string? reason) -> Aw.Sindri.Ui.Platform.RemoteHostRow!
+Aw.Sindri.Ui.Platform.RemoteHostList
+Aw.Sindri.Ui.Platform.RemoteHostList.Hosts.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Ui.Platform.RemoteHostRow!>!
+Aw.Sindri.Ui.Platform.RemoteHostList.RemoteHostList(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Ui.Platform.RemoteHostRow!>! hosts, System.Collections.Generic.IReadOnlyList<string!>! suggestions) -> void
+Aw.Sindri.Ui.Platform.RemoteHostList.Suggestions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Ui.Platform.RemoteHostChangedEventArgs
+Aw.Sindri.Ui.Platform.RemoteHostChangedEventArgs.RemoteHostChangedEventArgs(Aw.Sindri.Ui.Platform.RemoteHostRow! row) -> void
+Aw.Sindri.Ui.Platform.RemoteHostChangedEventArgs.Row.get -> Aw.Sindri.Ui.Platform.RemoteHostRow!
+Aw.Sindri.Ui.Platform.IRemoteHosts
+Aw.Sindri.Ui.Platform.IRemoteHosts.Changed -> System.EventHandler<Aw.Sindri.Ui.Platform.RemoteHostChangedEventArgs!>?
+Aw.Sindri.Ui.Platform.IRemoteHosts.Connect(string! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Ui.Platform.RemoteHostRow!>!>
+Aw.Sindri.Ui.Platform.IRemoteHosts.Disconnect(string! host, bool forget, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Ui.Platform.IRemoteHosts.List(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Ui.Platform.RemoteHostList!>!>
+Aw.Sindri.Ui.Platform.CurrentHostSelection
+Aw.Sindri.Ui.Platform.CurrentHostSelection.Changed -> System.EventHandler?
+Aw.Sindri.Ui.Platform.CurrentHostSelection.CurrentHostSelection() -> void
+Aw.Sindri.Ui.Platform.CurrentHostSelection.Host.get -> string?
+Aw.Sindri.Ui.Platform.CurrentHostSelection.Set(string? host) -> void
+Aw.Sindri.Ui.Platform.RemoteHostName
+static Aw.Sindri.Ui.Platform.RemoteHostName.IsValid(string? text) -> bool
+Aw.Sindri.Ui.Api.RemoteHostWire
+static Aw.Sindri.Ui.Api.RemoteHostWire.ParseList(string? json) -> Aw.Sindri.Ui.Platform.RemoteHostList?
+static Aw.Sindri.Ui.Api.RemoteHostWire.ParseStatusLine(string? line) -> Aw.Sindri.Ui.Platform.RemoteHostRow?
+Aw.Sindri.Ui.Platform.SindriPlatform.HostSelection.get -> Aw.Sindri.Ui.Platform.CurrentHostSelection?
+Aw.Sindri.Ui.Platform.SindriPlatform.HostSelection.init -> void
+Aw.Sindri.Ui.Platform.SindriPlatform.RemoteHosts.get -> Aw.Sindri.Ui.Platform.IRemoteHosts?
+Aw.Sindri.Ui.Platform.SindriPlatform.RemoteHosts.init -> void

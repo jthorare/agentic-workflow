@@ -13,6 +13,12 @@ internal sealed record WindowPorts(ILauncher Launcher, IFilePicker Files, IFolde
     /// <summary>Starts the installed 'sindri' when the app finds it down; none when the head has no way.</summary>
     internal ISindriStarter? Starter { get; init; }
 
+    /// <summary>The remote hosts the app can connect to; none when the head has no way.</summary>
+    internal IRemoteHosts? RemoteHosts { get; init; }
+
+    /// <summary>Which host the app talks to; none when the head can't switch.</summary>
+    internal CurrentHostSelection? HostSelection { get; init; }
+
     /// <summary>The local Evolution report the desktop can open.</summary>
     internal string? EvolutionReport { get; init; }
 

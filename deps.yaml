@@ -598,7 +598,12 @@ edges:
     to: Sindri
     kind: file
     status: current
-    note: "the app reads two files under AW_SINDRI_HOME, read-only: the endpoint record (control.json) to find the API and check it against /sindri/ping, and the per-start human token (auth/human.token, API spec §6), read at each call and sent as X-Sindri-Token beside X-Sindri-Caller: human (re-read and retried once on SND-AUTH-001). One entry covers both (one edge per from, to and kind). Its tests read Sindri's API goldens (tests/Aw.Sindri.Tests/Golden/Api/**, UI spec E-17) as the fake's wire, through Aw.Sindri.Ui.Testing's GoldenFiles: a wire change fails the UI's unit lane"
+    note: "the app reads two files under AW_SINDRI_HOME, read-only: the endpoint record (control.json) to find the API and check it against /sindri/ping, and the per-start human token (auth/human.token, API spec §6), read at each call and sent as X-Sindri-Token beside X-Sindri-Caller: human (re-read and retried once on SND-AUTH-001). One entry covers both (one edge per from, to and kind). Its tests read Sindri's API goldens (tests/Aw.Sindri.Tests/Golden/Api/**, UI spec E-17) as the fake's wire, through Aw.Sindri.Ui.Testing's GoldenFiles: a wire change fails the UI's unit lane Remote access: the app also reads remote/hosts/*/control.json (the same shape as the local record, written while a tunnel is up) and remote/hosts/*/device.token (the credential it sends as X-Sindri-Token for that host), read-only, for the host its currentHost preference names; they replace the two local files while a remote host is picked"
+  - from: SindriUi
+    to: Sindri
+    kind: cli
+    status: planned
+    note: "remote access: the app runs the installed 'sindri remote list|connect|disconnect --json' (Aw.Sindri.Ui.Desktop SindriCliRemoteHosts) with argv arrays and one keeper child per host, its stdin held open (--exit-on-stdin-close); closing it is the only stop. check-deps does not scan C# for cli edges, so it stays planned. It adds no code or data sharing: the keeper is a separate process"
   - from: SindriUi
     to: Sindri
     kind: http

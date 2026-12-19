@@ -29,4 +29,10 @@ public sealed record SindriPlatform(
 
     /// <summary>The dock or taskbar badge (U3'); a platform without one keeps the <see cref="NullDockBadge"/>.</summary>
     public IDockBadge DockBadge { get; init; } = new NullDockBadge();
+
+    /// <summary>The remote hosts the app can connect to over ssh (remote access); none by default, and the Connections page's Remote hosts section then says it can't.</summary>
+    public IRemoteHosts? RemoteHosts { get; init; }
+
+    /// <summary>Which host the app talks to, shared with the head's endpoint and token sources; none by default (this computer, with no way to switch).</summary>
+    public CurrentHostSelection? HostSelection { get; init; }
 }

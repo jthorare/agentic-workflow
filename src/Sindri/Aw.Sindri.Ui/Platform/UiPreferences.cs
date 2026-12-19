@@ -22,6 +22,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="WorkLayout">The Work page's last pick on the Board | List | Wall switcher: <see cref="ListLayout"/>, <see cref="BoardLayout"/>, or <see cref="WallLayout"/>.</param>
 /// <param name="WallViewEnabled">The Work page's Wall segment (boards spec PR 12). False is the rollback: hides Wall and disables G L.</param>
 /// <param name="WallDisplayMode">The Live Wall layout mode: <see cref="WallModeGrid"/> or <see cref="WallModeColumns"/>.</param>
+/// <param name="CurrentHost">The remote host (an ssh host name) whose Sindri the app shows; null is this computer. A name that isn't a valid host reads as null.</param>
 internal sealed record UiPreferences(
     int Version,
     WindowBounds? Window,
@@ -39,7 +40,8 @@ internal sealed record UiPreferences(
     bool BoardHubEnabled = true,
     string WorkLayout = UiPreferences.ListLayout,
     bool WallViewEnabled = true,
-    string WallDisplayMode = UiPreferences.WallModeGrid)
+    string WallDisplayMode = UiPreferences.WallModeGrid,
+    string? CurrentHost = null)
 {
     /// <summary>Work as its list: the layout a first run shows.</summary>
     internal const string ListLayout = "list";
@@ -138,7 +140,8 @@ internal sealed record UiPreferences(
         BoardHubEnabled,
         ClampLayout(WorkLayout, WallViewEnabled),
         WallViewEnabled,
-        ClampWallMode(WallDisplayMode));
+        ClampWallMode(WallDisplayMode),
+        RemoteHostName.IsValid(CurrentHost) ? CurrentHost : null);
 
     // The non-blank concept keys with their non-blank page keys (each once, the newest 200); the newest 2000 concepts.
     private static Dictionary<string, IReadOnlyList<string>> ClampSeenPages(IReadOnlyDictionary<string, IReadOnlyList<string>>? seen)
@@ -187,7 +190,8 @@ internal sealed record UiPreferences(
         SameSeenPages(SeenPages, other.SeenPages) && string.Equals(WorkView, other.WorkView, StringComparison.Ordinal) && string.Equals(LinearSince, other.LinearSince, StringComparison.Ordinal) && string.Equals(HomeLayout, other.HomeLayout, StringComparison.Ordinal)
         && LinearUpdatesCollapsed == other.LinearUpdatesCollapsed
         && BoardHubEnabled == other.BoardHubEnabled && string.Equals(WorkLayout, other.WorkLayout, StringComparison.Ordinal)
-        && WallViewEnabled == other.WallViewEnabled && string.Equals(WallDisplayMode, other.WallDisplayMode, StringComparison.Ordinal);
+        && WallViewEnabled == other.WallViewEnabled && string.Equals(WallDisplayMode, other.WallDisplayMode, StringComparison.Ordinal)
+        && string.Equals(CurrentHost, other.CurrentHost, StringComparison.Ordinal);
 
     private static string ClampView(string view) => string.Equals(view, LinearView, StringComparison.Ordinal) ? LinearView : SindriView;
 

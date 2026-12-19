@@ -22,9 +22,13 @@ internal static class Composition
     internal static SindriPlatform Platform(Func<string, string?> environment, string userHome, TimeProvider clock)
     {
         var ui = UiStatePaths.From(environment, userHome);
+        var home = ControlFilePath.HomeFrom(environment, userHome);
+        var selection = new CurrentHostSelection();
+        var files = new RemoteHostFiles(home);
+        var starter = SindriStarter(home);
         return new SindriPlatform(
-            new FileEndpointRecords(ControlFilePath.From(environment, userHome)),
-            new FileHumanToken(ControlFilePath.TokenFrom(environment, userHome)),
+            new SwitchableEndpointRecords(new FileEndpointRecords(ControlFilePath.From(environment, userHome)), files, selection),
+            new SwitchableHumanToken(new FileHumanToken(ControlFilePath.TokenFrom(environment, userHome)), files, selection),
             new FilePreferencesStore(ui.Preferences),
 #pragma warning disable CA2000 // the motion poll, the single-instance claim and the tray live for the process: the platform record is the app's for its lifetime
             new PolledMotionPreference(MotionReader(), clock, MotionPoll),
@@ -34,7 +38,11 @@ internal static class Composition
         {
             DockBadge = DockBadge(),
             EvolutionReport = Path.Combine(ControlFilePath.HomeFrom(environment, userHome), "evolution", "index.html"),
-            Starter = new SindriStarterPort(SindriStarter(ControlFilePath.HomeFrom(environment, userHome))),
+            Starter = new SindriStarterPort(starter),
+            HostSelection = selection,
+#pragma warning disable CA2000 // the remote keepers live for the process: SingleLaunch closes their stdin when the app ends
+            RemoteHosts = new SindriCliRemoteHosts(starter.Executable),
+#pragma warning restore CA2000
         };
     }
 

@@ -43,6 +43,9 @@ internal sealed class ConnectionsPageViewModel : ObservableObject, IDisposable
     /// <summary>The Add connection form.</summary>
     public AddConnectionViewModel Add { get; }
 
+    /// <summary>The Remote hosts section the shell attaches; null in a page built without one.</summary>
+    public RemoteHostsViewModel? Remote { get; internal set => Set(ref field, value); }
+
     /// <summary>The service tiles: the page's default view and, with nothing connected, its empty state.</summary>
     public IReadOnlyList<ServiceTileViewModel> Tiles { get; }
 

@@ -43,6 +43,7 @@ internal static class PreferencesJson
             WorkLayout = f.WorkLayout ?? UiPreferences.ListLayout,
             WallViewEnabled = f.WallViewEnabled ?? true,
             WallDisplayMode = f.WallDisplayMode ?? UiPreferences.WallModeGrid,
+            CurrentHost = f.CurrentHost,
         };
 
     /// <summary>The preferences as the file's bytes (UTF-8 JSON, camelCase), clamped first, so a file never holds a value out of range.</summary>
@@ -51,6 +52,6 @@ internal static class PreferencesJson
     internal static byte[] Write(UiPreferences preferences)
     {
         var p = preferences.Clamp();
-        return AwJson.Serialize(new PreferencesFile(p.Version, p.Window, p.SheetWidth, p.LastPage, p.SeenIds, p.PaletteHistory, p.TextScale, p.ReduceMotion, p.SeenPages, p.WorkView, p.LinearSince, p.HomeLayout, p.LinearUpdatesCollapsed, p.BoardHubEnabled, p.WorkLayout, p.WallViewEnabled, p.WallDisplayMode), SindriApiClient.Json);
+        return AwJson.Serialize(new PreferencesFile(p.Version, p.Window, p.SheetWidth, p.LastPage, p.SeenIds, p.PaletteHistory, p.TextScale, p.ReduceMotion, p.SeenPages, p.WorkView, p.LinearSince, p.HomeLayout, p.LinearUpdatesCollapsed, p.BoardHubEnabled, p.WorkLayout, p.WallViewEnabled, p.WallDisplayMode, p.CurrentHost), SindriApiClient.Json);
     }
 }

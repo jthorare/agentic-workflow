@@ -90,6 +90,7 @@ internal sealed class SingleLaunch(TimeSpan holderWait)
         {
             // Ending the motion poll is inside the boundary too (review run 4, pattern-recognition-specialist-4).
             (platform.Motion as IDisposable)?.Dispose();
+            (platform.RemoteHosts as IDisposable)?.Dispose();   // closes each remote keeper's stdin: its ssh stops with the app
         }
         catch (Exception e)
         {

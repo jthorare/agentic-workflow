@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cb="using:Aw.Sindri.Ui.ViewModels.Connections"
+             x:Class="Aw.Sindri.Ui.Views.Connections.RemoteHostRowView"
+             x:DataType="cb:RemoteHostRowViewModel">
+  <!-- One remote host: its name and ssh target, the state as a word (the colour only backs it), the keeper's reason as it came when the host needs the person, and its actions: Connect or
+       Disconnect, Use this host (or the In use mark) and Forget, which asks first. Every named line is a Border wrapper (a TextBlock's peer ignores AutomationProperties.Name). -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.remote-chip.ok"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}" /></Style>
+    <Style Selector="TextBlock.remote-chip.attention"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
+  </UserControl.Styles>
+  <Border x:Name="RemoteHostFrame" Classes="item-row" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+    <Grid ColumnDefinitions="1.4*,140,Auto" RowDefinitions="Auto,Auto" VerticalAlignment="Center" MinHeight="{StaticResource Row.Height.Default}">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}" Margin="0,0,8,0" VerticalAlignment="Center">
+        <TextBlock x:Name="RemoteHostName" Classes="body-strong mono" Text="{Binding Host}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock x:Name="RemoteHostTarget" Classes="caption subtle" Text="{Binding TargetText}" IsVisible="{Binding HasTarget}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      </StackPanel>
+      <Border x:Name="RemoteHostChip" Grid.Column="1" Margin="0,0,8,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding ChipText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+        <TextBlock Classes="caption remote-chip" Classes.ok="{Binding IsConnected}" Classes.attention="{Binding IsNeedsYou}" Text="{Binding ChipText}" AutomationProperties.AccessibilityView="Raw" />
+      </Border>
+      <StackPanel x:Name="RemoteHostActions" Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsNotConfirming}">
+          <Button x:Name="RemoteHostConnect" Content="{Binding Text.Connect}" Click="OnConnect" IsVisible="{Binding CanConnect}" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="{Binding ConnectName}" />
+          <Button x:Name="RemoteHostDisconnect" Content="{Binding Text.Disconnect}" Click="OnDisconnect" IsVisible="{Binding CanDisconnect}" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="{Binding DisconnectName}" />
+          <Button x:Name="RemoteHostUse" Content="{Binding Text.Use}" Click="OnUse" IsVisible="{Binding CanUse}" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="{Binding UseName}" />
+          <Border x:Name="RemoteHostInUse" IsVisible="{Binding InUse}" VerticalAlignment="Center" AutomationProperties.Name="{Binding InUseName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption" Text="{Binding Text.InUse}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Button x:Name="RemoteHostForget" Content="{Binding Text.Forget}" Click="OnForget" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="{Binding ForgetName}" />
+        </StackPanel>
+        <StackPanel x:Name="RemoteHostConfirm" Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsConfirmingForget}">
+          <Border x:Name="RemoteHostConfirmAsk" VerticalAlignment="Center" AutomationProperties.Name="{Binding ForgetAsk}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="body" Text="{Binding ForgetAsk}" TextWrapping="Wrap" MaxWidth="320" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Button x:Name="RemoteHostConfirmForget" Content="{Binding Text.Forget}" Click="OnConfirmForget" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="{Binding ForgetConfirmName}" />
+          <Button x:Name="RemoteHostKeep" Content="{Binding Text.Keep}" Click="OnKeep" AutomationProperties.Name="{Binding KeepName}" />
+        </StackPanel>
+      </StackPanel>
+      <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Spacing="2" Margin="0,2,0,6">
+        <Border x:Name="RemoteHostReason" IsVisible="{Binding HasReason}" AutomationProperties.Name="{Binding ReasonText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption subtle" Text="{Binding ReasonText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <Border x:Name="RemoteHostError" IsVisible="{Binding HasError}" AutomationProperties.Name="{Binding ErrorText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding ErrorText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

@@ -76,5 +76,7 @@
         </ItemsControl>
       </StackPanel>
     </Border>
+
+    <cv:RemoteHostsSection x:Name="ConnectionsRemoteHosts" DataContext="{Binding Remote}" IsVisible="{Binding Remote, Converter={x:Static ObjectConverters.IsNotNull}}" />
   </StackPanel>
 </UserControl>

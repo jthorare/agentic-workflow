@@ -23,6 +23,7 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="WorkLayout">The Work page's last pick on the Board | List | Wall switcher.</param>
 /// <param name="WallViewEnabled">The Work page's Wall segment; false hides it and disables G L.</param>
 /// <param name="WallDisplayMode">The Live Wall layout mode: grid or columns.</param>
+/// <param name="CurrentHost">The remote host the app shows; absent is this computer.</param>
 internal sealed record PreferencesFile(
     int Version,
     WindowBounds? Window = null,
@@ -40,4 +41,5 @@ internal sealed record PreferencesFile(
     bool? BoardHubEnabled = null,
     string? WorkLayout = null,
     bool? WallViewEnabled = null,
-    string? WallDisplayMode = null);
+    string? WallDisplayMode = null,
+    string? CurrentHost = null);
