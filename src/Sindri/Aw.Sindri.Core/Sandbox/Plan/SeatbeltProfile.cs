@@ -44,6 +44,14 @@ public static class SeatbeltProfile
             done.Add((mount, real));
         }
 
+        if (!process)
+        {
+            // why: Apple CLT shims (/usr/bin/git, xcrun) atomically write xcrun_db in DARWIN_USER_TEMP_DIR regardless of TMPDIR;
+            // SBPL is last-match-wins, so this narrow rule must come AFTER the per-user TMPDIR deny mount above.
+            _ = sb.AppendLine("; Apple Command Line Tools shims (/usr/bin/git, xcrun) write xcrun_db in DARWIN_USER_TEMP_DIR")
+                .AppendLine("(allow file-read* file-write* (regex #\"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$\"))");
+        }
+
         return sb.ToString();
     }
 
@@ -120,12 +128,6 @@ public static class SeatbeltProfile
             .AppendLine("(allow file-write* (literal \"/dev/null\"))")
             .AppendLine("(allow file-write* (literal \"/dev/tty\"))")
             .AppendLine("(allow file-write* (regex #\"^/dev/ttys[0-9]+$\"))");
-        if (!process)
-        {
-            // why: Apple CLT shims (/usr/bin/git, xcrun) atomically write xcrun_db in DARWIN_USER_TEMP_DIR regardless of TMPDIR
-            _ = sb.AppendLine("; Apple Command Line Tools shims (/usr/bin/git, xcrun) write xcrun_db in DARWIN_USER_TEMP_DIR")
-                .AppendLine("(allow file-write* (regex #\"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db(-[^/]+)?$\"))");
-        }
     }
 
     // why: (deny network*) also kills unix sockets, which MSBuild's worker nodes and the build server use (named pipes in TMPDIR); they may bind and connect under the run area and the launch's short temp directory only.
