@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
@@ -39,6 +41,60 @@ public sealed class GitRepoLocatorContractTests : RepoLocatorContract, IDisposab
         var outside = Path.Combine(_temp.Path, "outside");
         _ = Directory.CreateDirectory(outside);
         return ValueTask.FromResult(outside);
+    }
+
+    [Fact]
+    public async Task A_worktree_of_a_bare_repo_resolves_to_the_profiled_bare_path()
+    {
+        var bare = Path.Combine(_temp.Path, "bare.git");
+        var seed = Path.Combine(_temp.Path, "seed");
+        _ = Directory.CreateDirectory(seed);
+        await Git(seed, IsolatedGit.Init());
+        await Git(seed, [.. IsolatedGit.NoHooks, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "init"]);
+        await Git(_temp.Path, "clone", "-q", "--bare", seed, bare);
+        var worktree = Path.Combine(_temp.Path, "bare-wt");
+        await Git(bare, "worktree", "add", "-q", "--detach", worktree);
+
+        var repo = await new GitRepoLocator().Locate(worktree, [new RepoEntry("barerepo", bare)], TestContext.Current.CancellationToken);
+
+        Assert.Equal(RepoName.From("barerepo"), repo);
+    }
+
+    [Fact]
+    public async Task A_standalone_clone_resolves_through_a_unique_matching_origin()
+    {
+        var main = await RepoWithOrigin("main", "git@github.com:Acme/api.git");
+        var clone = await RepoWithOrigin("cow-clone", "https://github.com/acme/api");
+        var other = await RepoWithOrigin("other", "https://github.com/acme/web.git");
+        var locator = new GitRepoLocator();
+        var repos = new[] { new RepoEntry("api", main), new RepoEntry("web", other) };
+
+        var located = await locator.Locate(clone, repos, TestContext.Current.CancellationToken);
+        var placed = await locator.Place(clone, repos, TestContext.Current.CancellationToken);
+
+        Assert.Equal(RepoName.From("api"), located);
+        Assert.Equal(RepoName.From("api"), placed?.Repo);
+    }
+
+    [Fact]
+    public async Task A_standalone_clone_with_an_ambiguous_origin_has_no_repo()
+    {
+        var one = await RepoWithOrigin("one", "https://github.com/acme/api.git");
+        var two = await RepoWithOrigin("two", "git@github.com:acme/api.git");
+        var clone = await RepoWithOrigin("clone", "https://github.com/acme/api");
+
+        var located = await new GitRepoLocator().Locate(clone, [new RepoEntry("first", one), new RepoEntry("second", two)], TestContext.Current.CancellationToken);
+
+        Assert.Null(located);
+    }
+
+    private async Task<string> RepoWithOrigin(string name, string remote)
+    {
+        var path = Path.Combine(_temp.Path, name);
+        _ = Directory.CreateDirectory(path);
+        await Git(path, IsolatedGit.Init());
+        await Git(path, "remote", "add", "origin", remote);
+        return path;
     }
 
     private static async Task Git(string directory, params string[] args)
