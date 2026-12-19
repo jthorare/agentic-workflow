@@ -335,6 +335,21 @@
                                   </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
+                                <!-- Live/Recent Workflow Run Status Chip -->
+                                <Border Classes="status-chip board-run-chip"
+                                        Classes.running="{Binding IsRunChipRunning}"
+                                        Classes.waiting="{Binding IsRunChipWaiting}"
+                                        Classes.error="{Binding IsRunChipFailed}"
+                                        Classes.ok="{Binding IsRunChipSucceeded}"
+                                        IsVisible="{Binding HasLatestRun}"
+                                        HorizontalAlignment="Left"
+                                        ToolTip.Tip="{Binding LatestRunTooltip}"
+                                        AutomationProperties.Name="{Binding LatestRunText}"
+                                        AutomationProperties.AccessibilityView="Control"
+                                        AutomationProperties.ControlTypeOverride="Text">
+                                  <TextBlock Text="{Binding LatestRunText}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                </Border>
+
                                 <!-- Live Status Line -->
                                 <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"
                                            Classes.failed="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" Classes.done="{Binding IsStatusDone}"
