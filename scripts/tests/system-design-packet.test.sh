@@ -80,7 +80,7 @@ assert m["diagrams"]["model"] == {"mmd": "diagrams/model.mmd", "svg": "diagrams/
 assert m["diagrams"]["rollout"] == {"spec": "diagrams/rollout.diagram.json", "format": "calendar", "mmd": None, "svg": "diagrams/rollout.svg"}, m["diagrams"]
 assert [s["id"] for s in m["sections"]] == ["model", "pr-order"], m["sections"]
 assert m["sections"][0]["title"] == "The model" and m["sections"][0]["anchor"] == "#model"
-assert m["sections"][0]["diagrams"] == ["model", "rollout"]  # a .mmd and a .diagram.json, in page order and m["sections"][1]["diagrams"] == []
+assert m["sections"][0]["diagrams"] == ["model", "rollout"] and m["sections"][1]["diagrams"] == []  # a .mmd and a .diagram.json, in page order
 assert m["prs"] == ["prs/pr-2.md", "prs/pr-10.md"], m["prs"]  # numeric order
 PY
   echo "PASS: test_write_packet_manifest"
@@ -93,6 +93,10 @@ test_write_packet_refusals() {
   [ "$rc" -eq 1 ] || fail "packet without tdd.html should exit 1, got $rc"
   rc=0; python3 -I -B "$SD/write_packet.py" >/dev/null 2>&1 || rc=$?
   [ "$rc" -eq 1 ] || fail "no arguments should exit 1, got $rc"
+  # one key as both a .mmd and a .diagram.json is refused, whichever file sorts first
+  cp -R "$P" "$TMP/dup"; cp "$P/diagrams/rollout.diagram.json" "$TMP/dup/diagrams/model.diagram.json"
+  rc=0; python3 -I -B "$SD/write_packet.py" "$TMP/dup" >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || fail "model.mmd and model.diagram.json together should be refused"
   echo "PASS: test_write_packet_refusals"
 }
 

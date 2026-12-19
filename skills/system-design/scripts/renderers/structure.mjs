@@ -47,12 +47,13 @@ export function renderRings(spec, S) {
 
 /** funnel: centered bars shrinking with value; the stage label inside, value and note beside. */
 export function renderFunnel(spec, S) {
-  const y0 = S.header(spec), max = Math.max(...spec.stages.map((s) => s.value), 1);
+  const y0 = S.header(spec), max = Math.max(...spec.stages.map((s) => s.value)) || 1;
   const W = Math.max(Math.max(...spec.stages.map((s) => S.tw(s.label) + 48)) / 0.28, 720), rowH = 76, cx = W / 2;
   spec.stages.forEach((s, i) => {
     const w = Math.max(S.tw(s.label) + 48, (s.value / max) * W), y = y0 + i * rowH;
     S.box({ x: cx - w / 2, y, w, h: 60, text: s.label, role: i === spec.stages.length - 1 ? "green" : "blue", fill: "semi", minW: false });
-    const pct = i === 0 ? "" : `  ${Math.round((s.value / spec.stages[i - 1].value) * 100)}% of previous`;
+    const prev = i === 0 ? 0 : spec.stages[i - 1].value;
+    const pct = i === 0 || prev === 0 ? "" : `  ${Math.round((s.value / prev) * 100)}% of previous`;
     S.text({ x: cx + w / 2 + 20, y: y + 18, text: `${s.value}${pct}${s.note ? `  (${s.note})` : ""}`, role: "text" });
   });
 }

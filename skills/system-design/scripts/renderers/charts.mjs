@@ -1,6 +1,6 @@
 import { roleOf, ROLES } from "./layout.mjs";
 
-const niceMax = (v) => { const e = 10 ** Math.floor(Math.log10(Math.max(v, 1e-9))); for (const m of [1, 2, 2.5, 5, 10]) if (m * e >= v) return m * e; return 10 * e; };
+const niceMax = (v) => { if (!(v > 0)) return 0; const e = 10 ** Math.floor(Math.log10(Math.max(v, 1e-9))); for (const m of [1, 2, 2.5, 5, 10]) if (m * e >= v) return m * e; return 10 * e; };
 const fmt = (v) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100));
 const cycle = (i) => ROLES[i % 4]; // blue, violet, green, red; grey is for context
 
@@ -17,7 +17,7 @@ function yAxis(S, x0, y0, plotW, plotH, max, unit) {
 export function renderBarChart(spec, S) {
   const y = S.header(spec), plotH = 300, n = spec.bars.length;
   const slot = Math.max(...spec.bars.map((b) => Math.max(S.tw(b.label), S.tw(fmt(b.value)))), 60) + 28;
-  const x0 = 96, plotW = slot * n, max = niceMax(Math.max(...spec.bars.map((b) => b.value)));
+  const x0 = 96, plotW = slot * n, max = niceMax(Math.max(...spec.bars.map((b) => b.value))) || 1;
   yAxis(S, x0, y + 28, plotW, plotH, max, spec.unit);
   const base = y + 28 + plotH;
   spec.bars.forEach((b, i) => {
@@ -33,7 +33,7 @@ export function renderLineChart(spec, S) {
   const step = Math.max(...spec.x.map((l) => S.tw(l) + 24), 72);
   const x0 = 96, plotW = step * (n - 1), top = y + 40;
   const all = spec.series.flatMap((s) => s.values).concat(spec.threshold ? [spec.threshold.value] : []);
-  const max = niceMax(Math.max(...all));
+  const max = niceMax(Math.max(...all)) || 1;
   yAxis(S, x0, top, plotW, plotH, max, spec.unit);
   const py = (v) => top + plotH - (v / max) * plotH;
   const px = (i) => x0 + i * step;

@@ -18,7 +18,7 @@
 //                        1280 px without zooming. Raise the cap only for a diagram that must show every node.
 // Needs the tldraw offline app running (not for --check). Exit: 0 drawn (or --check passed), 1 app not running, API error, or a
 // .diagram.json that still has growY or lint findings after one retry with wider text (nothing exported for it), 2 bad arguments,
-// no diagrams, a key in both formats, or an invalid .diagram.json (schema or reference; --check needs no tldraw), 3 a diagram over
+// no diagrams, a key in both formats, or an invalid .diagram.json (schema, reference, or a renderer that cannot lay it out; --check needs no tldraw), 3 a diagram over
 // the node cap (nothing drawn).
 // Colors are tldraw's names. Role mapping: blue = primary/new, violet = secondary/flagged, green = outcome, red = alert, grey = existing/context.
 import fs from "node:fs";
@@ -74,6 +74,7 @@ const SINDRI = {
 };
 // tldraw's own dark palette cannot be named in the shape props (only its color names), so the real hex of each role is read
 // back from the app: one shape per used color is exported alone with darkMode, and its stroke and fill are the pair to swap.
+const mix = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
 function remapPalette(svg, found) {
   let out = svg;
   const hex = (h) => (h ?? "").toLowerCase();
@@ -84,7 +85,10 @@ function remapPalette(svg, found) {
   const semis = new Set(Object.values(found).map((v) => hex(v.semi)).filter(Boolean));
   out = out.replace(/<path fill="(#[0-9a-fA-F]{6})"([^>]*)\/>(<path [^>]*?stroke="(#[0-9a-fA-F]{6})")/g, (m, fill, rest, tail, stroke) => {
     const role = byStroke.get(hex(stroke));
-    return role && semis.has(hex(fill)) ? `<path fill="${SINDRI[role].semi}"${rest}/>${tail}` : m;
+    if (!role) return m;
+    if (semis.has(hex(fill))) return `<path fill="${SINDRI[role].semi}"${rest}/>${tail}`;
+    if (hex(found[role].fill) === hex(fill)) return `<path fill="${mix(SINDRI[role].solid, "#010102", 0.55)}"${rest}/>${tail}`; // a solid fill: the role color at 45% over the canvas
+    return m;
   });
   for (const [role, { solid, semi }] of Object.entries(found)) {
     const to = SINDRI[role];
@@ -138,6 +142,9 @@ for (const [k, n] of over)
   console.error(`${k}: ${n} nodes, the cap is ${MAX_NODES}; split it into focused diagrams (overview, data flow, lifecycle, pr-dag)`);
 if (over.length) process.exit(3);
 if (CHECK) {
+  for (const [key, spec] of Object.entries(specs)) {
+    try { buildScene(spec); } catch (e) { console.error(`${key}.diagram.json: the ${spec.format} renderer cannot lay this spec out: ${e.message}`); process.exit(2); }
+  }
   console.log(`ok: ${Object.keys(diagrams).length} mermaid diagram(s) have at most ${MAX_NODES} nodes; ${Object.keys(specs).length} format spec(s) valid`);
   process.exit(0);
 }
@@ -221,6 +228,7 @@ for (const [key, src] of Object.entries(diagrams)) {
 const darkFor = (spec) => (process.argv.includes("--theme") ? THEME : spec.theme ?? THEME) === "dark";
 async function drawSpec(key, spec) {
   const dark = darkFor(spec);
+  try { buildScene(spec); } catch (e) { console.error(`${key}.diagram.json: the ${spec.format} renderer cannot lay this spec out: ${e.message}`); process.exit(2); }
   const run = async (k) => {
     const scene = buildScene(spec, k);
     const code = `
@@ -243,7 +251,10 @@ async function drawSpec(key, spec) {
           const one = (await editor.getSvgString([pid], { background: false, padding: 0, darkMode: true }))?.svg ?? '';
           const solid = (one.match(/stroke="(#[0-9a-fA-F]{6})"/) ?? [])[1];
           const semi = [...one.matchAll(/fill="(#[0-9a-fA-F]{6})"/g)].map((m) => m[1]).find((h) => h.toLowerCase() !== (solid ?? '').toLowerCase());
-          found[role] = { solid, semi };
+          editor.updateShapes([{ id: pid, type: 'geo', props: { fill: 'solid' } }]);
+          const two = (await editor.getSvgString([pid], { background: false, padding: 0, darkMode: true }))?.svg ?? '';
+          const fill = [...two.matchAll(/fill="(#[0-9a-fA-F]{6})"/g)].map((m) => m[1]).find((h) => h.toLowerCase() !== (solid ?? '').toLowerCase());
+          found[role] = { solid, semi, fill };
           editor.deleteShapes([pid]);
         }
       }
