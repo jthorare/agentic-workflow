@@ -81,7 +81,7 @@ internal sealed class HttpTunnelLink : ITunnelLink, IDisposable
             return NoAnswer(localPort);
         }
 
-        if (answer.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        if (answer.StatusCode == HttpStatusCode.Unauthorized)   // 401 = unknown or revoked credential (SND-REMOTE-001); a 403 is a closed route or a bad header, never a revoke
         {
             return SindriErrors.DeviceRevoked.With("the host refuses this machine's device token: the device was revoked there (fix: 'sindri remote disconnect <host> --forget', then connect again to pair anew)");
         }

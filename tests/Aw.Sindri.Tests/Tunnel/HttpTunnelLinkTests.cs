@@ -30,17 +30,25 @@ public sealed class HttpTunnelLinkTests
         Assert.DoesNotContain(Secret, seen.Url, StringComparison.Ordinal);
     }
 
-    [Theory, Trait("Lane", "unit")]
-    [InlineData(HttpStatusCode.Unauthorized)]
-    [InlineData(HttpStatusCode.Forbidden)]
-    public async Task Check_reads_a_401_or_403_as_a_revoked_device_without_the_token_in_the_message(HttpStatusCode status)
+    [Fact, Trait("Lane", "unit")]
+    public async Task Check_reads_a_401_as_a_revoked_device_without_the_token_in_the_message()
     {
-        using var link = new HttpTunnelLink(new TunnelHandler(status, string.Empty));
+        using var link = new HttpTunnelLink(new TunnelHandler(HttpStatusCode.Unauthorized, string.Empty));
 
         var ping = await link.Check(50001, new DeviceToken(Secret), Token);
 
         Assert.Equal(SindriErrors.DeviceRevoked.Code, ping.Error.Code);
         Assert.DoesNotContain(Secret, ping.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task Check_never_reads_a_closed_route_or_remote_access_off_as_a_revoke(HttpStatusCode status)
+    {
+        using var link = new HttpTunnelLink(new TunnelHandler(status, string.Empty));
+
+        Assert.Equal(SindriErrors.TunnelFailed.Code, (await link.Check(50001, new DeviceToken(Secret), Token)).Error.Code);
     }
 
     [Fact, Trait("Lane", "unit")]
