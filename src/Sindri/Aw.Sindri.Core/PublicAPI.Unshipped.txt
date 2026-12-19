@@ -30492,7 +30492,7 @@ static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.GateBlocks(Aw.Sindri.Core.
 static Aw.Sindri.Core.Graph.Blocks.GraphFence.CommandGate(Aw.Sindri.Core.Graph.Blocks.ICommandGatePort! live) -> Aw.Sindri.Core.Graph.Blocks.ICommandGatePort!
 Aw.Sindri.Core.Boards.BoardCardRunSummary
 Aw.Sindri.Core.Boards.BoardCardRunSummary.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardRunSummary!
-Aw.Sindri.Core.Boards.BoardCardRunSummary.BoardCardRunSummary(Aw.Sindri.Core.Graph.Ids.WorkflowRunId RunId, string! Workflow, string! Status, string? Error, System.DateTimeOffset StartedAt, System.DateTimeOffset? EndedAt = null) -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.BoardCardRunSummary(Aw.Sindri.Core.Graph.Ids.WorkflowRunId RunId, string! Workflow, string! Status, string? Error = null, System.DateTimeOffset StartedAt = default(System.DateTimeOffset), System.DateTimeOffset? EndedAt = null) -> void
 Aw.Sindri.Core.Boards.BoardCardRunSummary.RunId.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
 Aw.Sindri.Core.Boards.BoardCardRunSummary.RunId.init -> void
 Aw.Sindri.Core.Boards.BoardCardRunSummary.Workflow.get -> string!

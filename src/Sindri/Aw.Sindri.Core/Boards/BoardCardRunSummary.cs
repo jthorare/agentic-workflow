@@ -14,8 +14,8 @@ public sealed record BoardCardRunSummary(
     WorkflowRunId RunId,
     string Workflow,
     string Status,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error,
-    DateTimeOffset StartedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error = null,
+    DateTimeOffset StartedAt = default,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? EndedAt = null)
 {
     /// <summary>The redacted question when the run's live skill session is waiting on the owner, or null.</summary>
