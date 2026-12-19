@@ -55,6 +55,6 @@ public sealed class ComputerTests
         Assert.Equal("abcdefabcdefabcdefabcdefabcdefab", InstallId.Create("ABCDEFABCDEFABCDEFABCDEFABCDEFAB").Value.Value);
         Assert.True(InstallId.Create("abc").IsError);
         Assert.True(InstallId.Create(new string('g', 32)).IsError);
-        Assert.True(InstallId.Create(null).IsError);
+        Assert.True(InstallId.Create(text: null).IsError);
     }
 }

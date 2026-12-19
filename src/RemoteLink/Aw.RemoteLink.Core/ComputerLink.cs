@@ -62,6 +62,13 @@ public sealed partial class ComputerLink : IAsyncDisposable
     }
 
     /// <summary>
+    /// Tells the link the app leaves the screen. iOS may freeze the app from here on, and a frozen session can die without a word, so a connected link turns into
+    /// <see cref="LinkPhase.CheckingLink"/>. Nothing closes. Until <see cref="Resume"/> nothing is probed and nothing ends connected.
+    /// </summary>
+    /// <returns>The state now.</returns>
+    public LinkState Suspend() => _box.Current;
+
+    /// <summary>
     /// Tells the link the app is back in the foreground. A connected link probes at once and, when the session died while the phone slept, goes the same way
     /// as a drop: reconnecting, then connected again, maybe on another local port. It never pairs and never needs a password. From idle, and after <see cref="LinkFailure.ConnectionLost"/>, it dials again in the background when a device credential is stored (no pairing, no password); with none stored, idle stays idle. In every other state it does nothing.
     /// </summary>

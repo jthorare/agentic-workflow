@@ -18,7 +18,7 @@ public sealed class ReconnectTests
 
         Assert.NotEqual(first.LocalPort, f.Link.State.LocalPort);
         Assert.Equal(2, f.Transport.SessionsOpened);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -33,7 +33,7 @@ public sealed class ReconnectTests
 
         Assert.Equal(1, f.Machine.PairsMinted);
         Assert.DoesNotContain(LinkPhase.Pairing, f.Phases.Skip(f.Phases.ToList().LastIndexOf(LinkPhase.Connected) - 1));
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -50,7 +50,7 @@ public sealed class ReconnectTests
         var gaps = times.Zip(times.Skip(1), static (a, b) => (b - a).TotalSeconds).Take(5).ToList();
         Assert.Equal([1, 2, 4, 8, 15], gaps);
         Assert.Equal([1, 2, 3, 4, 5, 6], f.Rig.Observer.States.Where(static s => s.Phase == LinkPhase.Reconnecting).Select(static s => s.Attempt).Take(6).ToList());
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -112,7 +112,7 @@ public sealed class ReconnectTests
         Assert.Equal(11, f.Transport.SessionsOpened);
         Assert.Equal(10, f.Transport.SessionsDisposed);
         Assert.Equal(10, f.Transport.ForwardsDisposed);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -123,7 +123,7 @@ public sealed class ReconnectTests
         _ = await f.Connected();
 
         var closing = f.Link.Disconnect(LinkFixture.Ct).AsTask();
-        var first = await Task.WhenAny(closing, Task.Delay(TimeSpan.FromSeconds(5), LinkFixture.Ct));
+        var first = await Task.WhenAny(closing, Task.Delay(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct));
 
         Assert.Same(closing, first);
         Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
@@ -137,10 +137,11 @@ public sealed class ReconnectTests
         var calls = f.Http.Calls.Count;
 
         _ = f.Link.Resume();
-        await f.Until(() => f.Http.Calls.Count > calls);
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
 
-        Assert.Equal(LinkPhase.Connected, f.Link.State.Phase);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        Assert.Equal([LinkPhase.Connected, LinkPhase.CheckingLink, LinkPhase.Connected], f.Phases.TakeLast(3));
+        Assert.Equal(calls + 2, f.Http.Calls.Count);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -156,7 +157,7 @@ public sealed class ReconnectTests
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
 
         Assert.Equal(2, f.Transport.SessionsOpened);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -175,7 +176,7 @@ public sealed class ReconnectTests
         Assert.Equal(LinkPhase.Reconnecting, state.Phase);
         Assert.Equal(opens, f.Transport.Opens);
         Assert.Equal(states, f.Rig.Observer.States.Count);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]

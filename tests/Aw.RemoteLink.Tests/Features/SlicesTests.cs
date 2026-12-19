@@ -8,6 +8,7 @@ using Aw.RemoteLink.Features.PairAgain;
 using Aw.RemoteLink.Features.RemoveKeyFromComputer;
 using Aw.RemoteLink.Features.ResumeComputer;
 using Aw.RemoteLink.Features.StartSindri;
+using Aw.RemoteLink.Features.SuspendComputer;
 using Aw.RemoteLink.Features.TrustComputerChange;
 using Aw.RemoteLink.Features.TrustHostKey;
 using Aw.RemoteLink.Testing;
@@ -45,6 +46,7 @@ public sealed class SlicesTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<PairAgainRequest, PairAgainResponse>>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<RemoveKeyFromComputerRequest, RemoveKeyFromComputerResponse>>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<ResumeComputerRequest, ResumeComputerResponse>>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<SuspendComputerRequest, SuspendComputerResponse>>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IService<DisconnectComputerRequest, DisconnectComputerResponse>>());
     }
 
@@ -53,16 +55,16 @@ public sealed class SlicesTests
     {
         var f = new LinkFixture();
         await f.Known();
-        using var provider = Build(f);
+        await using var provider = Build(f);
 
-        using (var first = provider.CreateScope())
+        await using (var first = provider.CreateAsyncScope())
         {
             var connected = await first.ServiceProvider.GetRequiredService<IService<ConnectComputerRequest, ConnectComputerResponse>>()
                 .Handle(new ConnectComputerRequest(f.Rig.Typed), LinkFixture.Ct);
             Assert.Equal(LinkPhase.Connected, connected.Value.State.Phase);
         }
 
-        using var second = provider.CreateScope();
+        await using var second = provider.CreateAsyncScope();
         var disconnected = await second.ServiceProvider.GetRequiredService<IService<DisconnectComputerRequest, DisconnectComputerResponse>>()
             .Handle(new DisconnectComputerRequest(f.Rig.Typed.Id), LinkFixture.Ct);
 
@@ -74,8 +76,8 @@ public sealed class SlicesTests
     public async Task Connect_refuses_a_computer_that_fails_validation_before_any_connection()
     {
         var f = new LinkFixture();
-        using var provider = Build(f);
-        using var scope = provider.CreateScope();
+        await using var provider = Build(f);
+        await using var scope = provider.CreateAsyncScope();
 
         var result = await scope.ServiceProvider.GetRequiredService<IService<ConnectComputerRequest, ConnectComputerResponse>>()
             .Handle(new ConnectComputerRequest(A.Computer().WithHost("-oProxyCommand=x").Build()), LinkFixture.Ct);
@@ -88,8 +90,8 @@ public sealed class SlicesTests
     public async Task A_call_for_a_computer_nobody_connected_is_UnknownComputer()
     {
         var f = new LinkFixture();
-        using var provider = Build(f);
-        using var scope = provider.CreateScope();
+        await using var provider = Build(f);
+        await using var scope = provider.CreateAsyncScope();
 
         var result = await scope.ServiceProvider.GetRequiredService<IService<TrustHostKeyRequest, TrustHostKeyResponse>>()
             .Handle(new TrustHostKeyRequest(f.Rig.Typed.Id), LinkFixture.Ct);
@@ -108,19 +110,23 @@ public sealed class SlicesTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Resume_through_the_service_answers_with_the_state_at_once()
+    public async Task Suspend_and_resume_through_the_services_answer_at_once_that_the_link_is_being_checked()
     {
         var f = new LinkFixture();
         await f.Known();
-        using var provider = Build(f);
-        using var scope = provider.CreateScope();
+        await using var provider = Build(f);
+        await using var scope = provider.CreateAsyncScope();
         _ = await scope.ServiceProvider.GetRequiredService<IService<ConnectComputerRequest, ConnectComputerResponse>>()
             .Handle(new ConnectComputerRequest(f.Rig.Typed), LinkFixture.Ct);
 
-        var result = await scope.ServiceProvider.GetRequiredService<IService<ResumeComputerRequest, ResumeComputerResponse>>()
+        var suspended = await scope.ServiceProvider.GetRequiredService<IService<SuspendComputerRequest, SuspendComputerResponse>>()
+            .Handle(new SuspendComputerRequest(f.Rig.Typed.Id), LinkFixture.Ct);
+        f.Rig.Gate.PauseAt(FakeStep.HttpReached);
+        var resumed = await scope.ServiceProvider.GetRequiredService<IService<ResumeComputerRequest, ResumeComputerResponse>>()
             .Handle(new ResumeComputerRequest(f.Rig.Typed.Id), LinkFixture.Ct);
 
-        Assert.Equal(LinkPhase.Connected, result.Value.State.Phase);
+        Assert.Equal(LinkPhase.CheckingLink, suspended.Value.State.Phase);
+        Assert.Equal(LinkPhase.CheckingLink, resumed.Value.State.Phase);
         _ = await scope.ServiceProvider.GetRequiredService<IService<DisconnectComputerRequest, DisconnectComputerResponse>>()
             .Handle(new DisconnectComputerRequest(f.Rig.Typed.Id), LinkFixture.Ct);
     }

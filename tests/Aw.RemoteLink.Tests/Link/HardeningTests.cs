@@ -18,7 +18,7 @@ public sealed class HardeningTests
 
         Assert.DoesNotContain(f.Transport.Commands, static c => c.Contains("rm -rf", StringComparison.Ordinal));
         Assert.Contains(f.Http.Calls, static c => c.Contains(Hostile, StringComparison.Ordinal));
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -33,7 +33,7 @@ public sealed class HardeningTests
         _ = await link.Connect(LinkFixture.Ct);
 
         Assert.DoesNotContain(f.Transport.Commands, static c => c.Contains("rm -rf", StringComparison.Ordinal));
-        await link.Disconnect(LinkFixture.Ct);
+        _ = await link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -61,7 +61,7 @@ public sealed class HardeningTests
 
         Assert.Equal(LinkPhase.Connected, state.Phase);
         Assert.Equal(1, f.Transport.PasswordUses);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -106,7 +106,7 @@ public sealed class HardeningTests
         _ = f.Link.Resume();
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
 
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -138,7 +138,7 @@ public sealed class HardeningTests
         Assert.Equal("credential-2", stored.Credential!.Value);
         Assert.Equal(FakeComputer.OtherInstall, stored.Paired!.Install);
         Assert.Equal(1, f.Http.CredentialsSeen.Count(static c => c == "credential-1"));
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -151,7 +151,7 @@ public sealed class HardeningTests
 
         Assert.True(result.IsError);
         Assert.Equal(RemoteLinkErrors.NotNow.Code, result.Error.Code);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -190,7 +190,7 @@ public sealed class HardeningTests
         _ = await f.Connect();
 
         Assert.Equal([7411, 7433], f.Transport.ForwardedPorts);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -204,7 +204,7 @@ public sealed class HardeningTests
         await f.Until(() => f.Transport.ForwardedPorts.Count == 2 && f.Link.State.Phase == LinkPhase.Connected);
 
         Assert.Equal([7411, 7455], f.Transport.ForwardedPorts);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]

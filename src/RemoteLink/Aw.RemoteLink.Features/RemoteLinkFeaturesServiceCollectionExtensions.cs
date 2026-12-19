@@ -8,6 +8,7 @@ using Aw.RemoteLink.Features.PairAgain;
 using Aw.RemoteLink.Features.RemoveKeyFromComputer;
 using Aw.RemoteLink.Features.ResumeComputer;
 using Aw.RemoteLink.Features.StartSindri;
+using Aw.RemoteLink.Features.SuspendComputer;
 using Aw.RemoteLink.Features.TrustComputerChange;
 using Aw.RemoteLink.Features.TrustHostKey;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +49,7 @@ public static class RemoteLinkFeaturesServiceCollectionExtensions
             .AddScoped<IService<PairAgainRequest, PairAgainResponse>, PairAgainService>()
             .AddScoped<IService<RemoveKeyFromComputerRequest, RemoveKeyFromComputerResponse>, RemoveKeyFromComputerService>()
             .AddScoped<IService<ResumeComputerRequest, ResumeComputerResponse>, ResumeComputerService>()
+            .AddScoped<IService<SuspendComputerRequest, SuspendComputerResponse>, SuspendComputerService>()
             .AddScoped<IService<DisconnectComputerRequest, DisconnectComputerResponse>, DisconnectComputerService>();
         return services;
     }

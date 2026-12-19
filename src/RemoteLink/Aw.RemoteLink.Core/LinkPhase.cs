@@ -35,4 +35,10 @@ public enum LinkPhase
 
     /// <summary>The link failed (<see cref="LinkState.Failure"/>, <see cref="LinkState.Detail"/>).</summary>
     Failed,
+
+    /// <summary>
+    /// The app left the screen or just came back, and nobody has proven yet that the link still works: show it as connecting, never its data as live.
+    /// It ends connected, reconnecting or failed.
+    /// </summary>
+    CheckingLink,
 }

@@ -66,6 +66,7 @@ Aw.RemoteLink.Core.ComputerLink.RemoveKeyFromComputer(System.Threading.Cancellat
 Aw.RemoteLink.Core.ComputerLink.Resume() -> Aw.RemoteLink.Core.LinkState!
 Aw.RemoteLink.Core.ComputerLink.StartSindri(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
 Aw.RemoteLink.Core.ComputerLink.State.get -> Aw.RemoteLink.Core.LinkState!
+Aw.RemoteLink.Core.ComputerLink.Suspend() -> Aw.RemoteLink.Core.LinkState!
 Aw.RemoteLink.Core.ComputerLink.TrustComputerChange(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
 Aw.RemoteLink.Core.ComputerLink.TrustHostKey(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.LinkState!>!>
 Aw.RemoteLink.Core.ComputerLinks
@@ -201,6 +202,7 @@ Aw.RemoteLink.Core.LinkPassword.Value.get -> string!
 Aw.RemoteLink.Core.LinkPassword.Value.init -> void
 Aw.RemoteLink.Core.LinkPhase
 Aw.RemoteLink.Core.LinkPhase.CheckingHostKey = 2 -> Aw.RemoteLink.Core.LinkPhase
+Aw.RemoteLink.Core.LinkPhase.CheckingLink = 11 -> Aw.RemoteLink.Core.LinkPhase
 Aw.RemoteLink.Core.LinkPhase.CheckingSindri = 5 -> Aw.RemoteLink.Core.LinkPhase
 Aw.RemoteLink.Core.LinkPhase.Connected = 8 -> Aw.RemoteLink.Core.LinkPhase
 Aw.RemoteLink.Core.LinkPhase.Failed = 10 -> Aw.RemoteLink.Core.LinkPhase
@@ -483,6 +485,7 @@ static Aw.RemoteLink.Core.LinkRules.NoSindri(Aw.RemoteLink.Core.SshRun! run) -> 
 static Aw.RemoteLink.Core.LinkRules.Retries(Aw.RemoteLink.Core.LinkFailure failure) -> bool
 static Aw.RemoteLink.Core.LinkRules.Unreadable(string! verb, Aw.RemoteLink.Core.SshRun! run) -> string!
 static Aw.RemoteLink.Core.LinkState.CheckingHostKey(Aw.RemoteLink.Core.HostKeySeen! seen) -> Aw.RemoteLink.Core.LinkState!
+static Aw.RemoteLink.Core.LinkState.CheckingLink.get -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.CheckingSindri.get -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.Connected(int localPort) -> Aw.RemoteLink.Core.LinkState!
 static Aw.RemoteLink.Core.LinkState.Failed(Aw.RemoteLink.Core.LinkFailure failure, string? detail = null) -> Aw.RemoteLink.Core.LinkState!

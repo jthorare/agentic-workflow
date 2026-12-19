@@ -7,7 +7,7 @@ public sealed class HostKeyRuleTests
     private static readonly HostKeyOffer _offer = new("ssh-ed25519", "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg", 256);
 
     [Fact, Trait("Lane", "unit")]
-    public void No_pin_means_ask_the_person() => Assert.Equal(HostKeyVerdict.Ask, HostKeyRule.Decide(null, _offer));
+    public void No_pin_means_ask_the_person() => Assert.Equal(HostKeyVerdict.Ask, HostKeyRule.Decide(pin: null, _offer));
 
     [Fact, Trait("Lane", "unit")]
     public void The_same_key_goes_on() => Assert.Equal(HostKeyVerdict.Same, HostKeyRule.Decide(new HostKeyPin(_offer.Type, _offer.Sha256), _offer));

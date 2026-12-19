@@ -28,7 +28,7 @@ public sealed class SindriStateTests
         var state = await f.Connect();
 
         Assert.Equal(LinkFailure.SindriNotRunning, state.Failure);
-        Assert.DoesNotContain(SindriCommands.Start, f.Transport.Commands);
+        Assert.DoesNotContain(SindriCommands.Start, f.Transport.Commands, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -42,8 +42,8 @@ public sealed class SindriStateTests
         var state = LinkFixture.Unwrap(await f.Link.StartSindri(LinkFixture.Ct));
 
         Assert.Equal(LinkPhase.Connected, state.Phase);
-        Assert.Contains(SindriCommands.Start, f.Transport.Commands);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        Assert.Contains(SindriCommands.Start, f.Transport.Commands, StringComparer.Ordinal);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]

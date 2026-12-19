@@ -17,7 +17,7 @@ public sealed class PairingTests
         Assert.Equal(1, f.Machine.PairsMinted);
         Assert.Equal("credential-1", stored.Credential!.Value);
         Assert.Equal(FakeComputer.FirstInstall, stored.Paired!.Install);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -30,7 +30,7 @@ public sealed class PairingTests
 
         Assert.Equal(["ZZZZZ-QQQQQ-77777"], f.Http.CodesSeen);
         Assert.DoesNotContain("ZZZZZ", f.Everything(), StringComparison.Ordinal);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -43,8 +43,8 @@ public sealed class PairingTests
         _ = await f.Connect();
 
         Assert.Equal(1, f.Machine.PairsMinted);
-        Assert.Contains("credential-1", f.Http.CredentialsSeen);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        Assert.Contains("credential-1", f.Http.CredentialsSeen, StringComparer.Ordinal);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -76,7 +76,7 @@ public sealed class PairingTests
         Assert.Equal(LinkPhase.Connected, state.Phase);
         Assert.Equal(2, f.Machine.PairsMinted);
         Assert.Equal("credential-2", (await f.Rig.Secrets.Load(f.Rig.Typed.Id, LinkFixture.Ct)).Credential!.Value);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -147,6 +147,6 @@ public sealed class PairingTests
 
         Assert.True(result.IsError);
         Assert.Equal(RemoteLinkErrors.NotNow.Code, result.Error.Code);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 }

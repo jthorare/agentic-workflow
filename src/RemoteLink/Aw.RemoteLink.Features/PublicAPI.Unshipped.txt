@@ -100,6 +100,20 @@ Aw.RemoteLink.Features.StartSindri.StartSindriResponse.Equals(Aw.RemoteLink.Feat
 Aw.RemoteLink.Features.StartSindri.StartSindriResponse.StartSindriResponse(Aw.RemoteLink.Core.LinkState! State) -> void
 Aw.RemoteLink.Features.StartSindri.StartSindriResponse.State.get -> Aw.RemoteLink.Core.LinkState!
 Aw.RemoteLink.Features.StartSindri.StartSindriResponse.State.init -> void
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest.<Clone>$() -> Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest!
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest.ComputerId.get -> Aw.RemoteLink.Core.ComputerId
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest.ComputerId.init -> void
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest.Deconstruct(out Aw.RemoteLink.Core.ComputerId ComputerId) -> void
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest.Equals(Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest? other) -> bool
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest.SuspendComputerRequest(Aw.RemoteLink.Core.ComputerId ComputerId) -> void
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse.<Clone>$() -> Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse!
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse.Deconstruct(out Aw.RemoteLink.Core.LinkState! State) -> void
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse.Equals(Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse? other) -> bool
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse.State.get -> Aw.RemoteLink.Core.LinkState!
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse.State.init -> void
+Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse.SuspendComputerResponse(Aw.RemoteLink.Core.LinkState! State) -> void
 Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest
 Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest.<Clone>$() -> Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest!
 Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest.ComputerId.get -> Aw.RemoteLink.Core.ComputerId
@@ -170,6 +184,12 @@ override Aw.RemoteLink.Features.StartSindri.StartSindriRequest.ToString() -> str
 override Aw.RemoteLink.Features.StartSindri.StartSindriResponse.Equals(object? obj) -> bool
 override Aw.RemoteLink.Features.StartSindri.StartSindriResponse.GetHashCode() -> int
 override Aw.RemoteLink.Features.StartSindri.StartSindriResponse.ToString() -> string!
+override Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest.Equals(object? obj) -> bool
+override Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest.GetHashCode() -> int
+override Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest.ToString() -> string!
+override Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse.Equals(object? obj) -> bool
+override Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse.GetHashCode() -> int
+override Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse.ToString() -> string!
 override Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest.Equals(object? obj) -> bool
 override Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest.GetHashCode() -> int
 override Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest.ToString() -> string!
@@ -211,6 +231,10 @@ static Aw.RemoteLink.Features.StartSindri.StartSindriRequest.operator !=(Aw.Remo
 static Aw.RemoteLink.Features.StartSindri.StartSindriRequest.operator ==(Aw.RemoteLink.Features.StartSindri.StartSindriRequest? left, Aw.RemoteLink.Features.StartSindri.StartSindriRequest? right) -> bool
 static Aw.RemoteLink.Features.StartSindri.StartSindriResponse.operator !=(Aw.RemoteLink.Features.StartSindri.StartSindriResponse? left, Aw.RemoteLink.Features.StartSindri.StartSindriResponse? right) -> bool
 static Aw.RemoteLink.Features.StartSindri.StartSindriResponse.operator ==(Aw.RemoteLink.Features.StartSindri.StartSindriResponse? left, Aw.RemoteLink.Features.StartSindri.StartSindriResponse? right) -> bool
+static Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest.operator !=(Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest? left, Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest? right) -> bool
+static Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest.operator ==(Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest? left, Aw.RemoteLink.Features.SuspendComputer.SuspendComputerRequest? right) -> bool
+static Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse.operator !=(Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse? left, Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse? right) -> bool
+static Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse.operator ==(Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse? left, Aw.RemoteLink.Features.SuspendComputer.SuspendComputerResponse? right) -> bool
 static Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest.operator !=(Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest? left, Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest? right) -> bool
 static Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest.operator ==(Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest? left, Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeRequest? right) -> bool
 static Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeResponse.operator !=(Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeResponse? left, Aw.RemoteLink.Features.TrustComputerChange.TrustComputerChangeResponse? right) -> bool

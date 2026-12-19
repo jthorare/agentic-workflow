@@ -29,6 +29,9 @@ public sealed record LinkState
     /// <summary>Gets the state while the port opens.</summary>
     public static LinkState OpeningPort { get; } = new(LinkPhase.OpeningPort);
 
+    /// <summary>Gets the state of a link that worked before the app slept and is not proven yet.</summary>
+    public static LinkState CheckingLink { get; } = new(LinkPhase.CheckingLink);
+
     /// <summary>Gets the step.</summary>
     public LinkPhase Phase { get; }
 

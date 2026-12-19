@@ -69,7 +69,7 @@ internal sealed class LinkFixture
         }
     }
 
-    internal Task UntilPhase(LinkPhase phase, int times = 1) => Until(() => Phases.Count(p => p == phase) >= times);
+    internal Task UntilPhase(LinkPhase phase, int times = 1) => Until(() => Phases.Where(p => p == phase).Skip(times - 1).Any());
 
     /// <summary>Everything the link could have shown or sent that holds text: states, commands, stored values.</summary>
     internal string Everything() => string.Join('\n', Rig.Observer.Text, string.Join('\n', Transport.Commands), string.Join('\n', Rig.Secrets.Writes), string.Join('\n', Http.Calls));

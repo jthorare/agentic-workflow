@@ -43,11 +43,16 @@ A dispose of a session or forward must return within a short limit even after th
 | `TrustComputerChange` | Accepts another Sindri behind the computer, forgets the old credential, and connects. |
 | `RemoveKeyFromComputer` | Removes the phone's line from `authorized_keys` and ends idle. |
 | `Disconnect` | Ends the link from any state with nothing left undisposed. |
-| `Resume` | The phone calls `Disconnect` when the app locks and `Resume` on unlock. Connected: probes at once. Idle, or failed with `ConnectionLost`: dials in the background with the stored credential, never pairing and never using a password. With no credential stored, idle stays idle. Any other failure: does nothing. |
+| `Suspend` | The app calls it when it leaves the screen. A connected link turns into `CheckingLink`. Nothing closes, and nothing is probed until `Resume`. |
+| `Resume` | The app calls it when it is back on the screen. A connected link reads `CheckingLink` until a new probe ends, and the probe starts at once. Idle, or failed with `ConnectionLost`: dials in the background with the stored credential, never pairing and never using a password. With no credential stored, idle stays idle. Any other failure: does nothing. |
 
 ## States
 
-`LinkPhase`: Idle, Reaching, SigningIn, InstallingKey, CheckingHostKey, CheckingSindri, OpeningPort, Pairing, Connected, Reconnecting, Failed. `Connected` carries the local port. `Reconnecting` carries the attempt number. `CheckingHostKey` carries what the person must judge, including the old key when it changed.
+`LinkPhase`: Idle, Reaching, SigningIn, InstallingKey, CheckingHostKey, CheckingSindri, OpeningPort, Pairing, Connected, CheckingLink, Reconnecting, Failed. `Connected` carries the local port. `Reconnecting` carries the attempt number. `CheckingHostKey` carries what the person must judge, including the old key when it changed.
+
+A view shows data as live in `Connected` only. iOS freezes the app when it leaves the screen, and a frozen ssh session can die without a word. So `CheckingLink` covers the time from `Suspend` to the end of the first probe that began after `Resume`. An answer that was asked for before `Resume` does not count, because it may be from before the freeze. This holds for a dial that ends in that time too.
+
+An app that closes the link when it locks calls `Disconnect` at the lock, waits for it to end, and calls `Resume` on unlock.
 
 ## Failure reasons
 
@@ -79,7 +84,7 @@ Every text that comes from the computer or the library goes through `LinkRules.C
 4. The password is never stored, logged, shown or put in a command. It goes only to a session whose host key matches the pin. With no pin the person is asked first. With another key the call stops.
 5. The pair code travels only through the forward. The phone's name and the computer's display name never enter a shell command.
 6. Shell lines hold only a validated key line and a validated marker (letters, digits and hyphens).
-7. Adding to `authorized_keys` appends on the computer: it checks the key is not there, adds a newline when the file lacks one, then appends with `>>`. Removing is the only rewrite: a temp file beside the real target, the target's mode and owner, then `mv` over it. A symlink stays a symlink.
+7. Adding to `authorized_keys` appends on the computer: it checks the key is not there, adds a newline when the file lacks one, then appends with `>>`. Removing is the only rewrite: a temp file beside the real target, the target's mode and owner, then `mv` over it. A symlink stays a symlink. Removing takes every copy of the phone's line. Two adds that overlap, such as one cut off by a drop and its retry, can both write the line. A line another program adds between the read and the `mv` is lost, as with any editor that saves the file. Comment lines are never counted as the phone's.
 8. Accepting a changed host key or another computer replaces the pin or the paired install and forgets the credential in the same store write.
 9. The remote port comes from `remotePort` in the status on every dial. No constant is used.
 10. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause.
@@ -93,7 +98,7 @@ Every text that comes from the computer or the library goes through `LinkRules.C
 The commands the link sends are fixed strings in `AuthorizedKeysCommands` and `SindriCommands`. The tests in `tests/Aw.RemoteLink.Tests/Scripts` run those exact strings under `sh`, `dash` and `bash --posix`, each test in its own temp HOME (integration lane). They skip a shell that is not installed and skip everything on Windows.
 
 - Add: no file, empty file, no final newline, key already there, file symlink, `.ssh` symlink, missing `.ssh` (0700 and 0600).
-- Remove: line first, middle, last or alone, absent, two phones, symlink, mode kept, CRLF kept, unwritable folder, failed `mv`, failed write.
+- Remove: line first, middle, last or alone, several copies, two adds that overlap for real, a comment line, absent, two phones, symlink, mode kept, CRLF kept, unwritable folder, failed `mv`, failed write.
 - BSD tools: stubs for `stat` and `readlink` that act like the macOS ones prove the fallback path.
 - HOME with a space and HOME with a quote, for add, remove, find and both start forms.
 - Find sindri on PATH, in `$HOME/.local/bin`, in the toolkit folder, or nowhere (exit 127).

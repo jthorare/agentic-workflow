@@ -12,7 +12,10 @@ public sealed class FakeSshTransportContractTests : SshTransportContract
     private readonly FakeKeySigner _signer = new("contract");
     private readonly FakeStepGate _gate = new();
 
-    public FakeSshTransportContractTests() => _computer.AuthorizedKeys = $"{_signer.Algorithm} {_signer.Base64} x\n";
+    public FakeSshTransportContractTests()
+    {
+        _computer.AuthorizedKeys = $"{_signer.Algorithm} {_signer.Base64} x\n";
+    }
 
     protected override SshEndpoint Reachable => new("fake.local", 22, "joi");
 

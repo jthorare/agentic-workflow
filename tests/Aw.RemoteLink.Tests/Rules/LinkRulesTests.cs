@@ -141,7 +141,7 @@ public sealed class LinkRulesTests
     [Fact, Trait("Lane", "unit")]
     public void The_error_catalogue_codes_are_unique_and_prefixed()
     {
-        Assert.Equal(RemoteLinkErrors.All.Count, RemoteLinkErrors.All.Select(static e => e.Code).Distinct().Count());
+        Assert.Equal(RemoteLinkErrors.All.Count, RemoteLinkErrors.All.Select(static e => e.Code).Distinct(StringComparer.Ordinal).Count());
         Assert.All(RemoteLinkErrors.All, static e => Assert.StartsWith("AW-LINK-", e.Code, StringComparison.Ordinal));
     }
 }

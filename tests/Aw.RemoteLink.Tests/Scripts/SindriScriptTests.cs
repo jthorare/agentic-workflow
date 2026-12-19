@@ -87,7 +87,7 @@ public sealed class SindriScriptTests
         Assert.SkipWhen(ScriptWorld.Find("setsid") is null, "no setsid on this box");
         var started = Prepare(world, mac: false, setsid: true);
 
-        var run = await world.Run(shell, SindriCommands.Start, new Dictionary<string, string> { ["OUT"] = started });
+        var run = await world.Run(shell, SindriCommands.Start, new Dictionary<string, string>(StringComparer.Ordinal) { ["OUT"] = started });
 
         AssertStarted(world, run, started, expectNewSession: true);
     }
@@ -99,7 +99,7 @@ public sealed class SindriScriptTests
         using var world = ScriptWorld.For(shell, home);
         var started = Prepare(world, mac: false, setsid: false);
 
-        var run = await world.Run(shell, SindriCommands.Start, new Dictionary<string, string> { ["OUT"] = started });
+        var run = await world.Run(shell, SindriCommands.Start, new Dictionary<string, string>(StringComparer.Ordinal) { ["OUT"] = started });
 
         AssertStarted(world, run, started, expectNewSession: false);
     }
@@ -111,10 +111,10 @@ public sealed class SindriScriptTests
         using var world = ScriptWorld.For(shell, home);
         var started = Prepare(world, mac: true, setsid: false);
 
-        var run = await world.Run(shell, SindriCommands.Start, new Dictionary<string, string> { ["OUT"] = started });
+        var run = await world.Run(shell, SindriCommands.Start, new Dictionary<string, string>(StringComparer.Ordinal) { ["OUT"] = started });
 
         AssertStarted(world, run, started, expectNewSession: false);
-        var launchctl = File.ReadAllLines(Path.Combine(world.Root, "launchctl.log"));
+        var launchctl = await File.ReadAllLinesAsync(Path.Combine(world.Root, "launchctl.log"), TestContext.Current.CancellationToken);
         Assert.Equal("asuser", launchctl[0]);
         Assert.True(int.TryParse(launchctl[1], out _), "launchctl asuser takes the user id");
     }
@@ -129,7 +129,8 @@ public sealed class SindriScriptTests
     // The stub sindri records its path, its arguments, its pid and its session id, then stays alive so the test can see the shell did not wait for it.
     private static string Prepare(ScriptWorld world, bool mac, bool setsid)
     {
-        world.Isolate(["id", "sleep", "ps", "nohup", "dirname", "cat", "mv"].Concat(setsid ? ["setsid"] : []).ToArray());
+        string[] tools = ["id", "sleep", "ps", "nohup", "dirname", "cat", "mv"];
+        world.Isolate(setsid ? [.. tools, "setsid"] : tools);
         var started = Path.Combine(world.Root, "started");
         _ = world.Stub("uname", $"echo {(mac ? "Darwin" : "Linux")}\n");
         if (mac)
@@ -153,7 +154,7 @@ public sealed class SindriScriptTests
         world.Track(pid);
         Assert.Equal(Path.Combine(world.Home, ".local/bin/sindri"), lines[0]);
         Assert.Equal("--headless", lines[1]);
-        Assert.True(world.Alive(pid), "the shell returned while sindri still runs");
+        Assert.True(ScriptWorld.Alive(pid), "the shell returned while sindri still runs");
         if (expectNewSession)
         {
             Assert.Equal(lines[2], lines[3].Trim());

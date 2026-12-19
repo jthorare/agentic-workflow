@@ -1,7 +1,6 @@
 using System.Text;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
-using Aw.RemoteLink.Testing;
 
 namespace Aw.RemoteLink.Tests.Scripts;
 
@@ -59,7 +58,7 @@ public sealed class RemoveScriptTests
 
         Assert.Equal((0, "removed"), (run.ExitCode, run.Stdout));
         Assert.Equal(after, await File.ReadAllTextAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
-        Assert.Empty(Directory.GetFiles(world.Ssh).Where(static f => f.Contains("sindri-phone", StringComparison.Ordinal)));
+        Assert.DoesNotContain(Directory.GetFiles(world.Ssh), static f => f.Contains("sindri-phone", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -98,6 +97,54 @@ public sealed class RemoveScriptTests
         _ = await world.Run(shell, _command);
 
         Assert.Equal($"{Desk}\n", await File.ReadAllTextAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public async Task Every_copy_of_our_line_goes_because_two_installs_that_overlapped_can_write_it_twice(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+        Write(world, $"{Mine}\n{A}\n{Mine}\n{Mine}\n{Desk}\n{Mine}");
+
+        var run = await world.Run(shell, _command);
+
+        Assert.Equal((0, "removed"), (run.ExitCode, run.Stdout));
+        Assert.Equal($"{A}\n{Desk}\n", await File.ReadAllTextAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public async Task A_comment_line_that_names_our_key_stays_because_sshd_skips_it_and_it_is_not_ours(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+        Write(world, $"# {Mine}\n{Mine}\n{A}\n");
+
+        var run = await world.Run(shell, _command);
+
+        Assert.Equal((0, "removed"), (run.ExitCode, run.Stdout));
+        Assert.Equal($"# {Mine}\n{A}\n", await File.ReadAllTextAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
+    }
+
+    // Two installs that both looked before either wrote: the grep stub holds each one until both have looked, so the line is there twice for real.
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public async Task Two_installs_that_overlap_write_the_line_twice_and_one_remove_takes_both(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+        Write(world, $"{A}\n");
+        var grep = ScriptWorld.Find("grep")!;
+        var looked = Path.Combine(world.Root, "looked");
+        _ = world.Stub("grep", $"{grep} \"$@\"; rc=$?\necho x >> '{looked}'\ni=0; while [ \"$(wc -l < '{looked}')\" -lt 2 ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done\nexit $rc\n");
+        var install = AuthorizedKeysCommands.Install(Mine).Value;
+
+        var runs = await Task.WhenAll(world.Run(shell, install), world.Run(shell, install));
+        var twice = await File.ReadAllLinesAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken);
+        var removed = await world.Run(shell, _command);
+
+        Assert.All(runs, static r => Assert.Equal((0, "added"), (r.ExitCode, r.Stdout)));
+        Assert.Equal([A, Mine, Mine], twice);
+        Assert.Equal((0, "removed"), (removed.ExitCode, removed.Stdout));
+        Assert.Equal($"{A}\n", await File.ReadAllTextAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
     }
 
     [Theory]

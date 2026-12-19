@@ -21,7 +21,7 @@ public sealed class ConcurrencyTests
         Assert.Equal(RemoteLinkErrors.Busy.Code, second.Error.Code);
         f.Rig.Gate.Release(FakeStep.Open);
         _ = await first;
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -34,7 +34,7 @@ public sealed class ConcurrencyTests
 
         Assert.Equal(connected, again);
         Assert.Equal(1, f.Transport.SessionsOpened);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -125,8 +125,8 @@ public sealed class ConcurrencyTests
 
         Assert.Equal(LinkPhase.Connected, f.Link.State.Phase);
         Assert.NotEqual(LinkPhase.Connected, state.Value.Phase);
-        await f.Link.Disconnect(LinkFixture.Ct);
-        await other.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await other.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]

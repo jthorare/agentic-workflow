@@ -20,7 +20,7 @@ public sealed class ResumeTests
         Assert.Equal(1, f.Machine.PairsMinted);
         Assert.Equal(0, f.Transport.PasswordUses);
         Assert.DoesNotContain(LinkPhase.Pairing, f.Phases.Skip(phases));
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -51,7 +51,7 @@ public sealed class ResumeTests
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
 
         Assert.Equal(1, f.Machine.PairsMinted);
-        await f.Link.Disconnect(LinkFixture.Ct);
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -78,17 +78,15 @@ public sealed class ResumeTests
         var f = new LinkFixture();
         _ = await f.Connected();
         _ = await f.Link.Disconnect(LinkFixture.Ct);
-        switch (reason)
+        f.Machine.RemoteEnabled = reason != LinkFailure.RemoteOff;
+        if (reason == LinkFailure.AccessEnded)
         {
-            case LinkFailure.RemoteOff:
-                f.Machine.RemoteEnabled = false;
-                break;
-            case LinkFailure.AccessEnded:
-                f.Http.RevokeAll();
-                break;
-            default:
-                f.Machine.Install = FakeComputer.OtherInstall;
-                break;
+            f.Http.RevokeAll();
+        }
+
+        if (reason == LinkFailure.ComputerChanged)
+        {
+            f.Machine.Install = FakeComputer.OtherInstall;
         }
 
         Assert.Equal(reason, (await f.Connect()).Failure);
@@ -127,7 +125,7 @@ public sealed class ResumeTests
         {
             _ = f.Link.Resume();
             _ = await f.Link.Disconnect(LinkFixture.Ct);
-            await Task.Delay(TimeSpan.FromMilliseconds(10), LinkFixture.Ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, LinkFixture.Ct);
 
             Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
             Assert.Equal(f.Transport.SessionsOpened, f.Transport.SessionsDisposed);
@@ -135,5 +133,5 @@ public sealed class ResumeTests
     }
 
     // Resume dials in the background; a short real wait lets a wrong dial show itself before the test looks.
-    private static Task Settle() => Task.Delay(TimeSpan.FromMilliseconds(150), LinkFixture.Ct);
+    private static Task Settle() => Task.Delay(TimeSpan.FromMilliseconds(150), TimeProvider.System, LinkFixture.Ct);
 }

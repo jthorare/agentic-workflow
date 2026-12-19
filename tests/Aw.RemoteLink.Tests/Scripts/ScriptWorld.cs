@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Globalization;
 using Aw.Kernel.Testing;
 
 namespace Aw.RemoteLink.Tests.Scripts;
@@ -10,6 +12,8 @@ namespace Aw.RemoteLink.Tests.Scripts;
 /// </summary>
 internal sealed class ScriptWorld : IDisposable
 {
+    private static readonly string[] _binFolders = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("aw-link-sh-");
     private readonly List<int> _started = [];
     private bool _isolated;
@@ -60,7 +64,7 @@ internal sealed class ScriptWorld : IDisposable
     }
 
     internal static string? Find(string tool) =>
-        new[] { "/usr/bin", "/bin", "/usr/sbin", "/sbin" }.Select(dir => Path.Combine(dir, tool)).FirstOrDefault(File.Exists);
+        _binFolders.Select(dir => Path.Combine(dir, tool)).FirstOrDefault(File.Exists);
 
     /// <summary>Writes an executable stub that comes first on PATH.</summary>
     internal string Stub(string name, string body) => ExecutableScript.Write(Path.Combine(Stubs, name), body);
@@ -93,7 +97,7 @@ internal sealed class ScriptWorld : IDisposable
         info.Environment.Clear();
         info.Environment["HOME"] = Home;
         info.Environment["PATH"] = _isolated ? Stubs : Stubs + ":/usr/bin:/bin";
-        foreach (var pair in extra ?? new Dictionary<string, string>())
+        foreach (var pair in extra ?? ImmutableDictionary<string, string>.Empty)
         {
             info.Environment[pair.Key] = pair.Value;
         }
@@ -119,10 +123,10 @@ internal sealed class ScriptWorld : IDisposable
             RealTime.Sleep(TimeSpan.FromMilliseconds(20));
         }
 
-        throw new TimeoutException($"{path} never got {lines} lines");
+        throw new TimeoutException(string.Create(CultureInfo.InvariantCulture, $"{path} never got {lines} lines"));
     }
 
-    internal bool Alive(int pid)
+    internal static bool Alive(int pid)
     {
         try
         {
@@ -154,11 +158,21 @@ internal sealed class ScriptWorld : IDisposable
             }
         }
 
+        if (!OperatingSystem.IsWindows())
+        {
+            OpenFolders();
+        }
+
+        _root.Delete(recursive: true);
+    }
+
+    // A test may take write access off a folder; the delete needs it back.
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private void OpenFolders()
+    {
         foreach (var dir in Directory.EnumerateDirectories(_root.FullName, "*", SearchOption.AllDirectories).Prepend(_root.FullName))
         {
             File.SetUnixFileMode(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
-
-        _root.Delete(recursive: true);
     }
 }

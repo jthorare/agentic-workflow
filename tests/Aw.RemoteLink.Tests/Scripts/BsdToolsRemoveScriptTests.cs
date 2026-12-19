@@ -59,7 +59,7 @@ public sealed class BsdToolsRemoveScriptTests
         _ = world.Stub("readlink", $"[ \"$1\" = -f ] && {{ echo 'readlink: illegal option -- f' >&2; exit 1; }}\nexec {readlink} \"$@\"\n");
         _ = world.Stub(
             "stat",
-            $"[ \"$1\" = -c ] && {{ echo 'stat: illegal option -- c' >&2; exit 1; }}\n[ \"$1\" = -f ] || exit 1\n" +
+            "[ \"$1\" = -c ] && { echo 'stat: illegal option -- c' >&2; exit 1; }\n[ \"$1\" = -f ] || exit 1\n" +
             $"case \"$2\" in %Lp) exec {stat} -c %a \"$3\";; %u:%g) exec {stat} -c %u:%g \"$3\";; *) exit 1;; esac\n");
         return world;
     }
