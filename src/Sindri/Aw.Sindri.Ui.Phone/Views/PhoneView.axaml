@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.PhoneView"
+             x:DataType="vm:PhoneViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:ComputersViewModel"><v:ComputersView /></DataTemplate>
+    <DataTemplate x:DataType="vm:ComputerFormViewModel"><v:ComputerFormView /></DataTemplate>
+    <DataTemplate x:DataType="vm:KeyLineViewModel"><v:KeyLineView /></DataTemplate>
+    <DataTemplate x:DataType="vm:FingerprintViewModel"><v:FingerprintView /></DataTemplate>
+    <DataTemplate x:DataType="vm:ConnectingViewModel"><v:ConnectingView /></DataTemplate>
+    <DataTemplate x:DataType="vm:FailureViewModel"><v:FailureView /></DataTemplate>
+    <DataTemplate x:DataType="vm:NewInstallViewModel"><v:NewInstallView /></DataTemplate>
+    <DataTemplate x:DataType="vm:RemoveComputerViewModel"><v:RemoveComputerView /></DataTemplate>
+    <DataTemplate x:DataType="vm:HomeViewModel"><v:HomeView /></DataTemplate>
+    <DataTemplate x:DataType="vm:LockViewModel"><v:LockView /></DataTemplate>
+    <DataTemplate x:DataType="vm:LockSettingsViewModel"><v:LockSettingsView /></DataTemplate>
+  </UserControl.DataTemplates>
+  <ContentControl x:Name="Slot" Content="{Binding Screen}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+</UserControl>

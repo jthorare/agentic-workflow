@@ -1,0 +1,10 @@
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>What the buttons of the link's screens do.</summary>
+/// <param name="Stop">Cancel, and 'Doesn't match'.</param>
+/// <param name="Trust">'It matches'.</param>
+/// <param name="Retry">Retry over the dimmed tabs.</param>
+/// <param name="Act">A failure's button.</param>
+/// <param name="Computers">Back to the list; the link stays as it is.</param>
+/// <param name="LocalNetworkDenied">Whether the phone keeps the app off the local network.</param>
+internal sealed record LinkTaps(Func<Task> Stop, Func<Task> Trust, Func<Task> Retry, Func<FailureAction, Task> Act, Action Computers, Func<bool> LocalNetworkDenied);

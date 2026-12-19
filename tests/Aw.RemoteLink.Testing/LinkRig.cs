@@ -20,7 +20,8 @@ public sealed class LinkRig
         Keys = new FakeLinkKeys();
         Observer = new RecordingLinkObserver(clock);
         Typed = A.Computer().Build();
-        Links = new ComputerLinks(new LinkPorts(Transport, Http, Secrets, Keys, new SindriAnswerParser()), new LinkEnvironment(Observer, clock, deviceName, reconnectTries));
+        Ports = new LinkPorts(Transport, Http, Secrets, Keys, new SindriAnswerParser());
+        Links = new ComputerLinks(Ports, new LinkEnvironment(Observer, clock, deviceName, reconnectTries));
     }
 
     /// <summary>Gets the fake computer.</summary>
@@ -48,6 +49,9 @@ public sealed class LinkRig
     public Computer Typed { get; }
 
     /// <summary>Gets the registry of links.</summary>
+    public LinkPorts Ports { get; }
+
+    /// <summary>The links over the fakes.</summary>
     public ComputerLinks Links { get; }
 
     /// <summary>Gets the link of the typed computer.</summary>

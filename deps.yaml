@@ -591,6 +591,11 @@ edges:
     status: current
     note: "Result and AwJson for the API client's source-generated JSON"
   - from: SindriUi
+    to: RemoteLink
+    kind: project
+    status: current
+    note: "the phone app's screens (Aw.Sindri.Ui.Phone) over the ssh link's Core: they read where a link stands and make its calls. The desktop app doesn't reference it"
+  - from: SindriUi
     to: KernelTelemetry
     kind: project
     status: current

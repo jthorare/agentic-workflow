@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.RemoveComputerView"
+             x:DataType="vm:RemoveComputerViewModel">
+  <DockPanel>
+    <v:NavPanel DockPanel.Dock="Top" Classes="nav">
+      <Button Classes="phone nav" Content="Cancel" Command="{Binding Cancel}" />
+      <TextBlock Classes="phone-title" Text="{Binding Title}" />
+    </v:NavPanel>
+    <ScrollViewer>
+      <StackPanel Margin="16,0,16,16" Spacing="12">
+        <Border Classes="phone-card" IsVisible="{Binding HasKey}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,12">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="phone-strong" Text="Also remove this phone's key from the computer" />
+              <TextBlock Classes="phone-caption" Text="Deletes one line in ~/.ssh/authorized_keys. Needs the computer to be reachable." />
+            </StackPanel>
+            <ToggleSwitch x:Name="KeySwitch" Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding AlsoKey}" AutomationProperties.Name="Also remove this phone's key from the computer" />
+          </Grid>
+        </Border>
+        <TextBlock Classes="phone-problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+        <Button Classes="phone danger" Content="Remove computer" Command="{Binding Remove}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

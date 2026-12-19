@@ -823,6 +823,30 @@
       "aw.redaction": {
         "type": "Project"
       },
+      "aw.remotelink.core": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
+          "Vogen": "[8.0.7, 8.0.7]"
+        }
+      },
+      "aw.remotelink.features": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.RemoteLink.Core": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
+      "aw.remotelink.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.RemoteLink.Core": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
       "aw.sindri.core": {
         "type": "Project",
         "dependencies": {
@@ -870,6 +894,16 @@
           "Avalonia.Themes.Fluent": "[12.1.4, 12.1.4]",
           "Aw.Kernel": "[1.0.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
+      "aw.sindri.ui.phone": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.1.4, 12.1.4]",
+          "Avalonia.Fonts.Inter": "[12.1.4, 12.1.4]",
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.RemoteLink.Core": "[1.0.0, )",
+          "Aw.Sindri.Ui": "[1.0.0, )"
         }
       },
       "aw.sindri.workflows": {

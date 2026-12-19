@@ -1,0 +1,102 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The phone's buttons. Their own template: Fluent's paints hover colours a finger never asks for. A press dims the button. -->
+  <Style Selector="Button.phone">
+    <Setter Property="MinHeight" Value="50" />
+    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.MD}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter x:Name="PART_ContentPresenter"
+                          Background="{TemplateBinding Background}"
+                          BorderBrush="{TemplateBinding BorderBrush}"
+                          BorderThickness="{TemplateBinding BorderThickness}"
+                          CornerRadius="{TemplateBinding CornerRadius}"
+                          Padding="{TemplateBinding Padding}"
+                          TextWrapping="Wrap"
+                          TextAlignment="Center"
+                          Content="{TemplateBinding Content}"
+                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                          Foreground="{TemplateBinding Foreground}"
+                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <!-- A button's plain text takes the button's colour; the app's own TextBlock style would paint it Ink. -->
+  <Style Selector="Button.phone /template/ ContentPresenter#PART_ContentPresenter > TextBlock">
+    <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
+  </Style>
+  <Style Selector="Button.phone:pressed"><Setter Property="Opacity" Value="0.7" /></Style>
+  <Style Selector="Button.phone:disabled"><Setter Property="Opacity" Value="0.5" /></Style>
+  <Style Selector="Button.phone.primary">
+    <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
+  </Style>
+  <Style Selector="Button.phone.quiet, Button.phone.nav">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Link}" />
+  </Style>
+  <Style Selector="Button.phone.danger"><Setter Property="Foreground" Value="{DynamicResource Brush.Error}" /></Style>
+  <Style Selector="Button.phone.nav">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="MinWidth" Value="44" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Button.phone.small">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Text}" />
+  </Style>
+  <Style Selector="Button.phone.row">
+    <Setter Property="MinHeight" Value="60" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <!-- A row holds more than one text: they start at the left, unlike a button's own words. -->
+  <Style Selector="Button.phone.row TextBlock"><Setter Property="TextAlignment" Value="Left" /></Style>
+  <Style Selector="Button.phone.pill">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+  </Style>
+  <Style Selector="Button.phone.pill TextBlock"><Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" /></Style>
+  <Style Selector="Button.phone.tab">
+    <Setter Property="MinHeight" Value="52" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.phone.tab TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Tab}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="Button.phone.tab Border.tab-mark">
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.SM}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="Button.phone.tab.on TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Link}" /></Style>
+  <Style Selector="Button.phone.tab.on Border.tab-mark"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Link}" /></Style>
+</Styles>
