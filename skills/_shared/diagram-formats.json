@@ -1,0 +1,344 @@
+{
+  "version": 1,
+  "rule": "No default flowchart: a flowchart is only for branching control flow. Pick a format by the question the reader asks.",
+  "flowchart": {
+    "id": "flowchart",
+    "use_only_for": "branching control flow and state machines (Mermaid .mmd, flowchart or stateDiagram-v2)"
+  },
+  "formats": [
+    {
+      "id": "calendar",
+      "category": "time",
+      "question_shape": "What happens on which day?",
+      "when_to_use": "A rollout, soak window, freeze or cron schedule over days, weeks or months.",
+      "avoid_when": "The order matters but the dates do not (use swimlane-timeline).",
+      "data_shape": "slots (column headers) and events with start and end slot, plus markers.",
+      "payload_keys": [
+        "slots",
+        "events",
+        "markers"
+      ],
+      "tldraw_primitives": [
+        "geo rectangle",
+        "text",
+        "line"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "queue",
+      "category": "flow of work",
+      "question_shape": "What waits, how deep is it and where does failed work go?",
+      "when_to_use": "A work queue with a WIP cap, depth, a retry path or a dead-letter lane.",
+      "avoid_when": "The thing is a one-shot pipeline with no waiting (use swimlane-timeline or sequence-rail).",
+      "data_shape": "lanes with items and capacity, an optional deadLetter and retry.",
+      "payload_keys": [
+        "lanes",
+        "deadLetter",
+        "retry"
+      ],
+      "tldraw_primitives": [
+        "geo rectangle",
+        "arrow",
+        "text"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "bar-chart",
+      "category": "quantity",
+      "question_shape": "Which is bigger and by how much?",
+      "when_to_use": "Comparing 2 to 12 numbers: counts, durations, sizes, costs.",
+      "avoid_when": "Values are parts of one whole (pie-chart) or change over time (line-chart).",
+      "data_shape": "bars of label and value, optional unit.",
+      "payload_keys": [
+        "unit",
+        "bars"
+      ],
+      "tldraw_primitives": [
+        "geo rectangle",
+        "text",
+        "line"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "line-chart",
+      "category": "quantity over time",
+      "question_shape": "How does it change over time and where does it cross a limit?",
+      "when_to_use": "A metric over ordered points: latency p50 and p95, queue depth, error rate, with an optional threshold.",
+      "avoid_when": "Fewer than 3 points, or categories with no order (bar-chart).",
+      "data_shape": "x labels and 1 to 4 series of values, optional threshold.",
+      "payload_keys": [
+        "unit",
+        "x",
+        "series",
+        "threshold"
+      ],
+      "tldraw_primitives": [
+        "draw polyline",
+        "geo rectangle",
+        "text"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "pie-chart",
+      "category": "share of a whole",
+      "question_shape": "How is one total split?",
+      "when_to_use": "2 to 7 parts of one whole that add to 100 percent: traffic split, cost split, time split.",
+      "avoid_when": "More than 7 parts, parts that do not sum to a whole, or exact comparison (bar-chart).",
+      "data_shape": "slices of label and value.",
+      "payload_keys": [
+        "slices"
+      ],
+      "tldraw_primitives": [
+        "geo arc-ellipse",
+        "text"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "quadrant",
+      "category": "prioritisation",
+      "question_shape": "Where does each option sit on two axes?",
+      "when_to_use": "Effort against impact, risk against likelihood, build against buy: a 2x2 with plotted items.",
+      "avoid_when": "One axis only (bar-chart), or more than 14 items.",
+      "data_shape": "xAxis, yAxis, four quadrant labels and items at x,y in 0 to 1.",
+      "payload_keys": [
+        "xAxis",
+        "yAxis",
+        "quadrants",
+        "items"
+      ],
+      "tldraw_primitives": [
+        "geo rectangle",
+        "geo ellipse",
+        "text"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "swimlane-timeline",
+      "category": "time and ownership",
+      "question_shape": "Who does what, in which order, in parallel with whom?",
+      "when_to_use": "Parallel waves, worktrees, teams or services over ordered time ticks.",
+      "avoid_when": "Exact dates matter (calendar) or the steps are one actor's list.",
+      "data_shape": "ticks and lanes with bars of start and end tick.",
+      "payload_keys": [
+        "ticks",
+        "lanes"
+      ],
+      "tldraw_primitives": [
+        "geo rectangle",
+        "text",
+        "line"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "sequence-rail",
+      "category": "interaction",
+      "question_shape": "What message goes from which actor to which, in what order?",
+      "when_to_use": "A request or event path across 2 to 6 actors, with replies and timed windows such as a debounce.",
+      "avoid_when": "One actor only, or the shape of the data matters more than the order (er-schema).",
+      "data_shape": "actors, ordered messages (from, to, label, dashed) and optional windows.",
+      "payload_keys": [
+        "actors",
+        "messages",
+        "windows"
+      ],
+      "tldraw_primitives": [
+        "line",
+        "arrow",
+        "geo rectangle",
+        "text"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "before-after-split",
+      "category": "change",
+      "question_shape": "What was it and what is it now?",
+      "when_to_use": "One change shown as two panels: a behavior, a layout, a flow, a cost.",
+      "avoid_when": "There is no real before (use anatomy-callout), or the change spans many steps (swimlane-timeline).",
+      "data_shape": "before and after, each with a title and items.",
+      "payload_keys": [
+        "before",
+        "after"
+      ],
+      "tldraw_primitives": [
+        "geo rectangle",
+        "arrow",
+        "text"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "layered-stack",
+      "category": "structure",
+      "question_shape": "What sits on top of what?",
+      "when_to_use": "Layers of a system: UI, API, domain, storage. Each layer lists its parts.",
+      "avoid_when": "Components call each other in both directions across layers (sequence-rail).",
+      "data_shape": "layers top first, each with name and items.",
+      "payload_keys": [
+        "layers"
+      ],
+      "tldraw_primitives": [
+        "geo rectangle",
+        "text"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "er-schema",
+      "category": "data model",
+      "question_shape": "Which tables exist, what columns, and how do they relate?",
+      "when_to_use": "Tables, columns with PK, FK, UK, NN and IDX badges, new and changed status, and foreign keys with cardinality.",
+      "avoid_when": "Fewer than 2 tables with no relation (a list will do), or objects with no stored shape (layered-stack).",
+      "data_shape": "tables (status, group, columns with constraints and change), refs with cardinality, groups.",
+      "payload_keys": [
+        "tables",
+        "refs",
+        "groups",
+        "dbml"
+      ],
+      "tldraw_primitives": [
+        "geo rectangle",
+        "text",
+        "arrow elbow"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "concentric-rings",
+      "category": "scope",
+      "question_shape": "What is the core and what surrounds it?",
+      "when_to_use": "Blast radius, trust zones, scope of a rollout, core to periphery.",
+      "avoid_when": "Layers are strictly ordered with no core (layered-stack).",
+      "data_shape": "rings innermost first, each with label and items.",
+      "payload_keys": [
+        "rings"
+      ],
+      "tldraw_primitives": [
+        "geo ellipse",
+        "text"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "funnel",
+      "category": "conversion",
+      "question_shape": "How much is lost at each step?",
+      "when_to_use": "Stages where each is a subset of the last: signup, activation, retention; CI stages that filter.",
+      "avoid_when": "Stages loop back or branch (flowchart for control flow only).",
+      "data_shape": "stages widest first with value.",
+      "payload_keys": [
+        "stages"
+      ],
+      "tldraw_primitives": [
+        "geo trapezoid",
+        "text"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "heatmap-matrix",
+      "category": "coverage",
+      "question_shape": "Which cell of a grid is strong or weak?",
+      "when_to_use": "Rows against columns with a 0 to 1 value: test coverage per area, risk per feature, who owns what.",
+      "avoid_when": "Fewer than 4 cells, or the numbers matter more than the pattern (bar-chart).",
+      "data_shape": "rows, columns, cells[row][column] in 0 to 1, optional legend.",
+      "payload_keys": [
+        "rows",
+        "columns",
+        "cells",
+        "legend"
+      ],
+      "tldraw_primitives": [
+        "geo rectangle",
+        "text"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    },
+    {
+      "id": "anatomy-callout",
+      "category": "explanation",
+      "question_shape": "What are the parts of this one thing?",
+      "when_to_use": "One artifact (a config file, a payload, a PR body, a UI card) with numbered pins that explain its lines.",
+      "avoid_when": "No single artifact to point at (layered-stack).",
+      "data_shape": "artifact (title and lines) and callouts (line index, label, text).",
+      "payload_keys": [
+        "artifact",
+        "callouts"
+      ],
+      "tldraw_primitives": [
+        "geo rectangle",
+        "geo ellipse",
+        "line",
+        "text"
+      ],
+      "lint_invariants": [
+        "no-overlapping-text",
+        "no-shape-outside-frame",
+        "growY-0"
+      ]
+    }
+  ]
+}
