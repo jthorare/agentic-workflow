@@ -110,8 +110,11 @@ internal sealed class WorktreeRig : IDisposable
 
     internal ValueTask<IReadOnlyList<ManagedWorktree>> Tracked() => _registry.List(TestContext.Current.CancellationToken);
 
-    internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null, string? repo = null, string? from = null) =>
-        new CreateWorktreeService(Access(caller), _worktrees, _registry, Inspector, Clock, Tracking).Handle(new CreateWorktreeRequest(branch, repo, issue, from), TestContext.Current.CancellationToken);
+    /// <summary>Wraps the rig's launch worktrees for a test that counts or fails a call; null uses them as they are.</summary>
+    internal Func<ILaunchWorktrees, ILaunchWorktrees>? Decorate { get; set; }
+
+    internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null, string? repo = null, string? from = null, bool reuseClean = false) =>
+        new CreateWorktreeService(Access(caller), Decorate?.Invoke(_worktrees) ?? _worktrees, _registry, Inspector, Clock, Tracking).Handle(new CreateWorktreeRequest(branch, repo, issue, from, reuseClean), TestContext.Current.CancellationToken);
 
     /// <summary>Commits an empty commit on the repo's checked-out branch and answers its sha.</summary>
     internal async Task<string> CommitOnMain(string message)

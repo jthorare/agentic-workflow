@@ -54,16 +54,30 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
             return loaded.Error;
         }
 
-        var tracked = loaded.Value;
-        var held = tracked.FirstOrDefault(w => string.Equals(w.Ref, spot.Value.Ref, StringComparison.Ordinal));
-        var refused = (held is null ? null : Ownership(held, caller.Value)) ?? Quota(tracked, held, spot.Value.Repo, caller.Value);
-        if (refused is not null)
+        return await Admit(request, spot.Value, (caller.Value, loaded.Value), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<WorktreeView>> Admit(CreateWorktreeRequest request, Spot spot, (CallerContext Caller, IReadOnlyList<ManagedWorktree> Tracked) now, CancellationToken cancellationToken)
+    {
+        var held = now.Tracked.FirstOrDefault(w => string.Equals(w.Ref, spot.Ref, StringComparison.Ordinal));
+        if (held is not null && Ownership(held, now.Caller) is { } notYours)
+        {
+            return notYours;
+        }
+
+        // A reuse adds no tree, so it comes before the quota.
+        if (held is null && request.ReuseClean && await Reuse(request, spot, now.Caller, cancellationToken).ConfigureAwait(false) is { } reused)
+        {
+            return reused;
+        }
+
+        if (Quota(now.Tracked, held, spot.Repo, now.Caller) is { } refused)
         {
             return refused;
         }
 
-        return await Again(request, spot.Value, held, cancellationToken).ConfigureAwait(false)
-            ?? await Make(request, spot.Value, (caller.Value, held), cancellationToken).ConfigureAwait(false);
+        return await Again(request, spot, held, cancellationToken).ConfigureAwait(false)
+            ?? await Make(request, spot, (now.Caller, held), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -109,6 +123,13 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
             ? null
             : SindriErrors.WorktreeConflict.With($"{held.Ref} already holds {held.Branch} from {held.BaseCommit}, not from {named} ({asked.Value}); it is not reset (fix: sindri worktree remove {held.Ref} first, or pick another branch)");
     }
+
+    /// <summary>Re-points an idle tree of the caller's to the request's branch (reuse-clean); null when none qualifies. The start is resolved only once a tree qualifies.</summary>
+    private ValueTask<Result<WorktreeView>?> Reuse(CreateWorktreeRequest request, Spot spot, CallerContext caller, CancellationToken cancellationToken) =>
+        new IdleWorktreeClaim(worktrees, registry, inspector, clock, tracking).Claim(
+            (spot.Repo, request.Branch, caller.Actor),
+            ct => request.Base is { } named ? Named(spot.RepoRoot, named, ct) : BaseOf(spot.RepoRoot, ct),
+            cancellationToken);
 
     private async ValueTask<Result<Spot>> Place(CreateWorktreeRequest request, (string Name, string Root) repo, CancellationToken cancellationToken)
     {
