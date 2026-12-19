@@ -62,13 +62,27 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
 
     private async ValueTask<WatchEnd> Watch(LiveLink live, CancellationToken stop)
     {
+        using var watching = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var dropped = live.Session.Dropped(watching.Token);
+        try
+        {
+            return await Watch(live, dropped, stop).ConfigureAwait(false);
+        }
+        finally
+        {
+            await watching.CancelAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async ValueTask<WatchEnd> Watch(LiveLink live, Task<string> dropped, CancellationToken stop)
+    {
         var failures = 0;
         while (true)
         {
-            var woke = await Wait(live, stop).ConfigureAwait(false);
+            var woke = await Wait(dropped, stop).ConfigureAwait(false);
             if (woke == Woke.Dropped)
             {
-                return new WatchEnd(Final: null, await live.Session.Dropped.ConfigureAwait(false));
+                return new WatchEnd(Final: null, await dropped.ConfigureAwait(false));
             }
 
             var round = box.Round;
@@ -86,18 +100,18 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
     }
 
     // While the app sleeps nothing is probed: an answer then says nothing about the link after the return. A link in doubt is probed without a wait.
-    private async ValueTask<Woke> Wait(LiveLink live, CancellationToken stop)
+    private async ValueTask<Woke> Wait(Task<string> dropped, CancellationToken stop)
     {
         while (true)
         {
             var kick = Volatile.Read(ref _kick);
-            if (box.WantsProof && !live.Session.Dropped.IsCompleted)
+            if (box.WantsProof && !dropped.IsCompleted)
             {
                 _ = Interlocked.Exchange(ref _kick, NewKick());
                 return Woke.Kicked;
             }
 
-            var woke = await WaitOnce(live, kick.Task, stop).ConfigureAwait(false);
+            var woke = await WaitOnce(dropped, kick.Task, stop).ConfigureAwait(false);
             if (woke == Woke.Kicked)
             {
                 _ = Interlocked.Exchange(ref _kick, NewKick());
@@ -110,14 +124,14 @@ internal sealed class LinkKeeper(Computer computer, LinkPorts ports, LinkEnviron
         }
     }
 
-    private async ValueTask<Woke> WaitOnce(LiveLink live, Task kick, CancellationToken stop)
+    private async ValueTask<Woke> WaitOnce(Task<string> dropped, Task kick, CancellationToken stop)
     {
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(stop);
         var tick = Task.Delay(box.Suspended ? Timeout.InfiniteTimeSpan : LinkRules.ProbeEvery, environment.Clock, wait.Token);
-        var first = await Task.WhenAny(live.Session.Dropped, tick, kick).ConfigureAwait(false);
+        var first = await Task.WhenAny(dropped, tick, kick).ConfigureAwait(false);
         await wait.CancelAsync().ConfigureAwait(false);
         stop.ThrowIfCancellationRequested();
-        if (first == live.Session.Dropped)
+        if (first == dropped)
         {
             return Woke.Dropped;
         }

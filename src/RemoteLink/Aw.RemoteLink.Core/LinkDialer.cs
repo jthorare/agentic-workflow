@@ -172,9 +172,9 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
         var began = environment.Clock.GetTimestamp();
         while (environment.Clock.GetElapsedTime(began) < LinkRules.ReadyWithin)
         {
-            if (run.Session.Dropped.IsCompleted)
+            if (run.Session.Dropped(cancellationToken) is { IsCompletedSuccessfully: true } dropped)
             {
-                return DialOutcome.Stop(LinkFailure.Unreachable, await run.Session.Dropped.ConfigureAwait(false));
+                return DialOutcome.Stop(LinkFailure.Unreachable, await dropped.ConfigureAwait(false));
             }
 
             var reached = await ports.Http.Reached(port, cancellationToken).ConfigureAwait(false);

@@ -5,8 +5,10 @@ namespace Aw.RemoteLink.Core;
 /// <summary>One signed-in connection. Dispose never blocks the caller beyond a short limit, even after the link died.</summary>
 public interface ISshSession : IAsyncDisposable
 {
-    /// <summary>Gets a task that completes, with a reason text, when the link dies. It never faults.</summary>
-    public Task<string> Dropped { get; }
+    /// <summary>Waits until the link dies. After the drop it gives a completed task at once, and it never faults.</summary>
+    /// <param name="cancellationToken">Ends the wait, not the session.</param>
+    /// <returns>A task that completes with a reason text when the link dies.</returns>
+    public Task<string> Dropped(CancellationToken cancellationToken);
 
     /// <summary>Runs one command on the computer.</summary>
     /// <param name="command">The command line.</param>

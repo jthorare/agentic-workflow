@@ -154,7 +154,7 @@ Aw.RemoteLink.Core.ISindriAnswers.ReadStatus(string! stdout) -> Aw.Kernel.Result
 Aw.RemoteLink.Core.ISshForward
 Aw.RemoteLink.Core.ISshForward.LocalPort.get -> int
 Aw.RemoteLink.Core.ISshSession
-Aw.RemoteLink.Core.ISshSession.Dropped.get -> System.Threading.Tasks.Task<string!>!
+Aw.RemoteLink.Core.ISshSession.Dropped(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string!>!
 Aw.RemoteLink.Core.ISshSession.Forward(int remotePort, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.ISshForward!>!>
 Aw.RemoteLink.Core.ISshSession.Run(string! command, System.TimeSpan limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.SshRun!>
 Aw.RemoteLink.Core.ISshTransport

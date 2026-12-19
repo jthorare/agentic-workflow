@@ -9,12 +9,12 @@ public sealed class FakeSshSession(FakeSshTransport transport, FakeComputer comp
     private readonly TaskCompletionSource<string> _dropped = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <inheritdoc />
-    public Task<string> Dropped => _dropped.Task;
+    public Task<string> Dropped(CancellationToken cancellationToken) => _dropped.Task.WaitAsync(cancellationToken);
 
     /// <summary>Gets a value indicating whether a dispose was started.</summary>
     public bool Disposed { get; private set; }
 
-    /// <summary>Kills the link as the far end would: <see cref="Dropped"/> completes and later calls fail.</summary>
+    /// <summary>Kills the link as the far end would: <see cref="Dropped(CancellationToken)"/> completes and later calls fail.</summary>
     /// <param name="reason">What the library would say.</param>
     public void Drop(string reason = "connection reset by peer") => _ = _dropped.TrySetResult(reason);
 

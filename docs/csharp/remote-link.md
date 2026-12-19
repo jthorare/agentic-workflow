@@ -20,7 +20,7 @@ The head implements these and registers them, together with a `LinkEnvironment`,
 | Port | Job |
 |------|-----|
 | `ISshTransport` | `Open(endpoint, signIn, trust, ct)` opens a connection and signs in. The `trust` callback decides about the host key before any sign-in. A refusal returns `HostKeyRejected` with the key that was shown. |
-| `ISshSession` | `Run(command, limit, ct)` runs one command. `Forward(remotePort, ct)` forwards a local loopback port to any loopback port on the computer. A session may hold several forwards, and each disposes on its own. `Dropped` completes when the link dies. |
+| `ISshSession` | `Run(command, limit, ct)` runs one command. `Forward(remotePort, ct)` forwards a local loopback port to any loopback port on the computer. A session may hold several forwards, and each disposes on its own. `Dropped(ct)` completes when the link dies. |
 | `ILinkSecrets` | `Load`, `Save` and `Remove` one `StoredLink` per computer: the host key pin, the device credential, and the install the phone paired with. |
 | `ILinkKeys` | `KeyFor(computer)` gives the phone's own key as an `IKeySigner`. The private half stays in the platform. |
 | `ILinkHttp` | `Reached`, `Pair` and `Check` talk to Sindri through the forward. |
