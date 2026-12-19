@@ -567,8 +567,10 @@ SH
   # wrap_next=1: the next call says they wrapped, so every run of this suite starts a row over and does not wait for a real wrap.
   wrap_next=0
   in_order() { if [ "$wrap_next" = 1 ]; then wrap_next=0; return 1; fi; [ "$1" -lt "$2" ]; }
+  # why -9: other was started just now and can still be a copy of this shell. A TERM then runs this suite's EXIT trap in it, and the
+  # trap deletes $WORK. Clearing the traps in the child leaves the same gap before the clearing.
   start_over() {
-    kill "$other" 2> /dev/null; wait "$other" 2> /dev/null
+    kill -9 "$other" 2> /dev/null; wait "$other" 2> /dev/null
     check "no flock, the queue: a row starts over, the suite's folder is still there" "$([ -d "$REPO" ] && echo there || echo gone)" "there"
     rm -f "$GD/aw-kept/q.$other"; lock_gone; wait_end; end_owner
   }
