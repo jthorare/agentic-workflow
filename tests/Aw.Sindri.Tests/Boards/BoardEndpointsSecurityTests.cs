@@ -31,16 +31,16 @@ public sealed class BoardEndpointsSecurityTests
     // Every_board_write_route_is_listed_with_who_may_call_it until it is put in one of the two lists: that is the decision of who may call it.
     private static readonly string[] _sessionMayWrite =
     [
-        "POST /sindri/boards",
-        "POST /sindri/boards/{board}/sync-linear",
-        "POST /sindri/boards/{board}/bindings",
-        "POST /sindri/boards/{board}/bindings/{binding}/state",
-        "POST /sindri/boards/{board}/settings",
-        "POST /sindri/board-cards",
-        "POST /sindri/board-cards/link",
-        "POST /sindri/board-cards/reopen",
-        "POST /sindri/board-cards/hands-off",
-        "POST /sindri/board-cards/move",
+        "POST /sindri/boards",                                     // #5508: a session may make a board
+        "POST /sindri/boards/{board}/sync-linear",                 // #5528: the route came with Linear project boards, open to a session from the start
+        "POST /sindri/boards/{board}/bindings",                    // #5530: the route came with stage-to-workflow bindings, open to a session from the start
+        "POST /sindri/boards/{board}/bindings/{binding}/state",    // #5530
+        "POST /sindri/boards/{board}/settings",                    // #5530
+        "POST /sindri/board-cards",                                // #5508: the five card writes, the owner's until then
+        "POST /sindri/board-cards/link",                           // #5508
+        "POST /sindri/board-cards/reopen",                         // #5508
+        "POST /sindri/board-cards/hands-off",                      // #5508
+        "POST /sindri/board-cards/move",                           // #5508
         "POST /sindri/agents/bind",   // a session binds itself, and only itself (boards spec D6)
     ];
 
@@ -86,7 +86,7 @@ public sealed class BoardEndpointsSecurityTests
 
         var tail = (await ledger.ReadAfter(headBefore, 100, ct)).Value;
         var written = tail.Where(static e => e.Envelope.Type != EventTypes.CommandHandled).ToList();
-        Assert.NotEmpty(written);   // the session's link, move and hands-off each appended an event
+        Assert.NotEmpty(written);   // the session's link, reopen, move and hands-off each appended an event
         Assert.All(tail, static e => Assert.StartsWith("session:", e.Envelope.Actor, StringComparison.Ordinal));
 
         var fenced = await host.Http.Ask(Get($"/sindri/board-cards/{cardId}?fence=1", Human(host.Token.Value)));
@@ -128,6 +128,7 @@ public sealed class BoardEndpointsSecurityTests
         {
             ("/sindri/board-cards", upsertBody),
             ("/sindri/board-cards/link", $$"""{"card":"{{cardId}}","kind":"pr","reference":"a/b#7"}"""),
+            ("/sindri/board-cards/reopen", $$"""{"card":"{{cardId}}","reason":"retest"}"""),
             ("/sindri/board-cards/move", $$"""{"card":"{{cardId}}","column":"In Progress"}"""),
             ("/sindri/board-cards/hands-off", $$"""{"card":"{{cardId}}","on":true}"""),
         };
