@@ -7,17 +7,25 @@ internal sealed partial class LiveWallViewModel
 {
     private int? _gridColumnsOverride;
 
-    /// <summary>Height preset for Grid panes (240 Compact, 360 Medium, 520 Tall).</summary>
-    public double PaneHeight { get; private set => Set(ref field, value); } = 360;
+    /// <summary>Shortest a Grid pane gets: the pane card's own 240 px floor plus its 4 px margin on both sides. A taller window stretches the rows; a shorter one scrolls.</summary>
+    internal const double MinPaneHeight = 248;
 
-    /// <summary>True when Compact (240 px) pane height is selected.</summary>
-    public bool IsCompactHeight => PaneHeight <= 260;
+    private double _viewportHeight;
 
-    /// <summary>True when Medium (360 px) pane height is selected.</summary>
-    public bool IsMediumHeight => PaneHeight is > 260 and < 460;
+    /// <summary>Height of each Grid row: the viewport height split across the rows, never under <see cref="MinPaneHeight"/> (the Grid scrolls only then). 360 until the view reports a height.</summary>
+    public double PaneHeight
+    {
+        get
+        {
+            if (_viewportHeight <= 0)
+            {
+                return 360;
+            }
 
-    /// <summary>True when Tall (520 px) pane height is selected.</summary>
-    public bool IsTallHeight => PaneHeight >= 460;
+            var rows = Math.Max(1, (int)Math.Ceiling(VisiblePanes.Count / (double)Math.Max(1, GridColumns)));
+            return Math.Max(MinPaneHeight, Math.Floor(_viewportHeight / rows));
+        }
+    }
 
     /// <summary>Column width in Columns layout mode (resizable with - / + buttons).</summary>
     public double ColumnPaneWidth { get; private set => Set(ref field, value); } = 460;
@@ -25,12 +33,20 @@ internal sealed partial class LiveWallViewModel
     /// <summary>Raised when a pane is zoomed so the view moves focus into the zoomed card and replays its cached frame.</summary>
     internal event EventHandler<WallPaneEventArgs>? ZoomedFocusRequested;
 
-    /// <summary>Sets the Grid pane height preset.</summary>
-    internal void SetPaneHeight(double height)
+    /// <summary>Updates the Grid row height from the Grid viewport's height.</summary>
+    internal void UpdateViewportHeight(double height)
     {
-        PaneHeight = Math.Clamp(height, 200, 720);
-        Changed(nameof(IsCompactHeight), nameof(IsMediumHeight), nameof(IsTallHeight));
+        if (Math.Abs(height - _viewportHeight) < 0.5)
+        {
+            return;
+        }
+
+        _viewportHeight = height;
+        Changed(nameof(PaneHeight));
     }
+
+    /// <summary>Raises <see cref="PaneHeight"/> again after the row count (pane count or column count) changed.</summary>
+    private void RefillRows() => Changed(nameof(PaneHeight));
 
     /// <summary>Steps column count (Grid mode) or pane width (Columns mode) wider or narrower.</summary>
     internal void AdjustPaneSize(bool larger)
@@ -41,7 +57,7 @@ internal sealed partial class LiveWallViewModel
             var next = Math.Clamp(larger ? current - 1 : current + 1, 1, 4);
             _gridColumnsOverride = next;
             GridColumns = next;
-            SetPaneHeight(larger ? PaneHeight + 80 : PaneHeight - 80);
+            RefillRows();
             return;
         }
 
@@ -59,6 +75,7 @@ internal sealed partial class LiveWallViewModel
         if (cols != GridColumns)
         {
             GridColumns = cols;
+            RefillRows();
         }
     }
 }

@@ -114,6 +114,63 @@ public sealed class LiveWallKeybindNonCollisionAndSlotTests
     }
 
     [Fact]
+    public void Backtick_chords_route_to_next_and_prev_pane_per_platform()
+    {
+        Assert.Equal(WallKeyKind.StepNext, WallKeyRouter.Route("Cmd+OemTilde", isMac: true).Kind);
+        Assert.Equal(WallKeyKind.StepPrev, WallKeyRouter.Route("Cmd+Shift+OemTilde", isMac: true).Kind);
+        Assert.Equal(WallKeyKind.StepNext, WallKeyRouter.Route("Ctrl+OemTilde", isMac: false).Kind);
+        Assert.Equal(WallKeyKind.StepPrev, WallKeyRouter.Route("Ctrl+Shift+OemTilde", isMac: false).Kind);
+        Assert.Equal(WallKeyKind.None, WallKeyRouter.Route("Ctrl+OemTilde", isMac: true).Kind);
+        Assert.Equal(WallKeyKind.None, WallKeyRouter.Route("Cmd+OemTilde", isMac: false).Kind);
+        Assert.Equal("Cmd+Shift+OemTilde", Ui.Views.Agents.TerminalKeyNames.From(Key.OemTilde, KeyModifiers.Meta | KeyModifiers.Shift));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Cmd_backtick_cycles_panes_forward_and_back_and_wraps_also_while_zoomed(bool zoomed)
+    {
+        using var wall = new LiveWallViewModel(_server, new WallLayoutStore(new Preferences(_store)), new FakeTimeProvider(A.Noon), isMac: true);
+        wall.SyncSessions([Session("claude-code", "s1"), Session("antigravity", "s2"), Session("codex", "s3")], _url);
+        Assert.True(wall.HandleChord("Cmd+D1"));
+        if (zoomed)
+        {
+            Assert.True(wall.HandleChord("Cmd+Shift+Enter"));
+        }
+
+        Assert.True(wall.HandleChord("Cmd+OemTilde"));
+        Assert.Equal("antigravity/s2", wall.ActivePane?.SessionRef);
+        Assert.Equal(zoomed ? "antigravity/s2" : null, wall.ZoomedPane?.SessionRef);
+
+        Assert.True(wall.HandleChord("Cmd+Shift+OemTilde"));
+        Assert.True(wall.HandleChord("Cmd+Shift+OemTilde"));
+        Assert.Equal("codex/s3", wall.ActivePane?.SessionRef);
+        Assert.Equal(zoomed ? "codex/s3" : null, wall.ZoomedPane?.SessionRef);
+        Assert.Equal(zoomed, wall.IsZoomed);
+    }
+
+    [Fact]
+    public void Grid_rows_split_the_viewport_height_and_scroll_only_below_the_minimum_pane_height()
+    {
+        using var wall = new LiveWallViewModel(_server, new WallLayoutStore(new Preferences(_store)), new FakeTimeProvider(A.Noon), isMac: true);
+        wall.SyncSessions([Session("claude-code", "s1"), Session("antigravity", "s2"), Session("codex", "s3"), Session("claude-code", "s4"), Session("codex", "s5")], _url);
+        wall.UpdateViewportWidth(800);   // 2 columns, 5 panes: 3 rows
+
+        wall.UpdateViewportHeight(1200);
+        Assert.Equal(400, wall.PaneHeight);
+
+        wall.UpdateViewportHeight(2400);   // an ultrawide, tall window: the rows grow, no dead space under them
+        Assert.Equal(800, wall.PaneHeight);
+
+        wall.UpdateViewportHeight(500);   // too short for 3 rows at the floor: the floor holds and the grid scrolls
+        Assert.Equal(LiveWallViewModel.MinPaneHeight, wall.PaneHeight);
+
+        wall.UpdateViewportWidth(1728);   // 4 columns: 2 rows
+        wall.UpdateViewportHeight(1000);
+        Assert.Equal(500, wall.PaneHeight);
+    }
+
+    [Fact]
     public void Pinned_slots_sort_waiting_first_on_load_only_and_never_reorder_live_while_typing()
     {
         using var wall = new LiveWallViewModel(_server, new WallLayoutStore(new Preferences(_store)), new FakeTimeProvider(A.Noon), isMac: true);
