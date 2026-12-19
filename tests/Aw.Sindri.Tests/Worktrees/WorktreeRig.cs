@@ -138,13 +138,13 @@ internal sealed class WorktreeRig : IDisposable
     }
 
     internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
-        new ListWorktreesService(Access(caller), _registry, Inspector, SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path)), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
+        new ListWorktreesService(Access(caller), _registry, Inspector, SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path), Removals), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
         new RemoveWorktreeService(Access(caller), _registry, Removal).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<SweepWorktreesResponse>> Sweep(CallerContext caller, bool apply = false) =>
-        new SweepWorktreesService(Access(caller), Removal, _registry, Inspector, Tracking, PullSource ?? new SetPulls(PrStates, MergedHeads), NullLogger<SweepWorktreesService>.Instance).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
+        new SweepWorktreesService(Access(caller), Removal, _registry, Inspector, PullSource ?? new SetPulls(PrStates, MergedHeads), NullLogger<SweepWorktreesService>.Instance).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
 
     /// <summary>Commits an empty commit in a worktree.</summary>
     internal static Task Commit(string worktree) =>

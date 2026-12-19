@@ -32,7 +32,6 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
     public async ValueTask<Result<WorktreeView>> Handle(CreateWorktreeRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(removals);
         var caller = access.Caller();
         if (caller.IsError)
         {
@@ -78,7 +77,7 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
     /// </summary>
     private async ValueTask<Result<WorktreeView>?> Switched(CreateWorktreeRequest request, Spot spot, ManagedWorktree? held, CancellationToken cancellationToken)
     {
-        if (held is null || !SameSpot(held, spot) || string.Equals(held.Branch, request.Branch, StringComparison.Ordinal) || !inspector.FolderExists(held.Path))
+        if (held is null || !SameSpot(held, spot) || string.Equals(held.Branch, request.Branch, StringComparison.Ordinal) || !inspector.HasGit(held.Path))   // why: read in a folder without its own '.git', HEAD is the HEAD of a checkout above it
         {
             return null;
         }
@@ -177,9 +176,9 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
         }
 
         var path = root.Value + "/" + WorktreeNames.Slug(request.Branch, request.Issue);
-        return inspector.IsContained(root.Value, path)
-            ? new Spot(repo.Name, repo.Root, path, IdOf(path))
-            : SindriErrors.WorktreeInvalid.With($"{path} is not inside the worktree root {root.Value}");
+        var spot = new Spot(repo.Name, repo.Root, path, IdOf(path));
+        return !inspector.IsContained(root.Value, path) ? SindriErrors.WorktreeInvalid.With($"{path} is not inside the worktree root {root.Value}")
+            : Unusable(spot) is { } unusable ? unusable : spot;
     }
 
     private async ValueTask<Result<WorktreeView>> Make(CreateWorktreeRequest request, Spot spot, (CallerContext Caller, ManagedWorktree? Held) who, CancellationToken cancellationToken)
@@ -219,6 +218,12 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
     /// (issue 5328). So is a tree the strategy just made on another branch in a folder that was still there (an empty one): the record never keeps a branch the tree is not on (issue 5488).
     /// With its folder still there and on the same branch it is the same tree, and a new time would track it twice.
     /// </summary>
+    // a folder git is deleting right now (SND-WT-007), or what a cut-off remove left of one (SND-WT-004): no tree is made in either (issue 5497)
+    private Error? Unusable(Spot spot) =>
+        removals.Since(Core.Ids.WorktreeId.From(spot.Ref)) is { } since ? WorktreeRemovals.Busy(Core.Ids.WorktreeId.From(spot.Ref), since)
+        : inspector.IsLeftover(spot.Path) ? SindriErrors.WorktreeDirty.With($"{spot.Path} is what a remove that was cut off part-way left: files, and no '.git'. Nothing can check what is in it, so no worktree is made over it (fix: look at what is left, delete the folder yourself, then create again)")
+        : null;
+
     private ManagedWorktree Renewed(ManagedWorktree held, string branch, bool gone) =>
         gone || !string.Equals(held.Branch, branch, StringComparison.Ordinal) ? held with { Branch = branch, CreatedAt = clock.GetUtcNow() } : held;
 

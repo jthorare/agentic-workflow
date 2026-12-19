@@ -25,6 +25,6 @@ internal static class WorktreeServiceCollectionExtensions
         .AddScoped<IWorktreeTracking, WorktreeTracking>()   // issue 5328: create, remove and sweep tell the boards at once
         .AddScoped<IValidator<CreateWorktreeRequest>, AcceptAllValidator<CreateWorktreeRequest>>().AddCommand<CreateWorktreeRequest, WorktreeView, CreateWorktreeService>()
         .AddScoped<IValidator<ListWorktreesRequest>, AcceptAllValidator<ListWorktreesRequest>>().AddQuery<ListWorktreesRequest, ListWorktreesResponse, ListWorktreesService>()
-        .AddScoped<IValidator<RemoveWorktreeRequest>, AcceptAllValidator<RemoveWorktreeRequest>>().AddCommand<RemoveWorktreeRequest, RemovedManagedWorktree, RemoveWorktreeService>()
-        .AddScoped<IValidator<SweepWorktreesRequest>, AcceptAllValidator<SweepWorktreesRequest>>().AddCommand<SweepWorktreesRequest, SweepWorktreesResponse, SweepWorktreesService>();
+        .AddScoped<IValidator<RemoveWorktreeRequest>, AcceptAllValidator<RemoveWorktreeRequest>>().AddUngatedCommand<RemoveWorktreeRequest, RemovedManagedWorktree, RemoveWorktreeService>()   // why: git deletes outside the gate; TrackedWorktreeRemoval takes it around its two writes (issue 5497)
+        .AddScoped<IValidator<SweepWorktreesRequest>, AcceptAllValidator<SweepWorktreesRequest>>().AddUngatedCommand<SweepWorktreesRequest, SweepWorktreesResponse, SweepWorktreesService>();
 }

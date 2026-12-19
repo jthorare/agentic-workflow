@@ -10,7 +10,8 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// </summary>
 /// <param name="sessions">The collector's snapshot of the live sessions.</param>
 /// <param name="tree">Resolves a folder's real path.</param>
-internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree tree)
+/// <param name="removals">The trees a remove is deleting right now.</param>
+internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree tree, WorktreeRemovals removals)
 {
     private readonly Dictionary<string, string> _real = new(StringComparer.Ordinal);
 
@@ -30,6 +31,11 @@ internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree t
         var found = WorktreeSessions.Of(live, [.. paths.Select(Real).Distinct(StringComparer.Ordinal)]);
         return paths.Where(p => found.ContainsKey(Real(p))).ToDictionary(static p => p, p => found[Real(p)], StringComparer.Ordinal);
     }
+
+    /// <summary>Since when a remove of the tree runs (git is deleting it, issue 5497).</summary>
+    /// <param name="view">The row.</param>
+    /// <returns>The time, or null when no remove of it runs or nobody tracks it.</returns>
+    internal DateTimeOffset? RemovingSince(WorktreeView view) => view.WorktreeId is { } id ? removals.Since(id) : null;
 
     private string Real(string path)
     {
