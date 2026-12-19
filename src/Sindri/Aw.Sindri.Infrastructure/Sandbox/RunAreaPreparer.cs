@@ -46,13 +46,7 @@ internal static class RunAreaPreparer
         }
 
         var area = RunArea(plan);
-        var engineOwned = new[] { plan.Worktree, plan.RunDirectory };
-        foreach (var mount in plan.Mounts.Where(m => m is { Optional: false, Kind: PlanMountKind.ReadWrite or PlanMountKind.PerLaunchDir } && !engineOwned.Contains(m.Path, StringComparer.Ordinal)))
-        {
-            _ = Directory.CreateDirectory(mount.Source ?? mount.Path);
-        }
-
-        CreateTmpfsMountPoints(plan);
+        CreateMountPoints(plan);
 
         if (area is null)
         {
@@ -75,6 +69,18 @@ internal static class RunAreaPreparer
         return null;
     }
 
+    private static void CreateMountPoints(SandboxPlan plan)
+    {
+        var engineOwned = new[] { plan.Worktree, plan.RunDirectory };
+        foreach (var mount in plan.Mounts.Where(m => m is { Optional: false, Kind: PlanMountKind.ReadWrite or PlanMountKind.PerLaunchDir } && !engineOwned.Contains(m.Path, StringComparer.Ordinal)))
+        {
+            _ = Directory.CreateDirectory(mount.Source ?? mount.Path);
+        }
+
+        CreateTmpfsMountPoints(plan);
+        CreateLinks(plan);
+    }
+
     // why: bubblewrap can't create a mount point inside a read-only bind, so an optional tmpfs under a host directory that exists gets its directory made first (0700); under a missing one it stays skipped.
     private static void CreateTmpfsMountPoints(SandboxPlan plan)
     {
@@ -84,11 +90,63 @@ internal static class RunAreaPreparer
         }
     }
 
+    // why: Seatbelt plans express remapped HOME entries (home/.gemini -> login, home/.dotnet, home/.nuget/packages) and session-home links as PlanMountKind.Link; create them before self-check so the agent sees its staged login, hooks, skills, and toolchains.
+    private static void CreateLinks(SandboxPlan plan)
+    {
+        foreach (var mount in plan.Mounts)
+        {
+            if (mount.Kind != PlanMountKind.Link || mount.Source is not { } target)
+            {
+                continue;
+            }
+
+            if (string.Equals(mount.Path, target, StringComparison.Ordinal) || (mount.Optional && !Path.Exists(target)))
+            {
+                continue;
+            }
+
+            if (Path.GetDirectoryName(mount.Path) is { Length: > 0 } parent)
+            {
+                _ = Directory.CreateDirectory(parent);
+            }
+
+            RemoveLinkSlot(mount.Path);
+            _ = Directory.Exists(target) ? Directory.CreateSymbolicLink(mount.Path, target) : File.CreateSymbolicLink(mount.Path, target);
+        }
+    }
+
+    private static void RemoveLinkSlot(string path)
+    {
+        var file = new FileInfo(path);
+        if (file.LinkTarget is not null)
+        {
+            file.Delete();
+            return;
+        }
+
+        var dir = new DirectoryInfo(path);
+        if (dir.LinkTarget is not null)
+        {
+            dir.Delete();
+            return;
+        }
+
+        if (file.Exists)
+        {
+            file.Delete();
+        }
+        else if (dir.Exists)
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
     // why: the shims exec absolute paths, resolved here from the PATH the plan gives the box (its host part is bound, so a path found now is visible inside); heavy is the
     // `bin-r1b` entry the planner puts second, and only that one. No heavy means no shim at all (an exec of a missing wrapper would break every build), and a tool not on the host gets none:
     // the box then has no such tool, as before.
     private static void WriteShims(SandboxPlan plan, string shimsDirectory)
     {
+        WriteMacOsGitShim(plan, shimsDirectory);
         var entries = PathEntries(plan);
         var heavy = HeavyOf(entries);
         if (heavy is null)
@@ -107,6 +165,33 @@ internal static class RunAreaPreparer
         }
 
         SandboxShims.Write(shimsDirectory, real, heavy);
+    }
+
+    private static readonly string[] _macOsRealGitPaths =
+    [
+        "/opt/homebrew/bin/git",
+        "/usr/local/bin/git",
+        "/Library/Developer/CommandLineTools/usr/bin/git",
+        "/Applications/Xcode.app/Contents/Developer/usr/bin/git",
+    ];
+
+    // why: Apple's /usr/bin/git is an xcrun shim that creates xcrun_db-* files inside the denied per-user DARWIN_USER_TEMP_DIR;
+    // pointing shims/git directly at the real git binary bypasses xcrun cleanly for every canary and launched agent.
+    private static void WriteMacOsGitShim(SandboxPlan plan, string shimsDirectory)
+    {
+        if (plan.Mechanism != SandboxMechanism.Seatbelt || !OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        var realGit = _macOsRealGitPaths.FirstOrDefault(ExecutableFiles.IsExecutable);
+        if (realGit is null)
+        {
+            return;
+        }
+
+        var quoted = $"'{realGit.Replace("'", "'\\''", StringComparison.Ordinal)}'";
+        WriteIfDifferent(Path.Combine(shimsDirectory, "git"), "#!/bin/sh\nexec " + quoted + " \"$@\"\n");
     }
 
     // why: the token file is in the launch's session home, which the plan carries as AW_SINDRI_HOME (rev 7); without it there is no token to point at, so no shim. gh needs no heavy,

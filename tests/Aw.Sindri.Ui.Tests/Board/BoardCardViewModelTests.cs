@@ -330,4 +330,47 @@ public sealed class BoardCardViewModelTests
         Assert.Equal([badge, label], card.Chips.Select(static c => c.Text), StringComparer.Ordinal);
         Assert.Equal([realBlock], _focused);
     }
+
+    [Fact]
+    public void Latest_workflow_run_status_renders_running_needs_you_failed_and_succeeded_states_and_changes_board_signature()
+    {
+        var running = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "To Do", "Spec") with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-todo-design@1:1", "stage-todo-design", "running", Error: null, BoardSamples.Noon),
+            },
+            Ports);
+        Assert.Equal((true, true, false, false, false, true, "⚡ Running stage-todo-design…"), (running.HasLatestRun, running.IsRunChipRunning, running.IsRunChipWaiting, running.IsRunChipFailed, running.IsRunChipSucceeded, running.IsActive, running.LatestRunText));
+
+        var waiting = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "To Do", "Spec") with
+            {
+                Decisions = ["need:wf:1"],
+                LatestRun = new BoardCardRunSummaryView("stage-todo-design@1:1", "stage-todo-design", "running", Error: null, BoardSamples.Noon),
+            },
+            Ports);
+        Assert.Equal((true, true, false, true, "⏳ Needs you · stage-todo-design"), (waiting.HasLatestRun, waiting.IsRunChipWaiting, waiting.IsRunChipRunning, waiting.IsWaiting, waiting.LatestRunText));
+
+        var failed = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "In Progress", "Build") with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:2", "stage-in-progress-build", "failed", "SND-LAUNCH-016: fs-deny: getcwd failed\nsecond line", BoardSamples.Noon, BoardSamples.Noon),
+            },
+            Ports);
+        Assert.Equal((true, true, true, "✕ Failed stage-in-progress-build: SND-LAUNCH-016: fs-deny: getcwd failed"), (failed.HasLatestRun, failed.IsRunChipFailed, failed.IsFailed, failed.LatestRunText));
+        Assert.Contains("SND-LAUNCH-016: fs-deny: getcwd failed", failed.LatestRunTooltip, StringComparison.Ordinal);
+        Assert.True(failed.HasLatestRunError);
+
+        var succeeded = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "In Progress", "Build") with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:3", "stage-in-progress-build", "succeeded", Error: null, BoardSamples.Noon, BoardSamples.Noon),
+            },
+            Ports);
+        Assert.Equal((true, true, false, "✓ stage-in-progress-build"), (succeeded.HasLatestRun, succeeded.IsRunChipSucceeded, succeeded.IsFailed, succeeded.LatestRunText));
+
+        var baseBoard = BoardSamples.Board([BoardSamples.Card("crd_1", "To Do", "Spec")], [], leftBehind: 0, BoardSamples.Github);
+        var withRun = BoardSamples.Board([BoardSamples.Card("crd_1", "To Do", "Spec") with { LatestRun = new BoardCardRunSummaryView("stage-todo-design@1:1", "stage-todo-design", "running") }], [], leftBehind: 0, BoardSamples.Github);
+        Assert.NotEqual(BoardSignature.Of(baseBoard), BoardSignature.Of(withRun), StringComparer.Ordinal);
+    }
 }

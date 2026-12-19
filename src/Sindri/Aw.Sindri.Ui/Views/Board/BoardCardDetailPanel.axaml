@@ -1,17 +1,18 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             xmlns:term="using:Aw.Sindri.Ui.Views.Terminal"
              x:Class="Aw.Sindri.Ui.Views.Board.BoardCardDetailPanel"
              x:DataType="board:BoardHubViewModel">
-  <!-- Right Card Detail Panel (Ph4b Clawban UI parity, matching card-panel.jpg):
-       Title + Close, editable Status / Priority / Due / Labels rows, live Hands-off toggle switch,
-       Notes editor, and AGENT · REX section with status, branch/worktree, Pull requests list, Open in Rex and >_ Peek. -->
-  <Border x:Name="BoardCardDetailRoot" Classes="board-detail-panel" IsVisible="{Binding HasSelectedCard}"
+  <!-- Right Card Detail & Live Chat Side Rail (Clawban parity):
+       Clicking a card with a live session opens the interactive agent chat right in the side rail (with any waiting question highlighted above it),
+       while keeping card actions in the header and full metadata/notes one click away via the Chat | Details toggle. -->
+  <Border x:Name="BoardCardDetailRoot" Classes="board-detail-panel" Classes.chat-open="{Binding HasDetailChat}" IsVisible="{Binding HasSelectedCard}"
           AutomationProperties.Name="{Binding SelectedCard.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Pane">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="12" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
-        <!-- Header: Title + Key + Close -->
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+    <Grid RowDefinitions="Auto,*" RowSpacing="10">
+      <!-- Fixed Header: IssueKey + Title + Close + Workflow Run Chip + Action Bar + Chat | Details Toggle -->
+      <StackPanel Grid.Row="0" Spacing="8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
           <StackPanel Spacing="2">
             <TextBlock Classes="caption mono subtle" Text="{Binding IssueKey}" IsVisible="{Binding HasIssue}" />
             <TextBlock x:Name="DetailCardTitle" Classes="section-title" Text="{Binding Title}" TextWrapping="Wrap" />
@@ -20,140 +21,183 @@
                   AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailCloseName}" />
         </Grid>
 
-        <!-- Properties Card: Status, Priority, Due, Labels -->
-        <Border Classes="board-detail-section">
-          <StackPanel Spacing="8">
-            <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
-              <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailStatusLabel}" VerticalAlignment="Center" />
-              <ComboBox x:Name="DetailStatusPicker" Grid.Column="1" HorizontalAlignment="Stretch"
-                        ItemsSource="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).AvailableColumns}"
-                        SelectedItem="{Binding Column, Mode=OneWay}" IsEnabled="{Binding IsDraggable}"
-                        SelectionChanged="OnStatusChanged"
-                        AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailStatusLabel}" />
-            </Grid>
-            <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
-              <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailPriorityLabel}" VerticalAlignment="Center" />
-              <ComboBox x:Name="DetailPriorityPicker" Grid.Column="1" HorizontalAlignment="Stretch"
-                        ItemsSource="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).PriorityChoices}"
-                        SelectedItem="{Binding Priority, Mode=TwoWay}"
-                        AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailPriorityLabel}" />
-            </Grid>
-            <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
-              <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailDueLabel}" VerticalAlignment="Center" />
-              <TextBox x:Name="DetailDueBox" Grid.Column="1" Text="{Binding DueText, Mode=TwoWay}"
-                       PlaceholderText="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailDuePrompt}"
-                       AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailDueLabel}" />
-            </Grid>
-            <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
-              <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailLabelsLabel}" VerticalAlignment="Center" />
-              <TextBox x:Name="DetailLabelsBox" Grid.Column="1" Text="{Binding LabelsText, Mode=TwoWay}"
-                       PlaceholderText="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailLabelsPrompt}"
-                       AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailLabelsLabel}" />
-            </Grid>
-          </StackPanel>
-        </Border>
-
-        <!-- Hands-off Toggle Switch Card -->
-        <Border Classes="board-detail-section">
-          <StackPanel Spacing="6">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <TextBlock Classes="body-strong" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailHandsOffTitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
-              <ToggleSwitch x:Name="DetailHandsOffToggle" Grid.Column="1" IsChecked="{Binding IsHandsOff, Mode=OneWay}" IsEnabled="{Binding IsDraggable}"
-                            IsCheckedChanged="OnHandsOffChanged" OnContent="" OffContent=""
-                            AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailHandsOffTitle}" />
-            </Grid>
-            <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailHandsOffHelp}" TextWrapping="Wrap" />
-          </StackPanel>
-        </Border>
-
-        <!-- NOTES Section -->
-        <StackPanel Spacing="6">
-          <TextBlock Classes="eyebrow subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesTitle}" />
-          <Border Classes="board-detail-section">
-            <TextBox x:Name="DetailNotesBox" Text="{Binding Notes, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
-                     PlaceholderText="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesPrompt}"
-                     AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesTitle}" />
+        <!-- Workflow Run Status Chip -->
+        <StackPanel Spacing="4" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasLatestRun}">
+          <Border Classes="status-chip"
+                  Classes.running="{Binding IsRunChipRunning}"
+                  Classes.waiting="{Binding IsRunChipWaiting}"
+                  Classes.error="{Binding IsRunChipFailed}"
+                  Classes.ok="{Binding IsRunChipSucceeded}"
+                  HorizontalAlignment="Left"
+                  ToolTip.Tip="{Binding LatestRunTooltip}">
+            <TextBlock Text="{Binding LatestRunText}" TextTrimming="CharacterEllipsis" />
           </Border>
+          <SelectableTextBlock Classes="caption error" Text="{Binding LatestRunError}" IsVisible="{Binding HasLatestRunError}" TextWrapping="Wrap" />
         </StackPanel>
 
-        <!-- AGENT · REX Section -->
-        <StackPanel x:Name="DetailAgentSection" Spacing="6">
-          <TextBlock Classes="eyebrow subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailAgentTitle}" />
-          <Border Classes="board-detail-section">
-            <StackPanel Spacing="10">
-              <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
-                <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailStatusLabel}" VerticalAlignment="Center" />
-                <Border Grid.Column="1" Classes="status-chip" HorizontalAlignment="Left"
-                        Classes.ok="{Binding IsStatusOk}" Classes.waiting="{Binding IsStatusWaiting}" Classes.error="{Binding IsStatusFailed}" Classes.running="{Binding IsStatusActive}">
-                  <TextBlock Text="{Binding DetailAgentStatus}" />
-                </Border>
-              </Grid>
-              <Grid ColumnDefinitions="68,*" ColumnSpacing="8" IsVisible="{Binding HasBranch}">
-                <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailBranchLabel}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding BranchText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              </Grid>
-
-              <!-- Pull requests (N) -->
-              <StackPanel Spacing="6" IsVisible="{Binding HasPr}">
-                <TextBlock Classes="caption subtle" Text="{Binding PullRequestsHeadText}" />
-                <Border Background="{DynamicResource Brush.Surface2}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="{StaticResource Radius.SM}" Padding="8,6">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <StackPanel Spacing="2">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Classes="caption mono" Text="{Binding PrNumberText}" />
-                        <TextBlock Classes="caption" Text="{Binding PrTitle}" TextTrimming="CharacterEllipsis" MaxWidth="150" />
-                      </StackPanel>
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Classes="caption subtle" Text="{Binding PrReviewLabel}" IsVisible="{Binding HasPrReview}" />
-                        <TextBlock Classes="caption subtle" Text="{Binding PrCiLabel}" />
-                        <TextBlock Classes="caption mono subtle" Text="{Binding PrDiffText}" IsVisible="{Binding HasPrDiff}" />
-                      </StackPanel>
-                    </StackPanel>
-                    <Button Grid.Column="1" Content="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailOpenText}" Click="OnOpenLink" IsEnabled="{Binding CanOpenLink}" VerticalAlignment="Center"
-                            AutomationProperties.Name="{Binding OpenLinkText}" />
-                  </Grid>
-                </Border>
-              </StackPanel>
-
-              <!-- Action bar: Quick Action, Open in Rex, >_ Peek, ▶ Start -->
-              <WrapPanel Orientation="Horizontal">
-                <Border Classes="board-qa-group" Classes.paused="{Binding IsHandsOff}" Classes.busy="{Binding IsRunningQuickAction}"
-                        IsVisible="{Binding ShowQuickAction}" Margin="0,0,6,4">
-                  <StackPanel Orientation="Horizontal">
-                    <Button x:Name="DetailQuickActionButton" Classes="board-qa-primary" Click="OnQuickActionPrimary"
-                            IsVisible="{Binding HasPrimaryQuickAction}" IsEnabled="{Binding CanRunPrimaryQuickAction}"
-                            ToolTip.Tip="{Binding PrimaryQuickActionTip}" ToolTip.ShowOnDisabled="True"
-                            AutomationProperties.Name="{Binding PrimaryQuickActionName}"
-                            AutomationProperties.HelpText="{Binding PrimaryQuickActionTip}">
-                      <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="⚡" IsVisible="{Binding ShowQuickActionWorkflowGlyph}" VerticalAlignment="Center" />
-                        <TextBlock Text="⋯" IsVisible="{Binding IsRunningQuickAction}" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding PrimaryQuickActionDisplayText}" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </Button>
-                    <Border Classes="board-qa-sep" IsVisible="{Binding HasPrimaryQuickAction}" />
-                    <Button x:Name="DetailQuickActionMenuButton" Classes="board-qa-menu" Content="▾" Click="OnQuickActionMenu"
-                            IsEnabled="{Binding CanOpenQuickActionMenu}"
-                            ToolTip.Tip="{Binding QuickActionMenuTip}" ToolTip.ShowOnDisabled="True"
-                            AutomationProperties.Name="{Binding QuickActionMenuName}" />
+        <!-- Header Action Bar + Chat | Details Switcher -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <WrapPanel Grid.Column="0" Orientation="Horizontal" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" VerticalAlignment="Center">
+            <Border Classes="board-qa-group" Classes.paused="{Binding IsHandsOff}" Classes.busy="{Binding IsRunningQuickAction}"
+                    IsVisible="{Binding ShowQuickAction}" Margin="0,0,6,4">
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="DetailQuickActionButton" Classes="board-qa-primary" Click="OnQuickActionPrimary"
+                        IsVisible="{Binding HasPrimaryQuickAction}" IsEnabled="{Binding CanRunPrimaryQuickAction}"
+                        ToolTip.Tip="{Binding PrimaryQuickActionTip}" ToolTip.ShowOnDisabled="True"
+                        AutomationProperties.Name="{Binding PrimaryQuickActionName}"
+                        AutomationProperties.HelpText="{Binding PrimaryQuickActionTip}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="⚡" IsVisible="{Binding ShowQuickActionWorkflowGlyph}" VerticalAlignment="Center" />
+                    <TextBlock Text="⋯" IsVisible="{Binding IsRunningQuickAction}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding PrimaryQuickActionDisplayText}" VerticalAlignment="Center" />
                   </StackPanel>
-                </Border>
-                <Button Classes="board-btn-primary" Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}" Margin="0,0,6,4"
-                        ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding OpenInRexText}" />
-                <Button Classes="board-btn-rex" Click="OnPeek" IsVisible="{Binding CanPeek}" Margin="0,0,6,4"
-                        AutomationProperties.Name="{Binding PeekName}">
-                  <TextBlock Text="{Binding PeekText}" />
                 </Button>
-                <Button Classes="board-btn-primary" Content="{Binding StartText}" Click="OnStart" IsVisible="{Binding ShowStart}" Margin="0,0,6,4"
-                        AutomationProperties.Name="{Binding StartName}" />
-              </WrapPanel>
+                <Border Classes="board-qa-sep" IsVisible="{Binding HasPrimaryQuickAction}" />
+                <Button x:Name="DetailQuickActionMenuButton" Classes="board-qa-menu" Content="▾" Click="OnQuickActionMenu"
+                        IsEnabled="{Binding CanOpenQuickActionMenu}"
+                        ToolTip.Tip="{Binding QuickActionMenuTip}" ToolTip.ShowOnDisabled="True"
+                        AutomationProperties.Name="{Binding QuickActionMenuName}" />
+              </StackPanel>
+            </Border>
+            <Button Classes="board-btn-primary" Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}" Margin="0,0,6,4"
+                    ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding OpenInRexText}" />
+            <Button Classes="board-btn-rex" Click="OnPeek" IsVisible="{Binding CanPeek}" Margin="0,0,6,4"
+                    AutomationProperties.Name="{Binding PeekName}">
+              <TextBlock Text="{Binding PeekText}" />
+            </Button>
+            <Button Classes="board-btn-primary" Content="{Binding StartText}" Click="OnStart" IsVisible="{Binding ShowStart}" Margin="0,0,6,4"
+                    AutomationProperties.Name="{Binding StartName}" />
+          </WrapPanel>
 
-              <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
-              <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
-            </StackPanel>
-          </Border>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasDetailChat}" VerticalAlignment="Top">
+            <Button x:Name="DetailChatTabButton" Classes="board-detail-tab" Classes.active="{Binding ShowDetailChat}" Content="Chat" Click="OnShowChat"
+                    AutomationProperties.Name="Show live agent chat" />
+            <Button x:Name="DetailPropertiesTabButton" Classes="board-detail-tab" Classes.active="{Binding ShowDetailProperties}" Content="Details" Click="OnShowDetails"
+                    AutomationProperties.Name="Show card details" />
+          </StackPanel>
+        </Grid>
+
+        <StackPanel Spacing="2" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
+          <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
+          <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
         </StackPanel>
       </StackPanel>
-    </ScrollViewer>
+
+      <!-- Main Body: Live Agent Chat (default when card has a live session) -->
+      <Grid x:Name="DetailChatSection" Grid.Row="1" RowDefinitions="Auto,Auto,*" RowSpacing="8" IsVisible="{Binding ShowDetailChat}">
+        <Border x:Name="DetailWaitingBanner" Grid.Row="0" Classes="board-detail-waiting" IsVisible="{Binding SelectedCard.HasWaitingQuestion}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="eyebrow" Foreground="{DynamicResource Brush.Attention}" Text="⏳ WAITING FOR YOUR ANSWER" />
+            <SelectableTextBlock x:Name="DetailWaitingQuestionText" Classes="body" Text="{Binding SelectedCard.WaitingQuestion}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+        <TextBlock x:Name="DetailChatStatus" Grid.Row="1" Classes="caption subtle" Text="{Binding DetailChatStatusText}" IsVisible="{Binding HasDetailChatStatus}" TextTrimming="CharacterEllipsis" />
+        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Grid.Row="2" DataContext="{Binding DetailTerminal}" MinHeight="320" />
+      </Grid>
+
+      <!-- Main Body: Card Metadata, Hands-off, Notes, and Agent/PR Summary -->
+      <ScrollViewer x:Name="DetailPropertiesSection" Grid.Row="1" IsVisible="{Binding ShowDetailProperties}"
+                    VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="12" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
+          <!-- Properties Card: Status, Priority, Due, Labels -->
+          <Border Classes="board-detail-section">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
+                <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailStatusLabel}" VerticalAlignment="Center" />
+                <ComboBox x:Name="DetailStatusPicker" Grid.Column="1" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).AvailableColumns}"
+                          SelectedItem="{Binding Column, Mode=OneWay}" IsEnabled="{Binding IsDraggable}"
+                          SelectionChanged="OnStatusChanged"
+                          AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailStatusLabel}" />
+              </Grid>
+              <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
+                <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailPriorityLabel}" VerticalAlignment="Center" />
+                <ComboBox x:Name="DetailPriorityPicker" Grid.Column="1" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).PriorityChoices}"
+                          SelectedItem="{Binding Priority, Mode=TwoWay}"
+                          AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailPriorityLabel}" />
+              </Grid>
+              <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
+                <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailDueLabel}" VerticalAlignment="Center" />
+                <TextBox x:Name="DetailDueBox" Grid.Column="1" Text="{Binding DueText, Mode=TwoWay}"
+                         PlaceholderText="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailDuePrompt}"
+                         AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailDueLabel}" />
+              </Grid>
+              <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
+                <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailLabelsLabel}" VerticalAlignment="Center" />
+                <TextBox x:Name="DetailLabelsBox" Grid.Column="1" Text="{Binding LabelsText, Mode=TwoWay}"
+                         PlaceholderText="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailLabelsPrompt}"
+                         AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailLabelsLabel}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <!-- Hands-off Toggle Switch Card -->
+          <Border Classes="board-detail-section">
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Classes="body-strong" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailHandsOffTitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="DetailHandsOffToggle" Grid.Column="1" IsChecked="{Binding IsHandsOff, Mode=OneWay}" IsEnabled="{Binding IsDraggable}"
+                              IsCheckedChanged="OnHandsOffChanged" OnContent="" OffContent=""
+                              AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailHandsOffTitle}" />
+              </Grid>
+              <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailHandsOffHelp}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+
+          <!-- NOTES Section -->
+          <StackPanel Spacing="6">
+            <TextBlock Classes="eyebrow subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesTitle}" />
+            <Border Classes="board-detail-section">
+              <TextBox x:Name="DetailNotesBox" Text="{Binding Notes, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
+                       PlaceholderText="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesPrompt}"
+                       AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesTitle}" />
+            </Border>
+          </StackPanel>
+
+          <!-- AGENT · REX Section -->
+          <StackPanel x:Name="DetailAgentSection" Spacing="6">
+            <TextBlock Classes="eyebrow subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailAgentTitle}" />
+            <Border Classes="board-detail-section">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
+                  <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailStatusLabel}" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Classes="status-chip" HorizontalAlignment="Left"
+                          Classes.ok="{Binding IsStatusOk}" Classes.waiting="{Binding IsStatusWaiting}" Classes.error="{Binding IsStatusFailed}" Classes.running="{Binding IsStatusActive}">
+                    <TextBlock Text="{Binding DetailAgentStatus}" />
+                  </Border>
+                </Grid>
+                <Grid ColumnDefinitions="68,*" ColumnSpacing="8" IsVisible="{Binding HasBranch}">
+                  <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailBranchLabel}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding BranchText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </Grid>
+
+                <!-- Pull requests (N) -->
+                <StackPanel Spacing="6" IsVisible="{Binding HasPr}">
+                  <TextBlock Classes="caption subtle" Text="{Binding PullRequestsHeadText}" />
+                  <Border Background="{DynamicResource Brush.Surface2}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="{StaticResource Radius.SM}" Padding="8,6">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <StackPanel Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock Classes="caption mono" Text="{Binding PrNumberText}" />
+                          <TextBlock Classes="caption" Text="{Binding PrTitle}" TextTrimming="CharacterEllipsis" MaxWidth="150" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock Classes="caption subtle" Text="{Binding PrReviewLabel}" IsVisible="{Binding HasPrReview}" />
+                          <TextBlock Classes="caption subtle" Text="{Binding PrCiLabel}" />
+                          <TextBlock Classes="caption mono subtle" Text="{Binding PrDiffText}" IsVisible="{Binding HasPrDiff}" />
+                        </StackPanel>
+                      </StackPanel>
+                      <Button Grid.Column="1" Content="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailOpenText}" Click="OnOpenLink" IsEnabled="{Binding CanOpenLink}" VerticalAlignment="Center"
+                              AutomationProperties.Name="{Binding OpenLinkText}" />
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
   </Border>
 </UserControl>

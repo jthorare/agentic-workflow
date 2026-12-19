@@ -18,6 +18,7 @@
 ; the terminal and the null device
 (allow file-write* (literal "/dev/null"))
 (allow file-write* (literal "/dev/tty"))
+(allow file-write* (literal "/dev/ptmx"))
 (allow file-write* (regex #"^/dev/ttys[0-9]+$"))
 ; private scratch, removed with the run
 (allow file-write* (subpath "/private/tmp/aw-aaaaaaaa"))
@@ -97,6 +98,12 @@
 (deny file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app"))
 ; HOME for this run: links to the home entries the session may use, thrown away with the run
 (allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/home"))
+(allow file-read-metadata (literal "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1"))
+(allow file-read-metadata (literal "/Users/owner/.agentic-workflow/sindri-app/workflow/areas"))
+(allow file-read-metadata (literal "/Users/owner/.agentic-workflow/sindri-app/workflow"))
+(allow file-read-metadata (literal "/Users/owner/.agentic-workflow/sindri-app"))
+(allow file-read-metadata (literal "/Users/owner/.agentic-workflow"))
+(allow file-read-metadata (literal "/Users/owner"))
 ; the agent home, from the owner-copy login source
 (allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/login"))
 ; lib/failopen.sh appends failopen.log; the launcher reads the per-launch log into the run's denial summary
@@ -133,10 +140,17 @@
 (allow file-read* (subpath "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/sandbox-plan.json"))
 ; the Step's outputs
 (allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/workflow/runs/x/s/1"))
+(allow file-read-metadata (literal "/Users/owner/.agentic-workflow/sindri-app/workflow/runs/x/s"))
+(allow file-read-metadata (literal "/Users/owner/.agentic-workflow/sindri-app/workflow/runs/x"))
+(allow file-read-metadata (literal "/Users/owner/.agentic-workflow/sindri-app/workflow/runs"))
 ; the git directory: config, hooks, packed-refs, tags and other runs' refs stay read-only
 (allow file-read* (subpath "/Users/owner/repos/web/.git"))
 ; the run's worktree
 (allow file-read* file-write* (subpath "/Users/owner/repos/web/.claude/worktrees/sindri-x-1"))
+(allow file-read-metadata (literal "/Users/owner/repos/web/.claude/worktrees"))
+(allow file-read-metadata (literal "/Users/owner/repos/web/.claude"))
+(allow file-read-metadata (literal "/Users/owner/repos/web"))
+(allow file-read-metadata (literal "/Users/owner/repos"))
 ; a commit writes objects
 (allow file-read* file-write* (subpath "/Users/owner/repos/web/.git/objects"))
 ; the worktree's own git state
@@ -145,3 +159,5 @@
 (allow file-read* file-write* (subpath "/Users/owner/repos/web/.git/refs/heads/sindri/x/1"))
 ; the run's reflog directory
 (allow file-read* file-write* (subpath "/Users/owner/repos/web/.git/logs/refs/heads/sindri/x/1"))
+; Apple Command Line Tools shims (/usr/bin/git, xcrun) write xcrun_db in DARWIN_USER_TEMP_DIR
+(allow file-read* file-write* (regex #"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$"))

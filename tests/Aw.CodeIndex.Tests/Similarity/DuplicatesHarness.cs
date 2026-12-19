@@ -23,6 +23,7 @@ internal sealed class DuplicatesHarness
     private readonly FakeRepoSnapshot _snapshot = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero));
     private readonly CSharpParser _parser = new();
+    private readonly TypeScriptParser _script = new();
 
     public FakeIndexStore Store { get; } = new();
 
@@ -30,7 +31,7 @@ internal sealed class DuplicatesHarness
 
     public static CodeIndexScope Scope => new([new CodeIndexRepo(Name, Checkout, CodeIndexSettings.Default)], new CodeIndexCaller(CallerKind.Service, Repo: null));
 
-    public FindDuplicatesService Service => new(Diff, Store, [_parser]);
+    public FindDuplicatesService Service => new(Diff, Store, [_parser, _script]);
 
     /// <summary>Indexes the base files, and records them as the default branch's tip and <paramref name="head"/> as HEAD.</summary>
     public async Task<DuplicatesHarness> Branch(IReadOnlyDictionary<string, string> @base, IReadOnlyDictionary<string, string> head, bool indexed = true)
@@ -44,7 +45,7 @@ internal sealed class DuplicatesHarness
             }
 
             var scrubber = new FakeBodyScrubber();
-            var build = new BuildCodeIndexService(new FakeRepoHeads(), _snapshot, new StructureWriter(_snapshot, [_parser], new FakeParseQuarantine(), scrubber), new BuildLayers(new EmbeddingsLayer(new FakeEmbedder(), _clock), new GraphLayer(_snapshot, _clock, scrubber, graph: null)), Store, _clock);
+            var build = new BuildCodeIndexService(new FakeRepoHeads(), _snapshot, new StructureWriter(_snapshot, [_parser, _script], new FakeParseQuarantine(), scrubber), new BuildLayers(new EmbeddingsLayer(new FakeEmbedder(), _clock), new GraphLayer(_snapshot, _clock, scrubber, graph: null)), Store, _clock);
             _ = (await build.Handle(new BuildCodeIndexRequest(Scope.Repos[0], Base, new Progress<string>()), TestContext.Current.CancellationToken)).Value;
         }
 

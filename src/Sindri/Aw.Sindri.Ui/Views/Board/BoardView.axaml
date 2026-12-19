@@ -157,6 +157,10 @@
                       IsEnabled="{Binding CanMakeRexWall}" VerticalAlignment="Center" Margin="0,2,10,2"
                       ToolTip.Tip="Consolidate and tile this board's live Rex sessions into one native Rex.app wall"
                       AutomationProperties.Name="{Binding MakeRexWallText}" />
+              <Button x:Name="BoardRestoreRexWallButton" Content="{Binding RestoreRexWallText}" Click="OnRestoreRexWall"
+                      IsEnabled="{Binding CanRestoreRexWall}" VerticalAlignment="Center" Margin="0,2,10,2"
+                      ToolTip.Tip="Put the Rex windows the wall moved back into the sessions they came from"
+                      AutomationProperties.Name="{Binding RestoreRexWallText}" />
 
               <!-- Linear project badge pill + Sync Linear button -->
               <Border x:Name="BoardProjectPill" Classes="status-chip running" IsVisible="{Binding HasProjectLink}" VerticalAlignment="Center" Margin="0,2,6,2"
@@ -334,6 +338,21 @@
                                     </DataTemplate>
                                   </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+
+                                <!-- Live/Recent Workflow Run Status Chip -->
+                                <Border Classes="status-chip board-run-chip"
+                                        Classes.running="{Binding IsRunChipRunning}"
+                                        Classes.waiting="{Binding IsRunChipWaiting}"
+                                        Classes.error="{Binding IsRunChipFailed}"
+                                        Classes.ok="{Binding IsRunChipSucceeded}"
+                                        IsVisible="{Binding HasLatestRun}"
+                                        HorizontalAlignment="Left"
+                                        ToolTip.Tip="{Binding LatestRunTooltip}"
+                                        AutomationProperties.Name="{Binding LatestRunText}"
+                                        AutomationProperties.AccessibilityView="Control"
+                                        AutomationProperties.ControlTypeOverride="Text">
+                                  <TextBlock Text="{Binding LatestRunText}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                </Border>
 
                                 <!-- Live Status Line -->
                                 <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"

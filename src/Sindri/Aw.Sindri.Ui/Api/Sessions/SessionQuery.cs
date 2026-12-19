@@ -5,4 +5,5 @@ namespace Aw.Sindri.Ui.Api.Sessions;
 /// <param name="State">Only this state.</param>
 /// <param name="Repo">Only this repo.</param>
 /// <param name="InWorkflow">Only sessions in (true) or outside (false) a workflow.</param>
-internal sealed record SessionQuery(string? Provider = null, string? State = null, string? Repo = null, bool? InWorkflow = null);
+/// <param name="Board">Only the sessions on this board: Sindri decides which (a repo's default board holds its repo's sessions, a project or custom board only those linked to its cards), the app applies no rule of its own (issue 5537).</param>
+internal sealed record SessionQuery(string? Provider = null, string? State = null, string? Repo = null, bool? InWorkflow = null, string? Board = null);
