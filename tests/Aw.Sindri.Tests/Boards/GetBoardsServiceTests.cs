@@ -167,6 +167,42 @@ public sealed class GetBoardsServiceTests
         Assert.Empty(Assert.Single(onError.Value.Board!.Cards).RexBlocks);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_surfaces_its_latest_live_workflow_run_and_skips_test_runs()
+    {
+        await Board();
+        var card = BoardCardId.From("crd-run-1");
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(card, _board, "To Do", "Ship workflow status", IssueKey: null, PrimaryPr: null));
+        var wfId = Core.Graph.Ids.WorkflowId.From("WF-00000000000000000000000000000001");
+        var trigger = """{"kind":"board_binding","payload":{"cardId":"crd-run-1"}}""";
+
+        // No run yet -> LatestRun is null
+        var before = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        Assert.Null(Assert.Single(before.Value.Board!.Cards).LatestRun);
+
+        // Failed live run surfaces with slug, status, and error
+        var failedId = Core.Graph.Ids.WorkflowRunId.From("stage-todo-design@1:1");
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(failedId, wfId, Revision: 1, trigger, "owner", Core.Graph.Runs.WorkflowRunMode.Live));
+        await _h.Fold(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(failedId, "failed", "SND-GRAPH-133 missing title", "owner", Core.Graph.Runs.WorkflowRunMode.Live));
+
+        // Newer test run must be ignored
+        var testId = Core.Graph.Ids.WorkflowRunId.From("stage-todo-design@1:1000000001");
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(testId, wfId, Revision: 1, trigger, "owner", Core.Graph.Runs.WorkflowRunMode.Test));
+
+        var failed = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        var failedRun = Assert.Single(failed.Value.Board!.Cards).LatestRun;
+        Assert.NotNull(failedRun);
+        Assert.Equal((failedId, "stage-todo-design", "failed", "SND-GRAPH-133 missing title"), (failedRun.RunId, failedRun.Workflow, failedRun.Status, failedRun.Error));
+
+        // Active running run supersedes the earlier failed run
+        var runningId = Core.Graph.Ids.WorkflowRunId.From("stage-todo-design@1:2");
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runningId, wfId, Revision: 1, trigger, "owner", Core.Graph.Runs.WorkflowRunMode.Live));
+        var running = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        var runningRun = Assert.Single(running.Value.Board!.Cards).LatestRun;
+        Assert.NotNull(runningRun);
+        Assert.Equal((runningId, "stage-todo-design", "running", null), (runningRun.RunId, runningRun.Workflow, runningRun.Status, runningRun.Error));
+    }
+
     private static FleetStateFile FleetFile(string session, string block, HookState state) =>
         new(AgentId.From("claude-code"), SessionId.From(session), state, KnownInstants.Epoch)
         {

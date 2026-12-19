@@ -104,12 +104,19 @@ internal static class SeatbeltPlan
             }
             else
             {
-                _out.Add(m);
-                AddHomeLink(m, index);
-                if (m.Kind == PlanMountKind.ReadWrite && string.Equals(m.Path, c.Request.Host.SindriHome + "/launches", StringComparison.Ordinal))
-                {
-                    _out.Add(new PlanMount(c.Request.Host.SindriHome + "/launch/pgroups", PlanMountKind.ReadWrite, Reason: "the watchdog's process-group files: session wrap writes the memory-kill record here and removes its own group id file (no cgroups on macOS)"));
-                }
+                AddDirect(m, index);
+            }
+        }
+
+        private void AddDirect(PlanMount m, int index)
+        {
+            var resolve = string.Equals(m.Path, c.Request.Paths.RunDirectory, StringComparison.Ordinal)
+                || (c.Request.Paths.Worktree is { } wt && string.Equals(m.Path, wt, StringComparison.Ordinal));
+            _out.Add(resolve ? m with { ResolveRealPath = true } : m);
+            AddHomeLink(m, index);
+            if (m.Kind == PlanMountKind.ReadWrite && string.Equals(m.Path, c.Request.Host.SindriHome + "/launches", StringComparison.Ordinal))
+            {
+                _out.Add(new PlanMount(c.Request.Host.SindriHome + "/launch/pgroups", PlanMountKind.ReadWrite, Reason: "the watchdog's process-group files: session wrap writes the memory-kill record here and removes its own group id file (no cgroups on macOS)"));
             }
         }
 
@@ -127,7 +134,7 @@ internal static class SeatbeltPlan
             _out.AddRange(back);
             if (isHome)
             {
-                var home = new PlanMount(_homeDir, PlanMountKind.PerLaunchDir, Reason: "HOME for this run: links to the home entries the session may use, thrown away with the run");
+                var home = new PlanMount(_homeDir, PlanMountKind.PerLaunchDir, Reason: "HOME for this run: links to the home entries the session may use, thrown away with the run") { ResolveRealPath = true };
                 _ = _moved.Add(home);
                 _out.Add(home);
             }

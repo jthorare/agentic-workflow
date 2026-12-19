@@ -1,0 +1,52 @@
+{
+  "format": "queue",
+  "title": "Job queue with retry",
+  "lanes": [
+    {
+      "name": "Priority",
+      "capacity": 4,
+      "items": [
+        {
+          "label": "deploy",
+          "role": "red"
+        },
+        {
+          "label": "hotfix",
+          "role": "red"
+        }
+      ]
+    },
+    {
+      "name": "Default",
+      "capacity": 6,
+      "items": [
+        {
+          "label": "index",
+          "role": "blue"
+        },
+        {
+          "label": "digest",
+          "role": "blue"
+        },
+        {
+          "label": "email",
+          "role": "grey"
+        },
+        {
+          "label": "export",
+          "role": "grey"
+        }
+      ]
+    }
+  ],
+  "retry": {
+    "label": "retry x3, backoff 30s"
+  },
+  "deadLetter": {
+    "name": "Dead letter",
+    "items": [
+      "bad-payload",
+      "timeout"
+    ]
+  }
+}
