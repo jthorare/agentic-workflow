@@ -6619,3 +6619,31 @@ Aw.Sindri.Features.Boards.SyncBoardLinearRequest.SyncBoardLinearRequest(string! 
 Aw.Sindri.Features.Boards.CreateBoardRequest.CreateBoardRequest(string! Name, string? Repo = null, string? ProjectKey = null) -> void
 Aw.Sindri.Features.ListSessions.ListSessionsRequest.Board.get -> Aw.Sindri.Core.Ids.BoardId?
 Aw.Sindri.Features.ListSessions.ListSessionsRequest.Board.init -> void
+Aw.Sindri.Features.Boards.RestoreRexWallRequest
+Aw.Sindri.Features.Boards.RestoreRexWallRequest.<Clone>$() -> Aw.Sindri.Features.Boards.RestoreRexWallRequest!
+Aw.Sindri.Features.Boards.RestoreRexWallRequest.Board.get -> string!
+Aw.Sindri.Features.Boards.RestoreRexWallRequest.Board.init -> void
+Aw.Sindri.Features.Boards.RestoreRexWallRequest.Deconstruct(out string! Board) -> void
+Aw.Sindri.Features.Boards.RestoreRexWallRequest.Equals(Aw.Sindri.Features.Boards.RestoreRexWallRequest? other) -> bool
+Aw.Sindri.Features.Boards.RestoreRexWallRequest.RestoreRexWallRequest(string! Board) -> void
+Aw.Sindri.Features.Boards.RestoreRexWallResponse
+Aw.Sindri.Features.Boards.RestoreRexWallResponse.<Clone>$() -> Aw.Sindri.Features.Boards.RestoreRexWallResponse!
+Aw.Sindri.Features.Boards.RestoreRexWallResponse.Board.get -> string!
+Aw.Sindri.Features.Boards.RestoreRexWallResponse.Board.init -> void
+Aw.Sindri.Features.Boards.RestoreRexWallResponse.Deconstruct(out string! Board, out System.Collections.Generic.IReadOnlyList<string!>! Restored, out System.Collections.Generic.IReadOnlyList<string!>! Failed) -> void
+Aw.Sindri.Features.Boards.RestoreRexWallResponse.Equals(Aw.Sindri.Features.Boards.RestoreRexWallResponse? other) -> bool
+Aw.Sindri.Features.Boards.RestoreRexWallResponse.Failed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Features.Boards.RestoreRexWallResponse.Failed.init -> void
+Aw.Sindri.Features.Boards.RestoreRexWallResponse.RestoreRexWallResponse(string! Board, System.Collections.Generic.IReadOnlyList<string!>! Restored, System.Collections.Generic.IReadOnlyList<string!>! Failed) -> void
+Aw.Sindri.Features.Boards.RestoreRexWallResponse.Restored.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Features.Boards.RestoreRexWallResponse.Restored.init -> void
+override Aw.Sindri.Features.Boards.RestoreRexWallRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.RestoreRexWallRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.RestoreRexWallRequest.ToString() -> string!
+override Aw.Sindri.Features.Boards.RestoreRexWallResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.RestoreRexWallResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.RestoreRexWallResponse.ToString() -> string!
+static Aw.Sindri.Features.Boards.RestoreRexWallRequest.operator !=(Aw.Sindri.Features.Boards.RestoreRexWallRequest? left, Aw.Sindri.Features.Boards.RestoreRexWallRequest? right) -> bool
+static Aw.Sindri.Features.Boards.RestoreRexWallRequest.operator ==(Aw.Sindri.Features.Boards.RestoreRexWallRequest? left, Aw.Sindri.Features.Boards.RestoreRexWallRequest? right) -> bool
+static Aw.Sindri.Features.Boards.RestoreRexWallResponse.operator !=(Aw.Sindri.Features.Boards.RestoreRexWallResponse? left, Aw.Sindri.Features.Boards.RestoreRexWallResponse? right) -> bool
+static Aw.Sindri.Features.Boards.RestoreRexWallResponse.operator ==(Aw.Sindri.Features.Boards.RestoreRexWallResponse? left, Aw.Sindri.Features.Boards.RestoreRexWallResponse? right) -> bool

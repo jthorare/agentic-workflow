@@ -329,6 +329,50 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task The_sync_hands_the_planned_windows_over_before_it_moves_any()
+    {
+        _runner.InspectByBlock["blk-solo"] = Inspect("blk-solo", "sess-a", "win-solo");
+        _runner.BlocksByWindow["win-solo"] = ["blk-solo"];
+        _runner.NewResponse = """{"session_id":"sess-wall","initial_windows":[{"window_id":"win-0","block_ids":["blk-placeholder"]}]}""";
+        var sync = new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []);
+        var seen = new List<(int MovesSoFar, IReadOnlyList<RexWallMove> Planned)>();
+        var plan = new RexWallSyncPlan("web-app-wall", "/work/web-app", Rebuild: false, [], [Rex("blk-solo")])
+        {
+            BeforeMoves = (planned, _) =>
+            {
+                seen.Add((_runner.Calls.Count(IsWindowMove), planned));
+                return ValueTask.FromResult<Kernel.Result<Kernel.Unit>>(Kernel.Unit.Value);
+            },
+        };
+
+        var result = await sync.Sync(plan, Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        var (movesSoFar, planned) = Assert.Single(seen);
+        Assert.Equal(0, movesSoFar);
+        Assert.Equal(new RexWallMove("blk-solo", "sess-a", "win-solo", "sess-wall"), Assert.Single(planned));
+        Assert.Equal(1, _runner.Calls.Count(IsWindowMove));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_record_stops_the_sync_before_any_window_moves()
+    {
+        _runner.InspectByBlock["blk-solo"] = Inspect("blk-solo", "sess-a", "win-solo");
+        _runner.BlocksByWindow["win-solo"] = ["blk-solo"];
+        _runner.NewResponse = """{"session_id":"sess-wall","initial_windows":[{"window_id":"win-0","block_ids":["blk-placeholder"]}]}""";
+        var sync = new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []);
+        var plan = new RexWallSyncPlan("web-app-wall", "/work/web-app", Rebuild: false, [], [Rex("blk-solo")])
+        {
+            BeforeMoves = (_, _) => ValueTask.FromResult<Kernel.Result<Kernel.Unit>>(SindriErrors.NotRunning.With("ledger closed")),
+        };
+
+        var result = await sync.Sync(plan, Token);
+
+        Assert.True(result.IsError);
+        Assert.DoesNotContain(_runner.Calls, IsWindowMove);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_window_whose_block_list_cannot_be_read_is_left_in_place()
     {
         _runner.InspectByBlock["blk-solo"] = Inspect("blk-solo", "sess-a", "win-unlisted");
@@ -364,6 +408,8 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
             var synced = await service.Handle(new SyncRexWallRequest(BoardsHarness.AwBoard, Rebuild: false), Token);
 
             Assert.True(synced.IsSuccess, synced.IsError ? synced.Error.ToString() : null);
+            var codes = h.Slice.Store.Events.Where(static e => string.Equals(e.Envelope.Type, EventTypes.RexWallSynced, StringComparison.Ordinal)).Select(e => h.Slice.Events.Payload<RexWallSynced>(e).Value.Code).ToList();
+            Assert.Equal([RexWallOutstanding.MovingCode, "ok"], codes);
             var auditEvent = h.Slice.Store.Events.Last(e => string.Equals(e.Envelope.Type, EventTypes.RexWallSynced, StringComparison.Ordinal));
             var payload = h.Slice.Events.Payload<RexWallSynced>(auditEvent).Value;
             Assert.Equal(new RexWallMove("blk-solo", "sess-a", "win-solo", "sess-wall"), Assert.Single(payload.Moved ?? []));
@@ -392,6 +438,9 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
         Assert.Empty(onProject.Value.TmuxPanes);
         Assert.Empty(onCustom.Value.TmuxPanes);
     }
+
+    private static bool IsWindowMove((string File, string[] Args) call) =>
+        call.Args.Contains("window", StringComparer.Ordinal) && call.Args.Contains("move", StringComparer.Ordinal);
 
     private static RexWallPane Rex(string block) => new("claude-code/" + block, TmuxSocket: null, TmuxSession: null, RexBlock: block);
 

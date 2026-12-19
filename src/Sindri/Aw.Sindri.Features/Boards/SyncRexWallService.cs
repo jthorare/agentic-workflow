@@ -33,7 +33,7 @@ internal sealed class SyncRexWallService(ICallerContextAccessor callers, BoardWa
         var plan = await collector.Collect(boardId, request.Rebuild, cancellationToken).ConfigureAwait(false);
         return plan.IsError
             ? plan.Error
-            : await SyncAndAudit(request.Board, plan.Value, cancellationToken).ConfigureAwait(false);
+            : await SyncAndAudit(request.Board, plan.Value with { BeforeMoves = (planned, ct) => audit.Record(new WallAuditEntry(request.Board, RexWallOutstanding.MovingCode, 0, 0, planned), ct) }, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<SyncRexWallResponse>> SyncAndAudit(string board, RexWallSyncPlan plan, CancellationToken cancellationToken)

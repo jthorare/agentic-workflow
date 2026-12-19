@@ -18,7 +18,7 @@ internal sealed class BoardWallAudit(ICallerContextAccessor callers, HeldLease h
         }
 
         var command = callers.Current is { } caller ? $"{caller.CommandId.Value}" : "none";
-        var entry = events.Entry(EventTypes.RexWallSynced, new RexWallSynced(audited.Target, audited.Code, audited.TiledCount, audited.ExternalCount) { Moved = audited.Moved is { Count: > 0 } ? audited.Moved : null }, $"{EventTypes.RexWallSynced}:{command}");
+        var entry = events.Entry(EventTypes.RexWallSynced, new RexWallSynced(audited.Target, audited.Code, audited.TiledCount, audited.ExternalCount) { Moved = audited.Moved is { Count: > 0 } ? audited.Moved : null }, $"{EventTypes.RexWallSynced}:{command}:{audited.Code}");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }

@@ -15,18 +15,45 @@ internal sealed class RexNativeWallTiler(RexCli cli)
 {
     internal sealed record Result(List<string> Tiled, List<string> External, IReadOnlyList<int> Ratios, IReadOnlyList<RexWallMove>? Moved = null);
 
-    internal Result Tile(RexBinary rex, RexWallSyncPlan plan, string? existingSessionId, CancellationToken cancellationToken)
+    /// <summary>What <see cref="Prepare"/> decided: the panes that can join the Wall, the ones that stay, the Wall session, and the windows <see cref="Finish"/> will move.</summary>
+    internal sealed record Prepared(List<string> Unmovable, IReadOnlyList<RexWallMove> Planned)
+    {
+        internal List<MovableBlock> Movable { get; init; } = [];
+
+        internal string? WallSession { get; init; }
+
+        internal string? Placeholder { get; init; }
+    }
+
+    /// <summary>Decides which panes join the Wall and makes the Wall session when none exists. Moves no window yet: the caller records <see cref="Prepared.Planned"/> first.</summary>
+    internal Prepared Prepare(RexBinary rex, RexWallSyncPlan plan, string? existingSessionId, CancellationToken cancellationToken)
     {
         var (movable, unmovable) = Partition(rex, plan.ExternalRexPanes, existingSessionId, cancellationToken);
         if (movable.Count == 0)
         {
-            return new Result([], unmovable, []);
+            return new Prepared(unmovable, []);
         }
 
         var (wallSid, placeholder) = EnsureWallSession(rex, plan, existingSessionId, cancellationToken);
         if (wallSid is null)
         {
-            return new Result([], [.. unmovable, .. movable.Select(static m => m.Block)], []);
+            return new Prepared([.. unmovable, .. movable.Select(static m => m.Block)], []);
+        }
+
+        var planned = movable
+            .Select(m => m.Facts.Window is { Length: > 0 } window && !string.Equals(m.Facts.Session, wallSid, StringComparison.Ordinal) ? new RexWallMove(m.Block, m.Facts.Session, window, wallSid) : null)
+            .OfType<RexWallMove>()
+            .ToList();
+        return new Prepared(unmovable, planned) { Movable = movable, WallSession = wallSid, Placeholder = placeholder };
+    }
+
+    /// <summary>Moves the planned windows into the Wall session and tiles them.</summary>
+    internal Result Finish(RexBinary rex, Prepared prepared, CancellationToken cancellationToken)
+    {
+        var (movable, unmovable) = (prepared.Movable, prepared.Unmovable);
+        if (prepared.WallSession is not { } wallSid)
+        {
+            return new Result([], unmovable, []);
         }
 
         var moved = MoveWindowsIntoWall(rex, wallSid, movable, cancellationToken);
@@ -40,7 +67,7 @@ internal sealed class RexNativeWallTiler(RexCli cli)
         }
 
         var ratios = ArrangeGrid(rex, wallSid, movable, cancellationToken);
-        if (placeholder is { Length: > 0 })
+        if (prepared.Placeholder is { Length: > 0 } placeholder)
         {
             _ = cli.Call(rex, RexWallArgv.CloseBlock(wallSid, placeholder), standardInput: null, cancellationToken);
         }
@@ -206,5 +233,5 @@ internal sealed class RexNativeWallTiler(RexCli cli)
         return blocks[0].GetString() is { } blk && RexBlockId.IsValid(blk) ? blk : null;
     }
 
-    private sealed record MovableBlock(string Target, string Block, RexBlockFacts Facts);
+    internal sealed record MovableBlock(string Target, string Block, RexBlockFacts Facts);
 }
