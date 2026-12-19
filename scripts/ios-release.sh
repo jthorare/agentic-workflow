@@ -1,0 +1,249 @@
+#!/bin/bash
+# scripts/ios-release.sh: publish the newest green commit of main to TestFlight from the owner's Mac.
+#
+#   scripts/ios-release.sh --dry-run     show every step up to the upload and build the app, with no key, no Apple, no state
+#   scripts/ios-release.sh               publish, if there is something to publish
+#   scripts/ios-release.sh --force       again: this commit was published, gave up, or changes nothing the app ships
+#   scripts/ios-release.sh --build N     use N as the build number; it must be above the last one
+#
+# Neither flag skips the CI check. One run:
+#   1. lock; fetch main into its own clone
+#   2. choose the commit: the newest on main, since the last published one, with every REQUIRED_CHECKS green on GitHub. A commit
+#      whose CI still runs is passed over for the one before it; a red one ends the run. No answer is not green.
+#   3. stop when nothing the phone app ships changed, or when this commit failed MAX_FAILURES times
+#   4. the build number: App Store Connect's highest plus 1, and always above the last one used here
+#   5. build unsigned from a fresh copy of the commit, with an environment that holds no id and no key
+#   6. put the app in an .xcarchive; xcodebuild signs and uploads it. This is the only command that gets the key
+#   7. write down the commit. The build number was written down before the upload, so a number is never used twice
+# Reads $AW_IOS_RELEASE_HOME (default ~/.aw-ios-release, mode 700): release.conf and AuthKey.p8, mode 600 each. Setup:
+# docs/ios/testflight.md. Exit: 0 published or nothing to do (it says which), 1 failed, 2 usage, 3 not a Mac. bash 3.2.
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=scripts/mac/common.sh
+. "$HERE/mac/common.sh"
+HOME_DIR=${AW_IOS_RELEASE_HOME:-$HOME/.aw-ios-release}
+CONF=$HOME_DIR/release.conf KEY=$HOME_DIR/AuthKey.p8 CLONE=$HOME_DIR/repo.git SRC=$HOME_DIR/src STATE=$HOME_DIR/state LOCK=$HOME_DIR/lock
+dry="" force="" build=""
+usage() { sed -n '4,7p' "$0" | sed 's/^# *//' >&2; echo "usage: scripts/ios-release.sh [--dry-run | [--force] [--build N]]" >&2; exit 2; }
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) dry=1; shift ;;
+    --force) force=1; shift ;;
+    --build) build=${2:-}; case "$build" in "" | *[!0-9]*) usage ;; esac; [ ${#build} -le 15 ] || usage; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[ "$(uname -s)" = Darwin ] || { echo "This runs on the owner's Mac." >&2; exit 3; }
+
+put() { echo "$2" >"$STATE/$1.new" && mv -f "$STATE/$1.new" "$STATE/$1"; }
+get() { cat "$STATE/$1" 2>/dev/null; }
+# say TEXT: the outcome, for status
+say() { echo "$1"; [ -n "$dry" ] || put outcome "$(date '+%Y-%m-%d %H:%M') $1"; }
+sha=""
+# failed TEXT: count it against the commit (or, before one is chosen, against the setup) and notify once, at MAX_FAILURES
+failed() {
+  local key=${sha:-setup} n=0 k c
+  echo "error: $1"; [ -z "$dry" ] || exit 1
+  if [ -d "$STATE" ]; then
+    read -r k c <<<"$(get failures)"; [ "${k:-}" != "$key" ] || n=$c
+    n=$((n + 1)); put failures "$key $n"; put reason "$1"; put outcome "$(date '+%Y-%m-%d %H:%M') failed: $1"
+    if [ "$n" = "${max:-3}" ]; then aw_notify "Phone app release" "Failed $n times: $1"; echo "That is $n times${sha:+ for $sha; it waits for a new commit, or --force}."; fi
+  fi
+  exit 1
+}
+
+# ---- settings ----
+umask 077; mkdir -p "$HOME_DIR"; [ -n "$dry" ] || mkdir -p "$STATE"
+gaps=""
+aw_private "$HOME_DIR" || failed "others can read $HOME_DIR: chmod 700 $HOME_DIR"
+for f in "$CONF" "$KEY"; do
+  if [ ! -s "$f" ]; then gaps="$gaps $f is missing (docs/ios/testflight.md)."; elif ! aw_private "$f"; then failed "others can read $f: chmod 600 $f"; fi
+done
+[ -z "$gaps" ] || [ -n "$dry" ] || failed "${gaps# }"
+setting() { # setting KEY PATTERN DEFAULT FILL: the value, checked; FILL stands in for a missing one in a dry run
+  local v; v=$(aw_conf "$CONF" "$1" "$3")
+  if [ -z "$v" ] && [ -n "$dry" ]; then v=$4; fi
+  [[ $v =~ ^$2$ ]] || { echo "$1 in $CONF is missing or not valid"; return 1; }
+  echo "$v"
+}
+team=$(setting APPLE_TEAM_ID '[A-Za-z0-9]+' "" dryrun) || failed "$team"
+key_id=$(setting ASC_KEY_ID '[A-Za-z0-9]+' "" dryrun) || failed "$key_id"
+issuer=$(setting ASC_ISSUER_ID '[A-Za-z0-9-]+' "" dryrun) || failed "$issuer"
+bundle=$(setting BUNDLE_ID '[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+' "" com.example.phone) || failed "$bundle"
+repo=$(setting REPO '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' jthorare/agentic-workflow "") || failed "$repo"
+max=$(setting MAX_FAILURES '[1-9][0-9]?' 3 "") || failed "$max"
+internal=$(setting INTERNAL_ONLY '[01]' 1 "") || failed "$internal"
+checks=$(aw_conf "$CONF" REQUIRED_CHECKS "CI result")
+project=$(aw_conf "$CONF" IOS_PROJECT "$IOS_PROJECT_DEFAULT")
+dev=$(aw_conf "$CONF" DEVELOPER_DIR); [ -z "$dev" ] || export DEVELOPER_DIR="$dev"
+
+# shellcheck disable=SC2154  # aw_lock sets it
+aw_lock "$LOCK" || { echo "another release is running (pid $aw_lock_pid): nothing to do"; exit 0; }
+raw=""
+tidy() { [ -z "$raw" ] || rm -f "$raw"; rm -f "${options:-}"; rm -rf "$LOCK"; }
+trap tidy EXIT; trap 'aw_end_child; exit 143' TERM INT
+
+# ---- 1. main ----
+git_() { git -c credential.helper= "$@"; }
+[ -d "$CLONE" ] || git_ clone -q --bare "https://github.com/$repo.git" "$CLONE" 2>/dev/null || failed "could not fetch $repo"
+git_ -C "$CLONE" fetch -q origin "+refs/heads/main:refs/heads/main" 2>/dev/null || failed "could not fetch $repo"
+last=$(get last-published-sha); last_build=$(get last-build-number); last_build=${last_build:-0}
+case "$last_build" in *[!0-9]*) failed "$STATE/last-build-number is not a number: write the last build number of App Store Connect in it" ;; esac
+if [ -n "$last" ] && ! git -C "$CLONE" merge-base --is-ancestor "$last" refs/heads/main 2>/dev/null; then
+  failed "the last published commit $last is not in main any more; if main was rewritten on purpose, delete $STATE/last-published-sha"
+fi
+
+# ---- 2. the newest green commit ----
+# ci_state SHA: green, red, pending (still running, or no run yet) or unknown (GitHub did not answer)
+ci_state() {
+  local rows name found app status result state=green
+  rows=$(gh api "repos/$repo/commits/$1/check-runs?per_page=100" --paginate -q '.check_runs[] | [.name, .app.slug, .status, (.conclusion // "-")] | @tsv' 2>/dev/null) || { echo unknown; return; }
+  while IFS= read -r name; do
+    found=""
+    while IFS=$'\t' read -r n app status result; do
+      [ "$n" = "$name" ] && [ "$app" = github-actions ] || continue
+      found=1
+      if [ "$status" != completed ]; then [ $state = red ] || state=pending
+      elif [ "$result" != success ]; then state=red; fi
+    done <<<"$rows"
+    [ -n "$found" ] || [ $state = red ] || state=pending
+  done < <(echo "$checks" | tr '|' '\n')
+  echo $state
+}
+[ -n "$(echo "$checks" | tr -d '| ')" ] || failed "REQUIRED_CHECKS in $CONF is empty"
+pick="" seen=0
+for c in $(git -C "$CLONE" rev-list --first-parent -n 30 refs/heads/main ${last:+"^$last"}) $last; do
+  if [ "$c" = "$last" ] && [ -z "$force" ]; then
+    if [ $seen = 0 ]; then say "$c is already build $last_build: nothing to do"; else say "$c is already build $last_build, and CI has not finished on anything newer"; fi
+    [ -z "$dry" ] && { rm -f "$STATE/ci-red"; exit 0; }
+    pick=$c; break
+  fi
+  case $(ci_state "$c") in
+    green) pick=$c; break ;;
+    pending) seen=1 ;;
+    unknown) failed "could not read CI of $c from GitHub" ;;
+    *)
+      say "not published: CI is red at $c"
+      if [ -z "$dry" ]; then
+        [ -f "$STATE/ci-red" ] || aw_notify "Phone app release" "Not published: main's CI is red. It goes on once main is green."
+        touch "$STATE/ci-red"; exit 0
+      fi
+      echo "(dry run: a real run would stop here; this one shows the rest)"; pick=$c; break ;;
+  esac
+done
+if [ -z "$pick" ]; then
+  say "not published: CI has not finished on any commit of main"
+  [ -n "$dry" ] || exit 0
+  echo "(dry run: a real run would stop here; this one shows the rest)"; pick=$(git -C "$CLONE" rev-parse refs/heads/main)
+fi
+sha=$pick; short=${sha:0:7}; [ -n "$dry" ] || rm -f "$STATE/ci-red"
+
+# ---- 3. worth a build? ----
+read -r k n <<<"$(get failures)"
+if [ -z "$dry$force" ] && [ "${k:-}" = "$sha" ] && [ "${n:-0}" -ge "$max" ]; then
+  say "gave up on $sha after $n tries ($(get reason)): waits for a new commit, or --force"; exit 0
+fi
+if [ -n "$last" ] && [ "$last" != "$sha" ] && [ -z "$force" ]; then
+  paths=$(aw_conf "$CONF" APP_PATHS | tr ' ' '\n')
+  # no list (a build variable in a reference) means no skip
+  [ -n "$paths" ] || paths=$(node "$HERE/ios-ship-paths.mjs" "$CLONE" "$sha" "$project" 2>/dev/null) || paths=""
+  if [ -n "$paths" ]; then
+    specs=(); while IFS= read -r p; do [ -z "$p" ] || specs+=(":(top,literal)$p"); done <<<"$paths"
+    if git -C "$CLONE" diff --quiet "$last" "$sha" -- "${specs[@]}"; then
+      say "nothing the phone app ships changed between ${last:0:7} and $short: no new build"; [ -n "$dry" ] || exit 0
+    fi
+  fi
+fi
+
+# ---- 4. build number ----
+logs=$HOME_DIR/logs/$(date +%Y%m%d-%H%M%S)-$short; mkdir -p "$logs"
+find "$HOME_DIR/logs" -mindepth 1 -maxdepth 1 -type d | sort -r | tail -n +11 | while IFS= read -r d; do rm -rf "$d"; done
+if [ -n "$build" ]; then
+  [ "$build" -gt "$last_build" ] || { echo "error: --build $build is not above the last build number $last_build" >&2; exit 2; }
+elif [ -n "$dry" ]; then build=$((last_build + 1))
+else
+  build=$(AW_ASC_KEY_FILE="$KEY" AW_ASC_KEY_ID="$key_id" AW_ASC_ISSUER_ID="$issuer" AW_ASC_BUNDLE_ID="$bundle" node "$HERE/ios-asc.mjs" next-build-number 2>"$logs/asc.log") \
+    || failed "no build number: $(sed 's/^error: //' "$logs/asc.log" | head -n 1)"
+  # Apple lists an upload only after it has processed it
+  [ "$build" -gt "$last_build" ] || build=$((last_build + 1))
+fi
+echo "publishing $sha as build $build. Logs: $logs"
+
+# ---- 5. build, unsigned ----
+rm -rf "$SRC"; mkdir -p "$SRC"
+git -C "$CLONE" archive --format=tar "$sha" | tar -xf - -C "$SRC" || failed "could not write the files of $sha to $SRC"
+clean() {
+  local e
+  e=(env -i "HOME=$HOME" "PATH=$PATH" "TMPDIR=${TMPDIR:-/tmp}" LANG=en_US.UTF-8 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+    MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false)
+  if [ -n "${DEVELOPER_DIR:-}" ]; then e+=("DEVELOPER_DIR=$DEVELOPER_DIR"); fi
+  if [ -n "${DOTNET_ROOT:-}" ]; then e+=("DOTNET_ROOT=$DOTNET_ROOT"); fi
+  "${e[@]}" "$@"
+}
+aw_dotnet() { clean dotnet "$@"; }
+missing=$(aw_ios_missing "$SRC" "$project") || failed "this Mac lacks something the build needs: $(echo "$missing" | sed 's/^- //' | tr '\n' ' ')"
+cd "$SRC" || failed "no $SRC"
+# an unsigned archive has no entitlements, so the signing at the upload would drop them without a word
+if [ -n "$(aw_dotnet msbuild "$project" -getProperty:CodesignEntitlements 2>/dev/null | tr -d '[:space:]')" ] || [ -f "$(dirname "$project")/Entitlements.plist" ]; then
+  failed "the phone app now has entitlements, and this release signs at the upload, which would drop them: scripts/ios-release.sh needs a change first"
+fi
+echo "building (unsigned)"
+# masked COMMAND...: run it with its output in a log, without the ids. They are in the file only until the command ends
+masked() {
+  local log=$1 rc; shift; raw=$logs/.raw
+  aw_limit 5400 "$@" >"$raw" 2>&1; rc=$?
+  sed -e "s/$team/***/g" -e "s/$key_id/***/g" -e "s/$issuer/***/g" "$raw" >"$log"; rm -f "$raw"; raw=""
+  return $rc
+}
+masked "$logs/build.log" clean dotnet build "$project" -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false "-p:ApplicationId=$bundle" "-p:ApplicationVersion=$build" \
+  || failed "the build failed: $(aw_build_errors "$logs/build.log" 3 | tr '\n' ' ')($logs/build.log)"
+app=$(aw_built_app "$SRC/$(dirname "$project")" Release ios-arm64)
+[ -n "$app" ] || failed "the build made no .app ($logs/build.log)"
+[ "$(aw_plist_value "$app/Info.plist" CFBundleIdentifier)" = "$bundle" ] || failed "the built app does not have the BUNDLE_ID of release.conf: is CFBundleIdentifier fixed in its Info.plist?"
+[ "$(aw_plist_value "$app/Info.plist" CFBundleVersion)" = "$build" ] || failed "the built app is not build $build: is CFBundleVersion fixed in its Info.plist?"
+if [ -n "$dry" ]; then
+  echo "would upload $(basename "$app") $(aw_plist_value "$app/Info.plist" CFBundleShortVersionString) (build $build) to TestFlight."
+  echo "Not done in a dry run: ask App Store Connect for the number, sign, upload, write down the commit."
+  [ -z "$gaps" ] || echo "Before a real run:$gaps"
+  exit 0
+fi
+
+# ---- 6. archive, sign, upload ----
+archive=$SRC/Phone.xcarchive; mkdir -p "$archive/Products/Applications" "$archive/dSYMs"
+for d in "$(dirname "$app")"/*.dSYM; do [ ! -d "$d" ] || mv "$d" "$archive/dSYMs/"; done
+mv "$app" "$archive/Products/Applications/" || failed "could not write the archive"
+python3 -I - "$archive" "$(basename "$app")" <<'PY' || failed "could not write the archive"
+import datetime, plistlib, sys
+archive, app = sys.argv[1:]
+with open("%s/Products/Applications/%s/Info.plist" % (archive, app), "rb") as f:
+    info = plistlib.load(f)
+props = {k: info[k] for k in ("CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion")}
+props.update(ApplicationPath="Applications/" + app, Architectures=["arm64"], SigningIdentity="")
+with open(archive + "/Info.plist", "wb") as f:
+    plistlib.dump({"ApplicationProperties": props, "ArchiveVersion": 2, "CreationDate": datetime.datetime.now(), "Name": "Phone", "SchemeName": "Phone"}, f)
+PY
+options=$logs/ExportOptions.plist
+cat >"$options" <<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>method</key><string>app-store-connect</string>
+  <key>destination</key><string>upload</string>
+  <key>signingStyle</key><string>automatic</string>
+  <key>teamID</key><string>$team</string>
+  <key>uploadSymbols</key><true/>
+  <key>manageAppVersionAndBuildNumber</key><false/>
+  <key>testFlightInternalTestingOnly</key><$([ "$internal" = 1 ] && echo true || echo false)/>
+</dict></plist>
+XML
+echo "signing and uploading"
+put last-build-number "$build"
+masked "$logs/upload.log" xcodebuild -exportArchive -archivePath "$archive" -exportPath "$SRC/export" -exportOptionsPlist "$options" \
+  -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer" \
+  || failed "the upload failed ($logs/upload.log): $(grep -m 1 -i 'error' "$logs/upload.log")"
+grep "Upload succeeded" "$logs/upload.log" >/dev/null || failed "xcodebuild ended well but its log has no \"Upload succeeded\" ($logs/upload.log)"
+
+# ---- 7. the record ----
+put last-published-sha "$sha"; rm -f "$STATE/failures" "$STATE/reason"
+cd / && rm -rf "$SRC"
+say "uploaded $sha as build $build. TestFlight shows it once Apple has processed it."

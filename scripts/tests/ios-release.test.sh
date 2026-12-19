@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# scripts/ios-release*.sh, ios-asc.mjs and ios-ship-paths.mjs against stub Mac tools, a stub gh, a real git repo as "GitHub" and a
+# fake App Store Connect on loopback: which commit is published, what stops it, build numbers, retries, the lock, the key's
+# path, the hourly agent. Never Apple, never a real key (one is made for the run), never launchd.
+# Run: bash scripts/tests/ios-release.test.sh   (MAC_TEST_BASH=<bash 3.2> runs the scripts under that bash)
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# shellcheck source=scripts/tests/mac-stubs.sh
+. "$ROOT/scripts/tests/mac-stubs.sh"
+T="$(cd "$(mktemp -d)" && pwd -P)"; ASC=""; HOLD=""
+# shellcheck disable=SC2154
+trap 'for p in $ASC $HOLD; do kill "$p" 2>/dev/null; done; rm -rf "$T"' EXIT
+mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; R=$H/.aw-ios-release; U=src/Sindri/Aw.Sindri.Ui; P=$U.iOS/Aw.Sindri.Ui.iOS.csproj
+
+G="$T/gh.git"; W="$T/work"; git init -q --bare "$G"; git init -q -b main "$W"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com GIT_CONFIG_NOSYSTEM=1
+mkdir -p "$W/scripts" "$W/$U.iOS" "$W/$U" "$W/src/Kernel" "$W/docs"
+cp -R "$ROOT/scripts/mac" "$W/scripts/"; cp "$ROOT"/scripts/ios-* "$W/scripts/" 2>/dev/null
+echo '{"sdk":{"version":"10.0.403"}}' >"$W/global.json"; echo '<Project><ItemGroup><ProjectReference Include="..\Aw.Sindri.Ui\Aw.Sindri.Ui.csproj" /></ItemGroup></Project>' >"$W/$P"
+echo '<Project><ItemGroup><ProjectReference Include="..\..\Kernel\Kernel.csproj" /><AvaloniaResource Include="..\..\..\assets\**" /></ItemGroup></Project>' >"$W/$U/Aw.Sindri.Ui.csproj"
+echo '<Project/>' >"$W/src/Kernel/Kernel.csproj"
+printf '[url "%s"]\n\tinsteadOf = https://github.com/acme/app.git\n' "$G" >"$H/.gitconfig"; unset GIT_CONFIG_GLOBAL
+commit() { mkdir -p "$W/$(dirname "$1")"; echo "$RANDOM$RANDOM" >>"$W/$1"; git -C "$W" add -A; git -C "$W" commit -qm "$1"; git -C "$W" push -q "$G" main; git -C "$W" rev-parse HEAD; }
+ci() { # ci SHA STATUS CONCLUSION [NAME] [APP]
+  jq -n --arg s "$2" --arg c "$3" --arg n "${4:-CI result}" --arg a "${5:-github-actions}" '{check_runs:[{name:"Other job",app:{slug:"github-actions"},status:"completed",conclusion:"failure"},{name:$n,app:{slug:$a},status:$s,conclusion:(if $c == "" then null else $c end)}]}' >"$F/gh/repos_acme_app_commits_$1_check_runs.json"
+}
+green() { ci "$1" completed success; }
+
+# a fake App Store Connect that checks the token against a key made for this run
+mkdir -p "$R"; chmod 700 "$R"; openssl ecparam -name prime256v1 -genkey -noout 2>/dev/null | openssl pkcs8 -topk8 -nocrypt -out "$R/AuthKey.p8" 2>/dev/null; chmod 600 "$R/AuthKey.p8"
+cat >"$T/asc.mjs" <<'J'
+import { createServer } from "node:http"; import { createPublicKey, verify } from "node:crypto"; import { readFileSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
+const [key, dir] = process.argv.slice(2), pub = createPublicKey(readFileSync(key));
+createServer((q, r) => {
+  appendFileSync(`${dir}/asc.calls`, `${q.url}\n`);
+  const send = (c, b) => { r.writeHead(c, { "content-type": "application/json" }); r.end(JSON.stringify(b)); };
+  const [h, p, s] = (q.headers.authorization ?? "").replace("Bearer ", "").split(".");
+  const c = p ? JSON.parse(Buffer.from(p, "base64url")) : {};
+  if (!s || !verify("sha256", Buffer.from(`${h}.${p}`), { key: pub, dsaEncoding: "ieee-p1363" }, Buffer.from(s, "base64url")) || c.iss !== "fixture-issuer" || c.exp - c.iat > 1200) return send(401, { errors: [{ detail: "bad token" }] });
+  if (existsSync(`${dir}/asc.500`)) return send(500, { errors: [{ detail: "try later" }] });
+  const u = new URL(q.url, "http://x");
+  if (u.pathname === "/v1/apps") return send(200, { data: u.searchParams.get("filter[bundleId]") === "com.example.fixture" ? [{ id: "9" }] : [] });
+  const v = readFileSync(`${dir}/asc.builds`, "utf8").split(/\s+/).filter(Boolean).map((x) => ({ attributes: { version: x } }));
+  if (existsSync(`${dir}/asc.elsewhere`)) return send(200, { data: v, links: { next: "http://example.com/v1/builds" } });
+  if (u.searchParams.get("cursor")) return send(200, { data: v.slice(1) });
+  send(200, { data: v.slice(0, 1), links: { next: `http://127.0.0.1:${r.socket.localPort}/v1/builds?cursor=2` } });
+}).listen(0, "127.0.0.1", function () { writeFileSync(`${dir}/asc.port`, String(this.address().port)); });
+J
+echo "3 41 2.0" >"$F/asc.builds"; node "$T/asc.mjs" "$R/AuthKey.p8" "$F" & ASC=$!
+for _ in $(seq 50); do [ -s "$F/asc.port" ] && break; sleep 0.1; done
+AW_ASC_API_BASE="http://127.0.0.1:$(cat "$F/asc.port")"; export AW_ASC_API_BASE
+conf() { sed -i.bak "/^$1=/d" "$R/release.conf"; echo "$1=$2" >>"$R/release.conf"; rm -f "$R/release.conf.bak"; chmod 600 "$R/release.conf"; }
+full_conf() { printf 'REPO=acme/app\nAPPLE_TEAM_ID=fixtureteam\nASC_KEY_ID=fixturekey\nASC_ISSUER_ID=fixture-issuer\nBUNDLE_ID=com.example.fixture\n' >"$R/release.conf"; chmod 600 "$R/release.conf"; }
+full_conf; echo "** EXPORT SUCCEEDED ** Upload succeeded, team fixtureteam key fixturekey fixture-issuer" >"$F/export.out"
+rel() { mac_run "$MAC_BASH" "$ROOT/scripts/ios-release.sh" "$@"; }
+state() { cat "$R/state/$1" 2>/dev/null; }
+uploads() { grep -c -- -exportArchive "$MAC/calls/xcodebuild" 2>/dev/null || true; }
+none() { check "$1: nothing uploaded" test "$(uploads)" -eq 0 2>/dev/null; }
+fresh() { rm -rf "$R/state" "$R/lock" "$F/asc.calls" "$F/asc.500"; rm -f "$F"/gh/repos*; calls_reset; full_conf; echo 0 >"$F/build.exit"; echo 0 >"$F/export.exit"; touch "$MAC/calls/xcodebuild"; }
+
+A=$(commit "$U/a.cs")
+echo "== dry run"
+fresh; ci "$A" completed failure; rel --dry-run; expect "red CI: says it would stop, and still shows the rest" 0 "CI is red at $A" "would stop here" "would upload"
+none "dry run"; check_not "no App Store Connect" test -e "$F/asc.calls"; check_not "no state" test -e "$R/state/last-build-number"
+check "it builds the real thing, unsigned" called dotnet "-c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false"
+mv "$R" "$T/R"; green "$A"; printf '[url "%s"]\n\tinsteadOf = https://github.com/jthorare/agentic-workflow.git\n' "$G" >>"$H/.gitconfig"; cp "$F/gh/repos_acme_app_commits_${A}_check_runs.json" "$F/gh/repos_jthorare_agentic_workflow_commits_${A}_check_runs.json"
+rel --dry-run; expect "works before any setup, and names what is missing" 0 "release.conf" "AuthKey.p8" "would upload"; rm -rf "$R"; mv "$T/R" "$R"
+
+echo "== only a green commit of main"
+fresh; ci "$A" completed failure; rel; expect "red" 0 "not published: CI is red at $A"; none red
+check_not "and builds nothing" grep -q "^build " "$MAC/calls/dotnet"; check "one notification" test "$(wc -l <"$MAC/calls/osascript")" -eq 1; rel; check "not one an hour" test "$(wc -l <"$MAC/calls/osascript")" -eq 1
+for c in cancelled timed_out skipped neutral action_required startup_failure; do fresh; ci "$A" completed $c; rel; none "$c"; done
+fresh; ci "$A" in_progress ""; rel; expect "still running" 0 "not published"; none "still running"
+fresh; echo '{"total_count":0,"check_runs":[]}' >"$F/gh/repos_acme_app_commits_${A}_check_runs.json"; rel; expect "no CI at all" 0 "not published"; none "no CI"
+fresh; ci "$A" completed success "Other"; rel; none "the required check is missing"
+fresh; ci "$A" completed success "CI result" some-app; rel; none "a check of the same name from another app"
+fresh; green "$A"; jq '.check_runs += [{name:"CI result",app:{slug:"github-actions"},status:"completed",conclusion:"failure"}]' "$F/gh/repos_acme_app_commits_${A}_check_runs.json" >"$T/j"; cp "$T/j" "$F/gh/repos_acme_app_commits_${A}_check_runs.json"; rel; none "two runs of the check, one red"
+fresh; green "$A"; echo 1 >"$F/api.exit"; rel; expect "GitHub does not answer" 1 "could not read CI"; none "no answer"; rm "$F/api.exit"
+fresh; green "$A"; conf REQUIRED_CHECKS "CI result|Second"; rel; none "one of two required checks missing"
+fresh; ci "$A" completed failure; rel --force; none "--force does not skip CI"
+
+echo "== publish"
+fresh; green "$A"; rel; expect "green" 0 "uploaded $A as build 42"; check "one upload" test "$(uploads)" -eq 1
+check "state" test "$(state last-published-sha) $(state last-build-number)" = "$A 42"
+check "unsigned build with the id and number" called dotnet "-p:EnableCodeSigning=false -p:ApplicationId=com.example.fixture -p:ApplicationVersion=42"
+check_not "the build's environment has no id and no key" grep -qiE "fixtureteam|fixturekey|fixture-issuer|aw-ios-release/Auth|ASC_" "$MAC/env/dotnet"
+check "the key goes to the export only" test "$(grep -rl "AuthKey.p8" "$MAC/calls" "$MAC/env" | xargs -n1 basename | sort -u | tr '\n' ' ')" = "xcodebuild "
+check "the archive holds the app" grep -q "ApplicationPath" "$F/last-archive.txt"
+check_not "no id in any log" grep -rqE "fixtureteam|fixturekey|fixture-issuer" "$R/logs"; check "but the log is there" grep -rq "Upload succeeded" "$R/logs"
+check_not "no export options left" test -n "$(find "$R/logs" -name ExportOptions.plist)"
+rel; expect "one commit, one build" 0 "already build 42"; check "no second upload" test "$(uploads)" -eq 1
+B=$(commit docs/x.md); green "$B"; rel; expect "a commit the app does not ship" 0 "nothing the phone app ships changed"; check "is not uploaded" test "$(uploads)" -eq 1
+C=$(commit src/Kernel/k.cs); green "$C"; rel; expect "a project two references away does ship; never below the last number" 0 "uploaded $C as build 43"
+D=$(commit assets/logo.txt); green "$D"; rel; expect "so does a file linked from outside" 0 "uploaded $D as build 44"
+E=$(commit "$U/e.cs"); ci "$E" in_progress ""; rel; expect "CI still runs on the newest" 0 "already build 44"
+D2=$(commit "$U/f.cs"); ci "$D2" in_progress ""; green "$E"; rel; expect "the newest green one goes" 0 "uploaded $E as build 45"
+ci "$D2" completed failure; rel; expect "red again" 0 "CI is red at $D2"
+conf APP_PATHS "docs"; green "$D2"; rel; expect "APP_PATHS replaces the list" 0 "nothing the phone app ships changed"
+fresh; mkdir -p "$R/state"; echo 0123456789012345678901234567890123456789 >"$R/state/last-published-sha"; green "$D2"; rel; expect "the last published commit is not in main: stops" 1 "is not in main"; none "rewritten main"
+
+echo "== failures"
+fresh; green "$D2"; echo 1 >"$F/build.exit"; echo "/x/A.cs(1,1): error CS1002: x" >"$F/build.out"; rel; expect "a failed build" 1 "error CS1002"; check_not "quiet the first time" test -e "$MAC/calls/osascript"
+rel; rel; expect "the third" 1 "3 times"; check "one notification" test "$(wc -l <"$MAC/calls/osascript")" -eq 1
+calls_reset; rel; expect "then it waits for a new commit" 0 "gave up on"; check_not "without building" grep -q "^build " "$MAC/calls/dotnet"; check_not "or notifying" test -e "$MAC/calls/osascript"
+echo 0 >"$F/build.exit"; echo ok >"$F/build.out"; rel --force; expect "--force tries again" 0 "uploaded $D2 as build 42"; check "and clears the count" test ! -e "$R/state/failures"
+fresh; green "$D2"; echo "** EXPORT SUCCEEDED **" >"$F/export.out"; rel; expect "exit 0 without Upload succeeded is a failure" 1 "no \"Upload succeeded\""; check_not "not published" test -e "$R/state/last-published-sha"
+check "its number is spent" test "$(state last-build-number)" = 42; echo "Upload succeeded" >"$F/export.out"; rel; expect "the retry takes the next" 0 "as build 43"
+fresh; green "$D2"; echo 70 >"$F/export.exit"; rel; expect "a refused upload" 1 "upload"; echo 0 >"$F/export.exit"
+fresh; green "$D2"; touch "$F/asc.500"; rel; expect "App Store Connect is down" 1 "500"; none "ASC down"; rm "$F/asc.500"
+fresh; green "$D2"; touch "$F/asc.elsewhere"; rel; expect "a next page on another host is not followed" 1 "another host"; rm "$F/asc.elsewhere"
+fresh; green "$D2"; echo com.example.other >"$T/x"; conf BUNDLE_ID com.example.other; rel; expect "an app Apple does not know" 1 "no app with"; none "unknown app"
+fresh; green "$D2"; echo Entitlements.plist >"$F/prop-CodesignEntitlements"; rel; expect "entitlements would be lost: stops" 1 "entitlements"; none entitlements; rm "$F/prop-CodesignEntitlements"
+fresh; green "$D2"; echo 27.1 >"$F/xcode"; rel; expect "another Xcode" 1 "needs Xcode 27.0"; none Xcode; echo 27.0 >"$F/xcode"
+fresh; green "$D2"; chmod 644 "$R/AuthKey.p8"; rel; expect "a key others can read" 1 "chmod 600"; none "open key"; chmod 600 "$R/AuthKey.p8"
+fresh; green "$D2"; chmod 755 "$R"; rel; expect "a folder others can read" 1 "chmod 700"; chmod 700 "$R"
+fresh; green "$D2"; conf BUNDLE_ID 'x;touch '"$T"'/ran'; rel; expect "a value that is no bundle id" 1 "BUNDLE_ID"; check_not "never runs" test -e "$T/ran"
+fresh; green "$D2"; mkdir -p "$R/state"; echo 41 >"$R/state/last-build-number"; rel --build 41; expect "--build below the last is refused" 2 "not above"; rel --build 50; expect "--build above" 0 "as build 50"
+fresh; green "$D2"; mkdir -p "$R/state"; echo broken >"$R/state/last-build-number"; rel; expect "a broken last number stops it" 1 "last-build-number"; none "broken number"
+rel --nope; expect "usage" 2 "usage"
+
+echo "== the lock"
+fresh; green "$D2"; mkdir -p "$R/lock"; sleep 60 & HOLD=$!; { echo $HOLD; LC_ALL=C ps -o lstart= -p $HOLD | tr -s ' ' | sed 's/^ //;s/ $//'; } >"$R/lock/owner"
+rel; expect "another release runs" 0 "another release is running"; none locked
+{ echo $HOLD; echo "Thu Jan 1 00:00:00 1970"; } >"$R/lock/owner"; rel; expect "a pid that was used again is stale" 0 "as build 42"; check_not "the lock is gone after" test -e "$R/lock"
+kill "$HOLD"; wait "$HOLD" 2>/dev/null; HOLD=""
+
+echo "== the hourly agent"
+ag() { mac_run "$MAC_BASH" "$ROOT/scripts/ios-release-agent.sh" "$@"; }
+PL=$H/Library/LaunchAgents/dev.agentic-workflow.ios-release.plist
+fresh; ag install --interval 60; expect "not more than every 5 minutes" 2 "300"; mv "$R/AuthKey.p8" "$T/k"; ag install; expect "no key: installs nothing" 1 "AuthKey.p8"; check_not "no plist" test -e "$PL"; mv "$T/k" "$R/AuthKey.p8"
+ag install; expect "install" 0 "every 3600 s"
+check "an hourly agent that does not run at load, with no id in it" python3 -I -c 'import plistlib,sys; b=open(sys.argv[1],"rb").read(); d=plistlib.loads(b); assert d["StartInterval"]==3600 and not d.get("RunAtLoad") and b"fixture" not in b and sys.argv[2] in d["EnvironmentVariables"]["PATH"]' "$PL" "$MAC/bin"
+stub() { mac_run /usr/bin/env AW_IOS_RELEASE_HOME="$R" "$MAC_BASH" "$R/bin/ios-release.sh"; }
+green "$D2"; stub; expect "the agent's stub runs main's own copy" 0 "as build 42"
+sed -i.bak '2i\
+echo "this is the new copy"' "$W/scripts/ios-release.sh"; rm -f "$W/scripts/ios-release.sh.bak"; N=$(commit docs/y.md); green "$N"; stub; expect "a change on main needs no reinstall" 0 "this is the new copy"
+mv "$G" "$G.away"; stub; expect "no network" 1 "could not fetch"; check_not "quiet at first" called osascript "fetch"; stub; stub; stub; check "one notification after three" test "$(grep -c fetch "$MAC/calls/osascript")" -eq 1; mv "$G.away" "$G"
+python3 -c "print('x' * 1200000)" >"$R/logs/agent.log"; stub; check "the agent's log is cut" test "$(wc -c <"$R/logs/agent.log")" -lt 300000
+for i in $(seq 10 25); do mkdir -p "$R/logs/202001$i-000000-aaaaaaa"; done; green "$N"; commit "$U/z.cs" >"$T/z"; green "$(cat "$T/z")"; rel; check "the newest 10 run logs stay" test "$(find "$R/logs" -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 10
+ag status; expect "status" 0 "loaded" "uploaded"; ag uninstall; expect "uninstall" 0 "removed"; check_not "no plist" test -e "$PL"; check_not "no agent" test -e "$F/loaded"; check "the key and the state stay" test -s "$R/AuthKey.p8"
+finish

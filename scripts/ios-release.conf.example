@@ -1,0 +1,24 @@
+# ~/.aw-ios-release/release.conf: KEY=value lines, read as text, never run. Mode 600, in a folder of mode 700, next to
+# AuthKey.p8. Keep your copy out of every repo. What each value is and where to find it: docs/ios/testflight.md.
+APPLE_TEAM_ID=
+ASC_KEY_ID=
+ASC_ISSUER_ID=
+BUNDLE_ID=
+
+# The repo, and the GitHub checks that must be green on a commit before it is published ("|" between names).
+REPO=jthorare/agentic-workflow
+REQUIRED_CHECKS=CI result
+
+# 1: the build can go to your own team's testers only, never to outside testers or the App Store.
+INTERNAL_ONLY=1
+
+# Tries of one commit before it waits for the next one.
+MAX_FAILURES=3
+
+# Folders whose change makes a new build worth it, with spaces. Empty: the phone project, every project it refers to and the
+# shared build files, read from the commit itself.
+# APP_PATHS=
+
+# Another Xcode than xcode-select's, or another iOS project.
+# DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+# IOS_PROJECT=src/Sindri/Aw.Sindri.Ui.iOS/Aw.Sindri.Ui.iOS.csproj
