@@ -30508,8 +30508,50 @@ Aw.Sindri.Core.Boards.BoardCardRunSummary.Equals(Aw.Sindri.Core.Boards.BoardCard
 override Aw.Sindri.Core.Boards.BoardCardRunSummary.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Boards.BoardCardRunSummary.GetHashCode() -> int
 override Aw.Sindri.Core.Boards.BoardCardRunSummary.ToString() -> string!
+override Aw.Sindri.Core.Boards.WorktreeCollision.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.WorktreeCollision.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.WorktreeCollision.ToString() -> string!
+override Aw.Sindri.Core.Boards.WorktreeChangeSet.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.WorktreeChangeSet.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.WorktreeChangeSet.ToString() -> string!
 static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator !=(Aw.Sindri.Core.Boards.BoardCardRunSummary? left, Aw.Sindri.Core.Boards.BoardCardRunSummary? right) -> bool
 static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator ==(Aw.Sindri.Core.Boards.BoardCardRunSummary? left, Aw.Sindri.Core.Boards.BoardCardRunSummary? right) -> bool
+static Aw.Sindri.Core.Boards.WorktreeCollision.operator !=(Aw.Sindri.Core.Boards.WorktreeCollision? left, Aw.Sindri.Core.Boards.WorktreeCollision? right) -> bool
+static Aw.Sindri.Core.Boards.WorktreeCollision.operator ==(Aw.Sindri.Core.Boards.WorktreeCollision? left, Aw.Sindri.Core.Boards.WorktreeCollision? right) -> bool
+static Aw.Sindri.Core.Boards.WorktreeCollisionRules.Claimants(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.WorktreeChangeSet!>! diffs, System.Collections.Generic.IReadOnlySet<string!>! roots, string! root) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Boards.WorktreeCollisionRules.Detect(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.WorktreeChangeSet!>! diffs, System.Collections.Generic.IReadOnlySet<string!>! roots) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.WorktreeCollision!>!
+static Aw.Sindri.Core.Boards.WorktreeCollisionRules.IsRootMarker(string! path) -> bool
+static Aw.Sindri.Core.Boards.WorktreeCollisionRules.RootsOf(System.Collections.Generic.IEnumerable<string!>! paths) -> System.Collections.Generic.IReadOnlySet<string!>!
+static Aw.Sindri.Core.Boards.WorktreeChangeSet.operator !=(Aw.Sindri.Core.Boards.WorktreeChangeSet? left, Aw.Sindri.Core.Boards.WorktreeChangeSet? right) -> bool
+static Aw.Sindri.Core.Boards.WorktreeChangeSet.operator ==(Aw.Sindri.Core.Boards.WorktreeChangeSet? left, Aw.Sindri.Core.Boards.WorktreeChangeSet? right) -> bool
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.get -> Aw.Sindri.Core.Boards.BoardCardRunSummary?
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.init -> void
+Aw.Sindri.Core.Boards.CollisionSeverity
+Aw.Sindri.Core.Boards.CollisionSeverity.Blocking = 1 -> Aw.Sindri.Core.Boards.CollisionSeverity
+Aw.Sindri.Core.Boards.CollisionSeverity.Warning = 0 -> Aw.Sindri.Core.Boards.CollisionSeverity
+Aw.Sindri.Core.Boards.WorktreeCollision
+Aw.Sindri.Core.Boards.WorktreeCollision.<Clone>$() -> Aw.Sindri.Core.Boards.WorktreeCollision!
+Aw.Sindri.Core.Boards.WorktreeCollision.Deconstruct(out string! First, out string! Second, out System.Collections.Generic.IReadOnlyList<string!>! Files, out string? TerraformRoot, out Aw.Sindri.Core.Boards.CollisionSeverity Severity) -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.Equals(Aw.Sindri.Core.Boards.WorktreeCollision? other) -> bool
+Aw.Sindri.Core.Boards.WorktreeCollision.Files.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.WorktreeCollision.Files.init -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.First.get -> string!
+Aw.Sindri.Core.Boards.WorktreeCollision.First.init -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.Second.get -> string!
+Aw.Sindri.Core.Boards.WorktreeCollision.Second.init -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.Severity.get -> Aw.Sindri.Core.Boards.CollisionSeverity
+Aw.Sindri.Core.Boards.WorktreeCollision.Severity.init -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.TerraformRoot.get -> string?
+Aw.Sindri.Core.Boards.WorktreeCollision.TerraformRoot.init -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.WorktreeCollision(string! First, string! Second, System.Collections.Generic.IReadOnlyList<string!>! Files, string? TerraformRoot, Aw.Sindri.Core.Boards.CollisionSeverity Severity) -> void
+Aw.Sindri.Core.Boards.WorktreeCollisionRules
+Aw.Sindri.Core.Boards.WorktreeChangeSet
+Aw.Sindri.Core.Boards.WorktreeChangeSet.<Clone>$() -> Aw.Sindri.Core.Boards.WorktreeChangeSet!
+Aw.Sindri.Core.Boards.WorktreeChangeSet.Deconstruct(out string! Worktree, out System.Collections.Generic.IReadOnlyList<string!>! Files) -> void
+Aw.Sindri.Core.Boards.WorktreeChangeSet.Equals(Aw.Sindri.Core.Boards.WorktreeChangeSet? other) -> bool
+Aw.Sindri.Core.Boards.WorktreeChangeSet.Files.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.WorktreeChangeSet.Files.init -> void
+Aw.Sindri.Core.Boards.WorktreeChangeSet.Worktree.get -> string!
+Aw.Sindri.Core.Boards.WorktreeChangeSet.Worktree.init -> void
+Aw.Sindri.Core.Boards.WorktreeChangeSet.WorktreeChangeSet(string! Worktree, System.Collections.Generic.IReadOnlyList<string!>! Files) -> void
 static Aw.Sindri.Core.Sandbox.Plan.SeatbeltProfile.TraversalAncestors(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan) -> System.Collections.Generic.IReadOnlySet<string!>!
