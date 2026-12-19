@@ -208,6 +208,39 @@ test_a_suite_that_leaves_a_temp_dir_in_its_tmpdir_fails_with_the_names() {
   echo "PASS: test_a_suite_that_leaves_a_temp_dir_in_its_tmpdir_fails_with_the_names"
 }
 
+# #5600: a process that outlives its suite writes into the sandbox after the runner deleted it. The folder comes back in the runner's own
+# temp dir, where tmp-leak-check can only say "tmp.XXXXXXXXXX".
+test_a_sandbox_that_comes_back_after_its_suite_names_that_suite() {
+  local d m out rc=0
+  d="$(mktemp -d)"; m="$(mktemp -d)"
+  git -C "$d" init -q; mkdir -p "$d/t"
+  # a's leftover waits until the sandbox is gone, then writes to its HOME. b keeps the run going until that write is done.
+  printf '%s\n' '( i=0; while [ -d "$HOME" ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i + 1)); done; mkdir -p "$HOME/late"; touch "$MARK/wrote" ) >/dev/null 2>&1 &' > "$d/t/a.test.sh"
+  printf '%s\n' 'i=0; while [ ! -e "$MARK/wrote" ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i + 1)); done; [ -e "$MARK/wrote" ]' > "$d/t/b.test.sh"
+  git -C "$d" add t
+  out="$(MARK="$m" TMPDIR="$m" BASH_TESTS_ROOT="$d" BASH_TESTS_JOBS=1 BASH_TESTS_SERIAL="" BASH_TESTS_EXCLUDED="" bash "$RUNNER" 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] || fail "a sandbox that came back must fail the run (exit $rc): $out"
+  printf '%s\n' "$out" | has -E '^bash-tests: t/a\.test\.sh left a process that wrote to its sandbox after it ended: .*/tmp\.[A-Za-z0-9]+ \(home home/late\)$' || fail "the suite and what is in its sandbox are not named: $out"
+  printf '%s\n' "$out" | has -x '  failed: t/a.test.sh' || fail "the suite is not in the failed list: $out"
+  if printf '%s\n' "$out" | has 't/b.test.sh left a process'; then fail "a suite that cleaned up was blamed: $out"; fi
+  rm -r "$d" "$m"
+  echo "PASS: test_a_sandbox_that_comes_back_after_its_suite_names_that_suite"
+}
+
+test_every_suite_prints_when_it_starts() {
+  local d out rc=0
+  d="$(mktemp -d)"
+  git -C "$d" init -q; mkdir -p "$d/t"
+  echo true > "$d/t/a.test.sh"; echo true > "$d/t/s.test.sh"
+  git -C "$d" add t
+  out="$(BASH_TESTS_ROOT="$d" BASH_TESTS_JOBS=1 BASH_TESTS_SERIAL=$'t/s.test.sh\tfixture: the serial phase prints its start too' BASH_TESTS_EXCLUDED="" bash "$RUNNER" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || fail "fixture run exited $rc: $out"
+  printf '%s\n' "$out" | has -E '^START +par +t/a\.test\.sh +20[0-9-]+T[0-9:]+Z$' || fail "no start line for the pool suite: $out"
+  printf '%s\n' "$out" | has -E '^START +ser +t/s\.test\.sh +20[0-9-]+T[0-9:]+Z$' || fail "no start line for the serial suite: $out"
+  rm -r "$d"
+  echo "PASS: test_every_suite_prints_when_it_starts"
+}
+
 test_a_suite_whose_sandbox_cannot_be_made_fails_instead_of_running() {
   local o out
   o="$(mktemp -d)"; : > "$o/x.test.sh"
@@ -519,6 +552,8 @@ test_a_failing_suite_fails_the_run_and_shows_its_log
 test_every_suite_gets_its_own_fresh_home_and_state_dir_whatever_the_caller_exported
 test_a_suites_temp_files_and_nuget_cache_stay_in_its_sandbox
 test_a_suite_that_leaves_a_temp_dir_in_its_tmpdir_fails_with_the_names
+test_a_sandbox_that_comes_back_after_its_suite_names_that_suite
+test_every_suite_prints_when_it_starts
 test_a_suite_whose_sandbox_cannot_be_made_fails_instead_of_running
 test_the_sindri_home_and_local_bin_overrides_are_scrubbed_per_suite
 test_the_lane_environment_is_stripped_per_suite

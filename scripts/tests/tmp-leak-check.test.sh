@@ -68,5 +68,21 @@ run true; rc=$?; [ "$rc" = 2 ] && ok "a missing -- exits 2" || fail "no -- exit 
 left="$(find "$T" -maxdepth 1 -name 'aw-leak-*' | wc -l | tr -d ' ')"
 [ "$left" = 0 ] && ok "the checker leaves none of its own files" || fail "left $left bookkeeping files"
 
+# 10. Each leak is described, so a red run names its owner (#5600): type, size, mode, mtime in UTC and the names inside, never contents.
+line_of() { grep -F "leaked: $T/$1 " "$W/err"; }
+run -- bash -c 'printf secret-words > "$TMPDIR/tmp.file10"; chmod 600 "$TMPDIR/tmp.file10"; mkdir -p "$TMPDIR/tmp.dir10/home/.cache"; printf secret-words > "$TMPDIR/tmp.dir10/home/.cache/late"; ln -s /nowhere "$TMPDIR/tmp.link10"'
+case "$(line_of tmp.file10)" in *"file, 12 bytes, -rw-------"*) ok "a leaked file shows its type, size and mode" ;; *) fail "file not described: $(cat "$W/err")" ;; esac
+grep -Eq 'modified 20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z' <<<"$(line_of tmp.file10)" && ok "a leak shows when it was last written, in UTC" || fail "no mtime: $(cat "$W/err")"
+case "$(line_of tmp.dir10)" in *"folder, "*) ok "a leaked folder is called a folder" ;; *) fail "folder not described: $(cat "$W/err")" ;; esac
+grep -qx '    home/.cache/late' "$W/err" && ok "what is inside a leaked folder is named, at any depth" || fail "names missing: $(cat "$W/err")"
+case "$(line_of tmp.link10)" in *"symlink, "*) ok "a leaked symlink is called a symlink, its target gone or not" ;; *) fail "symlink not described: $(cat "$W/err")" ;; esac
+if grep -q 'secret-words' "$W/err" "$W/out"; then fail "a leaked file's contents were printed"; else ok "contents are never printed"; fi
+
+# 11. At most 10 names per folder, with the number left out; a control character in a name can't write a log line of its own.
+run -- bash -c 'mkdir "$TMPDIR/tmp.many"; i=0; while [ $i -lt 13 ]; do i=$((i + 1)); : > "$TMPDIR/tmp.many/n$i"; done; mkdir "$TMPDIR/tmp.odd"; : > "$TMPDIR/tmp.odd/a
+::error::b"'
+[ "$(grep -cE '^    n[0-9]+$' "$W/err")" = 10 ] && grep -qx '    ... and 3 more' "$W/err" && ok "10 names at most, then how many more" || fail "long folder: $(cat "$W/err")"
+if grep -q '^::error::' "$W/err"; then fail "a newline in a name started a new log line"; else ok "a newline in a name stays on its line"; fi
+
 if [ "$fails" = 0 ]; then echo "all passed"; exit 0; fi
 echo "$fails failed"; exit 1
