@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Aw.Context.Core.Linear;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Features.LinearIssues;
@@ -110,14 +111,15 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
         return command.Json ? await output.Raw(sent.Value.Body, 0).ConfigureAwait(false) : await output.Text($"edited {command.Key}\n", 0).ConfigureAwait(false);
     }
 
-    /// <summary>Says on stderr that a write is in Linear although Sindri kept no copy or no event of it, so nobody sends it again. Prints nothing without a warning.</summary>
+    /// <summary>Says on stderr that a write is in Linear although Sindri kept no copy (SND-LINEAR-013) or no event (any other code) of it, so nobody sends it again. Prints nothing without a warning.</summary>
     /// <param name="output">Where the verbs write.</param>
     /// <param name="warning">The answer's warning code, or null.</param>
     internal static async Task Warned(Output output, string? warning)
     {
         if (warning is not null)
         {
-            await output.Notice($"warning {warning}: Linear has it, but Sindri didn't store it; don't send it again").ConfigureAwait(false);
+            var missed = string.Equals(warning, LinearHubErrors.NotStored.Code, StringComparison.Ordinal) ? "store" : "record";
+            await output.Notice($"warning {warning}: Linear has it, but Sindri didn't {missed} it; don't send it again").ConfigureAwait(false);
         }
     }
 

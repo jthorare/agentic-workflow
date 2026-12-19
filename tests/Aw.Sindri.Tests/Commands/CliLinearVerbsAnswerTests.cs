@@ -85,7 +85,7 @@ public sealed class CliLinearVerbsAnswerTests : IDisposable
 
         var code = await Run(api, args);
 
-        Assert.Equal((0, line, "warning SND-API-001: Linear has it, but Sindri didn't store it; don't send it again\n"), (code, Out, Err));
+        Assert.Equal((0, line, "warning SND-API-001: Linear has it, but Sindri didn't record it; don't send it again\n"), (code, Out, Err));
     }
 
     [Theory, Trait("Lane", "unit")]
