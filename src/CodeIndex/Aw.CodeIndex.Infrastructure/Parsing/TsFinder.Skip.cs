@@ -14,9 +14,6 @@ internal sealed partial class TsFinder
         "**", "^", "<<", "+=", "-=", "*=", "/=", "&&=", "||=", "??=",
     ];
 
-    // A '<' that finds no '>' within this many tokens is a comparison, not a generic list: the scan stays linear on hostile text.
-    private const int MaxAngleScan = 512;
-
     private static readonly HashSet<string> _stops = [";"];
 
     private static readonly HashSet<string> _valueEnds = [")", "]", "}", "++", "--"];
@@ -24,39 +21,7 @@ internal sealed partial class TsFinder
     private static readonly HashSet<string> _typeJoiners = [":", "|", "&", "<", ",", "=>", "extends", "keyof", "typeof", "is", "(", "[", "=", "?"];
 
     // The index after the '>' that closes the '<' at open; open + 1 when the '<' is no generic list.
-    private int SkipAngles(int open)
-    {
-        var depth = 0;
-        for (var k = open; k < Math.Min(code.Count, open + MaxAngleScan); k++)
-        {
-            if (code[k].Kind != TsTokenKind.Punct)
-            {
-                continue;
-            }
-
-            if (code.IsOpen(k))
-            {
-                k = code.Close(k);
-                continue;
-            }
-
-            var text = code[k].Text;
-            if (string.Equals(text, "<", StringComparison.Ordinal))
-            {
-                depth++;
-            }
-            else if (string.Equals(text, ">", StringComparison.Ordinal) && --depth == 0)
-            {
-                return k + 1;
-            }
-            else if (string.Equals(text, ";", StringComparison.Ordinal) || TsPunctuation.Closes(text))
-            {
-                return open + 1;
-            }
-        }
-
-        return open + 1;
-    }
+    private int SkipAngles(int open) => code.AngleEnd(open);
 
     private int SkipGenerics(int i) => code.Punct(i, "<") ? SkipAngles(i) : i;
 

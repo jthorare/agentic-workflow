@@ -5,6 +5,7 @@ internal sealed class TsCode
 {
     private readonly TsToken[] _tokens;
     private readonly int[] _partner;
+    private readonly int[] _angleEnd;
 
     /// <summary>Pairs the brackets of the tokens.</summary>
     /// <param name="text">The file's text.</param>
@@ -15,6 +16,19 @@ internal sealed class TsCode
         Text = text;
         _tokens = [.. tokens];
         _partner = Pair(_tokens, maxDepth);
+        _angleEnd = PairAngles(_tokens);
+    }
+
+    /// <summary>The work done pairing angle brackets and answering lookups; it grows with the token count and never with the square of it.</summary>
+    public long AngleSteps { get; private set; }
+
+    /// <summary>The index after the '&gt;' that closes the '&lt;' at <paramref name="open"/>, or <paramref name="open"/> + 1 when that '&lt;' is no generic list (a ';' or the end of its bracket group comes first).</summary>
+    /// <param name="open">The index of a '&lt;'.</param>
+    /// <returns>The index after its '&gt;', or <paramref name="open"/> + 1.</returns>
+    public int AngleEnd(int open)
+    {
+        AngleSteps++;
+        return _angleEnd[open] > 0 ? _angleEnd[open] : open + 1;
     }
 
     /// <summary>The file's text.</summary>
@@ -85,5 +99,59 @@ internal sealed class TsCode
         }
 
         return partner;
+    }
+
+    // One pass: a '<' pairs with the next '>' at its own bracket level, and a ';' or the end of the group drops the '<' still open.
+    // The stack holds '<' indexes and -1 for each open bracket group.
+    private static int[] PairAngles(TsToken[] tokens)
+    {
+        var end = new int[tokens.Length];
+        var open = new Stack<int>();
+        for (var i = 0; i < tokens.Length; i++)
+        {
+            if (tokens[i].Kind == TsTokenKind.Punct)
+            {
+                Angle(open, end, i, tokens[i].Text);
+            }
+        }
+
+        return end;
+    }
+
+    private static void Angle(Stack<int> open, int[] end, int i, string text)
+    {
+        if (TsPunctuation.Opens(text))
+        {
+            open.Push(-1);
+        }
+        else if (TsPunctuation.Closes(text))
+        {
+            while (open.Count > 0 && open.Pop() != -1)
+            {
+            }
+        }
+        else if (string.Equals(text, ";", StringComparison.Ordinal))
+        {
+            while (open.Count > 0 && open.Peek() != -1)
+            {
+                _ = open.Pop();
+            }
+        }
+        else
+        {
+            Mark(open, end, i, text);
+        }
+    }
+
+    private static void Mark(Stack<int> open, int[] end, int i, string text)
+    {
+        if (string.Equals(text, "<", StringComparison.Ordinal))
+        {
+            open.Push(i);
+        }
+        else if (string.Equals(text, ">", StringComparison.Ordinal) && open.Count > 0 && open.Peek() != -1)
+        {
+            end[open.Pop()] = i + 1;
+        }
     }
 }

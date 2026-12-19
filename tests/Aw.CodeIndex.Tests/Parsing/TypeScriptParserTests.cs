@@ -124,14 +124,20 @@ public sealed class TypeScriptParserTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Many_unmatched_angle_brackets_parse_in_linear_time()
+    public void Many_unmatched_angle_brackets_cost_work_in_proportion_to_their_number()
     {
-        var text = "class A extends B " + string.Concat(Enumerable.Repeat("< ", 200_000)) + "{ m() {} }";
-        var watch = System.Diagnostics.Stopwatch.StartNew();
+        static long Steps(int count)
+        {
+            var text = "class A extends B " + string.Concat(Enumerable.Repeat("< ", count)) + "{ m() {} }";
+            var code = new TsCode(text, new TsScanner(text, CancellationToken.None).Run(), ParseLimits.Default.MaxDepth);
+            _ = new TsFinder(code, ParseLimits.Default, CancellationToken.None).Run();
+            return code.AngleSteps;
+        }
 
-        _ = Parse(text);
+        var small = Steps(50_000);
+        var large = Steps(200_000);
 
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"took {watch.Elapsed}");
+        Assert.True(large <= small * 5, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"50k angles took {small} steps, 200k took {large}"));
     }
 
     [Fact, Trait("Lane", "unit")]
