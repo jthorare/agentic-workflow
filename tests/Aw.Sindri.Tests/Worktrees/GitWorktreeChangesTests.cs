@@ -48,4 +48,31 @@ public sealed class GitWorktreeChangesTests
         Assert.NotEqual(before, await changes.Fingerprint(repo.Path, Ct), StringComparer.Ordinal);
         Assert.Null(await changes.Fingerprint(Path.Combine(Path.GetTempPath(), "aw-no-such-" + Path.GetRandomFileName()), Ct));
     }
+
+    [Fact]
+    public async Task After_a_merge_of_main_only_the_branchs_own_files_are_listed()
+    {
+        using var repo = await TempGitRepo.Create();
+        string[] who = ["-c", "user.email=test@example.invalid", "-c", "user.name=test"];
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "seed.txt"), "s", Ct);
+        _ = await repo.Git(["add", "-A"]);
+        _ = await repo.Git([.. who, "commit", "-q", "-m", "seed"]);
+        var start = (await repo.Git("rev-parse", "HEAD")).Trim();
+        _ = await repo.Git("checkout", "-q", "-b", "feat");
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "b.cs"), "b", Ct);
+        _ = await repo.Git(["add", "-A"]);
+        _ = await repo.Git([.. who, "commit", "-q", "-m", "branch work"]);
+        _ = await repo.Git("checkout", "-q", "main");
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "main.tf"), "m", Ct);
+        _ = await repo.Git(["add", "-A"]);
+        _ = await repo.Git([.. who, "commit", "-q", "-m", "main moves"]);
+        _ = await repo.Git("update-ref", "refs/remotes/origin/main", "main");
+        _ = await repo.Git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+        _ = await repo.Git("checkout", "-q", "feat");
+        _ = await repo.Git([.. who, "merge", "-q", "--no-edit", "main"]);
+
+        var changed = await new GitWorktreeChanges().Changed(repo.Path, start, Ct);
+
+        Assert.Equal(["b.cs"], changed.Value);
+    }
 }

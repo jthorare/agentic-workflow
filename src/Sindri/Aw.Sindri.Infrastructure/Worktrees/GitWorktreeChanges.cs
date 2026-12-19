@@ -22,11 +22,20 @@ internal sealed class GitWorktreeChanges : IWorktreeChanges
         return string.Create(CultureInfo.InvariantCulture, $"{head.Output.Trim()}:{modified}");
     }
 
+    // why: after the tree merges or rebases onto a newer main, main's files are not the tree's own; the merge base with origin's HEAD moves with it. No origin HEAD: the commit the branch started at
+    private static async Task<string> StartOf(string path, string baseCommit, CancellationToken cancellationToken)
+    {
+        var mergeBase = await GitProcess.Run(path, ["merge-base", "HEAD", "origin/HEAD"], cancellationToken, hardened: true).ConfigureAwait(false);
+        var sha = mergeBase.Output.Trim();
+        return mergeBase.Exit == 0 && sha.Length == 40 && sha.All(char.IsAsciiHexDigit) ? sha : baseCommit;
+    }
+
     public async ValueTask<Result<IReadOnlyList<string>>> Changed(string path, string baseCommit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(baseCommit);
-        var diff = await GitProcess.Run(path, ["diff", "--name-only", "-z", baseCommit + "...HEAD", "--"], cancellationToken, hardened: true).ConfigureAwait(false);
+        var start = await StartOf(path, baseCommit, cancellationToken).ConfigureAwait(false);
+        var diff = await GitProcess.Run(path, ["diff", "--name-only", "-z", start + "...HEAD", "--"], cancellationToken, hardened: true).ConfigureAwait(false);
         if (diff.Exit != 0)
         {
             return WorkflowErrors.EffectFailed.With($"git diff failed in {path}: {diff.Error.Trim()}");
