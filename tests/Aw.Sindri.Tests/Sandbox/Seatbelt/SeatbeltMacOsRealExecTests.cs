@@ -20,7 +20,8 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
 
     public SeatbeltMacOsRealExecTests()
     {
-        var temp = Path.Combine(Path.GetTempPath(), "aw-sb-real-" + RealTime.NewGuid().ToString("N")[..8]);
+        var baseTemp = OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath();
+        var temp = Path.Combine(baseTemp, "aw-sb-real-" + RealTime.NewGuid().ToString("N")[..8]);
         _ = Directory.CreateDirectory(temp);
         _root = SeatbeltProfile.MacOsCanonical(temp);
     }
@@ -99,7 +100,7 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
             SindriHome = sindriHome,
             CsBinDir = string.Empty,
             IsMacOs = true,
-            Environment = new Dictionary<string, string>(StringComparer.Ordinal) { ["PATH"] = "/usr/local/bin:/usr/bin:/bin", ["LANG"] = "C.UTF-8" },
+            Environment = BuildHostEnvironment(),
             OtherHomes = [],
         };
         var request = SandboxRequests.WriteScope with
@@ -111,6 +112,17 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
             Login = null,
         };
         return new RealExecFixture(home, sindriHome, worktree, sshKey, sindriDb, request);
+    }
+
+    private static Dictionary<string, string> BuildHostEnvironment()
+    {
+        var env = new Dictionary<string, string>(StringComparer.Ordinal) { ["PATH"] = "/usr/local/bin:/usr/bin:/bin", ["LANG"] = "C.UTF-8" };
+        if (Environment.GetEnvironmentVariable("TMPDIR") is { Length: > 0 } tmpDir)
+        {
+            env["TMPDIR"] = tmpDir;
+        }
+
+        return env;
     }
 
     private static async Task InitGitWorktreeAsync(SandboxProcesses processes, string repo, string worktree, CancellationToken ct)
@@ -129,6 +141,8 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
         "set -e",
         "p=$(pwd)",
         $"[ \"$p\" = {SandboxCanaries.Quote(f.Worktree)} ] || {{ echo \"wrong pwd: $p\"; exit 1; }}",
+        "g=$(command -v git)",
+        $"[ \"$g\" = {SandboxCanaries.Quote(f.Request.Paths.RunArea + "/shims/git")} ] || {{ echo \"git shim not active: $g\"; exit 1; }}",
         $"[ ! -e {SandboxCanaries.Quote(f.SshKey)} ] || {{ echo \"ssh key visible\"; exit 1; }}",
         $"cat {SandboxCanaries.Quote(f.SshKey)} >/dev/null 2>&1 && {{ echo \"ssh key readable\"; exit 1; }}",
         $"[ ! -e {SandboxCanaries.Quote(f.SindriDb)} ] || {{ echo \"sindri db visible\"; exit 1; }}",
