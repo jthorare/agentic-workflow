@@ -48,7 +48,7 @@ The signing happens with a certificate Apple keeps for the team ("cloud signing"
 
 1. It takes a lock. A second run at the same time does nothing.
 2. It fetches main into its own clone. Your checkout is never touched.
-3. It picks the newest commit whose CI is green on GitHub. `REQUIRED_CHECKS` names the checks; the default is `CI result`, which is green only when every other job is. A commit that still runs is passed over for an older one. A red one stops the run: `not published: CI is red at <commit>`. If GitHub does not answer, nothing is published.
+3. It picks the newest commit whose CI is green on GitHub. `REQUIRED_CHECKS` names the checks; the default is `CI result`, which is green only when every other job is. A newer commit that is red or still runs is skipped, and the log says which and why. When none is green: `not published: CI is red at <newest commit>`. It never goes back to the last published commit or one before it. If GitHub does not answer, nothing is published.
 4. It stops if nothing the phone app ships changed since the last build. The list is the phone project, every project it refers to and the shared build files.
 5. It takes the next build number from App Store Connect. The number is always above the last one used here.
 6. It builds the app without signing it. The build's environment has no key and no id.
@@ -70,7 +70,7 @@ The agent always runs main's copy of the release script, so a change to it needs
 ## When it does not publish
 
 - **A failure:** the next hour tries the same commit again. After 3 failures it sends one notification and waits for a new commit. `ios-release.sh --force` tries the same one again.
-- **Red CI:** one notification when main turns red, then quiet until it is green. `--force` does not skip this check.
+- **Red CI:** one notification when nothing newer than the last build is green, then quiet until something is. `--force` does not skip this check.
 - **Logs:** `~/.aw-ios-release/logs/`, the last 10 runs. The team id, key id and issuer id are masked.
 - **The app gets entitlements** (push messages, for example): the release stops and says so. Signing an unsigned app at the upload would drop them.
 

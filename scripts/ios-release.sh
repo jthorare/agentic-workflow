@@ -8,8 +8,8 @@
 #
 # Neither flag skips the CI check. One run:
 #   1. lock; fetch main into its own clone
-#   2. choose the commit: the newest on main, since the last published one, with every REQUIRED_CHECKS green on GitHub. A commit
-#      whose CI still runs is passed over for the one before it; a red one ends the run. No answer is not green.
+#   2. choose the commit: the newest on main with every REQUIRED_CHECKS green on GitHub. A newer one that is red or still runs is
+#      skipped, with a line that says so. Never the last published commit or one before it. No answer from GitHub ends the run.
 #   3. stop when nothing the phone app ships changed, or when this commit failed MAX_FAILURES times
 #   4. the build number: App Store Connect's highest plus 1, and always above the last one used here
 #   5. build unsigned from a fresh copy of the commit, with an environment that holds no id and no key
@@ -111,30 +111,26 @@ ci_state() {
   echo $state
 }
 [ -n "$(echo "$checks" | tr -d '| ')" ] || failed "REQUIRED_CHECKS in $CONF is empty"
-pick="" seen=0
-for c in $(git -C "$CLONE" rev-list --first-parent -n 30 refs/heads/main ${last:+"^$last"}) $last; do
-  if [ "$c" = "$last" ] && [ -z "$force" ]; then
-    if [ $seen = 0 ]; then say "$c is already build $last_build: nothing to do"; else say "$c is already build $last_build, and CI has not finished on anything newer"; fi
-    [ -z "$dry" ] && { rm -f "$STATE/ci-red"; exit 0; }
-    pick=$c; break
-  fi
+pick="" top="" why=""
+for c in $(git -C "$CLONE" rev-list --first-parent -n 100 refs/heads/main ${last:+"^$last"}); do
   case $(ci_state "$c") in
     green) pick=$c; break ;;
-    pending) seen=1 ;;
+    pending) w="CI has not finished" ;;
     unknown) failed "could not read CI of $c from GitHub" ;;
-    *)
-      say "not published: CI is red at $c"
-      if [ -z "$dry" ]; then
-        [ -f "$STATE/ci-red" ] || aw_notify "Phone app release" "Not published: main's CI is red. It goes on once main is green."
-        touch "$STATE/ci-red"; exit 0
-      fi
-      echo "(dry run: a real run would stop here; this one shows the rest)"; pick=$c; break ;;
+    *) w="CI is red" ;;
   esac
+  echo "skipped $c: $w"; [ -n "$top" ] || { top=$c; why=$w; }
 done
-if [ -z "$pick" ]; then
-  say "not published: CI has not finished on any commit of main"
-  [ -n "$dry" ] || exit 0
-  echo "(dry run: a real run would stop here; this one shows the rest)"; pick=$(git -C "$CLONE" rev-parse refs/heads/main)
+if [ -z "$pick" ] && [ -z "$top" ]; then # main is at the last published commit
+  say "$last is already build $last_build: nothing to do"; [ -n "$dry$force" ] || { rm -f "$STATE/ci-red"; exit 0; }
+  pick=$last
+elif [ -z "$pick" ]; then # the last published commit and everything before it are never published again
+  if [ -n "$last" ]; then say "not published: $why at $top, and nothing newer than build $last_build is green"; else say "not published: $why at $top, and no commit before it is green"; fi
+  if [ -z "$dry" ]; then
+    [ "$why" != "CI is red" ] || [ -f "$STATE/ci-red" ] || { touch "$STATE/ci-red"; aw_notify "Phone app release" "Not published: main's CI is red. It goes on once a newer commit is green."; }
+    exit 0
+  fi
+  echo "(dry run: a real run would stop here; this one shows the rest)"; pick=$top
 fi
 sha=$pick; short=${sha:0:7}; [ -n "$dry" ] || rm -f "$STATE/ci-red"
 

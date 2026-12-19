@@ -92,9 +92,15 @@ rel; expect "one commit, one build" 0 "already build 42"; check "no second uploa
 B=$(commit docs/x.md); green "$B"; rel; expect "a commit the app does not ship" 0 "nothing the phone app ships changed"; check "is not uploaded" test "$(uploads)" -eq 1
 C=$(commit src/Kernel/k.cs); green "$C"; rel; expect "a project two references away does ship; never below the last number" 0 "uploaded $C as build 43"
 D=$(commit assets/logo.txt); green "$D"; rel; expect "so does a file linked from outside" 0 "uploaded $D as build 44"
-E=$(commit "$U/e.cs"); ci "$E" in_progress ""; rel; expect "CI still runs on the newest" 0 "already build 44"
-D2=$(commit "$U/f.cs"); ci "$D2" in_progress ""; green "$E"; rel; expect "the newest green one goes" 0 "uploaded $E as build 45"
-ci "$D2" completed failure; rel; expect "red again" 0 "CI is red at $D2"
+E=$(commit "$U/e.cs"); ci "$E" in_progress ""; rel; expect "CI still runs on the newest" 0 "skipped $E: CI has not finished" "not published: CI has not finished at $E" "build 44"
+D2=$(commit "$U/f.cs"); ci "$D2" in_progress ""; green "$E"; rel; expect "the newest green one goes" 0 "skipped $D2: CI has not finished" "uploaded $E as build 45"
+ci "$D2" completed failure; rel; expect "red again, and what is published is not published twice" 0 "not published: CI is red at $D2"; check "no upload" test "$(uploads)" -eq 4
+X1=$(commit "$U/g.cs"); X2=$(commit "$U/h.cs"); X3=$(commit "$U/i.cs"); green "$X1"; ci "$X2" completed failure; ci "$X3" completed cancelled
+rel; expect "red commits are walked past" 0 "skipped $X3: CI is red" "skipped $X2: CI is red" "uploaded $X1 as build 46"
+lacks "a commit below the chosen one is not looked at" "skipped $D2"
+green "$D2"; rel; expect "never back to before the last published" 0 "not published: CI is red at $X3"; rel --force; expect "nor with --force" 0 "not published: CI is red at $X3"
+ci "$X3" in_progress ""; rel; expect "the reason is the newest commit's" 0 "not published: CI has not finished at $X3"; check "no upload in all that" test "$(uploads)" -eq 5
+green "$X2"; echo 1 >"$F/api.exit"; rel; expect "no answer is not walked past" 1 "could not read CI of $X3"; rm "$F/api.exit"; green "$X3"; D2=$X3
 conf APP_PATHS "docs"; green "$D2"; rel; expect "APP_PATHS replaces the list" 0 "nothing the phone app ships changed"
 fresh; mkdir -p "$R/state"; echo 0123456789012345678901234567890123456789 >"$R/state/last-published-sha"; green "$D2"; rel; expect "the last published commit is not in main: stops" 1 "is not in main"; none "rewritten main"
 
