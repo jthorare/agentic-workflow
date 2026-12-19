@@ -11,7 +11,8 @@ namespace Aw.Sindri.Host.Commands;
 /// 'sindri linear show|comment|edit' (Linear hub spec §3, boards spec D5): clients of the Linear issue routes. 'show &lt;key&gt;' reads one stored issue, its Linear text fenced (fence=1) whenever stdout isn't a terminal unless --no-fence
 /// says the pipe is the owner's own; 'comment &lt;key&gt; &lt;text&gt;' posts a comment with a fresh client id (so a retry by hand
 /// never doubles it); 'edit &lt;key&gt; [--title T] [--description D]' sends only the fields given, with the values it just read as the opened ones, so a field that changed on Linear since is a conflict and not an overwrite: the route's
-/// 409 SND-LINEAR-409, which ends the verb with exit 1 and the code on stderr (nothing on stdout, also under --json).
+/// 409 SND-LINEAR-409, which ends the verb with exit 1 and the code on stderr (nothing on stdout, also under --json). A comment or an edit that is in Linear and has a warning (Sindri's store or its event record failed) is exit 0 with
+/// 'don't send it again' on stderr.
 /// The owner-only checks are the routes' (a session that Linear writes aren't open to gets the route's refusal). 'sindri project edit' is a different verb and stays as it was.
 /// </summary>
 /// <param name="client">The API client.</param>
@@ -72,6 +73,7 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
             return await output.Error(sent.Error).ConfigureAwait(false);
         }
 
+        await Warned(output, sent.Value.Value.Warning).ConfigureAwait(false);
         return command.Json ? await output.Raw(sent.Value.Body, 0).ConfigureAwait(false) : await output.Text($"{(command.Parent is null ? "commented on" : "replied on")} {command.Key} ({sent.Value.Value.Comment.Id})\n", 0).ConfigureAwait(false);
     }
 
@@ -104,7 +106,19 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
             return await Refused(output, sent.Error).ConfigureAwait(false);
         }
 
+        await Warned(output, sent.Value.Value.Warning).ConfigureAwait(false);
         return command.Json ? await output.Raw(sent.Value.Body, 0).ConfigureAwait(false) : await output.Text($"edited {command.Key}\n", 0).ConfigureAwait(false);
+    }
+
+    /// <summary>Says on stderr that a write is in Linear although Sindri kept no copy or no event of it, so nobody sends it again. Prints nothing without a warning.</summary>
+    /// <param name="output">Where the verbs write.</param>
+    /// <param name="warning">The answer's warning code, or null.</param>
+    internal static async Task Warned(Output output, string? warning)
+    {
+        if (warning is not null)
+        {
+            await output.Notice($"warning {warning}: Linear has it, but Sindri didn't store it; don't send it again").ConfigureAwait(false);
+        }
     }
 
     /// <summary>Prints the refusal of an edit of an issue or a project. A conflict is attention (exit 1): nothing was sent and the edit can be made again. Its fix names the app's sheet, so only the sentence before it is printed. Every other refusal keeps its exit code.</summary>
