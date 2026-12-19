@@ -1,0 +1,37 @@
+namespace Aw.Sindri.Core.Tunnel;
+
+/// <summary>One host the person added (its 'host.json'). The device token is not here: it has its own owner-only file.</summary>
+/// <param name="Host">The ssh host as the person named it.</param>
+/// <param name="Phase">Where its tunnel stood at the last change. True only while <see cref="Keeper"/> still runs, except NeedsYou, which outlives the keeper.</param>
+/// <param name="ChangedAt">When it last changed.</param>
+public sealed record RemoteHostEntry(string Host, TunnelPhase Phase, DateTimeOffset ChangedAt)
+{
+    /// <summary>Gets what ssh resolves the host to ("user@name:22"), or null before the first connect.</summary>
+    public string? Target { get; init; }
+
+    /// <summary>Gets the last local port, reused when free (tunnel design 5), or null.</summary>
+    public int? LocalPort { get; init; }
+
+    /// <summary>Gets this machine's device name on the host, or null before pairing.</summary>
+    public string? Device { get; init; }
+
+    /// <summary>Gets when this machine paired, or null.</summary>
+    public DateTimeOffset? PairedAt { get; init; }
+
+    /// <summary>Gets the error code behind a reconnect or a stop, or null.</summary>
+    public string? Code { get; init; }
+
+    /// <summary>Gets that error's text, or null.</summary>
+    public string? Reason { get; init; }
+
+    /// <summary>Gets the 'sindri remote connect' that keeps the tunnel, or null when none runs.</summary>
+    public ProcessMark? Keeper { get; init; }
+
+    /// <summary>Gets the ssh that keeper started, or null.</summary>
+    public ProcessMark? Ssh { get; init; }
+
+    /// <summary>The phase to show: a keeper that is gone leaves a host disconnected, unless it stopped on something the person must fix.</summary>
+    /// <param name="keeperAlive">Whether <see cref="Keeper"/> still runs.</param>
+    /// <returns>The phase.</returns>
+    public TunnelPhase Shown(bool keeperAlive) => Phase == TunnelPhase.NeedsYou || keeperAlive ? Phase : TunnelPhase.Disconnected;
+}
