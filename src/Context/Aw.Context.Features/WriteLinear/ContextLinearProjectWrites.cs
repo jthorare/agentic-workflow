@@ -2,8 +2,6 @@ using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Sources;
-using Aw.Context.Core.Sync;
-using Aw.Context.Core.Trust;
 using Aw.Kernel;
 
 namespace Aw.Context.Features.WriteLinear;
@@ -17,27 +15,11 @@ namespace Aw.Context.Features.WriteLinear;
 /// <param name="writes">The mutations, sent with the write key.</param>
 /// <param name="reads">The live reads, sent with the read key.</param>
 /// <param name="updates">The store of status updates.</param>
-/// <param name="scrubbers">Builds the ingest clean <see cref="AsStored"/> uses, with the profile's extra patterns.</param>
-internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, ILinearProjectLiveReads reads, ILinearProjectUpdateStore updates, IScrubberFactory scrubbers) : IContextLinearProjectWrites
+internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, ILinearProjectLiveReads reads, ILinearProjectUpdateStore updates) : IContextLinearProjectWrites
 {
     /// <inheritdoc />
     public ValueTask<Result<LinearProjectView>> LiveProject(ExternalId projectId, ContextScope scope, CancellationToken cancellationToken) =>
         LinearWritePipeline.Live(scope, settings => reads.Project(settings, projectId, cancellationToken), Missing(projectId));
-
-    /// <inheritdoc />
-    public Result<LinearProjectView> AsStored(LinearProjectView live, ContextScope scope)
-    {
-        ArgumentNullException.ThrowIfNull(live);
-        var settings = LinearWritePipeline.Read(scope);
-        var made = settings.IsError ? settings.Error : scrubbers.For(settings.Value.ExtraPatterns);
-        if (made.IsError)
-        {
-            return made.Error;
-        }
-
-        var (name, description) = RecordBatches.Stored(live.Name, live.Description, LinearRecordKeys.Project(live.Id)?.Value ?? live.Id.Value, made.Value);
-        return live with { Name = name, Description = description };
-    }
 
     /// <inheritdoc />
     public async ValueTask<Result<LinearProjectWriteOutcome>> CreateProject(LinearProjectDraft draft, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken)

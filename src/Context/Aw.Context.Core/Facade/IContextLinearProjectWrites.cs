@@ -20,12 +20,6 @@ public interface IContextLinearProjectWrites
     /// <returns>The project as Linear has it now; SND-LINEAR-005 when Linear has none in the profile's teams, 010 when Linear can't be reached; SND-CONTEXT-020 for a session.</returns>
     public ValueTask<Result<LinearProjectView>> LiveProject(ExternalId projectId, ContextScope scope, CancellationToken cancellationToken);
 
-    /// <summary>The project with its name and description as the projects feed would store them: through the ingest clean (a link keeps only its text; images, HTML comments, invisible characters and secrets go) and cut to the stored length. Lets a caller compare a stored value with Linear's live one. Reads and sends nothing.</summary>
-    /// <param name="live">The project as Linear has it.</param>
-    /// <param name="scope">The profile's settings (its extra scrub patterns) and repos, and the caller.</param>
-    /// <returns>The project, everything but the name and the description unchanged; SND-CONTEXT-001 for a bad scrub pattern; SND-CONTEXT-020 for a session.</returns>
-    public Result<LinearProjectView> AsStored(LinearProjectView live, ContextScope scope);
-
     /// <summary>Creates a project. When Linear gives no answer, the one re-read looks for the project by <paramref name="clientId"/>.</summary>
     /// <param name="draft">The project.</param>
     /// <param name="clientId">The id the project is created with; a retry sends the same one, so it is never created twice.</param>
