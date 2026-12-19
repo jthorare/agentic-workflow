@@ -208,8 +208,8 @@ internal sealed partial class ReviewsPageViewModel
     {
         var waiting = Groups.FirstOrDefault(static g => g.IsWaiting);
         var mine = Groups.FirstOrDefault(static g => !g.IsWaiting);
-        Boards[0].Count = waiting?.Count ?? 0;
-        Boards[1].Count = mine?.Count ?? 0;
+        Boards[0].Count = ShownCount(waiting);
+        Boards[1].Count = ShownCount(mine);
         Boards[0].IsSelected = SelectedBoard == ReviewBoard.NeedsMyReview;
         Boards[1].IsSelected = SelectedBoard == ReviewBoard.MyPrs;
 
@@ -239,6 +239,9 @@ internal sealed partial class ReviewsPageViewModel
         OnChanged(nameof(HasHiddenRepos));
         OnChanged(nameof(HiddenText));
     }
+
+    // A sidebar count matches the queue the entry shows, so the rows of hidden repos are left out.
+    private int ShownCount(ReviewGroupViewModel? group) => group?.Sections.SelectMany(static s => s.Rows).Count(r => !_hidden.Contains(r.Repo)) ?? 0;
 
     private Task Remember(Func<UiPreferences, UiPreferences> change) => _preferences?.Update(change) ?? Task.CompletedTask;
 

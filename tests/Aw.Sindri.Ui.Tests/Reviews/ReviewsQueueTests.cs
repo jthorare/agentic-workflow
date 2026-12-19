@@ -214,6 +214,22 @@ public sealed class ReviewsQueueTests
     }
 
     [Fact]
+    public async Task Sidebar_counts_leave_out_the_pull_requests_of_hidden_repos()
+    {
+        var page = await _f.ShownWithPreferences(Token);
+        var before = page.Boards[0].Count;
+        var inApi = page.Repos.Single(r => r.Repo == "acme/api").Rows.Count;
+
+        await page.HideRepo("acme/api");
+
+        Assert.Equal(before - inApi, page.Boards[0].Count);
+
+        await page.UnhideRepo("acme/api");
+
+        Assert.Equal(before, page.Boards[0].Count);
+    }
+
+    [Fact]
     public async Task A_hidden_repo_stays_in_the_hidden_list_on_a_board_where_it_has_no_pull_requests()
     {
         var page = await _f.ShownWithPreferences(Token);
