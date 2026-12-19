@@ -54,10 +54,10 @@ internal sealed partial class ReviewsPage
 
     private void OnRepoMenuHide(object? sender, RoutedEventArgs e) => FromMenu(sender, static (page, repo) => page.HideRepo(repo));
 
-    // The menu item sits in a popup: its heading is the control the menu was opened on.
+    // The menu belongs to the heading, so its items inherit the heading's repo as their data context (PlacementTarget is not set for a menu opened by the keyboard).
     private void FromMenu(object? sender, Func<ReviewsPageViewModel, string, Task> act)
     {
-        if (Page is { } page && sender is MenuItem { Parent: ContextMenu { PlacementTarget.DataContext: ReviewRepoViewModel repo } })
+        if (Page is { } page && sender is MenuItem { DataContext: ReviewRepoViewModel repo })
         {
             _ = act(page, repo.Repo);
         }

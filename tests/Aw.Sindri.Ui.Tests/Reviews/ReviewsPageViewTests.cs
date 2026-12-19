@@ -255,4 +255,21 @@ public sealed class ReviewsPageViewTests : FrameHost
 
         Assert.Equal("Move to Top|Move Up|Move Down|Reset Repo Order to A to Z|Hide Repo", string.Join('|', menu.Items.OfType<MenuItem>().Select(m => m.Header)));
     });
+
+    [Fact]
+    public Task Choosing_Move_to_Top_in_an_opened_heading_menu_reorders_the_queue() => OnUi(async () =>
+    {
+        var (window, shell) = await OnReviews();
+        Settle(window);
+        var web = Headings(window)[1];
+        var menu = Assert.IsType<ContextMenu>(web.ContextMenu);
+        menu.Open(web);
+        Settle(window);
+
+        var top = menu.Items.OfType<MenuItem>().First();
+        top.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Settle(window);
+
+        Assert.Equal("acme/web acme/api", string.Join(' ', shell.Reviews.Repos.Select(r => r.Repo)));
+    });
 }
