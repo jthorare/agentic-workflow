@@ -228,6 +228,40 @@ public sealed class ShellViewTests : IDisposable
         }
     });
 
+    // Avalonia's own Tab step runs on the top level. The shell's keys come first, as they did when the shell was the window: else the Tab rules never run.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Tab_reaches_the_shell_before_Avalonia_moves_focus(bool focusOnThePage) => OnUi(async () =>
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var shell = await Shell();
+        var view = new ShellView { DataContext = shell };
+        var window = new Window { Width = 1280, Height = 800, Content = view };
+        try
+        {
+            window.Show();
+            _ = shell.Run(stop.Token);
+            await Until(() => shell.State == ShellState.Normal);
+            window.UpdateLayout();
+            InputElement aimed = focusOnThePage ? view.Get<Border>("Page") : window;
+            _ = aimed.Focus(NavigationMethod.Tab);   // false when it has focus already
+            Assert.Same(aimed, window.FocusManager?.GetFocusedElement() ?? window);   // nothing focused: the key goes to the window
+            Press(window, Key.G, PhysicalKey.G, symbol: "g");
+            Assert.True(shell.IsChordPending);
+
+            Press(window, Key.Tab, PhysicalKey.Tab);
+
+            Assert.False(shell.IsChordPending, "Tab ends the chord");
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    });
+
     private sealed class BrokenPreferences : IPreferencesStore
     {
         public string Location => "/secret/path/preferences.json";
