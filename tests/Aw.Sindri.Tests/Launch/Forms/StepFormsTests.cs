@@ -54,6 +54,7 @@ public sealed class StepFormsTests
         Assert.Contains("mcp(sindri/*)", built.Value[2], StringComparison.Ordinal);
         Assert.Contains("\"enableTerminalSandbox\":false", built.Value[2], StringComparison.Ordinal);
         Assert.Contains("\"allowNonWorkspaceAccess\":true", built.Value[2], StringComparison.Ordinal);
+        Assert.Contains("--dangerously-skip-permissions", built.Value, StringComparer.Ordinal);
         Assert.DoesNotContain("--disable-slash-commands", built.Value, StringComparer.Ordinal);
         Assert.Equal("--print", built.Value[^2]);
     }

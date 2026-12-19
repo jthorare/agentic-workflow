@@ -34,9 +34,10 @@ internal static class AntigravityPolicy
             ["enableTerminalSandbox"] = false,
             ["trustedWorkspaces"] = new JsonArray(workDir),
         };
+        // why: agy --print wraps run_command in nested macOS sandbox-exec unless --dangerously-skip-permissions is set; Sindri's outer sandbox confines filesystem and network.
         return Results.Success<IReadOnlyList<string>>(policy.TurnMarkers
-            ? ["--settings", settings.ToJsonString()]
-            : ["--settings", settings.ToJsonString(), "--disable-slash-commands"]);
+            ? ["--settings", settings.ToJsonString(), "--dangerously-skip-permissions"]
+            : ["--settings", settings.ToJsonString(), "--dangerously-skip-permissions", "--disable-slash-commands"]);
     }
 
     private static string? Permission(string tool) => tool switch
