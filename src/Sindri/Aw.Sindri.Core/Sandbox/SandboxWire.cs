@@ -9,7 +9,13 @@ internal static class SandboxWire
 
     internal static string Name(InnerSandbox value) => value == InnerSandbox.Auto ? "auto" : value == InnerSandbox.On ? "on" : "off";
 
-    internal static string Name(GithubCredentials value) => value == GithubCredentials.None ? "none" : "agent-app";
+    internal static string Name(GithubCredentials value) => value switch
+    {
+        GithubCredentials.None => "none",
+        GithubCredentials.AgentApp => "agent-app",
+        GithubCredentials.ProfileToken => "profile-token",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, "unknown GitHub credentials mode"),
+    };
 
     internal static string Name(MountMode value) => value == MountMode.ReadOnly ? "ro" : "rw";
 

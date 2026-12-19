@@ -436,6 +436,7 @@ In the spec's terms tightening needs no re-approval and loosening (a longer limi
 | `cachePaths` | list of relative paths | none | Extra cache paths |
 | `login` | `{ source }` | none | This repo's login source; the most specific value wins (repo, then target, then profile) |
 | `prepare` | `{ dirs }` | none | The host-side prepare (spec §3.8): `dirs` is a list of `{ dir, tool, allowScripts }` (`tool` is `npm ci`, `allowScripts` the packages whose install scripts may run) |
+| `allowPush` | boolean | `false` | Owner approval for sandboxed `run_skill` (with `pushes: true`) and `run_agent` (with `allowPush: true`) steps on this repo to push to their run branch (`wf/<slug>/<short run>/*`) and open PRs |
 
 `sandbox.repos.<repo>.prepare.dirs[]`: `dir` (a path relative to the repo, no `..`), `tool` (`npm ci`, the only prepare tool) and `allowScripts` (the packages whose install scripts may run; none by default).
 
@@ -447,7 +448,7 @@ sandbox:
         dirs: [{dir: scripts, tool: npm ci}]   # this repo's only lockfile is scripts/package-lock.json
 ```
 
-`sandbox.credentials`: `github` is `none` (default) or `agent-app` (SB-7).
+`sandbox.credentials`: `github` is `none` (default), `agent-app` (SB-7: mints a 1 h GitHub App installation token), or `profile-token` (resolves `context.sources.github.token` host-side via `ISecretPointers` and hands it to the `gh` and `git-credential-sindri` shims via the same 0600 token file).
 
 `sandbox.login`: `source` is `owner-copy` (default) or `separate-login`; `targets` is a map of agent id to source (a per-agent override). A
 recipe or Step may ask for a stricter source and never a looser one (`owner-copy` < `separate-login`). An unknown source id is a profile

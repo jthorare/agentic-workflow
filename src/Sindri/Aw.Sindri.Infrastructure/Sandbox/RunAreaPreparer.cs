@@ -4,6 +4,7 @@ using Aw.Kernel.Data;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sandbox;
+using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sandbox.Plan;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
@@ -58,17 +59,17 @@ internal static class RunAreaPreparer
             return null;
         }
 
-        var agentApp = plan.Github == GithubCredentials.AgentApp;
+        var githubPush = plan.Github.EnablesPush();
         _ = Directory.CreateDirectory(area + "/shims");
         WriteShims(plan, area + "/shims");
-        if (agentApp)
+        if (githubPush)
         {
             WriteGithubShims(plan, area + "/shims");
         }
 
         _ = Directory.CreateDirectory(area + "/githooks");
-        // why: the hook depends on the plan (agent-app allows the run branch), so a re-prepare may flip modes and must not keep the other mode's hook.
-        WriteIfDifferent(area + "/githooks/pre-push", agentApp ? SandboxShims.BranchOnlyPrePush(plan.RunNamespace, InstalledSindri(plan)) : _refusingPrePush);
+        // why: the hook depends on the plan (agent-app or profile-token allows the run branch), so a re-prepare may flip modes and must not keep the other mode's hook.
+        WriteIfDifferent(area + "/githooks/pre-push", githubPush ? SandboxShims.BranchOnlyPrePush(plan.RunNamespace, InstalledSindri(plan)) : _refusingPrePush);
         WriteIfAbsent(area + "/gitconfig.empty", string.Empty, executable: false);
         OwnerOnly.WriteAtomically(Path.Combine(area, LaunchPaths.PlanName), AwJson.Serialize(plan, SandboxFilesJson.Options));   // value-free: launcher-supplied variables carry no value; 'sandbox explain' reads this file
         return null;

@@ -14,6 +14,7 @@ Group: AI. Type: `run_agent`. Start one agent session that works in a repo and r
 | `timeout` | text | no | How long the node may run, such as `45m`. A whole number and `m`, `h` or `d`. Default `2h`. |
 | `connections` | list of text | no | The connections the agent may reach. Each one opens its hosts in the sandbox. |
 | `resources` | object | no | Sandbox limits. `wall` is the wall-clock limit, written like `timeout`. |
+| `allowPush` | boolean | no | Literal `true` or `false` (default `false`; references refused). Grants `git push`, `gh pr` and `gh issue` to the run branch when the owner also sets `sandbox.repos.<repo>.allowPush: true` in the profile. |
 
 ## Hands on
 

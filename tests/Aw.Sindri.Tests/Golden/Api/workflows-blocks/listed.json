@@ -1210,6 +1210,13 @@
               "required": false,
               "caption": "Resources it needs",
               "advanced": false
+            },
+            {
+              "name": "allowPush",
+              "type": "boolean",
+              "required": false,
+              "caption": "Allow git push and PR creation",
+              "advanced": false
             }
           ],
           "outputs": {

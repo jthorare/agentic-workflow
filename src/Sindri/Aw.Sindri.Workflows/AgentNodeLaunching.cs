@@ -56,22 +56,29 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
             return new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: null, Failure: null), input.Text, parsed.Value.Timeout, InputCut: input.Cut, TestOutput: GraphTestWalk.AgentOutput(parsed.Value, address.WorkBranch));
         }
 
-        var task = read.Prompt is { } fenced ? parsed.Value with { Prompt = fenced } : parsed.Value;
-
         var placed = await Place(parsed.Value, row, cancellationToken).ConfigureAwait(false);
         if (placed.IsError)
         {
             return Failed(input, placed.Error);
         }
 
-        var token = RunAgentWire.TokenOf(read.Spec, node.Node, node.ItemIndex) ?? throw new ApplicationFailureException($"the spec has no node '{node.Node.Value}'", nonRetryable: true);
-        var brief = RunAgentBrief.Render(address, token, task);
-        var groups = RunAgentLaunches.GroupsFor(parsed.Value, static _ => []);   // why: a connection's host group comes with the connection presets (PR 10); until then only the repo's 'github' applies
-        var request = RunAgentLaunches.ReadingOnly(RunAgentLaunches.RequestFor(address, placed.Value.Target, parsed.Value, brief, groups), placed.Value.ReadOnlyPaths);
+        var request = BuildRequest(read, node, address, parsed.Value, placed.Value);
 
         // why: idempotent; the workflow's database and disk folders and its declared sandbox size reach the session's plan (#2532), made after the ended check so a retry never fails on them
         var launched = await starting.Start(request, ct => _resources.Ensure(row.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
         return new AgentNodeLaunched(launched, input.Text, parsed.Value.Timeout, InputCut: input.Cut);
+    }
+
+    private static LaunchRequest BuildRequest(AgentNodeRead read, AgentNodeRef node, NodeRunAddress address, RunAgentConfig parsed, Placed placed)
+    {
+        var task = read.Prompt is { } fenced ? parsed with { Prompt = fenced } : parsed;
+        var token = RunAgentWire.TokenOf(read.Spec, node.Node, node.ItemIndex) ?? throw new ApplicationFailureException($"the spec has no node '{node.Node.Value}'", nonRetryable: true);
+        var brief = RunAgentBrief.Render(address, token, task);
+        var pushApproved = parsed.AllowPush && placed.RepoAllowsPush && !string.Equals(read.Run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal);
+        var groups = RunAgentLaunches.GroupsFor(parsed, static _ => []);   // why: a connection's host group comes with the connection presets (PR 10); until then only the repo's 'github' applies
+        return RunAgentLaunches.WithPush(
+            RunAgentLaunches.ReadingOnly(RunAgentLaunches.RequestFor(address, placed.Target, parsed, brief, groups), placed.ReadOnlyPaths),
+            pushApproved);
     }
 
     /// <summary>The repo checkout, the agent and the read-only checkouts from the live profile; the run's item, or one made from the run's id when it has none. A 'run_skill' node is placed the same way.</summary>
@@ -100,8 +107,11 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
             return agent.IsError ? agent.Error : readOnly.Error;
         }
 
-        return new Placed(new AgentStepTarget(row.ItemId ?? ItemOf(row.Id.Value), agent.Value, path, RepoName.TryFrom(config.Repo, out var repo) ? repo : null), readOnly.Value);
+        return new Placed(new AgentStepTarget(row.ItemId ?? ItemOf(row.Id.Value), agent.Value, path, RepoName.TryFrom(config.Repo, out var repo) ? repo : null), readOnly.Value, RepoAllowsPush(profile, config.Repo));
     }
+
+    private static bool RepoAllowsPush(SindriProfile? profile, string repo) =>
+        profile?.Sandbox?.Repos?.TryGetValue(repo, out var repoSettings) == true && repoSettings.AllowPush == true;
 
     private static Result<AgentId> AgentOf(SindriProfile? profile, RunAgentConfig config)
     {
@@ -144,5 +154,6 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
     /// <summary>Where a node's session runs and the checkouts it may only read.</summary>
     /// <param name="Target">The item, the agent and the repo checkout.</param>
     /// <param name="ReadOnlyPaths">The checkouts it may read and never write.</param>
-    internal sealed record Placed(AgentStepTarget Target, IReadOnlyList<string> ReadOnlyPaths);
+    /// <param name="RepoAllowsPush">Whether the owner set 'sandbox.repos.&lt;repo&gt;.allowPush: true' in the live profile.</param>
+    internal sealed record Placed(AgentStepTarget Target, IReadOnlyList<string> ReadOnlyPaths, bool RepoAllowsPush = false);
 }

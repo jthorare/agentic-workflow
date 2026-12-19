@@ -85,21 +85,31 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         }
 
         var revision = await workflows.GetRevision(record.Id, asked ?? active, cancellationToken).ConfigureAwait(false);
-        if (revision.IsError || asked is null)
+        if (revision.IsError)
         {
             return revision;
         }
 
-        // why: D7, only the human starts a revision that is not active when it runs a skill (#4915); the push rule waits on the push approval, which no session gets yet
-        if (RunSkillStartGuard.Refusal(revision.Value.Spec, callers.Current?.Class, draft: asked != active, static _ => false) is { } skillRefused)
+        if (StartGuardRefusal(revision.Value.Spec, asked, active) is { } refused)
         {
-            return SindriErrors.AuthRefused.With(skillRefused);
+            return refused;
+        }
+
+        if (asked is null)
+        {
+            return revision;
         }
 
         var validator = await checker.Validator(cancellationToken).ConfigureAwait(false);
         var result = validator.Validate(revision.Value.Spec, GraphMode.Activate);
         return result.Passed ? revision : SindriErrors.GraphFindings.With(string.Join("; ", result.Blocking.Select(static f => f.ToString())));
     }
+
+    // why: D7, only the human starts a draft with sensitive steps or a workflow with a pushing run_skill / run_agent(allowPush)
+    private Error? StartGuardRefusal(GraphSpec spec, int? asked, int active) =>
+        RunSkillStartGuard.Refusal(spec, callers.Current?.Class, draft: asked is not null && asked != active, checker.SkillPushes) is { } reason
+            ? SindriErrors.AuthRefused.With(reason)
+            : null;
 
     private async ValueTask<Result<WorkflowRecord>> Find(WorkflowSlug slug, CancellationToken cancellationToken)
     {

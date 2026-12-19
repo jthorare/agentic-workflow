@@ -92,7 +92,8 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
 
         var target = SkillLaunches.TargetOf(placed.Value.Target.Agent);
         var launch = prepared.Loaded.LaunchWith(target, prepared.Text) with { FileOnly = prepared.FileOnly };
-        var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved: prepared.Loaded.Manifest.Pushes && PushApproved());
+        var pushApproved = prepared.Loaded.Manifest.Pushes && !launch.Trial && placed.Value.RepoAllowsPush && !string.Equals(read.Run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal);
+        var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved);
         var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
         var watch = launched.Failure is null && !launched.Waiting
             ? new SkillWatch(address.Launch().Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt)
@@ -101,9 +102,6 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
     }
 
     private sealed record Prepared(RunSkillConfig Config, LoadedSkillBlock Loaded, Dictionary<string, string> Text, HashSet<string> FileOnly);
-
-    // why: the owner's approval of a pushing skill is not built yet, so no 'run_skill' session gets the push credential or the github hosts
-    private static bool PushApproved() => false;
 
     // A test run starts an agent only when asked ('--with-agents'); otherwise the node says what it would have run and hands on a placeholder per output, so the walk goes on as on the success outcome.
     /// <summary>A test run's stand-in, or null when the node starts a session.</summary>

@@ -30,6 +30,16 @@ public static class RunSkillStartGuard
             return draftRefused;
         }
 
+        return PushingAgentRefusal(spec) ?? SkillRefusal(spec, draft, pushes);
+    }
+
+    private static string? PushingAgentRefusal(GraphSpec spec) =>
+        spec.Nodes.Any(static n => string.Equals(n.Type, "run_agent", StringComparison.Ordinal) && RunAgentConfig.AllowsPush(n.Config))
+            ? "a run_agent step has allowPush enabled, so only you may start a run of this workflow"
+            : null;
+
+    private static string? SkillRefusal(GraphSpec spec, bool draft, Func<string, bool> pushes)
+    {
         var skills = spec.Nodes.Where(static n => string.Equals(n.Type, "run_skill", StringComparison.Ordinal))
             .Select(static n => n.Config["skill"] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var id) ? id : string.Empty)
             .ToList();
@@ -54,5 +64,7 @@ public static class RunSkillStartGuard
             // why: merge-run merges a pull request, so a draft that may merge waits on the human, as board_settle waits on an owner-activated revision
             : spec.Nodes.Any(static n => string.Equals(n.Type, MetaGateRunBlock.TypeName, StringComparison.Ordinal) && MetaGateRunBlock.MayMerge(n.Config))
                 ? "a revision that is not active and merges a pull request (a meta_gate_run 'merge' step) runs only when you start it; activate it, or run it yourself"
-                : null;
+                : spec.Nodes.Any(static n => string.Equals(n.Type, "run_agent", StringComparison.Ordinal) && RunAgentConfig.AllowsPush(n.Config))
+                    ? "a revision that is not active and pushes (a run_agent 'allowPush' step) runs only when you start it; activate it, or run it yourself"
+                    : null;
 }

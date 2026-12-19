@@ -62,6 +62,7 @@ internal static class SandboxDiff
             (at + ".cachePaths", Join(settings.CachePaths)),
             (at + ".login.source", settings.Login?.Source is { } source ? SandboxWire.Name(source) : null),
             (at + ".prepare.dirs", Join(settings.Prepare?.Dirs?.Select(Dir))),
+            (at + ".allowPush", settings.AllowPush is { } allowPush ? (allowPush ? "true" : "false") : null),
         ];
     }
 

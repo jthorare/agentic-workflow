@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Resources;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Resources;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Testing;
@@ -52,6 +53,32 @@ public sealed class RunAgentLaunchTests
         Assert.Equal("--print", args[^2]);
         Assert.Equal("brief", args[^1]);
         Assert.Contains(args, static a => a.Contains("command(sindri workflow complete)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void WithPush_adds_push_tools_and_antigravity_policy_maps_them_to_commands()
+    {
+        var config = RunAgentConfig.Parse(new System.Text.Json.Nodes.JsonObject { ["repo"] = "web", ["prompt"] = "ship", ["agent"] = "agy", ["allowPush"] = true }).Value;
+        var baseRequest = RunAgentLaunches.RequestFor(_address, _target, config, "brief", ["github"]);
+        var unapproved = RunAgentLaunches.WithPush(baseRequest, pushApproved: false);
+        var approved = RunAgentLaunches.WithPush(baseRequest, pushApproved: true);
+
+        Assert.False(unapproved.GithubPushApproved);
+        Assert.Null(unapproved.Step!.Policy!.Github);
+        Assert.DoesNotContain("Bash(git push:*)", unapproved.Step.Policy.AllowedTools, StringComparer.Ordinal);
+
+        Assert.True(approved.GithubPushApproved);
+        Assert.Equal(GithubCredentials.AgentApp, approved.Step!.Policy!.Github);
+        Assert.Contains("Bash(git push:*)", approved.Step.Policy.AllowedTools, StringComparer.Ordinal);
+        Assert.Contains("Bash(gh pr:*)", approved.Step.Policy.AllowedTools, StringComparer.Ordinal);
+        Assert.Contains("Bash(gh issue:*)", approved.Step.Policy.AllowedTools, StringComparer.Ordinal);
+
+        var entry = ConfigEntry();
+        var args = Core.Launch.Argv.ArgvBuilder.Build(entry, LaunchMode.Open,
+            new Core.Launch.Argv.ArgvInputs(approved.Item, approved.Worktree!, "test", "brief", Step: approved.Step)).Value;
+        Assert.Contains(args, static a => a.Contains("command(git push)", StringComparison.Ordinal));
+        Assert.Contains(args, static a => a.Contains("command(gh pr)", StringComparison.Ordinal));
+        Assert.Contains(args, static a => a.Contains("command(gh issue)", StringComparison.Ordinal));
     }
 
     [Fact]
