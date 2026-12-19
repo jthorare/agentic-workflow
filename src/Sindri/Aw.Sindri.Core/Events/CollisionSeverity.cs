@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Aw.Sindri.Core.Boards;
+namespace Aw.Sindri.Core.Events;
 
 /// <summary>How serious a collision between two worktrees is.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CollisionSeverity>))]

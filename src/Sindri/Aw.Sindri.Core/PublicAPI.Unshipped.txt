@@ -30406,7 +30406,7 @@ Aw.Sindri.Core.Events.BoardCardMoved.Archived.get -> bool
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.init -> void
 Aw.Sindri.Core.Events.WorktreeCollisionDetected
 Aw.Sindri.Core.Events.WorktreeCollisionDetected.<Clone>$() -> Aw.Sindri.Core.Events.WorktreeCollisionDetected!
-Aw.Sindri.Core.Events.WorktreeCollisionDetected.Deconstruct(out string! Repo, out Aw.Sindri.Core.Ids.WorktreeId First, out Aw.Sindri.Core.Ids.WorktreeId Second, out System.Collections.Generic.IReadOnlyList<string!>! Files, out string? TerraformRoot, out Aw.Sindri.Core.Boards.CollisionSeverity Severity) -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Deconstruct(out string! Repo, out Aw.Sindri.Core.Ids.WorktreeId First, out Aw.Sindri.Core.Ids.WorktreeId Second, out System.Collections.Generic.IReadOnlyList<string!>! Files, out string? TerraformRoot, out Aw.Sindri.Core.Events.CollisionSeverity Severity) -> void
 Aw.Sindri.Core.Events.WorktreeCollisionDetected.Equals(Aw.Sindri.Core.Events.WorktreeCollisionDetected? other) -> bool
 Aw.Sindri.Core.Events.WorktreeCollisionDetected.Files.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Events.WorktreeCollisionDetected.Files.init -> void
@@ -30416,11 +30416,11 @@ Aw.Sindri.Core.Events.WorktreeCollisionDetected.Repo.get -> string!
 Aw.Sindri.Core.Events.WorktreeCollisionDetected.Repo.init -> void
 Aw.Sindri.Core.Events.WorktreeCollisionDetected.Second.get -> Aw.Sindri.Core.Ids.WorktreeId
 Aw.Sindri.Core.Events.WorktreeCollisionDetected.Second.init -> void
-Aw.Sindri.Core.Events.WorktreeCollisionDetected.Severity.get -> Aw.Sindri.Core.Boards.CollisionSeverity
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Severity.get -> Aw.Sindri.Core.Events.CollisionSeverity
 Aw.Sindri.Core.Events.WorktreeCollisionDetected.Severity.init -> void
 Aw.Sindri.Core.Events.WorktreeCollisionDetected.TerraformRoot.get -> string?
 Aw.Sindri.Core.Events.WorktreeCollisionDetected.TerraformRoot.init -> void
-Aw.Sindri.Core.Events.WorktreeCollisionDetected.WorktreeCollisionDetected(string! Repo, Aw.Sindri.Core.Ids.WorktreeId First, Aw.Sindri.Core.Ids.WorktreeId Second, System.Collections.Generic.IReadOnlyList<string!>! Files, string? TerraformRoot, Aw.Sindri.Core.Boards.CollisionSeverity Severity) -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.WorktreeCollisionDetected(string! Repo, Aw.Sindri.Core.Ids.WorktreeId First, Aw.Sindri.Core.Ids.WorktreeId Second, System.Collections.Generic.IReadOnlyList<string!>! Files, string? TerraformRoot, Aw.Sindri.Core.Events.CollisionSeverity Severity) -> void
 Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort.SettleByPr(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, string! pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardSettled?>!>
 Aw.Sindri.Core.Graph.Blocks.PrWaitBlock
 Aw.Sindri.Core.Graph.Blocks.PrWaitBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
@@ -30569,12 +30569,12 @@ static Aw.Sindri.Core.Boards.WorktreeChangeSet.operator !=(Aw.Sindri.Core.Boards
 static Aw.Sindri.Core.Boards.WorktreeChangeSet.operator ==(Aw.Sindri.Core.Boards.WorktreeChangeSet? left, Aw.Sindri.Core.Boards.WorktreeChangeSet? right) -> bool
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.get -> Aw.Sindri.Core.Boards.BoardCardRunSummary?
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.init -> void
-Aw.Sindri.Core.Boards.CollisionSeverity
-Aw.Sindri.Core.Boards.CollisionSeverity.Blocking = 1 -> Aw.Sindri.Core.Boards.CollisionSeverity
-Aw.Sindri.Core.Boards.CollisionSeverity.Warning = 0 -> Aw.Sindri.Core.Boards.CollisionSeverity
+Aw.Sindri.Core.Events.CollisionSeverity
+Aw.Sindri.Core.Events.CollisionSeverity.Blocking = 1 -> Aw.Sindri.Core.Events.CollisionSeverity
+Aw.Sindri.Core.Events.CollisionSeverity.Warning = 0 -> Aw.Sindri.Core.Events.CollisionSeverity
 Aw.Sindri.Core.Boards.WorktreeCollision
 Aw.Sindri.Core.Boards.WorktreeCollision.<Clone>$() -> Aw.Sindri.Core.Boards.WorktreeCollision!
-Aw.Sindri.Core.Boards.WorktreeCollision.Deconstruct(out string! First, out string! Second, out System.Collections.Generic.IReadOnlyList<string!>! Files, out string? TerraformRoot, out Aw.Sindri.Core.Boards.CollisionSeverity Severity) -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.Deconstruct(out string! First, out string! Second, out System.Collections.Generic.IReadOnlyList<string!>! Files, out string? TerraformRoot, out Aw.Sindri.Core.Events.CollisionSeverity Severity) -> void
 Aw.Sindri.Core.Boards.WorktreeCollision.Equals(Aw.Sindri.Core.Boards.WorktreeCollision? other) -> bool
 Aw.Sindri.Core.Boards.WorktreeCollision.Files.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Boards.WorktreeCollision.Files.init -> void
@@ -30582,11 +30582,11 @@ Aw.Sindri.Core.Boards.WorktreeCollision.First.get -> string!
 Aw.Sindri.Core.Boards.WorktreeCollision.First.init -> void
 Aw.Sindri.Core.Boards.WorktreeCollision.Second.get -> string!
 Aw.Sindri.Core.Boards.WorktreeCollision.Second.init -> void
-Aw.Sindri.Core.Boards.WorktreeCollision.Severity.get -> Aw.Sindri.Core.Boards.CollisionSeverity
+Aw.Sindri.Core.Boards.WorktreeCollision.Severity.get -> Aw.Sindri.Core.Events.CollisionSeverity
 Aw.Sindri.Core.Boards.WorktreeCollision.Severity.init -> void
 Aw.Sindri.Core.Boards.WorktreeCollision.TerraformRoot.get -> string?
 Aw.Sindri.Core.Boards.WorktreeCollision.TerraformRoot.init -> void
-Aw.Sindri.Core.Boards.WorktreeCollision.WorktreeCollision(string! First, string! Second, System.Collections.Generic.IReadOnlyList<string!>! Files, string? TerraformRoot, Aw.Sindri.Core.Boards.CollisionSeverity Severity) -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.WorktreeCollision(string! First, string! Second, System.Collections.Generic.IReadOnlyList<string!>! Files, string? TerraformRoot, Aw.Sindri.Core.Events.CollisionSeverity Severity) -> void
 Aw.Sindri.Core.Boards.WorktreeCollisionRules
 Aw.Sindri.Core.Boards.WorktreeChangeSet
 Aw.Sindri.Core.Boards.WorktreeChangeSet.<Clone>$() -> Aw.Sindri.Core.Boards.WorktreeChangeSet!

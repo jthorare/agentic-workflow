@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Events;
+
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>Two worktrees that overlap.</summary>

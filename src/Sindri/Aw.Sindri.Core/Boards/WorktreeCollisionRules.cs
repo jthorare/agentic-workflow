@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Events;
+
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>The pure file and Terraform-root collision check across active worktrees (#5511 PR 4). No git, no model.</summary>
