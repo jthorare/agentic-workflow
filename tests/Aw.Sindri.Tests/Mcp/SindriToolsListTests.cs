@@ -20,7 +20,7 @@ public sealed class SindriToolsListTests(PlainMcpHost plain) : IClassFixture<Pla
         "workflow_answer",
         "agent_bind",
         "resources_list", "resources_purge",
-        "worktree_create", "worktree_list", "worktree_release",
+        "worktree_create", "worktree_list", "worktree_release", "pr_wait",
         "agents_start", "agents_worktree_remove",
         "toolkit_list", "toolkit_create", "toolkit_build", "toolkit_start", "toolkit_stop", "toolkit_pause", "toolkit_resume", "toolkit_calls",
     ];
