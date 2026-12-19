@@ -30,6 +30,15 @@ internal sealed class RexNativeWallTiler(RexCli cli)
         }
 
         var moved = MoveWindowsIntoWall(rex, wallSid, movable, cancellationToken);
+        // why: a window whose move failed (it closed meanwhile) is still outside the Wall session, so it is external, not tiled.
+        var movedBlocks = moved.Select(static m => m.Block).ToHashSet(StringComparer.Ordinal);
+        var stranded = movable.Where(m => !string.Equals(m.Facts.Session, wallSid, StringComparison.Ordinal) && !movedBlocks.Contains(m.Block)).ToList();
+        if (stranded.Count > 0)
+        {
+            unmovable.AddRange(stranded.Select(static m => m.Block));
+            _ = movable.RemoveAll(stranded.Contains);
+        }
+
         var ratios = ArrangeGrid(rex, wallSid, movable, cancellationToken);
         if (placeholder is { Length: > 0 })
         {

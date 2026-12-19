@@ -312,6 +312,23 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_window_whose_move_failed_is_reported_external_not_tiled()
+    {
+        _runner.InspectByBlock["blk-solo"] = Inspect("blk-solo", "sess-a", "win-solo");
+        _runner.BlocksByWindow["win-solo"] = ["blk-solo"];
+        _runner.FailWindowMoves = true;
+        _runner.NewResponse = """{"session_id":"sess-wall","initial_windows":[{"window_id":"win-0","block_ids":["blk-placeholder"]}]}""";
+        var sync = new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []);
+
+        var result = await sync.Sync(new RexWallSyncPlan("web-app-wall", "/work/web-app", Rebuild: false, [], [Rex("blk-solo")]), Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Empty(result.Value.TiledTargets);
+        Assert.Equal(["blk-solo"], result.Value.ExternalRexBlocks);
+        Assert.Empty(result.Value.Moved ?? []);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_window_whose_block_list_cannot_be_read_is_left_in_place()
     {
         _runner.InspectByBlock["blk-solo"] = Inspect("blk-solo", "sess-a", "win-unlisted");
@@ -409,6 +426,9 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
         /// <summary>The block ids `rex block ls -s S -w W --json` lists for window W.</summary>
         internal Dictionary<string, string[]> BlocksByWindow { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>When true, every `rex window move` exits non-zero (the window closed meanwhile).</summary>
+        internal bool FailWindowMoves { get; set; }
+
         internal List<(string File, string[] Args)> Calls { get; } = [];
 
         // `rex block ls -s S -w W --json` lists a window's blocks; `rex ls --json` lists the sessions.
@@ -430,6 +450,9 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
             var ids = BlocksByWindow.GetValueOrDefault(args[Array.IndexOf(args, "-w") + 1]) ?? [];
             return new(ToolOutcome.Exited, 0, "{\"blocks\":[" + string.Join(',', ids.Select(static i => "{\"block_id\":\"" + i + "\"}")) + "]}", string.Empty);
         }
+
+        private bool IsFailedWindowMove(string[] args) =>
+            FailWindowMoves && args.Contains("window", StringComparer.Ordinal) && args.Contains("move", StringComparer.Ordinal);
 
         public ToolRun Run(string file, IReadOnlyList<string> arguments, TimeSpan timeout, ToolRunOptions? options = null, CancellationToken cancellationToken = default)
         {
@@ -455,6 +478,11 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
             {
                 _splits++;
                 return new(ToolOutcome.Exited, 0, string.Create(CultureInfo.InvariantCulture, $"{{\"block_ids\":[\"blk-{_splits}\"]}}"), string.Empty);
+            }
+
+            if (IsFailedWindowMove(args))
+            {
+                return new(ToolOutcome.Exited, 1, string.Empty, "no such window");
             }
 
             if (args.Contains("inspect", StringComparer.Ordinal))

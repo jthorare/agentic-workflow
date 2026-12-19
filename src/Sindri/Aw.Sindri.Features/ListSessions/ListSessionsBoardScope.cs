@@ -31,7 +31,8 @@ internal sealed class ListSessionsBoardScope(IViewReader views)
             return SindriErrors.BoardNotFound.With($"No board {id.Value} (sindri board list shows them)");
         }
 
-        var cards = await views.List<BoardCardRow>(ViewNames.BoardCards, cancellationToken).ConfigureAwait(false);
+        // why: the Wall asks on every session event, so read only this board's cards; the links are one row per session, so they stay a full read.
+        var cards = await views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, id.Value, cancellationToken).ConfigureAwait(false);
         var links = await views.List<SessionLinkRow>(ViewNames.SessionLinks, cancellationToken).ConfigureAwait(false);
         if (cards.IsError || links.IsError)
         {

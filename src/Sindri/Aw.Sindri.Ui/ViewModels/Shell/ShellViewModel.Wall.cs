@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
@@ -99,13 +100,24 @@ internal sealed partial class ShellViewModel
         }
 
         var board = Board.CurrentBoardId();
-        if (board is null && Board.IsReading)
+        if (board is null)
         {
-            return;   // why: the boards aren't read yet, and an unscoped read would flash every session; the pick or the end of the read asks again.
+            // why: no board picked yet (still reading, failed, or none exist): an unscoped read would show every session of every board; the pick or the end of the read asks again.
+            Wall.SyncSessions([], api);
+            return;
         }
 
-        var read = await _api.Sessions(api, new SessionQuery(Board: board), cancellationToken).ConfigureAwait(true);
-        if (!read.IsError)
+        Result<SessionList> read;
+        try
+        {
+            read = await _api.Sessions(api, new SessionQuery(Board: board), cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            return;   // why: a newer pick or leaving the Wall cancelled this read.
+        }
+
+        if (!read.IsError && !cancellationToken.IsCancellationRequested)
         {
             Wall.SyncSessions(read.Value.Sessions, api);
         }
