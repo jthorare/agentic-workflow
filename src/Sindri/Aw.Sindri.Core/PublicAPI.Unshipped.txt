@@ -13214,6 +13214,8 @@ Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.Deconstruct(out Aw.Sindri.Core.Sandbox.N
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.PlanNetwork(Aw.Sindri.Core.Sandbox.NetworkMode Mode, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sandbox.Plan.PlanGroup!>! Groups, int SindriPort, int ProxyPort, string! NetDir, System.DateTimeOffset? LearnUntil = null) -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.LearnUntil.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.LearnUntil.init -> void
+Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.AllowLoopback.get -> bool
+Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.AllowLoopback.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.Deconstruct(out Aw.Sindri.Core.Launch.LaunchId Launch, out Aw.Sindri.Core.Ids.ItemId Item, out Aw.Sindri.Core.Launch.AgentId Target, out Aw.Sindri.Core.Ids.RepoName Repo, out Aw.Sindri.Core.Launch.InstanceAddress? Instance, out Aw.Sindri.Core.Sandbox.Plan.SandboxPaths! Paths, out string! RunNamespace, out Aw.Sindri.Core.Launch.StepPolicy? Policy, out bool Attended, out System.TimeSpan? StepTimeout, out System.TimeSpan? LongMax, out bool SlotHeld, out Aw.Sindri.Core.Sandbox.Plan.SandboxNetFacts! Net, out Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts! Host, out Aw.Sindri.Core.Profile.SandboxSettings? Settings, out Aw.Sindri.Core.Sandbox.Credentials.PreparedLogin? Login, out System.Collections.Generic.IReadOnlyList<string!>? OmitGroups, out System.Collections.Generic.IReadOnlyList<string!>? ExtraDeny, out Aw.Sindri.Core.Sandbox.Plan.LearnContext? Learn) -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.SandboxRequest(Aw.Sindri.Core.Launch.LaunchId Launch, Aw.Sindri.Core.Ids.ItemId Item, Aw.Sindri.Core.Launch.AgentId Target, Aw.Sindri.Core.Ids.RepoName Repo, Aw.Sindri.Core.Launch.InstanceAddress? Instance, Aw.Sindri.Core.Sandbox.Plan.SandboxPaths! Paths, string! RunNamespace, Aw.Sindri.Core.Launch.StepPolicy? Policy, bool Attended, System.TimeSpan? StepTimeout, System.TimeSpan? LongMax, bool SlotHeld, Aw.Sindri.Core.Sandbox.Plan.SandboxNetFacts! Net, Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts! Host, Aw.Sindri.Core.Profile.SandboxSettings? Settings, Aw.Sindri.Core.Sandbox.Credentials.PreparedLogin? Login, System.Collections.Generic.IReadOnlyList<string!>? OmitGroups = null, System.Collections.Generic.IReadOnlyList<string!>? ExtraDeny = null, Aw.Sindri.Core.Sandbox.Plan.LearnContext? Learn = null) -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.Learn.get -> Aw.Sindri.Core.Sandbox.Plan.LearnContext?
@@ -30500,7 +30502,7 @@ static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.GateBlocks(Aw.Sindri.Core.
 static Aw.Sindri.Core.Graph.Blocks.GraphFence.CommandGate(Aw.Sindri.Core.Graph.Blocks.ICommandGatePort! live) -> Aw.Sindri.Core.Graph.Blocks.ICommandGatePort!
 Aw.Sindri.Core.Boards.BoardCardRunSummary
 Aw.Sindri.Core.Boards.BoardCardRunSummary.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardRunSummary!
-Aw.Sindri.Core.Boards.BoardCardRunSummary.BoardCardRunSummary(Aw.Sindri.Core.Graph.Ids.WorkflowRunId RunId, string! Workflow, string! Status, string? Error, System.DateTimeOffset StartedAt, System.DateTimeOffset? EndedAt = null) -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.BoardCardRunSummary(Aw.Sindri.Core.Graph.Ids.WorkflowRunId RunId, string! Workflow, string! Status, string? Error = null, System.DateTimeOffset StartedAt = default(System.DateTimeOffset), System.DateTimeOffset? EndedAt = null) -> void
 Aw.Sindri.Core.Boards.BoardCardRunSummary.RunId.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
 Aw.Sindri.Core.Boards.BoardCardRunSummary.RunId.init -> void
 Aw.Sindri.Core.Boards.BoardCardRunSummary.Workflow.get -> string!
@@ -30513,6 +30515,10 @@ Aw.Sindri.Core.Boards.BoardCardRunSummary.StartedAt.get -> System.DateTimeOffset
 Aw.Sindri.Core.Boards.BoardCardRunSummary.StartedAt.init -> void
 Aw.Sindri.Core.Boards.BoardCardRunSummary.EndedAt.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.BoardCardRunSummary.EndedAt.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.WaitingQuestion.get -> string?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.WaitingQuestion.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.LaunchSession.get -> string?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.LaunchSession.init -> void
 Aw.Sindri.Core.Boards.BoardCardRunSummary.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId RunId, out string! Workflow, out string! Status, out string? Error, out System.DateTimeOffset StartedAt, out System.DateTimeOffset? EndedAt) -> void
 Aw.Sindri.Core.Boards.BoardCardRunSummary.Equals(Aw.Sindri.Core.Boards.BoardCardRunSummary? other) -> bool
 override Aw.Sindri.Core.Boards.BoardCardRunSummary.Equals(object? obj) -> bool
