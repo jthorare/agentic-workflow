@@ -24,6 +24,39 @@ public sealed class BackgroundWaitRowTests
     public void Text_typed_in_the_box_is_not_a_wait_somebody_is_typing() =>
         Assert.Null(BackgroundWaitRow.Agents(RecycleBackgroundAgentTests.Waiting().Replace("\n❯ \n", "\n❯ one more thing\n", StringComparison.Ordinal)));
 
+    // A pane 40 to 43 columns wide can't show the 42 to 44 column line on one row. These screens are assembled, not seen on a live pane:
+    // the line split at its last space that fits, cut at the width, and cut with an ellipsis in the last column.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(40, 1)]
+    [InlineData(41, 2)]
+    [InlineData(43, 12)]
+    [InlineData(44, 12)]
+    [InlineData(44, 1)]
+    public void A_wait_line_wider_than_the_pane_is_read_split_over_two_rows_or_cut(int width, int agents)
+    {
+        var row = RecycleBackgroundAgentTests.WaitRow(agents);
+        var fits = row.Length <= width;
+        var space = fits ? -1 : row.LastIndexOf(' ', width - 1);
+        var split = fits ? row : row[..space] + "\n" + row[(space + 1)..];
+        var cut = fits ? row : row[..width];
+        var ellipsis = fits ? row : row[..(width - 1)] + "…";
+
+        Assert.Equal(agents, BackgroundWaitRow.Agents(RecycleBackgroundAgentTests.WaitingWith(split)));
+        Assert.Equal(agents, BackgroundWaitRow.Agents(RecycleBackgroundAgentTests.WaitingWith(cut)));
+        Assert.Equal(agents, BackgroundWaitRow.Agents(RecycleBackgroundAgentTests.WaitingWith(ellipsis)));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("✻ Waiting for 1 backgr…")]
+    [InlineData("✻ Waiting for 1 background agen")]
+    [InlineData("✻ Waiting for 1 background agent to\nfinish soon")]
+    [InlineData("✻ Waiting for 1 background agent to\n\nfinish")]
+    [InlineData("● Waiting for 1 background agent to\nfinish")]
+    [InlineData("✻ Waiting for 1 background agent to finish\nfinish")]
+    [InlineData("✻ Waiting for 1 background agents and more")]
+    public void A_split_or_cut_row_that_is_not_the_whole_wait_line_is_not_a_wait(string rows) =>
+        Assert.Null(BackgroundWaitRow.Agents(RecycleBackgroundAgentTests.WaitingWith(rows)));
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("/clear", 1)]
     [InlineData("/clear and more", null)]

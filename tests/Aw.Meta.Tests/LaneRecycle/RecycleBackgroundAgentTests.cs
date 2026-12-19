@@ -12,7 +12,8 @@ using Aw.Meta.Tests.Routing;
 namespace Aw.Meta.Tests.LaneRecycle;
 
 // #5491: a lane at its prompt with a background agent running keeps status "busy" in Claude Code's sessions record, so lane-recycle waited
-// 30 minutes for a turn that had ended. The screens are Claude Code 2.1.353's, captured from a scratch lane.
+// 30 minutes for a turn that had ended. The screens are assembled from the rows Claude Code 2.1.353 showed in a scratch lane; no raw capture is saved.
+// To take one at the wait prompt: tmux -L <socket> capture-pane -e -p -t '=<session>:'
 public sealed class RecycleBackgroundAgentTests
 {
     private const string Digest = "/home/x/digests/t1-api-2026-12-18.md";
@@ -23,9 +24,14 @@ public sealed class RecycleBackgroundAgentTests
     private readonly MetaWorld _world = new();
 
     // The turn has ended and one background agent runs: the wait line sits right above the input box.
-    internal static string Waiting(int agents = 1) =>
+    internal static string Waiting(int agents = 1) => WaitingWith(WaitRow(agents));
+
+    internal static string WaitRow(int agents) => $"✻ Waiting for {agents.ToString(CultureInfo.InvariantCulture)} background agent{(agents == 1 ? string.Empty : "s")} to finish";
+
+    // The same screen with other rows where the wait line is (a narrow pane's forms of it; assembled, not captured).
+    internal static string WaitingWith(string rows) =>
         "● Agent(Run sleep 200 then reply done)\n  ⎿  Backgrounded agent (↓ to manage · ctrl+o to expand)\n\n● started\n\n"
-        + $"✻ Waiting for {agents.ToString(CultureInfo.InvariantCulture)} background agent{(agents == 1 ? string.Empty : "s")} to finish\n\n{_rule}\n❯ \n{_rule}\n"
+        + $"{rows}\n\n{_rule}\n❯ \n{_rule}\n"
         + "  -- INSERT -- ⏵⏵ bypass permissions on (shift+tab to cycle)\n\n  ● main\n  ◯ general-purpose  Running sleep 200 in Bash      47s · ↓ 29.9k tokens\n";
 
     // A turn runs while the agent does: the older wait line is still on the screen, and the row above the box is the turn's own.
@@ -143,6 +149,19 @@ public sealed class RecycleBackgroundAgentTests
 
         Assert.Equal(MetaErrors.RecycleRefused.Code, result.Error.Code);
         Assert.Empty(_world.Panes.Woken);
+    }
+
+    // A wrong guess about a narrow pane's wait row costs the old wait and never a key: a row cut before "agent" is no wait.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_row_cut_too_short_to_be_the_wait_line_gets_no_key()
+    {
+        await Ready(WaitingWith("✻ Waiting for 1 backgr…"));
+
+        var result = await Run();
+
+        Assert.Equal(MetaErrors.RecycleRefused.Code, result.Error.Code);
+        Assert.Empty(_world.Panes.Woken);
+        Assert.Equal(0, _world.Panes.Enters);
     }
 
     // The last agent ended: the record says idle for a moment, then the "Agent ... finished" turn starts. One idle look is not a prompt yet.
