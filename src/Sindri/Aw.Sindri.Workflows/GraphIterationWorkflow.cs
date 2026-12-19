@@ -191,6 +191,11 @@ internal sealed partial class GraphIterationWorkflow
             return await GraphWorkflow.Sleep(outcome).ConfigureAwait(true);   // why: the clock comment lives once, on Sleep
         }
 
+        if (string.Equals(node.Type, "schedule_once", StringComparison.Ordinal) && Workflow.Patched("graph-iteration-schedule-once"))
+        {
+            return await GraphWorkflow.Sleep(outcome).ConfigureAwait(true);
+        }
+
         return string.Equals(node.Type, "ask_owner", StringComparison.Ordinal) && Workflow.Patched("graph-iteration-ask")
             ? await Ask(node, outcome).ConfigureAwait(true)
             : outcome;

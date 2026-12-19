@@ -169,6 +169,18 @@ One node run hands a pull request's local gate to the aw-meta team that gates th
 
 **Test runs.** `IMetaGatePort` is in `GraphTestBindings.Bound`: `GraphFence.MetaGate` runs a `check` for real (it only reads) and records `gate` and `merge` as `would have: aw-meta gate-run <pr> for '<repo>'`, answering `passed`.
 
+## Gate and timer blocks (issue 5514)
+
+Three blocks with no model in them, registered by `GraphBlockRegistry.GateBlocks`; each has a page under `docs/workflows/blocks/`: [`invariant_gate`](../workflows/blocks/invariant_gate.md), [`command_gate`](../workflows/blocks/command_gate.md) and [`schedule_once`](../workflows/blocks/schedule_once.md).
+
+**`invariant_gate`.** `InvariantGateBlock` reads `format` (`json` or `regex`), `input`, `assertions` (`<path> <op> <value>`, parsed by `InvariantAssertion`) and, for `regex`, a `pattern` with named groups. It leaves by `pass` or `fail` and fails closed: bad JSON, a missing path, no match, a match over 1000 ms, input over 1,000,000 characters or a non-number under an ordering operator are all `fail` with a reason. A malformed assertion fails the node. `CheckConfig` also checks that each assertion names a group the literal pattern has.
+
+**`command_gate`.** `CommandGateBlock` runs one command through `ICommandGatePort` (live: `ProcessCommandGateRunner` over `IToolRunner`, an argument list and no shell). It runs in the block activity, which has one attempt (`GraphActivityOptions.Block`, `MaximumAttempts = 1`), so a worker crash never repeats it. `risk` is a literal word: `low` runs, anything else is high and needs `approvalNode`, an upstream `ask_owner` node whose `answeredBy` starts with `human:` and whose `answer` is `approveChoice` (default `approve`); otherwise the node leaves by `refused` and nothing runs. Output is cut to the last 40,000 characters of standard output (kept that way while it is read, so a command that never stops printing can't grow the host) and 8,000 of standard error so the stored node output stays under its 64 KB cap. The approval is read from the same run's outputs; a durable single-use token store and its ledger table are not built (follow-up issue).
+
+**Trust and test runs.** A command runs any program on the box, so `RunSkillStartGuard` refuses a session or service starting any workflow that holds a `command_gate` node, active revision or not (the human and the engine's own triggers may). `ICommandGatePort` is in `GraphTestBindings.Bound`: `GraphFence.CommandGate` records `would have run: <command> in <cwd>` and answers exit code 0. `ask_owner` answers `test` in a test run, which `command_gate` accepts as a person only while a test recorder is open.
+
+**`schedule_once`.** `ScheduleOnceBlock` reads `delay` (`+10m`, `+3h`) or `at` (a UTC time) through `WaitSchedule`, fails a past time, and hands on `timerId`, `fireAt` and `waitedSeconds`. `GraphWorkflow.Park` and `GraphIterationWorkflow.Park` sleep on a Temporal timer for those seconds exactly as for `wait`, behind `Workflow.Patched("graph-schedule-once-1")` and `("graph-iteration-schedule-once")` so a run that started on an older build replays the same. A test run records `would wait until <time>` and does not sleep (`GraphTestWalk`).
+
 ## Flow blocks (agent-first PR 9, part C)
 
 Five more blocks, each with an example spec page under `docs/workflows/blocks/`: [`only_new`](../workflows/blocks/only_new.md), [`create_item`](../workflows/blocks/create_item.md), [`run_workflow`](../workflows/blocks/run_workflow.md), the [`workflow_call`](../workflows/blocks/workflow_call.md) trigger and [`http`](../workflows/blocks/http.md). Registered by `GraphBlockRegistry.FlowBlocks`.

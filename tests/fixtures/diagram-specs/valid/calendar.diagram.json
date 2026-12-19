@@ -1,0 +1,56 @@
+{
+  "format": "calendar",
+  "title": "Rollout calendar",
+  "subtitle": "Two weeks from canary to cleanup",
+  "slots": [
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Mon 2",
+    "Tue 2",
+    "Wed 2"
+  ],
+  "events": [
+    {
+      "label": "Canary 5%",
+      "start": 0,
+      "end": 2,
+      "role": "blue"
+    },
+    {
+      "label": "Soak window",
+      "start": 2,
+      "end": 5,
+      "kind": "window",
+      "role": "violet"
+    },
+    {
+      "label": "Full rollout",
+      "start": 5,
+      "end": 6,
+      "role": "green"
+    },
+    {
+      "label": "Nightly backfill",
+      "start": 0,
+      "end": 8,
+      "kind": "cron",
+      "role": "grey"
+    },
+    {
+      "label": "Remove flag",
+      "start": 7,
+      "end": 8,
+      "role": "red"
+    }
+  ],
+  "markers": [
+    {
+      "label": "Freeze",
+      "at": 4,
+      "role": "red"
+    }
+  ]
+}

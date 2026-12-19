@@ -15,8 +15,8 @@ internal static class GraphTestWalk
 {
     /// <summary>True for the blocks the walk would park on, so a test run's node is not parked again after the block answered.</summary>
     /// <param name="type">The block type.</param>
-    /// <returns>True for 'wait' and 'ask_owner'.</returns>
-    public static bool Parks(string type) => string.Equals(type, "wait", StringComparison.Ordinal) || string.Equals(type, "ask_owner", StringComparison.Ordinal);
+    /// <returns>True for 'wait', 'schedule_once' and 'ask_owner'.</returns>
+    public static bool Parks(string type) => string.Equals(type, "wait", StringComparison.Ordinal) || string.Equals(type, "schedule_once", StringComparison.Ordinal) || string.Equals(type, "ask_owner", StringComparison.Ordinal);
 
     /// <summary>Writes a test node's output so a "would have" row reads as it was recorded: an apostrophe stays an apostrophe, not \u0027.</summary>
     public static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -75,10 +75,10 @@ internal static class GraphTestWalk
     {
         var outputs = result.Outputs.ToDictionary(static p => p.Key, static p => p.Value?.DeepClone(), StringComparer.Ordinal);
         var branches = result.Branches;
-        if (string.Equals(type, "wait", StringComparison.Ordinal))
+        if (Sleeps(type))
         {
             outputs["waitedSeconds"] = 0;
-            recorded.Add(WouldWait(config));
+            recorded.Add(string.Equals(type, "wait", StringComparison.Ordinal) ? WouldWait(config) : $"would wait until {outputs["fireAt"]}");
         }
         else if (string.Equals(type, "ask_owner", StringComparison.Ordinal))
         {
@@ -93,19 +93,27 @@ internal static class GraphTestWalk
             branches = [resolved.Branch];
         }
 
-        if (recorded.Count > 0)
-        {
-            var would = new JsonArray();
-            foreach (var line in recorded)
-            {
-                would.Add(line);
-            }
-
-            outputs["would"] = would;
-        }
-
+        AddWould(outputs, recorded);
         return new BlockResult(outputs, branches);
     }
+
+    private static void AddWould(Dictionary<string, JsonNode?> outputs, IList<string> recorded)
+    {
+        if (recorded.Count == 0)
+        {
+            return;
+        }
+
+        var would = new JsonArray();
+        foreach (var line in recorded)
+        {
+            would.Add(line);
+        }
+
+        outputs["would"] = would;
+    }
+
+    private static bool Sleeps(string type) => string.Equals(type, "wait", StringComparison.Ordinal) || string.Equals(type, "schedule_once", StringComparison.Ordinal);
 
     private static string WouldWait(JsonObject config) =>
         Text(config["duration"]) is { } duration ? $"would wait {duration}" : $"would wait until {Text(config["until"])}";
