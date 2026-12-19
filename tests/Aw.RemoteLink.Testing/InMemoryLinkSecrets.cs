@@ -4,7 +4,8 @@ using Aw.RemoteLink.Core;
 namespace Aw.RemoteLink.Testing;
 
 /// <summary>The phone's store in memory, with a log of everything written so a test can look for a secret that must not be there.</summary>
-public sealed class InMemoryLinkSecrets : ILinkSecrets
+/// <param name="gate">Holds a write at <see cref="FakeStep.Save"/>.</param>
+public sealed class InMemoryLinkSecrets(FakeStepGate gate) : ILinkSecrets
 {
     private readonly ConcurrentDictionary<ComputerId, StoredLink> _stored = new();
     private readonly ConcurrentQueue<string> _writes = new();
@@ -17,12 +18,12 @@ public sealed class InMemoryLinkSecrets : ILinkSecrets
         ValueTask.FromResult(_stored.TryGetValue(computer, out var stored) ? stored : StoredLink.Empty);
 
     /// <inheritdoc />
-    public ValueTask Save(ComputerId computer, StoredLink stored, CancellationToken cancellationToken)
+    public async ValueTask Save(ComputerId computer, StoredLink stored, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stored);
+        await gate.Pass(FakeStep.Save, cancellationToken).ConfigureAwait(false);
         _stored[computer] = stored;
         _writes.Enqueue($"{computer}: pin={stored.Pin?.Sha256} credential={stored.Credential?.Value} paired={stored.Paired}");
-        return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc />

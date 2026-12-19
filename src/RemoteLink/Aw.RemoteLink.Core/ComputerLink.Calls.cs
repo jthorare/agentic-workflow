@@ -207,7 +207,9 @@ public sealed partial class ComputerLink
         return failed is { } stop ? Rest(stop) : await DialWithKey(pairAgain: false, afterInstall: false, cancellationToken).ConfigureAwait(false);
     }
 
-    // The start command returns at once (Sindri is detached), so the status is read until it says running. Returns the failed state, or null when it runs.
+    // The start command returns at once (Sindri is detached) and Sindri opens its remote port a moment after it runs, so the status is read until it has an end:
+    // the port is open, remote access is off, or the port is closed for a reason. Returns the failed state, or null to go on with the dial, which reads the status
+    // again and names what is wrong with it.
     private async ValueTask<LinkState?> StartOn(ISshSession session, CancellationToken cancellationToken)
     {
         var started = await session.Run(SindriCommands.Start, LinkRules.CommandWithin, cancellationToken).ConfigureAwait(false);
@@ -216,19 +218,29 @@ public sealed partial class ComputerLink
             return LinkState.Failed(LinkFailure.SindriNotInstalled, "the computer has no 'sindri' command");
         }
 
+        if (started is { TimedOut: false, ExitCode: not 0 })
+        {
+            return LinkState.Failed(LinkFailure.SindriNotRunning, $"starting Sindri failed: {LinkRules.LastLine(started.Stderr)}");
+        }
+
+        var running = false;
         var began = _environment.Clock.GetTimestamp();
         while (_environment.Clock.GetElapsedTime(began) < LinkRules.StartWithin)
         {
             var ran = await session.Run(SindriCommands.Status, LinkRules.CommandWithin, cancellationToken).ConfigureAwait(false);
-            if (_ports.Answers.ReadStatus(ran.Stdout) is { IsSuccess: true } status && status.Value.Running)
+            if (_ports.Answers.ReadStatus(ran.Stdout) is { IsSuccess: true } status)
             {
-                return null;
+                running = status.Value.Running;
+                if (running && StatusJudge.Settled(status.Value))
+                {
+                    return null;
+                }
             }
 
             await Task.Delay(LinkRules.StartPollEvery, _environment.Clock, cancellationToken).ConfigureAwait(false);
         }
 
-        return LinkState.Failed(LinkFailure.SindriNotRunning, "Sindri didn't start within 30 seconds");
+        return running ? null : LinkState.Failed(LinkFailure.SindriNotRunning, "Sindri didn't start within 30 seconds");
     }
 
     private async ValueTask<Result<LinkState>> RemoveKey(CancellationToken cancellationToken)
