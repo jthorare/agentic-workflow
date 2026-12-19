@@ -138,8 +138,13 @@ internal static class HomeScenarios
     // Reads the decision as the owner does and sends its versions back with the act, unless the scenario is about sending others.
     private static async Task<string> Act(GoldenHost host, string scenario)
     {
+        JsonNode read;
+        using (AsHuman())   // why: the read is the scenario's seeding and stays the owner's when the suite re-runs as a session, which is shown no 'ask' (golden 'decision-session-fenced')
+        {
+            read = JsonNode.Parse((await host.Http.Ask(Get(DecisionRoute, ItemScenarios.Human(host)))).Body)!;   // why: the view holds the decision
+        }
+
         var human = ItemScenarios.Human(host);
-        var read = JsonNode.Parse((await host.Http.Ask(Get(DecisionRoute, human))).Body)!;   // why: the view holds the decision
         var expect = read["ask"]!["expect"]!.DeepClone().AsObject();   // why: a decision has an ask
         if (scenario == "evidence-moved")
         {

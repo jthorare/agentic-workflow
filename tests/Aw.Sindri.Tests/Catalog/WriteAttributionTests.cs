@@ -46,6 +46,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/workflows/{slug}/pause"] = "a session is refused (#3199): the owner's, so no launched session appends its event",
         ["POST /sindri/workflow-runs/{run}/seen"] = "the owner's (#3733): a launched session gets SND-AUTH-002 and appends nothing; MarkWorkflowRunSeenServiceTests covers the owner's workflow.notes.cleared (#5368)",
         ["POST /sindri/workflow-runs/{run}/nodes/{node}/resume"] = "the owner's (#5252): a launched session gets SND-AUTH-002 and appends nothing; WorkflowResumeServiceTests covers the owner's exact-once resume",
+        ["POST /sindri/home/rows/{id}/act"] = "the owner's (#5251): a launched session gets SND-AUTH-002 and appends nothing; ActOnDecisionTests covers the owner's settle",
+        ["POST /sindri/reviews/receipts"] = "writes a receipt file under the home's reviews/receipts folder (#5222) and no ledger event; the receipt is its own record of who wrote it: ReviewerSession is the launch's host-reported session id, read from the launch row and never from the body, and a caller Sindri did not launch is refused (SND-READY-006); proven by RecordReviewReceiptTests",
         ["POST /sindri/proposals/{id}/reject"] = "the owner's (#3787): a launched session gets SND-AUTH-002, and the owner's reject sets proposal.state and writes no ledger event (#4400)",
         ["POST /sindri/proposals/{id}/release"] = "the owner's (#3787): a launched session gets SND-AUTH-002, and the owner's release sets proposal.state and records released_by and released_at, writing no ledger event",
         ["POST /sindri/workflows/{slug}/test"] = "a Workflows page P0 stub (#3191): refuses SND-GRAPH-119 and writes no event until the test phase builds it",
