@@ -79,6 +79,20 @@ public sealed class InstallScriptTests
 
     [Theory]
     [MemberData(nameof(Shells))]
+    public async Task A_key_that_is_only_in_a_comment_line_is_added_because_sshd_skips_comments(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+        _ = Directory.CreateDirectory(world.Ssh);
+        await File.WriteAllTextAsync(world.AuthorizedKeys, " # " + _line + "\n", TestContext.Current.CancellationToken);
+
+        var run = await world.Run(shell, _command);
+
+        Assert.Equal((0, "added"), (run.ExitCode, run.Stdout));
+        Assert.Equal(" # " + _line + "\n" + _line + "\n", await File.ReadAllTextAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
     public async Task A_file_that_is_a_symlink_stays_one_and_its_target_gets_the_line_and_keeps_its_mode(string shell)
     {
         using var world = ScriptWorld.For(shell);

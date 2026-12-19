@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Xunit;
@@ -100,7 +101,7 @@ public abstract class SshTransportContract
 
         var ran = await session.Run(EchoCommand, TimeSpan.FromSeconds(10), CancellationToken.None);
 
-        Require(ran.ExitCode == 0 && ran.Stdout.Trim() == ExpectedStdout, $"exit {ran.ExitCode}, stdout '{ran.Stdout}'");
+        Require(ran.ExitCode == 0 && ran.Stdout.Trim() == ExpectedStdout, string.Create(CultureInfo.InvariantCulture, $"exit {ran.ExitCode}, stdout '{ran.Stdout}'"));
         await DisposeWithin(session);
     }
 
@@ -147,7 +148,7 @@ public abstract class SshTransportContract
         Require(!session.Dropped.IsCompleted, "Dropped completed before any drop");
 
         await DropFarEnd(session);
-        var first = await Task.WhenAny(session.Dropped, Task.Delay(DisposeLimit));
+        var first = await Task.WhenAny(session.Dropped, Task.Delay(DisposeLimit, TestContext.Current.CancellationToken));
 
         Require(first == session.Dropped, "Dropped did not complete after the far end dropped");
         await DisposeWithin(session);
@@ -199,7 +200,7 @@ public abstract class SshTransportContract
         }
 
         var disposing = thing.DisposeAsync().AsTask();
-        var first = await Task.WhenAny(disposing, Task.Delay(DisposeLimit));
+        var first = await Task.WhenAny(disposing, Task.Delay(DisposeLimit, TestContext.Current.CancellationToken));
         Require(first == disposing, "a dispose took longer than the limit");
     }
 

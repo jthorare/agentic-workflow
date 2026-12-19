@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.RemoteLink.Core;
 
@@ -71,7 +72,7 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
     public async ValueTask<ReachedAnswer> Reached(int localPort, CancellationToken cancellationToken)
     {
         await gate.Pass(FakeStep.HttpReached, cancellationToken).ConfigureAwait(false);
-        Log($"ready:{localPort}");
+        Log(string.Create(CultureInfo.InvariantCulture, $"ready:{localPort}"));
         if (!Up)
         {
             return ReachedAnswer.NoAnswer;
@@ -89,7 +90,7 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
         int number;
         lock (_lock)
         {
-            _calls.Add($"pair:{localPort}:{deviceName}");
+            _calls.Add(string.Create(CultureInfo.InvariantCulture, $"pair:{localPort}:{deviceName}"));
             _codesSeen.Add(code.Value);
             if (!Up || RefusePair)
             {
@@ -97,11 +98,11 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
             }
 
             number = ++_issued;
-            credential = $"credential-{number}";
+            credential = string.Create(CultureInfo.InvariantCulture, $"credential-{number}");
             _ = _valid.Add(credential);
         }
 
-        return new PairedDevice(new DeviceId($"device-{number}"), new DeviceCredential(credential));
+        return new PairedDevice(new DeviceId(string.Create(CultureInfo.InvariantCulture, $"device-{number}")), new DeviceCredential(credential));
     }
 
     /// <inheritdoc />
@@ -111,7 +112,7 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
         await gate.Pass(FakeStep.HttpCheck, cancellationToken).ConfigureAwait(false);
         lock (_lock)
         {
-            _calls.Add($"check:{localPort}");
+            _calls.Add(string.Create(CultureInfo.InvariantCulture, $"check:{localPort}"));
             _credentialsSeen.Add(credential.Value);
             if (!Up)
             {

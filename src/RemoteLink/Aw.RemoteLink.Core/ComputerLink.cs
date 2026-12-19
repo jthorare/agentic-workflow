@@ -6,8 +6,9 @@ namespace Aw.RemoteLink.Core;
 /// The ssh link from this phone to one computer's Sindri. One object per computer; the view model reads <see cref="State"/> (the observer is told of
 /// every change) and makes the calls. Calls end in a resting state: connected, waiting for the person to trust a host key, or failed. One call runs at a
 /// time (a second one is refused with 'AW-LINK-002'); <see cref="Disconnect"/> and <see cref="Resume"/> are always accepted.
+/// Disposing it is a <see cref="Disconnect"/>.
 /// </summary>
-public sealed partial class ComputerLink
+public sealed partial class ComputerLink : IAsyncDisposable
 {
     private readonly Lock _lock = new();
     private readonly LinkPorts _ports;
@@ -98,6 +99,13 @@ public sealed partial class ComputerLink
                 _resumed = Task.Run(() => BackgroundWork.Observe(async () => _ = await Operate(ResumeDial, CancellationToken.None).ConfigureAwait(false), _box, "the dial after resume"), CancellationToken.None);
             }
         }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        _ = await Disconnect(CancellationToken.None).ConfigureAwait(false);
+        _keeperStop?.Dispose();
     }
 
     private bool KeeperRuns => _box.Current.Phase is LinkPhase.Connected or LinkPhase.Reconnecting;

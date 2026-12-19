@@ -234,11 +234,11 @@ LiveUp(d) ==
 DCheck(d) ==    \* the credential is sent; 401 means the computer forgot this phone
     /\ dpc[d] = "check" /\ ~bg /\ ~dd[d]
     /\ gh' = [gh EXCEPT !.secret = gh.secret \/ ~idr[d], !.cred = gh.cred \/ (cred # "none" /\ credInst # ins[d])]
-    /\ \/ /\ credDead /\ lost' = TRUE /\ Stop(d, "final") /\ lastFail' = "access" /\ UNCHANGED <<st, kpc, kat, kfail, hasS, dd, kn, busy, pend, pwHeld, cancelC>>
-       \/ /\ ~credDead /\ lost' = lost /\ UNCHANGED lastFail /\ LiveUp(d)
+    /\ \/ /\ credDead /\ lost' = TRUE /\ Stop(d, "final") /\ lastFail' = "access" /\ UNCHANGED <<st, kpc, kat, kfail, hasS, dd, kn, busy, pend, pwHeld, cancelC, ins>>
+       \/ /\ ~credDead /\ lost' = lost /\ UNCHANGED lastFail /\ LiveUp(d) /\ ins' = (IF d = "k" THEN ins ELSE Set(ins, "k", ins[d]))
 
 
-    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, sshdRej, real, far, bg, needRes, hkChg, pwN, idr, ins, pMay, pForce, pAfter, pPw, dkind, sown, kick, kicked, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband>>
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, sshdRej, real, far, bg, needRes, hkChg, pwN, idr, pMay, pForce, pAfter, pPw, dkind, sown, kick, kicked, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband>>
 
 \* DEnd: SideDispose of the forward and the session; a dispose may never return (hang), and then it is abandoned (counted).
 DEnd(d, hang) ==
@@ -270,7 +270,7 @@ DScript(d) ==    \* the command is sent over the signed-in session
     /\ \E i \in 1..2 :
          /\ sp[i] = "none"
          /\ sp' = Set(sp, i, "a") /\ spk' = Set(spk, i, IF dkind[d] = "remove" THEN "remove" ELSE "install") /\ sown' = Set(sown, d, i)
-         /\ ovl' = ovl \/ (\E j \in 1..2 : sp[j] \in {"a", "b", "c"})
+         /\ ovl' = (ovl \/ (\E j \in 1..2 : sp[j] \in {"a", "b", "c"}))
     /\ dpc' = Set(dpc, d, "scriptWait") /\ st' = "InstallingKey"
 
     /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, needRes, hkChg, pend, busy, pwHeld, pwN, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, fl, cancelC, kpc, kick, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, spf, kills, fnd, drops, faults, flips, aband, gh>>
@@ -313,7 +313,7 @@ HostStep(i) ==
 HostKill(i) ==    \* the script process dies (host reboot, OOM): no answer reaches the phone
     /\ ScriptKillAllowed /\ kills < MaxKills /\ sp[i] \in {"a", "b", "c"}
     /\ sp' = Set(sp, i, "done") /\ spf' = Set(spf, i, TRUE) /\ kills' = kills + 1
-    /\ partial' = partial \/ (spk[i] = "remove" /\ sp[i] = "c")
+    /\ partial' = (partial \/ (spk[i] = "remove" /\ sp[i] = "c"))
 
     /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, needRes, st, hkChg, pend, busy, pwHeld, pwN, dpc, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, fl, cancelC, sown, kpc, kick, kicked, kfail, kat, kidr, kcancel, dcs, ak, spk, ovl, fnd, drops, faults, flips, aband, gh>>
 HostReap(i) ==
@@ -458,7 +458,10 @@ EnvNext == (\E d \in Ds : Drop(d)) \/ KeyFlip \/ (\E v \in {"i1", "i2", "x"} : F
 
 Done == /\ dpc = [d \in Ds |-> "idle"] /\ kpc = "none" /\ dcs \in {"idle", "done"} /\ UNCHANGED vars
 
-Next == DriverNext \/ CallNext \/ KeeperNext \/ HostNext \/ AppNext \/ DisNext \/ EnvNext \/ Done
+Stuck == /\ \E d \in Ds : dpc[d] = "stuck"   \* an awaited dispose that never returns: the driver waits forever
+         /\ UNCHANGED vars
+
+Next == DriverNext \/ CallNext \/ KeeperNext \/ HostNext \/ AppNext \/ DisNext \/ EnvNext \/ Done \/ Stuck
 
 Fair == WF_vars(DriverNext) /\ WF_vars(KeeperNext) /\ WF_vars(DisNext) /\ WF_vars(HostNext) /\ WF_vars(Return) /\ WF_vars(ResumeCall)
 Spec == Init /\ [][Next]_vars /\ Fair

@@ -3,8 +3,8 @@ using Aw.Kernel;
 
 namespace Aw.RemoteLink.Core;
 
-/// <summary>The links of this phone, one per computer. The app makes one of these; the calls of the Features slices reach a link through it.</summary>
-public sealed class ComputerLinks(LinkPorts ports, LinkEnvironment environment)
+/// <summary>The links of this phone, one per computer. The app makes one of these; the calls of the Features slices reach a link through it. Disposing it ends every link.</summary>
+public sealed class ComputerLinks(LinkPorts ports, LinkEnvironment environment) : IAsyncDisposable
 {
     private readonly ConcurrentDictionary<ComputerId, ComputerLink> _links = new();
 
@@ -52,5 +52,14 @@ public sealed class ComputerLinks(LinkPorts ports, LinkEnvironment environment)
         return Find(computer) is { } link
             ? call(link, cancellationToken)
             : ValueTask.FromResult<Result<LinkState>>(RemoteLinkErrors.UnknownComputer.With($"no link exists for computer {computer}; connect first"));
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var link in _links.Values)
+        {
+            await link.DisposeAsync().ConfigureAwait(false);
+        }
     }
 }

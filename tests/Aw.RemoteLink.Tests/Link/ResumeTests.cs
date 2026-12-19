@@ -115,6 +115,25 @@ public sealed class ResumeTests
         Assert.Contains(FakeComputer.OtherInstall.Value, state.Detail, StringComparison.Ordinal);
     }
 
+    // The app unlocks and locks again at once. Whether the dial has begun or still waits for a thread, the lock wins.
+    [Fact, Trait("Lane", "unit")]
+    public async Task Disconnect_right_after_resume_leaves_no_dial_behind()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
+
+        for (var round = 0; round < 25; round++)
+        {
+            _ = f.Link.Resume();
+            _ = await f.Link.Disconnect(LinkFixture.Ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(10), LinkFixture.Ct);
+
+            Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
+            Assert.Equal(f.Transport.SessionsOpened, f.Transport.SessionsDisposed);
+        }
+    }
+
     // Resume dials in the background; a short real wait lets a wrong dial show itself before the test looks.
     private static Task Settle() => Task.Delay(TimeSpan.FromMilliseconds(150), LinkFixture.Ct);
 }

@@ -13,7 +13,7 @@ public readonly record struct InstallId
     }
 
     /// <summary>Gets the id text; empty for a default value.</summary>
-    public string Value { get => field ?? string.Empty; }
+    public string Value => field ?? string.Empty;
 
     /// <summary>Checks the text and makes the id.</summary>
     /// <param name="text">The id text.</param>

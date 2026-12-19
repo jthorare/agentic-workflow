@@ -128,4 +128,37 @@ public sealed class ConcurrencyTests
         await f.Link.Disconnect(LinkFixture.Ct);
         await other.Disconnect(LinkFixture.Ct);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Disconnect_with_a_cancelled_token_still_ends_the_link_before_it_says_idle()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+
+        _ = await f.Link.Disconnect(new CancellationToken(canceled: true));
+
+        Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
+        Assert.Equal(f.Transport.SessionsOpened, f.Transport.SessionsDisposed);
+        Assert.Equal(f.Transport.ForwardsOpened, f.Transport.ForwardsDisposed);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_link_that_drops_before_the_connect_returns_is_told_as_connected_then_reconnecting()
+    {
+        var f = new LinkFixture();
+        await f.Known();
+        f.Rig.Gate.PauseAt(FakeStep.HttpCheck);
+        var connecting = f.Link.Connect(LinkFixture.Ct).AsTask();
+        await f.Rig.Gate.Reached(FakeStep.HttpCheck);
+        f.Transport.Drop();
+        f.Machine.Reachable = false;
+
+        f.Rig.Gate.Release(FakeStep.HttpCheck);
+        _ = await connecting;
+        await f.UntilPhase(LinkPhase.Reconnecting);
+
+        var connected = f.Phases.ToList().LastIndexOf(LinkPhase.Connected);
+        Assert.True(connected < f.Phases.ToList().IndexOf(LinkPhase.Reconnecting), string.Join(", ", f.Phases));
+        _ = await f.Link.Disconnect(LinkFixture.Ct);
+    }
 }
