@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Features.AnswerQuestion;
 using Aw.Sindri.Infrastructure.Text;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.Time.Testing;
@@ -32,7 +33,13 @@ public sealed class AnswerQuestionServiceTests
     public AnswerQuestionServiceTests()
     {
         _runs = new InMemoryWorkflowRunStore(_clock);
-        _service = new AnswerQuestionService(new QuestionDelivery(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), _answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default)));
+        _service = new AnswerQuestionService(new QuestionDelivery(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), _answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default)), _h.Callers, _v.Views);
+    }
+
+    private async ValueTask<Kernel.Result<AnswerQuestionResponse>> AsHuman(AnswerQuestionRequest request)
+    {
+        using var scope = _h.Callers.Enter(A.Caller().Human().Build());
+        return await _service.Handle(request, Token);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -43,7 +50,7 @@ public sealed class AnswerQuestionServiceTests
         _ = await _h.HoldLease();
         var run = await Insert(1, WorkflowRunStatus.Running);
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "ship it", Choice: null, "owner"), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "ship it", Choice: null, "owner"));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(("ship it", "owner"), (result.Value.Answer, result.Value.AnsweredBy));
@@ -62,7 +69,7 @@ public sealed class AnswerQuestionServiceTests
         var run = await Insert(7, WorkflowRunStatus.Running);
         await _v.Apply([Recorded.Of(_v.Slice.Events, EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Ship b?", [], Default: null, TimeoutAt: null, "service:workflow") { Item = 2, BatchWorkflow = $"{run.Id.Value}/each/1" }, 1)]);
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 2), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 2));
 
         Assert.True(result.IsSuccess);
         var given = Assert.Single(_answerer.Answers);
@@ -78,7 +85,7 @@ public sealed class AnswerQuestionServiceTests
         var run = await Insert(9, WorkflowRunStatus.Running);
         _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Ship b?", [], Default: null, TimeoutAt: null, "service:workflow") { Item = 2, BatchWorkflow = $"{run.Id.Value}/each/1" }, $"workflow.question:{run.Id.Value}:ask:2"), grant, Token);
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 2), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 2));
 
         Assert.True(result.IsSuccess);
         Assert.Equal($"{run.Id.Value}/each/1", Assert.Single(_answerer.Answers).BatchWorkflow);
@@ -92,7 +99,7 @@ public sealed class AnswerQuestionServiceTests
         _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Ship b?", [], Default: null, TimeoutAt: null, "service:workflow") { Item = 2, BatchWorkflow = $"{run.Id.Value}/each/1" }, $"workflow.question:{run.Id.Value}:ask:2"), grant, Token);
         _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(run.Id, _ask, "yes", "owner") { Item = 2 }, $"workflow.answered:{run.Id.Value}:ask:2"), grant, Token);
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "no", Choice: null, "owner", Item: 2), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "no", Choice: null, "owner", Item: 2));
 
         Assert.Equal(SindriErrors.GraphNotWaiting.Code, result.Error.Code);
         Assert.Empty(_answerer.Answers);
@@ -104,7 +111,7 @@ public sealed class AnswerQuestionServiceTests
         _ = await _h.HoldLease();
         var run = await Insert(8, WorkflowRunStatus.Running);
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 3), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 3));
 
         Assert.Equal(SindriErrors.GraphNotWaiting.Code, result.Error.Code);
         Assert.Empty(_answerer.Answers);
@@ -112,18 +119,31 @@ public sealed class AnswerQuestionServiceTests
     }
 
     [Fact]
-    public async Task An_agent_session_may_answer_its_own_runs_question_and_the_timeline_says_so()
+    public async Task An_agent_session_is_refused_with_auth_and_nothing_is_delivered()
     {
         _ = await _h.HoldLease();
         var run = await Insert(2, WorkflowRunStatus.Running);
+        using var scope = _h.Callers.Enter(A.Caller().Session().Build());
 
         var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "session:abc123"), Token);
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(("yes", "session:abc123"), (result.Value.Answer, result.Value.AnsweredBy));
-        Assert.Equal("session:abc123", Assert.Single(_answerer.Answers).By);
-        var payload = JsonNode.Parse(Assert.Single(_h.Store.Events).Envelope.Payload)!;
-        Assert.Equal("session:abc123", payload["by"]!.GetValue<string>());
+        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
+        Assert.Empty(_answerer.Answers);
+        Assert.Empty(_h.Store.Events);
+    }
+
+    [Fact]
+    public async Task A_session_answering_a_high_risk_question_gets_the_triage_refusal()
+    {
+        _ = await _h.HoldLease();
+        var run = await Insert(2, WorkflowRunStatus.Running);
+        await _v.Fold(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Deploy to prod?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow"));
+        using var scope = _h.Callers.Enter(A.Caller().Session().Build());
+
+        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "session:abc123"), Token);
+
+        Assert.Equal(SindriErrors.TriageHighRisk.Code, result.Error.Code);
+        Assert.Empty(_answerer.Answers);
     }
 
     [Fact]
@@ -133,7 +153,7 @@ public sealed class AnswerQuestionServiceTests
         var run = await Insert(4, WorkflowRunStatus.Running);
         var secret = "ghp_" + new string('a', 36);
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, $"token is {secret}", Choice: null, "owner"), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, $"token is {secret}", Choice: null, "owner"));
 
         Assert.True(result.IsSuccess);
         Assert.DoesNotContain(secret, Assert.Single(_h.Store.Events).Envelope.Payload, StringComparison.Ordinal);
@@ -149,7 +169,7 @@ public sealed class AnswerQuestionServiceTests
         _ = await _h.HoldLease();
         var run = await Insert(3, WorkflowRunStatus.Running);
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, text, choice, "owner"), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, text, choice, "owner"));
 
         Assert.Equal(SindriErrors.InvalidInput.Code, result.Error.Code);
         Assert.Empty(_answerer.Answers);
@@ -159,7 +179,7 @@ public sealed class AnswerQuestionServiceTests
     [Fact]
     public async Task An_unknown_run_is_not_found()
     {
-        var result = await _service.Handle(new AnswerQuestionRequest(WorkflowRunId.Of(_slug, 1, 7), _ask, "x", Choice: null, "owner"), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(WorkflowRunId.Of(_slug, 1, 7), _ask, "x", Choice: null, "owner"));
 
         Assert.Equal(SindriErrors.GraphRunNotFound.Code, result.Error.Code);
         Assert.Empty(_answerer.Answers);
@@ -173,7 +193,7 @@ public sealed class AnswerQuestionServiceTests
     {
         var run = await Insert(4, status);
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "x", Choice: null, "owner"), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "x", Choice: null, "owner"));
 
         Assert.Equal(SindriErrors.GraphRunEnded.Code, result.Error.Code);
         Assert.Empty(_answerer.Answers);
@@ -184,7 +204,7 @@ public sealed class AnswerQuestionServiceTests
     {
         var run = await Insert(5, WorkflowRunStatus.Queued);
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "x", Choice: null, "owner"), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "x", Choice: null, "owner"));
 
         Assert.Equal(SindriErrors.GraphNotWaiting.Code, result.Error.Code);
         Assert.Empty(_answerer.Answers);
@@ -197,7 +217,7 @@ public sealed class AnswerQuestionServiceTests
         var run = await Insert(6, WorkflowRunStatus.Running);
         _answerer.Fail = SindriErrors.GraphNotWaiting.With("'ask' is not waiting for an answer");
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "x", Choice: null, "owner"), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "x", Choice: null, "owner"));
 
         Assert.Equal(SindriErrors.GraphNotWaiting.Code, result.Error.Code);
         Assert.Empty(_h.Store.Events);
@@ -208,7 +228,7 @@ public sealed class AnswerQuestionServiceTests
     {
         var run = await Insert(7, WorkflowRunStatus.Running);
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "x", Choice: null, "owner"), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "x", Choice: null, "owner"));
 
         Assert.Equal(SindriErrors.NotRunning.Code, result.Error.Code);
         Assert.Empty(_answerer.Answers);
@@ -220,7 +240,7 @@ public sealed class AnswerQuestionServiceTests
         var run = await Insert(11, WorkflowRunStatus.Running);
         var asked = await Asked(run);
 
-        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: asked), Token);
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: asked));
 
         Assert.True(result.IsSuccess);
         _ = Assert.Single(_answerer.Answers);
@@ -232,9 +252,9 @@ public sealed class AnswerQuestionServiceTests
         var run = await Insert(12, WorkflowRunStatus.Running);
         var asked = await Asked(run);
 
-        var replaced = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: asked + 5), Token);
+        var replaced = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: asked + 5));
         _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(run.Id, _ask, "no", "owner"), $"workflow.answered:{run.Id.Value}:ask"), _h.Held.Current!, Token);   // why: Asked took the lease
-        var answered = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: asked), Token);
+        var answered = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: asked));
 
         Assert.Equal(("SND-HOME-018", "SND-HOME-017"), (replaced.Error.Code, answered.Error.Code));
         Assert.Empty(_answerer.Answers);
@@ -247,9 +267,9 @@ public sealed class AnswerQuestionServiceTests
         var run = await Insert(13, WorkflowRunStatus.Running);
         var asked = (await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Ship b?", [], Default: null, TimeoutAt: null, "service:workflow") { Item = 2, BatchWorkflow = $"{run.Id.Value}/each/1" }, $"workflow.question:{run.Id.Value}:ask:2"), grant, Token)).Value.Sequence;
 
-        var replaced = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 2, Ask: asked + 5), Token);
+        var replaced = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 2, Ask: asked + 5));
         _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(run.Id, _ask, "no", "owner") { Item = 2 }, $"workflow.answered:{run.Id.Value}:ask:2"), grant, Token);
-        var answered = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 2, Ask: asked), Token);
+        var answered = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Item: 2, Ask: asked));
 
         Assert.Equal(("SND-HOME-018", "SND-HOME-017"), (replaced.Error.Code, answered.Error.Code));
         Assert.Empty(_answerer.Answers);
