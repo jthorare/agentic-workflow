@@ -2,6 +2,28 @@ const IMAGE_REF = /!\[([^\]]*)\]\((\.\/[^)\s]+\.png)\)/g;
 const VIDEO_LINE = /^\.\/\S+\.webm$/;
 const BARE_UPLOAD_URL = /^https:\/\/github\.com\/user-attachments\/assets\/\S+$/;
 
+export const PROOF_START = "<!-- ui-before-after:start -->";
+export const PROOF_END = "<!-- ui-before-after:end -->";
+
+/**
+ * Puts the proof section into a PR description between marker comments, leaving every other line as it was.
+ * A first run appends the block after the existing text; a later run replaces only what sits between the markers.
+ * Throws when the description holds one marker without the other: guessing would eat or duplicate text.
+ */
+export const mergeProofSection = (existingBody, proofBody) => {
+  const block = `${PROOF_START}\n${proofBody.trimEnd()}\n${PROOF_END}`;
+  const existing = existingBody ?? "";
+  const start = existing.indexOf(PROOF_START);
+  const end = existing.indexOf(PROOF_END);
+  if (start === -1 && end === -1) {
+    return existing.trim() === "" ? `${block}\n` : `${existing.trimEnd()}\n\n${block}\n`;
+  }
+  if (start === -1 || end === -1 || end < start) {
+    throw new Error(`the PR description has an unpaired ${PROOF_START} / ${PROOF_END} marker; fix it by hand`);
+  }
+  return `${existing.slice(0, start)}${block}${existing.slice(end + PROOF_END.length)}`;
+};
+
 /** The `--attach` values a body.md needs: images as `path#alt`, videos as bare paths, each once. */
 export const attachPlan = (body) => {
   const images = new Map();
