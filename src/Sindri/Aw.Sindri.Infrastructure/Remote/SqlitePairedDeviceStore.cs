@@ -27,6 +27,12 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
 
     public async ValueTask<Result<string>> InstallKey(CancellationToken cancellationToken)
     {
+        var writable = await database.Writable(cancellationToken).ConfigureAwait(false);   // why: the migration makes the id, so a home with no ledger yet gets one here
+        if (writable.IsError)
+        {
+            return writable.Error;
+        }
+
         var rows = await Read(new SqlStatement("SELECT install_id FROM remote_install WHERE id = 1"), PairedDeviceSql.TextMapper.Instance, cancellationToken).ConfigureAwait(false);
         return rows.IsError ? rows.Error : rows.Value.Count == 0 ? SindriErrors.RemoteOff.With("the ledger has no install id (fix: sindri doctor)") : rows.Value[0];
     }

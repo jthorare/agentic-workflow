@@ -26,7 +26,7 @@ public static class RemoteScope
     private static readonly HashSet<string> _reads = new(StringComparer.Ordinal)
     {
         // the device's own session, and what the app's shell reads
-        "/app/session", "/sindri/ping", "/sindri/status", "/sindri/events", "/sindri/events/catalog", "/sindri/commands", "/sindri/session",
+        "/app/session", "/sindri/ping", "/sindri/status", "/sindri/events", "/sindri/events/catalog", "/sindri/commands",
         // boards
         "/sindri/boards", "/sindri/boards/{}", "/sindri/boards/{}/bindings", "/sindri/board-cards/{}",
         // what needs you

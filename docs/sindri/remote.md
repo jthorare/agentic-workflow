@@ -78,6 +78,8 @@ Any local process on the host can connect to the remote port. So the port trusts
 8. A WebSocket from a page carries a one-use ticket instead (see "Sockets from a page").
 9. The route must be on the allow list. Every other route is 403 `SND-AUTH-002`, a route that someone adds later too.
 
+Sindri's own loopback guard runs before this list, on both ports. It refuses a `Host` name or an `Origin` that isn't loopback at all with the same 400 or 403 and an empty body, so `SND-REMOTE-003` names the cases left: a bad port in `Host`, another loopback page, or a cross-site fetch.
+
 The gate decides steps 5, 6 and 9 on the routed endpoint, never on the raw path. So `/app/Pair` or `/app/session/` are whatever routing makes of them.
 
 The local forwarded port may differ from the remote port (`ssh -L 18494:127.0.0.1:<remotePort>`). So step 2 accepts any port in `Host`, and step 3 compares `Origin` with the request's own `Host`.

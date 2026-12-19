@@ -177,8 +177,6 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
     [Theory]
     [InlineData("Origin", "http://127.0.0.1:3000")]
     [InlineData("Origin", "http://localhost:3000")]
-    [InlineData("Origin", "https://evil.example")]
-    [InlineData("Origin", "null")]
     [InlineData("Sec-Fetch-Site", "cross-site")]
     [InlineData("Sec-Fetch-Site", "same-site")]
     public async Task Another_pages_request_is_refused_even_with_a_right_credential(string header, string value)
@@ -192,6 +190,22 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
         var pair = await host.Remote.Ask(CallerRequests.Post("/app/pair", """{"code":"x"}""", (header, value), (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue)));
 
         Assert.All((Answer[])[read, write, page, pair], static answer => Assert.Equal((HttpStatusCode.Forbidden, "SND-REMOTE-003"), (answer.Status, answer.Code)));
+    }
+
+    // An Origin that isn't loopback at all meets Sindri's own loopback guard, which runs before the remote gate on every port: the same 403, with no body.
+    [Theory]
+    [InlineData("https://evil.example")]
+    [InlineData("null")]
+    public async Task A_page_from_the_network_is_refused_by_the_loopback_guard_even_with_a_right_credential(string origin)
+    {
+        _ = await host.On();
+        var (_, credential) = await host.Device();
+
+        var read = await host.Remote.Ask(CallerRequests.Get("/sindri/status", [.. RemoteHost.Bearer(credential), ("Origin", origin)]));
+        var write = await host.Remote.Ask(CallerRequests.Post("/sindri/test/write", Todo, [.. RemoteHost.Bearer(credential), ("Origin", origin)]));
+        var page = await host.Remote.Ask(CallerRequests.Get("/app", ("Origin", origin)));
+
+        Assert.All((Answer[])[read, write, page], static answer => Assert.Equal((HttpStatusCode.Forbidden, string.Empty), (answer.Status, answer.Body)));
     }
 
     [Fact]
@@ -219,14 +233,14 @@ public sealed class RemotePortIsolationAndAuthTests(RemoteHost host) : IClassFix
 
         var page = await host.Owner.Ask(CallerRequests.Get("/app", CallerRequests.Human(host.Token.Value)));
         var session = await host.Owner.Ask(CallerRequests.Get("/app/session", CallerRequests.Human(host.Token.Value)));
-        var pair = await host.Owner.Ask(CallerRequests.Post("/app/pair", JsonSerializer.Serialize(new { code }),
+        var pair = await host.Owner.Ask(CallerRequests.Post("/app/pair", JsonSerializer.Serialize(new { code, name = "own-port probe" }),
             [.. CallerRequests.Human(host.Token.Value), (RemoteRequestRules.MarkerHeader, RemoteRequestRules.MarkerValue)]));
         var devices = await host.Owner.Ask(CallerRequests.Get("/sindri/remote", CallerRequests.Human(host.Token.Value)));
 
         Assert.Equal((HttpStatusCode.NotFound, "SND-REMOTE-008"), (page.Status, page.Code));
         Assert.Equal((HttpStatusCode.NotFound, "SND-REMOTE-008"), (session.Status, session.Code));
         Assert.Equal((HttpStatusCode.NotFound, "SND-REMOTE-008"), (pair.Status, pair.Code));
-        Assert.DoesNotContain("\"name\":\"device\"", devices.Body, StringComparison.Ordinal);   // the code wasn't consumed
+        Assert.DoesNotContain("own-port probe", devices.Body, StringComparison.Ordinal);   // the code wasn't consumed
     }
 
     [Fact]

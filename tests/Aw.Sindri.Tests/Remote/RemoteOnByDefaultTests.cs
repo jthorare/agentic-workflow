@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Auth;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Tests.Callers;
@@ -64,6 +65,8 @@ public sealed class RemoteOnByDefaultTests
             using var owner = Owner(first);
             Assert.Equal(HttpStatusCode.OK, (await owner.Ask(CallerRequests.Post("/sindri/remote/off", json: null, CallerRequests.Human(_token.Value)))).Status);
             await first.StopAsync(TestContext.Current.CancellationToken);
+            var held = first.Services.GetRequiredService<HeldLease>();   // 'sindri stop' releases the lease; this host runs no serve, so the test does
+            _ = (await first.Services.GetRequiredService<ILease>().Release(held.Current ?? throw new InvalidOperationException("the host holds no lease"), TestContext.Current.CancellationToken)).Value;
         }
 
         await using var second = await Start(home.Path, port);

@@ -34,7 +34,7 @@ public sealed class SqlitePairedDeviceStoreContractTests : PairedDeviceStoreCont
 
     [Fact]
     public void The_migration_that_makes_the_tables_is_number_28_and_named_paired_devices() =>
-        Assert.Contains(LedgerDatabase.Migrations, static m => m.Name.Contains("0028_paired_devices", StringComparison.Ordinal));
+        Assert.Contains(LedgerDatabase.Migrations, static m => m.Version == 28 && string.Equals(m.Name, "paired_devices", StringComparison.Ordinal));
 
     [Fact]
     public async Task The_ledger_file_holds_the_hashes_and_never_the_code_or_the_credential()
