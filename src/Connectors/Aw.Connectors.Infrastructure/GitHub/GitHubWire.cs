@@ -63,7 +63,7 @@ internal static partial class GitHubWire
     {
         var head = e.TryGetProperty("head", out var h) && h.ValueKind == JsonValueKind.Object ? h : (JsonElement?)null;
         var entry = ReadIssue(e) is { } issue ? issue with { IsPullRequest = true } : null;
-        return new(Flag(e, "merged"), Flag(e, "draft"), Date(e, "merged_at"), paths, RequestedLogins(e), head is { } sha ? Text(sha, "sha") : null, NullableFlag(e, "mergeable"), head is { } branch ? Text(branch, "ref") : null, entry, HeadRepo(head));
+        return new(Flag(e, "merged"), Flag(e, "draft"), Date(e, "merged_at"), paths, RequestedLogins(e), head is { } sha ? Text(sha, "sha") : null, NullableFlag(e, "mergeable"), head is { } branch ? Text(branch, "ref") : null, entry, HeadRepo(head), (int)Math.Clamp(Long(e, "review_comments").GetValueOrDefault(), 0, int.MaxValue));
     }
 
     // 'head.repo' is null when the fork was deleted: the repo is then unknown, never the pull request's own
