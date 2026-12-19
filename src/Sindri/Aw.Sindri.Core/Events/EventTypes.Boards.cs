@@ -68,4 +68,7 @@ public static partial class EventTypes
 
     /// <summary>A board column-to-workflow binding dispatched a workflow run for a card transition (durable dedupe record; issue 5248).</summary>
     public const string BoardBindingDispatched = "board.binding.dispatched";
+
+    /// <summary>The one decision about the card of a run that a board binding started (issue 5567): moved to the outcome column, or left with a reason.</summary>
+    public const string BoardBindingSettled = "board.binding.settled";
 }

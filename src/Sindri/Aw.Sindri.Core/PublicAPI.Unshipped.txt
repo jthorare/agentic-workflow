@@ -30513,3 +30513,29 @@ static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator ==(Aw.Sindri.Core.Boar
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.get -> Aw.Sindri.Core.Boards.BoardCardRunSummary?
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.init -> void
 static Aw.Sindri.Core.Sandbox.Plan.SeatbeltProfile.TraversalAncestors(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan) -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.Sindri.Core.Boards.IBoardRunOutcomes
+Aw.Sindri.Core.Boards.IBoardRunOutcomes.Settle(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+Aw.Sindri.Core.Boards.IBoardRunOutcomes.SettleEnded(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Sindri.Core.Events.BoardBindingSettled
+Aw.Sindri.Core.Events.BoardBindingSettled.<Clone>$() -> Aw.Sindri.Core.Events.BoardBindingSettled!
+Aw.Sindri.Core.Events.BoardBindingSettled.Binding.get -> Aw.Sindri.Core.Ids.BoardBindingId
+Aw.Sindri.Core.Events.BoardBindingSettled.Binding.init -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.BoardBindingSettled(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Ids.BoardBindingId Binding, Aw.Sindri.Core.Ids.BoardCardId Card, bool Moved, string! Reason, string? Column = null) -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardBindingSettled.Card.init -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Column.get -> string?
+Aw.Sindri.Core.Events.BoardBindingSettled.Column.init -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Ids.BoardBindingId Binding, out Aw.Sindri.Core.Ids.BoardCardId Card, out bool Moved, out string! Reason, out string? Column) -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Equals(Aw.Sindri.Core.Events.BoardBindingSettled? other) -> bool
+Aw.Sindri.Core.Events.BoardBindingSettled.Moved.get -> bool
+Aw.Sindri.Core.Events.BoardBindingSettled.Moved.init -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Reason.get -> string!
+Aw.Sindri.Core.Events.BoardBindingSettled.Reason.init -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Events.BoardBindingSettled.Run.init -> void
+const Aw.Sindri.Core.Events.EventTypes.BoardBindingSettled = "board.binding.settled" -> string!
+override Aw.Sindri.Core.Events.BoardBindingSettled.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardBindingSettled.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardBindingSettled.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardBindingSettled.operator !=(Aw.Sindri.Core.Events.BoardBindingSettled? left, Aw.Sindri.Core.Events.BoardBindingSettled? right) -> bool
+static Aw.Sindri.Core.Events.BoardBindingSettled.operator ==(Aw.Sindri.Core.Events.BoardBindingSettled? left, Aw.Sindri.Core.Events.BoardBindingSettled? right) -> bool

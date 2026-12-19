@@ -22,7 +22,7 @@ namespace Aw.Sindri.Tests.Boards;
 /// proves preview, pinned revision/spec hash/repo, enter/exit/action dispatch, card-linked run, `auto_move` respecting `hands_off`,
 /// rapid moves, genuine re-entry, duplicate delivery dedupe, restart persistence, stale revision after graph edit, paused/disabled binding, retry, and self-trigger loop refusal.
 /// </summary>
-public sealed class BoardColumnBindingTests
+public sealed partial class BoardColumnBindingTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -338,9 +338,14 @@ public sealed class BoardColumnBindingTests
             Cards = harness.Cards(Gate);
             Bindings = BuildBindings();
             Dispatcher = BuildDispatcher();
+            Outcomes = BuildOutcomes();
         }
 
         internal BoardCardsHarness Harness { get; }
+
+        internal InMemoryWorkflowRunStore Runs => Starter.Runs;
+
+        internal BoardRunOutcomes Outcomes { get; private set; }
 
         internal InMemoryWorkflowStore Workflows { get; }
 
@@ -360,7 +365,7 @@ public sealed class BoardColumnBindingTests
         {
             var harness = await BoardCardsHarness.Start();
             var workflows = new InMemoryWorkflowStore(harness.Boards.Slice.Clock);
-            var rig = new Rig(harness, workflows, new RecordingStarter());
+            var rig = new Rig(harness, workflows, new RecordingStarter(new InMemoryWorkflowRunStore(harness.Boards.Slice.Clock), harness.Boards.Slice.Clock));
             var spec = SampleSpec("Bug to PR v1");
             _ = (await workflows.Create(rig._workflowId, WorkflowSlug.From("bug-to-pr"), spec, "owner", Token)).Value;
             _ = (await workflows.Activate(rig._workflowId, 1, Token)).Value;
@@ -378,6 +383,7 @@ public sealed class BoardColumnBindingTests
             Cards = Harness.Cards(Gate);
             Bindings = BuildBindings();
             Dispatcher = BuildDispatcher();
+            Outcomes = BuildOutcomes();
         }
 
         internal async Task<BoardCardRow> AddCard(BoardId board, string column, string title, string issueKey)
@@ -401,6 +407,8 @@ public sealed class BoardColumnBindingTests
         private BoardBindingDispatcher BuildDispatcher() =>
             new(Bindings, Starter, Cards, Gate);
 
+        private static BoardRunOutcomes BuildOutcomes() => new();
+
         private static GraphSpec SampleSpec(string name) => new(
             Version: 1,
             Name: name,
@@ -415,15 +423,19 @@ public sealed class BoardColumnBindingTests
             Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("done"))]);
     }
 
-    private sealed class RecordingStarter : IGraphRunStarter
+    private sealed class RecordingStarter(InMemoryWorkflowRunStore runs, TimeProvider clock) : IGraphRunStarter
     {
         internal List<(GraphStartRequest Request, WorkflowRunId RunId)> Started { get; } = [];
 
-        public ValueTask<Result<GraphStart>> Start(GraphStartRequest request, CancellationToken cancellationToken)
+        // The runs the starter began, each with the trigger the binding wrote: what the outcome step reads (issue 5567).
+        internal InMemoryWorkflowRunStore Runs { get; } = runs;
+
+        public async ValueTask<Result<GraphStart>> Start(GraphStartRequest request, CancellationToken cancellationToken)
         {
             var runId = WorkflowRunId.Of(request.Slug, request.Revision, request.Occurrence);
             Started.Add((request, runId));
-            return ValueTask.FromResult(Results.Success(new GraphStart(GraphStartKind.Started, runId)));
+            _ = await Runs.Insert(new WorkflowRun(runId, request.Workflow, request.Revision, request.Trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, clock.GetUtcNow(), EndedAt: null), cancellationToken);
+            return new GraphStart(GraphStartKind.Started, runId);
         }
     }
 }

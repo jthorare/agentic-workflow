@@ -286,6 +286,7 @@ internal sealed class BoardBindingDispatcher(
             ["event"] = transitionEvent,
             ["column"] = binding.Column,
             ["cardId"] = card.Id.Value,
+            [BoardRunOutcomeRules.CardVersionField] = card.Version,   // why: the outcome move (issue 5567) happens only when nobody moved the card since this version
             ["payload"] = payload,
         };
         return trigger.ToJsonString();
