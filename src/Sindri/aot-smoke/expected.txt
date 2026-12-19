@@ -129,13 +129,13 @@ queued
 ## sindri request note Smoke request (session)
 REQ-ID filed; DEC-ID waits for a human (sequence SEQ)
 ## sindri needs-you
+workflow · note  hello-sindri  since TIME
+  Hello from Sindri
+  sindri wf seen hello-sindri@1:1
 decision · note  smoke  [smoke]  since TIME
   note request from session:mcp
   recorded; acted on once the workflow engine runs
   sindri decide DEC-ID accept
-workflow · note  hello-sindri  since TIME
-  Hello from Sindri
-  sindri wf seen hello-sindri@1:1
 decision · note  Smoke request  since TIME
   note request from session:cli
   recorded; acted on once the workflow engine runs
@@ -143,13 +143,13 @@ decision · note  Smoke request  since TIME
 ## sindri decide DEC-ID accept (session)
 DEC-ID decided: accept (sequence SEQ)
 ## sindri needs-you
+workflow · note  hello-sindri  since TIME
+  Hello from Sindri
+  sindri wf seen hello-sindri@1:1
 decision · note  smoke  [smoke]  since TIME
   note request from session:mcp
   recorded; acted on once the workflow engine runs
   sindri decide DEC-ID accept
-workflow · note  hello-sindri  since TIME
-  Hello from Sindri
-  sindri wf seen hello-sindri@1:1
 ## sindri requests --state accepted
 REQ-ID  note  accepted  by session:cli  since TIME  decision DEC-ID
   Smoke request
@@ -275,7 +275,7 @@ todo      Run hello-sindri: Waits for Sindri to run.
 exit 1
 ## sindri doctor
 ok    lease             free (last epoch 1)
-ok    ledger            schema 25/25
+ok    ledger            schema 27/27
 ok    views             cursor N of head M
 ok    profile           hash HASH6
 fail  api               unreachable: no control plane is recorded (fix: sindri)
