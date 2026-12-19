@@ -17,4 +17,11 @@ public enum CallerClass
     /// <summary>An in-process caller (the host, the scheduler, the engine), never over HTTP.</summary>
     [JsonStringEnumMemberName("service")]
     Service,
+
+    /// <summary>
+    /// A paired device on the remote port (boards PR 13, D10): the owner, away from the keyboard, proven by an unrevoked device token and by nothing else.
+    /// It runs only the commands on <see cref="Aw.Sindri.Core.Remote.RemoteScope"/>'s allow list, and it is never the owner at the keyboard: <see cref="OwnerCaller.Refusal"/> refuses it.
+    /// </summary>
+    [JsonStringEnumMemberName("remoteHuman")]
+    RemoteHuman,
 }

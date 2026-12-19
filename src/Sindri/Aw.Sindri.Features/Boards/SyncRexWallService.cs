@@ -24,7 +24,7 @@ internal sealed class SyncRexWallService(ICallerContextAccessor callers, BoardWa
             return SindriErrors.InvalidInput.With($"'{request.Board}' is not a valid board id");
         }
 
-        if (OwnerCaller.Refusal(callers, "Syncing Rex wall") is { } refused)
+        if (OwnerCaller.RefusalUnlessPaired(callers, "Syncing Rex wall") is { } refused)
         {
             var deniedAudit = await audit.Record(request.Board, refused.Code, 0, 0, cancellationToken).ConfigureAwait(false);
             return deniedAudit.IsError ? deniedAudit.Error : refused;

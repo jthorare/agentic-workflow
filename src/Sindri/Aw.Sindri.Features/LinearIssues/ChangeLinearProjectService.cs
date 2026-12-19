@@ -26,7 +26,7 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
     public async ValueTask<Result<LinearProjectChangeResult>> Handle(ChangeLinearProjectRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "Editing a Linear project") is { } refused)
+        if (OwnerCaller.RefusalUnlessPaired(callers, "Editing a Linear project") is { } refused)
         {
             return refused;
         }

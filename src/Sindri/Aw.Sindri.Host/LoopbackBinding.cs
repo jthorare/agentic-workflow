@@ -4,6 +4,7 @@ using System.Text.Json;
 using Aw.Kernel.Json;
 using Aw.Kernel.Telemetry;
 using Aw.Sindri.Host.Mcp;
+using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Server;
 
 namespace Aw.Sindri.Host;
@@ -50,6 +51,13 @@ internal static class LoopbackBinding
             if (kestrel.ApplicationServices.GetService<ServePort>() is null)   // serve adds its loopback listener once it chose the port
             {
                 kestrel.Listen(IPAddress.Loopback, PortFrom(environment));
+            }
+
+            // The remote port (boards PR 13): one loopback endpoint Kestrel binds and unbinds while it runs, as 'sindri remote on' and 'off' set and clear it.
+            // The source is in memory, so no file is read and nothing is watched on disk; the listeners above are code, and this never changes them.
+            if (kestrel.ApplicationServices.GetService<RemoteEndpointSource>() is { } remote)
+            {
+                _ = kestrel.Configure(new ConfigurationBuilder().Add(remote).Build(), reloadOnChange: true);
             }
         });
         _ = builder.Logging.ClearProviders();   // Kernel telemetry (AddKernelTelemetry in Compose) is the only logger: scrubbed JSON lines

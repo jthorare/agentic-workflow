@@ -1,6 +1,7 @@
 using Aw.Kernel.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Core.Commands;
 
@@ -21,6 +22,12 @@ public sealed record CallerContext(CallerClass Class, bool Terminal, string Acto
 {
     /// <summary>What every human actor starts with ('human:cli', 'human:ui').</summary>
     internal const string HumanPrefix = "human:";
+
+    /// <summary>What every remote actor starts with ('remote:dev_…').</summary>
+    internal const string RemotePrefix = "remote:";
+
+    /// <summary>Gets the paired device behind a <see cref="CallerClass.RemoteHuman"/> caller; null for every other caller and for a pairing attempt.</summary>
+    public DeviceId? RemoteDevice { get; init; }
 
     /// <summary>A caller over HTTP: the actor from the class and the label; the terminal flag is honoured only for a human, and a human never carries a launch.</summary>
     /// <param name="caller">What the caller headers say.</param>
@@ -50,6 +57,13 @@ public sealed record CallerContext(CallerClass Class, bool Terminal, string Acto
     /// <returns>The context.</returns>
     public static CallerContext Service(string name, IIdGenerator ids) =>
         new(CallerClass.Service, Terminal: false, "service:" + name, ids.New<CommandId>(), ids.New<CorrelationId>(), Repo: null);
+
+    /// <summary>A caller on the remote port: 'remote:&lt;device id&gt;' for a paired device, 'remote:pairing' for the one request that has no device yet.</summary>
+    /// <param name="device">The paired device, or null for a pairing attempt.</param>
+    /// <param name="ids">The id port, for this attempt's command and correlation ids.</param>
+    /// <returns>The context.</returns>
+    public static CallerContext Remote(DeviceId? device, IIdGenerator ids) =>
+        new(CallerClass.RemoteHuman, Terminal: false, RemotePrefix + (device?.Value ?? "pairing"), ids.New<CommandId>(), ids.New<CorrelationId>(), Repo: null) { RemoteDevice = device };
 
     private static string HumanLabel(ClientLabel client) => client switch
     {

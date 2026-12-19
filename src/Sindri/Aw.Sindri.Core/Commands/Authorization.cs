@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Core.Commands;
 
@@ -8,6 +9,7 @@ namespace Aw.Sindri.Core.Commands;
 /// 'step-report' is a session's (its launch secret is checked by the service, API spec §8.1), and 'local' never runs through the API, so it refuses everyone.
 /// A desk row may name the in-process services it grants ('service:host' → StopProcess). A session Sindri launched is no narrower than an owner-started one
 /// (agent-first PR 2); the command list names both kinds of session 'session'. Attribution, not refusal, tells them apart.
+/// A paired device on the remote port (boards PR 13) is judged apart from the table: it runs a row only when <see cref="RemoteScope"/> lists the action, and never a step report or a local verb.
 /// </summary>
 public static class Authorization
 {
@@ -36,6 +38,7 @@ public static class Authorization
         Session = 4,
         Service = 8,
         Launched = 16,
+        Remote = 32,
     }
 
     /// <summary>Decides whether <paramref name="caller"/> may run <paramref name="row"/>, whose class is <paramref name="actionClass"/>.</summary>
@@ -47,7 +50,9 @@ public static class Authorization
     {
         ArgumentNullException.ThrowIfNull(row);
         var who = WhoIs(caller);
-        var allowed = (Allowed(actionClass) & who) != Who.None || Granted(actionClass, caller, row);
+        var allowed = who == Who.Remote
+            ? actionClass is not (ActionClass.StepReport or ActionClass.Local) && RemoteScope.Allows(row.Action)
+            : (Allowed(actionClass) & who) != Who.None || Granted(actionClass, caller, row);
         return new AuthorizationDecision(caller?.Actor ?? "none", allowed ? null : Refusal(row));
     }
 
@@ -83,6 +88,7 @@ public static class Authorization
         { Class: CallerClass.Session, Launch: not null } => Who.Launched,
         { Class: CallerClass.Session } => Who.Session,
         { Class: CallerClass.Service } => Who.Service,
+        { Class: CallerClass.RemoteHuman } => Who.Remote,
         _ => Who.None,
     };
 

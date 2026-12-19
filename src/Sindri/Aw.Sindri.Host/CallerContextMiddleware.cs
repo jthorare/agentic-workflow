@@ -25,6 +25,17 @@ internal static partial class CallerContextMiddleware
 
     private static async Task Invoke(HttpContext context, RequestDelegate next)
     {
+        // A request on the remote port got its caller from the remote gate (a paired device, or none yet while it pairs): no header names its class (boards PR 13).
+        if (Remote.RemoteGate.Caller(context) is { } remote)
+        {
+            using (context.RequestServices.GetRequiredService<ICallerContextAccessor>().Enter(remote))
+            {
+                await next(context).ConfigureAwait(false);
+            }
+
+            return;
+        }
+
         var headers = context.Request.Headers;
         var parsed = CallerHeaderParsing.Parse(Header(headers, SindriHeaders.Caller), Header(headers, SindriHeaders.Terminal),
             Header(headers, SindriHeaders.Client), Header(headers, SindriHeaders.Repo), Header(headers, SindriHeaders.Launch));

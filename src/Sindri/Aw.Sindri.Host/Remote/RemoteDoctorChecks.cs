@@ -1,0 +1,52 @@
+using System.Globalization;
+using Aw.Sindri.Core.Doctor;
+using Aw.Sindri.Core.Remote;
+using Aw.Sindri.Host.Daemon;
+
+namespace Aw.Sindri.Host.Remote;
+
+/// <summary>
+/// The 'remote' rows of 'sindri doctor' (boards PR 13): whether remote access is on, whether its loopback port answers, how many devices are paired, and on
+/// macOS whether serve comes back at login (the LaunchAgent), since a closed serve is a closed remote port.
+/// </summary>
+/// <param name="store">The remote state and the devices.</param>
+/// <param name="port">The remote port.</param>
+/// <param name="answers">Whether something accepts a connection on a loopback port.</param>
+/// <param name="daemon">The LaunchAgent's plist path on macOS; null on any other system.</param>
+internal sealed class RemoteDoctorChecks(IPairedDeviceStore store, int port, Func<int, CancellationToken, ValueTask<bool>> answers, string? daemon) : IDoctorChecks
+{
+    private const string Row = "remote";
+    private const string DaemonRow = "remote:daemon";
+
+    public async ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken)
+    {
+        var state = await store.State(cancellationToken).ConfigureAwait(false);
+        if (state.IsError)
+        {
+            return [new DoctorCheck(Row, CheckState.Warn, "the remote access state can't be read: " + state.Error.Message, "sindri doctor again; when it stays, sindri restart")];
+        }
+
+        if (!state.Value.Enabled)
+        {
+            return [new DoctorCheck(Row, CheckState.Ok, "remote access is off", Fix: null)];
+        }
+
+        var devices = await store.Devices(cancellationToken).ConfigureAwait(false);
+        var live = devices.IsSuccess ? devices.Value.Count(static d => d.Live) : 0;
+        var rows = new List<DoctorCheck>
+        {
+            await answers(port, cancellationToken).ConfigureAwait(false)
+                ? new DoctorCheck(Row, CheckState.Ok, string.Create(CultureInfo.InvariantCulture, $"remote access is on: 127.0.0.1:{port} answers, {live} paired device(s)"), Fix: null)
+                : new DoctorCheck(Row, CheckState.Warn, string.Create(CultureInfo.InvariantCulture, $"remote access is on, but 127.0.0.1:{port} doesn't answer"),
+                    "start serve (sindri --headless); when it runs, sindri remote on says why the port stays closed"),
+        };
+        if (daemon is not null)
+        {
+            rows.Add(File.Exists(daemon)
+                ? new DoctorCheck(DaemonRow, CheckState.Ok, "serve starts at login (" + LaunchdPlist.Label + ")", Fix: null)
+                : new DoctorCheck(DaemonRow, CheckState.Warn, "serve doesn't start at login, so the remote port stays closed after a reboot", "sindri serve install-daemon"));
+        }
+
+        return rows;
+    }
+}

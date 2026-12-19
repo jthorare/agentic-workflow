@@ -1,0 +1,28 @@
+using Aw.Kernel.Services;
+using Aw.Sindri.Features.Commands;
+using Aw.Sindri.Features.RemoteAccess;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Aw.Sindri.Features;
+
+/// <summary>Registers the remote access slices (boards PR 13): status, on, off, mint a pair code, revoke a device, and the remote port's own pair and session.</summary>
+internal static class RemoteAccessServiceCollectionExtensions
+{
+    /// <summary>Adds the remote access slices.</summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The same collection.</returns>
+    internal static IServiceCollection AddRemoteAccess(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        return services
+            .AddScoped<RemoteStatusReader>()
+            .AddScoped<IValidator<GetRemoteStatusRequest>, AcceptAllValidator<GetRemoteStatusRequest>>().AddQuery<GetRemoteStatusRequest, RemoteStatusResponse, GetRemoteStatusService>()
+            .AddScoped<IValidator<GetRemoteSessionRequest>, AcceptAllValidator<GetRemoteSessionRequest>>().AddQuery<GetRemoteSessionRequest, RemoteSessionResponse, GetRemoteSessionService>()
+            .AddScoped<IValidator<GetRemoteAppAssetRequest>, AcceptAllValidator<GetRemoteAppAssetRequest>>().AddQuery<GetRemoteAppAssetRequest, Aw.Sindri.Core.Remote.RemoteAppAsset, GetRemoteAppAssetService>()
+            .AddScoped<IValidator<TurnRemoteOnRequest>, AcceptAllValidator<TurnRemoteOnRequest>>().AddCommand<TurnRemoteOnRequest, RemoteStatusResponse, TurnRemoteOnService>()
+            .AddScoped<IValidator<TurnRemoteOffRequest>, AcceptAllValidator<TurnRemoteOffRequest>>().AddCommand<TurnRemoteOffRequest, RemoteStatusResponse, TurnRemoteOffService>()
+            .AddScoped<IValidator<MintPairCodeRequest>, AcceptAllValidator<MintPairCodeRequest>>().AddCommand<MintPairCodeRequest, MintPairCodeResponse, MintPairCodeService>()
+            .AddScoped<IValidator<RevokeDeviceRequest>, AcceptAllValidator<RevokeDeviceRequest>>().AddCommand<RevokeDeviceRequest, RevokeDeviceResponse, RevokeDeviceService>()
+            .AddScoped<IValidator<PairDeviceRequest>, AcceptAllValidator<PairDeviceRequest>>().AddIssue<PairDeviceRequest, PairDeviceResponse, PairDeviceService>();
+    }
+}

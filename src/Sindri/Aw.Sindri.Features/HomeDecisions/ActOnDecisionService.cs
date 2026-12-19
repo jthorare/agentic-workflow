@@ -35,7 +35,7 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
     public async ValueTask<Result<ActOnDecisionResponse>> Handle(ActOnDecisionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "settling a decision") is { } refused)
+        if (OwnerCaller.RefusalUnlessPaired(callers, "settling a decision") is { } refused)
         {
             return refused;
         }

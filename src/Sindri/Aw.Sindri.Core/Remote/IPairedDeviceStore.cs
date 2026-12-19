@@ -1,0 +1,75 @@
+using Aw.Kernel;
+
+namespace Aw.Sindri.Core.Remote;
+
+/// <summary>
+/// The pair codes, the paired devices and the on/off state of remote access (ledger migration 28, boards PR 13). The store never sees a pair code or a device
+/// token, only their SHA-256 (<see cref="RemoteSecrets.Hash"/>). A ledger older than the migration reads as off, with no devices.
+/// </summary>
+public interface IPairedDeviceStore
+{
+    /// <summary>Reads this home's install id: 32 hex characters made once, the same on every read. It names the host to a client and the device cookie.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The id.</returns>
+    public ValueTask<Result<string>> InstallKey(CancellationToken cancellationToken);
+
+    /// <summary>Reads whether remote access is on.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The state; <see cref="RemoteState.Off"/> when it was never turned on.</returns>
+    public ValueTask<Result<RemoteState>> State(CancellationToken cancellationToken);
+
+    /// <summary>Turns remote access on or off.</summary>
+    /// <param name="enabled">The new state.</param>
+    /// <param name="actor">Who changed it.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The state as written.</returns>
+    public ValueTask<Result<RemoteState>> SetEnabled(bool enabled, string actor, CancellationToken cancellationToken);
+
+    /// <summary>Stores a new pair code and retires every older code that could still pair, so one code is active at a time.</summary>
+    /// <param name="codeHash">The code's SHA-256.</param>
+    /// <param name="life">How long it pairs for.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>When it expires.</returns>
+    public ValueTask<Result<PairCodeMinted>> Mint(string codeHash, TimeSpan life, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One pairing attempt, in one transaction: the code is consumed only by the statement that also tests that it is unused, unburned and unexpired, and the device row
+    /// is inserted with it. A wrong code counts against the active code, and the third failure burns it.
+    /// </summary>
+    /// <param name="codeHash">The presented code's SHA-256.</param>
+    /// <param name="tokenHash">The new device token's SHA-256.</param>
+    /// <param name="name">The device's name.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The paired device, or an attempt with no device.</returns>
+    public ValueTask<Result<PairAttempt>> Pair(string codeHash, string tokenHash, string name, CancellationToken cancellationToken);
+
+    /// <summary>Lists every device, revoked ones included, newest pairing first.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The devices.</returns>
+    public ValueTask<Result<IReadOnlyList<PairedDevice>>> Devices(CancellationToken cancellationToken);
+
+    /// <summary>Finds the device a token belongs to, revoked or not.</summary>
+    /// <param name="tokenHash">The presented token's SHA-256.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The device, or null when no device has that token.</returns>
+    public ValueTask<Result<PairedDevice?>> FindByToken(string tokenHash, CancellationToken cancellationToken);
+
+    /// <summary>The re-check a connection makes after it registered itself: is the device still unrevoked right now?</summary>
+    /// <param name="id">The device.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True while 'revoked_at' is null; false for a revoked or unknown device.</returns>
+    public ValueTask<Result<bool>> IsLive(DeviceId id, CancellationToken cancellationToken);
+
+    /// <summary>Revokes a device. Committed before the caller cancels the device's open connections.</summary>
+    /// <param name="id">The device.</param>
+    /// <param name="actor">Who revoked it.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The device as revoked (unchanged when it already was); SND-REMOTE-007 when there is none.</returns>
+    public ValueTask<Result<PairedDevice>> Revoke(DeviceId id, string actor, CancellationToken cancellationToken);
+
+    /// <summary>Notes that a device made an authenticated request now.</summary>
+    /// <param name="id">The device.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success, or the ledger's error.</returns>
+    public ValueTask<Result<Unit>> Touch(DeviceId id, CancellationToken cancellationToken);
+}

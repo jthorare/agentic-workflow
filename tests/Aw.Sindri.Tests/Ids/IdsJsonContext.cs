@@ -8,6 +8,7 @@ namespace Aw.Sindri.Tests.Ids;
 [JsonSerializable(typeof(CommandIdHolder))]
 [JsonSerializable(typeof(CorrelationIdHolder))]
 [JsonSerializable(typeof(DecisionIdHolder))]
+[JsonSerializable(typeof(DeviceIdHolder))]
 [JsonSerializable(typeof(DecisionOptionHolder))]
 [JsonSerializable(typeof(EventIdHolder))]
 [JsonSerializable(typeof(ItemAliasHolder))]

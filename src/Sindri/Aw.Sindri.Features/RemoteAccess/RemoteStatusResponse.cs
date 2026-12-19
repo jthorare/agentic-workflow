@@ -1,0 +1,16 @@
+namespace Aw.Sindri.Features.RemoteAccess;
+
+/// <summary>
+/// Where remote access stands (GET /sindri/remote, 'sindri remote status'). A client that runs the command over ssh reads <c>enabled</c>, <c>running</c>,
+/// <c>remotePort</c> and <c>installId</c>, then opens its own tunnel to that port.
+/// </summary>
+/// <param name="Enabled">Whether remote access is on.</param>
+/// <param name="Running">Always true in an answer of the control plane; the CLI prints false when nothing answers.</param>
+/// <param name="Listening">Whether the remote port is open now.</param>
+/// <param name="RemotePort">The remote port on 127.0.0.1.</param>
+/// <param name="InstallId">This home's install id, the one the tokenless readiness answer on the remote port also names.</param>
+/// <param name="Version">The stamp of the build that answers, or "dev" outside an installed build.</param>
+/// <param name="Tunnel">The ssh command for a machine that opens the tunnel by hand (a phone).</param>
+/// <param name="Url">The address to open through that tunnel.</param>
+/// <param name="Devices">Every paired device, revoked ones too.</param>
+internal sealed record RemoteStatusResponse(bool Enabled, bool Running, bool Listening, int RemotePort, string InstallId, string Version, string Tunnel, string Url, IReadOnlyList<RemoteDeviceView> Devices);

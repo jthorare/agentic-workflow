@@ -1,0 +1,58 @@
+using System.Security;
+using System.Text;
+
+namespace Aw.Sindri.Host.Daemon;
+
+/// <summary>
+/// The LaunchAgent that keeps 'sindri serve' running for the logged-in user on macOS (boards PR 13): started at login, started again when it crashes, left
+/// alone after 'sindri stop' (a clean exit). It runs as the user, in the user's session, so the keychain and the user's tools are there; it is not a system daemon.
+/// </summary>
+internal static class LaunchdPlist
+{
+    /// <summary>The job's label, and the plist's file name without '.plist'.</summary>
+    internal const string Label = "dev.sindri.serve";
+
+    /// <summary>Seconds launchd waits before it starts a crashed serve again: a serve that can't take the lease (another one runs) doesn't spin.</summary>
+    internal const int ThrottleSeconds = 30;
+
+    /// <summary>Where the plist goes under the user's home.</summary>
+    /// <param name="home">The user's home directory.</param>
+    /// <returns>~/Library/LaunchAgents/dev.sindri.serve.plist.</returns>
+    internal static string PathUnder(string home) => Path.Combine(home, "Library", "LaunchAgents", Label + ".plist");
+
+    /// <summary>The plist's text.</summary>
+    /// <param name="sindri">The absolute path of the sindri command to run.</param>
+    /// <param name="environment">The variables serve starts with (PATH and the AW_* ones that were set), in the order given.</param>
+    /// <param name="log">The file serve's stdout and stderr go to.</param>
+    /// <returns>The XML.</returns>
+    internal static string Text(string sindri, IReadOnlyList<KeyValuePair<string, string>> environment, string log)
+    {
+        var text = new StringBuilder()
+            .Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+            .Append("<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n")
+            .Append("<plist version=\"1.0\">\n<dict>\n")
+            .Append("  <key>Label</key>\n  <string>").Append(Label).Append("</string>\n")
+            .Append("  <key>ProgramArguments</key>\n  <array>\n    <string>").Append(Escape(sindri)).Append("</string>\n    <string>serve</string>\n  </array>\n")
+            .Append("  <key>RunAtLoad</key>\n  <true/>\n")
+            .Append("  <key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key>\n    <false/>\n  </dict>\n")
+            .Append("  <key>ThrottleInterval</key>\n  <integer>").Append(ThrottleSeconds).Append("</integer>\n")
+            .Append("  <key>ProcessType</key>\n  <string>Interactive</string>\n");
+        if (environment.Count > 0)
+        {
+            _ = text.Append("  <key>EnvironmentVariables</key>\n  <dict>\n");
+            foreach (var (name, value) in environment)
+            {
+                _ = text.Append("    <key>").Append(Escape(name)).Append("</key>\n    <string>").Append(Escape(value)).Append("</string>\n");
+            }
+
+            _ = text.Append("  </dict>\n");
+        }
+
+        return text
+            .Append("  <key>StandardOutPath</key>\n  <string>").Append(Escape(log)).Append("</string>\n")
+            .Append("  <key>StandardErrorPath</key>\n  <string>").Append(Escape(log)).Append("</string>\n")
+            .Append("</dict>\n</plist>\n").ToString();
+    }
+
+    private static string Escape(string value) => SecurityElement.Escape(value) ?? string.Empty;
+}

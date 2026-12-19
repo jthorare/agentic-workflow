@@ -1,0 +1,14 @@
+namespace Aw.Sindri.Core.Remote;
+
+/// <summary>One paired device (a 'paired_devices' row). The token is never here: the ledger keeps only its SHA-256.</summary>
+/// <param name="Id">The device.</param>
+/// <param name="Name">What the person called it when pairing ("Joi's iPhone").</param>
+/// <param name="PairedAt">When its pair code was consumed.</param>
+/// <param name="LastSeenAt">When it last made an authenticated request, to the minute or so; null when never.</param>
+/// <param name="RevokedAt">When the owner revoked it; null while it may connect.</param>
+/// <param name="RevokedBy">The actor that revoked it, or null.</param>
+public sealed record PairedDevice(DeviceId Id, string Name, DateTimeOffset PairedAt, DateTimeOffset? LastSeenAt, DateTimeOffset? RevokedAt, string? RevokedBy)
+{
+    /// <summary>Gets a value indicating whether the device may connect: it is not revoked.</summary>
+    public bool Live => RevokedAt is null;
+}

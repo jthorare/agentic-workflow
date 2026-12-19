@@ -37,6 +37,27 @@ internal static class SindriHostServiceCollectionExtensions
         .AddScoped<Context.Core.Glossary.ISymbolVectors, CodeIndexHost.CodeIndexSymbolVectors>();   // Context reads the stored symbol embeddings through the CodeIndex facade (the concept glossary); replaces the no-vectors default (TryAdd in AddContextFeatures)
 
     /// <summary>
+    /// Adds the remote port (boards PR 13): the endpoint Kestrel watches, the listener over it, the pairing cap, the last-seen throttle and the page's files.
+    /// The port is AW_SINDRI_REMOTE_PORT, default 7411; nothing listens on it until 'sindri remote on'.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="environment">Reads AW_SINDRI_REMOTE_PORT.</param>
+    /// <returns>The same collection.</returns>
+    internal static IServiceCollection AddSindriRemote(this IServiceCollection services, Func<string, string?> environment)
+    {
+        var port = Core.Remote.RemotePorts.From(environment);
+        return services
+            .AddSingleton<Remote.RemoteEndpointSource>()
+            .AddSingleton<Core.Remote.IRemoteListener>(sp => new Remote.RemoteListener(sp.GetRequiredService<Remote.RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), port))
+            .AddSingleton<Remote.RemotePairLimiter>()
+            .AddSingleton<Remote.RemoteRoutes>()
+            .AddSingleton<Remote.RemoteLastSeen>()
+            .AddSingleton<Core.Remote.IRemoteAppAssets, Remote.BuiltInRemoteApp>()
+            .AddScoped<Core.Doctor.IDoctorChecks>(sp => new Remote.RemoteDoctorChecks(sp.GetRequiredService<Core.Remote.IPairedDeviceStore>(), port, Remote.LoopbackPortProbe.Answers,
+                OperatingSystem.IsMacOS() ? Daemon.LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null));   // the 'remote' rows
+    }
+
+    /// <summary>
     /// Adds what only 'sindri serve' runs: the port it chooses before it binds (and the check that refuses to start without
     /// it), the scheduler, the projector loop, the profile watch and the lease renewer.
     /// </summary>
@@ -45,6 +66,7 @@ internal static class SindriHostServiceCollectionExtensions
     internal static IServiceCollection AddSindriServe(this IServiceCollection services) => services
         .AddSingleton<ServePort>()
         .AddHostedService<ServeListenerCheck>()
+        .AddHostedService<Remote.RemoteStart>()   // 'sindri remote on' holds across restarts (boards PR 13)
         .AddHostedService<QueuedClockStart>()   // the queued count starts at serve start (#3480)
         .AddHostedService<SourceSyncClockStart>()   // the source look's first-pass limit counts from serve start (#3832)
         .AddHostedService<SchedulerHost>()
