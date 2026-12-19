@@ -22,3 +22,18 @@ The step fails in these cases:
 - `SND-TRIAGE-004`: no triage row exists for `key`.
 
 High risk means the asking node's `action` is not a known harmless verb, or the text names push, merge, deploy, delete, release, publish, force or extra usage. You can put a held low-risk question back with `sindri triage reopen <key>` (`SND-TRIAGE-003` when it is not held). A high-risk question is never reopened for triage: `SND-TRIAGE-001`. A question that the `inbox-triage` workflow asked itself is refused with `SND-AUTH-002`.
+
+```json
+{
+  "version": 1, "name": "Answer a low-risk question",
+  "nodes": [
+    { "id": "start", "type": "manual", "config": {} },
+    { "id": "answer", "type": "triage_answer", "config": { "key": "{{trigger.payload.key}}", "choice": "yes" } },
+    { "id": "tell", "type": "notify", "config": { "title": "Answered with {{answer.answer}}" } }
+  ],
+  "edges": [
+    { "from": "start", "to": "answer" },
+    { "from": "answer", "to": "tell", "output": "answered" }
+  ]
+}
+```
