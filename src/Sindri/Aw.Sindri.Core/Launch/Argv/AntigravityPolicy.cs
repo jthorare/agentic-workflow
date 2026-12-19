@@ -28,7 +28,10 @@ internal static class AntigravityPolicy
         var settings = new JsonObject
         {
             ["permissions"] = new JsonObject { ["allow"] = allow },
-            ["allowNonWorkspaceAccess"] = false,
+            // why: skill Steps read $AW_SINDRI_RUN_DIR/request.json and write $AW_RESULT_FILE / $AW_DIR outside the worktree; Sindri's outer sandbox enforces the real boundary.
+            ["allowNonWorkspaceAccess"] = policy.TurnMarkers,
+            // why: macOS Seatbelt cannot nest sandbox-exec inside Sindri's outer Seatbelt (sandbox_apply: Operation not permitted); Sindri confines the process.
+            ["enableTerminalSandbox"] = false,
             ["trustedWorkspaces"] = new JsonArray(workDir),
         };
         return Results.Success<IReadOnlyList<string>>(policy.TurnMarkers

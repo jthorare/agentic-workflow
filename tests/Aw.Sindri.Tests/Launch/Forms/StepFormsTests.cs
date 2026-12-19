@@ -52,6 +52,8 @@ public sealed class StepFormsTests
         Assert.Equal("agy", built.Value[0]);
         Assert.Equal("--settings", built.Value[1]);
         Assert.Contains("mcp(sindri/*)", built.Value[2], StringComparison.Ordinal);
+        Assert.Contains("\"enableTerminalSandbox\":false", built.Value[2], StringComparison.Ordinal);
+        Assert.Contains("\"allowNonWorkspaceAccess\":true", built.Value[2], StringComparison.Ordinal);
         Assert.DoesNotContain("--disable-slash-commands", built.Value, StringComparer.Ordinal);
         Assert.Equal("--print", built.Value[^2]);
     }
