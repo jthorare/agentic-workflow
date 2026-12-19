@@ -1,10 +1,11 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.Views.Terminal;
 
 namespace Aw.Sindri.Ui.Views.Board;
 
-/// <summary>The right Card Detail Panel (Ph4b Clawban UI parity): editable Status, Priority, Due, Labels, live Hands-off switch, Notes, and Agent · Rex section.</summary>
+/// <summary>The right Card Detail &amp; Live Chat side rail (Clawban parity): live interactive terminal chat + waiting prompt banner, editable Status, Priority, Due, Labels, Hands-off switch, Notes, and Agent · Rex section.</summary>
 internal sealed partial class BoardCardDetailPanel : UserControl
 {
     public BoardCardDetailPanel()
@@ -12,11 +13,18 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         InitializeComponent();
     }
 
+    /// <summary>The embedded live agent chat terminal inside the side rail.</summary>
+    internal EmbeddedTerminalPane ChatTerminal => DetailChatTerminal;
+
     private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;
 
     private BoardCardViewModel? CurrentCard => Hub?.SelectedCard;
 
     private void OnClose(object? sender, RoutedEventArgs e) => Hub?.CloseDetail();
+
+    private void OnShowChat(object? sender, RoutedEventArgs e) => Hub?.ShowDetailChatTab();
+
+    private void OnShowDetails(object? sender, RoutedEventArgs e) => Hub?.ShowDetailPropertiesTab();
 
     private void OnPeek(object? sender, RoutedEventArgs e) => CurrentCard?.Peek();
 

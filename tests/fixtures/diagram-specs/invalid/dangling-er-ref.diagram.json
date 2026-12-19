@@ -1,0 +1,37 @@
+{
+  "format": "er-schema",
+  "title": "x",
+  "tables": [
+    {
+      "name": "a",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "constraints": [
+            "PK"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "b",
+      "columns": [
+        {
+          "name": "a_id",
+          "type": "int",
+          "constraints": [
+            "FK"
+          ]
+        }
+      ]
+    }
+  ],
+  "refs": [
+    {
+      "from": "b.a_id",
+      "to": "a.nope",
+      "cardinality": "1:N"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -10,6 +11,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels.Reviews;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
 
@@ -34,13 +36,16 @@ public sealed class ReviewsPageViewTests : FrameHost
     }
 
     [Fact]
-    public Task The_list_draws_a_heading_per_group_and_a_frame_per_row() => OnUi(async () =>
+    public Task The_sidebar_draws_both_entries_and_the_queue_a_heading_per_repo() => OnUi(async () =>
     {
-        var (window, _) = await OnReviews();
+        var (window, shell) = await OnReviews();
 
-        var headings = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Name == "ReviewsGroupHeading" && t.IsEffectivelyVisible).Select(t => t.Text);
-        Assert.Equal(["Waiting on you", "Yours"], headings, StringComparer.Ordinal);
-        Assert.Equal(4, window.GetVisualDescendants().OfType<Border>().Count(b => b.Name == "ReviewRowFrame" && b.IsEffectivelyVisible));
+        var entries = window.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "ReviewsBoardEntry" && b.IsEffectivelyVisible).Select(b => AutomationProperties.GetName(b));
+        Assert.Equal(["Needs My Review, 2 PRs, shown", "My PRs, 2 PRs"], entries, StringComparer.Ordinal);
+        var headings = window.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "ReviewsRepoFold" && b.IsEffectivelyVisible).Select(b => AutomationProperties.GetName(b));
+        Assert.Equal(["acme/api, 1 PR, open", "acme/web, 1 PR, open"], headings, StringComparer.Ordinal);
+        Assert.Equal(2, window.GetVisualDescendants().OfType<Border>().Count(b => b.Name == "ReviewRowFrame" && b.IsEffectivelyVisible));   // only the picked entry's rows are drawn
+        Assert.Equal(ReviewBoard.NeedsMyReview, shell.Reviews.SelectedBoard);
     });
 
     [Fact]
@@ -51,7 +56,7 @@ public sealed class ReviewsPageViewTests : FrameHost
         Assert.True(Visible(window, "ReviewsLogin"));
         Assert.Equal("joi-example", Named<TextBox>(window, "ReviewsLoginField").Text);
         Assert.True(Named<Button>(window, "ReviewsLoginSave").IsEnabled);   // the suggestion fills the field, so Save can be pressed
-        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "ReviewsGroupHeading");
+        Assert.False(Visible(window, "ReviewsQueueArea"));
     });
 
     [Fact]
@@ -111,14 +116,14 @@ public sealed class ReviewsPageViewTests : FrameHost
         _ = Rows()[0].Focus(NavigationMethod.Tab);
         Rows()[0].RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.J, Source = Rows()[0] });
         var focused = Rows().Single(r => r.IsKeyboardFocusWithin);
-        var pr = ((ViewModels.Reviews.ReviewRowViewModel)focused.DataContext!).Ref;
+        var pr = ((ReviewRowViewModel)focused.DataContext!).Ref;
         Assert.Equal(Rows()[1], focused);
 
         await shell.Reviews.Refresh(new Uri("http://127.0.0.1:7410/"), TestContext.Current.CancellationToken);
         await Task.Yield();
 
         var after = Rows().Single(r => r.IsKeyboardFocusWithin);
-        Assert.Equal(pr, ((ViewModels.Reviews.ReviewRowViewModel)after.DataContext!).Ref);
+        Assert.Equal(pr, ((ReviewRowViewModel)after.DataContext!).Ref);
         Assert.Same(focused, after);
     });
 
@@ -128,8 +133,8 @@ public sealed class ReviewsPageViewTests : FrameHost
         var (window, shell) = await OnReviews();
         Settle(window);
         var row = window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ReviewRowFrame" && b.IsEffectivelyVisible);
-        var model = (ViewModels.Reviews.ReviewRowViewModel)row.DataContext!;
-        var center = row.TranslatePoint(new Avalonia.Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+        var model = (ReviewRowViewModel)row.DataContext!;
+        var center = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
 
         window.MouseDown(center, MouseButton.Right);
         window.MouseUp(center, MouseButton.Right);
@@ -140,8 +145,8 @@ public sealed class ReviewsPageViewTests : FrameHost
         Settle(window);
         Assert.False(shell.IsReviewPageShown);
 
-        window.MouseMove(new Avalonia.Point(1, 1));
-        window.MouseUp(new Avalonia.Point(1, 1), MouseButton.Left);
+        window.MouseMove(new Point(1, 1));
+        window.MouseUp(new Point(1, 1), MouseButton.Left);
         Settle(window);
         Assert.False(shell.IsReviewPageShown);
 
@@ -157,7 +162,7 @@ public sealed class ReviewsPageViewTests : FrameHost
     {
         var (window, shell) = await OnReviews();
         var button = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ReviewRowOpen" && b.IsEffectivelyVisible);
-        var model = (ViewModels.Reviews.ReviewRowViewModel)button.DataContext!;
+        var model = (ReviewRowViewModel)button.DataContext!;
         Assert.False(button.Focusable);   // the row Border remains the single keyboard focus stop
 
         var peer = ControlAutomationPeer.CreatePeerForElement(button);
@@ -174,7 +179,97 @@ public sealed class ReviewsPageViewTests : FrameHost
         var (window, _) = await OnReviews();
 
         var texts = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
-        string[] heads = [ViewModels.Labels.ReviewsColPr, ViewModels.Labels.ReviewsColAuthor, ViewModels.Labels.ReviewsColAge, ViewModels.Labels.ReviewsColCi, ViewModels.Labels.ReviewsColRequired, ViewModels.Labels.ReviewsColDoc];
+        string[] heads = [ViewModels.Labels.ReviewsColPr, ViewModels.Labels.ReviewsColAuthor, ViewModels.Labels.ReviewsColAge, ViewModels.Labels.ReviewsColCi, ViewModels.Labels.ReviewsColReview, ViewModels.Labels.ReviewsColComments];
         Assert.Equal(heads, texts.Where(t => heads.Contains(t, StringComparer.Ordinal)).Take(6), StringComparer.Ordinal);
+    });
+
+    private static List<Border> Headings(Visual window) => [.. window.GetVisualDescendants().OfType<Border>().Where(b => b.Name == "ReviewsRepoHeading" && b.IsEffectivelyVisible)];
+
+    private static int RowFrames(Visual window) => window.GetVisualDescendants().OfType<Border>().Count(b => b.Name == "ReviewRowFrame" && b.IsEffectivelyVisible);
+
+    [Fact]
+    public Task A_row_draws_its_labels_its_decision_and_its_comment_count() => OnUi(async () =>
+    {
+        var (window, _) = await OnReviews();
+
+        var labels = window.GetVisualDescendants().OfType<ItemsControl>().Where(i => i.Name == "ReviewRowLabels" && i.IsEffectivelyVisible)
+            .Select(i => string.Join(',', i.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)));
+        Assert.Equal("bug,api;design", string.Join(';', labels));
+        var chips = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+        Assert.Contains("changes requested", chips, StringComparer.Ordinal);
+        Assert.Contains("3", chips, StringComparer.Ordinal);   // the comment count
+    });
+
+    [Fact]
+    public Task Pressing_a_heading_folds_its_PRs_and_pressing_My_PRs_shows_the_other_queue() => OnUi(async () =>
+    {
+        var (window, shell) = await OnReviews();
+        var fold = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ReviewsRepoFold" && b.IsEffectivelyVisible);
+
+        Assert.IsType<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(fold), exactMatch: false).Invoke();
+
+        Assert.Equal((true, 1), (shell.Reviews.Repos[0].IsFolded, RowFrames(window)));
+        var mine = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ReviewsBoardEntry" && (AutomationProperties.GetName(b) ?? string.Empty).StartsWith("My PRs", StringComparison.Ordinal));
+        Assert.IsType<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(mine), exactMatch: false).Invoke();
+        Settle(window);
+
+        Assert.Equal((ReviewBoard.MyPrs, 2), (shell.Reviews.SelectedBoard, RowFrames(window)));
+    });
+
+    [Fact]
+    public Task Dropping_one_heading_on_another_reorders_the_queue() => OnUi(async () =>
+    {
+        var (window, shell) = await OnReviews();
+        Settle(window);
+        var headings = Headings(window);
+        var (api, web) = (headings[0], headings[1]);
+        using var transfer = new DataTransfer();
+        transfer.Add(DataTransferItem.CreateText("aw.sindri.reviews.repo:acme/api"));
+
+        web.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, transfer, web, default, KeyModifiers.None));
+        Settle(window);
+
+        Assert.Equal("acme/web acme/api", string.Join(' ', shell.Reviews.Repos.Select(r => r.Repo)));
+        Assert.Equal(api.DataContext, shell.Reviews.Repos[1]);
+    });
+
+    [Fact]
+    public Task A_drop_that_is_not_a_repo_heading_changes_nothing() => OnUi(async () =>
+    {
+        var (window, shell) = await OnReviews();
+        var web = Headings(window)[1];
+        using var transfer = new DataTransfer();
+        transfer.Add(DataTransferItem.CreateText("aw.sindri.board.card:crd_1"));
+
+        web.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, transfer, web, default, KeyModifiers.None));
+
+        Assert.Equal("acme/api acme/web", string.Join(' ', shell.Reviews.Repos.Select(r => r.Repo)));
+    });
+
+    [Fact]
+    public Task A_heading_has_a_menu_with_the_order_and_hide_actions() => OnUi(async () =>
+    {
+        var (window, _) = await OnReviews();
+
+        var menu = Assert.IsType<ContextMenu>(Headings(window)[0].ContextMenu);
+
+        Assert.Equal("Move to Top|Move Up|Move Down|Reset Repo Order to A to Z|Hide Repo", string.Join('|', menu.Items.OfType<MenuItem>().Select(m => m.Header)));
+    });
+
+    [Fact]
+    public Task Choosing_Move_to_Top_in_an_opened_heading_menu_reorders_the_queue() => OnUi(async () =>
+    {
+        var (window, shell) = await OnReviews();
+        Settle(window);
+        var web = Headings(window)[1];
+        var menu = Assert.IsType<ContextMenu>(web.ContextMenu);
+        menu.Open(web);
+        Settle(window);
+
+        var top = menu.Items.OfType<MenuItem>().First();
+        top.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Settle(window);
+
+        Assert.Equal("acme/web acme/api", string.Join(' ', shell.Reviews.Repos.Select(r => r.Repo)));
     });
 }

@@ -180,6 +180,7 @@ internal sealed partial class BoardHubViewModel
 
         ApplyLocalMove(card, targetColumn, moved.Value.Card?.Version);
         await Refresh(url, cancellationToken).ConfigureAwait(true);
+        ScheduleFollowUpRefresh(url);
         return null;
     }
 
@@ -252,10 +253,9 @@ internal sealed partial class BoardHubViewModel
             }
 
             card.FinishStarting();
-            var progress = Columns.FirstOrDefault(static c => c.IsInProgress);
-            if (progress is not null && !string.Equals(card.Column, progress.Key, StringComparison.OrdinalIgnoreCase))
+            if (NextColumnKey(card.Column) is { } nextColumn)
             {
-                return await MoveCardAsync(card, progress.Key, cancellationToken).ConfigureAwait(true);
+                return await MoveCardAsync(card, nextColumn, cancellationToken).ConfigureAwait(true);
             }
 
             return null;

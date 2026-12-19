@@ -103,7 +103,12 @@ for ci, ch in enumerate(chapters):
         t = s.get("type")
         if t not in TYPES:
             errors.append(f"{sp}: unknown type {t!r} (one of {', '.join(TYPES)})"); continue
-        need(s, TYPES[t], sp)
+        # a model section is its tables, or one routed ER diagram (an er-schema SVG) shown full width
+        if t == "model" and isinstance(s.get("diagram"), dict):
+            need(s, [], sp)
+            need(s["diagram"], ["src", "alt"], f"{sp}.diagram")
+        else:
+            need(s, TYPES[t], sp)
         if t == "walkthrough":
             for i, st in enumerate(s.get("steps") or []):
                 if need(st, ["title", "note"], f"{sp}.steps[{i}]") and not (st.get("image") or st.get("html")):
@@ -262,6 +267,14 @@ def table_html(t):
 ARROW = '<div class="arrow" aria-hidden="true"><svg width="40" height="24" viewBox="0 0 40 24" fill="none"><path d="M2 12h34M28 4l8 8-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>'
 
 def model_html(s):
+    if isinstance(s.get("diagram"), dict):
+        d = s["diagram"]
+        cap = f"<figcaption>{fmt(d['caption'])}</figcaption>" if d.get("caption") else ""
+        pic = f'<img src="{esc(d["src"])}" alt="{esc(d.get("alt") or "")}" style="width:100%;min-width:900px;height:auto;max-height:none;object-fit:contain">'
+        rules = ""
+        if s.get("rules"):
+            rules = '<div class="rules">' + "".join(f'<div class="rule"><b>{fmt(r["title"])}</b><span>{fmt(r.get("text", ""))}</span></div>' for r in s["rules"]) + "</div>"
+        return f'<figure class="figure model-diagram">{pic}{cap}</figure>', rules
     new = [t for t in s["tables"] if t.get("status") in ("new", "changed")]
     old = [t for t in s["tables"] if t.get("status") not in ("new", "changed")]
     if new and old:

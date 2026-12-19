@@ -37,6 +37,17 @@ public sealed class PullGitHubReviewsTests : IDisposable
     private static PullGitHubRequest Request(GitHubCursor? after = null) => A.PullGitHubRequest().After(after ?? GitHubCursor.From(_t.AddDays(-1))).Build();
 
     [Fact, Trait("Lane", "integration")]
+    public async Task A_pull_request_counts_its_review_comments_with_its_conversation_comments()
+    {
+        _ = _server.Add(Repo, A.GitHubIssue(12).AsPullRequest().WithComments(1).UpdatedAt(_t))
+            .AddPull(Repo, 12, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, [], [], "head1", ReviewComments: 4));
+
+        var item = Assert.Single((await Service().Handle(Request(), Ct)).Value.Items);
+
+        Assert.Equal(5, Assert.IsType<ConnectorPullFacts>(item.Pull).Comments);
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task A_pull_request_with_two_requested_reviewers_carries_both_and_its_head()
     {
         _ = _server.Add(Repo, A.GitHubIssue(12).AsPullRequest().UpdatedAt(_t))

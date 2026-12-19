@@ -1,0 +1,32 @@
+{
+  "format": "concentric-rings",
+  "title": "Blast radius",
+  "rings": [
+    {
+      "label": "Core",
+      "items": [
+        "Ledger",
+        "Scheduler"
+      ],
+      "role": "red"
+    },
+    {
+      "label": "Services",
+      "items": [
+        "Context",
+        "Boards",
+        "Workflows"
+      ],
+      "role": "blue"
+    },
+    {
+      "label": "Edge",
+      "items": [
+        "CLI",
+        "MCP",
+        "Desktop app"
+      ],
+      "role": "violet"
+    }
+  ]
+}

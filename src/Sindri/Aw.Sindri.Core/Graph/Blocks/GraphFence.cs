@@ -66,6 +66,11 @@ public static partial class GraphFence
     /// <returns>The fenced port.</returns>
     public static IBoardSettlePort BoardSettle(IBoardSettlePort live) => new FencedBoardSettle(live);
 
+    /// <summary>Wraps the triage port: a test run answers no question.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static ITriageAnswerPort TriageAnswer(ITriageAnswerPort live) => new FencedTriageAnswer(live);
+
     /// <summary>Wraps the Linear state port: a move is recorded, and no card or issue is read.</summary>
     /// <param name="live">The live port.</param>
     /// <returns>The fenced port.</returns>
