@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.BindAgent;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.FocusRexSession;
+using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Catalog;
 
@@ -36,7 +37,7 @@ internal static class BoardRows
         new(ActionId.From("BindAgent"), typeof(BindAgentRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/agents/bind", ShellRows.Form("sindri session bind [--issue <key>] [--pr <pr>] [--card <id>] [--rex-block <id>] [--json] [--no-start]"), "ready", SessionOk: true),
-        new(ActionId.From("RestartMate"), typeof(Aw.Sindri.Features.Mate.RestartMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+        new(ActionId.From("RestartMate"), typeof(RestartMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/mate/restart", ShellRows.Form("sindri mate restart [--json] [--no-start]"), "ready", SessionOk: true),
         new(ActionId.From("SyncRexWall"), typeof(SyncRexWallRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
