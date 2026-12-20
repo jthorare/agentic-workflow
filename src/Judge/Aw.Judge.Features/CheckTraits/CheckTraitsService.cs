@@ -29,11 +29,11 @@ internal sealed class CheckTraitsService(IProcessRunner runner, ITraitStore trai
         return _verdicts.Read(request, request.MinProbability ?? minimum, plan, results);
     }
 
-    // The edit nudge only informs, so it reports earlier; the Stop gate holds the agent back, so it needs a surer call.
+    // Every mode reports from 0.8: at 0.6 the edit nudge fired 3.64M times on 5,154 sessions with most findings wrong (judge-gate-calibration).
     // A scan is run by hand over the whole repo, so it gets an hour and more concurrent Jev calls.
     private static (TimeSpan Budget, double MinProbability, int Concurrency) Defaults(TraitCheckMode mode) => mode switch
     {
-        TraitCheckMode.Edit => (TimeSpan.FromSeconds(15), 0.6, 4),
+        TraitCheckMode.Edit => (TimeSpan.FromSeconds(15), 0.8, 4),
         TraitCheckMode.Stop => (TimeSpan.FromSeconds(40), 0.8, 4),
         TraitCheckMode.Scan => (TimeSpan.FromHours(1), 0.8, 12),
         _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "unknown trait-check mode"),
