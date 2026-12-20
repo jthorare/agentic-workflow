@@ -72,6 +72,7 @@ internal static partial class Labels
         ["FocusRexSession"] = "Open in Rex",
         ["BindAgent"] = "Bind this agent to its work",
         ["SyncRexWall"] = "Sync to Rex",
+        ["RestoreRexWall"] = "Restore Rex windows",
         ["SendReviewFix"] = "Send review fix",
         ["RecordReviewReceipt"] = "Record review receipt",
         ["CommentLinearIssue"] = "Comment on Linear issue",
