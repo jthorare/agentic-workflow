@@ -909,6 +909,9 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-LINEAR-006` | A Linear edit, comment or new issue named an id the issue's team doesn't have, or an edit changed a field without sending the value it opened (400): "stateId isn't one of ENG's states (fix: read the lookups again and pick a state from them)", "title has no opened value (fix: send the value you opened with each field you change)" |
 | `SND-LINEAR-011` | A Linear write when Linear never confirmed them and the one re-read didn't find them (504, with `outcome: "unknown"` and `clientId`): "Linear didn't confirm the comment on ENG-12 (fix: retry; the same client id is never posted twice)" |
 | `SND-LINEAR-404` | The same read when the profile picks no Linear team (404): "Sindri has nothing stored for OPS yet" |
+| `SND-MATE-001` | The Centralized Mate is not running, so there is no session to attach to (404; fix: `sindri mate restart`) |
+| `SND-MATE-002` | The Mate session could not be started: no claude-code entry in the agent catalog, the Mate folder or launch secret could not be written, or tmux refused (503) |
+| `SND-MATE-003` | The Mate forwarder is not listening, so the Mate would have no route to Sindri (503) |
 | `SND-MSG-011` | The conversation or thread root is not in `messages.db` (404; CLI exit 1): the sync writes a conversation before its messages (messages spec §10) |
 | `SND-MSG-025` | `messages.db` is newer than this build, or damaged (503; CLI exit 1); the message keeps the store's own `AW-DATA-*` code; `sindri messages doctor`, and `purge` rebuilds the cache (messages spec §10) |
 | `SND-PROFILE-001` | No profile file |
@@ -1107,6 +1110,21 @@ summary, and `sandbox.denied` and `sandbox.limit-hit` are public events that inv
 ## Scrub and the pre-commit hook (cutover unit 4.1)
 
 `sindri scrub` is local (no control plane): bare, it redacts standard input through `Aw.Redaction`; `--staged` scans the added lines of `git diff --cached --unified=0` and exits 1 with `SND-SCRUB-002` on a finding (the pre-commit hook turns that into a refused commit; `scripts/sindri-guard-proof.sh` greps the code); `--install-pre-commit [--repo PATH] [--bin PATH]` writes the hook at `git rev-parse --git-path hooks/pre-commit`. `--pushed <sha>[:<remote sha>]...` scans the commits a push would send (issue 5377): for each ref, every commit that no remote-tracking branch holds and the remote sha does not reach, one commit at a time, because a secret added in one commit and removed in the next still reaches the remote. A merge counts only for the lines that are new against every parent. A finding exits 1 with `SND-SCRUB-007` and names the commit, file and line, never the value; a commit list or a diff it can't read in full exits 2 with `SND-SCRUB-008`. Its caller is the sandbox's agent-app pre-push hook ([sindri-sandbox.md](sindri-sandbox.md), "GitHub (agent-app)"). `SND-SCRUB-003` is a foreign hook or a `core.hooksPath` (nothing is written there), `-004` not a repo, `-005` a failed `git diff`. The hook body is v3 (marker `# sindri-pre-commit v3`, no shape line, the stable `~/.local/bin/sindri` baked in, fails closed with `sindri-scrub: ... not found` and a fix naming `./setup.sh`); the installer replaces v2 (`# sindri-pre-commit v2`) and v1 (`# sindri-scrub-pre-commit v1`) and refuses anything else. `repo onboard` installs it through `IRepoHooks` after approval, and doctor reports one `pre-commit:<repo>` line per profile repo (`IRepoHookStates`). Git is reached through the `IPreCommitGit` port (`GitPreCommit` in Infrastructure, over `GitProcess`: the hook path, `core.hooksPath` counts as foreign unless it sits in the git directory, and the staged added lines), and the installer is the `IPreCommitInstaller` port (`PreCommitInstaller` in the scrub slice) so that `PreCommitRepoHooks` (the `IRepoHooks` adapter; it bakes in the stable `~/.local/bin/sindri`) and `RepoHookStates` (the doctor's reader) reach it without crossing slices. `NoSecretCheckHook` is no longer registered.
+
+## Centralized Mate (Boards PR 8)
+
+The Mate is one persistent, repo-less coordinator agent. It reads boards, the PR radar, the queue, items, jobs, workflows and memory, and changes nothing.
+
+1. `sindri mate restart` (or Start in the drawer, `POST /sindri/mate/restart`) stops the old `snd-mate` tmux session, starts the **Mate forwarder**, mints a fresh launch secret and starts `claude` in `<home>/mate/` with `--strict-mcp-config --tools ""` and a clean environment (no Sindri tokens, no `GH_TOKEN`, `AW_SINDRI_ONEOFF=1`).
+2. The forwarder (`MateForwarderService`) is a second loopback listener on a free port. It answers only `POST /sindri/mate/mcp`, adds the Mate's launch id and secret itself and forwards to the control plane. The Mate's `mcp.json` names the forwarder's URL and holds no secret.
+3. The control plane's `/sindri/mate/mcp` route is guarded by `MateLaunchAuthMiddleware`, which runs before `UseMcpCaller` (that middleware strips the secret header). It needs the Mate launch id and the secret that matches the stored hash. Anything else is `403 SND-AUTH-003` and never reaches MCP. Another launch's secret is refused too.
+4. On that route `tools/list` shows only the allowlist in `MateToolPolicy` (every tool is read-only), and `tools/call` for any other name is `SND-AUTH-002` before dispatch. Toolkit tools never show.
+5. `sindri mate status [--json]` (`GET /sindri/mate`) reads the session and the forwarder port and starts nothing. The terminal route `GET /sindri/sessions/claude-code/snd-mate/terminal` streams the session.
+6. The forwarder port and the secret live in memory: after a control plane restart, run `sindri mate restart`.
+
+`board_pr_radar` (MCP, read-only) lists the open PRs on the boards with CI and conflict state, oldest first; `FencePlan.BoardPrRadar` puts each PR title, author, ref and board name inside the untrusted fence.
+
+Limit: the Mate session is a plain tmux session with a cleaned environment and no tools. It is not inside the Step sandbox, because the sandbox plan needs a repo and git paths and the Mate has none.
 
 ## Self-heal (Boards spec PR 9, REQ-13)
 

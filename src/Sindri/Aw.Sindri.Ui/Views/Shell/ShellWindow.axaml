@@ -6,6 +6,7 @@
         xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
         xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
         xmlns:root="using:Aw.Sindri.Ui.Views.Palette"
+        xmlns:mate="using:Aw.Sindri.Ui.Views.Mate"
         xmlns:queue="using:Aw.Sindri.Ui.Views.Queue"
         xmlns:agv="using:Aw.Sindri.Ui.Views.Agents"
         xmlns:jv="using:Aw.Sindri.Ui.Views.Jobs"
@@ -582,6 +583,14 @@
       <controls:Deferred DataContext="{Binding NewIssue}">
         <controls:Deferred.Template>
           <DataTemplate><lnv:NewLinearIssueDialog x:Name="NewLinearIssueDialog" /></DataTemplate>
+        </controls:Deferred.Template>
+      </controls:Deferred>
+    </Panel>
+    <!-- The Centralized Mate's drawer (Boards PR 8): a right-hand card over the page, no scrim; Cmd+Shift+M opens and closes it. -->
+    <Panel x:Name="MateLayer" IsVisible="{Binding Mate.IsOpen}" HorizontalAlignment="Right">
+      <controls:Deferred DataContext="{Binding Mate}">
+        <controls:Deferred.Template>
+          <DataTemplate><mate:MateDrawer x:Name="MateDrawer" /></DataTemplate>
         </controls:Deferred.Template>
       </controls:Deferred>
     </Panel>

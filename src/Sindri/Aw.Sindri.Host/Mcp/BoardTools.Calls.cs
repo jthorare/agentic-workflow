@@ -16,6 +16,7 @@ internal static partial class BoardTools
     {
         List => CallList(services, arguments, ct),
         Get => CallGet(services, arguments, ct),
+        PrRadar => CallPrRadar(services, arguments, ct),
         Create => CallCreate(services, arguments, ct),
         SyncLinear => CallSyncLinear(services, arguments, ct),
         CardGet => CallCardGet(services, arguments, ct),
@@ -64,6 +65,24 @@ internal static partial class BoardTools
 
         var read = await services.GetRequiredService<IService<GetBoardsRequest, GetBoardsResponse>>().Handle(new GetBoardsRequest(board.Value), ct).ConfigureAwait(false);
         return McpResults.From(services, read, static r => r.Board is { } b ? string.Create(CultureInfo.InvariantCulture, $"board {b.Board.Id.Value}: {b.Cards.Count} card(s), {b.PrOnly.Count} radar PR(s)") : "board read", FencePlan.Boards, page.Value);
+    }
+
+    private static async ValueTask<CallToolResult> CallPrRadar(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        if (McpArguments.Only(PrRadar, arguments, ["board", .. McpArguments.PageNames]) is { } refused)
+        {
+            return McpResults.Failure(services, refused);
+        }
+
+        var page = McpArguments.ReadPage(arguments);
+        var board = McpArguments.OptionalString(PrRadar, arguments, "board");
+        if ((McpArguments.Failed(page) ?? McpArguments.Failed(board)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var read = await services.GetRequiredService<IService<GetBoardPrRadarRequest, GetBoardPrRadarResponse>>().Handle(new GetBoardPrRadarRequest(board.Value), ct).ConfigureAwait(false);
+        return McpResults.From(services, read, static r => string.Create(CultureInfo.InvariantCulture, $"{r.Prs.Count} open PR(s) left behind"), FencePlan.BoardPrRadar, page.Value);
     }
 
     private static async ValueTask<CallToolResult> CallCreate(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)

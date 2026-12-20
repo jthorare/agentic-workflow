@@ -88,6 +88,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.BoardsView))]   // boards spec D14: GET /sindri/boards[/{board}]
 [JsonSerializable(typeof(Boards.FocusRexBody))]
 [JsonSerializable(typeof(Boards.FocusRexResult))]
+[JsonSerializable(typeof(Boards.MateStatusView))]
 [JsonSerializable(typeof(Boards.CreateBoardBody))]
 [JsonSerializable(typeof(Boards.BoardCreatedResult))]
 [JsonSerializable(typeof(Boards.SyncBoardLinearResult))]
