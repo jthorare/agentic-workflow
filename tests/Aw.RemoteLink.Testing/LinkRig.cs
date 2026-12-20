@@ -45,6 +45,9 @@ public sealed class LinkRig
     /// <summary>Gets the observer.</summary>
     public RecordingLinkObserver Observer { get; }
 
+    /// <summary>Gets the ports over the fakes, for a test that builds its own <see cref="ComputerLinks"/>.</summary>
+    public LinkPorts Ports { get; }
+
     /// <summary>Gets what the person typed.</summary>
     public Computer Typed { get; }
 

@@ -16,6 +16,9 @@ internal sealed record DialOutcome
     /// <summary>Gets what the library or the computer said, or null.</summary>
     internal string? Detail { get; private init; }
 
+    /// <summary>Gets the two installs of a <see cref="LinkFailure.ComputerChanged"/>, or null.</summary>
+    internal InstallChange? Change { get; private init; }
+
     /// <summary>Gets the host key to ask the person about, or null.</summary>
     internal HostKeySeen? HostKey { get; private init; }
 
@@ -30,6 +33,11 @@ internal sealed record DialOutcome
     /// <returns>The outcome.</returns>
     internal static DialOutcome Stop(LinkFailure failure, string? detail = null) => new() { Failure = failure, Detail = detail };
 
+    /// <summary>A dial that met another Sindri.</summary>
+    /// <param name="change">The two installs.</param>
+    /// <returns>The outcome.</returns>
+    internal static DialOutcome Stop(InstallChange change) => new() { Failure = LinkFailure.ComputerChanged, Change = change };
+
     /// <summary>A dial that waits for the person to trust a host key.</summary>
     /// <param name="seen">The question.</param>
     /// <returns>The outcome.</returns>
@@ -37,7 +45,13 @@ internal sealed record DialOutcome
 
     /// <summary>The state of an outcome that isn't a live link; a live link goes through <see cref="LinkStateBox.Prove"/>.</summary>
     /// <returns>The state.</returns>
-    internal LinkState ToState() => HostKey is { } key
-        ? LinkState.CheckingHostKey(key)
-        : LinkState.Failed(Failure ?? LinkFailure.Other, Detail);
+    internal LinkState ToState()
+    {
+        if (HostKey is { } key)
+        {
+            return LinkState.CheckingHostKey(key);
+        }
+
+        return Change is { } change ? LinkState.Failed(change) : LinkState.Failed(Failure ?? LinkFailure.Other, Detail);
+    }
 }

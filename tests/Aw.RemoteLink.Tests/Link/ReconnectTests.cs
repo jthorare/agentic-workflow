@@ -92,7 +92,37 @@ public sealed class ReconnectTests
         await f.Until(() => f.Link.State.Phase == LinkPhase.Failed);
 
         Assert.Equal(LinkFailure.ComputerChanged, f.Link.State.Failure);
+        Assert.Equal(new InstallChange(FakeComputer.FirstInstall, FakeComputer.OtherInstall), f.Link.State.InstallChange);
         Assert.Equal(checks, f.Http.CredentialsSeen.Count);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_sindri_that_restarts_is_waited_for()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.SindriRunning = false;
+        f.Transport.Drop();
+        await f.Until(() => f.Link.State is { Phase: LinkPhase.Reconnecting, Attempt: 3 });
+
+        f.Machine.SindriRunning = true;
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_sindri_that_stays_off_ends_the_reconnect_with_SindriNotRunning()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.SindriRunning = false;
+        f.Transport.Drop();
+
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Failed);
+
+        Assert.Equal(LinkFailure.SindriNotRunning, f.Link.State.Failure);
+        Assert.Equal(LinkRules.RestartTries, f.Rig.Observer.Phases.Count(static p => p == LinkPhase.Reconnecting));
     }
 
     [Fact, Trait("Lane", "unit")]

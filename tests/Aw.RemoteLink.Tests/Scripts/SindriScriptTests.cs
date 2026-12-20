@@ -4,7 +4,7 @@ using Aw.RemoteLink.Core;
 namespace Aw.RemoteLink.Tests.Scripts;
 
 /// <summary>
-/// Runs the real find-sindri snippet (through <see cref="SindriCommands.Status"/>) and both start forms (<see cref="SindriCommands.Start"/>) under sh, dash and bash --posix.
+/// Runs the real find-sindri snippet (through <see cref="SindriCommands.Status"/>) and both start forms (<see cref="SindriCommands.Start"/>) under sh, dash, bash --posix, zsh and busybox sh.
 /// The stub sindri writes its arguments and its session id to a file. 'uname' and 'launchctl' are stubs, so the macOS form runs on any OS.
 /// macOS itself: not run.
 /// </summary>
@@ -15,6 +15,8 @@ public sealed class SindriScriptTests
     private const string Echoing = "echo \"$0 $*\"\n";
 
     public static TheoryData<string> Shells => ScriptWorld.Shells;
+
+    public static TheoryData<string, string> StubShellsAndHomes => ScriptWorld.StubShellsAndHomes;
 
     public static TheoryData<string, string> ShellsAndHomes => ScriptWorld.ShellsAndHomes;
 
@@ -69,6 +71,20 @@ public sealed class SindriScriptTests
 
     [Theory]
     [MemberData(nameof(Shells))]
+    public async Task A_folder_or_a_plain_file_with_the_name_is_passed_over(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+        _ = Directory.CreateDirectory(Path.Combine(world.Home, ".local/bin/sindri"));
+        var path = Install(world, ".agentic-workflow/bin/cs/current");
+        var found = await world.Run(shell, SindriCommands.Status);
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
+        Assert.Equal((0, $"{path} remote status --json"), (found.ExitCode, found.Stdout));
+        Assert.Equal(127, (await world.Run(shell, SindriCommands.Status)).ExitCode);
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
     public async Task No_sindri_anywhere_exits_127_for_status_pair_and_start(string shell)
     {
         using var world = ScriptWorld.For(shell);
@@ -93,7 +109,7 @@ public sealed class SindriScriptTests
     }
 
     [Theory]
-    [MemberData(nameof(ShellsAndHomes))]
+    [MemberData(nameof(StubShellsAndHomes))]
     public async Task The_linux_start_works_with_nohup_alone_when_there_is_no_setsid(string shell, string home)
     {
         using var world = ScriptWorld.For(shell, home);
@@ -105,7 +121,7 @@ public sealed class SindriScriptTests
     }
 
     [Theory]
-    [MemberData(nameof(ShellsAndHomes))]
+    [MemberData(nameof(StubShellsAndHomes))]
     public async Task The_mac_start_passes_the_path_as_an_argument_so_a_quote_or_a_space_arrives_intact(string shell, string home)
     {
         using var world = ScriptWorld.For(shell, home);

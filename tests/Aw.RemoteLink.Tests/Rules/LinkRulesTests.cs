@@ -22,9 +22,14 @@ public sealed class LinkRulesTests
     [InlineData(LinkFailure.KeyRejected, false)]
     [InlineData(LinkFailure.AccessEnded, false)]
     [InlineData(LinkFailure.ComputerChanged, false)]
-    [InlineData(LinkFailure.SindriNotRunning, false)]
     [InlineData(LinkFailure.RemoteOff, false)]
-    public void A_reconnect_retries_only_what_waiting_can_fix(LinkFailure failure, bool retries) => Assert.Equal(retries, LinkRules.Retries(failure));
+    public void A_reconnect_retries_only_what_waiting_can_fix(LinkFailure failure, bool retries) => Assert.Equal(retries, LinkRules.Retries(failure, attempt: 1));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(1, true)]
+    [InlineData(4, true)]
+    [InlineData(5, false)]
+    public void A_sindri_that_is_not_running_gets_the_tries_a_restart_needs(int attempt, bool retries) => Assert.Equal(retries, LinkRules.Retries(LinkFailure.SindriNotRunning, attempt));
 
     [Fact, Trait("Lane", "unit")]
     public void Clean_drops_control_characters_and_escape_sequences_and_folds_whitespace() =>

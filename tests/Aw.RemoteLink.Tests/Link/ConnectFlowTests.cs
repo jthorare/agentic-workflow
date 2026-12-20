@@ -219,6 +219,20 @@ public sealed class ConnectFlowTests
         Assert.Equal("ssh-ed25519 AAAAother person@host\n", f.Machine.AuthorizedKeys);
     }
 
+    // The phone signed in with the key, so a file without the phone's line means that the computer takes the key from somewhere else.
+    [Fact, Trait("Lane", "unit")]
+    public async Task Removing_a_key_whose_line_is_not_there_is_a_failure_because_the_key_just_worked()
+    {
+        var f = new LinkFixture();
+        await f.Known();
+        f.Machine.AuthorizedKeys = f.Rig.KeyLine.Split(" sindri-phone")[0] + " pasted by hand\n";
+
+        var state = LinkFixture.Unwrap(await f.Link.RemoveKeyFromComputer(LinkFixture.Ct));
+
+        Assert.Equal((LinkPhase.Failed, LinkFailure.Other), (state.Phase, state.Failure));
+        Assert.Contains("still takes this phone's key", state.Detail, StringComparison.Ordinal);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_connection_refused_by_the_computer_is_ConnectionRefused()
     {

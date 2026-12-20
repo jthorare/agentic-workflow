@@ -6,21 +6,23 @@ using Aw.RemoteLink.Testing;
 namespace Aw.RemoteLink.Tests.Scripts;
 
 /// <summary>
-/// Runs the real remove command (<see cref="AuthorizedKeysCommands.Remove"/>) under sh, dash, bash --posix and zsh, each test in its own temp HOME.
+/// Runs the real remove command (<see cref="AuthorizedKeysCommands.Remove"/>) under sh, dash, bash --posix, zsh and busybox sh, each test in its own temp HOME.
 /// macOS itself: not run; <see cref="BsdToolsRemoveScriptTests"/> stubs the BSD tools. A disk that fills is simulated with stubs that fail first on PATH.
 /// </summary>
 [Lane(TestLane.Integration)]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class RemoveScriptTests
 {
-    internal const string Mine = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMine sindri-phone:laptop";
-    internal const string Desk = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDesk sindri-phone:desk";
+    internal const string Mine = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMinePhn sindri-phone:laptop";
+    internal const string Desk = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDeskPhn sindri-phone:desk";
     internal const string A = "ssh-rsa AAAAB3a a@h";
     internal const string B = "no-pty ssh-rsa AAAAB3b b@h";
 
-    private static readonly string _command = AuthorizedKeysCommands.Remove("laptop").Value;
+    private static readonly string _command = AuthorizedKeysCommands.Remove(Mine).Value;
 
     public static TheoryData<string> Shells => ScriptWorld.Shells;
+
+    public static TheoryData<string> StubShells => ScriptWorld.StubShells;
 
     public static TheoryData<string, string> ShellsAndHomes => ScriptWorld.ShellsAndHomes;
 
@@ -29,7 +31,7 @@ public sealed class RemoveScriptTests
         get
         {
             var data = new TheoryData<string, string>();
-            foreach (var shell in new[] { "sh", "dash", "bash", "zsh" })
+            foreach (var shell in Shells.Select(static row => row.Data))
             {
                 foreach (var position in new[] { "first", "middle", "last", "only" })
                 {
@@ -46,7 +48,7 @@ public sealed class RemoveScriptTests
         get
         {
             var data = new TheoryData<string, string, byte>();
-            foreach (var shell in new[] { "sh", "dash", "bash", "zsh" })
+            foreach (var shell in Shells.Select(static row => row.Data))
             {
                 foreach (var locale in new[] { "C.UTF-8", "en_US.UTF-8", "C" })
                 {
@@ -144,16 +146,16 @@ public sealed class RemoveScriptTests
         Assert.Equal($"# {Mine}\n{A}\n", await File.ReadAllTextAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
     }
 
-    // Two installs that both looked before either wrote: the grep stub holds each one until both have looked, so the line is there twice for real.
+    // Two installs that both looked before either wrote: the stub holds the grep that looks for the key until both have looked, so the line is there twice for real.
     [Theory]
-    [MemberData(nameof(Shells))]
+    [MemberData(nameof(StubShells))]
     public async Task Two_installs_that_overlap_write_the_line_twice_and_one_remove_takes_both(string shell)
     {
         using var world = ScriptWorld.For(shell);
         Write(world, $"{A}\n");
         var grep = ScriptWorld.Find("grep");
         var looked = Path.Combine(world.Root, "looked");
-        _ = world.Stub("grep", $"{grep} \"$@\"; rc=$?\necho x >> '{looked}'\ni=0; while [ \"$(wc -l < '{looked}')\" -lt 2 ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done\nexit $rc\n");
+        _ = world.Stub("grep", $"case \"$1\" in -*q*) ;; *) exec {grep} \"$@\";; esac\n{grep} \"$@\"; rc=$?\necho x >> '{looked}'\ni=0; while [ \"$(wc -l < '{looked}')\" -lt 2 ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done\nexit $rc\n");
         var line = AuthorizedKeyLine.Render(new FakeKeySigner("phone"), "laptop").Value;
         var install = AuthorizedKeysCommands.Install(line).Value;
 
@@ -256,7 +258,7 @@ public sealed class RemoveScriptTests
     }
 
     [Theory]
-    [MemberData(nameof(Shells))]
+    [MemberData(nameof(StubShells))]
     public async Task A_rename_that_fails_leaves_the_old_file_and_removes_the_temp_file(string shell)
     {
         using var world = ScriptWorld.For(shell);
@@ -272,7 +274,7 @@ public sealed class RemoveScriptTests
     }
 
     [Theory]
-    [MemberData(nameof(Shells))]
+    [MemberData(nameof(StubShells))]
     public async Task A_write_that_fails_while_the_temp_file_fills_leaves_the_old_file_and_removes_the_temp_file(string shell)
     {
         using var world = ScriptWorld.For(shell);
@@ -332,8 +334,94 @@ public sealed class RemoveScriptTests
         Assert.NotEmpty(run.Stderr);
     }
 
+    // The stub drops one line of every answer that leaves lines out, whatever the options are called, and writes down that it did.
+    [Theory]
+    [MemberData(nameof(StubShells))]
+    public async Task A_grep_that_leaves_out_one_line_too_many_changes_nothing(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+        var bytes = Encoding.ASCII.GetBytes($"{A}\n{Mine}\n{B}");
+        Write(world, bytes);
+        var used = Path.Combine(world.Root, "used");
+        _ = world.Stub("grep", $"case \"$1\" in -*v*) echo x >> '{used}'; {ScriptWorld.Find("grep")} \"$@\" | tail -n +2;; *) exec {ScriptWorld.Find("grep")} \"$@\";; esac\n");
+
+        var run = await world.Run(shell, _command);
+
+        Assert.True(File.Exists(used));
+        await Refused(world, run, "isn't the old one", bytes);
+    }
+
     [Theory]
     [MemberData(nameof(Shells))]
+    public async Task A_key_that_another_line_holds_too_changes_nothing_and_fails(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+        var bytes = Encoding.ASCII.GetBytes($"{Mine}\n{Mine.Replace("laptop", "other", StringComparison.Ordinal)}\n");
+        Write(world, bytes);
+
+        await Refused(world, await world.Run(shell, _command), "holds this phone's key", bytes);
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public async Task A_key_that_only_another_line_holds_is_not_none(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+        var bytes = Encoding.ASCII.GetBytes($"{Mine.Split(" sindri")[0]} pasted by hand\n");
+        Write(world, bytes);
+
+        await Refused(world, await world.Run(shell, _command), "didn't write holds its key", bytes);
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public async Task A_folder_it_cannot_enter_is_a_failure_and_not_none(string shell)
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "root ignores file permissions");
+        using var world = ScriptWorld.For(shell);
+        Write(world, $"{Mine}\n");
+        File.SetUnixFileMode(world.Ssh, UnixFileMode.None);
+
+        var run = await world.Run(shell, _command);
+
+        Assert.Equal((1, string.Empty), (run.ExitCode, run.Stdout));
+        Assert.Contains("can't open", run.Stderr, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public async Task A_link_to_a_file_that_is_not_there_is_a_failure_and_not_none(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+        _ = Directory.CreateDirectory(world.Ssh);
+        _ = File.CreateSymbolicLink(world.AuthorizedKeys, Path.Combine(world.Root, "unmounted", "keys"));
+
+        var run = await world.Run(shell, _command);
+
+        Assert.Equal((1, string.Empty), (run.ExitCode, run.Stdout));
+        Assert.Contains("isn't there", run.Stderr, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public async Task A_home_without_an_ssh_folder_gives_none_and_makes_nothing(string shell)
+    {
+        using var world = ScriptWorld.For(shell);
+
+        Assert.Equal((0, "none"), await world.Run(shell, _command) is var run ? (run.ExitCode, run.Stdout) : default);
+        Assert.False(Directory.Exists(world.Ssh));
+    }
+
+    private static async Task Refused(ScriptWorld world, ScriptRun run, string why, byte[] bytes)
+    {
+        Assert.Equal((1, string.Empty), (run.ExitCode, run.Stdout));
+        Assert.Contains(why, run.Stderr, StringComparison.Ordinal);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(world.AuthorizedKeys, TestContext.Current.CancellationToken));
+        Assert.Equal(["authorized_keys"], Directory.GetFileSystemEntries(world.Ssh).Select(Path.GetFileName).ToArray());
+    }
+
+    [Theory]
+    [MemberData(nameof(StubShells))]
     public async Task A_rename_that_claims_success_and_did_nothing_is_a_failure(string shell)
     {
         using var world = ScriptWorld.For(shell);
