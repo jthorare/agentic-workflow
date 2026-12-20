@@ -42,6 +42,7 @@ internal static class BoardRunOutcomeRules
     /// <summary>What one more change of the card since the run started means for it: a person's move says more than a hands-off flag, which says more than another automated move.</summary>
     /// <param name="so">The reason so far, or null.</param>
     /// <param name="change">The change; null when the ledger has no event for that card version.</param>
+    /// <param name="byRun">Whether the change is a move that another run's success made.</param>
     /// <returns>The reason the card stays, or null while only a PR was bound to it.</returns>
     internal static string? Stronger(string? so, EventEnvelope<string>? change, bool byRun)
     {

@@ -11,6 +11,7 @@ internal sealed partial class BoardHubViewModel
 
     private readonly HashSet<string> _updatingBindings = new(StringComparer.Ordinal);
     private IReadOnlyList<BoardBindingRowView> _rawBindings = [];
+    private IReadOnlyList<string> _circles = [];
     private bool _savingBinding;
     private bool _updatingAutoMove;
 
@@ -26,6 +27,7 @@ internal sealed partial class BoardHubViewModel
             }
 
             Set(ref field, value);
+            Changed(nameof(BindingCircles), nameof(HasBindingCircles));
         }
     }
 
@@ -48,7 +50,7 @@ internal sealed partial class BoardHubViewModel
     public ObservableCollection<BoardBindingItemViewModel> Bindings { get; } = [];
 
     /// <summary>The circles that the board's bindings form, one sentence a line; empty when there is none or Auto-move is off (issue 5567).</summary>
-    public string BindingCircles => string.Empty;
+    public string BindingCircles => BoardAutoMove ? string.Join('\n', _circles) : string.Empty;
 
     /// <summary>True when <see cref="BindingCircles"/> has something to say.</summary>
     public bool HasBindingCircles => BindingCircles.Length > 0;

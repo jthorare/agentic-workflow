@@ -202,7 +202,9 @@ internal sealed partial class BoardHubViewModel
         }
 
         BoardAutoMove = listed.Value.AutoMove;
+        _circles = listed.Value.Circles ?? [];
         ApplyBindings(listed.Value.Bindings ?? []);
+        Changed(nameof(BindingCircles), nameof(HasBindingCircles));
     }
 
     private async Task LoadAvailableWorkflowsAsync(Uri url, CancellationToken cancellationToken)
@@ -257,6 +259,7 @@ internal sealed partial class BoardHubViewModel
     private void ClearSettings()
     {
         IsSettingsOpen = false;
+        _circles = [];
         BoardAutoMove = false;
         _rawBindings = [];
         ClearQuickActionWorkflows();

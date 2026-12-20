@@ -77,12 +77,12 @@ internal sealed class BoardBindingDispatcher(
         }
 
         var batch = await EvaluateBindings(freshCard, board.Value, transition, bindings.Value, ct).ConfigureAwait(false);
-        return batch is { IsSuccess: true, Value.Plans.Count: > 0 } && board.Value.AutoMove && transition.RetryAttempt == 0 && string.Equals(transition.Event, BoardBindingRules.EventEnter, StringComparison.OrdinalIgnoreCase)
+        return batch is { IsSuccess: true, Value.Plans.Count: > 0 } && board.Value.AutoMove && transition.RetryAttempt == 0 && !string.Equals(transition.Event, BoardBindingRules.EventAction, StringComparison.OrdinalIgnoreCase)
             ? await StopChain(freshCard, batch.Value, ct).ConfigureAwait(false)
             : batch;
     }
 
-    // a card that came back on its own to a column it already entered on its own starts nothing (issue 5567); the decision is recorded, so the card says why
+    // a card that came back on its own to a column it already entered on its own starts nothing, neither for the column it left nor for the one it entered (issue 5567); the decision is recorded, so the card says why
     private async ValueTask<Result<DispatchBatch>> StopChain(BoardCardRow card, DispatchBatch batch, CancellationToken ct)
     {
         var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, ct).ConfigureAwait(false);
