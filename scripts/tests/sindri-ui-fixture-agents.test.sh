@@ -78,6 +78,31 @@ for ask in "claude -p label" "codex exec label" "cursor-agent -p label" "agy -p 
 done
 check "no real CLI was reached" "$(cat "$REAL")" ""
 
+# --- the failure names who asked ---
+# Serve gives claude and codex the prompt on stdin and cursor-agent as an argument.
+opening() { # $1 the prompt's opening, $2 the caller
+  local home calls
+  home="$(mktemp -d "$TMPDIR/who-XXXXXX")"
+  fixture "$home" up >/dev/null 2>&1
+  printf '%s\nmore\n' "$1" | "$home/ui-fixture-agents/bin/claude" -p --output-format json >/dev/null 2>&1
+  printf '%s\nmore\n' "$1" | "$home/ui-fixture-agents/bin/codex" exec --json -- - >/dev/null 2>&1
+  "$home/ui-fixture-agents/bin/cursor-agent" -p "$1" >/dev/null 2>&1
+  calls="$(fixture "$home" agent-calls 2>&1)"
+  check "claude, codex and cursor-agent name '$2'" "$(grep -cF "$2: " <<< "$calls")" "3"
+  contains "a verb's failure names '$2'" "$(fixture "$home" items 2>&1)" "$2: claude"
+  check "'$1' is still a prompt in src/Context" "$(grep -rlF --include='*.cs' -- "$1" "$ROOT/src/Context" | wc -l | awk '{print ($1 > 0)}')" "1"
+}
+opening "Name each group of related source files as one feature" "context-map-refresh (feature names)"
+opening "Name each group of related features as one core concept" "context-map-refresh (concept names)"
+opening "A product map was proposed by tools" "context-map-refresh (cleanup)"
+opening "Below is a map of a software product" "context-concept-scan"
+opening "You extract the decisions a tracker record states" "index-decisions"
+opening "Two decisions were recorded about the same part" "index-decisions"
+opening "These records come from different tools" "index-decisions (concept names)"
+opening "Order these search results by how useful" "a context query"
+opening "Decide for each numbered product area" "a context query"
+contains "a call with another text is an unknown caller" "$(fixture "$TMPDIR/call-claude-15" agent-calls 2>&1)" "unknown caller: claude -p label"
+
 # --- a restart by another verb keeps the stubs ---
 B="$TMPDIR/b"; mkdir -p "$B"
 fixture "$B" up >/dev/null 2>&1

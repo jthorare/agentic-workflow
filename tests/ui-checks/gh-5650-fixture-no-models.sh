@@ -3,6 +3,8 @@
 # It puts recorders named claude, codex, cursor-agent, agy and gh on PATH in the place of the box's own, runs 'up', 'context up' and
 # 'context whole' (a second map version, what a concept scan waits for), leaves serve alone for AGENTS_WAIT seconds and reads both records.
 # Red on the baseline: the one-minute services ask the recorders. No model is asked either way, and no app is opened.
+# The wait covers every built-in service: one with no recorded run is due when serve starts (ServiceSchedule.FirstSlot), whatever its cadence. A failure names the
+# service that asked.
 #   bash tests/ui-checks/gh-5650-fixture-no-models.sh        exit 0 pass; 1 FAIL; 2 the setup broke
 # Env: SINDRI (a built sindri), AGENTS_WAIT (default 150: two ticks of a one-minute service and the start of their jobs).
 set -uo pipefail

@@ -320,6 +320,8 @@ agents_stub() {
   for name in $AGENT_CLIS; do
     # why: a new file moved into place, so a stub serve is running right now is never half written. A prompt's line ends become spaces: one call, one line.
     { printf '#!/usr/bin/env bash\nline="%s $*"\n' "$name"
+      # Serve gives claude ('-p') and codex ('-- -') the prompt on stdin. Its start names the caller, so it goes on the line; a call with no stdin waits 2 s at most.
+      printf 'case "$line" in "claude -p"* | *" -- -") [ -t 0 ] || { IFS= read -r -d "" -t 2 -n 400 asked; line="$line $asked"; } ;; esac\n'
       printf 'printf "%%s\\n" "${line//[$'"'\\r\\n'"']/ }" >> %s\necho "%s: the UI fixture runs no real agent CLI (#5650)" >&2\nexit 1\n' "$log" "$name"
     } > "$dir/bin/$name.$$" && chmod 755 "$dir/bin/$name.$$" && mv -f "$dir/bin/$name.$$" "$dir/bin/$name" || die "can't write the stub $name"
   done
@@ -337,7 +339,26 @@ agents_stub() {
   unset AW_SINDRI_CLAUDE_BIN TYPESAFE_API_KEY
 }
 
-agent_calls_list() { [ ! -s "$(agents_dir)/calls.txt" ] || grep -vxF "$AGENT_PROBES" "$(agents_dir)/calls.txt"; }
+# Who asked, by the opening of its prompt (the .cs file holds the text; sindri-ui-fixture-agents.test.sh fails when one of them changes).
+agent_caller() {
+  case "$1" in
+    *"Name each group of related source files as one feature"*) echo "context-map-refresh (feature names)" ;;
+    *"Name each group of related features as one core concept"*) echo "context-map-refresh (concept names)" ;;
+    *"A product map was proposed by tools"*) echo "context-map-refresh (cleanup)" ;;
+    *"Below is a map of a software product"*) echo "context-concept-scan" ;;
+    *"You extract the decisions a tracker record states"* | *"Two decisions were recorded about the same part"*) echo "index-decisions" ;;
+    *"These records come from different tools"*) echo "index-decisions (concept names)" ;;
+    *"Order these search results by how useful"* | *"Decide for each numbered product area"*) echo "a context query" ;;
+    *) echo "unknown caller" ;;
+  esac
+}
+
+# Each call that is not a model list, as '<caller>: <call>'.
+agent_calls_list() {
+  local line
+  [ -s "$(agents_dir)/calls.txt" ] || return 0
+  grep -vxF "$AGENT_PROBES" "$(agents_dir)/calls.txt" | while IFS= read -r line; do printf '%s: %s\n' "$(agent_caller "$line")" "$line"; done
+}
 
 agent_calls() {
   local calls
