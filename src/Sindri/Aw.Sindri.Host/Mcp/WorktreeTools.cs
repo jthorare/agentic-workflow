@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
@@ -90,7 +89,7 @@ internal static class WorktreeTools
         var issue = McpArguments.OptionalString(Create, arguments, "issue");
         var start = McpArguments.OptionalString(Create, arguments, "base");
         var reuse = McpArguments.OptionalBool(Create, arguments, "reuseClean");
-        if ((refused ?? FirstError(branch.IsError ? branch.Error : null, issue.IsError ? issue.Error : null, start.IsError ? start.Error : null, reuse.IsError ? reuse.Error : null)) is { } error)
+        if ((refused ?? McpArguments.FirstError(McpArguments.Failed(branch), McpArguments.Failed(issue), McpArguments.Failed(start), McpArguments.Failed(reuse))) is { } error)
         {
             return McpResults.Failure(services, error);
         }
@@ -98,8 +97,6 @@ internal static class WorktreeTools
         var answer = await services.GetRequiredService<IService<CreateWorktreeRequest, WorktreeView>>().Handle(new CreateWorktreeRequest(branch.Value, Repo: null, issue.Value, start.Value, reuse.Value ?? false), ct).ConfigureAwait(false);
         return McpResults.From(services, answer, static w => $"{w.WorktreeId?.Value} at {w.Path}");
     }
-
-    private static Error? FirstError(params Error?[] errors) => errors.FirstOrDefault(static e => e is not null);
 
     private static async ValueTask<CallToolResult> CallList(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
