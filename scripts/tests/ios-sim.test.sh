@@ -7,6 +7,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=scripts/tests/mac-stubs.sh
 . "$ROOT/scripts/tests/mac-stubs.sh"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+mkdir "$T/tmp"; export TMPDIR="$T/tmp"   # ios-sim.sh keeps the log of a failed build there
 mac_stubs "$T/mac"
 F=$MAC/fake
 

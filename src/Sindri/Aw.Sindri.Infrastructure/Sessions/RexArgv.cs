@@ -20,6 +20,9 @@ internal static class RexArgv
     /// <summary>`rex block inspect -s &lt;session&gt; &lt;block&gt; --json`: the block's facts in a specific session.</summary>
     internal static string[] InspectInSession(string session, string block) => [.. _common, "block", "inspect", "-s", session, block, "--json"];
 
+    /// <summary>`rex block ls -s &lt;session&gt; -w &lt;window&gt; --json`: the blocks that share one window (the Rex Wall counts them before it moves a window).</summary>
+    internal static string[] ListWindowBlocks(string session, string window) => [.. _common, "block", "ls", "-s", session, "-w", window, "--json"];
+
     /// <summary>`rex focus -s &lt;session&gt; &lt;block&gt;`: focuses a block inside its Rex session (positional target, no `-b` flag).</summary>
     internal static string[] Focus(string session, string block) => [.. _common, "focus", "-s", session, block];
 
