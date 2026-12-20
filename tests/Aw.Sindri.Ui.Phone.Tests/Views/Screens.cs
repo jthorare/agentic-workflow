@@ -46,7 +46,8 @@ internal static class Screens
         ["5.13-local-network"] = () => Failure(LinkFailure.Unreachable, localNetworkDenied: true),
         ["5.14-remote-off"] = () => Failure(LinkFailure.RemoteOff),
         ["5.15-other"] = () => Failure(LinkFailure.Other),
-        ["11-remove"] = () => new RemoveComputerViewModel("studio-mac", hasKey: true, static _ => Task.FromResult<string?>(null), Skip),
+        ["11-remove"] = () => Remove(problem: null),
+        ["11b-remove-failed"] = () => Remove(KeyRemovalText.WhyNot(PhoneRig.Studio, LinkState.Failed(LinkFailure.Other, "removing the key failed: can't read /Users/joi/.ssh/authorized_keys"))),
         ["L1-locked"] = () => new LockViewModel("Face ID", asks: true, static _ => Task.CompletedTask),
         ["L2-cover"] = () => new LockViewModel("Face ID", asks: false, static _ => Task.CompletedTask),
         ["L3-lock-settings"] = () => new LockSettingsViewModel(on: true, TimeSpan.FromMinutes(5), static (_, _) => Task.FromResult<string?>(null), Skip),
@@ -86,6 +87,18 @@ internal static class Screens
         var home = new HomeViewModel(PhoneRig.Studio, Wait, Skip);
         home.Follow(state);
         return home;
+    }
+
+    private static RemoveComputerViewModel Remove(string? problem)
+    {
+        var told = problem is null ? null : PhoneLabels.KeyNotConfirmed(PhoneRig.Studio, problem);
+        var view = new RemoveComputerViewModel(PhoneRig.Studio, hasKey: true, _ => Task.FromResult(told), Wait);
+        if (told is not null)
+        {
+            view.Remove.Execute(parameter: null);
+        }
+
+        return view;
     }
 
     private static FailureViewModel Failure(LinkFailure failure, bool localNetworkDenied = false) =>

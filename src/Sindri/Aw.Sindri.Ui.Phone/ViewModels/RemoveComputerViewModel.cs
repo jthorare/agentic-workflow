@@ -1,3 +1,4 @@
+using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -8,18 +9,19 @@ internal sealed class RemoveComputerViewModel : ObservableObject
     private bool _alsoKey;
 
     /// <summary>The screen.</summary>
-    /// <param name="name">The computer's name.</param>
+    /// <param name="computer">Which computer.</param>
     /// <param name="hasKey">Whether the computer has this phone's key.</param>
     /// <param name="remove">Removes it, with or without the key line; says what went wrong, or null.</param>
     /// <param name="cancel">What Cancel does.</param>
-    internal RemoveComputerViewModel(string name, bool hasKey, Func<bool, Task<string?>> remove, Action cancel)
+    internal RemoveComputerViewModel(Computer computer, bool hasKey, Func<bool, Task<string?>> remove, Func<Task> cancel)
     {
-        (Name, HasKey, _alsoKey) = (name, hasKey, hasKey);
+        (Name, HasKey, KeyPlace, _alsoKey) = (computer.Name, hasKey, PhoneLabels.KeyPlace(computer), hasKey);
         Remove = new PhoneCommand(async () =>
         {
             Problem = null;
             Problem = await remove(AlsoKey).ConfigureAwait(true);
         });
+        RemoveHereOnly = new PhoneCommand(() => remove(false));
         Cancel = new PhoneCommand(cancel);
     }
 
@@ -36,24 +38,32 @@ internal sealed class RemoveComputerViewModel : ObservableObject
     public bool AlsoKey
     {
         get => _alsoKey;
-        set => Set(ref _alsoKey, value);
+        set
+        {
+            Set(ref _alsoKey, value);
+            OnChanged(nameof(LeavesKey));
+        }
     }
 
     /// <summary>Gets what went wrong, or null.</summary>
     public string? Problem
     {
         get;
-        private set => Set(ref field, value);
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(LeavesKey));
+        }
     }
 
-    /// <summary>Gets a value indicating whether the key line may stay on the computer as things stand.</summary>
-    public bool LeavesKey { get; }
+    /// <summary>Gets a value indicating whether the screen says that the key may stay: the switch is off, or removing the line didn't work.</summary>
+    public bool LeavesKey => HasKey && (!AlsoKey || Problem is not null);
 
     /// <summary>Gets where the key stays.</summary>
-    public string KeyPlace { get; } = string.Empty;
+    public string KeyPlace { get; }
 
     /// <summary>Gets what Remove from this phone only does.</summary>
-    public PhoneCommand RemoveHereOnly { get; } = new(static () => { });
+    public PhoneCommand RemoveHereOnly { get; }
 
     /// <summary>Gets what Remove computer does.</summary>
     public PhoneCommand Remove { get; }

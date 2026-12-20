@@ -21,7 +21,9 @@
           </Grid>
         </Border>
         <TextBlock Classes="phone-problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Classes="phone-caption" Text="{Binding KeyPlace}" IsVisible="{Binding LeavesKey}" />
         <Button Classes="phone danger" Content="Remove computer" Command="{Binding Remove}" />
+        <Button Classes="phone" Content="Remove from this phone only" Command="{Binding RemoveHereOnly}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

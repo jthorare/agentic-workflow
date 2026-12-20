@@ -48,16 +48,20 @@ internal sealed partial class PhoneScreens
     }
 
     private void ShowRemove(Computer computer) => Open(new RemoveComputerViewModel(
-        computer.Name,
+        computer,
         _book.Find(computer.Id)?.HasKey == true,
         alsoKey => Remove(computer, alsoKey),
-        ShowComputers));
+        () =>
+        {
+            ShowComputers();
+            return _session.StopRemoval();
+        }));
 
     private async Task<string?> Remove(Computer computer, bool alsoKey)
     {
         if (alsoKey && await _session.RemoveKey(computer).ConfigureAwait(true) is { } why)
         {
-            return PhoneLabels.KeyStillThere(computer, why);
+            return PhoneLabels.KeyNotConfirmed(computer, why);
         }
 
         await _session.Disconnect(computer.Id).ConfigureAwait(true);

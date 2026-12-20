@@ -9,7 +9,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// It owns the order of password, fingerprint and key: the password leaves the form only in <see cref="SignInWithPassword"/> and <see cref="Trust"/>.
 /// </summary>
 #pragma warning disable CA1001 // why: the session lives as long as the app; every way out closes the links (Stop, StopAll, Disconnect)
-internal sealed class LinkSession
+internal sealed partial class LinkSession
 #pragma warning restore CA1001
 {
     private readonly ComputerLinks _links;
@@ -114,11 +114,11 @@ internal sealed class LinkSession
     internal async Task StopAll()
     {
         ForgetPassword();
-        foreach (var computer in (Computer?[])[Current, _up])
+        foreach (var computer in (Computer?[])[Current, _up, _removing])
         {
             if (computer is not null)
             {
-                _ = await _links.Do(computer.Id, static (link, _) => link.Disconnect(), CancellationToken.None).ConfigureAwait(true);
+                await Close(computer.Id).ConfigureAwait(true);
             }
         }
     }
@@ -151,23 +151,7 @@ internal sealed class LinkSession
             _up = null;
         }
 
-        _ = await _links.Do(computer, static (link, _) => link.Disconnect(), CancellationToken.None).ConfigureAwait(true);
-    }
-
-    /// <summary>Takes this phone's line off the computer.</summary>
-    /// <param name="computer">Which computer.</param>
-    /// <returns>Null when the line is gone, else why not, in a few words.</returns>
-    internal async Task<string?> RemoveKey(Computer computer)
-    {
-        await Disconnect(computer.Id).ConfigureAwait(true);
-        var link = _links.For(computer);
-        if (link.IsError)
-        {
-            return link.Error.Message;
-        }
-
-        var done = await link.Value.RemoveKeyFromComputer(CancellationToken.None).ConfigureAwait(true);
-        return done.Match(static state => state.Failure is { } failure ? FailureText.Short(failure) : null, static error => error.Message);
+        await Close(computer).ConfigureAwait(true);
     }
 
     private static bool IsUp(LinkState state) => state.Phase is LinkPhase.Connected or LinkPhase.CheckingLink or LinkPhase.Reconnecting;

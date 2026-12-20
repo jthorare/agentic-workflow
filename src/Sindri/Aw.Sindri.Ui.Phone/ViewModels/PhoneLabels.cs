@@ -54,10 +54,16 @@ internal static class PhoneLabels
         return $"Filled from what you pasted: {user}host {parts.Host}{port}";
     }
 
-    internal static string KeyStillThere(Computer computer, string? why)
+    internal static string KeyNotConfirmed(Computer computer, string why)
     {
         ArgumentNullException.ThrowIfNull(computer);
-        return $"This phone's key is still on {computer.Name}{(string.IsNullOrEmpty(why) ? string.Empty : $" ({why})")}. Try again when it is reachable, or turn the switch off to remove it from this phone only.";
+        return $"This phone couldn't make sure that its key is gone from {computer.Name}, so {computer.Name} stays in the list. {why}";
+    }
+
+    internal static string KeyPlace(Computer computer)
+    {
+        ArgumentNullException.ThrowIfNull(computer);
+        return $"If you remove it from this phone only, this phone's key stays on {computer.Name}. Its line ends in {AuthorizedKeyLine.CommentPrefix}{computer.Id} and is normally in ~/.ssh/authorized_keys. Delete that line there.";
     }
 
     internal static string LockAfter(bool on, TimeSpan after) => (on, after.TotalMinutes) switch

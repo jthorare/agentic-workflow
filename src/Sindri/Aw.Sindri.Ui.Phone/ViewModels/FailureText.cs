@@ -42,7 +42,7 @@ internal static class FailureText
         [LinkFailure.ConnectionRefused] = static c => Card(
             PhoneTone.Warning, $"{c.Name} refused the connection", "Remote Login is probably off. On the Mac: System Settings › General › Sharing › Remote Login, turn it on. On Linux: start sshd.", _again),
         [LinkFailure.Unreachable] = static c => Card(
-            PhoneTone.Warning, $"Can't reach {c.Name}", "It is asleep, off, or on another network. Wake it or open its lid. Plugged in, it stays awake while remote access is on.", _again, "z"),
+            PhoneTone.Warning, $"Can't reach {c.Name}", "It is asleep, off, or on another network. Wake it or open its lid.", _again, "z"),
         [LinkFailure.SindriNotInstalled] = static c => new FailureCard(
             PhoneTone.Warning, "?", $"Sindri isn't installed on {c.Name}", ["Signed in fine, but there is no sindri there. Install it on the computer, then try again."], [new("Copy install steps", FailureAction.CopyInstallSteps, ButtonLook.Plain), _again]),
         [LinkFailure.SindriNotRunning] = static c => Card(
@@ -84,7 +84,7 @@ internal static class FailureText
 
         if (!_cards.TryGetValue(failure, out var make))
         {
-            return Card(PhoneTone.Error, $"The connection to {computer.Name} stopped", string.IsNullOrEmpty(detail) ? "Nothing was changed on the computer." : detail, _again);
+            return Card(PhoneTone.Error, $"The connection to {computer.Name} stopped", string.IsNullOrEmpty(detail) ? $"{computer.Name} gave no reason. Try again." : detail, _again);
         }
 
         var card = make(computer);

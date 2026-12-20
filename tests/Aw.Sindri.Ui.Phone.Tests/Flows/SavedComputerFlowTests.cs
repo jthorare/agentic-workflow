@@ -44,7 +44,7 @@ public sealed class SavedComputerFlowTests
         await (await Edit()).Remove.Run();
         var remove = _rig.On<RemoveComputerViewModel>();
         await remove.Remove.Run();
-        Assert.Contains("still on studio-mac", remove.Problem, StringComparison.Ordinal);
+        Assert.Contains("couldn't make sure that its key is gone from studio-mac", remove.Problem, StringComparison.Ordinal);
         _ = Assert.Single(_rig.Store.Data.Computers);
         remove.AlsoKey = false;
         await remove.Remove.Run();

@@ -20,8 +20,14 @@
         <Border Classes="phone-code"><SelectableTextBlock Classes="phone-mono" Text="{Binding Fingerprint}" /></Border>
         <TextBlock Classes="phone-label" Text="To see it on the computer, run" />
         <Border Classes="phone-code"><SelectableTextBlock Classes="phone-mono" Text="{Binding Command}" /></Border>
-        <Button Classes="phone primary" Content="It matches: trust this computer" Command="{Binding Trust}" />
-        <Button Classes="phone" Content="Doesn't match: stop" Command="{Binding Stop}" />
+        <StackPanel Spacing="8" IsVisible="{Binding !IsChanged}">
+          <Button Classes="phone primary" Content="It matches: trust this computer" Command="{Binding Trust}" />
+          <Button Classes="phone" Content="Doesn't match: stop" Command="{Binding Stop}" />
+        </StackPanel>
+        <StackPanel Spacing="8" IsVisible="{Binding IsChanged}">
+          <Button Classes="phone primary" Content="Doesn't match: stop" Command="{Binding Stop}" />
+          <Button Classes="phone" Content="It matches: trust this computer" Command="{Binding Trust}" />
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>
