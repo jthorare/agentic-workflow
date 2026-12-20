@@ -61,7 +61,7 @@ fresh; check "Claude runs" test -s "$C/args"; box agent status; expect "status" 
 check_not "no flag that skips a permission prompt" grep -qiE "skip-permissions|bypass|permission-mode|allowed" "$C/args"
 check "hooks come from its own settings file" grep -qF -- "\"--settings\", \"$A/settings.json\"" "$C/args"; check "the owner's settings are untouched" test "$(cat "$H/.claude/settings.json")" = '{"mine":true}'
 check "that file allows nothing and turns bypass off" jq -e '.permissions | (has("allow") | not) and .defaultMode == "default" and .disableBypassPermissionsMode == "disable" and (.deny | length) > 5' "$A/settings.json"
-check "its folder is private" test -n "$(find "$A" -maxdepth 0 -perm 700)"; box agent start; expect "a second start starts nothing" 0 "already runs"; check "one Claude" test "$(wc -l <"$C/args")" = 1
+check "its folder is private" test -n "$(find "$A" -maxdepth 0 -perm 700)"; box agent start; expect "a second start starts nothing" 0 "already runs"; check "one Claude" test "$(wc -l <"$C/args")" -eq 1
 
 echo "== what is next"
 box next; expect "nothing, no watcher" 0 "Start the watcher"; watcher; box next; expect "nothing, a watcher" 0 "wait"; lacks "and only that" "macbox.sh"
