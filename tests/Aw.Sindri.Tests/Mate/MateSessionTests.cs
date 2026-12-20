@@ -1,0 +1,135 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Features.Mate;
+using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Connections;
+using Aw.Sindri.Testing.Launch;
+
+namespace Aw.Sindri.Tests.Mate;
+
+/// <summary>
+/// The Centralized Mate's session (Boards PR 8): what it is started with (a clean environment, no shell or file tools, one MCP server that names the forwarder and holds no secret),
+/// that a restart replaces the old session and its secret, and that the status reads the session without starting it.
+/// </summary>
+public sealed class MateSessionTests : IDisposable
+{
+    private static readonly AgentEntry _claude = new(AgentId.From("claude-code"), Label: "Claude Code", Bin: "claude", ProcessName: "claude", Transcripts: null, Resume: null);
+    private readonly string _home = Directory.CreateTempSubdirectory("aw-mate-").FullName;
+    private readonly FakeSessionHost _host = new();
+    private readonly FakeEnvironment _environment = new();
+    private readonly MateLaunchRegistry _launch;
+
+    public MateSessionTests()
+    {
+        _launch = new MateLaunchRegistry(new LauncherOptions(_home));
+    }
+
+    private MateCredentials Current() => _launch.Current ?? throw new InvalidOperationException("no Mate launch is open");
+
+    public void Dispose() => Directory.Delete(_home, recursive: true);
+
+    private MateStarter Starter() => new(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude), _environment, _host);
+
+    private RestartMateService Restart(IMateForwarder forwarder) => new(_host, _host, forwarder, Starter(), new FixedCallerContextAccessor(A.Caller().Human().Build()));
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_mate_starts_with_a_clean_environment_read_tools_only_and_a_folder_that_is_no_repo()
+    {
+        _environment.Set("HOME", "/Users/x");
+        _environment.Set("GH_TOKEN", "ghs_secret");
+        _environment.Set("AW_SINDRI_TOKEN", "human-token");
+
+        var started = await Starter().Start(4242, TestContext.Current.CancellationToken);
+
+        Assert.False(started.IsError);
+        var session = Assert.Single(_host.Started);
+        Assert.Equal("snd-mate", session.Name);
+        Assert.True(session.CleanEnvironment);
+        Assert.Null(session.RepoPath);
+        Assert.Equal(Path.Combine(_home, "mate"), session.WorkDir);
+        Assert.Equal("/Users/x", session.Env["HOME"]);
+        Assert.Equal("1", session.Env["AW_SINDRI_ONEOFF"]);
+        Assert.False(session.Env.ContainsKey("GH_TOKEN"));
+        Assert.False(session.Env.ContainsKey("AW_SINDRI_TOKEN"));
+        var argv = session.Argv.ToList();
+        Assert.Contains("--strict-mcp-config", argv, StringComparer.Ordinal);
+        Assert.Equal(string.Empty, argv[argv.FindIndex(static a => string.Equals(a, "--tools", StringComparison.Ordinal)) + 1]);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_mcp_config_names_the_forwarder_and_holds_no_secret()
+    {
+        _ = await Starter().Start(4242, TestContext.Current.CancellationToken);
+
+        var config = await File.ReadAllTextAsync(Path.Combine(_home, "mate", "mcp.json"), TestContext.Current.CancellationToken);
+        var secret = Current().Secret.Value;
+
+        Assert.Contains("http://127.0.0.1:4242/sindri/mate/mcp", config, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, config, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, string.Join(' ', _host.Started[0].Argv) + string.Join(' ', _host.Started[0].Env.Values), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_start_forgets_the_launch_so_no_secret_stays_open()
+    {
+        _host.FailNextStart(Aw.Sindri.Core.SindriErrors.LaunchTimedOut.With("tmux is down"));
+
+        var started = await Starter().Start(4242, TestContext.Current.CancellationToken);
+
+        Assert.Equal("SND-MATE-002", started.Error.Code);
+        Assert.Null(_launch.Current);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_restart_replaces_the_session_and_the_old_secret_stops_being_current()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var service = Restart(new FixedForwarder(port: 4242));
+        _ = await service.Handle(new RestartMateRequest(), ct);
+        var first = Current();
+
+        var again = await service.Handle(new RestartMateRequest(), ct);
+
+        Assert.False(again.IsError);
+        Assert.Equal("running", again.Value.State);
+        Assert.Equal(4242, again.Value.ForwarderPort);
+        Assert.Equal(2, _host.Started.Count);
+        Assert.False(_launch.IsCurrent(first.Launch));
+        Assert.True(_launch.IsCurrent(Current().Launch));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_forwarder_that_cannot_listen_stops_the_restart_before_any_session_starts()
+    {
+        var answer = await Restart(new FixedForwarder(port: null)).Handle(new RestartMateRequest(), TestContext.Current.CancellationToken);
+
+        Assert.Equal("SND-MATE-003", answer.Error.Code);
+        Assert.Empty(_host.Started);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_status_reads_the_session_and_starts_nothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var read = new GetMateService(_host, _host, new FixedForwarder(port: null), new FixedCallerContextAccessor(A.Caller().Session().Build()));
+
+        var before = await read.Handle(new GetMateRequest(), ct);
+        _ = await Restart(new FixedForwarder(port: 4242)).Handle(new RestartMateRequest(), ct);
+        var after = await read.Handle(new GetMateRequest(), ct);
+
+        Assert.Equal(("stopped", null), (before.Value.State, before.Value.Attach));
+        Assert.Equal("running", after.Value.State);
+        Assert.NotNull(after.Value.Attach);
+        _ = Assert.Single(_host.Started);
+    }
+
+    private sealed class FixedForwarder(int? port) : IMateForwarder
+    {
+        public int? Port => port;
+
+        public ValueTask<Result<int>> EnsureStarted(CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<int>>(port is { } p ? p : Aw.Sindri.Core.SindriErrors.MateForwarderDown.With("test: no port"));
+    }
+}

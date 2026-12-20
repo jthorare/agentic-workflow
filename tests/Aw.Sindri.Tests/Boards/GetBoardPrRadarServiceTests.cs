@@ -81,7 +81,7 @@ public sealed class GetBoardPrRadarServiceTests
         var missing = await Service().Handle(new GetBoardPrRadarRequest("brd-nope"), Token);
 
         Assert.Equal("Second", Assert.Single(one.Prs).Board);
-        Assert.Equal(Aw.Sindri.Core.SindriErrors.BoardNotFound.Code, missing.Error.Code);
+        Assert.Equal(Core.SindriErrors.BoardNotFound.Code, missing.Error.Code);
     }
 
     private sealed class NoSummaries : IReviewSummaries
