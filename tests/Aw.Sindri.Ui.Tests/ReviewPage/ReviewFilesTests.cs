@@ -53,6 +53,16 @@ public sealed class ReviewFilesTests
     }
 
     [Fact]
+    public void Files_of_a_folded_group_count_toward_the_budget_so_opening_the_group_shows_folded_files()
+    {
+        var files = new[] { File("A.cs", 1000), File("B.cs", 1000), File("C.cs", 1000) };
+        var diff = Shown(new ReviewDiffView("ready", Text: null, files.Length, Capped: false, [new ReviewDiffGroupView("Low priority", Folded: true, files)]));
+
+        Assert.Equal([false, false, true], diff.Groups.SelectMany(static g => g.Files).Select(static f => f.IsFolded));
+        Assert.Equal("1 of 3 files start folded to keep this diff light. Open one to read it.", diff.AutoFoldedText);
+    }
+
+    [Fact]
     public void A_small_diff_folds_nothing_and_says_nothing()
     {
         var diff = Shown(Diff(File("A.cs"), File("B.cs")));

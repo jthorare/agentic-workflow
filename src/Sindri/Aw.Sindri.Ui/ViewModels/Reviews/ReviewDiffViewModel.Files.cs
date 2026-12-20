@@ -40,7 +40,7 @@ internal sealed partial class ReviewDiffViewModel
         ViewedChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    // The start state of every file, before anything listens: Viewed where the stored stamp still matches, and folded where the file is Viewed or the files before it fill the budget (ReviewAutoFold).
+    // The start state of every file, before anything listens: Viewed where the stored stamp still matches, and folded where the file is Viewed or the files before it fill the budget (ReviewAutoFold). Files of a folded group count too, so opening that group never shows a wall of open files.
     // Returns how many files the budget folded.
     private static int StartFolds(List<ReviewDiffGroupViewModel> groups, IReadOnlyDictionary<string, string>? viewed)
     {
@@ -51,7 +51,7 @@ internal sealed partial class ReviewDiffViewModel
             {
                 var isViewed = viewed is not null && viewed.TryGetValue(file.Path, out var stamp) && string.Equals(stamp, file.Fingerprint, StringComparison.Ordinal);
                 file.Start(isViewed, folded: isViewed);
-                if (!isViewed && !group.IsFolded)
+                if (!isViewed)
                 {
                     open.Add(file);
                 }
