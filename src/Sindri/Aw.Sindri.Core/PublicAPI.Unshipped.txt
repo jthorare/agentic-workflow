@@ -27082,6 +27082,7 @@ Aw.Sindri.Core.Graph.Blocks.BoardSettled.Removed.init -> void
 Aw.Sindri.Core.Worktrees.WorktreeRemovals
 Aw.Sindri.Core.Worktrees.WorktreeRemovals.End(Aw.Sindri.Core.Ids.WorktreeId worktreeId) -> void
 static Aw.Sindri.Core.Worktrees.WorktreeRemovals.Busy(Aw.Sindri.Core.Ids.WorktreeId worktreeId, System.DateTimeOffset since) -> Aw.Kernel.Error!
+static Aw.Sindri.Core.Worktrees.WorktreeRemovals.UntilStop(System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!> deleting, string! path, System.Threading.CancellationToken stopping) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.WorktreeRemovals.Since(Aw.Sindri.Core.Ids.WorktreeId worktreeId) -> System.DateTimeOffset?
 Aw.Sindri.Core.Worktrees.WorktreeRemovals.TryBegin(Aw.Sindri.Core.Ids.WorktreeId worktreeId) -> bool
 Aw.Sindri.Core.Worktrees.WorktreeRemovals.WorktreeRemovals(System.TimeProvider! clock) -> void

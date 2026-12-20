@@ -7,10 +7,10 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <summary>
 /// Removes one tracked worktree, never forced: the one sequence 'sindri worktree remove', a sweep and the 'board_settle' block share. It checks no caller; whoever calls it decided who may remove.
 /// It runs in three steps (issue 5497; model: specs/tla/WorktreeRemove), and its caller must not hold the command gate:
-/// 1. under the gate: the record is still tracked and no other remove works on the tree, so the tree is marked (<see cref="WorktreeRemovals"/>);
+/// 1. under the gate: the record is still the one the caller decided on and no other remove works on the tree, so the tree is marked (<see cref="WorktreeRemovals"/>);
 /// 2. outside the gate: the checks (a process in the tree, unpushed commits), then the strategy's remove. git takes as long as the tree is big and may never end, and meanwhile every other command
-///    runs. It ends with the process (<see cref="ICommandGate.Stopping"/>) and with nothing else: not with a time limit and not with the caller, because a git that is killed while it deletes
-///    leaves a folder without '.git' that nothing can check;
+///    runs. Nothing here ends it: not a time limit, not the caller and not a stop of the process, because a git that is killed while it deletes leaves a folder without '.git' that nothing can
+///    check. A stop (<see cref="ICommandGate.Stopping"/>) answers the caller, and git goes on by itself;
 /// 3. under the gate again: the record is dropped and the boards are told.
 /// The mark is cleared when the remove ends, however it ends. A process that died took its marks with it: the next remove finds a folder that is gone (and drops the record), a whole tree
 /// (and removes it) or a folder without '.git' (SND-WT-004, see <see cref="IWorktreeInspector.Unpushed"/>).
@@ -63,7 +63,9 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
         using var held = await gate.Enter(cancellationToken).ConfigureAwait(false);
         if (held is null)
         {
-            return SindriErrors.CommandBusy.With($"another command held the command gate for 5 s; {worktree.Ref} was not touched");
+            return SindriErrors.CommandBusy.With(gate.Stopping.IsCancellationRequested
+                ? $"the process is stopping; {worktree.Ref} was not touched: remove it again after the next start"
+                : $"another command held the command gate for 5 s; {worktree.Ref} was not touched");
         }
 
         if (removals.Since(id) is { } since)
@@ -77,9 +79,14 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
             return tracked.Error;
         }
 
-        if (!tracked.Value.Any(w => string.Equals(w.Ref, worktree.Ref, StringComparison.Ordinal)))
+        if (tracked.Value.FirstOrDefault(w => string.Equals(w.Ref, worktree.Ref, StringComparison.Ordinal)) is not { } current)
         {
             return SindriErrors.WorktreeUnknown.With($"{worktree.Ref} is not a tracked worktree any more: another remove took it");
+        }
+
+        if (current != worktree)   // why: the id comes from the path, so a tree made in the same folder since the caller read the record has the same id, and the caller never looked at it
+        {
+            return SindriErrors.WorktreeInUse.With($"{worktree.Ref} was made again since this remove looked at it ({current.Path}, branch {current.Branch}); the new tree was not touched");
         }
 
         return removals.TryBegin(id) ? null : WorktreeRemovals.Busy(id, removals.Since(id) ?? default);
@@ -100,7 +107,7 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
         }
 
         // why: git's own check still guards a tree that became dirty since the checks above; its refusal comes back here
-        var removed = await worktrees.Remove(worktree.Path, matchedMergedHead, gate.Stopping).ConfigureAwait(false);
+        var removed = await WorktreeRemovals.UntilStop(worktrees.Remove(worktree.Path, matchedMergedHead, CancellationToken.None), worktree.Path, gate.Stopping).ConfigureAwait(false);
         if (removed.IsSuccess)
         {
             return Unit.Value;
@@ -131,6 +138,7 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
             return Unit.Value;
         }
 
-        return SindriErrors.CommandBusy.With($"{worktree.Path} is removed, but its record {worktree.Ref} is still there: other commands held the command gate (fix: sindri worktree remove {worktree.Ref} again, or a sweep)");
+        var reason = gate.Stopping.IsCancellationRequested ? "the process is stopping" : "other commands held the command gate";
+        return SindriErrors.CommandBusy.With($"{worktree.Path} is removed, but its record {worktree.Ref} is still there: {reason} (fix: sindri worktree remove {worktree.Ref} again, or a sweep)");
     }
 }

@@ -123,7 +123,7 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
             return problem;
         }
 
-        // why: git deletes '.git' first and the files after; killed part-way it leaves a folder git no longer knows, that nothing can check and that keeps its quota place (issue 5497). So no time bound: it ends only with the token, and TrackedWorktreeRemoval gives it the process's stop token, never a caller's.
+        // why: git deletes '.git' first and the files after; killed part-way it leaves a folder git no longer knows, that nothing can check and that keeps its quota place (issue 5497). So no time bound, and the removes of sindri give it no token at all (WorktreeRemovals.UntilStop): a stop leaves git running to its end.
         var removed = await GitProcess.Run(repository, ["worktree", "remove", path], cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);
         if (removed.Exit != 0)
         {
