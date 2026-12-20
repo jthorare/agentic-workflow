@@ -13,11 +13,16 @@ namespace Aw.Sindri.Host;
 /// </summary>
 internal static partial class MateLaunchAuthMiddleware
 {
+    private static readonly object _verifiedKey = new();
+
     internal static WebApplication UseMateLaunchAuth(this WebApplication app)
     {
         _ = app.Use(Invoke);
         return app;
     }
+
+    internal static bool IsVerified(HttpContext context) =>
+        context.Items.TryGetValue(_verifiedKey, out var value) && value is true;
 
     private static async Task Invoke(HttpContext context, RequestDelegate next)
     {
@@ -41,6 +46,7 @@ internal static partial class MateLaunchAuthMiddleware
             return;
         }
 
+        context.Items[_verifiedKey] = true;
         await next(context).ConfigureAwait(false);
     }
 

@@ -104,6 +104,8 @@ Aw.Sindri.Core.Commands.CallerContext.CorrelationId.get -> Aw.Sindri.Core.Ids.Co
 Aw.Sindri.Core.Commands.CallerContext.CorrelationId.init -> void
 Aw.Sindri.Core.Commands.CallerContext.Deconstruct(out Aw.Sindri.Core.Commands.CallerClass Class, out bool Terminal, out string! Actor, out Aw.Sindri.Core.Ids.CommandId CommandId, out Aw.Sindri.Core.Ids.CorrelationId CorrelationId, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Launch.LaunchId? Launch) -> void
 Aw.Sindri.Core.Commands.CallerContext.Equals(Aw.Sindri.Core.Commands.CallerContext? other) -> bool
+Aw.Sindri.Core.Commands.CallerContext.IsMate.get -> bool
+Aw.Sindri.Core.Commands.CallerContext.IsMate.init -> void
 Aw.Sindri.Core.Commands.CallerContext.Launch.get -> Aw.Sindri.Core.Launch.LaunchId?
 Aw.Sindri.Core.Commands.CallerContext.Launch.init -> void
 Aw.Sindri.Core.Commands.CallerContext.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
