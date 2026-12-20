@@ -130,8 +130,8 @@ internal static partial class CommandTable
     private static async Task<int> Workflows(string[] args, IServiceProvider services, Output output, RecipeDesk desk, CancellationToken ct) => args switch
     {
         ["workflow", .. var rest] => await WorkflowCommandTable.Run(rest, services, output, desk, ct).ConfigureAwait(false),
-        ["wf", "create", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Aw.Sindri.Core.Graph.IYamlToJson>()).Create(rest, ct).ConfigureAwait(false),
-        ["wf", "edit", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Aw.Sindri.Core.Graph.IYamlToJson>()).Edit(rest, ct).ConfigureAwait(false),
+        ["wf", "create", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Core.Graph.IYamlToJson>()).Create(rest, ct).ConfigureAwait(false),
+        ["wf", "edit", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Core.Graph.IYamlToJson>()).Edit(rest, ct).ConfigureAwait(false),
         ["wf", "activate", .. var rest] => await new WfWriteVerbs(desk, output).Activate(rest, ct).ConfigureAwait(false),
         ["wf", "pause", .. var rest] => await new WfWriteVerbs(desk, output).Pause(rest, ct).ConfigureAwait(false),
         ["wf", "delete", .. var rest] => await new WfWriteVerbs(desk, output).Delete(rest, ct).ConfigureAwait(false),
@@ -151,6 +151,7 @@ internal static partial class CommandTable
         ["wf", "runs", .. var rest] => await new WfReadVerbs(desk.Client, output).Runs(rest, ct).ConfigureAwait(false),
         ["wf", "run-show", .. var rest] => await new WfReadVerbs(desk.Client, output).RunShow(rest, ct).ConfigureAwait(false),
         ["takeover" or "handback", ..] => await WorkflowCommandTable.RunShort(args, services, output, desk, ct).ConfigureAwait(false),
+        ["triage", "reopen", .. var rest] => await TriageReopenCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         ["answer", .. var rest] => await WfAnswerCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         _ => await UnknownVerb(args, output).ConfigureAwait(false),
     };

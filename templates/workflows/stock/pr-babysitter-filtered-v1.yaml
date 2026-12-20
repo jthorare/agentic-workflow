@@ -21,7 +21,7 @@ nodes:
       agent: claude-code
       timeout: "4h"
       inputs:
-        pr: "{{opened.number}}"
+        pr: "{{opened.url}}"
   - id: verify
     type: run_agent
     title: Report the three merge rules
@@ -56,7 +56,7 @@ nodes:
         - "github:default"
       outputs:
         report: string
-      prompt: "Run a simplify pass on the diff of pull request {{opened.number}}: reuse, simplification and efficiency fixes only, no behavior change. Push the result to the PR branch. Then report ONE JSON object as the text of the field report, with the keys conflicts, unresolvedThreads and checksGreen, counted after the push and after checks finish. Stop after two attempts to turn red checks green."
+      prompt: "Check out the branch of pull request {{opened.number}}. Then follow skills/simplify/SKILL.md on its diff against the PR base: the code pass, then the --prose pass for changed Markdown. Behavior-preserving edits only. Push the result to the PR branch. Then report ONE JSON object as the text of the field report, with the keys conflicts, unresolvedThreads and checksGreen, counted after the push and after checks finish. Stop after two attempts to turn red checks green."
   - id: gate_final
     type: invariant_gate
     title: Three rules hold after simplify

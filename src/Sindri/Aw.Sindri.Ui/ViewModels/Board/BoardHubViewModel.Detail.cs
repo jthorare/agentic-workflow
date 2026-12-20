@@ -30,7 +30,7 @@ internal sealed partial class BoardHubViewModel
             }
 
             Set(ref field, value);
-            OnChanged(nameof(HasSelectedCard));
+            Changed(nameof(HasSelectedCard), nameof(HasDetailChat), nameof(ShowDetailChat), nameof(ShowDetailProperties), nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
         }
     }
 
@@ -57,7 +57,7 @@ internal sealed partial class BoardHubViewModel
     public bool HasPeek => PeekCard is not null;
 
     /// <summary>Header title for the inline Peek pane.</summary>
-    public string PeekTitle => PeekCard is not { } card ? string.Empty : card.HasIssue ? $"{card.IssueKey} · {card.Title}" : card.Title;
+    public string PeekTitle => PeekCard is not { } card ? string.Empty : card.DisplayHeading;
 
     /// <summary>View model backing the inline EmbeddedTerminalPane when peeking a card's session.</summary>
     public TerminalViewViewModel PeekTerminal { get; } = new(TimeProvider.System, OperatingSystem.IsMacOS());
@@ -134,12 +134,17 @@ internal sealed partial class BoardHubViewModel
     public string PeekCloseText => Labels.BoardPeekClose;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>Opens the right Card Detail Panel for the given card.</summary>
+    /// <summary>Opens the right Card Detail Panel for the given card, auto-connecting its live chat when a session is running or waiting.</summary>
     /// <param name="card">The card to inspect, or null to close.</param>
     internal void SelectCard(BoardCardViewModel? card)
     {
         if (ReferenceEquals(SelectedCard, card))
         {
+            if (card is not null)
+            {
+                SyncDetailChat(card);
+            }
+
             return;
         }
 
@@ -148,12 +153,14 @@ internal sealed partial class BoardHubViewModel
             CloseSettings();
         }
 
+        _showDetailProperties = false;
         SelectedCard?.IsSelected = false;
         SelectedCard = card;
         SelectedCard?.IsSelected = true;
+        SyncDetailChat(card);
     }
 
-    /// <summary>Closes the right Card Detail Panel.</summary>
+    /// <summary>Closes the right Card Detail Panel and stops any active side-rail chat stream.</summary>
     internal void CloseDetail() => SelectCard(card: null);
 
     /// <summary>Opens the inline EmbeddedTerminalPane preview for a card's Rex block or session.</summary>
@@ -190,7 +197,7 @@ internal sealed partial class BoardHubViewModel
         return new TerminalTarget
         {
             Key = key,
-            Name = card.HasIssue ? $"{card.IssueKey} ({key})" : card.Title,
+            Name = card.DisplayHeading,
             Kind = TerminalKind.Listed,
             SocketKind = card.PrimarySessionId is not null ? "tmux" : "rex",
             RexBlock = card.RexBlock ?? string.Empty,
@@ -235,12 +242,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        // Parse "provider/sessionId" when qualified; otherwise default to "claude-code" (never "rex", which /sessions/{provider}/{id}/terminal does not serve).
-        var raw = card.PrimarySessionId;
-        var slash = raw.IndexOf('/', StringComparison.Ordinal);
-        var (provider, sessionId) = slash > 0 && slash < raw.Length - 1
-            ? (raw[..slash], raw[(slash + 1)..])
-            : ("claude-code", raw);
+        var (provider, sessionId) = SplitSessionRef(card.PrimarySessionId);
 
 #pragma warning disable CA2000 // StopPeekSession cancels and disposes _peekSessionEnds
         var ends = new CancellationTokenSource();

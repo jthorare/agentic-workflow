@@ -2503,6 +2503,47 @@
       "group": "Outputs",
       "blocks": [
         {
+          "type": "triage_answer",
+          "title": "Answer for the owner",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "key",
+              "type": "text",
+              "required": true,
+              "caption": "Question key",
+              "advanced": false
+            },
+            {
+              "name": "choice",
+              "type": "text",
+              "required": false,
+              "caption": "Choice to answer with",
+              "advanced": false
+            },
+            {
+              "name": "text",
+              "type": "text",
+              "required": false,
+              "caption": "Text to answer with",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "risk": "string",
+            "answer": "string?"
+          },
+          "branches": [
+            "answered",
+            "held"
+          ],
+          "exampleConfig": {
+            "key": "{{trigger.payload.key}}",
+            "choice": "{{decide.choice}}"
+          },
+          "exampleSpec": null
+        },
+        {
           "type": "ask_owner",
           "title": "Ask owner",
           "isTrigger": false,
@@ -2554,6 +2595,13 @@
               "type": "text",
               "required": false,
               "caption": "What that answer costs",
+              "advanced": false
+            },
+            {
+              "name": "action",
+              "type": "text",
+              "required": false,
+              "caption": "What the node does once answered",
               "advanced": false
             },
             {

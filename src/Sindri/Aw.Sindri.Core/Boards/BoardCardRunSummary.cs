@@ -14,6 +14,15 @@ public sealed record BoardCardRunSummary(
     WorkflowRunId RunId,
     string Workflow,
     string Status,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error,
-    DateTimeOffset StartedAt,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? EndedAt = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error = null,
+    DateTimeOffset StartedAt = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? EndedAt = null)
+{
+    /// <summary>The redacted question when the run's live skill session is waiting on the owner, or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? WaitingQuestion { get; init; }
+
+    /// <summary>The live workflow launch session ref ('&lt;agent&gt;/snd-&lt;launchId&gt;') when a launch runs in tmux, or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LaunchSession { get; init; }
+}

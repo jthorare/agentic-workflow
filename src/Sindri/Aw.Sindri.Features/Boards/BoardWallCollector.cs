@@ -61,26 +61,17 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
             return cards.Error;
         }
 
-        var boardCards = cards.Value.Where(c => c.Board == board.Id && !c.Archived).Select(static c => c.Id).ToHashSet();
-        var linked = links.Value.Where(l => l.Card is { } cid && boardCards.Contains(cid)).Select(static l => l.Session.Value).ToHashSet(StringComparer.Ordinal);
+        var linked = BoardSessionScope.LinkedSessions(board, cards.Value, links.Value);
         var rexBySession = ReadRexBlocks(fleet, current, cancellationToken);
         var sessions = current.Sessions
-            .Where(s => MatchesBoard(s, board, linked))
+            .Where(s => BoardSessionScope.Matches(s, board, linked))
             .OrderBy(static s => s.Ref.ToString(), StringComparer.Ordinal)
             .Select(s => ToPane(s, rexBySession))
             .ToList();
         return sessions;
     }
 
-    private static bool MatchesBoard(ObservedSession session, BoardRow board, HashSet<string> linkedSessions) =>
-        linkedSessions.Contains(session.Ref.Id.Value)
-        || board.Repo is null
-        || MatchesRepo(session.Repo?.Value, board.Repo);
-
-    internal static bool MatchesRepo(string? repoName, string boardRepo) =>
-        !string.IsNullOrWhiteSpace(repoName)
-        && (string.Equals(repoName, boardRepo, StringComparison.OrdinalIgnoreCase)
-            || boardRepo.EndsWith("/" + repoName, StringComparison.OrdinalIgnoreCase));
+    internal static bool MatchesRepo(string? repoName, string boardRepo) => BoardSessionScope.MatchesRepo(repoName, boardRepo);
 
     private static RexWallPane ToPane(ObservedSession session, Dictionary<string, string> rexBySession)
     {

@@ -17,6 +17,7 @@ public sealed class FakeCodeIndex : ICodeIndex
     private readonly List<CodeIndexScope> _scopes = [];
     private readonly List<RepoName> _embeds = [];
     private readonly HashSet<RepoName> _buildable = [];
+    private readonly Dictionary<RepoName, (string Stored, string Current)> _stamps = [];
 
     /// <summary>The scopes the calls came with, in order (a test asserts a session's scope held only its repo).</summary>
     public IReadOnlyList<CodeIndexScope> Scopes => _scopes;
@@ -150,6 +151,32 @@ public sealed class FakeCodeIndex : ICodeIndex
 
     /// <summary>How many times <see cref="ProbeLayers"/> was called.</summary>
     public int ProbeCalls { get; private set; }
+
+    public ValueTask<Result<IReadOnlyList<StructureStampCheck>>> StructureStamps(CodeIndexScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        _scopes.Add(scope);
+        return Ok<IReadOnlyList<StructureStampCheck>>([.. scope.Repos.Select(r => StampOf(r.Name))]);
+    }
+
+    /// <summary>Scripts the stored and the current structure stamp of a repo (a different pair reads as changed).</summary>
+    /// <param name="repo">The repo.</param>
+    /// <param name="stored">The stamp its index was built with.</param>
+    /// <param name="current">The stamp a build would write now.</param>
+    /// <returns>This fake.</returns>
+    public FakeCodeIndex WithStructureStamps(RepoName repo, string stored, string current)
+    {
+        _stamps[repo] = (stored, current);
+        return this;
+    }
+
+    private StructureStampCheck StampOf(RepoName repo)
+    {
+        var (stored, current) = _stamps.GetValueOrDefault(repo, ("fake-1:00000000", "fake-1:00000000"));
+        return Readable(repo) is null
+            ? new StructureStampCheck(repo, Changed: false, Stored: null, current)
+            : new StructureStampCheck(repo, !string.Equals(stored, current, StringComparison.Ordinal), stored, current);
+    }
 
     public ValueTask<Result<IReadOnlyList<LayerProbe>>> ProbeLayers(CodeIndexScope scope, CancellationToken cancellationToken)
     {
