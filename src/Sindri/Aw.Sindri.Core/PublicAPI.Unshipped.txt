@@ -30733,12 +30733,37 @@ override Aw.Sindri.Core.Sessions.RexWallRestoreFailure.ToString() -> string!
 override Aw.Sindri.Core.Sessions.RexWallRestoreOutcome.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Sessions.RexWallRestoreOutcome.GetHashCode() -> int
 override Aw.Sindri.Core.Sessions.RexWallRestoreOutcome.ToString() -> string!
+override Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Equals(object? obj) -> bool
+override Aw.Sindri.Core.ProofFiles.SanitizedArtifact.GetHashCode() -> int
+override Aw.Sindri.Core.ProofFiles.SanitizedArtifact.ToString() -> string!
 static Aw.Sindri.Core.Sessions.RexWallRestoreFailure.operator !=(Aw.Sindri.Core.Sessions.RexWallRestoreFailure? left, Aw.Sindri.Core.Sessions.RexWallRestoreFailure? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallRestoreFailure.operator ==(Aw.Sindri.Core.Sessions.RexWallRestoreFailure? left, Aw.Sindri.Core.Sessions.RexWallRestoreFailure? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallRestoreOutcome.operator !=(Aw.Sindri.Core.Sessions.RexWallRestoreOutcome? left, Aw.Sindri.Core.Sessions.RexWallRestoreOutcome? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallRestoreOutcome.operator ==(Aw.Sindri.Core.Sessions.RexWallRestoreOutcome? left, Aw.Sindri.Core.Sessions.RexWallRestoreOutcome? right) -> bool
 static Aw.Sindri.Core.Boards.BoardSessionScope.NormalPr(string! pr) -> string!
 Aw.Sindri.Core.Reviews.ReviewDecision
+Aw.Sindri.Core.ProofFiles.ArtifactKind
+Aw.Sindri.Core.ProofFiles.ArtifactKind.Html = 3 -> Aw.Sindri.Core.ProofFiles.ArtifactKind
+Aw.Sindri.Core.ProofFiles.ArtifactKind.Png = 1 -> Aw.Sindri.Core.ProofFiles.ArtifactKind
+Aw.Sindri.Core.ProofFiles.ArtifactKind.Svg = 2 -> Aw.Sindri.Core.ProofFiles.ArtifactKind
+Aw.Sindri.Core.ProofFiles.ArtifactSanitizer
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.<Clone>$() -> Aw.Sindri.Core.ProofFiles.SanitizedArtifact!
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Content.get -> System.ReadOnlyMemory<byte>
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Content.init -> void
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Deconstruct(out string! Name, out Aw.Sindri.Core.ProofFiles.ArtifactKind Kind, out System.ReadOnlyMemory<byte> Content, out string! Sha256) -> void
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Equals(Aw.Sindri.Core.ProofFiles.SanitizedArtifact? other) -> bool
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Kind.get -> Aw.Sindri.Core.ProofFiles.ArtifactKind
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Kind.init -> void
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Name.get -> string!
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Name.init -> void
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.SanitizedArtifact(string! Name, Aw.Sindri.Core.ProofFiles.ArtifactKind Kind, System.ReadOnlyMemory<byte> Content, string! Sha256) -> void
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Sha256.get -> string!
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Sha256.init -> void
 const Aw.Sindri.Core.Reviews.ReviewDecision.Approved = "approved" -> string!
 const Aw.Sindri.Core.Reviews.ReviewDecision.Changes = "changes" -> string!
+const Aw.Sindri.Core.ProofFiles.ArtifactSanitizer.MaxBytes = 5242880 -> int
 static Aw.Sindri.Core.Reviews.ReviewListBuilder.DecisionOf(Aw.Sindri.Core.Reviews.ReviewPull! pull) -> string?
+static Aw.Sindri.Core.ProofFiles.ArtifactSanitizer.Sanitize(string! name, System.ReadOnlySpan<byte> content, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Kernel.Result<Aw.Sindri.Core.ProofFiles.SanitizedArtifact!>!
+static Aw.Sindri.Core.ProofFiles.SanitizedArtifact.operator !=(Aw.Sindri.Core.ProofFiles.SanitizedArtifact? left, Aw.Sindri.Core.ProofFiles.SanitizedArtifact? right) -> bool
+static Aw.Sindri.Core.ProofFiles.SanitizedArtifact.operator ==(Aw.Sindri.Core.ProofFiles.SanitizedArtifact? left, Aw.Sindri.Core.ProofFiles.SanitizedArtifact? right) -> bool
