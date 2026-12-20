@@ -27,6 +27,13 @@ internal sealed class AttachArtifactService(ICallerContextAccessor callers, IPul
     /// <summary>The most characters the embedded code blocks may add up to; the forge caps a comment at 65,536 and the table and footer need room.</summary>
     internal const int CommentBudget = 56_000;
 
+    /// <summary>The most files one attach takes, so the table rows alone can't fill the comment.</summary>
+    internal const int MaxFiles = 50;
+
+    private const int FixedCost = 600;   // header, footer, marker
+    private const int RowCost = 170;     // a table row without the name: kind, size, the 64-hex digest and the markup
+    private const int BlockCost = 120;   // the label and the two fences of an embedded proof, without a long backtick run
+
     public async ValueTask<Result<AttachArtifactResponse>> Handle(AttachArtifactRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -79,6 +86,11 @@ internal sealed class AttachArtifactService(ICallerContextAccessor callers, IPul
             return SindriErrors.InvalidInput.With("attach at least one file");
         }
 
+        if (files.Count > MaxFiles)
+        {
+            return SindriErrors.InvalidInput.With($"attach at most {MaxFiles} files at once (got {files.Count})");
+        }
+
         var cleaned = new List<SanitizedArtifact>(files.Count);
         foreach (var file in files)
         {
@@ -108,16 +120,18 @@ internal sealed class AttachArtifactService(ICallerContextAccessor callers, IPul
 
     private static bool Embeddable(SanitizedArtifact proof) => proof.Kind != ArtifactKind.Png && proof.Content.Length <= InlineLimit;
 
-    // why: proofs are embedded in the order given while the running total stays in the budget; a proof that does not fit is listed only, and the comment says so
+    // why: the budget counts the real comment: a fixed header and footer, one table row per proof (its name is up to the caller) and, for each embedded proof, its name, its text and the fences around it.
+    // Proofs are embedded in the order given while the running total stays in the budget; a proof that does not fit is listed only, and the comment says so
     private static HashSet<SanitizedArtifact> Embedded(IReadOnlyList<SanitizedArtifact> proofs)
     {
         var shown = new HashSet<SanitizedArtifact>();
-        var used = 0;
+        var used = FixedCost + proofs.Sum(static p => p.Name.Length + RowCost);
         foreach (var p in proofs.Where(Embeddable))
         {
-            if (used + p.Content.Length <= CommentBudget)
+            var cost = p.Content.Length + p.Name.Length + BlockCost + (2 * LongestRun(Encoding.UTF8.GetString(p.Content.Span), '`'));
+            if (used + cost <= CommentBudget)
             {
-                used += p.Content.Length + 200;
+                used += cost;
                 _ = shown.Add(p);
             }
         }

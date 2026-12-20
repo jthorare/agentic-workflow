@@ -201,4 +201,20 @@ public sealed class AttachArtifactServiceTests
             Assert.Contains(f.Sha256, text, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public async Task Long_names_count_toward_the_comment_size_and_too_many_files_are_refused()
+    {
+        var pulls = Seeded();
+        var service = new AttachArtifactService(new FixedCallerContextAccessor(Caller(CallerClass.Human)), pulls, new PassThroughScrubber());
+        var longName = new string('n', 90);
+        var files = Enumerable.Range(0, AttachArtifactService.MaxFiles).Select(i => Text(longName + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture) + ".svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/>" + new string(' ', 1200) + "</svg>")).ToList();
+
+        var answer = await service.Handle(new AttachArtifactRequest("https://github.com/acme/widgets/pull/42", Repo: null, files), Token);
+        var tooMany = await service.Handle(new AttachArtifactRequest("https://github.com/acme/widgets/pull/42", Repo: null, [.. files, Text("extra.svg", Svg)]), Token);
+
+        Assert.True(answer.IsSuccess, answer.IsError ? answer.Error.Message : null);
+        Assert.True(pulls.Replies[0].Text.Length < 65_536, "comment is too long");
+        Assert.True(tooMany.IsError);
+    }
 }
