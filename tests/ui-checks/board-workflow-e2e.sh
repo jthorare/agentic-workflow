@@ -48,6 +48,8 @@ cleanup() {
   if [ -n "$app_pid" ]; then kill "$app_pid" 2>/dev/null || true; fi
   if [ -n "$APP_WRAPPER_PID" ]; then kill "$APP_WRAPPER_PID" 2>/dev/null || true; fi
   bash "$FIXTURE" down >/dev/null 2>&1 || true
+  local calls
+  calls="$(bash "$FIXTURE" agent-calls 2>/dev/null)" || [ -z "$calls" ] || { echo "FAIL: board-workflow-e2e: an agent CLI was called (#5650; a stub answered): $calls" >&2; exit 1; }
 }
 trap cleanup EXIT
 
