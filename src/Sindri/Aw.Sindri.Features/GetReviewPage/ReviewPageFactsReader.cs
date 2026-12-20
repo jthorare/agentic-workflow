@@ -29,7 +29,11 @@ internal sealed class ReviewPageFactsReader(IPullRequests forge, IReviewEvidence
     private ReviewPagePrFacts Header(ReviewPageAsk ask, PullView view) =>
         new(
             view.Title.Length > 0 ? view.Title : ask.Stored.Title ?? string.Empty, view.Author.Length > 0 ? view.Author : ask.Stored.Author ?? string.Empty, view.Draft || ask.Stored.Draft, State(view.State),
-            view.HeadSha, view.HeadRef, view.Base, ask.Link, view.Body, ask.Stored.IssueKeys, ask.Stored.UpdatedAt ?? clock.GetUtcNow());
+            view.HeadSha, view.HeadRef, view.Base, ask.Link, view.Body, IssueKeys(ask.Stored, view), ask.Stored.UpdatedAt ?? clock.GetUtcNow());
+
+    // The record's own links first, then the keys the title, the body and the branch name that the record did not link (#5525 R2).
+    private static IReadOnlyList<string> IssueKeys(ReviewPageStored stored, PullView view) =>
+        [.. stored.IssueKeys.Concat(LinearIssueLinks.Find(view.Title, view.Body, view.HeadRef, stored.LinearTeams ?? [])).Distinct(StringComparer.Ordinal)];
 
     private static ReviewPageRead<IReadOnlyList<PullCheckRun>> Runs(PullView view) =>
         view.Checks.Runs is { } list

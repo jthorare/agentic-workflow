@@ -174,6 +174,9 @@ internal sealed class LedgerDatabase : IDisposable
     /// <summary>The first migration with the 'workflow_run_in_flight' partial index (boards REQ-9); an older file still answers cross-workflow in-flight reads via table scan.</summary>
     internal const int WorkflowRunInFlightVersion = 27;
 
+    /// <summary>The first migration with the memory_fact provenance columns (scope, trust_level, provider, source_path, content_hash); a fact read of an older file answers empty until serve migrates it (the same rule as the earlier memory migrations).</summary>
+    internal const int MemoryProvenanceVersion = 28;
+
     private static IReadOnlyList<Migration> LoadMigrations()
     {
         var own = EmbeddedMigrations.Load(typeof(LedgerDatabase).Assembly, "Aw.Sindri.Infrastructure.Ledger.Migrations.").Value;

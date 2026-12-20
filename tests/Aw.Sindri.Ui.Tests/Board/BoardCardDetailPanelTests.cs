@@ -312,6 +312,11 @@ public sealed class BoardCardDetailPanelTests
         var open = Assert.Single(connector.Opens);
         Assert.Equal(("antigravity", "snd-LCH-00000000000000000000000000000001", ViewModels.Agents.TerminalState.Attached), (open.Provider, open.Id, hub.DetailTerminal.State));
 
+        Assert.True(await hub.FitDetailPane(64, 32));
+        Assert.Equal(ViewModels.Agents.TerminalKeyFate.Sent, await hub.SendDetailKey("Enter", text: null));
+        Assert.Contains(connector.Sent, static m => m.Contains("\"size\"", StringComparison.Ordinal) && m.Contains("64", StringComparison.Ordinal));
+        Assert.Contains(connector.Sent, static m => m.Contains("Enter", StringComparison.Ordinal));
+
         hub.ShowDetailPropertiesTab();
         Assert.Equal((false, true), (hub.ShowDetailChat, hub.ShowDetailProperties));
         hub.ShowDetailChatTab();

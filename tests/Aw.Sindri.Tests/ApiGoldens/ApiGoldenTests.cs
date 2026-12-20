@@ -136,6 +136,7 @@ public sealed class ApiGoldenTests
         "setup-accounts",   // why: connecting and disconnecting an account are the owner's (first-run spec decisions 13 and 14): a session gets SND-AUTH-002
         "workflow-runs-run-seen",   // why: "seen" is the owner's own read of a failed run (#3733); a session that marked it would take the row off Home before the owner saw it
         "workflow-runs-run-nodes-node-resume",   // why: exact-once owner resume (#5252) is owner-only (SND-AUTH-002)
+        "home-rows-id-act",   // why: settling a Home decision is the owner's (#5251): a session gets SND-AUTH-002, and the session-refused golden pins it
     };
 
     private static bool IsStillOwnerOnly(string slug) =>
