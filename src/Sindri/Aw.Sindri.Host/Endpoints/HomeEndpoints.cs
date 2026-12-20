@@ -24,7 +24,13 @@ internal static class HomeEndpoints
         _ = group.MapGet("/home", static async Task<IResult> (string? split, string? after, int? limit, string? snoozed, string? project, string? repo, string? urgency, string? channel, string? fence, IService<ListHomeRequest, ListHomeResponse> service, ICallerContextAccessor callers, IHomeFencing fencing, CancellationToken ct) =>
         {
             var request = ListRequest(new HomeListQuery(split, after, limit, snoozed, new HomeFilterQuery(project, repo, urgency), channel));
-            return request.IsError ? request.ToHttpResult() : Served(await service.Handle(request.Value, ct).ConfigureAwait(false), fence, callers, fencing);
+            if (request.IsError)
+            {
+                return request.ToHttpResult();
+            }
+
+            var page = await service.Handle(request.Value, ct).ConfigureAwait(false);
+            return FencePage(page, fence, callers) ? fencing.Rows(page.Value) : page.ToHttpResult();
         });
         _ = group.MapGet("/home/rows/{id}", static async Task<IResult> (string id, string? fence, IService<GetHomeRowRequest, GetHomeRowResponse> service, ICallerContextAccessor callers, IHomeFencing fencing, CancellationToken ct) =>
         {
@@ -61,8 +67,9 @@ internal static class HomeEndpoints
     }
 
     // The page, fenced for a session and for any caller that asks (fence=1): a lane's question and an alert's words came from another program.
-    private static IResult Served(Result<ListHomeResponse> page, string? fence, ICallerContextAccessor callers, IHomeFencing fencing) =>
-        !page.IsError && (callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence)) ? fencing.Rows(page.Value) : page.ToHttpResult();
+    // why: the ToHttpResult call stays in the endpoint lambda: a named method here would make Endpoints depend on the Host root (ARCH-CYCLE-001)
+    private static bool FencePage(Result<ListHomeResponse> page, string? fence, ICallerContextAccessor callers) =>
+        !page.IsError && (callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence));
 
     private static Result<ListHomeRequest> ListRequest(HomeListQuery query)
     {
