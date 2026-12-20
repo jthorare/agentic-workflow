@@ -127,6 +127,16 @@ sandbox_holds() {
   boxed /bin/cat "$(real "$MACBOX")/bin/config.example" >/dev/null 2>&1 || return 1
   ! boxed /bin/cat "$(real "$MACBOX")/denied/probe" >/dev/null 2>&1
 }
+# sandbox_tools: 1 and the name when a tool that works outside the profile does not work inside it. Call it after sandbox_holds.
+sandbox_tools() {
+  local t a
+  [ "$sandbox" = 0 ] && return 0
+  for t in xcodebuild xcrun dotnet; do
+    case $t in xcodebuild) a="-version" ;; xcrun) a="--find actool" ;; *) a="--version" ;; esac
+    # shellcheck disable=SC2086
+    if "$t" $a >/dev/null 2>&1 && ! boxed "$t" $a >/dev/null 2>&1; then echo "$t does not run under Seatbelt"; return 1; fi
+  done
+}
 
 # box_sim: the udid of the box's own simulator, made when missing. The owner's simulators are never used.
 box_sim() {

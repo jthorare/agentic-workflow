@@ -62,13 +62,15 @@ This repo is public, and a job runs as you on your Mac. A job starts only when a
 
 The box asks GitHub when it reads the queue, and again right before it writes the files. If GitHub does not answer, nothing runs.
 
+**The box trusts main.** It takes its own scripts from main before each pass, and `[validate] main` builds main. The TestFlight release does the same. Whoever can merge to main can run code on your Mac, with nobody asking you again.
+
 ## What a job can reach
 
 A job runs the code of the PR. These things hold it back:
 
 - It gets a fresh copy of the files without `.git`, so it can't change what the box fetches or runs.
 - Its environment has no token, no ssh agent and nothing that names the folder of the signing key.
-- A Seatbelt profile denies it the key folder `~/.aw-ios-release`, `~/.ssh`, the login of `gh` and the folders in `DENY_READ`. The box tries the profile on a test file before each job and runs nothing if the read works.
+- A Seatbelt profile denies it the key folder `~/.aw-ios-release`, `~/.ssh`, the login of `gh` and the folders in `DENY_READ`. The box tries the profile on a test file before each job and runs nothing if the read works. It also runs nothing if Xcode or .NET can't work under the profile. `SANDBOX=0` in the config turns the profile off; `status` then shows a warning every time.
 - It uses its own simulator, `aw-macbox`, erased before each job.
 
 **What this does not stop.** A job is still the same macOS user as you. The profile covers the build and the tests. It does not cover the app: the simulator starts the app itself, outside the profile, and the app can read what you can read. Seatbelt is also a tool Apple calls deprecated. So the real protection is the list above: run only code of people you trust.
@@ -85,7 +87,7 @@ A job runs the code of the PR. These things hold it back:
 The test suites use stand-ins for Xcode, the simulator, launchd and GitHub. Only a Mac can prove these:
 
 - The real build, and opening the app in the simulator.
-- The Seatbelt profile with the iOS build tools. If a build fails under it, `SANDBOX=0` turns it off.
+- The Seatbelt profile with the iOS build tools. If the iOS tools can't run under it, the box pauses and says which one. It never turns the profile off by itself.
 - The launchd agent: start at login, restart after a crash, and a clean stop.
 
 `selftest` checks the sandbox and the simulator on your Mac.
