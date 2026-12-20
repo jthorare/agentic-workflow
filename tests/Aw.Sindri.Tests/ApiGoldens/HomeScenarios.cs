@@ -139,7 +139,13 @@ internal static class HomeScenarios
     private static async Task<string> Act(GoldenHost host, string scenario)
     {
         var human = ItemScenarios.Human(host);
-        var read = JsonNode.Parse((await host.Http.Ask(Get(DecisionRoute, human))).Body)!;   // why: the view holds the decision
+        string readBody;
+        using (AsHuman())   // why: a session run reads the decision as the owner: a launched session's repo header (the fixture map's) doesn't name the decision's repo, so the session's own read has no ask
+        {
+            readBody = (await host.Http.Ask(Get(DecisionRoute, ItemScenarios.Human(host)))).Body;
+        }
+
+        var read = JsonNode.Parse(readBody)!;   // why: the view holds the decision
         var expect = read["ask"]!["expect"]!.DeepClone().AsObject();   // why: a decision has an ask
         if (scenario == "evidence-moved")
         {
