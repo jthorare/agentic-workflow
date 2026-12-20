@@ -14,7 +14,7 @@ internal static class Screens
     {
         ["1-computers"] = () => List(
             new ComputerRow("studio-mac", "joi@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
-            new ComputerRow("thor", "thor@10.0.0.12 · last connected yesterday", PhoneTone.Neutral, Nothing()),
+            new ComputerRow("devbox", "dev@192.168.1.20 · last connected yesterday", PhoneTone.Neutral, Nothing()),
             new ComputerRow("work laptop", "joi@work-mbp.local · asleep or off", PhoneTone.Warning, Nothing())),
         ["1b-computers-empty"] = () => List(),
         ["2-add-computer"] = () => Form(FormMode.Add, "studio-mac.local"),
