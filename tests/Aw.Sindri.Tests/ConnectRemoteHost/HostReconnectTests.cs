@@ -23,6 +23,59 @@ public sealed class HostReconnectTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task One_missed_answer_keeps_the_tunnel()
+    {
+        var f = new HostConnectFixture();
+        var run = await f.Connected();
+        var asked = f.Http.Calls.Count;
+
+        f.Http.Up = false;
+        await f.Until(() => f.Http.Calls.Count > asked);
+        f.Http.Up = true;
+        var checks = f.Http.CredentialsSeen.Count;
+        await f.Until(() => f.Http.CredentialsSeen.Count > checks + 1);
+
+        Assert.Equal((1, 0), (f.Ssh.SessionsOpened, f.Reports(TunnelPhase.Reconnecting)));
+        _ = await f.End(run);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Two_missed_answers_in_a_row_end_that_ssh_and_start_another()
+    {
+        var f = new HostConnectFixture();
+        var run = await f.Connected();
+
+        f.Http.Up = false;
+        await f.Until(() => f.Reports(TunnelPhase.Reconnecting) > 0);
+        f.Http.Up = true;
+        await f.Until(() => f.Reports(TunnelPhase.Connected) == 2);
+
+        Assert.True(f.Ssh.SessionsDisposed > 0);
+        _ = await f.End(run);
+        Assert.Equal(f.Ssh.SessionsOpened, f.Ssh.SessionsDisposed);
+    }
+
+    // Only a good probe starts the wait over. A host that takes the login and drops it at once must not be dialed every second.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_tunnel_that_drops_before_its_first_probe_waits_longer_each_time()
+    {
+        var f = new HostConnectFixture();
+        var run = await f.Connected();
+        List<double> waits = [];
+
+        for (var drops = 1; drops <= 4; drops++)
+        {
+            var (from, connects) = (f.Clock.GetUtcNow(), f.Reports(TunnelPhase.Connected));
+            f.Ssh.Drop();
+            await f.Until(() => f.Reports(TunnelPhase.Connected) > connects);
+            waits.Add((f.Clock.GetUtcNow() - from).TotalSeconds);
+        }
+
+        Assert.Equal([1, 2, 4, 8], waits);
+        _ = await f.End(run);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task While_the_tunnel_is_down_its_control_record_is_gone()
     {
         var f = new HostConnectFixture();

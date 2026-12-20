@@ -1,7 +1,7 @@
 using Aw.Sindri.Core.Tunnel;
 using Aw.Sindri.Infrastructure.Processes;
-using Microsoft.Extensions.DependencyInjection;
 using Aw.Sindri.Infrastructure.Tunnel;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Infrastructure.Registration;
 

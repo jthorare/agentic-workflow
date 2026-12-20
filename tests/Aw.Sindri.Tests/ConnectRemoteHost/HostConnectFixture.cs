@@ -75,8 +75,12 @@ internal sealed class HostConnectFixture
     internal async Task<ConnectRemoteHostResponse> End(Task<Result<ConnectRemoteHostResponse>> run)
     {
         await Stop.CancelAsync();
-        return (await Ended(run)).Value;
+        return (await Finished(run)).Value;
     }
+
+    /// <summary>Waits for a run that was stopped. The clock stands still: a stop that needs it to move would keep a person waiting.</summary>
+    internal static Task<Result<ConnectRemoteHostResponse>> Finished(Task<Result<ConnectRemoteHostResponse>> run) =>
+        run.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, TestContext.Current.CancellationToken);
 
     /// <summary>Steps until the run ends by itself.</summary>
     internal async Task<Result<ConnectRemoteHostResponse>> Ended(Task<Result<ConnectRemoteHostResponse>> run)

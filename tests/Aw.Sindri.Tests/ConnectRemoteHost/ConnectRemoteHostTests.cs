@@ -146,7 +146,7 @@ public sealed class ConnectRemoteHostTests
         var run = Task.Run(async () => await f.Service().Handle(new(HostConnectFixture.HostName, "joi-laptop", pair), stop.Token), TestContext.Current.CancellationToken);
         await f.Until(() => run.IsCompleted || f.Reports(TunnelPhase.Connected) > before);
         await stop.CancelAsync();
-        return (await f.Ended(run)).Value;
+        return (await HostConnectFixture.Finished(run)).Value;
     }
 
     private static async Task<(string? Code, bool Fix)> Reason(Action<FakeComputer> broken, string fix)
