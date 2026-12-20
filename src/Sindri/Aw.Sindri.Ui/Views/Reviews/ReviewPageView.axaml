@@ -276,14 +276,15 @@
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="rvm:ReviewActionButtonViewModel">
-                  <Button x:Name="ReviewCustomAction" Click="OnRunAction" Content="{Binding Label}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AutomationName}" />
+                  <Button x:Name="ReviewCustomAction" Click="OnRunAction" IsEnabled="{Binding !$parent[ItemsControl].((rvm:ReviewPageViewModel)DataContext).Actions.IsRunning}" Content="{Binding Label}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AutomationName}" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Button x:Name="ReviewRequestChanges" Grid.Column="3" Margin="4,0" Click="OnOpenReviewBox" IsEnabled="{Binding RequestChangesEnabled}" Content="Request changes on GitHub ↗" AutomationProperties.Name="Request changes on GitHub" />
             <Button x:Name="ReviewApprove" Grid.Column="4" Click="OnOpenReviewBox" IsEnabled="{Binding ApproveEnabled}" Content="Approve on GitHub ↗" AutomationProperties.Name="Approve on GitHub" />
           </Grid>
-          <TextBlock x:Name="ReviewActionOutcome" Classes="caption" Text="{Binding Actions.Outcome}" IsVisible="{Binding Actions.Outcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock x:Name="ReviewActionRunning" Classes="caption muted" Text="Running…" IsVisible="{Binding Actions.IsRunning}" />
+          <TextBlock x:Name="ReviewActionOutcome" Classes="caption" TextWrapping="Wrap" Text="{Binding Actions.Outcome}" IsVisible="{Binding Actions.Outcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock x:Name="ReviewActionOutput" Classes="caption mono subtle" TextWrapping="Wrap" Text="{Binding Actions.Output}" IsVisible="{Binding Actions.Output, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <Button x:Name="ReviewActionEdit" Classes="flat" HorizontalAlignment="Left" Click="OnToggleActionEdit" Content="Edit buttons" AutomationProperties.Name="Edit custom buttons" />
           <StackPanel IsVisible="{Binding Actions.IsEditing}" Spacing="4">

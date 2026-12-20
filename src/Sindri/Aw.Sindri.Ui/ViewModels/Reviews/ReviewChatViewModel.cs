@@ -1,5 +1,6 @@
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Api.Setup;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -131,35 +132,38 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
         }
 
         (State, StatusText) = (ReviewChatState.Starting, Labels.ReviewChatStarting);
+        // why: the page can move to another PR while the calls run; the session belongs to the PR the press was on
+        var (key, repo, number, pullUrl, title) = (Key, _repo, _number, _pullUrl, _title);
         var setup = await _api.Setup(api, cancellationToken).ConfigureAwait(true);
         if (setup.IsError)
         {
-            Fail(setup.Error.Message);
+            Fail(setup.Error.Message, key);
             return;
         }
 
-        var repoName = _repo[(_repo.IndexOf('/', StringComparison.Ordinal) + 1)..];
-        var known = setup.Value.Steps.Where(static s => string.Equals(s.Id, "repo", StringComparison.Ordinal)).SelectMany(static s => s.Items ?? []).Select(static i => i.Repo)
-            .FirstOrDefault(r => string.Equals(r, repoName, StringComparison.OrdinalIgnoreCase));
+        var known = ProfileRepo(setup.Value, repo[(repo.IndexOf('/', StringComparison.Ordinal) + 1)..]);
         if (known is null)
         {
-            Fail(Labels.ReviewChatNoRepo(_repo));
+            Fail(Labels.ReviewChatNoRepo(repo), key);
             return;
         }
 
         var last = await _api.LastStart(api, cancellationToken).ConfigureAwait(true);
         var agent = last.IsSuccess && !string.IsNullOrEmpty(last.Value.Agent) ? last.Value.Agent : "claude-code";
-        var request = new StartAgentRequest(known, agent, Labels.ReviewChatPrompt(_repo, _number, _pullUrl, _title), Worktree: false, _newActId());
+        var request = new StartAgentRequest(known, agent, Labels.ReviewChatPrompt(repo, number, pullUrl, title), Worktree: false, _newActId());
         var started = await _api.Start(api, request, cancellationToken).ConfigureAwait(true);
         if (started.IsError)
         {
-            Fail(started.Error.Message);
+            Fail(started.Error.Message, key);
             return;
         }
 
-        _sessions[Key] = (agent, started.Value.Id);
-        (State, StatusText) = (ReviewChatState.Live, string.Empty);
-        Attach();
+        _sessions[key] = (agent, started.Value.Id);
+        if (string.Equals(Key, key, StringComparison.Ordinal))
+        {
+            (State, StatusText) = (ReviewChatState.Live, string.Empty);
+            Attach();
+        }
     }
 
     /// <summary>Send: the text goes to the agent as one paste, then Enter. The box empties when it went; a refusal leaves the text and says so.</summary>
@@ -217,7 +221,18 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
 
     private string Key => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{_repo}#{_number}");
 
-    private void Fail(string detail) => (State, StatusText) = (ReviewChatState.Failed, Labels.ReviewChatFailed(detail));
+    private static string? ProfileRepo(SetupView setup, string name) =>
+        setup.Steps.Where(static s => string.Equals(s.Id, "repo", StringComparison.Ordinal)).SelectMany(static s => s.Items ?? []).Select(static i => i.Repo)
+            .FirstOrDefault(r => string.Equals(r, name, StringComparison.OrdinalIgnoreCase));
+
+    // A failure shows only while the page is still on the PR whose start failed.
+    private void Fail(string detail, string? key = null)
+    {
+        if (key is null || string.Equals(key, Key, StringComparison.Ordinal))
+        {
+            (State, StatusText) = (ReviewChatState.Failed, Labels.ReviewChatFailed(detail));
+        }
+    }
 
     private void StopSocket()
     {

@@ -30,6 +30,22 @@ public sealed class ReviewActionScriptTests
     }
 
     [Fact]
+    public void A_placeholder_inside_double_quotes_escapes_what_the_shell_still_reads()
+    {
+        var values = new Dictionary<string, string>(_values, StringComparer.Ordinal) { ["head"] = "a$(b)`c`\"d\\e" };
+
+        Assert.Equal("git switch \"a\\$(b)\\`c\\`\\\"d\\\\e\"", ReviewActionScript.Build("git switch \"{head}\"", values));
+    }
+
+    [Fact]
+    public void A_placeholder_inside_single_quotes_closes_and_reopens_the_quote()
+    {
+        var values = new Dictionary<string, string>(_values, StringComparer.Ordinal) { ["head"] = "x'y" };
+
+        Assert.Equal("echo 'x'\\''y'", ReviewActionScript.Build("echo '{head}'", values));
+    }
+
+    [Fact]
     public void A_value_that_holds_a_placeholder_is_not_replaced_again()
     {
         var values = new Dictionary<string, string>(_values, StringComparer.Ordinal) { ["head"] = "{base}" };

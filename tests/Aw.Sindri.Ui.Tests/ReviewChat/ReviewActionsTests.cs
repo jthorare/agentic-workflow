@@ -47,6 +47,7 @@ public sealed class ReviewActionsTests
         (actions.NewLabel, actions.NewCommand) = ("", "ls");
 
         Assert.False(actions.Add());
+        Assert.Equal(Labels.ReviewActionInvalid, actions.Outcome);
         (actions.NewLabel, actions.NewCommand) = ("Ls", "  ");
         Assert.False(actions.Add());
         Assert.Empty(actions.Buttons);
@@ -99,6 +100,6 @@ public sealed class ReviewActionsTests
         Assert.Contains("\"number\":7", payload, StringComparison.Ordinal);
         Assert.Contains("\"head\":\"feat/retry\"", payload, StringComparison.Ordinal);
         Assert.Empty(_fake.ReviewActionSends);
-        Assert.Equal("Triage: done", actions.Outcome);
+        Assert.Equal("Triage: workflow started", actions.Outcome);
     }
 }

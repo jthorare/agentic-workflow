@@ -108,6 +108,17 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string ReviewActionOk(string label) => $"{label}: done";
 
+    /// <summary>A workflow button: the run was queued, not finished.</summary>
+    /// <param name="label">The button.</param>
+    /// <returns>The words.</returns>
+    internal static string ReviewActionStarted(string label) => $"{label}: workflow started";
+
+    /// <summary>The add form: the label or command is empty or too long.</summary>
+    internal static string ReviewActionInvalid => "Not added: give the button a label (up to 40 characters) and a command (up to 2,000).";
+
+    /// <summary>The add form: the list is full.</summary>
+    internal static string ReviewActionTooMany => "Not added: 12 buttons is the most. Remove one first.";
+
     /// <summary>A custom button's run: the script failed.</summary>
     /// <param name="label">The button.</param>
     /// <param name="code">The exit code.</param>

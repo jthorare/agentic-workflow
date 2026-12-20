@@ -1,7 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Reviews;
 
@@ -21,9 +20,9 @@ internal sealed class RunReviewActionService(ICallerContextAccessor callers, IRe
     public async ValueTask<Result<RunReviewActionResponse>> Handle(RunReviewActionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is not { Class: CallerClass.Human })
+        if (OwnerCaller.Refusal(callers, "running a review action (it runs a shell script on this machine)") is { } refusal)
         {
-            return SindriErrors.AuthRefused.With("running a review action is the human's: it runs a shell script on this machine");
+            return refusal;
         }
 
         var script = ReviewActionScript.Build(request.Command, new Dictionary<string, string>(StringComparer.Ordinal)

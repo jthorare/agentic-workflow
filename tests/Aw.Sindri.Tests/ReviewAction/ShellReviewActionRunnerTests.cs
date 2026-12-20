@@ -32,4 +32,17 @@ public sealed class ShellReviewActionRunnerTests
 
         Assert.Equal((ReviewActionEnd.Exited, 3), (run.End, run.ExitCode));
     }
+
+    [Fact]
+    public async Task A_script_that_leaves_a_background_child_ends_with_the_script_and_keeps_stderr()
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        var run = await new ShellReviewActionRunner(new ProcessToolRunner()).Run("sleep 30 & echo out; echo oops >&2; exit 2", TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15));
+        Assert.Equal((ReviewActionEnd.Exited, 2), (run.End, run.ExitCode));
+        Assert.Contains("out", run.Output, StringComparison.Ordinal);
+        Assert.Contains("oops", run.Output, StringComparison.Ordinal);
+    }
 }

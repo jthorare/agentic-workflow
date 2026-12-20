@@ -87,6 +87,7 @@ internal sealed class ReviewActionsViewModel : ObservableObject
         var action = new ReviewActionPref(NewLabel.Trim(), NewIsWorkflow ? ReviewActionPref.Workflow : ReviewActionPref.Shell, NewCommand.Trim());
         if (!action.IsValid || Buttons.Count >= ReviewChatPrefs.MaxActions)
         {
+            Outcome = action.IsValid ? Labels.ReviewActionTooMany : Labels.ReviewActionInvalid;
             return false;
         }
 
@@ -155,7 +156,7 @@ internal sealed class ReviewActionsViewModel : ObservableObject
     {
         var payload = Encoding.UTF8.GetString(AwJson.Serialize(new ReviewActionWorkflowPayload(target.Url, target.Number, target.Repo, target.Head, target.Base), SindriApiClient.Json));
         var started = await _api.StartWorkflowRun(target.Api, action.Command, payload, cancellationToken).ConfigureAwait(true);
-        Outcome = started.IsError ? Labels.ReviewActionRefused(action.Label, started.Error.Message) : Labels.ReviewActionOk(action.Label);
+        Outcome = started.IsError ? Labels.ReviewActionRefused(action.Label, started.Error.Message) : Labels.ReviewActionStarted(action.Label);
     }
 
     private void Show(IReadOnlyList<ReviewActionPref> actions)
