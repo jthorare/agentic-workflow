@@ -28,6 +28,9 @@ internal sealed class DuplicatesHarness
 
     public FakeIndexStore Store { get; } = new();
 
+    /// <summary>The base index's build report, once <see cref="Branch"/> indexed.</summary>
+    public BuildReport? Report { get; private set; }
+
     public FakeRepoDiff Diff { get; } = new FakeRepoDiff().WithCheckout(Checkout, Checkout);
 
     public static CodeIndexScope Scope => new([new CodeIndexRepo(Name, Checkout, CodeIndexSettings.Default)], new CodeIndexCaller(CallerKind.Service, Repo: null));
@@ -47,7 +50,7 @@ internal sealed class DuplicatesHarness
 
             var scrubber = new FakeBodyScrubber();
             var build = new BuildCodeIndexService(new FakeRepoHeads(), _snapshot, new StructureWriter(_snapshot, [_parser, _script], new FakeParseQuarantine(), scrubber), new BuildLayers(new EmbeddingsLayer(new FakeEmbedder(), _clock), new GraphLayer(_snapshot, _clock, scrubber, graph)), Store, _clock);
-            _ = (await build.Handle(new BuildCodeIndexRequest(Scope.Repos[0], Base, new Progress<string>()), TestContext.Current.CancellationToken)).Value;
+            Report = (await build.Handle(new BuildCodeIndexRequest(Scope.Repos[0], Base, new Progress<string>()), TestContext.Current.CancellationToken)).Value;
         }
 
         return this;

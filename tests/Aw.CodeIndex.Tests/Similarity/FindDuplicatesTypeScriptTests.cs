@@ -59,13 +59,16 @@ public sealed class FindDuplicatesTypeScriptTests
     [Fact]
     public async Task A_copy_of_indexed_ts_code_matches_the_index_when_the_graph_layer_runs()
     {
-        var graph = new FakeGraphRunner { Graph = new GraphSnapshot([new GraphNode("n1", "web/pricing.ts", "lineTotal", 1, Community: null), new GraphNode("n2", "web/pricing.ts", "clamp", 12, Community: null)], []) };
+        var graph = new FakeGraphRunner { Graph = new GraphSnapshot([new GraphNode("n1", "web/pricing.ts", "lineTotal", 1, Community: null), new GraphNode("n2", "web/pricing.ts", "clamp", 12, Community: null)], [new GraphEdge("n1", "n2", "calls", "EXTRACTED", Line: 6)]) };
         var copy = Pricing.Replace("lineTotal", "orderSum", StringComparison.Ordinal).Replace("clamp", "clampCopy", StringComparison.Ordinal);
 
         var harness = await new DuplicatesHarness().Branch(Files(("web/pricing.ts", Pricing)), Files(("web/pricing.ts", Pricing), ("web/orders.ts", copy)), indexed: true, graph);
         var answer = (await harness.Check()).Value;
 
         Assert.Equal(1, graph.Runs);
+        var without = new FakeGraphRunner { Graph = new GraphSnapshot(graph.Graph!.Nodes, []) };
+        var baseline = await new DuplicatesHarness().Branch(Files(("web/pricing.ts", Pricing)), Files(("web/pricing.ts", Pricing)), indexed: true, without);
+        Assert.Equal(baseline.Report!.Counts.Edges + 1, harness.Report!.Counts.Edges);
         Assert.Contains(answer.Findings, f => f.Path == "web/orders.ts" && f.Symbol == "orderSum" && f.ExistingPath == "web/pricing.ts" && f.ExistingSymbol == "lineTotal");
     }
 
