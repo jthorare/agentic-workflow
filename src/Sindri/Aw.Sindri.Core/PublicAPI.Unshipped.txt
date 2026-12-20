@@ -26959,6 +26959,21 @@ const Aw.Sindri.Core.Sessions.RexBlockId.MaxLength = 128 -> int
 static Aw.Sindri.Core.Sessions.RexBlockId.IsValid(string? value) -> bool
 Aw.Sindri.Core.Sessions.IRexSessions
 Aw.Sindri.Core.Sessions.IRexSessions.Focus(string! block, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Sindri.Core.Sessions.IRexSessions.OpenTmux(string! label, string! socket, bool socketIsPath, string! tmuxSession, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Sessions.RexOpenedBlock!>!>
+Aw.Sindri.Core.Sessions.RexOpenedBlock
+Aw.Sindri.Core.Sessions.RexOpenedBlock.<Clone>$() -> Aw.Sindri.Core.Sessions.RexOpenedBlock!
+Aw.Sindri.Core.Sessions.RexOpenedBlock.Block.get -> string!
+Aw.Sindri.Core.Sessions.RexOpenedBlock.Block.init -> void
+Aw.Sindri.Core.Sessions.RexOpenedBlock.Deconstruct(out string! Block, out string! Session) -> void
+Aw.Sindri.Core.Sessions.RexOpenedBlock.Equals(Aw.Sindri.Core.Sessions.RexOpenedBlock? other) -> bool
+override Aw.Sindri.Core.Sessions.RexOpenedBlock.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.RexOpenedBlock.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.RexOpenedBlock.ToString() -> string!
+Aw.Sindri.Core.Sessions.RexOpenedBlock.RexOpenedBlock(string! Block, string! Session) -> void
+Aw.Sindri.Core.Sessions.RexOpenedBlock.Session.get -> string!
+Aw.Sindri.Core.Sessions.RexOpenedBlock.Session.init -> void
+static Aw.Sindri.Core.Sessions.RexOpenedBlock.operator !=(Aw.Sindri.Core.Sessions.RexOpenedBlock? left, Aw.Sindri.Core.Sessions.RexOpenedBlock? right) -> bool
+static Aw.Sindri.Core.Sessions.RexOpenedBlock.operator ==(Aw.Sindri.Core.Sessions.RexOpenedBlock? left, Aw.Sindri.Core.Sessions.RexOpenedBlock? right) -> bool
 Aw.Sindri.Core.Events.RexFocusAttempted
 Aw.Sindri.Core.Events.RexFocusAttempted.<Clone>$() -> Aw.Sindri.Core.Events.RexFocusAttempted!
 Aw.Sindri.Core.Events.RexFocusAttempted.Code.get -> string!
