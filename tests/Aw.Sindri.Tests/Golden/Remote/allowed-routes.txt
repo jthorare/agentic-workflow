@@ -50,4 +50,3 @@ POST /sindri/linear/triage/{}/act
 POST /sindri/rex/focus
 POST /sindri/workflow-runs/{}/nodes/{}/answer
 POST /sindri/workflow/challenges
-POST /sindri/workflow/challenges/app

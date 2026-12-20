@@ -35,7 +35,6 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/linear/triage/{}/act"] = """{"action":"accept","clientId":"00000000-0000-4000-8000-000000000001"}""",
         ["/sindri/workflow-runs/{}/nodes/{}/answer"] = """{"text":"t"}""",
         ["/sindri/workflow/challenges"] = """{"action":"StopProcess"}""",
-        ["/sindri/workflow/challenges/app"] = """{"action":"StopProcess"}""",
     };
 
     // Posts that still answer 400 here, so this test doesn't prove that their owner check lets a device through.
@@ -74,6 +73,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
             "POST /sindri/rex/focus",   // it brings a real window of this machine to the front
             "POST /sindri/boards/{}/wall",   // it rearranges the real windows of this machine
         ];
+        _ = await host.On();
         var (_, credential) = await host.Device();
         var listed = (await File.ReadAllTextAsync(Golden.SourcePath(typeof(RemoteRoutesTests).Assembly, "Golden/Remote/allowed-routes.txt"), TestContext.Current.CancellationToken))
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Except(skipped, StringComparer.Ordinal).ToList();
@@ -109,6 +109,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     [InlineData("DELETE", "/sindri/linear/connection/write")]
     public async Task Every_change_to_the_linear_connection_refuses_a_paired_device(string method, string path)
     {
+        _ = await host.On();
         var (_, credential) = await host.Device();
         using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = method == "POST" ? new StringContent("{}", System.Text.Encoding.UTF8, "application/json") : null };
         request.Headers.Add("Authorization", "Bearer " + credential);
