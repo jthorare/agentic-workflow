@@ -196,7 +196,7 @@ public sealed class UiPreferencesTests
     [Fact]
     public void Four_thousand_seen_ids_are_all_kept()
     {
-        var many = Enumerable.Range(0, 4000).Select(i => "r" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var many = Enumerable.Range(0, 4000).Select(i => "r" + i.ToString(CultureInfo.InvariantCulture)).ToList();
 
         Assert.Equal(many, (UiPreferences.Defaults with { SeenIds = many }).Clamp().SeenIds);
     }
@@ -204,12 +204,12 @@ public sealed class UiPreferencesTests
     [Fact]
     public void Seen_ids_drop_blanks_and_repeats_and_keep_the_newest()
     {
-        var many = Enumerable.Range(0, UiPreferences.MaxSeenIds + 10).Select(i => "r" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var many = Enumerable.Range(0, UiPreferences.MaxSeenIds + 10).Select(i => "r" + i.ToString(CultureInfo.InvariantCulture)).ToList();
 
         var clamped = (UiPreferences.Defaults with { SeenIds = ["", " ", .. many, "r5"] }).Clamp().SeenIds;
 
         Assert.Equal(UiPreferences.MaxSeenIds, clamped.Count);
-        Assert.Equal(("r" + (UiPreferences.MaxSeenIds + 9).ToString(System.Globalization.CultureInfo.InvariantCulture), "r5"), (clamped[^2], clamped[^1]));   // a repeat keeps its newest place
+        Assert.Equal(("r" + (UiPreferences.MaxSeenIds + 9).ToString(CultureInfo.InvariantCulture), "r5"), (clamped[^2], clamped[^1]));   // a repeat keeps its newest place
         Assert.DoesNotContain("", clamped, StringComparer.Ordinal);
         Assert.Equal(clamped.Count, clamped.Distinct(StringComparer.Ordinal).Count());
     }
@@ -217,7 +217,7 @@ public sealed class UiPreferencesTests
     [Fact]
     public void Palette_history_keeps_the_newest_entries()
     {
-        var many = Enumerable.Range(0, 30).Select(i => "cmd" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var many = Enumerable.Range(0, 30).Select(i => "cmd" + i.ToString(CultureInfo.InvariantCulture)).ToList();
 
         var clamped = (UiPreferences.Defaults with { PaletteHistory = many }).Clamp().PaletteHistory;
 
