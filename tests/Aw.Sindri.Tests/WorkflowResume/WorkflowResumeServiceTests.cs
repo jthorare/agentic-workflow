@@ -225,5 +225,7 @@ public sealed class WorkflowResumeServiceTests
             await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
             return Unit.Value;
         }
+
+        public ValueTask<Result<GraphAnswer?>> Taken(GraphAnswer answer, CancellationToken cancellationToken) => ValueTask.FromResult<Result<GraphAnswer?>>((GraphAnswer?)null);
     }
 }

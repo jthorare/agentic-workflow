@@ -43,4 +43,7 @@ internal sealed class TemporalGraphRunAnswerer(Func<CancellationToken, ValueTask
             return AnswerFailure.Of(e, answer.Run.Value);
         }
     }
+
+    /// <inheritdoc />
+    public ValueTask<Result<GraphAnswer?>> Taken(GraphAnswer answer, CancellationToken cancellationToken) => throw new NotSupportedException("issue 5659");
 }

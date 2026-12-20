@@ -20900,6 +20900,7 @@ Aw.Sindri.Core.Graph.Runs.GraphAnswer.Run.init -> void
 Aw.Sindri.Core.Graph.Runs.GraphAnswer.Text.get -> string?
 Aw.Sindri.Core.Graph.Runs.GraphAnswer.Text.init -> void
 Aw.Sindri.Core.Graph.Runs.IGraphRunAnswerer.Answer(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Graph.Runs.IGraphRunAnswerer.Taken(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Runs.GraphAnswer?>!>
 override Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Graph.Blocks.QuestionAsk.GetHashCode() -> int
 override Aw.Sindri.Core.Graph.Blocks.QuestionAsk.ToString() -> string!
