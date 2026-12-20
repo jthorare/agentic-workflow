@@ -388,6 +388,25 @@ test_finish_works_when_tmpdir_is_unwritable() {
   [ -z "$(find "$R/r1" -maxdepth 1 -name '.finish.*' 2>/dev/null)" ] || fail "unwritable tmpdir: temp dir left behind"
 }
 
+test_check_and_finish_accept_short_surface_lens_names() {
+  setup
+  rounds start "$P" >/dev/null || fail "short lens: start failed"
+  lens "$R/r1/product-review.md" product PASS
+  lens "$R/r1/arch-review.md" Arch NEEDS_WORK
+  lens "$R/r1/design-review.md" design PASS
+  lens "$R/r1/devex-review.md" devex PASS
+  lens "$R/r1/security-review.md" security PASS
+  consolidated "$R/r1/consolidated-review.md" NEEDS_WORK "| R1-01 | HIGH | arch | engineering.md | no lock | add one |"
+  out="$(rounds finish "$P" 1 2>&1)" || fail "short lens: finish failed: $out"
+  echo "$out" | grep -qx "lens productReview PASS" || fail "short lens: productReview not PASS: $out"
+  echo "$out" | grep -qx "lens archReview NEEDS_WORK" || fail "short lens: archReview not NEEDS_WORK: $out"
+  echo "$out" | grep -qx "lens planDesignReview PASS" || fail "short lens: planDesignReview not PASS: $out"
+  echo "$out" | grep -qx "lens planDevexReview PASS" || fail "short lens: planDevexReview not PASS: $out"
+  echo "$out" | grep -qx "lens cso PASS" || fail "short lens: cso not PASS: $out"
+  lens "$T/wrong.md" security PASS
+  rounds check "$T/wrong.md" --lens archReview 2>/dev/null && fail "short lens: wrong alias must still fail"
+}
+
 test_usage_and_missing_inputs_exit_2() {
   setup
   bash "$SCRIPT" >/dev/null 2>&1; [ $? = 2 ] || fail "usage: no args exits 2"

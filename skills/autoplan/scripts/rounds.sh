@@ -257,6 +257,18 @@ header_value() {
   ' "$1"
 }
 
+# canon_lens <name>: normalizes either the skill name (archReview, planDesignReview, planDevexReview, cso, productReview) or its short surface name (arch, design, devex, security, product).
+canon_lens() {
+  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+    product|productreview) printf 'productReview\n' ;;
+    arch|archreview) printf 'archReview\n' ;;
+    design|plandesignreview) printf 'planDesignReview\n' ;;
+    devex|plandevexreview) printf 'planDevexReview\n' ;;
+    security|cso) printf 'cso\n' ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+
 # check_review <file> <lens|""> <header 0|1>: prints the verdict, or the reasons on stderr and returns 1.
 check_review() {
   local f="$1" lens="$2" header="$3" tv hv bad=0 k
@@ -272,7 +284,7 @@ check_review() {
     if [ -n "$hv" ] && [ -n "$tv" ] && [ "$hv" != "$tv" ]; then
       echo "rounds: $f: header verdict $hv differs from the last line's $tv" >&2; bad=1
     fi
-    if [ -n "$lens" ] && [ "$(header_value "$f" lens)" != "$lens" ]; then
+    if [ -n "$lens" ] && [ "$(canon_lens "$(header_value "$f" lens)")" != "$(canon_lens "$lens")" ]; then
       echo "rounds: $f: header lens '$(header_value "$f" lens)' is not $lens" >&2; bad=1
     fi
   fi
