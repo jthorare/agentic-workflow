@@ -11,11 +11,12 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # GH5650_FIXTURE runs the same check on another copy of the fixture (the baseline's, for the red).
 FIXTURE="${GH5650_FIXTURE:-$ROOT/scripts/sindri-ui-fixture.sh}"
+source "$ROOT/tests/ui-checks/fixture-lib.sh"
 tmp="${TMPDIR:-/tmp}"
 AW_SINDRI_HOME="$(mktemp -d "$tmp/gh5650-home-XXXXXX")" && OUT="$(mktemp -d "$tmp/gh5650-out-XXXXXX")" || exit 2
 export AW_SINDRI_HOME
 setup_fail() { echo "gh-5650: setup failed: $* (logs in $OUT)" >&2; exit 2; }
-trap 'bash "$FIXTURE" down >/dev/null 2>&1 || true' EXIT
+trap 'fixture_down' EXIT
 [ -n "${SINDRI:-}" ] || setup_fail "SINDRI must name a built sindri"
 
 mkdir "$OUT/bin" && : > "$OUT/reached.txt" || setup_fail "no recorder dir"

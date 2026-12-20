@@ -129,5 +129,36 @@ out="$(FIXTURE_LABELING="$WORK/real" fixture "$O" up 2>&1)"; check "stubs outsid
 contains "that refusal names the variable" "$out" "FIXTURE_LABELING"
 check "still no real CLI was reached" "$(cat "$REAL")" ""
 
+# --- every UI check ends red when a call came after its last verb ---
+# The check ends well; only the shared cleanup can turn it red. $1 the calls on record, $2 the check's own exit code.
+ends() {
+  local home; home="$(mktemp -d "$TMPDIR/ends-XXXXXX")"; mkdir -p "$home/ui-fixture-agents"
+  printf '%s' "$1" > "$home/ui-fixture-agents/calls.txt"
+  cat > "$WORK/some-check.sh" <<EOF3
+FIXTURE="$FIXTURE"
+source "$ROOT/tests/ui-checks/fixture-lib.sh"
+cleanup() { fixture_down; }
+trap cleanup EXIT
+exit $2
+EOF3
+  AW_SINDRI_HOME="$home" bash "$WORK/some-check.sh" 2>&1; echo "exit $?"
+}
+: > "$STUB_LOG"
+out="$(ends $'codex debug models\nclaude -p late\n' 0)"
+contains "a passing check with a late call exits 1" "$out" "exit 1"
+contains "it names the check, the caller and the call" "$out" "FAIL: some-check: an agent CLI was called (#5650; a stub answered, nothing was spent): unknown caller: claude -p late"
+contains "the control plane was stopped first" "$(cat "$STUB_LOG")" "stop"
+check "a check with only model lists keeps its exit 0" "$(ends $'codex debug models\n' 0)" "exit 0"
+check "a setup failure keeps its exit 2" "$(ends "" 2)" "exit 2"
+for f in "$ROOT"/tests/ui-checks/*.sh "$ROOT"/tests/ui-ux/*.sh; do
+  grep -q 'sindri-ui-fixture\.sh' "$f" || continue
+  n="${f#"$ROOT"/tests/}"
+  case "$n" in ui-checks/fixture-lib.sh) continue ;; esac
+  # It sources context-lib.sh, whose ctx_cleanup does it, or fixture-lib.sh and calls one of its two functions.
+  if grep -qE '^ *(source|\.) .*context-lib\.sh' "$f" ||
+    { grep -qE '^ *(source|\.) .*fixture-lib\.sh' "$f" && grep -qE "^ *(trap '|cleanup\(\) \{ )?fixture_(down|asked)" "$f"; }; then used=yes; else used=no; fi
+  check "$n ends through the shared cleanup" "$used" "yes"
+done
+
 [ "$fail" -eq 0 ] && echo "all passed"
 exit "$fail"

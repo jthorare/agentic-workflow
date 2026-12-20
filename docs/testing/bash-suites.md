@@ -139,7 +139,7 @@ bash scripts/tests/evidence-check.test.sh   # evidence-select.sh `check` (issue 
 bash scripts/tests/bugfix-worktree-sweep.test.sh   # #1992: skills/bugFixOrchestrator removes worktrees only outside a meta lane; a lane asks meta for aw-meta worktree-sweep
 bash scripts/tests/executable-script.test.sh   # tests that write a shell script and run it go through ExecutableScript.Write (ETXTBSY, #1251): a test .cs file with a `#!` line and a hand-set exec bit fails
 bash scripts/tests/sindri-ui-fixture.test.sh
-bash scripts/tests/sindri-ui-fixture-agents.test.sh   # the UI fixture reaches no real agent CLI (#5650): labeling off, the services that ask a model paused, stub CLIs first on PATH, any call but a model list fails the next verb and down
+bash scripts/tests/sindri-ui-fixture-agents.test.sh   # the UI fixture reaches no real agent CLI (#5650): labeling off, the services that ask a model paused, stub CLIs first on PATH, any call but a model list fails the next verb and down; every UI check ends through tests/ui-checks/fixture-lib.sh, red after a late call
 bash scripts/tests/sindri-ui-fixture-prs.test.sh   # the Projects fixture seeds the GitHub repos and three open PRs with their relates links, once (#1908)
 bash scripts/tests/sindri-ui-fixture-reviews.test.sh   # the reviews fixture: review.login and workflow.forge in the profile, the PR built in a forge world inside the home (stub aw-forge-fake), its Context record, serve restarted on the forge state, idempotent, down
 bash scripts/tests/forge-fixture.test.sh    # scripts/forge-fixture.sh over the real aw-forge-fake (dotnet build once): the PR babysitter's fixture PR set, every variant, the guard, --github refusals and dry run

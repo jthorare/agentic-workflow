@@ -21,6 +21,7 @@ unset TMUX
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FIXTURE="$ROOT/scripts/sindri-ui-fixture.sh"
+source "$ROOT/tests/ui-checks/fixture-lib.sh"
 PROVE="$ROOT/scripts/sindri-prove.sh"
 DRIVER="$ROOT/scripts/aw-ui-driver.sh"
 TMP_ROOT="${TMPDIR:-/tmp}"
@@ -47,9 +48,7 @@ cleanup() {
   fi
   if [ -n "$app_pid" ]; then kill "$app_pid" 2>/dev/null || true; fi
   if [ -n "$APP_WRAPPER_PID" ]; then kill "$APP_WRAPPER_PID" 2>/dev/null || true; fi
-  bash "$FIXTURE" down >/dev/null 2>&1 || true
-  local calls
-  calls="$(bash "$FIXTURE" agent-calls 2>/dev/null)" || [ -z "$calls" ] || { echo "FAIL: board-workflow-e2e: an agent CLI was called (#5650; a stub answered): $calls" >&2; exit 1; }
+  fixture_down
 }
 trap cleanup EXIT
 

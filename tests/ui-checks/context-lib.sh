@@ -19,6 +19,7 @@ unset TMUX
 
 CTX_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FIXTURE="$CTX_ROOT/scripts/sindri-ui-fixture.sh"
+source "$CTX_ROOT/tests/ui-checks/fixture-lib.sh"
 PROVE="$CTX_ROOT/scripts/sindri-prove.sh"
 DRIVER="$CTX_ROOT/scripts/aw-ui-driver.sh"
 CTX_NAME="ux-context"
@@ -56,9 +57,7 @@ ctx_cleanup() {
   fi
   bash "$FIXTURE" down >/dev/null 2>&1 || true
   ctx_reap
-  # A check is red when serve asked an agent CLI anything but its model lists (#5650), also when the check itself passed.
-  local calls
-  calls="$(bash "$FIXTURE" agent-calls 2>/dev/null)" || [ -z "$calls" ] || { echo "FAIL: $CTX_NAME: an agent CLI was called (a stub answered, nothing was spent): $calls" >&2; exit 1; }
+  fixture_asked || exit 1
 }
 
 # Stops what this run's serve left behind (`fixture down` kills serve, orphaning its children such as a hung `docker version` probe): our own processes
