@@ -99,6 +99,10 @@ internal sealed class SchedulerRig : IAsyncDisposable
         }
     }
 
+    /// <summary>Stops the scheduler: its token is cancelled before this returns, and the task ends when the runs in flight have.</summary>
+    /// <returns>A task that completes then.</returns>
+    public Task Stop() => _scheduler.StopAsync(TestContext.Current.CancellationToken);
+
     /// <summary>Stops the process's scheduler and starts a new one on the same ledger, as a restart does (the run guard is in memory, so it starts empty).</summary>
     /// <param name="down">How long the process stays down before the new one starts.</param>
     /// <returns>A task that completes when the new scheduler runs.</returns>
