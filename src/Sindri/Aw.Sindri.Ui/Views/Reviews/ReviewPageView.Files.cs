@@ -16,6 +16,16 @@ internal sealed partial class ReviewPageView
         }
     }
 
+    // Below this width the tree would squeeze the diff (the fix sheet narrows the pane), so the tree steps aside; the diff keeps the room.
+    private const double TreeMinPaneWidth = 700;
+
+    private void OnFilesSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < TreeMinPaneWidth;
+        ReviewTreeHost.IsVisible = !narrow;
+        ReviewFiles.ColumnSpacing = narrow ? 0 : 12;
+    }
+
     // A tree row: a folder folds or opens; a file opens in the diff and takes focus.
     private void OnTreeRow(object? sender, RoutedEventArgs e)
     {

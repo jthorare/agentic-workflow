@@ -184,7 +184,8 @@
           <TextBlock x:Name="ReviewDiffCapped" Classes="caption subtle" Text="{Binding CappedText}" TextWrapping="Wrap" IsVisible="{Binding CappedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock x:Name="ReviewDiffAutoFolded" Classes="caption subtle" Text="{Binding AutoFoldedText}" TextWrapping="Wrap" IsVisible="{Binding HasAutoFolded}" />
           <!-- The Files pane (#5525 R2): the folder tree on the left, with Viewed boxes that mark a file or every file of a folder, and the one scrolling diff beside it. -->
-          <Grid x:Name="ReviewFiles" ColumnDefinitions="240,*" ColumnSpacing="12">
+          <Grid x:Name="ReviewFiles" ColumnDefinitions="Auto,*" ColumnSpacing="12" SizeChanged="OnFilesSizeChanged">
+            <Border x:Name="ReviewTreeHost" Width="240">
             <ScrollViewer x:Name="ReviewTreeScroll" MaxHeight="520" VerticalAlignment="Top" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding Tree.HasRows}">
               <ItemsControl x:Name="ReviewTree" ItemsSource="{Binding Tree.Rows}" AutomationProperties.Name="{x:Static rvm:ReviewFileTreeViewModel.TreeName}">
                 <ItemsControl.ItemsPanel>
@@ -207,6 +208,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
+            </Border>
             <!-- The diff as one flat list of rows (#2776): group headers, file headers, hunk headers and lines. The panel builds only the rows in the page's
                  viewport (it reads the effective viewport of the page's ScrollViewer), so a 5,000-line PR builds a screenful. A file's card is drawn row by row:
                  the file row opens it (top edge), every row draws its sides, the file's last row closes it (bottom edge and the 8 px gap). -->
