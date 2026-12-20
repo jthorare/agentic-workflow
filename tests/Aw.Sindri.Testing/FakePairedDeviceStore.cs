@@ -18,6 +18,9 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     /// <summary>The install id this fake answers; a test with two hosts gives each its own.</summary>
     public string Install { get; init; } = "0123456789abcdef0123456789abcdef";
 
+    /// <summary>When set, the on or off state can't be written: SetEnabled answers this error and changes nothing.</summary>
+    public Error? FailsToWrite { get; set; }
+
     /// <inheritdoc/>
     public ValueTask<Result<string>> InstallKey(CancellationToken cancellationToken) => ValueTask.FromResult<Result<string>>(Install);
 
@@ -33,6 +36,11 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     /// <inheritdoc/>
     public ValueTask<Result<RemoteState>> SetEnabled(bool enabled, string actor, CancellationToken cancellationToken)
     {
+        if (FailsToWrite is { } error)
+        {
+            return ValueTask.FromResult<Result<RemoteState>>(error);
+        }
+
         lock (_gate)
         {
             _state = new RemoteState(enabled, clock.GetUtcNow(), actor);

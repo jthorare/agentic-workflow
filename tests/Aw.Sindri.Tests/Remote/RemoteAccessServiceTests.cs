@@ -89,6 +89,23 @@ public sealed class RemoteAccessServiceTests
         Assert.Null(status.Devices[0].RevokedAt);
     }
 
+    // why: an off that can't be recorded must still be off now; only the next start goes by the record
+    [Fact]
+    public async Task Off_closes_the_port_and_ends_every_connection_when_the_record_cannot_be_written()
+    {
+        _ = await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel);
+        using var open = _connections.Register((await Pair("phone")).DeviceId);
+        _store.FailsToWrite = SindriErrors.EngineUnavailable.With("the disk is full");
+
+        var answer = await new TurnRemoteOffService(Switch, Reader, Owner).Handle(new TurnRemoteOffRequest(), Cancel);
+
+        Assert.Equal(SindriErrors.EngineUnavailable.Code, answer.Error.Code);
+        Assert.Contains("the disk is full", answer.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("the next start opens the port again", answer.Error.Message, StringComparison.Ordinal);
+        Assert.False(_listener.Listening);
+        Assert.True(open.Token.IsCancellationRequested);
+    }
+
     [Fact]
     public async Task A_code_is_minted_only_while_remote_access_is_on()
     {

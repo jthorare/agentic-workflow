@@ -75,6 +75,24 @@ public sealed class RemotePairingExchangeTests(RemoteHost host) : IClassFixture<
         Assert.Equal(HttpStatusCode.TooManyRequests, capped.StatusCode);
         Assert.Contains("SND-REMOTE-005", await capped.Content.ReadAsStringAsync(ct), StringComparison.Ordinal);
         Assert.InRange(int.Parse(Assert.Single(capped.Headers.GetValues("Retry-After")), System.Globalization.CultureInfo.InvariantCulture), 1, 60);
+
+        // past the cap nothing is written: an unpaired local program can't grow the ledger
+        var before = await PairRows();
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, (await host.Remote.Ask(CallerRequests.Post("/app/pair", Body(attempt % 2 == 0 ? Wrong : "12345"), _marker))).Status);
+        }
+
+        Assert.Equal(before, await PairRows());
+    }
+
+    // The pairing attempts the ledger holds.
+    private async Task<int> PairRows()
+    {
+        var ledger = await host.Owner.Ask(CallerRequests.Get("/sindri/ledger?type=command.handled&max=200", CallerRequests.Human(host.Token.Value)));
+        var rows = ledger.Body.Split("remote:pairing").Length - 1;
+        Assert.InRange(rows, RemotePairLimiterPerMinute, 199);   // the attempts under the cap are there
+        return rows;
     }
 
     // The ledger holds the attempts without a code or a credential.

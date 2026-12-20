@@ -53,12 +53,14 @@ public sealed class CommandGateBlockTests
         Assert.Equal(["failed"], timeout.Value.Taken, StringComparer.Ordinal);
     }
 
-    [Fact]
-    public async Task A_high_risk_command_runs_after_a_human_chose_approve()
+    [Theory]
+    [InlineData("human:cli")]
+    [InlineData("remote:dev_0123456789abcdef0123456789abcdef")]   // the owner on a paired device
+    public async Task A_high_risk_command_runs_after_the_owner_chose_approve(string by)
     {
         var port = new RecordingCommands(new CommandGateRun(0, string.Empty, string.Empty));
 
-        var result = await Run(port, Config("high"), Answered("human:cli", "approve"));
+        var result = await Run(port, Config("high"), Answered(by, "approve"));
 
         Assert.Equal(["succeeded"], result.Value.Taken, StringComparer.Ordinal);
         _ = Assert.Single(port.Asks);
@@ -67,6 +69,9 @@ public sealed class CommandGateBlockTests
     [Theory]
     [InlineData("session:launch:abc", "approve")]
     [InlineData("timeout", "approve")]
+    [InlineData("remote:pairing", "approve")]   // a caller with no device yet
+    [InlineData("remote:dev_", "approve")]
+    [InlineData("remote:dev_0123456789abcdef0123456789abcdef", "reject")]
     [InlineData("human:cli", "reject")]
     public async Task A_high_risk_command_is_refused_and_not_run_without_a_human_approve(string by, string answer)
     {

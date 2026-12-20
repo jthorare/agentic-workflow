@@ -274,6 +274,9 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.True(Read(Route(Plan, Unbound(), Request))["act"]!.GetValue<bool>());
         Assert.True(Read(Execute(Plan, "human", _ => "human:cli")).GetValue<bool>());
         Assert.True(Execute(Plan, "human", _ => "session:launch:abc").IsError);
+        Assert.True(Read(Execute(Plan, "human", _ => "remote:dev_0123456789abcdef0123456789abcdef")).GetValue<bool>());
+        Assert.True(Execute(Plan, "human", _ => "remote:pairing").IsError);
+        Assert.True(Execute(Plan, "human", _ => "remote:dev_").IsError);
         Assert.True(Execute(Plan, "human", _ => "timeout").IsError);
         Assert.True(Read(Execute(Plan, "verify", _ => Card)).GetValue<bool>());
         var newer = Card;
