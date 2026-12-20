@@ -173,13 +173,13 @@ public sealed partial class BoardColumnBindingTests
         await Move(rig, card.Id, "In Progress", rig.Harness.Boards.Session);
         await Move(rig, card.Id, "To Do", rig.Harness.Boards.Session);   // stopped: the session's second time
         await Move(rig, card.Id, "In Progress", rig.Harness.Boards.Session);
-        var before = StartedBy(rig).Count(static s => s is "exit In Progress");
+        var before = StartedBy(rig).Count(static s => string.Equals(s, "exit In Progress", StringComparison.Ordinal));
 
         await HumanMove(rig, card.Id, "To Do");
         await HumanMove(rig, card.Id, "In Progress");
         await HumanMove(rig, card.Id, "To Do");
 
-        Assert.Equal(before + 2, StartedBy(rig).Count(static s => s is "exit In Progress"));
+        Assert.Equal(before + 2, StartedBy(rig).Count(static s => string.Equals(s, "exit In Progress", StringComparison.Ordinal)));
     }
 
     private static SaveBoardBindingRequest Leaves(string column, string? destination) =>
