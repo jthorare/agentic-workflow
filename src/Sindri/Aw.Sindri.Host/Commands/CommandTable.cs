@@ -96,6 +96,7 @@ internal static partial class CommandTable
             ["status", .. var rest] when Follow(rest) is { } json => await new FollowVerbs(client, probe, output, services.GetRequiredService<TimeProvider>()).Run(json, ct).ConfigureAwait(false),
             ["status", .. var rest] when Json(rest) is { } json => await verbs.Status(json, ct).ConfigureAwait(false),
             ["scrub", .. var rest] => await new ScrubCommand(services, output, Console.In).Run(rest, ct).ConfigureAwait(false),
+            ["remote", .. var rest] when Remote.RemoteTunnelCommand.Handles(args) => await new Remote.RemoteTunnelCommand(services, output, session, Console.In).Run(rest, ct).ConfigureAwait(false),   // Ph11: in process, never starts serve
             ["self-heal", .. var rest] => await new SelfHealCommand(services, output, Console.In).Run(rest, ct).ConfigureAwait(false),   // Tier 2 of scripts/sindri-self-heal.sh: in process, never starts serve
             ["stop"] or ["restart", ..] => await StopOrRestart(args, verbs, (client, probe, output), (services, start), ct).ConfigureAwait(false),
             ["profile", ..] => await Profile(args, verbs, a => new Verbs(client, probe, output, services, c => start.EnsureRunning(!a.NoStart, c)), (output, Headers(args, session, services)), ct).ConfigureAwait(false),

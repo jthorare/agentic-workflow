@@ -6617,3 +6617,114 @@ Aw.Sindri.Features.Boards.SyncBoardLinearResponse.Total.init -> void
 Aw.Sindri.Features.Boards.SyncBoardLinearResponse.SyncBoardLinearResponse(Aw.Sindri.Core.Ids.BoardId BoardId, string! ProjectKey, int Added, int Updated, int Skipped, int Total, long? Sequence = null) -> void
 Aw.Sindri.Features.Boards.SyncBoardLinearRequest.SyncBoardLinearRequest(string! Board) -> void
 Aw.Sindri.Features.Boards.CreateBoardRequest.CreateBoardRequest(string! Name, string? Repo = null, string? ProjectKey = null) -> void
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.<Clone>$() -> Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest!
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Equals(Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest? other) -> bool
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.ConnectRemoteHostRequest(string! Host, string! DeviceName, bool Pair = true) -> void
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Pair.get -> bool
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Pair.init -> void
+override Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.GetHashCode() -> int
+override Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.ToString() -> string!
+static Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.operator !=(Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest? left, Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest? right) -> bool
+static Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.operator ==(Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest? left, Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest? right) -> bool
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Deconstruct(out string! Host, out string! DeviceName, out bool Pair) -> void
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Host.get -> string!
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.Host.init -> void
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.DeviceName.get -> string!
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostRequest.DeviceName.init -> void
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.<Clone>$() -> Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse!
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.Equals(Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse? other) -> bool
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.ConnectRemoteHostResponse(string! Host, Aw.Sindri.Core.Tunnel.TunnelPhase Phase, string? Code, string? Reason) -> void
+override Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.GetHashCode() -> int
+override Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.ToString() -> string!
+static Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.operator !=(Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse? left, Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse? right) -> bool
+static Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.operator ==(Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse? left, Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse? right) -> bool
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.Deconstruct(out string! Host, out Aw.Sindri.Core.Tunnel.TunnelPhase Phase, out string? Code, out string? Reason) -> void
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.Host.get -> string!
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.Host.init -> void
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.Phase.get -> Aw.Sindri.Core.Tunnel.TunnelPhase
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.Phase.init -> void
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.Code.get -> string?
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.Code.init -> void
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.Reason.get -> string?
+Aw.Sindri.Features.ConnectRemoteHost.ConnectRemoteHostResponse.Reason.init -> void
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest.<Clone>$() -> Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest!
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest.Equals(Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest? other) -> bool
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest.ListRemoteHostsRequest() -> void
+override Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest.GetHashCode() -> int
+override Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest.ToString() -> string!
+static Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest.operator !=(Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest? left, Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest? right) -> bool
+static Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest.operator ==(Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest? left, Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsRequest? right) -> bool
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.<Clone>$() -> Aw.Sindri.Features.ListRemoteHosts.RemoteHostView!
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Equals(Aw.Sindri.Features.ListRemoteHosts.RemoteHostView? other) -> bool
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.RemoteHostView(string! Host, Aw.Sindri.Core.Tunnel.TunnelPhase Phase, string? Target, int? LocalPort, bool Paired, string? Code, string? Reason) -> void
+override Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Equals(object? obj) -> bool
+override Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.GetHashCode() -> int
+override Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.ToString() -> string!
+static Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.operator !=(Aw.Sindri.Features.ListRemoteHosts.RemoteHostView? left, Aw.Sindri.Features.ListRemoteHosts.RemoteHostView? right) -> bool
+static Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.operator ==(Aw.Sindri.Features.ListRemoteHosts.RemoteHostView? left, Aw.Sindri.Features.ListRemoteHosts.RemoteHostView? right) -> bool
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Deconstruct(out string! Host, out Aw.Sindri.Core.Tunnel.TunnelPhase Phase, out string? Target, out int? LocalPort, out bool Paired, out string? Code, out string? Reason) -> void
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Host.get -> string!
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Host.init -> void
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Phase.get -> Aw.Sindri.Core.Tunnel.TunnelPhase
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Phase.init -> void
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Target.get -> string?
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Target.init -> void
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.LocalPort.get -> int?
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.LocalPort.init -> void
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Paired.get -> bool
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Paired.init -> void
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Code.get -> string?
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Code.init -> void
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Reason.get -> string?
+Aw.Sindri.Features.ListRemoteHosts.RemoteHostView.Reason.init -> void
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.<Clone>$() -> Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse!
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.Equals(Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse? other) -> bool
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.ListRemoteHostsResponse(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.ListRemoteHosts.RemoteHostView!>! Hosts, System.Collections.Generic.IReadOnlyList<string!>! Suggestions) -> void
+override Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.GetHashCode() -> int
+override Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.ToString() -> string!
+static Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.operator !=(Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse? left, Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse? right) -> bool
+static Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.operator ==(Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse? left, Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse? right) -> bool
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.ListRemoteHosts.RemoteHostView!>! Hosts, out System.Collections.Generic.IReadOnlyList<string!>! Suggestions) -> void
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.Hosts.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.ListRemoteHosts.RemoteHostView!>!
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.Hosts.init -> void
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.Suggestions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Features.ListRemoteHosts.ListRemoteHostsResponse.Suggestions.init -> void
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.<Clone>$() -> Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest!
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.Equals(Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest? other) -> bool
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.DisconnectRemoteHostRequest(string! Host, bool Forget) -> void
+override Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.GetHashCode() -> int
+override Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.ToString() -> string!
+static Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.operator !=(Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest? left, Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest? right) -> bool
+static Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.operator ==(Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest? left, Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest? right) -> bool
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.Deconstruct(out string! Host, out bool Forget) -> void
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.Host.get -> string!
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.Host.init -> void
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.Forget.get -> bool
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostRequest.Forget.init -> void
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.<Clone>$() -> Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse!
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.Equals(Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse? other) -> bool
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.DisconnectRemoteHostResponse(string! Host, bool Stopped, bool Forgotten) -> void
+override Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.GetHashCode() -> int
+override Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.ToString() -> string!
+static Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.operator !=(Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse? left, Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse? right) -> bool
+static Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.operator ==(Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse? left, Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse? right) -> bool
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.Deconstruct(out string! Host, out bool Stopped, out bool Forgotten) -> void
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.Host.get -> string!
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.Host.init -> void
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.Stopped.get -> bool
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.Stopped.init -> void
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.Forgotten.get -> bool
+Aw.Sindri.Features.DisconnectRemoteHost.DisconnectRemoteHostResponse.Forgotten.init -> void
