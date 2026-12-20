@@ -102,12 +102,16 @@ internal sealed partial class WorktreeScanner(IWorktreeRegistry registry, IViewR
         if (read.IsError)
         {
             Skipped(log, tree.Path, read.Error.Message);
-            Unread(tree, before, now);
+            Failed(tree, before, stamp, now);
             return;
         }
 
         cache.Put(new WorktreeScan(tree.Ref, tree.RepoRoot, tree.Path, tree.Branch, stamp, now, now, read.Value ?? []));
     }
+
+    // why: a read that fails with a good stamp is not tried again until the stamp moves or the safety read comes due (10 to 20 minutes), so a tree git can't read never takes a slot of every tick. The old files stay
+    private void Failed(ManagedWorktree tree, WorktreeScan? before, string stamp, DateTimeOffset now) =>
+        cache.Put(new WorktreeScan(tree.Ref, tree.RepoRoot, tree.Path, tree.Branch, stamp, now, now, before?.Files ?? []));
 
     // why: a failed look still counts as a check, so the tree goes to the back of the line and can't take a slot of every tick. The old scan stays; a tree never read gets an empty one that the next good stamp replaces
     private void Unread(ManagedWorktree tree, WorktreeScan? before, DateTimeOffset now) =>

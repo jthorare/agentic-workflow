@@ -227,6 +227,21 @@ public sealed class WorktreeCollisionRadarTests
     }
 
     [Fact]
+    public async Task A_tree_with_a_stamp_whose_read_keeps_failing_is_read_once_until_the_stamp_moves()
+    {
+        Seed("a", "h1", "src/a.cs");
+        _ = _changes.Failing("/w/a");
+        _ = await Tick();
+
+        for (var i = 0; i < 19; i++)
+        {
+            _ = await Tick();   // 9.5 minutes of 30 s ticks
+        }
+
+        _ = Assert.Single(_changes.Reads);   // one failed read, no retry every tick
+    }
+
+    [Fact]
     public async Task A_tree_that_fails_after_a_good_scan_keeps_its_old_files()
     {
         Seed("a", "h1", "src/a.cs");
