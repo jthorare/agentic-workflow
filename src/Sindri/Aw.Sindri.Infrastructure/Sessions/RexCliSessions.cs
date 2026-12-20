@@ -14,7 +14,8 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// <param name="runner">Runs `rex`.</param>
 /// <param name="environment">Reads an environment variable (PATH).</param>
 /// <param name="systemFolders">The folders after the inherited PATH; null: <see cref="RexCli.SystemFolders"/> (a test passes none).</param>
-internal sealed class RexCliSessions(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null) : IRexSessions
+/// <param name="activateApp">Optional hook to bring the Rex desktop app to the foreground (defaults to `open -a Rex` on macOS).</param>
+internal sealed class RexCliSessions(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null, Action? activateApp = null) : IRexSessions
 {
     private readonly RexCli _cli = new(runner, environment, systemFolders);
 
@@ -67,10 +68,11 @@ internal sealed class RexCliSessions(IToolRunner runner, Func<string, string?> e
             return Unavailable("Rex could not focus that block");
         }
 
-        // Best-effort: switch the Rex desktop client to the block's session/window so Open in Rex actually jumps there.
+        // Best-effort: switch the Rex desktop client to the block's session/window and raise Rex so Open in Rex jumps there immediately.
         if (facts.Owner is { Length: > 0 } owner)
         {
             _ = _cli.Call(rex, RexArgv.SelectSession(owner, facts.Session, facts.Window), standardInput: null, cancellationToken);
+            RaiseApp(cancellationToken);
         }
 
         return facts.Session;
@@ -160,7 +162,23 @@ internal sealed class RexCliSessions(IToolRunner runner, Func<string, string?> e
     {
         if (FindAppClient(rex, cancellationToken) is { } client)
         {
+            _ = _cli.Call(rex, RexArgv.NewWindow(client), standardInput: null, cancellationToken);
             _ = _cli.Call(rex, RexArgv.SelectSession(client, session, window), standardInput: null, cancellationToken);
+            RaiseApp(cancellationToken);
+        }
+    }
+
+    private void RaiseApp(CancellationToken cancellationToken)
+    {
+        if (activateApp is not null)
+        {
+            activateApp();
+            return;
+        }
+
+        if (systemFolders is null && OperatingSystem.IsMacOS() && File.Exists("/usr/bin/open"))
+        {
+            _ = runner.Run("/usr/bin/open", ["-a", "Rex"], TimeSpan.FromSeconds(3), options: null, cancellationToken);
         }
     }
 
