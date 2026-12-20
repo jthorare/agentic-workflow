@@ -25,9 +25,9 @@ internal sealed partial class PhoneScreens
     internal PhoneScreens(PhonePorts ports, PhoneBook book, LinkSession session, Action openLock)
     {
         (_ports, _book, _session) = (ports, book, session);
-        _link = new LinkScreens(session, new LinkTaps(Stop, () => Go(_session.Trust), () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.LocalNetworkDenied));
+        _link = new LinkScreens(session, new LinkTaps(Stop, () => Go(_session.Trust), () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.LocalNetworkDenied, Sent));
         _computers = new ComputersViewModel(Add, Fill, openLock);
-        _session.Listener = OnLink;
+        (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();
     }
 
@@ -147,6 +147,13 @@ internal sealed partial class PhoneScreens
         Fill();
         Follow();
     }
+
+    private PasswordTrace Sent(Computer computer) => (_book.Find(computer.Id)?.PasswordWentOut, _session.StartedWithPassword) switch
+    {
+        (true, true) => PasswordTrace.Sent,
+        (true, false) => PasswordTrace.MaybeSent,
+        _ => PasswordTrace.None,
+    };
 
     // What a link's state proves about this phone's key on the computer, or null.
     private static bool? KeyWorks(LinkState state) => state switch

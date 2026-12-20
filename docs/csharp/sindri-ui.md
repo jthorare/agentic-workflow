@@ -970,7 +970,9 @@ The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_ty
 
 - **Screens**: Computers, Add and Edit computer, Sign in with a key, Fingerprint, Connecting, one failure screen for each `LinkFailure`, Home, Lock and Lock settings. The five tabs of Home say that they are not here yet.
 - **Ports a head fills** (`Platform/`): `IAppLock` asks for the owner, `IPhoneStore` saves the computers and the lock's settings, `IPhoneSystem` opens Settings and says whether iOS blocks the local network. `PhonePorts` carries them with the link's ports and the clipboard.
-- **The password** lives in the Add computer view model, in memory. These exits empty it: the key is installed, the sign-in failed, Cancel, "Doesn't match: stop", the app goes to the background, the app locks, and "use a key". `PasswordFlowTests` has a test for each one.
+- **The password** lives in `LinkSession.Password`, in memory. The form reads and writes it there. These exits empty it: the key is installed, the sign-in failed, Cancel, "Doesn't match: stop", the app goes to the background, the app locks, and "use a key". `PasswordFlowTests` has a test for each one.
+- **This phone's key** on a computer is remembered as `SavedComputer.KeyMayBeThere`. The app saves it before the key is written and before the key line is shown. Only the computer's own word that the line is gone ends it. The remove screen offers the key removal while it is set.
+- **Another install**: the screen says what that computer got. `SavedComputer.PasswordWentOut` is saved before a password is sent, and ends when the phone connects.
 - **The lock** is on by default. It asks when the app opens and after 5 minutes in the background. While it is locked, no link is open and no screen is drawn behind it. A phone with no passcode has no lock.
 - **The head's part**: call `PhoneApp.Leave` when the app enters the background, not when it only becomes inactive. The Face ID sheet makes the app inactive too.
 - **Dark only.**

@@ -27,6 +27,9 @@ internal enum FailureAction
     /// <summary>Opens the screen that asks about the other Sindri install.</summary>
     UseNewInstall,
 
+    /// <summary>Opens the screen that takes this phone's key off the computer.</summary>
+    RemoveKey,
+
     /// <summary>Opens the app's page in the phone's Settings.</summary>
     OpenSettings,
 

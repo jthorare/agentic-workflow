@@ -10,7 +10,7 @@ internal sealed class RemoveComputerViewModel : ObservableObject
 
     /// <summary>The screen.</summary>
     /// <param name="computer">Which computer.</param>
-    /// <param name="hasKey">Whether the computer has this phone's key.</param>
+    /// <param name="hasKey">Whether this phone's key may be on the computer.</param>
     /// <param name="remove">Removes it, with or without the key line; says what went wrong, or null.</param>
     /// <param name="cancel">What Cancel does.</param>
     internal RemoveComputerViewModel(Computer computer, bool hasKey, Func<bool, Task<string?>> remove, Func<Task> cancel)
@@ -31,7 +31,7 @@ internal sealed class RemoveComputerViewModel : ObservableObject
     /// <summary>Gets the title.</summary>
     public string Title => $"Remove {Name}?";
 
-    /// <summary>Gets a value indicating whether there is a key line to remove.</summary>
+    /// <summary>Gets a value indicating whether there may be a key line to remove.</summary>
     public bool HasKey { get; }
 
     /// <summary>Gets or sets a value indicating whether the key line goes too.</summary>

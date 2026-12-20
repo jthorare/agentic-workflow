@@ -29,6 +29,15 @@ internal static class FailureText
         [LinkFailure.Other] = "something went wrong",
     };
 
+    private static readonly Dictionary<PasswordTrace, string> _traces = new()
+    {
+        [PasswordTrace.None] = "This phone didn't pair with it. No password was sent.",
+        [PasswordTrace.MaybeSent] =
+            "This phone didn't pair with it. That computer may have got your password, and this phone's key may have been added to it. If it isn't yours, change the password you typed.",
+        [PasswordTrace.Sent] =
+            "This phone didn't pair with it. That computer did get your password, and this phone's key was added to it. If it isn't yours, change the password you typed.",
+    };
+
     private static readonly Dictionary<LinkFailure, Func<Computer, FailureCard>> _cards = new()
     {
         [LinkFailure.WrongPassword] = static c => Card(
@@ -50,12 +59,12 @@ internal static class FailureText
         [LinkFailure.RemoteOff] = static c => Card(
             PhoneTone.Warning, $"Remote access is off on {c.Name}", "Turn it on in Sindri's Settings on the computer.", _again),
         [LinkFailure.HostKeyChanged] = static c => Card(
-            PhoneTone.Error, $"{c.Name}'s fingerprint changed", "The connection was stopped and nothing was sent. This happens after a reinstall. It can also mean another machine is answering for it.", new("Compare fingerprints", FailureAction.CompareFingerprints)),
+            PhoneTone.Error, $"{c.Name}'s fingerprint changed", "This phone stopped before it signed in. This happens after a reinstall. It can also mean another machine is answering for it.", new("Compare fingerprints", FailureAction.CompareFingerprints)),
         [LinkFailure.ComputerChanged] = static c => new FailureCard(
             PhoneTone.Error,
             Stop,
             $"This isn't the {c.Name} this phone knows",
-            ["Another Sindri install answers under this name. Either Sindri was reinstalled on your computer, or another computer is answering for it. Nothing was sent."],
+            ["Another Sindri install answers under this name. Either Sindri was reinstalled on your computer, or another computer is answering for it."],
             [new("Don't connect", FailureAction.DontConnect), new("It's a new install: use it", FailureAction.UseNewInstall, ButtonLook.Quiet)]),
         [LinkFailure.AccessEnded] = static c => Card(
             PhoneTone.Warning, "This phone's access ended", $"{c.Name} no longer accepts this phone. Pair it again to keep going. Your ssh sign-in still works.", new("Pair again", FailureAction.PairAgain)),
@@ -73,8 +82,9 @@ internal static class FailureText
     /// <param name="computer">Which computer.</param>
     /// <param name="detail">The link's own line, or null. Shown only where the failure has no words of its own.</param>
     /// <param name="localNetworkDenied">True when the phone keeps the app off the local network.</param>
+    /// <param name="sent">What is known about a password that went to the computer that answers.</param>
     /// <returns>The screen.</returns>
-    internal static FailureCard For(LinkFailure failure, Computer computer, string? detail, bool localNetworkDenied)
+    internal static FailureCard For(LinkFailure failure, Computer computer, string? detail, bool localNetworkDenied, PasswordTrace sent = PasswordTrace.None)
     {
         if (failure == LinkFailure.Unreachable && localNetworkDenied)
         {
@@ -88,9 +98,20 @@ internal static class FailureText
         }
 
         var card = make(computer);
+        if (failure == LinkFailure.ComputerChanged)
+        {
+            return WithTrace(card, sent);
+        }
+
         return failure == LinkFailure.Unreachable && PrivateHost.Is(computer.Host)
             ? card with { Lines = [.. card.Lines, $"Away from home? {computer.Host} only answers on your home network. Connect your VPN first."] }
             : card;
+    }
+
+    private static FailureCard WithTrace(FailureCard card, PasswordTrace sent)
+    {
+        var told = card with { Lines = [.. card.Lines, _traces[sent]] };
+        return sent == PasswordTrace.None ? told : told with { Buttons = [card.Buttons[0], new("Remove this phone's key", FailureAction.RemoveKey, ButtonLook.Plain), .. card.Buttons.Skip(1)] };
     }
 
     /// <summary>The same failure in a few words, for the computer's row.</summary>

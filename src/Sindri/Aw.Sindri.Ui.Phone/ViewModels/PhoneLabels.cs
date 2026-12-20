@@ -63,7 +63,7 @@ internal static class PhoneLabels
     internal static string KeyPlace(Computer computer)
     {
         ArgumentNullException.ThrowIfNull(computer);
-        return $"If you remove it from this phone only, this phone's key stays on {computer.Name}. Its line ends in {AuthorizedKeyLine.CommentPrefix}{computer.Id} and is normally in ~/.ssh/authorized_keys. Delete that line there.";
+        return $"If you remove it from this phone only, this phone's key may still work on {computer.Name}. To take the key off by hand, delete its line on that computer. The line ends in {AuthorizedKeyLine.CommentPrefix}{computer.Id} and is normally in ~/.ssh/authorized_keys.";
     }
 
     internal static string LockAfter(bool on, TimeSpan after) => (on, after.TotalMinutes) switch

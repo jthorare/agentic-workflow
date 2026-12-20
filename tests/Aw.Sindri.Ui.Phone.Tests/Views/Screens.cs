@@ -40,6 +40,7 @@ internal static class Screens
         ["5.9-keys-only"] = () => Failure(LinkFailure.PasswordsNotAllowed),
         ["5.10-key-refused"] = () => Failure(LinkFailure.KeyRejectedAfterInstall),
         ["5.11-another-install"] = () => Failure(LinkFailure.ComputerChanged),
+        ["5.11a-another-install-after-password"] = () => Failure(LinkFailure.ComputerChanged, sent: PasswordTrace.Sent),
         ["5.11b-use-new-install"] = () => new NewInstallViewModel(
             "studio-mac", "This phone knows install 0123456789abcdef0123456789abcdef. fedcba9876543210fedcba9876543210 answers now.", Wait, Skip),
         ["5.12-no-tunnels"] = () => Failure(LinkFailure.ForwardingRefused),
@@ -101,6 +102,6 @@ internal static class Screens
         return view;
     }
 
-    private static FailureViewModel Failure(LinkFailure failure, bool localNetworkDenied = false) =>
-        new("studio-mac", FailureText.For(failure, PhoneRig.Studio, detail: null, localNetworkDenied), static _ => Task.CompletedTask, Skip);
+    private static FailureViewModel Failure(LinkFailure failure, bool localNetworkDenied = false, PasswordTrace sent = PasswordTrace.None) =>
+        new("studio-mac", FailureText.For(failure, PhoneRig.Studio, detail: null, localNetworkDenied, sent), static _ => Task.CompletedTask, Skip);
 }
