@@ -1975,6 +1975,24 @@
       "confirm": null
     },
     {
+      "action": "RestartMate",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/mate/restart",
+      "cli": "sindri mate restart [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RestartProcess",
       "class": "desk",
       "allowedCallers": [

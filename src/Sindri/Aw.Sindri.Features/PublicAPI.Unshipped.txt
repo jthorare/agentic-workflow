@@ -6715,3 +6715,57 @@ static Aw.Sindri.Features.AttachArtifact.AttachedFile.operator !=(Aw.Sindri.Feat
 static Aw.Sindri.Features.AttachArtifact.AttachedFile.operator ==(Aw.Sindri.Features.AttachArtifact.AttachedFile? left, Aw.Sindri.Features.AttachArtifact.AttachedFile? right) -> bool
 static Aw.Sindri.Features.AttachArtifact.AttachedProof.operator !=(Aw.Sindri.Features.AttachArtifact.AttachedProof? left, Aw.Sindri.Features.AttachArtifact.AttachedProof? right) -> bool
 static Aw.Sindri.Features.AttachArtifact.AttachedProof.operator ==(Aw.Sindri.Features.AttachArtifact.AttachedProof? left, Aw.Sindri.Features.AttachArtifact.AttachedProof? right) -> bool
+Aw.Sindri.Features.Boards.BoardPrRadarEntry
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.<Clone>$() -> Aw.Sindri.Features.Boards.BoardPrRadarEntry!
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Author.get -> string!
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Author.init -> void
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Board.get -> string!
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Board.init -> void
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.BoardPrRadarEntry(string! Board, string! Pr, string! Title, string! Author, string? Url, Aw.Sindri.Core.Boards.BoardRadar Radar, Aw.Sindri.Core.Reviews.ReviewCi? Ci, bool? Conflict, System.DateTimeOffset UpdatedAt) -> void
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Ci.get -> Aw.Sindri.Core.Reviews.ReviewCi?
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Ci.init -> void
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Conflict.get -> bool?
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Conflict.init -> void
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Deconstruct(out string! Board, out string! Pr, out string! Title, out string! Author, out string? Url, out Aw.Sindri.Core.Boards.BoardRadar Radar, out Aw.Sindri.Core.Reviews.ReviewCi? Ci, out bool? Conflict, out System.DateTimeOffset UpdatedAt) -> void
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Equals(Aw.Sindri.Features.Boards.BoardPrRadarEntry? other) -> bool
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Pr.get -> string!
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Pr.init -> void
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Radar.get -> Aw.Sindri.Core.Boards.BoardRadar
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Radar.init -> void
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Title.get -> string!
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Title.init -> void
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.UpdatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.UpdatedAt.init -> void
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Url.get -> string?
+Aw.Sindri.Features.Boards.BoardPrRadarEntry.Url.init -> void
+Aw.Sindri.Features.Boards.GetBoardPrRadarRequest
+Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.<Clone>$() -> Aw.Sindri.Features.Boards.GetBoardPrRadarRequest!
+Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.Board.get -> string?
+Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.Board.init -> void
+Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.Deconstruct(out string? Board) -> void
+Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.Equals(Aw.Sindri.Features.Boards.GetBoardPrRadarRequest? other) -> bool
+Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.GetBoardPrRadarRequest(string? Board = null) -> void
+Aw.Sindri.Features.Boards.GetBoardPrRadarResponse
+Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.<Clone>$() -> Aw.Sindri.Features.Boards.GetBoardPrRadarResponse!
+Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.AsOf.get -> Aw.Sindri.Core.Views.AsOf!
+Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.AsOf.init -> void
+Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.Boards.BoardPrRadarEntry!>! Prs) -> void
+Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.Equals(Aw.Sindri.Features.Boards.GetBoardPrRadarResponse? other) -> bool
+Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.GetBoardPrRadarResponse(Aw.Sindri.Core.Views.AsOf! AsOf, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.Boards.BoardPrRadarEntry!>! Prs) -> void
+Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.Prs.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.Boards.BoardPrRadarEntry!>!
+Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.Prs.init -> void
+override Aw.Sindri.Features.Boards.BoardPrRadarEntry.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.BoardPrRadarEntry.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.BoardPrRadarEntry.ToString() -> string!
+override Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.ToString() -> string!
+override Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.ToString() -> string!
+static Aw.Sindri.Features.Boards.BoardPrRadarEntry.operator !=(Aw.Sindri.Features.Boards.BoardPrRadarEntry? left, Aw.Sindri.Features.Boards.BoardPrRadarEntry? right) -> bool
+static Aw.Sindri.Features.Boards.BoardPrRadarEntry.operator ==(Aw.Sindri.Features.Boards.BoardPrRadarEntry? left, Aw.Sindri.Features.Boards.BoardPrRadarEntry? right) -> bool
+static Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.operator !=(Aw.Sindri.Features.Boards.GetBoardPrRadarRequest? left, Aw.Sindri.Features.Boards.GetBoardPrRadarRequest? right) -> bool
+static Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.operator ==(Aw.Sindri.Features.Boards.GetBoardPrRadarRequest? left, Aw.Sindri.Features.Boards.GetBoardPrRadarRequest? right) -> bool
+static Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.operator !=(Aw.Sindri.Features.Boards.GetBoardPrRadarResponse? left, Aw.Sindri.Features.Boards.GetBoardPrRadarResponse? right) -> bool
+static Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.operator ==(Aw.Sindri.Features.Boards.GetBoardPrRadarResponse? left, Aw.Sindri.Features.Boards.GetBoardPrRadarResponse? right) -> bool
