@@ -18,9 +18,8 @@
 ; the terminal and the null device
 (allow file-write* (literal "/dev/null"))
 (allow file-write* (literal "/dev/tty"))
+(allow file-write* (literal "/dev/ptmx"))
 (allow file-write* (regex #"^/dev/ttys[0-9]+$"))
-; Apple Command Line Tools shims (/usr/bin/git, xcrun) write xcrun_db in DARWIN_USER_TEMP_DIR
-(allow file-write* (regex #"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db(-[^/]+)?$"))
 ; private scratch, removed with the run
 (allow file-write* (subpath "/private/tmp/aw-aaaaaaaa"))
 ; the owner's real home: HOME is this run's own folder, and only the entries below are allowed
@@ -152,3 +151,5 @@
 (allow file-write* (subpath "/work/web/.git/refs/heads/sindri/x/1"))
 ; the run's reflog directory
 (allow file-write* (subpath "/work/web/.git/logs/refs/heads/sindri/x/1"))
+; Apple Command Line Tools shims (/usr/bin/git, xcrun) write xcrun_db in DARWIN_USER_TEMP_DIR
+(allow file-read* file-write* (regex #"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$"))

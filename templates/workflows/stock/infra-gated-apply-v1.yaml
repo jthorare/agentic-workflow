@@ -1,0 +1,123 @@
+version: 1
+name: Infra gated apply
+description: Runs a Terraform plan, checks the plan counts with an exact gate, asks the owner once, and applies the saved plan only after a person says approve. Start it by hand with payload {owner, repo, dir, pr}. Edit the repo and connection before you activate it. Only you can start it, because it has a command_gate step.
+concurrency: one-per-workflow
+nodes:
+  - id: start
+    type: manual
+    title: Start with repo, dir and pr
+    config: {}
+  - id: plan
+    type: command_gate
+    title: Terraform plan (read-only)
+    config:
+      command: ["terraform", "plan", "-no-color", "-input=false", "-out=tfplan.bin"]
+      cwd: "{{trigger.payload.dir}}"
+      risk: low
+      timeout: "20m"
+  - id: plan_check
+    type: invariant_gate
+    title: Plan destroys nothing
+    config:
+      format: regex
+      input: "{{plan.stdout}}"
+      pattern: '(?m)^Plan:\s+(?<add>\d+)\s+to add,\s+(?<change>\d+)\s+to change,\s+(?<destroy>\d+)\s+to destroy'
+      assertions:
+        - "destroy == 0"
+        - "add <= 10"
+        - "change <= 10"
+  - id: approve
+    type: ask_owner
+    title: Apply this plan?
+    config:
+      question: "Apply the Terraform plan for PR {{trigger.payload.pr}} in {{trigger.payload.dir}}? The gate found no destroys."
+      observed: "{{plan.stdout}}"
+      choices: ["approve", "abort"]
+      timeout: "1h"
+      default: "abort"
+  - id: apply
+    type: command_gate
+    title: Terraform apply (high risk)
+    config:
+      command: ["terraform", "apply", "-input=false", "tfplan.bin"]
+      cwd: "{{trigger.payload.dir}}"
+      risk: high
+      approvalNode: approve
+      timeout: "40m"
+  - id: comment
+    type: call_tool
+    title: Comment on the PR
+    config:
+      connection: "github:default"
+      tool: add_comment
+      arguments:
+        owner: "{{trigger.payload.owner}}"
+        repo: "{{trigger.payload.repo}}"
+        number: "{{trigger.payload.pr}}"
+        body: "Terraform apply finished with exit code {{apply.exitCode}}."
+  - id: applied
+    type: notify
+    title: Applied
+    config:
+      title: "Terraform applied for PR {{trigger.payload.pr}}"
+      body: "Exit code {{apply.exitCode}}. Remove the apply-manually label by hand."
+  - id: plan_failed
+    type: notify
+    title: Plan failed
+    config:
+      title: "Terraform plan failed for PR {{trigger.payload.pr}}"
+      body: "{{plan.reason}}"
+  - id: plan_unsafe
+    type: notify
+    title: Plan not safe
+    config:
+      title: "Plan for PR {{trigger.payload.pr}} is not safe to apply"
+      body: "{{plan_check.reason}}"
+  - id: not_applied
+    type: notify
+    title: Not applied
+    config:
+      title: "Not applied for PR {{trigger.payload.pr}}"
+      body: "The owner did not answer in 1h. Nothing ran."
+  - id: apply_stopped
+    type: notify
+    title: Apply stopped
+    config:
+      title: "Apply stopped for PR {{trigger.payload.pr}}"
+      body: "{{apply.reason}}"
+edges:
+  - from: start
+    to: plan
+  - from: plan
+    to: plan_check
+    output: succeeded
+  - from: plan
+    to: plan_failed
+    output: failed
+  - from: plan
+    to: plan_failed
+    output: refused
+  - from: plan_check
+    to: approve
+    output: pass
+  - from: plan_check
+    to: plan_unsafe
+    output: fail
+  - from: approve
+    to: apply
+    output: answered
+  - from: approve
+    to: not_applied
+    output: timeout
+  - from: apply
+    to: comment
+    output: succeeded
+  - from: apply
+    to: apply_stopped
+    output: failed
+  - from: apply
+    to: apply_stopped
+    output: refused
+  - from: apply
+    to: applied
+    output: succeeded

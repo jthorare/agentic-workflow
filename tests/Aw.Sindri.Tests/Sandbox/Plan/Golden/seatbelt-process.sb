@@ -17,6 +17,7 @@
 ; the terminal and the null device
 (allow file-write* (literal "/dev/null"))
 (allow file-write* (literal "/dev/tty"))
+(allow file-write* (literal "/dev/ptmx"))
 (allow file-write* (regex #"^/dev/ttys[0-9]+$"))
 ; an empty /run: the user sockets and the Docker socket are gone
 (deny file-read* file-write* (subpath "/run"))

@@ -20,7 +20,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
     internal const string Usage = "board list [--json] [--fence | --no-fence] [--no-start] | session links [--json] [--fence | --no-fence] [--no-start] | board show <board> [--json] [--fence | --no-fence] [--no-start]"
         + " | board create <name> [--repo <repo>] [--project <key>] [--json] [--no-start]"
         + " | board sync <board> [--json] [--no-start]"
-        + " | board wall <board> [--rebuild] [--json] [--no-start] | " + BoardCardVerbs.Usage;
+        + " | board wall <board> [--rebuild] [--json] [--no-start] | board wall <board> --restore [--json] [--no-start] | " + BoardCardVerbs.Usage;
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {

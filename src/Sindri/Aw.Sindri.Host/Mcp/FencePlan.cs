@@ -5,6 +5,9 @@ namespace Aw.Sindri.Host.Mcp;
 /// <param name="Fields">The fields to fence.</param>
 internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields)
 {
+    /// <summary>pr_wait: the names of the failing checks (forge text).</summary>
+    internal static FencePlan PrWait { get; } = new("sindri:pr", [new("failing[]")]);
+
     /// <summary>sindri_queue: the item titles.</summary>
     internal static FencePlan Queue { get; } = new("sindri:item", [new("groups[].items[].title")]);
 
