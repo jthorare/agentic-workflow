@@ -5,6 +5,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.Jobs;
@@ -153,10 +154,22 @@ public sealed class BoardBindingsHttpAndMcpTests
 
     private static async Task<string> CreateBoard(GoldenHost host, (string Name, string Value)[] human, string name, CancellationToken ct)
     {
+        await WaitForViewsRebuild(host, ct);
         var created = await host.Http.Ask(Post("/sindri/boards", $$"""{"name":"{{name}}"}""", human));
-        Assert.Equal(HttpStatusCode.OK, created.Status);
+        Assert.True(created.Status == HttpStatusCode.OK, created.Body);
         await ViewScenarios.CatchUp(host, ct);
         return JsonDocument.Parse(created.Body).RootElement.GetProperty("board").GetProperty("id").GetString()!;
+    }
+
+    // why: the host's projector starts with a views rebuild, and a command sent before it ends gets SND-API-010 "views are rebuilding" (about a third of local runs)
+    private static async Task WaitForViewsRebuild(GoldenHost host, CancellationToken ct)
+    {
+        await ViewScenarios.CatchUp(host, ct);   // runs a pending rebuild now, so the host's own start-up rebuild can't begin after the POST
+        var progress = host.App.Services.GetRequiredService<IProjectorStatus>();
+        for (var attempt = 0; attempt < 800 && progress.Current.Rebuilding; attempt++)
+        {
+            await Task.Delay(25, ct);
+        }
     }
 
     private static string ToolText(CallToolResult result) =>

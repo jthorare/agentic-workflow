@@ -234,6 +234,7 @@ internal sealed class BoardLinearProjectSync(
         var caller = callers.Current switch
         {
             { Class: CallerClass.Human } => new ContextCaller(ContextCallerKind.Human, Repo: null, ContextClient.Http),
+            { Class: CallerClass.Session, IsMate: true } => new ContextCaller(ContextCallerKind.Service, Repo: null, ContextClient.Http),
             { Class: CallerClass.Session } s => new ContextCaller(ContextCallerKind.Session, s.Repo is { } r && ContextRepoName.TryFrom(r.Value, out var name) ? name : null, ContextClient.Http),
             _ => new ContextCaller(ContextCallerKind.Service, Repo: null, ContextClient.Service),
         };
