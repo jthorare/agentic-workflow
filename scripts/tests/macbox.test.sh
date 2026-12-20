@@ -6,11 +6,12 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=scripts/tests/mac-stubs.sh
 . "$ROOT/scripts/tests/mac-stubs.sh"
+. "$ROOT/scripts/mac/common.sh"   # the project's path has one home
 T="$(cd "$(mktemp -d)" && pwd -P)"
 LOOP=""
 trap '[ -z "$LOOP" ] || kill "$LOOP" 2>/dev/null; rm -rf "$T"' EXIT
 mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; B=$H/.aw-macbox
-P=src/Sindri/Aw.Sindri.Ui.iOS/Aw.Sindri.Ui.iOS.csproj
+P=$IOS_PROJECT_DEFAULT
 mac_stub df <<'S'
 echo "Filesystem 1024-blocks Used Available Capacity Mounted"; echo "/dev/x 1 1 $(( $(cat "$F/free" 2>/dev/null || echo 100) * 1048576 )) 1% /"
 S

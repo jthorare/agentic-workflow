@@ -9,7 +9,8 @@ ALLOWED_AUTHORS=
 
 # The iOS project, the screens to shoot (AW_PHONE_FIXTURE names, with commas; empty: the first screen) and the test projects
 # to run on the Mac (with commas; empty: none).
-# IOS_PROJECT=src/Sindri/Aw.Sindri.Ui.iOS/Aw.Sindri.Ui.iOS.csproj
+# IOS_PROJECT is only for another project than the one in scripts/mac/common.sh.
+# IOS_PROJECT=path/to/Phone.csproj
 SCREENS=1-computers,2-add-computer,3-fingerprint,5.3-unreachable,6-home,L1-locked,L3-lock-settings
 TEST_PROJECTS=tests/Aw.Sindri.Ui.Phone.Tests,tests/Aw.RemoteLink.Tests
 
