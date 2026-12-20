@@ -33,6 +33,46 @@ problem() { echo "$1" >>"$O/problems.txt"; }
 aw_dotnet() { boxed dotnet "$@"; }
 # in_src COMMAND...: from the tree, in this shell. In a ( subshell ) the trap above would wait for the command to end.
 in_src() { local rc; cd "$SRC" || return 1; "$@"; rc=$?; cd "$MACBOX" || return 1; return $rc; }
+# open_app SCREEN: the app's pid. Uses u, the simulator, and id, the bundle id.
+open_app() {
+  (
+    [ "$1" = first ] || export SIMCTL_CHILD_AW_PHONE_FIXTURE="$1"
+    xcrun simctl launch --terminate-running-process "$u" "$id" 2>/dev/null | sed -n 's/^.*: \([0-9][0-9]*\)$/\1/p'
+  )
+}
+# drive VERB FLAGS...: one call of the commit's own aw-ui-driver (docs/csharp/ui-driver.md), in the sandbox
+drive() { in_src aw_limit 90 boxed dotnet run --no-build --project "$UI_DRIVER" -- --dir "$drv" --timeout-ms 60000 "$@"; }
+# walk_app: the steps of the commit's scripts/mac/walk.txt, in order, until one fails. The file is data: only the verbs below exist, and
+# a text is one argument of the driver.
+walk_app() {
+  local f=$SRC/scripts/mac/walk.txt line=0 verb arg why drv
+  [ -f "$f" ] || { problem "WALK is on and this commit has no scripts/mac/walk.txt."; return; }
+  step "walk"
+  in_src aw_limit 600 boxed dotnet build "$UI_DRIVER" >"$O/walk.log" 2>&1 || { problem "Walk: $UI_DRIVER did not build."; return; }
+  drv=$(xcrun simctl get_app_container "$u" "$id" data 2>/dev/null); [ -n "$drv" ] || { problem "Walk: the app has no data folder."; return; }
+  drv=$drv/tmp/aw-ui-driver; export SIMCTL_CHILD_AW_UI_DRIVER=1 SIMCTL_CHILD_AW_UI_DRIVER_DIR="$drv"
+  while read -r verb arg <&3 || [ -n "$verb" ]; do
+    line=$((line + 1)); why=""
+    case "$verb" in "" | "#"*) continue ;; screen | shot) case "$arg" in "" | *[!A-Za-z0-9._-]*) why="not a name" ;; esac ;; esac
+    if [ -z "$why" ]; then
+      case "$verb" in
+        screen) rm -rf "$drv"; if [ -z "$(open_app "$arg")" ]; then echo "the app did not open" >"$O/walk.err"; else drive ready; fi ;;
+        click) drive click --text "$arg" ;;
+        wait) drive wait-for --state visible --name "$arg" ;;
+        see) drive wait-for --state visible --contains "$arg" ;;
+        type) drive type --name "${arg%%=*}" --value "${arg#*=}" --replace ;;
+        shot) sleep 1; xcrun simctl io "$u" screenshot "$O/shots/walk-$arg.png" ;;
+        *) echo "no such step" >"$O/walk.err"; false ;;
+      esac >>"$O/walk.log" 2>"$O/walk.err" || why=$(tail -n 1 "$O/walk.err")
+      [ "$verb" != screen ] || [ ! -s "$O/walk.err" ] || why=$(tail -n 1 "$O/walk.err")
+      [ -n "$why" ] || continue
+    fi
+    problem "Walk, line $line ($(printf '%s' "$verb $arg" | cut -c1-80)): ${why:-it failed}"
+    xcrun simctl io "$u" screenshot "$O/shots/walk-stopped.png" >/dev/null 2>&1; break
+  done 3<"$f"
+  unset SIMCTL_CHILD_AW_UI_DRIVER SIMCTL_CHILD_AW_UI_DRIVER_DIR
+}
+UI_DRIVER=src/UiDriver/Aw.UiDriver.Cli
 rm -f "$O/box-error.txt" "$O/verdict"
 
 if [ "$(cat "$MACBOX/src.sha" 2>/dev/null)" != "$sha" ] || [ ! -d "$SRC" ]; then
@@ -84,7 +124,7 @@ if did build; then
     u=$(box_sim) || box_error "no iPhone simulator could be made: xcodebuild -downloadPlatform iOS"
     xcrun simctl shutdown "$u" >/dev/null 2>&1; xcrun simctl erase "$u" >/dev/null 2>&1   # nothing of the last job stays
     aw_limit 600 xcrun simctl bootstatus "$u" -b >/dev/null 2>&1 || box_error "the simulator did not start within 10 minutes"
-    app=$(aw_built_app "$SRC/$(dirname "$project")" Debug "$(aw_sim_rid)"); id=""
+    app=$(aw_built_app "$SRC" "$project" Debug "$(aw_sim_rid)"); id=""
     [ -z "$app" ] || id=$(aw_plist_value "$app/Info.plist" CFBundleIdentifier)
     if [ -z "$id" ]; then problem "The build made no app with a bundle id."
     elif ! aw_limit 300 xcrun simctl install "$u" "$app" >"$O/install.log" 2>&1; then problem "The simulator refused to install the app."
@@ -92,8 +132,7 @@ if did build; then
       for s in $(echo "${screens:-first}" | tr ',' ' '); do
         case "$s" in *[!A-Za-z0-9._-]*) problem "SCREENS has a name that is not letters, digits, dot, dash: skipped."; continue ;; esac
         step "screen $s"
-        pid=$( [ "$s" = first ] || export SIMCTL_CHILD_AW_PHONE_FIXTURE="$s"
-          xcrun simctl launch --terminate-running-process "$u" "$id" 2>/dev/null | sed -n 's/^.*: \([0-9][0-9]*\)$/\1/p')
+        pid=$(open_app "$s")
         [ -n "$pid" ] || { problem "The app did not open on the screen $s."; continue; }
         sleep "$settle"
         # a simulator app is a process of this Mac. ps, not kill -0: it also sees a process of another user
@@ -101,6 +140,7 @@ if did build; then
         xcrun simctl io "$u" screenshot "$O/shots/$s.png" >/dev/null 2>&1 || { problem "No picture of the screen $s."; continue; }
         if python3 -I "$HERE/report.py" blank "$O/shots/$s.png"; then problem "The screen $s looks blank."; fi
       done
+      [ "$walk" = 0 ] || walk_app
     fi
     xcrun simctl shutdown "$u" >/dev/null 2>&1
     echo screens >>"$O/steps.txt"

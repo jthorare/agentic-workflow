@@ -39,17 +39,16 @@ pick=$(aw_sim_pick "$device")
 if [ -z "$pick" ]; then echo "No simulator is named \"$device\". These are here:"; aw_sim_names | sed 's/^/  /'; exit 1; fi
 udid=$(echo "$pick" | cut -f1); name=$(echo "$pick" | cut -f2)
 
-rid=$(aw_sim_rid); log=$(mktemp "${TMPDIR:-/tmp}/aw-ios-sim.XXXXXX")
+rid=$(aw_sim_rid); log=$ROOT/artifacts/ios-sim.log; mkdir -p "$ROOT/artifacts"   # one log, written anew each time
 echo "Building the phone app. The first build takes several minutes."
 if ! (cd "$ROOT" && dotnet build "$project" -c Debug "-p:RuntimeIdentifier=$rid") >"$log" 2>&1; then
   echo "The build failed:"; aw_build_errors "$log"; echo "log: $log"
   exit 1
 fi
-app=$(aw_built_app "$ROOT/$(dirname "$project")" Debug "$rid")
-[ -n "$app" ] || { echo "The build passed but made no .app under $(dirname "$project")/bin/Debug. log: $log"; exit 1; }
+app=$(aw_built_app "$ROOT" "$project" Debug "$rid")
+[ -n "$app" ] || { echo "The build passed but made no .app for $rid under artifacts/bin. log: $log"; exit 1; }
 bundle=$(aw_plist_value "$app/Info.plist" CFBundleIdentifier)
 [ -n "$bundle" ] || { echo "The built app has no bundle id in its Info.plist: $app"; exit 1; }
-rm -f "$log"
 
 echo "Opening it on $name."
 xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || { echo "The simulator $name did not start."; exit 1; }

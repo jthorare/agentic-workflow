@@ -138,8 +138,11 @@ import json, sys
 print("\n".join(sorted({d["name"] for rt, v in json.load(sys.stdin).get("devices", {}).items() if "iOS-" in rt for d in v if d.get("isAvailable", True)})))' 2>/dev/null
 }
 
-# aw_built_app PROJECT_DIR CONFIG RID: the newest .app of that build
-aw_built_app() { find "$1/bin/$2" -type d -name '*.app' -path "*/$3/*" -prune -exec ls -td {} + 2>/dev/null | head -n 1; }
+# aw_built_app ROOT PROJECT CONFIG RID: the newest .app of that build. This repo builds into artifacts/bin/<project>/debug_<rid>/
+# (Directory.Build.props); a project without that, into its own bin/Debug/<framework>/<rid>/.
+aw_built_app() {
+  find "$1/artifacts/bin/$(basename "$2" .csproj)" "$1/$(dirname "$2")/bin" -type d -name '*.app' -ipath "*/$3[_/]*" -path "*[_/]$4/*" -prune -exec ls -td {} + 2>/dev/null | head -n 1
+}
 aw_plist_value() { plutil -extract "$2" raw -o - "$1" 2>/dev/null; }
 
 # aw_build_errors LOG: the distinct compiler and build errors, without the project in brackets

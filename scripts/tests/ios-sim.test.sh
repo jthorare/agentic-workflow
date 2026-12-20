@@ -7,7 +7,6 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=scripts/tests/mac-stubs.sh
 . "$ROOT/scripts/tests/mac-stubs.sh"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
-mkdir "$T/tmp"; export TMPDIR="$T/tmp"   # ios-sim.sh keeps the log of a failed build there
 mac_stubs "$T/mac"
 F=$MAC/fake
 
@@ -37,7 +36,7 @@ echo "== build and launch"
 calls_reset; sim; expect "builds, installs, opens, prints the checklist" 0 "Try this" "Face ID"
 check "unsigned Debug build for the simulator" called dotnet "-c Debug -p:RuntimeIdentifier=iossimulator-arm64"
 check "boots the newest plain Pro, not the iPad, the Max or the older one" called xcrun "simctl bootstatus NEW-PRO -b"
-check "installs the app that was built" called xcrun "simctl install NEW-PRO $R/$(dirname "$P")/bin/Debug/net10.0-ios/iossimulator-arm64/Phone.app"
+check "installs the app that was built" called xcrun "simctl install NEW-PRO $R/artifacts/bin/Aw.Sindri.Ui.iOS/debug_iossimulator-arm64/Phone.app"
 check "launches the bundle id read from the built app" called xcrun "simctl launch --terminate-running-process NEW-PRO com.example.fixture"
 check_not "no signing anywhere" grep -rqiE "codesign|authenticationKey" "$MAC/calls"
 sed -i.bak 's/"udid":"OLD-PRO","state":"Shutdown"/"udid":"OLD-PRO","state":"Booted"/' "$F/devices.json"
@@ -52,4 +51,8 @@ echo 1 >"$F/build.exit"; echo "/x/A.cs(3,4): error CS1002: ; expected [/x/p.cspr
 calls_reset; sim; expect "names the error and the log" 1 "error CS1002" "log:"
 check_not "and installs nothing" called xcrun "simctl install"
 echo 0 >"$F/build.exit"; echo 7 >"$F/launch.exit"; sim; expect "an app that does not launch" 1 "did not open"
+echo "== where things land"
+mkdir "$T/tmp"; export TMPDIR="$T/tmp"; echo 1 >"$F/build.exit"; rm "$F/launch.exit"; sim; sim; expect "a failed build names its log" 1 "artifacts/ios-sim.log"
+check "one log, however often it fails" test "$(find "$R/artifacts" -name 'ios-sim*.log' | wc -l)" -eq 1; check "none in the temp folder" test -z "$(ls -A "$T/tmp")"
+echo 0 >"$F/build.exit"; touch "$F/own-bin"; find "$R/artifacts" -name Phone.app -prune -exec mv {} "$T/gone.app" \;; sim; expect "a project with its own bin folder works too" 0 "Open. Try this"
 finish

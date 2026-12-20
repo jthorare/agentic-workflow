@@ -52,7 +52,8 @@ shift   # simctl
 case "$1" in
   list) [ -f "$F/no-runtime" ] && { echo '{"devices":{}}'; exit 0; }; cat "$F/devices.json" ;;
   create) echo BOX-SIM ;;
-  launch) [ -f "$F/launch.exit" ] && exit "$(cat "$F/launch.exit")"; echo "com.example.fixture: $(cat "$F/app.pid" 2>/dev/null || echo 1)" ;;
+  get_app_container) mkdir -p "$S/container"; echo "$S/container" ;;
+  launch) env >"$S/env/xcrun.launch"; [ -f "$F/launch.exit" ] && exit "$(cat "$F/launch.exit")"; echo "com.example.fixture: $(cat "$F/app.pid" 2>/dev/null || echo 1)" ;;
   io) for last; do :; done; cp "$F/shot.png" "$last" 2>/dev/null || echo png >"$last" ;;
 esac
 exit 0
@@ -117,8 +118,15 @@ case "$1" in
       [ "$prev" = -c ] && cfg=$a
       case "$a" in -p:RuntimeIdentifier=*) rid=${a#*=} ;; -p:ApplicationVersion=*) ver=${a#*=} ;; -p:ApplicationId=*) id=${a#*=} ;; esac; prev=$a
     done
-    app="$(dirname "$2")/bin/$cfg/net10.0-ios/$rid/Phone.app"; mkdir -p "$app"
+    case "$2" in *UiDriver*) exit 0 ;; esac
+    # this repo builds into artifacts/ (Directory.Build.props); a project elsewhere into its own bin/
+    if [ -f "$F/own-bin" ]; then app="$(dirname "$2")/bin/$cfg/net10.0-ios/$rid/Phone.app"
+    else app="artifacts/bin/$(basename "$2" .csproj)/$(echo "$cfg" | tr '[:upper:]' '[:lower:]')_$rid/Phone.app"; fi
+    mkdir -p "$app"
     python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver" ;;
+  run) # aw-ui-driver: what it was asked, one line a call; a text in driver-miss is not on the screen
+    while [ "$1" != -- ]; do shift; done; shift; echo "$*" >>"$F/driver.calls"
+    if [ -f "$F/driver-miss" ]; then case "$*" in *"$(cat "$F/driver-miss")"*) echo "aw-ui-driver: AW-UIDRIVER-002 no element matches" >&2; exit 2 ;; esac; fi ;;
   test)
     prev=; for a; do [ "$prev" = --results-directory ] && out=$a; prev=$a; done
     mkdir -p "$out"; cp "$F/ctrf.json" "$out/run.ctrf" 2>/dev/null; exit "$(cat "$F/test.exit" 2>/dev/null || echo 0)" ;;
