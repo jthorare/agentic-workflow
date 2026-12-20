@@ -1,6 +1,9 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Worktrees;
@@ -59,6 +62,20 @@ public sealed class WorktreeRemoveCutOffTests
         Assert.False(Directory.Exists(made.Path), $"{made.Path} was left half removed");
         Assert.DoesNotContain(Path.GetFileName(made.Path), await rig.Repo.Git("worktree", "list", "--porcelain"), StringComparison.Ordinal);
         Assert.Empty(await rig.Tracked());
+    }
+
+    [Fact]
+    public async Task The_trust_entry_of_a_removed_tree_goes_also_when_its_caller_has_left()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = (await rig.Create(WorktreeRig.Human(), "feat/trusted")).Value.Path;
+        using var caller = new CancellationTokenSource();
+        var trust = new TrustOfACallerWhoLeaves(caller);
+
+        var removed = await new GitWorktrees(trust).Remove(tree, caller.Token);
+
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
+        Assert.Equal([tree], trust.Removed, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -139,6 +156,22 @@ public sealed class WorktreeRemoveCutOffTests
             cancellationToken.ThrowIfCancellationRequested();   // a release given the caller's token would end here
             Released.Add(worktree.Ref);
             return ValueTask.CompletedTask;
+        }
+    }
+
+    // the caller leaves once the tree is gone, right before its trust entry goes: an entry edited under the caller's token would stay
+    private sealed class TrustOfACallerWhoLeaves(CancellationTokenSource caller) : IAgentTrust
+    {
+        internal List<string> Removed { get; } = [];
+
+        public ValueTask<Result<Unit>> Trust(string directory, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Ok());
+
+        public async ValueTask<Result<Unit>> Untrust(string directory, CancellationToken cancellationToken)
+        {
+            await caller.CancelAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+            Removed.Add(directory);
+            return Results.Ok();
         }
     }
 }
