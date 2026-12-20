@@ -16,7 +16,7 @@ namespace Aw.Sindri.Host;
 /// <param name="services">The host's services; the control plane's own server is asked for when the listener starts, because a command-line process has none.</param>
 /// <param name="launch">The Mate launch whose secret the forwarder adds.</param>
 /// <param name="log">The log.</param>
-internal sealed partial class MateForwarderService(IServiceProvider services, IMateLaunch launch, ILogger<MateForwarderService> log) : IMateForwarder, IHostedService, IAsyncDisposable
+internal sealed partial class MateForwarderService(IServiceProvider services, IMateLaunch launch, ILogger<MateForwarderService> log) : IMateForwarder, IHostedService, IAsyncDisposable, IDisposable
 {
     private const long MaxBody = 1024 * 1024;
     private static readonly string[] _passed = ["Content-Type", "Accept", "MCP-Protocol-Version"];
@@ -29,6 +29,20 @@ internal sealed partial class MateForwarderService(IServiceProvider services, IM
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     public async Task StopAsync(CancellationToken cancellationToken) => await Stop().ConfigureAwait(false);
+
+    // a container disposed with Dispose() (a test scope, a command-line host) finds this one: the listener's host stops itself when it is disposed
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+        {
+            return;
+        }
+
+        var app = _app;
+        (_app, Port) = (null, null);
+        (app as IDisposable)?.Dispose();
+        _gate.Dispose();
+    }
 
     public async ValueTask DisposeAsync()
     {
