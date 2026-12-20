@@ -23,7 +23,9 @@ internal sealed class GetMateService(ISessionHost host, ISessionPanes panes, IMa
         }
 
         var session = new HostRef(HostKind.Tmux, MateSession.Name);
-        var running = await host.Exists(session, cancellationToken).ConfigureAwait(false);
-        return new MateStatus(running ? "running" : "stopped", MateSession.Name, forwarder.Port, panes.Socket, running ? string.Join(' ', host.AttachArgv(session)) : null);
+        var exists = await host.Exists(session, cancellationToken).ConfigureAwait(false);
+        // The session outlives the control plane, the forwarder and the launch secret do not: a session with no forwarder here can't reach its tools, so it reads 'stale'.
+        var state = !exists ? "stopped" : forwarder.Port is null ? "stale" : "running";
+        return new MateStatus(state, MateSession.Name, forwarder.Port, panes.Socket, exists ? string.Join(' ', host.AttachArgv(session)) : null);
     }
 }

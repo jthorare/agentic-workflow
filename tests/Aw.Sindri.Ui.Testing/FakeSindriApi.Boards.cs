@@ -102,6 +102,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, RestartMate answers this refusal and the Mate stays stopped.</summary>
     public Error? RestartMateError { get; set; }
 
+    /// <summary>The token the last RestartMate call carried; a test checks it was not cancelled.</summary>
+    public CancellationToken LastRestartMateToken { get; private set; }
+
     /// <summary>The Mate calls made, in order: 'mate' and 'mate restart'.</summary>
     public IReadOnlyList<string> MateCalls
     {
@@ -129,6 +132,7 @@ internal sealed partial class FakeSindriApi
         lock (_gate)
         {
             _boardCalls.Add("mate restart");
+            LastRestartMateToken = cancellationToken;
             if (RestartMateError is null)
             {
                 MateStatus = new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux -L sindri-launch attach -t snd-mate");

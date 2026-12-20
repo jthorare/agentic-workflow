@@ -11,6 +11,24 @@ namespace Aw.Sindri.Ui.Views.Shell;
 internal sealed partial class ShellWindow
 {
     private IInputElement? _beforeMate;
+    private bool _mateEntry;
+
+    // On the first settle after the drawer opened, focus always moves in; later, only when focus is already in the drawer or on a control that went away (a clicked page keeps it).
+    private void FocusMate()
+    {
+        if (Built<MateDrawer>("MateDrawer") is not { } drawer)
+        {
+            return;
+        }
+
+        var focused = FocusManager?.GetFocusedElement();
+        if (_mateEntry || drawer.HoldsFocus(focused))
+        {
+            drawer.FocusEntry();
+        }
+
+        _mateEntry = _mateEntry && Shell?.Mate.IsBusy == true;
+    }
 
     private void ListenMate(ViewModels.Shell.ShellViewModel shell, bool on)
     {
@@ -26,7 +44,19 @@ internal sealed partial class ShellWindow
 
     private void OnMateChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!string.Equals(e.PropertyName, nameof(MateDrawerViewModel.IsOpen), StringComparison.Ordinal) || sender is not MateDrawerViewModel mate)
+        if (sender is not MateDrawerViewModel mate)
+        {
+            return;
+        }
+
+        // The read that opens the drawer answers after it showed, and a Start swaps the status card for the terminal: focus goes to the card or the Start button once the state settles.
+        if (string.Equals(e.PropertyName, nameof(MateDrawerViewModel.IsBusy), StringComparison.Ordinal) && !mate.IsBusy && mate.IsOpen)
+        {
+            Dispatcher.UIThread.Post(FocusMate, DispatcherPriority.Loaded);
+            return;
+        }
+
+        if (!string.Equals(e.PropertyName, nameof(MateDrawerViewModel.IsOpen), StringComparison.Ordinal))
         {
             return;
         }
@@ -34,7 +64,8 @@ internal sealed partial class ShellWindow
         if (mate.IsOpen)
         {
             _beforeMate = FocusManager?.GetFocusedElement();
-            Dispatcher.UIThread.Post(() => Built<MateDrawer>("MateDrawer")?.FocusTerminal(), DispatcherPriority.Loaded);
+            _mateEntry = true;
+            Dispatcher.UIThread.Post(FocusMate, DispatcherPriority.Loaded);
             return;
         }
 

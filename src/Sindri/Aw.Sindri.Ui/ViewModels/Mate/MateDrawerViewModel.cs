@@ -9,7 +9,8 @@ namespace Aw.Sindri.Ui.ViewModels.Mate;
 /// <summary>
 /// The Centralized Mate's drawer (Boards PR 8): a layer over the page, opened by Cmd+Shift+M (Ctrl+Shift+M elsewhere), that holds one live terminal on the Mate's session (<c lang="text">claude-code/snd-mate</c>).
 /// Opening reads GET /sindri/mate; when the session runs, the terminal attaches, and when it doesn't, the drawer offers Start (POST /sindri/mate/restart). Closing cancels the read and the stream, never the Mate:
-/// its session stays up for the next open.
+/// its session stays up for the next open, and a start in flight finishes (it has its own limit; closing the drawer must not leave the Mate half replaced).
+/// Keys, pastes and the fitted size go to the session's socket through <see cref="SendKey"/>, <see cref="SendPaste"/> and <see cref="Fit"/>.
 /// </summary>
 internal sealed class MateDrawerViewModel : ObservableObject
 {
@@ -21,8 +22,14 @@ internal sealed class MateDrawerViewModel : ObservableObject
     private readonly ISindriApi _api;
     private readonly Func<Uri?> _apiUrl;
     private readonly ITerminalConnector? _connector;
+    private static readonly TimeSpan _startLimit = TimeSpan.FromMinutes(2);
+
     private CancellationTokenSource? _reads;
+    private CancellationTokenSource? _starts;
     private CancellationTokenSource? _stream;
+    private TerminalSession? _session;
+    private (int Cols, int Rows)? _fit;
+    private bool _stale;
 
     /// <summary>The drawer over its ports.</summary>
     /// <param name="api">The API.</param>
@@ -62,7 +69,7 @@ internal sealed class MateDrawerViewModel : ObservableObject
     public string StatusText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>The Start button's label: Start before the first run, Restart once it runs.</summary>
-    public string StartLabel => IsRunning ? "Restart" : "Start the Mate";
+    public string StartLabel => IsRunning || _stale ? "Restart" : "Start the Mate";
 
     /// <summary>Opens the drawer and reads the Mate's state.</summary>
     internal void Open()
@@ -106,12 +113,20 @@ internal sealed class MateDrawerViewModel : ObservableObject
     /// <returns>When the start finished.</returns>
     internal async Task Start()
     {
-        if (_apiUrl() is not { } url || IsBusy)
+        if (_apiUrl() is not { } url)
+        {
+            StatusText = "Sindri is not running. Start Sindri first.";
+            return;
+        }
+
+        if (IsBusy)
         {
             return;
         }
 
-        var token = Fresh(ref _reads);
+        Cancel(ref _reads);
+        var token = Fresh(ref _starts);
+        _starts?.CancelAfter(_startLimit);
         (IsBusy, StatusText) = (true, "Starting the Mate…");
         try
         {
@@ -119,10 +134,11 @@ internal sealed class MateDrawerViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            // closed while starting: the Mate still starts, and the next open reads it
+            StatusText = "The Mate did not start in time. Try again.";
         }
         finally
         {
+            Cancel(ref _starts);
             IsBusy = false;
         }
     }
@@ -135,6 +151,11 @@ internal sealed class MateDrawerViewModel : ObservableObject
         {
             (IsRunning, StatusText) = (false, "Sindri is not running.");
             return;
+        }
+
+        if (_starts is not null)
+        {
+            return;   // a start in flight shows its own answer
         }
 
         var token = Fresh(ref _reads);
@@ -169,11 +190,15 @@ internal sealed class MateDrawerViewModel : ObservableObject
         }
         else if (!answer.Value.IsRunning)
         {
-            (IsRunning, StatusText) = (false, "The Mate is not running. Start it to ask about your boards, PRs and queue.");
+            _stale = answer.Value.IsStale;
+            (IsRunning, StatusText) = (false, _stale
+                ? "The Mate's session is left from before Sindri restarted and can't reach its tools. Restart it."
+                : "The Mate is not running. Start it to ask about your boards, PRs and queue.");
             StopStream();
         }
         else
         {
+            _stale = false;
             (IsRunning, StatusText) = (true, string.Empty);
             Attach(url);
         }
@@ -193,22 +218,34 @@ internal sealed class MateDrawerViewModel : ObservableObject
         Terminal.Open(new TerminalTarget { Key = Provider + "/" + SessionId, Name = Title, Kind = TerminalKind.Listed, SocketKind = "tmux", CanAttach = true }, TerminalOpenIntent.Type);
         var ends = Fresh(ref _stream);
         var session = new TerminalSession(_connector, Terminal, grid => DrawFrame?.Invoke(grid));
-        _ = Pump(session, new TerminalOpen(url, Provider, SessionId, DefaultCols, DefaultRows), ends);
+        _session = session;
+        var (cols, rows) = _fit ?? (DefaultCols, DefaultRows);
+        _ = TerminalSocketOps.Pump(session, new TerminalOpen(url, Provider, SessionId, cols, rows), ends);
     }
 
-    private static async Task Pump(TerminalSession session, TerminalOpen open, CancellationToken token)
+    /// <summary>A key typed in the terminal goes to the Mate's session.</summary>
+    /// <param name="name">The route name.</param>
+    /// <param name="text">The characters it typed, or null.</param>
+    /// <returns>What became of the key.</returns>
+    internal Task<TerminalKeyFate> SendKey(string name, string? text) =>
+        _session?.SendKey(name, text, CancellationToken.None) ?? Task.FromResult(TerminalKeyFate.Dropped);
+
+    /// <summary>Text pasted into the terminal goes to the Mate's session as one paste.</summary>
+    /// <param name="text">The clipboard's text.</param>
+    /// <returns>What became of the paste.</returns>
+    internal Task<TerminalKeyFate> SendPaste(string text) => TerminalSocketOps.SendPaste(text, _session, Terminal.NoteFate);
+
+    /// <summary>The pane fits a new size: the session gets it, and the next attach opens at it.</summary>
+    /// <param name="cols">The columns.</param>
+    /// <param name="rows">The rows.</param>
+    /// <returns>When the size was sent.</returns>
+    internal Task Fit(int cols, int rows) => TerminalSocketOps.Fit(cols, rows, ref _fit, _session);
+
+    private void StopStream()
     {
-        try
-        {
-            await session.Run(open, token).ConfigureAwait(true);
-        }
-        catch (Exception e) when (e is IOException or InvalidOperationException or System.Net.WebSockets.WebSocketException or HttpRequestException or OperationCanceledException)
-        {
-            // socket errors show as the terminal's own state
-        }
+        _session = null;
+        Cancel(ref _stream);
     }
-
-    private void StopStream() => Cancel(ref _stream);
 
     // A fresh source replaces the one a read or the stream held; the old one is cancelled and disposed, so a late answer never lands (never CancellationToken.None).
     private static CancellationToken Fresh(ref CancellationTokenSource? slot)

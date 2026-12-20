@@ -14,7 +14,7 @@
       <Setter Property="Padding" Value="{StaticResource Space.MD.Thickness}" />
     </Style>
   </UserControl.Styles>
-  <Border x:Name="MateCard" Classes="mate-card focus-region" Width="560" HorizontalAlignment="Right"
+  <Border x:Name="MateCard" Classes="mate-card focus-region" Focusable="True" Width="560" HorizontalAlignment="Right"
           AutomationProperties.Name="{Binding Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Window">
     <DockPanel>
       <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
@@ -26,7 +26,7 @@
         <Button x:Name="MateClose" Grid.Column="2" Content="Close" Click="OnClose" AutomationProperties.Name="Close the Mate" />
       </Grid>
       <StackPanel x:Name="MateStatus" IsVisible="{Binding ShowStatus}" Spacing="12" VerticalAlignment="Center">
-        <TextBlock x:Name="MateStatusText" Text="{Binding StatusText}" TextWrapping="Wrap" />
+        <TextBlock x:Name="MateStatusText" Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         <Button x:Name="MateStart" Content="{Binding StartLabel}" IsEnabled="{Binding !IsBusy}" Click="OnStart" HorizontalAlignment="Left" />
       </StackPanel>
       <Panel IsVisible="{Binding IsRunning}">

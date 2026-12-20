@@ -54,6 +54,7 @@ internal sealed class MateLaunchRegistry(LauncherOptions options) : IMateLaunch
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
+                LaunchSecrets.Delete(options.SecretsDirectory, launch);   // why: the hash may be written while the secret file failed
                 return SindriErrors.MateStartFailed.With("the Mate launch secret could not be stored: " + e.Message);
             }
 

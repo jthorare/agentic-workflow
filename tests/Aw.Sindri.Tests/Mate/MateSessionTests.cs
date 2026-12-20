@@ -1,4 +1,3 @@
-using Aw.Kernel;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
@@ -6,6 +5,7 @@ using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Testing.Mate;
 
 namespace Aw.Sindri.Tests.Mate;
 
@@ -74,7 +74,7 @@ public sealed class MateSessionTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task A_failed_start_forgets_the_launch_so_no_secret_stays_open()
     {
-        _host.FailNextStart(Aw.Sindri.Core.SindriErrors.LaunchTimedOut.With("tmux is down"));
+        _host.FailNextStart(Core.SindriErrors.LaunchTimedOut.With("tmux is down"));
 
         var started = await Starter().Start(4242, TestContext.Current.CancellationToken);
 
@@ -86,7 +86,7 @@ public sealed class MateSessionTests : IDisposable
     public async Task A_restart_replaces_the_session_and_the_old_secret_stops_being_current()
     {
         var ct = TestContext.Current.CancellationToken;
-        var service = Restart(new FixedForwarder(port: 4242));
+        var service = Restart(new FakeMateForwarder(port: 4242));
         _ = await service.Handle(new RestartMateRequest(), ct);
         var first = Current();
 
@@ -103,7 +103,7 @@ public sealed class MateSessionTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task A_forwarder_that_cannot_listen_stops_the_restart_before_any_session_starts()
     {
-        var answer = await Restart(new FixedForwarder(port: null)).Handle(new RestartMateRequest(), TestContext.Current.CancellationToken);
+        var answer = await Restart(new FakeMateForwarder(port: null)).Handle(new RestartMateRequest(), TestContext.Current.CancellationToken);
 
         Assert.Equal("SND-MATE-003", answer.Error.Code);
         Assert.Empty(_host.Started);
@@ -113,10 +113,10 @@ public sealed class MateSessionTests : IDisposable
     public async Task The_status_reads_the_session_and_starts_nothing()
     {
         var ct = TestContext.Current.CancellationToken;
-        var read = new GetMateService(_host, _host, new FixedForwarder(port: null), new FixedCallerContextAccessor(A.Caller().Session().Build()));
+        var read = new GetMateService(_host, _host, new FakeMateForwarder(port: 4242), new FixedCallerContextAccessor(A.Caller().Session().Build()));
 
         var before = await read.Handle(new GetMateRequest(), ct);
-        _ = await Restart(new FixedForwarder(port: 4242)).Handle(new RestartMateRequest(), ct);
+        _ = await Restart(new FakeMateForwarder(port: 4242)).Handle(new RestartMateRequest(), ct);
         var after = await read.Handle(new GetMateRequest(), ct);
 
         Assert.Equal(("stopped", null), (before.Value.State, before.Value.Attach));
@@ -125,11 +125,17 @@ public sealed class MateSessionTests : IDisposable
         _ = Assert.Single(_host.Started);
     }
 
-    private sealed class FixedForwarder(int? port) : IMateForwarder
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_left_from_before_the_control_plane_restarted_reads_stale_not_running()
     {
-        public int? Port => port;
+        var ct = TestContext.Current.CancellationToken;
+        _ = await Restart(new FakeMateForwarder(port: 4242)).Handle(new RestartMateRequest(), ct);
+        var afterRestart = new GetMateService(_host, _host, new FakeMateForwarder(port: null), new FixedCallerContextAccessor(A.Caller().Session().Build()));
 
-        public ValueTask<Result<int>> EnsureStarted(CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<int>>(port is { } p ? p : Aw.Sindri.Core.SindriErrors.MateForwarderDown.With("test: no port"));
+        var status = await afterRestart.Handle(new GetMateRequest(), ct);
+
+        Assert.Equal("stale", status.Value.State);
+        Assert.Null(status.Value.ForwarderPort);
+        Assert.NotNull(status.Value.Attach);
     }
 }

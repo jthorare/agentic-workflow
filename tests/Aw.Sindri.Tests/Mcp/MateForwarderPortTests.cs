@@ -103,4 +103,17 @@ public sealed class MateForwarderPortTests(PlainMcpHost plain) : IClassFixture<P
 
         Assert.Equal([HttpStatusCode.Forbidden, HttpStatusCode.ServiceUnavailable], [origin.StatusCode, none.StatusCode]);
     }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_body_over_1_MiB_is_refused_with_413_and_never_answered_by_the_control_plane()
+    {
+        _ = Services().GetRequiredService<IMateLaunch>().Mint();
+        var port = await Start();
+        var padding = new string('a', (1024 * 1024) + 1);
+
+        using var answer = await _http.SendAsync(Post(port, MateSession.McpPath, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"x\",\"params\":\"" + padding + "\"}"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, answer.StatusCode);
+        Assert.Contains("SND-MATE-003", await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
 }

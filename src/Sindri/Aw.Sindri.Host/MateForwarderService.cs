@@ -57,25 +57,18 @@ internal sealed partial class MateForwarderService(IServiceProvider services, IM
                 return SindriErrors.MateForwarderDown.With("the control plane's own port is not known yet");
             }
 
-            var builder = WebApplication.CreateSlimBuilder();
-            _ = builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
-            _ = builder.Logging.ClearProviders();
-            var app = builder.Build();
-            app.Run(context => Handle(context, control));
-            await app.StartAsync(cancellationToken).ConfigureAwait(false);
-            var bound = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses.Select(static a => new Uri(a).Port).FirstOrDefault() ?? 0;
-            if (bound == 0)
+            var listening = await Listen(control, cancellationToken).ConfigureAwait(false);
+            if (listening.IsError)
             {
-                await app.StopAsync(CancellationToken.None).ConfigureAwait(false);
-                await app.DisposeAsync().ConfigureAwait(false);
-                return SindriErrors.MateForwarderDown.With("the forwarder's listener reported no port");
+                return listening.Error;
             }
 
+            var (app, bound) = listening.Value;
             (_app, Port) = (app, bound);
             LogStarted(log, bound);
             return bound;
         }
-        catch (Exception e) when (e is IOException or InvalidOperationException or System.Net.Sockets.SocketException)
+        catch (Exception e) when (e is IOException or InvalidOperationException or System.Net.Sockets.SocketException or OperationCanceledException)
         {
             return SindriErrors.MateForwarderDown.With(e.Message);
         }
@@ -83,6 +76,34 @@ internal sealed partial class MateForwarderService(IServiceProvider services, IM
         {
             _ = _gate.Release();
         }
+    }
+
+    private async Task<Result<(WebApplication App, int Port)>> Listen(int control, CancellationToken cancellationToken)
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        _ = builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
+        _ = builder.Logging.ClearProviders();
+        var app = builder.Build();
+        app.Run(context => Handle(context, control));
+        try
+        {
+            await app.StartAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await app.DisposeAsync().ConfigureAwait(false);   // why: a failed or cancelled start must not leave a half-started listener behind
+            throw;
+        }
+
+        var bound = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses.Select(static a => new Uri(a).Port).FirstOrDefault() ?? 0;
+        if (bound != 0)
+        {
+            return (app, bound);
+        }
+
+        await app.StopAsync(CancellationToken.None).ConfigureAwait(false);
+        await app.DisposeAsync().ConfigureAwait(false);
+        return SindriErrors.MateForwarderDown.With("the forwarder's listener reported no port");
     }
 
     private async Task Stop()
@@ -159,7 +180,28 @@ internal sealed partial class MateForwarderService(IServiceProvider services, IM
 
         forwarded.Headers.Add(SindriHeaders.Launch, credentials.Launch.Value);
         forwarded.Headers.Add(SindriHeaders.LaunchSecret, credentials.Secret.Value);
-        using var answer = await _upstream.SendAsync(forwarded, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted).ConfigureAwait(false);
+        HttpResponseMessage answer;
+        try
+        {
+            answer = await _upstream.SendAsync(forwarded, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is HttpRequestException || (e is OperationCanceledException && !context.RequestAborted.IsCancellationRequested))
+        {
+            // an oversized body fails inside the upstream send: say 413 for that, 502 when the control plane did not answer
+            var tooLarge = e.GetBaseException() is BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge };
+            context.Response.StatusCode = tooLarge ? StatusCodes.Status413PayloadTooLarge : StatusCodes.Status502BadGateway;
+            await context.Response.WriteAsync(tooLarge ? "SND-MATE-003 the request is over 1 MiB" : "SND-MATE-003 the control plane did not answer (fix: sindri mate restart)", context.RequestAborted).ConfigureAwait(false);
+            return;
+        }
+
+        using (answer)
+        {
+            await Relay(context, answer).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task Relay(HttpContext context, HttpResponseMessage answer)
+    {
         context.Response.StatusCode = (int)answer.StatusCode;
         if (answer.Content.Headers.ContentType is { } type)
         {

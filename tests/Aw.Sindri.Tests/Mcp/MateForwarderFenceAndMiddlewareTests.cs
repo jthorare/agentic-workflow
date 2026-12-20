@@ -65,7 +65,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task The_secret_does_not_open_the_ordinary_mcp_route_as_the_mate()
+    public async Task The_ordinary_route_ignores_the_mate_secret_and_keeps_its_full_tool_list()
     {
         var mate = Mint();
         var ct = TestContext.Current.CancellationToken;

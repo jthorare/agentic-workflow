@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Mate;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Microsoft.Extensions.Time.Testing;
@@ -67,7 +68,7 @@ public sealed class MateDrawerTests : IDisposable
     [Fact]
     public async Task A_refused_start_shows_the_refusal_and_the_mate_stays_stopped()
     {
-        _server.RestartMateError = new Aw.Kernel.Error("SND-MATE-002", Aw.Kernel.ErrorKind.Unavailable, "The Centralized Mate could not be started");
+        _server.RestartMateError = new Kernel.Error("SND-MATE-002", Kernel.ErrorKind.Unavailable, "The Centralized Mate could not be started");
         var drawer = Drawer();
         drawer.Open();
         await Eventually(() => !drawer.IsBusy && drawer.StatusText.Length > 0);
@@ -89,6 +90,72 @@ public sealed class MateDrawerTests : IDisposable
         Assert.False(drawer.IsOpen);
         Assert.DoesNotContain("mate restart", _server.MateCalls, StringComparer.Ordinal);
         Assert.False(drawer.IsRunning);
+    }
+
+    [Fact]
+    public async Task Closing_while_a_start_is_in_flight_does_not_cancel_the_restart()
+    {
+        var gate = new TaskCompletionSource();
+        _server.HoldBoardCall("mate restart", gate.Task);
+        var drawer = Drawer();
+        drawer.Open();
+        await Eventually(() => !drawer.IsBusy && drawer.StatusText.Length > 0);
+
+        var start = drawer.Start();
+        drawer.Close();
+
+        Assert.False(_server.LastRestartMateToken.IsCancellationRequested);
+        gate.SetResult();
+        await start;
+        Assert.Equal("running", _server.MateStatus.State);
+        Assert.False(drawer.IsOpen);
+    }
+
+    [Fact]
+    public async Task Start_with_no_control_plane_says_so_instead_of_doing_nothing()
+    {
+        var drawer = new MateDrawerViewModel(_server, () => null, connector: null);
+
+        await drawer.Start();
+
+        Assert.Contains("Start Sindri first", drawer.StatusText, StringComparison.Ordinal);
+        Assert.Empty(_server.MateCalls);
+    }
+
+    [Fact]
+    public async Task A_session_left_from_a_past_control_plane_offers_Restart_not_the_terminal()
+    {
+        _server.MateStatus = new Ui.Api.Boards.MateStatusView("stale", "snd-mate", ForwarderPort: null, "sindri-launch", Attach: "tmux attach");
+        var drawer = Drawer();
+
+        drawer.Open();
+        await Eventually(() => !drawer.IsBusy && drawer.StatusText.Length > 0);
+
+        Assert.False(drawer.IsRunning);
+        Assert.True(drawer.ShowStatus);
+        Assert.Equal("Restart", drawer.StartLabel);
+        Assert.Contains("restarted", drawer.StatusText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Keys_reach_the_running_mates_socket_and_the_fitted_size_is_what_the_next_attach_opens_at()
+    {
+        _server.MateStatus = new Ui.Api.Boards.MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux attach");
+        var connector = new FakeTerminalConnector { StaysOpen = true };
+        var drawer = new MateDrawerViewModel(_server, () => _url, connector);
+        var before = await drawer.SendKey("a", "a");
+
+        drawer.Open();
+        await Eventually(() => connector.Opens.Count == 1);
+        var typed = await drawer.SendKey("a", "a");
+        await drawer.Fit(90, 30);
+        await drawer.Start();
+        await Eventually(() => connector.Opens.Count == 2);
+
+        Assert.Equal(TerminalKeyFate.Dropped, before);
+        Assert.NotEqual(TerminalKeyFate.Dropped, typed);
+        Assert.Equal((90, 30), (connector.Opens[1].Cols, connector.Opens[1].Rows));
+        drawer.Close();
     }
 
     [Fact]
