@@ -14,7 +14,7 @@ Open the Sindri app on the computer. The app starts Sindri, and Sindri opens the
 
 An open port gives nothing to a caller that isn't paired. Such a caller gets the readiness answer, the pair page and the pairing exchange, and nothing else (see "What the remote port checks").
 
-Off means that nothing listens on the port. `sindri remote off` answers once the port is closed, and a connect is then refused. It holds when the off arrives while serve is still opening the port, and when its caller hangs up. An on, an off and serve's start take turns, so the port always ends as the last one left it. The TLA+ model is in `specs/tla/RemoteSwitch/`.
+Off means that nothing listens on the port. `sindri remote off` answers once the port is closed, and a connect is then refused. A connection that hasn't ended after 1 second is cut, so an open stream or a half-sent request can't hold up Sindri's other commands. It holds when the off arrives while serve is still opening the port, and when its caller hangs up. An on, an off and serve's start take turns, so the port always ends as the last one left it. The TLA+ model is in `specs/tla/RemoteSwitch/`.
 
 ## Connect a phone
 

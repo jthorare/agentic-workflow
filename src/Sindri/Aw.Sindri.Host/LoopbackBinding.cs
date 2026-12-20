@@ -70,7 +70,8 @@ internal static class LoopbackBinding
         // The source is in memory, so no file is read and nothing is watched on disk; the listeners above are code, and this never changes them.
         if (kestrel.ApplicationServices.GetService<RemoteEndpointSource>() is { } remote)
         {
-            _ = kestrel.Configure(new ConfigurationBuilder().Add(remote).Build(), reloadOnChange: true);
+            _ = kestrel.Configure(new ConfigurationBuilder().Add(remote).Build(), reloadOnChange: true)
+                .Endpoint(RemoteEndpointSource.Name, endpoint => endpoint.ListenOptions.Use(next => connection => remote.Track(connection, next)));   // so 'off' can cut what is left
         }
     }
 
