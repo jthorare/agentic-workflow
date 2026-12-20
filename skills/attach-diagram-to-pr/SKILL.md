@@ -40,11 +40,11 @@ With no PR for the current branch, stop: `verdict: blocked`, summary "no open PR
 Pick the source:
 
 1. `--spec <file>`: a `.mmd` Mermaid file or a `.tldraw` file you were given.
-2. Otherwise write one. Read the PR diff (a subagent when it is large) and draw what a reviewer cannot see in the files: the data flow, the call path, the state lifecycle or the stack order. Keep it to 12 nodes. One idea per diagram. Write `$AW_DIR/diagrams/<pr>/<key>.mmd` (flowchart or `stateDiagram-v2`). The key defaults to `overview`.
+2. Otherwise write one. Pick the format from the question the picture answers (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/diagram-formats.md`); a flowchart is not the default. Read the PR diff (a subagent when it is large) and draw what a reviewer cannot see in the files: the data flow, the call path, the state lifecycle or the stack order. Keep it to 12 nodes. One idea per diagram. Write `$AW_DIR/diagrams/<pr>/<key>.mmd` (flowchart or `stateDiagram-v2`). The key defaults to `overview`.
 
 ### 2. Render it
 
-A flow, an architecture or a before-and-after goes through the tldraw tools of the system-design skill:
+Pick the diagram type from the question it answers (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/diagram-formats.md`). A flow, an architecture or a before-and-after goes through the tldraw tools of the system-design skill:
 
 ```bash
 D="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/system-design/scripts"
