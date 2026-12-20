@@ -71,6 +71,7 @@ internal static partial class Labels
         ["SetLinearTriageOnCall"] = "Toggle on-call auto-triage",
         ["FocusRexSession"] = "Open in Rex",
         ["BindAgent"] = "Bind this agent to its work",
+        ["RestartMate"] = "Start or restart the Centralized Mate",
         ["SyncRexWall"] = "Sync to Rex",
         ["RestoreRexWall"] = "Restore Rex windows",
         ["SendReviewFix"] = "Send review fix",
