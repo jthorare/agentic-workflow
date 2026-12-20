@@ -323,7 +323,7 @@ cmd_finish() {
   [ -f "$rd/lenses.tsv" ] || die "round $n was never started (no $rd/lenses.tsv)"
   tv="$(check_review "$c" "" 0)" || fail "the consolidated review fails its verdict check; fix it, then run finish again"
 
-  local tmp; tmp="$(mktemp -d)" || die "mktemp failed"
+  local tmp; tmp="$(mktemp -d "$rd/.finish.XXXXXX")" || die "mktemp failed"
   # shellcheck disable=SC2064
   trap "rm -rf '$tmp'" EXIT
   local lens action reason out prior st capped=0

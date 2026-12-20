@@ -378,6 +378,16 @@ test_an_added_line_shaped_like_an_epoch_header_stays() {
   [ "${AW_TEST_BUSYBOX_DIFF:-}" != 1 ] || grep -qx -- '--- /dev/null' "$R/r2/plan.diff" || fail "epoch line: the added file's old side is not /dev/null"
 }
 
+test_finish_works_when_tmpdir_is_unwritable() {
+  setup
+  rounds start "$P" >/dev/null || fail "unwritable tmpdir: start failed"
+  lenses_for "$R/r1" PASS NEEDS_WORK PASS PASS PASS
+  consolidated "$R/r1/consolidated-review.md" NEEDS_WORK "| R1-01 | HIGH | arch | engineering.md | no lock | add one |"
+  out="$(TMPDIR="$T/no-such-tmpdir" rounds finish "$P" 1 2>&1)" || fail "unwritable tmpdir: finish failed: $out"
+  [ -f "$ROOT/ledger.json" ] || fail "unwritable tmpdir: no ledger"
+  [ -z "$(find "$R/r1" -maxdepth 1 -name '.finish.*' 2>/dev/null)" ] || fail "unwritable tmpdir: temp dir left behind"
+}
+
 test_usage_and_missing_inputs_exit_2() {
   setup
   bash "$SCRIPT" >/dev/null 2>&1; [ $? = 2 ] || fail "usage: no args exits 2"
