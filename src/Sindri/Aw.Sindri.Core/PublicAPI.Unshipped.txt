@@ -30731,12 +30731,6 @@ Aw.Sindri.Core.Events.CollisionSeverity.Warning = 0 -> Aw.Sindri.Core.Events.Col
 Aw.Sindri.Core.Boards.WorktreeCollision
 Aw.Sindri.Core.Boards.WorktreeCollision.<Clone>$() -> Aw.Sindri.Core.Boards.WorktreeCollision!
 Aw.Sindri.Core.Boards.WorktreeCollision.Deconstruct(out string! First, out string! Second, out System.Collections.Generic.IReadOnlyList<string!>! Files, out string? TerraformRoot, out Aw.Sindri.Core.Events.CollisionSeverity Severity) -> void
-Aw.Sindri.Core.Boards.CollisionSeverity
-Aw.Sindri.Core.Boards.CollisionSeverity.Blocking = 1 -> Aw.Sindri.Core.Boards.CollisionSeverity
-Aw.Sindri.Core.Boards.CollisionSeverity.Warning = 0 -> Aw.Sindri.Core.Boards.CollisionSeverity
-Aw.Sindri.Core.Boards.WorktreeCollision
-Aw.Sindri.Core.Boards.WorktreeCollision.<Clone>$() -> Aw.Sindri.Core.Boards.WorktreeCollision!
-Aw.Sindri.Core.Boards.WorktreeCollision.Deconstruct(out string! First, out string! Second, out System.Collections.Generic.IReadOnlyList<string!>! Files, out string? TerraformRoot, out Aw.Sindri.Core.Boards.CollisionSeverity Severity) -> void
 Aw.Sindri.Core.Boards.WorktreeCollision.Equals(Aw.Sindri.Core.Boards.WorktreeCollision? other) -> bool
 Aw.Sindri.Core.Boards.WorktreeCollision.Files.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Boards.WorktreeCollision.Files.init -> void
@@ -30749,11 +30743,6 @@ Aw.Sindri.Core.Boards.WorktreeCollision.Severity.init -> void
 Aw.Sindri.Core.Boards.WorktreeCollision.TerraformRoot.get -> string?
 Aw.Sindri.Core.Boards.WorktreeCollision.TerraformRoot.init -> void
 Aw.Sindri.Core.Boards.WorktreeCollision.WorktreeCollision(string! First, string! Second, System.Collections.Generic.IReadOnlyList<string!>! Files, string? TerraformRoot, Aw.Sindri.Core.Events.CollisionSeverity Severity) -> void
-Aw.Sindri.Core.Boards.WorktreeCollision.Severity.get -> Aw.Sindri.Core.Boards.CollisionSeverity
-Aw.Sindri.Core.Boards.WorktreeCollision.Severity.init -> void
-Aw.Sindri.Core.Boards.WorktreeCollision.TerraformRoot.get -> string?
-Aw.Sindri.Core.Boards.WorktreeCollision.TerraformRoot.init -> void
-Aw.Sindri.Core.Boards.WorktreeCollision.WorktreeCollision(string! First, string! Second, System.Collections.Generic.IReadOnlyList<string!>! Files, string? TerraformRoot, Aw.Sindri.Core.Boards.CollisionSeverity Severity) -> void
 Aw.Sindri.Core.Boards.WorktreeCollisionRules
 Aw.Sindri.Core.Boards.WorktreeChangeSet
 Aw.Sindri.Core.Boards.WorktreeChangeSet.<Clone>$() -> Aw.Sindri.Core.Boards.WorktreeChangeSet!
