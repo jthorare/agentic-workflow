@@ -17,6 +17,7 @@ internal static class SessionRoutes
         Add(parts, "provider", query.Provider);
         Add(parts, "state", query.State);
         Add(parts, "repo", query.Repo);
+        Add(parts, "board", query.Board);
         if (query.InWorkflow is { } inWorkflow)
         {
             parts.Add(inWorkflow ? "inWorkflow=true" : "inWorkflow=false");

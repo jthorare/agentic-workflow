@@ -23,6 +23,7 @@ internal sealed partial class BindAgentValidator : IValidator<BindAgentRequest>
         _ when value.Pr is { } pr && !PullRequest.IsMatch(pr) => "the PR is owner/name#number, such as jthorare/agentic-workflow#4916",
         _ when value.Card is { } card && !BoardCardId.TryFrom(card, out _) => "the card is a board card id (1 to 128 of letters, digits, '.', '_', ':' and '-')",
         _ when value.RexBlock is { } block && !RexBlockId.IsValid(block) => "the Rex block is the REX_BLOCK of your own environment (1 to 128 of letters, digits, '_', '.', ':' and '-')",
+        _ when value.Title is { } title && (string.IsNullOrWhiteSpace(title) || title.Trim().Length > 200) => "the title must be 1 to 200 non-whitespace characters",
         _ => null,
     };
 

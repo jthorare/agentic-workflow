@@ -46,13 +46,7 @@ internal static class RunAreaPreparer
         }
 
         var area = RunArea(plan);
-        var engineOwned = new[] { plan.Worktree, plan.RunDirectory };
-        foreach (var mount in plan.Mounts.Where(m => m is { Optional: false, Kind: PlanMountKind.ReadWrite or PlanMountKind.PerLaunchDir } && !engineOwned.Contains(m.Path, StringComparer.Ordinal)))
-        {
-            _ = Directory.CreateDirectory(mount.Source ?? mount.Path);
-        }
-
-        CreateTmpfsMountPoints(plan);
+        CreateMountPoints(plan);
 
         if (area is null)
         {
@@ -75,12 +69,75 @@ internal static class RunAreaPreparer
         return null;
     }
 
+    private static void CreateMountPoints(SandboxPlan plan)
+    {
+        var engineOwned = new[] { plan.Worktree, plan.RunDirectory };
+        foreach (var mount in plan.Mounts.Where(m => m is { Optional: false, Kind: PlanMountKind.ReadWrite or PlanMountKind.PerLaunchDir } && !engineOwned.Contains(m.Path, StringComparer.Ordinal)))
+        {
+            _ = Directory.CreateDirectory(mount.Source ?? mount.Path);
+        }
+
+        CreateTmpfsMountPoints(plan);
+        CreateLinks(plan);
+    }
+
     // why: bubblewrap can't create a mount point inside a read-only bind, so an optional tmpfs under a host directory that exists gets its directory made first (0700); under a missing one it stays skipped.
     private static void CreateTmpfsMountPoints(SandboxPlan plan)
     {
         foreach (var mount in plan.Mounts.Where(m => m is { Optional: true, Kind: PlanMountKind.Tmpfs } && Path.GetDirectoryName(m.Path) is { } parent && Directory.Exists(parent) && !Directory.Exists(m.Path)))
         {
             _ = OperatingSystem.IsWindows() ? Directory.CreateDirectory(mount.Path) : Directory.CreateDirectory(mount.Path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    // why: Seatbelt plans express remapped HOME entries (home/.gemini -> login, home/.dotnet, home/.nuget/packages) and session-home links as PlanMountKind.Link; create them before self-check so the agent sees its staged login, hooks, skills, and toolchains.
+    private static void CreateLinks(SandboxPlan plan)
+    {
+        foreach (var mount in plan.Mounts)
+        {
+            if (mount.Kind != PlanMountKind.Link || mount.Source is not { } target)
+            {
+                continue;
+            }
+
+            if (string.Equals(mount.Path, target, StringComparison.Ordinal) || (mount.Optional && !Path.Exists(target)))
+            {
+                continue;
+            }
+
+            if (Path.GetDirectoryName(mount.Path) is { Length: > 0 } parent)
+            {
+                _ = Directory.CreateDirectory(parent);
+            }
+
+            RemoveLinkSlot(mount.Path);
+            _ = Directory.Exists(target) ? Directory.CreateSymbolicLink(mount.Path, target) : File.CreateSymbolicLink(mount.Path, target);
+        }
+    }
+
+    private static void RemoveLinkSlot(string path)
+    {
+        var file = new FileInfo(path);
+        if (file.LinkTarget is not null)
+        {
+            file.Delete();
+            return;
+        }
+
+        var dir = new DirectoryInfo(path);
+        if (dir.LinkTarget is not null)
+        {
+            dir.Delete();
+            return;
+        }
+
+        if (file.Exists)
+        {
+            file.Delete();
+        }
+        else if (dir.Exists)
+        {
+            dir.Delete(recursive: true);
         }
     }
 

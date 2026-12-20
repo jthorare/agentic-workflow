@@ -202,18 +202,23 @@ Every skill name and description a provider loads costs tokens in every session,
 
 | Pack | Flag | Skills |
 |------|------|--------|
-| `core` | always | Review, debugging, planning, verification, shipping, the C# scaffolds, `meta`, `judge`, plus `bootstrap` (38 + `bootstrap`) |
-| `design` | `--with-design` (also turns on `external`) | The web and desktop design pipeline: `design-analyze`, `design-language`, `design-mockup`, `design-implement`, `design-refine`, `design-shotgun`, `design-verify` and their web and desktop members (14) |
+| `core` | always | The daily skills: `simplify`, `split-to-prs`, `attach-diagram-to-pr`, `rootCause`, `bugHunt`, `officeHours`, `withInterview`, `enhancePrompt`, `review`, `postReview`, `addressReview`, `prChampion`, `specToProvenPR`, `shipRelease`, `landAndDeploy`, `canary`, `verify-app`, `ui-evidence`, plus `bootstrap` (18 + `bootstrap`) |
+| `planning` | `--with-planning` | Plan reviews and design docs: `autoplan`, `productReview`, `archReview`, `planDesignReview`, `planDevexReview`, `cso`, `system-design`, `system-design-video`, `formal-verify` (9) |
+| `scaffolds` | `--with-scaffolds` | The C# generators: `new-package`, `new-slice`, `new-toolkit` (3) |
+| `design` | `--with-design` (also turns on `external`) | The web and desktop design pipeline: `design-analyze`, `design-language`, `design-mockup`, `design-implement`, `design-refine`, `design-shotgun`, `design-verify` and their web and desktop members, plus `clickable-prototype` and `verify-desktop` (16) |
 | `ios` | `--with-ios` | `design-*-ios` and `verify-ios` (6). The pack also carries the `xcodebuildmcp` MCP server (macOS) and Claude's `swift-lsp` plugin, both on macOS only: off means setup removes that MCP registration from every provider |
-| `extra` | `--with-all` | Rarely used skills: `bugReport`, `ui-before-after` (2) |
+| `extra` | `--with-extra` | Rarely used skills: `bugReport`, `ui-before-after`, `meta`, `judge`, `bugFixOrchestrator`, `testAudit`, `syncDocs`, `weeklyRetro`, `verify-web` (9). `--with-meta` links `meta` alone |
 | `external` | `--with-external`, `--with-design` | The fetched packs: impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk. Off means they are not fetched either |
 
 `--with-all` turns on every pack: use it for CI and for anything that needs every skill linked. Skill evals stage `skills/` directly and never depend on the packs.
 
+A core skill that hands off to a skill in another pack (`canary` to `syncDocs`, `rootCause` to `formal-verify`) still works on a core install. `skills/_preamble.md` tells the agent to read the missing skill's `SKILL.md` through the toolkit link, which holds every skill.
+
 Each run decides the packs on its own. A run without `--with-design` unlinks the design skills a previous run linked:
 1. It removes a symlink only when it points into this toolkit (a native skill) or into `$AW_STATE_DIR/external-skills/` (an external pack that is off).
 2. It never removes a real directory or a symlink to anywhere else, even under a skill's name.
-3. It writes the packs it installed to `$AW_STATE_DIR/installed-packs`, one per line. `providers/install-skills.sh` links the same packs into a separate agent home (`core` when the file is missing).
+3. Its last lines name every skill it unlinked, grouped by pack, with the flag that links each one again.
+4. It writes the packs it installed to `$AW_STATE_DIR/installed-packs`, one per line. `providers/install-skills.sh` links the same packs into a separate agent home (`core` when the file is missing).
 
 ## Symlink Installation
 
