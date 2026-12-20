@@ -30949,6 +30949,29 @@ Aw.Sindri.Core.Mate.IMateStarter
 Aw.Sindri.Core.Mate.IMateStarter.Start(int forwarderPort, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.HostRef!>!>
 Aw.Sindri.Core.Reviews.LinearIssueLinks
 static Aw.Sindri.Core.Reviews.LinearIssueLinks.Find(string? title, string? body, string? branch, System.Collections.Generic.IReadOnlyCollection<string!>! teams) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Reviews.IReviewActionRunner
+Aw.Sindri.Core.Reviews.IReviewActionRunner.Run(string! script, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Reviews.ReviewActionRun!>
+Aw.Sindri.Core.Reviews.ReviewActionEnd
+Aw.Sindri.Core.Reviews.ReviewActionEnd.Cancelled = 4 -> Aw.Sindri.Core.Reviews.ReviewActionEnd
+Aw.Sindri.Core.Reviews.ReviewActionEnd.Exited = 1 -> Aw.Sindri.Core.Reviews.ReviewActionEnd
+Aw.Sindri.Core.Reviews.ReviewActionEnd.Missing = 2 -> Aw.Sindri.Core.Reviews.ReviewActionEnd
+Aw.Sindri.Core.Reviews.ReviewActionEnd.TimedOut = 3 -> Aw.Sindri.Core.Reviews.ReviewActionEnd
+Aw.Sindri.Core.Reviews.ReviewActionRun
+Aw.Sindri.Core.Reviews.ReviewActionRun.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewActionRun!
+Aw.Sindri.Core.Reviews.ReviewActionRun.Deconstruct(out Aw.Sindri.Core.Reviews.ReviewActionEnd End, out int ExitCode, out string! Output) -> void
+Aw.Sindri.Core.Reviews.ReviewActionRun.End.get -> Aw.Sindri.Core.Reviews.ReviewActionEnd
+Aw.Sindri.Core.Reviews.ReviewActionRun.End.init -> void
+Aw.Sindri.Core.Reviews.ReviewActionRun.Equals(Aw.Sindri.Core.Reviews.ReviewActionRun? other) -> bool
+Aw.Sindri.Core.Reviews.ReviewActionRun.ExitCode.get -> int
+Aw.Sindri.Core.Reviews.ReviewActionRun.ExitCode.init -> void
+Aw.Sindri.Core.Reviews.ReviewActionRun.Output.get -> string!
+Aw.Sindri.Core.Reviews.ReviewActionRun.Output.init -> void
+Aw.Sindri.Core.Reviews.ReviewActionRun.ReviewActionRun(Aw.Sindri.Core.Reviews.ReviewActionEnd End, int ExitCode, string! Output) -> void
+override Aw.Sindri.Core.Reviews.ReviewActionRun.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Reviews.ReviewActionRun.GetHashCode() -> int
+override Aw.Sindri.Core.Reviews.ReviewActionRun.ToString() -> string!
+static Aw.Sindri.Core.Reviews.ReviewActionRun.operator !=(Aw.Sindri.Core.Reviews.ReviewActionRun? left, Aw.Sindri.Core.Reviews.ReviewActionRun? right) -> bool
+static Aw.Sindri.Core.Reviews.ReviewActionRun.operator ==(Aw.Sindri.Core.Reviews.ReviewActionRun? left, Aw.Sindri.Core.Reviews.ReviewActionRun? right) -> bool
 Aw.Sindri.Core.Boards.BoardIssueRef
 Aw.Sindri.Core.Boards.BoardIssueRef.BoardIssueRef(string! Key, string? Repo) -> void
 Aw.Sindri.Core.Boards.BoardIssueRef.Key.get -> string!

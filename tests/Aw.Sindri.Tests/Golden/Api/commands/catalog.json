@@ -2332,6 +2332,24 @@
       "confirm": null
     },
     {
+      "action": "RunReviewAction",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/reviews/{owner}/{repo}/{number}/action",
+      "cli": "sindri review action <pr> <command>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RunService",
       "class": "job",
       "allowedCallers": [

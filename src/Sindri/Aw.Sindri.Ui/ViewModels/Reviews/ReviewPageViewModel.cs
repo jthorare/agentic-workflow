@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
@@ -19,9 +20,11 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
     private string _settings = string.Empty;
     private ReviewFocus _seen = ReviewFocus.None;   // where focus really is: o and Enter act on it, not on the last place the page asked for
 
-    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null, Preferences? preferences = null)
+    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null, Preferences? preferences = null, ITerminalConnector? connector = null)
     {
         (_api, _memory, _preferences) = (api, memory ?? new ReviewPanelMemory(), preferences);
+        Chat = new ReviewChatViewModel(api, preferences, connector, static () => Guid.NewGuid().ToString("N")[..16]);
+        Actions = new ReviewActionsViewModel(api, preferences);
         Login = new ReviewLoginViewModel(api);
         Diff = new ReviewDiffViewModel();
         Diff.ViewedChanged += (_, _) => RememberViewed();
@@ -105,6 +108,12 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
 
     /// <summary>The diff.</summary>
     public ReviewDiffViewModel Diff { get; }
+
+    /// <summary>The right-hand review chat (#5525 R3).</summary>
+    public ReviewChatViewModel Chat { get; }
+
+    /// <summary>The custom buttons of the review bar (#5525 R3).</summary>
+    public ReviewActionsViewModel Actions { get; }
 
     /// <summary>True at 1,280 px and wider: the panel column beside the diff, every panel open. Below, the panels stack above the diff, collapsed except required checks.</summary>
     public bool IsWide
@@ -266,6 +275,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         FixTarget = new ReviewFixTarget(pr.Repo, pr.Number, pr.Head.Sha, pr.Head.Sha7, pr.Head.Branch, pr.Author, pr.PostsFixThreads, DocIdOf(page));
         ShowPanels(page);
         ShowGuide(page.Guide);
+        BindSide(pr);
         Diff.Show(page.Diff, viewed);
         if (page.Offline is null)
         {

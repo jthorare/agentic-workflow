@@ -29,6 +29,7 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="ReviewsHiddenRepos">The Reviews queue's hidden repos.</param>
 /// <param name="ReviewsViewed">The files marked Viewed per PR, with their fingerprints.</param>
 /// <param name="ReviewsSeenHeads">The head each PR had when the viewer last opened it.</param>
+/// <param name="ReviewsChat">The review chat pane's width and the custom review buttons.</param>
 internal sealed record PreferencesFile(
     int Version,
     WindowBounds? Window = null,
@@ -52,4 +53,5 @@ internal sealed record PreferencesFile(
     IReadOnlyList<string>? ReviewsFoldedRepos = null,
     IReadOnlyList<string>? ReviewsHiddenRepos = null,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsViewed = null,
-    IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null);
+    IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null,
+    ReviewChatPrefs? ReviewsChat = null);

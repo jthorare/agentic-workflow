@@ -79,6 +79,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/toolkits/{name}/stop"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/pause"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/resume"] = AuditOnlyReason,
+        ["POST /sindri/reviews/{owner}/{repo}/{number}/action"] = "the owner's (#5525 R3): a launched session gets SND-AUTH-002 before the shell runs, and the route writes no ledger event; proven by RunReviewActionTests.A_session_is_refused_and_nothing_runs",
         ["POST /sindri/rex/focus"] = "the owner's (boards spec D6, OwnerCaller): a launched session gets SND-AUTH-002 before Rex runs, and the owner's click appends 'rex.focus.attempted' as the owner; both proven by FocusRexSessionSecurityTests",
         ["POST /sindri/boards/{board}/wall"] = "the owner's (boards spec PR 12, OwnerCaller): a launched session gets SND-AUTH-002 before Rex runs, and the owner's sync appends 'rex.wall.synced' as the owner; both proven by DirectHorizontalRexWallSyncTests",
         ["POST /sindri/boards/{board}/wall/restore"] = "the owner's (issue 5537, OwnerCaller): a launched session gets SND-AUTH-002 before Rex runs, and the owner's restore appends 'rex.wall.synced' (code restored) as the owner; both proven by RestoreRexWallServiceTests",
