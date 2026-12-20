@@ -231,9 +231,13 @@ c7_reviews() {
 
 map_refresh_paused() { prove_get /sindri/services | jq -e 'any(.. | objects; .name? == "context-map-refresh" and .paused == true)' > /dev/null; }
 
+no_job_running() { prove_get '/sindri/jobs?state=running' | jq -e '.jobs | length == 0' > /dev/null; }
+
 c8_no_real_cli() {
   local odd
   map_refresh_paused || { miss "the service context-map-refresh is not paused: its next map build asks an agent CLI to clean the map"; return 1; }
+  # A job that is still running can still ask an agent CLI, so the calls are read after the last one ended.
+  wait_until 90 no_job_running || { miss "a job still runs after 90 s: $(prove_get '/sindri/jobs?state=running' | jq -r '[.jobs[].kind] | unique | join(", ")')"; return 1; }
   odd="$(e2e_cli_calls_ok)" || { miss "the stub CLIs got other calls than the three known probes: $(printf '%s' "$odd" | cut -c1-160 | tr '\n' ';')"; return 1; }
 }
 

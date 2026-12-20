@@ -61,18 +61,19 @@ fi
 [ -n "$out" ] || out="$(mktemp -d "${TMPDIR:-/tmp}/board-e2e-XXXXXX")" || exit 2
 mkdir -p "$out" || exit 2
 # shellcheck source=e2e-lib.sh
-source "$ROOT/tests/ui-checks/e2e-lib.sh"   # for e2e_pids_left and e2e_remove_scratch only: it starts nothing
+source "$ROOT/tests/ui-checks/e2e-lib.sh"   # for e2e_pids_left and e2e_scratch_* only: it starts nothing
 
 worst=0
 stopped=0
 for n in $(seq 1 "$runs"); do
   dir="$out/run-$n"
   mkdir -p "$dir" || exit 2
-  rm -f -- "$dir/scratch.txt"   # with --out on an older folder: that list names a home its run may have kept
+  # The path and its token live in this script only, never in a file, so this run can remove only the folder it makes here.
+  e2e_scratch_new || { echo "run-e2e: no scratch folder" >&2; exit 2; }
   started=$(date +%s)
   # The guard runs in the background so this script can pass a signal on: INT, TERM or HUP here becomes a TERM to the guard (a background job of
   # a script ignores INT), which stops the run's process group and sweeps what is left; the pid report below still prints.
-  CTXUX_OUT="$dir" "$ROOT/scripts/run-test-guard.sh" --timeout "$limit" -- "${command[@]}" &
+  CTXUX_OUT="$dir" BOARD_E2E_SCRATCH="$E2E_SCRATCH" "$ROOT/scripts/run-test-guard.sh" --timeout "$limit" -- "${command[@]}" &
   guard=$!
   trap 'stopped=130; kill -TERM "$guard" 2> /dev/null' INT
   trap 'stopped=143; kill -TERM "$guard" 2> /dev/null' TERM
@@ -95,7 +96,7 @@ for n in $(seq 1 "$runs"); do
   else
     echo "run-e2e: run $n recorded no pid ($dir/pids.txt is missing)" >&2
   fi
-  [ "$left" = 1 ] || e2e_remove_scratch "$dir/scratch.txt"   # a check killed outright (137) never ran its own cleanup
+  [ "$left" = 1 ] || e2e_scratch_remove "$E2E_SCRATCH" "$E2E_SCRATCH_TOKEN"
   echo "run $n: exit $code in ${took}s, $(grep -c . "$dir/pids.txt" 2> /dev/null || echo 0) process(es) recorded, $([ "$left" = 0 ] && echo "none left" || echo "SOME LEFT") (output in $dir)"
   [ "$left" = 0 ] || code=3
   [ "$code" -le "$worst" ] || worst=$code

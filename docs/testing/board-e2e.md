@@ -43,7 +43,7 @@ run 1: exit 1 in 192s, 10 process(es) recorded, none left (output in <dir>/run-1
 | 2 | The setup broke (a fixture step, a missing binary) or the arguments are wrong |
 | 3 | A recorded process outlived its run (`ALIVE <pid> <what>`) |
 | 124 | The guard stopped the run at the time limit |
-| 137 | The check was killed outright; `run-e2e.sh` still lists its processes and removes its scratch folders |
+| 137 | The check was killed outright; `run-e2e.sh` still lists its processes and removes its scratch folder |
 | 130, 143, 129 | INT, TERM or HUP stopped it; the run's processes are stopped and still listed |
 
 ## What it checks
@@ -59,7 +59,7 @@ Each check uses its own card, so one red check does not hide the next. Each chec
 | `c5` | A `board_settle` run for a card whose pull request merged moves the card to Done and archives it; the board stops showing it |
 | `c6` | Work, Wall shows the fixture's 8 panes; "Waiting only" leaves the 2 asking panes; the filter leaves the pane it names |
 | `c7` | Reviews lists the fixture's open pull requests and not the merged one; opening a row shows the review page with its changed file |
-| `c8` | The stubs of the agent CLIs and `gh` got serve's three model-list probes and no other call, and the service `context-map-refresh` is paused |
+| `c8` | The stubs of the agent CLIs and `gh` got serve's three model-list probes and no other call, read when no job runs any more; the service `context-map-refresh` is paused |
 
 The views have no automation ids. The check finds controls by the `x:Name` or the automation name that the driver reports.
 
@@ -79,8 +79,12 @@ At exit, and on INT, TERM and HUP, the check stops the app, runs the fixture's `
 The guard then sweeps by its token. `run-e2e.sh` reads the ledger afterwards and prints `gone` or `ALIVE` per line. A pid counts as alive only
 when its start time matches, so a later process with the same pid is not blamed.
 
-`BOARD_E2E_FAIL_AT=c2` fails that check on purpose. It is the way to see a failed run clean up. `BOARD_E2E_KEEP_HOME=1` keeps the scratch home
-for a look after a red run.
+`BOARD_E2E_FAIL_AT=c2` fails that check on purpose. It is the way to see a failed run clean up. `BOARD_E2E_KEEP_HOME=1` keeps the scratch folder
+for a look after a red run, and prints its path.
+
+A run removes one folder only: the one it made itself. `run-e2e.sh` makes it, and the home, the sessions copy and every other temp file are in it. Its
+path stays in the script's memory, and no file lists it. The folder holds a marker file, `.board-e2e-run`, with a random token of this run. A folder
+without that token stays, so a home that an older run kept is safe.
 
 ## The merged pull request
 

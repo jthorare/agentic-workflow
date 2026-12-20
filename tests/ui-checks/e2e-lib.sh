@@ -78,13 +78,23 @@ e2e_cli_calls_ok() {
 
 e2e_init() {
   e2e_no_outside_calls
+  # The evidence folder first: it stays, so it is not inside the scratch folder.
+  CTXUX_OUT="${CTXUX_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/$1-out-XXXXXX")}" || exit 2
+  # run-e2e.sh makes the scratch folder itself and removes it, also after a check that was killed before its EXIT trap ran. Without it the check makes and
+  # removes its own.
+  if [ -n "${BOARD_E2E_SCRATCH:-}" ]; then
+    E2E_SCRATCH="$BOARD_E2E_SCRATCH" E2E_SCRATCH_TOKEN=""
+    [ -d "$E2E_SCRATCH" ] || { echo "$1: setup failed: no scratch folder at $E2E_SCRATCH" >&2; exit 2; }
+  else
+    e2e_scratch_new || { echo "$1: setup failed: no scratch folder" >&2; exit 2; }
+  fi
+  export TMPDIR="$E2E_SCRATCH"
   ctx_init "$1"
   e2e_stub_clis || setup_fail "could not put the stub CLIs first on PATH ($OUT/stub-bin)"
   E2E_PIDS="$OUT/pids.txt"
   E2E_RESULTS="$OUT/results.txt"
   : > "$E2E_PIDS"
   : > "$E2E_RESULTS"
-  printf '%s\n' "$AW_SINDRI_HOME" "$AW_SINDRI_HOME-sessions" "$AW_UI_DRIVER_DIR" > "$OUT/scratch.txt"
   trap e2e_cleanup EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
@@ -173,22 +183,31 @@ e2e_cleanup() {
   e2e_snapshot
   ctx_cleanup
   xvfb_stop
-  e2e_remove_scratch
+  if [ -n "$E2E_SCRATCH_TOKEN" ]; then e2e_scratch_remove "$E2E_SCRATCH" "$E2E_SCRATCH_TOKEN" || true; fi
   exit "$code"
 }
 
-# The run's own scratch folders (the home, the fixture's sessions copy beside it, the driver dir), read from the list e2e_init wrote ($OUT/scratch.txt, or
-# the file named): each is a mktemp name of this run under the temp root, so nothing else is ever removed. run-e2e.sh calls it too, for a check that was
-# killed before its EXIT trap ran. BOARD_E2E_KEEP_HOME=1 keeps them for a look after a red run. $OUT stays: it holds the evidence.
-e2e_remove_scratch() {
-  [ "${BOARD_E2E_KEEP_HOME:-}" != 1 ] || return 0
-  local tmp="${TMPDIR:-/tmp}" dir
-  while IFS= read -r dir; do
-    case "${dir#"${tmp%/}/"}" in */*) continue ;; esac   # only a folder right under the temp root: `*` in a case pattern also matches a slash
-    case "$dir" in
-      "${tmp%/}/"*-home-?????? | "${tmp%/}/"*-home-??????-sessions | "${tmp%/}/"*-driver-??????) rm -rf -- "$dir" ;;
-    esac
-  done < <(cat "${1:-$OUT/scratch.txt}" 2> /dev/null)
+# The run's scratch folder: the home, the fixture's sessions copy beside it, the driver dir and every other temp file of the run are inside it, so one
+# folder is all there is to remove. Its path and its token stay in the variables of the script that made it and are written to no list: a list outlives its
+# run, and the next run would remove a home that a person kept. The marker file inside holds the token, so a folder that another run made is refused too.
+E2E_SCRATCH_MARKER=".board-e2e-run"
+e2e_scratch_new() { # sets E2E_SCRATCH and E2E_SCRATCH_TOKEN
+  E2E_SCRATCH="" E2E_SCRATCH_TOKEN="$(cat /proc/sys/kernel/random/uuid)" || return 1
+  [ -n "$E2E_SCRATCH_TOKEN" ] || return 1
+  E2E_SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/board-e2e-scratch-XXXXXX")" || return 1
+  printf '%s\n' "$E2E_SCRATCH_TOKEN" > "$E2E_SCRATCH/$E2E_SCRATCH_MARKER"
+}
+
+# Removes the folder $1 when its marker holds the token $2. Everything else is refused (exit 1) and stays. BOARD_E2E_KEEP_HOME=1 keeps the folder too.
+e2e_scratch_remove() {
+  local dir="${1:-}" token="${2:-}"
+  if [ "${BOARD_E2E_KEEP_HOME:-}" = 1 ]; then echo "kept the scratch folder $dir" >&2; return 0; fi
+  if [ -z "$dir" ] || [ -z "$token" ] || [ -L "$dir" ] || [ ! -d "$dir" ] || [ ! -O "$dir" ] || [ -L "$dir/$E2E_SCRATCH_MARKER" ] \
+    || [ "$(cat "$dir/$E2E_SCRATCH_MARKER" 2> /dev/null)" != "$token" ]; then
+    echo "not removed: '$dir' is not a scratch folder that this run made" >&2
+    return 1
+  fi
+  rm -rf -- "$dir"
 }
 
 wait_until() {

@@ -79,8 +79,8 @@ cat > "$W/standin.sh" <<STANDIN
 #!/usr/bin/env bash
 source "$LIB"
 OUT="\$CTXUX_OUT"; E2E_PIDS="\$OUT/pids.txt"; : > "\$E2E_PIDS"
-export AW_SINDRI_HOME="$W/standin-home-abcdef"
-mkdir -p "\$AW_SINDRI_HOME"; echo "\$AW_SINDRI_HOME" > "\$OUT/scratch.txt"
+export AW_SINDRI_HOME="\$BOARD_E2E_SCRATCH/standin-home"
+mkdir -p "\$AW_SINDRI_HOME"; echo "\$BOARD_E2E_SCRATCH" > "$W/standin-scratch"
 setsid sleep 300 </dev/null >/dev/null 2>&1 &
 sleep 300 </dev/null >/dev/null 2>&1 &
 two() { e2e_snapshot; [ "\$(grep -c 'sleep 300' "\$E2E_PIDS")" -ge 2 ]; }
@@ -96,18 +96,35 @@ check_eq "a passing run: both processes it started are listed as gone" "$(run_ca
 check_eq "a failing run: exit 1 and nothing left" "$(run_case fail 60)" "exit=1 recorded=2 alive=0"
 check_eq "a run that hits the time limit: exit 124 and nothing left" "$(run_case hang 3)" "exit=124 recorded=2 alive=0"
 
-check_eq "a check killed outright: exit 137, nothing left and its scratch home removed" \
-  "$(run_case killed 60) home=$([ -e "$W/standin-home-abcdef" ] && echo there || echo gone)" "exit=137 recorded=2 alive=0 home=gone"
-# Only a folder right under the temp root goes; one below a subfolder or a symlink stays.
-mkdir -p "$W/t/own-home-abcdef" "$W/t/precious/keep-home-abcdef" "$W/elsewhere/data-driver-abcdef"; ln -s "$W/elsewhere" "$W/t/lnk"
-printf '%s\n' "$W/t/own-home-abcdef" "$W/t/precious/keep-home-abcdef" "$W/t/lnk/data-driver-abcdef" "$W/t/../t/precious/keep-home-abcdef" > "$W/scratch-list"
-(source "$LIB"; TMPDIR="$W/t" e2e_remove_scratch "$W/scratch-list")
-check_eq "e2e_remove_scratch takes only folders right under the temp root" \
-  "$(for d in t/own-home-abcdef t/precious/keep-home-abcdef elsewhere/data-driver-abcdef; do [ -e "$W/$d" ] && echo "kept" || echo "gone"; done | tr '\n' ' ')" "gone kept kept "
-# A kept home from an older run in the same --out folder: the next run must not read that run's list.
-mkdir -p "$W/old-home-abcdef" "$W/out-reuse/run-1"; echo "$W/old-home-abcdef" > "$W/out-reuse/run-1/scratch.txt"
-bash "$RUN" --timeout 60 --out "$W/out-reuse" -- true > "$W/run-reuse.log" 2>&1
-check_eq "a home that an older run kept in the same --out folder stays" "$([ -e "$W/old-home-abcdef" ] && echo there || echo gone)" "there"
+there() { [ -e "$1" ] && echo there || echo gone; }
+check_eq "a check killed outright: exit 137, nothing left and its scratch folder removed" \
+  "$(run_case killed 60) scratch=$(there "$(cat "$W/standin-scratch")")" "exit=137 recorded=2 alive=0 scratch=gone"
+BOARD_E2E_KEEP_HOME=1 run_case pass 60 > /dev/null
+KEPT="$(cat "$W/standin-scratch")"
+check_eq "BOARD_E2E_KEEP_HOME=1 keeps the scratch folder and its home" "$(there "$KEPT/standin-home")" "there"
+# A run removes only the folder it made itself. The out folder of an older run still has a scratch.txt that points at homes a person kept, one of them
+# with the marker of the run that made it: the next run in that folder leaves them alone.
+mkdir -p "$W/t/old-home-abcdef" "$W/out-reuse/run-1"
+printf '%s\n' "$W/t/old-home-abcdef" "$KEPT" "$KEPT/standin-home" > "$W/out-reuse/run-1/scratch.txt"
+TMPDIR="$W/t" bash "$RUN" --timeout 60 --out "$W/out-reuse" -- bash "$W/standin.sh" pass > "$W/run-reuse.log" 2>&1
+check_eq "a stale scratch.txt in a reused --out folder removes nothing" \
+  "$(there "$W/t/old-home-abcdef") $(there "$KEPT/standin-home") own=$(there "$(cat "$W/standin-scratch")")" "there there own=gone"
+# The refusals, one by one.
+refuses() { # $1 what, $2 dir, $3 token
+  check_eq "e2e_scratch_remove refuses $1" "$( (source "$LIB"; e2e_scratch_remove "$2" "$3" 2> /dev/null); echo "exit=$?") $(there "${4:-$2}")" "exit=1 there"
+}
+TOKEN="$(cat "$KEPT/.board-e2e-run")"
+mkdir -p "$W/t/plain"; echo keep > "$W/t/plain/file"
+ln -s "$KEPT" "$W/t/link"
+mkdir -p "$W/t/linked-marker"; ln -s "$KEPT/.board-e2e-run" "$W/t/linked-marker/.board-e2e-run"
+refuses "a folder without the marker" "$W/t/plain" "$TOKEN"
+refuses "a folder of another run (another token)" "$KEPT" "not-its-token"
+refuses "an empty token, also where the marker is missing" "$W/t/plain" ""
+refuses "a link to a folder with the right marker" "$W/t/link" "$TOKEN" "$KEPT/standin-home"
+refuses "a marker that is a link" "$W/t/linked-marker" "$TOKEN"
+refuses "an empty path" "" "$TOKEN" "$KEPT"
+check_eq "e2e_scratch_remove takes the folder whose marker holds the token" "$( (source "$LIB"; e2e_scratch_remove "$KEPT" "$TOKEN"); there "$KEPT")" "gone"
+check_eq "a check killed while KEEP_HOME is off left no scratch folder in the temp root" "$(find "$W/t" -maxdepth 1 -name 'board-e2e-scratch-*' | wc -l)" "0"
 # A process that this test owns, not the run (so the guard can't sweep it), in the run's ledger: it outlived the run.
 sleep 300 </dev/null >/dev/null 2>&1 &
 OUTLIVES=$!
