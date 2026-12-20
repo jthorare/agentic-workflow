@@ -39,8 +39,8 @@ Because these are symlinks, any changes to skill files in the repo are immediate
 ### Adding a New Skill
 
 1. Create the skill directory under `skills/` (or at the repo root for standalone skills like `bootstrap`).
-2. Add the skill name to one pack in `providers/skill-packs.sh` (`CORE_SKILLS`, `DESIGN_SKILLS`, `IOS_SKILLS` or `EXTRA_SKILLS`).
-3. Run `./setup.sh` on each machine to create the symlinks for every installed provider. Setup links a skill outside the core pack only with its flag (`--with-design`, `--with-ios`) or `--with-all`.
+2. Add the skill name to one pack in `providers/skill-packs.sh` (`CORE_SKILLS`, `PLANNING_SKILLS`, `SCAFFOLD_SKILLS`, `DESIGN_SKILLS`, `IOS_SKILLS` or `EXTRA_SKILLS`).
+3. Run `./setup.sh` on each machine to create the symlinks for every installed provider. Setup links a skill outside the core pack only with its flag (`--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios`, `--with-extra`) or `--with-all`.
 
 ## New Machine Onboarding
 

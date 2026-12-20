@@ -30648,6 +30648,22 @@ static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator ==(Aw.Sindri.Core.Boar
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.get -> Aw.Sindri.Core.Boards.BoardCardRunSummary?
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.init -> void
 static Aw.Sindri.Core.Sandbox.Plan.SeatbeltProfile.TraversalAncestors(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan) -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.Sindri.Core.Boards.IIssueTitleLookup
+Aw.Sindri.Core.Boards.IIssueTitleLookup.Find(string! issueKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.IssueTitleMatch?>
+Aw.Sindri.Core.Boards.IssueTitleMatch
+Aw.Sindri.Core.Boards.IssueTitleMatch.<Clone>$() -> Aw.Sindri.Core.Boards.IssueTitleMatch!
+Aw.Sindri.Core.Boards.IssueTitleMatch.Deconstruct(out string! Title, out Aw.Sindri.Core.Events.BoardCardSource! Source) -> void
+Aw.Sindri.Core.Boards.IssueTitleMatch.Equals(Aw.Sindri.Core.Boards.IssueTitleMatch? other) -> bool
+override Aw.Sindri.Core.Boards.IssueTitleMatch.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.IssueTitleMatch.GetHashCode() -> int
+Aw.Sindri.Core.Boards.IssueTitleMatch.IssueTitleMatch(string! Title, Aw.Sindri.Core.Events.BoardCardSource! Source) -> void
+Aw.Sindri.Core.Boards.IssueTitleMatch.Source.get -> Aw.Sindri.Core.Events.BoardCardSource!
+Aw.Sindri.Core.Boards.IssueTitleMatch.Source.init -> void
+Aw.Sindri.Core.Boards.IssueTitleMatch.Title.get -> string!
+Aw.Sindri.Core.Boards.IssueTitleMatch.Title.init -> void
+override Aw.Sindri.Core.Boards.IssueTitleMatch.ToString() -> string!
+static Aw.Sindri.Core.Boards.IssueTitleMatch.operator !=(Aw.Sindri.Core.Boards.IssueTitleMatch? left, Aw.Sindri.Core.Boards.IssueTitleMatch? right) -> bool
+static Aw.Sindri.Core.Boards.IssueTitleMatch.operator ==(Aw.Sindri.Core.Boards.IssueTitleMatch? left, Aw.Sindri.Core.Boards.IssueTitleMatch? right) -> bool
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.Action.get -> string?
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.Action.init -> void
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Action.get -> string?
