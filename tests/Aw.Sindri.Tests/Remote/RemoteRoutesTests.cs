@@ -15,6 +15,32 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
 {
     private static readonly string[] _methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
+    // A body each post accepts, so its service runs and its owner check decides. What each one names doesn't exist here.
+    private static readonly Dictionary<string, string> _bodies = new(StringComparer.Ordinal)
+    {
+        ["/app/ticket"] = """{"path":"/sindri/sessions/claude-code/x/terminal"}""",
+        ["/sindri/board-cards"] = """{"board":"x","title":"t","localKey":"k"}""",
+        ["/sindri/board-cards/hands-off"] = """{"card":"x","on":true}""",
+        ["/sindri/board-cards/link"] = """{"card":"x","kind":"pr","reference":"o/r#1"}""",
+        ["/sindri/board-cards/move"] = """{"card":"x","column":"Planned"}""",
+        ["/sindri/board-cards/reopen"] = """{"card":"x","reason":"r"}""",
+        ["/sindri/decisions/{}"] = """{"choice":"approve"}""",
+        ["/sindri/home/rows/{}/act"] = """{"action":"answer","text":"t"}""",
+        ["/sindri/linear/issues"] = """{"clientId":"00000000-0000-4000-8000-000000000001","team":"ENG","title":"t"}""",
+        ["/sindri/linear/issues/{}/change"] = """{"opened":{"title":"a"},"set":{"title":"b"}}""",
+        ["/sindri/linear/issues/{}/comments"] = """{"clientId":"00000000-0000-4000-8000-000000000001","body":"b"}""",
+        ["/sindri/linear/projects"] = """{"clientId":"00000000-0000-4000-8000-000000000001","name":"n","teams":["ENG"]}""",
+        ["/sindri/linear/projects/{}/change"] = """{"opened":{"name":"a"},"set":{"name":"b"}}""",
+        ["/sindri/linear/projects/{}/updates"] = """{"clientId":"00000000-0000-4000-8000-000000000001","health":"onTrack","body":"b"}""",
+        ["/sindri/linear/triage/{}/act"] = """{"action":"accept","clientId":"00000000-0000-4000-8000-000000000001"}""",
+        ["/sindri/workflow-runs/{}/nodes/{}/answer"] = """{"text":"t"}""",
+        ["/sindri/workflow/challenges"] = """{"action":"StopProcess"}""",
+        ["/sindri/workflow/challenges/app"] = """{"action":"StopProcess"}""",
+    };
+
+    // Posts that still answer 400 here, so this test doesn't prove that their owner check lets a device through.
+    private static readonly string[] _answer400First = [];
+
     private readonly RouteEndpoint[] _mapped = [.. host.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
         .Where(static e => e.RoutePattern.RawText?.StartsWith("/sindri/test/", StringComparison.Ordinal) != true)];
 
@@ -35,6 +61,62 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         var gets = _mapped.Where(static e => Methods(e).Contains("GET", StringComparer.Ordinal)).Select(static e => RemoteScope.NormalizeRoute(e.RoutePattern.RawText ?? string.Empty)).ToHashSet(StringComparer.Ordinal);
 
         Assert.DoesNotContain(RemoteScope.Reads, read => !gets.Contains(read));
+    }
+
+    // A route on the list whose own service refuses a paired device is a dead route: the phone gets 403 for something the list promises.
+    [Fact(Timeout = 60_000)]
+    public async Task No_listed_route_refuses_a_paired_device()
+    {
+        // Three routes are not called.
+        string[] skipped =
+        [
+            "POST /app/pair",   // the pairing exchange: its caller has no device yet, and a wrong code is a 403 by design
+            "POST /sindri/rex/focus",   // it brings a real window of this machine to the front
+            "POST /sindri/boards/{}/wall",   // it rearranges the real windows of this machine
+        ];
+        var (_, credential) = await host.Device();
+        var listed = (await File.ReadAllTextAsync(Golden.SourcePath(typeof(RemoteRoutesTests).Assembly, "Golden/Remote/allowed-routes.txt"), TestContext.Current.CancellationToken))
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries).Except(skipped, StringComparer.Ordinal).ToList();
+        var refused = new List<string>();
+        var unproven = new List<string>();
+
+        foreach (var route in listed)
+        {
+            var (method, pattern) = (route.Split(' ')[0], route.Split(' ')[1]);
+            using var request = new HttpRequestMessage(new HttpMethod(method), pattern.Replace("{}", "x", StringComparison.Ordinal));
+            request.Headers.Add("Authorization", "Bearer " + credential);
+            request.Content = method == "GET" ? null : new StringContent(_bodies.GetValueOrDefault(pattern, "{}"), System.Text.Encoding.UTF8, "application/json");
+            using var answer = await host.Remote.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);   // the event stream never ends, so only the headers are read
+            if (answer.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized)
+            {
+                refused.Add(route);
+            }
+            else if (answer.StatusCode == System.Net.HttpStatusCode.BadRequest && method == "POST")
+            {
+                unproven.Add(route);
+            }
+        }
+
+        Assert.True(listed.Count > 40);
+        Assert.Empty(refused);
+        Assert.Equal(_answer400First, unproven, StringComparer.Ordinal);
+    }
+
+    // A device may read where the Linear connection stands; connecting an account happens on the computer.
+    [Theory]
+    [InlineData("POST", "/sindri/linear/connection")]
+    [InlineData("POST", "/sindri/linear/connection/teams")]
+    [InlineData("DELETE", "/sindri/linear/connection/write")]
+    public async Task Every_change_to_the_linear_connection_refuses_a_paired_device(string method, string path)
+    {
+        var (_, credential) = await host.Device();
+        using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = method == "POST" ? new StringContent("{}", System.Text.Encoding.UTF8, "application/json") : null };
+        request.Headers.Add("Authorization", "Bearer " + credential);
+
+        using var answer = await host.Remote.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, answer.StatusCode);
+        Assert.Contains("SND-AUTH-002", await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]

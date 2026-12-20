@@ -1,11 +1,13 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.LinearConnection;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.LinearConnection;
 
-/// <summary>GET /sindri/linear/connection (Linear hub spec 2026-11-04 §3, Settings, Connections, Linear): owner only.</summary>
+/// <summary>GET /sindri/linear/connection (Linear hub spec 2026-11-04 §3, Settings, Connections, Linear): owner only, at the keyboard or on a paired device.</summary>
 [Lane(TestLane.Unit)]
 public sealed class GetLinearConnectionServiceTests
 {
@@ -41,6 +43,31 @@ public sealed class GetLinearConnectionServiceTests
         Assert.True(result.IsSuccess);
         Assert.Equal(view, result.Value);
     }
+
+    [Fact]
+    public async Task A_paired_device_reads_it_and_a_caller_that_is_still_pairing_does_not()
+    {
+        var ids = new SequentialIdGenerator();
+        using (_slice.Callers.Enter(CallerContext.Remote(device: null, ids)))
+        {
+            Assert.Equal(SindriErrors.AuthRefused.Code, (await Service().Handle(new GetLinearConnectionRequest(), Token)).Error.Code);
+            Assert.Equal(0, _facts.Reads);
+        }
+
+        using var entered = _slice.Callers.Enter(CallerContext.Remote(DeviceId.New(ids), ids));
+        Assert.True((await Service().Handle(new GetLinearConnectionRequest(), Token)).IsSuccess);
+    }
+
+    // why: a paired phone reads this view, so a field that could hold a key has to be a decision somebody makes here
+    [Fact]
+    public void The_view_has_no_field_for_a_key()
+    {
+        Assert.Equal(["CheckedAt", "State"], Fields(typeof(LinearKeyStateView)), StringComparer.Ordinal);
+        Assert.Equal(["Id", "Key", "Name"], Fields(typeof(LinearConnectionTeamView)), StringComparer.Ordinal);   // a team's Key is its short name, such as ENG
+        Assert.Equal(["Read", "Teams", "Write"], Fields(typeof(LinearConnectionView)), StringComparer.Ordinal);
+    }
+
+    private static string[] Fields(Type type) => [.. type.GetProperties().Select(static p => p.Name).Order(StringComparer.Ordinal)];
 
     [Fact]
     public async Task A_failing_read_is_that_error()
