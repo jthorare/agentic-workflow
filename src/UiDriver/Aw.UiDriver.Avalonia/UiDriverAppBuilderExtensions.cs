@@ -27,9 +27,13 @@ public static class UiDriverAppBuilderExtensions
         return asked ? builder.AfterSetup(static _ => DriverRuntime.Start(Environment.GetEnvironmentVariable(DirectoryVariable), static () => RootOf(Application.Current?.ApplicationLifetime))) : builder;
     }
 
-    /// <summary>What the driver drives: the desktop lifetime's main window, else its first open window.</summary>
+    /// <summary>What the driver drives: the desktop lifetime's main window, else its first open window; in an app with one view and no window (a phone), the screen that view is on.</summary>
     /// <param name="lifetime">The app's lifetime.</param>
-    /// <returns>The window, or null while the app has none.</returns>
-    internal static Window? RootOf(IApplicationLifetime? lifetime) =>
-        lifetime is IClassicDesktopStyleApplicationLifetime desktop ? desktop.MainWindow ?? (desktop.Windows.Count > 0 ? desktop.Windows[0] : null) : null;
+    /// <returns>The window or screen, or null while the app has none.</returns>
+    internal static TopLevel? RootOf(IApplicationLifetime? lifetime) => lifetime switch
+    {
+        IClassicDesktopStyleApplicationLifetime desktop => desktop.MainWindow ?? (desktop.Windows.Count > 0 ? desktop.Windows[0] : null),
+        ISingleViewApplicationLifetime { MainView: { } view } => TopLevel.GetTopLevel(view),
+        _ => null,
+    };
 }
