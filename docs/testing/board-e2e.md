@@ -5,8 +5,9 @@ server, opens `sindri-ui` under its own Xvfb with the UI driver on, and drives t
 The forge is the file-backed fake and the agent sessions are fixture files. The check calls no GitHub, Linear or model API and spends nothing.
 It drops the caller's keys, points Jev at a dead loopback port and puts stubs of `codex`, `cursor-agent`, `agy`, `claude` and `gh` first on
 `PATH`. Each stub writes its call to `cli-calls.txt` in the run's output folder and exits 1, so no real CLI runs.
-It also sets `context.labeling.enabled: false` in the scratch profile. Labeling is on by default, and the map build would send three prompts to the
-first agent CLI that answers.
+Two parts of a map build send prompts to the first agent CLI that answers: the cleanup of the map's proposals, and labeling. No profile key turns the
+cleanup off. So the check pauses the service `context-map-refresh`, which starts those builds every minute, before anything else runs. It also sets
+`context.labeling.enabled: false`. The suite imports its map, so it needs no build.
 
 It is a heavy-lane check. A lane lead or the owner runs it by hand on their own box. No CI job runs it (`.agents/rules/csharp-testing.md`, "Lanes").
 
@@ -58,7 +59,7 @@ Each check uses its own card, so one red check does not hide the next. Each chec
 | `c5` | A `board_settle` run for a card whose pull request merged moves the card to Done and archives it; the board stops showing it |
 | `c6` | Work, Wall shows the fixture's 8 panes; "Waiting only" leaves the 2 asking panes; the filter leaves the pane it names |
 | `c7` | Reviews lists the fixture's open pull requests and not the merged one; opening a row shows the review page with its changed file |
-| `c8` | The stubs of the agent CLIs and `gh` got serve's three model-list probes and no other call |
+| `c8` | The stubs of the agent CLIs and `gh` got serve's three model-list probes and no other call, and the service `context-map-refresh` is paused |
 
 The views have no automation ids. The check finds controls by the `x:Name` or the automation name that the driver reports.
 

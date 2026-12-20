@@ -68,6 +68,7 @@ stopped=0
 for n in $(seq 1 "$runs"); do
   dir="$out/run-$n"
   mkdir -p "$dir" || exit 2
+  rm -f -- "$dir/scratch.txt"   # with --out on an older folder: that list names a home its run may have kept
   started=$(date +%s)
   # The guard runs in the background so this script can pass a signal on: INT, TERM or HUP here becomes a TERM to the guard (a background job of
   # a script ignores INT), which stops the run's process group and sweeps what is left; the pid report below still prints.

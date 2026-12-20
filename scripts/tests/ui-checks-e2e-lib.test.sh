@@ -98,6 +98,16 @@ check_eq "a run that hits the time limit: exit 124 and nothing left" "$(run_case
 
 check_eq "a check killed outright: exit 137, nothing left and its scratch home removed" \
   "$(run_case killed 60) home=$([ -e "$W/standin-home-abcdef" ] && echo there || echo gone)" "exit=137 recorded=2 alive=0 home=gone"
+# Only a folder right under the temp root goes; one below a subfolder or a symlink stays.
+mkdir -p "$W/t/own-home-abcdef" "$W/t/precious/keep-home-abcdef" "$W/elsewhere/data-driver-abcdef"; ln -s "$W/elsewhere" "$W/t/lnk"
+printf '%s\n' "$W/t/own-home-abcdef" "$W/t/precious/keep-home-abcdef" "$W/t/lnk/data-driver-abcdef" "$W/t/../t/precious/keep-home-abcdef" > "$W/scratch-list"
+(source "$LIB"; TMPDIR="$W/t" e2e_remove_scratch "$W/scratch-list")
+check_eq "e2e_remove_scratch takes only folders right under the temp root" \
+  "$(for d in t/own-home-abcdef t/precious/keep-home-abcdef elsewhere/data-driver-abcdef; do [ -e "$W/$d" ] && echo "kept" || echo "gone"; done | tr '\n' ' ')" "gone kept kept "
+# A kept home from an older run in the same --out folder: the next run must not read that run's list.
+mkdir -p "$W/old-home-abcdef" "$W/out-reuse/run-1"; echo "$W/old-home-abcdef" > "$W/out-reuse/run-1/scratch.txt"
+bash "$RUN" --timeout 60 --out "$W/out-reuse" -- true > "$W/run-reuse.log" 2>&1
+check_eq "a home that an older run kept in the same --out folder stays" "$([ -e "$W/old-home-abcdef" ] && echo there || echo gone)" "there"
 # A process that this test owns, not the run (so the guard can't sweep it), in the run's ledger: it outlived the run.
 sleep 300 </dev/null >/dev/null 2>&1 &
 OUTLIVES=$!

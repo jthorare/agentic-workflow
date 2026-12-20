@@ -184,8 +184,8 @@ e2e_remove_scratch() {
   [ "${BOARD_E2E_KEEP_HOME:-}" != 1 ] || return 0
   local tmp="${TMPDIR:-/tmp}" dir
   while IFS= read -r dir; do
+    case "${dir#"${tmp%/}/"}" in */*) continue ;; esac   # only a folder right under the temp root: `*` in a case pattern also matches a slash
     case "$dir" in
-      */../* | */..) ;;
       "${tmp%/}/"*-home-?????? | "${tmp%/}/"*-home-??????-sessions | "${tmp%/}/"*-driver-??????) rm -rf -- "$dir" ;;
     esac
   done < <(cat "${1:-$OUT/scratch.txt}" 2> /dev/null)

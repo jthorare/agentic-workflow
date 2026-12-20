@@ -17,7 +17,7 @@
 #   c6 live-wall    Work -> Wall shows the fixture's 8 panes; "Waiting only" leaves the 2 asking ones; the filter leaves the one it names
 #   c7 reviews      Reviews lists the fixture's open pull requests; opening one shows its review page with the changed file
 #
-#   c8 no-real-cli  the stubs of the agent CLIs and gh got only serve's three model-list probes, so nothing else asked for a real one
+#   c8 no-real-cli  the stubs of the agent CLIs and gh got only serve's three model-list probes, so nothing else asked for a real one; context-map-refresh is paused
 #
 #   bash tests/ui-checks/board-e2e.sh     exit 0 every check passed; 1 a check failed (one FAIL line each); 2 the setup broke
 # Run it guarded, never bare (it starts an Xvfb, serve and Temporal): tests/ui-checks/run-e2e.sh, which is
@@ -229,8 +229,11 @@ c7_reviews() {
   wait_until 20 review_page_titled "Add a retry budget to sync" || { miss "the review page's title is not the pull request's 'Add a retry budget to sync'"; return 1; }
 }
 
+map_refresh_paused() { prove_get /sindri/services | jq -e 'any(.. | objects; .name? == "context-map-refresh" and .paused == true)' > /dev/null; }
+
 c8_no_real_cli() {
   local odd
+  map_refresh_paused || { miss "the service context-map-refresh is not paused: its next map build asks an agent CLI to clean the map"; return 1; }
   odd="$(e2e_cli_calls_ok)" || { miss "the stub CLIs got other calls than the three known probes: $(printf '%s' "$odd" | cut -c1-160 | tr '\n' ';')"; return 1; }
 }
 
@@ -246,11 +249,17 @@ fixture() { # $1 log name, then the fixture verb: every verb that starts or rest
   e2e_record_serve
 }
 fixture up up
-# The map build names its features with the first agent CLI that answers (context.labeling, on by default): off before the first build, so nothing asks a
-# model; c8 checks it. `reviews up` takes a context: block only with the fixture's own sources in it (projects_profile), so they are written here too.
+# Two parts of a map build ask the first agent CLI that answers, and c8 checks that neither does:
+#   - the cleanup of the map's proposals (CleanMapService). No profile key stops it, so the service that starts the builds every minute is paused. Only a
+#     service that the profile names can be paused, and the pause is a ledger event, so it holds over every later restart. The suite imports its map.
+#   - labeling (context.labeling, on by default): off, should a build ever run. `reviews up` takes a context: block only with the fixture's own sources in
+#     it (projects_profile), so they are written here too.
 profile="$AW_SINDRI_HOME/profile/profile.yaml"
-awk '{print} /^user:/ {print "context:\n  labeling: { enabled: false }\n  sources:\n    linear: { teams: [SPL] }\n    github: { repos: [acme/api, acme/web] }"}' "$profile" > "$OUT/profile.yaml" \
-  && cp "$OUT/profile.yaml" "$profile" && bash "$PROVE" profile validate > "$OUT/profile-validate.log" 2>&1 || setup_fail "could not turn the map's labeling off in $profile"
+awk '{print} /^user:/ {print "context:\n  labeling: { enabled: false }\n  sources:\n    linear: { teams: [SPL] }\n    github: { repos: [acme/api, acme/web] }"}
+  /^  heartbeat:/ {print "  context-map-refresh: { every: 24h }"}' "$profile" > "$OUT/profile.yaml" \
+  && cp "$OUT/profile.yaml" "$profile" && bash "$PROVE" profile validate > "$OUT/profile-validate.log" 2>&1 || setup_fail "could not turn the map's model calls off in $profile"
+pause_map_refresh() { human services pause context-map-refresh > "$OUT/pause-map-refresh.log"; map_refresh_paused; }   # again until the saved profile is live
+wait_until 30 pause_map_refresh || setup_fail "could not pause context-map-refresh (see $OUT/pause-map-refresh.log)"
 fixture context context up
 fixture reviews reviews up
 fixture wall wall up
