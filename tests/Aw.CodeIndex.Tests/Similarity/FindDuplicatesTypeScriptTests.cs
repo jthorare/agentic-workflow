@@ -1,4 +1,6 @@
 using Aw.CodeIndex.Core.Facade;
+using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Testing;
 
 namespace Aw.CodeIndex.Tests.Similarity;
 
@@ -51,6 +53,20 @@ public sealed class FindDuplicatesTypeScriptTests
         Assert.Equal(("web/orders.tsx", "orderSum", "web/pricing.ts", "lineTotal", DuplicateKind.Logic), (finding.Path, finding.Symbol, finding.ExistingPath, finding.ExistingSymbol, finding.Kind));
         Assert.Equal(DuplicateSeverity.Blocking, finding.Severity);
         Assert.Equal(1, answer.Checked);
+    }
+
+    // The graph layer names every non-C# file too; it must not replace a parsed file's rows with symbols that have no shape.
+    [Fact]
+    public async Task A_copy_of_indexed_ts_code_matches_the_index_when_the_graph_layer_runs()
+    {
+        var graph = new FakeGraphRunner { Graph = new GraphSnapshot([new GraphNode("n1", "web/pricing.ts", "lineTotal", 1, Community: null), new GraphNode("n2", "web/pricing.ts", "clamp", 12, Community: null)], []) };
+        var copy = Pricing.Replace("lineTotal", "orderSum", StringComparison.Ordinal).Replace("clamp", "clampCopy", StringComparison.Ordinal);
+
+        var harness = await new DuplicatesHarness().Branch(Files(("web/pricing.ts", Pricing)), Files(("web/pricing.ts", Pricing), ("web/orders.ts", copy)), indexed: true, graph);
+        var answer = (await harness.Check()).Value;
+
+        Assert.Equal(1, graph.Runs);
+        Assert.Contains(answer.Findings, f => f.Path == "web/orders.ts" && f.Symbol == "orderSum" && f.ExistingPath == "web/pricing.ts" && f.ExistingSymbol == "lineTotal");
     }
 
     [Fact]
