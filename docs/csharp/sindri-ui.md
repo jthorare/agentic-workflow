@@ -964,7 +964,7 @@ Two list pages whose rows and actions are what the `connection_*` and `memory_*`
 
 ## Phone: the screens over the ssh link
 
-`src/Sindri/Aw.Sindri.Ui.Phone` holds the phone's screens. A head shows `PhoneApp`'s view in its single-view lifetime. No iOS head exists yet.
+`src/Sindri/Aw.Sindri.Ui.Phone` holds the phone's screens. A head shows `PhoneApp`'s view in its single-view lifetime. `src/Sindri/Aw.Sindri.Ui.iOS` is the iPhone head. **Nobody has built it for iOS yet.**
 The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_type`). The package reaches the link library through `Aw.RemoteLink.Core` only.
 
 - **Screens**: Computers, Add and Edit computer, Sign in with a key, Fingerprint, Connecting, one failure screen for each `LinkFailure`, Home, Lock and Lock settings. The five tabs of Home say that they are not here yet.
@@ -975,3 +975,20 @@ The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_ty
 - **Dark only.**
 
 `tests/Aw.Sindri.Ui.Phone.Tests` draws each screen at 390 x 844, at normal and at 1.5x text. `ScreenTests` fails on text that is cut, a control outside the screen, a small tap target and a control with no name. `AW_UI_FRAMES=1` writes the pictures.
+
+### The iPhone head
+
+`src/Sindri/Aw.Sindri.Ui.iOS` starts `PhoneApp` and fills its ports with the iPhone's own parts. It needs a Mac with Xcode and the `ios` workload, so `AgenticWorkflow.slnx` doesn't hold it and a Linux build never sees it. The owner builds it on their own Mac. No GitHub workflow builds it.
+
+```bash
+dotnet build src/Sindri/Aw.Sindri.Ui.iOS/Aw.Sindri.Ui.iOS.csproj -c Debug -p:RuntimeIdentifier=iossimulator-arm64
+```
+
+- **The key** (`EnclaveKey`): a P-256 key in the Secure Enclave, one for each computer. The app can sign with it and can't read it. The simulator has no Secure Enclave, so there the keychain holds the key.
+- **The secrets** (`KeychainLinks`): the trusted fingerprint, the device credential and the install id, one keychain entry for each computer. They stay on this phone. Removing a computer deletes its entry and its key.
+- **The computers** (`PhoneFile`): one JSON file without secrets, outside the backup.
+- **The lock** (`OwnerCheck`): Face ID, Touch ID or the passcode.
+- **Local network**: iOS has no call that says whether it blocks the app, so `LocalNetworkDenied` is always false there and the "Can't reach" screen shows.
+- **Formats with Linux tests** (`Aw.Sindri.Ui.Phone/Storage`): the file, the keychain entry, the ssh form of the public key and of a signature.
+- **Public repo**: the bundle id is the placeholder `com.example.sindri`. A release passes `-p:ApplicationId=...`. The repo names no team, certificate or profile.
+- **One screen with made-up data**: in a Debug build, `AW_PHONE_FIXTURE=5.1-wrong-password` shows that screen. The names are in `Fixtures/PhoneFixtures.cs`. A name that no screen has leaves the app as it is. `AW_UI_DRIVER=1` starts the UI driver. A Release build compiles neither (`scripts/tests/ios-project.test.sh`).

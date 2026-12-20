@@ -1,16 +1,16 @@
 using Aw.RemoteLink.Core;
-using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Phone.ViewModels;
-using Aw.Sindri.Ui.ViewModels;
 
-namespace Aw.Sindri.Ui.Phone.Tests.Views;
+namespace Aw.Sindri.Ui.iOS.Fixtures;
 
-/// <summary>Every screen of the app, by the name of its mockup.</summary>
-internal static class Screens
+/// <summary>Every screen of the app with made-up data, by the name of its mockup. Debug builds show one with AW_PHONE_FIXTURE=name; the screen tests draw all of them.</summary>
+internal static class PhoneFixtures
 {
+    private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "joi");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
-    private static readonly Dictionary<string, Func<ObservableObject>> _all = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<object>> _all = new(StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(
             new ComputerRow("studio-mac", "joi@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
@@ -21,10 +21,10 @@ internal static class Screens
         ["2r-add-computer-pasted"] = () => Form(FormMode.Add, "ssh joi@studio-mac.local -p 2222"),
         ["2c-edit-computer"] = () => Form(FormMode.Edit, "studio-mac.local"),
         ["2b-use-a-key"] = () => new KeyLineViewModel(
-            PhoneRig.Studio, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBQx7k= sindri-phone:studio", new MemoryClipboard(), Wait, Skip),
-        ["3-fingerprint"] = () => new FingerprintViewModel(PhoneRig.Studio, _first, Wait, Wait),
+            _studio, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBQx7k= sindri-phone:studio", new NoClipboard(), Wait, Skip),
+        ["3-fingerprint"] = () => new FingerprintViewModel(_studio, _first, Wait, Wait),
         ["3b-fingerprint-changed"] = () => new FingerprintViewModel(
-            PhoneRig.Studio, _first with { IsChanged = true, OldType = "ssh-ed25519", OldSha256 = "Qx7kUpJWGl7E1IGOnThbg6kXCspRomTxdCARLviKw6E" }, Wait, Wait),
+            _studio, _first with { IsChanged = true, OldType = "ssh-ed25519", OldSha256 = "Qx7kUpJWGl7E1IGOnThbg6kXCspRomTxdCARLviKw6E" }, Wait, Wait),
         ["4-connecting"] = Connecting,
         ["4b-home-reconnecting"] = () => Home(LinkState.Reconnecting(1)),
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
@@ -47,7 +47,7 @@ internal static class Screens
         ["5.14-remote-off"] = () => Failure(LinkFailure.RemoteOff),
         ["5.15-other"] = () => Failure(LinkFailure.Other),
         ["11-remove"] = () => Remove(problem: null),
-        ["11b-remove-failed"] = () => Remove(KeyRemovalText.WhyNot(PhoneRig.Studio, LinkState.Failed(LinkFailure.Other, "removing the key failed: can't read /Users/joi/.ssh/authorized_keys"))),
+        ["11b-remove-failed"] = () => Remove(KeyRemovalText.WhyNot(_studio, LinkState.Failed(LinkFailure.Other, "removing the key failed: can't read /Users/joi/.ssh/authorized_keys"))),
         ["L1-locked"] = () => new LockViewModel("Face ID", asks: true, static _ => Task.CompletedTask),
         ["L2-cover"] = () => new LockViewModel("Face ID", asks: false, static _ => Task.CompletedTask),
         ["L3-lock-settings"] = () => new LockSettingsViewModel(on: true, TimeSpan.FromMinutes(5), static (_, _) => Task.FromResult<string?>(null), Skip),
@@ -55,7 +55,9 @@ internal static class Screens
 
     internal static IEnumerable<string> Names => _all.Keys;
 
-    internal static ObservableObject Make(string name) => _all[name]();
+    internal static object Make(string name) => _all[name]();
+
+    internal static bool Has(string? name) => name is not null && _all.ContainsKey(name);
 
     private static Task Wait() => Task.CompletedTask;
 
@@ -73,26 +75,26 @@ internal static class Screens
     }
 
     private static ComputerFormViewModel Form(FormMode mode, string host) =>
-        new(mode, PhoneRig.Studio, new OneTimePassword(), new FormActions(static _ => Task.CompletedTask, static _ => Task.CompletedTask, Skip, Skip)) { Host = host };
+        new(mode, _studio, new OneTimePassword(), new FormActions(static _ => Task.CompletedTask, static _ => Task.CompletedTask, Skip, Skip)) { Host = host };
 
     private static ConnectingViewModel Connecting()
     {
-        var view = new ConnectingViewModel(PhoneRig.Studio, Wait);
+        var view = new ConnectingViewModel(_studio, Wait);
         view.Follow(LinkPhase.CheckingSindri);
         return view;
     }
 
     private static HomeViewModel Home(LinkState state)
     {
-        var home = new HomeViewModel(PhoneRig.Studio, Wait, Skip);
+        var home = new HomeViewModel(_studio, Wait, Skip);
         home.Follow(state);
         return home;
     }
 
     private static RemoveComputerViewModel Remove(string? problem)
     {
-        var told = problem is null ? null : PhoneLabels.KeyNotConfirmed(PhoneRig.Studio, problem);
-        var view = new RemoveComputerViewModel(PhoneRig.Studio, hasKey: true, _ => Task.FromResult(told), Wait);
+        var told = problem is null ? null : PhoneLabels.KeyNotConfirmed(_studio, problem);
+        var view = new RemoveComputerViewModel(_studio, hasKey: true, _ => Task.FromResult(told), Wait);
         if (told is not null)
         {
             view.Remove.Execute(parameter: null);
@@ -102,5 +104,10 @@ internal static class Screens
     }
 
     private static FailureViewModel Failure(LinkFailure failure, bool localNetworkDenied = false) =>
-        new("studio-mac", FailureText.For(failure, PhoneRig.Studio, detail: null, localNetworkDenied), static _ => Task.CompletedTask, Skip);
+        new("studio-mac", FailureText.For(failure, _studio, detail: null, localNetworkDenied), static _ => Task.CompletedTask, Skip);
+
+    private sealed class NoClipboard : IClipboard
+    {
+        public Task<bool> SetText(string text, CancellationToken cancellationToken) => Task.FromResult(true);
+    }
 }
