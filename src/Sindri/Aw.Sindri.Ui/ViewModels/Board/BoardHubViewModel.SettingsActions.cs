@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -189,7 +190,7 @@ internal sealed partial class BoardHubViewModel
         ApplyLoadedBindings(boardId, read, listed);
     }
 
-    private void ApplyLoadedBindings(string boardId, int read, Aw.Kernel.Result<BoardBindingsListView> listed)
+    private void ApplyLoadedBindings(string boardId, int read, Result<BoardBindingsListView> listed)
     {
         if (read != _reads || !string.Equals(_board, boardId, StringComparison.Ordinal))
         {
