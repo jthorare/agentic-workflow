@@ -3,7 +3,7 @@
 # bash 3.2 (macOS /bin/bash): no associative arrays, no mapfile, no ${x,,}; an empty array under set -u is an error.
 
 # shellcheck disable=SC2034  # read by the scripts that source this
-IOS_PROJECT_DEFAULT=src/Sindri/Aw.Sindri.Ui.iOS/Aw.Sindri.Ui.iOS.csproj
+IOS_PROJECT_DEFAULT=src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj
 
 # aw_private PATH: 0 when nobody but the owner has any access to it
 aw_private() {
