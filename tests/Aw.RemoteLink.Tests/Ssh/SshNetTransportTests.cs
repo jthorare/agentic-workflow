@@ -1,10 +1,14 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Security.Cryptography;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Infrastructure.Ssh;
+using Renci.SshNet;
+using Renci.SshNet.Messages.Transport;
 
 namespace Aw.RemoteLink.Tests.Ssh;
 
@@ -68,6 +72,37 @@ public sealed class SshNetTransportTests : IDisposable
         Assert.Equal(RemoteLinkErrors.ForwardRefused.Code, forward.Error.Code);
     }
 
+    // With nothing on Sindri's port yet this server looks like one that forbids every forward, so the answer has to name both causes.
+    [Fact]
+    public async Task A_server_that_allows_only_sindris_port_forwards_it_and_its_refusal_names_a_port_that_is_not_open_yet()
+    {
+        using var far = new TcpListener(IPAddress.Loopback, 0);
+        far.Start();
+        var port = ((IPEndPoint)far.LocalEndpoint).Port;
+        using var server = await ScratchSshd.Start(_key, "PermitOpen 127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture));
+        await using var session = await Open(server);
+
+        var open = await session.Forward(port, Ct);
+        far.Stop();
+        var closed = await session.Forward(port, Ct);
+
+        Assert.True(open.IsSuccess, server.Log);
+        Assert.Equal(RemoteLinkErrors.ForwardRefused.Code, closed.Error.Code);
+        Assert.Contains("nothing listens on Sindri's port yet", closed.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(70000)]
+    public async Task A_port_that_does_not_exist_is_an_error_and_not_a_throw(int port)
+    {
+        using var server = await ScratchSshd.Start(_key);
+        await using var session = await Open(server);
+
+        Assert.Equal(RemoteLinkErrors.ForwardFailed.Code, (await session.Forward(port, Ct)).Error.Code);
+    }
+
     [Fact]
     public async Task A_port_where_nothing_listens_yet_is_no_refusal()
     {
@@ -103,12 +138,34 @@ public sealed class SshNetTransportTests : IDisposable
     }
 
     [Fact]
-    public async Task A_server_that_ends_the_session_with_a_goodbye_is_a_drop_too()
+    public async Task A_server_that_closes_the_connection_is_a_drop()
     {
         using var server = await ScratchSshd.Start(_key, "UnusedConnectionTimeout 1");
         await using var session = await Open(server);
 
         _ = await session.Dropped(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+    }
+
+    // No sshd option makes the server send this message by itself, so the test hands it to the library the way its message loop does.
+    [Fact]
+    public async Task A_goodbye_message_from_the_server_is_a_drop_within_seconds()
+    {
+        using var server = await ScratchSshd.Start(_key);
+#pragma warning disable CA2000 // why: the session owns the client and the methods and closes them
+        var methods = new SignInMethods(Environment.UserName, SshSignIn.WithKey(_key));
+        var client = new SshClient(new ConnectionInfo("127.0.0.1", server.Port, Environment.UserName, methods.All));
+#pragma warning restore CA2000
+        await using var session = new SshNetSession(client, methods, TimeProvider.System);
+        await client.ConnectAsync(Ct);
+        session.Watch();
+        const BindingFlags Inner = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        var inner = typeof(BaseClient).GetProperty("Session", Inner)!.GetValue(client)!;
+        var received = inner.GetType().GetMethod("OnDisconnectReceived", Inner, [typeof(DisconnectMessage)])!;
+
+        _ = received.Invoke(inner, [new DisconnectMessage(DisconnectReason.ByApplication, "bye")]);
+
+        _ = await session.Dropped(Ct).WaitAsync(_soon, Ct);
+        Assert.True((await session.Run("true", _soon, Ct)).TimedOut);
     }
 
     [Fact]

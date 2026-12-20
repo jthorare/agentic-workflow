@@ -8,8 +8,9 @@ using Renci.SshNet;
 namespace Aw.RemoteLink.Infrastructure.Ssh;
 
 /// <summary>
-/// One SSH.NET connection. The drop comes from the library's error event, never from 'IsConnected', which stays true after a drop. From the drop on no call goes into the
-/// library again: running calls end, new ones are refused, and the client is closed aside without a wait.
+/// One SSH.NET connection. The drop comes from the library's error event. A server that says goodbye first raises no such event, so a look at 'IsConnected' each second
+/// finds that case; after any other drop 'IsConnected' can stay true. From the drop on no call goes into the library again: running calls end, new ones are refused, and
+/// the client is closed aside without a wait.
 /// </summary>
 internal sealed class SshNetSession : ISshSession
 {
@@ -23,12 +24,14 @@ internal sealed class SshNetSession : ISshSession
     private readonly CancellationTokenSource _gone = new();
 #pragma warning restore CA2213
     private readonly TaskCompletionSource<string> _dropped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly ITimer _look;
     private int _closed;
 
     internal SshNetSession(SshClient client, SignInMethods methods, TimeProvider clock)
     {
         (_client, _methods, _clock) = (client, methods, clock);
         client.ErrorOccurred += (_, e) => Drop(e.Exception.Message);
+        _look = clock.CreateTimer(_ => Look(), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     internal bool IsDropped => _dropped.Task.IsCompleted;
@@ -67,6 +70,11 @@ internal sealed class SshNetSession : ISshSession
         }
 
         using var ends = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _gone.Token);
+        if (remotePort is < 1 or > IPEndPoint.MaxPort)
+        {
+            return RemoteLinkErrors.ForwardFailed.With("the computer named a port that doesn't exist");
+        }
+
         var forward = Forwarding(SshNetForward.Loopback, remotePort);
         try
         {
@@ -77,7 +85,7 @@ internal sealed class SshNetSession : ISshSession
             }
 
             await forward.DisposeAsync().ConfigureAwait(false);
-            return RemoteLinkErrors.ForwardRefused.With("the ssh server on the computer doesn't allow port forwards");
+            return RemoteLinkErrors.ForwardRefused.With("the ssh server on the computer refused the port forward, or nothing listens on Sindri's port yet");
         }
         catch (Exception thrown)
         {
@@ -103,6 +111,9 @@ internal sealed class SshNetSession : ISshSession
         await Aside.Within(Close, SshNetLimits.Close, _clock).ConfigureAwait(false);
     }
 
+    /// <summary>Starts the look for a goodbye. Only a client that signed in: before that it counts as not connected.</summary>
+    internal void Watch() => _look.Change(SshNetLimits.Look, SshNetLimits.Look);
+
     /// <summary>Closes without a wait: the connect failed or nobody wants it any more.</summary>
     internal void Abandon()
     {
@@ -118,7 +129,7 @@ internal sealed class SshNetSession : ISshSession
 
     // The library doesn't say why a forwarded connection failed: it closes the local side, for a server that forbids forwards as for a port where nothing listens.
     // So a connection that closes is tried again with the port of the ssh server itself, which surely listens. When that one gives no greeting either, the server
-    // forbids forwards. The command in between makes sure the computer has dealt with the first connection: it reads both in order.
+    // forbids forwards, or it allows only Sindri's port (PermitOpen) and nothing listens there yet. So the answer names both, and a reconnect tries it a few times. The command in between makes sure the computer has dealt with the first connection: it reads both in order.
     private async ValueTask<bool> RefusesForwards(SshNetForward forward, CancellationToken cancellationToken)
     {
         using var probe = new TcpClient(AddressFamily.InterNetwork);
@@ -181,6 +192,21 @@ internal sealed class SshNetSession : ISshSession
         }
     }
 
+    private void Look()
+    {
+        try
+        {
+            if (Volatile.Read(ref _closed) == 0 && !_client.IsConnected)
+            {
+                Drop("the computer ended the connection");
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // Closed between the two reads.
+        }
+    }
+
     private void Drop(string why)
     {
         if (_dropped.TrySetResult(LinkRules.Clean(why)))
@@ -191,6 +217,7 @@ internal sealed class SshNetSession : ISshSession
 
     private void Close()
     {
+        _look.Dispose();
         _client.Dispose();
         _methods.Dispose();
     }
