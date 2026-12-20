@@ -163,6 +163,25 @@ public sealed partial class BoardColumnBindingTests
         Assert.Equal(["enter In Progress", "exit In Progress", "enter In Progress"], StartedBy(rig));
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_person_who_takes_the_card_out_by_hand_starts_the_leaves_workflow_every_time()
+    {
+        var (rig, card, _) = await AutoMoveRig();
+        _ = (await rig.Bindings.Save(Leaves("In Progress", destination: null), Token)).Value;
+        await rig.CatchUp();
+        await Move(rig, card.Id, "To Do", rig.Harness.Boards.Session);
+        await Move(rig, card.Id, "In Progress", rig.Harness.Boards.Session);
+        await Move(rig, card.Id, "To Do", rig.Harness.Boards.Session);   // stopped: the session's second time
+        await Move(rig, card.Id, "In Progress", rig.Harness.Boards.Session);
+        var before = StartedBy(rig).Count(static s => s is "exit In Progress");
+
+        await HumanMove(rig, card.Id, "To Do");
+        await HumanMove(rig, card.Id, "In Progress");
+        await HumanMove(rig, card.Id, "To Do");
+
+        Assert.Equal(before + 2, StartedBy(rig).Count(static s => s is "exit In Progress"));
+    }
+
     private static SaveBoardBindingRequest Leaves(string column, string? destination) =>
         new(BoardCardsHarness.Bugs.Value, column, BoardBindingRules.EventExit, "bug-to-pr", OutcomeDestination: destination);
 
