@@ -15,7 +15,7 @@ internal static class RemoteAccessServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<RemoteStatusReader>()
+            .AddSingleton<RemoteSwitch>().AddScoped<RemoteStatusReader>()
             .AddScoped<IValidator<GetRemoteStatusRequest>, AcceptAllValidator<GetRemoteStatusRequest>>().AddQuery<GetRemoteStatusRequest, RemoteStatusResponse, GetRemoteStatusService>()
             .AddScoped<IValidator<GetRemoteSessionRequest>, AcceptAllValidator<GetRemoteSessionRequest>>().AddQuery<GetRemoteSessionRequest, RemoteSessionResponse, GetRemoteSessionService>()
             .AddScoped<IValidator<GetRemoteAppAssetRequest>, AcceptAllValidator<GetRemoteAppAssetRequest>>().AddQuery<GetRemoteAppAssetRequest, Core.Remote.RemoteAppAsset, GetRemoteAppAssetService>()

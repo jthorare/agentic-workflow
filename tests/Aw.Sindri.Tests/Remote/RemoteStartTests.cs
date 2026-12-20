@@ -6,6 +6,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Remote;
+using Aw.Sindri.Host;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.Ledger;
@@ -31,6 +32,8 @@ public sealed class RemoteStartTests : IAsyncLifetime
     private HttpClient _owner = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private string Address => "127.0.0.1:" + _port.ToString(CultureInfo.InvariantCulture);
 
     private HookedListener Listener { get => field ?? throw new InvalidOperationException("the host isn't started"); set; }
 
@@ -80,6 +83,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
         Assert.Equal((false, false), await Status());
     }
 
+    // why: the command gate already runs an on after an off, so this passed before RemoteSwitch too; it keeps that order
     [Fact]
     public async Task On_while_an_off_is_still_closing_the_port_ends_with_it_open()
     {
@@ -123,6 +127,38 @@ public sealed class RemoteStartTests : IAsyncLifetime
         Assert.False(await Connects());
     }
 
+    // why: off holds the command gate while it closes the port, and every other command gives up at the gate after 5 seconds
+    [Theory]
+    [InlineData("a paired device's event stream that nobody reads")]
+    [InlineData("an unpaired caller's request whose body never comes")]
+    public async Task Off_with_a_connection_left_open_answers_and_lets_the_next_command_through(string connection)
+    {
+        await (await Host()).Opened;
+        var (device, credential) = await Device();
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, _port, Ct);
+        await Send(client, connection.StartsWith("a paired", StringComparison.Ordinal)
+            ? $"GET /sindri/events HTTP/1.1\r\nHost: {Address}\r\nAuthorization: Bearer {credential}\r\n\r\n"
+            : $"POST /app/pair HTTP/1.1\r\nHost: {Address}\r\nOrigin: http://{Address}\r\n{RemoteRequestRules.MarkerHeader}: {RemoteRequestRules.MarkerValue}\r\nContent-Type: application/json\r\nContent-Length: 100\r\nExpect: 100-continue\r\n\r\n",
+            connection.StartsWith("a paired", StringComparison.Ordinal) ? "HTTP/1.1 200" : "HTTP/1.1 100");
+        using var local = new TcpClient();   // the same half request on Sindri's own port: the cut is for the remote port only
+        await local.ConnectAsync(IPAddress.Loopback, _owner.BaseAddress!.Port, Ct);
+        await Send(local, $"POST /app/pair HTTP/1.1\r\nHost: 127.0.0.1\r\n{SindriHeaders.Caller}: human\r\n{SindriHeaders.Terminal}: 1\r\n{SindriHeaders.Token}: {_token.Value}\r\nContent-Type: application/json\r\nContent-Length: 14\r\nExpect: 100-continue\r\n\r\n", "HTTP/1.1 100 Continue\r\n\r\n");
+        var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Listener.Closing = _ => Task.FromResult(closing.TrySetResult());
+
+        var from = TimeProvider.System.GetTimestamp();
+        var off = Turn("off", Ct);
+        await closing.Task;
+        var next = Turn($"devices/{device.Value}/revoke", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, (await off).Status);
+        Assert.InRange(TimeProvider.System.GetElapsedTime(from), TimeSpan.Zero, TimeSpan.FromSeconds(4));
+        Assert.Equal(HttpStatusCode.OK, (await next).Status);
+        Assert.False(await Connects());
+        await Send(local, "{\"code\":\"abc\"}", "HTTP/1.1 404");   // it was still there and got its own answer: no such page on this port
+    }
+
     // The host the API tests use, with the service 'sindri serve' adds and the real listener behind the hooks.
     private async Task<RemoteStart> Host(Func<CancellationToken, Task>? opening = null)
     {
@@ -138,6 +174,23 @@ public sealed class RemoteStartTests : IAsyncLifetime
         using var request = CallerRequests.Post("/sindri/remote/" + way, json: null, CallerRequests.Human(_token.Value));
         using var response = await _owner.SendAsync(request, cancellationToken);
         return new Answer(response.StatusCode, Code: null, ApiVersion: null, await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    // Sends a request as raw bytes and waits for the first bytes of the answer, so the server is inside the request.
+    private static async Task Send(TcpClient client, string request, string answer)
+    {
+        await client.GetStream().WriteAsync(System.Text.Encoding.ASCII.GetBytes(request), Ct);
+        var buffer = new byte[answer.Length];
+        await client.GetStream().ReadExactlyAsync(buffer, Ct);
+        Assert.Equal(answer, System.Text.Encoding.ASCII.GetString(buffer));
+    }
+
+    private async Task<(DeviceId Id, string Credential)> Device()
+    {
+        var store = (_app ?? throw new InvalidOperationException("the host isn't started")).Services.GetRequiredService<IPairedDeviceStore>();
+        _ = (await store.Mint(RemoteSecrets.Hash("test-code"), RemoteSecrets.CodeLife, Ct)).Value;
+        var paired = (await store.Pair(RemoteSecrets.Hash("test-code"), RemoteSecrets.Hash("test-credential-of-this-host"), "phone", Ct)).Value.Device;
+        return ((paired ?? throw new InvalidOperationException("the test code didn't pair")).Id, "test-credential-of-this-host");
     }
 
     private async Task<(bool Enabled, bool Listening)> Status()

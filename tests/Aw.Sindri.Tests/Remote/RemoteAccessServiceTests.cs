@@ -34,6 +34,8 @@ public sealed class RemoteAccessServiceTests
 
     private static FixedCallerContextAccessor Device(DeviceId? id = null) => new(CallerContext.Remote(id ?? DeviceId.From("dev_" + new string('7', 32)), new SequentialIdGenerator()));
 
+    private RemoteSwitch Switch => new(_store, _listener, _connections);
+
     private RemoteStatusReader Reader => new(_store, _listener, new SetupSources.FixedBuildStamps());
 
     [Fact]
@@ -51,7 +53,7 @@ public sealed class RemoteAccessServiceTests
     [Fact]
     public async Task On_opens_the_port_records_it_and_answers_the_ssh_command()
     {
-        var status = (await new TurnRemoteOnService(_store, _listener, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel)).Value;
+        var status = (await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel)).Value;
 
         Assert.Equal((true, true, 7494), (status.Enabled, status.Listening, status.RemotePort));
         Assert.Equal((true, "0123456789abcdef0123456789abcdef"), (status.Running, status.InstallId));
@@ -66,7 +68,7 @@ public sealed class RemoteAccessServiceTests
         _ = await _store.SetEnabled(enabled: false, "human:cli", Cancel);
         _listener.FailsToOpen = "the port is taken";
 
-        var answer = await new TurnRemoteOnService(_store, _listener, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel);
+        var answer = await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel);
 
         Assert.Equal(SindriErrors.RemoteOff.Code, answer.Error.Code);
         Assert.False((await _store.State(Cancel)).Value.Enabled);
@@ -75,11 +77,11 @@ public sealed class RemoteAccessServiceTests
     [Fact]
     public async Task Off_closes_the_port_ends_every_open_connection_and_keeps_the_devices()
     {
-        _ = await new TurnRemoteOnService(_store, _listener, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel);
+        _ = await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel);
         var paired = await Pair("phone");
         using var open = _connections.Register(paired.DeviceId);
 
-        var status = (await new TurnRemoteOffService(_store, _listener, _connections, Reader, Owner).Handle(new TurnRemoteOffRequest(), Cancel)).Value;
+        var status = (await new TurnRemoteOffService(Switch, Reader, Owner).Handle(new TurnRemoteOffRequest(), Cancel)).Value;
 
         Assert.Equal((false, false), (status.Enabled, status.Listening));
         Assert.True(open.Token.IsCancellationRequested);
@@ -218,8 +220,8 @@ public sealed class RemoteAccessServiceTests
 
         foreach (var caller in (FixedCallerContextAccessor[])[Session, Device(phone.DeviceId)])
         {
-            Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOnService(_store, _listener, Reader, caller).Handle(new TurnRemoteOnRequest(), Cancel)).Error.Code);
-            Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOffService(_store, _listener, _connections, Reader, caller).Handle(new TurnRemoteOffRequest(), Cancel)).Error.Code);
+            Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOnService(Switch, Reader, caller).Handle(new TurnRemoteOnRequest(), Cancel)).Error.Code);
+            Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOffService(Switch, Reader, caller).Handle(new TurnRemoteOffRequest(), Cancel)).Error.Code);
             Assert.Equal(SindriErrors.AuthRefused.Code, (await new MintPairCodeService(_store, _entropy, _listener, caller).Handle(new MintPairCodeRequest(), Cancel)).Error.Code);
             Assert.Equal(SindriErrors.AuthRefused.Code, (await new RevokeDeviceService(_store, _connections, caller).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).Error.Code);
         }

@@ -92,7 +92,7 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
             return SindriErrors.RemoteOff.With("This process has no web listener, so it can't open the remote port (fix: run 'sindri remote on' against the running control plane)");
         }
 
-        if (addresses.Contains(Url))
+        if (source.Url == Url && addresses.Contains(Url))   // an address Kestrel was told to close can still be listed
         {
             return Unit.Value;
         }

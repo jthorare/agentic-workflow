@@ -1,16 +1,14 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Features.RemoteAccess;
 
-/// <summary>Opens the remote port, then records that it is on. The port opens first: when it can't (SND-REMOTE-004), nothing is recorded and the next start doesn't try again.</summary>
-/// <param name="store">Where the state is kept.</param>
-/// <param name="listener">The remote port.</param>
+/// <summary>Turns remote access on. When the port can't open (SND-REMOTE-004), nothing is recorded, so what was recorded before still decides what the next start does.</summary>
+/// <param name="access">Opens the port and records it.</param>
 /// <param name="reader">Builds the answer.</param>
 /// <param name="callers">The current caller.</param>
-internal sealed class TurnRemoteOnService(IPairedDeviceStore store, IRemoteListener listener, RemoteStatusReader reader, ICallerContextAccessor callers) : IService<TurnRemoteOnRequest, RemoteStatusResponse>
+internal sealed class TurnRemoteOnService(RemoteSwitch access, RemoteStatusReader reader, ICallerContextAccessor callers) : IService<TurnRemoteOnRequest, RemoteStatusResponse>
 {
     public async ValueTask<Result<RemoteStatusResponse>> Handle(TurnRemoteOnRequest request, CancellationToken cancellationToken)
     {
@@ -20,13 +18,7 @@ internal sealed class TurnRemoteOnService(IPairedDeviceStore store, IRemoteListe
             return refused;
         }
 
-        var opened = await listener.Open(cancellationToken).ConfigureAwait(false);
-        if (opened.IsError)
-        {
-            return opened.Error;
-        }
-
-        var written = await store.SetEnabled(enabled: true, callers.Current?.Actor ?? "none", cancellationToken).ConfigureAwait(false);
-        return written.IsError ? written.Error : await reader.Read(cancellationToken).ConfigureAwait(false);
+        var turned = await access.On(callers.Current?.Actor ?? "none", cancellationToken).ConfigureAwait(false);
+        return turned.IsError ? turned.Error : await reader.Read(cancellationToken).ConfigureAwait(false);
     }
 }

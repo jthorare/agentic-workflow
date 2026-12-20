@@ -1,4 +1,4 @@
-using Aw.Sindri.Core.Remote;
+using Aw.Sindri.Features.RemoteAccess;
 
 namespace Aw.Sindri.Host.Remote;
 
@@ -7,10 +7,9 @@ namespace Aw.Sindri.Host.Remote;
 /// the Sindri app starts serve, so it opens the port. The port opens AFTER the web server started and in the background: a port another program holds is
 /// recorded and logged, and never stops or slows serve's own start. 'sindri remote status' and 'sindri doctor' say why the port is closed.
 /// </summary>
-/// <param name="store">Where the state is kept.</param>
-/// <param name="listener">The remote port.</param>
+/// <param name="access">Opens the port, in turn with a person's on and off.</param>
 /// <param name="log">Says why the port stayed closed.</param>
-internal sealed partial class RemoteStart(IPairedDeviceStore store, IRemoteListener listener, ILogger<RemoteStart> log) : IHostedLifecycleService, IDisposable
+internal sealed partial class RemoteStart(RemoteSwitch access, ILogger<RemoteStart> log) : IHostedLifecycleService, IDisposable
 {
     private readonly CancellationTokenSource _stopping = new();
 
@@ -39,13 +38,7 @@ internal sealed partial class RemoteStart(IPairedDeviceStore store, IRemoteListe
     {
         try
         {
-            var state = await store.State(_stopping.Token).ConfigureAwait(false);
-            if (state.IsError || !state.Value.Enabled)
-            {
-                return;
-            }
-
-            var opened = await listener.Open(_stopping.Token).ConfigureAwait(false);
+            var opened = await access.Start(_stopping.Token).ConfigureAwait(false);
             if (opened.IsError)
             {
                 LogClosed(log, opened.Error.Code, opened.Error.Message);

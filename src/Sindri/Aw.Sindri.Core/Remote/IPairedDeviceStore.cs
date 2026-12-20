@@ -8,7 +8,7 @@ namespace Aw.Sindri.Core.Remote;
 /// </summary>
 public interface IPairedDeviceStore
 {
-    /// <summary>Reads this home's install id: 32 hex characters made once, the same on every read. It names the host to a client and the device cookie.</summary>
+    /// <summary>Reads this home's install id: 32 hex characters made once, the same on every read. It names the host to a client.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The id.</returns>
     public ValueTask<Result<string>> InstallKey(CancellationToken cancellationToken);
