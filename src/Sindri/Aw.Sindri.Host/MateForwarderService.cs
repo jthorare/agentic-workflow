@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http.Features;
 
-namespace Aw.Sindri.Host.Auth;
+namespace Aw.Sindri.Host;
 
 /// <summary>
 /// The Mate forwarder (<see cref="IMateForwarder"/>): a second, tiny Kestrel on a free loopback port. It answers one route, POST /sindri/mate/mcp. For every other path it answers 404, for another method 405, for a request

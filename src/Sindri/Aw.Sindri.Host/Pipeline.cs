@@ -1,4 +1,3 @@
-using Aw.Sindri.Host.Auth;
 using Aw.Sindri.Host.Endpoints;
 using Aw.Sindri.Host.Mcp;
 

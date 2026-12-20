@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Host.Mcp;
 
-namespace Aw.Sindri.Host.Auth;
+namespace Aw.Sindri.Host;
 
 /// <summary>
 /// Host.Auth for the Centralized Mate's endpoint (Boards PR 8, R5-08). It runs before <c lang="text">UseMcpCaller</c>, which drops the launch secret header: a request to /sindri/mate/mcp must name the Mate launch
