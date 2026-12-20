@@ -21,6 +21,9 @@ public static class BoardAutoMoveReasons
     /// <summary>Something other than a person moved or reopened the card after the run started.</summary>
     public const string MovedMeanwhile = "moved-meanwhile";
 
+    /// <summary>Another workflow run moved the card first, for example the other workflow of the same column.</summary>
+    public const string MovedByWorkflow = "moved-by-workflow";
+
     /// <summary>The card is hands-off, or was for a while during the run.</summary>
     public const string HandsOff = "hands-off";
 

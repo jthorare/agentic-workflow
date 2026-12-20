@@ -17,6 +17,26 @@ internal sealed class BoardRunPass : IDisposable
     /// <summary>The runs that succeeded and have no recorded decision yet; a run whose settling failed stays here for the next pass.</summary>
     internal HashSet<WorkflowRunId> Pending { get; } = [];
 
+    /// <summary>A run started.</summary>
+    /// <param name="run">The run.</param>
+    /// <param name="trigger">What started it, as its 'workflow.run.started' event holds it.</param>
+    internal void Started(WorkflowRunId run, string? trigger)
+    {
+        _ = run;
+        _ = trigger;
+    }
+
+    /// <summary>A run ended on its own.</summary>
+    /// <param name="run">The run.</param>
+    /// <param name="succeeded">Whether it succeeded: only then is there something to settle.</param>
+    internal void Ended(WorkflowRunId run, bool succeeded)
+    {
+        if (succeeded)
+        {
+            _ = Pending.Add(run);
+        }
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {

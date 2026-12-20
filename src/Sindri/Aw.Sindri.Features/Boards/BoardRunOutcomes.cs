@@ -127,16 +127,19 @@ internal sealed class BoardRunOutcomes(BoardBindings store, IWorkflowRunStore ru
 
     private void Note(LedgerEvent recorded)
     {
-        if (string.Equals(recorded.Envelope.Type, EventTypes.WorkflowRunFinished, StringComparison.Ordinal)
-            && store.Events.Payload<WorkflowRunFinishedPayload>(recorded) is { IsSuccess: true, Value: { } ended }
-            && string.Equals(ended.Status, RunWords.Of(WorkflowRunStatus.Succeeded), StringComparison.Ordinal))
+        switch (recorded.Envelope.Type)
         {
-            _ = pass.Pending.Add(ended.RunId);
-        }
-        else if (string.Equals(recorded.Envelope.Type, EventTypes.BoardBindingSettled, StringComparison.Ordinal)
-            && store.Events.Payload<BoardBindingSettled>(recorded) is { IsSuccess: true, Value.Run: { } settled })
-        {
-            _ = pass.Pending.Remove(settled);
+            case EventTypes.WorkflowRunStarted when store.Events.Payload<WorkflowRunStartedPayload>(recorded) is { IsSuccess: true, Value: { } begun }:
+                pass.Started(begun.RunId, begun.Trigger);
+                break;
+            case EventTypes.WorkflowRunFinished when store.Events.Payload<WorkflowRunFinishedPayload>(recorded) is { IsSuccess: true, Value: { } ended }:
+                pass.Ended(ended.RunId, string.Equals(ended.Status, RunWords.Of(WorkflowRunStatus.Succeeded), StringComparison.Ordinal));
+                break;
+            case EventTypes.BoardBindingSettled when store.Events.Payload<BoardBindingSettled>(recorded) is { IsSuccess: true, Value.Run: { } settled }:
+                _ = pass.Pending.Remove(settled);
+                break;
+            default:
+                break;
         }
     }
 

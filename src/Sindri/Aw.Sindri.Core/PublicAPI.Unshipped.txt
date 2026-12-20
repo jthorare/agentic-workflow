@@ -30592,6 +30592,7 @@ const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.AutoMoveOff = "auto-move-off" -
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.BindingChanged = "binding-changed" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MovedByPerson = "moved-by-person" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MovedMeanwhile = "moved-meanwhile" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MovedByWorkflow = "moved-by-workflow" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.HandsOff = "hands-off" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.ChainStopped = "chain-stopped" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.AlreadyThere = "already-there" -> string!
