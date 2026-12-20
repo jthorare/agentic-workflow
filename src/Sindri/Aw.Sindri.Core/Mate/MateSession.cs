@@ -6,6 +6,9 @@ public static class MateSession
     /// <summary>The Mate's tmux session name on Sindri's own tmux server.</summary>
     public const string Name = "snd-mate";
 
+    /// <summary>The Mate's Rex session label when Rex is running.</summary>
+    public const string RexLabel = "sindri-mate";
+
     /// <summary>The Mate's MCP route: the only path the Mate forwarder passes, and the only route the Mate launch secret opens.</summary>
     public const string McpPath = "/sindri/mate/mcp";
 

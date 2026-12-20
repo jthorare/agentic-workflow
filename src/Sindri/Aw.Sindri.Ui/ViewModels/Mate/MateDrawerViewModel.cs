@@ -30,6 +30,7 @@ internal sealed class MateDrawerViewModel : ObservableObject
     private TerminalSession? _session;
     private (int Cols, int Rows)? _fit;
     private bool _stale;
+    private string? _rexBlock;
 
     /// <summary>The drawer over its ports.</summary>
     /// <param name="api">The API.</param>
@@ -70,6 +71,21 @@ internal sealed class MateDrawerViewModel : ObservableObject
 
     /// <summary>The Start button's label: Start before the first run, Restart once it runs.</summary>
     public string StartLabel => IsRunning || _stale ? "Restart" : "Start the Mate";
+
+    /// <summary>True when the running Mate is hosted natively in Rex and can be focused in Rex.app.</summary>
+    public bool CanOpenInRex => IsRunning && !string.IsNullOrWhiteSpace(_rexBlock);
+
+    /// <summary>Focuses the Mate's live Rex terminal block in Rex.app.</summary>
+    /// <returns>When the focus request completed.</returns>
+    internal async Task OpenInRex()
+    {
+        if (_apiUrl() is not { } url || string.IsNullOrWhiteSpace(_rexBlock))
+        {
+            return;
+        }
+
+        _ = await _api.FocusRex(url, _rexBlock, CancellationToken.None).ConfigureAwait(true);
+    }
 
     /// <summary>Opens the drawer and reads the Mate's state.</summary>
     internal void Open()
@@ -186,25 +202,29 @@ internal sealed class MateDrawerViewModel : ObservableObject
 
         if (answer.IsError)
         {
+            _rexBlock = null;
             (IsRunning, StatusText) = (false, answer.Error.Message + " (" + answer.Error.Code + ")");
         }
         else if (!answer.Value.IsRunning)
         {
             _stale = answer.Value.IsStale;
+            _rexBlock = null;
             (IsRunning, StatusText) = (false, _stale
                 ? "The Mate's session is left from before Sindri restarted and can't reach its tools. Restart it."
-                : "The Mate is not running. Start it to ask about your boards, PRs and queue.");
+                : "The Mate is not running. Start it to orchestrate boards, PRs, workflows and agents.");
             StopStream();
         }
         else
         {
             _stale = false;
+            _rexBlock = answer.Value.RexBlock;
             (IsRunning, StatusText) = (true, string.Empty);
             Attach(url);
         }
 
         OnChanged(nameof(ShowStatus));
         OnChanged(nameof(StartLabel));
+        OnChanged(nameof(CanOpenInRex));
     }
 
     private void Attach(Uri url)
@@ -215,7 +235,7 @@ internal sealed class MateDrawerViewModel : ObservableObject
             return;
         }
 
-        Terminal.Open(new TerminalTarget { Key = Provider + "/" + SessionId, Name = Title, Kind = TerminalKind.Listed, SocketKind = "tmux", CanAttach = true }, TerminalOpenIntent.Type);
+        Terminal.Open(new TerminalTarget { Key = Provider + "/" + SessionId, Name = Title, Kind = TerminalKind.Listed, SocketKind = string.IsNullOrWhiteSpace(_rexBlock) ? "tmux" : "rex", CanAttach = true }, TerminalOpenIntent.Type);
         var ends = Fresh(ref _stream);
         var session = new TerminalSession(_connector, Terminal, grid => DrawFrame?.Invoke(grid));
         _session = session;
