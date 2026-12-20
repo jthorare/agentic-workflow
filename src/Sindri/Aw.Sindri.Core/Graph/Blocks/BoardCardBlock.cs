@@ -24,6 +24,7 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
         ["issueKey"] = "string?",
         ["primaryPr"] = "string?",
         ["column"] = "string",
+        ["links"] = "array",
         ["snapshot"] = "object",
     });
 
@@ -149,6 +150,12 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
             return board.IsError ? board.Error : SindriErrors.GraphBlockFailed.With($"No board for card '{card.Id.Value}'");
         }
 
+        var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
+        if (lines.IsError)
+        {
+            return lines.Error;
+        }
+
         var outputs = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
         {
             ["cardId"] = card.Id.Value,
@@ -160,10 +167,22 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
             ["issueKey"] = card.IssueKey,
             ["primaryPr"] = card.PrimaryPr,
             ["column"] = card.Column,
+            ["links"] = LinksJson(card, lines.Value),
         };
         outputs["snapshot"] = new JsonObject(outputs.Select(static pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
         return new BlockResult(outputs);
     }
+
+    private static JsonArray LinksJson(BoardCardRow card, IReadOnlyList<BoardCardHistoryRow> lines) =>
+        [
+            .. BoardCardDetail.Of(card, lines).Links.Select(static l => (JsonNode)new JsonObject
+            {
+                ["kind"] = l.Kind,
+                ["reference"] = l.Reference,
+                ["primary"] = l.Primary,
+                ["from"] = l.From,
+            }),
+        ];
 
     private async ValueTask<Result<BoardCardRow>> FindCard((BoardCardId? Id, string? Pr) lookup, CancellationToken cancellationToken)
     {

@@ -1,7 +1,10 @@
 using System.Collections.Frozen;
 using System.Diagnostics;
 using Aw.Context.Core;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Toolkits;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -24,12 +27,54 @@ internal static class McpToolTable
         ContextTools.Query, ContextTools.Sources, ContextTools.Lenses, ConceptTools.Name, PageTools.Name, GraphTools.Node, GraphTools.Neighbors,
         WorktreeTools.Create, WorktreeTools.List, WorktreeTools.Release);
 
-    /// <summary>tools/list: every tool, whatever the profile says (a refused call explains itself; context spec §8.6).</summary>
+    /// <summary>
+    /// The eight tools the compact surface lists (Executor MCP layer, PR 2): the ones an agent uses every session. Every other tool stays callable by name, so Executor's lazy
+    /// discovery (or a prompt that names a tool) still works; only the schema weight of tools/list shrinks.
+    /// </summary>
+    private static readonly string[] _compactNames = [SindriTools.Status, SindriTools.Queue, SindriTools.Item, SindriTools.Request, SindriTools.Handoff, BindAgentTool.Name, WorktreeTools.Create, WorkflowTools.Run];
+
+    private static readonly Lazy<IReadOnlyList<Tool>> _compact = new(static () => [.. _compactNames.Select(name => _tools.Single(t => t.Name == name))]);
+
+    /// <summary>The header a loopback Executor sends to index the long tail: 'full' lists every tool whatever the profile's surface says.</summary>
+    internal const string CatalogHeader = "X-Sindri-Catalog";
+
+    /// <summary>tools/list: every tool, unless the profile's 'mcp.surface' is 'compact' (a refused call explains itself; context spec §8.6). A call that carries 'X-Sindri-Catalog: full' always gets every tool.</summary>
     /// <param name="request">The request.</param>
-    /// <param name="_">Unused.</param>
-    /// <returns>The static tools, then the tools of every running, unpaused toolkit.</returns>
-    internal static ValueTask<ListToolsResult> List(RequestContext<ListToolsRequestParams> request, CancellationToken _)
-        => ValueTask.FromResult(new ListToolsResult { Tools = [.. _tools, .. ToolkitTools.Running(request.Services?.GetService<IRunningToolkits>())] });
+    /// <param name="cancellationToken">Cancels the profile read.</param>
+    /// <returns>The listed tools; in full, the static tools then the tools of every running, unpaused toolkit.</returns>
+    internal static async ValueTask<ListToolsResult> List(RequestContext<ListToolsRequestParams> request, CancellationToken cancellationToken)
+    {
+        if (request.Services is { } services && McpEndpointKinds.Of(services) == McpEndpointKind.Mate)
+        {
+            // the Mate lists its read-only tools, never a toolkit's and never the compact set (Boards PR 8)
+            return new ListToolsResult { Tools = [.. _tools.Where(static t => MateToolPolicy.Allows(t.Name))] };
+        }
+
+        if (await Compact(request.Services, cancellationToken).ConfigureAwait(false))
+        {
+            return new ListToolsResult { Tools = [.. _compact.Value] };
+        }
+
+        return new ListToolsResult { Tools = [.. _tools, .. ToolkitTools.Running(request.Services?.GetService<IRunningToolkits>())] };
+    }
+
+    // why: a profile that cannot be read lists everything, today's behavior, rather than hiding tools on an error
+    private static async ValueTask<bool> Compact(IServiceProvider? services, CancellationToken cancellationToken)
+    {
+        var headers = services?.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Headers;
+        if (headers is not null && string.Equals(headers[CatalogHeader].ToString(), McpProfileSettings.Full, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (services?.GetService<IApprovedProfile>() is not { } approved)
+        {
+            return false;
+        }
+
+        var latest = await approved.Latest(cancellationToken).ConfigureAwait(false);
+        return latest.IsSuccess && McpProfileSettings.IsCompact(latest.Value?.Profile.Mcp);
+    }
 
     /// <summary>tools/call: the named tool, or SND-CONTEXT-023.</summary>
     /// <param name="request">The request.</param>
@@ -39,6 +84,13 @@ internal static class McpToolTable
     {
         var call = request.Params!;           // why: the SDK sets Params on every tools/call
         var services = request.Services!;     // why: the SDK sets the request's services on every request
+        if (McpEndpointKinds.Of(services) == McpEndpointKind.Mate && !MateToolPolicy.Allows(call.Name))
+        {
+            // why: first of all, so a toolkit tool or a disallowed admin tool never reaches a lookup or a handler
+            return ValueTask.FromResult(McpResults.Failure(services, SindriErrors.AuthRefused.With(
+                $"'{call.Name}' is not on the Mate orchestrator tool policy (fix: ask the owner, or run from a dedicated admin session)")));
+        }
+
         if (_tools.All(t => t.Name != call.Name) && ToolkitTools.IsToolkitTool(call.Name))
         {
             return ToolkitTools.Call(services, call.Name, call.Arguments, cancellationToken);
@@ -85,7 +137,7 @@ internal static class McpToolTable
             SindriTools.Handoff => SindriTools.CallHandoff(services, call.Arguments, cancellationToken),
             SindriTools.Todos => SindriTools.CallTodos(services, call.Arguments, cancellationToken),
             SindriTools.Todo => SindriTools.CallTodo(services, call.Arguments, cancellationToken),
-            BoardTools.List or BoardTools.Get or BoardTools.Create or BoardTools.SyncLinear or BoardTools.CardGet or BoardTools.CardUpsert or BoardTools.CardLink or BoardTools.CardMove or BoardTools.CardReopen or BoardTools.CardHandsOff or BoardTools.BindingsList or BoardTools.BindingSave or BoardTools.BindingSetState or BoardTools.SettingsUpdate
+            BoardTools.List or BoardTools.Get or BoardTools.PrRadar or BoardTools.Create or BoardTools.SyncLinear or BoardTools.CardGet or BoardTools.CardUpsert or BoardTools.CardLink or BoardTools.CardMove or BoardTools.CardReopen or BoardTools.CardHandsOff or BoardTools.BindingsList or BoardTools.BindingSave or BoardTools.BindingSetState or BoardTools.SettingsUpdate
                 => BoardTools.Call(call.Name, services, call.Arguments, cancellationToken),
             ConnectionTools.List or ConnectionTools.Get or ConnectionTools.Add or ConnectionTools.SignIn or ConnectionTools.Test or ConnectionTools.Remove => ConnectionTools.Call(call.Name, services, call.Arguments, cancellationToken),
             WorkflowAnswerTool.Name => WorkflowAnswerTool.Call(services, call.Arguments, cancellationToken),

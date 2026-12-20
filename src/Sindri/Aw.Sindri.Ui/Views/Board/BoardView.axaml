@@ -61,7 +61,7 @@
           <!-- Live Agents (Rex) Section -->
           <StackPanel Spacing="6">
             <Grid ColumnDefinitions="*,Auto" Margin="4,0">
-              <TextBlock Classes="eyebrow subtle" Text="{Binding SidebarAgentsTitle}" VerticalAlignment="Center" />
+              <TextBlock Classes="eyebrow subtle" Text="{Binding SidebarAgentsTitle}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" VerticalAlignment="Center" />
               <Button x:Name="SidebarMakeRexWallButton" Grid.Column="1" Classes="accent-link" Content="Make Wall" Click="OnMakeRexWall"
                       IsVisible="{Binding HasSidebarAgents}" IsEnabled="{Binding CanMakeRexWall}" Padding="4,0"
                       ToolTip.Tip="Consolidate and tile this board's live Rex sessions in Rex.app"

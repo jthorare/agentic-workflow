@@ -37,7 +37,9 @@ internal sealed partial class BoardHubViewModel
 
     private async Task ReadOne(Uri url, string board, int read, CancellationToken cancellationToken)
     {
-        var one = await _api.GetBoard(url, board, cancellationToken).ConfigureAwait(true);
+        var boardTask = _api.GetBoard(url, board, cancellationToken);
+        var bindingsTask = _api.ListBoardBindings(url, board, cancellationToken);
+        var one = await boardTask.ConfigureAwait(true);
         if (read != _reads)
         {
             return;
@@ -51,12 +53,16 @@ internal sealed partial class BoardHubViewModel
 
         if (one.Value.Board is not { } composed)
         {
+            _ = _boardCache.Remove(board);
+            _ = _bindingsCache.Remove(board);
             ShowNone();   // the board went between the two reads
             return;
         }
 
+        _boardCache[composed.Board.Id] = composed;
         Show(composed);
-        await LoadBoardBindingsAsync(url, board, read, cancellationToken).ConfigureAwait(true);
+        var bindings = await bindingsTask.ConfigureAwait(true);
+        ApplyLoadedBindings(board, read, bindings);
         await LoadAvailableWorkflowsForQuickActionsAsync(url, board, read, cancellationToken).ConfigureAwait(true);
     }
 

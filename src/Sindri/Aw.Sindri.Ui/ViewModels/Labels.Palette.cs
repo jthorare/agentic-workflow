@@ -75,6 +75,7 @@ internal static partial class Labels
         ("⌘, / Ctrl+,", Settings),
         ("N", "New todo"),
         ("⌘⇧N / Ctrl+Shift+N", "New todo from anywhere"),
+        ("⌘⇧M / Ctrl+Shift+M", "Open or close the Centralized Mate"),
         ("⌘Z / Ctrl+Z", "Undo the last action"),
         ("F6 / Shift+F6", "Next / previous area"),
         .. TodoPanelKeys,
