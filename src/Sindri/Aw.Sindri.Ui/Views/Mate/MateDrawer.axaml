@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mate="using:Aw.Sindri.Ui.ViewModels.Mate"
+             xmlns:term="using:Aw.Sindri.Ui.Views.Terminal"
+             x:Class="Aw.Sindri.Ui.Views.Mate.MateDrawer"
+             x:DataType="mate:MateDrawerViewModel">
+  <!-- The Centralized Mate's drawer (Boards PR 8): a right-hand card over the page with the Mate's live terminal, or a status card with Start when its session is not running.
+       It is no modal: the page stays visible and clickable on the left. Cmd+Shift+M (Ctrl+Shift+M) and the close button close it; Esc belongs to the terminal. -->
+  <UserControl.Styles>
+    <Style Selector="Border.mate-card">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+      <Setter Property="BorderThickness" Value="1,0,0,0" />
+      <Setter Property="Padding" Value="{StaticResource Space.MD.Thickness}" />
+    </Style>
+  </UserControl.Styles>
+  <Border x:Name="MateCard" Classes="mate-card focus-region" Width="560" HorizontalAlignment="Right"
+          AutomationProperties.Name="{Binding Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Window">
+    <DockPanel>
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+        <StackPanel Grid.Column="0" Spacing="2">
+          <TextBlock x:Name="MateTitle" Text="{Binding Title}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding KeyHint, StringFormat='Read-only coordinator · {0} closes'}" Foreground="{DynamicResource Brush.InkMuted}" FontSize="{StaticResource Type.Caption.Size}" />
+        </StackPanel>
+        <Button x:Name="MateRestart" Grid.Column="1" Content="Restart" IsVisible="{Binding IsRunning}" IsEnabled="{Binding !IsBusy}" Click="OnStart" Margin="0,0,8,0" />
+        <Button x:Name="MateClose" Grid.Column="2" Content="Close" Click="OnClose" AutomationProperties.Name="Close the Mate" />
+      </Grid>
+      <StackPanel x:Name="MateStatus" IsVisible="{Binding ShowStatus}" Spacing="12" VerticalAlignment="Center">
+        <TextBlock x:Name="MateStatusText" Text="{Binding StatusText}" TextWrapping="Wrap" />
+        <Button x:Name="MateStart" Content="{Binding StartLabel}" IsEnabled="{Binding !IsBusy}" Click="OnStart" HorizontalAlignment="Left" />
+      </StackPanel>
+      <Panel IsVisible="{Binding IsRunning}">
+        <term:EmbeddedTerminalPane x:Name="MateTerminal" DataContext="{Binding Terminal}" MinHeight="320" />
+      </Panel>
+    </DockPanel>
+  </Border>
+</UserControl>

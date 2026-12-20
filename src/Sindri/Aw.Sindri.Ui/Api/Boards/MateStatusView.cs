@@ -1,0 +1,13 @@
+namespace Aw.Sindri.Ui.Api.Boards;
+
+/// <summary>What GET /sindri/mate and POST /sindri/mate/restart answer: where the Centralized Mate stands.</summary>
+/// <param name="State">'running' when the Mate's session exists, else 'stopped'.</param>
+/// <param name="Session">The Mate's tmux session name; it is also the id the terminal route takes.</param>
+/// <param name="ForwarderPort">The Mate forwarder's loopback port, or null while it is not listening.</param>
+/// <param name="Socket">The tmux socket the session lives on.</param>
+/// <param name="Attach">The command that attaches a terminal to the session, or null when it is stopped.</param>
+internal sealed record MateStatusView(string State, string Session, int? ForwarderPort, string Socket, string? Attach)
+{
+    /// <summary>True when the Mate's session exists.</summary>
+    public bool IsRunning => string.Equals(State, "running", StringComparison.Ordinal);
+}
