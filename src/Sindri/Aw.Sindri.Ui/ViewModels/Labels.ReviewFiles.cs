@@ -25,11 +25,12 @@ internal static partial class Labels
     /// <summary>A tree row's name: a file or a folder with how many of its files are Viewed.</summary>
     /// <param name="path">The path.</param>
     /// <param name="isFolder">True for a folder.</param>
+    /// <param name="expanded">Whether a folder shows what it holds.</param>
     /// <param name="viewed">Files Viewed under it (1 or 0 for a file).</param>
     /// <param name="total">Files under it.</param>
     /// <returns>The words.</returns>
-    internal static string ReviewTreeRowName(string path, bool isFolder, int viewed, int total) =>
-        isFolder ? string.Create(CultureInfo.InvariantCulture, $"Folder {path}, {viewed} of {total} files viewed") : path + (viewed > 0 ? ", viewed" : string.Empty);
+    internal static string ReviewTreeRowName(string path, bool isFolder, bool expanded, int viewed, int total) =>
+        isFolder ? string.Create(CultureInfo.InvariantCulture, $"Folder {path}, {(expanded ? "open" : "folded")}, {viewed} of {total} files viewed") : path + (viewed > 0 ? ", viewed" : string.Empty);
 
     /// <summary>A folder row's count of Viewed files: "2/5"; empty when none or all are.</summary>
     /// <param name="viewed">Files Viewed under it.</param>

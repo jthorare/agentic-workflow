@@ -37,10 +37,18 @@ internal sealed partial class ReviewsPageViewModel
         return rows.Count(static r => r.IsUpdated);
     }
 
-    private static Dictionary<string, string> WithSeen(IReadOnlyDictionary<string, string>? all, string key, string head)
+    internal static Dictionary<string, string> WithSeen(IReadOnlyDictionary<string, string>? all, string key, string head)
     {
-        var next = new Dictionary<string, string>(all ?? new Dictionary<string, string>(StringComparer.Ordinal), StringComparer.Ordinal);
-        _ = next.Remove(key);
+        // why: a rebuilt dictionary lists its entries in the order added, so the key opened last is the newest; Remove then add would reuse its old slot
+        var next = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (k, v) in all ?? new Dictionary<string, string>(StringComparer.Ordinal))
+        {
+            if (!string.Equals(k, key, StringComparison.Ordinal))
+            {
+                next[k] = v;
+            }
+        }
+
         next[key] = head;
         return next;
     }

@@ -59,4 +59,15 @@ public sealed class ReviewUpdatedFlagsTests
 
         Assert.True(First(restarted).IsUpdated);
     }
+
+    [Fact]
+    public void Seeing_a_PR_again_moves_it_to_the_newest_end_of_the_list()
+    {
+        var all = new Dictionary<string, string>(StringComparer.Ordinal) { ["a#1"] = "h1", ["b#2"] = "h2", ["c#3"] = "h3" };
+
+        var next = ReviewsPageViewModel.WithSeen(all, "a#1", "h9");
+
+        Assert.Equal(["b#2", "c#3", "a#1"], next.Keys, StringComparer.Ordinal);
+        Assert.Equal("h9", next["a#1"]);
+    }
 }

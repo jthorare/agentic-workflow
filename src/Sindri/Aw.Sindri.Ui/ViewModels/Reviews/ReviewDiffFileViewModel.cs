@@ -6,22 +6,24 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 internal sealed class ReviewDiffFileViewModel : ObservableObject
 {
     private readonly string? _patch;
+    private readonly ReviewDiffFileView _file;
 
     internal ReviewDiffFileViewModel(ReviewDiffFileView file)
     {
-        (Path, Status, Note, Url, _patch) = (file.Path, file.Status, file.Note ?? string.Empty, file.Url, file.Patch);
+        (_file, Path, Status, Note, Url, _patch) = (file, file.Path, file.Status, file.Note ?? string.Empty, file.Url, file.Patch);
         Stat = Labels.ReviewStat(file.Additions, file.Deletions);
         (ShowName, OpenName) = (Labels.ReviewShowFor(file.Path), Labels.ReviewOpenFileFor(file.Path));
         var deleted = string.Equals(file.Omitted, "deleted", StringComparison.Ordinal);
         (IsContentsHidden, HasShow) = (deleted, deleted);
         HasOpenOnGitHub = file.Omitted is { } omitted && !string.Equals(omitted, "deleted", StringComparison.Ordinal);
         Hunks = IsContentsHidden || HasOpenOnGitHub || _patch is null ? [] : ReviewPatch.Hunks(_patch, Path);
-        (Fingerprint, DiffLines) = (ReviewFileFingerprint.Of(file), LinesOf(_patch));
+        // why: a deleted file shows no rows until Show, so it costs the budget nothing
+        DiffLines = IsContentsHidden ? 0 : LinesOf(_patch);
         (FoldName, ViewedName) = (Labels.ReviewFoldFileName(file.Path, folded: false), Labels.ReviewViewedFileName(file.Path));
     }
 
     /// <summary>The stamp of the file's diff: a Viewed mark made on another stamp no longer holds (#5525 R2).</summary>
-    internal string Fingerprint { get; }
+    internal string Fingerprint => field ??= ReviewFileFingerprint.Of(_file);
 
     /// <summary>How many lines the file's patch holds: what it costs to open (<see cref="ReviewAutoFold"/>).</summary>
     internal int DiffLines { get; }
@@ -54,7 +56,7 @@ internal sealed class ReviewDiffFileViewModel : ObservableObject
     /// <summary>The fold button's screen-reader name: "Fold src/A.cs" or "Unfold src/A.cs".</summary>
     public string FoldName { get; private set; }
 
-    /// <summary>True when the viewer marked the file Viewed. Marking it folds the card and clearing the mark opens it, as on GitHub.</summary>
+    /// <summary>True when the viewer marked the file Viewed. Marking it folds the card. Clearing the mark leaves the card as it is, so clearing a folder never opens a wall of files.</summary>
     public bool IsViewed
     {
         get;
@@ -67,7 +69,10 @@ internal sealed class ReviewDiffFileViewModel : ObservableObject
 
             field = value;
             OnChanged(nameof(IsViewed));
-            IsFolded = value;
+            if (value)
+            {
+                IsFolded = true;
+            }
         }
     }
 

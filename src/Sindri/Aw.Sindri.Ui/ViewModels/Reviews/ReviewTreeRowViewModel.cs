@@ -47,6 +47,7 @@ internal sealed class ReviewTreeRowViewModel : ObservableObject
             field = value;
             OnChanged(nameof(IsExpanded));
             OnChanged(nameof(FoldGlyph));
+            Refresh(ViewedFiles);
             _tree.Rebuild();
         }
     } = true;
@@ -82,7 +83,7 @@ internal sealed class ReviewTreeRowViewModel : ObservableObject
     {
         ViewedFiles = viewed;
         ViewedCount = Labels.ReviewTreeViewedCount(viewed, Total);
-        AutomationName = Labels.ReviewTreeRowName(Node.Path, Node.IsFolder, viewed, Total);
+        AutomationName = Labels.ReviewTreeRowName(Node.Path, Node.IsFolder, IsExpanded, viewed, Total);
         OnChanged(nameof(IsViewed));
         OnChanged(nameof(ViewedFiles));
     }

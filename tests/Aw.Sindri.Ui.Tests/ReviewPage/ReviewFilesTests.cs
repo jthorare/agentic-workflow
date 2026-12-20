@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Reviews;
+using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 
 namespace Aw.Sindri.Ui.Tests.ReviewPage;
@@ -63,6 +64,42 @@ public sealed class ReviewFilesTests
     }
 
     [Fact]
+    public void A_file_left_out_by_size_gets_a_new_stamp_when_its_counts_change()
+    {
+        static ReviewDiffFileView Big(int additions) => new("gen/schema.json", "modified", PreviousPath: null, Similarity: null, additions, Deletions: 0, Patch: null, "tooLarge", Note: null, "https://github.com/acme/api/blob/x/gen/schema.json");
+
+        Assert.NotEqual(ReviewFileFingerprint.Of(Big(9000)), ReviewFileFingerprint.Of(Big(9001)), StringComparer.Ordinal);
+        Assert.Equal(ReviewFileFingerprint.Of(Big(9000)), ReviewFileFingerprint.Of(Big(9000)), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void A_deleted_file_hidden_behind_Show_costs_the_budget_nothing()
+    {
+        var deleted = new ReviewDiffFileView("Old.cs", "removed", PreviousPath: null, Similarity: null, Additions: 0, Deletions: 2000, Patch(2000), "deleted", Note: null, "https://github.com/acme/api/blob/x/Old.cs");
+        var diff = Shown(Diff(deleted, File("A.cs"), File("B.cs")));
+
+        Assert.False(diff.HasAutoFolded);
+    }
+
+    [Fact]
+    public void Clearing_a_Viewed_mark_leaves_the_card_folded()
+    {
+        var diff = Shown(Diff(File("A.cs")));
+        var file = diff.Groups[0].Files[0];
+        file.IsViewed = true;
+        file.IsViewed = false;
+
+        Assert.True(file.IsFolded);
+    }
+
+    [Fact]
+    public void A_folder_row_names_whether_it_is_open()
+    {
+        Assert.Equal("Folder src, open, 1 of 2 files viewed", Labels.ReviewTreeRowName("src", isFolder: true, expanded: true, 1, 2));
+        Assert.Equal("Folder src, folded, 1 of 2 files viewed", Labels.ReviewTreeRowName("src", isFolder: true, expanded: false, 1, 2));
+    }
+
+    [Fact]
     public void A_small_diff_folds_nothing_and_says_nothing()
     {
         var diff = Shown(Diff(File("A.cs"), File("B.cs")));
@@ -87,7 +124,7 @@ public sealed class ReviewFilesTests
     }
 
     [Fact]
-    public void Marking_a_file_Viewed_folds_it_and_clearing_the_mark_opens_it_and_each_change_is_announced_once()
+    public void Marking_a_file_Viewed_folds_it_and_clearing_the_mark_leaves_it_folded_and_each_change_is_announced_once()
     {
         var diff = Shown(Diff(File("A.cs"), File("B.cs")));
         var changes = 0;
@@ -99,7 +136,7 @@ public sealed class ReviewFilesTests
         Assert.Equal(["A.cs"], diff.ViewedStamps().Keys, StringComparer.Ordinal);
 
         a.IsViewed = false;
-        Assert.Equal((false, 2), (a.IsFolded, changes));
+        Assert.Equal((true, 2), (a.IsFolded, changes));
         Assert.Empty(diff.ViewedStamps());
     }
 
@@ -153,7 +190,7 @@ public sealed class ReviewFilesTests
         folder.IsViewed = true;
 
         Assert.Equal(["src/A.cs", "src/B.cs"], diff.ViewedStamps().Keys.Order(StringComparer.Ordinal), StringComparer.Ordinal);
-        Assert.Equal((true, 1, "Folder src, 2 of 2 files viewed"), (folder.IsViewed, changes, folder.AutomationName));
+        Assert.Equal((true, 1, "Folder src, open, 2 of 2 files viewed"), (folder.IsViewed, changes, folder.AutomationName));
         Assert.Equal(["G Core", "F src/A.cs", "F src/B.cs", "F top.cs", "H", "L", "L", "L"], diff.Rows.Select(Shape), StringComparer.Ordinal);
 
         folder.IsViewed = false;

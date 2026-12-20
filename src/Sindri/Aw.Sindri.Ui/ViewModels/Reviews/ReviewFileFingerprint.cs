@@ -16,7 +16,7 @@ internal static class ReviewFileFingerprint
     internal static string Of(ReviewDiffFileView file)
     {
         ArgumentNullException.ThrowIfNull(file);
-        var text = string.Concat(file.Status, "\n", file.PreviousPath, "\n", file.Omitted, "\n", file.Patch);
+        var text = string.Concat(file.Status, "\n", file.PreviousPath, "\n", file.Omitted, "\n", file.Additions, "/", file.Deletions, "\n", file.Patch);
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)), 0, 6).ToLowerInvariant();
     }
 }
