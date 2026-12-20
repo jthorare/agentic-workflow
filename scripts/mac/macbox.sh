@@ -23,6 +23,7 @@ job_pid=
 PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 DOMAIN=gui/$(id -u)
 FILES="macbox.sh job.sh lib.sh common.sh report.py agent-review.md config.example"
+NO_SANDBOX="WARNING: SANDBOX=0: jobs run WITHOUT Seatbelt and can read everything you can"
 pause_for() { echo "$1" >"$MACBOX/STOP"; ev "PAUSED: $1"; }
 need_authors() { [ -n "$(echo "$authors" | tr -d ' ')" ] || die "ALLOWED_AUTHORS is empty in $CONF, so nobody can start a job. Put your GitHub login there."; }
 
@@ -141,6 +142,7 @@ status() {
   age=$(($(date +%s) - $(cat "$MACBOX/heartbeat" 2>/dev/null || echo 0)))
   if [ -n "$pid" ] && [ "$age" -gt $((poll * 3 + 60)) ]; then echo "heartbeat: ${age}s ago, too old: it hangs. uninstall, then start"; else echo "heartbeat: ${age}s ago"; fi
   [ ! -f "$MACBOX/STOP" ] || echo "PAUSED: $(cat "$MACBOX/STOP")"
+  [ "$sandbox" != 0 ] || echo "$NO_SANDBOX"
   echo "now: $(cat "$MACBOX/now" 2>/dev/null || echo "never ran")"
   # shellcheck disable=SC2012
   last=$(ls -t "$MACBOX"/runs/*/step 2>/dev/null | head -n 1)
@@ -214,7 +216,9 @@ selftest() {
   rm -rf "$MACBOX/selftest"; mkdir -p "$MACBOX/selftest"
   if git -C "$CLONE" archive --format=tar refs/heads/main 2>/dev/null | tar -xf - -C "$MACBOX/selftest" && m=$(aw_ios_missing "$MACBOX/selftest" "$project" sim); then echo "Xcode and .NET: ready"; else no_ "${m:-the tree of main could not be written}"; fi
   rm -rf "$MACBOX/selftest"
-  if [ "$sandbox" = 0 ]; then echo "Seatbelt: off (SANDBOX=0)"; elif sandbox_holds; then echo "Seatbelt: stops a job from reading the denied folders"; else no_ "Seatbelt: does NOT stop a job; the box won't run one"; fi
+  if [ "$sandbox" = 0 ]; then echo "$NO_SANDBOX"; elif sandbox_holds; then
+    if m=$(sandbox_tools); then echo "Seatbelt: stops a job from reading the denied folders, and the iOS tools run under it"; else no_ "Seatbelt: $m; the box won't run a job"; fi
+  else no_ "Seatbelt: does NOT stop a job; the box won't run one"; fi
   if u=$(box_sim); then echo "simulator: $SIM_NAME"; else no_ "simulator: none could be made: xcodebuild -downloadPlatform iOS"; fi
   if [ "$(free_gb)" -ge "$min_free" ]; then echo "disk: $(free_gb) GB free"; else no_ "disk: $(free_gb) GB free, a job needs $min_free"; fi
   [ $bad = 0 ]

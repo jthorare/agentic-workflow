@@ -42,6 +42,7 @@ if [ "$(cat "$MACBOX/src.sha" 2>/dev/null)" != "$sha" ] || [ ! -d "$SRC" ]; then
   echo "$sha" >"$MACBOX/src.sha"
 fi
 sandbox_holds || box_error "Seatbelt does not stop a job from reading a denied folder (sandbox-exec). Nothing ran."
+m=$(sandbox_tools) || box_error "$m, so nothing ran. SANDBOX=0 in the config runs jobs without it; that is your choice."
 
 # 1. build
 if ! did build; then
@@ -53,8 +54,9 @@ $missing"
     step "build"
     in_src aw_limit $((build_min * 60)) boxed dotnet build "$project" -c Debug "-p:RuntimeIdentifier=$(aw_sim_rid)" >"$O/build.log" 2>&1; rc=$?
     if [ $rc -ne 0 ]; then
-      # no network, no disk, no workload, the wrong Xcode: this Mac's problem, never the PR's
-      if grep -qE 'NU1301|NETSDK1147|requires Xcode|No space left on device' "$O/build.log"; then box_error "the build could not run here: $(grep -hE 'NU1301|NETSDK1147|requires Xcode|No space left on device' "$O/build.log" | head -n 1)"; fi
+      # no network, no disk, no workload, the wrong Xcode, the sandbox: this Mac's problem, never the PR's
+      here_only='NU1301|NETSDK1147|requires Xcode|No space left on device|Operation not permitted'
+      if grep -qE "$here_only" "$O/build.log"; then box_error "the build could not run here: $(grep -hE "$here_only" "$O/build.log" | head -n 1)"; fi
       if [ $rc = 124 ]; then problem "The build was still running after $build_min minutes."; else aw_build_errors "$O/build.log" 40 | sed "s#$(real "$SRC")/##g; s#$SRC/##g" >"$O/errors.txt"; fi
       echo compile-fail >"$O/verdict"
     fi

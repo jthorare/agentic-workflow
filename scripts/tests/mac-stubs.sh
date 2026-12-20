@@ -76,6 +76,7 @@ cp "$2" "$F/last-profile"; prof=$2; shift 2
 [ -f "$F/sandbox-open" ] || for a; do
   while IFS= read -r d; do case "$a" in "$d"/*) echo "$a: Operation not permitted" >&2; exit 1 ;; esac; done < <(sed -n 's/^(deny file-read\* file-write\* (subpath "\(.*\)"))$/\1/p' "$prof")
 done
+case "$(basename "$1")" in "$(cat "$F/sandbox-breaks" 2>/dev/null || echo -)") echo "$1: Operation not permitted" >&2; exit 71 ;; esac
 exec "$@"
 S
   mkdir -p "$f/gh/posted"; echo '[]' >"$f/gh/issues.json"

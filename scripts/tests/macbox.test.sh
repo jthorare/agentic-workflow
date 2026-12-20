@@ -101,7 +101,15 @@ fresh; issue 1 "[validate] #7 $SHA" owner; OLD=${GH_TOKEN:-}; export GH_TOKEN=fi
 check_not "a token of the daemon's shell is not passed on" grep -qE "fixture-value|SSH_AUTH" "$MAC/env/dotnet"
 fresh; issue 1 "[validate] #7 $SHA" owner; touch "$F/sandbox-open"; box once; check_not "Seatbelt that stops nothing: no build" built
 check "pauses the box, labels nothing" test "$(labels 1)" = "OPEN for:mac"; check "and says so" ev_has "Seatbelt"; rm "$F/sandbox-open"
-fresh; issue 1 "[validate] #7 $SHA" owner; conf SANDBOX 0; box once; check "SANDBOX=0 runs without it" test "$(labels 1)" = "CLOSED for:mac mac:pass"; conf SANDBOX 1
+fresh; issue 1 "[validate] #7 $SHA" owner; conf SANDBOX 0; box once; check "SANDBOX=0 runs without it" test "$(labels 1)" = "CLOSED for:mac mac:pass"; box status; expect "and status says it loudly" 0 "WARNING: SANDBOX=0"; box selftest; expect "so does selftest" 0 "WARNING: SANDBOX=0"; conf SANDBOX 1
+box status; lacks "no warning with the sandbox on" "SANDBOX=0"
+for t in xcodebuild xcrun dotnet; do
+  fresh; issue 1 "[validate] #7 $SHA" owner; echo $t >"$F/sandbox-breaks"; box once; check_not "$t can't run in the sandbox: no build" built
+  check "$t: never the PR's fault" test "$(labels 1)" = "OPEN for:mac"; box status; expect "$t: status says why" 0 "PAUSED" "$t does not run under Seatbelt"
+done
+box selftest; expect "selftest says it too" 1 "dotnet does not run under Seatbelt"; rm "$F/sandbox-breaks"
+fresh; issue 1 "[validate] #7 $SHA" owner; echo 1 >"$F/build.exit"; echo "actool : error : /x/y: Operation not permitted" >"$F/build.out"; box once
+check "a build step the sandbox stops is this Mac's problem" test "$(labels 1)" = "OPEN for:mac"; box status; expect "and says so" 0 "PAUSED" "Operation not permitted"
 
 echo "== reds"
 fresh; issue 1 "[validate] #7 $SHA" owner; ctrf N.Bad.breaks; echo 2 >"$F/test.exit"; box once
