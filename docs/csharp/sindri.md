@@ -580,6 +580,36 @@ has `authorsVerified: false`, and the readiness decision holds with `REVIEW-AUTH
 commits name their session (question q8). The command never starts serve. Exit codes: 0 recorded or already recorded,
 1 serve not running, 2 refused or bad arguments.
 
+## Attaching visual proofs
+
+`sindri artifact attach --pr <number|link> [--repo owner/name] <file>... [--json]` posts PNG, SVG and HTML proofs to a
+pull request (control plane hardening PR 6). A number needs `--repo`; a full link doesn't. The owner or an in-process
+workflow may run it. A session gets `SND-AUTH-002`. The command never starts serve.
+
+The CLI reads each file (5 MiB at most) and posts it to `POST /sindri/artifacts/attach`. Serve then does these steps:
+
+1. Sanitize every file. One bad file refuses the call before the forge is touched (`SND-CLI-003`).
+2. Hash the sanitized set: the digest of every `name:sha256` line, sorted. The marker is `sindri-artifact:<digest>`.
+3. Post one comment on the pull request through the forge port, once per marker. The comment carries `<!-- sindri-artifact:<digest> -->`.
+   Running the same set twice posts once and the second answer says `already posted`.
+
+What the sanitizer does (`ArtifactSanitizer` in `Aw.Sindri.Core`):
+
+- A PNG passes unchanged after a magic-byte check.
+- An SVG is parsed as XML and rebuilt from an element and attribute allowlist. A DOCTYPE is refused, so no entity expands.
+  Scripts, `on*` handlers, `foreignObject`, animation elements and anchors are gone. A `href`, `url()` or `@import` that
+  isn't a `#fragment` or a raster `data:` image is gone.
+- An HTML page is rewritten tag by tag from an allowlist. Scripts, styles, frames, forms, links and every attribute but
+  a short text-layout list are dropped. An `img` keeps a raster `data:` source only.
+- Text then passes through `Aw.Redaction`, and the forge adapter redacts the comment again.
+
+It does not judge what a picture shows: a secret drawn into a PNG's pixels passes. It covers what a viewer could run or fetch.
+
+A comment can't embed an uploaded image, and nothing is uploaded anywhere else. The comment lists each file with its name, size and
+SHA-256. It embeds a sanitized SVG or HTML page as a fenced code block only when it is 60 KB or less. Larger pages and every PNG are listed only.
+The inline preview strip of the decision sheet is not part of this slice: the decision payload has no `Artifacts` list yet.
+Exit codes: 0 posted or already posted, 1 serve not running, 2 refused or bad arguments.
+
 ## Transcripts
 
 `sindri transcripts list` and `sindri transcripts show <ref>` read the local agent transcripts through `Aw.Transcripts`

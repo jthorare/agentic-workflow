@@ -166,6 +166,24 @@
       "confirm": null
     },
     {
+      "action": "AttachArtifact",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/artifacts/attach",
+      "cli": "sindri artifact attach --pr <pr> <file>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "AttachProject",
       "class": "desk",
       "allowedCallers": [

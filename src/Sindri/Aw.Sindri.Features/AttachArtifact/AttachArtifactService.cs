@@ -1,0 +1,140 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Aw.Kernel;
+using Aw.Kernel.Services;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Forge;
+using Aw.Sindri.Core.ProofFiles;
+using Aw.Sindri.Core.Text;
+
+namespace Aw.Sindri.Features.AttachArtifact;
+
+/// <summary>
+/// Sanitizes every file, then posts one comment keyed by the SHA-256 of the sanitized set, so a second run of the same set posts nothing (<see cref="PullDelivery.AlreadyDelivered"/>).
+/// The owner or an in-process workflow may attach; an agent session is refused (SND-AUTH-002), as a proof posted under the owner's credential is the owner's word.
+/// One bad file refuses the call before the forge is touched. Nothing is uploaded anywhere but the comment text.
+/// </summary>
+/// <param name="callers">The current caller.</param>
+/// <param name="pulls">The forge port; its adapter redacts the comment text again.</param>
+/// <param name="scrubber">Takes secrets out of text proofs.</param>
+internal sealed class AttachArtifactService(ICallerContextAccessor callers, IPullRequests pulls, ITextScrubber scrubber) : IService<AttachArtifactRequest, AttachArtifactResponse>
+{
+    /// <summary>The most characters of one proof the comment embeds (60 KB).</summary>
+    internal const int InlineLimit = 60 * 1024;
+
+    public async ValueTask<Result<AttachArtifactResponse>> Handle(AttachArtifactRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Service))
+        {
+            return SindriErrors.AuthRefused.With("Attaching a proof is the owner's or a workflow's to do; a session can't (fix: ask the owner to run 'sindri artifact attach')");
+        }
+
+        var link = Link(request.Pr, request.Repo);
+        var proofs = link.IsError ? link.Error : Sanitize(request.Files);
+        if (proofs.IsError)
+        {
+            return proofs.Error;
+        }
+
+        var marker = "sindri-artifact:" + SetDigest(proofs.Value);
+        var posted = await pulls.Reply(new PullReply(link.Value, "pull", Comment(proofs.Value, marker), marker), cancellationToken).ConfigureAwait(false);
+        if (posted.IsError)
+        {
+            return posted.Error;
+        }
+
+        var listed = proofs.Value.Select(static p => new AttachedProof(p.Name, p.Kind.ToString().ToUpperInvariant().ToLowerInvariant(), p.Content.Length, p.Sha256, Inlines(p))).ToList();
+        return new AttachArtifactResponse(link.Value, marker, posted.Value == PullDelivery.Delivered, listed);
+    }
+
+    private static Result<string> Link(string pr, string? repo)
+    {
+        if (pr.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return pr;
+        }
+
+        if (!int.TryParse(pr, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number < 1)
+        {
+            return SindriErrors.InvalidInput.With($"'{Short(pr)}' isn't a pull request number or link");
+        }
+
+        var parts = repo?.Split('/');
+        return parts is [{ Length: > 0 } owner, { Length: > 0 } name] && !owner.Any(char.IsWhiteSpace) && !name.Any(char.IsWhiteSpace)
+            ? string.Create(CultureInfo.InvariantCulture, $"https://github.com/{owner}/{name}/pull/{number}")
+            : SindriErrors.InvalidInput.With("a pull request number needs --repo owner/name (or pass the pull request's link)");
+    }
+
+    private Result<IReadOnlyList<SanitizedArtifact>> Sanitize(IReadOnlyList<AttachedFile> files)
+    {
+        if (files is not { Count: > 0 })
+        {
+            return SindriErrors.InvalidInput.With("attach at least one file");
+        }
+
+        var cleaned = new List<SanitizedArtifact>(files.Count);
+        foreach (var file in files)
+        {
+            var bytes = new byte[(file.ContentBase64.Length * 3 / 4) + 3];
+            if (!Convert.TryFromBase64String(file.ContentBase64, bytes, out var written))
+            {
+                return SindriErrors.InvalidInput.With($"'{Short(file.Name)}' isn't base64");
+            }
+
+            var one = ArtifactSanitizer.Sanitize(file.Name, bytes.AsSpan(0, written), scrubber);
+            if (one.IsError)
+            {
+                return one.Error;
+            }
+
+            cleaned.Add(one.Value);
+        }
+
+        return cleaned;
+    }
+
+    private static string SetDigest(IReadOnlyList<SanitizedArtifact> proofs)
+    {
+        var lines = proofs.Select(static p => p.Name + ":" + p.Sha256).Order(StringComparer.Ordinal);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines))));
+    }
+
+    private static bool Inlines(SanitizedArtifact proof) => proof.Kind != ArtifactKind.Png && proof.Content.Length <= InlineLimit;
+
+    private static string Comment(IReadOnlyList<SanitizedArtifact> proofs, string marker)
+    {
+        var sb = new StringBuilder("**Visual proofs attached by Sindri**\n\n| File | Kind | Size | SHA-256 |\n|---|---|---|---|\n");
+        foreach (var p in proofs)
+        {
+            _ = sb.Append(CultureInfo.InvariantCulture, $"| `{p.Name}` | {p.Kind.ToString().ToUpperInvariant().ToLowerInvariant()} | {p.Content.Length} bytes | `{p.Sha256}` |\n");
+        }
+
+        foreach (var p in proofs.Where(Inlines))
+        {
+            var text = Encoding.UTF8.GetString(p.Content.Span);
+            var fence = new string('`', Math.Max(3, LongestRun(text, '`') + 1));
+            var language = p.Kind == ArtifactKind.Svg ? "svg" : "html";
+            _ = sb.Append(CultureInfo.InvariantCulture, $"\n`{p.Name}` (sanitized):\n\n{fence}{language}\n{text}\n{fence}\n");
+        }
+
+        _ = sb.Append("\nImages are listed, not embedded: a comment can't carry an upload. SVG and HTML under 60 KB are shown as sanitized code.\n\n<!-- ").Append(marker).Append(" -->");
+        return sb.ToString();
+    }
+
+    private static int LongestRun(string text, char c)
+    {
+        int best = 0, run = 0;
+        foreach (var ch in text)
+        {
+            run = ch == c ? run + 1 : 0;
+            best = Math.Max(best, run);
+        }
+
+        return best;
+    }
+
+    private static string Short(string text) => SafeText.Line(SafeText.Escape(text), 80);
+}
