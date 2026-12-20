@@ -1,0 +1,13 @@
+control plane: http://127.0.0.1:62536   forwarder port: 63172
+--- 1. control plane, Mate route, no launch headers
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.4","title":"SND-AUTH-003","status":403,"detail":"The Mate's endpoint opens only for the Mate launch's secret (fix: call through the Mate forwarder; 'sindri mate restart' starts a fresh Mate)","traceId":"00-f0c6578a7a5596a9838a970f1affccea-142e2a1aff7b4d5b-00"}HTTP 403
+
+--- 2. control plane, Mate route, a made-up launch and a wrong secret
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.4","title":"SND-AUTH-003","status":403,"detail":"The Mate's endpoint opens only for the Mate launch's secret (fix: call through the Mate forwarder; 'sindri mate restart' starts a fresh Mate)","traceId":"00-50ca4e3216149580730656b045a3032a-13bcae2f44a1589b-00"}HTTP 403
+
+--- 3. forwarder, right route, caller forges headers (ignored: the forwarder adds the real secret)
+HTTP 200
+--- 4. forwarder, any other path
+HTTP 404
+--- 5. forwarder, GET
+HTTP 405
