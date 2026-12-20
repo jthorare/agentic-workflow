@@ -52,7 +52,7 @@ internal static class SindriHostServiceCollectionExtensions
         return services
             .AddSingleton<Remote.RemoteEndpointSource>()
             .AddSingleton<Core.Remote.IRemoteListener>(sp => new Remote.RemoteListener(sp.GetRequiredService<Remote.RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), options))
-            .AddSingleton<Remote.RemotePairLimiter>()
+            .AddSingleton<Remote.RemotePairLimiter>().AddSingleton<Remote.RemotePairAttempts>()
             .AddSingleton<Remote.RemoteRoutes>()
             .AddSingleton<Remote.RemoteLastSeen>()
             .AddSingleton<Core.Remote.IRemoteAppAssets, Remote.BuiltInRemoteApp>()

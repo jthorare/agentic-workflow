@@ -133,7 +133,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
         await stream.ConnectAsync(IPAddress.Loopback, _port, Ct);
         await Send(stream, $"GET /sindri/events HTTP/1.1\r\nHost: {Address}\r\nAuthorization: Bearer {credential}\r\n\r\n", "HTTP/1.1 200");
         await using var other = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Path.Combine(_home.Path, "ledger.db"), Pooling = false }.ToString());
-        await other.OpenAsync(Ct);
+        await other.OpenAsync(TestContext.Current.CancellationToken);
         await using var held = other.BeginTransaction(deferred: false);
         var on = behindAnOn ? Turn("on", Ct) : null;
         await Task.Delay(behindAnOn ? _headStart : TimeSpan.Zero, Ct);
@@ -166,7 +166,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
         var on = Turn("on", Ct);
         await binding.Reached;
         await using var other = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Path.Combine(_home.Path, "ledger.db"), Pooling = false }.ToString());
-        await other.OpenAsync(Ct);
+        await other.OpenAsync(TestContext.Current.CancellationToken);
         await using var held = other.BeginTransaction(deferred: false);
         Listener.Closing = _ => Task.FromResult(closing.TrySetResult());
 

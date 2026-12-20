@@ -35,10 +35,10 @@ public sealed class RemotePairLimiterTests
             Assert.Null(limiter.Take());
         }
 
-        Assert.NotNull(limiter.Take());
+        Assert.True(limiter.Take().HasValue);
         limiter.GiveBack();
 
         Assert.Null(limiter.Take());
-        Assert.NotNull(limiter.Take());
+        Assert.True(limiter.Take().HasValue);
     }
 }

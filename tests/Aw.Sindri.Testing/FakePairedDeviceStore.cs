@@ -87,7 +87,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     {
         lock (_gate)
         {
-            return Done(_codes.Any(c => c.Hash == codeHash && c.Open && c.ExpiresAt > clock.GetUtcNow()));
+            return Done(_codes.Exists(c => c.Hash == codeHash && c.Open && c.ExpiresAt > clock.GetUtcNow()));
         }
     }
 

@@ -46,6 +46,7 @@ public sealed class RemoteConnectionsTests
         using var second = connections.Register(_laptop);
 
         Assert.Equal(2, connections.CancelAll());
+        Assert.True(first.Token.IsCancellationRequested && second.Token.IsCancellationRequested);
     }
 
     [Fact]
@@ -60,7 +61,6 @@ public sealed class RemoteConnectionsTests
         Assert.Equal((true, false), (connections.Off, connections.OffPending));   // off stays off until the next on
         connections.TurnOn();
         Assert.False(connections.Off);
-        Assert.True(first.Token.IsCancellationRequested && second.Token.IsCancellationRequested);
     }
 
     [Fact]

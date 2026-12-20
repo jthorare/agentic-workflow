@@ -120,21 +120,22 @@ public sealed class CommandGateBlock(ICommandGatePort commands, IOwnerDevices de
         }
 
         // why: the written config decides the risk, so a reference can't turn a high-risk command low; 'high' is every word but a literal 'low'
-        var approval = IsLowRisk(context.RawConfig) ? default : await Approve(context, cancellationToken).ConfigureAwait(false);
-        if (approval.Refused is { } reason)
+        var (refused, device) = IsLowRisk(context.RawConfig) ? default : await Approve(context, cancellationToken).ConfigureAwait(false);
+        if (refused is { } reason)
         {
             return Leave("refused", Outputs(executed: false, -1, string.Empty, string.Empty, reason));
         }
 
         var run = await commands.Run(ask.Value, cancellationToken).ConfigureAwait(false);
-        if (run.IsError)
-        {
-            return run.Error;
-        }
+        return run.IsError ? run.Error : Ended(run.Value, ask.Value.Timeout, device);
+    }
 
-        var ended = run.Value;
-        var why = ended.TimedOut ? $"the command ran longer than {ask.Value.Timeout} and was stopped" : ended.ExitCode == 0 ? string.Empty : $"the command exited with code {ended.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
-        return Leave(ended.ExitCode == 0 && !ended.TimedOut ? "succeeded" : "failed", Outputs(executed: true, ended.ExitCode, ended.Stdout, ended.Stderr, approval.Device is null ? why : why.Length == 0 ? "approved from " + approval.Device : $"{why} (approved from {approval.Device})"));
+    // How the command ended, with the name of the paired device whose yes let it run.
+    private static BlockResult Ended(CommandGateRun ended, TimeSpan timeout, string? device)
+    {
+        var why = ended.TimedOut ? $"the command ran longer than {timeout} and was stopped" : ended.ExitCode == 0 ? string.Empty : $"the command exited with code {ended.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        var reason = device is null ? why : why.Length == 0 ? "approved from " + device : $"{why} (approved from {device})";
+        return Leave(ended.ExitCode == 0 && !ended.TimedOut ? "succeeded" : "failed", Outputs(executed: true, ended.ExitCode, ended.Stdout, ended.Stderr, reason));
     }
 
     private static Result<CommandGateAsk> Read(BlockContext context)
