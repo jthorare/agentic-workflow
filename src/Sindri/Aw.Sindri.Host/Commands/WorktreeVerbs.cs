@@ -92,7 +92,7 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
         + (w.PrState is { Length: > 0 } pr ? "  PR " + pr : string.Empty)
         + (w.Session is { Length: > 0 } session ? "  session " + session : string.Empty);
 
-    private static string Lines(ListWorktreesResponse list) =>
+    internal static string Lines(ListWorktreesResponse list) =>
         list.Worktrees.Count == 0 ? "no worktrees\n" : string.Concat(list.Worktrees.Select(static w => One(w) + "\n"));
 
     private static string Sweep(SweepWorktreesResponse sweep)

@@ -115,18 +115,19 @@ internal sealed class WorktreeRig : IDisposable
     internal static CallerContext Session(string launch = Launch1, string repo = "demo") => new CallerContextBuilder().Launched(launch).InRepo(repo).Build();
 
     /// <summary>Quota checks folder existence, so empty directories suffice for the seeded records.</summary>
-    internal async Task SeedTrackedWorktrees(int count)
+    internal async Task SeedTrackedWorktrees(int count, string repo = "demo")
     {
+        var root = repo == "demo" ? Repo : Other;
         var token = TestContext.Current.CancellationToken;
-        var baseCommit = await Repo.Git("rev-parse", "HEAD");
+        var baseCommit = await root.Git("rev-parse", "HEAD");
         var strategy = await _worktrees.Strategy(token);
         var owner = Human().Actor;
         for (var i = 1; i <= count; i++)
         {
-            var branch = "feat/seed-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var branch = (repo == "demo" ? "feat/seed-" : "feat/" + repo + "-") + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var path = Path.Combine(Root, WorktreeNames.Slug(branch));
             _ = Directory.CreateDirectory(path);
-            var row = new ManagedWorktree(WorktreeNames.IdOf(path), "demo", Repo.Path, branch, path, owner, baseCommit, strategy, DateTimeOffset.UnixEpoch.AddSeconds(i));
+            var row = new ManagedWorktree(WorktreeNames.IdOf(path), repo, root.Path, branch, path, owner, baseCommit, strategy, DateTimeOffset.UnixEpoch.AddSeconds(i));
             _ = (await _registry.Add(row, token)).Value;
         }
     }

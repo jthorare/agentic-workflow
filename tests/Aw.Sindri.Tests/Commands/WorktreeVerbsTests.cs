@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Features.ListWorktrees;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ContextCalls;
@@ -27,6 +28,8 @@ public sealed class WorktreeVerbsTests : IDisposable
         var unread = new WorktreeView(WorktreeId.From("wt_0123456789ab"), "/wt/demo/slow", "demo", "feat/slow", "git_worktree", Reclaimable: false, Tracked: true, Dirty: true, Merged: false, Missing: false, "human:cli", NotRead: true);
 
         Assert.Equal("wt_0123456789ab  demo  feat/slow  /wt/demo/slow  not read in time", WorktreeVerbs.One(unread));
+        Assert.Equal(WorktreeVerbs.One(unread) + "\n1 worktree was not read in time: git did not answer, so nobody knows if it can go\n", WorktreeVerbs.Lines(new ListWorktreesResponse([unread])));
+        Assert.DoesNotContain("git did not answer", WorktreeVerbs.Lines(new ListWorktreesResponse([unread with { NotRead = false }])), StringComparison.Ordinal);
     }
 
     [Fact]

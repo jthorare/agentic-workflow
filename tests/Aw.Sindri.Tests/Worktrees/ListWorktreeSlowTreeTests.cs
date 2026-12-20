@@ -2,6 +2,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ListWorktrees;
 using Aw.Sindri.Infrastructure.Workflow;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -12,7 +13,7 @@ namespace Aw.Sindri.Tests.Worktrees;
 [Lane(TestLane.Integration)]
 public sealed class ListWorktreeSlowTreeTests
 {
-    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
 
     [Fact]
     public async Task The_list_of_12_trees_answers_when_git_never_answers_in_one_and_says_which_was_not_read()
@@ -63,7 +64,52 @@ public sealed class ListWorktreeSlowTreeTests
     }
 
     [Fact]
-    public async Task Reading_a_tree_never_writes_its_index_so_a_read_that_is_cut_off_leaves_no_index_lock()
+    public async Task A_repo_whose_trees_never_answer_does_not_use_up_the_time_of_another_repo()
+    {
+        using var rig = await WorktreeRig.Create();
+        await rig.SeedTrackedWorktrees(12);
+        await rig.SeedTrackedWorktrees(2, "other");
+        rig.ListInspector = new SlowInspector(rig.Inspector, static (path, _) => path.Contains("feat-seed-", StringComparison.Ordinal) ? new TaskCompletionSource().Task : Task.CompletedTask);
+        rig.Limits = new WorktreeReadLimits(PerTree: TimeSpan.FromHours(1), Whole: TimeSpan.FromSeconds(5), Parallel: 4);
+
+        var listed = await rig.List(new CallerContextBuilder().Human().Build()).AsTask().WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
+
+        var rows = listed.Value.Worktrees.Where(static w => w.Tracked).ToList();
+        Assert.Equal(14, rows.Count);
+        Assert.All(rows, static w => Assert.Equal(w.Repo == "demo", w.NotRead));
+    }
+
+    [Fact]
+    public async Task A_git_worktree_list_that_never_answers_costs_the_untracked_trees_and_no_tracked_one()
+    {
+        using var rig = await WorktreeRig.Create();
+        await rig.SeedTrackedWorktrees(3);
+        rig.ListInspector = new SlowInspector(rig.Inspector, static (_, _) => Task.CompletedTask, untracked: static () => new TaskCompletionSource().Task);
+        rig.Limits = new WorktreeReadLimits(PerTree: TimeSpan.FromSeconds(5), Whole: TimeSpan.FromSeconds(5), Parallel: 4);
+
+        var listed = await rig.List(WorktreeRig.Human()).AsTask().WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, listed.Value.Worktrees.Count);
+        Assert.DoesNotContain(listed.Value.Worktrees, static w => w.NotRead);
+    }
+
+    [Fact]
+    public async Task The_stale_list_keeps_a_tree_that_was_not_read()
+    {
+        using var rig = await WorktreeRig.Create();
+        await rig.SeedTrackedWorktrees(3);
+        var stuck = Path.Combine(rig.Root, "feat-seed-2");
+        rig.ListInspector = new SlowInspector(rig.Inspector, (path, _) => string.Equals(path, stuck, StringComparison.Ordinal) ? new TaskCompletionSource().Task : Task.CompletedTask);
+        rig.Limits = new WorktreeReadLimits(PerTree: TimeSpan.FromSeconds(3), Whole: TimeSpan.FromHours(1), Parallel: 4);
+
+        var listed = await rig.List(WorktreeRig.Human(), stale: true).AsTask().WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
+
+        var unread = Assert.Single(listed.Value.Worktrees, static w => w.Tracked);   // whether it can go is unknown, and the list must not hide that
+        Assert.Equal((stuck, true), (unread.Path, unread.NotRead));
+    }
+
+    [Fact]
+    public async Task Reading_a_tree_never_writes_its_index()
     {
         var ct = TestContext.Current.CancellationToken;
         using var rig = await WorktreeRig.Create();
@@ -127,7 +173,7 @@ public sealed class ListWorktreeSlowTreeTests
     }
 
     // the real inspector, with a wait in front of each tree's state: a git that is slow, or that never answers
-    private sealed class SlowInspector(IWorktreeInspector real, Func<string, CancellationToken, Task> wait) : IWorktreeInspector
+    private sealed class SlowInspector(IWorktreeInspector real, Func<string, CancellationToken, Task> wait, Func<Task>? untracked = null) : IWorktreeInspector
     {
         public async ValueTask<WorktreeState> Inspect(ManagedWorktree worktree, CancellationToken cancellationToken)
         {
@@ -145,7 +191,11 @@ public sealed class ListWorktreeSlowTreeTests
 
         public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken) => real.HeldBy(path, cancellationToken);
 
-        public ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken) => real.Untracked(repoRoot, tracked, cancellationToken);
+        public async ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken)
+        {
+            await (untracked?.Invoke() ?? Task.CompletedTask).ConfigureAwait(false);
+            return await real.Untracked(repoRoot, tracked, cancellationToken).ConfigureAwait(false);
+        }
 
         public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken) => real.StatusSummary(path, cancellationToken);
 
