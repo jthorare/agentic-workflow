@@ -73,7 +73,7 @@ The session works on one thing at a time: a paused box, then a red run, then an 
 | A usage limit | The box waits until the limit resets, then types the line |
 | Claude asks a question, or your text is in the input box | It types nothing and sends you one notification |
 
-**It can't run away.** Three wake-ups without progress, 12 in all or 4 hours of work on one item, and the item waits for you. The box wakes the session 60 times a day at most. `AGENT_WAKES_PER_DAY` changes that.
+**It can't run away.** Three wake-ups without progress, 12 in all or 4 hours of work on one item, and the item waits for you. It comes back when you run `agent start`, when its issue is edited or when its run has another result. The counts stay with the item, also after a restart of the Mac. The box wakes the session 60 times a day at most. `AGENT_WAKES_PER_DAY` changes that.
 
 **It asks like any other session.** The harness passes no flag that skips permission questions and allows nothing by itself. Its hooks are in a settings file that only this session gets. Your own `~/.claude/settings.json` stays as it is, so what you allow there holds here too.
 

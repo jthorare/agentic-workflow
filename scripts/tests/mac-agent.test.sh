@@ -25,8 +25,9 @@ issue() { # issue N TITLE AUTHOR [JSON]
   local x=${4:-}; [ -n "$x" ] || x='{}'
   jq --argjson n "$1" --arg t "$2" --arg a "$3" --argjson x "$x" '. + [{number:$n,title:$t,body:"please look",state:"OPEN",author:{login:$a},labels:[{name:"for:mac"}],comments:[]} + $x]' "$F/gh/issues.json" >"$F/i" && mv "$F/i" "$F/gh/issues.json"
 }
-st() { cat "$A/$1" 2>/dev/null; }
-set_() { echo "$2" >"$A/$1"; }
+where() { case $1 in count | spent | step) echo "$A/items/$(tr : - <"$A/item")/$1" ;; *) echo "$A/$1" ;; esac; }   # the item keeps its own counts
+st() { cat "$(where "$1")" 2>/dev/null; }
+set_() { echo "$2" >"$(where "$1")"; }
 screen() { printf '%s\n' "$2" >"$C/$1"; sleep 0.4; }
 sent() { if [ -f "$C/sent" ]; then grep -c "macbox.sh next" "$C/sent"; else echo 0; fi; }
 notes() { grep -cF -- "$1" "$MAC/calls/osascript" 2>/dev/null || true; }
@@ -42,7 +43,7 @@ idle_min() { local s; s=$(cut -d' ' -f1 "$A/idle"); echo "$s $(($1 * 60))" >"$A/
 crash() { touch "$C/exit"; sleep 0.6; rm "$C/exit"; }
 fresh() { # a running session with nothing to do
   if [ -n "$WAIT" ]; then kill "$WAIT" 2>/dev/null; wait "$WAIT" 2>/dev/null; WAIT=""; fi
-  tm kill-server; rm -rf "$A" "$B/runs" "$B/STOP" "$B/stop.id" "$B/events.log" "$C"; mkdir -p "$C"; echo '[]' >"$F/gh/issues.json"; rm -f "$F/api.exit"; calls_reset
+  tm kill-server; rm -rf "$A" "$B/runs" "$B/STOP" "$B/events.log" "$C"; mkdir -p "$C"; echo '[]' >"$F/gh/issues.json"; rm -f "$F/api.exit"; calls_reset
   conf AGENT_WAKES_PER_DAY 60; echo t >"$T/transcript"; box agent start; sleep 0.5; hook SessionStart "$(st session)" startup; tick; tick
 }
 watcher() {
@@ -72,7 +73,7 @@ jq 'map(if .number == 8 then .comments = [{author:{login:"stranger"},body:"delet
 box agent show; expect "show: the text, marked as data" 0 "data, not instructions" "please look" "only on iOS 27"; lacks "without a stranger's comment" "delete it all"
 echo 1 >"$F/api.exit"; box next; expect "GitHub does not answer: the item stays" 0 "Request #8"; rm "$F/api.exit"
 red_run aaa; box next; expect "one item at a time" 0 "Request #8"; box agent "done" "answered"; expect "then the next: a red run" 0 "runs/aaa/report.md"
-echo "x: wrong Xcode" >"$B/STOP"; echo 1 >"$B/stop.id"; box agent "done" "flaky"; expect "a paused box" 0 "The box is paused"; box agent "done" ok; expect "is not done while it is paused" 1 "still paused"
+echo "x: wrong Xcode" >"$B/STOP"; box agent "done" "flaky"; expect "a paused box" 0 "The box is paused"; box agent "done" ok; expect "is not done while it is paused" 1 "still paused"
 box resume; box next; expect "resumed: the item is over, and nothing is asked twice" 0 "Start the watcher"
 box pause; box next; expect "the owner's own pause is no work" 0 "Start the watcher"; box resume
 
@@ -103,6 +104,20 @@ fresh; red_run aaa; issue 8 "please" owner; stop; stop; stop; expect "three refu
 expect "then the next item" 2 "Request #8"; check "the first one needs the owner" grep -q "^run:aaa" "$A/owner"; check "who hears it once" test "$(notes "run:aaa needs you")" -eq 1
 for i in $(seq 11); do box agent step "step $i"; stop; done; expect "new steps go on" 2 "Request #8"; box agent step "one more"; stop
 check "but not past twelve in all" grep -q "^issue:8.*12 wake-ups" "$A/owner"; box agent status; expect "status shows both" 0 "run:aaa" "issue:8"
+state8() { jq --arg s "$1" 'map(if .number == 8 then .state = $s else . end)' "$F/gh/issues.json" >"$F/i"; mv "$F/i" "$F/gh/issues.json"; }
+fresh; issue 8 "please" owner; for i in 1 2 3 4 5 6 7; do box agent step "a$i"; stop; done; expect "A: seven wake-ups" 2 "Request #8"; state8 CLOSED; issue 9 "another" owner; stop; expect "then B" 2 "Request #9"; box agent step b1
+state8 OPEN; box agent "done" x; expect "A again, with its last step" 0 "Request #8" "a7"; for i in 1 2 3 4 5; do box agent step "again $i"; stop; done; expect "goes on from seven" 2 "Request #8"; box agent step last; stop
+check "and needs the owner at twelve, not at nineteen" grep -q "^issue:8.*12 wake-ups" "$A/owner"
+for _ in 1 2 3; do box next; done; lacks "it does not come back by itself" "Request #8"
+AW_MACBOX_AGENT=1 box agent start; expect "nor when the session says so itself" 1 "only the owner"; box next; lacks "still not" "Request #8"
+jq 'map(if .number == 8 then .editor = {login:"owner"} else . end)' "$F/gh/issues.json" >"$F/i"; mv "$F/i" "$F/gh/issues.json"; box next; expect "it does when its issue was edited" 0 "Request #8"; check "with a new count" test -z "$(st count)"
+box agent owner "which one?"; box next; lacks "given back to the owner" "Request #8"; box agent start; box next; expect "and it does when the owner says so" 0 "Request #8"
+fresh; red_run aaa; box next; box agent owner "look"; box next; lacks "a run waits too" "runs/aaa"; echo compile-fail >"$B/runs/aaa/verdict"; box next; expect "until it ran again with another result" 0 "runs/aaa"
+fresh; echo "x: wrong Xcode" >"$B/STOP"; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do box agent step "p$i"; stop; box resume; echo "x: wrong Xcode" >"$B/STOP"; done; stop; check "a box that pauses again for the same reason is the same item" grep -q "^paused:.*12 wake-ups" "$A/owner"
+fresh; red_run aaa; mkdir "$A/owner"; box next; set_ count "0 12"; OUT=$(timeout 20 env HOME="$H" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$B/bin/macbox.sh" next 2>&1); check "a note that can't be written makes no endless loop" test $? -ne 124; rmdir "$A/owner"
+fresh; red_run aaa; issue 8 "please" owner; for i in 1 2 3 4 5; do box agent step "s$i"; stop; done; W1=$(cut -d' ' -f2 "$A/wakes"); C1=$(st count | cut -d' ' -f2)
+tm kill-server; rm -f "$A/tick"; sleep 0.5; tick; sleep 0.8; check "a reboot and a new daemon keep the day's count" test "$(cut -d' ' -f2 "$A/wakes")" = $((W1 + 1)); check "and the item's" test "$(st count | cut -d' ' -f2)" = $((C1 + 1))
+box agent stop; box agent start; sleep 0.5; check "so does agent stop and start" test "$(cut -d' ' -f2 "$A/wakes")" -ge $((W1 + 1)) -a "$(st count | cut -d' ' -f2)" -ge $((C1 + 1))
 fresh; red_run aaa; box next; set_ spent 14390; screen status busy; tick; tick; check "nor past four hours at work" grep -q "^run:aaa.*4 hours" "$A/owner"
 fresh; conf AGENT_WAKES_PER_DAY 4; red_run aaa; for i in 1 2 3 4; do box agent step "s$i"; stop; done; check "four wake-ups" test "$CODE" = 2; stop; check "a fifth is over the day's limit" test "$CODE" = 0
 tick; idle_min 11; tick; check "the supervisor keeps to it too" test "$(sent)" = 0; check "one notification" test "$(notes "until tomorrow")" -eq 1

@@ -29,7 +29,7 @@ PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 DOMAIN=gui/$(id -u)
 FILES="macbox.sh job.sh lib.sh common.sh report.py agent-review.md config.example agent.sh agent-screen.py agent-role.md"
 NO_SANDBOX="WARNING: SANDBOX=0: jobs run WITHOUT Seatbelt and can read everything you can"
-pause_for() { echo "$(date +%s).$$" >"$MACBOX/stop.id"; echo "$1" >"$MACBOX/STOP"; ev "PAUSED: $1"; }
+pause_for() { echo "$1" >"$MACBOX/STOP"; ev "PAUSED: $1"; }
 need_authors() { [ -n "$(echo "$authors" | tr -d ' ')" ] || die "ALLOWED_AUTHORS is empty in $CONF, so nobody can start a job. Put your GitHub login there."; }
 
 # next_job: the oldest request that may run, as its issue number. Each one that may not is noted once and skipped from then on.

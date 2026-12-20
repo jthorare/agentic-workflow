@@ -6,8 +6,9 @@
 # (new work wakes it) and agent_tick in the daemon's loop (a manual /compact, a crash, a usage limit: no hook fires then).
 # All of them ask agent_next, which decides from files alone. The hooks are in a settings file only this session is started with.
 #
-# State, in $MACBOX/agent, written only here and under its lock: on, session, transcript, pid, item, step, count (short and hard),
-# spent, done, owner, wakes, watch/ (the live watcher), and the supervisor's tick, idle, limit, typed, restarts, state, told-*.
+# State, in $MACBOX/agent, written only here and under its lock: on, session, transcript, pid, item (the one in hand), items/<item>/
+# (step, count: short and hard, spent, ver), done, owner, wakes, watch/ (the live watcher), and the supervisor's tick, idle, limit,
+# typed, restarts, state, told-*. An item keeps its own counts: leaving it for another one and coming back goes on from them.
 A=$MACBOX/agent
 SOCK=$A/tmux.sock
 BOX=$MACBOX/bin/macbox.sh
@@ -18,6 +19,11 @@ SHORT_MAX=3 HARD_MAX=12 SPENT_MAX=14400
 aput() { echo "$2" >"$A/$1.new" && mv -f "$A/$1.new" "$A/$1"; }
 aget() { cat "$A/$1" 2>/dev/null; }
 anum() { local v; v=$(aget "$1"); case "$v" in "" | *[!0-9]*) echo 0 ;; *) echo "$v" ;; esac; }
+# iput, iget, inum: the same for the item in hand
+iput() { mkdir -p "$(idir)" && aput "items/$(tr : - <"$A/item")/$1" "$2"; }
+iget() { [ -f "$A/item" ] && cat "$(idir)/$1" 2>/dev/null; }
+inum() { local v; v=$(iget "$1"); case "$v" in "" | *[!0-9]*) echo 0 ;; *) echo "$v" ;; esac; }
+idir() { echo "$A/items/$(tr : - <"$A/item")"; }
 now_() { date +%s; }
 oneline() { tr '\n\t' '  ' | tr -d '\000-\037\177' | cut -c1-300; }
 tmux_() { env -u TMUX tmux -S "$SOCK" -f /dev/null "$@" 2>/dev/null; }
@@ -33,18 +39,23 @@ end_watch() { if alive "$A/watch"; then kill -TERM "$(sed -n 1p "$A/watch/owner"
 # ---- what there is to do ----
 
 # agent_issue N: 0 when the session may work on issue N, 1 when not, 2 when GitHub did not answer. The same rules as authorize:
-# open, an allowed author, a title nobody changed, and a text only an allowed login edited.
+# open, an allowed author, a title nobody changed, and a text only an allowed login edited. Sets edited, the time of the last edit.
 agent_issue() {
-  local line st author renames editor title
+  local line st author renames editor; edited=""
   # shellcheck disable=SC2016  # GraphQL variables
   line=$(gh api graphql -F "n=$1" -f "owner=${repo%/*}" -f "name=${repo#*/}" -f query='query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){issue(number:$n){state title author{login} editor{login} lastEditedAt timelineItems(itemTypes:[RENAMED_TITLE_EVENT],first:1){totalCount}}}}' \
-    -q '.data.repository.issue | [.state, (.author.login // "-"), (.timelineItems.totalCount | tostring), (if .lastEditedAt then (.editor.login // "-") else (.author.login // "-") end), .title] | @tsv' 2>/dev/null) || return 2
-  IFS=$'\t' read -r st author renames editor title <<<"$line"
+    -q '.data.repository.issue | [.state, (.author.login // "-"), (.timelineItems.totalCount | tostring), (if .lastEditedAt then (.editor.login // "-") else (.author.login // "-") end), (.lastEditedAt // "-"), .title] | @tsv' 2>/dev/null) || return 2
+  IFS=$'\t' read -r st author renames editor edited title <<<"$line"
   [ -n "$title" ] || return 2
   [ "$st" = OPEN ] && allowed "$author" && allowed "$editor" && [ "$renames" = 0 ] && [ -z "$(parse_title "$title")" ]
 }
-closed_item() { { cut -f1 "$A/done"; cut -f1 "$A/owner"; true; } 2>/dev/null | grep -Fx -- "$1" >/dev/null; }
-stop_key() { echo "paused:$(cat "$MACBOX/stop.id" 2>/dev/null || cksum <"$MACBOX/STOP" | tr ' ' -)"; }
+# closed_item KEY VER: is it done, or does it wait for the owner, and is it still what it was then? A changed issue or run is new work.
+closed_item() { { cat "$A/done" "$A/owner" 2>/dev/null; true; } | { awk -F '\t' -v k="$1" -v v="$2" '$1 == k && $2 == v { f = 1 } END { exit !f }'; }; }
+# close_item FILE TEXT: the item in hand goes on that list, as it was when it was taken
+close_item() { printf '%s\t%s\t%s\t%s\n' "$(aget item)" "$(iget ver)" "$(date '+%Y-%m-%d %H:%M')" "$2" >>"$A/$1"; }
+# the reason is the item: a box that pauses again for the same one is not a new item
+stop_key() { echo "paused:$(cksum <"$MACBOX/STOP" | tr ' ' -)"; }
+run_ver() { cat "$MACBOX/runs/$1/verdict" "$MACBOX/runs/$1/new.txt" 2>/dev/null | cksum | tr ' ' -; }
 # a pause by hand is the owner's wish, not a problem
 box_paused() { [ -f "$MACBOX/STOP" ] && ! grep '^by hand' "$MACBOX/STOP" >/dev/null 2>&1; }
 # still_open KEY: is the item in hand still something to do? A GitHub that does not answer changes nothing.
@@ -56,49 +67,53 @@ still_open() {
     *) return 1 ;;
   esac
 }
-# find_item: the key of the first item nobody is done with
+# find_item: "<key> <version>" of the first item nobody is done with
 find_item() {
-  local k d q n author title
-  if box_paused; then k=$(stop_key); closed_item "$k" || { echo "$k"; return; }; fi
+  local k v d q n author title edited
+  if box_paused; then k=$(stop_key); closed_item "$k" - || { echo "$k -"; return; }; fi
   # shellcheck disable=SC2045  # commit ids, oldest first
   for d in $(ls -1tr "$MACBOX/runs" 2>/dev/null); do
-    case "$(cat "$MACBOX/runs/$d/verdict" 2>/dev/null)" in fail | compile-fail) closed_item "run:$d" || { echo "run:$d"; return; } ;; esac
+    case "$(cat "$MACBOX/runs/$d/verdict" 2>/dev/null)" in fail | compile-fail) v=$(run_ver "$d"); closed_item "run:$d" "$v" || { echo "run:$d $v"; return; } ;; esac
   done
   q=$(gh issue list -R "$repo" --label for:mac --state open --limit 200 --json number,author,title \
     -q 'sort_by(.number)[] | [.number, .author.login, .title] | @tsv' 2>/dev/null) || return
   while IFS=$'\t' read -r n author title; do
     case "$n" in "" | *[!0-9]*) continue ;; esac
-    if ! allowed "$author" || [ -n "$(parse_title "$title")" ] || closed_item "issue:$n"; then continue; fi
-    if agent_issue "$n" </dev/null; then echo "issue:$n"; return; fi
+    if ! allowed "$author" || [ -n "$(parse_title "$title")" ]; then continue; fi
+    if agent_issue "$n" </dev/null && ! closed_item "issue:$n" "$edited"; then echo "issue:$n $edited"; return; fi
   done <<<"$q"
 }
-drop_item() { rm -f "$A/item" "$A/step" "$A/count" "$A/spent"; }
+drop_item() { rm -f "$A/item"; }   # its counts stay
 # give_up REASON: the item in hand waits for the owner, and the session goes on with the next
 give_up() {
   local k; k=$(aget item); [ -n "$k" ] || return 0
-  printf '%s\t%s\t%s\n' "$k" "$(date '+%Y-%m-%d %H:%M')" "$1" >>"$A/owner"; drop_item
+  close_item owner "$1"; drop_item
   ev "agent: $k needs the owner: $1"; aw_notify "Mac box agent" "$k needs you: $1"
 }
 # item_over: did the item in hand use up its wake-ups or its time? Gives it up if so.
 item_over() {
-  local short hard; read -r short hard <<<"$(aget count)"
+  local short hard; read -r short hard <<<"$(iget count)"
   if [ "${hard:-0}" -ge $HARD_MAX ]; then give_up "not done after $HARD_MAX wake-ups"
   elif [ "${short:-0}" -ge $SHORT_MAX ]; then give_up "no progress in $SHORT_MAX wake-ups in a row"
-  elif [ "$(anum spent)" -ge $SPENT_MAX ]; then give_up "not done after $((SPENT_MAX / 3600)) hours"
+  elif [ "$(inum spent)" -ge $SPENT_MAX ]; then give_up "not done after $((SPENT_MAX / 3600)) hours"
   else return 1; fi
 }
 # take_item: sets ITEM, the item in hand, taking the next one when there is none. On disk before anyone hears of it.
 take_item() {
-  ITEM=$(aget item)
+  local ver left=""; ITEM=$(aget item)
   if [ -n "$ITEM" ] && ! still_open "$ITEM"; then drop_item; ITEM=""; fi
   while :; do
-    if [ -z "$ITEM" ]; then ITEM=$(find_item); [ -n "$ITEM" ] || return 1; drop_item; aput item "$ITEM"; rm -f "$A/no-watch"; fi
+    if [ -z "$ITEM" ]; then
+      read -r ITEM ver <<<"$(find_item)"; [ -n "$ITEM" ] && [ "$ITEM" != "$left" ] || return 1   # the same again: a full disk kept no note of it
+      aput item "$ITEM"; rm -f "$A/no-watch"
+      if [ "$(iget ver)" != "$ver" ]; then rm -rf "$(idir)"; iput ver "$ver"; fi   # new, or changed since: its counts start at 0
+    fi
     item_over || return 0
-    ITEM=""
+    left=$ITEM; ITEM=""
   done
 }
 item_line() {
-  local s; s=$(aget step)
+  local s; s=$(iget step)
   case "$ITEM" in
     paused:*) echo "The box is paused. See why: bash $BOX status. Fix it, then: bash $BOX resume" ;;
     run:*) echo "A red run nobody looked at: read $MACBOX/runs/${ITEM#run:}/report.md and say what is wrong" ;;
@@ -118,7 +133,7 @@ wake_ok() {
   told day "$(date +%F)" "woke its session $wakes_max times today and stops until tomorrow (AGENT_WAKES_PER_DAY)"; return 1
 }
 count_wake() { aput wakes "$(date +%F) $(($(wakes_today) + 1))"; }
-count_item() { local s h; read -r s h <<<"$(aget count)"; aput count "$((${s:-0} + 1)) $((${h:-0} + 1))"; }
+count_item() { local s h; read -r s h <<<"$(iget count)"; iput count "$((${s:-0} + 1)) $((${h:-0} + 1))"; }
 
 # ---- the session's hooks ----
 # Exit 0 lets the session stop, 2 sends it on with the text on stderr. Claude ignores any other exit, so a broken box never
@@ -167,13 +182,15 @@ agent_wait() { # ends when there is work, so its exit wakes the session; until t
 agent_step() {
   local t s h; t=$(printf %s "$*" | oneline); [ -n "${t// /}" ] || { echo "say what you did and what is next"; return 2; }
   [ -f "$A/item" ] || { echo "no item in hand: bash $BOX next"; return 1; }
-  if [ "$t" != "$(aget step)" ]; then read -r s h <<<"$(aget count)"; aput count "0 ${h:-0}"; fi   # the hard count stays
-  aput step "$t"
+  if [ "$t" != "$(iget step)" ]; then read -r s h <<<"$(iget count)"; iput count "0 ${h:-0}"; fi   # the hard count stays
+  iput step "$t"
 }
 agent_done() {
   local k; k=$(aget item); [ -n "$k" ] || { echo "no item in hand: bash $BOX next"; return 1; }
   case "$k" in paused:*) if still_open "$k"; then echo "the box is still paused: bash $BOX resume, or bash $BOX agent owner \"<what you need>\""; return 1; fi ;; esac
-  printf '%s\t%s\t%s\n' "$k" "$(date '+%Y-%m-%d %H:%M')" "$(printf %s "$*" | oneline)" >>"$A/done"; drop_item; ev "agent: done with $k"
+  # a pause that is over is no item any more; the same one again is new work
+  case "$k" in paused:*) ;; *) close_item "done" "$(printf %s "$*" | oneline)" ;; esac
+  rm -rf "$(idir)"; drop_item; ev "agent: done with $k"
   agent_next
 }
 agent_owner() {
@@ -213,7 +230,7 @@ launch() {
     aput session "$(python3 -I -c 'import uuid; print(uuid.uuid4())')"; rm -f "$A/transcript" "$A/resume"
   else aput resume 1; fi
   rm -f "$A/say" "$A/pid"
-  if take_item && wake_ok; then count_wake; aput say 1; fi
+  if take_item && wake_ok; then count_wake; count_item; aput say 1; fi
   end_watch   # the old process's watcher can't wake the new one
   tmux_ kill-session -t agent
   tmux_ new-session -d -x 200 -y 50 -s agent -c "$agent_dir" "exec bash '${HERE//\'/\'\\\'\'}/macbox.sh' agent run"
@@ -227,13 +244,18 @@ agent_run() { # in the tmux pane: becomes Claude. No flag here or in the setting
   [ ! -f "$A/say" ] || set -- "$@" "$WAKE_LINE"
   exec claude "$@"
 }
+# the session can't put back what it gave up, nor turn its own harness off
+owner_only() { [ "${AW_MACBOX_AGENT:-}" != 1 ] || { echo "only the owner starts or stops the agent, from a terminal of their own"; return 1; }; }
 agent_start() {
-  local t
+  local t k
+  owner_only || return 1
   for t in claude tmux; do command -v $t >/dev/null 2>&1 || { echo "$t is not on PATH"; return 1; }; done
   [ -f "$BOX" ] || { echo "not installed: bash scripts/mac/macbox.sh install"; return 1; }
   mkdir -p "$A"; chmod 700 "$A"
   [ -n "$(running_pid)" ] || echo "note: the box does not run, so nothing restarts or wakes this session after a crash: bash $BOX start"
   agent_lock || { echo "the agent's state is locked; try again"; return 1; }
+  # the owner says so: what waited for them is open again, with new counts
+  cut -f1 "$A/owner" 2>/dev/null | while IFS= read -r k; do [ -z "$k" ] || rm -rf "$A/items/$(echo "$k" | tr : -)"; done
   rm -f "$A/owner" "$A/restarts" "$A/state" "$A"/told-*; aput on "$(now_)"
   if session_up; then agent_unlock; echo "already runs; items that needed you are open again"; return 0; fi
   if [ ! -d "$agent_dir" ]; then
@@ -245,6 +267,7 @@ agent_start() {
   ev "agent: started"; echo "started. Look at it, and answer its questions, with: $(attach)"
 }
 agent_stop() {
+  owner_only || return 1
   [ -d "$A" ] || { echo "the agent does not run"; return 0; }
   rm -f "$A/on"; end_watch; tmux_ kill-server
   aput state "off $(now_)"; ev "agent: stopped"; echo "stopped. The item in hand stays on disk: agent start goes on with it."
@@ -255,9 +278,9 @@ agent_status() {
   read -r s since <<<"$(aget state)"; session_up || s=gone
   [ -z "${since:-}" ] || since=", since $(python3 -I -c 'import sys,time; print(time.strftime("%m-%d %H:%M", time.localtime(int(sys.argv[1]))))' "$since")"
   echo "agent: ${s:-starting}${since:-}; look: $(attach)"
-  [ ! -f "$A/item" ] || { s=$(aget step); echo "agent's item: $(aget item), last step: ${s:-none yet}"; }
+  [ ! -f "$A/item" ] || { s=$(iget step); echo "agent's item: $(aget item), last step: ${s:-none yet}"; }
   echo "agent's wake-ups today: $(wakes_today) of $wakes_max"
-  [ ! -s "$A/owner" ] || { echo "needs you (agent start opens them again):"; tail -n 10 "$A/owner"; }
+  [ ! -s "$A/owner" ] || { echo "needs you (agent start opens them again):"; tail -n 10 "$A/owner" | cut -f1,3-; }
 }
 
 # ---- the supervisor, in the daemon's loop ----
@@ -300,7 +323,7 @@ tick_() {
   if [ "$gap" != 0 ] && [ "$seen" = "$st:$stamp" ]; then idle=$((${acc:-0} + gap)); fi
   aput idle "$st:$stamp $idle"
   [ "$st" = limited ] || rm -f "$A/limit"
-  case "$st" in busy | idle) if [ -f "$A/item" ]; then aput spent $(($(anum spent) + gap)); item_over; fi ;; esac
+  case "$st" in busy | idle) if [ -f "$A/item" ]; then iput spent $(($(inum spent) + gap)); item_over; fi ;; esac
   case "$st" in
     busy) set_state working; [ "$idle" -lt 600 ] || rm -f "$A/restarts" ;;
     asking) set_state asks-you; told asking "$stamp" "its session has a question on screen: $(attach)" ;;
