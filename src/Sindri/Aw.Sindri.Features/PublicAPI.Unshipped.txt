@@ -5779,9 +5779,7 @@ static Aw.Sindri.Features.GetSetup.GetSetupOfflineRequest.operator !=(Aw.Sindri.
 static Aw.Sindri.Features.GetSetup.GetSetupOfflineRequest.operator ==(Aw.Sindri.Features.GetSetup.GetSetupOfflineRequest? left, Aw.Sindri.Features.GetSetup.GetSetupOfflineRequest? right) -> bool
 Aw.Sindri.Features.ListHome.ListHomeRequest
 Aw.Sindri.Features.ListHome.ListHomeRequest.<Clone>$() -> Aw.Sindri.Features.ListHome.ListHomeRequest!
-Aw.Sindri.Features.ListHome.ListHomeRequest.Deconstruct(out Aw.Sindri.Core.Home.HomeGroup? Split, out bool Snoozed, out string? After, out int Limit, out Aw.Sindri.Core.Home.HomeFilter? Filter) -> void
 Aw.Sindri.Features.ListHome.ListHomeRequest.Equals(Aw.Sindri.Features.ListHome.ListHomeRequest? other) -> bool
-Aw.Sindri.Features.ListHome.ListHomeRequest.ListHomeRequest(Aw.Sindri.Core.Home.HomeGroup? Split = null, bool Snoozed = false, string? After = null, int Limit = 0, Aw.Sindri.Core.Home.HomeFilter? Filter = null) -> void
 Aw.Sindri.Features.ListHome.ListHomeRequest.Split.get -> Aw.Sindri.Core.Home.HomeGroup?
 Aw.Sindri.Features.ListHome.ListHomeRequest.Split.init -> void
 Aw.Sindri.Features.ListHome.ListHomeRequest.Snoozed.get -> bool
@@ -6478,6 +6476,10 @@ static Aw.Sindri.Features.Boards.UpsertBoardCardRequest.operator !=(Aw.Sindri.Fe
 static Aw.Sindri.Features.Boards.UpsertBoardCardRequest.operator ==(Aw.Sindri.Features.Boards.UpsertBoardCardRequest? left, Aw.Sindri.Features.Boards.UpsertBoardCardRequest? right) -> bool
 Aw.Sindri.Features.ListHome.ListHomeRequest.Filter.get -> Aw.Sindri.Core.Home.HomeFilter?
 Aw.Sindri.Features.ListHome.ListHomeRequest.Filter.init -> void
+Aw.Sindri.Features.ListHome.ListHomeRequest.Channel.get -> Aw.Sindri.Core.Home.HomeChannel?
+Aw.Sindri.Features.ListHome.ListHomeRequest.Channel.init -> void
+Aw.Sindri.Features.ListHome.ListHomeRequest.Deconstruct(out Aw.Sindri.Core.Home.HomeGroup? Split, out bool Snoozed, out string? After, out int Limit, out Aw.Sindri.Core.Home.HomeFilter? Filter, out Aw.Sindri.Core.Home.HomeChannel? Channel) -> void
+Aw.Sindri.Features.ListHome.ListHomeRequest.ListHomeRequest(Aw.Sindri.Core.Home.HomeGroup? Split = null, bool Snoozed = false, string? After = null, int Limit = 0, Aw.Sindri.Core.Home.HomeFilter? Filter = null, Aw.Sindri.Core.Home.HomeChannel? Channel = Aw.Sindri.Core.Home.HomeChannel.Owner) -> void
 Aw.Sindri.Features.ListHome.ListHomeResponse.Sources.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSourceHealth!>!
 Aw.Sindri.Features.ListHome.ListHomeResponse.Sources.init -> void
 Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.Ask.get -> Aw.Sindri.Core.HomeReads.HomeAsk?

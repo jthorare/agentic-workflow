@@ -11,4 +11,8 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<HomeView>> Home(Uri api, string? after, CancellationToken cancellationToken) =>
         Get<HomeView>(api, after is null ? HomePath : HomePath + "?after=" + Uri.EscapeDataString(after), cancellationToken, view: true);
+
+    /// <inheritdoc />
+    public Task<Result<HomeView>> HomeMinion(Uri api, string? after, CancellationToken cancellationToken) =>
+        Get<HomeView>(api, HomePath + "?channel=minion" + (after is null ? string.Empty : "&after=" + Uri.EscapeDataString(after)), cancellationToken, view: true);
 }

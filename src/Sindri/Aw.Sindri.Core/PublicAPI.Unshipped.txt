@@ -24913,7 +24913,6 @@ static Aw.Sindri.Core.Home.HomeEdge.operator !=(Aw.Sindri.Core.Home.HomeEdge? le
 static Aw.Sindri.Core.Home.HomeEdge.operator ==(Aw.Sindri.Core.Home.HomeEdge? left, Aw.Sindri.Core.Home.HomeEdge? right) -> bool
 Aw.Sindri.Core.Home.HomeRow
 Aw.Sindri.Core.Home.HomeRow.<Clone>$() -> Aw.Sindri.Core.Home.HomeRow!
-Aw.Sindri.Core.Home.HomeRow.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out Aw.Sindri.Core.Home.HomeKind Kind, out Aw.Sindri.Core.Home.HomeGroup Group, out string! Title, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, out string! WaitsOn, out System.DateTimeOffset Since, out Aw.Sindri.Core.Home.HomeRank! Rank, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, out Aw.Sindri.Core.Home.HomeState State, out System.DateTimeOffset? SnoozeUntil, out System.DateTimeOffset? DoneAt, out System.Collections.Generic.IReadOnlyList<string!>! Actions, out Aw.Sindri.Core.Home.HomeSource! Source, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Home.HomeDecision? Decision) -> void
 Aw.Sindri.Core.Home.HomeRow.Equals(Aw.Sindri.Core.Home.HomeRow? other) -> bool
 Aw.Sindri.Core.Home.HomeRow.Id.get -> Aw.Sindri.Core.Ids.HomeRowId
 Aw.Sindri.Core.Home.HomeRow.Id.init -> void
@@ -24949,7 +24948,6 @@ Aw.Sindri.Core.Home.HomeRow.Source.get -> Aw.Sindri.Core.Home.HomeSource!
 Aw.Sindri.Core.Home.HomeRow.Source.init -> void
 Aw.Sindri.Core.Home.HomeRow.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
 Aw.Sindri.Core.Home.HomeRow.Repo.init -> void
-Aw.Sindri.Core.Home.HomeRow.HomeRow(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, Aw.Sindri.Core.Home.HomeKind Kind, Aw.Sindri.Core.Home.HomeGroup Group, string! Title, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, string! WaitsOn, System.DateTimeOffset Since, Aw.Sindri.Core.Home.HomeRank! Rank, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, Aw.Sindri.Core.Home.HomeState State, System.DateTimeOffset? SnoozeUntil, System.DateTimeOffset? DoneAt, System.Collections.Generic.IReadOnlyList<string!>! Actions, Aw.Sindri.Core.Home.HomeSource! Source, Aw.Sindri.Core.Ids.RepoName? Repo = null, Aw.Sindri.Core.Home.HomeDecision? Decision = null) -> void
 override Aw.Sindri.Core.Home.HomeRow.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Home.HomeRow.GetHashCode() -> int
 override Aw.Sindri.Core.Home.HomeRow.ToString() -> string!
@@ -24957,7 +24955,6 @@ static Aw.Sindri.Core.Home.HomeRow.operator !=(Aw.Sindri.Core.Home.HomeRow? left
 static Aw.Sindri.Core.Home.HomeRow.operator ==(Aw.Sindri.Core.Home.HomeRow? left, Aw.Sindri.Core.Home.HomeRow? right) -> bool
 Aw.Sindri.Core.Home.HomeQuery
 Aw.Sindri.Core.Home.HomeQuery.<Clone>$() -> Aw.Sindri.Core.Home.HomeQuery!
-Aw.Sindri.Core.Home.HomeQuery.Deconstruct(out Aw.Sindri.Core.Home.HomeGroup? Group, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeState>! States, out string? After, out int Limit, out Aw.Sindri.Core.Home.HomeScope? Scope, out Aw.Sindri.Core.Home.HomeFilter? Filter) -> void
 Aw.Sindri.Core.Home.HomeQuery.Equals(Aw.Sindri.Core.Home.HomeQuery? other) -> bool
 Aw.Sindri.Core.Home.HomeQuery.Group.get -> Aw.Sindri.Core.Home.HomeGroup?
 Aw.Sindri.Core.Home.HomeQuery.Group.init -> void
@@ -24969,7 +24966,6 @@ Aw.Sindri.Core.Home.HomeQuery.Limit.get -> int
 Aw.Sindri.Core.Home.HomeQuery.Limit.init -> void
 Aw.Sindri.Core.Home.HomeQuery.Scope.get -> Aw.Sindri.Core.Home.HomeScope?
 Aw.Sindri.Core.Home.HomeQuery.Scope.init -> void
-Aw.Sindri.Core.Home.HomeQuery.HomeQuery(Aw.Sindri.Core.Home.HomeGroup? Group, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeState>! States, string? After, int Limit, Aw.Sindri.Core.Home.HomeScope? Scope = null, Aw.Sindri.Core.Home.HomeFilter? Filter = null) -> void
 override Aw.Sindri.Core.Home.HomeQuery.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Home.HomeQuery.GetHashCode() -> int
 override Aw.Sindri.Core.Home.HomeQuery.ToString() -> string!
@@ -24977,7 +24973,6 @@ static Aw.Sindri.Core.Home.HomeQuery.operator !=(Aw.Sindri.Core.Home.HomeQuery? 
 static Aw.Sindri.Core.Home.HomeQuery.operator ==(Aw.Sindri.Core.Home.HomeQuery? left, Aw.Sindri.Core.Home.HomeQuery? right) -> bool
 Aw.Sindri.Core.Home.HomeCounts
 Aw.Sindri.Core.Home.HomeCounts.<Clone>$() -> Aw.Sindri.Core.Home.HomeCounts!
-Aw.Sindri.Core.Home.HomeCounts.Deconstruct(out int NeedsYou, out int Moving, out int Snoozed, out int Done) -> void
 Aw.Sindri.Core.Home.HomeCounts.Equals(Aw.Sindri.Core.Home.HomeCounts? other) -> bool
 Aw.Sindri.Core.Home.HomeCounts.NeedsYou.get -> int
 Aw.Sindri.Core.Home.HomeCounts.NeedsYou.init -> void
@@ -24987,12 +24982,15 @@ Aw.Sindri.Core.Home.HomeCounts.Snoozed.get -> int
 Aw.Sindri.Core.Home.HomeCounts.Snoozed.init -> void
 Aw.Sindri.Core.Home.HomeCounts.Done.get -> int
 Aw.Sindri.Core.Home.HomeCounts.Done.init -> void
-Aw.Sindri.Core.Home.HomeCounts.HomeCounts(int NeedsYou, int Moving, int Snoozed, int Done) -> void
 override Aw.Sindri.Core.Home.HomeCounts.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Home.HomeCounts.GetHashCode() -> int
 override Aw.Sindri.Core.Home.HomeCounts.ToString() -> string!
 static Aw.Sindri.Core.Home.HomeCounts.operator !=(Aw.Sindri.Core.Home.HomeCounts? left, Aw.Sindri.Core.Home.HomeCounts? right) -> bool
 static Aw.Sindri.Core.Home.HomeCounts.operator ==(Aw.Sindri.Core.Home.HomeCounts? left, Aw.Sindri.Core.Home.HomeCounts? right) -> bool
+Aw.Sindri.Core.Home.HomeCounts.Deconstruct(out int NeedsYou, out int Moving, out int Snoozed, out int Done, out int Minion) -> void
+Aw.Sindri.Core.Home.HomeCounts.HomeCounts(int NeedsYou, int Moving, int Snoozed, int Done, int Minion = 0) -> void
+Aw.Sindri.Core.Home.HomeCounts.Minion.get -> int
+Aw.Sindri.Core.Home.HomeCounts.Minion.init -> void
 Aw.Sindri.Core.Home.HomePage
 Aw.Sindri.Core.Home.HomePage.<Clone>$() -> Aw.Sindri.Core.Home.HomePage!
 Aw.Sindri.Core.Home.HomePage.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! Rows, out Aw.Sindri.Core.Home.HomeCounts! Counts, out string? Cursor) -> void
@@ -27904,6 +27902,7 @@ static Aw.Sindri.Core.Home.HomeDecisionIdentity.MetaTeam(string! team) -> string
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.MetaTeamOf(string! key) -> string?
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.Same(string! left, string! right) -> bool
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.TryRowId(string! key, out Aw.Sindri.Core.Ids.HomeRowId id) -> bool
+static Aw.Sindri.Core.Home.HomeDecisionIdentity.MetaAlert(string! team, string! alert) -> string!
 Aw.Sindri.Core.Home.HomeSighting
 Aw.Sindri.Core.Home.HomeSighting.<Clone>$() -> Aw.Sindri.Core.Home.HomeSighting!
 Aw.Sindri.Core.Home.HomeSighting.Deconstruct(out string! Key, out Aw.Sindri.Core.Home.HomeSurface! Surface, out Aw.Sindri.Core.Home.HomeRow! Row, out Aw.Sindri.Core.Home.HomeDecisionFacts! Facts, out Aw.Sindri.Core.Home.HomeUrgency Urgency, out string! NextAction, out string? Project, out Aw.Sindri.Core.Ids.HomeRowId? Card, out bool Answered, out Aw.Sindri.Core.Home.HomeCardHint? CardHint) -> void
@@ -27977,12 +27976,20 @@ Aw.Sindri.Core.Home.HomePlan.Reopened.get -> System.Collections.Generic.IReadOnl
 Aw.Sindri.Core.Home.HomePlan.Reopened.init -> void
 Aw.Sindri.Core.Home.HomeRow.Decision.get -> Aw.Sindri.Core.Home.HomeDecision?
 Aw.Sindri.Core.Home.HomeRow.Decision.init -> void
+Aw.Sindri.Core.Home.HomeRow.Channel.get -> Aw.Sindri.Core.Home.HomeChannel
+Aw.Sindri.Core.Home.HomeRow.Channel.init -> void
+Aw.Sindri.Core.Home.HomeRow.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out Aw.Sindri.Core.Home.HomeKind Kind, out Aw.Sindri.Core.Home.HomeGroup Group, out string! Title, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, out string! WaitsOn, out System.DateTimeOffset Since, out Aw.Sindri.Core.Home.HomeRank! Rank, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, out Aw.Sindri.Core.Home.HomeState State, out System.DateTimeOffset? SnoozeUntil, out System.DateTimeOffset? DoneAt, out System.Collections.Generic.IReadOnlyList<string!>! Actions, out Aw.Sindri.Core.Home.HomeSource! Source, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Home.HomeDecision? Decision, out Aw.Sindri.Core.Home.HomeChannel Channel) -> void
+Aw.Sindri.Core.Home.HomeRow.HomeRow(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, Aw.Sindri.Core.Home.HomeKind Kind, Aw.Sindri.Core.Home.HomeGroup Group, string! Title, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, string! WaitsOn, System.DateTimeOffset Since, Aw.Sindri.Core.Home.HomeRank! Rank, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, Aw.Sindri.Core.Home.HomeState State, System.DateTimeOffset? SnoozeUntil, System.DateTimeOffset? DoneAt, System.Collections.Generic.IReadOnlyList<string!>! Actions, Aw.Sindri.Core.Home.HomeSource! Source, Aw.Sindri.Core.Ids.RepoName? Repo = null, Aw.Sindri.Core.Home.HomeDecision? Decision = null, Aw.Sindri.Core.Home.HomeChannel Channel = Aw.Sindri.Core.Home.HomeChannel.Owner) -> void
 Aw.Sindri.Core.Events.HomeRowChanged.Decision.get -> Aw.Sindri.Core.Home.HomeDecision?
 Aw.Sindri.Core.Events.HomeRowChanged.Decision.init -> void
 Aw.Sindri.Core.Events.HomeRowChanged.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
 Aw.Sindri.Core.Events.HomeRowChanged.Repo.init -> void
 Aw.Sindri.Core.Home.HomeQuery.Filter.get -> Aw.Sindri.Core.Home.HomeFilter?
 Aw.Sindri.Core.Home.HomeQuery.Filter.init -> void
+Aw.Sindri.Core.Home.HomeQuery.Channel.get -> Aw.Sindri.Core.Home.HomeChannel?
+Aw.Sindri.Core.Home.HomeQuery.Channel.init -> void
+Aw.Sindri.Core.Home.HomeQuery.Deconstruct(out Aw.Sindri.Core.Home.HomeGroup? Group, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeState>! States, out string? After, out int Limit, out Aw.Sindri.Core.Home.HomeScope? Scope, out Aw.Sindri.Core.Home.HomeFilter? Filter, out Aw.Sindri.Core.Home.HomeChannel? Channel) -> void
+Aw.Sindri.Core.Home.HomeQuery.HomeQuery(Aw.Sindri.Core.Home.HomeGroup? Group, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeState>! States, string? After, int Limit, Aw.Sindri.Core.Home.HomeScope? Scope = null, Aw.Sindri.Core.Home.HomeFilter? Filter = null, Aw.Sindri.Core.Home.HomeChannel? Channel = null) -> void
 Aw.Sindri.Core.Home.HomeFilter
 Aw.Sindri.Core.Home.HomeFilter.<Clone>$() -> Aw.Sindri.Core.Home.HomeFilter!
 Aw.Sindri.Core.Home.HomeFilter.Deconstruct(out string? Project, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Home.HomeUrgency? Urgency) -> void
@@ -28122,7 +28129,6 @@ Aw.Sindri.Core.Reviews.ReviewPull.ProfileRepo.get -> Aw.Sindri.Core.Ids.RepoName
 Aw.Sindri.Core.Reviews.ReviewPull.ProfileRepo.init -> void
 Aw.Sindri.Core.HomeReads.HomeServedRow
 Aw.Sindri.Core.HomeReads.HomeServedRow.<Clone>$() -> Aw.Sindri.Core.HomeReads.HomeServedRow!
-Aw.Sindri.Core.HomeReads.HomeServedRow.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out Aw.Sindri.Core.Home.HomeKind Kind, out Aw.Sindri.Core.Home.HomeGroup Group, out string! Title, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, out string! WaitsOn, out System.DateTimeOffset Since, out Aw.Sindri.Core.Home.HomeRank! Rank, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, out Aw.Sindri.Core.Home.HomeState State, out System.DateTimeOffset? SnoozeUntil, out System.DateTimeOffset? DoneAt, out System.Collections.Generic.IReadOnlyList<string!>! Actions, out Aw.Sindri.Core.Home.HomeSource! Source, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Home.HomeDecision? Decision, out Aw.Sindri.Core.Home.HomeUrgency Urgency) -> void
 Aw.Sindri.Core.HomeReads.HomeServedRow.Equals(Aw.Sindri.Core.HomeReads.HomeServedRow? other) -> bool
 Aw.Sindri.Core.HomeReads.HomeServedRow.Id.get -> Aw.Sindri.Core.Ids.HomeRowId
 Aw.Sindri.Core.HomeReads.HomeServedRow.Id.init -> void
@@ -28158,7 +28164,6 @@ Aw.Sindri.Core.HomeReads.HomeServedRow.Source.get -> Aw.Sindri.Core.Home.HomeSou
 Aw.Sindri.Core.HomeReads.HomeServedRow.Source.init -> void
 Aw.Sindri.Core.HomeReads.HomeServedRow.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
 Aw.Sindri.Core.HomeReads.HomeServedRow.Repo.init -> void
-Aw.Sindri.Core.HomeReads.HomeServedRow.HomeServedRow(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, Aw.Sindri.Core.Home.HomeKind Kind, Aw.Sindri.Core.Home.HomeGroup Group, string! Title, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, string! WaitsOn, System.DateTimeOffset Since, Aw.Sindri.Core.Home.HomeRank! Rank, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, Aw.Sindri.Core.Home.HomeState State, System.DateTimeOffset? SnoozeUntil, System.DateTimeOffset? DoneAt, System.Collections.Generic.IReadOnlyList<string!>! Actions, Aw.Sindri.Core.Home.HomeSource! Source, Aw.Sindri.Core.Ids.RepoName? Repo, Aw.Sindri.Core.Home.HomeDecision? Decision, Aw.Sindri.Core.Home.HomeUrgency Urgency) -> void
 override Aw.Sindri.Core.HomeReads.HomeServedRow.Equals(object? obj) -> bool
 override Aw.Sindri.Core.HomeReads.HomeServedRow.GetHashCode() -> int
 override Aw.Sindri.Core.HomeReads.HomeServedRow.ToString() -> string!
@@ -28169,6 +28174,10 @@ Aw.Sindri.Core.HomeReads.HomeServedRow.Decision.init -> void
 Aw.Sindri.Core.HomeReads.HomeServedRow.Urgency.get -> Aw.Sindri.Core.Home.HomeUrgency
 Aw.Sindri.Core.HomeReads.HomeServedRow.Urgency.init -> void
 static Aw.Sindri.Core.HomeReads.HomeServedRow.Of(Aw.Sindri.Core.Home.HomeRow! row) -> Aw.Sindri.Core.HomeReads.HomeServedRow!
+Aw.Sindri.Core.HomeReads.HomeServedRow.Channel.get -> Aw.Sindri.Core.Home.HomeChannel
+Aw.Sindri.Core.HomeReads.HomeServedRow.Channel.init -> void
+Aw.Sindri.Core.HomeReads.HomeServedRow.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out Aw.Sindri.Core.Home.HomeKind Kind, out Aw.Sindri.Core.Home.HomeGroup Group, out string! Title, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, out string! WaitsOn, out System.DateTimeOffset Since, out Aw.Sindri.Core.Home.HomeRank! Rank, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, out Aw.Sindri.Core.Home.HomeState State, out System.DateTimeOffset? SnoozeUntil, out System.DateTimeOffset? DoneAt, out System.Collections.Generic.IReadOnlyList<string!>! Actions, out Aw.Sindri.Core.Home.HomeSource! Source, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Home.HomeDecision? Decision, out Aw.Sindri.Core.Home.HomeUrgency Urgency, out Aw.Sindri.Core.Home.HomeChannel Channel) -> void
+Aw.Sindri.Core.HomeReads.HomeServedRow.HomeServedRow(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, Aw.Sindri.Core.Home.HomeKind Kind, Aw.Sindri.Core.Home.HomeGroup Group, string! Title, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, string! WaitsOn, System.DateTimeOffset Since, Aw.Sindri.Core.Home.HomeRank! Rank, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, Aw.Sindri.Core.Home.HomeState State, System.DateTimeOffset? SnoozeUntil, System.DateTimeOffset? DoneAt, System.Collections.Generic.IReadOnlyList<string!>! Actions, Aw.Sindri.Core.Home.HomeSource! Source, Aw.Sindri.Core.Ids.RepoName? Repo, Aw.Sindri.Core.Home.HomeDecision? Decision, Aw.Sindri.Core.Home.HomeUrgency Urgency, Aw.Sindri.Core.Home.HomeChannel Channel = Aw.Sindri.Core.Home.HomeChannel.Owner) -> void
 Aw.Sindri.Core.Home.HomeSourceState.NotSetUp = 3 -> Aw.Sindri.Core.Home.HomeSourceState
 Aw.Sindri.Core.Home.HomeSourceRead.NotSetUp.get -> bool
 Aw.Sindri.Core.Home.HomeSourceRead.NotSetUp.init -> void
@@ -28533,6 +28542,9 @@ Aw.Sindri.Core.Answers.QuestionDelivery.Deliver(Aw.Sindri.Core.Graph.Runs.GraphA
 const Aw.Sindri.Core.Events.EventTypes.HomeDecisionClarified = "home.decision.clarified" -> string!
 Aw.Sindri.Core.Home.HomePlan.Woke.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSettle!>!
 Aw.Sindri.Core.Home.HomePlan.Woke.init -> void
+Aw.Sindri.Core.Home.HomeChannel
+Aw.Sindri.Core.Home.HomeChannel.Minion = 1 -> Aw.Sindri.Core.Home.HomeChannel
+Aw.Sindri.Core.Home.HomeChannel.Owner = 0 -> Aw.Sindri.Core.Home.HomeChannel
 Aw.Sindri.Core.Boards.BoardCardView.Decisions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.HomeRowId>?
 Aw.Sindri.Core.Boards.BoardCardView.Decisions.init -> void
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Observed.get -> string?
