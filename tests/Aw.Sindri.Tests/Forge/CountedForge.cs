@@ -14,6 +14,9 @@ internal sealed class CountedForge(IForge inner) : IForge
     /// <summary>What a thread read answers when set.</summary>
     internal Error? ThreadsFailure { get; set; }
 
+    /// <summary>What a read of the pull request answers when set.</summary>
+    internal Error? PullFailure { get; set; }
+
     /// <summary>Runs just before a thread read.</summary>
     internal Action? BeforeThreads { get; set; }
 
@@ -21,7 +24,8 @@ internal sealed class CountedForge(IForge inner) : IForge
 
     public Result<ForgeRef> Parse(string? link) => inner.Parse(link);
 
-    public ValueTask<Result<PullSnapshot>> GetPull(ForgeRef pull, CancellationToken cancellationToken) => inner.GetPull(pull, cancellationToken);
+    public ValueTask<Result<PullSnapshot>> GetPull(ForgeRef pull, CancellationToken cancellationToken) =>
+        PullFailure is { } failure ? ValueTask.FromResult<Result<PullSnapshot>>(failure) : inner.GetPull(pull, cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<PullDigest>>> GetPullDigest(IReadOnlyList<ForgeRef> pulls, CancellationToken cancellationToken) => inner.GetPullDigest(pulls, cancellationToken);
 

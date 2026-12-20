@@ -84,6 +84,42 @@ public sealed class ThreadReadCountTests : IDisposable
     }
 
     [Fact]
+    public async Task A_page_whose_thread_read_failed_does_not_replace_the_cached_page_of_that_head()
+    {
+        using var world = await OnePullForge.Open(Token);
+        world.Comment();
+        _ = await Page(world);
+        world.Forge.ThreadsFailure = ForgeErrors.Unavailable.With("the thread read timed out");
+        var failed = await Page(world);
+        world.Forge.PullFailure = ForgeErrors.Unavailable.With("github can't be reached");
+
+        var offline = await Page(world);
+
+        Assert.Equal(("error", null), (Conversation(failed).State, failed.Offline));
+        Assert.NotNull(offline.Offline);
+        Assert.Equal(2, Assert.IsType<ConversationData>(Conversation(offline).Data).Threads.Count);
+    }
+
+    [Fact]
+    public async Task A_page_whose_thread_read_failed_is_cached_until_a_better_one_of_that_head_is_read()
+    {
+        using var world = await OnePullForge.Open(Token);
+        world.Comment();
+        world.Forge.ThreadsFailure = ForgeErrors.Unavailable.With("the thread read timed out");
+        _ = await Page(world);
+        world.Forge.PullFailure = ForgeErrors.Unavailable.With("github can't be reached");
+        var first = await Page(world);
+        (world.Forge.ThreadsFailure, world.Forge.PullFailure) = (null, null);
+        _ = await Page(world);
+        world.Forge.PullFailure = ForgeErrors.Unavailable.With("github can't be reached");
+
+        var second = await Page(world);
+
+        Assert.Equal(("error", OnePullForge.Head), (Conversation(first).State, first.Pr.Head.Sha));
+        Assert.Equal(2, Assert.IsType<ConversationData>(Conversation(second).Data).Threads.Count);
+    }
+
+    [Fact]
     public async Task A_list_row_never_reads_the_threads()
     {
         using var world = await OnePullForge.Open(Token);
