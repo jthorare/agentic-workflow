@@ -6,4 +6,5 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="ForwarderPort">The Mate forwarder's loopback port, or null while it is not listening.</param>
 /// <param name="Socket">The tmux socket the session lives on.</param>
 /// <param name="Attach">The command that attaches a terminal to the session, or null when it is stopped.</param>
-internal sealed record MateStatus(string State, string Session, int? ForwarderPort, string Socket, string? Attach);
+/// <param name="RexBlock">The live Rex terminal block id when the Mate runs natively in Rex, or null when running in tmux or stopped.</param>
+internal sealed record MateStatus(string State, string Session, int? ForwarderPort, string Socket, string? Attach, string? RexBlock = null);

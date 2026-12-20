@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Agents;
@@ -179,5 +180,19 @@ public sealed class MateDrawerTests : IDisposable
         Assert.True(running.Mate.IsOpen);
         Assert.True(running.PressMate());
         Assert.False(running.Mate.IsOpen);
+    }
+
+    [Fact]
+    public async Task Running_rex_mate_enables_open_in_rex_and_focuses_its_block()
+    {
+        _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "rex", "rex focus", "block:01a2951f-49fe-79e7-84b0-b9300f3a87e0");
+        var drawer = Drawer();
+
+        drawer.Open();
+        await Eventually(() => drawer.IsRunning);
+
+        Assert.True(drawer.CanOpenInRex);
+        await drawer.OpenInRex();
+        Assert.Contains("focus block:01a2951f-49fe-79e7-84b0-b9300f3a87e0", _server.BoardCallLog, StringComparer.Ordinal);
     }
 }

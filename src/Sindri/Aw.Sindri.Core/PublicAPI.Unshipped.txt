@@ -30810,6 +30810,25 @@ Aw.Sindri.Core.Mate.MateToolPolicy
 const Aw.Sindri.Core.Mate.MateSession.FolderName = "mate" -> string!
 const Aw.Sindri.Core.Mate.MateSession.McpPath = "/sindri/mate/mcp" -> string!
 const Aw.Sindri.Core.Mate.MateSession.Name = "snd-mate" -> string!
+const Aw.Sindri.Core.Mate.MateSession.RexLabel = "sindri-mate" -> string!
+Aw.Sindri.Core.Mate.IMateRexHost
+Aw.Sindri.Core.Mate.IMateRexHost.Find(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateRexBlock?>
+Aw.Sindri.Core.Mate.IMateRexHost.Start(string! workDir, System.Collections.Generic.IReadOnlyList<string!>! argv, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! env, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRexBlock?>!>
+Aw.Sindri.Core.Mate.IMateRexHost.Stop(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Mate.MateRexBlock
+Aw.Sindri.Core.Mate.MateRexBlock.<Clone>$() -> Aw.Sindri.Core.Mate.MateRexBlock!
+Aw.Sindri.Core.Mate.MateRexBlock.Block.get -> string!
+Aw.Sindri.Core.Mate.MateRexBlock.Block.init -> void
+Aw.Sindri.Core.Mate.MateRexBlock.Deconstruct(out string! Session, out string! Block) -> void
+Aw.Sindri.Core.Mate.MateRexBlock.Equals(Aw.Sindri.Core.Mate.MateRexBlock? other) -> bool
+Aw.Sindri.Core.Mate.MateRexBlock.MateRexBlock(string! Session, string! Block) -> void
+Aw.Sindri.Core.Mate.MateRexBlock.Session.get -> string!
+Aw.Sindri.Core.Mate.MateRexBlock.Session.init -> void
+override Aw.Sindri.Core.Mate.MateRexBlock.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateRexBlock.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateRexBlock.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateRexBlock.operator !=(Aw.Sindri.Core.Mate.MateRexBlock? left, Aw.Sindri.Core.Mate.MateRexBlock? right) -> bool
+static Aw.Sindri.Core.Mate.MateRexBlock.operator ==(Aw.Sindri.Core.Mate.MateRexBlock? left, Aw.Sindri.Core.Mate.MateRexBlock? right) -> bool
 override Aw.Sindri.Core.Mate.MateCredentials.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Mate.MateCredentials.GetHashCode() -> int
 override Aw.Sindri.Core.Mate.MateCredentials.ToString() -> string!

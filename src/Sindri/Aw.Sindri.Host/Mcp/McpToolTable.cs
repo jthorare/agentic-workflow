@@ -86,9 +86,9 @@ internal static class McpToolTable
         var services = request.Services!;     // why: the SDK sets the request's services on every request
         if (McpEndpointKinds.Of(services) == McpEndpointKind.Mate && !MateToolPolicy.Allows(call.Name))
         {
-            // why: first of all, so a toolkit tool or a write tool never reaches a lookup or a handler: the Mate reads only (Boards PR 8, R5-07)
+            // why: first of all, so a toolkit tool or a disallowed admin tool never reaches a lookup or a handler
             return ValueTask.FromResult(McpResults.Failure(services, SindriErrors.AuthRefused.With(
-                $"'{call.Name}' is not a Mate tool: the Mate reads only (fix: ask the owner, or use a registered agent session)")));
+                $"'{call.Name}' is not on the Mate orchestrator tool policy (fix: ask the owner, or run from a dedicated admin session)")));
         }
 
         if (_tools.All(t => t.Name != call.Name) && ToolkitTools.IsToolkitTool(call.Name))
