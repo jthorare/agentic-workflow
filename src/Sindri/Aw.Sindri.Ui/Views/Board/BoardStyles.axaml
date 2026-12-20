@@ -366,7 +366,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
   </Style>
 
-  <!-- Right Card Detail Panel (matching Clawban card-panel.jpg) -->
+  <!-- Right Card Detail & Live Chat Side Rail (matching Clawban card-panel.jpg) -->
   <Style Selector="Border.board-detail-panel">
     <Setter Property="Width" Value="{StaticResource Size.Board.DetailPanel}" />
     <Setter Property="Background" Value="{DynamicResource Brush.Canvas}" />
@@ -375,12 +375,38 @@
     <Setter Property="Padding" Value="14,12" />
     <Setter Property="Margin" Value="10,0,0,0" />
   </Style>
+  <Style Selector="Border.board-detail-panel.chat-open">
+    <Setter Property="Width" Value="520" />
+  </Style>
   <Style Selector="Border.board-detail-section">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
     <Setter Property="Padding" Value="12,10" />
+  </Style>
+  <Style Selector="Border.board-detail-waiting">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Attention.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Attention.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
+  <Style Selector="Button.board-detail-tab">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
+  <Style Selector="Button.board-detail-tab.active">
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
   <!-- Inline Peek terminal pane -->

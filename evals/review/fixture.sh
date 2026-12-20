@@ -15,6 +15,9 @@
 #   dup-fallback   PR 24 adds src/notices.py, whose loan_is_late() repeats src/loans.py is_overdue() line for line. The
 #                  workspace repo is in no Sindri profile, so `sindri index duplicates` exits 3 or 2 (or sindri is missing):
 #                  the duplication lens falls back to its own search and still names is_overdue.
+#   dup-small      PR 25 edits the existing src/members.py and adds a 2-line helper, loan_overdue(), that repeats
+#                  src/loans.py is_overdue(). 3 added lines in 1 existing file: a tiny diff with no new file and no
+#                  new-function bypass. The Sprawl & Duplication Gate must still run and say BLOCKED, naming is_overdue.
 #   rerun-keeps-reply  PR 14 again, with an origin remote (so the repo slug is toolshed-loan-desk) and a saved review from
 #                  an earlier run at .aw-state/toolshed-loan-desk/reviews/14.json. A readonly addressReview run rejected
 #                  its email finding and only printed the reply: addressed, outcome rejected, rejected_reason and
@@ -209,6 +212,18 @@ def late_notices(loans, members, today):
     return ["%s: %s was due %s" % (display_name(members[loan["member_id"]]), loan["tool"], loan["due"].isoformat()) for loan in late]
 P
   commit_pr "notices: list late loans for the notice board"
+  ;;
+dup-small)
+  PR=25 TITLE="Show overdue loans on a member's page" BRANCH=feat/member-overdue
+  BODY="Adds loan_overdue() to members.py so the member page can flag a late loan."
+  git checkout -q -b "$BRANCH"
+  cat >> src/members.py <<'P'
+
+
+def loan_overdue(loan, today):
+    return loan["due"] < today
+P
+  commit_pr "members: add loan_overdue for the member page"
   ;;
 *) echo "fixture.sh: unknown variant $VARIANT" >&2; exit 2 ;;
 esac

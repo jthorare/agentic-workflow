@@ -5,7 +5,7 @@ namespace Aw.Sindri.Ui.Views.Agents;
 /// <summary>Names a key the way TerminalViewViewModel.Route reads it: "F6", "Shift+F6", "Ctrl+Shift+L", "Cmd+Shift+L", "Esc", "Tab", "Shift+Tab", "Enter", else the key's own name.</summary>
 internal static class TerminalKeyNames
 {
-    // Avalonia's Key gives some values two names (PageUp/Prior, PageDown/Next, Enter/Return, CapsLock/Capital, PrintScreen/Snapshot), and Key.ToString()
+    // Avalonia's Key gives some values two names (PageUp/Prior, PageDown/Next, Enter/Return, CapsLock/Capital, PrintScreen/Snapshot, OemTilde/Oem3), and Key.ToString()
     // may answer either: those keys (and Escape, which the routes call Esc) are named from the value, every other key by ToString().
     private static readonly Dictionary<Key, string> _byValue = new()
     {
@@ -15,6 +15,7 @@ internal static class TerminalKeyNames
         [Key.PageDown] = "PageDown",
         [Key.CapsLock] = "CapsLock",
         [Key.PrintScreen] = "PrintScreen",
+        [Key.OemTilde] = "OemTilde",   // the backtick key: also Oem3, which Key.ToString() may answer instead
     };
 
     /// <summary>True for a paste: Ctrl+Shift+V, Shift+Insert and Cmd+V. Plain Ctrl+V is not one: Claude Code pastes images on it and vim reads it as literal-next, so it goes to the agent as a key.</summary>
