@@ -7,15 +7,19 @@ using Aw.Sindri.Core.Mate;
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
-/// Starts the Centralized Mate (<see cref="IMateStarter"/>). The agent is claude-code with <c lang="text">--strict-mcp-config</c> (only the forwarder's server) and <c lang="text">--tools ""</c> (no shell, no file tools),
-/// in a folder that is no repo, with a clean environment: HOME, PATH, the agent's own sign-in variables and AW_SINDRI_ONEOFF=1, never Sindri's tokens or GH_TOKEN.
+/// Starts the Centralized Mate (<see cref="IMateStarter"/>): claude-code with its dedicated cross-board
+/// <c lang="text">/sindri/mate/mcp</c> orchestrator registration (<c lang="text">--strict-mcp-config</c>),
+/// running natively inside Rex (<see cref="IMateRexHost"/>) when Rex is answering (preserving full 24-bit VT
+/// colors and direct Rex.app interoperability) and falling back to tmux with <c lang="text">TERM=tmux-256color</c>
+/// + <c lang="text">COLORTERM=truecolor</c> when Rex is unavailable.
 /// </summary>
-/// <param name="folder">The Mate's folder.</param>
-/// <param name="launch">The launch secret registry.</param>
-/// <param name="catalog">The agent catalog.</param>
-/// <param name="environment">Where the agent's variables come from.</param>
-/// <param name="host">The tmux session host.</param>
-internal sealed class MateStarter(MateFolder folder, IMateLaunch launch, IAgentCatalog catalog, IEnvironmentReader environment, ISessionHost host) : IMateStarter
+internal sealed class MateStarter(
+    MateFolder folder,
+    IMateLaunch launch,
+    IAgentCatalog catalog,
+    IEnvironmentReader environment,
+    ISessionHost host,
+    IMateRexHost? rexHost = null) : IMateStarter
 {
     private static readonly AgentId _agent = AgentId.From("claude-code");
     private static readonly TimeSpan _startDeadline = TimeSpan.FromSeconds(4);
@@ -23,11 +27,11 @@ internal sealed class MateStarter(MateFolder folder, IMateLaunch launch, IAgentC
 
     private static readonly string[] _variables =
     [
-        "HOME", "PATH", "USER", "LANG", "SHELL", "TERM", "LC_ALL", "LC_CTYPE", "LC_COLLATE", "LC_MESSAGES", "LC_MONETARY", "LC_NUMERIC", "LC_TIME",
+        "HOME", "PATH", "USER", "LANG", "SHELL", "LC_ALL", "LC_CTYPE", "LC_COLLATE", "LC_MESSAGES", "LC_MONETARY", "LC_NUMERIC", "LC_TIME",
         "AW_FLEET_DIR", "AW_STATE_DIR", "CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY",
     ];
 
-    private const string Prompt = "You are the Centralized Mate: Sindri's read-only coordinator. You have no shell and no file access. Use the sindri tools to read the boards, PR radar, queue, items, jobs and memory, and answer what the person asks. You cannot change anything; when a change is needed, say which Sindri command or page does it.";
+    private const string Prompt = "You are Sindri's Orchestrator Mate: Joi's dedicated cross-board coordinator and orchestrator of labor. Your sindri MCP server sees every board, card, workflow, PR radar, queue, item, project, and memory across all repos without needing a repo header. You can create and sync boards, create/move/update cards, run/cancel/answer workflows, launch agents, run /withInterview and /system-design to spec projects, and triage PRs and pending questions.";
 
     public async ValueTask<Result<HostRef>> Start(int forwarderPort, CancellationToken cancellationToken)
     {
@@ -47,7 +51,28 @@ internal sealed class MateStarter(MateFolder folder, IMateLaunch launch, IAgentC
             return SindriErrors.MateStartFailed.With("the launch secret could not be written");
         }
 
-        var started = await host.Start(Build(agent, files.Value.Folder, files.Value.McpConfig), _startDeadline, cancellationToken).ConfigureAwait(false);
+        var argv = Argv(agent, files.Value.McpConfig);
+        return await StartHost(files.Value.Folder, argv, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<HostRef>> StartHost(string folderPath, string[] argv, CancellationToken cancellationToken)
+    {
+        if (rexHost is not null)
+        {
+            var rexStarted = await rexHost.Start(folderPath, argv, RexEnv(), cancellationToken).ConfigureAwait(false);
+            if (rexStarted.IsError)
+            {
+                launch.Forget();
+                return rexStarted.Error;
+            }
+
+            if (rexStarted.Value is not null)
+            {
+                return new HostRef(HostKind.Tmux, MateSession.Name);
+            }
+        }
+
+        var started = await host.Start(BuildTmux(folderPath, argv), _startDeadline, cancellationToken).ConfigureAwait(false);
         if (started.IsError)
         {
             launch.Forget();
@@ -57,7 +82,17 @@ internal sealed class MateStarter(MateFolder folder, IMateLaunch launch, IAgentC
         return started.Value;
     }
 
-    private HostSession Build(AgentEntry agent, string workDir, string mcpConfig)
+    private static string[] Argv(AgentEntry agent, string mcpConfig) =>
+        [agent.Bin, "--mcp-config", mcpConfig, "--strict-mcp-config", "--append-system-prompt", Prompt];
+
+    private static Dictionary<string, string> RexEnv() => new(StringComparer.Ordinal)
+    {
+        ["TERM"] = "xterm-256color",
+        ["COLORTERM"] = "truecolor",
+        ["AW_SINDRI_ONEOFF"] = "1",
+    };
+
+    private HostSession BuildTmux(string workDir, string[] argv)
     {
         var env = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var name in _variables)
@@ -68,8 +103,11 @@ internal sealed class MateStarter(MateFolder folder, IMateLaunch launch, IAgentC
             }
         }
 
+        var term = environment.Get("TERM");
+        env["TERM"] = string.IsNullOrWhiteSpace(term) || string.Equals(term, "dumb", StringComparison.OrdinalIgnoreCase) ? "tmux-256color" : term;
+        env["COLORTERM"] = "truecolor";
         env["AW_SINDRI_ONEOFF"] = "1";
-        return new HostSession(MateSession.Name, workDir, [agent.Bin, "--mcp-config", mcpConfig, "--strict-mcp-config", "--tools", string.Empty, "--append-system-prompt", Prompt], env)
+        return new HostSession(MateSession.Name, workDir, argv, env)
         {
             Size = _size,
             RemainOnExit = true,

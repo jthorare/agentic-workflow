@@ -3,17 +3,22 @@ using System.Collections.Frozen;
 namespace Aw.Sindri.Core.Mate;
 
 /// <summary>
-/// The MCP tools the Mate may list and call (Boards PR 8): reads only. The Mate summarizes the boards, the NeedsYou queue, workflow runs and the open-PR radar for the owner;
-/// it files, moves, starts and answers nothing, so every tool here is read-only (a test proves each one has the read-only hint) and a toolkit's tools are never in it. The host checks
-/// this list before it looks up any tool, so a name outside it never reaches a handler.
+/// The MCP tools the Centralized Mate may list and call on its dedicated <c lang="text">/sindri/mate/mcp</c> route:
+/// full cross-board visibility and labor orchestration (boards, cards, bindings, workflows, agent launches, queue,
+/// items, projects, todos, and memory) without needing a repo header, while keeping credential/connection/toolkit
+/// management and destructive infrastructure tools off-limits.
 /// </summary>
 public static class MateToolPolicy
 {
     private static readonly FrozenSet<string> _allowed = FrozenSet.Create(StringComparer.Ordinal,
-        "sindri_status", "sindri_queue", "sindri_item", "sindri_item_timeline", "sindri_pending_decisions", "sindri_job", "sindri_projects", "sindri_todos",
-        "board_list", "board_get", "board_card_get", "board_bindings_list", "board_pr_radar",
-        "workflow_list", "workflow_get", "workflow_runs", "workflow_run_get",
-        "memory_list", "memory_search");
+        "sindri_status", "sindri_queue", "sindri_item", "sindri_item_timeline", "sindri_pending_decisions", "sindri_job",
+        "sindri_projects", "sindri_todos", "sindri_todo", "sindri_request", "sindri_handoff",
+        "board_list", "board_get", "board_pr_radar", "board_create", "board_sync_linear",
+        "board_card_get", "board_card_upsert", "board_card_link", "board_card_move", "board_card_reopen", "board_card_hands_off",
+        "board_bindings_list", "board_binding_save", "board_binding_set_state", "board_settings_update",
+        "workflow_list", "workflow_get", "workflow_runs", "workflow_run_get", "workflow_run", "workflow_rerun", "workflow_cancel", "workflow_answer",
+        "agents_start", "agents_worktree_remove",
+        "memory_list", "memory_search", "memory_create", "memory_write", "memory_forget");
 
     /// <summary>The allowed tool names.</summary>
     public static IReadOnlyCollection<string> Allowed => _allowed.Items;

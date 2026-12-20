@@ -7,12 +7,8 @@ using Aw.Sindri.Core.Mate;
 
 namespace Aw.Sindri.Features.Mate;
 
-/// <summary>Where the Centralized Mate stands: its session lives or it doesn't, and the forwarder's port (Boards PR 8). A read: it starts nothing.</summary>
-/// <param name="host">The tmux session host.</param>
-/// <param name="panes">The tmux socket.</param>
-/// <param name="forwarder">The Mate forwarder.</param>
-/// <param name="callers">The caller; a read needs one.</param>
-internal sealed class GetMateService(ISessionHost host, ISessionPanes panes, IMateForwarder forwarder, ICallerContextAccessor callers) : IService<GetMateRequest, MateStatus>
+/// <summary>Where the Centralized Mate stands: its session lives (natively in Rex or in tmux) or it doesn't, and the forwarder's port. A read: it starts nothing.</summary>
+internal sealed class GetMateService(ISessionHost host, ISessionPanes panes, IMateForwarder forwarder, ICallerContextAccessor callers, IMateRexHost? rexHost = null) : IService<GetMateRequest, MateStatus>
 {
     public async ValueTask<Result<MateStatus>> Handle(GetMateRequest request, CancellationToken cancellationToken)
     {
@@ -20,6 +16,12 @@ internal sealed class GetMateService(ISessionHost host, ISessionPanes panes, IMa
         if (callers.Current is null)
         {
             return SindriErrors.AuthRefused.With("the Mate's status needs a caller");
+        }
+
+        if (rexHost is not null && await rexHost.Find(cancellationToken).ConfigureAwait(false) is { } rexBlock)
+        {
+            var rexState = forwarder.Port is null ? "stale" : "running";
+            return new MateStatus(rexState, MateSession.Name, forwarder.Port, "rex", $"rex focus -s {rexBlock.Session} -b {rexBlock.Block}", rexBlock.Block);
         }
 
         var session = new HostRef(HostKind.Tmux, MateSession.Name);

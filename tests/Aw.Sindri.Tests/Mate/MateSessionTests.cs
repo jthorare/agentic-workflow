@@ -36,9 +36,10 @@ public sealed class MateSessionTests : IDisposable
     private RestartMateService Restart(IMateForwarder forwarder) => new(_host, _host, forwarder, Starter(), new FixedCallerContextAccessor(A.Caller().Human().Build()));
 
     [Fact, Trait("Lane", "unit")]
-    public async Task The_mate_starts_with_a_clean_environment_read_tools_only_and_a_folder_that_is_no_repo()
+    public async Task The_mate_starts_with_a_clean_truecolor_environment_orchestrator_mcp_and_a_folder_that_is_no_repo()
     {
         _environment.Set("HOME", "/Users/x");
+        _environment.Set("TERM", "dumb");
         _environment.Set("GH_TOKEN", "ghs_secret");
         _environment.Set("AW_SINDRI_TOKEN", "human-token");
 
@@ -51,12 +52,39 @@ public sealed class MateSessionTests : IDisposable
         Assert.Null(session.RepoPath);
         Assert.Equal(Path.Combine(_home, "mate"), session.WorkDir);
         Assert.Equal("/Users/x", session.Env["HOME"]);
+        Assert.Equal("tmux-256color", session.Env["TERM"]);
+        Assert.Equal("truecolor", session.Env["COLORTERM"]);
         Assert.Equal("1", session.Env["AW_SINDRI_ONEOFF"]);
         Assert.False(session.Env.ContainsKey("GH_TOKEN"));
         Assert.False(session.Env.ContainsKey("AW_SINDRI_TOKEN"));
         var argv = session.Argv.ToList();
         Assert.Contains("--strict-mcp-config", argv, StringComparer.Ordinal);
-        Assert.Equal(string.Empty, argv[argv.FindIndex(static a => string.Equals(a, "--tools", StringComparison.Ordinal)) + 1]);
+        Assert.DoesNotContain("--tools", argv, StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task When_rex_is_available_the_mate_runs_natively_in_rex_with_truecolor_and_exposes_its_rex_block()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var rex = new FakeMateRexHost();
+        var forwarder = new FakeMateForwarder(port: 4242);
+        var starter = new MateStarter(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude), _environment, _host, rex);
+        var restart = new RestartMateService(_host, _host, forwarder, starter, new FixedCallerContextAccessor(A.Caller().Human().Build()), rex);
+
+        var started = await restart.Handle(new RestartMateRequest(), ct);
+
+        Assert.False(started.IsError);
+        Assert.Equal("running", started.Value.State);
+        Assert.Equal("rex", started.Value.Socket);
+        Assert.Equal("block:01a2951f-49fe-79e7-84b0-b9300f3a87e0", started.Value.RexBlock);
+        Assert.Empty(_host.Started);
+        Assert.Equal("xterm-256color", rex.LastEnv?["TERM"]);
+        Assert.Equal("truecolor", rex.LastEnv?["COLORTERM"]);
+
+        var get = new GetMateService(_host, _host, forwarder, new FixedCallerContextAccessor(A.Caller().Session().Build()), rex);
+        var status = await get.Handle(new GetMateRequest(), ct);
+        Assert.Equal("rex", status.Value.Socket);
+        Assert.Equal("block:01a2951f-49fe-79e7-84b0-b9300f3a87e0", status.Value.RexBlock);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -189,5 +217,27 @@ public sealed class MateSessionTests : IDisposable
         }
 
         private int _inside;
+    }
+
+    private sealed class FakeMateRexHost : IMateRexHost
+    {
+        private MateRexBlock? _current;
+
+        public IReadOnlyDictionary<string, string>? LastEnv { get; private set; }
+
+        public ValueTask<MateRexBlock?> Find(CancellationToken cancellationToken) => ValueTask.FromResult(_current);
+
+        public ValueTask<Result<MateRexBlock?>> Start(string workDir, IReadOnlyList<string> argv, IReadOnlyDictionary<string, string> env, CancellationToken cancellationToken)
+        {
+            LastEnv = env;
+            _current = new MateRexBlock("session:01a2951f-49fe-7887-b000-c1ea7b801a23", "block:01a2951f-49fe-79e7-84b0-b9300f3a87e0");
+            return ValueTask.FromResult(Results.Success<MateRexBlock?>(_current));
+        }
+
+        public ValueTask Stop(CancellationToken cancellationToken)
+        {
+            _current = null;
+            return ValueTask.CompletedTask;
+        }
     }
 }

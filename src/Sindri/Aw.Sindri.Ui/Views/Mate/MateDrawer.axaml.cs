@@ -80,5 +80,7 @@ internal sealed partial class MateDrawer : UserControl
 
     private void OnStart(object? sender, RoutedEventArgs e) => _ = Vm?.Start();
 
+    private void OnOpenInRex(object? sender, RoutedEventArgs e) => _ = Vm?.OpenInRex();
+
     private void OnClose(object? sender, RoutedEventArgs e) => Vm?.Close();
 }

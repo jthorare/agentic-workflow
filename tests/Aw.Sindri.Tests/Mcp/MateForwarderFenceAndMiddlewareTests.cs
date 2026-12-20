@@ -20,7 +20,7 @@ namespace Aw.Sindri.Tests.Mcp;
 /// </summary>
 public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : IClassFixture<PlainMcpHost>
 {
-    private static readonly string[] _writeTools = ["board_create", "board_card_move", "sindri_request", "workflow_answer", "agents_start", "workflow_run"];
+    private static readonly string[] _disallowedTools = ["connection_add", "connection_remove", "resources_purge", "workflow_delete", "toolkit_create", "toolkit__nothing__run"];
 
     private MateCredentials Mint() => plain.Host.App.Services.GetRequiredService<IMateLaunch>().Mint().Value;
 
@@ -81,7 +81,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
-    public async Task The_mate_lists_only_its_read_only_tools()
+    public async Task The_mate_lists_its_dedicated_orchestrator_tools()
     {
         var mate = Mint();
         var ct = TestContext.Current.CancellationToken;
@@ -91,19 +91,23 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
 
         Assert.NotEmpty(listed);
         Assert.All(listed, t => Assert.True(MateToolPolicy.Allows(t.Name), t.Name + " is not on the Mate list"));
-        Assert.All(listed, t => Assert.Equal(true, t.ProtocolTool.Annotations?.ReadOnlyHint));
+        Assert.Contains(listed, t => t.Name == "board_create");
+        Assert.Contains(listed, t => t.Name == "board_card_move");
+        Assert.Contains(listed, t => t.Name == "workflow_run");
+        Assert.Contains(listed, t => t.Name == "agents_start");
+        Assert.DoesNotContain(listed, t => t.Name == "connection_add");
         Assert.Equal(MateToolPolicy.Allowed.Order(StringComparer.Ordinal), listed.Select(static t => t.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);   // every name on the list is a real tool
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
-    public async Task The_mate_cannot_call_a_write_tool_or_a_toolkit_tool_and_nothing_is_dispatched()
+    public async Task The_mate_cannot_call_disallowed_admin_or_toolkit_tools_and_nothing_is_dispatched()
     {
         var mate = Mint();
         var ct = TestContext.Current.CancellationToken;
 
         await using var mcp = await McpSession.OpenAt(plain.Host, MateSession.McpPath, repo: null, ct, (SindriHeaders.Launch, mate.Launch.Value), (SindriHeaders.LaunchSecret, mate.Secret.Value));
         var refused = new List<CallToolResult>();
-        foreach (var tool in _writeTools.Append("toolkit__nothing__run"))
+        foreach (var tool in _disallowedTools)
         {
             refused.Add(await mcp.Call(tool, "{}", ct));
         }
