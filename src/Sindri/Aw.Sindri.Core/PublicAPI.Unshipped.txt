@@ -104,6 +104,8 @@ Aw.Sindri.Core.Commands.CallerContext.CorrelationId.get -> Aw.Sindri.Core.Ids.Co
 Aw.Sindri.Core.Commands.CallerContext.CorrelationId.init -> void
 Aw.Sindri.Core.Commands.CallerContext.Deconstruct(out Aw.Sindri.Core.Commands.CallerClass Class, out bool Terminal, out string! Actor, out Aw.Sindri.Core.Ids.CommandId CommandId, out Aw.Sindri.Core.Ids.CorrelationId CorrelationId, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Launch.LaunchId? Launch) -> void
 Aw.Sindri.Core.Commands.CallerContext.Equals(Aw.Sindri.Core.Commands.CallerContext? other) -> bool
+Aw.Sindri.Core.Commands.CallerContext.IsMate.get -> bool
+Aw.Sindri.Core.Commands.CallerContext.IsMate.init -> void
 Aw.Sindri.Core.Commands.CallerContext.Launch.get -> Aw.Sindri.Core.Launch.LaunchId?
 Aw.Sindri.Core.Commands.CallerContext.Launch.init -> void
 Aw.Sindri.Core.Commands.CallerContext.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
@@ -30831,5 +30833,57 @@ Aw.Sindri.Core.Reviews.ReviewDecision
 const Aw.Sindri.Core.Reviews.ReviewDecision.Approved = "approved" -> string!
 const Aw.Sindri.Core.Reviews.ReviewDecision.Changes = "changes" -> string!
 static Aw.Sindri.Core.Reviews.ReviewListBuilder.DecisionOf(Aw.Sindri.Core.Reviews.ReviewPull! pull) -> string?
+Aw.Sindri.Core.Mate.IMateLaunch
+Aw.Sindri.Core.Mate.IMateLaunch.Current.get -> Aw.Sindri.Core.Mate.MateCredentials?
+Aw.Sindri.Core.Mate.IMateLaunch.Forget() -> void
+Aw.Sindri.Core.Mate.IMateLaunch.IsCurrent(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+Aw.Sindri.Core.Mate.IMateLaunch.Mint() -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateCredentials!>!
+Aw.Sindri.Core.Mate.MateCredentials
+Aw.Sindri.Core.Mate.MateCredentials.<Clone>$() -> Aw.Sindri.Core.Mate.MateCredentials!
+Aw.Sindri.Core.Mate.MateCredentials.Deconstruct(out Aw.Sindri.Core.Launch.LaunchId Launch, out Aw.Sindri.Core.Launches.LaunchSecret Secret) -> void
+Aw.Sindri.Core.Mate.MateCredentials.Equals(Aw.Sindri.Core.Mate.MateCredentials? other) -> bool
+Aw.Sindri.Core.Mate.MateCredentials.Launch.get -> Aw.Sindri.Core.Launch.LaunchId
+Aw.Sindri.Core.Mate.MateCredentials.Launch.init -> void
+Aw.Sindri.Core.Mate.MateCredentials.MateCredentials(Aw.Sindri.Core.Launch.LaunchId Launch, Aw.Sindri.Core.Launches.LaunchSecret Secret) -> void
+Aw.Sindri.Core.Mate.MateCredentials.Secret.get -> Aw.Sindri.Core.Launches.LaunchSecret
+Aw.Sindri.Core.Mate.MateCredentials.Secret.init -> void
+Aw.Sindri.Core.Mate.MateSession
+Aw.Sindri.Core.Mate.MateToolPolicy
+const Aw.Sindri.Core.Mate.MateSession.FolderName = "mate" -> string!
+const Aw.Sindri.Core.Mate.MateSession.McpPath = "/sindri/mate/mcp" -> string!
+const Aw.Sindri.Core.Mate.MateSession.Name = "snd-mate" -> string!
+override Aw.Sindri.Core.Mate.MateCredentials.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateCredentials.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateCredentials.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateCredentials.operator !=(Aw.Sindri.Core.Mate.MateCredentials? left, Aw.Sindri.Core.Mate.MateCredentials? right) -> bool
+static Aw.Sindri.Core.Mate.MateCredentials.operator ==(Aw.Sindri.Core.Mate.MateCredentials? left, Aw.Sindri.Core.Mate.MateCredentials? right) -> bool
+static Aw.Sindri.Core.Mate.MateToolPolicy.Allowed.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+static Aw.Sindri.Core.Mate.MateToolPolicy.Allows(string! tool) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.MateForwarderDown -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateNotRunning -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateStartFailed -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Mate.IMateForwarder
+Aw.Sindri.Core.Mate.IMateForwarder.EnsureStarted(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Sindri.Core.Mate.IMateForwarder.Port.get -> int?
+Aw.Sindri.Core.Mate.IMateStarter
+Aw.Sindri.Core.Mate.IMateStarter.Start(int forwarderPort, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.HostRef!>!>
 Aw.Sindri.Core.Reviews.LinearIssueLinks
 static Aw.Sindri.Core.Reviews.LinearIssueLinks.Find(string? title, string? body, string? branch, System.Collections.Generic.IReadOnlyCollection<string!>! teams) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.BoardIssueRef
+Aw.Sindri.Core.Boards.BoardIssueRef.BoardIssueRef(string! Key, string? Repo) -> void
+Aw.Sindri.Core.Boards.BoardIssueRef.Key.get -> string!
+Aw.Sindri.Core.Boards.BoardIssueRef.Repo.get -> string?
+Aw.Sindri.Core.Boards.IClosedIssueIndex
+Aw.Sindri.Core.Boards.IClosedIssueIndex.Closed(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardIssueRef!>! issues, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<string!>!>!>
+Aw.Sindri.Core.Boards.IGitHubIssueStateReader
+Aw.Sindri.Core.Boards.IGitHubIssueStateReader.Closed(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardIssueRef!>! issues, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<string!>!>!>
+Aw.Sindri.Core.Boards.BoardIssueRef.<Clone>$() -> Aw.Sindri.Core.Boards.BoardIssueRef!
+Aw.Sindri.Core.Boards.BoardIssueRef.Deconstruct(out string! Key, out string? Repo) -> void
+Aw.Sindri.Core.Boards.BoardIssueRef.Equals(Aw.Sindri.Core.Boards.BoardIssueRef? other) -> bool
+override Aw.Sindri.Core.Boards.BoardIssueRef.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardIssueRef.GetHashCode() -> int
+Aw.Sindri.Core.Boards.BoardIssueRef.Key.init -> void
+Aw.Sindri.Core.Boards.BoardIssueRef.Repo.init -> void
+override Aw.Sindri.Core.Boards.BoardIssueRef.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardIssueRef.operator !=(Aw.Sindri.Core.Boards.BoardIssueRef? left, Aw.Sindri.Core.Boards.BoardIssueRef? right) -> bool
+static Aw.Sindri.Core.Boards.BoardIssueRef.operator ==(Aw.Sindri.Core.Boards.BoardIssueRef? left, Aw.Sindri.Core.Boards.BoardIssueRef? right) -> bool

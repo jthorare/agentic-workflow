@@ -26,6 +26,18 @@ internal partial interface ISindriApi
     /// <returns>The block and its session, the API's refusal (SND-BOARD-005 when Rex can't), or SND-UI-002/003.</returns>
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/mate: where the Centralized Mate stands. Reads only; it starts nothing.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The Mate's state, the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<MateStatusView>> GetMate(Uri api, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/mate/restart: starts the Centralized Mate, or replaces the one that runs. Sent once.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The Mate's state, the API's refusal (SND-MATE-002/003), or SND-UI-002/003.</returns>
+    public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/boards/{board}/wall: syncs the board's live panes horizontally into a Rex Wall session.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="board">The board id.</param>
