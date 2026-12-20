@@ -26518,6 +26518,9 @@ Aw.Sindri.Core.Home.MetaBoardRead.OwnerQuestions.init -> void
 const Aw.Sindri.Core.Home.MetaBoardRead.MaxAnswered = 100 -> int
 Aw.Sindri.Core.Home.MetaBoardRead.AnsweredQuestions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaOwnerQuestion!>!
 Aw.Sindri.Core.Home.MetaBoardRead.AnsweredQuestions.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.AlertEvents.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaEventRow!>!
+Aw.Sindri.Core.Home.MetaBoardRead.AlertEvents.init -> void
+const Aw.Sindri.Core.Home.MetaBoardRead.MaxAlertEvents = 500 -> int
 Aw.Sindri.Core.Home.MetaBoardRead.Problem.get -> string?
 Aw.Sindri.Core.Home.MetaBoardRead.Problem.init -> void
 Aw.Sindri.Core.Home.MetaBoardRead.Team.get -> string?

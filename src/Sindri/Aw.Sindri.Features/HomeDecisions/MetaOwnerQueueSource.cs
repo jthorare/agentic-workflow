@@ -51,7 +51,7 @@ internal sealed class MetaOwnerQueueSource(IMetaTeamReader team, ITextScrubber s
 
         var elsewhere = await AnsweredElsewhere(held, name, cancellationToken).ConfigureAwait(false);
         // why: only a read of meta.db carries the event log; a read through the program has no events, so it says nothing about the alerts and must not clear them
-        var alerts = board.Outcome == MetaReadOutcome.Database ? MetaHealthAlerts.Open(board.Events).Select(a => AlertSighting(name, a, now)) : [];
+        var alerts = board.Outcome == MetaReadOutcome.Database ? MetaHealthAlerts.Open([.. board.AlertEvents.Concat(board.Events).DistinctBy(static e => e.Id)]).Select(a => AlertSighting(name, a, now)) : [];
         var prefix = board.Outcome == MetaReadOutcome.Database ? HomeDecisionIdentity.MetaTeam(name) : HomeDecisionIdentity.MetaTeam(name) + "q";
         return new HomeSourceResult(
             new HomeSourceRead(SourceName, Ok: true) { KeyPrefix = prefix },

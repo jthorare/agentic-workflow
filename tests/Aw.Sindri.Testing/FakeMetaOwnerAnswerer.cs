@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Home;
 
 namespace Aw.Sindri.Testing;
@@ -17,6 +18,11 @@ public sealed class FakeMetaOwnerAnswerer : IMetaOwnerAnswerer
     /// <inheritdoc />
     public ValueTask<Result<string>> Answer(string team, int number, string text, CancellationToken cancellationToken)
     {
+        if (MetaQueryRules.TeamProblem(team) is { } refused)
+        {
+            return ValueTask.FromResult<Result<string>>(SindriErrors.InvalidInput.With(refused));
+        }
+
         if (Failure is { } failure)
         {
             return ValueTask.FromResult<Result<string>>(failure);

@@ -69,7 +69,7 @@ internal static class HomeEndpoints
     // The page, fenced for a session and for any caller that asks (fence=1): a lane's question and an alert's words came from another program.
     // why: the ToHttpResult call stays in the endpoint lambda: a named method here would make Endpoints depend on the Host root (ARCH-CYCLE-001)
     private static bool FencePage(Result<ListHomeResponse> page, string? fence, ICallerContextAccessor callers) =>
-        !page.IsError && (callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence));
+        !page.IsError && TodoEndpoints.Fenced(callers, fence);
 
     private static Result<ListHomeRequest> ListRequest(HomeListQuery query)
     {

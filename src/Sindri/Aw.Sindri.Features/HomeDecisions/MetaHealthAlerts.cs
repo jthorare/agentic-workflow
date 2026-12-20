@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Aw.Sindri.Core.Home;
@@ -57,12 +59,13 @@ internal static partial class MetaHealthAlerts
 
     private static void Problem(Dictionary<string, MetaAlert> open, MetaEventRow e, JsonElement? root)
     {
-        if (Name(Text(root, "session")) is not { } session || Name(Text(root, "key")) is not { } key)
+        if (Name(Text(root, "session")) is not { } session || Text(root, "key") is not { Length: > 0 } rawKey)
         {
             return;
         }
 
-        var id = $"problem:{session}:{key}";
+        // why: aw-meta's problem key is "session|kind|resource|policy" and holds '|' and '/', which a decision key and a row id refuse, so the id carries a short hash of the whole key
+        var id = $"problem:{session}:{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(rawKey)))[..12]}";
         if (string.Equals(e.Kind, "problem.resolved", StringComparison.Ordinal))
         {
             _ = open.Remove(id);
@@ -98,6 +101,6 @@ internal static partial class MetaHealthAlerts
         return value.ValueKind == JsonValueKind.String ? value.GetString() : value.ValueKind == JsonValueKind.Number ? value.GetRawText() : null;
     }
 
-    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PlainName { get; }
 }

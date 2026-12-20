@@ -42,7 +42,7 @@ public sealed class MetaAlertSourceTests
 
         var alert = Assert.Single(MetaHealthAlerts.Open([escalated]));
 
-        Assert.Equal(("problem:t1-api:k1", "Session t1-api is stuck (retry-loop, tier 3)", HomeChannel.Owner), (alert.Id, alert.Text, alert.Channel));
+        Assert.Equal(("problem:t1-api:6ab9f1eb8f7d", "Session t1-api is stuck (retry-loop, tier 3)", HomeChannel.Owner), (alert.Id, alert.Text, alert.Channel));
         Assert.Empty(MetaHealthAlerts.Open([escalated, resolved]));
     }
 
@@ -56,6 +56,25 @@ public sealed class MetaAlertSourceTests
         Assert.Empty(MetaHealthAlerts.Open([Event(1, kind, lane, fields)]));
 
     [Fact]
+    public void A_real_problem_key_with_bars_and_slashes_still_raises_the_alert()
+    {
+        var alert = Assert.Single(MetaHealthAlerts.Open([Event(5, "problem.escalated", lane: null, """{"session":"t1-api","key":"t1-api|nrg|retry-guard/1","tier":"4+"}""")]));
+
+        Assert.DoesNotContain("|", alert.Id, StringComparison.Ordinal);
+        Assert.DoesNotContain("/", alert.Id, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_open_alert_stays_when_100_newer_events_of_other_kinds_push_it_out_of_the_event_window()
+    {
+        var board = Board(MetaReadOutcome.Database, [.. Enumerable.Range(10, 100).Select(i => Event(i, "usage", lane: null, "{}"))]) with { AlertEvents = [Event(5, "lane.down", "api", "{}")] };
+
+        var read = await Source(board).Read([], _now, Token);
+
+        Expect.Sequence(["meta:aw-dec17/alert:lane-down:api"], read.Sightings.Select(static s => s.Key));
+    }
+
+    [Fact]
     public async Task The_source_raises_each_open_alert_as_a_decision_sighting_in_its_queue()
     {
         var source = Source(Board(MetaReadOutcome.Database, Event(1, "lane.down", "api", """{"reason":"gone"}"""), Event(2, "problem.escalated", lane: null, """{"session":"t1-web","key":"k","kind":"loop","tier":2}""")));
@@ -63,7 +82,7 @@ public sealed class MetaAlertSourceTests
         var read = await source.Read([], _now, Token);
 
         Assert.True(read.Read.Ok);
-        Expect.Sequence(["meta:aw-dec17/alert:lane-down:api", "meta:aw-dec17/alert:problem:t1-web:k"], read.Sightings.Select(static s => s.Key));
+        Expect.Sequence(["meta:aw-dec17/alert:lane-down:api", "meta:aw-dec17/alert:problem:t1-web:8254c329a928"], read.Sightings.Select(static s => s.Key));
         Assert.Equal([HomeChannel.Minion, HomeChannel.Owner], read.Sightings.Select(static s => s.Row.Channel));
         Assert.Equal("meta:aw-dec17/", read.Read.KeyPrefix);
     }
