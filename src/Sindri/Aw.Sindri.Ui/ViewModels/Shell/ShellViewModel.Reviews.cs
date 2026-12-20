@@ -96,8 +96,9 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(Reviews), nameof(ReviewPage), nameof(ReviewFix))]
     private void InitReviews()
     {
-        Reviews = new ReviewsPageViewModel(_api, _clock);
-        ReviewPage = new ReviewPageViewModel(_api);
+        Reviews = new ReviewsPageViewModel(_api, _clock, _store);
+        ReviewPage = new ReviewPageViewModel(_api, memory: null, _store);
+        ReviewPage.Opened += (_, e) => _ = Reviews.MarkSeen(e.Repo, e.Number, e.HeadSha);
         ReviewFix = new ReviewFixSheetViewModel(_api, _clock);
         Reviews.LibraryRequested += (_, _) =>
         {

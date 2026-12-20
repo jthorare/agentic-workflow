@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
@@ -39,6 +41,44 @@ public sealed class GitRepoLocatorContractTests : RepoLocatorContract, IDisposab
         var outside = Path.Combine(_temp.Path, "outside");
         _ = Directory.CreateDirectory(outside);
         return ValueTask.FromResult(outside);
+    }
+
+    [Fact]
+    public async Task A_worktree_of_a_bare_repo_resolves_to_the_profiled_bare_path()
+    {
+        var bare = Path.Combine(_temp.Path, "bare.git");
+        var seed = Path.Combine(_temp.Path, "seed");
+        _ = Directory.CreateDirectory(seed);
+        await Git(seed, IsolatedGit.Init());
+        await Git(seed, [.. IsolatedGit.NoHooks, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "init"]);
+        await Git(_temp.Path, "clone", "-q", "--bare", seed, bare);
+        var worktree = Path.Combine(_temp.Path, "bare-wt");
+        await Git(bare, "worktree", "add", "-q", "--detach", worktree);
+
+        var repo = await new GitRepoLocator().Locate(worktree, [new RepoEntry("barerepo", bare)], TestContext.Current.CancellationToken);
+
+        Assert.Equal(RepoName.From("barerepo"), repo);
+    }
+
+    [Fact]
+    public async Task A_directory_with_a_spoofed_origin_url_gets_no_repo()
+    {
+        var main = await RepoWithOrigin("main", "git@github.com:Acme/api.git");
+        var spoof = await RepoWithOrigin("scratch", "https://github.com/acme/api");
+        var locator = new GitRepoLocator();
+        var repos = new[] { new RepoEntry("api", main) };
+
+        Assert.Null(await locator.Locate(spoof, repos, TestContext.Current.CancellationToken));
+        Assert.Null((await locator.Place(spoof, repos, TestContext.Current.CancellationToken))?.Repo);
+    }
+
+    private async Task<string> RepoWithOrigin(string name, string remote)
+    {
+        var path = Path.Combine(_temp.Path, name);
+        _ = Directory.CreateDirectory(path);
+        await Git(path, IsolatedGit.Init());
+        await Git(path, "remote", "add", "origin", remote);
+        return path;
     }
 
     private static async Task Git(string directory, params string[] args)

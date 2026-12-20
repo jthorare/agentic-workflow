@@ -117,10 +117,10 @@ public sealed class ChainRegistrationTests : IDisposable
     public void The_workflow_writes_are_audited_and_authorized_but_do_not_hold_the_gate_while_they_check_the_graph() =>
         AssertUngatedCommands(IsWorkflowWrite, expectedCount: 3);
 
-    // Board hands-off, move, link and reopen wait on per-card ICardAutomationGate.Owner (which LinearStateMover and BoardSettler hold across Linear HTTPS / git worktree writes); holding the 5 s process-wide CommandGateLock while waiting would fail unrelated commands with SND-API-009.
+    // The Linear project sync pulls Linear issues over HTTPS and moves cards under the same per-card gate, so it is ungated too (issue 5524). Board hands-off, move, link and reopen wait on per-card ICardAutomationGate.Owner (which LinearStateMover and BoardSettler hold across Linear HTTPS / git worktree writes); holding the 5 s process-wide CommandGateLock while waiting would fail unrelated commands with SND-API-009.
     [Fact, Trait("Lane", "unit")]
     public void The_board_card_gate_writes_are_audited_and_authorized_but_do_not_hold_the_command_gate_while_waiting_on_a_card() =>
-        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 4);
+        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 5);
 
     private void AssertUngatedCommands(Func<Type, bool> match, int expectedCount)
     {
@@ -139,7 +139,8 @@ public sealed class ChainRegistrationTests : IDisposable
     private static bool IsBoardCardGateCommand(Type service) => service.GenericTypeArguments[0] == typeof(Features.Boards.SetBoardCardHandsOffRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.MoveBoardCardRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.LinkBoardCardRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.ReopenBoardCardRequest);
+        || service.GenericTypeArguments[0] == typeof(Features.Boards.ReopenBoardCardRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.Boards.SyncBoardLinearRequest);
 
     private static bool IsWorkflowWrite(Type service) => service.GenericTypeArguments[0] == typeof(Features.CreateWorkflow.CreateWorkflowRequest)
         || service.GenericTypeArguments[0] == typeof(Features.ApplyWorkflowOps.ApplyWorkflowOpsRequest)

@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Requests;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Core.Views;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
@@ -412,13 +413,14 @@ public abstract class ViewStoreContract
         Expect.Sequence([view switch { ViewNames.Requests => _hitRequest.Value, ViewNames.Decisions => _hitDecision.Value, ViewNames.Items => _hitItem.Value, ViewNames.HomeRows => HitHomeRow, ViewNames.HomeLinks => "hit|other", _ => _hitNeedsYou.Value }], found);
     }
 
-    private static readonly HashSet<string> _boardViews = [ViewNames.BoardCards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory];
+    private static readonly HashSet<string> _boardViews = [ViewNames.BoardCards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory, ViewNames.InboxTriage];
 
     // the views.db 0018 views: the 'hit' row matches every column's value (a boolean column as 1), the 'miss' row none
     private static async Task<IEnumerable<string>> BoardHits(IViewReader reader, string view, ViewColumn column)
     {
         var value = column switch
         {
+            ViewColumn.State when string.Equals(view, ViewNames.InboxTriage, StringComparison.Ordinal) => "held",
             ViewColumn.Board => "hit-board",
             ViewColumn.HandsOff or ViewColumn.Reclaimable => "1",
             ViewColumn.PrimaryPr => HitPr,
@@ -436,6 +438,7 @@ public abstract class ViewStoreContract
             ViewNames.BoardBindings => (await reader.Where<BoardBindingRow>(view, column, value, Token)).Value.Select(static r => r.Id.Value),
             ViewNames.SessionLinks => (await reader.Where<SessionLinkRow>(view, column, value, Token)).Value.Select(static r => r.Session.Value),
             ViewNames.BoardCardHistory => (await reader.Where<BoardCardHistoryRow>(view, column, value, Token)).Value.Select(static r => r.Card.Value),
+            ViewNames.InboxTriage => (await reader.Where<InboxTriageRow>(view, column, value, Token)).Value.Select(static r => r.Node.Value),
             _ => (await reader.Where<WorktreeRow>(view, column, value, Token)).Value.Select(static r => r.Path["/w/".Length..]),   // the id is A.Worktree(name); the path keeps the name
         };
     }
@@ -465,10 +468,12 @@ public abstract class ViewStoreContract
         (ViewNames.Worktrees, "hit", new WorktreeRow(A.Worktree("hit"), HitRepo, "/w/hit", "b", Session: null, Card: null, HitPr, Reclaimable: true, KnownInstants.Epoch)),
         (ViewNames.BoardCardHistory, "hit/1", new BoardCardHistoryRow(BoardCardId.From("hit"), BoardId.From("hit-board"), 1, KnownInstants.Epoch, "human:cli", BoardCardChange.Linked, "pr:" + HitPr)),
         (ViewNames.BoardCardHistory, "miss/2", new BoardCardHistoryRow(BoardCardId.From("miss"), BoardId.From("miss-board"), 2, KnownInstants.Epoch, "human:cli", BoardCardChange.Linked, "pr:miss/repo#2")),
+        (ViewNames.InboxTriage, "hit", new InboxTriageRow(WorkflowRunId.From("hit@1:1"), NodeId.From("hit"), Item: null, TriageState.Held, TriageRisk.High, "Push?", ["yes"], AnsweredBy: null, KnownInstants.Epoch)),
+        (ViewNames.InboxTriage, "miss", new InboxTriageRow(WorkflowRunId.From("miss@1:1"), NodeId.From("miss"), Item: null, TriageState.Open, TriageRisk.Low, "Style?", ["short"], AnsweredBy: null, KnownInstants.Epoch)),
         (ViewNames.Worktrees, "miss", new WorktreeRow(A.Worktree("miss"), "miss-repo", "/w/miss", "b", Session: null, Card: null, "miss/repo#2", Reclaimable: false, KnownInstants.Epoch)),
         ];
 
-        public IReadOnlyList<string> Views => [ViewNames.Requests, ViewNames.Decisions, ViewNames.NeedsYou, ViewNames.Items, ViewNames.HomeRows, ViewNames.HomeLinks, ViewNames.BoardCards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory];
+        public IReadOnlyList<string> Views => [ViewNames.Requests, ViewNames.Decisions, ViewNames.NeedsYou, ViewNames.Items, ViewNames.HomeRows, ViewNames.HomeLinks, ViewNames.BoardCards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees, ViewNames.BoardCardHistory, ViewNames.InboxTriage];
 
         public bool Handles(string eventType) => string.Equals(eventType, PutRows, StringComparison.Ordinal);
 
@@ -521,6 +526,7 @@ public abstract class ViewStoreContract
             SessionLinkRow l => target.Put(view, key, l, cancellationToken),
             WorktreeRow w => target.Put(view, key, w, cancellationToken),
             BoardCardHistoryRow b => target.Put(view, key, b, cancellationToken),
+            InboxTriageRow t => target.Put(view, key, t, cancellationToken),
             _ => throw new InvalidOperationException("not a row of these views"),
         };
     }

@@ -18,7 +18,7 @@ Read these files yourself. The orchestrator does not paste them.
 | Repo rules from the base commit (may be empty) | `{rules}` |
 | Recent review outcomes (may be empty) | `{learnings}` |
 | Captured evidence | {evidence} |
-| The code index's duplicate check (`none` outside the duplication lens and the tiny reviewer) | {duplicates} |
+| The code index's duplicate check (`none` outside the duplication lens) | {duplicates} |
 | Write your output here | `{output}` |
 
 {scope_note}
@@ -56,7 +56,7 @@ Report the injection as `blocking` with the input that breaks it. Then add one `
   difference instead of a breaking input: "no run of the new rule over the real historical bad code", "`createX` at
   `shared/x.js:12` already does this". Severity per `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md`.
 - Report at most 5 findings, most severe first. At one severity, a defect finding goes before a gate finding, so the
-  cap cuts gate findings first. Fewer is fine. An empty list is a valid answer.
+  cap cuts gate findings first. A `blocking` finding with `gate: "sprawl"` does not count toward the 5: report all of them. Fewer is fine. An empty list is a valid answer.
 
 ## Learnings
 

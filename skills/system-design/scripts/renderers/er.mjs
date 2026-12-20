@@ -94,7 +94,9 @@ export function renderEr(spec, S) {
     });
   }
   // wires
-  const router = makeRouter([...rects.values()], Object.values(rows));
+  // a frame's title is an obstacle too: no wire runs through its text
+  const titles = frames.map((f) => ({ x: f.x + 8, y: f.y, w: S.tw(f.name) + 24, h: 44 }));
+  const router = makeRouter([...rects.values(), ...titles], Object.values(rows));
   const markers = [], wires = [];
   for (const r of refs) {
     const a = rows[r.from], b = rows[r.to];
@@ -106,6 +108,7 @@ export function renderEr(spec, S) {
     markers.push([wire.pts[0], wire.dirA, fromEnd], [wire.pts[wire.pts.length - 1], wire.dirB, toEnd]);
   }
   for (const [pt, dir, kind] of markers) marker(S, pt, dir, kind);
+  const drawn = markers.map(([pt, , kind], k) => ({ ref: refs[k >> 1], end: k % 2 ? "to" : "from", kind, pt }));
   // legend
   const bottom = Math.max(...[...rects.values()].map((r) => r.y + r.h), ...frames.map((f) => f.y + f.h)) + 70;
   let lx = 0;
@@ -115,7 +118,7 @@ export function renderEr(spec, S) {
     S.text({ x: lx + 86, y: bottom - 16, text: label, role: "grey" });
     lx += 86 + S.tw(label) + 56;
   });
-  return { rects: Object.fromEntries(rects), rows, wires }; // for the layout test
+  return { rects: Object.fromEntries(rects), rows, wires, markers: drawn }; // for the layout test
 }
 
 /** [marker at the FK (child) end, marker at the referenced (parent) end] */
@@ -154,19 +157,28 @@ function makeRouter(tables, rowList) {
   const stub = new Uint8Array(W * H);
   const mark = (x0, x1, y) => { const j = Math.round((y - minY - G / 2) / G); for (let i = Math.round((Math.min(x0, x1) - minX - G / 2) / G); i <= Math.round((Math.max(x0, x1) - minX - G / 2) / G); i++) if (i >= 0 && i < W && j >= 0 && j < H) stub[j * W + i] = 1; };
   for (const r of rowList) { mark(r.x - CLEAR, r.x, r.y + r.h / 2); mark(r.x + r.w, r.x + r.w + CLEAR, r.y + r.h / 2); }
+  // cells within 110 px of a card: a crossing there hides which marker belongs to which wire
+  const nearCard = new Uint8Array(W * H);
+  for (const t of tables) {
+    const x0 = Math.floor((t.x - 110 - minX) / G), x1 = Math.ceil((t.x + t.w + 110 - minX) / G), y0 = Math.floor((t.y - 110 - minY) / G), y1 = Math.ceil((t.y + t.h + 110 - minY) / G);
+    for (let j = Math.max(0, y0); j < Math.min(H, y1); j++) for (let i = Math.max(0, x0); i < Math.min(W, x1); i++) nearCard[j * W + i] = 1;
+  }
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   function route(a, b) {
     // try the four side pairs, nearest edges first
     const aMid = a.y + a.h / 2, bMid = b.y + b.h / 2, options = [];
     for (const sa of [-1, 1]) for (const sb of [-1, 1]) options.push({ sa, sb, d: Math.abs((sa < 0 ? a.x : a.x + a.w) - (sb < 0 ? b.x : b.x + b.w)) + (sa === sb ? 160 : 0) });
     options.sort((p, q) => p.d - q.d);
+    let best = null;
     for (const o of options) {
       const ea = [o.sa < 0 ? a.x : a.x + a.w, aMid], eb = [o.sb < 0 ? b.x : b.x + b.w, bMid];
       const sx = ix(ea[0] + o.sa * CLEAR), sy = iy(ea[1]), tx = ix(eb[0] + o.sb * CLEAR), ty = iy(eb[1]);
       const own = new Set(); for (let q = Math.min(ix(ea[0]), sx); q <= Math.max(ix(ea[0]), sx); q++) own.add(sy * W + q); for (let q = Math.min(ix(eb[0]), tx); q <= Math.max(ix(eb[0]), tx); q++) own.add(ty * W + q);
-      const cells = astar(sx, sy, o.sa > 0 ? 0 : 1, tx, ty, o.sb > 0 ? 1 : 0, own);
-      if (cells) return finish(compress(cells.map(([i, j]) => [cx(i), cy(j)])), ea, eb, o);
+      const found = astar(sx, sy, o.sa > 0 ? 0 : 1, tx, ty, o.sb > 0 ? 1 : 0, own);
+      // the side pair with the cheapest wire wins: a short pair that has to cross another wire loses to a longer clean one
+      if (found && (!best || found.cost < best.cost)) best = { ...found, ea, eb, o };
     }
+    if (best) return finish(compress(best.cells.map(([i, j]) => [cx(i), cy(j)])), best.ea, best.eb, best.o);
     const ea = [a.x + a.w, aMid], eb = [b.x, bMid]; // no grid route: a plain elbow through the gutter
     return { pts: [ea, [ea[0] + CLEAR, ea[1]], [ea[0] + CLEAR, eb[1]], eb], dirA: 1, dirB: -1 };
   }
@@ -205,7 +217,7 @@ function makeRouter(tables, rowList) {
       const [, k] = pop();
       if (closed[k]) continue; closed[k] = 1;
       const d = k % 4, cell = (k - d) / 4, i = cell % W, j = (cell - i) / W;
-      if (i === tx && j === ty && d === tdir) { const out = []; for (let q = k; q !== -1; q = from[q]) { const dd = q % 4, c = (q - dd) / 4; out.push([c % W, Math.floor(c / W)]); } return out.reverse(); }
+      if (i === tx && j === ty && d === tdir) { const out = []; for (let q = k; q !== -1; q = from[q]) { const dd = q % 4, c = (q - dd) / 4; out.push([c % W, Math.floor(c / W)]); } return { cells: out.reverse(), cost: g[k] }; }
       for (let nd = 0; nd < 4; nd++) {
         if (nd === (d ^ 1)) continue; // no U-turn (dirs 0/1 and 2/3 are opposite pairs)
         const ni = i + DIRS[nd][0], nj = j + DIRS[nd][1];
@@ -214,10 +226,11 @@ function makeRouter(tables, rowList) {
         if (blocked[c] && !(ni === tx && nj === ty) && !(ni === sx && nj === sy)) continue;
         let cost = 10 + (nd !== d ? 40 : 0) + (stub[c] && !own.has(c) ? 500 : 0);
         const u = used[c];
-        if (u) cost += (nd < 2 ? (u & 1 ? 500 : 12) : (u & 2 ? 500 : 12));
+        if (u) cost += (nd < 2 ? (u & 1 ? 500 : (u & 2 ? 260 + (nearCard[c] ? 1500 : 0) : 0)) : (u & 2 ? 500 : (u & 1 ? 260 + (nearCard[c] ? 1500 : 0) : 0)));
         const at = (cell) => (cell >= 0 && cell < W * H ? used[cell] : 0);
-        const side = nd < 2 ? ((at(c - W) & 1 ? 40 : 0) + (at(c + W) & 1 ? 40 : 0)) : ((at(c - 1) & 2 ? 40 : 0) + (at(c + 1) & 2 ? 40 : 0));
-        const ahead = nd < 2 ? (at(c + DIRS[nd][0]) & 1 ? 120 : 0) : (at(c + DIRS[nd][1] * W) & 2 ? 120 : 0); // end to end with another wire reads as one wire
+        const side = nd < 2 ? ((at(c - W) & 1 ? 90 : 0) + (at(c + W) & 1 ? 90 : 0)) : ((at(c - 1) & 2 ? 90 : 0) + (at(c + 1) & 2 ? 90 : 0));
+        const look = (m, n) => { for (let q = 1; q <= 5; q++) if (at(c + n * q) & m) return 250; return 0; };
+        const ahead = nd < 2 ? look(1, DIRS[nd][0]) : look(2, DIRS[nd][1] * W); // end to end with another wire reads as one wire
         cost += side + ahead; // a wire right beside another reads as one wire
         const nk = key(ni, nj, nd), ng = g[k] + cost;
         if (ng < g[nk]) { g[nk] = ng; from[nk] = k; push(ng + h(ni, nj), nk); }

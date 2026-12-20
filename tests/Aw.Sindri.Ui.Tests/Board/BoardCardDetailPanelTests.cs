@@ -273,14 +273,56 @@ public sealed class BoardCardDetailPanelTests
         var open = Assert.Single(connector.Opens);
         Assert.Equal("claude-code", open.Provider);
         Assert.Equal(prog.PrimarySessionId, open.Id);
-        Assert.Equal(Aw.Sindri.Ui.ViewModels.Agents.TerminalState.Attached, hub.PeekTerminal.State);
+        Assert.Equal(ViewModels.Agents.TerminalState.Attached, hub.PeekTerminal.State);
         hub.ClosePeek();
 
         // Card with RexBlock only (no linked session) reports CantAttach cleanly without opening a 404 "rex" socket
         var rexOnlyCard = hub.Columns[2].Cards.Single(static c => string.Equals(c.Id, "crd_rex_only", StringComparison.Ordinal));
         hub.OpenPeek(rexOnlyCard);
-        Assert.Equal(Aw.Sindri.Ui.ViewModels.Agents.TerminalState.CantAttach, hub.PeekTerminal.State);
+        Assert.Equal(ViewModels.Agents.TerminalState.CantAttach, hub.PeekTerminal.State);
         _ = Assert.Single(connector.Opens);
         hub.ClosePeek();
+    }
+
+    [Fact]
+    public async Task SelectCard_auto_connects_side_rail_live_chat_for_waiting_workflow_session_and_closes_cleanly()
+    {
+        var connector = new FakeTerminalConnector { StaysOpen = true };
+        const string sessionRef = "antigravity/snd-LCH-00000000000000000000000000000001";
+        var waitingCard = BoardSamples.Card("crd_wait", "To Do", "#5430 Fix Healthy descender", issue: "GH-5430") with
+        {
+            Sessions = [sessionRef],
+            LatestRun = new BoardCardRunSummaryView("stage-todo-design@3:1", "stage-todo-design", "waiting", Error: null, BoardSamples.Noon, EndedAt: null, WaitingQuestion: "Option A (LineHeight 52) or Option B?", LaunchSession: sessionRef),
+        };
+        _server.SeedBoards(_clawbanBoard with { Cards = [.. _clawbanBoard.Cards!, waitingCard] });
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), connector);
+        await hub.Refresh(_url, Token);
+
+        var card = hub.Columns[1].Cards.Single(static c => string.Equals(c.Id, "crd_wait", StringComparison.Ordinal));
+        Assert.Equal((true, true, "Option A (LineHeight 52) or Option B?", true), (card.IsWaiting, card.IsRunChipWaiting, card.WaitingQuestion, card.HasLiveChatSession));
+        Assert.Equal(("#5430", "Fix Healthy descender", "Fix Healthy descender #5430"), (card.DisplayIssueTag, card.DisplayTitle, card.DisplayHeading));
+        var teamCard = new BoardCardViewModel(BoardSamples.Card("crd_team", "Backlog", "[Team 3] #5512 Agentic Workflow Lean Core", issue: "GH-5512"), new BoardCardPorts(static (_, _) => Task.FromResult<Error?>(null), static (_, _) => Task.FromResult(false)));
+        Assert.Equal("[Team 3] Agentic Workflow Lean Core #5512", teamCard.DisplayHeading);
+
+        hub.SelectCard(card);
+        await Task.Delay(50, Token);
+
+        Assert.Equal((true, true, false), (hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
+        Assert.Equal("Fix Healthy descender #5430", hub.DetailTerminal.Target?.Name);
+        var open = Assert.Single(connector.Opens);
+        Assert.Equal(("antigravity", "snd-LCH-00000000000000000000000000000001", ViewModels.Agents.TerminalState.Attached), (open.Provider, open.Id, hub.DetailTerminal.State));
+
+        Assert.True(await hub.FitDetailPane(64, 32));
+        Assert.Equal(ViewModels.Agents.TerminalKeyFate.Sent, await hub.SendDetailKey("Enter", text: null));
+        Assert.Contains(connector.Sent, static m => m.Contains("\"size\"", StringComparison.Ordinal) && m.Contains("64", StringComparison.Ordinal));
+        Assert.Contains(connector.Sent, static m => m.Contains("Enter", StringComparison.Ordinal));
+
+        hub.ShowDetailPropertiesTab();
+        Assert.Equal((false, true), (hub.ShowDetailChat, hub.ShowDetailProperties));
+        hub.ShowDetailChatTab();
+        Assert.Equal((true, false), (hub.ShowDetailChat, hub.ShowDetailProperties));
+
+        hub.CloseDetail();
+        Assert.Equal((false, false, false, string.Empty), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.DetailChatStatusText));
     }
 }

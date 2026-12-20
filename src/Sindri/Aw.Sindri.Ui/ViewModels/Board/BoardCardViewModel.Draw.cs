@@ -149,7 +149,7 @@ internal sealed partial class BoardCardViewModel
         _pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal))
             ? "Waiting for you"
         : IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase)
-            ? (RexBlock is { Length: > 0 } ? $"Waiting for you · {RexBlock}" : "Waiting for you")
+            ? "Waiting for you"
         : string.Empty;
 
     private string BuildIdleOrPrStatusLine()
@@ -166,7 +166,7 @@ internal sealed partial class BoardCardViewModel
 
         if (SessionCount > 0)
         {
-            return RexBlock is { Length: > 0 } ? $"Agent working · {RexBlock}" : $"Agent working · {Labels.BoardSessions(SessionCount)}";
+            return $"Agent working · {Labels.BoardSessions(SessionCount)}";
         }
 
         return _pr is null ? string.Empty : _pr.Draft ? $"Draft PR {PrNumberText}" : $"PR {PrNumberText} open";
@@ -175,8 +175,7 @@ internal sealed partial class BoardCardViewModel
     private string SessionStatusLine()
     {
         var stateWord = IsActive ? "running" : "idle";
-        var prefix = ProviderLabel.Length > 0 ? $"{ProviderLabel} {stateWord}" : (IsActive ? "Agent running" : "Agent idle");
-        return RexBlock is { Length: > 0 } ? $"{prefix} · {RexBlock}" : prefix;
+        return ProviderLabel.Length > 0 ? $"{ProviderLabel} {stateWord}" : (IsActive ? "Agent running" : "Agent idle");
     }
 
 #pragma warning disable CA1822, MA0041 // fixed words and states are properties because the view binds them
