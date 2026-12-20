@@ -2,7 +2,7 @@ using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
-namespace Aw.Sindri.Ui.iOS.Fixtures;
+namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 /// <summary>Every screen of the app with made-up data, by the name of its mockup. Debug builds show one with AW_PHONE_FIXTURE=name; the screen tests draw all of them.</summary>
 internal static class PhoneFixtures

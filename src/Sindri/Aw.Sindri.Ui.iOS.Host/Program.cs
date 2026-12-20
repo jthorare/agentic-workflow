@@ -1,6 +1,6 @@
 using UIKit;
 
-namespace Aw.Sindri.Ui.iOS;
+namespace Aw.Sindri.Ui.iOS.Host;
 
 /// <summary>The iPhone head's entry point.</summary>
 internal static class Program

@@ -5,7 +5,7 @@ using Foundation;
 using ObjCRuntime;
 using Security;
 
-namespace Aw.Sindri.Ui.iOS.Adapters;
+namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 
 /// <summary>A P-256 key in the phone's security chip. It signs; nothing can read it, this app included.</summary>
 /// <param name="key">The private key's handle.</param>

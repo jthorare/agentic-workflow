@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Phone.Views;
 using Foundation;
 using UIKit;
 
-namespace Aw.Sindri.Ui.iOS;
+namespace Aw.Sindri.Ui.iOS.Host;
 
 /// <summary>Starts the phone app and tells it when it leaves the screen, when it is back and how big the person wants text.</summary>
 [Register("AppDelegate")]

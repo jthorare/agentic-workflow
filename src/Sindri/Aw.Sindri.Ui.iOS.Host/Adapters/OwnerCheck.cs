@@ -2,7 +2,7 @@ using Aw.Sindri.Ui.Phone.Platform;
 using Foundation;
 using LocalAuthentication;
 
-namespace Aw.Sindri.Ui.iOS.Adapters;
+namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 
 /// <summary>Face ID, Touch ID or the phone's passcode. A new context for each question: an old one keeps saying yes.</summary>
 internal sealed class OwnerCheck : IAppLock

@@ -2,7 +2,7 @@ using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Storage;
 using Foundation;
 
-namespace Aw.Sindri.Ui.iOS.Adapters;
+namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 
 /// <summary>The computers in one file in the app's own folder. It holds names, hosts and users, no secret. It stays out of backups: the keys it needs don't move to another phone.</summary>
 internal sealed class PhoneFile : IPhoneStore

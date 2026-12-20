@@ -2,12 +2,12 @@ using Aw.Kernel.Ids;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Features;
 using Aw.RemoteLink.Infrastructure;
-using Aw.Sindri.Ui.iOS.Adapters;
+using Aw.Sindri.Ui.iOS.Host.Adapters;
 using Aw.Sindri.Ui.Phone.Platform;
 using Microsoft.Extensions.DependencyInjection;
 using UIKit;
 
-namespace Aw.Sindri.Ui.iOS;
+namespace Aw.Sindri.Ui.iOS.Host;
 
 /// <summary>Makes the app's ports from the iPhone's parts.</summary>
 internal static class Composition

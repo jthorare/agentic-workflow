@@ -1,7 +1,7 @@
 using Aw.Sindri.Ui.Platform;
 using UIKit;
 
-namespace Aw.Sindri.Ui.iOS.Adapters;
+namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 
 /// <summary>The iPhone's clipboard.</summary>
 internal sealed class PhoneClipboard : IClipboard

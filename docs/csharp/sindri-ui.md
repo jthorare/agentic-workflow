@@ -964,7 +964,7 @@ Two list pages whose rows and actions are what the `connection_*` and `memory_*`
 
 ## Phone: the screens over the ssh link
 
-`src/Sindri/Aw.Sindri.Ui.Phone` holds the phone's screens. A head shows `PhoneApp`'s view in its single-view lifetime. `src/Sindri/Aw.Sindri.Ui.iOS` is the iPhone head. **Nobody has built it for iOS yet.**
+`src/Sindri/Aw.Sindri.Ui.Phone` holds the phone's screens. A head shows `PhoneApp`'s view in its single-view lifetime. `src/Sindri/Aw.Sindri.Ui.iOS.Host` is the iPhone head. **Nobody has built it for iOS yet.**
 The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_type`). The package reaches the link library through `Aw.RemoteLink.Core` only.
 
 - **Screens**: Computers, Add and Edit computer, Sign in with a key, Fingerprint, Connecting, one failure screen for each `LinkFailure`, Home, Lock and Lock settings. The five tabs of Home say that they are not here yet.
@@ -978,10 +978,10 @@ The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_ty
 
 ### The iPhone head
 
-`src/Sindri/Aw.Sindri.Ui.iOS` starts `PhoneApp` and fills its ports with the iPhone's own parts. It needs a Mac with Xcode and the `ios` workload, so `AgenticWorkflow.slnx` doesn't hold it and a Linux build never sees it. The owner builds it on their own Mac. No GitHub workflow builds it.
+`src/Sindri/Aw.Sindri.Ui.iOS.Host` starts `PhoneApp` and fills its ports with the iPhone's own parts. It needs a Mac with Xcode and the `ios` workload, so `AgenticWorkflow.slnx` doesn't hold it and a Linux build never sees it. The owner builds it on their own Mac. No GitHub workflow builds it.
 
 ```bash
-dotnet build src/Sindri/Aw.Sindri.Ui.iOS/Aw.Sindri.Ui.iOS.csproj -c Debug -p:RuntimeIdentifier=iossimulator-arm64
+dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c Debug -p:RuntimeIdentifier=iossimulator-arm64
 ```
 
 - **The key** (`EnclaveKey`): a P-256 key in the Secure Enclave, one for each computer. The app can sign with it and can't read it. The simulator has no Secure Enclave, so there the keychain holds the key.

@@ -2,7 +2,7 @@ using Aw.Sindri.Ui.Phone.Platform;
 using Foundation;
 using UIKit;
 
-namespace Aw.Sindri.Ui.iOS.Adapters;
+namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 
 /// <summary>What the iPhone itself allows, and its Settings.</summary>
 internal sealed class PhoneSystem : IPhoneSystem

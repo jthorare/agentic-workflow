@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# The iPhone head (src/Sindri/Aw.Sindri.Ui.iOS) can't build on Linux, so this reads what a build would take: Debug has the UI driver and the
+# The iPhone head (src/Sindri/Aw.Sindri.Ui.iOS.Host) can't build on Linux, so this reads what a build would take: Debug has the UI driver and the
 # screens with made-up data, Release has neither; no signing id is in it; no Linux build and no workflow sees it.
 # Run: bash scripts/tests/ios-project.test.sh
 set -uo pipefail
 cd "$(cd "$(dirname "$0")/../.." && pwd)" || exit 2
 PASS=0; FAIL=0
 ok() { if [ "$2" = "$3" ]; then PASS=$((PASS + 1)); echo "  ok   $1"; else FAIL=$((FAIL + 1)); echo "  FAIL $1: expected $2, got $3"; fi; }
-DIR=src/Sindri/Aw.Sindri.Ui.iOS; PROJ=$DIR/Aw.Sindri.Ui.iOS.csproj
+DIR=src/Sindri/Aw.Sindri.Ui.iOS.Host; PROJ=$DIR/Aw.Sindri.Ui.iOS.Host.csproj
 python3 - "$PROJ" > /dev/null <<'PY' || { echo "  FAIL the project is not readable XML"; exit 1; }
 import sys, xml.etree.ElementTree as t
 t.parse(sys.argv[1])

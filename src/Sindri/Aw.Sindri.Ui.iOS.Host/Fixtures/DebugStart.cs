@@ -3,7 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.UiDriver.Avalonia;
 
-namespace Aw.Sindri.Ui.iOS.Fixtures;
+namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 /// <summary>What only a Debug build has: the UI driver (AW_UI_DRIVER=1) and one screen with made-up data (AW_PHONE_FIXTURE).</summary>
 internal static class DebugStart

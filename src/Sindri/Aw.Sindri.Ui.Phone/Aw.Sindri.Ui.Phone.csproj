@@ -22,6 +22,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Aw.Sindri.Ui.Phone.Tests" />
-    <InternalsVisibleTo Include="Aw.Sindri.Ui.iOS" />
+    <InternalsVisibleTo Include="Aw.Sindri.Ui.iOS.Host" />
   </ItemGroup>
 </Project>

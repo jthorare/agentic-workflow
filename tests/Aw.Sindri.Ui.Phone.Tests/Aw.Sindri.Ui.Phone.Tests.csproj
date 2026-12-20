@@ -29,6 +29,6 @@
   <ItemGroup>
     <Compile Include="../Aw.Sindri.Ui.Tests/Views/FrameFile.cs" Link="Shared/FrameFile.cs" />
     <!-- The iPhone head's screens with made-up data. That project builds only on a Mac; this file has no iPhone type. -->
-    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS/Fixtures/PhoneFixtures.cs" Link="Shared/PhoneFixtures.cs" />
+    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneFixtures.cs" Link="Shared/PhoneFixtures.cs" />
   </ItemGroup>
 </Project>

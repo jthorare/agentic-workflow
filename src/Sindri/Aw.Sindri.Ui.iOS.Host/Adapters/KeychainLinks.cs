@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Phone.Storage;
 using Foundation;
 using Security;
 
-namespace Aw.Sindri.Ui.iOS.Adapters;
+namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 
 /// <summary>
 /// The keychain: what a link stores for one computer, and this phone's key for it. Both stay on this phone (no backup, no iCloud) and open only while the phone

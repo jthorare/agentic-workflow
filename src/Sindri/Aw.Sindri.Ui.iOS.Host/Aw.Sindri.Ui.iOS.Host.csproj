@@ -1,16 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Aw.Sindri.Ui.iOS: the iPhone head of the phone app (issue 4921, docs/csharp/sindri-ui.md "Phone"): Main, composition and one
+  <!-- Aw.Sindri.Ui.iOS.Host: the iPhone head of the phone app (issue 4921, docs/csharp/sindri-ui.md "Phone"): Main, composition and one
        adapter per port. Everything that needs no iPhone lives in Aw.Sindri.Ui.Phone, where Linux tests reach it.
        It is not in AgenticWorkflow.slnx: it needs a Mac with Xcode and the 'ios' workload, so a Linux build never sees it. It is built on the
        owner's own Mac, never on GitHub's:
-         dotnet build src/Sindri/Aw.Sindri.Ui.iOS/Aw.Sindri.Ui.iOS.csproj -c Debug -p:RuntimeIdentifier=iossimulator-arm64
+         dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c Debug -p:RuntimeIdentifier=iossimulator-arm64
        The repo is public: the bundle id is a placeholder, and no team id, certificate or profile is named here. A release passes its own
        -p:ApplicationId=... . -->
   <PropertyGroup>
     <TargetFramework>net10.0-ios</TargetFramework>
     <SupportedOSPlatformVersion>17.0</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
-    <RootNamespace>Aw.Sindri.Ui.iOS</RootNamespace>
+    <RootNamespace>Aw.Sindri.Ui.iOS.Host</RootNamespace>
     <ApplicationId Condition="'$(ApplicationId)' == ''">com.example.sindri</ApplicationId>
     <ApplicationTitle>Sindri</ApplicationTitle>
     <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''">0.1.0</ApplicationDisplayVersion>
