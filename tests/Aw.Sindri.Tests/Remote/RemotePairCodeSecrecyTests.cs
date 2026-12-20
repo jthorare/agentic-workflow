@@ -4,10 +4,12 @@ using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.Ledger;
@@ -37,8 +39,10 @@ public sealed class RemotePairCodeSecrecyTests(PlainMcpHost plain) : IClassFixtu
         var minted = await host.Http.Ask(CallerRequests.Post("/sindri/remote/pair-codes", json: null, CallerRequests.Human(host.Token.Value)));
         Assert.Equal(HttpStatusCode.OK, minted.Status);
         var code = JsonDocument.Parse(minted.Body).RootElement.GetProperty("code").GetString() ?? string.Empty;
+        var marker = new DateTimeOffset(2099, 12, 31, 0, 0, 0, TimeSpan.Zero);
+        await ViewScenarios.Append(host, "service.heartbeat", new Heartbeat(marker, marker), "service.heartbeat:after-the-code", ct);   // a later public event: whatever the stream says about the code comes before it
         var streamed = new StringBuilder();
-        while (!streamed.ToString().Contains("MintPairCode", StringComparison.Ordinal))
+        while (!streamed.ToString().Contains("2099-12-31", StringComparison.Ordinal))
         {
             _ = streamed.AppendLine(await stream.Line().WaitAsync(ct) ?? throw new InvalidOperationException("the stream ended before the event"));
         }

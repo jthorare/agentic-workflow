@@ -119,7 +119,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
         await caller.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => off);
 
-        for (var look = 0; look < 150 && await Connects(); look++)
+        for (var look = 0; look < 150 && await StillTakesConnects(); look++)
         {
             await Task.Delay(100, Ct);
         }
@@ -197,6 +197,19 @@ public sealed class RemoteStartTests : IAsyncLifetime
     {
         var status = JsonDocument.Parse((await _owner.Ask(CallerRequests.Get("/sindri/remote", CallerRequests.Human(_token.Value)))).Body).RootElement;
         return (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean());
+    }
+
+    // For a loop that looks while the port closes: a connect that waits in the listener's queue at that moment is reset, which says a listener was there, so look again.
+    private async Task<bool> StillTakesConnects()
+    {
+        try
+        {
+            return await Connects();
+        }
+        catch (SocketException e) when (e.SocketErrorCode == SocketError.ConnectionReset)
+        {
+            return true;
+        }
     }
 
     private async Task<bool> Connects()
