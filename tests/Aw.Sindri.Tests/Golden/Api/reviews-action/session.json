@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "SND-AUTH-002",
+  "status": 403,
+  "detail": "running a review action is the human's: it runs a shell script on this machine",
+  "traceId": "<trace>"
+}

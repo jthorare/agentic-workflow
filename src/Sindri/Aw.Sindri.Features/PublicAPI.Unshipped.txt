@@ -6647,3 +6647,45 @@ static Aw.Sindri.Features.Boards.RestoreRexWallRequest.operator !=(Aw.Sindri.Fea
 static Aw.Sindri.Features.Boards.RestoreRexWallRequest.operator ==(Aw.Sindri.Features.Boards.RestoreRexWallRequest? left, Aw.Sindri.Features.Boards.RestoreRexWallRequest? right) -> bool
 static Aw.Sindri.Features.Boards.RestoreRexWallResponse.operator !=(Aw.Sindri.Features.Boards.RestoreRexWallResponse? left, Aw.Sindri.Features.Boards.RestoreRexWallResponse? right) -> bool
 static Aw.Sindri.Features.Boards.RestoreRexWallResponse.operator ==(Aw.Sindri.Features.Boards.RestoreRexWallResponse? left, Aw.Sindri.Features.Boards.RestoreRexWallResponse? right) -> bool
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.<Clone>$() -> Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest!
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Base.get -> string!
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Base.init -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Command.get -> string!
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Command.init -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Deconstruct(out string! Owner, out string! Repo, out int Number, out string! Command, out string! Url, out string! Head, out string! Base) -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Equals(Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest? other) -> bool
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Head.get -> string!
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Head.init -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Number.get -> int
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Number.init -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Owner.get -> string!
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Owner.init -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Repo.get -> string!
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Repo.init -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.RunReviewActionRequest(string! Owner, string! Repo, int Number, string! Command, string! Url, string! Head, string! Base) -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Url.get -> string!
+Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Url.init -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.<Clone>$() -> Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse!
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.Deconstruct(out bool Ran, out int ExitCode, out bool TimedOut, out string! Output) -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.Equals(Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse? other) -> bool
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.ExitCode.get -> int
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.ExitCode.init -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.Output.get -> string!
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.Output.init -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.Ran.get -> bool
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.Ran.init -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.RunReviewActionResponse(bool Ran, int ExitCode, bool TimedOut, string! Output) -> void
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.TimedOut.get -> bool
+Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.TimedOut.init -> void
+override Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.GetHashCode() -> int
+override Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.ToString() -> string!
+override Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.GetHashCode() -> int
+override Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.ToString() -> string!
+static Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.operator !=(Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest? left, Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest? right) -> bool
+static Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.operator ==(Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest? left, Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest? right) -> bool
+static Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.operator !=(Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse? left, Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse? right) -> bool
+static Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse.operator ==(Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse? left, Aw.Sindri.Features.RunReviewAction.RunReviewActionResponse? right) -> bool

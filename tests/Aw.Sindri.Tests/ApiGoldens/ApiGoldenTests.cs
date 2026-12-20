@@ -130,6 +130,7 @@ public sealed class ApiGoldenTests
     private static readonly HashSet<string> _ownerOnlySlugs = new(StringComparer.Ordinal)
     {
         "workflows-slug-pause",   // a session is refused (#3199)
+        "reviews-action",   // why: a custom review action is a shell script on the owner's machine (#5525 R3): a session gets SND-AUTH-002
         "sessions-start", "sessions-worktree",
         "proposals-id-reject",   // why: rejecting a proposal is the owner's decision (#3787); a session gets SND-AUTH-002 before the id is read
         "proposals-id-release",   // why: releasing a parked proposal is the owner's decision (#3787); a session gets SND-AUTH-002 before the id is read
