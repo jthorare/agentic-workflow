@@ -1,7 +1,9 @@
 using System.Collections.Frozen;
 using System.Diagnostics;
 using Aw.Context.Core;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Toolkits;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -29,7 +31,9 @@ internal static class McpToolTable
     /// <param name="_">Unused.</param>
     /// <returns>The static tools, then the tools of every running, unpaused toolkit.</returns>
     internal static ValueTask<ListToolsResult> List(RequestContext<ListToolsRequestParams> request, CancellationToken _)
-        => ValueTask.FromResult(new ListToolsResult { Tools = [.. _tools, .. ToolkitTools.Running(request.Services?.GetService<IRunningToolkits>())] });
+        => ValueTask.FromResult(request.Services is { } services && McpEndpointKinds.Of(services) == McpEndpointKind.Mate
+            ? new ListToolsResult { Tools = [.. _tools.Where(static t => MateToolPolicy.Allows(t.Name))] }   // the Mate lists its read-only tools, never a toolkit's
+            : new ListToolsResult { Tools = [.. _tools, .. ToolkitTools.Running(request.Services?.GetService<IRunningToolkits>())] });
 
     /// <summary>tools/call: the named tool, or SND-CONTEXT-023.</summary>
     /// <param name="request">The request.</param>
@@ -39,6 +43,13 @@ internal static class McpToolTable
     {
         var call = request.Params!;           // why: the SDK sets Params on every tools/call
         var services = request.Services!;     // why: the SDK sets the request's services on every request
+        if (McpEndpointKinds.Of(services) == McpEndpointKind.Mate && !MateToolPolicy.Allows(call.Name))
+        {
+            // why: first of all, so a toolkit tool or a write tool never reaches a lookup or a handler: the Mate reads only (Boards PR 8, R5-07)
+            return ValueTask.FromResult(McpResults.Failure(services, SindriErrors.AuthRefused.With(
+                $"'{call.Name}' is not a Mate tool: the Mate reads only (fix: ask the owner, or use a registered agent session)")));
+        }
+
         if (_tools.All(t => t.Name != call.Name) && ToolkitTools.IsToolkitTool(call.Name))
         {
             return ToolkitTools.Call(services, call.Name, call.Arguments, cancellationToken);
@@ -85,7 +96,7 @@ internal static class McpToolTable
             SindriTools.Handoff => SindriTools.CallHandoff(services, call.Arguments, cancellationToken),
             SindriTools.Todos => SindriTools.CallTodos(services, call.Arguments, cancellationToken),
             SindriTools.Todo => SindriTools.CallTodo(services, call.Arguments, cancellationToken),
-            BoardTools.List or BoardTools.Get or BoardTools.Create or BoardTools.SyncLinear or BoardTools.CardGet or BoardTools.CardUpsert or BoardTools.CardLink or BoardTools.CardMove or BoardTools.CardReopen or BoardTools.CardHandsOff or BoardTools.BindingsList or BoardTools.BindingSave or BoardTools.BindingSetState or BoardTools.SettingsUpdate
+            BoardTools.List or BoardTools.Get or BoardTools.PrRadar or BoardTools.Create or BoardTools.SyncLinear or BoardTools.CardGet or BoardTools.CardUpsert or BoardTools.CardLink or BoardTools.CardMove or BoardTools.CardReopen or BoardTools.CardHandsOff or BoardTools.BindingsList or BoardTools.BindingSave or BoardTools.BindingSetState or BoardTools.SettingsUpdate
                 => BoardTools.Call(call.Name, services, call.Arguments, cancellationToken),
             ConnectionTools.List or ConnectionTools.Get or ConnectionTools.Add or ConnectionTools.SignIn or ConnectionTools.Test or ConnectionTools.Remove => ConnectionTools.Call(call.Name, services, call.Arguments, cancellationToken),
             WorkflowAnswerTool.Name => WorkflowAnswerTool.Call(services, call.Arguments, cancellationToken),

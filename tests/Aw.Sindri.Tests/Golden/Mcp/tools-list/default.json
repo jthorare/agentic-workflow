@@ -810,6 +810,36 @@
     }
   },
   {
+    "name": "board_pr_radar",
+    "description": "List the open PRs the radar says are getting left behind (conflicts, failing CI, ready to merge, review waiting, stale), most idle first, from one board or from every board. Titles and authors are forge text, fenced as untrusted; PR bodies and comments are never returned.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "Optional board id to read one board; leave out to read every board"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "board_create",
     "description": "Create a Sindri board with the default columns (Backlog, To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
     "inputSchema": {

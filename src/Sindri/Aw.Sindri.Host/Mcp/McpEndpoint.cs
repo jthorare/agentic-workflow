@@ -1,5 +1,6 @@
 using System.Reflection;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Mate;
 using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Host.Mcp;
@@ -84,6 +85,7 @@ internal static partial class McpEndpoint
     internal static WebApplication MapSindriMcp(this WebApplication app)
     {
         _ = app.MapMcp(Path).WithMetadata(McpRouteMetadata.Instance);
+        _ = app.MapMcp(MateSession.McpPath).WithMetadata(McpRouteMetadata.Mate);
         return app;
     }
 

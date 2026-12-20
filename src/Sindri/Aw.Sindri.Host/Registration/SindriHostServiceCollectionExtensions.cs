@@ -14,6 +14,7 @@ internal static class SindriHostServiceCollectionExtensions
     /// <param name="services">The service collection.</param>
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddSindriHost(this IServiceCollection services) => services
+        .AddSingleton<Auth.MateForwarderService>().AddSingleton<Core.Mate.IMateForwarder>(static sp => sp.GetRequiredService<Auth.MateForwarderService>()).AddHostedService(static sp => sp.GetRequiredService<Auth.MateForwarderService>())   // the Mate's own loopback door to Sindri (Boards PR 8); listens only once the Mate starts
         .AddSingleton<ProcessShutdown>()
         .AddSingleton<IShutdown>(static sp => sp.GetRequiredService<ProcessShutdown>())
         .AddSingleton<IExitCode, ProcessExitCode>()
