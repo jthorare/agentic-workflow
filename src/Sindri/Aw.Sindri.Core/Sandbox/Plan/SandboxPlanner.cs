@@ -24,6 +24,12 @@ public static class SandboxPlanner
             return refusal;
         }
 
+        var mounts = LinkedPaths.Close(PlanMounts.Build(c), request.Host);
+        if (mounts.IsError)
+        {
+            return mounts.Error;
+        }
+
         var hooks = HookPermissionPolicy.ForSession(request.Host.InstalledHooks);
         var linux = new SandboxPlan(
             PlanVersion,
@@ -34,7 +40,7 @@ public static class SandboxPlanner
             request.Paths.Worktree,
             request.RunNamespace,
             request.Paths.RunDirectory,
-            PlanMounts.Build(c),
+            mounts.Value,
             Network(request, c),
             PlanEnvironment.Build(c),
             c.Limits,
@@ -44,13 +50,19 @@ public static class SandboxPlanner
             PlanEnvironment.Git(c),
             PlanPolicy.Build(c, hooks),
             hooks);
+        return ForMechanism(linux, c);
+    }
+
+    private static Result<SandboxPlan> ForMechanism(SandboxPlan linux, PlanContext c)
+    {
+        var mechanism = linux.Mechanism;
         var plan = mechanism == SandboxMechanism.Seatbelt ? SeatbeltPlan.Rewrite(linux, c) : linux;
         if (mechanism == SandboxMechanism.Seatbelt && SeatbeltPlan.Check(plan, c.RunArea, c.SessionHome) is { } unsafePlan)
         {
             return unsafePlan;
         }
 
-        return plan with { PlanHash = PlanHasher.Hash(plan, PerLaunchPaths(request)) };
+        return plan with { PlanHash = PlanHasher.Hash(plan, PerLaunchPaths(c.Request)) };
     }
 
     private static PlanNetwork Network(SandboxRequest request, PlanContext c)

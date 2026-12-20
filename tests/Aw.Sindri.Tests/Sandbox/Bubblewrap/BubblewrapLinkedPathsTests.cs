@@ -220,7 +220,7 @@ public sealed class BubblewrapLinkedPathsTests : IDisposable
     {
         var box = SandboxBox.Create(parent, _home);
         await Write(box.Worktree + "/allowed.txt", AllowedText);
-        await Write(box.Root + "/tool/run", string.Empty);
+        await Write(box.State + "/bin/tool/run", string.Empty);   // an installed runner lies in the state directory
         return box;
     }
 
@@ -290,7 +290,7 @@ public sealed class BubblewrapLinkedPathsTests : IDisposable
     private static ProcessSandboxRequest ProcessRequest(SandboxBox box, SandboxHostFacts host) => new(
         LaunchId.From("LCH-" + new string('e', 32)),
         "code",
-        box.Root + "/tool/run",
+        box.State + "/bin/tool/run",
         box.RunArea,
         [],
         new Dictionary<string, string>(StringComparer.Ordinal),
