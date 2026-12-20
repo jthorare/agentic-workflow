@@ -7,9 +7,10 @@
              Width="{Binding Width}">
   <!-- The review chat (#5525 R3): a drag edge on its left (double-click resets the width), the heading, Start or the live terminal, the ask panel and the input. -->
   <Grid ColumnDefinitions="Auto,*">
-    <Thumb x:Name="ReviewChatSplitter" Width="6" Cursor="SizeWestEast" Background="{DynamicResource Brush.Hairline}" AutomationProperties.Name="Resize review chat (double-click to reset)"
-           DragDelta="OnDrag" DragCompleted="OnDragDone" DoubleTapped="OnResetWidth" />
-    <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto,Auto" Margin="8,0,0,0" RowSpacing="8">
+    <!-- A Border, not a Thumb: the theme gives a Thumb no template, so it drew nothing and took no pointer events. -->
+    <Border x:Name="ReviewChatSplitter" Width="8" Background="{DynamicResource Brush.Hairline}" Cursor="SizeWestEast" AutomationProperties.Name="Resize review chat (double-click to reset)"
+            PointerPressed="OnSplitPress" PointerMoved="OnSplitMove" PointerReleased="OnSplitRelease" PointerCaptureLost="OnSplitLost" DoubleTapped="OnResetWidth" />
+    <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto,Auto" Margin="8,0,12,0" RowSpacing="8">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Classes="body-strong" Text="Review chat" VerticalAlignment="Center" />
         <Button x:Name="ReviewAskToggle" Grid.Column="1" Click="OnToggleAsk" Content="Ask another board" AutomationProperties.Name="Ask another board's agent" />

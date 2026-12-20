@@ -12,6 +12,7 @@ internal sealed partial class ReviewChatPane : UserControl
 {
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
     private ReviewChatViewModel? _wired;
+    private (double X, double Width)? _dragFrom;
 
     public ReviewChatPane()
     {
@@ -57,16 +58,43 @@ internal sealed partial class ReviewChatPane : UserControl
             _ = ReviewChatInput.Focus();
         }, DispatcherPriority.Loaded);
 
-    // The pane sits on the right: dragging left widens it.
-    private void OnDrag(object? sender, VectorEventArgs e)
+    // The pane sits on the right: dragging left widens it. The pointer is read against the window, which the pane's own growth does not move.
+    private void OnSplitPress(object? sender, PointerPressedEventArgs e)
     {
-        if (Chat is { } chat)
+        if (Chat is { } chat && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && TopLevel.GetTopLevel(this) is { } top)
         {
-            chat.DragWidth(chat.Width - e.Vector.X);
+            _dragFrom = (e.GetPosition(top).X, chat.Width);
+            e.Pointer.Capture(ReviewChatSplitter);
+            e.Handled = true;
         }
     }
 
-    private void OnDragDone(object? sender, VectorEventArgs e) => Chat?.CommitWidth();
+    private void OnSplitMove(object? sender, PointerEventArgs e)
+    {
+        if (_dragFrom is { } from && Chat is { } chat && TopLevel.GetTopLevel(this) is { } top)
+        {
+            chat.DragWidth(from.Width + (from.X - e.GetPosition(top).X));
+        }
+    }
+
+    private void OnSplitRelease(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_dragFrom is not null)
+        {
+            _dragFrom = null;
+            e.Pointer.Capture(control: null);
+            Chat?.CommitWidth();
+        }
+    }
+
+    private void OnSplitLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (_dragFrom is not null)
+        {
+            _dragFrom = null;
+            Chat?.CommitWidth();
+        }
+    }
 
     private void OnResetWidth(object? sender, TappedEventArgs e) => Chat?.ResetWidth();
 
