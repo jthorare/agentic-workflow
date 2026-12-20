@@ -26,8 +26,8 @@ public static partial class SindriErrors
     /// <summary>SND-WT-006: no tracked worktree has that id (a path is never an id).</summary>
     public static readonly ErrorDefinition WorktreeUnknown = new("SND-WT-006", ErrorKind.NotFound, "No tracked worktree has that id");
 
-    /// <summary>SND-WT-007: a process still works in the worktree, so it is not removed.</summary>
-    public static readonly ErrorDefinition WorktreeInUse = new("SND-WT-007", ErrorKind.Conflict, "A process still works in the worktree");
+    /// <summary>SND-WT-007: a process or another remove still works in the worktree, or it was made again since the remove looked at it, so it is not removed.</summary>
+    public static readonly ErrorDefinition WorktreeInUse = new("SND-WT-007", ErrorKind.Conflict, "The worktree is in use: a process, another remove or a new create works in it");
 
     /// <summary>SND-WT-008: the base a worktree create names ('--base', MCP 'base') is not a commit of the repo as it is now; nothing is fetched and nothing is made.</summary>
     public static readonly ErrorDefinition WorktreeBaseUnknown = new("SND-WT-008", ErrorKind.NotFound, "The base is not a commit of the repo");

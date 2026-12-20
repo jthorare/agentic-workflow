@@ -9,7 +9,8 @@ CONSTANTS Removers,        \* the remove requests (the CLI, a sweep, board_settl
           Creator,         \* one 'worktree create' for the same folder
           NoOne,           \* nobody holds the gate
           MaxTries,        \* how often one request is sent again
-          MaxRestarts      \* how often serve stops and starts again
+          MaxRestarts,     \* how often serve stops and starts again
+          ComparesRecord   \* step 1 compares the whole record with the one the remove read; FALSE is the old design, the id only
 
 Procs == Removers \cup {Creator}
 
@@ -68,7 +69,7 @@ Busy(p) ==
 Mark(p) ==
     /\ pc[p] = "gated" /\ p \in Removers
     /\ gate' = NoOne
-    /\ IF record /\ ~mark /\ saw[p] = gen
+    /\ IF record /\ ~mark /\ (ComparesRecord => saw[p] = gen)
          THEN mark' = TRUE /\ pc' = [pc EXCEPT ![p] = "checks"]
          ELSE mark' = mark /\ pc' = [pc EXCEPT ![p] = "done"]      \* SND-WT-006 not tracked, or SND-WT-007 being removed or made again
     /\ UNCHANGED <<record, disk, up, tries, restarts, orphan, gen, saw>>
@@ -190,7 +191,7 @@ DropOnlyWhenGone == [][(record /\ ~record') => disk = "gone"]_vars
 CreateLeavesAMarkedTree == [][(pc[Creator] = "gated" /\ pc'[Creator] = "done" /\ mark) => (disk' = disk /\ record' = record)]_vars
 
 \* A remove deletes only the tree it read: never one that was made in the same folder since.
-DeletesOnlyWhatItRead == [][\A p \in Removers : (pc[p] = "git" /\ pc'[p] = "deleting") => saw[p] = gen]_vars
+DeletesOnlyWhatItRead == \A p \in Removers : pc[p] = "deleting" => saw[p] = gen
 
 \* A git that went on after a stop never meets a new tree in its folder.
 OrphanMeetsNoNewTree == orphan => disk = "half"
