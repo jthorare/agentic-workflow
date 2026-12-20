@@ -6,4 +6,14 @@ namespace Aw.Sindri.Ui.Phone.Platform;
 /// <param name="Computer">What the person typed.</param>
 /// <param name="HasKey">True once the computer accepted this phone's key.</param>
 /// <param name="LastConnected">When the phone was last connected to it, or null.</param>
-public sealed record SavedComputer(Computer Computer, bool HasKey = false, DateTimeOffset? LastConnected = null);
+public sealed record SavedComputer(Computer Computer, bool HasKey = false, DateTimeOffset? LastConnected = null)
+{
+    /// <summary>
+    /// Gets a value indicating whether this phone's key may be on the computer. Saved before the key is written or its line is shown, and kept until the
+    /// computer says that the line is gone.
+    /// </summary>
+    public bool KeyMayBeThere { get; init; } = HasKey;
+
+    /// <summary>Gets a value indicating whether a password went to the computer that answers here, and it hasn't proven since that it is the right one.</summary>
+    public bool PasswordWentOut { get; init; }
+}

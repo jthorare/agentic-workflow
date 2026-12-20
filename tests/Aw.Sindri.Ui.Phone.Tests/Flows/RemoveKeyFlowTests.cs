@@ -100,7 +100,7 @@ public sealed class RemoveKeyFlowTests
         _rig.Machine.Reachable = false;
         await remove.Remove.Run();
         Assert.True(remove.LeavesKey);
-        Assert.Contains("stays on studio-mac", remove.KeyPlace, StringComparison.Ordinal);
+        Assert.Contains("may still work on studio-mac", remove.KeyPlace, StringComparison.Ordinal);
         Assert.Contains("sindri-phone:studio", remove.KeyPlace, StringComparison.Ordinal);
         Assert.Contains("~/.ssh/authorized_keys", remove.KeyPlace, StringComparison.Ordinal);
         await remove.RemoveHereOnly.Run();

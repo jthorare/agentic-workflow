@@ -49,8 +49,12 @@ Aw.Sindri.Ui.Phone.Platform.SavedComputer.Deconstruct(out Aw.RemoteLink.Core.Com
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.Equals(Aw.Sindri.Ui.Phone.Platform.SavedComputer? other) -> bool
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.HasKey.get -> bool
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.HasKey.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.KeyMayBeThere.get -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.KeyMayBeThere.init -> void
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.LastConnected.get -> System.DateTimeOffset?
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.LastConnected.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.PasswordWentOut.get -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.PasswordWentOut.init -> void
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.SavedComputer(Aw.RemoteLink.Core.Computer! Computer, bool HasKey = false, System.DateTimeOffset? LastConnected = null) -> void
 Aw.Sindri.Ui.Phone.Platform.UnlockMethod
 Aw.Sindri.Ui.Phone.Platform.UnlockMethod.Biometrics = 0 -> Aw.Sindri.Ui.Phone.Platform.UnlockMethod

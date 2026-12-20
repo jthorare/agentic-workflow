@@ -14,6 +14,13 @@ internal sealed class LinkRelay : ILinkObserver
     /// <summary>Gets or sets who is told, on the UI thread, that a computer's link changed.</summary>
     internal Action<ComputerId>? Listener { get; set; }
 
+    /// <summary>Gets or sets who is told at once, on the link's thread, which step a computer's link begins. The link waits for it before it takes the step.</summary>
+    internal Action<ComputerId, LinkPhase>? Before { get; set; }
+
     /// <inheritdoc />
-    void ILinkObserver.Changed(ComputerId computer, LinkState state) => _ui.PostOrInline(() => Listener?.Invoke(computer));
+    void ILinkObserver.Changed(ComputerId computer, LinkState state)
+    {
+        Before?.Invoke(computer, state.Phase);
+        _ui.PostOrInline(() => Listener?.Invoke(computer));
+    }
 }

@@ -42,6 +42,7 @@ internal sealed partial class PhoneScreens
     {
         _session.Password.Clear();
         _book.Put(computer);
+        _book.NoteKeyMayBeThere(computer.Id);
         var signer = await _ports.Link.Keys.KeyFor(computer.Id, CancellationToken.None).ConfigureAwait(true);
         var line = AuthorizedKeyLine.Render(signer, computer.Id.Value).Value;
         Open(new KeyLineViewModel(computer, line, _ports.Clipboard, () => Start(computer, _session.Connect), ShowComputers));
@@ -49,7 +50,7 @@ internal sealed partial class PhoneScreens
 
     private void ShowRemove(Computer computer) => Open(new RemoveComputerViewModel(
         computer,
-        _book.Find(computer.Id)?.HasKey == true,
+        _book.Find(computer.Id)?.KeyMayBeThere == true,
         alsoKey => Remove(computer, alsoKey),
         () =>
         {
@@ -86,6 +87,7 @@ internal sealed partial class PhoneScreens
             FailureAction.PairAgain => Start(computer, _session.PairAgain),
             FailureAction.CompareFingerprints => Compare(computer),
             FailureAction.DontConnect => Stop(),
+            FailureAction.RemoveKey => Show(action, computer),
             FailureAction.CopyInstallSteps => _ports.Clipboard.SetText(PhoneLabels.InstallSteps, CancellationToken.None),
             FailureAction.EnterPassword or FailureAction.UseNewInstall or FailureAction.OpenSettings => Show(action, computer),
             _ => Show(action, computer),
@@ -97,6 +99,10 @@ internal sealed partial class PhoneScreens
         if (action == FailureAction.EnterPassword)
         {
             ShowForm(FormMode.Password, computer);
+        }
+        else if (action == FailureAction.RemoveKey)
+        {
+            ShowRemove(computer);
         }
         else if (action == FailureAction.UseNewInstall)
         {

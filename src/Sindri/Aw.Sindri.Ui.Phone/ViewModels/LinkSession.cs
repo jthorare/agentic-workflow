@@ -16,15 +16,24 @@ internal sealed partial class LinkSession
     private Computer? _up;
     private int _turn;
 
+    // Every computer a password call runs for. A stopped call can still be on its way when the next one starts, so there may be two. Changed on the UI thread only.
+    private volatile Computer[] _passwordsTo = [];
+
     /// <summary>The session over the links. Build it on the UI thread.</summary>
     /// <param name="ports">The head's ports.</param>
     internal LinkSession(PhonePorts ports)
     {
-        _links = new ComputerLinks(ports.Link, new LinkEnvironment(new LinkRelay { Listener = OnLink }, ports.Clock, ports.DeviceName));
+        _links = new ComputerLinks(ports.Link, new LinkEnvironment(new LinkRelay { Listener = OnLink, Before = OnStep }, ports.Clock, ports.DeviceName));
     }
 
     /// <summary>Gets or sets who is told that a computer's link moved.</summary>
     internal Action<ComputerId>? Listener { get; set; }
+
+    /// <summary>Gets or sets who saves that this phone's key may be on a computer. Told on the link's thread, before the key is written.</summary>
+    internal Action<ComputerId>? KeyGoes { get; set; }
+
+    /// <summary>Gets or sets who saves that a computer gets a password. Told on the link's thread, before the password is sent.</summary>
+    internal Action<ComputerId>? PasswordGoes { get; set; }
 
     /// <summary>Gets the password the form holds.</summary>
     internal OneTimePassword Password { get; } = new();
@@ -114,7 +123,7 @@ internal sealed partial class LinkSession
     internal async Task StopAll()
     {
         ForgetPassword();
-        foreach (var computer in (Computer?[])[Current, _up, _removing])
+        foreach (var computer in (Computer?[])[Current, _up, .. _removals.Select(static r => r.Computer)])
         {
             if (computer is not null)
             {
@@ -159,14 +168,25 @@ internal sealed partial class LinkSession
     // The first call may stop at the fingerprint question, so the form keeps the password until the link is past it; OnLink and the end of the call take it.
     private async Task SendPassword()
     {
-        if (Password.Peek() is not { } password)
+        if (Password.Peek() is not { } password || Current is not { } computer)
         {
             IsSigningInWithPassword = false;
             return;
         }
 
         var turn = _turn;
-        await Call((link, token) => link.InstallKey(password, token)).ConfigureAwait(true);
+        _passwordsTo = [.. _passwordsTo, computer];
+        try
+        {
+            await Call((link, token) => link.InstallKey(password, token)).ConfigureAwait(true);
+        }
+        finally
+        {
+            // One entry only: the same computer is in twice when the person tried again before this call ended.
+            var ended = Array.IndexOf(_passwordsTo, computer);
+            _passwordsTo = [.. _passwordsTo.Where((_, i) => i != ended)];
+        }
+
         if (turn == _turn && State.Phase != LinkPhase.CheckingHostKey)
         {
             ForgetPassword();
@@ -199,6 +219,20 @@ internal sealed partial class LinkSession
         _turn++;
         IsSigningInWithPassword = false;
         Password.Clear();
+    }
+
+    // The link signs in with the password from the moment the host key is trusted, and writes the key in the step after that. Both are saved first: the app can
+    // be killed in between.
+    private void OnStep(ComputerId id, LinkPhase phase)
+    {
+        if (phase == LinkPhase.InstallingKey)
+        {
+            KeyGoes?.Invoke(id);
+        }
+        else if (phase == LinkPhase.SigningIn && Array.Exists(_passwordsTo, c => c.Id == id))
+        {
+            PasswordGoes?.Invoke(id);
+        }
     }
 
     private void OnLink(ComputerId id)

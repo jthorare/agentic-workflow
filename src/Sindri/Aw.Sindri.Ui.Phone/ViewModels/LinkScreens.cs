@@ -79,5 +79,5 @@ internal sealed class LinkScreens
             : new FingerprintViewModel(computer, key, _taps.Trust, _taps.Stop);
 
     private FailureViewModel Failure(Computer computer, LinkFailure failure, string? detail) =>
-        new(computer.Name, FailureText.For(failure, computer, detail, _taps.LocalNetworkDenied()), _taps.Act, _taps.Computers);
+        new(computer.Name, FailureText.For(failure, computer, detail, _taps.LocalNetworkDenied(), _taps.Sent(computer)), _taps.Act, _taps.Computers);
 }

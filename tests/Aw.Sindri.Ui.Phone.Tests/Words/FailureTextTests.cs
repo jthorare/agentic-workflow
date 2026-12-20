@@ -92,5 +92,10 @@ public sealed class FailureTextTests
     public void An_unreachable_computer_is_not_promised_to_stay_awake() =>
         Assert.DoesNotContain(Card(LinkFailure.Unreachable).Lines, static l => l.Contains("stays awake", StringComparison.Ordinal));
 
+    [Theory]
+    [MemberData(nameof(Every))]
+    public void No_failure_claims_that_nothing_was_sent(LinkFailure failure) =>
+        Assert.DoesNotContain(Card(failure).Lines, static l => l.Contains("nothing was sent", StringComparison.OrdinalIgnoreCase));
+
     private static FailureCard Card(LinkFailure failure, string? detail = null) => FailureText.For(failure, PhoneRig.Studio, detail, localNetworkDenied: false);
 }
