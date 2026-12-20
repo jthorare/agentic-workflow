@@ -182,4 +182,23 @@ public sealed class AttachArtifactServiceTests
 
         Assert.True(answer.IsError);
     }
+
+    [Fact]
+    public async Task The_comment_stays_under_the_forge_limit_and_says_which_files_it_only_lists()
+    {
+        var pulls = Seeded();
+        var service = new AttachArtifactService(new FixedCallerContextAccessor(Caller(CallerClass.Human)), pulls, new PassThroughScrubber());
+        var files = Enumerable.Range(0, 4).Select(i => Text("p" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".html", "<p>" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + new string('x', 50 * 1024) + "</p>")).ToList();
+
+        var answer = await service.Handle(new AttachArtifactRequest("https://github.com/acme/widgets/pull/42", Repo: null, files), Token);
+
+        var text = pulls.Replies[0].Text;
+        Assert.True(text.Length < 65_536, "comment is too long");
+        Assert.Equal(1, answer.Value.Files.Count(f => f.Inlined));
+        Assert.Contains("listed only", text, StringComparison.Ordinal);
+        foreach (var f in answer.Value.Files)
+        {
+            Assert.Contains(f.Sha256, text, StringComparison.Ordinal);
+        }
+    }
 }

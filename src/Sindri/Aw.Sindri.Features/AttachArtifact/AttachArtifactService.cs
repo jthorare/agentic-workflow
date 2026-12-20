@@ -24,6 +24,9 @@ internal sealed class AttachArtifactService(ICallerContextAccessor callers, IPul
     /// <summary>The most characters of one proof the comment embeds (60 KB).</summary>
     internal const int InlineLimit = 60 * 1024;
 
+    /// <summary>The most characters the embedded code blocks may add up to; the forge caps a comment at 65,536 and the table and footer need room.</summary>
+    internal const int CommentBudget = 56_000;
+
     public async ValueTask<Result<AttachArtifactResponse>> Handle(AttachArtifactRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -40,13 +43,14 @@ internal sealed class AttachArtifactService(ICallerContextAccessor callers, IPul
         }
 
         var marker = "sindri-artifact:" + SetDigest(proofs.Value);
-        var posted = await pulls.Reply(new PullReply(link.Value, "pull", Comment(proofs.Value, marker), marker), cancellationToken).ConfigureAwait(false);
+        var shown = Embedded(proofs.Value);
+        var posted = await pulls.Reply(new PullReply(link.Value, "pull", Comment(proofs.Value, shown, marker), marker), cancellationToken).ConfigureAwait(false);
         if (posted.IsError)
         {
             return posted.Error;
         }
 
-        var listed = proofs.Value.Select(static p => new AttachedProof(p.Name, p.Kind.ToString().ToUpperInvariant().ToLowerInvariant(), p.Content.Length, p.Sha256, Inlines(p))).ToList();
+        var listed = proofs.Value.Select(p => new AttachedProof(p.Name, p.Kind.ToString().ToUpperInvariant().ToLowerInvariant(), p.Content.Length, p.Sha256, shown.Contains(p))).ToList();
         return new AttachArtifactResponse(link.Value, marker, posted.Value == PullDelivery.Delivered, listed);
     }
 
@@ -102,9 +106,26 @@ internal sealed class AttachArtifactService(ICallerContextAccessor callers, IPul
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines))));
     }
 
-    private static bool Inlines(SanitizedArtifact proof) => proof.Kind != ArtifactKind.Png && proof.Content.Length <= InlineLimit;
+    private static bool Embeddable(SanitizedArtifact proof) => proof.Kind != ArtifactKind.Png && proof.Content.Length <= InlineLimit;
 
-    private static string Comment(IReadOnlyList<SanitizedArtifact> proofs, string marker)
+    // why: proofs are embedded in the order given while the running total stays in the budget; a proof that does not fit is listed only, and the comment says so
+    private static HashSet<SanitizedArtifact> Embedded(IReadOnlyList<SanitizedArtifact> proofs)
+    {
+        var shown = new HashSet<SanitizedArtifact>();
+        var used = 0;
+        foreach (var p in proofs.Where(Embeddable))
+        {
+            if (used + p.Content.Length <= CommentBudget)
+            {
+                used += p.Content.Length + 200;
+                _ = shown.Add(p);
+            }
+        }
+
+        return shown;
+    }
+
+    private static string Comment(IReadOnlyList<SanitizedArtifact> proofs, HashSet<SanitizedArtifact> shown, string marker)
     {
         var sb = new StringBuilder("**Visual proofs attached by Sindri**\n\n| File | Kind | Size | SHA-256 |\n|---|---|---|---|\n");
         foreach (var p in proofs)
@@ -112,12 +133,18 @@ internal sealed class AttachArtifactService(ICallerContextAccessor callers, IPul
             _ = sb.Append(CultureInfo.InvariantCulture, $"| `{p.Name}` | {p.Kind.ToString().ToUpperInvariant().ToLowerInvariant()} | {p.Content.Length} bytes | `{p.Sha256}` |\n");
         }
 
-        foreach (var p in proofs.Where(Inlines))
+        foreach (var p in proofs.Where(shown.Contains))
         {
             var text = Encoding.UTF8.GetString(p.Content.Span);
             var fence = new string('`', Math.Max(3, LongestRun(text, '`') + 1));
             var language = p.Kind == ArtifactKind.Svg ? "svg" : "html";
             _ = sb.Append(CultureInfo.InvariantCulture, $"\n`{p.Name}` (sanitized):\n\n{fence}{language}\n{text}\n{fence}\n");
+        }
+
+        var cut = proofs.Count(Embeddable) - shown.Count;
+        if (cut > 0)
+        {
+            _ = sb.Append(CultureInfo.InvariantCulture, $"\n{cut} more SVG or HTML file(s) are listed only: the comment size limit left no room to embed them.\n");
         }
 
         _ = sb.Append("\nImages are listed, not embedded: a comment can't carry an upload. SVG and HTML under 60 KB are shown as sanitized code.\n\n<!-- ").Append(marker).Append(" -->");
