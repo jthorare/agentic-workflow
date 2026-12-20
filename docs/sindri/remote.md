@@ -14,7 +14,7 @@ Open the Sindri app on the computer. The app starts Sindri, and Sindri opens the
 
 An open port gives nothing to a caller that isn't paired. Such a caller gets the readiness answer, the pair page and the pairing exchange, and nothing else (see "What the remote port checks").
 
-Off means that nothing listens on the port. `sindri remote off` answers once the port is closed, and a connect is then refused. A connection that hasn't ended after 1 second is cut, so an open stream or a half-sent request can't hold up Sindri's other commands. It holds when the off arrives while serve is still opening the port, and when its caller hangs up. When the off can't be recorded, the port closes all the same, and the error says that the next start opens it again. An on, an off and serve's start take turns, so the port always ends as the last one left it. The TLA+ model is in `specs/tla/RemoteSwitch/`.
+Off means that nothing listens on the port. `sindri remote off` answers once the port is closed, and a connect is then refused. A connection that hasn't ended after 1 second is cut, so an open stream or a half-sent request can't hold up Sindri's other commands. It holds when the off arrives while serve is still opening the port, and when its caller hangs up. Off closes the port first and records the choice after that, so a locked ledger doesn't keep the port open. From the first moment of an off, the port refuses every new request. When the choice can't be recorded, `sindri remote off` says so after about 10 seconds. The port then stays closed until a `sindri remote on` or the next start of Sindri. An on, an off and serve's start take turns, so the port always ends as the last one left it. The TLA+ model is in `specs/tla/RemoteSwitch/`.
 
 ## Connect a phone
 
@@ -154,7 +154,7 @@ A paired device is the owner on another machine, with a short list of rights. Th
 - What needs you: read it, settle a decision, answer a question. Your yes from a paired device also approves a high-risk command, as your yes at the keyboard does (see "High-risk questions").
 - The wall: the sessions and each session's terminal.
 - The open-PR radar: the review list and one review.
-- Linear: read issues and projects, edit, comment, triage.
+- Linear: read issues and projects, edit, comment, triage, and see whether Linear is connected. Connecting an account happens on the computer.
 - The app's shell: ping, status, the event stream, the command catalog.
 
 Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, session launch, workflows, todos and messages. The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants and Mate have no route on main yet, so the list doesn't name them.

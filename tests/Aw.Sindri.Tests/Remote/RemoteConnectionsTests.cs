@@ -46,6 +46,20 @@ public sealed class RemoteConnectionsTests
         using var second = connections.Register(_laptop);
 
         Assert.Equal(2, connections.CancelAll());
+    }
+
+    [Fact]
+    public void An_on_takes_requests_again_only_when_no_off_is_waiting()
+    {
+        var connections = new RemoteConnections();
+        connections.OffBegins();
+        connections.TurnOn();
+        Assert.Equal((true, true), (connections.Off, connections.OffPending));
+
+        connections.OffEnds();
+        Assert.Equal((true, false), (connections.Off, connections.OffPending));   // off stays off until the next on
+        connections.TurnOn();
+        Assert.False(connections.Off);
         Assert.True(first.Token.IsCancellationRequested && second.Token.IsCancellationRequested);
     }
 

@@ -26,7 +26,7 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
     internal const string TargetVariable = "AW_SINDRI_REMOTE_HOST";
 
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(6);   // Kestrel gives its open connections 5 seconds when an endpoint stops
-    // why: 'remote off' holds the command gate while it waits here, and any other command gives up at the gate after 5 seconds
+    // why: a person who lost a phone waits for this, and an 'on' that holds the command gate may wait behind it
     private static readonly TimeSpan _grace = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan _step = TimeSpan.FromMilliseconds(25);
 

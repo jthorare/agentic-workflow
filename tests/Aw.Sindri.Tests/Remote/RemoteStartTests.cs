@@ -11,6 +11,7 @@ using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -83,7 +84,6 @@ public sealed class RemoteStartTests : IAsyncLifetime
         Assert.Equal((false, false), await Status());
     }
 
-    // why: the command gate already runs an on after an off, so this passed before RemoteSwitch too; it keeps that order
     [Fact]
     public async Task On_while_an_off_is_still_closing_the_port_ends_with_it_open()
     {
@@ -100,6 +100,106 @@ public sealed class RemoteStartTests : IAsyncLifetime
         Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), ((await off).Status, (await on).Status));
         Assert.True(await Connects());
         Assert.Equal((true, true), await Status());
+    }
+
+    [Fact]
+    public async Task A_request_that_arrives_while_off_is_still_closing_the_port_is_refused()
+    {
+        await (await Host()).Opened;
+        var (_, credential) = await Device();
+        using var phone = new HttpClient { BaseAddress = new Uri("http://" + Address) };
+        Assert.Equal(HttpStatusCode.OK, (await phone.Ask(CallerRequests.Get("/sindri/ping", RemoteHost.Bearer(credential)))).Status);
+        var hold = new Hold();
+        Listener.Closing = hold.Wait;
+
+        var off = Turn("off", Ct);
+        await hold.Reached;   // the port is still open and the ledger still says on
+        Assert.True((await Status()).Enabled);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await phone.Ask(CallerRequests.Get("/sindri/ping", RemoteHost.Bearer(credential)))).Status);
+        hold.Release();
+
+        Assert.Equal(HttpStatusCode.OK, (await off).Status);
+    }
+
+    // Whoever types off may have just lost a phone. Another program holds the ledger's write lock, so every write waits about 10 seconds and then fails.
+    [Theory(Timeout = 90_000)]
+    [InlineData(false)]
+    [InlineData(true)]   // an 'on' holds the command gate and the turn, and waits for the same lock
+    public async Task Off_with_a_locked_ledger_closes_the_port_at_once_and_then_says_it_is_not_recorded(bool behindAnOn)
+    {
+        await (await Host()).Opened;
+        var (_, credential) = await Device();
+        using var stream = new TcpClient();
+        await stream.ConnectAsync(IPAddress.Loopback, _port, Ct);
+        await Send(stream, $"GET /sindri/events HTTP/1.1\r\nHost: {Address}\r\nAuthorization: Bearer {credential}\r\n\r\n", "HTTP/1.1 200");
+        await using var other = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Path.Combine(_home.Path, "ledger.db"), Pooling = false }.ToString());
+        await other.OpenAsync(Ct);
+        await using var held = other.BeginTransaction(deferred: false);
+        var on = behindAnOn ? Turn("on", Ct) : null;
+        await Task.Delay(behindAnOn ? _headStart : TimeSpan.Zero, Ct);
+
+        var from = TimeProvider.System.GetTimestamp();
+        var off = Turn("off", Ct);
+        while (await StillTakesConnects())
+        {
+            Assert.InRange(TimeProvider.System.GetElapsedTime(from), TimeSpan.Zero, TimeSpan.FromSeconds(2));
+            await Task.Delay(25, Ct);
+        }
+
+        Assert.False(off.IsCompleted);   // the port is closed, and the answer still waits for the ledger
+        await Ended(stream);
+        var answer = await off;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, answer.Status);
+        Assert.Contains("the next start opens the port again", answer.Body, StringComparison.Ordinal);
+        _ = on is null ? null : await on;
+        Assert.False(await Connects());
+    }
+
+    // The on is past its check and binds the port after the off has closed it. The off's own turn comes after the on's, so the on has to close it again by itself.
+    [Fact(Timeout = 90_000)]
+    public async Task An_on_that_binds_the_port_after_an_off_came_in_closes_it_again()
+    {
+        await (await Host()).Opened;
+        Assert.Equal(HttpStatusCode.OK, (await Turn("off", Ct)).Status);
+        var (binding, closing) = (new Hold(), new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        Listener.Opening = binding.Wait;
+        var on = Turn("on", Ct);
+        await binding.Reached;
+        await using var other = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Path.Combine(_home.Path, "ledger.db"), Pooling = false }.ToString());
+        await other.OpenAsync(Ct);
+        await using var held = other.BeginTransaction(deferred: false);
+        Listener.Closing = _ => Task.FromResult(closing.TrySetResult());
+
+        var off = Turn("off", Ct);
+        await closing.Task;
+        await Task.Delay(TimeSpan.FromMilliseconds(200), Ct);   // the off's first close has ended
+        binding.Release();
+        await Task.Delay(TimeSpan.FromSeconds(2), Ct);
+
+        Assert.False(off.IsCompleted);   // it still waits for the ledger
+        Assert.False(await Connects());
+        Assert.NotEqual(HttpStatusCode.OK, (await on).Status);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await off).Status);
+        Assert.False(await Connects());
+    }
+
+    // Reads until the server ends the connection.
+    private static async Task Ended(TcpClient client)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(3));
+        var buffer = new byte[4096];
+        try
+        {
+            while (await client.GetStream().ReadAsync(buffer, limit.Token) > 0)
+            {
+                // what the stream had already sent
+            }
+        }
+        catch (IOException)
+        {
+            // a reset is an end too
+        }
     }
 
     [Fact]
@@ -127,7 +227,6 @@ public sealed class RemoteStartTests : IAsyncLifetime
         Assert.False(await Connects());
     }
 
-    // why: off holds the command gate while it closes the port, and every other command gives up at the gate after 5 seconds
     [Theory]
     [InlineData("a paired device's event stream that nobody reads")]
     [InlineData("an unpaired caller's request whose body never comes")]
@@ -165,7 +264,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
         _app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => _home.Path, RemotePorts.Variable => _port.ToString(CultureInfo.InvariantCulture), _ => null }, _token,
             more: services => _ = services.AddHostedService<RemoteStart>().AddSingleton<IRemoteListener>(sp => Listener =
                 new HookedListener(new RemoteListener(sp.GetRequiredService<RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), new RemoteListenerOptions(_port, Named: true))) { Opening = opening }));
-        _owner = new HttpClient { BaseAddress = new Uri(_app.Urls.First()), Timeout = TimeSpan.FromSeconds(30) };
+        _owner = new HttpClient { BaseAddress = new Uri(_app.Urls.First()), Timeout = TimeSpan.FromSeconds(60) };
         return _app.Services.GetServices<IHostedService>().OfType<RemoteStart>().Single();
     }
 
@@ -251,7 +350,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
 
     private sealed class HookedListener(RemoteListener inner) : IRemoteListener, IDisposable
     {
-        public Func<CancellationToken, Task>? Opening { get; init; }
+        public Func<CancellationToken, Task>? Opening { get; set; }
 
         public Func<CancellationToken, Task>? Closing { get; set; }
 

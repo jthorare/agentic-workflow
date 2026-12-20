@@ -36,7 +36,7 @@ public sealed class RemoteAccessServiceTests
 
     private RemoteSwitch Switch => new(_store, _listener, _connections);
 
-    private RemoteStatusReader Reader => new(_store, _listener, new SetupSources.FixedBuildStamps());
+    private RemoteStatusReader Reader => new(_store, _listener, new SetupSources.FixedBuildStamps(), _connections, new RemoteWrongCodes());
 
     [Fact]
     public async Task Remote_access_is_on_until_a_person_turns_it_off_and_status_says_why_a_port_is_closed()
@@ -104,6 +104,17 @@ public sealed class RemoteAccessServiceTests
         Assert.Contains("the next start opens the port again", answer.Error.Message, StringComparison.Ordinal);
         Assert.False(_listener.Listening);
         Assert.True(open.Token.IsCancellationRequested);
+
+        // it stays off, whatever the ledger says, and status says why, until an on is recorded
+        Assert.True(_connections.Off);
+        Assert.Equal(RemoteStatusReader.UnrecordedOff, (await Reader.Read(Cancel)).Value.ClosedReason);
+        _ = await Switch.Start(Cancel);
+        Assert.False(_listener.Listening);
+        _ = await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel);
+        Assert.True(_connections.Off);   // this on could not be recorded either
+        _store.FailsToWrite = null;
+        _ = await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel);
+        Assert.Equal((false, true), (_connections.Off, _listener.Listening));
     }
 
     [Fact]

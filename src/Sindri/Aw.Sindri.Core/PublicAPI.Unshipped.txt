@@ -30457,6 +30457,11 @@ Aw.Sindri.Core.Remote.RemoteConnection.Token.get -> System.Threading.Cancellatio
 Aw.Sindri.Core.Remote.RemoteConnections
 Aw.Sindri.Core.Remote.RemoteConnections.Cancel(Aw.Sindri.Core.Remote.DeviceId device) -> int
 Aw.Sindri.Core.Remote.RemoteConnections.CancelAll() -> int
+Aw.Sindri.Core.Remote.RemoteConnections.Off.get -> bool
+Aw.Sindri.Core.Remote.RemoteConnections.OffBegins() -> void
+Aw.Sindri.Core.Remote.RemoteConnections.OffEnds() -> void
+Aw.Sindri.Core.Remote.RemoteConnections.OffPending.get -> bool
+Aw.Sindri.Core.Remote.RemoteConnections.TurnOn() -> void
 Aw.Sindri.Core.Remote.RemoteConnections.Count.get -> int
 Aw.Sindri.Core.Remote.RemoteConnections.Register(Aw.Sindri.Core.Remote.DeviceId device) -> Aw.Sindri.Core.Remote.RemoteConnection!
 Aw.Sindri.Core.Remote.RemoteConnections.RemoteConnections() -> void

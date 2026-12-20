@@ -20,7 +20,7 @@ internal static class RemoteAccessServiceCollectionExtensions
             .AddScoped<IValidator<GetRemoteSessionRequest>, AcceptAllValidator<GetRemoteSessionRequest>>().AddQuery<GetRemoteSessionRequest, RemoteSessionResponse, GetRemoteSessionService>()
             .AddScoped<IValidator<GetRemoteAppAssetRequest>, AcceptAllValidator<GetRemoteAppAssetRequest>>().AddQuery<GetRemoteAppAssetRequest, Core.Remote.RemoteAppAsset, GetRemoteAppAssetService>()
             .AddScoped<IValidator<TurnRemoteOnRequest>, AcceptAllValidator<TurnRemoteOnRequest>>().AddCommand<TurnRemoteOnRequest, RemoteStatusResponse, TurnRemoteOnService>()
-            .AddScoped<IValidator<TurnRemoteOffRequest>, AcceptAllValidator<TurnRemoteOffRequest>>().AddCommand<TurnRemoteOffRequest, RemoteStatusResponse, TurnRemoteOffService>()
+            .AddScoped<IValidator<TurnRemoteOffRequest>, AcceptAllValidator<TurnRemoteOffRequest>>().AddUngatedCommand<TurnRemoteOffRequest, RemoteStatusResponse, TurnRemoteOffService>()   // a command that holds the gate (one waiting for a locked ledger, say) must not keep the port open; RemoteSwitch keeps an off and an on apart
             .AddScoped<IValidator<MintPairCodeRequest>, AcceptAllValidator<MintPairCodeRequest>>().AddCommand<MintPairCodeRequest, MintPairCodeResponse, MintPairCodeService>()
             .AddScoped<IValidator<RevokeDeviceRequest>, AcceptAllValidator<RevokeDeviceRequest>>().AddCommand<RevokeDeviceRequest, RevokeDeviceResponse, RevokeDeviceService>()
             .AddScoped<IValidator<PairDeviceRequest>, AcceptAllValidator<PairDeviceRequest>>().AddIssue<PairDeviceRequest, PairDeviceResponse, PairDeviceService>()

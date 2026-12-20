@@ -9,7 +9,7 @@ namespace Aw.Sindri.Host.Remote;
 /// The remote port's gate (boards PR 13, issue 5561). A request that arrived on the remote port never reaches the caller headers Sindri's own port trusts:
 /// this decides who it is, in one fixed order, and refuses everything else.
 /// <list type="number">
-/// <item>Remote access is off: 503 SND-REMOTE-004.</item>
+/// <item>Remote access is off, in the ledger or because an off is under way (<see cref="RemoteConnections.Off"/>): 503 SND-REMOTE-004.</item>
 /// <item>The Host isn't a loopback name: 400 SND-REMOTE-003 (a rebound DNS name still sends its own Host).</item>
 /// <item>An Origin that isn't this page's own, or a cross-site fetch: 403 SND-REMOTE-003 (another page on localhost has another port, so another Origin).</item>
 /// <item>The X-Sindri-* caller headers are dropped: nothing a client sends names its class.</item>
@@ -61,7 +61,7 @@ internal static partial class RemoteGate
         var request = context.Request;
         var log = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(RemoteGate));
         var state = await services.GetRequiredService<IPairedDeviceStore>().State(context.RequestAborted).ConfigureAwait(false);
-        if ((state.IsError || !state.Value.Enabled ? _off : HeaderRefusal(request)) is { } refusal)
+        if ((services.GetRequiredService<RemoteConnections>().Off || state.IsError || !state.Value.Enabled ? _off : HeaderRefusal(request)) is { } refusal)
         {
             await Refuse(context, log, refusal).ConfigureAwait(false);
             return;
@@ -188,11 +188,12 @@ internal static partial class RemoteGate
     {
         var services = context.RequestServices;
         var store = services.GetRequiredService<IPairedDeviceStore>();
-        using var connection = services.GetRequiredService<RemoteConnections>().Register(device);
+        var connections = services.GetRequiredService<RemoteConnections>();
+        using var connection = connections.Register(device);
         // why: register first, read the revoke mark second. A revoke that committed before this read is seen here; one that commits after it finds the registration and cancels it
         var live = await store.IsLive(device, context.RequestAborted).ConfigureAwait(false);
         var state = await store.State(context.RequestAborted).ConfigureAwait(false);
-        if (live.IsError || !live.Value || state.IsError || !state.Value.Enabled)
+        if (connections.Off || live.IsError || !live.Value || state.IsError || !state.Value.Enabled)
         {
             await Refuse(context, log, new Refusal(SindriErrors.RemoteUnauthorized.Code, StatusCodes.Status401Unauthorized,
                 "This device was revoked, its pairing ran out, or remote access was turned off (fix: on the host run 'sindri remote status')")).ConfigureAwait(false);
