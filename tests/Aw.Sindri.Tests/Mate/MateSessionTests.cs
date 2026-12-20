@@ -115,6 +115,7 @@ public sealed class MateSessionTests : IDisposable
         forwarder.Release.SetResult();
         var answers = await Task.WhenAll(first, second);
 
+        Assert.Equal(1, forwarder.MostAtOnce);   // the second restart did not start until the first had finished
         Assert.All(answers, a => Assert.False(a.IsError));
         Assert.Equal(2, _host.Started.Count);
         Assert.Equal(1, _host.LiveCount);
@@ -167,13 +168,26 @@ public sealed class MateSessionTests : IDisposable
 
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        public int MostAtOnce { get; private set; }
+
         public int? Port => port;
 
         public async ValueTask<Result<int>> EnsureStarted(CancellationToken cancellationToken)
         {
+            var now = Interlocked.Increment(ref _inside);
+            MostAtOnce = Math.Max(MostAtOnce, now);
             _ = Entered.TrySetResult();
-            await Release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-            return port;
+            try
+            {
+                await Release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                return port;
+            }
+            finally
+            {
+                _ = Interlocked.Decrement(ref _inside);
+            }
         }
+
+        private int _inside;
     }
 }
