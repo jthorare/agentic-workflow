@@ -44,6 +44,26 @@ internal sealed record BoardRunTrigger(BoardCardId Card, BoardBindingId Binding,
         }
     }
 
+    /// <summary>Whether this is readable as the trigger of a run that no binding started (by hand, a schedule, a poll). A text that is cut or is not JSON is not known to be one.</summary>
+    /// <param name="trigger">The run's trigger.</param>
+    /// <returns>True when no binding started the run.</returns>
+    internal static bool IsAnother(string? trigger)
+    {
+        if (string.IsNullOrEmpty(trigger))
+        {
+            return false;
+        }
+
+        try
+        {
+            return JsonNode.Parse(trigger) is JsonObject parsed && !string.Equals(Text(parsed, "kind"), Kind, StringComparison.Ordinal);
+        }
+        catch (JsonException)   // boundary: a stored trigger that is not JSON says nothing
+        {
+            return false;
+        }
+    }
+
     private static string? Text(JsonObject holder, string field) => holder[field] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     private static long? Number(JsonObject holder, string field) => holder[field] is JsonValue value && value.TryGetValue<long>(out var number) ? number : null;

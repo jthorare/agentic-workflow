@@ -811,10 +811,10 @@ When a run that a column started succeeds, `IBoardRunOutcomes.Settle` does this:
 3. It starts the workflow of the column the card entered.
 4. It records the decision once per run, as `board.binding.settled`.
 
-The run's finish calls it. `BoardRunOutcomesHost` also does a pass at serve start and every minute, so a crash between two steps only delays the rest. The finish never fails because of this step.
+The run's finish calls it. `BoardRunOutcomesHost` also does a pass at serve start and every minute, so a crash between two steps only delays the rest. A move that landed before a crash is recorded as a move, also when the card is hands-off by then. The finish never fails because of this step.
 
 - **A person's move wins.** A card that a person moved or reopened during the run stays where it is, also when they put it back in the same column.
-- **Other reasons to stay.** The card was hands-off during the run, something else moved it, or the binding changed after it started the run.
+- **Other reasons to stay.** The card was hands-off during the run, something else moved it (when it was another workflow, the card says so), or the binding changed after it started the run.
 - **The card says why.** A card that stayed for one of these reasons shows one sentence. The sentence goes when the card moves.
 - **Circles are refused.** Bindings whose outcome columns lead back to a column are `SND-BOARD-008`. Sindri checks this on save, on preview and when a binding is switched back on.
 - **A stop for what the check can't see.** An edit while a run is open can still close a circle. So Sindri starts no workflow when a card enters the same column a second time on its own since a person last moved it. The card says so, and a move by hand starts it again.

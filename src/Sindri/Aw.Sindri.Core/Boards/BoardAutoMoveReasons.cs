@@ -44,6 +44,7 @@ public static class BoardAutoMoveReasons
     {
         MovedByPerson => $"Auto-move left this card here: it was moved by hand while its workflow ran{Instead(column)}.",
         MovedMeanwhile => $"Auto-move left this card here: something else moved it while its workflow ran{Instead(column)}.",
+        MovedByWorkflow => $"Auto-move left this card here: another workflow moved it while its own ran{Instead(column)}.",
         HandsOff => $"Auto-move left this card here: it was hands-off while its workflow ran{Instead(column)}.",
         BindingChanged => "Auto-move left this card here: the column's workflow binding changed while its workflow ran.",
         ChainStopped => $"Auto-move stopped: this card already went through {column} on its own since a person last moved it. Move it by hand to start again.",

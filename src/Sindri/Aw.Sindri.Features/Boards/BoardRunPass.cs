@@ -5,6 +5,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Where the pass over ended runs is in the ledger, for the life of the process (issue 5567): the first pass reads the ledger from its start, the next ones only what came after.</summary>
 internal sealed class BoardRunPass : IDisposable
 {
+    // the runs going now that no binding started: a run whose start was not read is not in it, so it is looked up
+    private readonly HashSet<WorkflowRunId> _others = [];
+
     /// <summary>One pass at a time.</summary>
     internal SemaphoreSlim Turn { get; } = new(1, 1);
 
@@ -22,8 +25,10 @@ internal sealed class BoardRunPass : IDisposable
     /// <param name="trigger">What started it, as its 'workflow.run.started' event holds it.</param>
     internal void Started(WorkflowRunId run, string? trigger)
     {
-        _ = run;
-        _ = trigger;
+        if (BoardRunTrigger.IsAnother(trigger))
+        {
+            _ = _others.Add(run);
+        }
     }
 
     /// <summary>A run ended on its own.</summary>
@@ -31,7 +36,8 @@ internal sealed class BoardRunPass : IDisposable
     /// <param name="succeeded">Whether it succeeded: only then is there something to settle.</param>
     internal void Ended(WorkflowRunId run, bool succeeded)
     {
-        if (succeeded)
+        var settles = !_others.Remove(run);
+        if (settles && succeeded)
         {
             _ = Pending.Add(run);
         }

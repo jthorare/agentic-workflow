@@ -169,10 +169,30 @@ internal sealed class BoardRunOutcomes(BoardBindings store, IWorkflowRunStore ru
             return moved;
         }
 
-        return string.Equals(moved.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) ? new Outcome(BoardAutoMoveReasons.HandsOff)
+        return string.Equals(moved.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) ? await HandsOff(run, trigger, cancellationToken).ConfigureAwait(false)
             : string.Equals(moved.Error.Code, SindriErrors.CardNotFound.Code, StringComparison.Ordinal) ? new Outcome(BoardAutoMoveReasons.CardGone)
             : moved;
     }
+
+    // why: the gate refuses a hands-off card before the run's own move is looked for; a move that landed before a crash did happen, whatever the person set after it
+    private async ValueTask<Result<Outcome>> HandsOff(WorkflowRunId run, BoardRunTrigger trigger, CancellationToken cancellationToken)
+    {
+        var read = await cards.Get(trigger.Card, cancellationToken).ConfigureAwait(false);
+        if (read.IsError || read.Value is not { Card: { } card })
+        {
+            return read.IsError ? read.Error : new Outcome(BoardAutoMoveReasons.CardGone);
+        }
+
+        var since = await Since(run, trigger, card, cancellationToken).ConfigureAwait(false);
+        return since.IsError ? since.Error : since.Value.Own is { } own ? Landed(own, trigger) : new Outcome(BoardAutoMoveReasons.HandsOff);
+    }
+
+    // an earlier call moved the card and died before its record
+    private static Outcome Landed(BoardCardMoved own, BoardRunTrigger trigger) =>
+        new(BoardAutoMoveReasons.Moved, own.Column, Enter(trigger, (own.Card, own.Version), from: null, own.Column));
+
+    private static BoardBindingTransition Enter(BoardRunTrigger trigger, (Core.Ids.BoardCardId Id, long Version) card, string? from, string to) =>
+        new(card.Id, card.Version, BoardBindingRules.EventEnter, from, to, OriginBinding: trigger.Binding);
 
     private async ValueTask<Result<Outcome>> MoveUnderLock(WorkflowRunId run, BoardRunTrigger trigger, BoardCardRow card, CancellationToken cancellationToken)
     {
@@ -184,7 +204,7 @@ internal sealed class BoardRunOutcomes(BoardBindings store, IWorkflowRunStore ru
 
         if (since.Value.Own is { } own)
         {
-            return new Outcome(BoardAutoMoveReasons.Moved, own.Column, Enter(own.Card, own.Version, from: null, own.Column));   // an earlier call moved it and died before its record
+            return Landed(own, trigger);
         }
 
         var facts = await Facts(trigger, card, since.Value.Touched, cancellationToken).ConfigureAwait(false);
@@ -203,9 +223,7 @@ internal sealed class BoardRunOutcomes(BoardBindings store, IWorkflowRunStore ru
         var moved = await cards.Move(new BoardCardMoving(card.Id, destination, card.Version, Automated: true) { Run = run }, cancellationToken).ConfigureAwait(false);
         return moved.IsError
             ? moved.Error
-            : new Outcome(reason, destination, Enter(card.Id, moved.Value.Card.Version, card.Column, destination), MovedNow: true);
-
-        BoardBindingTransition Enter(Core.Ids.BoardCardId id, long version, string? from, string to) => new(id, version, BoardBindingRules.EventEnter, from, to, OriginBinding: trigger.Binding);
+            : new Outcome(reason, destination, Enter(trigger, (card.Id, moved.Value.Card.Version), card.Column, destination), MovedNow: true);
     }
 
     private async ValueTask<Result<BoardRunFacts>> Facts(BoardRunTrigger trigger, BoardCardRow card, string? touched, CancellationToken cancellationToken)
@@ -238,20 +256,22 @@ internal sealed class BoardRunOutcomes(BoardBindings store, IWorkflowRunStore ru
                 return found.Error;
             }
 
-            if (found.Value is { } change && OwnMove(change, run) is { } own)
+            var moved = found.Value is { } change ? RunMove(change) : null;
+            if (moved is not null && moved.Run == run)
             {
-                return (own, null);
+                return (moved, null);
             }
 
-            touched = BoardRunOutcomeRules.Stronger(touched, found.Value?.Envelope);
+            touched = BoardRunOutcomeRules.Stronger(touched, found.Value?.Envelope, byRun: moved is not null);
         }
 
         return (null, touched);
     }
 
-    private BoardCardMoved? OwnMove(LedgerEvent change, WorkflowRunId run) =>
+    // the move a run's success made, or null for every other change
+    private BoardCardMoved? RunMove(LedgerEvent change) =>
         string.Equals(change.Envelope.Type, EventTypes.BoardCardMoved, StringComparison.Ordinal)
-        && store.Events.Payload<BoardCardMoved>(change) is { IsSuccess: true, Value: { } moved } && moved.Run == run
+        && store.Events.Payload<BoardCardMoved>(change) is { IsSuccess: true, Value: { Run: not null } moved }
             ? moved
             : null;
 

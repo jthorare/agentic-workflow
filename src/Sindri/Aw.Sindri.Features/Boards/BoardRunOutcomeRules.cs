@@ -43,13 +43,14 @@ internal static class BoardRunOutcomeRules
     /// <param name="so">The reason so far, or null.</param>
     /// <param name="change">The change; null when the ledger has no event for that card version.</param>
     /// <returns>The reason the card stays, or null while only a PR was bound to it.</returns>
-    internal static string? Stronger(string? so, EventEnvelope<string>? change)
+    internal static string? Stronger(string? so, EventEnvelope<string>? change, bool byRun)
     {
         var next = change?.Type switch
         {
             EventTypes.BoardCardPrBound => null,
             EventTypes.BoardCardFlagsSet => BoardAutoMoveReasons.HandsOff,
             _ when change is { } moved && BoardAutoChain.IsPerson(moved.Actor) => BoardAutoMoveReasons.MovedByPerson,
+            _ when byRun => BoardAutoMoveReasons.MovedByWorkflow,
             _ => BoardAutoMoveReasons.MovedMeanwhile,
         };
         return Rank(next) > Rank(so) ? next : so;
@@ -58,8 +59,9 @@ internal static class BoardRunOutcomeRules
         {
             null => 0,
             BoardAutoMoveReasons.MovedMeanwhile => 1,
-            BoardAutoMoveReasons.HandsOff => 2,
-            _ => 3,
+            BoardAutoMoveReasons.MovedByWorkflow => 2,
+            BoardAutoMoveReasons.HandsOff => 3,
+            _ => 4,
         };
     }
 }
