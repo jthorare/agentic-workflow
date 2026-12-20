@@ -47,7 +47,7 @@ internal sealed class RemoteTunnelCommand(IServiceProvider services, Output outp
     private async Task<int> Connect(string host, string[] flags, CancellationToken ct)
     {
         var json = flags.Contains("--json", StringComparer.Ordinal);
-        services.GetRequiredService<TunnelWatcherSwitch>().To = status => json ? output.Json(status, 0) : output.Text(TunnelText.Line(status), 0);
+        services.GetRequiredService<RemoteLink.TunnelWatcherSwitch>().To = status => json ? output.Json(status, 0) : output.Text(TunnelText.Line(status), 0);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
 #pragma warning disable CA2025 // why: a read of a terminal can't be cancelled, so this task may outlive 'stop'; it takes a disposed 'stop' as the end
         var closed = flags.Contains("--exit-on-stdin-close", StringComparer.Ordinal) ? StopWhenClosed(stop) : Task.CompletedTask;

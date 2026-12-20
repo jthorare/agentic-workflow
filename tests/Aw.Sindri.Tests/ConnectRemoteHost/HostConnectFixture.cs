@@ -91,6 +91,16 @@ internal sealed class HostConnectFixture
 
     internal int Reports(TunnelPhase phase) => Watcher.Phases.Count(p => p == phase);
 
+    /// <summary>Waits until <paramref name="done"/> holds while the clock stands still.</summary>
+    internal static async Task Seen(Func<bool> done)
+    {
+        for (var waited = 0; !done(); waited += 5)
+        {
+            Assert.True(waited < 10_000, "it didn't happen within 10 s");
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+    }
+
     /// <summary>Steps the clock a second at a time until <paramref name="done"/> holds.</summary>
     internal async Task Until(Func<bool> done)
     {

@@ -61,17 +61,20 @@ public sealed class HostReconnectTests
     {
         var f = new HostConnectFixture();
         var run = await f.Connected();
-        List<double> waits = [];
 
-        for (var drops = 1; drops <= 4; drops++)
+        foreach (var wait in new[] { 1, 2, 4, 8 })
         {
-            var (from, connects) = (f.Clock.GetUtcNow(), f.Reports(TunnelPhase.Connected));
+            var (drops, connects, dials) = (f.Reports(TunnelPhase.Reconnecting), f.Reports(TunnelPhase.Connected), f.Ssh.SessionsOpened);
             f.Ssh.Drop();
-            await f.Until(() => f.Reports(TunnelPhase.Connected) > connects);
-            waits.Add((f.Clock.GetUtcNow() - from).TotalSeconds);
+            await HostConnectFixture.Seen(() => f.Reports(TunnelPhase.Reconnecting) > drops);
+            await f.Clock.Step(TimeSpan.FromSeconds(wait - 0.5));
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            Assert.Equal(dials, f.Ssh.SessionsOpened);
+
+            await f.Clock.Step(TimeSpan.FromSeconds(0.5));
+            await HostConnectFixture.Seen(() => f.Reports(TunnelPhase.Connected) > connects);
         }
 
-        Assert.Equal([1, 2, 4, 8], waits);
         _ = await f.End(run);
     }
 
