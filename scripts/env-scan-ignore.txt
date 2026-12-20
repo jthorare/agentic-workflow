@@ -97,3 +97,6 @@ GITHUB_EVENT_NAME # GitHub Actions sets it; scripts/ci/check-pr-description.mjs 
 GITHUB_EVENT_PATH # GitHub Actions sets it; scripts/ci/check-pr-description.mjs reads the pull_request payload from it
 GITHUB_REPOSITORY # GitHub Actions sets it; scripts/ci/check-pr-description.mjs resolves owner/repo from it
 GITHUB_TOKEN # GitHub Actions sets it; scripts/ci/check-pr-description.mjs authenticates GitHub API reads with it
+BASH_VERSION # bash sets it; skills/ui-before-after/scripts/lease.sh tells a run from a source
+ZSH_VERSION # zsh sets it; skills/ui-before-after/scripts/lease.sh tells a run from a source
+ZSH_EVAL_CONTEXT # zsh sets it; lease.sh checks for a sourced file with it

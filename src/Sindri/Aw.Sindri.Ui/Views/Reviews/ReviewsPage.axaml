@@ -138,6 +138,7 @@
                         <TextBlock Classes="caption subtle" Text="{Binding FoldGlyph}" VerticalAlignment="Center" />
                         <TextBlock Classes="body-strong mono" Text="{Binding Repo}" VerticalAlignment="Center" />
                         <TextBlock Classes="eyebrow" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding Count}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ReviewsRepoUpdated" Classes="caption" Foreground="{DynamicResource Brush.Primary}" Text="{Binding UpdatedText}" IsVisible="{Binding HasUpdated}" VerticalAlignment="Center" />
                       </StackPanel>
                     </Button>
                   </Grid>
@@ -162,6 +163,7 @@
                               <Grid ColumnDefinitions="*,120,60,110,130,90" AutomationProperties.AccessibilityView="Raw">
                                 <StackPanel Spacing="{StaticResource Space.XS}">
                                   <WrapPanel Orientation="Horizontal" ItemSpacing="{StaticResource Space.SM}" LineSpacing="{StaticResource Space.XS}" Margin="0,0,8,0">
+                                    <Ellipse x:Name="ReviewRowUpdatedDot" Width="8" Height="8" Fill="{DynamicResource Brush.Primary}" IsVisible="{Binding IsUpdated}" VerticalAlignment="Center" ToolTip.Tip="{Binding UpdatedName}" />
                                     <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" />
                                     <Border Classes="status-chip waiting" IsVisible="{Binding HasWaitingChip}">
                                       <TextBlock Text="{Binding WaitingChip}" />

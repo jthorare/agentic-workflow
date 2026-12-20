@@ -41,17 +41,15 @@ public sealed class GateReplayTests
     }
 
     [Fact]
-    public async Task WakeGate_replay_keeps_every_blocker_and_does_not_wake_more_than_today()
+    public async Task WakeGate_replay_matches_every_calibrated_decision_and_wakes_under_the_target()
     {
         var matrix = await GateReplay.WakeGate();
 
-        Assert.DoesNotContain(matrix.Misses(), static m => m.EndsWith("got escalated", StringComparison.Ordinal));
-
-        // Baseline (5,154-session telemetry: 99.5% send; this corpus: half of all cases wake). Ratchet down to TargetWakeSendRate.
+        // Calibrated (PR 2): bot chatter drops before any model, incidental error words reach the model, an unsure model batches.
+        Assert.Empty(matrix.Misses());
         Assert.Equal(1.0, matrix.Recall("send"));
-        Assert.True(matrix.InterruptRate <= 0.50, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"wake rate {matrix.InterruptRate} grew past the baseline; target {TargetWakeSendRate}"));
-        Assert.True(matrix.FalseInterruptRate <= 1.0 / 3, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"false wakes {matrix.FalseInterruptRate} grew past the baseline"));
-        Assert.True(matrix.PreRuleRate >= 0.50, "fewer wake-gate cases are settled without a model");
+        Assert.True(matrix.InterruptRate <= TargetWakeSendRate, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"wake rate {matrix.InterruptRate} is over the target {TargetWakeSendRate}"));
+        Assert.True(matrix.PreRuleRate >= 0.45, "fewer wake-gate cases are settled without a model");
         Assert.True(matrix.P95PreRuleMs <= PreRuleCeilingMs);
     }
 

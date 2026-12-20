@@ -19,11 +19,12 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
     private string _settings = string.Empty;
     private ReviewFocus _seen = ReviewFocus.None;   // where focus really is: o and Enter act on it, not on the last place the page asked for
 
-    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null)
+    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null, Preferences? preferences = null)
     {
-        (_api, _memory) = (api, memory ?? new ReviewPanelMemory());
+        (_api, _memory, _preferences) = (api, memory ?? new ReviewPanelMemory(), preferences);
         Login = new ReviewLoginViewModel(api);
         Diff = new ReviewDiffViewModel();
+        Diff.ViewedChanged += (_, _) => RememberViewed();
         ShowLoading();
     }
 
@@ -247,7 +248,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         }
     }
 
-    private void Show(Api.Reviews.ReviewPage page)
+    private void Show(Api.Reviews.ReviewPage page, IReadOnlyDictionary<string, string>? viewed = null)
     {
         var pr = page.Pr;
         State = ReviewPageState.Ready;
@@ -265,7 +266,11 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         FixTarget = new ReviewFixTarget(pr.Repo, pr.Number, pr.Head.Sha, pr.Head.Sha7, pr.Head.Branch, pr.Author, pr.PostsFixThreads, DocIdOf(page));
         ShowPanels(page);
         ShowGuide(page.Guide);
-        Diff.Show(page.Diff);
+        Diff.Show(page.Diff, viewed);
+        if (page.Offline is null)
+        {
+            Opened?.Invoke(this, new ReviewOpenedEventArgs(pr.Repo, pr.Number, pr.Head.Sha));
+        }
     }
 
     private static string DocIdOf(Api.Reviews.ReviewPage page) =>
