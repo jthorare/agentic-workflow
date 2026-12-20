@@ -71,7 +71,7 @@ An app that closes the link when it locks calls `Disconnect` at the lock, waits 
 | `SindriNotInstalled` | No `sindri` command on the computer. | No |
 | `SindriNotRunning` | Sindri is installed and does not run. The app offers to start it. | For the first 5 tries (30 seconds), because `sindri restart` takes it away for a moment |
 | `RemoteOff` | A person ran `sindri remote off`. | No |
-| `ForwardingRefused` | Sign-in works, and sshd refuses the port forward. | No |
+| `ForwardingRefused` | Sign-in works, and sshd refuses the port forward. | For the first 5 tries, like `SindriNotRunning` |
 | `HostKeyChanged` | The computer shows another host key than the pin. | No |
 | `KnownHostsRefused` | This computer's own ssh doesn't trust the host key: it is new to `known_hosts`, or it changed. It never happens on a phone. | No |
 | `ComputerChanged` | Another Sindri answers than the one the phone paired with. | No |
@@ -104,9 +104,9 @@ Every text that comes from the computer or the library goes through `LinkRules.C
 
 SSH.NET has some habits that `Aw.RemoteLink.Infrastructure/Ssh` works around:
 
-1. After a drop `IsConnected` stays true, and a disconnect can wait for an answer that never comes. The drop comes from `ErrorOccurred`. Each close runs on its own background thread. The caller waits at most 2 seconds for a live session, and not at all for a dropped one.
+1. After a drop `IsConnected` stays true, and a disconnect can wait for an answer that never comes. The drop comes from `ErrorOccurred`. A server that sends a goodbye message first raises no such event, so the session also reads `IsConnected` each second: after a goodbye it is false. Each close runs on its own background thread. The caller waits at most 2 seconds for a live session, and not at all for a dropped one.
 2. It raises the host key event again each time the session changes its keys. `HostKeyGate` asks the trust callback once. The same key gets the same answer, and another key ends the session.
-3. It doesn't say why a forwarded connection failed. `SshNetSession.Forward` sends one connection through the new forward. When that closes, it tries the port of the ssh server itself, which surely listens. When that one gives no greeting either, the server forbids forwards and the result is `ForwardRefused`. A server that forbids only Sindri's port (`PermitOpen`) is not told apart from a Sindri that doesn't answer.
+3. It doesn't say why a forwarded connection failed. `SshNetSession.Forward` sends one connection through the new forward. When that closes, it tries the port of the ssh server itself, which surely listens. When that one gives no greeting either, the result is `ForwardRefused`. A server that allows only Sindri's port (`PermitOpen`) gives the same result while Sindri restarts. So the text names both causes, and a reconnect tries again a few times. A server that forbids only Sindri's port (`PermitOpen`) is not told apart from a Sindri that doesn't answer.
 4. It signs in with blocking waits, also in `ConnectAsync`. The connect runs on the thread pool, and a cancelled caller leaves at once.
 
 A password goes out as `password`, and as the answer to a `keyboard-interactive` question that hides what is typed. A question that shows what is typed gets an empty answer.

@@ -3,6 +3,8 @@ namespace Aw.RemoteLink.Core;
 /// <summary>Reads what the computer's status allows: whether Sindri may be used, and which install it is.</summary>
 internal static class StatusJudge
 {
+    private const int MaxPort = 65535;
+
     internal static DialOutcome? Unusable(SindriStatus status)
     {
         if (!status.Running)
@@ -33,9 +35,9 @@ internal static class StatusJudge
     // A paired phone also stops here when another install answers: the credential belongs to one install.
     internal static DialOutcome? Remember(DialRun run, SindriStatus status)
     {
-        if (status.Install is not { } install || status.RemotePort is not { } port)
+        if (status.Install is not { } install || status.RemotePort is not (>= 1 and <= MaxPort and var port))
         {
-            return DialOutcome.Stop(LinkFailure.Other, "the computer named no install id or no remote port (update Sindri on the computer)");
+            return DialOutcome.Stop(LinkFailure.Other, "the computer named no install id or no usable remote port (update Sindri on the computer)");
         }
 
         if (run.Stored.Paired is { } paired && paired.Install != install)
