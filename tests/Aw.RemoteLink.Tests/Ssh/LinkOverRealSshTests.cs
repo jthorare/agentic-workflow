@@ -44,7 +44,7 @@ public sealed class LinkOverRealSshTests : IAsyncDisposable
         for (var drop = 1; drop <= 3; drop++)
         {
             server.Cut();
-            await Until(() => _observer.Phases.Count(static p => p == LinkPhase.Connected) > drop);
+            await Until(() => _observer.Phases.Where(static p => p == LinkPhase.Connected).Skip(drop).Any());
         }
 
         _ = Assert.Single(_sindri.Asked, static a => a.StartsWith("POST /app/pair", StringComparison.Ordinal));
