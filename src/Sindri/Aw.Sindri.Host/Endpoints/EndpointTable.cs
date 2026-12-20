@@ -159,7 +159,7 @@ internal static class EndpointTable
         _ = commands.MapIssueChallenge();
         _ = commands.MapCompleteStep().MapLinearCommentCreate().MapLinearProjectWrites();
         _ = commands.MapSessionHeartbeat();
-        _ = commands.MapSessionExit().MapRecordLimitHit();   // the wrap's calls, proven by the launch secret
+        _ = commands.MapSessionExit().MapRecordLimitHit().MapSandboxGhRead();   // the wrap's calls and read-only sandbox gh proxy, proven by the launch secret
         return commands;
     }
 }
