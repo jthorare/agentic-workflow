@@ -98,7 +98,7 @@ public sealed class ThreadReadCountTests : IDisposable
 
         Assert.Null(failed.Offline);
         Assert.Equal(2, ThreadsOf(failed));
-        Assert.Equal("from 00:00, couldn't read them again", Assert.Single(failed.Strip, static s => string.Equals(s.Panel, "conversation", StringComparison.Ordinal)).Text);
+        Assert.Equal("threads from 00:00, couldn't read them again", Assert.Single(failed.Strip, static s => string.Equals(s.Panel, "conversation", StringComparison.Ordinal)).Text);
         Assert.Equal(3, world.Forge.ThreadReads);   // every load tries again
     }
 
