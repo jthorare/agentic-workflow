@@ -61,7 +61,7 @@ public sealed class GatewayEndpointTests
         await using var host = await GoldenHost.Start(temporary: true, ct, On);
 
         // A malformed repo header is 400 SND-API-007 on /sindri/mcp, and a human caller without the start token is 403; here both are dropped.
-        await using var mcp = await McpSession.Open(host, Path, "bad repo!!", ct, ("Authorization", "Bearer " + Mint(host)), (SindriHeaders.Caller, "human"));
+        await using var mcp = await McpSession.OpenAt(host, Path, "bad repo!!", ct, ("Authorization", "Bearer " + Mint(host)), (SindriHeaders.Caller, "human"));
 
         Assert.NotEmpty(await mcp.Client.ListToolsAsync(cancellationToken: ct));
     }
@@ -82,7 +82,7 @@ public sealed class GatewayEndpointTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await GoldenHost.Start(temporary: true, ct, On);
-        await using var mcp = await McpSession.Open(host, Path, repo: null, ct, ("Authorization", "Bearer " + Mint(host)));
+        await using var mcp = await McpSession.OpenAt(host, Path, repo: null, ct, ("Authorization", "Bearer " + Mint(host)));
 
         var result = await mcp.Call("worktree_list", "{}", ct);
 
@@ -95,7 +95,7 @@ public sealed class GatewayEndpointTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await GoldenHost.Start(temporary: true, ct, On);
-        await using var mcp = await McpSession.Open(host, Path, repo: null, ct, ("Authorization", "Bearer " + Mint(host, "alpha")));
+        await using var mcp = await McpSession.OpenAt(host, Path, repo: null, ct, ("Authorization", "Bearer " + Mint(host, "alpha")));
 
         var result = await mcp.Call("agents_start", """{"repo":"beta","agent":"claude-code","actId":"k3j9x0a1"}""", ct);
 

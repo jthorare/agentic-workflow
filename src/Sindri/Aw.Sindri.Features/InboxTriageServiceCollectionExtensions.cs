@@ -3,6 +3,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Triage;
+using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.InboxTriage;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,7 +23,7 @@ internal static class InboxTriageServiceCollectionExtensions
             .AddSingleton<InboxTriageQueue>().AddSingleton<IInboxTriageScheduler>(static sp => sp.GetRequiredService<InboxTriageQueue>())
             .AddScoped<TriageAuthority>().AddScoped<TriageAnswerPort>()
             .AddSingleton<ITriageAnswerPort>(static sp => new ScopedTriageAnswerPort((run, answer, ct) => AnswerScoped(sp, run, answer, ct)))
-            .AddScoped<IService<ReopenTriageRequest, ReopenTriageResponse>, ReopenTriageService>();
+            .AddScoped<IValidator<ReopenTriageRequest>, AcceptAllValidator<ReopenTriageRequest>>().AddCommand<ReopenTriageRequest, ReopenTriageResponse, ReopenTriageService>();
     }
 
     private static async ValueTask<Result<TriageAnswered>> AnswerScoped(IServiceProvider provider, WorkflowRunId run, TriageAnswerAsk answer, CancellationToken cancellationToken)

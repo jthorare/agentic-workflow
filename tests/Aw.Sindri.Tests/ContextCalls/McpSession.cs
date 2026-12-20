@@ -33,16 +33,17 @@ internal sealed class McpSession : IAsyncDisposable
     /// <param name="ct">Cancels the connect.</param>
     /// <param name="extra">More headers on every request.</param>
     /// <returns>The open session.</returns>
-    public static Task<McpSession> Open(GoldenHost host, string? repo, CancellationToken ct, params (string Name, string Value)[] extra) => Open(host, "/sindri/mcp", repo, ct, extra);
+    public static Task<McpSession> Open(GoldenHost host, string? repo, CancellationToken ct, params (string Name, string Value)[] extra) =>
+        OpenAt(host, "/sindri/mcp", repo, ct, extra);
 
-    /// <summary>Connects to <paramref name="path"/> (a gateway route, say) instead of /sindri/mcp.</summary>
+    /// <summary>Connects (initialize) to <paramref name="path"/> instead of the default route: the Mate's own endpoint.</summary>
     /// <param name="host">The started host.</param>
     /// <param name="path">The MCP route.</param>
     /// <param name="repo">The X-Sindri-Repo value, or null to send none.</param>
     /// <param name="ct">Cancels the connect.</param>
     /// <param name="extra">More headers on every request.</param>
     /// <returns>The open session.</returns>
-    public static async Task<McpSession> Open(GoldenHost host, string path, string? repo, CancellationToken ct, params (string Name, string Value)[] extra)
+    public static async Task<McpSession> OpenAt(GoldenHost host, string path, string? repo, CancellationToken ct, params (string Name, string Value)[] extra)
     {
         var recorder = new RecordingHandler { InnerHandler = new HttpClientHandler() };
         var http = new HttpClient(recorder);
