@@ -6,7 +6,7 @@ internal sealed partial class ReviewDiffViewModel
     /// <summary>Opens a file for reading (a click in the tree): its group opens, the file unfolds, and the flat list has its rows.</summary>
     /// <param name="path">The file's path.</param>
     /// <returns>True when the file is in the diff.</returns>
-    internal bool OpenFile(string path)
+    internal bool RevealFile(string path)
     {
         var group = Groups.FirstOrDefault(g => g.Files.Any(f => string.Equals(f.Path, path, StringComparison.Ordinal)));
         if (group is null)

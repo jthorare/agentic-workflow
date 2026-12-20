@@ -71,7 +71,7 @@ public sealed class ReviewFilesPageTests
         var file = page.Diff.Groups.SelectMany(static g => g.Files).First();
         file.IsFolded = true;
 
-        page.OpenFile(file.Path);
+        page.RevealFile(file.Path);
 
         Assert.Equal((false, ReviewFocusRegion.FileNote, file.Path), (file.IsFolded, page.Focus.Region, page.Focus.Key));
     }

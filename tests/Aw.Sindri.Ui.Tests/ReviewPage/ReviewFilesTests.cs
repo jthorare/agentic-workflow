@@ -193,11 +193,11 @@ public sealed class ReviewFilesTests
         var diff = Shown(folded);
         diff.Groups[0].Files[1].IsFolded = true;
 
-        Assert.True(diff.OpenFile("B.lock"));
+        Assert.True(diff.RevealFile("B.lock"));
 
         Assert.Equal((false, false), (diff.Groups[0].IsFolded, diff.Groups[0].Files[1].IsFolded));
         Assert.Contains("F B.lock", diff.Rows.Select(Shape), StringComparer.Ordinal);
-        Assert.False(diff.OpenFile("missing.cs"));
+        Assert.False(diff.RevealFile("missing.cs"));
     }
 
     [Fact]

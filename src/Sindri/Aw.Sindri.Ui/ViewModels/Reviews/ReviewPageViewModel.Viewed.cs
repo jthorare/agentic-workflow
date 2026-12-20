@@ -10,9 +10,9 @@ internal sealed partial class ReviewPageViewModel
 
     /// <summary>A click in the tree: the file opens, scrolls into view and takes focus.</summary>
     /// <param name="path">The file's path.</param>
-    internal void OpenFile(string path)
+    internal void RevealFile(string path)
     {
-        if (Diff.OpenFile(path))
+        if (Diff.RevealFile(path))
         {
             Focus = new ReviewFocus(ReviewFocusRegion.FileNote, path);
         }

@@ -40,7 +40,7 @@ internal sealed partial class ReviewPageView
         }
         else
         {
-            Page?.OpenFile(row.Path);
+            Page?.RevealFile(row.Path);
         }
     }
 }
