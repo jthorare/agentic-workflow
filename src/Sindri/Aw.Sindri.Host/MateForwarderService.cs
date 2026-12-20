@@ -165,13 +165,19 @@ internal sealed partial class MateForwarderService(IServiceProvider services, IM
         await Pass(context, control, credentials).ConfigureAwait(false);
     }
 
-    private static async Task Pass(HttpContext context, int control, MateCredentials credentials)
+    /// <summary>
+    /// The request the control plane gets: the caller's body and only Content-Type, Accept and MCP-Protocol-Version, then the Mate launch id and secret as the forwarder's own.
+    /// Authorization, cookies and every X-Sindri-* the caller sent are dropped, so a caller can neither borrow a human's token nor forge a launch.
+    /// </summary>
+    internal static HttpRequestMessage Build(HttpRequest request, int control, MateCredentials credentials)
     {
-        using var forwarded = new HttpRequestMessage(HttpMethod.Post, new Uri(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"http://127.0.0.1:{control}{MateSession.McpPath}")));
-        forwarded.Content = new StreamContent(context.Request.Body);
+        var forwarded = new HttpRequestMessage(HttpMethod.Post, new Uri(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"http://127.0.0.1:{control}{MateSession.McpPath}")))
+        {
+            Content = new StreamContent(request.Body),
+        };
         foreach (var name in _passed)
         {
-            if (context.Request.Headers.TryGetValue(name, out var value))
+            if (request.Headers.TryGetValue(name, out var value))
             {
                 string[] values = [.. value.OfType<string>()];
                 _ = forwarded.Content.Headers.TryAddWithoutValidation(name, values) || forwarded.Headers.TryAddWithoutValidation(name, values);
@@ -180,6 +186,12 @@ internal sealed partial class MateForwarderService(IServiceProvider services, IM
 
         forwarded.Headers.Add(SindriHeaders.Launch, credentials.Launch.Value);
         forwarded.Headers.Add(SindriHeaders.LaunchSecret, credentials.Secret.Value);
+        return forwarded;
+    }
+
+    private static async Task Pass(HttpContext context, int control, MateCredentials credentials)
+    {
+        using var forwarded = Build(context.Request, control, credentials);
         HttpResponseMessage answer;
         try
         {

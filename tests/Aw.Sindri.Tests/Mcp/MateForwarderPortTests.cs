@@ -3,6 +3,7 @@ using System.Text;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Launch;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Mcp;
@@ -115,5 +116,32 @@ public sealed class MateForwarderPortTests(PlainMcpHost plain) : IClassFixture<P
 
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, answer.StatusCode);
         Assert.Contains("SND-MATE-003", await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void The_request_to_the_control_plane_drops_authorization_cookies_and_every_caller_X_Sindri_header_before_the_real_secret_is_added()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("{}"));
+        context.Request.Headers.Authorization = "Bearer a-human-token";
+        context.Request.Headers.Cookie = "session=stolen";
+        context.Request.Headers[SindriHeaders.Token] = "human-token";
+        context.Request.Headers[SindriHeaders.Caller] = "human";
+        context.Request.Headers[SindriHeaders.Repo] = "alpha";
+        context.Request.Headers[SindriHeaders.Launch] = "LCH-00000000000000000000000000000bad";
+        context.Request.Headers[SindriHeaders.LaunchSecret] = "forged";
+        context.Request.Headers.Accept = "application/json";
+        context.Request.ContentType = "application/json";
+        var real = Services().GetRequiredService<IMateLaunch>().Mint().Value;
+
+        using var forwarded = MateForwarderService.Build(context.Request, control: 7410, real);
+
+        var names = forwarded.Headers.Select(static h => h.Key).Concat(forwarded.Content!.Headers.Select(static h => h.Key)).ToList();
+        Assert.DoesNotContain("Authorization", names, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Cookie", names, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(["X-Sindri-Launch", "X-Sindri-Launch-Secret"], names.Where(static n => n.StartsWith("X-Sindri-", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal(real.Launch.Value, Assert.Single(forwarded.Headers.GetValues(SindriHeaders.Launch)), StringComparer.Ordinal);
+        Assert.Equal(real.Secret.Value, Assert.Single(forwarded.Headers.GetValues(SindriHeaders.LaunchSecret)), StringComparer.Ordinal);
+        Assert.Contains("Accept", names, StringComparer.OrdinalIgnoreCase);
     }
 }

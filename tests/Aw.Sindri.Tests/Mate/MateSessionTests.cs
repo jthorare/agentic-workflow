@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
@@ -100,6 +101,27 @@ public sealed class MateSessionTests : IDisposable
         Assert.True(_launch.IsCurrent(Current().Launch));
     }
 
+    [Fact(Timeout = 30_000), Trait("Lane", "unit")]
+    public async Task Overlapping_restarts_run_one_after_the_other_and_the_surviving_session_keeps_its_secret()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var forwarder = new GatedForwarder(4242);
+        var service = Restart(forwarder);
+
+        var first = service.Handle(new RestartMateRequest(), ct).AsTask();
+        await forwarder.Entered.Task.WaitAsync(ct);
+        var second = service.Handle(new RestartMateRequest(), ct).AsTask();
+        await Task.Delay(150, ct);   // the second one is where it would mint over the first's secret
+        forwarder.Release.SetResult();
+        var answers = await Task.WhenAll(first, second);
+
+        Assert.All(answers, a => Assert.False(a.IsError));
+        Assert.Equal(2, _host.Started.Count);
+        Assert.Equal(1, _host.LiveCount);
+        Assert.True(_launch.IsCurrent(Current().Launch));
+        Assert.NotNull(_launch.Current);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_forwarder_that_cannot_listen_stops_the_restart_before_any_session_starts()
     {
@@ -137,5 +159,21 @@ public sealed class MateSessionTests : IDisposable
         Assert.Equal("stale", status.Value.State);
         Assert.Null(status.Value.ForwarderPort);
         Assert.NotNull(status.Value.Attach);
+    }
+
+    private sealed class GatedForwarder(int port) : IMateForwarder
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int? Port => port;
+
+        public async ValueTask<Result<int>> EnsureStarted(CancellationToken cancellationToken)
+        {
+            _ = Entered.TrySetResult();
+            await Release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return port;
+        }
     }
 }
