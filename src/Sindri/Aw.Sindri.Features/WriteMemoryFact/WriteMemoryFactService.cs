@@ -36,7 +36,7 @@ internal sealed class WriteMemoryFactService(IMemoryStore store, IMemoryEmbedder
             return checkedText.Error;
         }
 
-        var name = MemoryName.Parse(request.Name);
+        var name = AllowedName(request.Name);
         if (name.IsError)
         {
             return name.Error;
@@ -57,6 +57,13 @@ internal sealed class WriteMemoryFactService(IMemoryStore store, IMemoryEmbedder
         // the dedupe decision and the write are one store transaction, so two near-same writes at once add one fact
         var written = await _store.AddOrRefresh(fact, cancellationToken).ConfigureAwait(false);
         return written.IsError ? written.Error : new WriteMemoryFactResponse(written.Value.Key, written.Value.Refreshed ? "refreshed" : "added");
+    }
+
+    // the name must parse, and an owner-only memory takes a write from the owner alone
+    private Result<MemoryName> AllowedName(string text)
+    {
+        var name = MemoryName.Parse(text);
+        return name.IsError ? name : ReservedMemoryNames.Refusal(_callers, name.Value) is { } refused ? refused : name;
     }
 
     private string Writer => _callers.Current?.Actor ?? "service:host";

@@ -79,6 +79,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<ToolkitAdoptionHost>()
         .AddHostedService<GraphRunRecoveryHost>()
         .AddHostedService<WorkflowResumeRecoveryHost>()
+        .AddHostedService<InboxTriageDispatchHost>()   // the queued triage dispatches and their waits run here, off the request that posted the question (Boards PR 7)
         .AddHostedService<RunItemRepairHost>()
         .AddHostedService<LostSessionsHost>()
         .AddHostedService<SessionUsageHost>()

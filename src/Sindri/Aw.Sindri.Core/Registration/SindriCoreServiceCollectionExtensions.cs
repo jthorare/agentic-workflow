@@ -82,7 +82,8 @@ public static class SindriCoreServiceCollectionExtensions
             .AddSingleton<IProjection, TodosProjection>()
             .AddSingleton<IProjection, HomeProjection>()
             .AddSingleton<IProjection, BoardsProjection>()
-            .AddSingleton<IProjection, BoardCardsProjection>();
+            .AddSingleton<IProjection, BoardCardsProjection>()
+            .AddSingleton<IProjection, Triage.InboxTriageProjection>();
 
     /// <summary>
     /// The sandbox port and the credential registry (sandbox spec SB12, SB18). The product registers only <see cref="UnavailableSandbox"/> until SB-5a; test hosts replace it

@@ -74,6 +74,7 @@ public sealed class HostTests : IDisposable
         _ = Assert.Single(hosted.OfType<JobRecoveryHost>());
         _ = Assert.Single(hosted.OfType<ToolkitRecoveryHost>());
         _ = Assert.Single(hosted.OfType<ToolkitAdoptionHost>());
+        _ = Assert.Single(hosted.OfType<InboxTriageDispatchHost>());
         _ = Assert.Single(hosted.OfType<GraphRunRecoveryHost>());
         _ = Assert.Single(hosted.OfType<WorkflowResumeRecoveryHost>());
         _ = Assert.Single(hosted.OfType<ContextWarmHost>());
