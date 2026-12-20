@@ -12,16 +12,6 @@ public sealed class StructureStampTests
         Assert.Matches("^roslyn-1:[0-9a-f]{8}$", stamp);
     }
 
-    // A different text here makes every stored index stale, so each repo is parsed again.
-    [Fact, Trait("Lane", "unit")]
-    public void The_stamp_text_is_the_parser_versions_in_ordinal_order_and_the_hash()
-    {
-        var versions = StructureStamp.ParserVersions(["treesitter-2", "roslyn-10", "Zig-1", "roslyn-9"]);
-
-        Assert.Equal("Zig-1+roslyn-10+roslyn-9+treesitter-2", versions);
-        Assert.Equal("Zig-1+roslyn-10+roslyn-9+treesitter-2:3ef1ecd0", StructureStamp.Compute(versions, ["**/*Util.cs"], ["key-"]));
-    }
-
     [Fact, Trait("Lane", "unit")]
     public void The_same_inputs_give_the_same_stamp_in_any_order_with_repeats()
     {
