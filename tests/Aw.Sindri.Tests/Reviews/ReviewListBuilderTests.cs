@@ -122,6 +122,43 @@ public sealed class ReviewListBuilderTests
         Assert.Null(new ReviewSummary(Head, ReviewCi.Pass, RequiredOpen: null, Day).RequiredText);
     }
 
+    [Fact]
+    public void A_row_carries_the_labels_and_the_comment_count_of_its_PR()
+    {
+        var parts = ReviewListBuilder.Build(Login, [Pull("acme/api", 2071, requested: [Login], labels: ["bug", "api"], comments: 3)], static _ => null, static _ => null);
+
+        var row = parts.Groups[0].Sections[0].Rows[0];
+        Assert.Equal(("bug,api", 3), (string.Join(',', row.Labels), row.CommentCount));
+    }
+
+    [Fact]
+    public void A_PR_stored_before_labels_and_comments_were_kept_has_no_labels_and_an_unknown_count()
+    {
+        var row = ReviewListBuilder.Build(Login, [Pull("acme/api", 2071, requested: [Login])], static _ => null, static _ => null).Groups[0].Sections[0].Rows[0];
+
+        Assert.Empty(row.Labels);
+        Assert.Null(row.CommentCount);
+    }
+
+    [Theory]
+    [InlineData("APPROVED", "APPROVED", "approved")]
+    [InlineData("APPROVED", "CHANGES_REQUESTED", "changes")]
+    [InlineData("changes_requested", "COMMENTED", "changes")]
+    [InlineData("COMMENTED", null, null)]
+    public void The_decision_is_changes_when_any_reviewer_asks_for_them_else_approved_when_any_approved(string first, string? second, string? expected)
+    {
+        var reviews = new[] { new ReviewedAt("kim-dev", Head, NewCommits: null, first), new ReviewedAt("lee-dev", Head, NewCommits: null, second) };
+
+        Assert.Equal(expected, ReviewListBuilder.DecisionOf(Pull(reviews: reviews)));
+    }
+
+    [Fact]
+    public void A_PR_nobody_reviewed_has_no_decision()
+    {
+        Assert.Null(ReviewListBuilder.DecisionOf(Pull()));
+        Assert.Null(RowFor(summary: null).Decision);
+    }
+
     private static ReviewRow RowFor(ReviewSummary? summary) =>
         ReviewListBuilder.Build(Login, [Pull("acme/api", number: 7, requested: [Login])], _ => summary, static _ => null).Groups[0].Sections[0].Rows[0];
 

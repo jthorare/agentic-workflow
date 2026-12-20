@@ -44,6 +44,14 @@ public static class SeatbeltProfile
             done.Add((mount, real));
         }
 
+        if (!process)
+        {
+            // why: Apple CLT shims (/usr/bin/git, xcrun) atomically write xcrun_db in DARWIN_USER_TEMP_DIR regardless of TMPDIR;
+            // SBPL is last-match-wins, so this narrow rule must come AFTER the per-user TMPDIR deny mount above.
+            _ = sb.AppendLine("; Apple Command Line Tools shims (/usr/bin/git, xcrun) write xcrun_db in DARWIN_USER_TEMP_DIR")
+                .AppendLine("(allow file-read* file-write* (regex #\"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$\"))");
+        }
+
         return sb.ToString();
     }
 
@@ -119,13 +127,8 @@ public static class SeatbeltProfile
             .AppendLine("; the terminal and the null device")
             .AppendLine("(allow file-write* (literal \"/dev/null\"))")
             .AppendLine("(allow file-write* (literal \"/dev/tty\"))")
+            .AppendLine("(allow file-write* (literal \"/dev/ptmx\"))")
             .AppendLine("(allow file-write* (regex #\"^/dev/ttys[0-9]+$\"))");
-        if (!process)
-        {
-            // why: Apple CLT shims (/usr/bin/git, xcrun) atomically write xcrun_db in DARWIN_USER_TEMP_DIR regardless of TMPDIR
-            _ = sb.AppendLine("; Apple Command Line Tools shims (/usr/bin/git, xcrun) write xcrun_db in DARWIN_USER_TEMP_DIR")
-                .AppendLine("(allow file-write* (regex #\"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db(-[^/]+)?$\"))");
-        }
     }
 
     // why: (deny network*) also kills unix sockets, which MSBuild's worker nodes and the build server use (named pipes in TMPDIR); they may bind and connect under the run area and the launch's short temp directory only.
@@ -143,7 +146,14 @@ public static class SeatbeltProfile
 
     // A process reaches nothing on this machine but its egress proxy, and only when it declared a host group: Sindri's own port stays closed.
     private static string Ports(SandboxPlan plan, PlanNetwork net, bool process) =>
-        !process ? Port(net.SindriPort) + "\n" + Port(net.ProxyPort) : plan.Network.Groups.Count > 0 ? Port(net.ProxyPort) : "; this process declared no host: no loopback port is open";
+        process
+            ? plan.Network.Groups.Count > 0 ? Port(net.ProxyPort) : "; this process declared no host: no loopback port is open"
+            : net.AllowLoopback
+                ? "; Antigravity binds an embedded language server on 127.0.0.1:0 (no network namespace on macOS); external egress stays locked to the proxy\n"
+                  + "(allow network-bind (local ip \"localhost:*\"))\n"
+                  + "(allow network-inbound (local ip \"localhost:*\"))\n"
+                  + "(allow network-outbound (remote ip \"localhost:*\"))"
+                : Port(net.SindriPort) + "\n" + Port(net.ProxyPort);
 
     private static string Port(int port) => string.Create(CultureInfo.InvariantCulture, $"(allow network-outbound (remote ip \"localhost:{port}\"))");
 

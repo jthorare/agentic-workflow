@@ -356,7 +356,7 @@ public sealed class BoardHubViewModelTests
         Assert.All(inProgress, static c => Assert.True(c.IsSessionOnly && !c.IsDraggable && c.CanOpenInRex));
         Assert.Equal((1, 1, 3, true), (hub.RunningCount, hub.NeedsYouCount, hub.SidebarAgents.Count, hub.HasSidebarAgents));
         Assert.Equal(
-            [("FRN-8943 census input capped at 100", "Waiting · Open Rex"), ("fix board sidebar", $"Running · {blk2}"), ("docs cleanup", $"Idle · {blk3}")],
+            [("census input capped at 100 FRN-8943", "Waiting · Open Rex"), ("fix board sidebar", "Running"), ("docs cleanup", "Idle")],
             hub.SidebarAgents.Select(static a => (a.Headline, a.StatusText)));
 
         hub.SelectAgentEntry(hub.SidebarAgents[0]);
