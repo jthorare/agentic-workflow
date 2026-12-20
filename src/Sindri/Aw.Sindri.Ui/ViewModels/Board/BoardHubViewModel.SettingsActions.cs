@@ -186,6 +186,11 @@ internal sealed partial class BoardHubViewModel
     private async Task LoadBoardBindingsAsync(Uri url, string boardId, int read, CancellationToken cancellationToken)
     {
         var listed = await _api.ListBoardBindings(url, boardId, cancellationToken).ConfigureAwait(true);
+        ApplyLoadedBindings(boardId, read, listed);
+    }
+
+    private void ApplyLoadedBindings(string boardId, int read, Aw.Kernel.Result<BoardBindingsListView> listed)
+    {
         if (read != _reads || !string.Equals(_board, boardId, StringComparison.Ordinal))
         {
             return;
@@ -201,8 +206,10 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
+        var rows = listed.Value.Bindings ?? [];
+        _bindingsCache[boardId] = rows;
         BoardAutoMove = listed.Value.AutoMove;
-        ApplyBindings(listed.Value.Bindings ?? []);
+        ApplyBindings(rows);
     }
 
     private async Task LoadAvailableWorkflowsAsync(Uri url, CancellationToken cancellationToken)
@@ -259,7 +266,6 @@ internal sealed partial class BoardHubViewModel
         IsSettingsOpen = false;
         BoardAutoMove = false;
         _rawBindings = [];
-        ClearQuickActionWorkflows();
         Bindings.Clear();
         OutcomeColumnChoices.Clear();
         OutcomeColumnChoices.Add(Labels.BoardSettingsNoOutcome);
