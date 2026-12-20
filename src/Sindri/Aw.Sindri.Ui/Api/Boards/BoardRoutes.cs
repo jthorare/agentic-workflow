@@ -22,6 +22,8 @@ internal static class BoardRoutes
 
     internal static string Wall(string board) => $"{One(board)}/wall";
 
+    internal static string WallRestore(string board) => $"{One(board)}/wall/restore";
+
     internal static string SyncLinear(string board) => $"{One(board)}/sync-linear";
 
     internal static string Bindings(string board) => $"{One(board)}/bindings";

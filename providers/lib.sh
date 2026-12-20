@@ -181,6 +181,7 @@ aw_unlink_disabled_skills() {
     aw_is_ours "$link_target" || continue
     aw_run rm -f "$link"
     echo "  $s: unlinked (its pack is off)"
+    case " ${AW_UNLINKED_SKILLS:-} " in *" $s "*) ;; *) AW_UNLINKED_SKILLS="${AW_UNLINKED_SKILLS:-} $s" ;; esac
   done
   [ "${AW_UNLINK_EXTERNAL:-0}" = "1" ] || return 0
   for link in "$dir"/*; do
@@ -192,6 +193,24 @@ aw_unlink_disabled_skills() {
         echo "  $(basename "$link"): unlinked (the external pack is off)" ;;
     esac
   done
+}
+
+# Print every skill aw_unlink_disabled_skills unlinked in this shell (AW_UNLINKED_SKILLS), grouped by pack with the flag
+# that links it again; nothing when none was. setup.sh calls it last, so an upgrade that drops skills says so.
+aw_print_unlinked_skills() {
+  local s p line="" u="${AW_UNLINKED_SKILLS:-}" verb="unlinked by this run"
+  [ -n "${u# }" ] || return 0
+  aw_dry && verb="this run would unlink"
+  echo ""
+  echo "Skills $verb (their pack is off; your own skill dirs and links are left alone):"
+  for p in $AW_NATIVE_PACKS; do
+    line=""
+    for s in $u; do
+      [ "$(aw_skill_pack "$s" 2>/dev/null)" = "$p" ] && line="$line, $s"
+    done
+    [ -n "$line" ] && printf '  %-10s %s  (./setup.sh --with-%s)\n' "$p:" "${line#, }" "$p"
+  done
+  echo "  Re-run ./setup.sh with those flags, or --with-all, to keep them."
 }
 
 # Offer to remove symlinks into this toolkit that are no longer managed.

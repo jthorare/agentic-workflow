@@ -17,7 +17,7 @@ public sealed partial class CodeIndexFacade
             return CodeIndexErrors.IndexNotBuilt.With("no parsers are registered, so there is no current structure stamp");
         }
 
-        var parserVersions = StructureStamp.ParserVersions(parsers);
+        var parserVersions = StructureStamp.ParserVersions(parsers.Select(p => p.Version));
         var checks = new List<StructureStampCheck>(scope.Repos.Count);
         foreach (var repo in scope.Repos)
         {
