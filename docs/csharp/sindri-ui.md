@@ -970,4 +970,14 @@ Two list pages whose rows and actions are what the `connection_*` and `memory_*`
 
 **Updated flags.** Each Reviews row carries the head commit (`headSha`). The preference `reviewsSeenHeads` holds, per PR, the head the review page last showed (a cached page does not count). A PR the viewer opened whose head differs from that gets a dot on its row and counts in "n updated" on its repo heading; opening the PR at the current head clears both. A PR the viewer never opened is never flagged.
 
+### Reviews: the chat pane, citations and custom buttons (#5525 R3)
+
+**Chat pane.** A right pane beside the review page (`Views/Reviews/ReviewChatPane`, `ViewModels/Reviews/ReviewChatViewModel*`). Its left edge is a drag grip: the width (default 380, 280 to 720) is saved on release in the `reviewsChat.width` preference, and a double-click puts it back to 380. "Start review chat" starts one agent for the PR through the existing `POST /sindri/sessions` (`StartAgentRequest`, repo = the profile repo that matches the PR's repo, prompt = the PR's link and title) and shows that agent's terminal in an `EmbeddedTerminalPane`; there is no new launcher. A PR whose repo is not in the profile says so and starts nothing. The input below the terminal pastes its text and Enter into that terminal.
+
+**Citations.** Cmd+click (Ctrl+click off macOS) on the PR title, a tree file, a file header, a diff line, a CI check or a conversation line adds one bracketed line to the chat input (`ReviewCitations`: `[file src/Sync.cs]`, `[src/Sync.cs:42 new` + "`return x;`" + `]`, `[check ci/build: failing]`, `[comment by sam: "..."]`, `[PR acme/api#7 "Title"]`), text cut to 120 characters. `ReviewCitationTargets.Of` picks the nearest citable data context from the clicked element up.
+
+**Ask another board.** "Ask another board" lists the live agents on the boards (`ListBoards`/`GetBoard`, a card's sessions), pastes the question into the picked agent's terminal and shows the tail of its screen. Asking the Centralized Mate waits on #5656.
+
+**Custom buttons.** The review bar shows the viewer's own buttons (label, shell command or workflow slug), kept in `reviewsChat.actions` (at most 12). "Edit buttons" adds and removes them. A shell button posts to `POST /sindri/reviews/{owner}/{repo}/{number}/action`; Sindri substitutes `{url}`, `{number}`, `{repo}`, `{head}` and `{base}`, each in single quotes, and runs it. A workflow button starts the workflow with those five values as its payload. The result line and the last output lines show under the bar.
+
 **Linear links.** The header's issue chips now also name keys found in the PR title, body and head branch (see `GET /sindri/reviews/{owner}/{repo}/{number}`); each chip opens the issue's sheet.
