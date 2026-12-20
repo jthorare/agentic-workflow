@@ -1,0 +1,13 @@
+# From nothing to the phone app in a simulator
+
+Do this on your Mac, once. You need no Apple account, and it installs no background job. It works once the phone project is in main.
+
+1. Install Xcode from the App Store. Open it once and let it install its iOS parts.
+2. Get the code: `git clone https://github.com/jthorare/agentic-workflow.git && cd agentic-workflow`
+3. Get .NET: `curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh && bash /tmp/dotnet-install.sh --jsonfile global.json`
+4. Put it on your PATH: `echo 'export PATH="$HOME/.dotnet:$PATH"' >> ~/.zshrc && source ~/.zshrc`
+5. Add the iOS tools for .NET: `dotnet workload install ios`
+6. Check: `bash scripts/ios-sim.sh --check`. Do what it prints, then run it again until it says `ready`.
+7. Start the app: `bash scripts/ios-sim.sh`. The first build takes several minutes. It ends with a list of things to try.
+
+Don't set up the Mac box, its Claude session or the TestFlight release yet. They wait for your security decision.

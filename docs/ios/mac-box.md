@@ -1,5 +1,7 @@
 # The phone app on your Mac
 
+New Mac? Start with [first-run.md](first-run.md).
+
 Two tools use your Mac, so GitHub never builds for iOS:
 
 - `scripts/ios-sim.sh` opens the phone app in a simulator. One command, for you.
@@ -47,7 +49,7 @@ gh issue create --label for:mac --body "" --title "[validate] #<PR> $(gh pr view
 
 `[validate] main` checks the newest commit of main. That run also becomes the list of reds main already has, so a PR is not blamed for them.
 
-A job builds the app, runs the test projects in `TEST_PROJECTS` and opens the app on each screen in `SCREENS`. Then the box comments the report, adds `mac:pass` or `mac:fail` and closes the issue, in that order. The pictures stay in `~/.aw-macbox/runs/<commit>/shots`.
+A job builds the app, runs the test projects in `TEST_PROJECTS` and opens the app on each screen in `SCREENS`. With `WALK=1` it also taps through the app with the steps in `scripts/mac/walk.txt`. Then the box comments the report, adds `mac:pass` or `mac:fail` and closes the issue, in that order. The pictures stay in `~/.aw-macbox/runs/<commit>/shots`.
 
 A problem of the Mac itself posts and labels nothing. The box pauses, and `status` says what to fix. Examples are a wrong Xcode, no network or a full disk. After a full disk it goes on by itself.
 
@@ -113,6 +115,7 @@ A job runs the code of the PR. These things hold it back:
 The test suites use stand-ins for Xcode, the simulator, launchd and GitHub. Only a Mac can prove these:
 
 - The real build, and opening the app in the simulator.
+- The walk: the UI driver inside an iPhone simulator. That is why `WALK` is 0.
 - The Seatbelt profile with the iOS build tools. If the iOS tools can't run under it, the box pauses and says which one. It never turns the profile off by itself.
 - The Claude session: a few hours with a real Claude, its sign-in when launchd starts it again, and the words of a real usage limit.
 - The launchd agent: start at login, restart after a crash, and a clean stop.

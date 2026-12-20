@@ -134,6 +134,19 @@ fresh; issue 1 "[validate] #7 $SHA" owner; echo 1 >"$F/build.exit"; echo "error 
 fresh; issue 1 "[validate] #7 $SHA" owner; echo 5 >"$F/free"; box once; check_not "a full disk starts nothing" built; check "and pauses" grep -q '^disk:' "$B/STOP"
 echo 100 >"$F/free"; box once; check "and goes on by itself once there is room" test "$(labels 1)" = "CLOSED for:mac mac:pass"
 
+echo "== the walk"
+walk() { git -C "$W" checkout -q feature; printf '%s\n' "$@" >"$W/scripts/mac/walk.txt"; git -C "$W" add -A; git -C "$W" commit -qm walk; git -C "$W" push -q "$G" feature HEAD:refs/pull/7/head; SHA=$(git -C "$W" rev-parse HEAD); git -C "$W" checkout -q main; fresh; rm -f "$F/driver.calls"; issue 1 "[validate] #7 $SHA" owner; }
+rm -f "$F/driver.calls"; fresh; issue 1 "[validate] #7 $SHA" owner; box once; check_not "off unless the config turns it on" test -e "$F/driver.calls"
+conf WALK 1; walk "# a comment" "screen 1-computers" "shot computers" "click Add computer" "wait Host" "type Host=devbox.example" "shot add-computer"; box once
+check "the log keeps the request's number" ev_has "#1 ${SHA:0:7} walk"; check "a walk passes" test "$(labels 1)" = "CLOSED for:mac mac:pass"; OUT=$(cat "$F/driver.calls"); CODE=0
+expect "it clicks and types by what is on the screen" 0 "click --text Add computer" "wait-for --state visible --name Host" "type --name Host --value devbox.example --replace"
+check "a picture of each shot" test -s "$B/runs/$SHA/shots/walk-computers.png" -a -s "$B/runs/$SHA/shots/walk-add-computer.png"
+check "the driver is on for the walk only" grep -q "SIMCTL_CHILD_AW_UI_DRIVER=1" "$MAC/env/xcrun.launch"; check "its folder is in the app's own container" grep -q "SIMCTL_CHILD_AW_UI_DRIVER_DIR=$MAC/container/" "$MAC/env/xcrun.launch"
+walk "screen 1-computers" "click Add computer" "shot add-computer"; echo "Add computer" >"$F/driver-miss"; box once; rm "$F/driver-miss"
+check "a step that fails fails it" test "$(labels 1)" = "CLOSED for:mac mac:fail"; OUT=$(cat "$F/gh/posted/1"); expect "the report names the step" 0 "Walk, line 2" "click Add computer" "no element matches"; check "with a picture of that moment" test -s "$B/runs/$SHA/shots/walk-stopped.png"
+walk 'screen $(touch '"$T"'/walked)' "shot ../../x"; box once; check_not "a walk file is data: nothing in it runs" test -e "$T/walked"; OUT=$(cat "$F/gh/posted/1"); expect "a name that is no name is refused" 0 "Walk, line 1"
+conf WALK 0
+
 echo "== resume"
 fresh; issue 1 "[validate] #7 $SHA" owner; touch "$F/no-comment"; box once; check "GitHub refused the report: still open" test "$(labels 1)" = "OPEN for:mac"; rm "$F/no-comment"
 calls_reset; box once; check_not "the next pass does not build again" built; check "it only reports" test "$(labels 1)" = "CLOSED for:mac mac:pass"
