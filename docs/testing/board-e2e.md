@@ -59,7 +59,7 @@ Each check uses its own card, so one red check does not hide the next. Each chec
 | `c5` | A `board_settle` run for a card whose pull request merged moves the card to Done and archives it; the board stops showing it |
 | `c6` | Work, Wall shows the fixture's 8 panes; "Waiting only" leaves the 2 asking panes; the filter leaves the pane it names |
 | `c7` | Reviews lists the fixture's open pull requests and not the merged one; opening a row shows the review page with its changed file |
-| `c8` | The stubs of the agent CLIs and `gh` got serve's three model-list probes and no other call, read when no job runs any more; the service `context-map-refresh` is paused |
+| `c8` | The stubs of the agent CLIs and `gh` got serve's three model-list probes and no other call, read when no job runs any more; the services `context-map-refresh` and `context-concept-scan` are paused |
 
 The views have no automation ids. The check finds controls by the `x:Name` or the automation name that the driver reports.
 

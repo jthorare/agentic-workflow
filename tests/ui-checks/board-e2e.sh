@@ -17,7 +17,7 @@
 #   c6 live-wall    Work -> Wall shows the fixture's 8 panes; "Waiting only" leaves the 2 asking ones; the filter leaves the one it names
 #   c7 reviews      Reviews lists the fixture's open pull requests; opening one shows its review page with the changed file
 #
-#   c8 no-real-cli  the stubs of the agent CLIs and gh got only serve's three model-list probes, so nothing else asked for a real one; context-map-refresh is paused
+#   c8 no-real-cli  the stubs of the agent CLIs and gh got only serve's three model-list probes, so nothing else asked for a real one; context-map-refresh and context-concept-scan are paused
 #
 #   bash tests/ui-checks/board-e2e.sh     exit 0 every check passed; 1 a check failed (one FAIL line each); 2 the setup broke
 # Run it guarded, never bare (it starts an Xvfb, serve and Temporal): tests/ui-checks/run-e2e.sh, which is
@@ -229,13 +229,15 @@ c7_reviews() {
   wait_until 20 review_page_titled "Add a retry budget to sync" || { miss "the review page's title is not the pull request's 'Add a retry budget to sync'"; return 1; }
 }
 
-map_refresh_paused() { prove_get /sindri/services | jq -e 'any(.. | objects; .name? == "context-map-refresh" and .paused == true)' > /dev/null; }
+# The built-in services that ask an agent CLI and have no profile key to stop it: the map cleanup and the concept scan.
+MODEL_SERVICES="context-map-refresh context-concept-scan"
+service_paused() { prove_get /sindri/services | jq -e --arg n "$1" 'any(.. | objects; .name? == $n and .paused == true)' > /dev/null; }
 
 no_job_running() { prove_get '/sindri/jobs?state=running' | jq -e '.jobs | length == 0' > /dev/null; }
 
 c8_no_real_cli() {
-  local odd
-  map_refresh_paused || { miss "the service context-map-refresh is not paused: its next map build asks an agent CLI to clean the map"; return 1; }
+  local odd name
+  for name in $MODEL_SERVICES; do service_paused "$name" || { miss "the service $name is not paused: its next job asks an agent CLI"; return 1; }; done
   # A job that is still running can still ask an agent CLI, so the calls are read after the last one ended.
   wait_until 90 no_job_running || { miss "a job still runs after 90 s: $(prove_get '/sindri/jobs?state=running' | jq -r '[.jobs[].kind] | unique | join(", ")')"; return 1; }
   odd="$(e2e_cli_calls_ok)" || { miss "the stub CLIs got other calls than the three known probes: $(printf '%s' "$odd" | cut -c1-160 | tr '\n' ';')"; return 1; }
@@ -253,17 +255,21 @@ fixture() { # $1 log name, then the fixture verb: every verb that starts or rest
   e2e_record_serve
 }
 fixture up up
-# Two parts of a map build ask the first agent CLI that answers, and c8 checks that neither does:
+# Three things ask the first agent CLI that answers, and c8 checks that none does:
 #   - the cleanup of the map's proposals (CleanMapService). No profile key stops it, so the service that starts the builds every minute is paused. Only a
 #     service that the profile names can be paused, and the pause is a ledger event, so it holds over every later restart. The suite imports its map.
+#   - the concept scan of each new map version (ScanConceptsService). No profile key stops it either: paused the same way.
 #   - labeling (context.labeling, on by default): off, should a build ever run. `reviews up` takes a context: block only with the fixture's own sources in
 #     it (projects_profile), so they are written here too.
 profile="$AW_SINDRI_HOME/profile/profile.yaml"
 awk '{print} /^user:/ {print "context:\n  labeling: { enabled: false }\n  sources:\n    linear: { teams: [SPL] }\n    github: { repos: [acme/api, acme/web] }"}
-  /^  heartbeat:/ {print "  context-map-refresh: { every: 24h }"}' "$profile" > "$OUT/profile.yaml" \
+  /^  heartbeat:/ {print "  context-map-refresh: { every: 24h }\n  context-concept-scan: { every: 24h }"}' "$profile" > "$OUT/profile.yaml" \
   && cp "$OUT/profile.yaml" "$profile" && bash "$PROVE" profile validate > "$OUT/profile-validate.log" 2>&1 || setup_fail "could not turn the map's model calls off in $profile"
-pause_map_refresh() { human services pause context-map-refresh > "$OUT/pause-map-refresh.log"; map_refresh_paused; }   # again until the saved profile is live
-wait_until 30 pause_map_refresh || setup_fail "could not pause context-map-refresh (see $OUT/pause-map-refresh.log)"
+pause_model_services() { # again until the saved profile is live
+  local name
+  for name in $MODEL_SERVICES; do human services pause "$name" >> "$OUT/pause-services.log"; service_paused "$name" || return 1; done
+}
+wait_until 30 pause_model_services || setup_fail "could not pause $MODEL_SERVICES (see $OUT/pause-services.log)"
 fixture context context up
 fixture reviews reviews up
 fixture wall wall up
