@@ -5,8 +5,10 @@ using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Docs;
 using Aw.Sindri.Core.Graph.Expressions;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Schedule;
 using Aw.Sindri.Core.Graph.Validation;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Infrastructure.WorkflowDocs;
 using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Forge;
@@ -37,6 +39,7 @@ public sealed class WorkflowDocsTests
             .. GraphBlockRegistry.CodeBlocks(new FlowFakes.ScriptedCodePort()),
             .. GraphBlockRegistry.TranscriptBlocks(new FakeGraphTranscripts([]), new FakeTimeProvider()),
             .. GraphBlockRegistry.BoardSettleBlocks(new FakeBoardSettlePort()),
+            .. GraphBlockRegistry.TriageBlocks(new NoTriagePort()),
             .. GraphBlockRegistry.SkillBlocks(new FakeSkillCatalog([])),
             .. GraphBlockRegistry.LinearStateBlocks(new FakeLinearStatePort()),
             .. GraphBlockRegistry.RunSkillBlocks(new SkillBlocksStub(SkillFixtures.Review)),   // as the host composes it, with the page example's 'review' block loaded
@@ -189,5 +192,12 @@ public sealed class WorkflowDocsTests
         Assert.Equal(["{\"a\":1}", "{\"b\":2}"], page.JsonExamples());
         Assert.Equal("x", page.BlockType);
         Assert.Null(new WorkflowDocPage("spec", "Spec", "# Spec").BlockType);
+    }
+
+    /// <summary>A triage port that holds every question: the docs test only validates the page's example, it never runs it.</summary>
+    private sealed class NoTriagePort : ITriageAnswerPort
+    {
+        public ValueTask<Result<TriageAnswered>> Answer(WorkflowRunId run, TriageAnswerAsk answer, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<TriageAnswered>>(new TriageAnswered(TriageOutcome.Held, TriageRisk.High, Answer: null));
     }
 }

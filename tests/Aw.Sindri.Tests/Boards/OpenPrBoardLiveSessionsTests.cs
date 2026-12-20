@@ -83,45 +83,28 @@ public sealed class OpenPrBoardLiveSessionsTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Unbound_live_rex_sessions_matching_board_repo_appear_as_SessionOnly_cards_in_In_Progress()
+    public async Task Unregistered_live_sessions_never_spawn_SessionOnly_cards_on_the_board()
     {
         await SetupBoard("vitalizecare/web-app");
         Publish(
-            Session("ses-1", "claude-code", "web-app", "FRN-8943 census input capped at 100", SessionState.Running, RealRexBlock, "/Users/joi/repos/aw-wt/web-app/frn-8943-cap"),
+            Session("ses-1", "claude-code", "web-app", "Random harness title", SessionState.Running, RealRexBlock),
+            Session("ses-2", "antigravity", "web-app", title: null, SessionState.Idle, SecondRexBlock),
             Session("ses-other", "codex", "agentic-workflow", "Unrelated repo work", SessionState.Running, SecondRexBlock));
 
         var composed = await Compose();
 
-        var card = Assert.Single(composed.SessionOnly!);
-        Assert.Equal("sess:claude-code/ses-1", card.Key);
-        Assert.Equal("In Progress", card.Column);
-        Assert.Equal("FRN-8943", card.IssueKey);
-        Assert.Equal("census input capped at 100", card.Title);
-        Assert.Equal("claude-code", card.Provider);
-        Assert.Equal(SessionState.Running, card.State);
-        Assert.Equal(["claude-code/ses-1"], card.Sessions);
-        Assert.Equal([RealRexBlock], card.RexBlocks);
-        Assert.False(card.TmuxBacked);
-        Assert.Equal("frn-8943-cap", card.Worktree);
+        Assert.Null(composed.SessionOnly);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Falls_back_to_first_column_when_board_has_no_In_Progress_column()
-    {
-        await SetupBoard("vitalizecare/web-app", ["Backlog", "In Review", "Done"]);
-        Publish(Session("ses-1", title: "Investigate timeout", rexBlock: RealRexBlock));
-
-        var composed = await Compose();
-
-        var card = Assert.Single(composed.SessionOnly!);
-        Assert.Equal("Backlog", card.Column);
-        Assert.Equal("Investigate timeout", card.Title);
-    }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task Host_RexBlock_is_preferred_over_fleet_and_fleet_is_fallback()
+    public async Task Session_registered_by_IssueKey_attaches_to_matching_card_and_prefers_Host_RexBlock_over_fleet()
     {
         await SetupBoard("vitalizecare/web-app");
+        var secondCard = BoardCardId.From("crd-2");
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "In Progress", "Census input capped at 100", "FRN-8943", PrimaryPr: null));
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(secondCard, _board, "In Progress", "Fix Healthy descender", "GH-5430", PrimaryPr: null));
+        await _h.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From("ses-host"), ProjectId: null, "FRN-8943", PrimaryPr: null, Card: null));
+        await _h.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From("ses-fleet"), ProjectId: null, "GH-5430", PrimaryPr: null, Card: null));
         _ = _fleet
             .With(new FleetStateFile(AgentId.From("claude-code"), SessionId.From("ses-host"), HookState.Running, KnownInstants.Epoch) { Env = new Dictionary<string, string>(StringComparer.Ordinal) { ["REX_BLOCK"] = "blk-old-fleet" } })
             .With(new FleetStateFile(AgentId.From("codex"), SessionId.From("ses-fleet"), HookState.Running, KnownInstants.Epoch) { Env = new Dictionary<string, string>(StringComparer.Ordinal) { ["REX_BLOCK"] = SecondRexBlock } });
@@ -131,9 +114,12 @@ public sealed class OpenPrBoardLiveSessionsTests
 
         var composed = await Compose();
 
-        var byId = composed.SessionOnly!.ToDictionary(static c => c.Key, StringComparer.Ordinal);
-        Assert.Equal([RealRexBlock], byId["sess:claude-code/ses-host"].RexBlocks);
-        Assert.Equal([SecondRexBlock], byId["sess:codex/ses-fleet"].RexBlocks);
+        var byId = composed.Cards.ToDictionary(static c => c.Card.Id);
+        Assert.Equal(["ses-host"], byId[_card].Sessions);
+        Assert.Equal([RealRexBlock], byId[_card].RexBlocks);
+        Assert.Equal(["ses-fleet"], byId[secondCard].Sessions);
+        Assert.Equal([SecondRexBlock], byId[secondCard].RexBlocks);
+        Assert.Null(composed.SessionOnly);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -194,22 +180,6 @@ public sealed class OpenPrBoardLiveSessionsTests
         var composed = await Compose(_board);
 
         Assert.Null(composed.SessionOnly);
-    }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task SessionOnly_orders_asking_then_running_then_idle_and_marks_TmuxBacked()
-    {
-        await SetupBoard("vitalizecare/web-app");
-        Publish(
-            Session("ses-idle", "cursor", "web-app", "Idle session", SessionState.Idle, RealRexBlock),
-            Session("ses-run", "codex", "web-app", "Running tmux", SessionState.Running, SecondRexBlock, tmux: true),
-            Session("ses-ask", "claude-code", "web-app", "Asking approval", SessionState.Asking, RealRexBlock));
-
-        var composed = await Compose();
-
-        Assert.Equal(
-            [("sess:claude-code/ses-ask", SessionState.Asking, false), ("sess:codex/ses-run", SessionState.Running, true), ("sess:cursor/ses-idle", SessionState.Idle, false)],
-            composed.SessionOnly!.Select(static c => (c.Key, c.State, c.TmuxBacked)));
     }
 
     [Fact, Trait("Lane", "unit")]

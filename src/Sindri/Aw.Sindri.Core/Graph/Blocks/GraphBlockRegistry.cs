@@ -101,6 +101,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> BoardSettleBlocks(IBoardSettlePort boards) => [new BoardSettleBlock(boards)];
 
+    /// <summary>The 'triage_answer' block (Boards PR 7): answers a low-risk question for the owner, or holds it.</summary>
+    /// <param name="triage">Answers or holds the question.</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> TriageBlocks(ITriageAnswerPort triage) => [new TriageAnswerBlock(triage)];
+
     /// <summary>The 'linear_move_state' block (boards spec REQ-9, REQ-10): moves the Linear issue of the run's card to a named state.</summary>
     /// <param name="linear">Where the move goes.</param>
     /// <returns>The block.</returns>
