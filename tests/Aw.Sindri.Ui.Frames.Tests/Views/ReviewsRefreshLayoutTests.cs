@@ -11,6 +11,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels.Reviews;
 
 namespace Aw.Sindri.Ui.Frames.Tests.Views;
 
@@ -97,7 +98,15 @@ public sealed class ReviewsRefreshLayoutTests : FrameHost
         _ = AssertSingleWarning(root, populated, transportFailed: true);
         Assert.Equal(populated ? "These PRs may be stale." : string.Empty, Named<TextBlock>(root, "ReviewsSubLine").Text);
         Assert.Equal("Couldn't read your PRs just now. Github returned 502", Named<TextBlock>(root, "ReviewsError").Text);
+        await AssertOwnPullsStay(window, shell.Reviews, root, populated);
     });
+
+    // An unanswered GitHub read drops no PR: the reader's own is still on the My PRs board (#5584).
+    private static async Task AssertOwnPullsStay(Window window, ReviewsPageViewModel reviews, Control root, bool populated)
+    {
+        await reviews.SelectBoard(ReviewBoard.MyPrs);
+        await Until(window, () => VisibleText(root).Contains("Cache the repo list between syncs", StringComparer.Ordinal) == populated);
+    }
 
     private static IEnumerable<string> VisibleText(Control root) =>
         root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text ?? string.Empty);
@@ -113,7 +122,7 @@ public sealed class ReviewsRefreshLayoutTests : FrameHost
         if (populated)
         {
             Assert.Contains("Add retry budget to the sync worker", texts, StringComparer.Ordinal);
-            Assert.Contains("Cache the repo list between syncs", texts, StringComparer.Ordinal);
+            Assert.DoesNotContain("Cache the repo list between syncs", texts, StringComparer.Ordinal);   // the reader's own PR: on the My PRs board (#5584)
         }
         else
         {

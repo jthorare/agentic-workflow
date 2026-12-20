@@ -44,11 +44,12 @@ public sealed class BoardEndpointsSecurityTests
         "POST /sindri/agents/bind",   // a session binds itself, and only itself (boards spec D6)
     ];
 
-    // The owner's alone: both act on the owner's own Rex windows (OwnerCaller, SND-AUTH-002).
+    // The owner's alone: all three act on the owner's own Rex windows (OwnerCaller, SND-AUTH-002).
     private static readonly string[] _ownerOnly =
     [
         "POST /sindri/rex/focus",
         "POST /sindri/boards/{board}/wall",
+        "POST /sindri/boards/{board}/wall/restore",   // #5537
     ];
 
     [Fact, Trait("Lane", "unit")]

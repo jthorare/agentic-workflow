@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -173,6 +174,10 @@ internal static class WorkflowRunScenarios
                 return await Ask(host, Post("/sindri/workflow-runs/not-a-run/nodes/ask/answer", AnswerBody, human));
             case "answered":
                 _ = (await host.App.Services.GetRequiredService<IWorkflowRunStore>().Insert(new WorkflowRun(_ended, _id, 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, host.Now(), EndedAt: null), ct)).Value;
+                // why: a session may answer only a question whose stored risk is low (#5580), so the question must be in the views
+                var question = new WorkflowQuestionPayload(_ended, NodeId.From("ask"), "Run the check again?", [], Default: null, TimeoutAt: null, "service:workflow");
+                await ViewScenarios.Append(host, EventTypes.WorkflowQuestion, question, "workflow.question:golden", ct);
+                await ViewScenarios.CatchUp(host, ct);
                 return await Ask(host, Post($"/sindri/workflow-runs/{Uri.EscapeDataString(_ended.Value)}/nodes/ask/answer", AnswerBody, human));
             case "already-ended":
                 await EndedRun(host, ct);
