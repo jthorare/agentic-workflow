@@ -19,6 +19,7 @@ Gaps (`gaps/*.cfg`, each expected to fail):
 - ColumnCheckOnly: with only a check of the card's column (the old `ApplyOutcome`), PersonWins breaks: the person moves the card out and back.
 - NoVersionCheck: without the version check on the move, PersonWins breaks.
 - OwnMoveUnknown: when a retry doesn't recognise the move of an earlier try, KeptMeansNotMoved breaks, and the next column's workflow never starts.
+- NoLock: when two settlers work on one run at the same time (no `BoardRunPass.Settling`), KeptMeansNotMoved breaks: one of them moves the card, and the other records that it stayed.
 - NoChainStop: without the chain's stop, the circle goes round.
 - EditInWindow: NOT held by the code. A binding edit that lands between the settle step's read of the binding and its move does not stop that move: the binding is not written under the card's lock.
 - ReachAutoMove, ReachChainStopped, ReachKept, ReachRecoveredMove: reachability, so a pass is not empty.

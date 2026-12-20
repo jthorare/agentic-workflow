@@ -22,7 +22,8 @@ CONSTANTS
     GapColumnOnly,  \* TRUE: the step only checks that the card is in the run's column, not what happened since (the old ApplyOutcome)
     GapNoVersionCheck, \* TRUE: the move does not check the version the settler read
     GapOwnMoveUnknown, \* TRUE: a retried step does not recognise the move an earlier try of the same run made
-    GapNoChainStop  \* TRUE: a chain never stops
+    GapNoChainStop, \* TRUE: a chain never stops
+    GapNoLock       \* TRUE: two settlers work on one run at the same time (no BoardRunPass.Settling)
 
 VARIABLES
     hist,    \* the card's ledger: hist[v] = [col, ho, by, run] at version v; run is the run whose success made the move, 0 for none
@@ -91,7 +92,7 @@ PersonEditsBindings ==
 \* Settle: the run succeeded and has no recorded decision. A run an older version started is left alone.
 Begin(s, r) ==
     /\ pc[s] = "idle" /\ runs[r].status = "succeeded" /\ runs[r].rec = "none" /\ ~runs[r].old
-    /\ lock = "free" /\ lock' = s
+    /\ (GapNoLock \/ lock = "free") /\ lock' = s
     /\ pc' = [pc EXCEPT ![s] = "facts"] /\ job' = [job EXCEPT ![s] = r]
     /\ UNCHANGED <<hist, runs, rev, seen, sawRev, movedAt, edited, person, crashes>>
 
