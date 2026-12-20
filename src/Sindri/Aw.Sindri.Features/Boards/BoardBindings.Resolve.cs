@@ -25,7 +25,7 @@ internal sealed partial class BoardBindings
     // the refusal when the binding would close a circle of columns (issue 5567), or the read's own error; null when it may be saved or switched on
     private async ValueTask<Error?> ClosedCircle(BoardBindingId id, BoardId board, (string Column, string Event, string? Destination) binding, CancellationToken cancellationToken)
     {
-        if (binding.Destination is not { Length: > 0 } destination || !string.Equals(binding.Event, BoardBindingRules.EventEnter, StringComparison.Ordinal))
+        if (binding.Destination is not { Length: > 0 } destination)
         {
             return null;
         }
@@ -36,7 +36,7 @@ internal sealed partial class BoardBindings
             return rows.Error;
         }
 
-        return BoardBindingCircles.Find(rows.Value, id, binding.Column, destination) is { } circle
+        return BoardBindingCircles.Find(rows.Value, id, binding.Column, binding.Event, destination) is { } circle
             ? SindriErrors.BoardBindingLoop.With($"with Auto-move a card would go round for ever: {string.Join(" -> ", circle)}. Pick another outcome column, or pause one of the other bindings of the circle")
             : null;
     }

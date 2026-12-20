@@ -39,6 +39,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, ListBoardBindings answers this error.</summary>
     public Error? BoardBindingsError { get; set; }
 
+    /// <summary>The sentences ListBoardBindings answers about circles of bindings.</summary>
+    public IReadOnlyList<string> BoardBindingCircles { get; set; } = [];
+
     /// <summary>Seeds column-to-workflow bindings for one board, replacing any prior ones.</summary>
     /// <param name="board">The board id.</param>
     /// <param name="bindings">The seeded bindings.</param>
@@ -309,7 +312,7 @@ internal sealed partial class FakeSindriApi
             }
 
             var list = _boardBindings.TryGetValue(board, out var rows) ? [.. rows] : new List<BoardBindingRowView>();
-            return Held<BoardBindingsListView>(call, new BoardBindingsListView(board, found.Board.AutoMove, list));
+            return Held<BoardBindingsListView>(call, new BoardBindingsListView(board, found.Board.AutoMove, list, BoardBindingCircles));
         }
     }
 

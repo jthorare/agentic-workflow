@@ -70,6 +70,9 @@ internal static partial class Labels
     /// <summary>Board settings Auto-move switch title.</summary>
     internal const string BoardSettingsAutoMoveTitle = "Auto-move";
 
+    /// <summary>Chip on a board whose bindings form a circle.</summary>
+    internal const string BoardCircles = "workflows go in a circle";
+
     /// <summary>Board settings Auto-move explanation.</summary>
     internal const string BoardSettingsAutoMoveHelp = "Auto-move cards when a bound workflow succeeds.";
 

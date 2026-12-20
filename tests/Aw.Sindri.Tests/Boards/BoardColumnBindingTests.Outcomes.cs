@@ -365,10 +365,10 @@ public sealed partial class BoardColumnBindingTests
     }
 
     // A binding like 'model' written straight to the ledger, past the checks of a save.
-    private static async Task SaveUnchecked(Rig rig, BoardBindingRow model, string id, string column, string destination)
+    private static async Task SaveUnchecked(Rig rig, BoardBindingRow model, string id, string column, string destination, string eventKind = BoardBindingRules.EventEnter)
     {
         var slice = rig.Harness.Boards.Slice;
-        var saved = new BoardBindingSaved(BoardBindingId.From(id), model.Board, column, BoardBindingRules.EventEnter, ActionName: null, Filter: null,
+        var saved = new BoardBindingSaved(BoardBindingId.From(id), model.Board, column, eventKind, ActionName: null, Filter: null,
             model.Workflow, model.WorkflowRevision, model.SpecHash, model.Repo, InputMap: null, OutcomeDestination: destination, Revision: 1);
         _ = (await slice.Store.Append(slice.Events.Entry(EventTypes.BoardBindingSaved, saved, $"board.binding:{id}:r1"), slice.Held.Current!, Token)).Value;
         await rig.CatchUp();

@@ -29,6 +29,7 @@
                             AutomationProperties.Name="{Binding SettingsAutoMoveTitle}" />
             </Grid>
             <TextBlock Classes="caption subtle" Text="{Binding SettingsAutoMoveHelp}" TextWrapping="Wrap" />
+            <TextBlock x:Name="SettingsCirclesText" Classes="board-card-status waiting" Text="{Binding BindingCircles}" IsVisible="{Binding HasBindingCircles}" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
 

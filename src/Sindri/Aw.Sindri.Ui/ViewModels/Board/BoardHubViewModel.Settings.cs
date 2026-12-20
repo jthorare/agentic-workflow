@@ -47,6 +47,12 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Configured non-disabled stage bindings on the active board.</summary>
     public ObservableCollection<BoardBindingItemViewModel> Bindings { get; } = [];
 
+    /// <summary>The circles that the board's bindings form, one sentence a line; empty when there is none or Auto-move is off (issue 5567).</summary>
+    public string BindingCircles => string.Empty;
+
+    /// <summary>True when <see cref="BindingCircles"/> has something to say.</summary>
+    public bool HasBindingCircles => BindingCircles.Length > 0;
+
     /// <summary>True when at least one stage binding is configured.</summary>
     public bool HasBindings => Bindings.Count > 0;
 

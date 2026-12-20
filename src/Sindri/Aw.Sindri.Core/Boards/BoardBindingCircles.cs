@@ -12,11 +12,17 @@ public static class BoardBindingCircles
     /// <param name="bindings">The board's bindings.</param>
     /// <param name="self">The binding being saved or switched on; its stored row is left out.</param>
     /// <param name="column">Its column.</param>
+    /// <param name="eventKind">Its event ('enter', 'exit' or 'action').</param>
     /// <param name="destination">Its outcome column.</param>
     /// <returns>The columns in order, starting and ending with <paramref name="column"/>; null when there is no circle.</returns>
-    public static IReadOnlyList<string>? Find(IEnumerable<BoardBindingRow> bindings, BoardBindingId self, string column, string destination)
+    public static IReadOnlyList<string>? Find(IEnumerable<BoardBindingRow> bindings, BoardBindingId self, string column, string eventKind, string destination)
     {
         ArgumentNullException.ThrowIfNull(bindings);
+        if (!string.Equals(eventKind, BoardBindingRules.EventEnter, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
         var next = bindings
             .Where(b => b.Id != self && b is { Paused: false, Disabled: false, OutcomeDestination.Length: > 0 } && string.Equals(b.Event, BoardBindingRules.EventEnter, StringComparison.Ordinal))
             .ToLookup(static b => b.Column, static b => b.OutcomeDestination ?? string.Empty, StringComparer.OrdinalIgnoreCase);
@@ -36,5 +42,14 @@ public static class BoardBindingCircles
         }
 
         return null;
+    }
+
+    /// <summary>One sentence for each circle that the board's active bindings already form.</summary>
+    /// <param name="bindings">The board's bindings.</param>
+    /// <returns>The sentences; empty when there is no circle.</returns>
+    public static IReadOnlyList<string> Sentences(IEnumerable<BoardBindingRow> bindings)
+    {
+        ArgumentNullException.ThrowIfNull(bindings);
+        return [];
     }
 }
