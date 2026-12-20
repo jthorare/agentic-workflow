@@ -65,7 +65,7 @@ By default a build goes to testers of your own team only. `INTERNAL_ONLY=0` in `
 | `ios-release-agent.sh status` | The last outcome, the last build, failures in a row |
 | `ios-release-agent.sh uninstall` | Stops it and removes the agent; your key and state stay |
 
-The agent always runs main's copy of the release script, so a change to it needs no reinstall. Install again only when a tool moved, such as `dotnet` or `gh`. It does not run while you are logged out. A run the Mac slept through starts when it wakes.
+The agent always runs main's copy of the release script, so a change to it needs no reinstall. That also means it trusts main: whoever can merge to main can change the script that uses your signing key. Install again only when a tool moved, such as `dotnet` or `gh`. It does not run while you are logged out. A run the Mac slept through starts when it wakes.
 
 ## When it does not publish
 
