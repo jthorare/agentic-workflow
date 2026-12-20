@@ -83,7 +83,7 @@ internal static partial class CommandTable
     {
         ["scrub", .. var rest] => new ScrubCommand(services, output, Console.In).Run(rest, ct),
         ["self-heal", .. var rest] => new SelfHealCommand(services, output, Console.In).Run(rest, ct),   // Tier 2 of scripts/sindri-self-heal.sh: in process, never starts serve
-        _ => new Remote.RemoteTunnelCommand(services, output, session, Console.In).Run(args[1..], ct),
+        _ => new RemoteTunnelCommand(services, output, session, Console.In).Run(args[1..], ct),
     };
 
     private static async Task<int> Dispatch(string[] args, AgentSession session, IServiceProvider services, Func<string, string?> environment, Interrupt interrupt)

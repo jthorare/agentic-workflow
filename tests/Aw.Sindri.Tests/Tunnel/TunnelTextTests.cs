@@ -1,7 +1,7 @@
 using Aw.Sindri.Core.Tunnel;
 using Aw.Sindri.Features.DisconnectRemoteHost;
 using Aw.Sindri.Features.ListRemoteHosts;
-using Aw.Sindri.Host.Commands.Remote;
+using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Tunnel;
 

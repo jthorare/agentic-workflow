@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Tunnel;
 using Aw.Sindri.Features.DisconnectRemoteHost;
 using Aw.Sindri.Features.ListRemoteHosts;
 
-namespace Aw.Sindri.Host.Commands.Remote;
+namespace Aw.Sindri.Host.Commands;
 
 /// <summary>The plain-text lines of 'sindri remote connect|list|disconnect'. A device token or a pair code is never in any of them.</summary>
 internal static class TunnelText

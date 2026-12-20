@@ -6,7 +6,7 @@ using Aw.Sindri.Features.ConnectRemoteHost;
 using Aw.Sindri.Features.DisconnectRemoteHost;
 using Aw.Sindri.Features.ListRemoteHosts;
 
-namespace Aw.Sindri.Host.Commands.Remote;
+namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri remote connect|list|disconnect' (Ph11, REQ-23), in process: no control plane on this machine is needed or started. connect and disconnect are for
