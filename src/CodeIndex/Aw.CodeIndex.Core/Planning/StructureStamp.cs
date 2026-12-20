@@ -1,19 +1,18 @@
 using System.Security.Cryptography;
 using System.Text;
-using Aw.CodeIndex.Core.Ports;
 
 namespace Aw.CodeIndex.Core.Planning;
 
 /// <summary>The structure layer's stamp: what changes the rows a parse stores (spec §5.2).</summary>
 public static class StructureStamp
 {
-    /// <summary>The one parser id of a set of parsers: their versions, ordered and joined with '+'.</summary>
-    /// <param name="parsers">The registered parsers.</param>
-    /// <returns>The id, as the first part of the stamp.</returns>
-    public static string ParserVersions(IEnumerable<ISymbolParser> parsers)
+    /// <summary>The one parser label of a set of parsers: their versions, ordered and joined with '+'.</summary>
+    /// <param name="versions">The registered parsers' version words.</param>
+    /// <returns>The label, as the first part of the stamp.</returns>
+    public static string ParserVersions(IEnumerable<string> versions)
     {
-        ArgumentNullException.ThrowIfNull(parsers);
-        return string.Join('+', parsers.Select(p => p.Version).Order(StringComparer.Ordinal));
+        ArgumentNullException.ThrowIfNull(versions);
+        return string.Join('+', versions.Order(StringComparer.Ordinal));
     }
 
     /// <summary>Builds the stamp from the parser's id and the settings that shape stored rows.</summary>
