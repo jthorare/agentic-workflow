@@ -44,6 +44,30 @@ internal sealed class TemporalGraphRunAnswerer(Func<CancellationToken, ValueTask
         }
     }
 
+    /// <summary>How long the question "which answer did you take" may take.</summary>
+    internal static readonly TimeSpan TakenLimit = TimeSpan.FromSeconds(5);
+
     /// <inheritdoc />
-    public ValueTask<Result<GraphAnswer?>> Taken(GraphAnswer answer, CancellationToken cancellationToken) => throw new NotSupportedException("issue 5659");
+    public async ValueTask<Result<GraphAnswer?>> Taken(GraphAnswer answer, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(TakenLimit);
+        try
+        {
+            var client = await connect(limit.Token).ConfigureAwait(false);
+            if (client.IsError)
+            {
+                return SindriErrors.EngineUnavailable.With(client.Error.Message);
+            }
+
+            var options = new WorkflowQueryOptions { Rpc = new RpcOptions { CancellationToken = limit.Token } };
+            var taken = await client.Value.GetWorkflowHandle(answer.BatchWorkflow ?? answer.Run.Value).QueryAsync<GraphAnswerInput?>("taken-answer", [answer.Node.Value, answer.Item ?? 0], options).ConfigureAwait(false);
+            return taken is null ? null : new GraphAnswer(answer.Run, answer.Node, taken.Text, taken.Choice, taken.By) { Item = answer.Item, BatchWorkflow = answer.BatchWorkflow };
+        }
+        catch (Exception e) when (e is TemporalException or OperationCanceledException)   // boundary: the server is down, the run is not there, or no worker answered the query in time
+        {
+            return SindriErrors.EngineUnavailable.With(e.Message);
+        }
+    }
 }
