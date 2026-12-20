@@ -37,7 +37,37 @@ internal static class ArtifactSvg
             return null;
         }
 
+        // why: Element and Nodes recurse, and a stack overflow can't be caught, so a deep tree is refused before either runs
+        if (doc.Root is { } deep && TooDeep(deep))
+        {
+            return null;
+        }
+
         return doc.Root is { } root && root.Name == XName.Get("svg", SvgNs) ? Element(root)?.ToString(SaveOptions.DisableFormatting) : null;
+    }
+
+    /// <summary>The deepest nesting an SVG may have.</summary>
+    internal const int MaxDepth = 100;
+
+    private static bool TooDeep(XElement root)
+    {
+        var pending = new Stack<(XElement Element, int Depth)>();
+        pending.Push((root, 1));
+        while (pending.Count > 0)
+        {
+            var (element, depth) = pending.Pop();
+            if (depth > MaxDepth)
+            {
+                return true;
+            }
+
+            foreach (var child in element.Elements())
+            {
+                pending.Push((child, depth + 1));
+            }
+        }
+
+        return false;
     }
 
     private static bool IsSvg(XElement element, string local) => element.Name.Namespace.NamespaceName == SvgNs && element.Name.LocalName == local;

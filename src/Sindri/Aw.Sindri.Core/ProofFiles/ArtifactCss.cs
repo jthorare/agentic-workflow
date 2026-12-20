@@ -24,7 +24,7 @@ internal static partial class ArtifactCss
             return null;
         }
 
-        foreach (var banned in _banned)
+        foreach (var banned in _banned.Concat(_imageFunctions))
         {
             if (text.Contains(banned, StringComparison.OrdinalIgnoreCase))
             {
@@ -37,7 +37,7 @@ internal static partial class ArtifactCss
 
     /// <summary>True when the text holds no url() but a local #id or a safe data image.</summary>
     /// <param name="value">An attribute value.</param>
-    internal static bool UrlsAreLocal(string value) => Url.Matches(value).All(static m => SafeTarget(m.Groups["t"].Value)) && !HasOpenUrl(value);
+    internal static bool UrlsAreLocal(string value) => !_imageFunctions.Any(f => value.Contains(f, StringComparison.OrdinalIgnoreCase)) && Url.Matches(value).All(static m => SafeTarget(m.Groups["t"].Value)) && !HasOpenUrl(value);
 
     /// <summary>True when the target is a fragment of the same file or a data image of a raster type.</summary>
     /// <param name="target">The text inside url(...) or an href.</param>
@@ -54,6 +54,9 @@ internal static partial class ArtifactCss
     private static bool HasOpenUrl(string value) => Url.Replace(value, "").Contains("url(", StringComparison.OrdinalIgnoreCase);
 
     private static readonly string[] _banned = ["expression(", "javascript:", "vbscript:", "behavior:", "-moz-binding", "@import"];
+
+    // why: these take a quoted remote target without url(), so the url() rule cannot see it
+    private static readonly string[] _imageFunctions = ["image-set(", "cross-fade(", "element(", "src("];
 
     [GeneratedRegex(@"/\*.*?(\*/|\z)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.Singleline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Comments { get; }

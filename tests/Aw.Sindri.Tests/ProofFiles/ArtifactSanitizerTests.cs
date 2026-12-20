@@ -181,4 +181,72 @@ public sealed class ArtifactSanitizerTests
 
         Assert.Equal(one.Sha256, two.Sha256);
     }
+
+    [Fact]
+    public void A_ten_thousand_deep_svg_is_refused_without_overflowing_the_stack()
+    {
+        var deep = "<svg xmlns=\"http://www.w3.org/2000/svg\">" + string.Concat(Enumerable.Repeat("<g>", 10_000)) + string.Concat(Enumerable.Repeat("</g>", 10_000)) + "</svg>";
+
+        var answer = ArtifactSanitizer.Sanitize("deep.svg", Encoding.UTF8.GetBytes(deep), new PassThroughScrubber());
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, answer.Error.Code);
+    }
+
+    [Fact]
+    public void An_svg_at_the_depth_limit_is_kept()
+    {
+        var ok = "<svg xmlns=\"http://www.w3.org/2000/svg\">" + string.Concat(Enumerable.Repeat("<g>", 90)) + "<rect/>" + string.Concat(Enumerable.Repeat("</g>", 90)) + "</svg>";
+
+        Assert.Contains("<rect", Clean("ok.svg", ok), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("rect{background-image:image-set(\"https://evil.example/p.png\" 1x)}")]
+    [InlineData("rect{background-image:-webkit-image-set(\"https://evil.example/p.png\" 1x)}")]
+    [InlineData("rect{background-image:cross-fade(\"https://evil.example/p.png\", red)}")]
+    [InlineData("rect{cursor:url(https://evil.example/c.cur), auto}")]
+    [InlineData("rect{content:src(\"https://evil.example/p.png\")}")]
+    public void Css_image_functions_with_a_remote_target_are_dropped(string css)
+    {
+        var quoted = css.Replace("\"", "&quot;", StringComparison.Ordinal);
+        var inStyle = Clean("a.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"><style>" + css + "</style><rect/></svg>");
+        var inAttribute = Clean("b.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"" + quoted + "\" fill=\"" + quoted + "\"/></svg>");
+
+        Assert.DoesNotContain("evil.example", inStyle, StringComparison.Ordinal);
+        Assert.DoesNotContain("evil.example", inAttribute, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_benign_svg_keeps_what_makes_it_render()
+    {
+        const string Real = "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\" width=\"200\" height=\"100\">"
+            + "<title>Flow</title><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#09f\"/><stop offset=\"1\" stop-color=\"#f90\"/></linearGradient><path id=\"p\" d=\"M10 10 L90 10 L90 60 Z\"/></defs>"
+            + "<style>.box{fill:url(#g);stroke:#333}text{font:12px sans-serif}</style>"
+            + "<g transform=\"translate(5,5)\"><rect class=\"box\" x=\"0\" y=\"0\" width=\"80\" height=\"40\" rx=\"4\"/><use href=\"#p\"/><use xlink:href=\"#p\"/>"
+            + "<text x=\"10\" y=\"30\">build &amp; test</text><image href=\"data:image/png;base64,iVBORw0KGgo=\" width=\"8\" height=\"8\"/></g></svg>";
+
+        var cleaned = Clean("flow.svg", Real);
+
+        foreach (var kept in new[] { "viewBox=\"0 0 200 100\"", "<title>Flow</title>", "<stop offset=\"0\"", "M10 10 L90 10 L90 60 Z", "fill:url(#g)", "font:12px sans-serif", "translate(5,5)", "rx=\"4\"", "href=\"#p\"", "build &amp; test", "data:image/png;base64,iVBORw0KGgo=" })
+        {
+            Assert.Contains(kept, cleaned, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void A_benign_report_page_keeps_its_structure_and_text()
+    {
+        const string Page = "<!doctype html><html><head><title>Run</title><style>body{color:red}</style></head><body><h1>Evidence</h1>"
+            + "<table><thead><tr><th>Step</th><th>Result</th></tr></thead><tbody><tr><td colspan=\"2\">login &lt; ok</td></tr></tbody></table>"
+            + "<pre><code>dotnet test</code></pre><p>See <b>below</b><br>done</p><img alt=\"shot\" src=\"data:image/png;base64,iVBORw0KGgo=\" width=\"40\"></body></html>";
+
+        var cleaned = Clean("report.html", Page);
+
+        foreach (var kept in new[] { "<h1>Evidence</h1>", "<th>Step</th>", "colspan=\"2\"", "login &lt; ok", "<pre><code>dotnet test</code></pre>", "<b>below</b>", "<br>", "alt=\"shot\"", "src=\"data:image/png;base64,iVBORw0KGgo=\"", "width=\"40\"" })
+        {
+            Assert.Contains(kept, cleaned, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("color:red", cleaned, StringComparison.Ordinal);
+    }
 }
