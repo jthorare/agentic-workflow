@@ -81,6 +81,19 @@ internal static partial class Labels
     /// <summary>The dirty badge of a worktree the server could not read within its time limit: what it holds is unknown, and it is treated as having changes.</summary>
     internal const string WorktreeNotRead = "Not read in time";
 
+    /// <summary>What "Not read in time" means, for the badge's tip and for assistive tech.</summary>
+    internal const string WorktreeNotReadTip = "Git took too long here. Sindri treats this worktree as having changes until it can read it.";
+
+    /// <summary>The line above the list when some worktrees could not be read: "2 worktrees were not read in time. Sindri treats them as having changes."</summary>
+    /// <param name="count">How many were not read.</param>
+    /// <returns>The words; empty for 0.</returns>
+    internal static string WorktreesNotRead(int count) => count switch
+    {
+        0 => string.Empty,
+        1 => "1 worktree was not read in time. Sindri treats it as having changes.",
+        _ => string.Create(CultureInfo.InvariantCulture, $"{count} worktrees were not read in time. Sindri treats them as having changes."),
+    };
+
     /// <summary>The badge of a record whose folder is gone.</summary>
     internal const string WorktreeMissing = "Folder gone";
 

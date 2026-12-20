@@ -63,6 +63,52 @@ public sealed class WorktreesPageViewModelTests
     }
 
     [Fact]
+    public async Task A_row_that_was_not_read_explains_itself_and_a_row_that_was_read_does_not()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "slow", dirty: true) with { NotRead = true }, Wt.Tracked("wt_b", "edited", dirty: true));
+
+        var page = await Shown();
+
+        Assert.Equal("Git took too long here. Sindri treats this worktree as having changes until it can read it.", page.Rows[0].DirtyTip);
+        Assert.Null(page.Rows[1].DirtyTip);
+    }
+
+    [Theory]
+    [InlineData(0, "")]
+    [InlineData(1, "1 worktree was not read in time. Sindri treats it as having changes.")]
+    [InlineData(2, "2 worktrees were not read in time. Sindri treats them as having changes.")]
+    public async Task The_page_says_once_how_many_worktrees_were_not_read(int unread, string line)
+    {
+        _server.SeedWorktrees([Wt.Tracked("wt_z", "read"), .. Enumerable.Range(0, unread).Select(static i => (char)('a' + i)).Select(static c => Wt.Tracked("wt_" + c, "slow/" + c, dirty: true) with { NotRead = true })]);
+
+        var page = await Shown();
+
+        Assert.Equal((line, unread > 0), (page.NotReadText, page.HasNotRead));
+    }
+
+    [Fact]
+    public async Task Try_again_says_it_is_reading_and_the_line_goes_when_every_worktree_was_read()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "slow", dirty: true) with { NotRead = true });
+        var page = await Shown();
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "slow"));
+        List<string> words = [];
+        page.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(page.RetryText), StringComparison.Ordinal))
+            {
+                words.Add(page.RetryText);
+            }
+        };
+
+        await page.Retry(Token);
+
+        Assert.Equal([Labels.ReadingWorktrees, Labels.TryAgain], words, StringComparer.Ordinal);
+        Assert.Equal((string.Empty, false), (page.NotReadText, page.HasNotRead));
+        Assert.False(Assert.Single(page.Rows).IsDirty);
+    }
+
+    [Fact]
     public async Task The_page_lists_tracked_worktrees_then_the_ones_nobody_tracks()
     {
         _server.SeedWorktrees(Wt.Tracked("wt_a", "boards/ui", dirty: true), Wt.Tracked("wt_b", "fix/done", reclaimable: true), Wt.Orphan("scratch"));

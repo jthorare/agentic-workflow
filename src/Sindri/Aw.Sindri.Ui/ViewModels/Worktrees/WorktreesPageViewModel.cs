@@ -13,6 +13,7 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     private readonly ISindriApi _api;
     private readonly HashSet<string> _removing = new(StringComparer.Ordinal);
     private Uri? _url;
+    private bool _retrying;
 
     /// <summary>The page over its port.</summary>
     /// <param name="api">The API.</param>
@@ -113,6 +114,20 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     /// <summary>True when a repo holds as many tracked worktrees as the cap allows.</summary>
     public bool IsAtCap { get; private set => Set(ref field, value); }
 
+    /// <summary>The line above the list that says how many worktrees were not read in time; empty when all were.</summary>
+    public string NotReadText
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasNotRead));
+        }
+    } = string.Empty;
+
+    /// <summary>True when a worktree was not read in time: the line and its Try again show.</summary>
+    public bool HasNotRead => NotReadText.Length > 0;
+
     /// <summary>True until the first answer.</summary>
     public bool IsReading { get; private set => Set(ref field, value); } = true;
 
@@ -128,6 +143,9 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     /// <summary>True once there is a result to say, so the region's resting words are never read.</summary>
     public bool IsAnnouncing { get; private set => Set(ref field, value); }
 
+    /// <summary>The Try again button's words: "Reading worktrees…" while its read is on its way, in the button so the rows under it don't move.</summary>
+    public string RetryText { get; private set => Set(ref field, value); } = Labels.TryAgain;
+
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The page's name.</summary>
     public string Title => Labels.WorktreesPage;
@@ -135,17 +153,30 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     /// <summary>What the page is for, in one line.</summary>
     public string Purpose => Labels.WorktreesPurpose;
 
-    /// <summary>The Try again button's words.</summary>
-    public string RetryText => Labels.TryAgain;
-
     /// <summary>"Reading worktrees…" until the first answer.</summary>
     public string ReadingText => Labels.ReadingWorktrees;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>Reads again after a failed read.</summary>
+    /// <summary>Reads again after a failed read, or one that left worktrees out, and says so while it does: such a read takes up to 20 s. A second press while it reads does nothing.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that ends when the list is shown.</returns>
-    internal Task Retry(CancellationToken cancellationToken) => _url is { } url ? Refresh(url, cancellationToken) : Task.CompletedTask;
+    internal async Task Retry(CancellationToken cancellationToken)
+    {
+        if (_url is not { } url || _retrying)
+        {
+            return;
+        }
+
+        (_retrying, RetryText) = (true, Labels.ReadingWorktrees);
+        try
+        {
+            await Refresh(url, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            (_retrying, RetryText) = (false, Labels.TryAgain);
+        }
+    }
 
     /// <summary>The control plane connected or an event came: remembers where the API is, and reads only while the page is shown.</summary>
     /// <param name="url">The API's base URL.</param>
@@ -181,7 +212,7 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         if (read.IsError)
         {
             // the last good rows stay under the failed text; an earlier "Removed 2" is not left standing over them
-            (IsFailed, FailedText, ShowRetry, NoteText) = (Rows.Count == 0, Labels.WorktreesFailed(read.Error), true, string.Empty);
+            (IsFailed, FailedText, ShowRetry, NoteText, NotReadText) = (Rows.Count == 0, Labels.WorktreesFailed(read.Error), true, string.Empty, string.Empty);
             return;
         }
 
@@ -202,6 +233,7 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         IsEmpty = Rows.Count == 0;
         var untracked = Rows.Count(static r => !r.View.Tracked);
         Head = Labels.WorktreesHead(Rows.Count - untracked, untracked);
+        NotReadText = Labels.WorktreesNotRead(Rows.Count(static r => r.View.NotRead));
         EmptyText = IsEmpty ? Labels.WorktreesEmpty : string.Empty;
         DiskText = Rows.Any(static r => r.View.DiskBytes is not null) ? Labels.WorktreesDisk(ByteSize.Format(Rows.Sum(static r => r.View.DiskBytes ?? 0))) : string.Empty;
         ShowCap(read.Value.Cap);
