@@ -23,7 +23,7 @@ namespace Aw.Sindri.Tests.Remote;
 public sealed class RemoteApprovalTests
 {
     [Fact(Timeout = 60_000)]
-    public async Task A_paired_devices_yes_lets_the_high_risk_command_run()
+    public async Task A_paired_devices_yes_lets_the_high_risk_command_run_until_the_device_is_revoked()
     {
         var ct = TestContext.Current.CancellationToken;
         using var home = new TempHome();
@@ -34,7 +34,7 @@ public sealed class RemoteApprovalTests
         Assert.True((await app.Services.GetRequiredService<IRemoteListener>().Open(ct)).IsSuccess);
         var store = app.Services.GetRequiredService<IPairedDeviceStore>();
         _ = (await store.Mint(RemoteSecrets.Hash("test-code"), RemoteSecrets.CodeLife, ct)).Value;
-        _ = (await store.Pair(RemoteSecrets.Hash("test-code"), RemoteSecrets.Hash("test-credential-of-this-host"), "phone", ct)).Value;
+        var device = (await store.Pair(RemoteSecrets.Hash("test-code"), RemoteSecrets.Hash("test-credential-of-this-host"), "phone", ct)).Value.Device!;
         var run = WorkflowRunId.Of(WorkflowSlug.From("deploy"), 1, 1);
         _ = (await app.Services.GetRequiredService<IWorkflowRunStore>().Insert(new WorkflowRun(run, WorkflowId.From("WF-00000000000000000000000000000001"), 1, "{\"kind\":\"manual\"}",
             WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, KnownInstants.Epoch, EndedAt: null), ct)).Value;
@@ -44,10 +44,20 @@ public sealed class RemoteApprovalTests
 
         Assert.Equal(HttpStatusCode.OK, answered.Status);
         var given = Assert.Single(answerer.Answers);
+        Assert.Equal("remote:" + device.Id.Value, given.By);
         var commands = new CountingCommands();
         var config = new JsonObject { ["command"] = new JsonArray("terraform", "apply"), ["cwd"] = "/work/infra", ["risk"] = "high", ["approvalNode"] = "ask" };
-        var gate = await new CommandGateBlock(commands).Execute(BlockFakes.Context(config, new(StringComparer.Ordinal) { ["ask.answeredBy"] = given.By, ["ask.answer"] = given.Text }), ct);
+        var block = new CommandGateBlock(commands, app.Services.GetRequiredService<IOwnerDevices>());
+        var values = new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["ask.answeredBy"] = given.By, ["ask.answer"] = given.Text };
+        var gate = await block.Execute(BlockFakes.Context(config, values), ct);
         Assert.Equal(["succeeded"], gate.Value.Taken, StringComparer.Ordinal);
+        Assert.Equal("approved from phone", gate.Value.Outputs["reason"]!.GetValue<string>());
+        Assert.Equal(1, commands.Runs);
+
+        // the same yes, with the device revoked before the command's turn
+        Assert.True((await store.Revoke(device.Id, "human:cli", ct)).IsSuccess);
+        var later = await block.Execute(BlockFakes.Context(config, values), ct);
+        Assert.Equal(["refused"], later.Value.Taken, StringComparer.Ordinal);
         Assert.Equal(1, commands.Runs);
     }
 

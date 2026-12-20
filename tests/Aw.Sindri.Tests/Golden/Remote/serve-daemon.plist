@@ -18,6 +18,8 @@
   </dict>
   <key>ThrottleInterval</key>
   <integer>30</integer>
+  <key>ExitTimeOut</key>
+  <integer>90</integer>
   <key>ProcessType</key>
   <string>Interactive</string>
   <key>EnvironmentVariables</key>

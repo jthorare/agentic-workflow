@@ -150,6 +150,21 @@ public abstract class PairedDeviceStoreContract
     }
 
     [Fact]
+    public async Task Asking_whether_a_code_pairs_reads_the_same_rule_and_uses_nothing_up()
+    {
+        var store = Create();
+        Expect.True(!(await store.Pairs("code-1", Token)).Value);
+        _ = await store.Mint("code-1", _life, Token);
+        _ = await store.Mint("code-2", _life, Token);
+
+        Expect.True(!(await store.Pairs("code-1", Token)).Value);   // replaced
+        Expect.True(!(await store.Pairs("wrong", Token)).Value);
+        Expect.True((await store.Pairs("code-2", Token)).Value);
+        Expect.True((await store.Pair("code-2", "token-2", "laptop", Token)).Value.Device is not null);
+        Expect.True(!(await store.Pairs("code-2", Token)).Value);   // used
+    }
+
+    [Fact]
     public async Task A_new_code_retires_the_one_before_it()
     {
         var store = Create();

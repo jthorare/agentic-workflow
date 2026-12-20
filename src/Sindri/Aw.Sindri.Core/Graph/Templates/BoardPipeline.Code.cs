@@ -4,11 +4,11 @@ namespace Aw.Sindri.Core.Graph.Templates;
 
 internal static partial class BoardPipeline
 {
-    // why: the node's code is compiled on its own and can't call CallerContext, so the prefix is written into it.
-    private const string Human =
-        "const string human = \"" + CallerContext.HumanPrefix + "\";\n" +
+    // why: the node's code is compiled on its own and can't call OwnerApproval, so its prefixes are written into it. It can't look a device up either, so a device revoked after its yes still counts here (issue 5654).
+    private static readonly string Human =
+        "string[] owner = [\"" + string.Join("\", \"", OwnerApproval.ActorPrefixes) + "\"];\n" +
         "var actor = input?.GetValue<string>();\n" +
-        "if (actor is null || !actor.StartsWith(human, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(actor[human.Length..]))\n" +
+        "if (actor is null || !owner.Any(p => actor.StartsWith(p, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(actor[p.Length..])))\n" +
         "    throw new InvalidOperationException(\"A human must decide the plan\");\n" +
         "return JsonValue.Create(true);";
 

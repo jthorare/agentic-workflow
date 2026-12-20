@@ -8,7 +8,8 @@ namespace Aw.Sindri.Features.RemoteAccess;
 /// <param name="store">The state and the devices.</param>
 /// <param name="listener">The remote port.</param>
 /// <param name="builds">Names the build that answers.</param>
-internal sealed class RemoteStatusReader(IPairedDeviceStore store, IRemoteListener listener, IBuildStamps builds)
+/// <param name="wrongCodes">Counts the wrong pair codes past the limit.</param>
+internal sealed class RemoteStatusReader(IPairedDeviceStore store, IRemoteListener listener, IBuildStamps builds, RemoteWrongCodes wrongCodes)
 {
     internal async ValueTask<Result<RemoteStatusResponse>> Read(CancellationToken cancellationToken)
     {
@@ -29,6 +30,7 @@ internal sealed class RemoteStatusReader(IPairedDeviceStore store, IRemoteListen
             ? devices.Error
             : new RemoteStatusResponse(state.Value.Enabled, Running: true, listener.Listening,
                 state.Value.Enabled && !listener.Listening ? listener.ClosedReason : null, listener.Port, install.Value, builds.Running() ?? "dev",
-                RemoteTunnel.Command(listener.Port, listener.SshTarget), RemoteTunnel.Url(listener.Port), [.. devices.Value.Select(RemoteDeviceView.From)]);
+                RemoteTunnel.Command(listener.Port, listener.SshTarget), RemoteTunnel.Url(listener.Port), [.. devices.Value.Select(RemoteDeviceView.From)])
+            { WrongCodesRefused = wrongCodes.Refused is > 0 and var refused ? refused : null };
     }
 }

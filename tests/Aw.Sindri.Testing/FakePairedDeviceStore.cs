@@ -83,6 +83,15 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     }
 
     /// <inheritdoc/>
+    public ValueTask<Result<bool>> Pairs(string codeHash, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return Done(_codes.Any(c => c.Hash == codeHash && c.Open && c.ExpiresAt > clock.GetUtcNow()));
+        }
+    }
+
+    /// <inheritdoc/>
     public ValueTask<Result<IReadOnlyList<PairedDevice>>> Devices(CancellationToken cancellationToken)
     {
         lock (_gate)

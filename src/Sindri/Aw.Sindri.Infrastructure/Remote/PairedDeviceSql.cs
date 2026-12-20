@@ -14,6 +14,8 @@ internal static class PairedDeviceSql
     internal const string Consume =
         "UPDATE pair_codes SET consumed_at = $now, device_id = $device WHERE code_hash = $hash AND consumed_at IS NULL AND burned_at IS NULL AND expires_at > $now";
 
+    internal const string SelectLiveCode = "SELECT id FROM pair_codes WHERE code_hash = $hash AND consumed_at IS NULL AND burned_at IS NULL AND expires_at > $now";
+
     internal const string RetireOlder = "UPDATE pair_codes SET burned_at = $now WHERE consumed_at IS NULL AND burned_at IS NULL";
 
     internal const string DropOld = "DELETE FROM pair_codes WHERE created_at < $before";

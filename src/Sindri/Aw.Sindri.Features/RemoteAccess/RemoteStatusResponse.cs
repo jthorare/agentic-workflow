@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Aw.Sindri.Features.RemoteAccess;
 
 /// <summary>
@@ -14,4 +16,9 @@ namespace Aw.Sindri.Features.RemoteAccess;
 /// <param name="Tunnel">The ssh command for a machine that opens the tunnel by hand (a phone).</param>
 /// <param name="Url">The address to open through that tunnel.</param>
 /// <param name="Devices">Every paired device, revoked ones too.</param>
-internal sealed record RemoteStatusResponse(bool Enabled, bool Running, bool Listening, string? ClosedReason, int RemotePort, string InstallId, string Version, string Tunnel, string Url, IReadOnlyList<RemoteDeviceView> Devices);
+internal sealed record RemoteStatusResponse(bool Enabled, bool Running, bool Listening, string? ClosedReason, int RemotePort, string InstallId, string Version, string Tunnel, string Url, IReadOnlyList<RemoteDeviceView> Devices)
+{
+    /// <summary>Gets how many wrong pair codes the port turned away past its limit of 10 a minute since Sindri started; null (omitted) when none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? WrongCodesRefused { get; init; }
+}

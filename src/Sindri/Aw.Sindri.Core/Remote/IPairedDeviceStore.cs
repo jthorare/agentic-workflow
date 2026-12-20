@@ -43,6 +43,12 @@ public interface IPairedDeviceStore
     /// <returns>The paired device, or an attempt with no device.</returns>
     public ValueTask<Result<PairAttempt>> Pair(string codeHash, string tokenHash, string name, CancellationToken cancellationToken);
 
+    /// <summary>Whether a code would pair right now. It only reads, so a caller past the cap on wrong codes can be answered without a write.</summary>
+    /// <param name="codeHash">The presented code's SHA-256.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True while the code is unused, not replaced and unexpired.</returns>
+    public ValueTask<Result<bool>> Pairs(string codeHash, CancellationToken cancellationToken);
+
     /// <summary>Lists every device, revoked ones included, newest pairing first.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The devices.</returns>

@@ -84,6 +84,8 @@ public sealed class RemotePairingExchangeTests(RemoteHost host) : IClassFixture<
         }
 
         Assert.Equal(before, await PairRows());
+        var status = await host.Owner.Ask(CallerRequests.Get("/sindri/remote", CallerRequests.Human(host.Token.Value)));
+        Assert.Contains("\"wrongCodesRefused\":6", status.Body, StringComparison.Ordinal);   // the owner still sees it
     }
 
     // The pairing attempts the ledger holds.

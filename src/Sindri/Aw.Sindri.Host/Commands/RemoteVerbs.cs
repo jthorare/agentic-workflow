@@ -81,6 +81,11 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
                 .Append("then the address there:         ").Append(status.Url).Append('\n');
         }
 
+        if (status.WrongCodesRefused is { } wrong)
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"wrong pair codes turned away past the limit since Sindri started: {wrong} (if that wasn't you, something is guessing; close the port: sindri remote off)\n");
+        }
+
         if (status.Devices.Count == 0)
         {
             return text.Append("no paired devices (pair one: sindri remote pair)\n").ToString();

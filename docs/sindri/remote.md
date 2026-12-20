@@ -14,7 +14,7 @@ Open the Sindri app on the computer. The app starts Sindri, and Sindri opens the
 
 An open port gives nothing to a caller that isn't paired. Such a caller gets the readiness answer, the pair page and the pairing exchange, and nothing else (see "What the remote port checks").
 
-Off means that nothing listens on the port. `sindri remote off` answers once the port is closed, and a connect is then refused. A connection that hasn't ended after 1 second is cut, so an open stream or a half-sent request can't hold up Sindri's other commands. It holds when the off arrives while serve is still opening the port, and when its caller hangs up. An on, an off and serve's start take turns, so the port always ends as the last one left it. The TLA+ model is in `specs/tla/RemoteSwitch/`.
+Off means that nothing listens on the port. `sindri remote off` answers once the port is closed, and a connect is then refused. A connection that hasn't ended after 1 second is cut, so an open stream or a half-sent request can't hold up Sindri's other commands. It holds when the off arrives while serve is still opening the port, and when its caller hangs up. When the off can't be recorded, the port closes all the same, and the error says that the next start opens it again. An on, an off and serve's start take turns, so the port always ends as the last one left it. The TLA+ model is in `specs/tla/RemoteSwitch/`.
 
 ## Connect a phone
 
@@ -47,6 +47,7 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 | `installId` | 32 hex characters, made once per Sindri home. |
 | `version` | The build stamp, or `dev`. |
 | `tunnel`, `url` | An ssh tunnel command and the address behind it. |
+| `wrongCodesRefused` | How many wrong pair codes the port turned away past its limit since Sindri started. The field is left out when there are none. |
 | `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`. |
 
 Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. A session Sindri launched gets `SND-AUTH-002`.
@@ -98,7 +99,7 @@ The local forwarded port may differ from the remote port (`ssh -L 18494:127.0.0.
 
 A pair code is 26 characters, shown in five groups. It lives 5 minutes. One code is active at a time: a new code replaces the one before it. The exchange compares and uses the code in one SQL statement inside one write transaction, so one code pairs one device.
 
-A wrong code changes nothing. A right code always pairs. Only wrong codes count toward the port's limit of 10 a minute. Past the limit a wrong code gets 429 `SND-REMOTE-005` with `Retry-After`. This departs from the first design, which burned a code after three wrong tries. A code has 128 random bits and lives 5 minutes, so a guess can't win. A burn would let any local process on the host block the owner with three requests.
+A wrong code changes nothing. A right code always pairs. Only wrong codes count toward the port's limit of 10 a minute. Past the limit a wrong code gets 429 `SND-REMOTE-005` with `Retry-After`, and nothing is written to the ledger. `sindri remote status` shows how many it turned away since Sindri started. This departs from the first design, which burned a code after three wrong tries. A code has 128 random bits and lives 5 minutes, so a guess can't win. A burn would let any local process on the host block the owner with three requests.
 
 ## Where the page keeps the credential
 
@@ -150,13 +151,26 @@ A revoked device never pairs again by itself. It pairs again only when a person 
 A paired device is the owner on another machine, with a short list of rights. The list is an allow list in `RemoteScope` (`src/Sindri/Aw.Sindri.Core/Remote/RemoteScope.cs`). The test golden `tests/Aw.Sindri.Tests/Golden/Remote/allowed-routes.txt` holds every open route.
 
 - Boards: read them, move, reopen, add and link cards.
-- What needs you: read it, settle a decision, answer a question.
+- What needs you: read it, settle a decision, answer a question. Your yes from a paired device also approves a high-risk command, as your yes at the keyboard does (see "High-risk questions").
 - The wall: the sessions and each session's terminal.
 - The open-PR radar: the review list and one review.
 - Linear: read issues and projects, edit, comment, triage.
 - The app's shell: ping, status, the event stream, the command catalog.
 
 Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, session launch, workflows, todos and messages. The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants and Mate have no route on main yet, so the list doesn't name them.
+
+### High-risk questions
+
+A workflow can ask before it pushes, merges, deploys, deletes or spends extra usage. Your yes counts at the keyboard and on a paired device. A session Sindri launched can't answer such a question, and neither can a caller that isn't paired. The refusal comes before the answer is stored, so the question stays open.
+
+- Each question row of `GET /sindri/needs-you` carries `highRisk`. A risk Sindri doesn't know yet reads as `true`. A phone can ask for Face ID before it sends such an answer. Sindri can't prove that the phone did.
+- The run's record names the device: `approved from <device name>`.
+- Sindri looks the device up again right before the command runs. If you revoked it after its yes, the command doesn't run.
+- **The board's plan step doesn't look the device up.** In `board-plan-build`, a yes from a phone still starts the local build when you revoke the phone before the next step runs. After that yes an agent builds and commits on this machine, another agent reviews, and you get a report. No later step pushes, merges or runs a command by itself. But if your profile gives agents a GitHub push token, the build agent can push its own branch and open a PR. [Issue 5654](https://github.com/jthorare/agentic-workflow/issues/5654) closes this.
+
+**What a stolen phone can do until you revoke it.** It can do everything in this section: approve a push, a merge, a deploy or a delete that a workflow asks about, and type into a session's terminal. Face ID on the phone is the phone's own lock, not Sindri's. So revoke a lost phone first: `sindri remote revoke <device>`.
+
+To let only the keyboard approve, change `PairedDevicesCount` in `src/Sindri/Aw.Sindri.Core/Commands/OwnerApproval.cs`. Both checks read it.
 
 **A paired device can type into a session's terminal.** That is a shell on the host, as the host's user. Treat a paired device like an ssh key for this machine: pair only devices you own, and revoke one you lose.
 

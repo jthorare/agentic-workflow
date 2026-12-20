@@ -117,6 +117,14 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
         }
     }
 
+    public async ValueTask<Result<bool>> Pairs(string codeHash, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(codeHash);
+        var read = new SqlStatement(PairedDeviceSql.SelectLiveCode, c => c.Bind("$hash", codeHash).Bind("$now", PairedDeviceSql.Stamp(clock.GetUtcNow())));
+        var rows = await Read(read, PairedDeviceSql.TextMapper.Instance, cancellationToken).ConfigureAwait(false);
+        return rows.IsError ? rows.Error : rows.Value.Count > 0;
+    }
+
     public async ValueTask<Result<IReadOnlyList<PairedDevice>>> Devices(CancellationToken cancellationToken) =>
         await Read(new SqlStatement(PairedDeviceSql.SelectDevice + " ORDER BY paired_at DESC, id DESC"), PairedDeviceSql.DeviceMapper.Instance, cancellationToken).ConfigureAwait(false);
 

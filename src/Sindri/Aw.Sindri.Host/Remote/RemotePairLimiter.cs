@@ -1,8 +1,9 @@
 namespace Aw.Sindri.Host.Remote;
 
 /// <summary>
-/// The cap on pairing attempts (boards PR 13): 10 a minute for the whole remote port, counted before a body is read. Behind an ssh tunnel every caller is
-/// 127.0.0.1, so the cap is global, not per address. Only wrong codes spend it, so it slows guessing and never locks the owner out; a 128-bit code needs no cap to stay unguessable.
+/// The cap on wrong pair codes (boards PR 13): 10 a minute for the whole remote port. Behind an ssh tunnel every caller is 127.0.0.1, so the cap is global, not per address. An
+/// attempt takes its place before anything is written and a right code gives it back, so wrong codes write at most 10 audit rows a minute. Past the cap the endpoint only looks the
+/// code up, so a right one still pairs and nobody can lock the owner out. A 128-bit code needs no cap to stay unguessable.
 /// </summary>
 /// <param name="clock">The clock the window runs on.</param>
 internal sealed class RemotePairLimiter(TimeProvider clock)
@@ -34,6 +35,15 @@ internal sealed class RemotePairLimiter(TimeProvider clock)
 
             _count++;
             return null;
+        }
+    }
+
+    /// <summary>Gives an attempt's place back: its code was right.</summary>
+    internal void GiveBack()
+    {
+        lock (_gate)
+        {
+            _count = Math.Max(0, _count - 1);   // a new minute may have started since
         }
     }
 }

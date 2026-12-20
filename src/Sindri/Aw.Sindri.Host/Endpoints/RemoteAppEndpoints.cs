@@ -53,26 +53,41 @@ internal static class RemoteAppEndpoints
         return TypedResults.Bytes(asset.Value.Body, asset.Value.ContentType);
     }
 
-    // A right code always pairs. A wrong one counts against the port's 10 a minute, and past that the answer is 429 with when to come back: the cap slows
-    // guessing and never locks the owner out, because nothing but wrong codes spends it.
-    private static async Task<IResult> Pair(HttpContext context, PairDeviceBody body, IService<PairDeviceRequest, PairDeviceResponse> service, RemotePairLimiter limiter, CancellationToken ct)
+    // A right code always pairs. A wrong one counts against the port's 10 a minute. Past that the code is only looked up, so a wrong one is told when to come back
+    // (429) and writes nothing: the service behind this writes an audit row for each attempt it sees.
+    private static async Task<IResult> Pair(HttpContext context, PairDeviceBody body, IService<PairDeviceRequest, PairDeviceResponse> service, RemotePairLimiter limiter, IPairedDeviceStore store, RemoteWrongCodes wrongCodes, CancellationToken ct)
     {
         if (RemoteGate.Caller(context) is null)
         {
             return Refused(Core.SindriErrors.RemotePageNotFound.With("There is no such page here"));
         }
 
+        var wait = limiter.Take();
+        if (wait is { } left && !await Pairs(store, body.Code, ct).ConfigureAwait(false))
+        {
+            wrongCodes.Add();
+            return Capped(context, left);
+        }
+
         var paired = await service.Handle(new PairDeviceRequest(body.Code, body.Name), ct).ConfigureAwait(false);
+        if (wait is null && (paired.IsSuccess || !string.Equals(paired.Error.Code, Core.SindriErrors.RemotePairRefused.Code, StringComparison.Ordinal)))
+        {
+            limiter.GiveBack();   // only a wrong code spends the cap
+        }
+
         if (paired.IsSuccess)
         {
             return TypedResults.Ok(new RemotePaired(paired.Value.DeviceId, paired.Value.Name, paired.Value.Token));
         }
 
-        if (!string.Equals(paired.Error.Code, Core.SindriErrors.RemotePairRefused.Code, StringComparison.Ordinal) || limiter.Take() is not { } wait)
-        {
-            return Refused(paired.Error);
-        }
+        return Refused(paired.Error);
+    }
 
+    private static async ValueTask<bool> Pairs(IPairedDeviceStore store, string? typed, CancellationToken ct) =>
+        RemoteSecrets.NormalizeCode(typed) is { } code && await store.Pairs(RemoteSecrets.Hash(code), ct).ConfigureAwait(false) is { IsSuccess: true, Value: true };
+
+    private static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult Capped(HttpContext context, TimeSpan wait)
+    {
         var seconds = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds));
         context.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
         return Refused(Core.SindriErrors.RemotePairRateLimited.With(

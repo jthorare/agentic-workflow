@@ -24,4 +24,21 @@ public sealed class RemotePairLimiterTests
         Assert.Equal(TimeSpan.FromSeconds(40), eleventh);
         Assert.Null(afterTheMinute);
     }
+
+    [Fact]
+    public void A_right_code_gives_its_place_back_and_never_more_than_it_took()
+    {
+        var limiter = new RemotePairLimiter(new FakeTimeProvider(KnownInstants.Epoch));
+        limiter.GiveBack();
+        for (var attempt = 0; attempt < RemotePairLimiter.PerMinute; attempt++)
+        {
+            Assert.Null(limiter.Take());
+        }
+
+        Assert.NotNull(limiter.Take());
+        limiter.GiveBack();
+
+        Assert.Null(limiter.Take());
+        Assert.NotNull(limiter.Take());
+    }
 }

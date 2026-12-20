@@ -26,6 +26,9 @@ public sealed record CallerContext(CallerClass Class, bool Terminal, string Acto
     /// <summary>What every remote actor starts with ('remote:dev_…').</summary>
     internal const string RemotePrefix = "remote:";
 
+    /// <summary>What a paired device's actor starts with; 'remote:pairing', a caller with no device yet, doesn't.</summary>
+    internal const string RemoteDevicePrefix = RemotePrefix + DeviceId.Prefix;
+
     /// <summary>Gets the paired device behind a <see cref="CallerClass.RemoteHuman"/> caller; null for every other caller and for a pairing attempt.</summary>
     public DeviceId? RemoteDevice { get; init; }
 

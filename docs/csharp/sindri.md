@@ -894,7 +894,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 
 | Code | When |
 |---|---|
-| `SND-TRIAGE-001` | A session or service answered a high-risk question (push, merge, deploy, delete, extra usage, or an `action` the triage doesn't know as harmless), or one whose risk the views can't confirm yet: it stays for the owner. Any caller may answer a low-risk question. The owner's reopen of a high-risk row gets the same code: only the owner answers it |
+| `SND-TRIAGE-001` | A session or service answered a high-risk question (push, merge, deploy, delete, extra usage, or an `action` the triage doesn't know as harmless), or one whose risk the views can't confirm yet: it stays for the owner. A paired device counts as the owner. Any caller may answer a low-risk question. The owner's reopen of a high-risk row gets the same code: only the owner answers it |
 | `SND-TRIAGE-002` | Reopen of an inbox-triage row that is already settled |
 | `SND-TRIAGE-003` | Reopen of an inbox-triage row that is not held |
 | `SND-TRIAGE-004` | No inbox-triage row for that question key, or the views haven't folded it yet (the dispatcher waits and tries again) |

@@ -41,7 +41,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/remote/off"] = "the owner's (#4921, OwnerCaller): a launched session gets SND-AUTH-002 and nothing is written; RemoteSessionRefusalTests proves it, RemoteAccessServiceTests covers the owner's",
         ["POST /sindri/remote/pair-codes"] = "the owner's (#4921, OwnerCaller): a launched session gets SND-AUTH-002 and nothing is written; RemoteSessionRefusalTests proves it, RemoteAccessServiceTests covers the owner's",
         ["POST /sindri/remote/devices/{id}/revoke"] = "the owner's (#4921, OwnerCaller): a launched session gets SND-AUTH-002 and nothing is written; RemoteSessionRefusalTests proves it, RemoteAccessServiceTests covers the owner's",
-        ["POST /app/pair"] = "a paired device's, on the remote port only: on Sindri's own port it is refused for every caller (RemotePortIsolationAndAuthTests), and it writes no ledger event",
+        ["POST /app/pair"] = "a paired device's, on the remote port only: on Sindri's own port it is refused for every caller (RemotePortIsolationAndAuthTests); on the remote port its only event is the command.handled row with the actor remote:pairing (RemotePairingExchangeTests)",
         ["POST /app/ticket"] = "a paired device's, on the remote port only: on Sindri's own port it is refused for every caller (RegisterBeforeRecheckRevokeTests), and it writes no ledger event",
         ["POST /sindri/views/rebuild"] = "replays the ledger into views.db: it appends no event",
         ["POST /sindri/todos/note/check"] = "a dry check: writes nothing to the vault, the profile or the ledger (CheckTodoNoteService.cs:16)",

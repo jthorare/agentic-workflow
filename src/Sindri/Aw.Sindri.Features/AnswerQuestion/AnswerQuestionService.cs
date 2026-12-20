@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.AnswerQuestion;
 
 /// <summary>
 /// Answers a question by run and node ('sindri answer', the workflow_answer tool). Any caller may answer a low-risk question, and the answer carries the caller's actor. A high-risk question (a push, merge,
-/// deploy, delete or extra usage, or an unknown verb the asking node declared; <see cref="TriageRules"/>) is for the person at the keyboard: a session or service gets 'SND-TRIAGE-001'. A question whose
+/// deploy, delete or extra usage, or an unknown verb the asking node declared; <see cref="TriageRules"/>) is the owner's, at the keyboard or on a paired device (<see cref="OwnerApproval"/>): a session or service gets 'SND-TRIAGE-001' before anything is stored, so the question stays open. A question whose
 /// risk the views can't confirm counts as high, so a gap in the views never opens a door. <see cref="QuestionDelivery"/> then checks, delivers and records the answer.
 /// </summary>
 /// <param name="delivery">Delivers the answer.</param>
@@ -22,7 +22,7 @@ internal sealed class AnswerQuestionService(QuestionDelivery delivery, ICallerCo
     public async ValueTask<Result<AnswerQuestionResponse>> Handle(AnswerQuestionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "answering a high-risk question") is not null && await HighRisk(request, cancellationToken).ConfigureAwait(false) is { } refused)
+        if (OwnerApproval.Refusal(callers, "answering a high-risk question") is not null && await HighRisk(request, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
@@ -31,7 +31,7 @@ internal sealed class AnswerQuestionService(QuestionDelivery delivery, ICallerCo
         return delivered.IsError ? delivered.Error : new AnswerQuestionResponse(request.Run, request.Node, delivered.Value, request.By);
     }
 
-    /// <summary>For a non-human caller: null when the stored triage row says low risk, else 'SND-TRIAGE-001' (or the read's error).</summary>
+    /// <summary>For a caller that isn't the owner: null when the stored triage row says low risk, else 'SND-TRIAGE-001' (or the read's error).</summary>
     private async ValueTask<Error?> HighRisk(AnswerQuestionRequest request, CancellationToken cancellationToken)
     {
         var key = TriageRules.KeyOf(request.Run, request.Node, request.Item);
@@ -44,7 +44,7 @@ internal sealed class AnswerQuestionService(QuestionDelivery delivery, ICallerCo
         return row.Value is { Risk: TriageRisk.Low }
             ? null
             : SindriErrors.TriageHighRisk.With(row.Value is null
-                ? "the question's risk isn't known yet, so it is held for the person at the keyboard (fix: wait a moment and answer again, or answer from your own terminal or the app)"
-                : "a high-risk question is for the person at the keyboard (fix: answer it from your own terminal or the app)");
+                ? "the question's risk isn't known yet, so it is held for the person at the keyboard (fix: wait a moment and answer again, or answer from your own terminal, the app or a paired device)"
+                : "a high-risk question is for the person at the keyboard (fix: answer it from your own terminal, the app or a paired device)");
     }
 }
