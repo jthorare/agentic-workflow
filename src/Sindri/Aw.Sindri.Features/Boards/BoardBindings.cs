@@ -16,14 +16,14 @@ namespace Aw.Sindri.Features.Boards;
 /// Manages column-to-workflow bindings, board `auto_move` settings, and dry-run previews (issue 5248).
 /// Every write is durable in the ledger and projected into `view_board_bindings` / `view_boards`, so restarts preserve bindings.
 /// </summary>
-internal sealed class BoardBindings(
+internal sealed partial class BoardBindings(
     IViewReader views,
     ILedgerStore ledger,
     HeldLease held,
     EventFactory events,
     IProjectorStatus progress,
     IWorkflowStore workflows,
-    TimeProvider clock)
+    TimeProvider clock) : IBoardBindingSync
 {
     internal IViewReader Views { get; } = views;
 
