@@ -30667,6 +30667,30 @@ static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator ==(Aw.Sindri.Core.Boar
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.get -> Aw.Sindri.Core.Boards.BoardCardRunSummary?
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.init -> void
 static Aw.Sindri.Core.Sandbox.Plan.SeatbeltProfile.TraversalAncestors(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan) -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.Sindri.Core.Memory.MemoryContentHash
+Aw.Sindri.Core.Memory.MemoryProjection
+Aw.Sindri.Core.Memory.MemoryProvenance.ContentHash.get -> string?
+Aw.Sindri.Core.Memory.MemoryProvenance.ContentHash.init -> void
+Aw.Sindri.Core.Memory.MemoryProvenance.Provider.get -> string?
+Aw.Sindri.Core.Memory.MemoryProvenance.Provider.init -> void
+Aw.Sindri.Core.Memory.MemoryProvenance.Scope.get -> string?
+Aw.Sindri.Core.Memory.MemoryProvenance.Scope.init -> void
+Aw.Sindri.Core.Memory.MemoryProvenance.SourcePath.get -> string?
+Aw.Sindri.Core.Memory.MemoryProvenance.SourcePath.init -> void
+Aw.Sindri.Core.Memory.MemoryProvenance.TrustLevel.get -> Aw.Sindri.Core.Memory.MemoryTrustLevel?
+Aw.Sindri.Core.Memory.MemoryProvenance.TrustLevel.init -> void
+Aw.Sindri.Core.Memory.MemoryTrustLevel
+Aw.Sindri.Core.Memory.MemoryTrustLevel.AgentWritten = 0 -> Aw.Sindri.Core.Memory.MemoryTrustLevel
+Aw.Sindri.Core.Memory.MemoryTrustLevel.Imported = 1 -> Aw.Sindri.Core.Memory.MemoryTrustLevel
+Aw.Sindri.Core.Memory.MemoryTrustLevel.OwnerAuthored = 2 -> Aw.Sindri.Core.Memory.MemoryTrustLevel
+const Aw.Sindri.Core.Memory.MemoryProjection.End = "<!-- sindri:memory:end -->" -> string!
+const Aw.Sindri.Core.Memory.MemoryProjection.Start = "<!-- sindri:memory:start -->" -> string!
+static Aw.Sindri.Core.Memory.MemoryContentHash.Of(string! text) -> string!
+static Aw.Sindri.Core.Memory.MemoryDedupe.FindExact(Aw.Sindri.Core.Memory.MemoryProvenance! provenance, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Memory.MemoryFact!>! existing) -> Aw.Sindri.Core.Memory.MemoryFact?
+static Aw.Sindri.Core.Memory.MemoryDedupe.FindExact(Aw.Sindri.Core.Memory.MemoryFact! incoming, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Memory.MemoryFact!>! existing) -> Aw.Sindri.Core.Memory.MemoryFact?
+static Aw.Sindri.Core.Memory.MemoryProjection.Apply(string! file, string! block) -> string!
+static Aw.Sindri.Core.Memory.MemoryProjection.Render(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Memory.MemoryFact!>! facts) -> string!
+static Aw.Sindri.Core.Memory.MemoryDedupe.Upgrades(Aw.Sindri.Core.Memory.MemoryFact! existing, Aw.Sindri.Core.Memory.MemoryFact! incoming) -> Aw.Sindri.Core.Memory.MemoryTrustLevel?
 static readonly Aw.Sindri.Core.SindriErrors.GatewayUnreachable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.GatewayBadFrame -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.GatewayBadReply -> Aw.Kernel.ErrorDefinition!
