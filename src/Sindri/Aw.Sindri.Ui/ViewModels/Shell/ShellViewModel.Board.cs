@@ -17,6 +17,9 @@ internal sealed partial class ShellViewModel
     /// <summary>True while Work shows the board.</summary>
     public bool IsBoardShown => IsWork && Board.IsBoard;
 
+    /// <summary>True while the board hub reads: Work shows the board or the Wall (the Wall shows the picked board's sessions, so it needs the pick, issue 5537).</summary>
+    private bool IsBoardHubActive => IsWork && (Board.IsBoard || Board.IsWall);
+
     /// <summary>True while Work's Create button targets Linear (Work -> List -> Linear); on Board, Wall, or Sindri queue it always creates a Sindri item.</summary>
     private bool UsesLinearCreate => Board.IsList && Linear.IsLinear;
 
@@ -46,7 +49,7 @@ internal sealed partial class ShellViewModel
         {
             if (string.Equals(e.PropertyName, nameof(IsWork), StringComparison.Ordinal))
             {
-                Board.SetShown(IsBoardShown);
+                Board.SetShown(IsBoardHubActive);
             }
         };
         Board.ConnectRequested += (_, _) => GoTo(PageId.Connections);   // Connect GitHub for PR Radar opens the Connections page
@@ -93,7 +96,7 @@ internal sealed partial class ShellViewModel
     private void BoardShownChanged()
     {
         Changed(nameof(IsBoardShown), nameof(IsFixedPage), nameof(WorkCreateText), nameof(CanWorkCreate), nameof(WorkCreateTip));
-        Board.SetShown(IsBoardShown);
+        Board.SetShown(IsBoardHubActive);
         Linear.SetShown(IsWork && Board.IsList);
     }
 }

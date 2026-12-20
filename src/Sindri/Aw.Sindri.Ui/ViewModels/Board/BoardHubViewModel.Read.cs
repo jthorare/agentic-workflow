@@ -127,6 +127,7 @@ internal sealed partial class BoardHubViewModel
         (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
         HasBoard = true;
         RecomputeStripMetrics();
+        SyncDetailChat(SelectedCard);
         Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
     }
 
@@ -235,5 +236,37 @@ internal sealed partial class BoardHubViewModel
 
         var focused = await _api.FocusRex(url, block, cancellationToken).ConfigureAwait(true);
         return focused.IsError ? focused.Error : null;
+    }
+
+    private void CancelFollowUpRefresh()
+    {
+        _followUpCts?.Cancel();
+        _followUpCts?.Dispose();
+        _followUpCts = null;
+    }
+
+    // why: bound workflow dispatch happens asynchronously after a card move or manual run start; a single short follow-up refresh surfaces the new run status right away.
+    private void ScheduleFollowUpRefresh(Uri url)
+    {
+        CancelFollowUpRefresh();
+        var cts = new CancellationTokenSource();
+        _followUpCts = cts;
+        _ = RunFollowUpRefreshAsync(url, cts);
+    }
+
+    private async Task RunFollowUpRefreshAsync(Uri url, CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(1500), PeekTerminal.Clock, cts.Token).ConfigureAwait(true);
+            if (!cts.IsCancellationRequested && ReferenceEquals(_followUpCts, cts))
+            {
+                await Refresh(url, cts.Token).ConfigureAwait(true);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // superseded or disposed
+        }
     }
 }

@@ -39,6 +39,9 @@ internal static class BoardRows
         new(ActionId.From("SyncRexWall"), typeof(SyncRexWallRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/wall", ShellRows.Form("sindri board wall <board> [--rebuild] [--json] [--no-start]"), "ready"),
+        new(ActionId.From("RestoreRexWall"), typeof(RestoreRexWallRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/boards/{board}/wall/restore", ShellRows.Form("sindri board wall <board> --restore [--json] [--no-start]"), "ready"),
     ];
 
     // the card writes: desk class with SessionOk so authenticated agent sessions have full parity with the owner; each reads the card through the views

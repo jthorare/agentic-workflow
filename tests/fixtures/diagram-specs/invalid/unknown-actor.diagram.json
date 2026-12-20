@@ -1,0 +1,15 @@
+{
+  "format": "sequence-rail",
+  "title": "x",
+  "actors": [
+    "A",
+    "B"
+  ],
+  "messages": [
+    {
+      "from": "A",
+      "to": "C",
+      "label": "hi"
+    }
+  ]
+}

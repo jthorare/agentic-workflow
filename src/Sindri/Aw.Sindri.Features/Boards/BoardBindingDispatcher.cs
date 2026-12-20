@@ -271,8 +271,13 @@ internal sealed class BoardBindingDispatcher(
             payload[key] = value;
         }
 
-        // why: CardBoundRun.CardOf reads trigger.payload.cardId; always stamp the bound card so templates and hands-off cancellation bind reliably
+        // why: CardBoundRun.CardOf reads trigger.payload.cardId; always stamp cardId, title, and issueKey so templates and hands-off cancellation bind reliably
         payload["cardId"] = card.Id.Value;
+        payload["title"] ??= card.Title;
+        if (card.IssueKey is { Length: > 0 } issueKey)
+        {
+            payload["issueKey"] ??= issueKey;
+        }
         var trigger = new JsonObject
         {
             ["kind"] = "board_binding",

@@ -17,6 +17,9 @@ namespace Aw.Sindri.Core.Reviews;
 /// <param name="RequiredText">"2 open" or "none open"; null with <paramref name="RequiredOpen"/>.</param>
 /// <param name="ClaimsDoc">Whether the PR names a design doc.</param>
 /// <param name="Href">The page model's path.</param>
+/// <param name="Labels">The PR's label names, in the order GitHub lists them; empty when it has none or the record predates them.</param>
+/// <param name="CommentCount">The PR's comments and review comments together; null when unknown.</param>
+/// <param name="Decision">One of <see cref="ReviewDecision"/>: "approved" or "changes" from the reviewers' latest verdicts; null when no reviewer gave one.</param>
 public sealed record ReviewRow(
     string Repo,
     int Number,
@@ -33,4 +36,7 @@ public sealed record ReviewRow(
     string RequiredState,
     string? RequiredText,
     bool ClaimsDoc,
-    string Href);
+    string Href,
+    IReadOnlyList<string> Labels,
+    int? CommentCount,
+    string? Decision);
