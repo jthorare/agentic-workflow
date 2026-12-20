@@ -2178,6 +2178,10 @@
         "rexBlock": {
           "type": "string",
           "description": "The REX_BLOCK of your own environment; needed only when Sindri did not start this session"
+        },
+        "title": {
+          "type": "string",
+          "description": "Optional issue title when auto-creating a board card for a GitHub or non-Linear issue"
         }
       }
     },
