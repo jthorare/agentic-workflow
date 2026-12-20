@@ -345,12 +345,14 @@
                   </controls:Deferred>
                 </Panel>
               </ScrollViewer>
-              <!-- The review chat (#5525 R3): the right pane, resizable, beside the scrolling page. -->
-              <controls:Deferred Grid.Column="1" DataContext="{Binding ReviewPage.Chat}">
-                <controls:Deferred.Template>
-                  <DataTemplate><rwv:ReviewChatPane x:Name="ReviewChatPaneContent" /></DataTemplate>
-                </controls:Deferred.Template>
-              </controls:Deferred>
+              <!-- The review chat (#5525 R3): the right pane, resizable, beside the scrolling page; the detail sheet covers it while open. -->
+              <Panel Grid.Column="1" IsVisible="{Binding !IsSheetShown}">
+                <controls:Deferred DataContext="{Binding ReviewPage.Chat}">
+                  <controls:Deferred.Template>
+                    <DataTemplate><rwv:ReviewChatPane x:Name="ReviewChatPaneContent" /></DataTemplate>
+                  </controls:Deferred.Template>
+                </controls:Deferred>
+              </Panel>
             </Grid>
           </Panel>
         </Border>

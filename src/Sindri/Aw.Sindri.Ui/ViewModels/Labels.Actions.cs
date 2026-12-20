@@ -74,6 +74,7 @@ internal static partial class Labels
         ["SyncRexWall"] = "Sync to Rex",
         ["RestoreRexWall"] = "Restore Rex windows",
         ["SendReviewFix"] = "Send review fix",
+        ["RunReviewAction"] = "Run review button",
         ["CommentLinearIssue"] = "Comment on Linear issue",
         ["CreateLinearIssue"] = "Create Linear issue",
         ["CreateLinearProject"] = "Create Linear project",
