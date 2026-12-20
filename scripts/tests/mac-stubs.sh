@@ -122,7 +122,7 @@ case "$1" in
     # this repo builds into artifacts/ (Directory.Build.props); a project elsewhere into its own bin/
     if [ -f "$F/own-bin" ]; then app="$(dirname "$2")/bin/$cfg/net10.0-ios/$rid/Phone.app"
     else app="artifacts/bin/$(basename "$2" .csproj)/$(echo "$cfg" | tr '[:upper:]' '[:lower:]')_$rid/Phone.app"; fi
-    mkdir -p "$app"
+    mkdir -p "$app"; if [ -f "$F/app-extra" ]; then touch "$app/$(cat "$F/app-extra")"; fi
     python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver" ;;
   run) # aw-ui-driver: what it was asked, one line a call; a text in driver-miss is not on the screen
     while [ "$1" != -- ]; do shift; done; shift; echo "$*" >>"$F/driver.calls"

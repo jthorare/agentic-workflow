@@ -63,6 +63,11 @@ echo "== dry run"
 fresh; ci "$A" completed failure; rel --dry-run; expect "red CI: says it would stop, and still shows the rest" 0 "CI is red at $A" "would stop here" "would upload"
 none "dry run"; check_not "no App Store Connect" test -e "$F/asc.calls"; check_not "no state" test -e "$R/state/last-build-number"
 check "it builds the real thing, unsigned" called dotnet "-c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false"
+for x in Aw.UiDriver.Avalonia.dll Aw.UiDriver.Core.aotdata.arm64; do
+  fresh; green "$A"; echo "$x" >"$F/app-extra"; rel; expect "an app with the UI driver in it ($x) is not published" 1 "UI driver"; none "$x"
+  rel --dry-run; expect "and a dry run says it too ($x)" 1 "UI driver"; rm "$F/app-extra"
+done
+fresh; ci "$A" completed failure
 mv "$R" "$T/R"; green "$A"; printf '[url "%s"]\n\tinsteadOf = https://github.com/jthorare/agentic-workflow.git\n' "$G" >>"$H/.gitconfig"; cp "$F/gh/repos_acme_app_commits_${A}_check_runs.json" "$F/gh/repos_jthorare_agentic_workflow_commits_${A}_check_runs.json"
 rel --dry-run; expect "works before any setup, and names what is missing" 0 "release.conf" "AuthKey.p8" "would upload"; rm -rf "$R"; mv "$T/R" "$R"
 
