@@ -292,9 +292,9 @@
                                 <!-- Inline KEY + Title + External Link -->
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
                                   <TextBlock Classes="body-strong" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis">
-                                    <Run Text="{Binding IssueKey}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" />
+                                    <Run Text="{Binding DisplayTitle}" />
                                     <Run Text=" " />
-                                    <Run Text="{Binding Title}" />
+                                    <Run Text="{Binding DisplayIssueTag}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" />
                                   </TextBlock>
                                   <Button Grid.Column="1" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding CanOpenLink}" VerticalAlignment="Top" Margin="0" Padding="3,1"
                                           AutomationProperties.Name="{Binding OpenLinkText}" />
