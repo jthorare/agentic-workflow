@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Testing;
@@ -90,6 +91,8 @@ internal static class HomeScenarios
         _ = services.RemoveAll<IHomeDecisionSource>();
         _ = services.RemoveAll<IMetaTeamReader>();
         _ = services.AddSingleton<IMetaTeamReader>(new FakeMetaTeamReader(MetaTeamRead.NoTeam(NoMeta)));
+        _ = services.RemoveAll<IMetaOwnerAnswerer>();
+        _ = services.AddSingleton<IMetaOwnerAnswerer>(new FakeMetaOwnerAnswerer { Failure = SindriErrors.HomeActionRefused.With("aw-meta is not on the PATH; nothing was recorded") });   // why: a golden never runs the box's real aw-meta
         _ = services.RemoveAll<HomeSourceBoard>();
         _ = services.AddSingleton(static provider =>
         {

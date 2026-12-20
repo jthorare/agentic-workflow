@@ -28545,6 +28545,8 @@ Aw.Sindri.Core.Home.HomePlan.Woke.init -> void
 Aw.Sindri.Core.Home.HomeChannel
 Aw.Sindri.Core.Home.HomeChannel.Minion = 1 -> Aw.Sindri.Core.Home.HomeChannel
 Aw.Sindri.Core.Home.HomeChannel.Owner = 0 -> Aw.Sindri.Core.Home.HomeChannel
+Aw.Sindri.Core.Home.IMetaOwnerAnswerer
+Aw.Sindri.Core.Home.IMetaOwnerAnswerer.Answer(string! team, int number, string! text, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Boards.BoardCardView.Decisions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.HomeRowId>?
 Aw.Sindri.Core.Boards.BoardCardView.Decisions.init -> void
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Observed.get -> string?
