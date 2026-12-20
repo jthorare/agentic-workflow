@@ -24,10 +24,12 @@ public static class UiDriverAppBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         var asked = string.Equals(Environment.GetEnvironmentVariable(EnableVariable), "1", StringComparison.Ordinal) || (args?.Contains(EnableFlag, StringComparer.Ordinal) ?? false);
-        return asked ? builder.AfterSetup(static _ => DriverRuntime.Start(Environment.GetEnvironmentVariable(DirectoryVariable), MainWindow)) : builder;
+        return asked ? builder.AfterSetup(static _ => DriverRuntime.Start(Environment.GetEnvironmentVariable(DirectoryVariable), static () => RootOf(Application.Current?.ApplicationLifetime))) : builder;
     }
 
-    // The app's main window: the classic desktop lifetime's, else its first open window.
-    private static Window? MainWindow() =>
-        Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop ? desktop.MainWindow ?? (desktop.Windows.Count > 0 ? desktop.Windows[0] : null) : null;
+    /// <summary>What the driver drives: the desktop lifetime's main window, else its first open window.</summary>
+    /// <param name="lifetime">The app's lifetime.</param>
+    /// <returns>The window, or null while the app has none.</returns>
+    internal static Window? RootOf(IApplicationLifetime? lifetime) =>
+        lifetime is IClassicDesktopStyleApplicationLifetime desktop ? desktop.MainWindow ?? (desktop.Windows.Count > 0 ? desktop.Windows[0] : null) : null;
 }
