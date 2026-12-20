@@ -121,4 +121,22 @@ public sealed class GitWorktreeChangesTests
 
         Assert.NotEqual(before, await changes.Fingerprint(repo.Path, Ct), StringComparer.Ordinal);
     }
+
+    [Fact]
+    public async Task Reading_a_tree_with_a_stale_index_does_not_move_its_stamp()
+    {
+        using var repo = await TempGitRepo.Create();
+        var file = Path.Combine(repo.Path, "a.tf");
+        await File.WriteAllTextAsync(file, "1", Ct);
+        _ = await repo.Git("add", "-A");
+        await TempGitRepo.GitIn(repo.Path, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "a");
+        File.SetLastWriteTimeUtc(file, File.GetLastWriteTimeUtc(file).AddMinutes(5));   // same content, new stat: a plain 'git status' would rewrite the index
+        var changes = new GitWorktreeChanges();
+        var before = await changes.Fingerprint(repo.Path, Ct);
+        await Task.Delay(50, Ct);
+
+        _ = await changes.Changed(repo.Path, (await repo.Git("rev-parse", "HEAD")).Trim(), Ct);
+
+        Assert.Equal(before, await changes.Fingerprint(repo.Path, Ct), StringComparer.Ordinal);
+    }
 }

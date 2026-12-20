@@ -12,7 +12,7 @@ internal sealed class GitWorktreeChanges : IWorktreeChanges
     public async ValueTask<string?> Fingerprint(string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
-        var head = await GitProcess.Run(path, ["rev-parse", "--verify", "HEAD"], cancellationToken, hardened: true).ConfigureAwait(false);
+        var head = await Git(path, ["rev-parse", "--verify", "HEAD"], cancellationToken).ConfigureAwait(false);
         if (head.Exit != 0)
         {
             return null;
@@ -23,10 +23,14 @@ internal sealed class GitWorktreeChanges : IWorktreeChanges
         return string.Create(CultureInfo.InvariantCulture, $"{head.Output.Trim()}:{modified}:{index}");
     }
 
+    // why: a plain 'git status' refreshes and rewrites the index, which would move the stamp (it holds the index time) and make every read cause the next one. The option is a global one, so it goes before the subcommand
+    private static Task<GitRun> Git(string path, string[] args, CancellationToken cancellationToken) =>
+        GitProcess.Run(path, ["--no-optional-locks", .. args], cancellationToken, hardened: true);
+
     // The index file moves on 'git add', a commit and a checkout. A tree with no readable index, or one git can't locate, counts as 0 and the folder time stands alone.
     private static async Task<long> IndexTicks(string path, CancellationToken cancellationToken)
     {
-        var located = await GitProcess.Run(path, ["rev-parse", "--git-path", "index"], cancellationToken, hardened: true).ConfigureAwait(false);
+        var located = await Git(path, ["rev-parse", "--git-path", "index"], cancellationToken).ConfigureAwait(false);
         if (located.Exit != 0 || located.Output.Trim() is not { Length: > 0 } index)
         {
             return 0;
@@ -39,7 +43,7 @@ internal sealed class GitWorktreeChanges : IWorktreeChanges
     // why: after the tree merges or rebases onto a newer main, main's files are not the tree's own; the merge base with origin's HEAD moves with it. No origin HEAD: the commit the branch started at
     private static async Task<string> StartOf(string path, string baseCommit, CancellationToken cancellationToken)
     {
-        var mergeBase = await GitProcess.Run(path, ["merge-base", "HEAD", "origin/HEAD"], cancellationToken, hardened: true).ConfigureAwait(false);
+        var mergeBase = await Git(path, ["merge-base", "HEAD", "origin/HEAD"], cancellationToken).ConfigureAwait(false);
         var sha = mergeBase.Output.Trim();
         return mergeBase.Exit == 0 && sha.Length == 40 && sha.All(char.IsAsciiHexDigit) ? sha : baseCommit;
     }
@@ -49,13 +53,13 @@ internal sealed class GitWorktreeChanges : IWorktreeChanges
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(baseCommit);
         var start = await StartOf(path, baseCommit, cancellationToken).ConfigureAwait(false);
-        var diff = await GitProcess.Run(path, ["diff", "--name-only", "-z", start + "...HEAD", "--"], cancellationToken, hardened: true).ConfigureAwait(false);
+        var diff = await Git(path, ["diff", "--name-only", "-z", start + "...HEAD", "--"], cancellationToken).ConfigureAwait(false);
         if (diff.Exit != 0)
         {
             return WorkflowErrors.EffectFailed.With($"git diff failed in {path}: {diff.Error.Trim()}");
         }
 
-        var status = await GitProcess.Run(path, ["status", "--porcelain", "-z", "--untracked-files=all"], cancellationToken, hardened: true).ConfigureAwait(false);
+        var status = await Git(path, ["status", "--porcelain", "-z", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
         if (status.Exit != 0)
         {
             return WorkflowErrors.EffectFailed.With($"git status failed in {path}: {status.Error.Trim()}");
