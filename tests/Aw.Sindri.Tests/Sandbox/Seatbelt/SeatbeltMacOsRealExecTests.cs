@@ -16,21 +16,25 @@ namespace Aw.Sindri.Tests.Sandbox.Seatbelt;
 [Lane(TestLane.Integration)]
 public sealed class SeatbeltMacOsRealExecTests : IDisposable
 {
+    private readonly string _temp;
     private readonly string _root;
 
     public SeatbeltMacOsRealExecTests()
     {
         var baseTemp = OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath();
-        var temp = Path.Combine(baseTemp, "aw-sb-real-" + RealTime.NewGuid().ToString("N")[..8]);
-        _ = Directory.CreateDirectory(temp);
-        _root = SeatbeltProfile.MacOsCanonical(temp);
+        _temp = Path.Combine(baseTemp, "aw-sb-real-" + RealTime.NewGuid().ToString("N")[..8]);
+        _ = Directory.CreateDirectory(_temp);
+        _root = SeatbeltProfile.MacOsCanonical(_temp);
     }
 
     public void Dispose()
     {
-        if (Directory.Exists(_root))
+        foreach (var dir in new[] { _root, _temp })   // why: off macOS the canonical root is another path than the one made, and only the made one exists (the CI tmp-leak check caught it)
         {
-            Directory.Delete(_root, recursive: true);
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
+            }
         }
     }
 

@@ -100,3 +100,5 @@ GITHUB_TOKEN # GitHub Actions sets it; scripts/ci/check-pr-description.mjs authe
 BASH_VERSION # bash sets it; skills/ui-before-after/scripts/lease.sh tells a run from a source
 ZSH_VERSION # zsh sets it; skills/ui-before-after/scripts/lease.sh tells a run from a source
 ZSH_EVAL_CONTEXT # zsh sets it; lease.sh checks for a sourced file with it
+BRIEF_JSON # a shell variable in config/hooks/done-gate.sh holding the `judge brief get` output
+UNTRACKED_LINES # a shell variable in config/hooks/done-gate.sh holding the line count of untracked files

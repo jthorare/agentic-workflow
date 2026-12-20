@@ -39,12 +39,6 @@ internal sealed partial class BoardHubViewModel
         _workflowsLoaded = true;
     }
 
-    private void ClearQuickActionWorkflows()
-    {
-        _activeWorkflowSlugs.Clear();
-        _workflowsLoaded = false;
-    }
-
     private async Task LoadAvailableWorkflowsForQuickActionsAsync(Uri url, string boardId, int read, CancellationToken cancellationToken)
     {
         if (_workflowsLoaded)
