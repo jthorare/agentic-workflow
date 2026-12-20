@@ -51,9 +51,6 @@ public sealed class LinkRig
     /// <summary>Gets what the person typed.</summary>
     public Computer Typed { get; }
 
-    /// <summary>Gets the ports the links use, all fakes but the answer parser.</summary>
-    public LinkPorts Ports { get; }
-
     /// <summary>Gets the registry of links.</summary>
     public ComputerLinks Links { get; }
 

@@ -80,5 +80,17 @@ public sealed class FailureTextTests
         Assert.DoesNotContain("odd answer", Card(LinkFailure.WrongPassword, "odd answer").Lines, StringComparer.Ordinal);
     }
 
+    [Fact]
+    public void A_stop_without_a_reason_claims_nothing_about_the_computer()
+    {
+        var line = Assert.Single(Card(LinkFailure.Other).Lines);
+        Assert.DoesNotContain("Nothing was changed", line, StringComparison.Ordinal);
+        Assert.Contains("gave no reason", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_unreachable_computer_is_not_promised_to_stay_awake() =>
+        Assert.DoesNotContain(Card(LinkFailure.Unreachable).Lines, static l => l.Contains("stays awake", StringComparison.Ordinal));
+
     private static FailureCard Card(LinkFailure failure, string? detail = null) => FailureText.For(failure, PhoneRig.Studio, detail, localNetworkDenied: false);
 }

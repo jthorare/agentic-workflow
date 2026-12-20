@@ -46,6 +46,15 @@ internal sealed class RemoveComputerViewModel : ObservableObject
         private set => Set(ref field, value);
     }
 
+    /// <summary>Gets a value indicating whether the key line may stay on the computer as things stand.</summary>
+    public bool LeavesKey { get; }
+
+    /// <summary>Gets where the key stays.</summary>
+    public string KeyPlace { get; } = string.Empty;
+
+    /// <summary>Gets what Remove from this phone only does.</summary>
+    public PhoneCommand RemoveHereOnly { get; } = new(static () => { });
+
     /// <summary>Gets what Remove computer does.</summary>
     public PhoneCommand Remove { get; }
 

@@ -52,6 +52,19 @@ public sealed class ScreenTests
         }
     });
 
+    [Theory]
+    [InlineData("3-fingerprint", "It matches: trust this computer")]
+    [InlineData("3b-fingerprint-changed", "Doesn't match: stop")]
+    public Task The_safe_answer_is_the_filled_button_and_comes_first(string name, string first) => OnUi(() =>
+    {
+        var window = Open(name);
+        var answers = window.GetVisualDescendants().OfType<Button>().Where(static b => b is { IsEffectivelyVisible: true, Content: string } && b.FindAncestorOfType<ScrollViewer>() is not null).ToList();
+        Assert.Equal(2, answers.Count);
+        Assert.Equal(first, answers[0].Content);
+        Assert.Equal([true, false], answers.Select(static b => b.Classes.Contains("primary")));
+        window.Close();
+    });
+
     private static Window Open(string name)
     {
         var view = new PhoneView();
