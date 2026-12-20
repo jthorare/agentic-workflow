@@ -93,7 +93,14 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
         + (w.Session is { Length: > 0 } session ? "  session " + session : string.Empty);
 
     internal static string Lines(ListWorktreesResponse list) =>
-        list.Worktrees.Count == 0 ? "no worktrees\n" : string.Concat(list.Worktrees.Select(static w => One(w) + "\n"));
+        list.Worktrees.Count == 0 ? "no worktrees\n" : string.Concat(list.Worktrees.Select(static w => One(w) + "\n")) + Unread(list.Worktrees.Count(static w => w.NotRead));
+
+    private static string Unread(int count) => count switch
+    {
+        0 => string.Empty,
+        1 => "1 worktree was not read in time: git did not answer, so nobody knows if it can go\n",
+        _ => string.Create(CultureInfo.InvariantCulture, $"{count} worktrees were not read in time: git did not answer, so nobody knows if they can go\n"),
+    };
 
     private static string Sweep(SweepWorktreesResponse sweep)
     {

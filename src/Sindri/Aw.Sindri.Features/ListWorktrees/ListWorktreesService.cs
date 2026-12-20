@@ -79,11 +79,12 @@ internal sealed partial class ListWorktreesService(
         var tracked = (await registry.List(cancellationToken).ConfigureAwait(false)).Where(w => repo is not { } one || string.Equals(w.Repo, one.Name, StringComparison.Ordinal)).ToList();
         var mergedHeads = await ReadPullMap(ct => pulls.MergedHeads(tracked, ct), cancellationToken).ConfigureAwait(false);
         List<(string Name, string Root)> roots = repo is { } named ? [named] : [.. tracked.Select(static w => (Name: w.Repo, Root: w.RepoRoot)).Distinct()];
-        var orphans = await Orphans(roots, tracked, cancellationToken).ConfigureAwait(false);   // why first: one git call a repo, so slow trees can't use up the list's limit before it
+        var untracked = Orphans(roots, tracked, cancellationToken).AsTask();   // why beside the states: both share the list's limit, and neither may use it up before the other starts
         var states = await reads.States(tracked, mergedHeads, cancellationToken).ConfigureAwait(false);
+        var orphans = await untracked.ConfigureAwait(false);
         var views = tracked.Select((worktree, i) => WorktreeAccess.View(worktree, states[i])).ToList();
         views.AddRange(orphans);
-        return stale ? [.. views.Where(static v => v.Reclaimable || v.Missing || !v.Tracked)] : views;
+        return stale ? [.. views.Where(static v => v.Reclaimable || v.Missing || v.NotRead || !v.Tracked)] : views;
     }
 
     private async ValueTask<List<WorktreeView>> Orphans(List<(string Name, string Root)> roots, List<ManagedWorktree> tracked, CancellationToken cancellationToken)
@@ -91,9 +92,10 @@ internal sealed partial class ListWorktreesService(
         var paths = folders.Tracked(tracked);
         var views = new List<WorktreeView>();
         var seen = new HashSet<string>(StringComparer.Ordinal);   // why: the records of one repo can name its checkout by two paths (the real one and a link), and each is scanned (issue 5446)
-        foreach (var (name, root) in roots)
+        var found = await Task.WhenAll(roots.Select(r => reads.Untracked(r.Root, paths, cancellationToken).AsTask())).ConfigureAwait(false);
+        foreach (var ((name, _), orphans) in roots.Zip(found))
         {
-            foreach (var orphan in (await reads.Untracked(root, paths, cancellationToken).ConfigureAwait(false)).Where(o => seen.Add(o.Path)))
+            foreach (var orphan in orphans.Where(o => seen.Add(o.Path)))
             {
                 views.Add(new WorktreeView(WorktreeId: null, orphan.Path, name, orphan.Branch, string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty));
             }

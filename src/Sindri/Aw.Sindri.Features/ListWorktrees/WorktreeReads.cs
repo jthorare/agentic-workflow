@@ -5,7 +5,7 @@ namespace Aw.Sindri.Features.ListWorktrees;
 
 /// <summary>
 /// The list's reads of the disk and git: the state of each tracked tree and the trees of a repo nobody tracks. Each read has the time limit of <see cref="WorktreeReadLimits"/> and a few trees are read at
-/// a time (issue 5497), so a git that doesn't answer in one tree costs the list that limit once. All reads of one list share a second limit, so trees that don't answer never add up: a read that starts after it is not made. A tree that was not read in time is <see cref="WorktreeState.Unread"/>: listed, and counted as having changes.
+/// a time (issue 5497), so a git that doesn't answer in one tree costs the list that limit once. Each repo has its own share of those places, so the trees of one repo never wait for another's. All reads of one list share a second limit, so trees that don't answer never add up: a read that starts after it is not made. A tree that was not read in time is <see cref="WorktreeState.Unread"/>: listed, and counted as having changes.
 /// </summary>
 /// <param name="inspector">The disk and git reads.</param>
 /// <param name="limits">How long one tree may take and how many are read at a time.</param>
@@ -23,8 +23,10 @@ internal sealed partial class WorktreeReads(IWorktreeInspector inspector, Worktr
     internal async ValueTask<WorktreeState[]> States(IReadOnlyList<ManagedWorktree> tracked, IReadOnlyDictionary<string, string> mergedHeads, CancellationToken cancellationToken)
     {
         var states = new WorktreeState[tracked.Count];
-        var options = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, limits.Parallel), CancellationToken = cancellationToken };
-        await Parallel.ForEachAsync(Enumerable.Range(0, tracked.Count), options, async (i, token) =>
+        var repos = Enumerable.Range(0, tracked.Count).GroupBy(i => tracked[i].Repo, StringComparer.Ordinal).ToList();
+        var each = repos.Count <= 1 ? limits.Parallel : Math.Max(2, limits.Parallel / repos.Count);   // why a share a repo: the stuck trees of one repo must not hold every place while the trees of another wait
+        var options = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, each), CancellationToken = cancellationToken };
+        await Task.WhenAll(repos.Select(repo => Parallel.ForEachAsync(repo, options, async (i, token) =>
         {
             var worktree = tracked[i];
             var read = await InTime(t => WorktreeMergedHead.Inspect(inspector, worktree, mergedHeads.GetValueOrDefault(worktree.Ref), t).AsTask(), token).ConfigureAwait(false);
@@ -34,7 +36,7 @@ internal sealed partial class WorktreeReads(IWorktreeInspector inspector, Worktr
             }
 
             states[i] = read ?? WorktreeState.Unread;
-        }).ConfigureAwait(false);
+        }))).ConfigureAwait(false);
         return states;
     }
 
