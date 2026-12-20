@@ -1,42 +1,61 @@
-using Aw.Kernel;
-using Aw.Sindri.Core;
-using Aw.Sindri.Features.MintGatewayToken;
+using System.Text;
+using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Host.Mcp;
 
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri gateway token [--json] [--no-start]': a client of POST /sindri/gateway/tokens, the owner's. Sends the current directory; the control plane scopes the token to the profiled repo that holds it.
-/// Prints the token once (plain: the bearer text alone on its own line after a header on stderr-free text; --json: the whole answer). Exit 0 minted, 1 on a refusal (SND-GATEWAY-001 off, SND-GATEWAY-002 no repo, SND-AUTH-002 a session).
+/// 'sindri gateway stdio [--repo NAME]' (Executor MCP layer, PR 3): a stdio MCP server for a provider to register in place of Sindri's HTTP endpoint. It reads JSON-RPC lines on stdin and
+/// writes them on stdout, forwarding to /sindri/mcp through <see cref="McpGatewayBridge"/>. It never starts Sindri and never reads its state: it waits for it. Without --repo it finds the repo of the working
+/// directory in the profile. Exit 0 when stdin ends, 2 on a bad flag.
 /// </summary>
-/// <param name="client">The API client.</param>
-/// <param name="output">Where the verb writes.</param>
-/// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
-internal sealed class GatewayVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
+/// <param name="services">The container: the probe, the profile and the repo locator.</param>
+/// <param name="stderr">Where diagnostics go; stdout is for frames only.</param>
+internal sealed class GatewayVerbs(IServiceProvider services, TextWriter stderr)
 {
-    private const string Usage = "gateway token [--json] [--no-start]";
+    internal const string Usage = "gateway stdio [--repo NAME]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(args);
-        if (args is not ["token", .. var flags] || !flags.All(static f => string.Equals(f, "--json", StringComparison.Ordinal) || string.Equals(f, "--no-start", StringComparison.Ordinal)))
+        if (!Parse(args, out var repo))
         {
-            return await output.Error(SindriErrors.InvalidInput.With("usage: sindri " + Usage)).ConfigureAwait(false);
+            await stderr.WriteLineAsync($"usage: {Usage}").ConfigureAwait(false);
+            return 2;
         }
 
-        var down = ensureRunning is null ? null : await ensureRunning(!flags.Contains("--no-start"), ct).ConfigureAwait(false);
-        if (down is not null)
+        repo ??= (await CallerHeaders.RepoOf(services.GetRequiredService<IApprovedProfile>(), locator: services.GetRequiredService<IRepoLocator>(), directory: Directory.GetCurrentDirectory(), cancellationToken: ct).ConfigureAwait(false))?.Value;
+        Dictionary<string, string> headers = new(StringComparer.Ordinal);
+        if (repo is not null)
         {
-            return await output.Error(down).ConfigureAwait(false);
+            headers[SindriHeaders.Repo] = repo;
         }
 
-        var sent = await client.Post<MintGatewayTokenRequest, MintGatewayTokenResponse>("/sindri/gateway/tokens", new MintGatewayTokenRequest(Directory.GetCurrentDirectory()), ct).ConfigureAwait(false);
-        if (sent.IsError)
+        var probe = services.GetRequiredService<IControlPlaneProbe>();
+        using var handler = new SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(2) };
+        using var bridge = new McpGatewayBridge(async cancellation => await probe.Check(cancellation).ConfigureAwait(false) is { IsSuccess: true } up ? up.Value.Endpoint.Url : null, handler, McpGatewayOptions.Default, headers, stderr);
+        using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        await using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { NewLine = "\n", AutoFlush = false };
+        return await bridge.Run(input, output, ct).ConfigureAwait(false);
+    }
+
+    private static bool Parse(string[] args, out string? repo)
+    {
+        repo = null;
+        for (var i = 0; i < args.Length; i++)
         {
-            return await output.Error(sent.Error).ConfigureAwait(false);
+            var value = i + 1 < args.Length ? args[i + 1] : null;
+            switch (args[i])
+            {
+                case "--repo" when value is not null:
+                    repo = value;
+                    i++;
+                    break;
+                default:
+                    return false;
+            }
         }
 
-        return flags.Contains("--json")
-            ? await output.Raw(sent.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(sent.Value.Value.Token, 0).ConfigureAwait(false);
+        return true;
     }
 }
