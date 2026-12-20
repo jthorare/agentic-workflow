@@ -23,7 +23,8 @@ CONSTANTS
     GapNoVersionCheck, \* TRUE: the move does not check the version the settler read
     GapOwnMoveUnknown, \* TRUE: a retried step does not recognise the move an earlier try of the same run made
     GapNoChainStop, \* TRUE: a chain never stops
-    GapNoLock       \* TRUE: two settlers work on one run at the same time (no BoardRunPass.Settling)
+    GapNoLock,      \* TRUE: two settlers work on one run at the same time (no BoardRunPass.Settling)
+    GapHandsOffFirst \* TRUE: a hands-off card is refused before the run's own move is looked for
 
 VARIABLES
     hist,    \* the card's ledger: hist[v] = [col, ho, by, run] at version v; run is the run whose success made the move, 0 for none
@@ -118,7 +119,7 @@ Decide(s) ==
            untouched == IF GapColumnOnly THEN hist[v].col = runs[r].col ELSE v = runs[r].at
            stays == ~untouched \/ hist[v].ho \/ sawRev[s] # runs[r].rev
            stops == ~GapNoChainStop /\ InChain(to, v)
-       IN IF own # {} /\ ~GapOwnMoveUnknown
+       IN IF own # {} /\ ~GapOwnMoveUnknown /\ ~(GapHandsOffFirst /\ hist[v].ho)
              THEN /\ movedAt' = [movedAt EXCEPT ![s] = CHOOSE i \in own : TRUE]
                   /\ pc' = [pc EXCEPT ![s] = "dispatch"] /\ UNCHANGED <<hist, edited, job, lock, seen, sawRev>>
           ELSE IF stays \/ stops
