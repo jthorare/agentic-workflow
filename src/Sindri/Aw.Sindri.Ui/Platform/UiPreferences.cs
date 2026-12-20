@@ -22,6 +22,12 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="WorkLayout">The Work page's last pick on the Board | List | Wall switcher: <see cref="ListLayout"/>, <see cref="BoardLayout"/>, or <see cref="WallLayout"/>.</param>
 /// <param name="WallViewEnabled">The Work page's Wall segment (boards spec PR 12). False is the rollback: hides Wall and disables G L.</param>
 /// <param name="WallDisplayMode">The Live Wall layout mode: <see cref="WallModeGrid"/> or <see cref="WallModeColumns"/>.</param>
+/// <param name="ReviewsBoard">The Reviews sidebar entry last picked: <see cref="ReviewsNeeds"/> (Needs My Review) or <see cref="ReviewsMine"/> (My PRs).</param>
+/// <param name="ReviewsRepoOrder">The repos of the Reviews queue in the order the viewer dragged them to (owner/name, first wins); repos not listed follow A to Z. Null reads as no order.</param>
+/// <param name="ReviewsFoldedRepos">The repo headings the viewer folded, one entry per board and repo ("needs|owner/name"). Null reads as none.</param>
+/// <param name="ReviewsHiddenRepos">The repos the viewer hid from the Reviews queue (owner/name). Null reads as none.</param>
+/// <param name="ReviewsViewed">Per PR ("owner/name#N"), the files the viewer marked Viewed: path to the fingerprint of the file's diff when it was marked (#5525 R2). A file whose diff changed since reads as not viewed. At most <see cref="MaxViewedPulls"/> PRs of <see cref="MaxViewedFiles"/> files, the newest last. Null reads as none.</param>
+/// <param name="ReviewsSeenHeads">Per PR ("owner/name#N"), the head commit the viewer last opened (#5525 R2): a PR whose head differs is flagged updated. At most <see cref="MaxSeenHeads"/>, the newest last. Null reads as none.</param>
 internal sealed record UiPreferences(
     int Version,
     WindowBounds? Window,
@@ -39,8 +45,32 @@ internal sealed record UiPreferences(
     bool BoardHubEnabled = true,
     string WorkLayout = UiPreferences.ListLayout,
     bool WallViewEnabled = true,
-    string WallDisplayMode = UiPreferences.WallModeGrid)
+    string WallDisplayMode = UiPreferences.WallModeGrid,
+    string ReviewsBoard = UiPreferences.ReviewsNeeds,
+    IReadOnlyList<string>? ReviewsRepoOrder = null,
+    IReadOnlyList<string>? ReviewsFoldedRepos = null,
+    IReadOnlyList<string>? ReviewsHiddenRepos = null,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsViewed = null,
+    IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null)
 {
+    /// <summary>The most PRs whose Viewed files are kept (the oldest go first).</summary>
+    internal const int MaxViewedPulls = 200;
+
+    /// <summary>The most Viewed files kept per PR; GitHub lists 3,000 files at most.</summary>
+    internal const int MaxViewedFiles = 3000;
+
+    /// <summary>The most opened heads kept (the oldest go first).</summary>
+    internal const int MaxSeenHeads = 1000;
+
+    /// <summary>The Reviews sidebar's Needs My Review entry: the first run's pick.</summary>
+    internal const string ReviewsNeeds = "needs";
+
+    /// <summary>The Reviews sidebar's My PRs entry.</summary>
+    internal const string ReviewsMine = "mine";
+
+    /// <summary>The most repos each Reviews list keeps (the first entries stay).</summary>
+    internal const int MaxReviewRepos = 500;
+
     /// <summary>Work as its list: the layout a first run shows.</summary>
     internal const string ListLayout = "list";
 
@@ -138,7 +168,29 @@ internal sealed record UiPreferences(
         BoardHubEnabled,
         ClampLayout(WorkLayout, WallViewEnabled),
         WallViewEnabled,
-        ClampWallMode(WallDisplayMode));
+        ClampWallMode(WallDisplayMode),
+        string.Equals(ReviewsBoard, ReviewsMine, StringComparison.Ordinal) ? ReviewsMine : ReviewsNeeds,
+        FirstEach(ReviewsRepoOrder, MaxReviewRepos),
+        FirstEach(ReviewsFoldedRepos, MaxReviewRepos * 2),
+        FirstEach(ReviewsHiddenRepos, MaxReviewRepos),
+        ClampViewed(ReviewsViewed),
+        ClampSeenHeads(ReviewsSeenHeads));
+
+    // The newest 200 PRs with their non-blank files (the first 3000 of each) and fingerprints.
+    private static Dictionary<string, IReadOnlyDictionary<string, string>> ClampViewed(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? viewed)
+    {
+        var kept = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        foreach (var (pull, files) in (viewed ?? new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)).Reverse().Where(e => !string.IsNullOrWhiteSpace(e.Key) && e.Value is { Count: > 0 }).Take(MaxViewedPulls).Reverse())
+        {
+            kept[pull] = files.Where(static f => !string.IsNullOrWhiteSpace(f.Key) && !string.IsNullOrWhiteSpace(f.Value)).Take(MaxViewedFiles).ToDictionary(static f => f.Key, static f => f.Value, StringComparer.Ordinal);
+        }
+
+        return kept;
+    }
+
+    // The newest 1000 PRs with a non-blank head.
+    private static Dictionary<string, string> ClampSeenHeads(IReadOnlyDictionary<string, string>? heads) =>
+        (heads ?? new Dictionary<string, string>(StringComparer.Ordinal)).Reverse().Where(static e => !string.IsNullOrWhiteSpace(e.Key) && !string.IsNullOrWhiteSpace(e.Value)).Take(MaxSeenHeads).Reverse().ToDictionary(static e => e.Key, static e => e.Value, StringComparer.Ordinal);
 
     // The non-blank concept keys with their non-blank page keys (each once, the newest 200); the newest 2000 concepts.
     private static Dictionary<string, IReadOnlyList<string>> ClampSeenPages(IReadOnlyDictionary<string, IReadOnlyList<string>>? seen)
@@ -151,6 +203,10 @@ internal sealed record UiPreferences(
 
         return kept;
     }
+
+    // The non-blank entries, each once (at its first place), keeping the first 'max': an order list reads front to back.
+    private static string[] FirstEach(IReadOnlyList<string>? entries, int max) =>
+        [.. (entries ?? []).Where(static e => !string.IsNullOrWhiteSpace(e)).Distinct(StringComparer.Ordinal).Take(max)];
 
     // The non-blank entries, each once (at its newest place), keeping the newest 'max'.
     private static string[] Newest(IReadOnlyList<string>? entries, int max)
@@ -187,7 +243,24 @@ internal sealed record UiPreferences(
         SameSeenPages(SeenPages, other.SeenPages) && string.Equals(WorkView, other.WorkView, StringComparison.Ordinal) && string.Equals(LinearSince, other.LinearSince, StringComparison.Ordinal) && string.Equals(HomeLayout, other.HomeLayout, StringComparison.Ordinal)
         && LinearUpdatesCollapsed == other.LinearUpdatesCollapsed
         && BoardHubEnabled == other.BoardHubEnabled && string.Equals(WorkLayout, other.WorkLayout, StringComparison.Ordinal)
-        && WallViewEnabled == other.WallViewEnabled && string.Equals(WallDisplayMode, other.WallDisplayMode, StringComparison.Ordinal);
+        && WallViewEnabled == other.WallViewEnabled && string.Equals(WallDisplayMode, other.WallDisplayMode, StringComparison.Ordinal)
+        && SameReviews(other);
+
+    private bool SameReviews(UiPreferences other) => SameQueue(other) && SameViewing(other);
+
+    private bool SameQueue(UiPreferences other) =>
+        string.Equals(ReviewsBoard, other.ReviewsBoard, StringComparison.Ordinal)
+        && (ReviewsRepoOrder ?? []).SequenceEqual(other.ReviewsRepoOrder ?? [], StringComparer.Ordinal)
+        && (ReviewsFoldedRepos ?? []).SequenceEqual(other.ReviewsFoldedRepos ?? [], StringComparer.Ordinal)
+        && (ReviewsHiddenRepos ?? []).SequenceEqual(other.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
+
+    private bool SameViewing(UiPreferences other) => SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads);
+
+    private static bool SameMap(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b) =>
+        (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? new Dictionary<string, string>(StringComparer.Ordinal)).All(e => b is not null && b.TryGetValue(e.Key, out var v) && string.Equals(e.Value, v, StringComparison.Ordinal));
+
+    private static bool SameViewed(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? a, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? b) =>
+        (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)).All(e => b is not null && b.TryGetValue(e.Key, out var files) && SameMap(e.Value, files));
 
     private static string ClampView(string view) => string.Equals(view, LinearView, StringComparison.Ordinal) ? LinearView : SindriView;
 

@@ -1885,6 +1885,24 @@
       "confirm": null
     },
     {
+      "action": "ReopenTriage",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/triage/{key}/reopen",
+      "cli": "sindri triage reopen <key>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ReplaceConnectionKey",
       "class": "desk",
       "allowedCallers": [
@@ -1939,6 +1957,24 @@
       "confirm": null
     },
     {
+      "action": "RestartMate",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/mate/restart",
+      "cli": "sindri mate restart [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RestartProcess",
       "class": "desk",
       "allowedCallers": [
@@ -1952,6 +1988,24 @@
       "cli": "sindri restart [--wait] [--timeout <duration>]",
       "ui": "ready",
       "destructive": true,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "RestoreRexWall",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/wall/restore",
+      "cli": "sindri board wall <board> --restore [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": false,
       "readsViews": false,
       "shortcut": null,
       "confirm": null

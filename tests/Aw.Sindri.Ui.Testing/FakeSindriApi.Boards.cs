@@ -96,6 +96,66 @@ internal sealed partial class FakeSindriApi
         return Held<FocusRexResult>("focus " + block, FocusRexError is { } refused ? refused : new FocusRexResult(block, "rex-session"));
     }
 
+    /// <summary>What GetMate and RestartMate answer: stopped until a restart.</summary>
+    public MateStatusView MateStatus { get; set; } = new("stopped", "snd-mate", ForwarderPort: null, "sindri-launch", Attach: null);
+
+    /// <summary>When set, RestartMate answers this refusal and the Mate stays stopped.</summary>
+    public Error? RestartMateError { get; set; }
+
+    /// <summary>The token the last RestartMate call carried; a test checks it was not cancelled.</summary>
+    public CancellationToken LastRestartMateToken { get; private set; }
+
+    /// <summary>The Mate calls made, in order: 'mate' and 'mate restart'.</summary>
+    public IReadOnlyList<string> MateCalls
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _boardCalls.Where(static c => c.StartsWith("mate", StringComparison.Ordinal))];
+            }
+        }
+    }
+
+    public Task<Result<MateStatusView>> GetMate(Uri api, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _boardCalls.Add("mate");
+        }
+
+        return Held<MateStatusView>("mate", MateStatus);
+    }
+
+    public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _boardCalls.Add("mate restart");
+            LastRestartMateToken = cancellationToken;
+            if (RestartMateError is null)
+            {
+                MateStatus = new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux -L sindri-launch attach -t snd-mate");
+            }
+        }
+
+        return Held<MateStatusView>("mate restart", RestartMateError is { } refused ? refused : MateStatus);
+    }
+
+    /// <summary>When set, RestoreRexWall answers this result instead of the default one.</summary>
+    public RestoreRexWallResult? RestoreWallResult { get; set; }
+
+    public Task<Result<RestoreRexWallResult>> RestoreRexWall(Uri api, string board, CancellationToken cancellationToken)
+    {
+        var key = $"wall {board} --restore";
+        lock (_gate)
+        {
+            _boardCalls.Add(key);
+        }
+
+        return Held<RestoreRexWallResult>(key, RestoreWallResult ?? new RestoreRexWallResult(board, ["block:1"], []));
+    }
+
     public Task<Result<SyncRexWallResult>> SyncRexWall(Uri api, string board, bool rebuild, CancellationToken cancellationToken)
     {
         var key = rebuild ? $"wall {board} --rebuild" : $"wall {board}";

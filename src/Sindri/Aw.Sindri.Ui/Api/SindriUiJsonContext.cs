@@ -88,6 +88,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.BoardsView))]   // boards spec D14: GET /sindri/boards[/{board}]
 [JsonSerializable(typeof(Boards.FocusRexBody))]
 [JsonSerializable(typeof(Boards.FocusRexResult))]
+[JsonSerializable(typeof(Boards.MateStatusView))]
 [JsonSerializable(typeof(Boards.CreateBoardBody))]
 [JsonSerializable(typeof(Boards.BoardCreatedResult))]
 [JsonSerializable(typeof(Boards.SyncBoardLinearResult))]
@@ -242,6 +243,6 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Sandbox.DenialOverflowView))]
 [JsonSerializable(typeof(Sandbox.AllowRequest))]
 [JsonSerializable(typeof(Sandbox.AllowView))]
-[JsonSerializable(typeof(Boards.SyncRexWallBody)), JsonSerializable(typeof(Boards.SyncRexWallResult))]
+[JsonSerializable(typeof(Boards.SyncRexWallBody)), JsonSerializable(typeof(Boards.SyncRexWallResult)), JsonSerializable(typeof(Boards.RestoreRexWallResult))]
 [JsonSerializable(typeof(Boards.BoardBindingFilterView)), JsonSerializable(typeof(Boards.BoardBindingRowView)), JsonSerializable(typeof(Boards.BoardBindingsListView)), JsonSerializable(typeof(Boards.SaveBoardBindingBody)), JsonSerializable(typeof(Boards.SetBoardBindingStateBody)), JsonSerializable(typeof(Boards.SetBoardSettingsBody)), JsonSerializable(typeof(Boards.BoardBindingResult)), JsonSerializable(typeof(Boards.BoardSettingsResult))]
 internal sealed partial class SindriUiJsonContext : JsonSerializerContext;

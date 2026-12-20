@@ -16,7 +16,8 @@ internal static class TurnHookCommands
     private const string Tool = Prefix + LaunchFiles.ToolRunningSuffix + "\"";
     private const string Prompted = Prefix + LaunchFiles.PromptedSuffix + "\"";
     private const string Guard = "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then ";
-    private const string MakeDirectory = "mkdir -p \"$AW_SINDRI_HOME/" + LaunchFiles.Directory + "\"; ";
+    // why: inside macOS Seatbelt $AW_SINDRI_HOME/launches already exists as a symlink under a denied parent, so checking -d first avoids mkdir -p failing EPERM on the parent.
+    private const string MakeDirectory = "[ -d \"$AW_SINDRI_HOME/" + LaunchFiles.Directory + "\" ] || mkdir -p \"$AW_SINDRI_HOME/" + LaunchFiles.Directory + "\"; ";
 
     /// <summary>The turn ended: mark it, and no tool is running.</summary>
     internal static string Stop => Run(MakeDirectory + "touch " + Ended + "; rm -f " + Tool);

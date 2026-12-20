@@ -80,6 +80,7 @@ public sealed class SeatbeltProfileTests
         Assert.Equal("(allow default)", lines[1], StringComparer.Ordinal);
         Assert.True(Array.IndexOf(lines, "(deny network*)") < Array.IndexOf(lines, "(deny file-write* (subpath \"/\"))"));
         Assert.Contains("(allow file-write* (literal \"/dev/null\"))", lines, StringComparer.Ordinal);
+        Assert.Contains("(allow file-write* (literal \"/dev/ptmx\"))", lines, StringComparer.Ordinal);
         Assert.Contains("(allow file-write* (regex #\"^/dev/ttys[0-9]+$\"))", lines, StringComparer.Ordinal);
     }
 
@@ -299,5 +300,24 @@ public sealed class SeatbeltProfileTests
         var allowIdx = text.IndexOf("(allow file-read* file-write* (regex #\"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$\"))", StringComparison.Ordinal);
         Assert.True(denyIdx > 0, "expected per-user TMPDIR deny rule");
         Assert.True(allowIdx > denyIdx, "xcrun_db allow rule must come after TMPDIR deny in last-match-wins SBPL");
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Antigravity_opens_localhost_loopback_while_other_agents_and_processes_stay_strict()
+    {
+        var agyPlan = Plan(Req.WriteScope with { Target = AgentId.From("antigravity") });
+        var claudePlan = Plan(Req.WriteScope with { Target = AgentId.From("claude-code") });
+        var agyLines = Lines(Render(agyPlan));
+        var claudeLines = Lines(Render(claudePlan));
+        var processLines = Lines(SeatbeltProfile.RenderProcess(ProcessPlan(new PlanGroup("github", ["api.github.com"])) with { Network = ProcessPlan().Network with { AllowLoopback = true } }, Req.RunArea));
+
+        Assert.True(agyPlan.Network.AllowLoopback);
+        Assert.Contains("(deny network*)", agyLines, StringComparer.Ordinal);
+        Assert.Contains("(allow network-bind (local ip \"localhost:*\"))", agyLines, StringComparer.Ordinal);
+        Assert.Contains("(allow network-inbound (local ip \"localhost:*\"))", agyLines, StringComparer.Ordinal);
+        Assert.Contains("(allow network-outbound (remote ip \"localhost:*\"))", agyLines, StringComparer.Ordinal);
+        Assert.False(claudePlan.Network.AllowLoopback);
+        Assert.DoesNotContain(claudeLines, l => l.Contains("localhost:*", StringComparison.Ordinal));
+        Assert.DoesNotContain(processLines, l => l.Contains("localhost:*", StringComparison.Ordinal));
     }
 }

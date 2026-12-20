@@ -47,6 +47,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
             OpenPeek,
             RunCardWorkflowAsync);
         WirePeekTerminal();
+        WireDetailTerminal();
     }
 
     /// <summary>Opens a card's PR link and keeps the system's answer; <see cref="LinkLaunch.FailedText"/> is the line the board shows after a refusal.</summary>
@@ -249,6 +250,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
         _peekSessionEnds?.Cancel();
         _peekSessionEnds?.Dispose();
         _peekSessionEnds = null;
+        StopDetailSession();
     }
 
     private void CancelShown()

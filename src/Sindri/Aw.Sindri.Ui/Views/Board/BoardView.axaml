@@ -61,7 +61,7 @@
           <!-- Live Agents (Rex) Section -->
           <StackPanel Spacing="6">
             <Grid ColumnDefinitions="*,Auto" Margin="4,0">
-              <TextBlock Classes="eyebrow subtle" Text="{Binding SidebarAgentsTitle}" VerticalAlignment="Center" />
+              <TextBlock Classes="eyebrow subtle" Text="{Binding SidebarAgentsTitle}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" VerticalAlignment="Center" />
               <Button x:Name="SidebarMakeRexWallButton" Grid.Column="1" Classes="accent-link" Content="Make Wall" Click="OnMakeRexWall"
                       IsVisible="{Binding HasSidebarAgents}" IsEnabled="{Binding CanMakeRexWall}" Padding="4,0"
                       ToolTip.Tip="Consolidate and tile this board's live Rex sessions in Rex.app"
@@ -157,6 +157,10 @@
                       IsEnabled="{Binding CanMakeRexWall}" VerticalAlignment="Center" Margin="0,2,10,2"
                       ToolTip.Tip="Consolidate and tile this board's live Rex sessions into one native Rex.app wall"
                       AutomationProperties.Name="{Binding MakeRexWallText}" />
+              <Button x:Name="BoardRestoreRexWallButton" Content="{Binding RestoreRexWallText}" Click="OnRestoreRexWall"
+                      IsEnabled="{Binding CanRestoreRexWall}" VerticalAlignment="Center" Margin="0,2,10,2"
+                      ToolTip.Tip="Put the Rex windows the wall moved back into the sessions they came from"
+                      AutomationProperties.Name="{Binding RestoreRexWallText}" />
 
               <!-- Linear project badge pill + Sync Linear button -->
               <Border x:Name="BoardProjectPill" Classes="status-chip running" IsVisible="{Binding HasProjectLink}" VerticalAlignment="Center" Margin="0,2,6,2"
@@ -288,9 +292,9 @@
                                 <!-- Inline KEY + Title + External Link -->
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
                                   <TextBlock Classes="body-strong" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis">
-                                    <Run Text="{Binding IssueKey}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" />
+                                    <Run Text="{Binding DisplayTitle}" />
                                     <Run Text=" " />
-                                    <Run Text="{Binding Title}" />
+                                    <Run Text="{Binding DisplayIssueTag}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" />
                                   </TextBlock>
                                   <Button Grid.Column="1" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding CanOpenLink}" VerticalAlignment="Top" Margin="0" Padding="3,1"
                                           AutomationProperties.Name="{Binding OpenLinkText}" />
