@@ -13,6 +13,7 @@ public sealed class BoardCardViewModelTests
 {
     private readonly FakeLauncher _launcher = new();
     private readonly List<string> _focused = [];
+    private readonly List<string> _focusedSessions = [];
     private Error? _rexError;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -23,7 +24,12 @@ public sealed class BoardCardViewModelTests
             _focused.Add(block);
             return Task.FromResult(_rexError);
         },
-        _launcher.OpenUri);
+        _launcher.OpenUri,
+        FocusRexSession: (session, _) =>
+        {
+            _focusedSessions.Add(session);
+            return Task.FromResult(_rexError);
+        });
 
     [Fact]
     public void A_PR_only_card_is_not_draggable_and_says_so()
@@ -132,9 +138,21 @@ public sealed class BoardCardViewModelTests
     }
 
     [Fact]
-    public void A_stored_card_with_no_Rex_block_keeps_Open_in_Rex_off()
+    public async Task A_stored_card_with_a_live_session_and_no_Rex_block_opens_the_session_in_Rex()
     {
         var card = new BoardCardViewModel(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", sessions: 1), Ports);
+
+        await card.OpenInRex(Token);
+
+        Assert.Equal((true, null), (card.CanOpenInRex, card.RexTip));
+        Assert.Empty(_focused);
+        Assert.Equal(["ses_0"], _focusedSessions);
+    }
+
+    [Fact]
+    public void A_stored_card_with_no_Rex_block_and_no_session_keeps_Open_in_Rex_off()
+    {
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export"), Ports);
 
         Assert.Equal((false, Labels.BoardRexOff), (card.CanOpenInRex, card.RexTip));
     }
