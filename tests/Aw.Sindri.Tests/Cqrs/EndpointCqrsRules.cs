@@ -43,11 +43,14 @@ internal static partial class EndpointCqrsRules
             .SelectMany(endpoint => Violations(endpoint, catalog))];
     }
 
-    /// <summary>The one route the MCP SDK maps: exactly /sindri/mcp (any method), nothing under it.</summary>
+    /// <summary>The routes the MCP SDK maps: exactly /sindri/mcp and the gateway's /sindri/gateway/mcp (any method), nothing under them.</summary>
     /// <param name="endpoint">An endpoint.</param>
-    /// <returns>True for the MCP route.</returns>
-    public static bool IsMcp(RouteEndpoint endpoint) =>
-        string.Equals((endpoint.RoutePattern.RawText ?? string.Empty).TrimEnd('/'), Host.Mcp.McpEndpoint.Path, StringComparison.Ordinal);
+    /// <returns>True for an MCP route.</returns>
+    public static bool IsMcp(RouteEndpoint endpoint)
+    {
+        var path = (endpoint.RoutePattern.RawText ?? string.Empty).TrimEnd('/');
+        return string.Equals(path, Host.Mcp.McpEndpoint.Path, StringComparison.Ordinal) || string.Equals(path, Host.Mcp.GatewayEndpoint.Path, StringComparison.Ordinal);
+    }
 
     /// <summary>The request type of the IService&lt;TRequest, _&gt; the endpoint's handler takes, or null.</summary>
     public static Type? Request(RouteEndpoint endpoint)
