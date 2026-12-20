@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
@@ -84,6 +85,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
             [.. GraphBlockRegistry.FlowBlocks(GraphFence.Seen(provider.GetRequiredService<IGraphSeenStore>()), GraphFence.CreateItem(provider.GetRequiredService<ICreateItemPort>()), GraphFence.Calls(provider.GetRequiredService<IGraphCallPort>()), GraphFence.Http(provider.GetRequiredService<IGraphHttpPort>())),
              .. GraphBlockRegistry.ResultBlocks(provider.GetRequiredService<IGraphResultPort>()),
              .. GraphBlockRegistry.ParkingBlocks(GraphFence.Question(provider.GetRequiredService<IQuestionPort>()), provider.GetRequiredService<TimeProvider>()),
+             .. GraphBlockRegistry.PrWaitBlocks(provider.GetRequiredService<IPullRequests>()),   // 'pr_wait' (#5511 PR 1): a read-only forge GET; the workflow parks on a timer between reads
              .. GraphBlockRegistry.MemoryBlocks(GraphFence.Memory(provider.GetRequiredService<IGraphMemoryPort>())),
              new CallToolBlock(GraphFence.Toolkits(provider.GetService<IRunningToolkits>() ?? NoToolkits.Instance), GraphFence.ConnectionTools(provider.GetRequiredService<IConnectionToolPort>())),   // 'call_tool' (PR 16b); with no toolkit runtime registered yet it reaches connections only
              .. GraphBlockRegistry.CodeBlocks(provider.GetRequiredService<ICodeRunPort>()),   // 'code' (PR 9c): C# in the sandboxed sindri-code-runner
@@ -91,6 +93,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
              new BoardCardBlock(provider.GetRequiredService<IViewReader>(), provider.GetRequiredService<ILedgerReader>(), provider.GetRequiredService<IProjectorStatus>()),
              .. GraphBlockRegistry.BoardWriteBlocks(GraphFence.BoardWrites(provider.GetRequiredService<IBoardWritePort>())),
              .. GraphBlockRegistry.BoardSettleBlocks(GraphFence.BoardSettle(provider.GetRequiredService<IBoardSettlePort>())),   // 'board_settle' (boards REQ-10): a test run records it
+             .. GraphBlockRegistry.TriageBlocks(GraphFence.TriageAnswer(provider.GetRequiredService<ITriageAnswerPort>())),   // 'triage_answer' (Boards PR 7): a test run answers nothing
              .. GraphBlockRegistry.SkillBlocks(provider.GetRequiredService<ISkillCatalogPort>()),   // 'skill_catalog' (issue 3787, piece 4): the toolkit's skills; read-only, so no fence
              .. GraphBlockRegistry.LinearStateBlocks(GraphFence.LinearState(provider.GetRequiredService<ILinearStatePort>())),   // 'linear_move_state' (boards REQ-9, REQ-10): behind the card's gate
              .. GraphBlockRegistry.RunSkillBlocks(provider.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance),   // 'run_skill' (#4915): reads the loaded skill blocks; its session runs in the agent loop

@@ -34,6 +34,13 @@ internal partial interface ISindriApi
     /// <returns>The sync outcome (with optional partial-sync SND-BOARD-006 warning) or an error.</returns>
     public Task<Result<SyncRexWallResult>> SyncRexWall(Uri api, string board, bool rebuild, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/boards/{board}/wall/restore (issue 5537): puts the windows the board's Rex Wall moved back into the Rex sessions they came from.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The blocks that came back and the ones that could not, or an error.</returns>
+    public Task<Result<RestoreRexWallResult>> RestoreRexWall(Uri api, string board, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/boards: creates a board.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="name">The board's name.</param>

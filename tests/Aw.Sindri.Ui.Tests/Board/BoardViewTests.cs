@@ -141,7 +141,7 @@ public sealed class BoardViewTests
         Settle(window);
 
         var detail = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "BoardCardDetailRoot", StringComparison.Ordinal));
-        var peek = window.GetVisualDescendants().OfType<EmbeddedTerminalPane>().Single();
+        var peek = window.GetVisualDescendants().OfType<EmbeddedTerminalPane>().Single(p => string.Equals(p.Name, "BoardPeekTerminal", StringComparison.Ordinal));
         Assert.True(detail.IsEffectivelyVisible);
         Assert.True(peek.IsEffectivelyVisible);
         return Task.CompletedTask;
@@ -234,6 +234,48 @@ public sealed class BoardViewTests
             BoardSamples.Card("crd_fail", "In Progress", "Build flow") with
             {
                 LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:2", "stage-in-progress-build", "failed", "SND-GRAPH-133 missing field", BoardSamples.Noon, BoardSamples.Noon),
+            },
+        ],
+        [],
+        leftBehind: 0,
+        BoardSamples.Github));
+
+    [Fact]
+    public Task Selecting_a_waiting_workflow_card_opens_live_chat_and_question_banner_in_the_side_rail() => OnBoard((window, hub) =>
+    {
+        var waiting = hub.Columns[1].Cards.Single();
+        hub.SelectCard(waiting);
+        Settle(window);
+
+        var detail = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "BoardCardDetailRoot", StringComparison.Ordinal));
+        var banner = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "DetailWaitingBanner", StringComparison.Ordinal));
+        var question = window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(t => string.Equals(t.Name, "DetailWaitingQuestionText", StringComparison.Ordinal));
+        var chat = window.GetVisualDescendants().OfType<EmbeddedTerminalPane>().Single(p => string.Equals(p.Name, "DetailChatTerminal", StringComparison.Ordinal));
+        Assert.Contains("chat-open", detail.Classes, StringComparer.Ordinal);
+        Assert.True(banner.IsEffectivelyVisible);
+        Assert.Equal("Should we raise Display LineHeight to 52?", question.Text);
+        Assert.True(chat.IsEffectivelyVisible);
+
+        hub.ShowDetailPropertiesTab();
+        Settle(window);
+        Assert.False(chat.IsEffectivelyVisible);
+        var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(c => string.Equals(c.Name, "DetailStatusPicker", StringComparison.Ordinal));
+        Assert.True(picker.IsEffectivelyVisible);
+        return Task.CompletedTask;
+    }, BoardSamples.Board(
+        [
+            BoardSamples.Card("crd_wait", "In Progress", "Fix Healthy descender", issue: "GH-5430") with
+            {
+                Sessions = ["antigravity/snd-LCH-00000000000000000000000000000001"],
+                LatestRun = new BoardCardRunSummaryView(
+                    "stage-todo-design@3:1",
+                    "stage-todo-design",
+                    "waiting",
+                    Error: null,
+                    BoardSamples.Noon,
+                    EndedAt: null,
+                    WaitingQuestion: "Should we raise Display LineHeight to 52?",
+                    LaunchSession: "antigravity/snd-LCH-00000000000000000000000000000001"),
             },
         ],
         [],

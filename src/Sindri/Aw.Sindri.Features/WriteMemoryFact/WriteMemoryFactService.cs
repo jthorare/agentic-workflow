@@ -36,7 +36,7 @@ internal sealed class WriteMemoryFactService(IMemoryStore store, IMemoryEmbedder
             return checkedText.Error;
         }
 
-        var name = MemoryName.Parse(request.Name);
+        var name = AllowedName(request.Name);
         if (name.IsError)
         {
             return name.Error;
@@ -62,6 +62,13 @@ internal sealed class WriteMemoryFactService(IMemoryStore store, IMemoryEmbedder
     // A request names where a fact came from (workflow, run, item, session) and nothing else: scope, trust level, provider, source path and content hash are set by an importer inside Sindri, never by a caller, so a session can't mint an OwnerAuthored fact.
     private static MemoryProvenance Origin(MemoryProvenance? requested) =>
         requested is null ? MemoryProvenance.None : new MemoryProvenance(requested.Workflow, requested.Run, requested.Item, requested.Session);
+
+    // the name must parse, and an owner-only memory takes a write from the owner alone
+    private Result<MemoryName> AllowedName(string text)
+    {
+        var name = MemoryName.Parse(text);
+        return name.IsError ? name : ReservedMemoryNames.Refusal(_callers, name.Value) is { } refused ? refused : name;
+    }
 
     private string Writer => _callers.Current?.Actor ?? "service:host";
 

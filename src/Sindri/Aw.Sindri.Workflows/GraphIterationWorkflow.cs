@@ -156,7 +156,7 @@ internal sealed partial class GraphIterationWorkflow
         _item = item;
         await Record(Row(node, item, NodeRunStatus.Running)).ConfigureAwait(true);
         var outcome = OverBudget(node) ?? await RunBlock(node, item).ConfigureAwait(true);
-        outcome = await Park(node, outcome).ConfigureAwait(true);
+        outcome = await ParkWithPr(node, outcome).ConfigureAwait(true);
         _spent += NodeRunUsage.Counted(outcome.Tokens);
 
         // why: as in the run's walk, once the block has answered the node's result is decided, so the write is not cancelled with the workflow

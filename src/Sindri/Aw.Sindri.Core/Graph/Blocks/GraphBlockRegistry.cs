@@ -53,6 +53,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     public static IReadOnlyList<IGraphBlock> ParkingBlocks(IQuestionPort questions, TimeProvider clock) =>
         [new WaitBlock(clock), new AskOwnerBlock(questions, clock)];
 
+    /// <summary>The 'pr_wait' block (#5511 PR 1): waits for a pull request's checks, merge or attention on a durable timer, never a polling loop.</summary>
+    /// <param name="pulls">Reads the pull request (a plain forge GET, so a test run makes it for real).</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> PrWaitBlocks(Forge.IPullRequests pulls) => [new PrWaitBlock(pulls)];
+
     /// <summary>The 'workflow_result' block of agent-first PR 9: it reads a finished run's outputs.</summary>
     /// <param name="results">Where 'workflow_result' reads a run.</param>
     /// <returns>The block.</returns>
@@ -95,6 +100,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <param name="boards">Settles the card.</param>
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> BoardSettleBlocks(IBoardSettlePort boards) => [new BoardSettleBlock(boards)];
+
+    /// <summary>The 'triage_answer' block (Boards PR 7): answers a low-risk question for the owner, or holds it.</summary>
+    /// <param name="triage">Answers or holds the question.</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> TriageBlocks(ITriageAnswerPort triage) => [new TriageAnswerBlock(triage)];
 
     /// <summary>The 'linear_move_state' block (boards spec REQ-9, REQ-10): moves the Linear issue of the run's card to a named state.</summary>
     /// <param name="linear">Where the move goes.</param>
