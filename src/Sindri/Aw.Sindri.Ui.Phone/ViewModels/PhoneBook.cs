@@ -29,7 +29,10 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <returns>It, or null.</returns>
     internal SavedComputer? Find(ComputerId id) => Data.Computers.FirstOrDefault(c => c.Computer.Id == id);
 
-    /// <summary>Saves a computer under its id, new or edited. What is known about its key stays: an edit usually names the same computer another way.</summary>
+    /// <summary>
+    /// Saves a computer under its id, new or edited. With another host it is usually the same computer, and the trusted fingerprint says so when it isn't.
+    /// With another login name the key is in another account: that place is remembered.
+    /// </summary>
     /// <param name="computer">What the person typed.</param>
     internal void Put(Computer computer)
     {
@@ -41,7 +44,7 @@ internal sealed class PhoneBook(IPhoneStore store)
             }
             else
             {
-                Change(computer.Id, saved => saved with { Computer = computer });
+                Change(computer.Id, saved => (saved.Computer.User == computer.User ? saved : Moved(saved, new KeyLeft(saved.Computer.User, saved.Computer.Host))) with { Computer = computer });
             }
         }
     }
@@ -58,6 +61,35 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     /// <param name="hasKey">Whether it does.</param>
     internal void NoteKey(ComputerId id, bool hasKey) => Change(id, saved => saved with { HasKey = hasKey, KeyMayBeThere = saved.KeyMayBeThere || hasKey });
+
+    /// <summary>The person trusts another fingerprint: the saved computer stands for another machine from now on, and the key may stay on the old one.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="fingerprint">The old fingerprint.</param>
+    internal void NoteNewMachine(ComputerId id, string? fingerprint) =>
+        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, saved.Computer.Host, Fingerprint: fingerprint)));
+
+    /// <summary>Another install answered and took this phone's key.</summary>
+    /// <param name="id">Which computer it answered for.</param>
+    /// <param name="install">That install.</param>
+    internal void NoteKeyOnInstall(ComputerId id, InstallId install) => Change(id, saved => With(saved, OnInstall(saved, install)));
+
+    /// <summary>That install said that this phone's key is gone.</summary>
+    /// <param name="id">Which computer it answered for.</param>
+    /// <param name="install">That install.</param>
+    internal void NoteKeyOffInstall(ComputerId id, InstallId install) => Change(id, saved => Without(saved, OnInstall(saved, install)));
+
+    /// <summary>The person takes the install that answers instead of the one this phone knew: the key may stay on that one.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="change">Both installs.</param>
+    internal void NoteNewInstall(ComputerId id, InstallChange change) => Change(id, saved =>
+    {
+        var next = change.Was is { } was ? With(saved, OnInstall(saved, was)) : saved;
+        return change.Now is { } now ? Without(next, OnInstall(saved, now)) : next;
+    });
+
+    /// <summary>The computer itself said that this phone's key is gone.</summary>
+    /// <param name="id">Which computer.</param>
+    internal void NoteKeyOff(ComputerId id) => Change(id, static saved => saved with { HasKey = false, KeyMayBeThere = false });
 
     /// <summary>Saves that the phone is connected to a computer.</summary>
     /// <param name="id">Which computer.</param>
@@ -85,6 +117,18 @@ internal sealed class PhoneBook(IPhoneStore store)
             Save(_data with { LockOn = on, LockAfter = after });
         }
     }
+
+    private static KeyLeft OnInstall(SavedComputer saved, InstallId install) => new(saved.Computer.User, saved.Computer.Host, install.Value);
+
+    private static SavedComputer With(SavedComputer saved, KeyLeft place) =>
+        saved.KeysElsewhere.Contains(place) ? saved : saved with { KeysElsewhere = [.. saved.KeysElsewhere, place] };
+
+    private static SavedComputer Without(SavedComputer saved, KeyLeft place) =>
+        saved.KeysElsewhere.Contains(place) ? saved with { KeysElsewhere = [.. saved.KeysElsewhere.Where(k => k != place)] } : saved;
+
+    // The entry stands for another place from now on. Nothing is known about the key there yet.
+    private static SavedComputer Moved(SavedComputer saved, KeyLeft old) =>
+        saved.KeyMayBeThere ? With(saved, old) with { HasKey = false, KeyMayBeThere = false } : saved;
 
     // A computer that isn't saved stays unsaved, and a change that changes nothing writes nothing.
     private void Change(ComputerId id, Func<SavedComputer, SavedComputer> change)

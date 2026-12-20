@@ -7,6 +7,33 @@ internal static class KeyRemovalText
 {
     internal const string Stopped = "It was stopped before the computer answered. Try again.";
 
+    /// <summary>The screen while the key is taken off a computer that answers under a saved one's name.</summary>
+    /// <param name="computer">The saved computer.</param>
+    /// <returns>The screen.</returns>
+    internal static FailureCard Working(Computer computer) => new(
+        PhoneTone.Primary, "…", "Taking this phone's key off", [$"Signing in to the computer that answers as {computer.Name}."], [new("Stop", FailureAction.DontConnect)]);
+
+    /// <summary>The screen after that computer said that the key is gone.</summary>
+    /// <param name="computer">The saved computer.</param>
+    /// <returns>The screen.</returns>
+    internal static FailureCard OffOther(Computer computer) => new(
+        PhoneTone.Primary,
+        "✓",
+        "This phone's key is off that computer",
+        [$"{computer.Name} stays in your list. The one this phone knew may still have this phone's key."],
+        [new("Done", FailureAction.DontConnect)]);
+
+    /// <summary>The screen when that computer didn't say so.</summary>
+    /// <param name="computer">The saved computer.</param>
+    /// <param name="why">Why it isn't known.</param>
+    /// <returns>The screen.</returns>
+    internal static FailureCard MaybeOnOther(Computer computer, string why) => new(
+        PhoneTone.Warning,
+        "!",
+        "This phone's key may still be on that computer",
+        [why, PhoneLabels.ByHand(computer)],
+        [new("Try again", FailureAction.RemoveKey), new("Done", FailureAction.DontConnect, ButtonLook.Plain)]);
+
     /// <summary>Reads the end of a removal.</summary>
     /// <param name="computer">Which computer.</param>
     /// <param name="state">Where the link ended.</param>

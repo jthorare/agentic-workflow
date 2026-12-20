@@ -14,6 +14,7 @@
         <Border Classes="glyph error"><TextBlock Text="!" /></Border>
         <TextBlock Classes="phone-heading" Text="Use this Sindri install?" />
         <TextBlock Classes="phone-text" Text="Only do this if you reinstalled Sindri on this computer. This phone forgets the install it knew and pairs with this one." />
+        <TextBlock Classes="phone-text" Text="This phone's key may still be on the install it knew. The remove screen names that install until you remove this computer." />
         <Border Classes="phone-code"><SelectableTextBlock Classes="phone-mono" Text="{Binding Detail}" /></Border>
         <Button Classes="phone primary" Content="Use this install" Command="{Binding Use}" />
         <Button Classes="phone" Content="Cancel" Command="{Binding Cancel}" />

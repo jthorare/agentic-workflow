@@ -14,6 +14,9 @@ public sealed record SavedComputer(Computer Computer, bool HasKey = false, DateT
     /// </summary>
     public bool KeyMayBeThere { get; init; } = HasKey;
 
+    /// <summary>Gets the other places where this phone's key may be. One leaves the list when that computer says that the key is gone, or with the computer itself.</summary>
+    public IReadOnlyList<KeyLeft> KeysElsewhere { get; init; } = [];
+
     /// <summary>Gets a value indicating whether a password went to the computer that answers here, and it hasn't proven since that it is the right one.</summary>
     public bool PasswordWentOut { get; init; }
 }
