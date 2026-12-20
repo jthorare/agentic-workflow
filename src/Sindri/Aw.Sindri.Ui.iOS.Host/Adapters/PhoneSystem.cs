@@ -8,8 +8,8 @@ namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 internal sealed class PhoneSystem : IPhoneSystem
 {
     /// <inheritdoc />
-    /// <remarks>iOS has no call that says whether Local Network is off for an app, so this never claims it. The unreachable screen shows instead.</remarks>
-    public bool LocalNetworkDenied => false;
+    /// <remarks>iOS has no call that says what the person chose, so the "Can't reach" screen names it as one possible cause.</remarks>
+    public bool AsksForLocalNetwork => true;
 
     /// <inheritdoc />
     public void OpenSettings()

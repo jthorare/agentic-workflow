@@ -28,12 +28,16 @@ internal static class PhoneStorage
     internal static StoredLink ReadLink(ReadOnlySpan<byte> bytes) => AwJson.Deserialize<LinkRecord>(bytes, _json).Match(static r => Link(r), static _ => StoredLink.Empty);
 
     private static ComputerRecord Record(SavedComputer saved) =>
-        new(saved.Computer.Id.Value, saved.Computer.Name, saved.Computer.Host, saved.Computer.User, saved.Computer.Port, saved.HasKey, saved.LastConnected);
+        new(saved.Computer.Id.Value, saved.Computer.Name, saved.Computer.Host, saved.Computer.User, saved.Computer.Port, saved.HasKey, saved.LastConnected, saved.KeyMayBeThere, saved.PasswordWentOut);
 
     // A computer that the form would refuse is left out: the link would refuse it as well.
     private static SavedComputer? Saved(ComputerRecord record) =>
         ComputerId.Create(record.Id).Bind(id => new Computer(id, record.Name, record.Host, record.User, record.Port).Check())
-            .Match<SavedComputer?>(computer => new SavedComputer(computer, record.HasKey, record.LastConnected), static _ => null);
+            .Match<SavedComputer?>(computer => new SavedComputer(computer, record.HasKey, record.LastConnected)
+            {
+                KeyMayBeThere = record.KeyMayBeThere || record.HasKey,
+                PasswordWentOut = record.PasswordWentOut,
+            }, static _ => null);
 
     private static StoredLink Link(LinkRecord record) => new(
         record is { PinType: { } type, PinSha256: { } sha256 } ? new HostKeyPin(type, sha256) : null,

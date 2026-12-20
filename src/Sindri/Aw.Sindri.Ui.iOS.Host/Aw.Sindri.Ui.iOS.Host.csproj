@@ -15,7 +15,11 @@
     <ApplicationTitle>Sindri</ApplicationTitle>
     <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''">0.1.0</ApplicationDisplayVersion>
     <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
-    <!-- Only a Mac can restore this project, so it has no lock file yet. The first build on the Mac writes one: commit it and delete this line. -->
+    <AppIcon>AppIcon</AppIcon>
+    <!-- The simulator's keychain refuses an app without this. It is for the simulator only: a file named Entitlements.plist would go into every build. -->
+    <CodesignEntitlements Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">Simulator.entitlements</CodesignEntitlements>
+    <!-- Only a Mac can restore this project, so it has no lock file yet. On the Mac, in this order: delete this line, build, commit the lock file
+         that the build wrote. The lock files of the referenced projects may gain an iOS part: commit those too. CI=true restores in locked mode. -->
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
   </PropertyGroup>
 
@@ -28,6 +32,10 @@
     <ProjectReference Include="../Aw.Sindri.Ui.Phone/Aw.Sindri.Ui.Phone.csproj" />
     <ProjectReference Include="../../RemoteLink/Aw.RemoteLink.Features/Aw.RemoteLink.Features.csproj" />
     <ProjectReference Include="../../RemoteLink/Aw.RemoteLink.Infrastructure/Aw.RemoteLink.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <BundleResource Include="PrivacyInfo.xcprivacy" LogicalName="PrivacyInfo.xcprivacy" />
   </ItemGroup>
 
   <!-- Debug only: the UI driver and the screens with made-up data (AW_PHONE_FIXTURE). A Release build has neither, and

@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Retry">Retry over the dimmed tabs.</param>
 /// <param name="Act">A failure's button.</param>
 /// <param name="Computers">Back to the list; the link stays as it is.</param>
-/// <param name="LocalNetworkDenied">Whether the phone keeps the app off the local network.</param>
+/// <param name="AsksForLocalNetwork">Whether the phone lets an app on the local network only after the person said yes.</param>
 /// <param name="Sent">What is known about a password that went to the computer that answers.</param>
 internal sealed record LinkTaps(
-    Func<Task> Stop, Func<Task> Trust, Func<Task> Retry, Func<FailureAction, Task> Act, Action Computers, Func<bool> LocalNetworkDenied, Func<Computer, PasswordTrace> Sent);
+    Func<Task> Stop, Func<Task> Trust, Func<Task> Retry, Func<FailureAction, Task> Act, Action Computers, Func<bool> AsksForLocalNetwork, Func<Computer, PasswordTrace> Sent);

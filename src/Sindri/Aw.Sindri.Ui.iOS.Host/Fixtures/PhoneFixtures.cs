@@ -7,18 +7,18 @@ namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 /// <summary>Every screen of the app with made-up data, by the name of its mockup. Debug builds show one with AW_PHONE_FIXTURE=name; the screen tests draw all of them.</summary>
 internal static class PhoneFixtures
 {
-    private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "joi");
+    private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
     private static readonly Dictionary<string, Func<object>> _all = new(StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(
-            new ComputerRow("studio-mac", "joi@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
-            new ComputerRow("thor", "thor@10.0.0.12 · last connected yesterday", PhoneTone.Neutral, Nothing()),
-            new ComputerRow("work laptop", "joi@work-mbp.local · asleep or off", PhoneTone.Warning, Nothing())),
+            new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
+            new ComputerRow("devbox", "dev@192.168.1.20 · last connected yesterday", PhoneTone.Neutral, Nothing()),
+            new ComputerRow("work laptop", "dev@work-mbp.local · asleep or off", PhoneTone.Warning, Nothing())),
         ["1b-computers-empty"] = () => List(),
         ["2-add-computer"] = () => Form(FormMode.Add, "studio-mac.local"),
-        ["2r-add-computer-pasted"] = () => Form(FormMode.Add, "ssh joi@studio-mac.local -p 2222"),
+        ["2r-add-computer-pasted"] = () => Form(FormMode.Add, "ssh dev@studio-mac.local -p 2222"),
         ["2c-edit-computer"] = () => Form(FormMode.Edit, "studio-mac.local"),
         ["2b-use-a-key"] = () => new KeyLineViewModel(
             _studio, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBQx7k= sindri-phone:studio", new NoClipboard(), Wait, Skip),
@@ -44,11 +44,11 @@ internal static class PhoneFixtures
         ["5.11b-use-new-install"] = () => new NewInstallViewModel(
             "studio-mac", "This phone knows install 0123456789abcdef0123456789abcdef. fedcba9876543210fedcba9876543210 answers now.", Wait, Skip),
         ["5.12-no-tunnels"] = () => Failure(LinkFailure.ForwardingRefused),
-        ["5.13-local-network"] = () => Failure(LinkFailure.Unreachable, localNetworkDenied: true),
+        ["5.13-local-network"] = () => Failure(LinkFailure.Unreachable, asksForLocalNetwork: true),
         ["5.14-remote-off"] = () => Failure(LinkFailure.RemoteOff),
         ["5.15-other"] = () => Failure(LinkFailure.Other),
         ["11-remove"] = () => Remove(problem: null),
-        ["11b-remove-failed"] = () => Remove(KeyRemovalText.WhyNot(_studio, LinkState.Failed(LinkFailure.Other, "removing the key failed: can't read /Users/joi/.ssh/authorized_keys"))),
+        ["11b-remove-failed"] = () => Remove(KeyRemovalText.WhyNot(_studio, LinkState.Failed(LinkFailure.Other, "removing the key failed: can't read /Users/dev/.ssh/authorized_keys"))),
         ["L1-locked"] = () => new LockViewModel("Face ID", asks: true, static _ => Task.CompletedTask),
         ["L2-cover"] = () => new LockViewModel("Face ID", asks: false, static _ => Task.CompletedTask),
         ["L3-lock-settings"] = () => new LockSettingsViewModel(on: true, TimeSpan.FromMinutes(5), static (_, _) => Task.FromResult<string?>(null), Skip),
@@ -104,8 +104,8 @@ internal static class PhoneFixtures
         return view;
     }
 
-    private static FailureViewModel Failure(LinkFailure failure, bool localNetworkDenied = false, PasswordTrace sent = PasswordTrace.None) =>
-        new("studio-mac", FailureText.For(failure, _studio, detail: null, localNetworkDenied, sent), static _ => Task.CompletedTask, Skip);
+    private static FailureViewModel Failure(LinkFailure failure, bool asksForLocalNetwork = false, PasswordTrace sent = PasswordTrace.None) =>
+        new("studio-mac", FailureText.For(failure, _studio, detail: null, asksForLocalNetwork, sent), static _ => Task.CompletedTask, Skip);
 
     private sealed class NoClipboard : IClipboard
     {

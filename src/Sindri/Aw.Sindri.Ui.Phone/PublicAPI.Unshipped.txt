@@ -7,7 +7,7 @@ Aw.Sindri.Ui.Phone.Platform.IPhoneStore
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Load() -> Aw.Sindri.Ui.Phone.Platform.PhoneData!
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Save(Aw.Sindri.Ui.Phone.Platform.PhoneData! data) -> void
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem
-Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.LocalNetworkDenied.get -> bool
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.AsksForLocalNetwork.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.OpenSettings() -> void
 Aw.Sindri.Ui.Phone.Platform.PhoneData
 Aw.Sindri.Ui.Phone.Platform.PhoneData.<Clone>$() -> Aw.Sindri.Ui.Phone.Platform.PhoneData!

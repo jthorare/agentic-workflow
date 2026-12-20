@@ -25,7 +25,7 @@ internal sealed partial class PhoneScreens
     internal PhoneScreens(PhonePorts ports, PhoneBook book, LinkSession session, Action openLock)
     {
         (_ports, _book, _session) = (ports, book, session);
-        _link = new LinkScreens(session, new LinkTaps(Stop, () => Go(_session.Trust), () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.LocalNetworkDenied, Sent));
+        _link = new LinkScreens(session, new LinkTaps(Stop, () => Go(_session.Trust), () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, Sent));
         _computers = new ComputersViewModel(Add, Fill, openLock);
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();

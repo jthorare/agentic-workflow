@@ -968,7 +968,7 @@ Two list pages whose rows and actions are what the `connection_*` and `memory_*`
 The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_type`). The package reaches the link library through `Aw.RemoteLink.Core` only.
 
 - **Screens**: Computers, Add and Edit computer, Sign in with a key, Fingerprint, Connecting, one failure screen for each `LinkFailure`, Home, Lock and Lock settings. The five tabs of Home say that they are not here yet.
-- **Ports a head fills** (`Platform/`): `IAppLock` asks for the owner, `IPhoneStore` saves the computers and the lock's settings, `IPhoneSystem` opens Settings and says whether iOS blocks the local network. `PhonePorts` carries them with the link's ports and the clipboard.
+- **Ports a head fills** (`Platform/`): `IAppLock` asks for the owner, `IPhoneStore` saves the computers and the lock's settings, `IPhoneSystem` opens Settings and says whether the phone asks before an app may use the local network. `PhonePorts` carries them with the link's ports and the clipboard.
 - **The password** lives in the Add computer view model, in memory. These exits empty it: the key is installed, the sign-in failed, Cancel, "Doesn't match: stop", the app goes to the background, the app locks, and "use a key". `PasswordFlowTests` has a test for each one.
 - **The lock** is on by default. It asks when the app opens and after 5 minutes in the background. While it is locked, no link is open and no screen is drawn behind it. A phone with no passcode has no lock.
 - **The head's part**: call `PhoneApp.Leave` when the app enters the background, not when it only becomes inactive. The Face ID sheet makes the app inactive too.
@@ -988,7 +988,7 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 - **The secrets** (`KeychainLinks`): the trusted fingerprint, the device credential and the install id, one keychain entry for each computer. They stay on this phone. Removing a computer deletes its entry and its key.
 - **The computers** (`PhoneFile`): one JSON file without secrets, outside the backup.
 - **The lock** (`OwnerCheck`): Face ID, Touch ID or the passcode.
-- **Local network**: iOS has no call that says whether it blocks the app, so `LocalNetworkDenied` is always false there and the "Can't reach" screen shows.
+- **Local network**: iOS has no call that says whether it blocks the app, so the "Can't reach" screen names it as one possible cause and opens Settings.
 - **Formats with Linux tests** (`Aw.Sindri.Ui.Phone/Storage`): the file, the keychain entry, the ssh form of the public key and of a signature.
 - **Public repo**: the bundle id is the placeholder `com.example.sindri`. A release passes `-p:ApplicationId=...`. The repo names no team, certificate or profile.
 - **One screen with made-up data**: in a Debug build, `AW_PHONE_FIXTURE=5.1-wrong-password` shows that screen. The names are in `Fixtures/PhoneFixtures.cs`. A name that no screen has leaves the app as it is. `AW_UI_DRIVER=1` starts the UI driver. A Release build compiles neither (`scripts/tests/ios-project.test.sh`).

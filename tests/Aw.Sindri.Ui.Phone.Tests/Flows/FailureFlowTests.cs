@@ -131,10 +131,10 @@ public sealed class FailureFlowTests
     });
 
     [Fact]
-    public void A_phone_that_blocks_the_local_network_opens_its_settings() => Flow(async () =>
+    public void A_phone_that_asks_for_the_local_network_opens_its_settings() => Flow(async () =>
     {
-        (_rig.Machine.Reachable, _rig.System.LocalNetworkDenied) = (false, true);
-        await (await Fails("Sindri can't use the local network")).Buttons[0].Tap.Run();
+        (_rig.Machine.Reachable, _rig.System.AsksForLocalNetwork) = (false, true);
+        await (await Fails("Can't reach studio-mac")).Buttons.Single(static b => b.Button.Action == FailureAction.OpenSettings).Tap.Run();
         Assert.Equal(1, _rig.System.SettingsOpened);
     });
 

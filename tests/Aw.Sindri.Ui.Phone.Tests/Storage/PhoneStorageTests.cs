@@ -23,6 +23,20 @@ public sealed class PhoneStorageTests
         Assert.Equal((data.LockOn, data.LockAfter), (read.LockOn, read.LockAfter));
     }
 
+    [Fact]
+    public void What_may_be_on_a_computer_comes_back_too()
+    {
+        var data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio) { KeyMayBeThere = true, PasswordWentOut = true }, new SavedComputer(PhoneRig.Work)] };
+        Assert.Equal(data.Computers, PhoneStorage.ReadPhone(PhoneStorage.Write(data)).Computers);
+    }
+
+    [Fact]
+    public void A_file_from_before_the_mark_still_knows_a_key_that_worked()
+    {
+        var read = PhoneStorage.ReadPhone("{\"computers\":[{\"id\":\"studio\",\"name\":\"studio-mac\",\"host\":\"studio-mac.local\",\"user\":\"joi\",\"port\":22,\"hasKey\":true,\"lastConnected\":null}],\"lockOn\":true,\"lockAfterSeconds\":300}"u8);
+        Assert.True(Assert.Single(read.Computers).KeyMayBeThere);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("{")]
