@@ -239,7 +239,8 @@ jobs:
         # CI (owner, 2026-10-29; #1581). A test with no Lane trait still runs, so the lane cap below still finds it. Exit 8 is a project
         # whose every test is heavy. tmp-leak-check fails the step when a test leaves an aw-* or tmp.* entry in $TMPDIR
         # (#3262); it keeps dotnet test's own exit code when that fails.
-        run: bash scripts/ci/tmp-leak-check.sh -- dotnet test --solution "$SLN" --no-build --configuration Release --results-directory TestResults --report-xunit-ctrf --filter-not-trait "Lane=heavy" --ignore-exit-code 8
+        # shm-tmp puts $TMPDIR in memory, so no test waits for a disk flush (#5561).
+        run: bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh -- dotnet test --solution "$SLN" --no-build --configuration Release --results-directory TestResults --report-xunit-ctrf --filter-not-trait "Lane=heavy" --ignore-exit-code 8
       - name: Per-test lane cap (LANE-TEST-001/002)
         if: steps.sln.outputs.run == 'true'
         # Each test's own time against its lane's budget (unit 10 s, integration 60 s), and exactly one
@@ -307,7 +308,8 @@ jobs:
         # Times each test project's unit and integration lanes against the Release build
         # above (--no-build: compile time is not part of the budget), sums them per
         # deps.yaml package and fails a package at or over its budget (LANE-PKG-001, §4b.5).
-        run: node scripts/ci/lane-budgets.mjs --configuration Release
+        # shm-tmp puts $TMPDIR in memory, as in the dotnet test step, so the times hold no wait for a disk flush (#5561).
+        run: bash scripts/ci/shm-tmp.sh -- node scripts/ci/lane-budgets.mjs --configuration Release
       - name: Upload test and AOT smoke output on failure
         if: failure() && steps.sln.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
