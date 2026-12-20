@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ListWorktrees;
 using Aw.Sindri.Infrastructure.Workflow;
@@ -106,6 +107,31 @@ public sealed class ListWorktreeSlowTreeTests
 
         var unread = Assert.Single(listed.Value.Worktrees, static w => w.Tracked);   // whether it can go is unknown, and the list must not hide that
         Assert.Equal((stuck, true), (unread.Path, unread.NotRead));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Remove_of_a_tree_the_list_did_not_read_checks_the_tree_itself(bool changed)
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = (await rig.Create(WorktreeRig.Human(), "feat/unread")).Value;
+        var note = Path.Combine(tree.Path, "note.txt");
+        if (changed)
+        {
+            await File.WriteAllTextAsync(note, "work nobody saved", TestContext.Current.CancellationToken);
+        }
+
+        rig.ListInspector = new SlowInspector(rig.Inspector, static (_, _) => new TaskCompletionSource().Task);
+        rig.Limits = new WorktreeReadLimits(TimeSpan.FromMilliseconds(300), Whole: TimeSpan.FromHours(1), Parallel: 4);
+        var listed = await rig.List(WorktreeRig.Human()).AsTask().WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
+        Assert.True(Assert.Single(listed.Value.Worktrees, static w => w.Tracked).NotRead);
+
+        var removed = await rig.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value);
+
+        Assert.Equal(changed ? SindriErrors.WorktreeDirty.Code : null, removed.IsError ? removed.Error.Code : null);   // the list's guess decides nothing: a changed tree stays, a clean one goes
+        Assert.Equal(changed, File.Exists(note));
+        Assert.Equal(changed, Directory.Exists(tree.Path));
     }
 
     [Fact]
