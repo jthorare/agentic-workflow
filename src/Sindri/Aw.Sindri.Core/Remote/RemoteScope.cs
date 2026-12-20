@@ -17,7 +17,7 @@ public static class RemoteScope
         // boards and the wall
         "MoveBoardCard", "ReopenBoardCard", "UpsertBoardCard", "LinkBoardCard", "SetBoardCardHandsOff", "SyncBoardLinear", "SyncRexWall", "FocusRexSession", "FocusSession",
         // what needs you
-        "ActOnDecision", "Decide", "AnswerQuestion", "IssueChallenge",
+        "ActOnDecision", "Decide", "AnswerQuestion",
         // Linear edits
         "ActLinearTriage", "ChangeLinearIssue", "ChangeLinearProject", "CommentLinearIssue", "CreateLinearIssue", "CreateLinearProject", "PostLinearProjectUpdate",
     };

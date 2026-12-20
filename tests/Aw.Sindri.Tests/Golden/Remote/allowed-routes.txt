@@ -49,4 +49,3 @@ POST /sindri/linear/projects/{}/updates
 POST /sindri/linear/triage/{}/act
 POST /sindri/rex/focus
 POST /sindri/workflow-runs/{}/nodes/{}/answer
-POST /sindri/workflow/challenges

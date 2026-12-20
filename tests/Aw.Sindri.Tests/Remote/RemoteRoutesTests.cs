@@ -34,7 +34,19 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/linear/projects/{}/updates"] = """{"clientId":"00000000-0000-4000-8000-000000000001","health":"onTrack","body":"b"}""",
         ["/sindri/linear/triage/{}/act"] = """{"action":"accept","clientId":"00000000-0000-4000-8000-000000000001"}""",
         ["/sindri/workflow-runs/{}/nodes/{}/answer"] = """{"text":"t"}""",
-        ["/sindri/workflow/challenges"] = """{"action":"StopProcess"}""",
+    };
+
+    // The ids those posts accept in their path, percent-encoded. Every other route gets "x".
+    private static readonly Dictionary<string, string[]> _ids = new(StringComparer.Ordinal)
+    {
+        ["/sindri/decisions/{}"] = ["DEC-00000000000000000000000000000009"],
+        ["/sindri/home/rows/{}/act"] = ["gh%3Apr%3Ao%2Fr%231"],
+        ["/sindri/linear/issues/{}/change"] = ["ENG-1"],
+        ["/sindri/linear/issues/{}/comments"] = ["ENG-1"],
+        ["/sindri/linear/projects/{}/change"] = ["00000000-0000-4000-8000-000000000002"],
+        ["/sindri/linear/projects/{}/updates"] = ["00000000-0000-4000-8000-000000000002"],
+        ["/sindri/linear/triage/{}/act"] = ["ENG-1"],
+        ["/sindri/workflow-runs/{}/nodes/{}/answer"] = ["nightly%403%3A12", "ask"],
     };
 
     // Posts that still answer 400 here, so this test doesn't prove that their owner check lets a device through.
@@ -83,7 +95,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         foreach (var route in listed)
         {
             var (method, pattern) = (route.Split(' ')[0], route.Split(' ')[1]);
-            using var request = new HttpRequestMessage(new HttpMethod(method), pattern.Replace("{}", "x", StringComparison.Ordinal));
+            using var request = new HttpRequestMessage(new HttpMethod(method), Path(pattern));
             request.Headers.Add("Authorization", "Bearer " + credential);
             request.Content = method == "GET" ? null : new StringContent(_bodies.GetValueOrDefault(pattern, "{}"), System.Text.Encoding.UTF8, "application/json");
             using var answer = await host.Remote.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);   // the event stream never ends, so only the headers are read
@@ -93,13 +105,13 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
             }
             else if (answer.StatusCode == System.Net.HttpStatusCode.BadRequest && method == "POST")
             {
-                unproven.Add(route);
+                unproven.Add(route + " " + await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
             }
         }
 
         Assert.True(listed.Count > 40);
         Assert.Empty(refused);
-        Assert.Equal(_answer400First, unproven, StringComparer.Ordinal);
+        Assert.True(_answer400First.SequenceEqual(unproven, StringComparer.Ordinal), string.Join('\n', unproven));
     }
 
     // A device may read where the Linear connection stands; connecting an account happens on the computer.
@@ -130,6 +142,13 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
             && Methods(e).Any(m => routes.Allows(e, m))).Select(static e => e.RoutePattern.RawText);
 
         Assert.Empty(open);
+    }
+
+    private static string Path(string pattern)
+    {
+        var parts = pattern.Split("{}");
+        var ids = _ids.GetValueOrDefault(pattern, []);
+        return string.Concat(parts.Select((part, at) => at == parts.Length - 1 ? part : part + (at < ids.Length ? ids[at] : "x")));
     }
 
     private static string[] Methods(RouteEndpoint endpoint) => endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods is { Count: > 0 } named ? [.. named] : _methods;
