@@ -113,8 +113,14 @@ internal sealed class WorktreeRig : IDisposable
     /// <summary>Wraps the rig's launch worktrees for a test that counts or fails a call; null uses them as they are.</summary>
     internal Func<ILaunchWorktrees, ILaunchWorktrees>? Decorate { get; set; }
 
+    /// <summary>Wraps the rig's inspector for a test that counts or fakes a read; null uses it as it is.</summary>
+    internal Func<IWorktreeInspector, IWorktreeInspector>? DecorateInspector { get; set; }
+
+    /// <summary>The launch worktrees a test wraps, or the rig's own.</summary>
+    internal ILaunchWorktrees Launch => Decorate?.Invoke(_worktrees) ?? _worktrees;
+
     internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null, string? repo = null, string? from = null, bool reuseClean = false) =>
-        new CreateWorktreeService(Access(caller), Decorate?.Invoke(_worktrees) ?? _worktrees, _registry, Inspector, Clock, Tracking).Handle(new CreateWorktreeRequest(branch, repo, issue, from, reuseClean), TestContext.Current.CancellationToken);
+        new CreateWorktreeService(Access(caller), Launch, _registry, DecorateInspector?.Invoke(Inspector) ?? Inspector, Clock, Tracking).Handle(new CreateWorktreeRequest(branch, repo, issue, from, reuseClean), TestContext.Current.CancellationToken);
 
     /// <summary>Commits an empty commit on the repo's checked-out branch and answers its sha.</summary>
     internal async Task<string> CommitOnMain(string message)

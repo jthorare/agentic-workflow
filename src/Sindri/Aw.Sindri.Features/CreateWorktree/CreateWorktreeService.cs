@@ -127,7 +127,7 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
     /// <summary>Re-points an idle tree of the caller's to the request's branch (reuse-clean); null when none qualifies. The start is resolved only once a tree qualifies.</summary>
     private ValueTask<Result<WorktreeView>?> Reuse(CreateWorktreeRequest request, Spot spot, CallerContext caller, CancellationToken cancellationToken) =>
         new IdleWorktreeClaim(worktrees, registry, inspector, clock, tracking).Claim(
-            (spot.Repo, request.Branch, caller.Actor),
+            new IdleWorktreeClaim.Want(spot.Repo, request.Branch, caller.Actor, request.Base is not null),
             ct => request.Base is { } named ? Named(spot.RepoRoot, named, ct) : BaseOf(spot.RepoRoot, ct),
             cancellationToken);
 

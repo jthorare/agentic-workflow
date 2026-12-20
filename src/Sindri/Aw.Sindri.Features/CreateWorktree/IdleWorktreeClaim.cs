@@ -1,18 +1,31 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
 
 namespace Aw.Sindri.Features.CreateWorktree;
 
 /// <summary>
-/// Reuse-clean: re-points an idle tree to a new branch in place of 'git worktree add'. One lock covers the read, the check and the claim, so two requests never take the same tree: the second finds it on a
-/// branch that is not merged. The tree must be the caller's, of the repo, made by the profile's strategy, with its folder there, clean and merged (never dirty, never unmerged). A tree already on the branch is
-/// answered as it is. Null when none qualifies, the start can't be resolved or git refuses (the old record is put back): the caller then makes a new tree as it always did.
+/// Reuse-clean: re-points an idle tree to a new branch in place of 'git worktree add'. One lock covers the read, the check, the switch and the record, so two requests never take the same tree: the second finds it on
+/// a branch that is not merged. The tree must be the caller's, of the repo, made by the profile's strategy, with its folder there, clean, merged and with no process working in it (never dirty, never unmerged, never
+/// in use). Git switches first and the record changes after, so a failed or cancelled switch leaves the registry as it was and there is nothing to put back. At most <see cref="MaxScanned"/> candidates are inspected, oldest first.
+/// A tree already on the branch is answered as it is, under the same base rule as a normal create. Null when none qualifies, the start can't be resolved or git refuses: the caller then makes a new tree as it always did.
+/// The session bound to a tree is not read here: only a process working in its folder ('HeldBy', Linux only) keeps it.
 /// </summary>
 internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock, IWorktreeTracking tracking)
 {
-    private static readonly SemaphoreSlim _claim = new(1, 1);   // why: read, inspect, record and switch are one step in this process
+    /// <summary>The most candidates one claim inspects: each costs several git calls, and the scan holds the lock.</summary>
+    internal const int MaxScanned = 8;
 
-    internal async ValueTask<Result<WorktreeView>?> Claim((string Repo, string Branch, string Owner) want, Func<CancellationToken, ValueTask<Result<string>>> start, CancellationToken cancellationToken)
+    private static readonly SemaphoreSlim _claim = new(1, 1);   // why: read, inspect, switch and record are one step in this process
+
+    /// <summary>What a request wants: the repo, the branch, who asks and whether the request names its own base.</summary>
+    /// <param name="Repo">The profile's repo name.</param>
+    /// <param name="Branch">The branch.</param>
+    /// <param name="Owner">The caller's actor.</param>
+    /// <param name="BaseNamed">True when the request has a base.</param>
+    internal sealed record Want(string Repo, string Branch, string Owner, bool BaseNamed);
+
+    internal async ValueTask<Result<WorktreeView>?> Claim(Want want, Func<CancellationToken, ValueTask<Result<string>>> start, CancellationToken cancellationToken)
     {
         await _claim.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -23,22 +36,18 @@ internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeReg
                 return null;
             }
 
-            var mine = loaded.Value.Where(w => string.Equals(w.Repo, want.Repo, StringComparison.Ordinal) && string.Equals(w.Owner, want.Owner, StringComparison.Ordinal) && inspector.FolderExists(w.Path)).ToList();
-            if (mine.FirstOrDefault(w => string.Equals(w.Branch, want.Branch, StringComparison.Ordinal)) is { } already)
+            var mine = loaded.Value.Where(w => string.Equals(w.Repo, want.Repo, StringComparison.Ordinal) && string.Equals(w.Owner, want.Owner, StringComparison.Ordinal) && inspector.FolderExists(w.Path))
+                .OrderBy(static w => w.CreatedAt).ToList();
+            foreach (var same in mine.Where(w => string.Equals(w.Branch, want.Branch, StringComparison.Ordinal)))
             {
-                return WorktreeAccess.View(already, await inspector.Inspect(already, cancellationToken).ConfigureAwait(false));   // why: a re-pointed tree keeps its old folder name, so asking again finds it by branch
-            }
-
-            var strategy = await worktrees.Strategy(cancellationToken).ConfigureAwait(false);
-            foreach (var idle in mine.Where(w => string.Equals(w.Strategy, strategy, StringComparison.Ordinal)))
-            {
-                if ((await inspector.Inspect(idle, cancellationToken).ConfigureAwait(false)).Reclaimable)
+                // why: a re-pointed tree keeps its old folder name, so asking again finds it by branch; the folder must really be on it
+                if (string.Equals(await inspector.CurrentBranch(same.Path, cancellationToken).ConfigureAwait(false), want.Branch, StringComparison.Ordinal))
                 {
-                    return await Take(idle, want.Branch, start, cancellationToken).ConfigureAwait(false);
+                    return await Again(same, want, start, cancellationToken).ConfigureAwait(false);
                 }
             }
 
-            return null;
+            return await Idle(mine, want, start, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -46,24 +55,54 @@ internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeReg
         }
     }
 
+    private async ValueTask<Result<WorktreeView>?> Idle(List<ManagedWorktree> mine, Want want, Func<CancellationToken, ValueTask<Result<string>>> start, CancellationToken cancellationToken)
+    {
+        var strategy = await worktrees.Strategy(cancellationToken).ConfigureAwait(false);
+        foreach (var idle in mine.Where(w => string.Equals(w.Strategy, strategy, StringComparison.Ordinal) && !string.Equals(w.Branch, want.Branch, StringComparison.Ordinal)).Take(MaxScanned))
+        {
+            if ((await inspector.Inspect(idle, cancellationToken).ConfigureAwait(false)).Reclaimable && await inspector.HeldBy(idle.Path, cancellationToken).ConfigureAwait(false) is null)
+            {
+                return await Take(idle, want.Branch, start, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The tree already on the branch. With a named base it is the same tree only when the base is the commit it was made from or its head now, as in a normal create (SND-WT-002 otherwise).</summary>
+    private async ValueTask<Result<WorktreeView>?> Again(ManagedWorktree tree, Want want, Func<CancellationToken, ValueTask<Result<string>>> start, CancellationToken cancellationToken)
+    {
+        var view = WorktreeAccess.View(tree, await inspector.Inspect(tree, cancellationToken).ConfigureAwait(false));
+        if (!want.BaseNamed)
+        {
+            return view;
+        }
+
+        var asked = await start(cancellationToken).ConfigureAwait(false);
+        if (asked.IsError)
+        {
+            return asked.Error;
+        }
+
+        var head = await worktrees.BaseOf(tree.Path, "HEAD", cancellationToken).ConfigureAwait(false);
+        return string.Equals(asked.Value, tree.BaseCommit, StringComparison.Ordinal) || (head.IsSuccess && string.Equals(head.Value, asked.Value, StringComparison.Ordinal))
+            ? view
+            : SindriErrors.WorktreeConflict.With($"{tree.Ref} already holds {tree.Branch} from {tree.BaseCommit}, not from {asked.Value}; it is not reset (fix: sindri worktree remove {tree.Ref} first, or pick another branch)");
+    }
+
     private async ValueTask<Result<WorktreeView>?> Take(ManagedWorktree idle, string branch, Func<CancellationToken, ValueTask<Result<string>>> start, CancellationToken cancellationToken)
     {
         var from = await start(cancellationToken).ConfigureAwait(false);
-        if (from.IsError)
+        if (from.IsError || (await worktrees.Reuse(idle.Path, branch, from.Value, cancellationToken).ConfigureAwait(false)).IsError)
         {
-            return null;
+            return null;   // why: nothing was recorded yet, so there is nothing to put back
         }
 
         var claimed = idle with { Branch = branch, BaseCommit = from.Value, CreatedAt = clock.GetUtcNow() };   // why: a new time makes a new worktree.tracked key, so the boards drop the old branch's PR (issue 5328)
-        if ((await registry.Add(claimed, cancellationToken).ConfigureAwait(false)).IsError)
+        var added = await registry.Add(claimed, cancellationToken).ConfigureAwait(false);
+        if (added.IsError)
         {
-            return null;
-        }
-
-        if ((await worktrees.Reuse(idle.Path, branch, from.Value, cancellationToken).ConfigureAwait(false)).IsError)
-        {
-            _ = await registry.Add(idle, cancellationToken).ConfigureAwait(false);
-            return null;
+            return added.Error;
         }
 
         await tracking.Track(claimed, cancellationToken).ConfigureAwait(false);
