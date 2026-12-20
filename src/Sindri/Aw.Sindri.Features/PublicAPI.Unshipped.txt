@@ -5276,8 +5276,6 @@ Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest
 Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.<Clone>$() -> Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest!
 Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.Branch.get -> string?
 Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.Branch.init -> void
-Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.CreateHandoffItemRequest(string! Title, string! Source, string? OfferKey = null, Aw.Sindri.Core.Ids.RepoName? Repo = null, string? Branch = null, string? Prompt = null, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Handoff.HandoffLink!>? Links = null, System.Collections.Generic.IReadOnlyList<string!>? Labels = null) -> void
-Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.Deconstruct(out string! Title, out string! Source, out string? OfferKey, out Aw.Sindri.Core.Ids.RepoName? Repo, out string? Branch, out string? Prompt, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Handoff.HandoffLink!>? Links, out System.Collections.Generic.IReadOnlyList<string!>? Labels) -> void
 Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.Equals(Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest? other) -> bool
 Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.Labels.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.Labels.init -> void
@@ -5312,6 +5310,10 @@ override Aw.Sindri.Features.CreateHandoffItem.HandoffItemCreatedResponse.GetHash
 override Aw.Sindri.Features.CreateHandoffItem.HandoffItemCreatedResponse.ToString() -> string!
 static Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.operator !=(Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest? left, Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest? right) -> bool
 static Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.operator ==(Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest? left, Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest? right) -> bool
+Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.Brief.get -> Aw.Sindri.Core.Handoff.ColdSwitchBrief?
+Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.Brief.init -> void
+Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.CreateHandoffItemRequest(string! Title, string! Source, string? OfferKey = null, Aw.Sindri.Core.Ids.RepoName? Repo = null, string? Branch = null, string? Prompt = null, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Handoff.HandoffLink!>? Links = null, System.Collections.Generic.IReadOnlyList<string!>? Labels = null, Aw.Sindri.Core.Handoff.ColdSwitchBrief? Brief = null) -> void
+Aw.Sindri.Features.CreateHandoffItem.CreateHandoffItemRequest.Deconstruct(out string! Title, out string! Source, out string? OfferKey, out Aw.Sindri.Core.Ids.RepoName? Repo, out string? Branch, out string? Prompt, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Handoff.HandoffLink!>? Links, out System.Collections.Generic.IReadOnlyList<string!>? Labels, out Aw.Sindri.Core.Handoff.ColdSwitchBrief? Brief) -> void
 static Aw.Sindri.Features.CreateHandoffItem.HandoffItemCreatedResponse.operator !=(Aw.Sindri.Features.CreateHandoffItem.HandoffItemCreatedResponse? left, Aw.Sindri.Features.CreateHandoffItem.HandoffItemCreatedResponse? right) -> bool
 static Aw.Sindri.Features.CreateHandoffItem.HandoffItemCreatedResponse.operator ==(Aw.Sindri.Features.CreateHandoffItem.HandoffItemCreatedResponse? left, Aw.Sindri.Features.CreateHandoffItem.HandoffItemCreatedResponse? right) -> bool
 Aw.Sindri.Features.ImportTodoNote.ImportTodoNoteRequest
@@ -5506,7 +5508,6 @@ static Aw.Sindri.Features.ListToolkitCalls.ListToolkitCallsResponse.operator !=(
 static Aw.Sindri.Features.ListToolkitCalls.ListToolkitCallsResponse.operator ==(Aw.Sindri.Features.ListToolkitCalls.ListToolkitCallsResponse? left, Aw.Sindri.Features.ListToolkitCalls.ListToolkitCallsResponse? right) -> bool
 Aw.Sindri.Features.CreateItem.CreateItemRequest.RunRecord.get -> Aw.Sindri.Core.Ids.RecordKey?
 Aw.Sindri.Features.CreateItem.CreateItemRequest.RunRecord.init -> void
-
 Aw.Sindri.Features.GetTodoNote.TodoNoteHold
 Aw.Sindri.Features.GetTodoNote.TodoNoteHold.<Clone>$() -> Aw.Sindri.Features.GetTodoNote.TodoNoteHold!
 Aw.Sindri.Features.GetTodoNote.TodoNoteHold.Changes.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.GetTodoNote.TodoNoteHeldChange!>!
@@ -5778,9 +5779,7 @@ static Aw.Sindri.Features.GetSetup.GetSetupOfflineRequest.operator !=(Aw.Sindri.
 static Aw.Sindri.Features.GetSetup.GetSetupOfflineRequest.operator ==(Aw.Sindri.Features.GetSetup.GetSetupOfflineRequest? left, Aw.Sindri.Features.GetSetup.GetSetupOfflineRequest? right) -> bool
 Aw.Sindri.Features.ListHome.ListHomeRequest
 Aw.Sindri.Features.ListHome.ListHomeRequest.<Clone>$() -> Aw.Sindri.Features.ListHome.ListHomeRequest!
-Aw.Sindri.Features.ListHome.ListHomeRequest.Deconstruct(out Aw.Sindri.Core.Home.HomeGroup? Split, out bool Snoozed, out string? After, out int Limit, out Aw.Sindri.Core.Home.HomeFilter? Filter) -> void
 Aw.Sindri.Features.ListHome.ListHomeRequest.Equals(Aw.Sindri.Features.ListHome.ListHomeRequest? other) -> bool
-Aw.Sindri.Features.ListHome.ListHomeRequest.ListHomeRequest(Aw.Sindri.Core.Home.HomeGroup? Split = null, bool Snoozed = false, string? After = null, int Limit = 0, Aw.Sindri.Core.Home.HomeFilter? Filter = null) -> void
 Aw.Sindri.Features.ListHome.ListHomeRequest.Split.get -> Aw.Sindri.Core.Home.HomeGroup?
 Aw.Sindri.Features.ListHome.ListHomeRequest.Split.init -> void
 Aw.Sindri.Features.ListHome.ListHomeRequest.Snoozed.get -> bool
@@ -6477,6 +6476,10 @@ static Aw.Sindri.Features.Boards.UpsertBoardCardRequest.operator !=(Aw.Sindri.Fe
 static Aw.Sindri.Features.Boards.UpsertBoardCardRequest.operator ==(Aw.Sindri.Features.Boards.UpsertBoardCardRequest? left, Aw.Sindri.Features.Boards.UpsertBoardCardRequest? right) -> bool
 Aw.Sindri.Features.ListHome.ListHomeRequest.Filter.get -> Aw.Sindri.Core.Home.HomeFilter?
 Aw.Sindri.Features.ListHome.ListHomeRequest.Filter.init -> void
+Aw.Sindri.Features.ListHome.ListHomeRequest.Channel.get -> Aw.Sindri.Core.Home.HomeChannel?
+Aw.Sindri.Features.ListHome.ListHomeRequest.Channel.init -> void
+Aw.Sindri.Features.ListHome.ListHomeRequest.Deconstruct(out Aw.Sindri.Core.Home.HomeGroup? Split, out bool Snoozed, out string? After, out int Limit, out Aw.Sindri.Core.Home.HomeFilter? Filter, out Aw.Sindri.Core.Home.HomeChannel? Channel) -> void
+Aw.Sindri.Features.ListHome.ListHomeRequest.ListHomeRequest(Aw.Sindri.Core.Home.HomeGroup? Split = null, bool Snoozed = false, string? After = null, int Limit = 0, Aw.Sindri.Core.Home.HomeFilter? Filter = null, Aw.Sindri.Core.Home.HomeChannel? Channel = Aw.Sindri.Core.Home.HomeChannel.Owner) -> void
 Aw.Sindri.Features.ListHome.ListHomeResponse.Sources.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSourceHealth!>!
 Aw.Sindri.Features.ListHome.ListHomeResponse.Sources.init -> void
 Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.Ask.get -> Aw.Sindri.Core.HomeReads.HomeAsk?
