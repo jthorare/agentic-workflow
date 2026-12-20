@@ -35,7 +35,7 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
         return shown ?? page;
     }
 
-    // The page with the threads of this head's cached page; null when that page has none that could be read either.
+    // The page with the threads of this head's cached page in its failed panel; null when that page has none that could be read either.
     private async ValueTask<ReviewPageModel?> WithEarlierThreads(ReviewPullRef pull, ReviewPageModel page, CancellationToken cancellationToken)
     {
         var cached = await pages.Read(pull, page.Pr.Head.Sha, cancellationToken).ConfigureAwait(false);
@@ -47,7 +47,7 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
         var note = "threads from " + hit.CachedAt.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture) + ", couldn't read them again";
         return page with
         {
-            Panels = [.. page.Panels.Select(p => IsConversation(p) ? earlier : p)],
+            Panels = [.. page.Panels.Select(p => IsConversation(p) ? p with { Data = earlier.Data } : p)],   // why: it stays an error, so nothing marks old threads as fine
             Strip = page.Panels.Any(IsConversation) ? [.. page.Strip, new ReviewPageStrip(earlier.Key, note)] : page.Strip,
         };
     }
