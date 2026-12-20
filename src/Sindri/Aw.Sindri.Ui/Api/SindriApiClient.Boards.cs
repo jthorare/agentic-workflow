@@ -20,6 +20,14 @@ internal sealed partial class SindriApiClient
         Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken, new CallOptions(Content: AwJson.Serialize(new FocusRexBody(block), Json)));
 
     /// <inheritdoc />
+    public Task<Result<MateStatusView>> GetMate(Uri api, CancellationToken cancellationToken) =>
+        Call<MateStatusView>(api, HttpMethod.Get, BoardRoutes.Mate, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken) =>
+        Call<MateStatusView>(api, HttpMethod.Post, BoardRoutes.MateRestart, cancellationToken, new CallOptions());
+
+    /// <inheritdoc />
     public Task<Result<RestoreRexWallResult>> RestoreRexWall(Uri api, string board, CancellationToken cancellationToken) =>
         Call<RestoreRexWallResult>(api, HttpMethod.Post, BoardRoutes.WallRestore(board), cancellationToken);
 
