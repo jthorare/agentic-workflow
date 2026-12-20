@@ -26,7 +26,20 @@ internal static class PrRules
     }
 
     private static Error? Docs(DocsSettings? docs) =>
-        docs is null ? null : OneOf("workflow.docs.sync", docs.Sync, "on", "off") ?? Entries("workflow.docs.globs", docs.Globs);
+        docs is null ? null : OneOf("workflow.docs.sync", docs.Sync, "on", "off") ?? Entries("workflow.docs.globs", docs.Globs) ?? Entries("workflow.docs.livingDocs", docs.LivingDocs) ?? Globs("workflow.docs.livingDocs", docs.LivingDocs);
+
+    private static Error? Globs(string key, IReadOnlyList<string>? values)
+    {
+        for (var i = 0; i < (values?.Count ?? 0); i++)
+        {
+            if (ProfileGlobRules.GlobProblem(values![i]) is { } problem)   // why: the loop bound is the list's own count
+            {
+                return Invalid(string.Create(CultureInfo.InvariantCulture, $"{key}[{i}]"), problem);
+            }
+        }
+
+        return null;
+    }
 
     private static Error? Entries(string key, IReadOnlyList<string>? values)
     {

@@ -9971,8 +9971,10 @@ static Aw.Sindri.Core.BugFix.ResolutionVerdict.operator !=(Aw.Sindri.Core.BugFix
 static Aw.Sindri.Core.BugFix.ResolutionVerdict.operator ==(Aw.Sindri.Core.BugFix.ResolutionVerdict? left, Aw.Sindri.Core.BugFix.ResolutionVerdict? right) -> bool
 Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.StartedBy.get -> string?
 Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.StartedBy.init -> void
-Aw.Sindri.Core.Profile.DocsSettings.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? Globs, out string? Sync) -> void
-Aw.Sindri.Core.Profile.DocsSettings.DocsSettings(System.Collections.Generic.IReadOnlyList<string!>? Globs = null, string? Sync = null) -> void
+Aw.Sindri.Core.Profile.DocsSettings.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? Globs, out string? Sync, out System.Collections.Generic.IReadOnlyList<string!>? LivingDocs) -> void
+Aw.Sindri.Core.Profile.DocsSettings.DocsSettings(System.Collections.Generic.IReadOnlyList<string!>? Globs = null, string? Sync = null, System.Collections.Generic.IReadOnlyList<string!>? LivingDocs = null) -> void
+Aw.Sindri.Core.Profile.DocsSettings.LivingDocs.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Profile.DocsSettings.LivingDocs.init -> void
 Aw.Sindri.Core.Workflow.Engine.Events.WorkflowEventType.Heavy = 8 -> Aw.Sindri.Core.Workflow.Engine.Events.WorkflowEventType
 const Aw.Sindri.Core.Events.EventTypes.WorkflowHeavy = "workflow.heavy" -> string!
 Aw.Sindri.Core.Checks.CheckResult
@@ -30322,8 +30324,10 @@ static Aw.Sindri.Core.Linear.OnCallIntakeRules.IssueDeliveryKey(string! issueRef
 static Aw.Sindri.Core.Linear.OnCallIntakeRules.ResolveRepo(Aw.Sindri.Core.Profile.BoardTriageSettings? settings, string! teamRef, string! teamKey, System.Collections.Generic.IReadOnlyList<string!>! profileRepos) -> string?
 static Aw.Sindri.Core.Profile.BoardTriageSettings.operator !=(Aw.Sindri.Core.Profile.BoardTriageSettings? left, Aw.Sindri.Core.Profile.BoardTriageSettings? right) -> bool
 static Aw.Sindri.Core.Profile.BoardTriageSettings.operator ==(Aw.Sindri.Core.Profile.BoardTriageSettings? left, Aw.Sindri.Core.Profile.BoardTriageSettings? right) -> bool
+static Aw.Sindri.Core.Profile.RepoLivingDocs.For(Aw.Sindri.Core.Profile.SindriProfile! profile) -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Profile.BoardSettings.BoardSettings(Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync = null, Aw.Sindri.Core.Profile.BoardTriageSettings? Triage = null, Aw.Sindri.Core.Profile.BoardBabysitterSettings? Babysitter = null) -> void
 Aw.Sindri.Core.Profile.BoardSettings.Deconstruct(out Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync, out Aw.Sindri.Core.Profile.BoardTriageSettings? Triage, out Aw.Sindri.Core.Profile.BoardBabysitterSettings? Babysitter) -> void
+Aw.Sindri.Core.Profile.RepoLivingDocs
 Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser
 static Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser.Parse(string? mode) -> Aw.Sindri.Core.Graph.Runs.GraphConcurrency
 Aw.Sindri.Core.Graph.Runs.GraphOccurrence
