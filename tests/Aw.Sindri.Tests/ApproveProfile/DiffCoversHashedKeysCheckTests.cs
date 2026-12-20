@@ -94,6 +94,7 @@ public sealed class DiffCoversHashedKeysCheckTests
             ("boards.triage.defaultRepo", _approved with { Boards = new BoardSettings(Triage: new BoardTriageSettings(DefaultRepo: "acme/api")) }),
             ("boards.triage.teamRepos", _approved with { Boards = new BoardSettings(Triage: new BoardTriageSettings(TeamRepos: new Dictionary<string, string>(StringComparer.Ordinal) { ["team-eng"] = "acme/api" })) }),
             ("boards.triage.boardId", _approved with { Boards = new BoardSettings(Triage: new BoardTriageSettings(Board: "brd_oncall")) }),
+            ("boards.babysitter.allowedReviewers", _approved with { Boards = new BoardSettings(Babysitter: new BoardBabysitterSettings(AllowedReviewers: ["jthorare"])) }),
         ];
 
         Array.ForEach(changed, c => AssertDiffSees(c.Key, c.Live));
@@ -115,6 +116,10 @@ public sealed class DiffCoversHashedKeysCheckTests
         AssertDiffSees("digest.quietHours", _approved with { Digest = new DigestSettings(QuietHours: "22:00-07:00") });
         AssertDiffSees("digest.quiet", _approved with { Digest = new DigestSettings(Quiet: ["nightly/notify"]) });
     }
+
+    [Fact]
+    public void Every_change_to_an_mcp_key_changes_the_diff() =>
+        AssertDiffSees("mcp.surface", _approved with { Mcp = new McpProfileSettings(Surface: McpProfileSettings.Compact) });
 
     [Fact]
     public void Every_change_to_a_harness_key_changes_the_diff() =>

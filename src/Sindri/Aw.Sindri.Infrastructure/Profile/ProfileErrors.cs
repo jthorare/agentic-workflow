@@ -77,7 +77,7 @@ internal static partial class ProfileErrors
     };
 
     private static IEnumerable<JsonTypeInfo> Known(JsonSerializerOptions options) =>
-        new[] { typeof(SindriProfile), typeof(RepoEntry), typeof(ServiceSettings), typeof(ApiSettings), typeof(IndexSettings), typeof(EmbeddingSettings), typeof(GraphSettings), typeof(ConceptSettings), typeof(PageSettings), typeof(PageActionSettings), typeof(TodoSettings), typeof(TodoObsidianSettings), typeof(WorktreeSettings), typeof(BoardSettings), typeof(BoardPrSyncSettings), typeof(BoardTriageSettings), typeof(BoardBabysitterSettings), typeof(DigestSettings), typeof(HarnessProfileSettings), typeof(GatewayProfileSettings) }.Select(options.GetTypeInfo);
+        new[] { typeof(SindriProfile), typeof(RepoEntry), typeof(ServiceSettings), typeof(ApiSettings), typeof(IndexSettings), typeof(EmbeddingSettings), typeof(GraphSettings), typeof(ConceptSettings), typeof(PageSettings), typeof(PageActionSettings), typeof(TodoSettings), typeof(TodoObsidianSettings), typeof(WorktreeSettings), typeof(BoardSettings), typeof(BoardPrSyncSettings), typeof(BoardTriageSettings), typeof(BoardBabysitterSettings), typeof(DigestSettings), typeof(McpProfileSettings), typeof(HarnessProfileSettings), typeof(GatewayProfileSettings) }.Select(options.GetTypeInfo);
 
     [GeneratedRegex(@"The JSON property '(?<name>[^']+)' could not be mapped to any \.NET member contained in type '(?<type>[^']+)'", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Unmapped { get; }

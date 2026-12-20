@@ -30386,6 +30386,24 @@ Aw.Sindri.Core.Boards.BoardCardRow.Archived.init -> void
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.get -> bool
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.init -> void
 Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort.SettleByPr(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, string! pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardSettled?>!>
+Aw.Sindri.Core.Profile.McpProfileSettings
+Aw.Sindri.Core.Profile.McpProfileSettings.<Clone>$() -> Aw.Sindri.Core.Profile.McpProfileSettings!
+Aw.Sindri.Core.Profile.McpProfileSettings.Deconstruct(out string? Surface) -> void
+Aw.Sindri.Core.Profile.McpProfileSettings.Equals(Aw.Sindri.Core.Profile.McpProfileSettings? other) -> bool
+Aw.Sindri.Core.Profile.McpProfileSettings.McpProfileSettings(string? Surface = null) -> void
+Aw.Sindri.Core.Profile.McpProfileSettings.Surface.get -> string?
+Aw.Sindri.Core.Profile.McpProfileSettings.Surface.init -> void
+Aw.Sindri.Core.Profile.SindriProfile.Mcp.get -> Aw.Sindri.Core.Profile.McpProfileSettings?
+Aw.Sindri.Core.Profile.SindriProfile.Mcp.init -> void
+const Aw.Sindri.Core.Profile.McpProfileSettings.Compact = "compact" -> string!
+const Aw.Sindri.Core.Profile.McpProfileSettings.DefaultSurface = "full" -> string!
+const Aw.Sindri.Core.Profile.McpProfileSettings.Full = "full" -> string!
+override Aw.Sindri.Core.Profile.McpProfileSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.McpProfileSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.McpProfileSettings.ToString() -> string!
+static Aw.Sindri.Core.Profile.McpProfileSettings.IsCompact(Aw.Sindri.Core.Profile.McpProfileSettings? settings) -> bool
+static Aw.Sindri.Core.Profile.McpProfileSettings.operator !=(Aw.Sindri.Core.Profile.McpProfileSettings? left, Aw.Sindri.Core.Profile.McpProfileSettings? right) -> bool
+static Aw.Sindri.Core.Profile.McpProfileSettings.operator ==(Aw.Sindri.Core.Profile.McpProfileSettings? left, Aw.Sindri.Core.Profile.McpProfileSettings? right) -> bool
 Aw.Sindri.Core.Memory.ReservedMemoryNames
 const Aw.Sindri.Core.Memory.ReservedMemoryNames.RouterCorrections = "router-corrections" -> string!
 const Aw.Sindri.Core.Memory.ReservedMemoryNames.StandingInstructions = "standing-instructions" -> string!
@@ -30678,10 +30696,8 @@ Aw.Sindri.Core.Profile.HarnessProfileSettings.Equals(Aw.Sindri.Core.Profile.Harn
 Aw.Sindri.Core.Profile.HarnessProfileSettings.Gateway.get -> Aw.Sindri.Core.Profile.GatewayProfileSettings?
 Aw.Sindri.Core.Profile.HarnessProfileSettings.Gateway.init -> void
 Aw.Sindri.Core.Profile.HarnessProfileSettings.HarnessProfileSettings(Aw.Sindri.Core.Profile.GatewayProfileSettings? Gateway = null) -> void
-Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees, out Aw.Sindri.Core.Profile.BoardSettings? Boards, out Aw.Sindri.Core.Profile.DigestSettings? Digest, out Aw.Sindri.Core.Profile.HarnessProfileSettings? Harness) -> void
 Aw.Sindri.Core.Profile.SindriProfile.Harness.get -> Aw.Sindri.Core.Profile.HarnessProfileSettings?
 Aw.Sindri.Core.Profile.SindriProfile.Harness.init -> void
-Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees = null, Aw.Sindri.Core.Profile.BoardSettings? Boards = null, Aw.Sindri.Core.Profile.DigestSettings? Digest = null, Aw.Sindri.Core.Profile.HarnessProfileSettings? Harness = null) -> void
 const Aw.Sindri.Core.Events.EventTypes.GatewayTokenMinted = "gateway.token.minted" -> string!
 override Aw.Sindri.Core.Events.GatewayTokenMinted.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.GatewayTokenMinted.GetHashCode() -> int
@@ -30803,3 +30819,5 @@ Aw.Sindri.Core.Reviews.ReviewDecision
 const Aw.Sindri.Core.Reviews.ReviewDecision.Approved = "approved" -> string!
 const Aw.Sindri.Core.Reviews.ReviewDecision.Changes = "changes" -> string!
 static Aw.Sindri.Core.Reviews.ReviewListBuilder.DecisionOf(Aw.Sindri.Core.Reviews.ReviewPull! pull) -> string?
+Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees, out Aw.Sindri.Core.Profile.BoardSettings? Boards, out Aw.Sindri.Core.Profile.DigestSettings? Digest, out Aw.Sindri.Core.Profile.McpProfileSettings? Mcp, out Aw.Sindri.Core.Profile.HarnessProfileSettings? Harness) -> void
+Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees = null, Aw.Sindri.Core.Profile.BoardSettings? Boards = null, Aw.Sindri.Core.Profile.DigestSettings? Digest = null, Aw.Sindri.Core.Profile.McpProfileSettings? Mcp = null, Aw.Sindri.Core.Profile.HarnessProfileSettings? Harness = null) -> void
