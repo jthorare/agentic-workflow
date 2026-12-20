@@ -2165,7 +2165,7 @@
       "properties": {
         "issue": {
           "type": "string",
-          "description": "A tracker issue key, e.g. AW-4916"
+          "description": "A tracker issue key, e.g. AW-4916 or GH-5430"
         },
         "pr": {
           "type": "string",
