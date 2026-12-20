@@ -27,6 +27,8 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="ReviewsRepoOrder">The Reviews queue's repo order.</param>
 /// <param name="ReviewsFoldedRepos">The Reviews queue's folded repo headings.</param>
 /// <param name="ReviewsHiddenRepos">The Reviews queue's hidden repos.</param>
+/// <param name="ReviewsViewed">The files marked Viewed per PR, with their fingerprints.</param>
+/// <param name="ReviewsSeenHeads">The head each PR had when the viewer last opened it.</param>
 internal sealed record PreferencesFile(
     int Version,
     WindowBounds? Window = null,
@@ -48,4 +50,6 @@ internal sealed record PreferencesFile(
     string? ReviewsBoard = null,
     IReadOnlyList<string>? ReviewsRepoOrder = null,
     IReadOnlyList<string>? ReviewsFoldedRepos = null,
-    IReadOnlyList<string>? ReviewsHiddenRepos = null);
+    IReadOnlyList<string>? ReviewsHiddenRepos = null,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsViewed = null,
+    IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null);
