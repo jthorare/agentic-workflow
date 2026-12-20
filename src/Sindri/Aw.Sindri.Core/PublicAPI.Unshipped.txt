@@ -30791,3 +30791,21 @@ const Aw.Sindri.Core.Reviews.ReviewDecision.Changes = "changes" -> string!
 static Aw.Sindri.Core.Reviews.ReviewListBuilder.DecisionOf(Aw.Sindri.Core.Reviews.ReviewPull! pull) -> string?
 Aw.Sindri.Core.Reviews.LinearIssueLinks
 static Aw.Sindri.Core.Reviews.LinearIssueLinks.Find(string? title, string? body, string? branch, System.Collections.Generic.IReadOnlyCollection<string!>! teams) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.BoardIssueRef
+Aw.Sindri.Core.Boards.BoardIssueRef.BoardIssueRef(string! Key, string? Repo) -> void
+Aw.Sindri.Core.Boards.BoardIssueRef.Key.get -> string!
+Aw.Sindri.Core.Boards.BoardIssueRef.Repo.get -> string?
+Aw.Sindri.Core.Boards.IClosedIssueIndex
+Aw.Sindri.Core.Boards.IClosedIssueIndex.Closed(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardIssueRef!>! issues, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<string!>!>!>
+Aw.Sindri.Core.Boards.IGitHubIssueStateReader
+Aw.Sindri.Core.Boards.IGitHubIssueStateReader.Closed(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardIssueRef!>! issues, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<string!>!>!>
+Aw.Sindri.Core.Boards.BoardIssueRef.<Clone>$() -> Aw.Sindri.Core.Boards.BoardIssueRef!
+Aw.Sindri.Core.Boards.BoardIssueRef.Deconstruct(out string! Key, out string? Repo) -> void
+Aw.Sindri.Core.Boards.BoardIssueRef.Equals(Aw.Sindri.Core.Boards.BoardIssueRef? other) -> bool
+override Aw.Sindri.Core.Boards.BoardIssueRef.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardIssueRef.GetHashCode() -> int
+Aw.Sindri.Core.Boards.BoardIssueRef.Key.init -> void
+Aw.Sindri.Core.Boards.BoardIssueRef.Repo.init -> void
+override Aw.Sindri.Core.Boards.BoardIssueRef.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardIssueRef.operator !=(Aw.Sindri.Core.Boards.BoardIssueRef? left, Aw.Sindri.Core.Boards.BoardIssueRef? right) -> bool
+static Aw.Sindri.Core.Boards.BoardIssueRef.operator ==(Aw.Sindri.Core.Boards.BoardIssueRef? left, Aw.Sindri.Core.Boards.BoardIssueRef? right) -> bool
