@@ -6,12 +6,13 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=scripts/tests/mac-stubs.sh
 . "$ROOT/scripts/tests/mac-stubs.sh"
+. "$ROOT/scripts/mac/common.sh"   # the project's path has one home
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 mac_stubs "$T/mac"
 F=$MAC/fake
 
 # a repo with the scripts and a phone project
-R="$T/re po"; P=src/Sindri/Aw.Sindri.Ui.iOS/Aw.Sindri.Ui.iOS.csproj
+R="$T/re po"; P=$IOS_PROJECT_DEFAULT
 mkdir -p "$R/scripts" "$R/$(dirname "$P")"; cp "$ROOT/scripts/ios-sim.sh" "$R/scripts/" 2>/dev/null; cp -R "$ROOT/scripts/mac" "$R/scripts/"
 echo '{"sdk":{"version":"10.0.403"}}' >"$R/global.json"; echo '<Project/>' >"$R/$P"
 sim() { mac_run "$MAC_BASH" "$R/scripts/ios-sim.sh" "$@"; }
@@ -36,7 +37,7 @@ echo "== build and launch"
 calls_reset; sim; expect "builds, installs, opens, prints the checklist" 0 "Try this" "Face ID"
 check "unsigned Debug build for the simulator" called dotnet "-c Debug -p:RuntimeIdentifier=iossimulator-arm64"
 check "boots the newest plain Pro, not the iPad, the Max or the older one" called xcrun "simctl bootstatus NEW-PRO -b"
-check "installs the app that was built" called xcrun "simctl install NEW-PRO $R/artifacts/bin/Aw.Sindri.Ui.iOS/debug_iossimulator-arm64/Phone.app"
+check "installs the app that was built" called xcrun "simctl install NEW-PRO $R/artifacts/bin/$(basename "$P" .csproj)/debug_iossimulator-arm64/Phone.app"
 check "launches the bundle id read from the built app" called xcrun "simctl launch --terminate-running-process NEW-PRO com.example.fixture"
 check_not "no signing anywhere" grep -rqiE "codesign|authenticationKey" "$MAC/calls"
 sed -i.bak 's/"udid":"OLD-PRO","state":"Shutdown"/"udid":"OLD-PRO","state":"Booted"/' "$F/devices.json"
