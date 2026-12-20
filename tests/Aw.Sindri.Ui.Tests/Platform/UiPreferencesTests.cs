@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Aw.Kernel.Testing;
@@ -54,6 +55,45 @@ public sealed class UiPreferencesTests
         var clamped = (UiPreferences.Defaults with { ReviewsBoard = "elsewhere", ReviewsRepoOrder = ["a/one", " ", "a/one", "b/two"], ReviewsHiddenRepos = ["", "c/three", "c/three"] }).Clamp();
 
         Assert.Equal((UiPreferences.ReviewsNeeds, "a/one b/two", "c/three"), (clamped.ReviewsBoard, Line(clamped.ReviewsRepoOrder), Line(clamped.ReviewsHiddenRepos)));
+    }
+
+    [Fact]
+    public void The_Viewed_files_and_the_opened_heads_round_trip_through_the_file()
+    {
+        var kept = UiPreferences.Defaults with
+        {
+            ReviewsViewed = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal) { ["acme/api#7"] = new Dictionary<string, string>(StringComparer.Ordinal) { ["src/A.cs"] = "f1" } },
+            ReviewsSeenHeads = new Dictionary<string, string>(StringComparer.Ordinal) { ["acme/api#7"] = "abc123" },
+        };
+
+        var read = PreferencesJson.Read(PreferencesJson.Write(kept));
+
+        Assert.Equal(("f1", "abc123"), (read.ReviewsViewed?["acme/api#7"]["src/A.cs"], read.ReviewsSeenHeads?["acme/api#7"]));
+        Assert.Equal(kept, read);
+    }
+
+    [Fact]
+    public void A_file_without_the_Viewed_prefs_reads_no_viewed_files_and_no_heads()
+    {
+        var read = PreferencesJson.Read("""{"version":1}"""u8);
+
+        Assert.Equal((0, 0), (read.ReviewsViewed?.Count ?? 0, read.ReviewsSeenHeads?.Count ?? 0));
+    }
+
+    [Fact]
+    public void The_Viewed_prefs_keep_the_newest_PRs_and_drop_blank_entries()
+    {
+        var viewed = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal) { [" "] = new Dictionary<string, string>(StringComparer.Ordinal) { ["a"] = "x" }, ["empty#1"] = new Dictionary<string, string>(StringComparer.Ordinal) };
+        for (var i = 0; i < UiPreferences.MaxViewedPulls + 5; i++)
+        {
+            viewed["acme/api#" + i.ToString(CultureInfo.InvariantCulture)] = new Dictionary<string, string>(StringComparer.Ordinal) { ["a.cs"] = "f", [" "] = "g", ["b.cs"] = string.Empty };
+        }
+
+        var clamped = (UiPreferences.Defaults with { ReviewsViewed = viewed }).Clamp();
+
+        Assert.Equal(UiPreferences.MaxViewedPulls, clamped.ReviewsViewed?.Count);
+        Assert.False(clamped.ReviewsViewed?.ContainsKey("acme/api#0"));
+        Assert.Equal(["a.cs"], clamped.ReviewsViewed?["acme/api#" + (UiPreferences.MaxViewedPulls + 4).ToString(CultureInfo.InvariantCulture)].Keys, StringComparer.Ordinal);
     }
 
     private static string Line(IReadOnlyList<string>? entries) => string.Join(' ', entries ?? []);

@@ -16,6 +16,96 @@ internal sealed class ReviewDiffFileViewModel : ObservableObject
         (IsContentsHidden, HasShow) = (deleted, deleted);
         HasOpenOnGitHub = file.Omitted is { } omitted && !string.Equals(omitted, "deleted", StringComparison.Ordinal);
         Hunks = IsContentsHidden || HasOpenOnGitHub || _patch is null ? [] : ReviewPatch.Hunks(_patch, Path);
+        (Fingerprint, DiffLines) = (ReviewFileFingerprint.Of(file), LinesOf(_patch));
+        (FoldName, ViewedName) = (Labels.ReviewFoldFileName(file.Path, folded: false), Labels.ReviewViewedFileName(file.Path));
+    }
+
+    /// <summary>The stamp of the file's diff: a Viewed mark made on another stamp no longer holds (#5525 R2).</summary>
+    internal string Fingerprint { get; }
+
+    /// <summary>How many lines the file's patch holds: what it costs to open (<see cref="ReviewAutoFold"/>).</summary>
+    internal int DiffLines { get; }
+
+    /// <summary>True while the file's card shows only its header. Starts true for a Viewed file and for the files past the big-diff budget.</summary>
+    public bool IsFolded
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            OnChanged(nameof(IsFolded));
+            OnChanged(nameof(IsOpen));
+            OnChanged(nameof(FoldGlyph));
+            OnChanged(nameof(FoldName));
+        }
+    }
+
+    /// <summary>True when the file's lines show.</summary>
+    public bool IsOpen => !IsFolded;
+
+    /// <summary>"▾" open, "▸" folded.</summary>
+    public string FoldGlyph => IsFolded ? Labels.FoldFolded : Labels.FoldOpen;
+
+    /// <summary>The fold button's screen-reader name: "Fold src/A.cs" or "Unfold src/A.cs".</summary>
+    public string FoldName { get; private set; }
+
+    /// <summary>True when the viewer marked the file Viewed. Marking it folds the card and clearing the mark opens it, as on GitHub.</summary>
+    public bool IsViewed
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            OnChanged(nameof(IsViewed));
+            IsFolded = value;
+        }
+    }
+
+    /// <summary>"Viewed", the box's words.</summary>
+#pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
+    public string ViewedText => Labels.ReviewViewed;
+#pragma warning restore CA1822, MA0041
+
+    /// <summary>The Viewed box's screen-reader name.</summary>
+    public string ViewedName { get; }
+
+    /// <summary>Sets the start state without a change notice: the diff reads it before it draws.</summary>
+    /// <param name="viewed">Whether the viewer already marked the file Viewed.</param>
+    /// <param name="folded">Whether the card starts folded.</param>
+    internal void Start(bool viewed, bool folded)
+    {
+        // why: nothing listens yet, so no row is rebuilt for these changes
+        IsViewed = viewed;
+        IsFolded = folded;
+    }
+
+    private static int LinesOf(string? patch)
+    {
+        if (string.IsNullOrEmpty(patch))
+        {
+            return 0;
+        }
+
+        var lines = 1;
+        foreach (var c in patch)
+        {
+            if (c == '\n')
+            {
+                lines++;
+            }
+        }
+
+        return lines;
     }
 
     /// <summary>The file's path.</summary>
