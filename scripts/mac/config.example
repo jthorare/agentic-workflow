@@ -28,6 +28,12 @@ AGENT_REVIEW=0
 SANDBOX=1
 # DENY_READ=
 
+# The Claude session `macbox.sh agent start` keeps at work: how often a day the box may wake it (each wake-up uses your plan),
+# how many minutes it may sit idle with work open, and the checkout it works in (default: its own clone in ~/.aw-macbox/agent).
+AGENT_WAKES_PER_DAY=60
+AGENT_STUCK_MINUTES=10
+# AGENT_DIR=
+
 # Another Xcode than xcode-select's.
 # DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 

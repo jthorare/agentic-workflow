@@ -51,6 +51,32 @@ A job builds the app, runs the test projects in `TEST_PROJECTS` and opens the ap
 
 A problem of the Mac itself posts and labels nothing. The box pauses, and `status` says what to fix. Examples are a wrong Xcode, no network or a full disk. After a full disk it goes on by itself.
 
+## Keep a Claude session at work on the Mac
+
+The box builds and tests. A paused box, a red run or any other request needs someone who can think. `macbox.sh agent start` starts one Claude session for that, and the box keeps it at work. It is off until you start it.
+
+1. Install `tmux` and sign in to `claude`.
+2. Run `bash ~/.aw-macbox/bin/macbox.sh agent start`.
+3. Open the session with the `tmux` command it prints. Answer Claude's first questions: it asks if it may trust the folder, and before it runs `macbox.sh`. Choose "don't ask again" for `macbox.sh next` and `macbox.sh agent`, or the session waits for you at every step.
+
+The session works on one thing at a time: a paused box, then a red run, then an open `for:mac` issue that is not a `[validate]` one. The issue needs an author in `ALLOWED_AUTHORS`, a title nobody changed and a text no one else edited.
+
+| What happens | What the harness does |
+|---|---|
+| A turn ends with work left | It refuses the stop and says what to do |
+| A turn ends with nothing to do | The session waits. New work wakes it, and waiting costs nothing |
+| The conversation is compacted | It puts back the rules, the item and the last step, from disk |
+| The session sits idle for 10 minutes with work open | The box types one fixed line into it |
+| Claude crashes | The box starts the same session again, 3 times at most |
+| A usage limit | The box waits until the limit resets, then types the line |
+| Claude asks a question, or your text is in the input box | It types nothing and sends you one notification |
+
+**It can't run away.** Three wake-ups without progress, 12 in all or 4 hours of work on one item, and the item waits for you. The box wakes the session 60 times a day at most. `AGENT_WAKES_PER_DAY` changes that.
+
+**It asks like any other session.** The harness passes no flag that skips permission questions and allows nothing by itself. Its hooks are in a settings file that only this session gets. Your own `~/.claude/settings.json` stays as it is, so what you allow there holds here too.
+
+`macbox.sh status` shows what the session does and what needs you. `macbox.sh agent stop` ends it. The item stays on disk, and `agent start` goes on with it.
+
 ## Who can start a job
 
 This repo is public, and a job runs as you on your Mac. A job starts only when all of these hold:
@@ -88,6 +114,7 @@ The test suites use stand-ins for Xcode, the simulator, launchd and GitHub. Only
 
 - The real build, and opening the app in the simulator.
 - The Seatbelt profile with the iOS build tools. If the iOS tools can't run under it, the box pauses and says which one. It never turns the profile off by itself.
+- The Claude session: a few hours with a real Claude, its sign-in when launchd starts it again, and the words of a real usage limit.
 - The launchd agent: start at login, restart after a crash, and a clean stop.
 
 `selftest` checks the sandbox and the simulator on your Mac.
