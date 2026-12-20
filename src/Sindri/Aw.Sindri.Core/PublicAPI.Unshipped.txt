@@ -16230,6 +16230,8 @@ Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.DirectoryEntries.get -> System.Func
 Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.DirectoryEntries.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.ProfilePath.get -> string?
 Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.ProfilePath.init -> void
+Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.ToolkitDir.get -> string?
+Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.ToolkitDir.init -> void
 Aw.Sindri.Core.Reviews.LibraryBrokenDoc
 Aw.Sindri.Core.Reviews.LibraryBrokenDoc.<Clone>$() -> Aw.Sindri.Core.Reviews.LibraryBrokenDoc!
 Aw.Sindri.Core.Reviews.LibraryBrokenDoc.Deconstruct(out string! Doc, out string! Path, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.LibraryDocError!>! Errors) -> void
