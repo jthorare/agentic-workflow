@@ -204,6 +204,17 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
         _ = TerminalSocketOps.Pump(socket, new TerminalOpen(api, session.Provider, session.Id, DefaultCols, DefaultRows), ends.Token);
     }
 
+    /// <summary>The pane fitted a new size: it goes to the socket.</summary>
+    /// <param name="cols">Columns.</param>
+    /// <param name="rows">Rows.</param>
+    /// <returns>When it was sent.</returns>
+    internal Task Fit(int cols, int rows) => _socket?.FitSize(cols, rows, CancellationToken.None) ?? Task.CompletedTask;
+
+    /// <summary>The pane got or lost the keys, showed or hid: Serve captures at the matching rate.</summary>
+    /// <param name="attention">The new attention.</param>
+    /// <returns>When it was sent.</returns>
+    internal Task Attend(TerminalAttention attention) => _socket?.Attend(attention, CancellationToken.None) ?? Task.CompletedTask;
+
     private string Key => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{_repo}#{_number}");
 
     private void Fail(string detail) => (State, StatusText) = (ReviewChatState.Failed, Labels.ReviewChatFailed(detail));

@@ -268,12 +268,43 @@
       </Grid>
 
       <Border BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="0,8">
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-          <TextBlock x:Name="ReviewActionNote" Classes="caption subtle" TextWrapping="Wrap" Text="{Binding ActionNote}" />
-          <TextBlock x:Name="ReviewOwnPr" Grid.Column="1" Classes="caption" Margin="8,0" Text="{Binding OwnPrText}" IsVisible="{Binding OwnPrText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <Button x:Name="ReviewRequestChanges" Grid.Column="2" Margin="4,0" Click="OnOpenReviewBox" IsEnabled="{Binding RequestChangesEnabled}" Content="Request changes on GitHub ↗" AutomationProperties.Name="Request changes on GitHub" />
-          <Button x:Name="ReviewApprove" Grid.Column="3" Click="OnOpenReviewBox" IsEnabled="{Binding ApproveEnabled}" Content="Approve on GitHub ↗" AutomationProperties.Name="Approve on GitHub" />
-        </Grid>
+        <StackPanel Spacing="{StaticResource Space.XS}">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+            <TextBlock x:Name="ReviewActionNote" Classes="caption subtle" TextWrapping="Wrap" Text="{Binding ActionNote}" />
+            <TextBlock x:Name="ReviewOwnPr" Grid.Column="1" Classes="caption" Margin="8,0" Text="{Binding OwnPrText}" IsVisible="{Binding OwnPrText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ItemsControl Grid.Column="2" ItemsSource="{Binding Actions.Buttons}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="rvm:ReviewActionButtonViewModel">
+                  <Button x:Name="ReviewCustomAction" Click="OnRunAction" Content="{Binding Label}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AutomationName}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="ReviewRequestChanges" Grid.Column="3" Margin="4,0" Click="OnOpenReviewBox" IsEnabled="{Binding RequestChangesEnabled}" Content="Request changes on GitHub ↗" AutomationProperties.Name="Request changes on GitHub" />
+            <Button x:Name="ReviewApprove" Grid.Column="4" Click="OnOpenReviewBox" IsEnabled="{Binding ApproveEnabled}" Content="Approve on GitHub ↗" AutomationProperties.Name="Approve on GitHub" />
+          </Grid>
+          <TextBlock x:Name="ReviewActionOutcome" Classes="caption" Text="{Binding Actions.Outcome}" IsVisible="{Binding Actions.Outcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock x:Name="ReviewActionOutput" Classes="caption mono subtle" TextWrapping="Wrap" Text="{Binding Actions.Output}" IsVisible="{Binding Actions.Output, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <Button x:Name="ReviewActionEdit" Classes="flat" HorizontalAlignment="Left" Click="OnToggleActionEdit" Content="Edit buttons" AutomationProperties.Name="Edit custom buttons" />
+          <StackPanel IsVisible="{Binding Actions.IsEditing}" Spacing="4">
+            <ItemsControl ItemsSource="{Binding Actions.Buttons}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="rvm:ReviewActionButtonViewModel">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="caption mono" VerticalAlignment="Center" Text="{Binding Label}" />
+                    <Button x:Name="ReviewActionRemove" Grid.Column="1" Classes="flat" Click="OnRemoveAction" Content="Remove" AutomationProperties.Name="Remove button" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="140,*,Auto,Auto" ColumnSpacing="4">
+              <TextBox x:Name="ReviewActionLabel" Text="{Binding Actions.NewLabel, Mode=TwoWay}" PlaceholderText="Button label" AutomationProperties.Name="New button label" />
+              <TextBox x:Name="ReviewActionCommand" Grid.Column="1" Text="{Binding Actions.NewCommand, Mode=TwoWay}" PlaceholderText="Shell command or workflow slug. Use {url} {number} {repo} {head} {base}" AutomationProperties.Name="New button command" />
+              <CheckBox x:Name="ReviewActionIsWorkflow" Grid.Column="2" Content="Workflow" IsChecked="{Binding Actions.NewIsWorkflow, Mode=TwoWay}" />
+              <Button x:Name="ReviewActionAdd" Grid.Column="3" Click="OnAddAction" Content="Add" AutomationProperties.Name="Add button" />
+            </Grid>
+          </StackPanel>
+        </StackPanel>
       </Border>
     </StackPanel>
   </StackPanel>

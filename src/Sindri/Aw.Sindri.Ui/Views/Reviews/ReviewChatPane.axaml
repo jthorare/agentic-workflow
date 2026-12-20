@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rvm="using:Aw.Sindri.Ui.ViewModels.Reviews"
+             xmlns:term="using:Aw.Sindri.Ui.Views.Terminal"
+             x:Class="Aw.Sindri.Ui.Views.Reviews.ReviewChatPane"
+             x:DataType="rvm:ReviewChatViewModel"
+             Width="{Binding Width}">
+  <!-- The review chat (#5525 R3): a drag edge on its left (double-click resets the width), the heading, Start or the live terminal, the ask panel and the input. -->
+  <Grid ColumnDefinitions="Auto,*">
+    <Thumb x:Name="ReviewChatSplitter" Width="6" Cursor="SizeWestEast" Background="{DynamicResource Brush.Hairline}" AutomationProperties.Name="Resize review chat (double-click to reset)"
+           DragDelta="OnDrag" DragCompleted="OnDragDone" DoubleTapped="OnResetWidth" />
+    <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto,Auto" Margin="8,0,0,0" RowSpacing="8">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="body-strong" Text="Review chat" VerticalAlignment="Center" />
+        <Button x:Name="ReviewAskToggle" Grid.Column="1" Click="OnToggleAsk" Content="Ask another board" AutomationProperties.Name="Ask another board's agent" />
+      </Grid>
+      <StackPanel x:Name="ReviewChatStart" Grid.Row="1" Spacing="8" IsVisible="{Binding ShowsStart}">
+        <TextBlock x:Name="ReviewChatStatus" Classes="caption muted" TextWrapping="Wrap" Text="{Binding StatusText}" />
+        <Button x:Name="ReviewChatStartButton" HorizontalAlignment="Left" Click="OnStart" Content="Start review chat" AutomationProperties.Name="Start review chat" />
+      </StackPanel>
+      <Grid x:Name="ReviewChatLive" Grid.Row="1" RowDefinitions="Auto,*" IsVisible="{Binding ShowsTerminal}">
+        <TextBlock Classes="caption subtle" Text="{Binding TerminalStatusText}" />
+        <term:EmbeddedTerminalPane x:Name="ReviewChatTerminal" Grid.Row="1" DataContext="{Binding Terminal}" MinHeight="260" />
+      </Grid>
+      <Border x:Name="ReviewAskPanel" Grid.Row="2" IsVisible="{Binding IsAskOpen}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="6" Padding="8">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="body-strong" Text="Ask another board's agent" />
+          <ComboBox x:Name="ReviewAskPick" HorizontalAlignment="Stretch" PlaceholderText="Pick an agent" ItemsSource="{Binding AskTargets}" SelectedItem="{Binding SelectedAsk, Mode=TwoWay}" AutomationProperties.Name="Agent to ask">
+            <ComboBox.ItemTemplate><DataTemplate x:DataType="rvm:ReviewAskTarget"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBox x:Name="ReviewAskText" Text="{Binding AskText, Mode=TwoWay}" PlaceholderText="Question for that agent" AcceptsReturn="False" KeyDown="OnAskKey" AutomationProperties.Name="Question" />
+          <Button x:Name="ReviewAskButton" HorizontalAlignment="Left" Click="OnAsk" IsEnabled="{Binding CanAsk}" Content="Ask" AutomationProperties.Name="Ask" />
+          <TextBlock x:Name="ReviewAskStatus" Classes="caption muted" TextWrapping="Wrap" Text="{Binding AskStatus}" />
+          <ScrollViewer MaxHeight="160" IsVisible="{Binding AskAnswer, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock x:Name="ReviewAskAnswer" Classes="caption mono" TextWrapping="Wrap" Text="{Binding AskAnswer}" AutomationProperties.Name="Its terminal now" />
+          </ScrollViewer>
+        </StackPanel>
+      </Border>
+      <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+        <TextBox x:Name="ReviewChatInput" Text="{Binding Draft, Mode=TwoWay}" PlaceholderText="Ask about this PR, or Cmd+click something to cite it" AcceptsReturn="False" KeyDown="OnInputKey" AutomationProperties.Name="Review chat input" />
+        <Button x:Name="ReviewChatSend" Grid.Column="1" Click="OnSend" IsEnabled="{Binding CanSend}" Content="Send" AutomationProperties.Name="Send" />
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

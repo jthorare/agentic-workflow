@@ -335,15 +335,23 @@
               </controls:Deferred>
             </Panel>
             <!-- One PR's review page (review page spec §6.2): over the Reviews list, in place of it. -->
-            <ScrollViewer x:Name="ReviewPageLayer" IsVisible="{Binding IsReviewPageShown}">
-              <Panel Classes="page-content">
-                <controls:Deferred DataContext="{Binding ReviewPage}">
-                  <controls:Deferred.Template>
-                    <DataTemplate><rwv:ReviewPageView x:Name="ReviewPageContent" /></DataTemplate>
-                  </controls:Deferred.Template>
-                </controls:Deferred>
-              </Panel>
-            </ScrollViewer>
+            <Grid x:Name="ReviewPageLayer" ColumnDefinitions="*,Auto" IsVisible="{Binding IsReviewPageShown}">
+              <ScrollViewer x:Name="ReviewPageScroll">
+                <Panel Classes="page-content">
+                  <controls:Deferred DataContext="{Binding ReviewPage}">
+                    <controls:Deferred.Template>
+                      <DataTemplate><rwv:ReviewPageView x:Name="ReviewPageContent" /></DataTemplate>
+                    </controls:Deferred.Template>
+                  </controls:Deferred>
+                </Panel>
+              </ScrollViewer>
+              <!-- The review chat (#5525 R3): the right pane, resizable, beside the scrolling page. -->
+              <controls:Deferred Grid.Column="1" DataContext="{Binding ReviewPage.Chat}">
+                <controls:Deferred.Template>
+                  <DataTemplate><rwv:ReviewChatPane x:Name="ReviewChatPaneContent" /></DataTemplate>
+                </controls:Deferred.Template>
+              </controls:Deferred>
+            </Grid>
           </Panel>
         </Border>
 
