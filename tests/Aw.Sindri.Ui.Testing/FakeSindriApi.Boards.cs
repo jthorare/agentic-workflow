@@ -96,6 +96,20 @@ internal sealed partial class FakeSindriApi
         return Held<FocusRexResult>("focus " + block, FocusRexError is { } refused ? refused : new FocusRexResult(block, "rex-session"));
     }
 
+    /// <summary>When set, RestoreRexWall answers this result instead of the default one.</summary>
+    public RestoreRexWallResult? RestoreWallResult { get; set; }
+
+    public Task<Result<RestoreRexWallResult>> RestoreRexWall(Uri api, string board, CancellationToken cancellationToken)
+    {
+        var key = $"wall {board} --restore";
+        lock (_gate)
+        {
+            _boardCalls.Add(key);
+        }
+
+        return Held<RestoreRexWallResult>(key, RestoreWallResult ?? new RestoreRexWallResult(board, ["block:1"], []));
+    }
+
     public Task<Result<SyncRexWallResult>> SyncRexWall(Uri api, string board, bool rebuild, CancellationToken cancellationToken)
     {
         var key = rebuild ? $"wall {board} --rebuild" : $"wall {board}";

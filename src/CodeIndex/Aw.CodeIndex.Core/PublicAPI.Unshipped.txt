@@ -1703,4 +1703,4 @@ override Aw.CodeIndex.Core.Facade.StructureStampCheck.GetHashCode() -> int
 override Aw.CodeIndex.Core.Facade.StructureStampCheck.ToString() -> string!
 static Aw.CodeIndex.Core.Facade.StructureStampCheck.operator !=(Aw.CodeIndex.Core.Facade.StructureStampCheck? left, Aw.CodeIndex.Core.Facade.StructureStampCheck? right) -> bool
 static Aw.CodeIndex.Core.Facade.StructureStampCheck.operator ==(Aw.CodeIndex.Core.Facade.StructureStampCheck? left, Aw.CodeIndex.Core.Facade.StructureStampCheck? right) -> bool
-static Aw.CodeIndex.Core.Planning.StructureStamp.ParserVersions(System.Collections.Generic.IEnumerable<Aw.CodeIndex.Core.Ports.ISymbolParser!>! parsers) -> string!
+static Aw.CodeIndex.Core.Planning.StructureStamp.ParserVersions(System.Collections.Generic.IEnumerable<string!>! versions) -> string!

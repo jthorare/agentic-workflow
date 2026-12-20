@@ -36,11 +36,53 @@ internal static class CardRuns
         }
 
         var launchesByRun = await IndexLiveLaunches(latestByCard.Values, views, cancellationToken).ConfigureAwait(false);
+        var cards = board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, launchesByRun, launchFiles) : c).ToList();
+        var sessionOnly = FilterWorkflowGhosts(board.SessionOnly, latestByCard.Values, launchesByRun);
         return board with
         {
-            Cards = [.. board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, launchesByRun, launchFiles) : c)],
+            Cards = cards,
+            SessionOnly = sessionOnly,
         };
     }
+
+    // Drop synthesized sessionOnly cards that belong to an active card-bound workflow run (e.g. a discovered agy process inside .claude/worktrees/wf-<slug>-<rev>-<occ>-*)
+    // so the workflow's agent lives only on its real board card instead of showing a duplicate worktree-named ghost card.
+    private static IReadOnlyList<BoardSessionOnlyCard>? FilterWorkflowGhosts(
+        IReadOnlyList<BoardSessionOnlyCard>? sessionOnly,
+        IEnumerable<WorkflowRunRow> cardRuns,
+        Dictionary<string, LaunchRow> launchesByRun)
+    {
+        if (sessionOnly is null || sessionOnly.Count == 0)
+        {
+            return sessionOnly;
+        }
+
+        var worktreeTokens = cardRuns
+            .Where(static r => IsActive(r.Status))
+            .Select(static r => "wf-" + r.Id.Value.Replace('@', '-').Replace(':', '-'))
+            .ToList();
+        var claimedIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var launch in launchesByRun.Values)
+        {
+            _ = claimedIds.Add(LaunchSessionName.For(launch.Id));
+            if (launch.SessionId is { } sid)
+            {
+                _ = claimedIds.Add(sid.Value);
+            }
+
+            if (launch.ReportedSessionId is { } rsid)
+            {
+                _ = claimedIds.Add(rsid.Value);
+            }
+        }
+
+        var kept = sessionOnly.Where(s => !IsWorkflowGhost(s, worktreeTokens, claimedIds)).ToList();
+        return kept.Count == 0 ? null : kept;
+    }
+
+    private static bool IsWorkflowGhost(BoardSessionOnlyCard card, List<string> worktreeTokens, HashSet<string> claimedIds) =>
+        (card.Worktree is { Length: > 0 } wt && worktreeTokens.Exists(t => wt.Contains(t, StringComparison.OrdinalIgnoreCase)))
+        || card.Sessions.Any(s => claimedIds.Contains(BoardLiveSessionMetadata.BareId(s)));
 
     private static async ValueTask<Dictionary<string, LaunchRow>> IndexLiveLaunches(IEnumerable<WorkflowRunRow> runs, IViewReader views, CancellationToken cancellationToken)
     {

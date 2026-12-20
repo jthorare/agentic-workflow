@@ -16,6 +16,9 @@ namespace Aw.Sindri.Ui.Api.Reviews;
 /// <param name="RequiredText">"2 open", "none open"; null with <paramref name="RequiredOpen"/>.</param>
 /// <param name="ClaimsDoc">True when the PR names a design doc (a Covers: line).</param>
 /// <param name="Href">The page model's path ("/reviews/acme/api/2071").</param>
+/// <param name="Labels">The PR's label names; null from a Sindri that predates them.</param>
+/// <param name="CommentCount">Comments and review comments together; null when unknown.</param>
+/// <param name="Decision">"approved" or "changes" from the reviewers' verdicts; null when none gave one.</param>
 /// <param name="RequiredState">"counted", "noneNamed" (the project names no checks) or "notRead" (no summary yet).</param>
 internal sealed record ReviewRowView(
     string Repo,
@@ -33,4 +36,7 @@ internal sealed record ReviewRowView(
     string? RequiredText,
     bool ClaimsDoc,
     string Href,
-    string RequiredState = "counted");
+    string RequiredState = "counted",
+    IReadOnlyList<string>? Labels = null,
+    int? CommentCount = null,
+    string? Decision = null);

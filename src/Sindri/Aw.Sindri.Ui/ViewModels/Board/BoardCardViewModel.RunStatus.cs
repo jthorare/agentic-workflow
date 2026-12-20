@@ -62,6 +62,60 @@ internal sealed partial class BoardCardViewModel
     /// <summary>Live workflow launch session ref ('&lt;agent&gt;/snd-&lt;launchId&gt;'), or empty when none runs.</summary>
     internal string LatestRunLaunchSession => _latestRun is { LaunchSession: { Length: > 0 } session } ? BoardText.Clean(session) : string.Empty;
 
+    /// <summary>Short issue tag for display ('#5430' for 'GH-5430', otherwise the issue key as-is).</summary>
+    public string DisplayIssueTag =>
+        IssueKey.StartsWith("GH-", StringComparison.OrdinalIgnoreCase) && IssueKey.Length > 3
+            ? "#" + IssueKey[3..]
+            : IssueKey;
+
+    /// <summary>Card title with any redundant leading issue number/key stripped when <see cref="HasIssue"/> is true.</summary>
+    public string DisplayTitle => StripLeadingIssuePrefix(Title, IssueKey, DisplayIssueTag);
+
+    /// <summary>Readable card heading: title plus issue number/key (never a raw session or launch id).</summary>
+    public string DisplayHeading => HasIssue ? $"{DisplayTitle} {DisplayIssueTag}" : Title;
+
+    private static string StripLeadingIssuePrefix(string title, string issueKey, string tag)
+    {
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(issueKey))
+        {
+            return title;
+        }
+
+        // Preserve leading "[Team N] " tag while stripping a redundant "#5512" / "GH-5512" right after it (or at index 0).
+        var (lead, body) = SplitLeadingBracketTag(title);
+        var trimmed = TrimIssuePrefix(body, issueKey) ?? TrimIssuePrefix(body, tag);
+        return trimmed is not null ? lead + trimmed : title;
+    }
+
+    private static (string Lead, string Body) SplitLeadingBracketTag(string title)
+    {
+        if (!title.StartsWith('['))
+        {
+            return (string.Empty, title);
+        }
+
+        var close = title.IndexOf(']', StringComparison.Ordinal);
+        return close > 1 && close + 1 < title.Length
+            ? (title[..(close + 1)] + " ", title[(close + 1)..].TrimStart())
+            : (string.Empty, title);
+    }
+
+    private static string? TrimIssuePrefix(string body, string prefix)
+    {
+        if (prefix.Length == 0 || body.Length <= prefix.Length)
+        {
+            return null;
+        }
+
+        if (!body.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || char.IsLetterOrDigit(body[prefix.Length]))
+        {
+            return null;
+        }
+
+        var rest = body[prefix.Length..].TrimStart(' ', '\t', ':', '-', '\u2013', '\u2014', '\u00b7', '/');
+        return rest.Length > 0 ? rest : null;
+    }
+
     private string BuildLatestRunText()
     {
         if (_latestRun is not { } run)
