@@ -82,9 +82,6 @@ internal sealed partial class BoardHubViewModel
 
     /// <summary>"auto-move" pill text.</summary>
     public string AutoMoveText => Labels.BoardAutoMove;
-
-    /// <summary>Text of the chip on a board whose bindings form a circle.</summary>
-    public string CirclesText => Labels.BoardCircles;
 #pragma warning restore CA1822, MA0041
 
     /// <summary>Clears the live filter query.</summary>

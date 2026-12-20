@@ -182,6 +182,8 @@ internal sealed partial class BoardHubViewModel
 
     public string WorkflowsButtonName => Labels.BoardWorkflowsButtonName;
 
+    public string CirclesText => Labels.BoardCircles;
+
     public string SettingsTitle => Labels.BoardSettingsTitle;
 
     public string SettingsCloseName => Labels.BoardSettingsClose;
