@@ -197,6 +197,8 @@ app=$(aw_built_app "$SRC" "$project" Release ios-arm64)
 [ -n "$app" ] || failed "the build made no .app ($logs/build.log)"
 [ "$(aw_plist_value "$app/Info.plist" CFBundleIdentifier)" = "$bundle" ] || failed "the built app does not have the BUNDLE_ID of release.conf: is CFBundleIdentifier fixed in its Info.plist?"
 [ "$(aw_plist_value "$app/Info.plist" CFBundleVersion)" = "$build" ] || failed "the built app is not build $build: is CFBundleVersion fixed in its Info.plist?"
+# the UI driver lets another program press buttons in the app: a debug tool that no released app may hold
+[ -z "$(find "$app" -iname '*UiDriver*' -print 2>/dev/null | head -n 1)" ] || failed "the built app has the UI driver in it, a debug tool: the project must refer to Aw.UiDriver in Debug only"
 if [ -n "$dry" ]; then
   echo "would upload $(basename "$app") $(aw_plist_value "$app/Info.plist" CFBundleShortVersionString) (build $build) to TestFlight."
   echo "Not done in a dry run: ask App Store Connect for the number, sign, upload, write down the commit."

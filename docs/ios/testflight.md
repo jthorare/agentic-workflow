@@ -72,6 +72,7 @@ The agent always runs main's copy of the release script, so a change to it needs
 - **A failure:** the next hour tries the same commit again. After 3 failures it sends one notification and waits for a new commit. `ios-release.sh --force` tries the same one again.
 - **Red CI:** one notification when nothing newer than the last build is green, then quiet until something is. `--force` does not skip this check.
 - **Logs:** `~/.aw-ios-release/logs/`, the last 10 runs. The team id, key id and issuer id are masked.
+- **The app has the UI driver in it**: the release stops and says so. The driver is a debug tool that presses buttons in the app, so the project may refer to it in Debug builds only.
 - **The app gets entitlements** (push messages, for example): the release stops and says so. Signing an unsigned app at the upload would drop them.
 
 Apple asks about encryption before a build reaches testers. The app uses ssh, so the answer is yours to give: in App Store Connect, or once for good with `ITSAppUsesNonExemptEncryption` in the app's `Info.plist`.
