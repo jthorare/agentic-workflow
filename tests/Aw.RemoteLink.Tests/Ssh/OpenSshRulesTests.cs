@@ -101,4 +101,11 @@ public sealed class OpenSshRulesTests
     [InlineData("debug1: Server host key: ssh-ed25519")]
     [InlineData("debug1: Remote: Server host key: x SHA256:abc")]
     public void Nothing_else_passes_for_a_host_key(string line) => Assert.Null(SshTalk.HostKey(line));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("debug1: Exit status -1", true)]
+    [InlineData("Transferred: sent 3560, received 3376 bytes, in 3.0 seconds", true)]
+    [InlineData("Bytes per second: sent 1203.5, received 1141.3", true)]
+    [InlineData("Connection to 127.0.0.1 closed by remote host.", false)]
+    public void The_reason_a_connection_ended_is_never_a_debug_line_or_the_traffic_count(string line, bool noise) => Assert.Equal(noise, SshTalk.IsNoise(line));
 }

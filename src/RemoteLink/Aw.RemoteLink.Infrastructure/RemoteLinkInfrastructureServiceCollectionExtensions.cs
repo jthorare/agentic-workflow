@@ -15,17 +15,18 @@ public static class RemoteLinkInfrastructureServiceCollectionExtensions
     public static IServiceCollection AddRemoteLinkInfrastructure(this IServiceCollection services) =>
         services
             .AddSingleton<ISshTransport>(static sp => new SshNetTransport(sp.GetRequiredService<LinkEnvironment>().Clock))
-            .AddForwardedHttp();
+            .AddSingleton<ILinkHttp>(static sp => new ForwardedHttp(sp.GetRequiredService<LinkEnvironment>().Clock));
 
-    /// <summary>Adds the ssh program of this computer and the HTTP calls through the forward, for a computer that links to another one.</summary>
+    /// <summary>
+    /// Adds the ssh program of this computer, the HTTP calls through the forward, and keys that are ssh's own, for a computer that links to another one. They use
+    /// the registered <see cref="TimeProvider"/>.
+    /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="configFile">An ssh config file to read instead of the person's own, or null for theirs. Every test names one.</param>
     /// <returns>The same collection.</returns>
     public static IServiceCollection AddRemoteLinkOpenSshInfrastructure(this IServiceCollection services, string? configFile) =>
         services
-            .AddSingleton<ISshTransport>(sp => new OpenSshTransport(configFile, sp.GetRequiredService<LinkEnvironment>().Clock))
-            .AddForwardedHttp();
-
-    private static IServiceCollection AddForwardedHttp(this IServiceCollection services) =>
-        services.AddSingleton<ILinkHttp>(static sp => new ForwardedHttp(sp.GetRequiredService<LinkEnvironment>().Clock));
+            .AddSingleton<ISshTransport>(sp => new OpenSshTransport(configFile, sp.GetRequiredService<TimeProvider>()))
+            .AddSingleton<ILinkKeys, ProgramKeys>()
+            .AddSingleton<ILinkHttp>(static sp => new ForwardedHttp(sp.GetRequiredService<TimeProvider>()));
 }

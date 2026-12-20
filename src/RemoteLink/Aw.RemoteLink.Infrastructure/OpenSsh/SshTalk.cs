@@ -5,7 +5,7 @@ namespace Aw.RemoteLink.Infrastructure.OpenSsh;
 /// <summary>Reads what the ssh program writes on standard error. With LogLevel DEBUG1 it names the host key; those lines start with 'debug1:' and are no reason for anything.</summary>
 internal static class SshTalk
 {
-    private const string Debug = "debug1:";
+    private static readonly string[] _noise = ["debug1:", "Transferred: sent ", "Bytes per second: sent "];
     private static readonly string[] _shown = ["debug1: Server host key: ", "debug1: Server host certificate: "];
 
     // In this order: a refused host key also ends in other lines, and a jump host can add its own.
@@ -33,7 +33,8 @@ internal static class SshTalk
             : null;
     }
 
-    internal static bool IsDebug(string line) => line.StartsWith(Debug, StringComparison.Ordinal);
+    /// <summary>Whether the line says nothing about why a connection ended: a debug line, or the traffic count that ssh prints last at this log level.</summary>
+    internal static bool IsNoise(string line) => _noise.Any(n => line.StartsWith(n, StringComparison.Ordinal));
 
     /// <summary>Whether the line says that the ssh server forbids a forward. A port where nothing listens reads 'connect failed' instead.</summary>
     internal static bool ForbidsForward(string line) => line.Contains("open failed: administratively prohibited", StringComparison.Ordinal);

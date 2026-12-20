@@ -144,7 +144,7 @@ internal sealed class SshMaster : IAsyncDisposable
             _ = Interlocked.Increment(ref _forbidden);
         }
 
-        if (SshTalk.IsDebug(line) || string.IsNullOrWhiteSpace(line))
+        if (SshTalk.IsNoise(line) || string.IsNullOrWhiteSpace(line))
         {
             return;
         }
