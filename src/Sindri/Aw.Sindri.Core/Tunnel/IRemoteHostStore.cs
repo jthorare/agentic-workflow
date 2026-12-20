@@ -33,11 +33,11 @@ public interface IRemoteHostStore
     /// <returns>The token, or null before pairing.</returns>
     public Result<DeviceToken?> Token(SshHost host);
 
-    /// <summary>Stores the device token, owner-only.</summary>
+    /// <summary>Stores the device token, owner-only, or removes it.</summary>
     /// <param name="host">The host.</param>
-    /// <param name="token">The token.</param>
+    /// <param name="token">The token, or null to remove it.</param>
     /// <returns>Success, or the error.</returns>
-    public Result<Unit> SaveToken(SshHost host, DeviceToken token);
+    public Result<Unit> SaveToken(SshHost host, DeviceToken? token);
 
     /// <summary>Writes the host's 'control.json' (the tunnel is up), or removes it (null: it is down).</summary>
     /// <param name="host">The host.</param>

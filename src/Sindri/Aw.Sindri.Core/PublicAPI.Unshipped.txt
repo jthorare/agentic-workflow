@@ -29429,12 +29429,10 @@ Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Recorded.get -> Aw.Kernel.Result<bo
 Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Recorded.init -> void
 Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Step.get -> Aw.Sindri.Core.Reviews.Recheck.RecheckStep!
 Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Step.init -> void
-
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Deconstruct(out string! InputDigest, out long RepoId, out int Number, out string! BaseTip, out string? MergeBase, out string! Head, out string? DiffDigest, out int PolicyRevision, out bool Ready, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds, out string! ObservationDigest, out Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence? BotVerdict, out System.DateTimeOffset DecidedAt, out long? Generation) -> void
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Generation.get -> long?
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Generation.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.RecheckSlotUnreadable -> Aw.Kernel.ErrorDefinition!
-
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.ReadinessDecision(string! InputDigest, long RepoId, int Number, string! BaseTip, string? MergeBase, string! Head, string? DiffDigest, int PolicyRevision, bool Ready, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds, string! ObservationDigest, Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence? BotVerdict, System.DateTimeOffset DecidedAt, long? Generation = null) -> void
 Aw.Sindri.Core.Reviews.Recheck.RecheckSlot.Matches(Aw.Sindri.Core.Reviews.Recheck.RecheckSlot! other) -> bool
 Aw.Sindri.Core.Evolve.IProposalStore.Release(Aw.Sindri.Core.Evolve.ProposalId id, string! actor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Evolve.StoredProposal!>!>
@@ -30522,29 +30520,6 @@ Aw.Sindri.Core.Tunnel.DeviceToken.DeviceToken(string! Value) -> void
 Aw.Sindri.Core.Tunnel.DeviceToken.Equals(Aw.Sindri.Core.Tunnel.DeviceToken? other) -> bool
 Aw.Sindri.Core.Tunnel.DeviceToken.Value.get -> string!
 Aw.Sindri.Core.Tunnel.DeviceToken.Value.init -> void
-Aw.Sindri.Core.Tunnel.HostRemoteState
-Aw.Sindri.Core.Tunnel.HostRemoteState.<Clone>$() -> Aw.Sindri.Core.Tunnel.HostRemoteState!
-Aw.Sindri.Core.Tunnel.HostRemoteState.Deconstruct(out bool Enabled, out bool Running, out bool Listening, out int? RemotePort, out string? Install) -> void
-Aw.Sindri.Core.Tunnel.HostRemoteState.Enabled.get -> bool
-Aw.Sindri.Core.Tunnel.HostRemoteState.Enabled.init -> void
-Aw.Sindri.Core.Tunnel.HostRemoteState.Equals(Aw.Sindri.Core.Tunnel.HostRemoteState? other) -> bool
-Aw.Sindri.Core.Tunnel.HostRemoteState.Listening.get -> bool
-Aw.Sindri.Core.Tunnel.HostRemoteState.Listening.init -> void
-Aw.Sindri.Core.Tunnel.HostRemoteState.Install.get -> string?
-Aw.Sindri.Core.Tunnel.HostRemoteState.Install.init -> void
-Aw.Sindri.Core.Tunnel.HostRemoteState.HostRemoteState(bool Enabled, bool Running, bool Listening, int? RemotePort, string? Install) -> void
-Aw.Sindri.Core.Tunnel.HostRemoteState.RemotePort.get -> int?
-Aw.Sindri.Core.Tunnel.HostRemoteState.RemotePort.init -> void
-Aw.Sindri.Core.Tunnel.HostRemoteState.Running.get -> bool
-Aw.Sindri.Core.Tunnel.HostRemoteState.Running.init -> void
-Aw.Sindri.Core.Tunnel.ILocalPorts
-Aw.Sindri.Core.Tunnel.ILocalPorts.Free() -> int
-Aw.Sindri.Core.Tunnel.ILocalPorts.IsFree(int port) -> bool
-Aw.Sindri.Core.Tunnel.IRemoteHostShell
-Aw.Sindri.Core.Tunnel.IRemoteHostShell.Open(Aw.Sindri.Core.Tunnel.SshHost! host, Aw.Sindri.Core.Tunnel.TunnelPorts! ports) -> Aw.Kernel.Result<Aw.Sindri.Core.Tunnel.ITunnelProcess!>!
-Aw.Sindri.Core.Tunnel.IRemoteHostShell.Pair(Aw.Sindri.Core.Tunnel.SshHost! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Tunnel.PairCode!>!>
-Aw.Sindri.Core.Tunnel.IRemoteHostShell.Resolve(Aw.Sindri.Core.Tunnel.SshHost! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Tunnel.SshResolved!>!>
-Aw.Sindri.Core.Tunnel.IRemoteHostShell.Status(Aw.Sindri.Core.Tunnel.SshHost! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Tunnel.HostRemoteState!>!>
 Aw.Sindri.Core.Tunnel.IRemoteHostStore
 Aw.Sindri.Core.Tunnel.IRemoteHostStore.Find(Aw.Sindri.Core.Tunnel.SshHost! host) -> Aw.Kernel.Result<Aw.Sindri.Core.Tunnel.RemoteHostEntry?>!
 Aw.Sindri.Core.Tunnel.IRemoteHostStore.Forget(Aw.Sindri.Core.Tunnel.SshHost! host) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
@@ -30552,40 +30527,16 @@ Aw.Sindri.Core.Tunnel.IRemoteHostStore.Hold(Aw.Sindri.Core.Tunnel.SshHost! host)
 Aw.Sindri.Core.Tunnel.IRemoteHostStore.List() -> Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Tunnel.RemoteHostEntry!>!>!
 Aw.Sindri.Core.Tunnel.IRemoteHostStore.Publish(Aw.Sindri.Core.Tunnel.SshHost! host, Aw.Sindri.Core.Control.ControlEndpoint? endpoint) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
 Aw.Sindri.Core.Tunnel.IRemoteHostStore.Save(Aw.Sindri.Core.Tunnel.RemoteHostEntry! entry) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
-Aw.Sindri.Core.Tunnel.IRemoteHostStore.SaveToken(Aw.Sindri.Core.Tunnel.SshHost! host, Aw.Sindri.Core.Tunnel.DeviceToken! token) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+Aw.Sindri.Core.Tunnel.IRemoteHostStore.SaveToken(Aw.Sindri.Core.Tunnel.SshHost! host, Aw.Sindri.Core.Tunnel.DeviceToken? token) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
 Aw.Sindri.Core.Tunnel.IRemoteHostStore.Token(Aw.Sindri.Core.Tunnel.SshHost! host) -> Aw.Kernel.Result<Aw.Sindri.Core.Tunnel.DeviceToken?>!
 Aw.Sindri.Core.Tunnel.ISshConfigSource
 Aw.Sindri.Core.Tunnel.ISshConfigSource.Aliases() -> System.Collections.Generic.IReadOnlyList<string!>!
-Aw.Sindri.Core.Tunnel.ITunnelLink
-Aw.Sindri.Core.Tunnel.ITunnelLink.Reached(int localPort, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
-Aw.Sindri.Core.Tunnel.ITunnelLink.Check(int localPort, Aw.Sindri.Core.Tunnel.DeviceToken! token, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Control.Ping!>!>
-Aw.Sindri.Core.Tunnel.ITunnelLink.Pair(int localPort, Aw.Sindri.Core.Tunnel.PairCode! code, string! deviceName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Tunnel.PairedLink!>!>
-Aw.Sindri.Core.Tunnel.ITunnelProcess
 Aw.Sindri.Core.Tunnel.ITunnelProcesses
 Aw.Sindri.Core.Tunnel.ITunnelProcesses.Alive(Aw.Sindri.Core.Tunnel.ProcessMark! mark) -> bool
 Aw.Sindri.Core.Tunnel.ITunnelProcesses.Self() -> Aw.Sindri.Core.Tunnel.ProcessMark!
 Aw.Sindri.Core.Tunnel.ITunnelProcesses.Stop(Aw.Sindri.Core.Tunnel.ProcessMark! mark) -> bool
-Aw.Sindri.Core.Tunnel.ITunnelProcess.Exited.get -> System.Threading.Tasks.Task!
-Aw.Sindri.Core.Tunnel.ITunnelProcess.Mark.get -> Aw.Sindri.Core.Tunnel.ProcessMark!
-Aw.Sindri.Core.Tunnel.ITunnelProcess.Said() -> string!
 Aw.Sindri.Core.Tunnel.ITunnelWatcher
 Aw.Sindri.Core.Tunnel.ITunnelWatcher.Tell(Aw.Sindri.Core.Tunnel.TunnelStatus! status, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-Aw.Sindri.Core.Tunnel.PairCode
-Aw.Sindri.Core.Tunnel.PairCode.<Clone>$() -> Aw.Sindri.Core.Tunnel.PairCode!
-Aw.Sindri.Core.Tunnel.PairCode.Deconstruct(out string! Value) -> void
-Aw.Sindri.Core.Tunnel.PairCode.Equals(Aw.Sindri.Core.Tunnel.PairCode? other) -> bool
-Aw.Sindri.Core.Tunnel.PairCode.PairCode(string! Value) -> void
-Aw.Sindri.Core.Tunnel.PairCode.Value.get -> string!
-Aw.Sindri.Core.Tunnel.PairCode.Value.init -> void
-Aw.Sindri.Core.Tunnel.PairedLink
-Aw.Sindri.Core.Tunnel.PairedLink.<Clone>$() -> Aw.Sindri.Core.Tunnel.PairedLink!
-Aw.Sindri.Core.Tunnel.PairedLink.Deconstruct(out string! Device, out Aw.Sindri.Core.Tunnel.DeviceToken! Token) -> void
-Aw.Sindri.Core.Tunnel.PairedLink.Device.get -> string!
-Aw.Sindri.Core.Tunnel.PairedLink.Device.init -> void
-Aw.Sindri.Core.Tunnel.PairedLink.Equals(Aw.Sindri.Core.Tunnel.PairedLink? other) -> bool
-Aw.Sindri.Core.Tunnel.PairedLink.PairedLink(string! Device, Aw.Sindri.Core.Tunnel.DeviceToken! Token) -> void
-Aw.Sindri.Core.Tunnel.PairedLink.Token.get -> Aw.Sindri.Core.Tunnel.DeviceToken!
-Aw.Sindri.Core.Tunnel.PairedLink.Token.init -> void
 Aw.Sindri.Core.Tunnel.ProcessMark
 Aw.Sindri.Core.Tunnel.ProcessMark.<Clone>$() -> Aw.Sindri.Core.Tunnel.ProcessMark!
 Aw.Sindri.Core.Tunnel.ProcessMark.Deconstruct(out int Pid, out System.DateTimeOffset StartedAt) -> void
@@ -30621,11 +30572,8 @@ Aw.Sindri.Core.Tunnel.RemoteHostEntry.Reason.get -> string?
 Aw.Sindri.Core.Tunnel.RemoteHostEntry.Reason.init -> void
 Aw.Sindri.Core.Tunnel.RemoteHostEntry.RemoteHostEntry(string! Host, Aw.Sindri.Core.Tunnel.TunnelPhase Phase, System.DateTimeOffset ChangedAt) -> void
 Aw.Sindri.Core.Tunnel.RemoteHostEntry.Shown(bool keeperAlive) -> Aw.Sindri.Core.Tunnel.TunnelPhase
-Aw.Sindri.Core.Tunnel.RemoteHostEntry.Ssh.get -> Aw.Sindri.Core.Tunnel.ProcessMark?
-Aw.Sindri.Core.Tunnel.RemoteHostEntry.Ssh.init -> void
 Aw.Sindri.Core.Tunnel.RemoteHostEntry.Target.get -> string?
 Aw.Sindri.Core.Tunnel.RemoteHostEntry.Target.init -> void
-Aw.Sindri.Core.Tunnel.SshArgv
 Aw.Sindri.Core.Tunnel.SshConfigScan
 Aw.Sindri.Core.Tunnel.SshConfigScan.Aliases.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Tunnel.SshConfigScan.Aliases.init -> void
@@ -30656,16 +30604,6 @@ Aw.Sindri.Core.Tunnel.TunnelPhase.Connecting = 1 -> Aw.Sindri.Core.Tunnel.Tunnel
 Aw.Sindri.Core.Tunnel.TunnelPhase.Disconnected = 0 -> Aw.Sindri.Core.Tunnel.TunnelPhase
 Aw.Sindri.Core.Tunnel.TunnelPhase.NeedsYou = 4 -> Aw.Sindri.Core.Tunnel.TunnelPhase
 Aw.Sindri.Core.Tunnel.TunnelPhase.Reconnecting = 3 -> Aw.Sindri.Core.Tunnel.TunnelPhase
-Aw.Sindri.Core.Tunnel.TunnelPorts
-Aw.Sindri.Core.Tunnel.TunnelPorts.<Clone>$() -> Aw.Sindri.Core.Tunnel.TunnelPorts!
-Aw.Sindri.Core.Tunnel.TunnelPorts.Deconstruct(out int Local, out int Remote) -> void
-Aw.Sindri.Core.Tunnel.TunnelPorts.Equals(Aw.Sindri.Core.Tunnel.TunnelPorts? other) -> bool
-Aw.Sindri.Core.Tunnel.TunnelPorts.Local.get -> int
-Aw.Sindri.Core.Tunnel.TunnelPorts.Local.init -> void
-Aw.Sindri.Core.Tunnel.TunnelPorts.Remote.get -> int
-Aw.Sindri.Core.Tunnel.TunnelPorts.Remote.init -> void
-Aw.Sindri.Core.Tunnel.TunnelPorts.TunnelPorts(int Local, int Remote) -> void
-Aw.Sindri.Core.Tunnel.TunnelRules
 Aw.Sindri.Core.Tunnel.TunnelStatus
 Aw.Sindri.Core.Tunnel.TunnelStatus.<Clone>$() -> Aw.Sindri.Core.Tunnel.TunnelStatus!
 Aw.Sindri.Core.Tunnel.TunnelStatus.Code.get -> string?
@@ -30681,21 +30619,9 @@ Aw.Sindri.Core.Tunnel.TunnelStatus.Phase.init -> void
 Aw.Sindri.Core.Tunnel.TunnelStatus.Reason.get -> string?
 Aw.Sindri.Core.Tunnel.TunnelStatus.Reason.init -> void
 Aw.Sindri.Core.Tunnel.TunnelStatus.TunnelStatus(string! Host, Aw.Sindri.Core.Tunnel.TunnelPhase Phase, int? LocalPort, string? Code, string? Reason) -> void
-const Aw.Sindri.Core.Tunnel.SshArgv.PairCommand = "PATH=\"$HOME/.local/bin:$PATH\" sindri remote pair --json" -> string!
-const Aw.Sindri.Core.Tunnel.SshArgv.StatusCommand = "PATH=\"$HOME/.local/bin:$PATH\" sindri remote status --json" -> string!
-const Aw.Sindri.Core.Tunnel.TunnelRules.ProbeFailures = 2 -> int
 override Aw.Sindri.Core.Tunnel.DeviceToken.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Tunnel.DeviceToken.GetHashCode() -> int
 override Aw.Sindri.Core.Tunnel.DeviceToken.ToString() -> string!
-override Aw.Sindri.Core.Tunnel.HostRemoteState.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Tunnel.HostRemoteState.GetHashCode() -> int
-override Aw.Sindri.Core.Tunnel.HostRemoteState.ToString() -> string!
-override Aw.Sindri.Core.Tunnel.PairCode.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Tunnel.PairCode.GetHashCode() -> int
-override Aw.Sindri.Core.Tunnel.PairCode.ToString() -> string!
-override Aw.Sindri.Core.Tunnel.PairedLink.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Tunnel.PairedLink.GetHashCode() -> int
-override Aw.Sindri.Core.Tunnel.PairedLink.ToString() -> string!
 override Aw.Sindri.Core.Tunnel.ProcessMark.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Tunnel.ProcessMark.GetHashCode() -> int
 override Aw.Sindri.Core.Tunnel.ProcessMark.ToString() -> string!
@@ -30711,27 +30637,15 @@ override Aw.Sindri.Core.Tunnel.SshHost.ToString() -> string!
 override Aw.Sindri.Core.Tunnel.SshResolved.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Tunnel.SshResolved.GetHashCode() -> int
 override Aw.Sindri.Core.Tunnel.SshResolved.ToString() -> string!
-override Aw.Sindri.Core.Tunnel.TunnelPorts.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Tunnel.TunnelPorts.GetHashCode() -> int
-override Aw.Sindri.Core.Tunnel.TunnelPorts.ToString() -> string!
 override Aw.Sindri.Core.Tunnel.TunnelStatus.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Tunnel.TunnelStatus.GetHashCode() -> int
 override Aw.Sindri.Core.Tunnel.TunnelStatus.ToString() -> string!
 static Aw.Sindri.Core.Tunnel.DeviceToken.operator !=(Aw.Sindri.Core.Tunnel.DeviceToken? left, Aw.Sindri.Core.Tunnel.DeviceToken? right) -> bool
 static Aw.Sindri.Core.Tunnel.DeviceToken.operator ==(Aw.Sindri.Core.Tunnel.DeviceToken? left, Aw.Sindri.Core.Tunnel.DeviceToken? right) -> bool
-static Aw.Sindri.Core.Tunnel.HostRemoteState.operator !=(Aw.Sindri.Core.Tunnel.HostRemoteState? left, Aw.Sindri.Core.Tunnel.HostRemoteState? right) -> bool
-static Aw.Sindri.Core.Tunnel.HostRemoteState.operator ==(Aw.Sindri.Core.Tunnel.HostRemoteState? left, Aw.Sindri.Core.Tunnel.HostRemoteState? right) -> bool
-static Aw.Sindri.Core.Tunnel.PairCode.operator !=(Aw.Sindri.Core.Tunnel.PairCode? left, Aw.Sindri.Core.Tunnel.PairCode? right) -> bool
-static Aw.Sindri.Core.Tunnel.PairCode.operator ==(Aw.Sindri.Core.Tunnel.PairCode? left, Aw.Sindri.Core.Tunnel.PairCode? right) -> bool
-static Aw.Sindri.Core.Tunnel.PairedLink.operator !=(Aw.Sindri.Core.Tunnel.PairedLink? left, Aw.Sindri.Core.Tunnel.PairedLink? right) -> bool
-static Aw.Sindri.Core.Tunnel.PairedLink.operator ==(Aw.Sindri.Core.Tunnel.PairedLink? left, Aw.Sindri.Core.Tunnel.PairedLink? right) -> bool
 static Aw.Sindri.Core.Tunnel.ProcessMark.operator !=(Aw.Sindri.Core.Tunnel.ProcessMark? left, Aw.Sindri.Core.Tunnel.ProcessMark? right) -> bool
 static Aw.Sindri.Core.Tunnel.ProcessMark.operator ==(Aw.Sindri.Core.Tunnel.ProcessMark? left, Aw.Sindri.Core.Tunnel.ProcessMark? right) -> bool
 static Aw.Sindri.Core.Tunnel.RemoteHostEntry.operator !=(Aw.Sindri.Core.Tunnel.RemoteHostEntry? left, Aw.Sindri.Core.Tunnel.RemoteHostEntry? right) -> bool
 static Aw.Sindri.Core.Tunnel.RemoteHostEntry.operator ==(Aw.Sindri.Core.Tunnel.RemoteHostEntry? left, Aw.Sindri.Core.Tunnel.RemoteHostEntry? right) -> bool
-static Aw.Sindri.Core.Tunnel.SshArgv.Command(Aw.Sindri.Core.Tunnel.SshHost! host, string? config, string! command) -> System.Collections.Generic.IReadOnlyList<string!>!
-static Aw.Sindri.Core.Tunnel.SshArgv.Resolve(Aw.Sindri.Core.Tunnel.SshHost! host, string? config) -> System.Collections.Generic.IReadOnlyList<string!>!
-static Aw.Sindri.Core.Tunnel.SshArgv.Tunnel(Aw.Sindri.Core.Tunnel.SshHost! host, string? config, Aw.Sindri.Core.Tunnel.TunnelPorts! ports) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Tunnel.SshConfigScan.Of(string! text) -> Aw.Sindri.Core.Tunnel.SshConfigScan!
 static Aw.Sindri.Core.Tunnel.SshConfigScan.operator !=(Aw.Sindri.Core.Tunnel.SshConfigScan? left, Aw.Sindri.Core.Tunnel.SshConfigScan? right) -> bool
 static Aw.Sindri.Core.Tunnel.SshConfigScan.operator ==(Aw.Sindri.Core.Tunnel.SshConfigScan? left, Aw.Sindri.Core.Tunnel.SshConfigScan? right) -> bool
@@ -30741,12 +30655,6 @@ static Aw.Sindri.Core.Tunnel.SshHost.Parse(string? text) -> Aw.Kernel.Result<Aw.
 static Aw.Sindri.Core.Tunnel.SshResolved.operator !=(Aw.Sindri.Core.Tunnel.SshResolved? left, Aw.Sindri.Core.Tunnel.SshResolved? right) -> bool
 static Aw.Sindri.Core.Tunnel.SshResolved.operator ==(Aw.Sindri.Core.Tunnel.SshResolved? left, Aw.Sindri.Core.Tunnel.SshResolved? right) -> bool
 static Aw.Sindri.Core.Tunnel.SshResolved.Parse(string! output) -> Aw.Sindri.Core.Tunnel.SshResolved?
-static Aw.Sindri.Core.Tunnel.TunnelPorts.operator !=(Aw.Sindri.Core.Tunnel.TunnelPorts? left, Aw.Sindri.Core.Tunnel.TunnelPorts? right) -> bool
-static Aw.Sindri.Core.Tunnel.TunnelPorts.operator ==(Aw.Sindri.Core.Tunnel.TunnelPorts? left, Aw.Sindri.Core.Tunnel.TunnelPorts? right) -> bool
-static Aw.Sindri.Core.Tunnel.TunnelRules.Backoff(int attempt) -> System.TimeSpan
-static Aw.Sindri.Core.Tunnel.TunnelRules.Clean(string! text) -> string!
-static Aw.Sindri.Core.Tunnel.TunnelRules.Retries(Aw.Kernel.Error! failure, bool everConnected) -> bool
-static Aw.Sindri.Core.Tunnel.TunnelRules.SshFailure(Aw.Sindri.Core.Tunnel.SshHost! host, string! stderr) -> Aw.Kernel.Error!
 static Aw.Sindri.Core.Tunnel.TunnelStatus.operator !=(Aw.Sindri.Core.Tunnel.TunnelStatus? left, Aw.Sindri.Core.Tunnel.TunnelStatus? right) -> bool
 static Aw.Sindri.Core.Tunnel.TunnelStatus.operator ==(Aw.Sindri.Core.Tunnel.TunnelStatus? left, Aw.Sindri.Core.Tunnel.TunnelStatus? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.DeviceRevoked -> Aw.Kernel.ErrorDefinition!
@@ -30755,7 +30663,6 @@ static readonly Aw.Sindri.Core.SindriErrors.HostBusy -> Aw.Kernel.ErrorDefinitio
 static readonly Aw.Sindri.Core.SindriErrors.HostStoreUnavailable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.HostUnknown -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RemoteAccessOff -> Aw.Kernel.ErrorDefinition!
-static readonly Aw.Sindri.Core.SindriErrors.RemoteAnswerUnreadable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RemoteSindriMissing -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RemoteSindriStopped -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.SshHostKey -> Aw.Kernel.ErrorDefinition!
@@ -30763,6 +30670,9 @@ static readonly Aw.Sindri.Core.SindriErrors.SshLogin -> Aw.Kernel.ErrorDefinitio
 static readonly Aw.Sindri.Core.SindriErrors.SshMissing -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.SshUnreachable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.TunnelFailed -> Aw.Kernel.ErrorDefinition!
-static readonly Aw.Sindri.Core.Tunnel.TunnelRules.CommandWithin -> System.TimeSpan
-static readonly Aw.Sindri.Core.Tunnel.TunnelRules.ProbeEvery -> System.TimeSpan
-static readonly Aw.Sindri.Core.Tunnel.TunnelRules.ReadyWithin -> System.TimeSpan
+Aw.Sindri.Core.Tunnel.ISshResolver
+Aw.Sindri.Core.Tunnel.ISshResolver.Resolve(Aw.Sindri.Core.Tunnel.SshHost! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Tunnel.SshResolved!>!>
+Aw.Sindri.Core.Tunnel.RemoteHostEntry.HostKey.get -> string?
+Aw.Sindri.Core.Tunnel.RemoteHostEntry.HostKey.init -> void
+Aw.Sindri.Core.Tunnel.IHostTunnel
+Aw.Sindri.Core.Tunnel.IHostTunnel.Keep(Aw.Sindri.Core.Tunnel.RemoteHostEntry! entry, Aw.Sindri.Core.Tunnel.SshResolved! to, string! deviceName, bool pair, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Error?>

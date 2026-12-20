@@ -78,6 +78,14 @@ internal static partial class CommandTable
         }
     }
 
+    // The verbs that run in this process and neither ask nor start the control plane.
+    private static Task<int> Alone(string[] args, IServiceProvider services, Output output, AgentSession session, CancellationToken ct) => args switch
+    {
+        ["scrub", .. var rest] => new ScrubCommand(services, output, Console.In).Run(rest, ct),
+        ["self-heal", .. var rest] => new SelfHealCommand(services, output, Console.In).Run(rest, ct),   // Tier 2 of scripts/sindri-self-heal.sh: in process, never starts serve
+        _ => new Remote.RemoteTunnelCommand(services, output, session, Console.In).Run(args[1..], ct),
+    };
+
     private static async Task<int> Dispatch(string[] args, AgentSession session, IServiceProvider services, Func<string, string?> environment, Interrupt interrupt)
     {
         var options = services.GetRequiredService<JsonSerializerOptions>();
@@ -95,9 +103,7 @@ internal static partial class CommandTable
             ["--headless"] => await start.Run(ct).ConfigureAwait(false),
             ["status", .. var rest] when Follow(rest) is { } json => await new FollowVerbs(client, probe, output, services.GetRequiredService<TimeProvider>()).Run(json, ct).ConfigureAwait(false),
             ["status", .. var rest] when Json(rest) is { } json => await verbs.Status(json, ct).ConfigureAwait(false),
-            ["scrub", .. var rest] => await new ScrubCommand(services, output, Console.In).Run(rest, ct).ConfigureAwait(false),
-            ["remote", .. var rest] when Remote.RemoteTunnelCommand.Handles(args) => await new Remote.RemoteTunnelCommand(services, output, session, Console.In).Run(rest, ct).ConfigureAwait(false),   // Ph11: in process, never starts serve
-            ["self-heal", .. var rest] => await new SelfHealCommand(services, output, Console.In).Run(rest, ct).ConfigureAwait(false),   // Tier 2 of scripts/sindri-self-heal.sh: in process, never starts serve
+            ["scrub" or "self-heal", ..] or ["remote", "connect" or "list" or "disconnect", ..] => await Alone(args, services, output, session, ct).ConfigureAwait(false),
             ["stop"] or ["restart", ..] => await StopOrRestart(args, verbs, (client, probe, output), (services, start), ct).ConfigureAwait(false),
             ["profile", ..] => await Profile(args, verbs, a => new Verbs(client, probe, output, services, c => start.EnsureRunning(!a.NoStart, c)), (output, Headers(args, session, services)), ct).ConfigureAwait(false),
             ["views", "rebuild", .. var rest] when NoStart(rest) is { } noStart => await new Verbs(client, probe, output, services, c => start.EnsureRunning(!noStart, c)).RebuildViews(ct).ConfigureAwait(false),

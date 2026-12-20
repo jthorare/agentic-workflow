@@ -33,10 +33,8 @@ public sealed class FileSshConfigTests : IDisposable
     }
 
     [Fact]
-    public void A_missing_config_gives_no_aliases()
-    {
+    public void A_missing_config_gives_no_aliases() =>
         Assert.Empty(Config().Aliases());
-    }
 
     [Fact]
     public void A_host_named_twice_is_listed_once()

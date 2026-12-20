@@ -1,4 +1,4 @@
-using System.Globalization;
+using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Tunnel;
@@ -22,15 +22,10 @@ internal sealed class RemoteTunnelCommand(IServiceProvider services, Output outp
     private static readonly string[] _connectFlags = ["--json", "--exit-on-stdin-close", "--no-pair"];
     private static readonly string[] _disconnectFlags = ["--json", "--forget"];
 
-    /// <summary>Whether the command line is one of the three verbs (the host side's 'remote on|off|status|pair|revoke' are another command's).</summary>
-    /// <param name="args">The command line.</param>
-    /// <returns>True for connect, list and disconnect.</returns>
-    internal static bool Handles(string[] args) => args is ["remote", "connect" or "list" or "disconnect", ..];
-
     internal Task<int> Run(string[] args, CancellationToken ct) => args switch
     {
-        ["connect", .. var rest] when One(rest, _connectFlags) is { } host => Refused("remote connect") is { } no ? no : Connect(host, rest, ct),
-        ["disconnect", .. var rest] when One(rest, _disconnectFlags) is { } host => Refused("remote disconnect") is { } no ? no : Disconnect(host, rest, ct),
+        ["connect", .. var rest] when One(rest, _connectFlags) is { } host => Refused("remote connect") is { } no ? output.Error(no) : Connect(host, rest, ct),
+        ["disconnect", .. var rest] when One(rest, _disconnectFlags) is { } host => Refused("remote disconnect") is { } no ? output.Error(no) : Disconnect(host, rest, ct),
         ["list"] => List(json: false, ct),
         ["list", "--json"] => List(json: true, ct),
         _ => output.Error(SindriErrors.InvalidInput.With($"usage: sindri {ConnectUsage} | sindri {ListUsage} | sindri {DisconnectUsage}")),
@@ -40,13 +35,13 @@ internal sealed class RemoteTunnelCommand(IServiceProvider services, Output outp
     private static string? One(string[] rest, string[] flags)
     {
         var words = rest.Where(r => !flags.Contains(r, StringComparer.Ordinal)).ToList();
-        return words is [var host] && !host.StartsWith("--", StringComparison.Ordinal) && rest.Distinct(StringComparer.Ordinal).Count() == rest.Length ? host : null;
+        return words is [var host] && !host.StartsWith("--", StringComparison.Ordinal) ? host : null;
     }
 
-    private Task<int>? Refused(string verb)
+    private Error? Refused(string verb)
     {
         var reason = session.Launch is not null ? "a session Sindri launched (AW_SINDRI_LAUNCH is set)" : session.OneOff ? "a one-off session Sindri started (AW_SINDRI_ONEOFF is set)" : null;
-        return reason is null ? null : output.Error(SindriErrors.AuthRefused.With($"{verb} is for the person at the keyboard, and this is {reason} (fix: run it from your own terminal)"));
+        return reason is null ? null : SindriErrors.AuthRefused.With($"{verb} is for the person at the keyboard, and this is {reason} (fix: run it from your own terminal)");
     }
 
     private async Task<int> Connect(string host, string[] flags, CancellationToken ct)
@@ -54,11 +49,13 @@ internal sealed class RemoteTunnelCommand(IServiceProvider services, Output outp
         var json = flags.Contains("--json", StringComparer.Ordinal);
         services.GetRequiredService<TunnelWatcherSwitch>().To = status => json ? output.Json(status, 0) : output.Text(TunnelText.Line(status), 0);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+#pragma warning disable CA2025 // why: a read of a terminal can't be cancelled, so this task may outlive 'stop'; it takes a disposed 'stop' as the end
         var closed = flags.Contains("--exit-on-stdin-close", StringComparer.Ordinal) ? StopWhenClosed(stop) : Task.CompletedTask;
+#pragma warning restore CA2025
         var ended = await services.GetRequiredService<IService<ConnectRemoteHostRequest, ConnectRemoteHostResponse>>()
             .Handle(new ConnectRemoteHostRequest(host, Environment.MachineName, Pair: !flags.Contains("--no-pair", StringComparer.Ordinal)), stop.Token).ConfigureAwait(false);
         await stop.CancelAsync().ConfigureAwait(false);
-        _ = closed;   // it ends with the process: a read of a terminal can't be cancelled
+        _ = closed;   // it ends with the process
         if (ended.IsError)
         {
             return await output.Error(ended.Error).ConfigureAwait(false);
@@ -106,6 +103,6 @@ internal sealed class RemoteTunnelCommand(IServiceProvider services, Output outp
 
         return flags.Contains("--json", StringComparer.Ordinal)
             ? await output.Json(done.Value, 0).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{TunnelText.Done(done.Value)}\n"), 0).ConfigureAwait(false);
+            : await output.Text(TunnelText.Done(done.Value) + "\n", 0).ConfigureAwait(false);
     }
 }

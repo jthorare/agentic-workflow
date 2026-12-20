@@ -41,13 +41,10 @@ public static partial class SindriErrors
     /// <summary>SND-REMOTE-021: the hosts folder can't be read or written.</summary>
     public static readonly ErrorDefinition HostStoreUnavailable = new("SND-REMOTE-021", ErrorKind.Unavailable, "The hosts folder can't be read or written");
 
-    /// <summary>SND-REMOTE-022: the host's Sindri answered in a shape this build can't read (an older or newer build there), or named no install id.</summary>
-    public static readonly ErrorDefinition RemoteAnswerUnreadable = new("SND-REMOTE-022", ErrorKind.Invalid, "The host's Sindri answered in a shape this build can't read");
-
     /// <summary>SND-REMOTE-023: the name now reaches another Sindri than the one this computer paired with, or the tunnel's far end isn't that host's Sindri.</summary>
     public static readonly ErrorDefinition HostChanged = new("SND-REMOTE-023", ErrorKind.Conflict, "The host is not the Sindri this computer paired with");
 
     /// <summary>The tunnel client's codes, for <see cref="All"/>.</summary>
     private static ErrorDefinition[] EveryTunnel() =>
-        [SshMissing, SshHostKey, SshLogin, SshUnreachable, RemoteSindriMissing, RemoteSindriStopped, RemoteAccessOff, TunnelFailed, DeviceRevoked, HostBusy, HostUnknown, HostStoreUnavailable, RemoteAnswerUnreadable, HostChanged];
+        [SshMissing, SshHostKey, SshLogin, SshUnreachable, RemoteSindriMissing, RemoteSindriStopped, RemoteAccessOff, TunnelFailed, DeviceRevoked, HostBusy, HostUnknown, HostStoreUnavailable, HostChanged];
 }

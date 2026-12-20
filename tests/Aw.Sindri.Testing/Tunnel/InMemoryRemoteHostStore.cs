@@ -13,7 +13,7 @@ public sealed class InMemoryRemoteHostStore : IRemoteHostStore
     private readonly HashSet<string> _held = new(StringComparer.Ordinal);
 
     /// <summary>Gets every entry saved, oldest first.</summary>
-    public List<RemoteHostEntry> Saves { get; } = [];
+    public IList<RemoteHostEntry> Saves { get; } = [];
 
     /// <summary>Gets the host's 'control.json', or null while its tunnel is down.</summary>
     /// <param name="host">The host.</param>
@@ -46,9 +46,17 @@ public sealed class InMemoryRemoteHostStore : IRemoteHostStore
     public Result<DeviceToken?> Token(SshHost host) => Results.Success(_tokens.GetValueOrDefault(host.Value));
 
     /// <inheritdoc />
-    public Result<Unit> SaveToken(SshHost host, DeviceToken token)
+    public Result<Unit> SaveToken(SshHost host, DeviceToken? token)
     {
-        _tokens[host.Value] = token;
+        if (token is null)
+        {
+            _ = _tokens.Remove(host.Value);
+        }
+        else
+        {
+            _tokens[host.Value] = token;
+        }
+
         return Unit.Value;
     }
 

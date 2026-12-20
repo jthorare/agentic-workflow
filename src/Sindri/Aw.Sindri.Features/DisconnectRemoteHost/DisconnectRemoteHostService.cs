@@ -7,8 +7,8 @@ namespace Aw.Sindri.Features.DisconnectRemoteHost;
 
 /// <summary>
 /// 'sindri remote disconnect' (tunnel design 8). It asks the recorded keeper to end (SIGTERM, which that keeper answers by ending its own ssh), then waits for the
-/// host's lock. Only with the lock in hand, so with no keeper alive, does it end an ssh a killed keeper left behind and write the entry. Processes are found by
-/// their recorded pid and start time, never by name.
+/// host's lock. Only with the lock in hand, so with no keeper alive, does it write the entry. The keeper is found by its recorded pid and
+/// start time, never by name. An ssh of a killed keeper ends by itself: it reads a pipe that keeper held.
 /// </summary>
 internal sealed class DisconnectRemoteHostService(IRemoteHostStore store, ITunnelProcesses processes, TimeProvider clock) : IService<DisconnectRemoteHostRequest, DisconnectRemoteHostResponse>
 {
@@ -70,7 +70,7 @@ internal sealed class DisconnectRemoteHostService(IRemoteHostStore store, ITunne
         }
     }
 
-    // Under the lock: no keeper lives, so an ssh the entry still names is an orphan of a killed one.
+    // Under the lock: no keeper lives.
     private Result<DisconnectRemoteHostResponse> Settle(SshHost host, bool forget, bool asked)
     {
         var found = store.Find(host);
@@ -79,11 +79,10 @@ internal sealed class DisconnectRemoteHostService(IRemoteHostStore store, ITunne
             return found.Error;
         }
 
-        var orphan = found.Value?.Ssh is { } ssh && processes.Alive(ssh) && processes.Stop(ssh);
         _ = store.Publish(host, endpoint: null);
         var written = forget || found.Value is null
             ? store.Forget(host)
-            : store.Save(found.Value with { Phase = TunnelPhase.Disconnected, Keeper = null, Ssh = null, Code = null, Reason = null, ChangedAt = clock.GetUtcNow() });
-        return written.IsError ? written.Error : new DisconnectRemoteHostResponse(host.Value, asked || orphan, forget);
+            : store.Save(found.Value with { Phase = TunnelPhase.Disconnected, Keeper = null, Code = null, Reason = null, ChangedAt = clock.GetUtcNow() });
+        return written.IsError ? written.Error : new DisconnectRemoteHostResponse(host.Value, asked, forget);
     }
 }

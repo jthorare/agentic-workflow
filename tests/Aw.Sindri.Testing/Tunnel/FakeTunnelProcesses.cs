@@ -9,10 +9,10 @@ public sealed class FakeTunnelProcesses : ITunnelProcesses
     public ProcessMark Me { get; } = new(100, KnownMark.Started);
 
     /// <summary>Gets the processes that run.</summary>
-    public HashSet<ProcessMark> Running { get; } = [];
+    public ISet<ProcessMark> Running { get; } = new HashSet<ProcessMark>();
 
     /// <summary>Gets the processes asked to end, oldest first.</summary>
-    public List<ProcessMark> Stopped { get; } = [];
+    public IList<ProcessMark> Stopped { get; } = [];
 
     /// <summary>Gets or sets what runs when a process is asked to end (a test releases that keeper's lock here).</summary>
     public Action<ProcessMark>? OnStop { get; set; }

@@ -11,14 +11,14 @@ public sealed class TunnelTextTests
     [Fact, Trait("Lane", "unit")]
     public void Connecting_and_disconnected_lines_name_the_host()
     {
-        Assert.Equal("connecting to box\n", TunnelText.Line(new TunnelStatus("box", TunnelPhase.Connecting, null, null, null)));
-        Assert.Equal("disconnected from box\n", TunnelText.Line(new TunnelStatus("box", TunnelPhase.Disconnected, null, null, null)));
+        Assert.Equal("connecting to box\n", TunnelText.Line(new TunnelStatus("box", TunnelPhase.Connecting, LocalPort: null, Code: null, Reason: null)));
+        Assert.Equal("disconnected from box\n", TunnelText.Line(new TunnelStatus("box", TunnelPhase.Disconnected, LocalPort: null, Code: null, Reason: null)));
     }
 
     [Fact, Trait("Lane", "unit")]
     public void A_connected_line_names_the_local_url()
     {
-        var line = TunnelText.Line(new TunnelStatus("box", TunnelPhase.Connected, 50001, null, null));
+        var line = TunnelText.Line(new TunnelStatus("box", TunnelPhase.Connected, LocalPort: 50001, Code: null, Reason: null));
 
         Assert.StartsWith("connected: box at http://127.0.0.1:50001", line, StringComparison.Ordinal);
     }
@@ -26,8 +26,8 @@ public sealed class TunnelTextTests
     [Fact, Trait("Lane", "unit")]
     public void Reconnecting_and_needs_you_lines_carry_the_code_and_the_reason()
     {
-        var retry = TunnelText.Line(new TunnelStatus("box", TunnelPhase.Reconnecting, null, "SND-REMOTE-013", "ssh couldn't reach box"));
-        var stuck = TunnelText.Line(new TunnelStatus("box", TunnelPhase.NeedsYou, null, "SND-REMOTE-011", "run ssh box once"));
+        var retry = TunnelText.Line(new TunnelStatus("box", TunnelPhase.Reconnecting, LocalPort: null, Code: "SND-REMOTE-013", Reason: "ssh couldn't reach box"));
+        var stuck = TunnelText.Line(new TunnelStatus("box", TunnelPhase.NeedsYou, LocalPort: null, Code: "SND-REMOTE-011", Reason: "run ssh box once"));
 
         Assert.Equal("reconnecting to box: SND-REMOTE-013 ssh couldn't reach box\n", retry);
         Assert.Equal("needs you: SND-REMOTE-011 run ssh box once\n", stuck);
@@ -48,7 +48,7 @@ public sealed class TunnelTextTests
         var hosts = new[]
         {
             new RemoteHostView("up", TunnelPhase.Connected, "joi@up.example", 50001, Paired: true, Code: null, Reason: null),
-            new RemoteHostView("stuck", TunnelPhase.NeedsYou, null, null, Paired: false, Code: "SND-REMOTE-011", Reason: "run ssh stuck once"),
+            new RemoteHostView("stuck", TunnelPhase.NeedsYou, Target: null, LocalPort: null, Paired: false, Code: "SND-REMOTE-011", Reason: "run ssh stuck once"),
         };
 
         var lines = TunnelText.List(new ListRemoteHostsResponse(hosts, ["a", "b"])).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);

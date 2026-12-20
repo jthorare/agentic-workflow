@@ -6,10 +6,8 @@ namespace Aw.Sindri.Tests.Tunnel;
 public sealed class SshConfigScanTests
 {
     [Fact, Trait("Lane", "unit")]
-    public void A_host_line_lists_each_alias()
-    {
+    public void A_host_line_lists_each_alias() =>
         Assert.Equal(["a", "b"], SshConfigScan.Of("Host a b\n").Aliases);
-    }
 
     [Fact, Trait("Lane", "unit")]
     public void Wildcard_and_negated_patterns_are_not_hosts()
@@ -24,16 +22,12 @@ public sealed class SshConfigScanTests
     [InlineData("Host=upper")]
     [InlineData("Host = upper")]
     [InlineData("Host \"upper\"")]
-    public void The_keyword_is_case_insensitive_and_takes_equals_blanks_or_quotes(string line)
-    {
+    public void The_keyword_is_case_insensitive_and_takes_equals_blanks_or_quotes(string line) =>
         Assert.Equal(["upper"], SshConfigScan.Of(line).Aliases);
-    }
 
     [Fact, Trait("Lane", "unit")]
-    public void A_quoted_alias_and_a_plain_one_are_both_read()
-    {
+    public void A_quoted_alias_and_a_plain_one_are_both_read() =>
         Assert.Equal(["q1", "q2"], SshConfigScan.Of("Host \"q1\" q2").Aliases);
-    }
 
     [Fact, Trait("Lane", "unit")]
     public void Comments_blank_lines_and_Match_blocks_add_nothing()
@@ -54,14 +48,10 @@ public sealed class SshConfigScanTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void An_alias_the_host_gate_refuses_is_left_out()
-    {
+    public void An_alias_the_host_gate_refuses_is_left_out() =>
         Assert.Equal(["ok"], SshConfigScan.Of("Host a:b ok -dash\n").Aliases);
-    }
 
     [Fact, Trait("Lane", "unit")]
-    public void Windows_line_endings_do_not_stay_in_the_alias()
-    {
+    public void Windows_line_endings_do_not_stay_in_the_alias() =>
         Assert.Equal(["a"], SshConfigScan.Of("Host a\r\n").Aliases);
-    }
 }

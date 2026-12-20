@@ -684,6 +684,17 @@ edges:
     kind: compose
     status: current
     note: "Sindri's Host calls AddCodeIndexFeatures and AddCodeIndexInfrastructure (and nothing else from those projects) in Composition (CI-9)"
+  # ---- 'sindri remote connect' (issue 4921) ----
+  - from: Sindri
+    to: RemoteLink
+    kind: project
+    status: current
+    note: "Host only (Aw.Sindri.Features already has 4 project references, the limit): Host/RemoteLink adapts ComputerLink from Aw.RemoteLink.Core as Sindri's own IHostTunnel port; Core and Features never see a link type"
+  - from: Sindri
+    to: RemoteLink
+    kind: compose
+    status: current
+    note: "Sindri's Host calls AddRemoteLinkAnswers and AddRemoteLinkOpenSshInfrastructure (and nothing else from those projects) in Composition"
   # ---- the Sindri-owned index (spec 2026-10-27-sindri-owned-index-design.md §9.2) ----
   - from: Embeddings
     to: Kernel
@@ -766,3 +777,12 @@ exceptions:
     reason: "the launch only spawns the separate sindri-ui process (owner decision 2026-10-12, PR #184): Sindri shares no code or data with the app, and Sindri's HTTP API (with its endpoint record control.json and human token auth/human.token) stays the app's only contract"
     recorded: 2026-10-12
     expires: 2027-04-12
+  - rule: DEPS-CYCLE-001
+    subject: RemoteLink
+    excuses:
+      from: RemoteLink
+      to: Sindri
+      kind: http
+    reason: "the http edge is the Sindri on the OTHER computer: 'sindri remote connect' links to it with the library the phone app uses, RemoteLink reads three routes there through the ssh forward (GET /app/ready, POST /app/pair, GET /sindri/ping) and references no Sindri project, so no code or data cycle exists"
+    recorded: 2026-12-19
+    expires: 2027-06-19

@@ -40,10 +40,8 @@ public sealed class RecordedProcessesTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Stop_of_a_dead_mark_returns_false()
-    {
+    public void Stop_of_a_dead_mark_returns_false() =>
         Assert.False(Processes().Stop(new ProcessMark(Pid, _started)));
-    }
 
     [Fact, Trait("Lane", "unit")]
     public void Stop_of_a_mark_whose_pid_has_another_start_time_returns_false_and_signals_nothing()
@@ -54,10 +52,8 @@ public sealed class RecordedProcessesTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Self_is_this_process_with_its_start_time()
-    {
+    public void Self_is_this_process_with_its_start_time() =>
         Assert.Equal(new ProcessMark(100, FakeProcessProbe.Holder(100).PidStart), Processes().Self());
-    }
 
     private RecordedProcesses Processes() => new(_probe);
 }

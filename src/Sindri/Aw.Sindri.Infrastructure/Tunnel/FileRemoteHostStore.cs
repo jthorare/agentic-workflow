@@ -71,12 +71,17 @@ internal sealed class FileRemoteHostStore(TunnelSettings settings) : IRemoteHost
     });
 
     /// <inheritdoc />
-    public Result<Unit> SaveToken(SshHost host, DeviceToken token)
+    public Result<Unit> SaveToken(SshHost host, DeviceToken? token)
     {
-        ArgumentNullException.ThrowIfNull(token);
         return Guarded(() =>
         {
             Ensure(host);
+            if (token is null)
+            {
+                File.Delete(Path.Combine(Folder(host), TokenFile));   // no error when it is missing
+                return Unit.Value;
+            }
+
             OwnerOnly.WriteAtomically(Path.Combine(Folder(host), TokenFile), Encoding.UTF8.GetBytes(token.Value + "\n"));
             return Unit.Value;
         });
@@ -88,7 +93,10 @@ internal sealed class FileRemoteHostStore(TunnelSettings settings) : IRemoteHost
         var path = Path.Combine(Folder(host), ControlFile);
         if (endpoint is null)
         {
-            File.Delete(path);   // no error when it is missing
+            if (File.Exists(path))   // a delete in a folder that isn't there throws
+            {
+                File.Delete(path);
+            }
         }
         else
         {

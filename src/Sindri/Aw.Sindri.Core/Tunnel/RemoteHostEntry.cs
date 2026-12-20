@@ -9,7 +9,7 @@ public sealed record RemoteHostEntry(string Host, TunnelPhase Phase, DateTimeOff
     /// <summary>Gets what ssh resolves the host to ("user@name:22"), or null before the first connect.</summary>
     public string? Target { get; init; }
 
-    /// <summary>Gets the last local port, reused when free (tunnel design 5), or null.</summary>
+    /// <summary>Gets the local port of the last connect, or null.</summary>
     public int? LocalPort { get; init; }
 
     /// <summary>Gets this machine's device name on the host, or null before pairing.</summary>
@@ -21,6 +21,9 @@ public sealed record RemoteHostEntry(string Host, TunnelPhase Phase, DateTimeOff
     /// <summary>Gets the install id of the Sindri this computer paired with (the credential belongs to that install, not only to the alias), or null before the first connect.</summary>
     public string? Install { get; init; }
 
+    /// <summary>Gets the host key ssh named when this computer paired ("type SHA256:..."), or null before the first connect.</summary>
+    public string? HostKey { get; init; }
+
     /// <summary>Gets the error code behind a reconnect or a stop, or null.</summary>
     public string? Code { get; init; }
 
@@ -29,9 +32,6 @@ public sealed record RemoteHostEntry(string Host, TunnelPhase Phase, DateTimeOff
 
     /// <summary>Gets the 'sindri remote connect' that keeps the tunnel, or null when none runs.</summary>
     public ProcessMark? Keeper { get; init; }
-
-    /// <summary>Gets the ssh that keeper started, or null.</summary>
-    public ProcessMark? Ssh { get; init; }
 
     /// <summary>The phase to show: a keeper that is gone leaves a host disconnected, unless it stopped on something the person must fix.</summary>
     /// <param name="keeperAlive">Whether <see cref="Keeper"/> still runs.</param>

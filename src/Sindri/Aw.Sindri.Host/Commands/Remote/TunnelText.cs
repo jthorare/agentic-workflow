@@ -18,7 +18,7 @@ internal static class TunnelText
         TunnelPhase.Connected => string.Create(CultureInfo.InvariantCulture, $"connected: {status.Host} at http://127.0.0.1:{status.LocalPort} (Ctrl-C ends the tunnel; the host's Sindri keeps running)\n"),
         TunnelPhase.Reconnecting => $"reconnecting to {status.Host}: {status.Code} {status.Reason}\n",
         TunnelPhase.NeedsYou => $"needs you: {status.Code} {status.Reason}\n",
-        _ => $"disconnected from {status.Host}\n",
+        TunnelPhase.Disconnected or _ => $"disconnected from {status.Host}\n",
     };
 
     /// <summary>The hosts as a table, then the ssh config aliases not added yet.</summary>
@@ -64,6 +64,6 @@ internal static class TunnelText
         TunnelPhase.Connected => "connected",
         TunnelPhase.Reconnecting => "reconnecting",
         TunnelPhase.NeedsYou => "needs you",
-        _ => "disconnected",
+        TunnelPhase.Disconnected or _ => "disconnected",
     };
 }

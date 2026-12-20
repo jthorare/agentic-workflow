@@ -15,8 +15,13 @@ internal sealed record TunnelSettings(string HostsDirectory, string? SshConfig, 
     /// <returns>The settings.</returns>
     internal static TunnelSettings Read(SindriSettings settings, Func<string, string?> environment) => new(
         Path.Combine(settings.Home, "remote", "hosts"),
-        environment(ConfigVariable) is { Length: > 0 } config ? Path.GetFullPath(config) : null,
+        ConfigFile(environment),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh"));
+
+    /// <summary>The ssh config file the environment names, for 'ssh -G' and for the link's own ssh.</summary>
+    /// <param name="environment">Reads an environment variable.</param>
+    /// <returns>The file, or null for the person's own config.</returns>
+    internal static string? ConfigFile(Func<string, string?> environment) => environment(ConfigVariable) is { Length: > 0 } config ? Path.GetFullPath(config) : null;
 
     /// <summary>The config file suggestions are read from.</summary>
     internal string ConfigPath => SshConfig ?? Path.Combine(UserSshDirectory, "config");

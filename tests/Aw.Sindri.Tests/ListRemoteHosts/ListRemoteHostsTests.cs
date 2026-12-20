@@ -28,7 +28,7 @@ public sealed class ListRemoteHostsTests
     {
         _ = _store.Save(Entry("up", TunnelPhase.Connected) with { Keeper = _keeper, LocalPort = 50001 });
         _ = _store.Save(Entry("retry", TunnelPhase.Reconnecting) with { Keeper = _keeper, LocalPort = 50002, Code = "SND-REMOTE-013", Reason = "ssh couldn't reach retry" });
-        _processes.Running.Add(_keeper);
+        _ = _processes.Running.Add(_keeper);
 
         var hosts = (await Service().Handle(new ListRemoteHostsRequest(), Token)).Value.Hosts;
 
@@ -49,7 +49,7 @@ public sealed class ListRemoteHostsTests
 
         var hosts = (await Service().Handle(new ListRemoteHostsRequest(), Token)).Value.Hosts;
 
-        Assert.All(hosts, static h => Assert.Equal((TunnelPhase.Disconnected, (int?)null), (h.Phase, h.LocalPort)));
+        Assert.All(hosts, static h => Assert.Equal((TunnelPhase.Disconnected, default(int?)), (h.Phase, h.LocalPort)));
         Assert.Equal(2, hosts.Count);
     }
 
@@ -93,7 +93,7 @@ public sealed class ListRemoteHostsTests
     {
         _ = _store.Save(Entry("paired", TunnelPhase.Connected) with { Keeper = _keeper, LocalPort = 50001 });
         _ = _store.SaveToken(SshHost.Parse("paired").Value, new DeviceToken("tok-secret-value"));
-        _processes.Running.Add(_keeper);
+        _ = _processes.Running.Add(_keeper);
 
         var listed = (await Service().Handle(new ListRemoteHostsRequest(), Token)).Value;
 

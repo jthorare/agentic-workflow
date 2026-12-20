@@ -39,10 +39,8 @@ public sealed class SshHostTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Parse_refuses_null()
-    {
+    public void Parse_refuses_null() =>
         Assert.Equal(SindriErrors.InvalidInput.Code, SshHost.Parse(null).Error.Code);
-    }
 
     [Fact, Trait("Lane", "unit")]
     public void Parse_accepts_253_characters_and_refuses_254()
@@ -56,8 +54,6 @@ public sealed class SshHostTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Parse_trims_the_whitespace_around_the_name()
-    {
+    public void Parse_trims_the_whitespace_around_the_name() =>
         Assert.Equal("box", SshHost.Parse("  box\t").Value.Value);
-    }
 }

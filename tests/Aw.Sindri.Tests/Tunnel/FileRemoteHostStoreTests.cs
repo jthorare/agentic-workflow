@@ -119,7 +119,7 @@ public sealed class FileRemoteHostStoreTests : IDisposable
         _ = store.Forget(_box);
 
         // why: a connect that opened the lock file a moment ago would lock a deleted file while the next one locks a new file: two keepers
-        Assert.Equal(["keeper.lock"], Directory.EnumerateFiles(BoxFolder).Select(Path.GetFileName));
+        Assert.Equal("keeper.lock", Path.GetFileName(Assert.Single(Directory.EnumerateFiles(BoxFolder))));
         Assert.Null(store.Hold(_box).Value);
         Assert.Empty(store.List().Value);
     }

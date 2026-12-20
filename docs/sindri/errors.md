@@ -160,18 +160,17 @@ The message of each code carries ssh's own last line when ssh said something.
 | Code | Meaning | Fix |
 |---|---|---|
 | `SND-REMOTE-010` | No `ssh` program is on PATH. | Install OpenSSH's client. |
-| `SND-REMOTE-011` | ssh doesn't trust the host's key: the host is new, or its key changed. Sindri never answers that prompt for you. | Run `ssh <host>` once in a terminal and answer it, then connect again. |
+| `SND-REMOTE-011` | ssh doesn't trust the host's key: the host is new, or its key changed. Sindri never answers that prompt for you. Or ssh trusts the key, but it is another one than when this computer paired. | For ssh: run `ssh <host>` once in a terminal and answer it. For the pairing: `sindri remote disconnect <host> --forget`, then connect again. |
 | `SND-REMOTE-012` | ssh can't log in without asking: no key or agent has access, or the login needs a password or a second factor. | Make `ssh <host>` log in with a key and no prompt. |
-| `SND-REMOTE-013` | ssh can't reach the host, or the host didn't answer in 30 seconds. | Check the name with `ssh <host>`. After a first connect Sindri keeps trying. |
+| `SND-REMOTE-013` | ssh can't reach the host, or the host didn't answer in time. | Check the name with `ssh <host>`. After a first connect Sindri keeps trying. |
 | `SND-REMOTE-014` | The host has no `sindri` command. | Install Sindri there. `remote connect` never installs it. |
 | `SND-REMOTE-015` | Sindri isn't running on the host, or its remote port isn't listening. | Start it there: `sindri --headless`. `remote connect` never starts it. |
 | `SND-REMOTE-016` | Remote access is off on the host. | Run `sindri remote on` there. |
-| `SND-REMOTE-017` | The tunnel is down: ssh exited, the forward didn't open, or nothing answered through it. | After a first connect Sindri reconnects. Before it, read the ssh line in the message. |
+| `SND-REMOTE-017` | The tunnel is down: ssh exited, the forward didn't open, nothing answered through it, or the host's Sindri gave an answer this build can't read. | After a first connect Sindri reconnects. Before it, the message says what went wrong. |
 | `SND-REMOTE-018` | This computer's access ended on the host: revoked there, or unused for 30 days. Or it isn't paired and the run had `--no-pair`. Sindri stops and doesn't reconnect. | Run `sindri remote connect <host>` yourself: it pairs again. |
 | `SND-REMOTE-019` | Another `sindri remote connect` already keeps this host's tunnel, or a disconnect waited 10 seconds for it. | `sindri remote list`, then `sindri remote disconnect <host>`. |
 | `SND-REMOTE-020` | No host by that name was added on this machine. | `sindri remote list` shows the names. |
 | `SND-REMOTE-021` | The host's folder under `$AW_SINDRI_HOME/remote/hosts/` can't be read or written. | Check the folder's owner and mode (700). |
-| `SND-REMOTE-022` | The host's `sindri remote status` or `sindri remote pair` answered something this build can't read, or refused, or the status named no install id. | Run the same command on the host. Update the older of the two builds. |
 | `SND-REMOTE-023` | The name now reaches another Sindri than the one this computer paired with, or the tunnel's far end isn't that host's Sindri. | `sindri remote disconnect <host> --forget`, then `sindri remote connect <host>`. |
 
 ## Retired (reserved, never reused)

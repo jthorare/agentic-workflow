@@ -8,6 +8,8 @@ using Aw.Context.Features;
 using Aw.Context.Infrastructure;
 using Aw.Kernel.Json;
 using Aw.Kernel.Telemetry;
+using Aw.RemoteLink.Features;
+using Aw.RemoteLink.Infrastructure;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -54,6 +56,7 @@ internal static class Composition
             .AddContextFeatures()
             .AddContextInfrastructure(ContextEnvironment(environment))   // context engine: $AW_SINDRI_HOME/context (compose edge); pointers resolve here
             .AddCodeIndexFeatures()
+            .AddRemoteLinkAnswers().AddRemoteLinkOpenSshInfrastructure(Infrastructure.Tunnel.TunnelSettings.ConfigFile(environment))   // 'sindri remote connect' (compose edge)
             .AddCodeIndexInfrastructure(environment)   // the code index: $AW_SINDRI_HOME/code-index (compose edge)
             .AddTranscriptsInfrastructure(environment)   // the local agent transcripts (compose edge): ~/.claude, ~/.codex, ~/.cursor and the agent homes, read-only
             .AddSlackConnectorFactory()

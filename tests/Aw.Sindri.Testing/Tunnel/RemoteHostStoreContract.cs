@@ -47,7 +47,7 @@ public abstract class RemoteHostStoreContract
             Code = "SND-REMOTE-013",
             Reason = "ssh couldn't reach box",
             Keeper = new ProcessMark(200, Moment.AddHours(-1)),
-            Ssh = new ProcessMark(300, Moment.AddHours(-1)),
+            HostKey = "ssh-ed25519 SHA256:abc",
         };
 
         Expect.True(store.Save(entry).IsSuccess);
@@ -85,7 +85,7 @@ public abstract class RemoteHostStoreContract
 
     /// <summary>A host has no token until one is saved, then the same text comes back.</summary>
     [Fact]
-    public void A_token_is_none_until_saved_and_then_reads_back()
+    public void A_token_is_none_until_saved_then_reads_back_and_a_null_removes_it()
     {
         var store = Create();
         Expect.True(store.Token(_box).Value is null);
@@ -93,6 +93,9 @@ public abstract class RemoteHostStoreContract
         Expect.True(store.SaveToken(_box, new DeviceToken("tok-1")).IsSuccess);
 
         Expect.Equal("tok-1", store.Token(_box).Value?.Value);
+        Expect.True(store.SaveToken(_box, token: null).IsSuccess);
+        Expect.True(store.Token(_box).Value is null);
+        Expect.True(store.SaveToken(_box, token: null).IsSuccess);
     }
 
     /// <summary>A published endpoint is readable, a null removes it, and removing what is not there is no error.</summary>

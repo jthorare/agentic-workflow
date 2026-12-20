@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Tests.Ledger;
-using Aw.Sindri.Tests.Scrub;
 
 namespace Aw.Sindri.Tests.Tunnel;
 
@@ -62,7 +61,7 @@ public sealed class RemoteTunnelCommandTests : IDisposable
         Assert.Equal(0, exit);
         using var listed = JsonDocument.Parse(_out.ToString());
         Assert.Equal(0, listed.RootElement.GetProperty("hosts").GetArrayLength());
-        Assert.Equal(["box"], listed.RootElement.GetProperty("suggestions").EnumerateArray().Select(static s => s.GetString()));
+        Assert.Equal("box", Assert.Single(listed.RootElement.GetProperty("suggestions").EnumerateArray()).GetString());
     }
 
     [Fact, Trait("Lane", "integration")]
