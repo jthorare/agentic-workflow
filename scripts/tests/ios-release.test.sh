@@ -7,14 +7,15 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=scripts/tests/mac-stubs.sh
 . "$ROOT/scripts/tests/mac-stubs.sh"
+. "$ROOT/scripts/mac/common.sh"   # the project's path has one home
 T="$(cd "$(mktemp -d)" && pwd -P)"; ASC=""; HOLD=""
 # shellcheck disable=SC2154
 trap 'for p in $ASC $HOLD; do kill "$p" 2>/dev/null; done; rm -rf "$T"' EXIT
-mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; R=$H/.aw-ios-release; U=src/Sindri/Aw.Sindri.Ui; P=$U.iOS/Aw.Sindri.Ui.iOS.csproj
+mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; R=$H/.aw-ios-release; U=src/Sindri/Aw.Sindri.Ui; P=$IOS_PROJECT_DEFAULT
 
 G="$T/gh.git"; W="$T/work"; git init -q --bare "$G"; git init -q -b main "$W"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com GIT_CONFIG_NOSYSTEM=1
-mkdir -p "$W/scripts" "$W/$U.iOS" "$W/$U" "$W/src/Kernel" "$W/docs"
+mkdir -p "$W/scripts" "$W/$(dirname "$P")" "$W/$U" "$W/src/Kernel" "$W/docs"
 cp -R "$ROOT/scripts/mac" "$W/scripts/"; cp "$ROOT"/scripts/ios-* "$W/scripts/" 2>/dev/null
 echo '{"sdk":{"version":"10.0.403"}}' >"$W/global.json"; echo '<Project><ItemGroup><ProjectReference Include="..\Aw.Sindri.Ui\Aw.Sindri.Ui.csproj" /></ItemGroup></Project>' >"$W/$P"
 echo '<Project><ItemGroup><ProjectReference Include="..\..\Kernel\Kernel.csproj" /><AvaloniaResource Include="..\..\..\assets\**" /></ItemGroup></Project>' >"$W/$U/Aw.Sindri.Ui.csproj"

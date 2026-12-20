@@ -19,6 +19,6 @@ MAX_FAILURES=3
 # shared build files, read from the commit itself.
 # APP_PATHS=
 
-# Another Xcode than xcode-select's, or another iOS project.
+# Another Xcode than xcode-select's, or another iOS project than the one in scripts/mac/common.sh.
 # DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-# IOS_PROJECT=src/Sindri/Aw.Sindri.Ui.iOS/Aw.Sindri.Ui.iOS.csproj
+# IOS_PROJECT=path/to/Phone.csproj
