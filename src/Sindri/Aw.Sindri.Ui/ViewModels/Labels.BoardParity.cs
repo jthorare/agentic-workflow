@@ -10,7 +10,7 @@ internal static partial class Labels
     internal const string BoardSidebarBoards = "BOARDS";
 
     /// <summary>Sidebar Live Agents section title.</summary>
-    internal const string BoardSidebarAgents = "LIVE AGENTS (REX)";
+    internal const string BoardSidebarAgents = "LIVE AGENTS";
 
     /// <summary>Sidebar empty live agents message.</summary>
     internal const string BoardNoLiveAgents = "No live sessions on this board.";

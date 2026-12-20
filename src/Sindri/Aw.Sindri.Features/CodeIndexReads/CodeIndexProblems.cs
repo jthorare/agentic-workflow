@@ -48,7 +48,7 @@ internal static class CodeIndexProblems
         }
 
         return health.State == "stale"
-            ? new(CodeIndexErrors.IndexBehind.Code, $"{repo}: code index is behind main; {StaleCause(health.Paused)}", $"the code index for {repo} is behind main")
+            ? new(CodeIndexErrors.IndexBehind.Code, $"{repo}: code index is behind main; {StaleCause(health)}", $"the code index for {repo} is behind main")
             : null;
     }
 
@@ -67,11 +67,15 @@ internal static class CodeIndexProblems
     }
 
     // why: the System page has no rebuild control (#3601); the service rebuilds a stale index on its next tick, and while it is paused only the resume does.
-    private static string StaleCause(bool paused)
+    // A checkout off its default branch with no default-branch commit to build from is never rebuilt by a tick: doctor's cause and fix are named instead (#5614).
+    private static string StaleCause(RepoHealth health)
     {
         var service = MainMovePause.Service.Value;
-        return paused
-            ? $"{service} is paused, so nothing rebuilds it: sindri services resume {service}"
-            : $"{service} rebuilds it on its next tick";
+        return health switch
+        {
+            { Paused: true } => $"{service} is paused, so nothing rebuilds it: sindri services resume {service}",
+            { OffDefaultNoTip: true } => "the checkout is not on its default branch and there is no main or origin/main to build from, so nothing rebuilds it: switch the repo's checkout to its default branch",
+            _ => $"{service} rebuilds it on its next tick",
+        };
     }
 }

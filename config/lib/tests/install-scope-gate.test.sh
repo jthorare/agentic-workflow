@@ -77,4 +77,16 @@ test_refuses_without_judge_on_path
 test_installs_both_entries
 test_scope_gate_entry_has_an_explicit_timeout_covering_the_10s_budget
 test_uninstall_restores_settings_byte_for_byte
+# The scope gate is opt-in (packet judge-gate-calibration PR 3): a default setup run skips it, --with-scope-gate adds it.
+test_setup_skips_the_scope_gate_by_default_and_installs_it_with_the_flag() {
+  local home state default_out flag_out
+  home="$(mktemp -d)"; state="$(mktemp -d)"
+  default_out="$(HOME="$home" AW_STATE_DIR="$state" bash "$ROOT/setup.sh" --providers claude --dry-run 2>&1)" || true
+  flag_out="$(HOME="$home" AW_STATE_DIR="$state" bash "$ROOT/setup.sh" --providers claude --dry-run --with-scope-gate 2>&1)" || true
+  grep -q 'would run scripts/install-wake-gating.sh' <<< "$default_out" || { echo "FAIL: the default dry run must still list the other lever installers"; exit 1; }
+  ! grep -q 'install-scope-gate' <<< "$default_out" || { echo "FAIL: a default setup run must not install the scope gate"; exit 1; }
+  grep -q 'would run scripts/install-scope-gate.sh --provider claude' <<< "$flag_out" || { echo "FAIL: --with-scope-gate must install the scope gate"; exit 1; }
+  echo "PASS: test_setup_skips_the_scope_gate_by_default_and_installs_it_with_the_flag"
+}
+test_setup_skips_the_scope_gate_by_default_and_installs_it_with_the_flag
 echo "All install-scope-gate tests passed."

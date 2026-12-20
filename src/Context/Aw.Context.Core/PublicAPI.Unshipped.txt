@@ -9333,6 +9333,7 @@ Aw.Context.Core.Sync.IExternalRecordFeeds.For(Aw.Context.Core.Engine.ContextSett
 Aw.Context.Core.Engine.SlackSource.Workspace.get -> string?
 Aw.Context.Core.Engine.SlackSource.Workspace.init -> void
 Aw.Context.Core.Records.IRecordStore.Count(Aw.Context.Core.Sources.SourceId source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Records.SourceCounts!>!>
+Aw.Context.Core.Records.IRecordStore.RecordCount(Aw.Context.Core.Sources.SourceId source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Context.Core.Records.SourceCounts
 Aw.Context.Core.Records.SourceCounts.<Clone>$() -> Aw.Context.Core.Records.SourceCounts!
 Aw.Context.Core.Records.SourceCounts.Chunks.get -> int

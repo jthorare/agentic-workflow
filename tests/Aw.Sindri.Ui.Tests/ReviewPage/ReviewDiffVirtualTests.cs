@@ -27,14 +27,17 @@ public sealed class ReviewDiffVirtualTests : FrameHost
     private const int LinesPerFile = 100;
 
     // The full golden with one open group of 50 added files, 100 lines each: 5,000 diff lines.
-    private static string BigDiff()
+    private static string BigDiff() => BigDiff(FileTotal, LinesPerFile);
+
+    // The full golden with one open group of `fileTotal` added files, `linesPerFile` lines each.
+    internal static string BigDiff(int fileTotal, int linesPerFile)
     {
         var json = ReviewPageFixture.Golden("full");
         var files = new JsonArray();
-        for (var f = 0; f < FileTotal; f++)
+        for (var f = 0; f < fileTotal; f++)
         {
-            var patch = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"@@ -0,0 +1,{LinesPerFile} @@"));
-            for (var l = 1; l <= LinesPerFile; l++)
+            var patch = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"@@ -0,0 +1,{linesPerFile} @@"));
+            for (var l = 1; l <= linesPerFile; l++)
             {
                 patch.Append(CultureInfo.InvariantCulture, $"\n+var line{l} = {l};");
             }
@@ -45,7 +48,7 @@ public sealed class ReviewDiffVirtualTests : FrameHost
                 ["status"] = "added",
                 ["previousPath"] = null,
                 ["similarity"] = null,
-                ["additions"] = LinesPerFile,
+                ["additions"] = linesPerFile,
                 ["deletions"] = 0,
                 ["patch"] = patch.ToString(),
                 ["omitted"] = null,
@@ -54,12 +57,12 @@ public sealed class ReviewDiffVirtualTests : FrameHost
             });
         }
 
-        json["diff"]!["fileCount"] = FileTotal;
+        json["diff"]!["fileCount"] = fileTotal;
         json["diff"]!["groups"] = new JsonArray(new JsonObject { ["name"] = "Core", ["folded"] = false, ["files"] = files });
         return json.ToJsonString();
     }
 
-    private static string FilePath(int file) => string.Create(CultureInfo.InvariantCulture, $"src/Big/F{file:00}.cs");
+    internal static string FilePath(int file) => string.Create(CultureInfo.InvariantCulture, $"src/Big/F{file:00}.cs");
 
     private async Task<(ShellWindow Window, ShellViewModel Shell)> OnBigPage()
     {
@@ -67,6 +70,12 @@ public sealed class ReviewDiffVirtualTests : FrameHost
         var (window, shell) = await Connected(width: 1440, height: 900);
         shell.Navigate(DeepLink.ForReview("acme/api", 2071));
         await Until(window, () => shell.IsReviewPageShown && shell.ReviewPage.State == ReviewPageState.Ready && Visible(window, "ReviewDiffLine"), "the review page never showed its diff");
+        // why: these tests are about the row list's virtualization, so every file is open; the big-diff budget that folds most of them is tested apart
+        foreach (var file in shell.ReviewPage.Diff.Groups.SelectMany(static g => g.Files))
+        {
+            file.IsFolded = false;
+        }
+
         Settle(window);
         return (window, shell);
     }

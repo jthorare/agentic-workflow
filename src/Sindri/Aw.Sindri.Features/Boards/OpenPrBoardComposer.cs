@@ -65,7 +65,7 @@ internal sealed class OpenPrBoardComposer(
             return profile.Error;
         }
 
-        var read = await facts.Read(cancellationToken).ConfigureAwait(false);
+        var read = await facts.ReadPulls(cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             return read.Error;

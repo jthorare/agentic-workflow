@@ -1903,6 +1903,24 @@
       "confirm": null
     },
     {
+      "action": "ReopenTriage",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/triage/{key}/reopen",
+      "cli": "sindri triage reopen <key>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ReplaceConnectionKey",
       "class": "desk",
       "allowedCallers": [

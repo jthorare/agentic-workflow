@@ -99,6 +99,32 @@ internal sealed class ReviewRowViewModel : ObservableObject
     /// <summary>The row's screen-reader name: title, ref, waiting, author, age, CI, required and doc in one line.</summary>
     public string AutomationName { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>The PR's head commit as last served; null when the record has none.</summary>
+    internal string? HeadSha { get; private set; }
+
+    /// <summary>True when the viewer opened this PR before and its head has moved since: the row is bold with a dot (#5525 R2).</summary>
+    public bool IsUpdated { get; private set; }
+
+    /// <summary>The dot's tooltip and screen-reader words.</summary>
+#pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
+    public string UpdatedName => Labels.ReviewsUpdatedName;
+#pragma warning restore CA1822, MA0041
+
+    /// <summary>Shows or clears the updated flag.</summary>
+    /// <param name="updated">True when the head moved since the viewer opened the PR.</param>
+    internal void ShowUpdated(bool updated)
+    {
+        if (IsUpdated == updated)
+        {
+            return;
+        }
+
+        IsUpdated = updated;
+        OnChanged(nameof(IsUpdated));
+        var suffix = ", " + Labels.ReviewsUpdatedName;
+        AutomationName = updated ? AutomationName + suffix : AutomationName.Replace(suffix, string.Empty, StringComparison.Ordinal);
+    }
+
     /// <summary>The page model's path ("/reviews/acme/api/2071").</summary>
     internal string Href { get; }
 
@@ -115,6 +141,7 @@ internal sealed class ReviewRowViewModel : ObservableObject
     internal void Update(ReviewRowView row, string? login, DateTimeOffset now)
     {
         Title = row.Title;
+        HeadSha = row.HeadSha;
         Author = login is not null && string.Equals(row.Author, login, StringComparison.Ordinal) ? Labels.ReviewsYou : row.Author;
         Age = Labels.ReviewsAge(now - row.OpenedAt);
         (Ci, CiGlyph) = row.Ci switch
@@ -132,7 +159,7 @@ internal sealed class ReviewRowViewModel : ObservableObject
         DetailTip = Labels.ReviewsDetailTip(Required, Doc);
         AutomationName = string.Join(
             ", ",
-            new[] { Title, Ref, WaitingChip, LabelsName(), $"by {Author}", Age, $"CI {Ci}", HasDecision ? DecisionText : null, HasComments ? Labels.ReviewsCommentsName(row.CommentCount ?? 0) : null, $"required checks {Required}", Doc }.Where(p => p is not null));
+            new[] { Title, Ref, WaitingChip, LabelsName(), $"by {Author}", Age, $"CI {Ci}", HasDecision ? DecisionText : null, HasComments ? Labels.ReviewsCommentsName(row.CommentCount ?? 0) : null, $"required checks {Required}", Doc, IsUpdated ? Labels.ReviewsUpdatedName : null }.Where(p => p is not null));
     }
 
     private string? LabelsName() => HasLabels ? Labels.ReviewsLabelsName(LabelNames) : null;

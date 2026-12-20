@@ -10,7 +10,12 @@
         "workflow": null,
         "run": null,
         "item": null,
-        "session": null
+        "session": null,
+        "scope": null,
+        "trustLevel": null,
+        "provider": null,
+        "sourcePath": null,
+        "contentHash": null
       },
       "expiresAt": null,
       "refreshedAt": "2026-01-01T00:00:00.0000000Z",
