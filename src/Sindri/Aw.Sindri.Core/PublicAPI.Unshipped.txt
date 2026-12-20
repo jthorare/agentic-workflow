@@ -30663,6 +30663,9 @@ static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator ==(Aw.Sindri.Core.Boar
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.get -> Aw.Sindri.Core.Boards.BoardCardRunSummary?
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.init -> void
 static Aw.Sindri.Core.Sandbox.Plan.SeatbeltProfile.TraversalAncestors(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan) -> System.Collections.Generic.IReadOnlySet<string!>!
+static readonly Aw.Sindri.Core.SindriErrors.GatewayUnreachable -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GatewayBadFrame -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GatewayBadReply -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Boards.IIssueTitleLookup
 Aw.Sindri.Core.Boards.IIssueTitleLookup.Find(string! issueKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.IssueTitleMatch?>
 Aw.Sindri.Core.Boards.IssueTitleMatch
