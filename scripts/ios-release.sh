@@ -193,7 +193,7 @@ masked() {
 }
 masked "$logs/build.log" clean dotnet build "$project" -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false "-p:ApplicationId=$bundle" "-p:ApplicationVersion=$build" \
   || failed "the build failed: $(aw_build_errors "$logs/build.log" 3 | tr '\n' ' ')($logs/build.log)"
-app=$(aw_built_app "$SRC/$(dirname "$project")" Release ios-arm64)
+app=$(aw_built_app "$SRC" "$project" Release ios-arm64)
 [ -n "$app" ] || failed "the build made no .app ($logs/build.log)"
 [ "$(aw_plist_value "$app/Info.plist" CFBundleIdentifier)" = "$bundle" ] || failed "the built app does not have the BUNDLE_ID of release.conf: is CFBundleIdentifier fixed in its Info.plist?"
 [ "$(aw_plist_value "$app/Info.plist" CFBundleVersion)" = "$build" ] || failed "the built app is not build $build: is CFBundleVersion fixed in its Info.plist?"
