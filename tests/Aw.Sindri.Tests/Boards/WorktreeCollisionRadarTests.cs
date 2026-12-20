@@ -89,25 +89,87 @@ public sealed class WorktreeCollisionRadarTests
         }
 
         _ = await Tick();
-        var afterFirst = _changes.Fingerprints;
+        var afterFirst = _changes.Reads.Count;
         _ = await Tick();
 
         Assert.Equal((5, 7), (afterFirst, _changes.Reads.Distinct(StringComparer.Ordinal).Count()));
     }
 
     [Fact]
-    public async Task A_tree_with_the_same_stamp_is_not_read_again_until_the_scan_is_old()
+    public async Task An_unchanged_tree_is_not_read_again_for_many_ticks_past_a_minute()
     {
         Seed("a", "h1", "src/a.cs");
         Seed("b", "h2", "src/a.cs");
-
-        _ = await Tick();
-        _ = await Tick();
-        var cached = _changes.Reads.Count;
-        _v.Slice.Clock.Advance(WorktreeScanner.MaxAge);
         _ = await Tick();
 
-        Assert.Equal((2, 4), (cached, _changes.Reads.Count));
+        for (var i = 0; i < 19; i++)
+        {
+            _ = await Tick();   // 9.5 minutes of 30 s ticks
+        }
+
+        Assert.Equal(2, _changes.Reads.Count);   // the first scan only
+        Assert.True(_changes.Fingerprints >= 40);   // the stamp is still taken every tick
+    }
+
+    [Fact]
+    public async Task An_unchanged_tree_is_read_again_only_after_the_safety_age_and_its_offset()
+    {
+        Seed("a", "h1", "src/a.cs");
+        Seed("b", "h2", "src/a.cs");
+        _ = await Tick();
+        _v.Slice.Clock.Advance(WorktreeScanner.MaxAge - TimeSpan.FromMinutes(1));
+        _ = await Tick();
+        var before = _changes.Reads.Count;
+        _v.Slice.Clock.Advance(WorktreeScanner.MaxAge * 2);
+        _ = await Tick();
+
+        Assert.Equal((2, 4), (before, _changes.Reads.Count));
+    }
+
+    [Fact]
+    public async Task Fifty_trees_of_one_age_are_read_within_the_cap_and_all_within_two_ages()
+    {
+        var names = Enumerable.Range(0, 50).Select(static i => "t" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var scannedAt = _v.Slice.Clock.GetUtcNow();
+        foreach (var name in names)
+        {
+            Seed(name, "h-" + name, "src/" + name + ".cs");
+            _cache.Put(new WorktreeScan(A.Worktree(name).Value, Checkout, "/w/" + name, "feat/" + name, "h-" + name, scannedAt, scannedAt, ["src/" + name + ".cs"]));
+        }
+
+        var perTick = new List<int>();
+        for (var i = 0; i < ((int)(WorktreeScanner.MaxAge * 2 / TimeSpan.FromSeconds(30))) + 4; i++)
+        {
+            var before = _changes.Reads.Count;
+            _ = await Tick();
+            perTick.Add(_changes.Reads.Count - before);
+        }
+
+        Assert.All(perTick, static n => Assert.True(n <= WorktreeScanner.MaxChecksPerTick));
+        Assert.Equal(50, _changes.Reads.Distinct(StringComparer.Ordinal).Count());
+        Assert.Contains(perTick, static n => n == 0);   // the reads are spread, not one burst
+    }
+
+    [Fact]
+    public async Task A_moved_stamp_is_read_before_a_safety_read()
+    {
+        var names = Enumerable.Range(0, 11).Select(static i => "p" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var scannedAt = _v.Slice.Clock.GetUtcNow();
+        foreach (var name in names)
+        {
+            Seed(name, "h-" + name, "src/" + name + ".cs");
+            _cache.Put(new WorktreeScan(A.Worktree(name).Value, Checkout, "/w/" + name, "feat/" + name, "h-" + name, scannedAt, scannedAt, ["src/" + name + ".cs"]));
+        }
+
+        // why: the tree that would be read last by age is the one whose stamp moves, so only the priority can put it in the five
+        var last = names.OrderBy(static n => WorktreeScanner.DueOffset(A.Worktree(n).Value)).Last();
+        _ = _changes.With("/w/" + last, "moved", "src/" + last + ".cs");
+        _v.Slice.Clock.Advance(WorktreeScanner.MaxAge * 2);
+
+        _ = await Tick();
+
+        Assert.Equal(WorktreeScanner.MaxChecksPerTick, _changes.Reads.Count);
+        Assert.Contains("/w/" + last, _changes.Reads, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -149,7 +211,8 @@ public sealed class WorktreeCollisionRadarTests
         var names = _seven.OrderBy(static n => A.Worktree(n).Value, StringComparer.Ordinal).ToList();
         foreach (var name in names.Take(5))
         {
-            _registry.Seed(Tree(name));   // no stamp: git can't read its HEAD
+            Seed(name, "h-" + name, "src/" + name + ".cs");
+            _ = _changes.Failing("/w/" + name);   // a stamp, but the read fails every time
         }
 
         foreach (var name in names.Skip(5))

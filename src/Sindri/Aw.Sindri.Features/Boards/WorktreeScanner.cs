@@ -7,9 +7,11 @@ using Microsoft.Extensions.Logging;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// The reading half of the collision radar (#5511 PR 4): picks the active worktrees, looks at the <see cref="MaxChecksPerTick"/> checked longest ago, and keeps each one's changed files in <see cref="WorktreeChangeCache"/>.
-/// A tree whose row is reclaimable or whose folder is gone is left out. A tree whose stamp (HEAD commit, folder time and index time) is the same as last time is not read again, except every <see cref="MaxAge"/>, because an edit
-/// inside a nested file git already tracks moves none of them: such an edit is seen within <see cref="MaxAge"/> (1 minute), not at once. A tree git can't read is skipped and keeps its last scan.
+/// The reading half of the collision radar (#5511 PR 4): picks the active worktrees and keeps each one's changed files in <see cref="WorktreeChangeCache"/>. A tree whose row is reclaimable or whose folder is gone is left out.
+/// Every tick it takes each tree's stamp (HEAD commit, folder time and index time: a rev-parse and two stat calls, no status). It runs the costly read (<c language="text">git diff</c> and <c language="text">git status</c>, about 0.8 s on a
+/// 26.7k-file repo) only for a tree whose stamp moved or that was never read, and at most <see cref="MaxChecksPerTick"/> reads per tick, moved stamps first. A tree with an unchanged stamp is not read by age alone, except as a slow safety net:
+/// after <see cref="MaxAge"/> (10 minutes) plus a fixed per-tree offset, so the safety reads spread over the window instead of landing on one tick. An edit inside a nested file git already tracks moves no part of the stamp,
+/// so it is seen at the next safety read. A tree git can't read is skipped and keeps its last scan.
 /// </summary>
 /// <param name="registry">The worktrees Sindri made.</param>
 /// <param name="views">The tracked rows, for the reclaimable ones.</param>
@@ -22,8 +24,23 @@ internal sealed partial class WorktreeScanner(IWorktreeRegistry registry, IViewR
     /// <summary>The most trees one pass looks at (the packet's per-tick cap).</summary>
     internal const int MaxChecksPerTick = 5;
 
-    /// <summary>How long a scan is trusted when the stamp did not move.</summary>
-    internal static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(1);
+    /// <summary>How long a scan is trusted when the stamp did not move; each tree's safety read comes due after this plus its <see cref="DueOffset"/>.</summary>
+    internal static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(10);
+
+    /// <summary>The per-tree delay added to <see cref="MaxAge"/>, from 0 up to <see cref="MaxAge"/>, the same for a tree in every process (an FNV-1a hash of its id), so the safety reads of trees scanned together spread out.</summary>
+    /// <param name="worktree">The worktree id.</param>
+    /// <returns>The offset.</returns>
+    internal static TimeSpan DueOffset(string worktree)
+    {
+        ArgumentNullException.ThrowIfNull(worktree);
+        var hash = 2166136261u;
+        foreach (var c in worktree)
+        {
+            hash = unchecked((hash ^ c) * 16777619u);
+        }
+
+        return TimeSpan.FromTicks(hash % MaxAge.Ticks);
+    }
 
     /// <summary>Refreshes the cache for one tick.</summary>
     /// <param name="now">The tick's time.</param>
@@ -33,9 +50,24 @@ internal sealed partial class WorktreeScanner(IWorktreeRegistry registry, IViewR
     {
         var active = await Active(cancellationToken).ConfigureAwait(false);
         cache.Retain(active.Select(static w => w.Ref).ToHashSet(StringComparer.Ordinal));
-        foreach (var tree in active.OrderBy(w => cache.Get(w.Ref)?.CheckedAt ?? DateTimeOffset.MinValue).ThenBy(static w => w.Ref, StringComparer.Ordinal).Take(MaxChecksPerTick))
+        var stamped = new List<(ManagedWorktree Tree, WorktreeScan? Before, string Stamp)>();
+        foreach (var tree in active)
         {
-            await Look(tree, now, cancellationToken).ConfigureAwait(false);
+            var before = cache.Get(tree.Ref);
+            if (await changes.Fingerprint(tree.Path, cancellationToken).ConfigureAwait(false) is { } stamp)
+            {
+                stamped.Add((tree, before, stamp));
+            }
+            else
+            {
+                Skipped(log, tree.Path, "its HEAD can't be read");
+                Unread(tree, before, now);
+            }
+        }
+
+        foreach (var (tree, before, stamp) in Due(stamped, now).Take(MaxChecksPerTick))
+        {
+            await Read(tree, before, stamp, now, cancellationToken).ConfigureAwait(false);
         }
 
         return active;
@@ -53,22 +85,19 @@ internal sealed partial class WorktreeScanner(IWorktreeRegistry registry, IViewR
         return [.. known.Where(w => WorktreeId.TryFrom(w.Ref, out _) && !reclaimable.Contains(w.Ref) && inspector.FolderExists(w.Path))];
     }
 
-    private async ValueTask Look(ManagedWorktree tree, DateTimeOffset now, CancellationToken cancellationToken)
+    // moved or never-read stamps first (the one checked longest ago first), then safety reads by the time they came due
+    private static IEnumerable<(ManagedWorktree Tree, WorktreeScan? Before, string Stamp)> Due(List<(ManagedWorktree Tree, WorktreeScan? Before, string Stamp)> stamped, DateTimeOffset now)
     {
-        var before = cache.Get(tree.Ref);
-        if (await changes.Fingerprint(tree.Path, cancellationToken).ConfigureAwait(false) is not { } stamp)
-        {
-            Skipped(log, tree.Path, "its HEAD can't be read");
-            Unread(tree, before, now);
-            return;
-        }
+        var moved = stamped.Where(static t => t.Before is null || !string.Equals(t.Before.Fingerprint, t.Stamp, StringComparison.Ordinal))
+            .OrderBy(static t => t.Before?.CheckedAt ?? DateTimeOffset.MinValue).ThenBy(static t => t.Tree.Ref, StringComparer.Ordinal);
+        var safety = stamped.Where(static t => t.Before is not null && string.Equals(t.Before.Fingerprint, t.Stamp, StringComparison.Ordinal))
+            .Select(static t => (Item: t, At: (t.Before?.InspectedAt ?? DateTimeOffset.MaxValue) + MaxAge + DueOffset(t.Tree.Ref)))
+            .Where(t => t.At <= now).OrderBy(static t => t.At).ThenBy(static t => t.Item.Tree.Ref, StringComparer.Ordinal).Select(static t => t.Item);
+        return moved.Concat(safety);
+    }
 
-        if (before is not null && string.Equals(before.Fingerprint, stamp, StringComparison.Ordinal) && now - before.InspectedAt < MaxAge)
-        {
-            cache.Put(before with { CheckedAt = now });
-            return;
-        }
-
+    private async ValueTask Read(ManagedWorktree tree, WorktreeScan? before, string stamp, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         var read = await changes.Changed(tree.Path, tree.BaseCommit, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
