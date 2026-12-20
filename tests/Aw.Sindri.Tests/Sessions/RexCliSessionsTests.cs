@@ -16,7 +16,7 @@ public sealed class RexCliSessionsTests : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private RexCliSessions Rex(string? path = null) => new(_runner, name => name == "PATH" ? path ?? _bin : null, systemFolders: []);   // no system folder, so a rex installed on this box can't answer
+    private RexCliSessions Rex(string? path = null, Action? activateApp = null) => new(_runner, name => name == "PATH" ? path ?? _bin : null, systemFolders: [], activateApp: activateApp);   // no system folder, so a rex installed on this box can't answer
 
     public void Dispose() => Directory.Delete(_bin, recursive: true);
 
@@ -135,12 +135,14 @@ public sealed class RexCliSessionsTests : IDisposable
     {
         var created = """{"session_id":"session:01new","initial_windows":[{"window_id":"window:01w","block_ids":["block:01b"]}]}""";
         var clients = """{"clients":[{"client_id":"client:01cli","info":{"kind":"cli"},"connection_state":"connected"},{"client_id":"client:01app","info":{"kind":"app"},"connection_state":"connected"}]}""";
-        _runner.Answers = ["rex 1.0.1", """{"sessions":[]}""", created, string.Empty, clients, string.Empty];
+        _runner.Answers = ["rex 1.0.1", """{"sessions":[]}""", created, string.Empty, clients, string.Empty, string.Empty];
+        var raised = 0;
 
-        var result = await Rex().OpenTmux("snd-LCH-1", "sindri-launch", socketIsPath: false, "snd-LCH-1", Token);
+        var result = await Rex(activateApp: () => raised++).OpenTmux("snd-LCH-1", "sindri-launch", socketIsPath: false, "snd-LCH-1", Token);
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         Assert.Equal(("block:01b", "session:01new"), (result.Value.Block, result.Value.Session));
+        Assert.Equal(1, raised);
         Assert.Equal(
             [
                 "--autostart=false --timeout 3s version",
@@ -148,6 +150,7 @@ public sealed class RexCliSessionsTests : IDisposable
                 "--autostart=false --timeout 3s new snd-LCH-1 --json -- tmux -L sindri-launch attach -t =snd-LCH-1",
                 "--autostart=false --timeout 3s focus -s session:01new block:01b",
                 "--autostart=false --timeout 3s client ls --json",
+                "--autostart=false --timeout 3s -C client:01app do client.window.new",
                 "--autostart=false --timeout 3s -C client:01app do session.select session_id=session:01new window_id=window:01w",
             ],
             _runner.Calls.Select(static c => string.Join(' ', c.Arguments)),
@@ -160,13 +163,14 @@ public sealed class RexCliSessionsTests : IDisposable
         var sessions = """{"sessions":[{"session_id":"session:01old","label":"snd-LCH-1"}]}""";
         var blocks = """{"blocks":[{"block_id":"block:01old","placement":"placed","window_id":"window:01old"}]}""";
         var clients = """{"clients":[{"client_id":"client:01app","info":{"kind":"app"},"connection_state":"connected"}]}""";
-        _runner.Answers = ["rex 1.0.1", sessions, blocks, string.Empty, clients, string.Empty];
+        _runner.Answers = ["rex 1.0.1", sessions, blocks, string.Empty, clients, string.Empty, string.Empty];
 
         var result = await Rex().OpenTmux("snd-LCH-1", "/tmp/tmux-501/default", socketIsPath: true, "snd-LCH-1", Token);
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         Assert.Equal(("block:01old", "session:01old"), (result.Value.Block, result.Value.Session));
         Assert.DoesNotContain(_runner.Calls, c => c.Arguments.Contains("new", StringComparer.Ordinal));
+        Assert.Contains(_runner.Calls, c => string.Join(' ', c.Arguments) == "--autostart=false --timeout 3s -C client:01app do client.window.new");
     }
 
     [Theory, Trait("Lane", "integration")]

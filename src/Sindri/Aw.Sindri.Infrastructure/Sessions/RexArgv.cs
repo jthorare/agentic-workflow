@@ -41,6 +41,9 @@ internal static class RexArgv
     /// <summary>`rex focus -s &lt;session&gt; &lt;block&gt;`: focuses a block inside its Rex session (positional target, no `-b` flag).</summary>
     internal static string[] Focus(string session, string block) => [.. _common, "focus", "-s", session, block];
 
+    /// <summary>`rex -C &lt;client&gt; do client.window.new`: opens a new workspace window on the Rex desktop app client.</summary>
+    internal static string[] NewWindow(string client) => [.. _common, "-C", client, "do", "client.window.new"];
+
     /// <summary>`rex -C &lt;client&gt; do session.select session_id=&lt;session&gt; [window_id=&lt;window&gt;]`: switches the Rex desktop app client to that session.</summary>
     internal static string[] SelectSession(string client, string session, string? window) =>
         window is { Length: > 0 }
