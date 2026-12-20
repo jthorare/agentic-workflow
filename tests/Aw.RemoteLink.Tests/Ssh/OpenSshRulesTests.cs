@@ -15,7 +15,7 @@ public sealed class OpenSshRulesTests
     {
         var arguments = SshArguments.Master(_desk, config: null, "/tmp/a/s");
 
-        Assert.Equal(["-o", "ControlPath=/tmp/a/s", "-p", "2222", "-l", "me", "--", "desk"], arguments.TakeLast(8), StringComparer.Ordinal);
+        Assert.Equal(["-o", "ControlPath=/tmp/a/s", "-p", "2222", "-l", "me", "--", "desk", "cat >/dev/null"], arguments.TakeLast(9), StringComparer.Ordinal);
         Assert.Contains("StrictHostKeyChecking=yes", arguments, StringComparer.Ordinal);
         Assert.Contains("BatchMode=yes", arguments, StringComparer.Ordinal);
         Assert.Contains("ForwardAgent=no", arguments, StringComparer.Ordinal);

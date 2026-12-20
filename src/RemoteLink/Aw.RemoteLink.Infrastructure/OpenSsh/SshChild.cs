@@ -3,19 +3,17 @@ using System.Diagnostics;
 
 namespace Aw.RemoteLink.Infrastructure.OpenSsh;
 
-/// <summary>Starts the ssh program. It gets this process's environment (the person's agent socket is in there), no input, and its arguments as a list.</summary>
+/// <summary>Starts the ssh program. It gets this process's environment (the person's agent socket is in there) and its arguments as a list.</summary>
 internal static class SshChild
 {
-    /// <summary>Starts ssh.</summary>
+    /// <summary>Starts ssh. Its input is a pipe that stays open until the caller closes it or this process ends.</summary>
     /// <returns>The process, or null when this computer has no ssh program.</returns>
     internal static Process? Start(IReadOnlyList<string> arguments)
     {
         var start = new ProcessStartInfo("ssh", arguments) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         try
         {
-            var started = Process.Start(start);
-            started?.StandardInput.Close();
-            return started;
+            return Process.Start(start);
         }
         catch (Win32Exception)
         {
@@ -34,6 +32,7 @@ internal static class SshChild
 
         try
         {
+            running.StandardInput.Close();
             var written = running.StandardOutput.ReadToEndAsync(cancellationToken);
             var said = running.StandardError.ReadToEndAsync(cancellationToken);
             await running.WaitForExitAsync(cancellationToken).ConfigureAwait(false);

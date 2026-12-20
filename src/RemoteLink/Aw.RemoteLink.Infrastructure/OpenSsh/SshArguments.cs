@@ -9,13 +9,16 @@ namespace Aw.RemoteLink.Infrastructure.OpenSsh;
 /// </summary>
 internal static class SshArguments
 {
+    // The master runs this and reads its input from a pipe this process holds. When this process ends, however it ends, the pipe closes, the command ends and ssh with it.
+    private const string UntilThePipeCloses = "cat >/dev/null";
+
     // Nobody is there to answer a prompt, so a prompt is a failure. The host key check stays on, whatever the config says: an unknown or changed key ends the connect.
     // Nothing of the person's config opens another port, runs a command or lends the computer their agent.
     private static readonly string[] _master =
     [
         "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
         "-o", "ControlMaster=yes", "-o", "ControlPersist=no", "-o", "ClearAllForwardings=yes", "-o", "PermitLocalCommand=no", "-o", "RemoteCommand=none",
-        "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "Tunnel=no", "-o", "ForkAfterAuthentication=no", "-o", "LogLevel=DEBUG1", "-T", "-N",
+        "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "Tunnel=no", "-o", "LogLevel=DEBUG1", "-T",
     ];
 
     // With no config file, so no LocalForward line of the person rides along. The failing proxy matters: without a master, ssh would sign in on a connection of its own.
@@ -28,7 +31,7 @@ internal static class SshArguments
     internal static IReadOnlyList<string> Master(SshEndpoint endpoint, string? config, string socket) =>
     [
         .. config is null ? (string[])[] : ["-F", config], .. _master, "-o", Control(socket),
-        "-p", endpoint.Port.ToString(CultureInfo.InvariantCulture), "-l", endpoint.User, "--", endpoint.Host,
+        "-p", endpoint.Port.ToString(CultureInfo.InvariantCulture), "-l", endpoint.User, "--", endpoint.Host, UntilThePipeCloses,
     ];
 
     internal static IReadOnlyList<string> Command(string socket, string command) => [.. _client, "-o", Control(socket), "-n", "-T", "--", "master", command];
