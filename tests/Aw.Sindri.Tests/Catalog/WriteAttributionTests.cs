@@ -28,6 +28,7 @@ public sealed class WriteAttributionTests
     {
         ["POST /sindri/worktrees/sweep"] = "the person's only (D13): a launched session gets SND-AUTH-002 and appends nothing; SweepWorktreesTests covers the person's sweep",
         ["POST /sindri/home/rows/{id}/act"] = "the owner's (#5251): settling a Home decision refuses a launched session with SND-AUTH-002 and appends nothing; the session-refused golden pins the refusal",
+        ["POST /sindri/triage/{key}/reopen"] = "the owner's (#5580, OwnerCaller): a launched session gets SND-AUTH-002 and appends nothing; TriageReopenAndMetaBridgeTests covers the owner's reopen",
         ["POST /sindri/stop"] = "stops the host, so the ledger can't be read after it; its actor is covered by the stop tests",
         ["POST /sindri/sessions"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; StartSessionTests covers the person's agent.op",
         ["DELETE /sindri/sessions/{actId}/worktree"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; RemoveSessionWorktreeTests covers the person's agent.op",
