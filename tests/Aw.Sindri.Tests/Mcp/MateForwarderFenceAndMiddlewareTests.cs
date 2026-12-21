@@ -93,9 +93,15 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
         Assert.All(listed, t => Assert.True(MateToolPolicy.Allows(t.Name), t.Name + " is not on the Mate list"));
         Assert.Contains(listed, t => t.Name == "board_create");
         Assert.Contains(listed, t => t.Name == "board_card_move");
+        Assert.Contains(listed, t => t.Name == "context_query");
         Assert.Contains(listed, t => t.Name == "workflow_run");
+        Assert.Contains(listed, t => t.Name == "workflow_replace");
+        Assert.Contains(listed, t => t.Name == "worktree_create");
+        Assert.Contains(listed, t => t.Name == "pr_wait");
         Assert.Contains(listed, t => t.Name == "agents_start");
         Assert.DoesNotContain(listed, t => t.Name == "connection_add");
+        Assert.DoesNotContain(listed, t => t.Name == "toolkit_create");
+        Assert.DoesNotContain(listed, t => t.Name == "resources_purge");
         Assert.Equal(MateToolPolicy.Allowed.Order(StringComparer.Ordinal), listed.Select(static t => t.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);   // every name on the list is a real tool
     }
 

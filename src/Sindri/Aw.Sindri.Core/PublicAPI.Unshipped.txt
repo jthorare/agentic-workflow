@@ -31388,3 +31388,46 @@ override Aw.Sindri.Core.Billing.ProxyCallRecord.GetHashCode() -> int
 override Aw.Sindri.Core.Billing.ProxyCallRecord.ToString() -> string!
 static Aw.Sindri.Core.Billing.ProxyCallRecord.operator !=(Aw.Sindri.Core.Billing.ProxyCallRecord? left, Aw.Sindri.Core.Billing.ProxyCallRecord? right) -> bool
 static Aw.Sindri.Core.Billing.ProxyCallRecord.operator ==(Aw.Sindri.Core.Billing.ProxyCallRecord? left, Aw.Sindri.Core.Billing.ProxyCallRecord? right) -> bool
+Aw.Sindri.Core.Boards.ITriageBoardIntake
+Aw.Sindri.Core.Boards.ITriageBoardIntake.AddIssue(Aw.Sindri.Core.Boards.TriageBoardIssue! issue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.TriageBoardCardAdded!>!>
+Aw.Sindri.Core.Boards.TriageBoardCardAdded
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.<Clone>$() -> Aw.Sindri.Core.Boards.TriageBoardCardAdded!
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Board.init -> void
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.BoardName.get -> string!
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.BoardName.init -> void
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Card.init -> void
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Column.get -> string!
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Column.init -> void
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out string! BoardName, out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Column, out Aw.Sindri.Core.Graph.Ids.WorkflowRunId? DispatchedRun) -> void
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.DispatchedRun.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId?
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.DispatchedRun.init -> void
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Equals(Aw.Sindri.Core.Boards.TriageBoardCardAdded? other) -> bool
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.TriageBoardCardAdded(Aw.Sindri.Core.Ids.BoardId Board, string! BoardName, Aw.Sindri.Core.Ids.BoardCardId Card, string! Column, Aw.Sindri.Core.Graph.Ids.WorkflowRunId? DispatchedRun = null) -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue
+Aw.Sindri.Core.Boards.TriageBoardIssue.<Clone>$() -> Aw.Sindri.Core.Boards.TriageBoardIssue!
+Aw.Sindri.Core.Boards.TriageBoardIssue.Deconstruct(out string! Key, out string! Record, out string! Title, out string? Url, out string? Repo) -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue.Equals(Aw.Sindri.Core.Boards.TriageBoardIssue? other) -> bool
+Aw.Sindri.Core.Boards.TriageBoardIssue.Key.get -> string!
+Aw.Sindri.Core.Boards.TriageBoardIssue.Key.init -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue.Record.get -> string!
+Aw.Sindri.Core.Boards.TriageBoardIssue.Record.init -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue.Repo.get -> string?
+Aw.Sindri.Core.Boards.TriageBoardIssue.Repo.init -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue.Title.get -> string!
+Aw.Sindri.Core.Boards.TriageBoardIssue.Title.init -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue.TriageBoardIssue(string! Key, string! Record, string! Title, string? Url, string? Repo) -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue.Url.get -> string?
+Aw.Sindri.Core.Boards.TriageBoardIssue.Url.init -> void
+const Aw.Sindri.Core.Linear.LinearTriageActionKind.SendToBoard = "send_to_board" -> string!
+override Aw.Sindri.Core.Boards.TriageBoardCardAdded.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.TriageBoardCardAdded.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.TriageBoardCardAdded.ToString() -> string!
+override Aw.Sindri.Core.Boards.TriageBoardIssue.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.TriageBoardIssue.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.TriageBoardIssue.ToString() -> string!
+static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator !=(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
+static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator ==(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
+static Aw.Sindri.Core.Boards.TriageBoardIssue.operator !=(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
+static Aw.Sindri.Core.Boards.TriageBoardIssue.operator ==(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
