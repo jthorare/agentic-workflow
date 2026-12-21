@@ -108,7 +108,7 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
         }
 
         StopSocket();
-        Terminal.Close();
+        Terminal.Detach();
         Draft = string.Empty;
         if (_sessions.ContainsKey(Key))
         {

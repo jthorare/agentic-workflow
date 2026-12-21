@@ -281,4 +281,52 @@ public sealed class BoardViewTests
         [],
         leftBehind: 0,
         BoardSamples.Github));
+
+    private static void ClickCard(Border card) =>
+        card.RaiseEvent(new PointerPressedEventArgs(
+            card,
+            new Pointer(0, PointerType.Mouse, isPrimary: true),
+            card,
+            default,
+            0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+            KeyModifiers.None));
+
+    [Fact]
+    public Task Clicking_a_card_without_a_live_session_after_opening_a_live_session_card_opens_the_side_rail() => OnBoard((window, hub) =>
+    {
+        var liveBorder = Card(window, "crd_live");
+        var plainBorder = Card(window, "crd_plain");
+        var detail = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "BoardCardDetailRoot", StringComparison.Ordinal));
+
+        ClickCard(liveBorder);
+        Settle(window);
+        Assert.Equal((true, true, true), (hub.HasSelectedCard, hub.HasDetailChat, detail.IsEffectivelyVisible));
+
+        // Close the side rail, then click a card without a live session
+        hub.CloseDetail();
+        Settle(window);
+        Assert.False(detail.IsEffectivelyVisible);
+
+        ClickCard(plainBorder);
+        Settle(window);
+        Assert.Equal((true, false, true, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailProperties, detail.IsEffectivelyVisible));
+
+        // Switch directly from the live-session card to the no-session card via real pointer clicks
+        ClickCard(liveBorder);
+        Settle(window);
+        Assert.True(hub.HasDetailChat);
+
+        ClickCard(plainBorder);
+        Settle(window);
+        Assert.Equal((true, false, true, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailProperties, detail.IsEffectivelyVisible));
+        return Task.CompletedTask;
+    }, BoardSamples.Board(
+        [
+            BoardSamples.Card("crd_live", "In Progress", "Active agent task", sessions: 1, rexBlocks: ["blk_live"]),
+            BoardSamples.Card("crd_plain", "To Do", "Backlog metadata card"),
+        ],
+        [],
+        leftBehind: 0,
+        BoardSamples.Github));
 }
