@@ -46,8 +46,8 @@ internal static class McpToolTable
     {
         if (request.Services is { } services && McpEndpointKinds.Of(services) == McpEndpointKind.Mate)
         {
-            // the Mate lists its read-only tools, never a toolkit's and never the compact set (Boards PR 8)
-            return new ListToolsResult { Tools = [.. _tools.Where(static t => MateToolPolicy.Allows(t.Name))] };
+            // the Mate lists the full owner tool surface (all Sindri tools plus running toolkits), never the compact set
+            return new ListToolsResult { Tools = [.. _tools.Where(static t => MateToolPolicy.Allows(t.Name)), .. ToolkitTools.Running(services.GetService<IRunningToolkits>())] };
         }
 
         if (await Compact(request.Services, cancellationToken).ConfigureAwait(false))
