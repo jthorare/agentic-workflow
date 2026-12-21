@@ -159,6 +159,8 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
         "d=$(mktemp -d)",
         "[ -d \"$d\" ] || { echo \"mktemp failed: $d\"; exit 1; }",
         "rmdir \"$d\"",
+        "h=$(/bin/zsh -c 'cat <<HEREDOC\nhello-heredoc\nHEREDOC')",
+        "[ \"$h\" = \"hello-heredoc\" ] || { echo \"zsh heredoc failed: $h\"; exit 1; }",
     ]);
 
     private async Task<RealExecFixture> CreateFixtureAsync(SandboxProcesses processes, CancellationToken ct)

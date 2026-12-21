@@ -207,6 +207,9 @@ xterm-256color
 TMPDIR
 /tmp
 --setenv
+TMPPREFIX
+/tmp/zsh
+--setenv
 USER
 owner
 --setenv
