@@ -29,6 +29,7 @@ internal static partial class BoardTools
         BindingSave => CallBindingSave(services, arguments, ct),
         BindingSetState => CallBindingSetState(services, arguments, ct),
         SettingsUpdate => CallSettingsUpdate(services, arguments, ct),
+        Archive => CallArchive(services, arguments, ct),
         _ => throw new UnreachableException($"BoardTools has no handler for '{name}'"),
     };
 

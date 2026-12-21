@@ -13,6 +13,7 @@ internal sealed partial class BoardHubViewModel
     private IReadOnlyList<BoardBindingRowView> _rawBindings = [];
     private bool _savingBinding;
     private bool _updatingAutoMove;
+    private bool _archivingBoard;
 
     /// <summary>True when auto-move is enabled on the active board.</summary>
     public bool BoardAutoMove
@@ -169,6 +170,28 @@ internal sealed partial class BoardHubViewModel
     /// <summary>True when the Add/Save binding button can submit.</summary>
     public bool CanSaveBinding => !_savingBinding && !string.IsNullOrWhiteSpace(DraftColumn) && !string.IsNullOrWhiteSpace(DraftWorkflowSlug);
 
+    /// <summary>True after clicking "Archive board" while awaiting the second confirmation click.</summary>
+    public bool IsArchiveConfirming
+    {
+        get;
+        private set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            Set(ref field, value);
+            OnChanged(nameof(IsNotArchiveConfirming));
+        }
+    }
+
+    /// <summary>True before clicking "Archive board".</summary>
+    public bool IsNotArchiveConfirming => !IsArchiveConfirming;
+
+    /// <summary>True when the Archive board controls can be clicked.</summary>
+    public bool CanArchiveBoard => !_archivingBoard && !string.IsNullOrWhiteSpace(_board);
+
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     public IReadOnlyList<string> TriggerChoices => _triggerChoices;
 
@@ -201,5 +224,15 @@ internal sealed partial class BoardHubViewModel
     public string SettingsBindingsTitle => Labels.BoardSettingsBindingsTitle;
 
     public string SettingsNoBindingsText => Labels.BoardSettingsNoBindings;
+
+    public string SettingsArchiveTitle => Labels.BoardSettingsArchiveTitle;
+
+    public string SettingsArchiveHelp => Labels.BoardSettingsArchiveHelp;
+
+    public string SettingsArchiveButtonText => Labels.BoardSettingsArchiveButton;
+
+    public string SettingsArchiveConfirmText => Labels.BoardSettingsArchiveConfirm;
+
+    public string SettingsArchiveCancelText => Labels.BoardSettingsArchiveCancel;
 #pragma warning restore CA1822, MA0041
 }

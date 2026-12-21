@@ -18,10 +18,12 @@ internal sealed partial class BoardHubViewModel
     internal async Task OpenSettingsAsync(CancellationToken cancellationToken)
     {
         CloseDetail();
+        IsArchiveConfirming = false;
         SettingsError = string.Empty;
         SettingsStatus = string.Empty;
         EnsureDraftDefaults();
         IsSettingsOpen = true;
+        OnChanged(nameof(CanArchiveBoard));
         if (_url is not { } url)
         {
             return;
@@ -36,7 +38,11 @@ internal sealed partial class BoardHubViewModel
     }
 
     /// <summary>Closes the right-side Board Settings panel.</summary>
-    internal void CloseSettings() => IsSettingsOpen = false;
+    internal void CloseSettings()
+    {
+        IsArchiveConfirming = false;
+        IsSettingsOpen = false;
+    }
 
     /// <summary>Persists the board's Auto-move toggle via POST /sindri/boards/{board}/settings.</summary>
     /// <param name="enabled">Desired auto-move state.</param>
@@ -265,6 +271,7 @@ internal sealed partial class BoardHubViewModel
     private void ClearSettings()
     {
         IsSettingsOpen = false;
+        IsArchiveConfirming = false;
         BoardAutoMove = false;
         _rawBindings = [];
         Bindings.Clear();

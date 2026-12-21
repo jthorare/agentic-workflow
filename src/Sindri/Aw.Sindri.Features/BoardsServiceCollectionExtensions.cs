@@ -50,7 +50,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<ListBoardBindingsRequest>, AcceptAllValidator<ListBoardBindingsRequest>>().AddQuery<ListBoardBindingsRequest, ListBoardBindingsResponse, ListBoardBindingsService>()
             .AddScoped<IValidator<SaveBoardBindingRequest>, AcceptAllValidator<SaveBoardBindingRequest>>().AddCommand<SaveBoardBindingRequest, BoardBindingResponse, SaveBoardBindingService>()
             .AddScoped<IValidator<SetBoardBindingStateRequest>, AcceptAllValidator<SetBoardBindingStateRequest>>().AddCommand<SetBoardBindingStateRequest, BoardBindingResponse, SetBoardBindingStateService>()
-            .AddScoped<IValidator<SetBoardSettingsRequest>, AcceptAllValidator<SetBoardSettingsRequest>>().AddCommand<SetBoardSettingsRequest, BoardSettingsResponse, SetBoardSettingsService>()
+            .AddScoped<IValidator<SetBoardSettingsRequest>, AcceptAllValidator<SetBoardSettingsRequest>>().AddCommand<SetBoardSettingsRequest, BoardSettingsResponse, SetBoardSettingsService>().AddScoped<IValidator<ArchiveBoardRequest>, AcceptAllValidator<ArchiveBoardRequest>>().AddCommand<ArchiveBoardRequest, ArchiveBoardResponse, ArchiveBoardService>()
             .AddScoped<IValidator<MoveBoardCardRequest>, AcceptAllValidator<MoveBoardCardRequest>>().AddUngatedCommand<MoveBoardCardRequest, BoardCardResponse, MoveBoardCardService>()
             .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
             .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardWriter>()

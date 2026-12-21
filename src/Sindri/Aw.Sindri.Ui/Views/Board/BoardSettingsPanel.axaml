@@ -120,6 +120,27 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
+
+        <!-- Archive / Delete Board Section -->
+        <StackPanel Spacing="6">
+          <TextBlock Classes="eyebrow subtle" Text="{Binding SettingsArchiveTitle}" />
+          <Border Classes="board-detail-section">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="caption subtle" Text="{Binding SettingsArchiveHelp}" TextWrapping="Wrap" />
+              <Button x:Name="SettingsArchiveButton" Content="{Binding SettingsArchiveButtonText}"
+                      Click="OnRequestArchiveBoard" IsVisible="{Binding IsNotArchiveConfirming}" IsEnabled="{Binding CanArchiveBoard}"
+                      HorizontalAlignment="Left" AutomationProperties.Name="{Binding SettingsArchiveButtonText}" />
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsArchiveConfirming}">
+                <Button x:Name="SettingsArchiveConfirmButton" Content="{Binding SettingsArchiveConfirmText}"
+                        Click="OnConfirmArchiveBoard" IsEnabled="{Binding CanArchiveBoard}"
+                        AutomationProperties.Name="{Binding SettingsArchiveConfirmText}" />
+                <Button x:Name="SettingsArchiveCancelButton" Content="{Binding SettingsArchiveCancelText}"
+                        Click="OnCancelArchiveBoard"
+                        AutomationProperties.Name="{Binding SettingsArchiveCancelText}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
   </Border>

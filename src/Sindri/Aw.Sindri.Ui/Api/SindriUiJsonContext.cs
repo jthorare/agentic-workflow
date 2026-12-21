@@ -247,5 +247,5 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Sandbox.AllowRequest))]
 [JsonSerializable(typeof(Sandbox.AllowView))]
 [JsonSerializable(typeof(Boards.SyncRexWallBody)), JsonSerializable(typeof(Boards.SyncRexWallResult)), JsonSerializable(typeof(Boards.RestoreRexWallResult))]
-[JsonSerializable(typeof(Boards.BoardBindingFilterView)), JsonSerializable(typeof(Boards.BoardBindingRowView)), JsonSerializable(typeof(Boards.BoardBindingsListView)), JsonSerializable(typeof(Boards.SaveBoardBindingBody)), JsonSerializable(typeof(Boards.SetBoardBindingStateBody)), JsonSerializable(typeof(Boards.SetBoardSettingsBody)), JsonSerializable(typeof(Boards.BoardBindingResult)), JsonSerializable(typeof(Boards.BoardSettingsResult))]
+[JsonSerializable(typeof(Boards.BoardBindingFilterView)), JsonSerializable(typeof(Boards.BoardBindingRowView)), JsonSerializable(typeof(Boards.BoardBindingsListView)), JsonSerializable(typeof(Boards.SaveBoardBindingBody)), JsonSerializable(typeof(Boards.SetBoardBindingStateBody)), JsonSerializable(typeof(Boards.SetBoardSettingsBody)), JsonSerializable(typeof(Boards.BoardBindingResult)), JsonSerializable(typeof(Boards.BoardSettingsResult)), JsonSerializable(typeof(Boards.ArchiveBoardBody)), JsonSerializable(typeof(Boards.ArchiveBoardResult))]
 internal sealed partial class SindriUiJsonContext : JsonSerializerContext;
