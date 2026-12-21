@@ -7626,7 +7626,7 @@ Aw.Sindri.Core.Profile.SandboxRepoSettings.AllowPush.get -> bool?
 Aw.Sindri.Core.Profile.SandboxRepoSettings.AllowPush.init -> void
 Aw.Sindri.Core.Profile.SandboxRepoSettings.CachePaths.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Profile.SandboxRepoSettings.CachePaths.init -> void
-Aw.Sindri.Core.Profile.SandboxRepoSettings.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.HomeAllowEntry!>? HomeAllow, out System.Collections.Generic.IReadOnlyList<string!>? Groups, out System.Collections.Generic.IReadOnlyList<string!>? Hosts, out System.Collections.Generic.IReadOnlyList<string!>? CachePaths, out Aw.Sindri.Core.Profile.SandboxRepoLogin? Login, out Aw.Sindri.Core.Profile.SandboxPrepare? Prepare, out bool? AllowPush) -> void
+Aw.Sindri.Core.Profile.SandboxRepoSettings.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.HomeAllowEntry!>? HomeAllow, out System.Collections.Generic.IReadOnlyList<string!>? Groups, out System.Collections.Generic.IReadOnlyList<string!>? Hosts, out System.Collections.Generic.IReadOnlyList<string!>? CachePaths, out Aw.Sindri.Core.Profile.SandboxRepoLogin? Login, out Aw.Sindri.Core.Profile.SandboxPrepare? Prepare, out bool? AllowPush, out Aw.Sindri.Core.Sandbox.SandboxMode? Mode) -> void
 Aw.Sindri.Core.Profile.SandboxRepoSettings.Equals(Aw.Sindri.Core.Profile.SandboxRepoSettings? other) -> bool
 Aw.Sindri.Core.Profile.SandboxRepoSettings.Groups.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Profile.SandboxRepoSettings.Groups.init -> void
@@ -7636,16 +7636,18 @@ Aw.Sindri.Core.Profile.SandboxRepoSettings.Hosts.get -> System.Collections.Gener
 Aw.Sindri.Core.Profile.SandboxRepoSettings.Hosts.init -> void
 Aw.Sindri.Core.Profile.SandboxRepoSettings.Login.get -> Aw.Sindri.Core.Profile.SandboxRepoLogin?
 Aw.Sindri.Core.Profile.SandboxRepoSettings.Login.init -> void
+Aw.Sindri.Core.Profile.SandboxRepoSettings.Mode.get -> Aw.Sindri.Core.Sandbox.SandboxMode?
+Aw.Sindri.Core.Profile.SandboxRepoSettings.Mode.init -> void
 Aw.Sindri.Core.Profile.SandboxRepoSettings.Prepare.get -> Aw.Sindri.Core.Profile.SandboxPrepare?
 Aw.Sindri.Core.Profile.SandboxRepoSettings.Prepare.init -> void
-Aw.Sindri.Core.Profile.SandboxRepoSettings.SandboxRepoSettings(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.HomeAllowEntry!>? HomeAllow = null, System.Collections.Generic.IReadOnlyList<string!>? Groups = null, System.Collections.Generic.IReadOnlyList<string!>? Hosts = null, System.Collections.Generic.IReadOnlyList<string!>? CachePaths = null, Aw.Sindri.Core.Profile.SandboxRepoLogin? Login = null, Aw.Sindri.Core.Profile.SandboxPrepare? Prepare = null, bool? AllowPush = null) -> void
+Aw.Sindri.Core.Profile.SandboxRepoSettings.SandboxRepoSettings(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.HomeAllowEntry!>? HomeAllow = null, System.Collections.Generic.IReadOnlyList<string!>? Groups = null, System.Collections.Generic.IReadOnlyList<string!>? Hosts = null, System.Collections.Generic.IReadOnlyList<string!>? CachePaths = null, Aw.Sindri.Core.Profile.SandboxRepoLogin? Login = null, Aw.Sindri.Core.Profile.SandboxPrepare? Prepare = null, bool? AllowPush = null, Aw.Sindri.Core.Sandbox.SandboxMode? Mode = null) -> void
 Aw.Sindri.Core.Profile.SandboxSettings
 Aw.Sindri.Core.Profile.SandboxSettings.<Clone>$() -> Aw.Sindri.Core.Profile.SandboxSettings!
 Aw.Sindri.Core.Profile.SandboxSettings.Attended.get -> Aw.Sindri.Core.Profile.SandboxAttended?
 Aw.Sindri.Core.Profile.SandboxSettings.Attended.init -> void
 Aw.Sindri.Core.Profile.SandboxSettings.Credentials.get -> Aw.Sindri.Core.Profile.SandboxCredentials?
 Aw.Sindri.Core.Profile.SandboxSettings.Credentials.init -> void
-Aw.Sindri.Core.Profile.SandboxSettings.Deconstruct(out Aw.Sindri.Core.Profile.SandboxLimits? Limits, out Aw.Sindri.Core.Profile.SandboxFs? Fs, out Aw.Sindri.Core.Profile.SandboxNetwork? Network, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.SandboxRepoSettings!>? Repos, out Aw.Sindri.Core.Sandbox.InnerSandbox? Inner, out Aw.Sindri.Core.Profile.SandboxCredentials? Credentials, out Aw.Sindri.Core.Profile.SandboxLogin? Login, out Aw.Sindri.Core.Profile.SandboxAttended? Attended) -> void
+Aw.Sindri.Core.Profile.SandboxSettings.Deconstruct(out Aw.Sindri.Core.Profile.SandboxLimits? Limits, out Aw.Sindri.Core.Profile.SandboxFs? Fs, out Aw.Sindri.Core.Profile.SandboxNetwork? Network, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.SandboxRepoSettings!>? Repos, out Aw.Sindri.Core.Sandbox.InnerSandbox? Inner, out Aw.Sindri.Core.Profile.SandboxCredentials? Credentials, out Aw.Sindri.Core.Profile.SandboxLogin? Login, out Aw.Sindri.Core.Profile.SandboxAttended? Attended, out Aw.Sindri.Core.Sandbox.SandboxMode? Mode) -> void
 Aw.Sindri.Core.Profile.SandboxSettings.Equals(Aw.Sindri.Core.Profile.SandboxSettings? other) -> bool
 Aw.Sindri.Core.Profile.SandboxSettings.Fs.get -> Aw.Sindri.Core.Profile.SandboxFs?
 Aw.Sindri.Core.Profile.SandboxSettings.Fs.init -> void
@@ -7655,11 +7657,28 @@ Aw.Sindri.Core.Profile.SandboxSettings.Limits.get -> Aw.Sindri.Core.Profile.Sand
 Aw.Sindri.Core.Profile.SandboxSettings.Limits.init -> void
 Aw.Sindri.Core.Profile.SandboxSettings.Login.get -> Aw.Sindri.Core.Profile.SandboxLogin?
 Aw.Sindri.Core.Profile.SandboxSettings.Login.init -> void
+Aw.Sindri.Core.Profile.SandboxSettings.Mode.get -> Aw.Sindri.Core.Sandbox.SandboxMode?
+Aw.Sindri.Core.Profile.SandboxSettings.Mode.init -> void
 Aw.Sindri.Core.Profile.SandboxSettings.Network.get -> Aw.Sindri.Core.Profile.SandboxNetwork?
 Aw.Sindri.Core.Profile.SandboxSettings.Network.init -> void
 Aw.Sindri.Core.Profile.SandboxSettings.Repos.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.SandboxRepoSettings!>?
 Aw.Sindri.Core.Profile.SandboxSettings.Repos.init -> void
-Aw.Sindri.Core.Profile.SandboxSettings.SandboxSettings(Aw.Sindri.Core.Profile.SandboxLimits? Limits = null, Aw.Sindri.Core.Profile.SandboxFs? Fs = null, Aw.Sindri.Core.Profile.SandboxNetwork? Network = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.SandboxRepoSettings!>? Repos = null, Aw.Sindri.Core.Sandbox.InnerSandbox? Inner = null, Aw.Sindri.Core.Profile.SandboxCredentials? Credentials = null, Aw.Sindri.Core.Profile.SandboxLogin? Login = null, Aw.Sindri.Core.Profile.SandboxAttended? Attended = null) -> void
+Aw.Sindri.Core.Profile.SandboxSettings.SandboxSettings(Aw.Sindri.Core.Profile.SandboxLimits? Limits = null, Aw.Sindri.Core.Profile.SandboxFs? Fs = null, Aw.Sindri.Core.Profile.SandboxNetwork? Network = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.SandboxRepoSettings!>? Repos = null, Aw.Sindri.Core.Sandbox.InnerSandbox? Inner = null, Aw.Sindri.Core.Profile.SandboxCredentials? Credentials = null, Aw.Sindri.Core.Profile.SandboxLogin? Login = null, Aw.Sindri.Core.Profile.SandboxAttended? Attended = null, Aw.Sindri.Core.Sandbox.SandboxMode? Mode = null) -> void
+const Aw.Sindri.Core.Profile.SandboxDefaults.Mode = Aw.Sindri.Core.Sandbox.SandboxMode.Enforce -> Aw.Sindri.Core.Sandbox.SandboxMode
+Aw.Sindri.Core.Sandbox.SandboxMode
+Aw.Sindri.Core.Sandbox.SandboxMode.Enforce = 0 -> Aw.Sindri.Core.Sandbox.SandboxMode
+Aw.Sindri.Core.Sandbox.SandboxMode.Off = 1 -> Aw.Sindri.Core.Sandbox.SandboxMode
+Aw.Sindri.Core.Sandbox.SandboxModeResolver
+static Aw.Sindri.Core.Sandbox.SandboxModeResolver.For(Aw.Sindri.Core.Profile.SandboxSettings? settings, Aw.Sindri.Core.Ids.RepoName repo) -> Aw.Sindri.Core.Sandbox.SandboxMode
+static Aw.Sindri.Core.Sandbox.SandboxModeResolver.For(Aw.Sindri.Core.Profile.SandboxSettings? settings, string? repo) -> Aw.Sindri.Core.Sandbox.SandboxMode
+Aw.Sindri.Core.Sandbox.Plan.GroupsInput.McpHosts.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Sandbox.Plan.GroupsInput.McpHosts.init -> void
+Aw.Sindri.Core.Sandbox.Plan.McpHostExtractor
+static Aw.Sindri.Core.Sandbox.Plan.McpHostExtractor.ExtractFromJson(string! json, string? projectPath = null) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Sandbox.Plan.McpHostExtractor.ExtractFromToml(string! toml) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Sandbox.Plan.McpHostExtractor.TryExtractHost(string? rawUrl, out string! host) -> bool
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.McpHosts.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.McpHosts.init -> void
 Aw.Sindri.Core.Profile.SindriProfile.Sandbox.get -> Aw.Sindri.Core.Profile.SandboxSettings?
 Aw.Sindri.Core.Profile.SindriProfile.Sandbox.init -> void
 Aw.Sindri.Core.Sandbox.GithubCredentials

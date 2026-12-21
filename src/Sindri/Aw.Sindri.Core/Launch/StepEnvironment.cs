@@ -82,6 +82,13 @@ public static class StepEnvironment
         if (request is { Step: not null, Node: not null } && RunDirectoryOf(request, sindriHome) is { } nodeDirectory)
         {
             env[RunDirectory] = nodeDirectory;
+            if (request.Skill is { } nodeSkill)
+            {
+                foreach (var (name, value) in SkillLaunchEnv.ResultOnly(nodeSkill.Skill, request.Launch, nodeDirectory))
+                {
+                    env[name] = value;
+                }
+            }
         }
 
         if (request.Step is not null && request.Instance is { } instance)

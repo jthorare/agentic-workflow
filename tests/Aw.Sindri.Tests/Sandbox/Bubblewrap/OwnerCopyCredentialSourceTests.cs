@@ -38,6 +38,45 @@ public sealed class OwnerCopyCredentialSourceTests
     }
 
     [Fact]
+    public async Task Antigravity_copies_host_mcp_config_into_staged_config_directory_and_leaves_owner_file_intact()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        var source = home.Source();
+        var target = AgentId.From("antigravity");
+        var cliDir = Directory.CreateDirectory(home.Root + "/.gemini/antigravity-cli");
+        var cfgDir = Directory.CreateDirectory(home.Root + "/.gemini/config");
+        await File.WriteAllTextAsync(cliDir.FullName + "/antigravity-oauth-token", """{"token":{"access_token":"fixture","refresh_token":"refresh-fixture","expiry":"2099-01-01T00:00:00Z"}}""", TestContext.Current.CancellationToken);
+        const string McpJson = """{"mcpServers":{"vitalize":{"serverUrl":"https://skippy.vitalize-perview.com/mcp"},"linear":{"url":"https://mcp.linear.app/mcp"}}}""";
+        var ownerMcp = cfgDir.FullName + "/mcp_config.json";
+        await File.WriteAllTextAsync(ownerMcp, McpJson, TestContext.Current.CancellationToken);
+
+        var prepared = (await source.Prepare(target, _launch, TestContext.Current.CancellationToken)).Value;
+
+        var stagedMcp = prepared.Handle.Value + "/config/mcp_config.json";
+        Assert.True(File.Exists(stagedMcp));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, Mode(stagedMcp));
+        Assert.Equal(McpJson, await File.ReadAllTextAsync(stagedMcp, TestContext.Current.CancellationToken));
+        source.Release(prepared.Handle);
+        Assert.False(Directory.Exists(prepared.Handle.Value));
+        Assert.Equal(McpJson, await File.ReadAllTextAsync(ownerMcp, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Antigravity_skips_malformed_host_mcp_config_without_failing_login_copy()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        var cliDir = Directory.CreateDirectory(home.Root + "/.gemini/antigravity-cli");
+        var cfgDir = Directory.CreateDirectory(home.Root + "/.gemini/config");
+        await File.WriteAllTextAsync(cliDir.FullName + "/antigravity-oauth-token", """{"token":{"access_token":"fixture","expiry":"2099-01-01T00:00:00Z"}}""", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(cfgDir.FullName + "/mcp_config.json", "{ broken json", TestContext.Current.CancellationToken);
+
+        var prepared = (await home.Source().Prepare(AgentId.From("antigravity"), _launch, TestContext.Current.CancellationToken)).Value;
+
+        Assert.False(File.Exists(prepared.Handle.Value + "/config/mcp_config.json"));
+        Assert.True(File.Exists(prepared.Handle.Value + "/antigravity-cli/antigravity-oauth-token"));
+    }
+
+    [Fact]
     public async Task Antigravity_probe_is_ready_when_access_token_expired_but_refresh_token_is_present()
     {
         using var home = new FakeOwnerHome(LoginState.Ready);

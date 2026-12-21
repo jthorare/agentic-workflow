@@ -70,4 +70,7 @@ public sealed record SandboxRequest(
 
     /// <summary>Null, or one non-protected branch name (a PR's head branch) the sandbox pre-push hook allows in addition to <see cref="RunNamespace"/> when GitHub push is enabled.</summary>
     public string? AllowedPushBranch { get; init; }
+
+    /// <summary>External HTTP/HTTPS hostnames parsed from the host's registered MCP configs for this agent; allowed through the 'mcp' host group when non-empty.</summary>
+    public IReadOnlyList<string>? McpHosts { get; init; }
 }
