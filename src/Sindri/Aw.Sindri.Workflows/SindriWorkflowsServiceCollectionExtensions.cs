@@ -120,7 +120,10 @@ public static class SindriWorkflowsServiceCollectionExtensions
         .AddSingleton<AgentNodeReading>().AddSingleton<AgentNodeLaunching>().AddSingleton<AgentSessionWatch>().AddSingleton<AgentNodeRecovering>().AddSingleton<AgentNodeClosing>().AddSingleton<AgentNodeAsking>()   // PR 7: a 'run_agent' node's runtime
         .AddSingleton(static p => new SkillNodeRuntime(
             new SkillNodeLaunching(p.GetRequiredService<AgentNodeReading>(), p.GetRequiredService<AgentNodeLaunching>(), p.GetRequiredService<Core.Graph.IWorkflowStore>(), p.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance,
-                p.GetRequiredService<IGraphModelPort>(), p.GetRequiredService<AgentLaunchStart>(), p.GetService<IResourceProvisioner>()),
+                p.GetRequiredService<IGraphModelPort>(), p.GetRequiredService<AgentLaunchStart>(), p.GetService<IResourceProvisioner>())
+            {
+                PrResolver = new SkillPrResolver(p.GetService<IPullRequests>(), p.GetService<IForgeRepos>()),
+            },
             ActivatorUtilities.CreateInstance<SkillNodeWatching>(p)))   // #4915: a 'run_skill' node's launch and result watch
         .AddSingleton(static p => new AgentNodeFiles(p.GetRequiredService<ILaunchFiles>(), p.GetRequiredService<Core.Sandbox.Denials.IDenialFiles>()))
         .AddSingleton<IAgentNodeRuntime, AgentNodeRuntime>().AddSingleton<AgentNodeActivities>()

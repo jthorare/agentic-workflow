@@ -39,7 +39,8 @@ public sealed class HostGroupsTests
     public void Github_group_only_with_agent_app_and_never_attended()
     {
         Assert.DoesNotContain("github", Names(HostGroups.Resolve(Input(github: GithubCredentials.None))), StringComparer.Ordinal);
-        Assert.Contains("github", Names(HostGroups.Resolve(Input(github: GithubCredentials.AgentApp))), StringComparer.Ordinal);
+        var github = HostGroups.Resolve(Input(github: GithubCredentials.AgentApp)).Single(g => g.Name == "github");
+        Assert.Equal(["github.com", "api.github.com", "*.actions.githubusercontent.com", "objects.githubusercontent.com"], github.Hosts);
         Assert.DoesNotContain("github", Names(HostGroups.Resolve(Input(github: GithubCredentials.AgentApp, attended: true))), StringComparer.Ordinal);
     }
 
@@ -71,14 +72,20 @@ public sealed class HostGroupsTests
     [InlineData("*.nuget.org", "nuget.org", false)]
     [InlineData("*.nuget.org", "evilnuget.org", false)]
     [InlineData("api.nuget.org", "API.NUGET.ORG", true)]
+    [InlineData("*.actions.githubusercontent.com", "results-receiver.actions.githubusercontent.com", true)]
+    [InlineData("*.actions.githubusercontent.com", "pipelinesghubeus26.actions.githubusercontent.com", true)]
+    [InlineData("*.actions.githubusercontent.com", "actions.githubusercontent.com", false)]
+    [InlineData("*.actions.githubusercontent.com", "evilactions.githubusercontent.com", false)]
     public void Host_pattern_matches_wildcards(string pattern, string host, bool expected) => Assert.Equal(expected, HostGroups.Matches(pattern, host));
 
     [Fact, Trait("Lane", "unit")]
     public void Allowing_names_the_group_or_returns_null()
     {
-        var groups = HostGroups.Resolve(Input());
+        var groups = HostGroups.Resolve(Input(github: GithubCredentials.AgentApp));
 
         Assert.Equal("model", HostGroups.Allowing(groups, "api.anthropic.com")?.Name);
+        Assert.Equal("github", HostGroups.Allowing(groups, "results-receiver.actions.githubusercontent.com")?.Name);
+        Assert.Equal("github", HostGroups.Allowing(groups, "objects.githubusercontent.com")?.Name);
         Assert.Null(HostGroups.Allowing(groups, "evil.example"));
     }
 }

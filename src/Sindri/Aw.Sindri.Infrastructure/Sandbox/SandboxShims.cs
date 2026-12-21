@@ -145,27 +145,45 @@ internal static class SandboxShims
         + "printf 'username=x-access-token\\npassword=%s\\n' \"$token\"\n";
 
     /// <summary>
-    /// The agent-app pre-push hook: allows a push only to the run branch or under it, and never a delete, then only when <paramref name="sindri"/> scanned every commit the push sends and exited 0 (issue 5377).
+    /// The agent-app pre-push hook: allows a push only to the run branch or under it (and, for a PR-scoped step, the exact PR head branch <paramref name="allowedBranch"/>, never main/master/HEAD),
+    /// and never a delete, then only when <paramref name="sindri"/> scanned every commit the push sends and exited 0 (issue 5377).
     /// A sindri that is missing, does not start or ends any other way refuses the push.
     /// </summary>
     /// <param name="runNamespace">The run's branch namespace.</param>
     /// <param name="sindri">The absolute path of the installed sindri the box can see, or null when the plan binds none.</param>
+    /// <param name="allowedBranch">Optional single non-protected PR head branch name allowed in addition to <paramref name="runNamespace"/>.</param>
     /// <returns>The script.</returns>
-    internal static string BranchOnlyPrePush(string runNamespace, string? sindri) =>
-        "#!/bin/sh\n# Sindri sandbox pre-push: only the run branch can be pushed, and only commits the secret scan passed.\nns=" + Quote(runNamespace) + "\nsindri=" + Quote(sindri ?? string.Empty) + "\n"
-        + "refuse() { echo \"git push to $1 is not allowed in this Step: only the run branch refs/heads/$ns can be pushed. " + SandboxStatusLine.Refusal + "\" >&2; exit 1; }\n"
-        + "unscanned() { echo \"git push refused, nothing was pushed: $1\" >&2; exit 1; }\n"
-        + "set --\n"   // git's own arguments (the remote's name and URL) make room for the refs to scan
-        + "while read -r lref lsha rref rsha || [ -n \"$rref\" ]; do\n"
-        + "  [ -n \"$ns\" ] || refuse \"$rref\"\n"
-        + "  case \"$rref\" in \"refs/heads/$ns\"|\"refs/heads/$ns/\"*) ;; *) refuse \"$rref\" ;; esac\n"
-        + "  case \"$lsha\" in *[!0]*) ;; *) refuse \"$rref\" ;; esac\n"
-        + "  set -- \"$@\" \"$lsha:$rsha\"\n"
-        + "done\n"
-        + "[ $# -gt 0 ] || exit 0\n"
-        + "[ -x \"$sindri\" ] || unscanned \"the secret scan can't run, because this sandbox has no installed sindri (${sindri:-no path}). " + SandboxStatusLine.Refusal + "\"\n"
-        + "\"$sindri\" scrub --pushed \"$@\" </dev/null >&2 || unscanned \"the secret scan did not pass; its reason is above.\"\n"
-        + "exit 0\n";
+    internal static string BranchOnlyPrePush(string runNamespace, string? sindri, string? allowedBranch = null)
+    {
+        var extra = allowedBranch is { } branch && Core.Launch.PrReference.IsAllowedPushTarget(branch) ? branch : string.Empty;
+        var allowedLabel = extra.Length > 0
+            ? "only the run branch refs/heads/$ns or PR branch refs/heads/$extra can be pushed"
+            : "only the run branch refs/heads/$ns can be pushed";
+        return "#!/bin/sh\n# Sindri sandbox pre-push: only the run branch (and, for a PR-scoped step, the PR head branch) can be pushed, and only commits the secret scan passed.\n"
+            + "ns=" + Quote(runNamespace) + "\nextra=" + Quote(extra) + "\nsindri=" + Quote(sindri ?? string.Empty) + "\n"
+            + "refuse() { echo \"git push to $1 is not allowed in this Step: " + allowedLabel + ". " + SandboxStatusLine.Refusal + "\" >&2; exit 1; }\n"
+            + "unscanned() { echo \"git push refused, nothing was pushed: $1\" >&2; exit 1; }\n"
+            + "set --\n"   // git's own arguments (the remote's name and URL) make room for the refs to scan
+            + "while read -r lref lsha rref rsha || [ -n \"$rref\" ]; do\n"
+            + "  allowed=0\n"
+            + "  if [ -n \"$ns\" ]; then\n"
+            + "    case \"$rref\" in \"refs/heads/$ns\"|\"refs/heads/$ns/\"*) allowed=1 ;; esac\n"
+            + "  fi\n"
+            + "  if [ \"$allowed\" = 0 ] && [ -n \"$extra\" ]; then\n"
+            + "    case \"$extra\" in\n"
+            + "      main|master|HEAD|refs/*|*..*|*\" \"*|*\"\t\"*) ;;\n"
+            + "      *) [ \"$rref\" = \"refs/heads/$extra\" ] && allowed=1 ;;\n"
+            + "    esac\n"
+            + "  fi\n"
+            + "  [ \"$allowed\" = 1 ] || refuse \"$rref\"\n"
+            + "  case \"$lsha\" in *[!0]*) ;; *) refuse \"$rref\" ;; esac\n"
+            + "  set -- \"$@\" \"$lsha:$rsha\"\n"
+            + "done\n"
+            + "[ $# -gt 0 ] || exit 0\n"
+            + "[ -x \"$sindri\" ] || unscanned \"the secret scan can't run, because this sandbox has no installed sindri (${sindri:-no path}). " + SandboxStatusLine.Refusal + "\"\n"
+            + "\"$sindri\" scrub --pushed \"$@\" </dev/null >&2 || unscanned \"the secret scan did not pass; its reason is above.\"\n"
+            + "exit 0\n";
+    }
 
     /// <summary>The sh script of one shim.</summary>
     internal static string Script(string tool, string realPath, string heavyPath)

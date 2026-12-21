@@ -166,6 +166,40 @@ public sealed class SandboxLaunchStagesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_pushing_graph_run_skill_with_a_PR_head_branch_exposes_PR_env_and_allows_pushing_that_branch_only()
+    {
+        var address = NodeRunAddress.Of(Core.Graph.Ids.WorkflowRunId.From("champion@3:1"), Core.Graph.Ids.NodeId.From("champion"));
+        var worktree = "/work/web/.claude/worktrees/wf-champion-1";
+        var prSkill = SkillFixtures.Review with { Name = "pr-champion", Pushes = true };
+        var request = PlannedStep() with
+        {
+            Instance = null,
+            Run = null,
+            Worktree = worktree,
+            Node = address,
+            GithubPushApproved = true,
+            PrHeadBranch = "wf/stage-in-progress-build/2-1-build/work",
+            Step = PlannedStep().Step! with { Policy = new StepPolicy([], StepPermissionMode.Default, worktree, Github: GithubCredentials.AgentApp) },
+            Skill = new SkillLaunch("prChampion", SkillTarget.ClaudeCode, prSkill, new Dictionary<string, string>(StringComparer.Ordinal) { ["pr"] = "5714" }),
+        };
+
+        var stages = MakeWith(GithubCredentials.AgentApp);
+        var asked = (await stages.Request(request, chosenSession: null, CancellationToken.None)).Value;
+        var plan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, asked).Value;
+
+        Expect.Equal(address.RefNamespace + "/pr", plan.Environment.Single(e => string.Equals(e.Name, PrReference.BranchVariable, StringComparison.Ordinal)).Value);
+        Expect.Equal("wf/stage-in-progress-build/2-1-build/work", plan.Environment.Single(e => string.Equals(e.Name, PrReference.HeadBranchVariable, StringComparison.Ordinal)).Value);
+        Expect.Equal("wf/stage-in-progress-build/2-1-build/work", plan.AllowedPushBranch);
+
+        var mainAsked = (await stages.Request(request with { PrHeadBranch = "main" }, chosenSession: null, CancellationToken.None)).Value;
+        var mainPlan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, mainAsked).Value;
+        Expect.True(mainPlan.AllowedPushBranch is null);
+        Expect.True(mainPlan.Environment.All(e => !string.Equals(e.Name, PrReference.HeadBranchVariable, StringComparison.Ordinal)));
+
+        await stages.Release(plan.Launch, CancellationToken.None);
+    }
+
+    [Fact]
     public async Task Request_refuses_an_agent_app_Step_with_the_token_code_when_the_mint_fails()
     {
         _tokens.Then(SandboxRefusal.For(SindriErrors.LaunchGitHubTokenFailed, SandboxReasons.NoKey));
