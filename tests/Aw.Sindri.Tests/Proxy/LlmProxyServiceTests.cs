@@ -92,7 +92,7 @@ public sealed class LlmProxyServiceTests
 
         Assert.Equal(StatusCodes.Status200OK, ctx.Response.StatusCode);
         Assert.NotNull(captured);
-        Assert.False(captured!.Headers.Contains("Authorization"));
+        Assert.False(captured.Headers.Contains("Authorization"));
         Assert.False(captured.Headers.Contains("X-Sindri-Launch"));
         Assert.Equal("real-secret", captured.Headers.GetValues("x-api-key").Single());
     }
