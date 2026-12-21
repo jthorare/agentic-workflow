@@ -141,6 +141,35 @@ public sealed class SandboxGithubShimsTests : IDisposable
         Assert.Equal(1, code);
     }
 
+    [Theory]
+    [InlineData("refs/heads/wf/build/2-1/work", Sha, true)]
+    [InlineData("refs/heads/sindri/run-7/work", Sha, true)]
+    [InlineData("refs/heads/wf/build/2-1/work/sub", Sha, false)]
+    [InlineData("refs/heads/main", Sha, false)]
+    [InlineData("refs/heads/master", Sha, false)]
+    [InlineData("refs/heads/HEAD", Sha, false)]
+    [InlineData("refs/heads/wf/build/2-1/work", Zeros, false)]
+    public void The_pre_push_hook_allows_exact_PR_head_branch_when_configured_and_never_deletes_or_protected_branches(string remoteRef, string localSha, bool allowed)
+    {
+        var plan = AgentApp() with { AllowedPushBranch = "wf/build/2-1/work" };
+
+        var (_, error, code) = RunHook(plan, $"refs/heads/work {localSha} {remoteRef} {Zeros}\n");
+
+        Assert.Equal(allowed ? 0 : 1, code);
+        if (!allowed)
+        {
+            Assert.Contains("refs/heads/wf/build/2-1/work", error, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void The_pre_push_hook_ignores_protected_AllowedPushBranch_even_if_passed_directly()
+    {
+        var (_, _, code) = RunHook(AgentApp() with { AllowedPushBranch = "main" }, $"refs/heads/work {Sha} refs/heads/main {Zeros}\n");
+
+        Assert.Equal(1, code);
+    }
+
     [Fact]
     public void A_none_plan_keeps_the_refusing_hook_and_writes_no_gh_or_helper_shim()
     {

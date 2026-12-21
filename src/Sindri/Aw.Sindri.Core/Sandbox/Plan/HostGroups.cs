@@ -11,7 +11,7 @@ public static class HostGroups
     private const string Repo = "repo";
 
     private static readonly string[] _packageHosts = ["api.nuget.org", "*.nuget.org", "registry.npmjs.org"];
-    private static readonly string[] _githubHosts = ["github.com", "api.github.com"];
+    private static readonly string[] _githubHosts = ["github.com", "api.github.com", "*.actions.githubusercontent.com", "objects.githubusercontent.com"];
 
     /// <summary>Resolves the groups of one launch: built-in, the profile's, the repo's, a graph node's, minus what the Step removes.</summary>
     /// <param name="input">What the groups depend on.</param>
