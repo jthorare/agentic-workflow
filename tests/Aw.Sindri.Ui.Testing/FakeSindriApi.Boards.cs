@@ -96,6 +96,21 @@ internal sealed partial class FakeSindriApi
         return Held<FocusRexResult>("focus " + block, FocusRexError is { } refused ? refused : new FocusRexResult(block, "rex-session"));
     }
 
+    public Task<Result<FocusRexResult>> FocusRexSession(Uri api, string session, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _boardCalls.Add("focus-session " + session);
+        }
+
+        if (NotReceived<FocusRexResult>(api) is { } unanswered)
+        {
+            return Held("focus-session " + session, unanswered);
+        }
+
+        return Held<FocusRexResult>("focus-session " + session, FocusRexError is { } refused ? refused : new FocusRexResult("blk_" + session, "rex-session"));
+    }
+
     /// <summary>What GetMate and RestartMate answer: stopped until a restart.</summary>
     public MateStatusView MateStatus { get; set; } = new("stopped", "snd-mate", ForwarderPort: null, "sindri-launch", Attach: null);
 

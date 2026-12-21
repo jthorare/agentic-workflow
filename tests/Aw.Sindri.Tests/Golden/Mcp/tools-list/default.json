@@ -565,7 +565,7 @@
   },
   {
     "name": "sindri_handoff",
-    "description": "Hand work to Sindri on this machine: makes a work item and keeps the whole prompt, branch, links and labels in it. The prompt may be 65,536 characters; the item body keeps its first 4,000. Same as 'sindri handoff send'.",
+    "description": "Hand work to Sindri on this machine: makes a work item and keeps the whole prompt, branch, links and labels in it. Every handoff carries a 5-line brief (goal, currentState, openFiles, nextAction, blockers; one line each) so the next session can pick the work up cold. The prompt may be 65,536 characters; the item body starts with the brief and keeps its first 4,000 characters. Same as 'sindri handoff send'.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -622,10 +622,44 @@
           "items": {
             "type": "string"
           }
+        },
+        "brief": {
+          "type": "object",
+          "description": "The 5-line cold-switch brief: each value is one line of 1 to 300 characters; write 'none' when there is nothing",
+          "properties": {
+            "goal": {
+              "type": "string",
+              "description": "What the work is for"
+            },
+            "currentState": {
+              "type": "string",
+              "description": "Where it stands now"
+            },
+            "openFiles": {
+              "type": "string",
+              "description": "The files to open first"
+            },
+            "nextAction": {
+              "type": "string",
+              "description": "The one thing to do next"
+            },
+            "blockers": {
+              "type": "string",
+              "description": "What stops it, or none"
+            }
+          },
+          "required": [
+            "goal",
+            "currentState",
+            "openFiles",
+            "nextAction",
+            "blockers"
+          ]
         }
       },
       "required": [
-        "title"
+        "title",
+        "brief"
       ]
     },
     "annotations": {
