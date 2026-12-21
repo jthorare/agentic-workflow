@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -17,10 +18,12 @@ internal sealed partial class BoardHubViewModel
     internal async Task OpenSettingsAsync(CancellationToken cancellationToken)
     {
         CloseDetail();
+        IsArchiveConfirming = false;
         SettingsError = string.Empty;
         SettingsStatus = string.Empty;
         EnsureDraftDefaults();
         IsSettingsOpen = true;
+        OnChanged(nameof(CanArchiveBoard));
         if (_url is not { } url)
         {
             return;
@@ -35,7 +38,11 @@ internal sealed partial class BoardHubViewModel
     }
 
     /// <summary>Closes the right-side Board Settings panel.</summary>
-    internal void CloseSettings() => IsSettingsOpen = false;
+    internal void CloseSettings()
+    {
+        IsArchiveConfirming = false;
+        IsSettingsOpen = false;
+    }
 
     /// <summary>Persists the board's Auto-move toggle via POST /sindri/boards/{board}/settings.</summary>
     /// <param name="enabled">Desired auto-move state.</param>
@@ -186,6 +193,11 @@ internal sealed partial class BoardHubViewModel
     private async Task LoadBoardBindingsAsync(Uri url, string boardId, int read, CancellationToken cancellationToken)
     {
         var listed = await _api.ListBoardBindings(url, boardId, cancellationToken).ConfigureAwait(true);
+        ApplyLoadedBindings(boardId, read, listed);
+    }
+
+    private void ApplyLoadedBindings(string boardId, int read, Result<BoardBindingsListView> listed)
+    {
         if (read != _reads || !string.Equals(_board, boardId, StringComparison.Ordinal))
         {
             return;
@@ -201,8 +213,10 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
+        var rows = listed.Value.Bindings ?? [];
+        _bindingsCache[boardId] = rows;
         BoardAutoMove = listed.Value.AutoMove;
-        ApplyBindings(listed.Value.Bindings ?? []);
+        ApplyBindings(rows);
     }
 
     private async Task LoadAvailableWorkflowsAsync(Uri url, CancellationToken cancellationToken)
@@ -257,9 +271,9 @@ internal sealed partial class BoardHubViewModel
     private void ClearSettings()
     {
         IsSettingsOpen = false;
+        IsArchiveConfirming = false;
         BoardAutoMove = false;
         _rawBindings = [];
-        ClearQuickActionWorkflows();
         Bindings.Clear();
         OutcomeColumnChoices.Clear();
         OutcomeColumnChoices.Add(Labels.BoardSettingsNoOutcome);

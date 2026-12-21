@@ -118,6 +118,29 @@ g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/newfile.stat" --patch "$G/newfile
 if grep -q '^lenses=.*proof-and-performance' <<< "$g4"; then ok; else bad "source change should add the proof lens: $g4"; fi
 if grep -q '^lenses=.*duplication-and-simplification' <<< "$g4"; then ok; else bad "new source file should add the duplication lens: $g4"; fi
 
+# The duplication lens never skips a code change for being small (#5545): a tiny diff that edits one existing source file
+# (no new file, under 40 added lines, no new function keyword) still gets it, beside the one merged reviewer.
+printf '3\t1\tsrc/billing/totals.ts\n' > "$G/small.stat"
+printf 'diff --git a/src/billing/totals.ts b/src/billing/totals.ts\n+++ b/src/billing/totals.ts\n+  const net = gross - discount;\n' > "$G/small.patch"
+printf 'M\tsrc/billing/totals.ts\n' > "$G/small.files"
+g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/small.stat" --patch "$G/small.patch" --files "$G/small.files")"
+expect "a tiny diff on one source file stays tiny" "$g4" "tier=tiny"
+expect "a tiny source diff gets the reviewer and the duplication lens" "$g4" "lenses=reviewer,duplication-and-simplification"
+g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/small.stat" --patch "$G/small.patch")"
+expect "the duplication lens needs no --files list" "$g4" "lenses=reviewer,duplication-and-simplification"
+# A normal-tier diff that edits existing files only, with no new function keyword in 40 lines, gets it too.
+printf '100\t60\tsrc/billing/totals.ts\n100\t60\tsrc/billing/tax.ts\n' > "$G/mid.stat"
+g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/mid.stat" --patch "$G/small.patch")"
+expect "a normal edit-only source diff gets the duplication lens" "$g4" "tier=normal"
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g4"; then ok; else bad "an edit-only normal diff should add the duplication lens: $g4"; fi
+# Test-only and doc-only diffs skip it.
+printf '10\t0\ttests/totals.test.ts\n' > "$G/testonly.stat"
+g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/testonly.stat" --patch "$G/small.patch")"
+if grep -q 'duplication-and-simplification' <<< "$g4"; then bad "a test-only diff must not add the duplication lens: $g4"; else ok; fi
+printf '10\t0\tdocs/billing.md\n' > "$G/doconly.stat"
+g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/doconly.stat" --patch "$G/small.patch")"
+if grep -q 'duplication-and-simplification' <<< "$g4"; then bad "a doc-only diff must not add the duplication lens: $g4"; else ok; fi
+
 # A diff that adds only a lock file, a workflow yml and a rules yaml: nothing there can repeat a module (#5180).
 printf '200\t0\tsrc/App/packages.lock.json\n20\t0\t.github/workflows/ci.yml\n10\t0\trules/engineering/no-nested-tx.yaml\n' > "$G/lock.stat"
 printf 'diff --git a/rules/engineering/no-nested-tx.yaml b/rules/engineering/no-nested-tx.yaml\n+++ b/rules/engineering/no-nested-tx.yaml\n+id: no-nested-tx\n' > "$G/lock.patch"

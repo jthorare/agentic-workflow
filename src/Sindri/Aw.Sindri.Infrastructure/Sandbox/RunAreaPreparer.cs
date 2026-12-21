@@ -13,7 +13,7 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 /// Makes the host side of a plan exist before bubblewrap starts (a bind needs its source): the per-launch and scratch directories, the empty global git config,
 /// the pre-push hook (it refuses every push, or with agent-app lets scanned commits through to the run branch) and the plan file ('sandbox explain' reads it; SB-5a) and the dotnet, npm and npx shims.
 /// </summary>
-internal static class RunAreaPreparer
+internal static partial class RunAreaPreparer
 {
     private static readonly string _refusingPrePush = "#!/bin/sh\necho 'git push is not available in a sandboxed session: Sindri sends pushes and pull requests for you. " + SandboxStatusLine.Refusal + "' >&2\nexit 1\n";
 
@@ -46,13 +46,7 @@ internal static class RunAreaPreparer
         }
 
         var area = RunArea(plan);
-        var engineOwned = new[] { plan.Worktree, plan.RunDirectory };
-        foreach (var mount in plan.Mounts.Where(m => m is { Optional: false, Kind: PlanMountKind.ReadWrite or PlanMountKind.PerLaunchDir } && !engineOwned.Contains(m.Path, StringComparer.Ordinal)))
-        {
-            _ = Directory.CreateDirectory(mount.Source ?? mount.Path);
-        }
-
-        CreateTmpfsMountPoints(plan);
+        CreateMountPoints(plan);
 
         if (area is null)
         {
@@ -66,6 +60,10 @@ internal static class RunAreaPreparer
         {
             WriteGithubShims(plan, area + "/shims");
         }
+        else
+        {
+            WriteReadOnlyGithubShims(plan, area + "/shims");
+        }
 
         _ = Directory.CreateDirectory(area + "/githooks");
         // why: the hook depends on the plan (agent-app or profile-token allows the run branch), so a re-prepare may flip modes and must not keep the other mode's hook.
@@ -73,6 +71,18 @@ internal static class RunAreaPreparer
         WriteIfAbsent(area + "/gitconfig.empty", string.Empty, executable: false);
         OwnerOnly.WriteAtomically(Path.Combine(area, LaunchPaths.PlanName), AwJson.Serialize(plan, SandboxFilesJson.Options));   // value-free: launcher-supplied variables carry no value; 'sandbox explain' reads this file
         return null;
+    }
+
+    private static void CreateMountPoints(SandboxPlan plan)
+    {
+        var engineOwned = new[] { plan.Worktree, plan.RunDirectory };
+        foreach (var mount in plan.Mounts.Where(m => m is { Optional: false, Kind: PlanMountKind.ReadWrite or PlanMountKind.PerLaunchDir } && !engineOwned.Contains(m.Path, StringComparer.Ordinal)))
+        {
+            _ = Directory.CreateDirectory(mount.Source ?? mount.Path);
+        }
+
+        CreateTmpfsMountPoints(plan);
+        CreateLinks(plan);
     }
 
     // why: bubblewrap can't create a mount point inside a read-only bind, so an optional tmpfs under a host directory that exists gets its directory made first (0700); under a missing one it stays skipped.
@@ -84,42 +94,55 @@ internal static class RunAreaPreparer
         }
     }
 
-    // why: the shims exec absolute paths, resolved here from the PATH the plan gives the box (its host part is bound, so a path found now is visible inside); heavy is the
-    // `bin-r1b` entry the planner puts second, and only that one. No heavy means no shim at all (an exec of a missing wrapper would break every build), and a tool not on the host gets none:
-    // the box then has no such tool, as before.
-    private static void WriteShims(SandboxPlan plan, string shimsDirectory)
+    // why: Seatbelt plans express remapped HOME entries (home/.gemini -> login, home/.dotnet, home/.nuget/packages) and session-home links as PlanMountKind.Link; create them before self-check so the agent sees its staged login, hooks, skills, and toolchains.
+    private static void CreateLinks(SandboxPlan plan)
     {
-        var entries = PathEntries(plan);
-        var heavy = HeavyOf(entries);
-        if (heavy is null)
+        foreach (var mount in plan.Mounts)
         {
-            return;
-        }
-
-        var hostDirectories = HostDirectories(plan, shimsDirectory);
-        var real = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var tool in SandboxShims.Tools)
-        {
-            if (hostDirectories.Select(d => Path.Combine(d, tool)).FirstOrDefault(ExecutableFiles.IsExecutable) is { } found)
+            if (mount.Kind != PlanMountKind.Link || mount.Source is not { } target)
             {
-                real[tool] = found;
+                continue;
             }
-        }
 
-        SandboxShims.Write(shimsDirectory, real, heavy);
+            if (string.Equals(mount.Path, target, StringComparison.Ordinal) || (mount.Optional && !Path.Exists(target)))
+            {
+                continue;
+            }
+
+            if (Path.GetDirectoryName(mount.Path) is { Length: > 0 } parent)
+            {
+                _ = Directory.CreateDirectory(parent);
+            }
+
+            RemoveLinkSlot(mount.Path);
+            _ = Directory.Exists(target) ? Directory.CreateSymbolicLink(mount.Path, target) : File.CreateSymbolicLink(mount.Path, target);
+        }
     }
 
-    // why: the token file is in the launch's session home, which the plan carries as AW_SINDRI_HOME (rev 7); without it there is no token to point at, so no shim. gh needs no heavy,
-    // and is looked up on the host PATH entries the same way the other tools are.
-    private static void WriteGithubShims(SandboxPlan plan, string shimsDirectory)
+    private static void RemoveLinkSlot(string path)
     {
-        if (plan.Environment.FirstOrDefault(e => string.Equals(e.Name, "AW_SINDRI_HOME", StringComparison.Ordinal))?.Value is not { Length: > 0 } sessionHome)
+        var file = new FileInfo(path);
+        if (file.LinkTarget is not null)
         {
+            file.Delete();
             return;
         }
 
-        var realGh = HostDirectories(plan, shimsDirectory).Select(d => Path.Combine(d, "gh")).FirstOrDefault(ExecutableFiles.IsExecutable);
-        SandboxShims.WriteGithub(shimsDirectory, realGh, SessionHomePaths.GhTokenFile(sessionHome));
+        var dir = new DirectoryInfo(path);
+        if (dir.LinkTarget is not null)
+        {
+            dir.Delete();
+            return;
+        }
+
+        if (file.Exists)
+        {
+            file.Delete();
+        }
+        else if (dir.Exists)
+        {
+            dir.Delete(recursive: true);
+        }
     }
 
     // why: the stamp directory the planner binds at its own path, which bubblewrap and Seatbelt both show. Not a PATH lookup as for gh: serve's PATH may lack ~/.local/bin, and then every push would be refused;

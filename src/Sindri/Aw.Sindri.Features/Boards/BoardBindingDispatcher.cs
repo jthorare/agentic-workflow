@@ -104,7 +104,7 @@ internal sealed class BoardBindingDispatcher(
     private async ValueTask<Result<string?>> OutcomeDestination(BoardCardRow freshCard, BoardBindingId binding, CancellationToken ct)
     {
         var board = await store.Views.Get<BoardRow>(ViewNames.Boards, freshCard.Board.Value, ct).ConfigureAwait(false);
-        if (board.IsError || board.Value is not { AutoMove: true })
+        if (board.IsError || board.Value is not { AutoMove: true, Archived: false })
         {
             return board.IsError ? board.Error : Results.Success<string?>(value: null);
         }
@@ -130,7 +130,7 @@ internal sealed class BoardBindingDispatcher(
         }
 
         var board = await store.Views.Get<BoardRow>(ViewNames.Boards, freshCard.Board.Value, ct).ConfigureAwait(false);
-        if (board.IsError || board.Value is null)
+        if (board.IsError || board.Value is not { Archived: false })
         {
             return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {freshCard.Board.Value}");
         }
@@ -271,8 +271,13 @@ internal sealed class BoardBindingDispatcher(
             payload[key] = value;
         }
 
-        // why: CardBoundRun.CardOf reads trigger.payload.cardId; always stamp the bound card so templates and hands-off cancellation bind reliably
+        // why: CardBoundRun.CardOf reads trigger.payload.cardId; always stamp cardId, title, and issueKey so templates and hands-off cancellation bind reliably
         payload["cardId"] = card.Id.Value;
+        payload["title"] ??= card.Title;
+        if (card.IssueKey is { Length: > 0 } issueKey)
+        {
+            payload["issueKey"] ??= issueKey;
+        }
         var trigger = new JsonObject
         {
             ["kind"] = "board_binding",

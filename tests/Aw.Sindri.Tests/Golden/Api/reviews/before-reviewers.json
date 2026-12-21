@@ -57,7 +57,11 @@
               "requiredState": "counted",
               "requiredText": "1 open",
               "claimsDoc": true,
-              "href": "/reviews/acme/api/2064"
+              "href": "/reviews/acme/api/2064",
+              "labels": [],
+              "commentCount": 1,
+              "decision": null,
+              "headSha": "cccccccccccccccccccccccccccccccccccccccc"
             }
           ]
         },
@@ -82,7 +86,13 @@
               "requiredState": "notRead",
               "requiredText": null,
               "claimsDoc": false,
-              "href": "/reviews/acme/web/875"
+              "href": "/reviews/acme/web/875",
+              "labels": [
+                "wip"
+              ],
+              "commentCount": null,
+              "decision": null,
+              "headSha": null
             }
           ]
         }

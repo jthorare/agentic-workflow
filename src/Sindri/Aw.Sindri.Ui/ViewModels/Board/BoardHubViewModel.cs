@@ -26,6 +26,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     private string _layout = UiPreferences.ListLayout;
     private int _reads;   // counts the reads asked for, so a slow older answer is dropped
     private CancellationTokenSource? _shownCts;
+    private CancellationTokenSource? _followUpCts;
 
     /// <summary>The board over its ports.</summary>
     /// <param name="api">The API.</param>
@@ -44,8 +45,10 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
             SetCardHandsOffAsync,
             SelectCard,
             OpenPeek,
-            RunCardWorkflowAsync);
+            RunCardWorkflowAsync,
+            FocusRexSession);
         WirePeekTerminal();
+        WireDetailTerminal();
     }
 
     /// <summary>Opens a card's PR link and keeps the system's answer; <see cref="LinkLaunch.FailedText"/> is the line the board shows after a refusal.</summary>
@@ -236,18 +239,19 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
         {
             _reads++;
             CancelShown();
+            CancelFollowUpRefresh();
         }
     }
 
     /// <summary>Cancels any in-flight board read and inline peek terminal session.</summary>
     public void Dispose()
     {
-        _shownCts?.Cancel();
-        _shownCts?.Dispose();
-        _shownCts = null;
+        CancelShown();
+        CancelFollowUpRefresh();
         _peekSessionEnds?.Cancel();
         _peekSessionEnds?.Dispose();
         _peekSessionEnds = null;
+        StopDetailSession();
     }
 
     private void CancelShown()

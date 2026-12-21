@@ -53,7 +53,7 @@ public sealed class ReviewsPageTests
         Assert.Equal(
             ("Add retry budget to the sync worker", "acme/api#2071", "sam-dev", "2 d", "failing", StateGlyph.Down, "2 open", "claims a doc", "review requested", false),
             (row.Title, row.Ref, row.Author, row.Age, row.Ci, row.CiGlyph, row.Required, row.Doc, row.WaitingChip, row.IsDraft));
-        Assert.Equal("Add retry budget to the sync worker, acme/api#2071, review requested, by sam-dev, 2 d, CI failing, required checks 2 open, claims a doc", row.AutomationName);
+        Assert.Equal("Add retry budget to the sync worker, acme/api#2071, review requested, labels bug, api, by sam-dev, 2 d, CI failing, changes requested, 3 comments, required checks 2 open, claims a doc", row.AutomationName);
     }
 
     [Fact]

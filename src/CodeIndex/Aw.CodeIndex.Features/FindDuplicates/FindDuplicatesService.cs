@@ -3,6 +3,7 @@ using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
 using Aw.CodeIndex.Core.Ports;
+using Aw.CodeIndex.Core.Similarity;
 using Aw.CodeIndex.Core.Values;
 using Aw.Kernel;
 
@@ -13,7 +14,7 @@ namespace Aw.CodeIndex.Features.FindDuplicates;
 /// symbols the diff adds or mostly rewrites (at least <see cref="CodeIndexRules.MinDuplicateTokens"/> tokens), and asks the
 /// index for symbols of the same normalized shape (identifiers and literals blanked) or a shared MinHash band. Each match is read
 /// again at the head, so a symbol the branch moved or deleted is never named, and kept only when the two call the same names
-/// (<see cref="Core.Similarity.DuplicateJudge"/>). Deterministic, no model, read-only.
+/// (<see cref="DuplicateJudge"/>). Deterministic, no model, read-only.
 /// </summary>
 /// <param name="diff">The branch as a diff, and files at its head.</param>
 /// <param name="store">The index files.</param>
@@ -69,24 +70,41 @@ public sealed partial class FindDuplicatesService(IRepoDiff diff, IIndexStore st
         }
 
         var check = new Pass(reader, heads, fresh.Value.Select(f => f.Ref).ToHashSet(), new HashSet<string>(StringComparer.Ordinal));
-        var findings = new List<DuplicateFinding>();
-        foreach (var symbol in fresh.Value)
+        var found = await Findings(check, fresh.Value, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
         {
-            var found = await Match(check, symbol, cancellationToken).ConfigureAwait(false);
+            return found.Error;
+        }
+
+        var commit = reader.Header.Meta.Commit;
+        var inside = found.Value.Inside == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" ({found.Value.Inside} repeat code inside the branch itself)");
+        var note = string.Create(CultureInfo.InvariantCulture, $"checked {fresh.Value.Count} new or rewritten symbols at {Short(changes.Value.Head)} against the index at {Short(commit)}: {found.Value.Items.Count} duplicates{inside}");
+        return new DuplicatesAnswer(DuplicatesState.Ok, repo, commit, changes.Value.Base, changes.Value.Head, fresh.Value.Count, found.Value.Items, note);
+    }
+
+    /// <summary>One finding per new symbol: its match in the index, else (issue 5544) its match among the new symbols before it, so logic copied twice inside the branch is found when main has none of it.</summary>
+    private static async ValueTask<Result<FindingSet>> Findings(Pass pass, List<FreshSymbol> fresh, CancellationToken cancellationToken)
+    {
+        var signatures = fresh.Select(f => Clones.Signature(f.Symbol.Tokens)).ToList();
+        var items = new List<DuplicateFinding>();
+        var inside = 0;
+        for (var i = 0; i < fresh.Count; i++)
+        {
+            var found = await Match(pass, fresh[i], cancellationToken).ConfigureAwait(false);
             if (found.IsError)
             {
                 return found.Error;
             }
 
-            if (found.Value is { } finding)
+            var finding = found.Value ?? Inside(pass, fresh, i, signatures);
+            if (finding is not null)
             {
-                findings.Add(finding);
+                items.Add(finding);
+                inside += found.Value is null ? 1 : 0;
             }
         }
 
-        var commit = reader.Header.Meta.Commit;
-        var note = string.Create(CultureInfo.InvariantCulture, $"checked {fresh.Value.Count} new or rewritten symbols at {Short(changes.Value.Head)} against the index at {Short(commit)}: {findings.Count} duplicates");
-        return new DuplicatesAnswer(DuplicatesState.Ok, repo, commit, changes.Value.Base, changes.Value.Head, fresh.Value.Count, findings, note);
+        return new FindingSet(items, inside);
     }
 
     /// <summary>The symbols the diff adds or mostly rewrites, in path then source order.</summary>

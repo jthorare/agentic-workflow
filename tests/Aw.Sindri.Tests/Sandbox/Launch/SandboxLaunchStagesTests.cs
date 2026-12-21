@@ -550,6 +550,8 @@ public sealed class SandboxLaunchStagesTests : IDisposable
         Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : null);
         var loginDir = built.Value.Login!.Handle.Value;
         Assert.True(File.Exists(Path.Combine(loginDir, "config", "mcp_config.json")));
+        Assert.Equal("{}\n", await File.ReadAllTextAsync(Path.Combine(loginDir, "antigravity-cli", "settings.json"), Token));
+        Assert.Contains("\"onboardingComplete\":true", await File.ReadAllTextAsync(Path.Combine(loginDir, "antigravity-cli", "cache", "onboarding.json"), Token), StringComparison.Ordinal);
         using var hooksDoc = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(loginDir, "config", "hooks.json"), Token));
         var named = hooksDoc.RootElement.GetProperty("aw:sindri-turn-hooks");
         Assert.Contains(LaunchFiles.TurnEndedSuffix, named.GetProperty("Stop")[0].GetProperty("command").GetString(), StringComparison.Ordinal);
@@ -584,6 +586,7 @@ public sealed class SandboxLaunchStagesTests : IDisposable
         Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : null);
         var loginDir = built.Value.Login!.Handle.Value;
         Assert.True(File.Exists(Path.Combine(loginDir, "config", "mcp_config.json")));
+        Assert.Equal("{}\n", await File.ReadAllTextAsync(Path.Combine(loginDir, "antigravity-cli", "settings.json"), Token));
         Assert.False(File.Exists(Path.Combine(loginDir, "config", "hooks.json")));
         Assert.False(Directory.Exists(Path.Combine(loginDir, "config", "skills")));
     }

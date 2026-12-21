@@ -12,11 +12,14 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 {
     private static readonly string[] _computed =
     [
-        nameof(HasIssue), nameof(HasPr), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel),
+        nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
         nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(LinkText), nameof(CanOpenInRex), nameof(RexTip),
         nameof(ShowStart), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
+        nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
+        nameof(LatestRunText), nameof(LatestRunTooltip), nameof(LatestRunError), nameof(HasLatestRunError),
+        nameof(WaitingQuestion), nameof(HasWaitingQuestion), nameof(HasLiveChatSession),
         nameof(BranchText), nameof(HasBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
     ];
 
@@ -147,18 +150,19 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>The 4-stage Clawban lifecycle rail: Todo · Agent · PR · Merged.</summary>
     public IReadOnlyList<BoardLifecycleStage> Stages { get; private set => Set(ref field, value); } = [];
 
-    /// <summary>True when the PR is broken: a failing check or a conflict (the red border).</summary>
-    public bool IsFailed => _pr is not null && (string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) || _pr.Conflict == true);
+    /// <summary>True when the PR is broken (failing check or conflict) or the latest workflow run failed (the red border).</summary>
+    public bool IsFailed => (_pr is not null && (string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) || _pr.Conflict == true)) || IsRunFailed;
 
-    /// <summary>True when the PR waits on a reviewer or on the author after a review, or a live session is asking (the amber border).</summary>
+    /// <summary>True when the PR waits on a reviewer or on the author after a review, a live session is asking, or a workflow run waits on the owner (the amber border).</summary>
     public bool IsWaiting => !IsFailed && (
         (_pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal)))
-        || (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase)));
+        || (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase))
+        || IsRunWaiting);
 
-    /// <summary>True when a session works on it and nothing is in its way (the blue border).</summary>
+    /// <summary>True when a session or workflow run works on it and nothing is in its way (the blue border).</summary>
     public bool IsActive => !IsFailed && !IsWaiting && (
         IsSessionOnly ? string.Equals(SessionState, "running", StringComparison.OrdinalIgnoreCase)
-        : (SessionCount > 0 || IsStarting));
+        : (SessionCount > 0 || IsStarting || IsRunRunning));
 
     /// <summary>True while a Start action is in flight.</summary>
     public bool IsStarting
@@ -239,11 +243,17 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>The Rex block a session of the card or its PR runs in, or null when none is known.</summary>
     public string? RexBlock { get; private set => Set(ref field, value); }
 
-    /// <summary>The first linked session id, if any.</summary>
-    internal string? PrimarySessionId => _sessions.Count > 0 ? _sessions[0] : null;
+    /// <summary>The first live linked session id (preferring an active workflow launch session), if any.</summary>
+    internal string? PrimarySessionId =>
+        LatestRunLaunchSession.Length > 0 ? LatestRunLaunchSession
+        : _sessions.Count > 0 ? _sessions[0]
+        : null;
 
-    /// <summary>True when Open in Rex has a block to focus.</summary>
-    public bool CanOpenInRex => RexBlock is not null;
+    /// <summary>True when the card has a live terminal session that can stream inside the side rail chat.</summary>
+    public bool HasLiveChatSession => !string.IsNullOrWhiteSpace(PrimarySessionId) && (!IsSessionOnly || TmuxBacked);
+
+    /// <summary>True when Open in Rex has a linked Rex block or a live session that Sindri can open in Rex.</summary>
+    public bool CanOpenInRex => RexBlock is not null || HasLiveChatSession;
 
     /// <summary>Why Open in Rex is off; null while it is on, so no empty tip shows.</summary>
     public string? RexTip => CanOpenInRex ? null : Labels.BoardRexOff;

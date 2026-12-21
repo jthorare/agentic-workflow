@@ -96,6 +96,81 @@ internal sealed partial class FakeSindriApi
         return Held<FocusRexResult>("focus " + block, FocusRexError is { } refused ? refused : new FocusRexResult(block, "rex-session"));
     }
 
+    public Task<Result<FocusRexResult>> FocusRexSession(Uri api, string session, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _boardCalls.Add("focus-session " + session);
+        }
+
+        if (NotReceived<FocusRexResult>(api) is { } unanswered)
+        {
+            return Held("focus-session " + session, unanswered);
+        }
+
+        return Held<FocusRexResult>("focus-session " + session, FocusRexError is { } refused ? refused : new FocusRexResult("blk_" + session, "rex-session"));
+    }
+
+    /// <summary>What GetMate and RestartMate answer: stopped until a restart.</summary>
+    public MateStatusView MateStatus { get; set; } = new("stopped", "snd-mate", ForwarderPort: null, "sindri-launch", Attach: null);
+
+    /// <summary>When set, RestartMate answers this refusal and the Mate stays stopped.</summary>
+    public Error? RestartMateError { get; set; }
+
+    /// <summary>The token the last RestartMate call carried; a test checks it was not cancelled.</summary>
+    public CancellationToken LastRestartMateToken { get; private set; }
+
+    /// <summary>The Mate calls made, in order: 'mate' and 'mate restart'.</summary>
+    public IReadOnlyList<string> MateCalls
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _boardCalls.Where(static c => c.StartsWith("mate", StringComparison.Ordinal))];
+            }
+        }
+    }
+
+    public Task<Result<MateStatusView>> GetMate(Uri api, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _boardCalls.Add("mate");
+        }
+
+        return Held<MateStatusView>("mate", MateStatus);
+    }
+
+    public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _boardCalls.Add("mate restart");
+            LastRestartMateToken = cancellationToken;
+            if (RestartMateError is null)
+            {
+                MateStatus = new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux -L sindri-launch attach -t snd-mate");
+            }
+        }
+
+        return Held<MateStatusView>("mate restart", RestartMateError is { } refused ? refused : MateStatus);
+    }
+
+    /// <summary>When set, RestoreRexWall answers this result instead of the default one.</summary>
+    public RestoreRexWallResult? RestoreWallResult { get; set; }
+
+    public Task<Result<RestoreRexWallResult>> RestoreRexWall(Uri api, string board, CancellationToken cancellationToken)
+    {
+        var key = $"wall {board} --restore";
+        lock (_gate)
+        {
+            _boardCalls.Add(key);
+        }
+
+        return Held<RestoreRexWallResult>(key, RestoreWallResult ?? new RestoreRexWallResult(board, ["block:1"], []));
+    }
+
     public Task<Result<SyncRexWallResult>> SyncRexWall(Uri api, string board, bool rebuild, CancellationToken cancellationToken)
     {
         var key = rebuild ? $"wall {board} --rebuild" : $"wall {board}";
@@ -450,6 +525,42 @@ internal sealed partial class FakeSindriApi
             var updated = _boards[idx].Board with { AutoMove = autoMove };
             _boards[idx] = _boards[idx] with { Board = updated };
             return Held<BoardSettingsResult>(call, new BoardSettingsResult(updated, Sequence: 1));
+        }
+    }
+
+    public Task<Result<ArchiveBoardResult>> ArchiveBoard(Uri api, string board, bool archived, CancellationToken cancellationToken)
+    {
+        var call = $"board-archive {board}|{(archived ? "archive" : "restore")}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<ArchiveBoardResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        if (BoardWriteError is { } refused)
+        {
+            return Held<ArchiveBoardResult>(call, refused);
+        }
+
+        lock (_gate)
+        {
+            var idx = _boards.FindIndex(b => string.Equals(b.Board.Id, board, StringComparison.Ordinal));
+            if (idx < 0)
+            {
+                return Held<ArchiveBoardResult>(call, new Error("SND-BOARD-404", ErrorKind.NotFound, "no such board"));
+            }
+
+            var row = _boards[idx].Board;
+            if (archived)
+            {
+                _boards.RemoveAt(idx);
+            }
+
+            return Held<ArchiveBoardResult>(call, new ArchiveBoardResult(row, Sequence: 1));
         }
     }
 
