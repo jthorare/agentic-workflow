@@ -10,6 +10,7 @@ public sealed class HostGroupsTests
 {
     private static readonly AgentId _claude = AgentId.From("claude-code");
     private static readonly AgentId _codex = AgentId.From("codex");
+    private static readonly AgentId _antigravity = AgentId.From("antigravity");
 
     private static GroupsInput Input(AgentId? target = null, bool write = true, bool attended = false, GithubCredentials github = GithubCredentials.None, SandboxSettings? settings = null, SandboxRepoSettings? repo = null, IReadOnlyList<string>? omit = null) =>
         new(settings, repo, target ?? _claude, write, attended, github, omit);
@@ -21,6 +22,9 @@ public sealed class HostGroupsTests
     {
         Assert.Equal(["api.anthropic.com"], HostGroups.Resolve(Input()).Single(g => g.Name == "model").Hosts);
         Assert.Equal(["api.openai.com", "chatgpt.com"], HostGroups.Resolve(Input(_codex)).Single(g => g.Name == "model").Hosts);
+        var agyHosts = HostGroups.Resolve(Input(_antigravity)).Single(g => g.Name == "model").Hosts;
+        Assert.Contains("daily-cloudcode-pa.googleapis.com", agyHosts, StringComparer.Ordinal);
+        Assert.Contains("oauth2.googleapis.com", agyHosts, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
