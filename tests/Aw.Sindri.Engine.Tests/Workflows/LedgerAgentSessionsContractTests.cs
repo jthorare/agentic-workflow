@@ -35,16 +35,16 @@ public sealed class LedgerAgentSessionsContractTests : AgentSessionsContract
     protected override async ValueTask Spend(IAgentSessions sessions, LaunchId launch, int sample, long tokens) =>
         await Append(EventTypes.SessionUsage, new SessionUsage(launch, sample, tokens / 2, tokens - (tokens / 2), AgentId.From("claude-code")), string.Create(CultureInfo.InvariantCulture, $"{EventTypes.SessionUsage}:{launch.Value}:{sample}"));
 
-    /// <summary>A Step's budget counts fresh input, cache writes and output, not the cache reads a session re-counts every turn.</summary>
+    /// <summary>A Step's budget counts fresh input, cache writes and output in full, and the cache reads a session re-counts every turn at a tenth.</summary>
     [Fact]
-    public async Task Usage_leaves_the_cache_reads_out_of_the_budgeted_tokens()
+    public async Task Usage_counts_the_cache_reads_at_a_tenth_of_the_budgeted_tokens()
     {
         var sessions = await Create();
         await Append(EventTypes.SessionUsage, new SessionUsage(A.FirstLaunchId, 1, InputTokens: 1_000, OutputTokens: 100, AgentId.From("claude-code"), Model: null, CacheReadTokens: 800), $"{EventTypes.SessionUsage}:{A.FirstLaunchId.Value}:1");
 
         var spent = await sessions.Usage(A.FirstLaunchId, TestContext.Current.CancellationToken);
 
-        Assert.Equal(300L, spent.Value);
+        Assert.Equal(380L, spent.Value);   // 200 fresh + 100 output + ceil(800 * 0.10)
     }
 
     /// <summary>A sample from before the split has no cache field: its input stands as it was.</summary>

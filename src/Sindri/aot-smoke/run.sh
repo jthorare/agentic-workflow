@@ -313,6 +313,9 @@ session_tty() { # a CLI that can't read the token, at a terminal (the server dec
   echo "## /sindri/mcp initialize, then tools/list (stateless)"
   mcp initialize '{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}' | jq -c '.result.serverInfo.name'
   mcp tools/list '{}' | jq -c '[.result.tools[].name]'
+  # The setup service's one hello-sindri run files "Hello from Sindri" (spec decision 19). Wait for it BEFORE the first request below: needs-you
+  # sorts by time, so a wait after that request left the two rows in the order of a race (about 1 s apart on a loaded box).
+  items_in new 1 120
   echo "## /sindri/mcp sindri_queue, sindri_request (files as session:mcp), sindri_item (not an id), sindri_decide (no such tool)"
   mcp tools/call '{"name":"sindri_queue","arguments":{}}' | jq -c '.result | {isError, groups: [.structuredContent.groups[].group]}'
   mcp tools/call '{"name":"sindri_request","arguments":{"kind":"note","text":"smoke"}}' | jq -c '.result | {isError, request: .structuredContent.requestId}'
@@ -322,7 +325,6 @@ session_tty() { # a CLI that can't read the token, at a terminal (the server dec
   human views rebuild </dev/null
   settle
   run status
-  items_in new 1 120   # the setup service's one hello-sindri run files "Hello from Sindri" (spec decision 19); wait for it so the lists' order is fixed
   human item add "Smoke item" </dev/null
   items_in new 2
   run queue

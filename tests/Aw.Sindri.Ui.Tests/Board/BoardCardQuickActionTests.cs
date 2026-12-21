@@ -186,6 +186,20 @@ public sealed class BoardCardQuickActionTests
     }
 
     [Fact]
+    public async Task The_moved_message_goes_when_the_card_moves_on_from_the_column_it_names()
+    {
+        var hub = await OpenBoard(SixColumnBoard(BoardSamples.Card("crd_backlog", "Backlog", "Scope card actions", issue: "SIN-121")));
+        var card = hub.Columns[0].Cards.Single();
+        await card.RunPrimaryQuickActionAsync(Token);
+
+        card.Update(BoardSamples.Card("crd_backlog", "To Do", "Scope card actions", issue: "SIN-121"));
+        Assert.Equal("Moved to To Do", card.QuickActionStatusText);
+
+        card.Update(BoardSamples.Card("crd_backlog", "Drafts", "Scope card actions", issue: "SIN-121"));   // Auto-move took it further (issue 5567)
+        Assert.Equal(string.Empty, card.QuickActionStatusText);
+    }
+
+    [Fact]
     public async Task Primary_quick_action_on_Backlog_moves_card_to_To_Do()
     {
         var hub = await OpenBoard(

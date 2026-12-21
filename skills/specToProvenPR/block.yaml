@@ -7,6 +7,7 @@ blocks:
     outputs:
       stages: { type: path, from: "artifacts[stages.md]" }
       epic:   { type: text, from: epic }
+      pr:     { type: text, from: pr }
     outcomes: { success: done }
     pushes: true
     maxDuration: 1d

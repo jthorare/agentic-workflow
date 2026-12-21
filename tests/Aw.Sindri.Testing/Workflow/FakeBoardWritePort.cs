@@ -12,6 +12,7 @@ public sealed class FakeBoardWritePort : IBoardWritePort
 {
     private readonly List<BoardToCreate> _boards = [];
     private readonly List<BoardCardToUpsert> _cardCalls = [];
+    private readonly List<BoardCardToLink> _linkCalls = [];
     private readonly List<BoardMade> _created = [];
     private readonly Dictionary<BoardCardId, CardState> _cards = [];
     private readonly HashSet<BoardCardId> _handsOff = [];
@@ -22,6 +23,9 @@ public sealed class FakeBoardWritePort : IBoardWritePort
 
     /// <summary>Recorded UpsertCard calls that succeeded.</summary>
     public IReadOnlyList<BoardCardToUpsert> Cards => _cardCalls;
+
+    /// <summary>Recorded LinkCard calls that succeeded.</summary>
+    public IReadOnlyList<BoardCardToLink> Links => _linkCalls;
 
     /// <summary>Optional injected failure returned by every call while non-null.</summary>
     public Error? Fail { get; set; }
@@ -76,6 +80,32 @@ public sealed class FakeBoardWritePort : IBoardWritePort
         }
 
         return ValueTask.FromResult(StoreCard(card, id, title));
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result<BoardCardLinkedResult>> LinkCard(BoardCardToLink link, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        if (Fail is not null)
+        {
+            return ValueTask.FromResult(Results.Failure<BoardCardLinkedResult>(Fail));
+        }
+
+        if (_handsOff.Contains(link.Card))
+        {
+            return ValueTask.FromResult(Results.Failure<BoardCardLinkedResult>(SindriErrors.CardHandsOff.With($"The card {link.Card.Value} is hands-off")));
+        }
+
+        if (!_cards.TryGetValue(link.Card, out var existing))
+        {
+            return ValueTask.FromResult(Results.Failure<BoardCardLinkedResult>(SindriErrors.CardNotFound.With($"No card {link.Card.Value}")));
+        }
+
+        var nextVersion = link.Primary && link.Kind == Core.Events.BoardCardLinkKind.Pr ? existing.Version + 1 : existing.Version;
+        var primaryPr = link.Primary && link.Kind == Core.Events.BoardCardLinkKind.Pr ? link.Reference : existing.PrimaryPr;
+        _cards[link.Card] = existing with { Version = nextVersion, PrimaryPr = primaryPr };
+        _linkCalls.Add(link);
+        return ValueTask.FromResult(Results.Success(new BoardCardLinkedResult(link.Card, nextVersion, primaryPr, Changed: true)));
     }
 
     private Error? ValidateCard(BoardCardToUpsert card)
@@ -133,5 +163,5 @@ public sealed class FakeBoardWritePort : IBoardWritePort
         return Results.Success(new BoardCardMade(id, card.Board, column, created.Version, Changed: true));
     }
 
-    private sealed record CardState(string Column, string Title, string? IssueKey, long Version);
+    private sealed record CardState(string Column, string Title, string? IssueKey, long Version, string? PrimaryPr = null);
 }

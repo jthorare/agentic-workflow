@@ -6,6 +6,9 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>The board picker (<see cref="BoardHubViewModel"/>, continued): with two boards or more, which one the page shows.</summary>
 internal sealed partial class BoardHubViewModel
 {
+    private readonly Dictionary<string, ComposedBoardView> _boardCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlyList<BoardBindingRowView>> _bindingsCache = new(StringComparer.Ordinal);
+
     /// <summary>The boards to pick from, oldest first.</summary>
     public ObservableCollection<BoardChoice> Boards { get; } = [];
 
@@ -43,15 +46,65 @@ internal sealed partial class BoardHubViewModel
         }
 
         _board = board;
-        OnChanged(nameof(SelectedBoard));
+        SyncSelectedBoardChoice();
+        ApplyCachedOrReading(board);
         if (_url is { } url)
         {
             CancelShown();
             _shownCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            CatchUp = CatchUpRead(url, _shownCts.Token);
+            CatchUp = CatchUpPick(url, board, _shownCts.Token);
         }
 
         return CatchUp;
+    }
+
+    private void SyncSelectedBoardChoice()
+    {
+        foreach (var choice in Boards)
+        {
+            choice.IsSelected = string.Equals(choice.Id, _board, StringComparison.Ordinal);
+        }
+
+        Changed(nameof(SelectedBoard), nameof(CanMakeRexWall), nameof(CanRestoreRexWall));
+    }
+
+    private async Task CatchUpPick(Uri url, string board, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ReadOne(url, board, ++_reads, cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            // navigated away or picked another board
+        }
+    }
+
+    private void ApplyCachedOrReading(string board)
+    {
+        if (_boardCache.TryGetValue(board, out var cached))
+        {
+            Show(cached);
+            if (_bindingsCache.TryGetValue(board, out var cachedBindings))
+            {
+                ApplyBindings(cachedBindings);
+            }
+
+            return;
+        }
+
+        Clear();
+        (IsReading, IsFailed, IsEmpty, FailedText) = (true, false, false, string.Empty);
+    }
+
+    private void PruneBoardCache(List<BoardChoice> choices)
+    {
+        var live = choices.Select(static c => c.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var stale in _boardCache.Keys.Where(k => !live.Contains(k)).ToList())
+        {
+            _ = _boardCache.Remove(stale);
+            _ = _bindingsCache.Remove(stale);
+        }
     }
 
     // Lists the boards and keeps the picked one, or falls back to the first when it is gone. A board already listed keeps its entry, so an open picker stays open.
@@ -67,6 +120,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         Patch.To(Boards, choices);
+        PruneBoardCache(choices);
         if (SelectedBoard is null)
         {
             _board = boards.Count > 0 ? boards[0].Id : null;

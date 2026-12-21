@@ -222,6 +222,17 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         return status.Exit == 0 ? string.Join('\n', status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(10)) : string.Empty;
     }
 
+    public async ValueTask<string?> CurrentBranch(string path, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(path))
+        {
+            return null;
+        }
+
+        var head = await GitProcess.Run(path, ["symbolic-ref", "--short", "--quiet", "HEAD"], cancellationToken).ConfigureAwait(false);
+        return head.Exit == 0 && head.Output.Trim().Length > 0 ? head.Output.Trim() : null;
+    }
+
     public async ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken)
     {
         if (!Directory.Exists(path))

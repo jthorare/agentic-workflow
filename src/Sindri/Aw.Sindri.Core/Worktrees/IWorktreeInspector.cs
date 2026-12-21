@@ -60,4 +60,10 @@ public interface IWorktreeInspector
     /// <param name="cancellationToken">Cancels the git call.</param>
     /// <returns>The 40-char commit sha, or null.</returns>
     public ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken);
+
+    /// <summary>The branch the worktree has checked out, or null when the folder is gone, HEAD is detached or this inspector can't tell.</summary>
+    /// <param name="path">The worktree's folder.</param>
+    /// <param name="cancellationToken">Cancels the git call.</param>
+    /// <returns>The short branch name, or null.</returns>
+    public ValueTask<string?> CurrentBranch(string path, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
 }

@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
@@ -42,9 +43,11 @@ internal static class SessionsServiceCollectionExtensions
                 ["~/.claude"] = AgentHomes.For(settings.Home, AgentId.From("claude-code")),
                 ["~/.codex"] = AgentHomes.For(settings.Home, AgentId.From("codex")),
             }))
+            .AddSingleton<IMateRexHost>(_ => new RexMateHost(new ProcessToolRunner(), environment))   // the Centralized Mate's Rex host: registered here so Launch needn't name Sessions
             .AddSingleton<IRexSessions>(new RexCliSessions(new ProcessToolRunner(), environment))   // Open in Rex (boards spec D6)
             .AddSingleton(new RexTerminalPaneSource(new ProcessToolRunner(), environment))   // a Rex block in an embedded pane (boards spec PR 4)
             .AddSingleton<ITerminalPaneSource, DualTerminalPaneSource>()   // dual-source live wall: tmux + Rex (boards spec PR 12)
-            .AddSingleton<ISessionSnapshot, SessionSnapshotStore>();
+            .AddSingleton<ISessionSnapshot, SessionSnapshotStore>()
+            .AddSingleton<Core.Gateway.IGatewayTokens, Gateway.InMemoryGatewayTokens>();   // the gateway endpoint's short-lived tokens
     }
 }

@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Testing;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Sessions;
 
@@ -74,5 +76,30 @@ public sealed class MacSourcesIntegrationTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void HostRules_and_macOS_sources_detect_a_real_tmux_server_socket_session_and_pane()
+    {
+        var table = Table();
+        using var server = PrivateTmux.Start("mac-host");
+        Assert.SkipWhen(server is null, "tmux isn't installed or its private server didn't start");
+        var (paneId, panePid) = Assert.NotNull(server.NewPane("sleep 120"));
+
+        var entries = table.Read(TestContext.Current.CancellationToken).Value.ToDictionary(static p => p.Pid);
+        var paneProcess = entries[panePid];
+        var pass = new SourcePass([], [], TimeSpan.FromSeconds(30), [], new FakeTimeProvider(KnownInstants.Epoch), TestContext.Current.CancellationToken);
+        var tmux = new TmuxCli(new FakeTimeProvider(KnownInstants.Epoch), "tmux", TimeSpan.FromSeconds(5));
+        var sources = new PassHostSources(pass, table, MacSessionSources.Sockets(), tmux, new FakeTeamNames(), new FakeTerminalNames());
+
+        var host = HostRules.Detect(new HostQuery(entries, paneProcess, new Dictionary<string, string>(StringComparer.Ordinal)), sources);
+
+        Assert.Equal("tmux", host.Kind);
+        Assert.NotNull(host.Tmux);
+        Assert.NotNull(host.Tmux.Socket);
+        Assert.True(Path.IsPathRooted(host.Tmux.Socket));
+        Assert.Equal(Path.GetFileName(server.Socket), Path.GetFileName(host.Tmux.Socket));
+        Assert.Equal("co2b", host.Tmux.Session);
+        Assert.Equal(paneId, host.Tmux.Pane);
     }
 }

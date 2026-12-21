@@ -1,7 +1,13 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Triage;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
@@ -173,6 +179,7 @@ internal static class WorkflowRunScenarios
                 return await Ask(host, Post("/sindri/workflow-runs/not-a-run/nodes/ask/answer", AnswerBody, human));
             case "answered":
                 _ = (await host.App.Services.GetRequiredService<IWorkflowRunStore>().Insert(new WorkflowRun(_ended, _id, 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, host.Now(), EndedAt: null), ct)).Value;
+                await SeedLowRiskQuestion(host, ct);
                 return await Ask(host, Post($"/sindri/workflow-runs/{Uri.EscapeDataString(_ended.Value)}/nodes/ask/answer", AnswerBody, human));
             case "already-ended":
                 await EndedRun(host, ct);
@@ -181,6 +188,31 @@ internal static class WorkflowRunScenarios
                 return await Ask(host, Post($"/sindri/workflow-runs/{Uri.EscapeDataString(_ended.Value)}/nodes/ask/answer", AnswerBody, human));
         }
     }
+
+    // Owner rule (2026-12-19): a session may answer a low-risk question, and an unknown risk counts as high (SND-TRIAGE-001), so the 'answered' run's question is seeded as a low-risk triage row.
+    private static async Task SeedLowRiskQuestion(GoldenHost host, CancellationToken ct)
+    {
+        var node = NodeId.From("ask");
+        var key = TriageRules.KeyOf(_ended, node, item: null);
+        var row = new InboxTriageRow(_ended, node, Item: null, TriageState.Held, TriageRisk.Low, "Which style?", ["yes"], AnsweredBy: null, host.Now());
+        var views = host.App.Services.GetRequiredService<IViewStore>();
+        _ = (await views.Open(ViewSchema.Version, ct)).Value;
+        var seed = Recorded.Of(host.App.Services.GetRequiredService<EventFactory>(), SeedEvent, new TriageReopened(key), sequence: 9_000);
+        var applied = (await views.Apply([seed], [new SeedTriageRow(key, row)], host.Now(), ct)).Value;
+        Assert.Null(applied.Stall);
+    }
+
+    private sealed class SeedTriageRow(string key, InboxTriageRow row) : IProjection
+    {
+        public IReadOnlyList<string> Views => [ViewNames.InboxTriage];
+
+        public bool Handles(string eventType) => string.Equals(eventType, SeedEvent, StringComparison.Ordinal);
+
+        public async ValueTask<Result<Unit>> Apply(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken) =>
+            await rows.Put(ViewNames.InboxTriage, key, row, cancellationToken).ConfigureAwait(false);
+    }
+
+    private const string SeedEvent = "test.seed";
 
     // A run that waits on the node 'agent' (a running run) unless the scenario says otherwise; the fake control holds the node the way the workflow would.
     private static async Task<string> AgentNode(GoldenHost host, string slug, string scenario, (string Name, string Value)[] human, CancellationToken ct)
