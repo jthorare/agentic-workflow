@@ -111,6 +111,56 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
         }
     }
 
+    [Fact]
+    [SupportedOSPlatform("macos")]
+    public async Task Real_sandbox_exec_resolves_realpath_of_cs_bin_stamp_and_runs_mktemp_without_tmpdir()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        var processes = new SandboxProcesses();
+        var options = new SeatbeltOptions("/usr/bin/sandbox-exec", "/usr/bin/git", TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30));
+        var secrets = new LaunchSecretRegistry();
+        var sandbox = new SeatbeltSandbox(options, processes, secrets, new FakeTimeProvider(), _ => 51234, SandboxPaths.SeatbeltTemp);
+        var fixture = await CreateFixtureAsync(processes, TestContext.Current.CancellationToken);
+        var csBin = fixture.Request.Host.StateDir + "/bin/cs/stamp-1";
+        _ = Directory.CreateDirectory(csBin);
+        var fakeSindri = csBin + "/sindri";
+        await File.WriteAllTextAsync(fakeSindri, "#!/bin/sh\necho ok\n", TestContext.Current.CancellationToken);
+        var request = fixture.Request with { Host = fixture.Request.Host with { CsBinDir = csBin } };
+        var built = sandbox.Plan(request);
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : string.Empty);
+        secrets.Put(built.Value.Launch, new Dictionary<string, string>(StringComparer.Ordinal) { ["AW_SINDRI_LAUNCH_SECRET"] = "test-launch-secret-value" });
+
+        try
+        {
+            var check = await sandbox.SelfCheck(built.Value, TestContext.Current.CancellationToken);
+            Assert.True(check.IsSuccess, check.IsError ? check.Error.Message : string.Empty);
+
+            var wrapped = sandbox.Wrap(built.Value, ["/bin/sh", "-c", CsBinVerificationScript(fakeSindri)]);
+            Assert.True(wrapped.IsSuccess, wrapped.IsError ? wrapped.Error.Message : string.Empty);
+
+            var run = processes.Run(wrapped.Value[0], [.. wrapped.Value.Skip(1)], TimeSpan.FromSeconds(15));
+            Assert.True(run.Succeeded, string.Create(CultureInfo.InvariantCulture, $"cs-bin realpath/mktemp failed (exit {run.ExitCode}): stdout={run.Output} stderr={run.Error}"));
+        }
+        finally
+        {
+            sandbox.Discard(built.Value);
+        }
+    }
+
+    private static string CsBinVerificationScript(string fakeSindri) => string.Join('\n', [
+        "set -e",
+        $"r=$(/usr/bin/perl -MCwd=realpath -e 'print realpath($ARGV[0]) // die $!' {SandboxCanaries.Quote(fakeSindri)})",
+        $"[ \"$r\" = {SandboxCanaries.Quote(fakeSindri)} ] || {{ echo \"bad realpath: $r\"; exit 1; }}",
+        "unset TMPDIR",
+        "d=$(mktemp -d)",
+        "[ -d \"$d\" ] || { echo \"mktemp failed: $d\"; exit 1; }",
+        "rmdir \"$d\"",
+    ]);
+
     private async Task<RealExecFixture> CreateFixtureAsync(SandboxProcesses processes, CancellationToken ct)
     {
         var home = _root + "/home";

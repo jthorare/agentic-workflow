@@ -97,6 +97,42 @@ internal static class SandboxShims
         + "if [ -z \"$token\" ]; then echo \"gh: the GitHub token is not available in this Step ($token_file is missing or empty). " + SandboxStatusLine.Refusal + "\" >&2; exit 1; fi\n"
         + "GH_TOKEN=$token\nexport GH_TOKEN\nexec \"$real\" \"$@\"\n";
 
+    /// <summary>The read-only `gh` shim for non-push sandbox Steps: proxies read-only gh commands through Sindri on the host so no GitHub token enters the sandbox.</summary>
+    internal static string ReadOnlyGhScript(string sindriPath) =>
+        "#!/bin/sh\n# Sindri read-only sandbox shim for gh: proxies read-only commands to the host without exposing any GitHub token.\n"
+        + "exec " + Quote(sindriPath) + " sandbox gh-read -- \"$@\"\n";
+
+    /// <summary>The macOS Seatbelt `mktemp` shim: macOS /usr/bin/mktemp ignores TMPDIR unless given a template path, hitting denied DARWIN_USER_TEMP_DIR; this rewrites template-less and -t calls into <paramref name="tempDir"/>.</summary>
+    internal static string MacOsMktempScript(string realMktemp, string tempDir) =>
+        "#!/bin/sh\n# Sindri Seatbelt shim for mktemp: keeps template-less and -t calls inside the launch's writable temp dir (macOS mktemp otherwise hits DARWIN_USER_TEMP_DIR).\n"
+        + "real=" + Quote(realMktemp) + "\ndir=" + Quote(tempDir) + "\nTMPDIR=$dir\nexport TMPDIR\n"
+        + "has_pos=0; prefix=; skip=\n"
+        + "for a in \"$@\"; do\n"
+        + "  if [ \"$skip\" = t ]; then prefix=$a; skip=; continue; fi\n"
+        + "  if [ \"$skip\" = p ]; then dir=$a; skip=; continue; fi\n"
+        + "  case \"$a\" in\n"
+        + "    --) has_pos=1; break ;;\n"
+        + "    -t) skip=t ;;\n"
+        + "    -t*) prefix=${a#-t} ;;\n"
+        + "    -p) skip=p ;;\n"
+        + "    -p*) dir=${a#-p} ;;\n"
+        + "    -*) ;;\n"
+        + "    *) has_pos=1 ;;\n"
+        + "  esac\n"
+        + "done\n"
+        + "if [ \"$has_pos\" = 1 ]; then exec \"$real\" \"$@\"; fi\n"
+        + "n=$#; i=0; skip=\n"
+        + "while [ \"$i\" -lt \"$n\" ]; do\n"
+        + "  a=$1; shift; i=$((i + 1))\n"
+        + "  if [ -n \"$skip\" ]; then skip=; continue; fi\n"
+        + "  case \"$a\" in\n"
+        + "    -t|-p) skip=1 ;;\n"
+        + "    -t*|-p*) ;;\n"
+        + "    *) set -- \"$@\" \"$a\" ;;\n"
+        + "  esac\n"
+        + "done\n"
+        + "exec \"$real\" \"$@\" \"$dir/${prefix:-tmp}.XXXXXXXXXX\"\n";
+
     /// <summary>The git credential helper: answers `get` for https://github.com only; `store` and `erase` read their input and do nothing.</summary>
     internal static string CredentialHelperScript(string tokenFile) =>
         "#!/bin/sh\n# Sindri sandbox git credential helper: the agent GitHub App token for github.com over https, read at each call.\n"
