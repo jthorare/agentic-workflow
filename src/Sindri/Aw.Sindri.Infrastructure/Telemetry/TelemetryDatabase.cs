@@ -92,15 +92,7 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var dir = Path.GetDirectoryName(_dbPath);
-            if (!string.IsNullOrEmpty(dir))
-            {
-                _ = Directory.CreateDirectory(dir);
-                if (!OperatingSystem.IsWindows())
-                {
-                    File.SetUnixFileMode(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-                }
-            }
+            EnsureParentDirectory(_dbPath);
 
             var conn = OpenConnection();
             await using (conn.ConfigureAwait(false))
@@ -219,6 +211,22 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
             }
 
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static void EnsureParentDirectory(string dbPath)
+    {
+        var dir = Path.GetDirectoryName(dbPath);
+        if (string.IsNullOrEmpty(dir))
+        {
+            return;
+        }
+
+        var created = !Directory.Exists(dir);
+        _ = Directory.CreateDirectory(dir);
+        if (created && !OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
     }
 

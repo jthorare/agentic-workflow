@@ -1,12 +1,12 @@
 using System.Net;
 using System.Text;
 using Aw.Kernel;
-using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Host.Proxy;
 using Aw.Sindri.Infrastructure.Telemetry;
+using Aw.Sindri.Tests.Sandbox.Egress;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -20,7 +20,8 @@ public sealed class LlmProxyServiceTests
     [Trait("Lane", "unit")]
     public async Task HandleAsync_RefusesOriginHeader_With403SndApi008()
     {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"telemetry-{RealTime.NewGuid():N}.db");
+        using var temp = new TempDirectory();
+        var dbPath = Path.Combine(temp.Path, "telemetry.db");
         await using var db = new TelemetryDatabase(dbPath, 10m);
         var service = CreateService(db, new StubLaunchFiles(valid: true), new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)));
 
@@ -42,7 +43,8 @@ public sealed class LlmProxyServiceTests
     [Trait("Lane", "unit")]
     public async Task HandleAsync_RefusesInvalidLaunchToken_With403SndAuth003()
     {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"telemetry-{RealTime.NewGuid():N}.db");
+        using var temp = new TempDirectory();
+        var dbPath = Path.Combine(temp.Path, "telemetry.db");
         await using var db = new TelemetryDatabase(dbPath, 10m);
         var service = CreateService(db, new StubLaunchFiles(valid: false), new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)));
 
@@ -63,9 +65,11 @@ public sealed class LlmProxyServiceTests
     [Trait("Lane", "unit")]
     public async Task HandleAsync_StripsInboundAuthHeaders_AndInjectsSecret()
     {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"telemetry-{RealTime.NewGuid():N}.db");
+        using var temp = new TempDirectory();
+        var dbPath = Path.Combine(temp.Path, "telemetry.db");
         await using var db = new TelemetryDatabase(dbPath, 10m);
-        _ = await db.InitializeAsync(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero), TestContext.Current.CancellationToken);
+        var init = await db.InitializeAsync(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero), TestContext.Current.CancellationToken);
+        Assert.True(init.IsSuccess);
 
         HttpRequestMessage? captured = null;
         var handler = new StubHandler(req =>
