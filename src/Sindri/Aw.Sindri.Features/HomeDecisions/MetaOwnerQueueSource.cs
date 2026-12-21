@@ -21,6 +21,9 @@ internal sealed class MetaOwnerQueueSource(IMetaTeamReader team, ITextScrubber s
     /// <summary>The 'asking' reason weight (home spec §4.2 defaults).</summary>
     internal const int Weight = 6;
 
+    /// <summary>The weight of a health alert (home spec §4.2: below 'asking').</summary>
+    internal const int AlertWeight = 4;
+
     /// <summary>The longest question a title carries.</summary>
     internal const int TitleChars = 160;
 
@@ -41,10 +44,18 @@ internal sealed class MetaOwnerQueueSource(IMetaTeamReader team, ITextScrubber s
         }
 
         var name = board.Team;
+        if (MetaQueryRules.TeamProblem(name) is { } teamProblem)
+        {
+            return HomeSourceResult.Failed(SourceName, SafeText.Clean(scrubber, "aw-meta named a team this build refuses: " + teamProblem, TitleChars));   // why: the name goes into every key and into the aw-meta command line
+        }
+
         var elsewhere = await AnsweredElsewhere(held, name, cancellationToken).ConfigureAwait(false);
+        // why: only a read of meta.db carries the event log; a read through the program has no events, so it says nothing about the alerts and must not clear them
+        var alerts = board.Outcome == MetaReadOutcome.Database ? MetaHealthAlerts.Open([.. board.AlertEvents.Concat(board.Events).DistinctBy(static e => e.Id)]).Select(a => AlertSighting(name, a, now)) : [];
+        var prefix = board.Outcome == MetaReadOutcome.Database ? HomeDecisionIdentity.MetaTeam(name) : HomeDecisionIdentity.MetaTeam(name) + "q";
         return new HomeSourceResult(
-            new HomeSourceRead(SourceName, Ok: true) { KeyPrefix = HomeDecisionIdentity.MetaTeam(name) },
-            [.. board.OwnerQuestions.Where(static q => q.Number > 0).Select(q => Sighting(name, q, now)), .. held.SelectMany(h => Answered(h, name, board.AnsweredQuestions)), .. elsewhere]);
+            new HomeSourceRead(SourceName, Ok: true) { KeyPrefix = prefix },
+            [.. board.OwnerQuestions.Where(static q => q.Number > 0).Select(q => Sighting(name, q, now)), .. alerts, .. held.SelectMany(h => Answered(h, name, board.AnsweredQuestions)), .. elsewhere]);
     }
 
     // The answers to the held questions of every team but the selected one, each team read once. A team that can't be read has no answers, so its rows stay.
@@ -75,6 +86,38 @@ internal sealed class MetaOwnerQueueSource(IMetaTeamReader team, ITextScrubber s
 
     // why: whole seconds, so meta.db and the program's JSON give the same value
     private static string Asked(MetaOwnerQuestion question) => question.AskedAt.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+
+    // A health alert: a decision row the owner or the meta lane acts on. It goes away when aw-meta stops listing it (the lane is back up, the problem resolved).
+    private HomeSighting AlertSighting(string name, MetaAlert alert, DateTimeOffset now)
+    {
+        var who = SafeText.Clean(scrubber, alert.Who, 64);
+        var row = new HomeRow(
+            HomeRowId.From("meta:alert:" + alert.Id),
+            Version: 1,
+            HomeKind.Decision,
+            HomeGroup.NeedsYou,
+            SafeText.Clean(scrubber, alert.Text, TitleChars),
+            [new HomeFact(HomeFactKind.Why, alert.Why), new HomeFact(HomeFactKind.Ref, "alert"), new HomeFact(HomeFactKind.From, who)],
+            WaitsOn: alert.Channel == HomeChannel.Minion ? "agent" : "you",
+            alert.At,
+            new HomeRank(Blocks: 0, AlertWeight, SinceRank: 0, Position: 0),
+            BlocksList: [],
+            Links: [],
+            HomeState.Open,
+            SnoozeUntil: null,
+            DoneAt: null,
+            Actions: ["open-session"],
+            new HomeSource(SourceName, now, Connection: null),
+            Decision: null,
+            Channel: alert.Channel);
+        return new HomeSighting(
+            HomeDecisionIdentity.MetaAlert(name, alert.Id),
+            new HomeSurface(SourceName, "alert:" + alert.Id),
+            row,
+            new HomeDecisionFacts(Version: alert.EventId.ToString(CultureInfo.InvariantCulture)),
+            alert.Channel == HomeChannel.Minion ? HomeUrgency.Waiting : HomeUrgency.Blocking,
+            alert.Channel == HomeChannel.Minion ? "The meta lane restarts it" : "Look at the session");
+    }
 
     private HomeSighting Sighting(string name, MetaOwnerQuestion question, DateTimeOffset now)
     {

@@ -22,6 +22,27 @@ public sealed class UiPreferencesTests
     }
 
     [Fact]
+    public void The_review_chat_width_and_custom_buttons_round_trip_through_the_file()
+    {
+        var chat = new ReviewChatPrefs(512, [new ReviewActionPref("Checkout", ReviewActionPref.Shell, "gh pr checkout {number}"), new ReviewActionPref("Triage", ReviewActionPref.Workflow, "triage-pr")]);
+
+        var read = PreferencesJson.Read(PreferencesJson.Write(UiPreferences.Defaults with { ReviewsChat = chat }));
+
+        Assert.Equal(512, read.ReviewsChat?.Width);
+        Assert.Equal(["Checkout|shell|gh pr checkout {number}", "Triage|workflow|triage-pr"], read.ReviewsChat?.Actions?.Select(static a => $"{a.Label}|{a.Kind}|{a.Command}"), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void The_review_chat_width_is_clamped_and_a_button_without_words_or_a_known_kind_is_dropped()
+    {
+        var clamped = (UiPreferences.Defaults with { ReviewsChat = new ReviewChatPrefs(5000, [new ReviewActionPref(" ", "shell", "x"), new ReviewActionPref("Run", "other", "x"), new ReviewActionPref("Run", "shell", "x")]) }).Clamp();
+
+        Assert.Equal(ReviewChatPrefs.MaxWidth, clamped.ReviewsChat?.Width);
+        Assert.Equal(["Run"], clamped.ReviewsChat?.Actions?.Select(static a => a.Label), StringComparer.Ordinal);
+        Assert.Equal(ReviewChatPrefs.DefaultWidth, PreferencesJson.Read(Encoding.UTF8.GetBytes("{\"version\":1}")).ReviewsChat?.Width ?? ReviewChatPrefs.DefaultWidth);
+    }
+
+    [Fact]
     public void Seen_suggested_pages_round_trip_through_the_file()
     {
         var seen = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["aw/concept:billing"] = ["surface:route/GET:/a", "surface:route/GET:/b"] };

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
@@ -94,10 +95,10 @@ internal sealed partial class ShellViewModel
     internal void OpenReviews() => GoTo(PageId.Reviews);
 
     [MemberNotNull(nameof(Reviews), nameof(ReviewPage), nameof(ReviewFix))]
-    private void InitReviews()
+    private void InitReviews(WindowPorts ports)
     {
         Reviews = new ReviewsPageViewModel(_api, _clock, _store);
-        ReviewPage = new ReviewPageViewModel(_api, memory: null, _store);
+        ReviewPage = new ReviewPageViewModel(_api, memory: null, _store, ports.Terminal);
         ReviewPage.Opened += (_, e) => _ = Reviews.MarkSeen(e.Repo, e.Number, e.HeadSha);
         ReviewFix = new ReviewFixSheetViewModel(_api, _clock);
         Reviews.LibraryRequested += (_, _) =>

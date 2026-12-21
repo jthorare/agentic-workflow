@@ -94,7 +94,7 @@ public sealed class SandboxPlanSkillStateTests
     public void Seatbelt_allows_reading_toolkit_subfolders_and_keeps_unrelated_files_denied()
     {
         const string toolkit = Req.Home + "/personal/agentic-workflow";
-        var built = SandboxPlanner.Build(Aw.Sindri.Core.Sandbox.SandboxMechanism.Seatbelt, Skill(Req.WriteScope) with { Host = Req.Host with { IsMacOs = true, ToolkitDir = toolkit } });
+        var built = SandboxPlanner.Build(Core.Sandbox.SandboxMechanism.Seatbelt, Skill(Req.WriteScope) with { Host = Req.Host with { IsMacOs = true, ToolkitDir = toolkit } });
         Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : string.Empty);
 
         var profile = SeatbeltProfile.Render(built.Value, Req.RunArea);

@@ -89,12 +89,12 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    /// <summary>Open in Rex: asks Sindri to focus the card's Rex block. A refusal shows as the card's note; a second call before the answer does nothing.</summary>
+    /// <summary>Open in Rex: asks Sindri to focus the card's Rex block, or open its live tmux session in Rex. A refusal shows as the card's note; a second call before the answer does nothing.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that ends when Sindri answered.</returns>
     internal async Task OpenInRex(CancellationToken cancellationToken)
     {
-        if (_focusingRex || RexBlock is not { } block)
+        if (_focusingRex || !CanOpenInRex)
         {
             return;
         }
@@ -103,7 +103,12 @@ internal sealed partial class BoardCardViewModel
         try
         {
             NoteText = string.Empty;
-            if (await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true) is { } failed)
+            var failed = RexBlock is { } block
+                ? await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true)
+                : PrimarySessionId is { Length: > 0 } session
+                    ? await (_ports.FocusRexSession ?? _ports.FocusRex)(session, cancellationToken).ConfigureAwait(true)
+                    : null;
+            if (failed is not null)
             {
                 NoteText = Labels.BoardRexFailed(failed);
             }

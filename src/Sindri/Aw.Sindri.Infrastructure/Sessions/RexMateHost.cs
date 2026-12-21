@@ -4,13 +4,12 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Processes;
-using Aw.Sindri.Infrastructure.Sessions;
 
-namespace Aw.Sindri.Infrastructure.Launch;
+namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
 /// Hosts the Centralized Mate natively as a Rex terminal session (<see cref="MateSession.RexLabel"/>) when Rex is
-/// installed and answering. Returns null when Rex is unavailable so <see cref="MateStarter"/> falls back to tmux.
+/// installed and answering. Returns null when Rex is unavailable so MateStarter falls back to tmux.
 /// </summary>
 internal sealed class RexMateHost(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null) : IMateRexHost
 {

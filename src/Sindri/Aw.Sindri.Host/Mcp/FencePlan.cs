@@ -192,6 +192,13 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("binding.filter.titleContains"), new("binding.inputMap", EveryString: true),
     ]);
 
+    /// <summary>GET /sindri/home for a fenced caller: each row's title and fact texts. A lane's question or an alert's words came from another program, and an agent session reads them (issue 4918, aw-meta owner queue bridge).</summary>
+    internal static FencePlan HomeRows { get; } = new("sindri:decision",
+    [
+        new("needsYou[].title"), new("needsYou[].facts[].text"), new("needsYou[].decision.nextAction"), new("needsYou[].decision.project"),
+        new("moving[].title"), new("moving[].facts[].text"), new("moving[].decision.nextAction"), new("moving[].decision.project"),
+    ]);
+
     /// <summary>GET /sindri/home/rows/{id} of a decision for a fenced caller: the title and every text the asker or a person wrote (issue 5251).</summary>
     internal static FencePlan HomeDecision { get; } = new("sindri:decision",
     [
