@@ -10289,9 +10289,13 @@ const Aw.Context.Core.Engine.PageRules.MaxNameLength = 80 -> int
 const Aw.Context.Core.Engine.PageRules.MaxPages = 200 -> int
 Aw.Context.Core.Engine.ContextRepo.Pages.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.PagePin!>!
 Aw.Context.Core.Engine.ContextRepo.Pages.init -> void
+Aw.Context.Core.Engine.ContextRepo.LivingDocs.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Context.Core.Engine.ContextRepo.LivingDocs.init -> void
 Aw.Context.Core.Engine.PageSlugs
 Aw.Context.Core.Engine.ProfileRepoEntry.Pages.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.PagePin!>?
 Aw.Context.Core.Engine.ProfileRepoEntry.Pages.init -> void
+Aw.Context.Core.Engine.ProfileRepoEntry.LivingDocs.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Context.Core.Engine.ProfileRepoEntry.LivingDocs.init -> void
 static Aw.Context.Core.Engine.PageSlugs.Of(string? name) -> string!
 static Aw.Context.Core.Engine.PageSlugs.Unique(string! slug, System.Collections.Generic.ISet<string!>! taken) -> string!
 Aw.Context.Core.Concepts.PinScope

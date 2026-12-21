@@ -39,6 +39,7 @@ internal static partial class CommandTable
             ["index", .. var rest] => await Index(client, output, host).Run(rest, ct, signals.Again).ConfigureAwait(false),
             ["library", .. var rest] => await new LibraryVerbs(Index(client, output, host), client, output).Run(rest, ct, signals.Again).ConfigureAwait(false),
             ["review", "receipt", .. var rest] => await new ReviewReceiptVerbs(client, output, host.Start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),   // a Sindri-launched reviewer's receipt (issue 5222): never starts serve
+            ["artifact", .. var rest] => await new ArtifactVerbs(client, output, host.Start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),   // 'artifact attach': the owner's proofs to a PR; never starts serve
             ["review", "readiness", .. var rest] => await ReviewReadinessCommand.Run(rest, host.Services, output, ct).ConfigureAwait(false),   // in process: reads the forge and the local records, never starts or contacts serve (issue 5222)
             ["transcripts", .. var rest] => await TranscriptsCommand.Run(rest, host.Services, output, fence: TranscriptsCommand.Fenced(session), ct).ConfigureAwait(false),   // in process: reads the transcript files, never starts or contacts serve; fenced unless a person is on a terminal
             _ => await UnknownVerb(args, output).ConfigureAwait(false),
