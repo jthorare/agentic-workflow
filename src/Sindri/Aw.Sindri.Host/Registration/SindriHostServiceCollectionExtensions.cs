@@ -58,6 +58,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<WorkflowResumeRecoveryHost>()
         .AddHostedService<InboxTriageDispatchHost>()   // the queued triage dispatches and their waits run here, off the request that posted the question (Boards PR 7)
         .AddHostedService<RunItemRepairHost>()
+        .AddHostedService<BoardRunOutcomesHost>()   // Auto-move of runs that ended while nothing could move their card (issue 5567)
         .AddHostedService<LostSessionsHost>()
         .AddHostedService<SessionUsageHost>()
         .AddHostedService<WorktreeSizeHost>()   // the worktree list's folder sizes (issue 5042)

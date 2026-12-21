@@ -234,7 +234,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
     private string? Text(string? typed, int max) => BoardCardRules.Line(typed, max) is { } line ? BoardCardRules.Line(scrubber.Scrub(line), max) : null;
 
     // why: one key for every write that bumps the version, whatever its kind: a move, a hands-off flag, a reopen and a primary PR that read the same version can't all be recorded
-    private static string Versioned(BoardCardId card, long version) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"board.card:{card.Value}:v{version}");
+    internal static string Versioned(BoardCardId card, long version) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"board.card:{card.Value}:v{version}");
 
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
 

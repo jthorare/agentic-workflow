@@ -391,4 +391,23 @@ public sealed class BoardCardViewModelTests
         var withRun = BoardSamples.Board([BoardSamples.Card("crd_1", "To Do", "Spec") with { LatestRun = new BoardCardRunSummaryView("stage-todo-design@1:1", "stage-todo-design", "running") }], [], leftBehind: 0, BoardSamples.Github);
         Assert.NotEqual(BoardSignature.Of(baseBoard), BoardSignature.Of(withRun), StringComparer.Ordinal);
     }
+
+    [Fact]
+    public void Why_auto_move_left_the_card_shows_on_it_and_goes_with_the_next_answer_without_it()
+    {
+        const string Why = "Auto-move stopped: this card already went through To Do on its own since a person last moved it. Move it by hand to start again.";
+        var plain = BoardSamples.Card("crd_1", "To Do", "Spec");
+        var stopped = plain with { Card = plain.Card with { AutoMove = new BoardCardAutoMoveView("chain-stopped", Why) } };
+
+        var card = new BoardCardViewModel(stopped, Ports);
+        Assert.Equal((true, Why), (card.HasAutoMoveNote, card.AutoMoveNote));
+        Assert.Contains(Why, card.Name, StringComparison.Ordinal);
+
+        card.Update(plain);
+        Assert.Equal((false, string.Empty), (card.HasAutoMoveNote, card.AutoMoveNote));
+        Assert.NotEqual(
+            BoardSignature.Of(BoardSamples.Board([plain], [], leftBehind: 0, BoardSamples.Github)),
+            BoardSignature.Of(BoardSamples.Board([stopped], [], leftBehind: 0, BoardSamples.Github)),
+            StringComparer.Ordinal);
+    }
 }

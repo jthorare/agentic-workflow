@@ -43,6 +43,7 @@ public sealed class BoardBindingsHttpAndMcpTests
         using (var doc = JsonDocument.Parse(initial.Body))
         {
             Assert.Equal((boardId, false, 0), (doc.RootElement.GetProperty("board").GetString(), doc.RootElement.GetProperty("autoMove").GetBoolean(), doc.RootElement.GetProperty("bindings").GetArrayLength()));
+            Assert.Equal(0, doc.RootElement.GetProperty("circles").GetArrayLength());
         }
 
         Assert.Equal(HttpStatusCode.OK, (await host.Http.Ask(Post($"/sindri/boards/{boardId}/settings", """{"autoMove":true}""", human))).Status);

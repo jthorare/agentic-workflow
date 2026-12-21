@@ -34,7 +34,7 @@ internal sealed class ListBoardBindingsService(IViewReader views, ICallerContext
         }
 
         var listed = await views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, boardId.Value, cancellationToken).ConfigureAwait(false);
-        return listed.IsError ? listed.Error : new ListBoardBindingsResponse(row.Id, row.AutoMove, Ordered(listed.Value));
+        return listed.IsError ? listed.Error : new ListBoardBindingsResponse(row.Id, row.AutoMove, Ordered(listed.Value), BoardBindingCircles.Sentences(listed.Value));
     }
 
     private static List<BoardBindingRow> Ordered(IReadOnlyList<BoardBindingRow> rows) =>

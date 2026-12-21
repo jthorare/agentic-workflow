@@ -216,7 +216,9 @@ internal sealed partial class BoardHubViewModel
         var rows = listed.Value.Bindings ?? [];
         _bindingsCache[boardId] = rows;
         BoardAutoMove = listed.Value.AutoMove;
+        _circles = listed.Value.Circles ?? [];
         ApplyBindings(rows);
+        Changed(nameof(BindingCircles), nameof(HasBindingCircles));
     }
 
     private async Task LoadAvailableWorkflowsAsync(Uri url, CancellationToken cancellationToken)
@@ -271,6 +273,7 @@ internal sealed partial class BoardHubViewModel
     private void ClearSettings()
     {
         IsSettingsOpen = false;
+        _circles = [];
         IsArchiveConfirming = false;
         BoardAutoMove = false;
         _rawBindings = [];

@@ -148,6 +148,11 @@
               <Border x:Name="BoardAutoMovePill" Classes="status-chip ok" IsVisible="{Binding BoardAutoMove}" VerticalAlignment="Center" Margin="0,2,6,2">
                 <TextBlock Text="{Binding AutoMoveText}" />
               </Border>
+              <Border x:Name="BoardCirclesPill" Classes="status-chip waiting" IsVisible="{Binding HasBindingCircles}" VerticalAlignment="Center" Margin="0,2,6,2"
+                      ToolTip.Tip="{Binding BindingCircles}" AutomationProperties.Name="{Binding BindingCircles}"
+                      AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                <TextBlock Text="{Binding CirclesText}" AutomationProperties.AccessibilityView="Raw" />
+              </Border>
               <ToggleButton x:Name="BoardSettingsButton" Classes="toggle-chip interactive board-workflows-btn"
                             IsChecked="{Binding IsSettingsOpen, Mode=OneWay}" Click="OnToggleSettings" Margin="0,2,6,2"
                             AutomationProperties.Name="{Binding WorkflowsButtonName}">
@@ -358,6 +363,10 @@
                                 <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"
                                            Classes.failed="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" Classes.done="{Binding IsStatusDone}"
                                            Text="{Binding StatusLine}" IsVisible="{Binding HasStatusLine}" TextTrimming="CharacterEllipsis" />
+
+                                <!-- Why Auto-move left the card here (issue 5567) -->
+                                <TextBlock x:Name="AutoMoveNote" Classes="board-card-status waiting" Text="{Binding AutoMoveNote}" IsVisible="{Binding HasAutoMoveNote}"
+                                           TextWrapping="Wrap" />
 
                                 <TextBlock Classes="caption subtle" Text="{Binding WorkText}" IsVisible="{Binding HasWork}" />
 
