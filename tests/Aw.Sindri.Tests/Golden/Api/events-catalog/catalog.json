@@ -99,6 +99,13 @@
       ]
     },
     {
+      "type": "collision.detected",
+      "keyShape": "collision.detected:<firstWorktree>:<secondWorktree>:<fileSetHash>:<severity>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "connection.needs-sign-in",
       "keyShape": "connection.needs-sign-in:<name>:<atTicks>",
       "invalidates": [
