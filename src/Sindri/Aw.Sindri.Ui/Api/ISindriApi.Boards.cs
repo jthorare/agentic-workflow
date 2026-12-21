@@ -26,6 +26,13 @@ internal partial interface ISindriApi
     /// <returns>The block and its session, the API's refusal (SND-BOARD-005 when Rex can't), or SND-UI-002/003.</returns>
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/rex/focus: opens (or focuses) a Rex session attached to a live Sindri session.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="session">The live session ref ('provider/id' or owned launch session id).</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The opened Rex block and session, the API's refusal (SND-BOARD-005 when Rex can't), or SND-UI-002/003.</returns>
+    public Task<Result<FocusRexResult>> FocusRexSession(Uri api, string session, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/mate: where the Centralized Mate stands. Reads only; it starts nothing.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
