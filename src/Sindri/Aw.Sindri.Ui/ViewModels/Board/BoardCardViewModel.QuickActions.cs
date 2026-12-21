@@ -263,12 +263,12 @@ internal sealed partial class BoardCardViewModel
 
     private async Task ExecuteOpenRexQuickActionAsync(CancellationToken cancellationToken)
     {
-        if (RexBlock is not { } block)
-        {
-            return;
-        }
-
-        if (await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true) is { } failed)
+        var failed = RexBlock is { } block
+            ? await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true)
+            : PrimarySessionId is { Length: > 0 } session
+                ? await (_ports.FocusRexSession ?? _ports.FocusRex)(session, cancellationToken).ConfigureAwait(true)
+                : null;
+        if (failed is not null)
         {
             NoteText = Labels.BoardRexFailed(failed);
         }

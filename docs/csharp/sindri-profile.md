@@ -32,6 +32,7 @@ not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.m
 | `worktrees` | `WorktreeSettings` | no | none | How Sindri makes the worktrees its launches work in, and the worktree root (boards spec PR 2). `worktrees.strategy` is `git_worktree` (the default, `git worktree add`) or `clove` (a copy-on-write clone through the clove CLI); `worktrees.root` is the folder of per-repo roots. A bad value is `SND-PROFILE-002` with the key path. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `boards` | `BoardSettings` | no | none | The boards' settings (boards spec `2026-12-15-sindri-clawban-boards`, D14). `boards.prSync` says which open PRs a board shows beside its cards and when one counts as stale. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `digest` | `DigestSettings` | no | off | The daily digest and the maintenance notes that stay quiet (issue 5255). Left out of the canonical JSON when absent, so a profile without it keeps its hash |
+| `mcp` | `McpProfileSettings` | no | `surface: full` | Which tools `/sindri/mcp` lists (Executor MCP layer, PR 2). `mcp.surface: compact` lists the eight core tools (`sindri_status`, `sindri_queue`, `sindri_item`, `sindri_request`, `sindri_handoff`, `agent_bind`, `worktree_create`, `workflow_run`); every other tool stays callable by name, and a request with `X-Sindri-Catalog: full` (an Executor indexing the long tail) lists all of them. `full` lists every tool. Edits apply on save. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 
 ### `repos[]`
 
@@ -75,7 +76,7 @@ not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.m
 | `design` | object (`models`) | no | none | The design writer and lens models (line spec §4; see `workflow.design` below) |
 | `review` | object (`models`) | no | none | The review lens model (line spec §7.4) |
 | `steps` | object (`longMax`) | no | none | The longest a block Step may declare (line spec LN-WF7) |
-| `docs` | object (`globs`, `sync`) | no | none | Where docs sync may write (line spec §7.6) and whether it runs (`workflow.docs.sync`, below) |
+| `docs` | object (`globs`, `sync`, `livingDocs`) | no | none | Where docs sync may write (line spec §7.6) and whether it runs (`workflow.docs.sync`, below) |
 | `scoping` | object (`historyWindow`) | no | none | The scoping recipe's keys (see `workflow.scoping.historyWindow` below) |
 | `poll` | object (`intervalSeconds`, `catchUpPages`) | no | none | How connections are polled for events that start workflows (`connection_event` trigger, `docs/workflows/blocks/poll.md`); see `workflow.poll.intervalSeconds` and `workflow.poll.catchUpPages` below |
 | `http` | object (`hosts`) | no | none | What a workflow `http` node may reach (agent-first PR 9; see `workflow.http.hosts` below) |
@@ -137,6 +138,7 @@ Line spec Appendix D and LN-WF9. Every key is optional and applies on save. A pr
 | `workflow.budget.tokens` | integer, above 0 | no | none (no cap) | The most tokens one workflow run's `prompt`, `run_agent` and `run_skill` nodes may use when the workflow's spec sets no `budget.tokens` (#3805). A node that would start at or over it fails with `SND-GRAPH-135`. The spec's own budget wins. 0 or less is refused when you save it. A change needs a re-approval (it is in the profile diff) |
 | `workflow.editor` | `sheet` or `steps` | no | `sheet` | Which workflow editor the app opens. Any other value is a profile error that names both. `sindri profile set workflow.editor steps` sets it; `GET /sindri/profile` serves it as `workflowEditor` (null when unset) |
 | `workflow.docs.globs` | string[] | no | `docs/**`, `*.md` | The paths docs sync may write (BD5): repo-relative globs with `/` separators and no `..`, as `index.denyPaths` takes them |
+| `workflow.docs.livingDocs` | string[] | no | unset (off) | Repo-relative globs of git-tracked living docs, such as `infra/projects/**/*.md`. The repo-docs pass indexes the files they match beside the default doc globs, once per path, and `index.denyPaths` still wins. Same glob rules as `index.denyPaths`. Unset leaves the key out of the canonical JSON, so an existing profile's hash holds. The doc stays a `doc` record: there is no separate `living-doc` kind |
 
 `workflow.effects` gains no key of its own: the line's effects (`effect.line.start-phase`, `effect.line.report`, `effect.pr.open`) are entries of the allowlist. Code reads the values with their defaults through `LineProfile` (`Aw.Sindri.Core.Profile`).
 

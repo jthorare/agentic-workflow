@@ -42,6 +42,15 @@ internal partial interface ISindriApi
     /// <returns>Where the task went (a half-done send says so in the answer), or SND-UI-002/003.</returns>
     public Task<Result<ReviewFixSent>> SendReviewFix(Uri api, string repo, int number, ReviewFixSend send, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/action (#5525 R3): runs a custom shell action on one PR; Sindri quotes the PR's values into the script. The human's only.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="repo">owner/name.</param>
+    /// <param name="number">The PR number.</param>
+    /// <param name="send">The command and the PR's values.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>How the script ended (a non-zero exit is part of the answer), the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<ReviewActionRan>> RunReviewAction(Uri api, string repo, int number, ReviewActionSend send, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/reviews/settings?project= (review page spec §7, Ph9): one project's review settings, as written and as resolved.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="project">The project's id.</param>

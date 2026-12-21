@@ -39,6 +39,7 @@ internal static partial class CommandTable
             ["index", .. var rest] => await Index(client, output, host).Run(rest, ct, signals.Again).ConfigureAwait(false),
             ["library", .. var rest] => await new LibraryVerbs(Index(client, output, host), client, output).Run(rest, ct, signals.Again).ConfigureAwait(false),
             ["review", "receipt", .. var rest] => await new ReviewReceiptVerbs(client, output, host.Start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),   // a Sindri-launched reviewer's receipt (issue 5222): never starts serve
+            ["artifact", .. var rest] => await new ArtifactVerbs(client, output, host.Start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),   // 'artifact attach': the owner's proofs to a PR; never starts serve
             ["review", "readiness", .. var rest] => await ReviewReadinessCommand.Run(rest, host.Services, output, ct).ConfigureAwait(false),   // in process: reads the forge and the local records, never starts or contacts serve (issue 5222)
             ["transcripts", .. var rest] => await TranscriptsCommand.Run(rest, host.Services, output, fence: TranscriptsCommand.Fenced(session), ct).ConfigureAwait(false),   // in process: reads the transcript files, never starts or contacts serve; fenced unless a person is on a terminal
             _ => await UnknownVerb(args, output).ConfigureAwait(false),
@@ -58,6 +59,7 @@ internal static partial class CommandTable
         ["worktree" or "worktrees", ..] => new WorktreeVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         ["resources", ..] => new ResourceVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         ["toolkit" or "toolkits", ..] => new ToolkitVerbs(host.Client, host.Output, new JobFollower(host.Client, host.Output, host.Services.GetRequiredService<TimeProvider>()), (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct, again),
+        ["mate", .. var mate] => new MateVerbs(host.Client, host.Output, start.EnsureRunning).Run(mate, ct),
         ["digest", ..] => new DigestVerb(host.Client, host.Output, c => start.EnsureRunning(launch: false, c)).Run(args, ct),
         ["proposal" or "proposals", ..] => new ProposalVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         ["memory" or "memories", ..] => new MemoryVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
@@ -72,7 +74,7 @@ internal static partial class CommandTable
         ["session", "links", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
         ["session", "bind", .. var rest] => await new BindAgentVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
         ["session", "focus-rex", .. var rest] => await new RexFocusVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
-        ["board", "list" or "show" or "create" or "card" or "wall", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
+        ["board", "list" or "show" or "create" or "archive" or "delete" or "sync" or "card" or "wall", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
         _ => await UnknownVerb(args, output).ConfigureAwait(false),
     };
 }

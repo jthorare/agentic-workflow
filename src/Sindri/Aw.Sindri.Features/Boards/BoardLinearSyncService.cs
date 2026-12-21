@@ -34,7 +34,7 @@ internal sealed class BoardLinearSyncService(IViewReader views, BoardLinearProje
             return boards.Error;
         }
 
-        var linked = boards.Value.Where(static b => !string.IsNullOrWhiteSpace(b.ProjectKey)).ToList();
+        var linked = boards.Value.Where(static b => !b.Archived && !string.IsNullOrWhiteSpace(b.ProjectKey)).ToList();
         if (linked.Count == 0)
         {
             return ScheduledResult.Quiet;

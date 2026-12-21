@@ -17,9 +17,24 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken) =>
-        Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken, new CallOptions(Content: AwJson.Serialize(new FocusRexBody(block), Json)));
+        Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken, new CallOptions(Content: AwJson.Serialize(new FocusRexBody(Block: block), Json)));
 
     /// <inheritdoc />
+    public Task<Result<FocusRexResult>> FocusRexSession(Uri api, string session, CancellationToken cancellationToken) =>
+        Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken, new CallOptions(Content: AwJson.Serialize(new FocusRexBody(Session: session), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<MateStatusView>> GetMate(Uri api, CancellationToken cancellationToken) =>
+        Call<MateStatusView>(api, HttpMethod.Get, BoardRoutes.Mate, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken) =>
+        Call<MateStatusView>(api, HttpMethod.Post, BoardRoutes.MateRestart, cancellationToken, new CallOptions());
+
+    /// <inheritdoc />
+    public Task<Result<RestoreRexWallResult>> RestoreRexWall(Uri api, string board, CancellationToken cancellationToken) =>
+        Call<RestoreRexWallResult>(api, HttpMethod.Post, BoardRoutes.WallRestore(board), cancellationToken);
+
     public Task<Result<SyncRexWallResult>> SyncRexWall(Uri api, string board, bool rebuild, CancellationToken cancellationToken) =>
         Call<SyncRexWallResult>(api, HttpMethod.Post, BoardRoutes.Wall(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(new SyncRexWallBody(board, rebuild), Json)));
 
@@ -58,4 +73,8 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken) =>
         Call<BoardSettingsResult>(api, HttpMethod.Post, BoardRoutes.Settings(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(new SetBoardSettingsBody(autoMove), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<ArchiveBoardResult>> ArchiveBoard(Uri api, string board, bool archived, CancellationToken cancellationToken) =>
+        Call<ArchiveBoardResult>(api, HttpMethod.Post, BoardRoutes.Archive(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(new ArchiveBoardBody(archived), Json)));
 }

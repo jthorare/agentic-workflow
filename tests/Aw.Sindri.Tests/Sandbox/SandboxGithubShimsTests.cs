@@ -197,6 +197,77 @@ public sealed class SandboxGithubShimsTests : IDisposable
         Assert.Contains("scrub --pushed", hook, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_non_push_plan_with_installed_sindri_writes_read_only_gh_proxy_and_no_credential_helper()
+    {
+        using var other = new TempRunArea();
+        var plan = AgentAppIn(other) with { Github = GithubCredentials.None };
+
+        Assert.Null(RunAreaPreparer.Prepare(plan));
+
+        var gh = File.ReadAllText(other.Root + "/area/shims/gh");
+        Assert.Contains("sandbox gh-read -- \"$@\"", gh, StringComparison.Ordinal);
+        Assert.DoesNotContain("GH_TOKEN", gh, StringComparison.Ordinal);
+        Assert.False(File.Exists(other.Root + "/area/shims/" + SandboxShims.CredentialHelperName));
+    }
+
+    [Fact]
+    public void A_macos_seatbelt_plan_writes_mktemp_shim_that_pins_tmpdir_even_when_caller_strips_it()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        using var other = new TempRunArea();
+        var seatTemp = other.Root + "/seat-tmp";
+        Directory.CreateDirectory(seatTemp);
+        var plan = other.Plan with
+        {
+            Mechanism = SandboxMechanism.Seatbelt,
+            Environment = [.. other.Plan.Environment, new PlanEnvVar("TMPDIR", seatTemp, "test")],
+        };
+
+        Assert.Null(RunAreaPreparer.Prepare(plan));
+
+        var shim = other.Root + "/area/shims/mktemp";
+        Assert.True(File.Exists(shim));
+
+        var bareDir = RunMktemp(shim, other.Root + "/does-not-exist", "-d");
+        Assert.StartsWith(seatTemp + "/tmp.", bareDir, StringComparison.Ordinal);
+        Assert.True(Directory.Exists(bareDir));
+
+        var prefixedDir = RunMktemp(shim, other.Root + "/does-not-exist", "-d", "-t", "autoplan");
+        Assert.StartsWith(seatTemp + "/autoplan.", prefixedDir, StringComparison.Ordinal);
+        Assert.True(Directory.Exists(prefixedDir));
+
+        var bareFile = RunMktemp(shim, other.Root + "/does-not-exist");
+        Assert.StartsWith(seatTemp + "/tmp.", bareFile, StringComparison.Ordinal);
+        Assert.True(File.Exists(bareFile));
+
+        var explicitFile = RunMktemp(shim, other.Root + "/does-not-exist", seatTemp + "/custom.XXXXXX");
+        Assert.StartsWith(seatTemp + "/custom.", explicitFile, StringComparison.Ordinal);
+        Assert.True(File.Exists(explicitFile));
+    }
+
+    private static string RunMktemp(string shim, string bogusTmpDir, params string[] args)
+    {
+        var start = new ProcessStartInfo(shim) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (var arg in args)
+        {
+            start.ArgumentList.Add(arg);
+        }
+
+        start.Environment["TMPDIR"] = bogusTmpDir;
+        using var proc = ExecutableScript.StartWhenNotBusy(start);
+        var created = proc.StandardOutput.ReadToEnd().Trim();
+        var err = proc.StandardError.ReadToEnd();
+        proc.WaitForExit();
+        Assert.Equal(0, proc.ExitCode);
+        Assert.Equal(string.Empty, err);
+        return created;
+    }
+
     private SandboxPlan AgentApp() => AgentAppIn(_area);
 
     // The plan's PATH carries the host toolchain directory after the run area's shims; the session home is the plan's AW_SINDRI_HOME.

@@ -130,4 +130,25 @@ internal static partial class BoardTools
 
         return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"board {r.Board.Id.Value} autoMove={(r.Board.AutoMove ? "on" : "off")} (seq {r.Sequence})"), FencePlan.BoardCreated);
     }
+
+    private static async ValueTask<CallToolResult> CallArchive(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(Archive, arguments, "board", "archived");
+        var board = McpArguments.RequiredString(Archive, arguments, "board", "brd_0123456789abcdef");
+        var archived = McpArguments.OptionalBool(Archive, arguments, "archived");
+        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(archived)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var flag = archived.Value ?? true;
+        var updated = await services.GetRequiredService<IService<ArchiveBoardRequest, ArchiveBoardResponse>>()
+            .Handle(new ArchiveBoardRequest(board.Value, flag), ct).ConfigureAwait(false);
+        if (updated.IsSuccess)
+        {
+            _ = await CatchUp(services, updated.Value.Sequence, ct).ConfigureAwait(false);
+        }
+
+        return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"board {r.Board.Id.Value} {(r.Board.Archived ? "archived" : "restored")} (seq {r.Sequence})"), FencePlan.BoardCreated);
+    }
 }

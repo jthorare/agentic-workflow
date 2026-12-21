@@ -17,7 +17,7 @@ public sealed class SindriHandoffToolTests(SharedMcpWorld shared) : IClassFixtur
         var ct = TestContext.Current.CancellationToken;
         var world = shared.World;
         await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
-        var arguments = new JsonObject { ["title"] = "Fix the login timeout", ["offerKey"] = "mcp-offer-1", ["prompt"] = "Run the suite twice." }.ToJsonString();
+        var arguments = new JsonObject { ["title"] = "Fix the login timeout", ["offerKey"] = "mcp-offer-1", ["prompt"] = "Run the suite twice.", ["brief"] = new JsonObject { ["goal"] = "Fix the login timeout", ["currentState"] = "Repro found", ["openFiles"] = "src/Login.cs", ["nextAction"] = "Add the retry test", ["blockers"] = "none" } }.ToJsonString();
 
         var first = await mcp.Call("sindri_handoff", arguments, ct);
         var second = await mcp.Call("sindri_handoff", arguments, ct);
@@ -39,8 +39,20 @@ public sealed class SindriHandoffToolTests(SharedMcpWorld shared) : IClassFixtur
         var ct = TestContext.Current.CancellationToken;
         await using var mcp = await McpSession.Open(shared.World.Host, "alpha", ct);
 
-        var result = await mcp.Call("sindri_handoff", """{"title":"Fix it","source":"Not Valid"}""", ct);
+        var result = await mcp.Call("sindri_handoff", """{"title":"Fix it","source":"Not Valid","brief":{"goal":"g","currentState":"c","openFiles":"o","nextAction":"n","blockers":"none"}}""", ct);
 
         Assert.True(result.IsError);
+    }
+
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task A_call_without_the_five_line_brief_is_an_error_result_and_makes_no_item()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var mcp = await McpSession.Open(shared.World.Host, "alpha", ct);
+
+        var result = await mcp.Call("sindri_handoff", """{"title":"Fix it","source":"ci-bot"}""", ct);
+
+        Assert.True(result.IsError);
+        Assert.Contains("brief", string.Concat(result.Content.OfType<TextContentBlock>().Select(static c => c.Text)), StringComparison.Ordinal);
     }
 }

@@ -116,7 +116,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
     private async ValueTask<Result<BoardCardWritten?>> UpsertOnce(BoardCardUpsert upsert, BoardCardId id, LeaseGrant grant, CancellationToken cancellationToken)
     {
         var board = await Fresh<BoardRow>(ViewNames.Boards, upsert.Board.Value, cancellationToken).ConfigureAwait(false);
-        if (board.IsError || board.Value is null)
+        if (board.IsError || board.Value is not { Archived: false })
         {
             return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {upsert.Board.Value} (sindri board list shows them)");
         }

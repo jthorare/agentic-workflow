@@ -169,8 +169,8 @@ public sealed class WorkflowGoldenContractTests
         Assert.Equal(("Runs at", "0 7 * * 1-5", "Every weekday at 7:00"), (cron.Caption, cron.Presets![0].Value, cron.Presets[0].Label));
         Assert.Equal("Summarize {{search.facts}}", prompt.ExampleConfig!.Value.GetProperty("prompt").GetString());
         Assert.Equal(["board_card", "http", "memory_search", "skill_catalog", "call_tool", "transcript_batch", "transcript_turns", "workflow_result"], read.Groups[1].Blocks.Select(b => b.Type), StringComparer.Ordinal);
-        Assert.Equal(["invariant_gate", "code", "collect", "for_each", "memory_forget", "condition", "only_new", "memory_write", "run_workflow", "schedule_once", "wait"], read.Groups[3].Blocks.Select(b => b.Type), StringComparer.Ordinal);
-        Assert.Equal(["ask_owner", "board_create", "create_item", "linear_move_state", "command_gate", "meta_gate_run", "notify", "board_settle", "board_card_upsert"], read.Groups[4].Blocks.Select(b => b.Type), StringComparer.Ordinal);
+        Assert.Equal(["invariant_gate", "code", "collect", "for_each", "memory_forget", "condition", "only_new", "memory_write", "run_workflow", "schedule_once", "wait", "pr_wait"], read.Groups[3].Blocks.Select(b => b.Type), StringComparer.Ordinal);
+        Assert.Equal(["triage_answer", "ask_owner", "board_create", "create_item", "linear_move_state", "command_gate", "meta_gate_run", "notify", "board_settle", "board_card_upsert"], read.Groups[4].Blocks.Select(b => b.Type), StringComparer.Ordinal);
     }
 
     [Fact]

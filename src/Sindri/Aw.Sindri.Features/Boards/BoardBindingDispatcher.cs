@@ -65,7 +65,7 @@ internal sealed class BoardBindingDispatcher(
         }
 
         var board = await store.Views.Get<BoardRow>(ViewNames.Boards, freshCard.Board.Value, ct).ConfigureAwait(false);
-        if (board.IsError || board.Value is null)
+        if (board.IsError || board.Value is not { Archived: false })
         {
             return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {freshCard.Board.Value}");
         }

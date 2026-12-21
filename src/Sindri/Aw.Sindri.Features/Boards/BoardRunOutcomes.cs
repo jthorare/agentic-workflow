@@ -261,7 +261,7 @@ internal sealed class BoardRunOutcomes(BoardBindings store, IWorkflowRunStore ru
         }
 
         var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
-        return history.IsError ? history.Error : new BoardRunFacts(card, board.Value, binding.Value, touched, history.Value);
+        return history.IsError ? history.Error : new BoardRunFacts(card, board.Value is { Archived: false } activeBoard ? activeBoard : null, binding.Value, touched, history.Value);
     }
 
     // every write that raised the card's version since the run started is one ledger event under a key made of that version

@@ -57,7 +57,7 @@ internal sealed partial class BoardHubViewModel
     public bool HasPeek => PeekCard is not null;
 
     /// <summary>Header title for the inline Peek pane.</summary>
-    public string PeekTitle => PeekCard is not { } card ? string.Empty : card.HasIssue ? $"{card.IssueKey} · {card.Title}" : card.Title;
+    public string PeekTitle => PeekCard is not { } card ? string.Empty : card.DisplayHeading;
 
     /// <summary>View model backing the inline EmbeddedTerminalPane when peeking a card's session.</summary>
     public TerminalViewViewModel PeekTerminal { get; } = new(TimeProvider.System, OperatingSystem.IsMacOS());
@@ -197,7 +197,7 @@ internal sealed partial class BoardHubViewModel
         return new TerminalTarget
         {
             Key = key,
-            Name = card.HasIssue ? $"{card.IssueKey} ({key})" : card.Title,
+            Name = card.DisplayHeading,
             Kind = TerminalKind.Listed,
             SocketKind = card.PrimarySessionId is not null ? "tmux" : "rex",
             RexBlock = card.RexBlock ?? string.Empty,

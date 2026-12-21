@@ -23,7 +23,7 @@ internal sealed partial class BoardBindings(
     EventFactory events,
     IProjectorStatus progress,
     IWorkflowStore workflows,
-    TimeProvider clock)
+    TimeProvider clock) : IBoardBindingSync
 {
     internal IViewReader Views { get; } = views;
 

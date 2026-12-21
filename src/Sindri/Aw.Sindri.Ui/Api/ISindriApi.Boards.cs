@@ -26,6 +26,25 @@ internal partial interface ISindriApi
     /// <returns>The block and its session, the API's refusal (SND-BOARD-005 when Rex can't), or SND-UI-002/003.</returns>
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/rex/focus: opens (or focuses) a Rex session attached to a live Sindri session.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="session">The live session ref ('provider/id' or owned launch session id).</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The opened Rex block and session, the API's refusal (SND-BOARD-005 when Rex can't), or SND-UI-002/003.</returns>
+    public Task<Result<FocusRexResult>> FocusRexSession(Uri api, string session, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/mate: where the Centralized Mate stands. Reads only; it starts nothing.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The Mate's state, the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<MateStatusView>> GetMate(Uri api, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/mate/restart: starts the Centralized Mate, or replaces the one that runs. Sent once.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The Mate's state, the API's refusal (SND-MATE-002/003), or SND-UI-002/003.</returns>
+    public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/boards/{board}/wall: syncs the board's live panes horizontally into a Rex Wall session.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="board">The board id.</param>
@@ -33,6 +52,13 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The sync outcome (with optional partial-sync SND-BOARD-006 warning) or an error.</returns>
     public Task<Result<SyncRexWallResult>> SyncRexWall(Uri api, string board, bool rebuild, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/wall/restore (issue 5537): puts the windows the board's Rex Wall moved back into the Rex sessions they came from.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The blocks that came back and the ones that could not, or an error.</returns>
+    public Task<Result<RestoreRexWallResult>> RestoreRexWall(Uri api, string board, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/boards: creates a board.</summary>
     /// <param name="api">The base URL.</param>
@@ -108,4 +134,12 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The updated board row or an error.</returns>
     public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/archive: archives (hides from active views and stops automation) or restores a board.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="archived">True to archive; false to restore.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated board row or an error.</returns>
+    public Task<Result<ArchiveBoardResult>> ArchiveBoard(Uri api, string board, bool archived, CancellationToken cancellationToken);
 }

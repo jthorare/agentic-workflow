@@ -10,7 +10,7 @@ internal static partial class Labels
     internal const string BoardSidebarBoards = "BOARDS";
 
     /// <summary>Sidebar Live Agents section title.</summary>
-    internal const string BoardSidebarAgents = "LIVE AGENTS (REX)";
+    internal const string BoardSidebarAgents = "LIVE AGENTS";
 
     /// <summary>Sidebar empty live agents message.</summary>
     internal const string BoardNoLiveAgents = "No live sessions on this board.";
@@ -108,6 +108,21 @@ internal static partial class Labels
 
     /// <summary>Board settings empty bindings state.</summary>
     internal const string BoardSettingsNoBindings = "No stage workflows configured yet.";
+
+    /// <summary>Board settings archive section heading.</summary>
+    internal const string BoardSettingsArchiveTitle = "ARCHIVE BOARD";
+
+    /// <summary>Board settings archive explanation.</summary>
+    internal const string BoardSettingsArchiveHelp = "Hides this board and stops its stage workflows and Linear sync. History stays in the ledger.";
+
+    /// <summary>Board settings initial archive button label.</summary>
+    internal const string BoardSettingsArchiveButton = "Archive board";
+
+    /// <summary>Board settings archive confirmation button label.</summary>
+    internal const string BoardSettingsArchiveConfirm = "Confirm archive";
+
+    /// <summary>Board settings archive cancel button label.</summary>
+    internal const string BoardSettingsArchiveCancel = "Cancel";
 
     /// <summary>Trigger label for enter event.</summary>
     internal const string BoardTriggerEnter = "On enter";

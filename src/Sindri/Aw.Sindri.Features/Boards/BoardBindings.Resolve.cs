@@ -97,7 +97,7 @@ internal sealed partial class BoardBindings
         }
 
         var board = await Views.Get<BoardRow>(ViewNames.Boards, boardId.Value, cancellationToken).ConfigureAwait(false);
-        return board.IsError ? board.Error : board.Value ?? (Result<BoardRow>)SindriErrors.BoardNotFound.With($"No board {boardId.Value}");
+        return board.IsError ? board.Error : board.Value is { Archived: false } row ? row : SindriErrors.BoardNotFound.With($"No board {boardId.Value}");
     }
 
     private async ValueTask<Result<WorkflowRecord>> FindWorkflow(WorkflowSlug slug, CancellationToken cancellationToken)
