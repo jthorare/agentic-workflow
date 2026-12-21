@@ -17,6 +17,12 @@ internal sealed partial class FakeSindriApi
     /// <summary>The cursor of every Home read received, in order: null for a first page.</summary>
     public IReadOnlyList<string?> HomeReads { get { lock (_gate) { return [.. _homeReads]; } } }
 
+    /// <summary>GET /sindri/home?channel=minion's answer for the first page (no minion rows by default).</summary>
+    public RouteAnswer HomeMinionFirstPage { get; set; } = RouteAnswer.Api("home", "empty");
+
+    public Task<Result<HomeView>> HomeMinion(Uri api, string? after, CancellationToken cancellationToken) =>
+        View<HomeView>(api, SindriApiClient.HomePath + "?channel=minion", HomeMinionFirstPage, sequence: null, gate: null, cancellationToken);
+
     public Task<Result<HomeView>> Home(Uri api, string? after, CancellationToken cancellationToken)
     {
         lock (_gate)

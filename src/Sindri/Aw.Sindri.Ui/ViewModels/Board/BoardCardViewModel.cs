@@ -252,8 +252,8 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when the card has a live terminal session that can stream inside the side rail chat.</summary>
     public bool HasLiveChatSession => !string.IsNullOrWhiteSpace(PrimarySessionId) && (!IsSessionOnly || TmuxBacked);
 
-    /// <summary>True when Open in Rex has a block to focus.</summary>
-    public bool CanOpenInRex => RexBlock is not null;
+    /// <summary>True when Open in Rex has a linked Rex block or a live session that Sindri can open in Rex.</summary>
+    public bool CanOpenInRex => RexBlock is not null || HasLiveChatSession;
 
     /// <summary>Why Open in Rex is off; null while it is on, so no empty tip shows.</summary>
     public string? RexTip => CanOpenInRex ? null : Labels.BoardRexOff;

@@ -104,6 +104,11 @@ internal static class PlanEnvironment
             yield return Var("AW_SINDRI_PROFILE", r.Host.ProfilePath);
         }
 
+        if (c.ToolkitFolder is { } toolkit)
+        {
+            yield return Var("AW_TOOLKIT", toolkit);
+        }
+
         if (r.SlotHeld)
         {
             yield return Var("AW_SANDBOX_SLOT_HELD", "1");

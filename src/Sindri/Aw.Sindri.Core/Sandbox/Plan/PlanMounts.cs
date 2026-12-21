@@ -7,6 +7,7 @@ namespace Aw.Sindri.Core.Sandbox.Plan;
 internal static class PlanMounts
 {
     private const long MaskBytes = 1024 * 1024;
+    private static readonly string[] _toolkitSubdirs = ["skills", "config", "schemas", "scripts", "docs"];
 
     private static readonly PlanMount[] _homeDefaults =
     [
@@ -193,6 +194,14 @@ internal static class PlanMounts
     // A skill block's AW_DIR is the repo's folder of skill results and plans, and bugfix-state keeps its own folder for the same repo beside the others (S-0 item 7); both are made, never skipped.
     private static void AddSkillState(List<PlanMount> m, PlanContext c)
     {
+        if (c.ToolkitFolder is { } toolkit)
+        {
+            foreach (var sub in _toolkitSubdirs)
+            {
+                Beneath(m, new PlanMount($"{toolkit}/{sub}", PlanMountKind.ReadOnly, Reason: "the toolkit checkout ($AW_TOOLKIT), read-only for skill scripts and preambles", Optional: true) { ResolveRealPath = true });
+            }
+        }
+
         if (c.Request.SkillTrialDirectory is { } trial)
         {
             Beneath(m, new PlanMount(trial.TrimEnd('/'), PlanMountKind.ReadOnly, Reason: "the trial's --skills folder"));   // why: the home is an empty tmpfs, so a folder under it is invisible until it is mounted

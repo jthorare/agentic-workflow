@@ -114,7 +114,8 @@ internal static class SeatbeltPlan
         private void AddDirect(PlanMount m, int index)
         {
             var resolve = string.Equals(m.Path, c.Request.Paths.RunDirectory, StringComparison.Ordinal)
-                || (c.Request.Paths.Worktree is { } wt && string.Equals(m.Path, wt, StringComparison.Ordinal));
+                || (c.Request.Paths.Worktree is { } wt && string.Equals(m.Path, wt, StringComparison.Ordinal))
+                || (c.Request.Host.CsBinDir.Length > 0 && string.Equals(m.Path, c.Request.Host.CsBinDir, StringComparison.Ordinal));
             _out.Add(resolve ? m with { ResolveRealPath = true } : m);
             AddHomeLink(m, index);
             if (m.Kind == PlanMountKind.ReadWrite && string.Equals(m.Path, c.Request.Host.SindriHome + "/launches", StringComparison.Ordinal))
@@ -164,7 +165,7 @@ internal static class SeatbeltPlan
 
             if (string.Equals(m.Path, _current, StringComparison.Ordinal))
             {
-                _out.Add(m with { Source = null, Reason = "the wrappers exec into 'current': the real link exists, and its stamp is allowed above" });
+                _out.Add(m with { Source = null, ResolveRealPath = true, Reason = "the wrappers exec into 'current': the real link exists, and its stamp is allowed above" });
                 return;
             }
 

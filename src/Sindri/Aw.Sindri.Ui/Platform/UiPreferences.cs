@@ -27,6 +27,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="ReviewsFoldedRepos">The repo headings the viewer folded, one entry per board and repo ("needs|owner/name"). Null reads as none.</param>
 /// <param name="ReviewsHiddenRepos">The repos the viewer hid from the Reviews queue (owner/name). Null reads as none.</param>
 /// <param name="ReviewsViewed">Per PR ("owner/name#N"), the files the viewer marked Viewed: path to the fingerprint of the file's diff when it was marked (#5525 R2). A file whose diff changed since reads as not viewed. At most <see cref="MaxViewedPulls"/> PRs of <see cref="MaxViewedFiles"/> files, the newest last. Null reads as none.</param>
+/// <param name="ReviewsChat">The review chat pane's width and the custom buttons of the review bar (#5525 R3). Null reads as the defaults.</param>
 /// <param name="ReviewsSeenHeads">Per PR ("owner/name#N"), the head commit the viewer last opened (#5525 R2): a PR whose head differs is flagged updated. At most <see cref="MaxSeenHeads"/>, the newest last. Null reads as none.</param>
 internal sealed record UiPreferences(
     int Version,
@@ -51,7 +52,8 @@ internal sealed record UiPreferences(
     IReadOnlyList<string>? ReviewsFoldedRepos = null,
     IReadOnlyList<string>? ReviewsHiddenRepos = null,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsViewed = null,
-    IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null)
+    IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null,
+    ReviewChatPrefs? ReviewsChat = null)
 {
     /// <summary>The most PRs whose Viewed files are kept (the oldest go first).</summary>
     internal const int MaxViewedPulls = 200;
@@ -151,9 +153,7 @@ internal sealed record UiPreferences(
     /// <returns>The clamped preferences.</returns>
     internal UiPreferences Clamp() => new(
         CurrentVersion,
-        Window is { } w && double.IsFinite(w.X) && double.IsFinite(w.Y) && double.IsFinite(w.Width) && double.IsFinite(w.Height)
-            ? w with { Width = Math.Max(w.Width, MinWidth), Height = Math.Max(w.Height, MinHeight) }
-            : null,
+        ClampWindow(Window),
         double.IsFinite(SheetWidth) ? Math.Clamp(SheetWidth, MinSheetWidth, MaxSheetWidth) : DefaultSheetWidth,
         Pages.Contains(LastPage, StringComparer.Ordinal) ? LastPage : DefaultPage,
         Newest(SeenIds, MaxSeenIds),
@@ -174,7 +174,13 @@ internal sealed record UiPreferences(
         FirstEach(ReviewsFoldedRepos, MaxReviewRepos * 2),
         FirstEach(ReviewsHiddenRepos, MaxReviewRepos),
         ClampViewed(ReviewsViewed),
-        ClampSeenHeads(ReviewsSeenHeads));
+        ClampSeenHeads(ReviewsSeenHeads),
+        (ReviewsChat ?? new ReviewChatPrefs()).Clamp());
+
+    private static WindowBounds? ClampWindow(WindowBounds? window) =>
+        window is { } w && double.IsFinite(w.X) && double.IsFinite(w.Y) && double.IsFinite(w.Width) && double.IsFinite(w.Height)
+            ? w with { Width = Math.Max(w.Width, MinWidth), Height = Math.Max(w.Height, MinHeight) }
+            : null;
 
     // The newest 200 PRs with their non-blank files (the first 3000 of each) and fingerprints.
     private static Dictionary<string, IReadOnlyDictionary<string, string>> ClampViewed(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? viewed)
@@ -254,7 +260,7 @@ internal sealed record UiPreferences(
         && (ReviewsFoldedRepos ?? []).SequenceEqual(other.ReviewsFoldedRepos ?? [], StringComparer.Ordinal)
         && (ReviewsHiddenRepos ?? []).SequenceEqual(other.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
 
-    private bool SameViewing(UiPreferences other) => SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads);
+    private bool SameViewing(UiPreferences other) => SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
 
     private static bool SameMap(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b) =>
         (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? new Dictionary<string, string>(StringComparer.Ordinal)).All(e => b is not null && b.TryGetValue(e.Key, out var v) && string.Equals(e.Value, v, StringComparison.Ordinal));

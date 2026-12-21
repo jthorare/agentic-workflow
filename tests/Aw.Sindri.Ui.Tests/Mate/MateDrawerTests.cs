@@ -126,7 +126,7 @@ public sealed class MateDrawerTests : IDisposable
     [Fact]
     public async Task A_session_left_from_a_past_control_plane_offers_Restart_not_the_terminal()
     {
-        _server.MateStatus = new Ui.Api.Boards.MateStatusView("stale", "snd-mate", ForwarderPort: null, "sindri-launch", Attach: "tmux attach");
+        _server.MateStatus = new MateStatusView("stale", "snd-mate", ForwarderPort: null, "sindri-launch", Attach: "tmux attach");
         var drawer = Drawer();
 
         drawer.Open();
@@ -141,7 +141,7 @@ public sealed class MateDrawerTests : IDisposable
     [Fact]
     public async Task Keys_reach_the_running_mates_socket_and_the_fitted_size_is_what_the_next_attach_opens_at()
     {
-        _server.MateStatus = new Ui.Api.Boards.MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux attach");
+        _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux attach");
         var connector = new FakeTerminalConnector { StaysOpen = true };
         var drawer = new MateDrawerViewModel(_server, () => _url, connector);
         var before = await drawer.SendKey("a", "a");
