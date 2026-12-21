@@ -42,6 +42,8 @@ public static class EnvironmentAllowlist
         ["CODEX_HOME"] = "the credential source's agent home",
         ["ANTHROPIC_API_KEY"] = "the target's own model credential (API-key mode), from the credential source only",
         ["OPENAI_API_KEY"] = "the target's own model credential (API-key mode), from the credential source only",
+        ["ANTHROPIC_BASE_URL"] = "per-launch loopback LLM proxy URL for claude-code (no *_CUSTOM_HEADERS secret transport)",
+        ["OPENAI_BASE_URL"] = "per-launch loopback LLM proxy URL for codex (no *_CUSTOM_HEADERS secret transport)",
         ["DOTNET_PROCESSOR_COUNT"] = "heavy sets it only outside a held slot, so the sandbox always does",
         ["MSBUILDDISABLENODEREUSE"] = "no resident MSBuild nodes",
         ["DOTNET_CLI_USE_MSBUILD_SERVER"] = "no MSBuild server",

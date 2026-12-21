@@ -14,7 +14,7 @@ internal sealed class WorkflowBoardCardLinker(IBoardCards cards, ICallerContextA
     public ValueTask<Result<BoardCardLinkedResult>> Link(BoardCardToLink link, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(link);
-        return cardGate.Automated<BoardCardLinkedResult>(
+        return cardGate.Automated(
             link.Card,
             async (card, ct) =>
             {

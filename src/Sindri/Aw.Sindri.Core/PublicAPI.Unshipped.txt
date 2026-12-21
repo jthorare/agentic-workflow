@@ -31296,6 +31296,12 @@ Aw.Sindri.Core.Boards.BoardIssueRef.Repo.init -> void
 override Aw.Sindri.Core.Boards.BoardIssueRef.ToString() -> string!
 static Aw.Sindri.Core.Boards.BoardIssueRef.operator !=(Aw.Sindri.Core.Boards.BoardIssueRef? left, Aw.Sindri.Core.Boards.BoardIssueRef? right) -> bool
 static Aw.Sindri.Core.Boards.BoardIssueRef.operator ==(Aw.Sindri.Core.Boards.BoardIssueRef? left, Aw.Sindri.Core.Boards.BoardIssueRef? right) -> bool
+Aw.Sindri.Core.Billing.IQuotaLedgerStore
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.AbortedAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, long actualMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.HeartbeatAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.ReconcileOnStartupAsync(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.ReserveAsync(string! run, long worstMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Aw.Kernel.Result<Aw.Sindri.Core.Billing.QuotaReservation!>!>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.SettleAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, long actualMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock
 Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.BoardCardLinkBlock(Aw.Sindri.Core.Graph.Blocks.IBoardWritePort! boards) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
@@ -31346,6 +31352,42 @@ static Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.operator !=(Aw.Sindri.C
 static Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult? left, Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult? right) -> bool
 static Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? left, Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? right) -> bool
 static Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? left, Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? right) -> bool
+Aw.Sindri.Core.Billing.IProxyCallWriter
+Aw.Sindri.Core.Billing.IProxyCallWriter.EnqueueProxyCallAsync(Aw.Sindri.Core.Billing.ProxyCallRecord! record, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Billing.ProxyCallRecord
+Aw.Sindri.Core.Billing.ProxyCallRecord.<Clone>$() -> Aw.Sindri.Core.Billing.ProxyCallRecord!
+Aw.Sindri.Core.Billing.ProxyCallRecord.CacheReadTokens.get -> long
+Aw.Sindri.Core.Billing.ProxyCallRecord.CacheReadTokens.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.CacheWriteTokens.get -> long
+Aw.Sindri.Core.Billing.ProxyCallRecord.CacheWriteTokens.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.CostMicroUsd.get -> long
+Aw.Sindri.Core.Billing.ProxyCallRecord.CostMicroUsd.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.CreatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Billing.ProxyCallRecord.CreatedAt.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.Deconstruct(out string! RequestId, out string! LaunchId, out string! Provider, out string! Model, out long InputTokens, out long OutputTokens, out long CacheReadTokens, out long CacheWriteTokens, out long CostMicroUsd, out string? ReservationId, out string? ErrorSummary, out System.DateTimeOffset CreatedAt) -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.Equals(Aw.Sindri.Core.Billing.ProxyCallRecord? other) -> bool
+Aw.Sindri.Core.Billing.ProxyCallRecord.ErrorSummary.get -> string?
+Aw.Sindri.Core.Billing.ProxyCallRecord.ErrorSummary.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.InputTokens.get -> long
+Aw.Sindri.Core.Billing.ProxyCallRecord.InputTokens.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.LaunchId.get -> string!
+Aw.Sindri.Core.Billing.ProxyCallRecord.LaunchId.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.Model.get -> string!
+Aw.Sindri.Core.Billing.ProxyCallRecord.Model.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.OutputTokens.get -> long
+Aw.Sindri.Core.Billing.ProxyCallRecord.OutputTokens.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.Provider.get -> string!
+Aw.Sindri.Core.Billing.ProxyCallRecord.Provider.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.ProxyCallRecord(string! RequestId, string! LaunchId, string! Provider, string! Model, long InputTokens, long OutputTokens, long CacheReadTokens, long CacheWriteTokens, long CostMicroUsd, string? ReservationId, string? ErrorSummary, System.DateTimeOffset CreatedAt) -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.RequestId.get -> string!
+Aw.Sindri.Core.Billing.ProxyCallRecord.RequestId.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.ReservationId.get -> string?
+Aw.Sindri.Core.Billing.ProxyCallRecord.ReservationId.init -> void
+override Aw.Sindri.Core.Billing.ProxyCallRecord.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Billing.ProxyCallRecord.GetHashCode() -> int
+override Aw.Sindri.Core.Billing.ProxyCallRecord.ToString() -> string!
+static Aw.Sindri.Core.Billing.ProxyCallRecord.operator !=(Aw.Sindri.Core.Billing.ProxyCallRecord? left, Aw.Sindri.Core.Billing.ProxyCallRecord? right) -> bool
+static Aw.Sindri.Core.Billing.ProxyCallRecord.operator ==(Aw.Sindri.Core.Billing.ProxyCallRecord? left, Aw.Sindri.Core.Billing.ProxyCallRecord? right) -> bool
 Aw.Sindri.Core.Boards.ITriageBoardIntake
 Aw.Sindri.Core.Boards.ITriageBoardIntake.AddIssue(Aw.Sindri.Core.Boards.TriageBoardIssue! issue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.TriageBoardCardAdded!>!>
 Aw.Sindri.Core.Boards.TriageBoardCardAdded
