@@ -28,7 +28,7 @@ public static partial class PrReference
     public static Result<int> Number(string input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var text = input.Trim();
+        var text = Unwrap(input);
         var match = Shape.Match(text);
         return match.Success && int.TryParse(match.Groups["n"].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
             ? number
@@ -44,7 +44,7 @@ public static partial class PrReference
     public static string? PullLink(string input, string? host = null, string? owner = null, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var text = input.Trim();
+        var text = Unwrap(input);
         var match = Shape.Match(text);
         if (!match.Success || !int.TryParse(match.Groups["n"].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number <= 0)
         {
@@ -67,8 +67,15 @@ public static partial class PrReference
     public static string? OwnerRepoOf(string pullLink)
     {
         ArgumentNullException.ThrowIfNull(pullLink);
-        var match = PullUrlShape.Match(pullLink.Trim());
+        var match = PullUrlShape.Match(Unwrap(pullLink));
         return match.Success ? $"{match.Groups["owner"].Value}/{match.Groups["repo"].Value}" : null;
+    }
+
+    private static string Unwrap(string input)
+    {
+        var trimmed = input.Trim();
+        var fenced = UntrustedFence.Match(trimmed);
+        return fenced.Success ? fenced.Groups["inner"].Value.Trim() : trimmed;
     }
 
     /// <summary>Whether <paramref name="branch"/> is a safe, non-protected PR head branch name that a PR-scoped step may push to.</summary>
@@ -121,4 +128,7 @@ public static partial class PrReference
 
     [GeneratedRegex(@"^https://[^/]+/(?<owner>[A-Za-z0-9_.-]+)/(?<repo>[A-Za-z0-9_.-]+)/pull/\d{1,9}(?:[/?#].*)?\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PullUrlShape { get; }
+
+    [GeneratedRegex(@"^<untrusted\b[^>]*>(?<inner>[^<>]+)</untrusted>\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UntrustedFence { get; }
 }

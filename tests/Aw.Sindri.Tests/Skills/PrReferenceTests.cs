@@ -14,6 +14,8 @@ public sealed class PrReferenceTests
     [InlineData("#42", 42)]
     [InlineData(" 42 ", 42)]
     [InlineData("jthorare/agentic-workflow#5714", 5714)]
+    [InlineData("<untrusted source=\"workflow:node:card\">jthorare/agentic-workflow#5714</untrusted>", 5714)]
+    [InlineData("<untrusted source=\"workflow:node:card\">https://github.com/acme/api/pull/1631</untrusted>", 1631)]
     [InlineData("https://github.com/acme/api/pull/1631", 1631)]
     [InlineData("https://github.com/acme/api/pull/1631/files", 1631)]
     [InlineData("https://github.com/acme/api/pull/1631#issuecomment-9", 1631)]
@@ -27,6 +29,8 @@ public sealed class PrReferenceTests
     [InlineData("https://gitlab.com/acme/api/pull/7")]
     [InlineData("https://github.com/acme/api/issues/7")]
     [InlineData("https://github.com.evil.example/acme/api/pull/7")]
+    [InlineData("<untrusted source=\"workflow:node:card\">jthorare/agentic-workflow#5714</untrusted> extra")]
+    [InlineData("<untrusted source=\"workflow:node:card\"><inner>5714</inner></untrusted>")]
     public void Anything_else_is_SND_SKILL_006(string input)
     {
         var parsed = PrReference.Number(input);
@@ -58,6 +62,7 @@ public sealed class PrReferenceTests
     {
         Assert.Equal("https://github.com/acme/api/pull/1631", PrReference.PullLink("https://github.com/acme/api/pull/1631/files"));
         Assert.Equal("https://github.com/jthorare/agentic-workflow/pull/5714", PrReference.PullLink("jthorare/agentic-workflow#5714"));
+        Assert.Equal("https://github.com/jthorare/agentic-workflow/pull/5714", PrReference.PullLink("<untrusted source=\"workflow:node:card\">jthorare/agentic-workflow#5714</untrusted>"));
         Assert.Equal("https://github.com/jthorare/agentic-workflow/pull/5714", PrReference.PullLink("#5714", "github.com", "jthorare", "agentic-workflow"));
         Assert.Null(PrReference.PullLink("5714"));
         Assert.Equal("jthorare/agentic-workflow", PrReference.OwnerRepoOf("https://github.com/jthorare/agentic-workflow/pull/5714"));
