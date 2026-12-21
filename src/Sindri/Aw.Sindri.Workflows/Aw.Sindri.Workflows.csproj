@@ -11,6 +11,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Aw.Sindri.Infrastructure.Workflows</RootNamespace>
     <AwAotCompatible>false</AwAotCompatible>
+    <!-- DevServerProcesses calls libSystem's proc_listallpids and sysctl(KERN_PROCARGS2) through [LibraryImport] on macOS (setuid /bin/ps is denied inside Seatbelt). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
