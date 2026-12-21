@@ -192,6 +192,7 @@ internal static partial class Labels
         ["StopProcess"] = "Stop Sindri",
         ["SyncIndexSource"] = "Sync index source",
         ["SyncSources"] = "Sync context sources",
+        ["AttachArtifact"] = "Attach artifact",
         ["ValidateProfile"] = "Validate profile",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
