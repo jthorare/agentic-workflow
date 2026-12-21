@@ -30821,6 +30821,18 @@ Aw.Sindri.Core.Boards.WorktreeChangeSet.Worktree.get -> string!
 Aw.Sindri.Core.Boards.WorktreeChangeSet.Worktree.init -> void
 Aw.Sindri.Core.Boards.WorktreeChangeSet.WorktreeChangeSet(string! Worktree, System.Collections.Generic.IReadOnlyList<string!>! Files) -> void
 static Aw.Sindri.Core.Sandbox.Plan.SeatbeltProfile.TraversalAncestors(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan) -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.Sindri.Core.Launch.PromptCacheSwitchGuard
+Aw.Sindri.Core.Launch.RiskFloors
+Aw.Sindri.Core.Launches.CacheReadWeight
+const Aw.Sindri.Core.Launch.PromptCacheSwitchGuard.DefaultMinTokens = 50000 -> long
+const Aw.Sindri.Core.Launch.RiskFloors.IacTerraform = "iac:terraform" -> string!
+const Aw.Sindri.Core.Launch.RiskFloors.ProdDestroy = "prod:destroy" -> string!
+const Aw.Sindri.Core.Launch.RiskFloors.SecurityAuth = "security:auth" -> string!
+const Aw.Sindri.Core.Launches.CacheReadWeight.Factor = 0.10 -> decimal
+static Aw.Sindri.Core.Launch.PromptCacheSwitchGuard.Holds(long cacheReadTokens, int currentOrder, int candidateOrder, long minTokens = 50000) -> bool
+static Aw.Sindri.Core.Launch.RiskFloors.FloorOf(string? brief) -> Aw.Sindri.Core.Launch.ModelTier
+static Aw.Sindri.Core.Launch.RiskFloors.TagsOf(string? brief) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Launches.CacheReadWeight.Weighted(long inputTokens, long outputTokens, long? cacheReadTokens) -> long
 Aw.Sindri.Core.Memory.MemoryContentHash
 Aw.Sindri.Core.Memory.MemoryProjection
 Aw.Sindri.Core.Memory.MemoryProvenance.ContentHash.get -> string?
