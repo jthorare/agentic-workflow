@@ -27055,6 +27055,7 @@ const Aw.Sindri.Core.Events.EventTypes.RexFocusAttempted = "rex.focus.attempted"
 static readonly Aw.Sindri.Core.SindriErrors.RexUnavailable -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Launch.IOpenTerminalPane.ReadOnly.get -> bool
 Aw.Sindri.Core.Launch.IOpenTerminalPane.Attend(Aw.Sindri.Core.Launch.PaneAttention attention) -> void
+Aw.Sindri.Core.Launch.IOpenTerminalPane.Wheel(int delta, int col, int row, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Launch.PaneAttention
 Aw.Sindri.Core.Launch.PaneAttention.Focused = 0 -> Aw.Sindri.Core.Launch.PaneAttention
 Aw.Sindri.Core.Launch.PaneAttention.Visible = 1 -> Aw.Sindri.Core.Launch.PaneAttention

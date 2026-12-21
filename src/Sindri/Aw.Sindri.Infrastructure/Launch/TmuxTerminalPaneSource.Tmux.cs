@@ -21,7 +21,7 @@ internal sealed partial class TmuxTerminalPaneSource
         /// </summary>
         internal async ValueTask<PaneFacts?> Facts(CancellationToken cancellationToken)
         {
-            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid}";
+            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid} #{mouse_any_flag} #{mouse_sgr_flag}";
             var run = await Call(["display-message", "-p", "-t", target.Pane, format], stdin: null, cancellationToken).ConfigureAwait(false);
             if (run.ExitCode != 0)
             {
@@ -42,7 +42,9 @@ internal sealed partial class TmuxTerminalPaneSource
                 return null;   // another tmux server answers on this socket: the pane this stream opened is gone
             }
 
-            return new PaneFacts(n[0], n[1], n[2], n[3], n[4] == 1, n[5] == 1, n[6] == 1, n[7], n[8]);
+            var mouseAny = n.Length > 10 && n[10] == 1;
+            var mouseSgr = n.Length > 11 && n[11] == 1;
+            return new PaneFacts(n[0], n[1], n[2], n[3], n[4] == 1, n[5] == 1, n[6] == 1, n[7], n[8], mouseAny, mouseSgr);
         }
 
         private static List<string> Rows(string output, int height)
@@ -150,4 +152,11 @@ internal sealed partial class TmuxTerminalPaneSource
             }
         }
     }
+
+    private sealed record PaneFacts(int CursorX, int CursorY, int Width, int Height, bool InMode, bool Alt, bool Dead, int Hist, int Limit, bool MouseAny = false, bool MouseSgr = false)
+    {
+        public string Signature => string.Create(CultureInfo.InvariantCulture, $"|{CursorX},{CursorY},{Width},{Height},{InMode},{Alt},{Dead}");
+    }
+
+    private readonly record struct TmuxOutput(int ExitCode, string Output);
 }

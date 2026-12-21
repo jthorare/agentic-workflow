@@ -47,6 +47,10 @@ internal sealed partial class WallPaneCardViewModel
     internal Task<bool> Scroll(int pages) =>
         _socket?.ScrollPage(pages, CancellationToken.None) ?? Task.FromResult(false);
 
+    /// <summary>Scrolls this pane by a mouse wheel or trackpad line delta.</summary>
+    internal Task<bool> ScrollWheel(int lines, int col, int row) =>
+        _socket?.ScrollWheel(lines, col, row, CancellationToken.None) ?? Task.FromResult(false);
+
     /// <summary>Asks Rex to focus this pane's Rex block, or open its tmux session in Rex.</summary>
     internal async Task<bool> OpenInRex(CancellationToken cancellationToken)
     {

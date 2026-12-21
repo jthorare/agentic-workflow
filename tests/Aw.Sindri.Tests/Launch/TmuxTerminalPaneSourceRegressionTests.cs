@@ -91,9 +91,74 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
         Assert.Contains(lines, static line => line.Contains("window-size", StringComparison.Ordinal) && line.Contains("latest", StringComparison.Ordinal));
     }
 
-    private async ValueTask<IOpenTerminalPane> OpenFakePane(string logPath)
+    [Fact]
+    public async Task Wheel_on_normal_screen_with_history_adjusts_scrollback_and_wakes_capture()
     {
-        var fakeTmux = CreateFakeTmux(logPath);
+        var logPath = Path.Combine(_scratch, "tmux-normal.log");
+        await using var pane = await OpenFakePane(logPath, factsLine: "0 0 80 24 0 0 0 100 2000 12345 0 0");
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        stop.CancelAfter(TimeSpan.FromSeconds(5));
+        await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
+        Assert.True(await frames.MoveNextAsync());
+        Assert.Equal((0, 100), (frames.Current.Back, frames.Current.Hist));
+
+        Assert.True((await pane.Wheel(3, col: 10, row: 5, Token)).IsSuccess);
+        Assert.True(await frames.MoveNextAsync());
+        Assert.Equal(3, frames.Current.Back);
+
+        Assert.True((await pane.Wheel(-3, col: 10, row: 5, Token)).IsSuccess);
+        Assert.True(await frames.MoveNextAsync());
+        Assert.Equal(0, frames.Current.Back);
+
+        var lines = await File.ReadAllLinesAsync(logPath, Token);
+        Assert.Contains(lines, static line => line.Contains("capture-pane -e -p -t %1 -S -3 -E 20", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, static line => line.Contains("send-keys", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Wheel_on_alternate_screen_with_sgr_mouse_forwards_sgr_wheel_sequences()
+    {
+        var logPath = Path.Combine(_scratch, "tmux-alt-sgr.log");
+        await using var pane = await OpenFakePane(logPath, factsLine: "0 0 80 24 0 1 0 0 2000 12345 1 1");
+
+        Assert.True((await pane.Wheel(3, col: 12, row: 8, Token)).IsSuccess);
+        Assert.True((await pane.Wheel(-6, col: 12, row: 8, Token)).IsSuccess);
+
+        var lines = await File.ReadAllLinesAsync(logPath, Token);
+        Assert.Contains(lines, static line => line.Contains("send-keys -t %1 -l -- \u001b[<64;12;8M", StringComparison.Ordinal));
+        Assert.Contains(lines, static line => line.Contains("send-keys -t %1 -l -- \u001b[<65;12;8M\u001b[<65;12;8M", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Wheel_on_alternate_screen_without_mouse_reporting_forwards_up_and_down_keys()
+    {
+        var logPath = Path.Combine(_scratch, "tmux-alt-keys.log");
+        await using var pane = await OpenFakePane(logPath, factsLine: "0 0 80 24 0 1 0 0 2000 12345 0 0");
+
+        Assert.True((await pane.Wheel(2, col: 10, row: 5, Token)).IsSuccess);
+        Assert.True((await pane.Wheel(-1, col: 10, row: 5, Token)).IsSuccess);
+
+        var lines = await File.ReadAllLinesAsync(logPath, Token);
+        Assert.Equal(2, lines.Count(static line => line.Contains("send-keys -t %1 Up", StringComparison.Ordinal)));
+        Assert.Equal(1, lines.Count(static line => line.Contains("send-keys -t %1 Down", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Wheel_on_normal_screen_without_history_or_mouse_is_a_no_op()
+    {
+        var logPath = Path.Combine(_scratch, "tmux-empty.log");
+        await using var pane = await OpenFakePane(logPath, factsLine: "0 0 80 24 0 0 0 0 2000 12345 0 0");
+
+        Assert.True((await pane.Wheel(3, col: 10, row: 5, Token)).IsSuccess);
+
+        var lines = await File.ReadAllLinesAsync(logPath, Token);
+        Assert.DoesNotContain(lines, static line => line.Contains("send-keys", StringComparison.Ordinal));
+    }
+
+    private async ValueTask<IOpenTerminalPane> OpenFakePane(string logPath, string factsLine = "0 0 80 24 0 0 0 0 0 2000 12345")
+    {
+        var fakeTmux = CreateFakeTmux(logPath, factsLine);
         var options = new TmuxHostOptions("unused-socket") with { Executable = fakeTmux };
         var source = new TmuxTerminalPaneSource(
             options,
@@ -120,15 +185,15 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
         return await CountLinesContainingAsync(logPath, "capture-pane");
     }
 
-    private string CreateFakeTmux(string logPath)
+    private string CreateFakeTmux(string logPath, string factsLine)
     {
-        var script = Path.Combine(_scratch, "fake-tmux");
+        var script = Path.Combine(_scratch, "fake-tmux-" + Path.GetFileNameWithoutExtension(logPath));
         var body = string.Join(
             "\n",
             $"echo \"$*\" >> '{logPath}'",
             "case \" $* \" in",
             "  *\" display-message \"*)",
-            "    echo \"0 0 80 24 0 0 0 0 0 2000 12345\"",
+            $"    echo \"{factsLine}\"",
             "    exit 0",
             "    ;;",
             "  *\" capture-pane \"*)",
