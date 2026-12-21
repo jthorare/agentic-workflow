@@ -30899,6 +30899,66 @@ static readonly Aw.Sindri.Core.SindriErrors.GatewayNoRepo -> Aw.Kernel.ErrorDefi
 static readonly Aw.Sindri.Core.SindriErrors.GatewayOff -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.GatewayUnauthorized -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.GatewayRepoMismatch -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Billing.QuotaLedger
+Aw.Sindri.Core.Billing.QuotaLedger.DailyCapUsd.get -> decimal
+Aw.Sindri.Core.Billing.QuotaLedger.Expire(System.DateTimeOffset now) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Billing.QuotaReservation!>!
+Aw.Sindri.Core.Billing.QuotaLedger.HeldUsd.get -> decimal
+Aw.Sindri.Core.Billing.QuotaLedger.QuotaLedger(decimal dailyCapUsd, System.TimeSpan leaseTtl) -> void
+Aw.Sindri.Core.Billing.QuotaLedger.SpentUsd.get -> decimal
+Aw.Sindri.Core.Billing.QuotaReservation
+Aw.Sindri.Core.Billing.QuotaReservation.<Clone>$() -> Aw.Sindri.Core.Billing.QuotaReservation!
+Aw.Sindri.Core.Billing.QuotaReservation.Equals(Aw.Sindri.Core.Billing.QuotaReservation? other) -> bool
+Aw.Sindri.Core.Billing.QuotaReservation.ExpiresAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Billing.QuotaReservation.ExpiresAt.init -> void
+Aw.Sindri.Core.Billing.QuotaReservation.Id.init -> void
+Aw.Sindri.Core.Billing.QuotaReservation.State.get -> Aw.Sindri.Core.Billing.QuotaReservationState
+Aw.Sindri.Core.Billing.QuotaReservation.State.init -> void
+Aw.Sindri.Core.Billing.QuotaReservation.WorstUsd.get -> decimal
+Aw.Sindri.Core.Billing.QuotaReservation.WorstUsd.init -> void
+Aw.Sindri.Core.Billing.QuotaReservationState
+Aw.Sindri.Core.Billing.QuotaReservationState.Aborting = 2 -> Aw.Sindri.Core.Billing.QuotaReservationState
+Aw.Sindri.Core.Billing.QuotaReservationState.Held = 1 -> Aw.Sindri.Core.Billing.QuotaReservationState
+Aw.Sindri.Core.Billing.QuotaStage
+Aw.Sindri.Core.Billing.QuotaStage.CheaperOrSecondary = 2 -> Aw.Sindri.Core.Billing.QuotaStage
+Aw.Sindri.Core.Billing.QuotaStage.ExtraUsage = 3 -> Aw.Sindri.Core.Billing.QuotaStage
+Aw.Sindri.Core.Billing.QuotaStage.IncludedPrimary = 1 -> Aw.Sindri.Core.Billing.QuotaStage
+Aw.Sindri.Core.Billing.QuotaStages
+const Aw.Sindri.Core.Billing.QuotaStages.DefaultSoftCap = 0.8 -> double
+override Aw.Sindri.Core.Billing.QuotaReservation.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Billing.QuotaReservation.GetHashCode() -> int
+override Aw.Sindri.Core.Billing.QuotaReservation.ToString() -> string!
+static Aw.Sindri.Core.Billing.QuotaReservation.operator !=(Aw.Sindri.Core.Billing.QuotaReservation? left, Aw.Sindri.Core.Billing.QuotaReservation? right) -> bool
+static Aw.Sindri.Core.Billing.QuotaReservation.operator ==(Aw.Sindri.Core.Billing.QuotaReservation? left, Aw.Sindri.Core.Billing.QuotaReservation? right) -> bool
+static Aw.Sindri.Core.Billing.QuotaStages.Choose(double? primaryUsed, bool cheaperTierAvailable, (double? Used, bool Present)? secondary, double softCap = 0.8) -> Aw.Kernel.Result<Aw.Sindri.Core.Billing.QuotaStage>!
+static readonly Aw.Sindri.Core.SindriErrors.QuotaCapReached -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.QuotaReservationInvalid -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.QuotaUnknown -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Billing.QuotaLedger.Aborted(Aw.Sindri.Core.Ids.QuotaReservationId id, decimal actualUsd) -> bool
+Aw.Sindri.Core.Billing.QuotaLedger.Heartbeat(Aw.Sindri.Core.Ids.QuotaReservationId id, System.DateTimeOffset now) -> bool
+Aw.Sindri.Core.Billing.QuotaLedger.Reserve(string! run, decimal worstUsd, System.DateTimeOffset now) -> Aw.Kernel.Result<Aw.Sindri.Core.Billing.QuotaReservation!>!
+Aw.Sindri.Core.Billing.QuotaLedger.Settle(Aw.Sindri.Core.Ids.QuotaReservationId id, decimal actualUsd) -> bool
+Aw.Sindri.Core.Billing.QuotaReservation.Deconstruct(out Aw.Sindri.Core.Ids.QuotaReservationId Id, out string! Run, out decimal WorstUsd, out System.DateTimeOffset ExpiresAt, out Aw.Sindri.Core.Billing.QuotaReservationState State) -> void
+Aw.Sindri.Core.Billing.QuotaReservation.Id.get -> Aw.Sindri.Core.Ids.QuotaReservationId
+Aw.Sindri.Core.Billing.QuotaReservation.QuotaReservation(Aw.Sindri.Core.Ids.QuotaReservationId Id, string! Run, decimal WorstUsd, System.DateTimeOffset ExpiresAt, Aw.Sindri.Core.Billing.QuotaReservationState State) -> void
+Aw.Sindri.Core.Billing.QuotaReservation.Run.get -> string!
+Aw.Sindri.Core.Billing.QuotaReservation.Run.init -> void
+Aw.Sindri.Core.Ids.QuotaReservationId
+Aw.Sindri.Core.Ids.QuotaReservationId.Equals(Aw.Sindri.Core.Ids.QuotaReservationId other) -> bool
+Aw.Sindri.Core.Ids.QuotaReservationId.Equals(Aw.Sindri.Core.Ids.QuotaReservationId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Ids.QuotaReservationId>! comparer) -> bool
+Aw.Sindri.Core.Ids.QuotaReservationId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Ids.QuotaReservationId.IsInitialized() -> bool
+Aw.Sindri.Core.Ids.QuotaReservationId.QuotaReservationId() -> void
+Aw.Sindri.Core.Ids.QuotaReservationId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Ids.QuotaReservationId.Value.get -> string!
+override Aw.Sindri.Core.Ids.QuotaReservationId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Ids.QuotaReservationId.GetHashCode() -> int
+override Aw.Sindri.Core.Ids.QuotaReservationId.ToString() -> string!
+static Aw.Sindri.Core.Ids.QuotaReservationId.From(string! value) -> Aw.Sindri.Core.Ids.QuotaReservationId
+static Aw.Sindri.Core.Ids.QuotaReservationId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Ids.QuotaReservationId
+static Aw.Sindri.Core.Ids.QuotaReservationId.TryFrom(string? value, out Aw.Sindri.Core.Ids.QuotaReservationId vo) -> bool
+static Aw.Sindri.Core.Ids.QuotaReservationId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.QuotaReservationId result) -> bool
+static Aw.Sindri.Core.Ids.QuotaReservationId.operator !=(Aw.Sindri.Core.Ids.QuotaReservationId left, Aw.Sindri.Core.Ids.QuotaReservationId right) -> bool
+static Aw.Sindri.Core.Ids.QuotaReservationId.operator ==(Aw.Sindri.Core.Ids.QuotaReservationId left, Aw.Sindri.Core.Ids.QuotaReservationId right) -> bool
 Aw.Sindri.Core.Launch.PromptCacheSwitchGuard
 Aw.Sindri.Core.Launch.RiskFloors
 Aw.Sindri.Core.Launches.CacheReadWeight
