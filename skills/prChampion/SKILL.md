@@ -237,7 +237,7 @@ The `merge-ready` report has the PR link, `merge-ready at <full sha>` and the ch
 
 ## Under Sindri
 
-When the environment has `AW_RESULT_SKILL` (a Sindri Step, for this skill or for a caller), run Steps 0 to 2 and one Step 3 pass. Skip Steps 4 and 5: a Step must not wait for hours, and Sindri's workflow owns the watch. Report `merge-ready at <sha>` only when all four gates hold on that pass. Put "watch skipped: running as a Sindri Step" in the summary. A question goes in `waiting` (a non-empty string), never **Ask the user**.
+When the environment has `AW_RESULT_SKILL` (a Sindri Step, for this skill or for a caller), run Steps 0 to 2, one Step 3 pass, and **one Step 4 fix pass** for any failing gate (conflicts, open threads, or already-red checks; commit and push fixes, or edit PR metadata for PR-description checks), then one fresh Step 3 check of `HEAD`. Skip only **Step 5**: a Step must not wait for hours, and Sindri's `pr_wait` workflow block owns the durable watch. Report `merge-ready at <sha>` only when all four gates hold on that final Step 3 pass; otherwise report `waiting-on-ci` (after pushing fixes or when checks/bots are still pending) or `blocked` (if a fixer hit a blocker or needs a human decision). Put "watch skipped: running as a Sindri Step" in the summary. A question goes in `waiting` (a non-empty string), never **Ask the user**.
 
 ## Next steps
 
