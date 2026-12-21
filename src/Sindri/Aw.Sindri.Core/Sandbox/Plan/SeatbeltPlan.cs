@@ -113,16 +113,29 @@ internal static class SeatbeltPlan
 
         private void AddDirect(PlanMount m, int index)
         {
-            var resolve = string.Equals(m.Path, c.Request.Paths.RunDirectory, StringComparison.Ordinal)
-                || (c.Request.Paths.Worktree is { } wt && string.Equals(m.Path, wt, StringComparison.Ordinal))
-                || (c.Request.Host.CsBinDir.Length > 0 && string.Equals(m.Path, c.Request.Host.CsBinDir, StringComparison.Ordinal));
-            _out.Add(resolve ? m with { ResolveRealPath = true } : m);
+            _out.Add(NeedsRealPath(m, index) ? m with { ResolveRealPath = true } : m);
             AddHomeLink(m, index);
             if (m.Kind == PlanMountKind.ReadWrite && string.Equals(m.Path, c.Request.Host.SindriHome + "/launches", StringComparison.Ordinal))
             {
                 _out.Add(new PlanMount(c.Request.Host.SindriHome + "/launch/pgroups", PlanMountKind.ReadWrite, Reason: "the watchdog's process-group files: session wrap writes the memory-kill record here and removes its own group id file (no cgroups on macOS)"));
             }
         }
+
+        private bool NeedsRealPath(PlanMount m, int index) =>
+            m.ResolveRealPath
+            || IsNestedHomeMount(m, index)
+            || string.Equals(m.Path, c.Request.Paths.RunDirectory, StringComparison.Ordinal)
+            || (c.Request.Paths.Worktree is { } wt && string.Equals(m.Path, wt, StringComparison.Ordinal))
+            || (c.Request.Host.CsBinDir.Length > 0 && string.Equals(m.Path, c.Request.Host.CsBinDir, StringComparison.Ordinal));
+
+        // why: nested mounts under the denied home (such as ~/.nuget/packages, ~/.npm/_cacache, ~/Library/Caches/ms-playwright) need literal file-read-metadata on their intermediate ancestor directories
+        // so realpath() (e.g. .NET AssemblyLoadContext loading Roslyn analyzers from ~/.nuget/packages, or Playwright locating Chromium) does not fail with EACCES.
+        private bool IsNestedHomeMount(PlanMount m, int index) =>
+            index > _homeStart
+            && (_homeEnd < 0 || index < _homeEnd)
+            && m.Kind is PlanMountKind.ReadOnly or PlanMountKind.ReadWrite
+            && m.Path.StartsWith(c.Home + "/", StringComparison.Ordinal)
+            && m.Path.IndexOf('/', c.Home.Length + 1) > 0;
 
         // Seatbelt needs none of these: its /dev, /proc and /run are the host's, and there is no net directory (the agent reaches the real ports).
         private static bool Dropped(PlanMount m) =>

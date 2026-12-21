@@ -63,6 +63,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             SkillTrialDirectory = request.Skill?.TrialSkillsDirectory,
             SkillPushes = SkillPushes(request),
             GithubPushApproved = request.GithubPushApproved,
+            AllowedPushBranch = request.PrHeadBranch,
         };
         return WithTask(built, request.Task);
     }
@@ -83,6 +84,11 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         if (StepEnvironment.PrBranchOf(request) is { } branch)
         {
             env[PrReference.BranchVariable] = branch;
+        }
+
+        if (request.PrHeadBranch is { } prHead && PrReference.IsAllowedPushTarget(prHead))
+        {
+            env[PrReference.HeadBranchVariable] = prHead;
         }
 
         return env;

@@ -62,6 +62,36 @@ public sealed class AntigravityTurnHooksTests : IDisposable
         Assert.True(File.GetLastWriteTimeUtc(prompted) > promptTime.UtcDateTime);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Stop_skips_turn_ended_when_antigravity_is_waiting_on_background_subagents()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        Directory.CreateDirectory(Path.Combine(_home, LaunchFiles.Directory));
+        var (stopCmd, _) = ReadCommands();
+        var launch = "LCH-00000000000000000000000000000002";
+        var ended = Path.Combine(_home, LaunchFiles.Directory, launch + LaunchFiles.TurnEndedSuffix);
+        var tool = Path.Combine(_home, LaunchFiles.Directory, launch + LaunchFiles.ToolRunningSuffix);
+
+        // Explicit fullyIdle:false on NO_TOOL_CALL -> background subagents still running -> do NOT touch .turn-ended.
+        await File.WriteAllTextAsync(tool, string.Empty, ct);
+        Assert.Equal("{}", await RunHook(stopCmd, launch, ct, """{"terminationReason":"NO_TOOL_CALL","fullyIdle":false}"""));
+        Assert.False(File.Exists(ended));
+        Assert.False(File.Exists(tool));
+
+        // Omitted fullyIdle (protojson default for false) on NO_TOOL_CALL -> do NOT touch .turn-ended.
+        Assert.Equal("{}", await RunHook(stopCmd, launch, ct, """{"terminationReason":"NO_TOOL_CALL","executionNum":1}"""));
+        Assert.False(File.Exists(ended));
+
+        // fullyIdle:true on NO_TOOL_CALL -> genuinely idle -> touch .turn-ended.
+        Assert.Equal("{}", await RunHook(stopCmd, launch, ct, """{"terminationReason":"NO_TOOL_CALL","fullyIdle":true}"""));
+        Assert.True(File.Exists(ended));
+
+        // ERROR termination with fullyIdle:false -> still touches .turn-ended so failures are never hidden.
+        File.Delete(ended);
+        Assert.Equal("{}", await RunHook(stopCmd, launch, ct, """{"terminationReason":"ERROR","fullyIdle":false}"""));
+        Assert.True(File.Exists(ended));
+    }
+
     private static (string Stop, string PreInvocation) ReadCommands()
     {
         using var doc = JsonDocument.Parse(AntigravityTurnHooks.Render());
@@ -71,12 +101,13 @@ public sealed class AntigravityTurnHooksTests : IDisposable
         return (stop, preInv);
     }
 
-    private async Task<string> RunHook(string command, string launch, CancellationToken ct)
+    private async Task<string> RunHook(string command, string launch, CancellationToken ct, string? stdin = null)
     {
         using var process = new Process
         {
             StartInfo = new ProcessStartInfo("/bin/sh")
             {
+                RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
@@ -87,6 +118,12 @@ public sealed class AntigravityTurnHooksTests : IDisposable
         process.StartInfo.Environment["AW_SINDRI_HOME"] = _home;
         process.StartInfo.Environment["AW_SINDRI_LAUNCH"] = launch;
         _ = process.Start();
+        if (stdin is not null)
+        {
+            await process.StandardInput.WriteAsync(stdin.AsMemory(), ct);
+        }
+
+        process.StandardInput.Close();
         var stdout = await process.StandardOutput.ReadToEndAsync(ct);
         await process.WaitForExitAsync(ct);
         Assert.Equal(0, process.ExitCode);

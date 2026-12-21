@@ -66,8 +66,8 @@ internal static partial class RunAreaPreparer
         }
 
         _ = Directory.CreateDirectory(area + "/githooks");
-        // why: the hook depends on the plan (agent-app or profile-token allows the run branch), so a re-prepare may flip modes and must not keep the other mode's hook.
-        WriteIfDifferent(area + "/githooks/pre-push", githubPush ? SandboxShims.BranchOnlyPrePush(plan.RunNamespace, InstalledSindri(plan)) : _refusingPrePush);
+        // why: the hook depends on the plan (agent-app or profile-token allows the run branch and optional PR branch), so a re-prepare may flip modes and must not keep the other mode's hook.
+        WriteIfDifferent(area + "/githooks/pre-push", githubPush ? SandboxShims.BranchOnlyPrePush(plan.RunNamespace, InstalledSindri(plan), plan.AllowedPushBranch) : _refusingPrePush);
         WriteIfAbsent(area + "/gitconfig.empty", string.Empty, executable: false);
         OwnerOnly.WriteAtomically(Path.Combine(area, LaunchPaths.PlanName), AwJson.Serialize(plan, SandboxFilesJson.Options));   // value-free: launcher-supplied variables carry no value; 'sandbox explain' reads this file
         return null;

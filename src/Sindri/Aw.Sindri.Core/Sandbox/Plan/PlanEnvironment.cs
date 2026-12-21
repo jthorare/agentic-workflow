@@ -20,6 +20,7 @@ internal static class PlanEnvironment
             Var("LANG", FromHost("LANG", "C.UTF-8")),
             Var("TERM", FromHost("TERM", "xterm-256color")),
             Var("TMPDIR", "/tmp"),
+            Var("TMPPREFIX", "/tmp/zsh"),
             Var("USER", FromHost("USER", "owner")),
             Var("SHELL", FromHost("SHELL", "/bin/sh")),
             Var("DOTNET_ROOT", FromHost("DOTNET_ROOT", c.Home + "/.dotnet")),

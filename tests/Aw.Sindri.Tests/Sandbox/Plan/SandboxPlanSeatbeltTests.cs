@@ -76,6 +76,7 @@ public sealed class SandboxPlanSeatbeltTests
         Assert.Equal(PlanMountKind.PerLaunchDir, plan.Mounts.Last(m => m.Path == ShortTmp).Kind);
         Assert.DoesNotContain(plan.Mounts, m => string.Equals(m.Path, "/tmp", StringComparison.Ordinal));
         Assert.Equal(ShortTmp, Env(plan, "TMPDIR"));
+        Assert.Equal(ShortTmp + "/zsh", Env(plan, "TMPPREFIX"));
         Assert.Equal(ShortTmp + "/dotnet-home", Env(plan, "DOTNET_CLI_HOME"));
         Assert.Equal(ShortTmp + "/nuget-http", Env(plan, "NUGET_HTTP_CACHE_PATH"));
         Assert.Equal(ShortTmp + "/npm-logs", Env(plan, "npm_config_logs_dir"));
@@ -88,6 +89,7 @@ public sealed class SandboxPlanSeatbeltTests
         var plan = Build(Req.WriteScope, SandboxMechanism.Bubblewrap);
 
         Assert.Equal("/tmp", Env(plan, "TMPDIR"));
+        Assert.Equal("/tmp/zsh", Env(plan, "TMPPREFIX"));
         Assert.Equal(Req.Home, Env(plan, "HOME"));
     }
 
@@ -318,6 +320,7 @@ public sealed class SandboxPlanSeatbeltTests
         var plan = Build(Req.WriteScope, SandboxMechanism.Bubblewrap);
 
         Assert.Equal("/tmp", Env(plan, "TMPDIR"));
+        Assert.Equal("/tmp/zsh", Env(plan, "TMPPREFIX"));
         Assert.Contains(plan.Mounts, m => m.Path == "/tmp" && m.Kind == PlanMountKind.ReadWrite && m.Source == RunTmp);
     }
 

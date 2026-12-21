@@ -87,7 +87,7 @@ internal sealed partial class BoardHubViewModel
             {
                 _detailChatKey = null;
                 StopDetailSession();
-                DetailTerminal.Close();
+                DetailTerminal.Detach();
             }
 
             Changed(nameof(HasDetailChat), nameof(ShowDetailChat), nameof(ShowDetailProperties), nameof(DetailChatStatusText), nameof(HasDetailChatStatus));

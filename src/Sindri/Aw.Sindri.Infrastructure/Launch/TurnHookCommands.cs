@@ -22,6 +22,21 @@ internal static class TurnHookCommands
     /// <summary>The turn ended: mark it, and no tool is running.</summary>
     internal static string Stop => Run(MakeDirectory + "touch " + Ended + "; rm -f " + Tool);
 
+    /// <summary>
+    /// Antigravity's Stop hook fires both when a turn truly finishes (fullyIdle=true) and when the parent pauses
+    /// after spawning background subagents/tasks (terminationReason=NO_TOOL_CALL with fullyIdle false or omitted).
+    /// Only mark .turn-ended when fullyIdle is true, on non-NO_TOOL_CALL terminations (e.g. ERROR), or on empty stdin,
+    /// so pausing for subagents never triggers a false Needs-you alert.
+    /// </summary>
+    internal static string StopWhenFullyIdle =>
+        Run(MakeDirectory
+            + "body=$(cat 2>/dev/null || true); "
+            + "case \"$body\" in "
+            + "*'\"terminationReason\":\"NO_TOOL_CALL\"'*|*'\"terminationReason\": \"NO_TOOL_CALL\"'*) "
+            + "case \"$body\" in *'\"fullyIdle\":true'*|*'\"fullyIdle\": true'*) touch " + Ended + " ;; esac ;; "
+            + "*) touch " + Ended + " ;; "
+            + "esac; rm -f " + Tool);
+
     /// <summary>An API error ended the turn.</summary>
     internal static string StopFailure => Run(MakeDirectory + "touch " + Failed + "; rm -f " + Tool);
 

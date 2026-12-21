@@ -19,6 +19,7 @@ public static class EnvironmentAllowlist
         ["LANG"] = "locale",
         ["TERM"] = "terminal type for the tmux pane",
         ["TMPDIR"] = "the private scratch directory",
+        ["TMPPREFIX"] = "zsh heredoc temp files go to the private scratch directory, not /tmp",
         ["USER"] = "tools read the user name",
         ["SHELL"] = "tools start the user's shell",
         ["DOTNET_ROOT"] = "the .NET SDK location",
@@ -76,6 +77,7 @@ public static class EnvironmentAllowlist
         ["AW_RESULT_SKILL"] = "the skill whose result goes to AW_RESULT_FILE",
         ["AW_RESULT_FILE"] = "the per-launch result file in the run directory",
         ["AW_SINDRI_PR_REF"] = "the branch the host fetched the PR head to (skill flows spec §3.1)",
+        ["AW_SINDRI_PR_BRANCH"] = "the pull request's head branch name on origin, allowed as a push target when the step pushes",
         ["AW_DIR"] = "the repo's folder of skill results and plans, computed by the host so a skill can't land in a second one",
         ["AW_SINDRI_LAUNCH_SECRET"] = "the launch secret, supplied by session wrap at start",
     };
