@@ -367,6 +367,11 @@ public sealed class SandboxPlanSeatbeltTests
         Assert.Equal(CodexHome + "/.DS_Store", dsStoreLink.Source);
         var configLink = Assert.Single(plan.Mounts, m => m.Kind == PlanMountKind.Link && m.Path == stagedLogin + "/config.toml");
         Assert.Equal(CodexHome + "/config.toml", configLink.Source);
+        var stateHooks = Assert.Single(plan.Mounts, m => m.Path == Req.StateDir + "/hooks");
+        Assert.Equal(PlanMountKind.ReadOnly, stateHooks.Kind);
+        Assert.True(stateHooks.Optional);
+        Assert.True(IndexOf(plan, Req.StateDir + "/hooks", PlanMountKind.ReadOnly) > IndexOf(plan, Req.StateDir, PlanMountKind.Deny));
+        Assert.Contains($"(allow file-read* (subpath \"{Req.StateDir}/hooks\"))", SeatbeltProfile.Render(plan, Req.RunArea), StringComparison.Ordinal);
         Assert.Null(SeatbeltPlan.Check(plan, Req.RunArea, _session, stagedLogin));
     }
 

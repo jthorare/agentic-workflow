@@ -96,6 +96,8 @@
 (allow file-read* (subpath "/home/owner/.agentic-workflow/policy"))
 ; the heavy wrapper
 (allow file-read* (subpath "/home/owner/.agentic-workflow/bin-r1b"))
+; Codex, Cursor and Antigravity owner-installed hook scripts and adapters
+(allow file-read* (subpath "/home/owner/.agentic-workflow/hooks"))
 ; the installed C# sindri and judge
 (allow file-read* (subpath "/home/owner/.agentic-workflow/bin/cs/20261025T101500-ab12cd3"))
 (allow file-read-metadata (literal "/home/owner/.agentic-workflow/bin/cs"))
