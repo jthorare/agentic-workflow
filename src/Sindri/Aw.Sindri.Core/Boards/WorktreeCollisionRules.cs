@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Events;
+
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>The pure file and Terraform-root collision check across active worktrees (#5511 PR 4). No git, no model.</summary>
@@ -38,7 +40,10 @@ public static class WorktreeCollisionRules
         {
             for (var j = i + 1; j < ordered.Count; j++)
             {
-                found.AddRange(Pair(ordered[i], ordered[j], roots));
+                if (!string.Equals(ordered[i].Worktree, ordered[j].Worktree, StringComparison.Ordinal))   // why: one key never pairs with itself, so a duplicate entry can't collide with its twin
+                {
+                    found.AddRange(Pair(ordered[i], ordered[j], roots));
+                }
             }
         }
 
@@ -55,18 +60,19 @@ public static class WorktreeCollisionRules
         ArgumentNullException.ThrowIfNull(diffs);
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(root);
-        return [.. diffs.Where(d => d.Files.Any(f => RootFor(f, roots) is { } r && string.Equals(r, root, StringComparison.Ordinal))).Select(static d => d.Worktree)];
+        return [.. diffs.Where(d => FilesOf(d).Any(f => RootFor(f, roots) is { } r && string.Equals(r, root, StringComparison.Ordinal))).Select(static d => d.Worktree)];
     }
 
     private static IEnumerable<WorktreeCollision> Pair(WorktreeChangeSet a, WorktreeChangeSet b, IReadOnlySet<string> roots)
     {
-        var shared = new HashSet<string>(a.Files.Intersect(b.Files, StringComparer.Ordinal), StringComparer.Ordinal);
-        var sharedRoots = a.Files.Select(f => RootFor(f, roots)).OfType<string>()
-            .Intersect(b.Files.Select(f => RootFor(f, roots)).OfType<string>(), StringComparer.Ordinal)
+        var (aFiles, bFiles) = (FilesOf(a), FilesOf(b));
+        var shared = new HashSet<string>(aFiles.Intersect(bFiles, StringComparer.Ordinal), StringComparer.Ordinal);
+        var sharedRoots = aFiles.Select(f => RootFor(f, roots)).OfType<string>()
+            .Intersect(bFiles.Select(f => RootFor(f, roots)).OfType<string>(), StringComparer.Ordinal)
             .Order(StringComparer.Ordinal).ToList();
         foreach (var root in sharedRoots)
         {
-            var inside = a.Files.Concat(b.Files).Where(f => string.Equals(RootFor(f, roots), root, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+            var inside = aFiles.Concat(bFiles).Where(f => string.Equals(RootFor(f, roots), root, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
             yield return new WorktreeCollision(a.Worktree, b.Worktree, inside, root, CollisionSeverity.Blocking);
         }
 
@@ -76,6 +82,9 @@ public static class WorktreeCollisionRules
             yield return new WorktreeCollision(a.Worktree, b.Worktree, plain, TerraformRoot: null, CollisionSeverity.Warning);
         }
     }
+
+    // why: a set deserialized or built by hand may hold a null list; it counts as no files
+    private static IReadOnlyList<string> FilesOf(WorktreeChangeSet set) => set.Files ?? [];
 
     // why: a marker at the repo root makes the whole repo one root (''), so any two trees that change a file there block each other; a nested root wins by its longer path
     private static string? RootFor(string file, IReadOnlySet<string> roots)

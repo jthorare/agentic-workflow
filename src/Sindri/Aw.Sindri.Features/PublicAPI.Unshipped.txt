@@ -6640,16 +6640,84 @@ Aw.Sindri.Features.Boards.RestoreRexWallResponse.Failed.init -> void
 Aw.Sindri.Features.Boards.RestoreRexWallResponse.RestoreRexWallResponse(string! Board, System.Collections.Generic.IReadOnlyList<string!>! Restored, System.Collections.Generic.IReadOnlyList<string!>! Failed) -> void
 Aw.Sindri.Features.Boards.RestoreRexWallResponse.Restored.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Features.Boards.RestoreRexWallResponse.Restored.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest
+Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.<Clone>$() -> Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest!
+Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.AttachArtifactRequest(string! Pr, string? Repo, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.AttachArtifact.AttachedFile!>! Files) -> void
+Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.Deconstruct(out string! Pr, out string? Repo, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.AttachArtifact.AttachedFile!>! Files) -> void
+Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.Equals(Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest? other) -> bool
+Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.Files.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.AttachArtifact.AttachedFile!>!
+Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.Files.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.Pr.get -> string!
+Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.Pr.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.Repo.get -> string?
+Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.Repo.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.<Clone>$() -> Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse!
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.AttachArtifactResponse(string! Link, string! Marker, bool Posted, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.AttachArtifact.AttachedProof!>! Files) -> void
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.Deconstruct(out string! Link, out string! Marker, out bool Posted, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.AttachArtifact.AttachedProof!>! Files) -> void
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.Equals(Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse? other) -> bool
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.Files.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.AttachArtifact.AttachedProof!>!
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.Files.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.Link.get -> string!
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.Link.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.Marker.get -> string!
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.Marker.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.Posted.get -> bool
+Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.Posted.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachedFile
+Aw.Sindri.Features.AttachArtifact.AttachedFile.<Clone>$() -> Aw.Sindri.Features.AttachArtifact.AttachedFile!
+Aw.Sindri.Features.AttachArtifact.AttachedFile.AttachedFile(string! Name, string! ContentBase64) -> void
+Aw.Sindri.Features.AttachArtifact.AttachedFile.ContentBase64.get -> string!
+Aw.Sindri.Features.AttachArtifact.AttachedFile.ContentBase64.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachedFile.Deconstruct(out string! Name, out string! ContentBase64) -> void
+Aw.Sindri.Features.AttachArtifact.AttachedFile.Equals(Aw.Sindri.Features.AttachArtifact.AttachedFile? other) -> bool
+Aw.Sindri.Features.AttachArtifact.AttachedFile.Name.get -> string!
+Aw.Sindri.Features.AttachArtifact.AttachedFile.Name.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachedProof
+Aw.Sindri.Features.AttachArtifact.AttachedProof.<Clone>$() -> Aw.Sindri.Features.AttachArtifact.AttachedProof!
+Aw.Sindri.Features.AttachArtifact.AttachedProof.AttachedProof(string! Name, string! Kind, int Size, string! Sha256, bool Inlined) -> void
+Aw.Sindri.Features.AttachArtifact.AttachedProof.Deconstruct(out string! Name, out string! Kind, out int Size, out string! Sha256, out bool Inlined) -> void
+Aw.Sindri.Features.AttachArtifact.AttachedProof.Equals(Aw.Sindri.Features.AttachArtifact.AttachedProof? other) -> bool
+Aw.Sindri.Features.AttachArtifact.AttachedProof.Inlined.get -> bool
+Aw.Sindri.Features.AttachArtifact.AttachedProof.Inlined.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachedProof.Kind.get -> string!
+Aw.Sindri.Features.AttachArtifact.AttachedProof.Kind.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachedProof.Name.get -> string!
+Aw.Sindri.Features.AttachArtifact.AttachedProof.Name.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachedProof.Sha256.get -> string!
+Aw.Sindri.Features.AttachArtifact.AttachedProof.Sha256.init -> void
+Aw.Sindri.Features.AttachArtifact.AttachedProof.Size.get -> int
+Aw.Sindri.Features.AttachArtifact.AttachedProof.Size.init -> void
 override Aw.Sindri.Features.Boards.RestoreRexWallRequest.Equals(object? obj) -> bool
 override Aw.Sindri.Features.Boards.RestoreRexWallRequest.GetHashCode() -> int
 override Aw.Sindri.Features.Boards.RestoreRexWallRequest.ToString() -> string!
 override Aw.Sindri.Features.Boards.RestoreRexWallResponse.Equals(object? obj) -> bool
 override Aw.Sindri.Features.Boards.RestoreRexWallResponse.GetHashCode() -> int
 override Aw.Sindri.Features.Boards.RestoreRexWallResponse.ToString() -> string!
+override Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.GetHashCode() -> int
+override Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.ToString() -> string!
+override Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.GetHashCode() -> int
+override Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.ToString() -> string!
+override Aw.Sindri.Features.AttachArtifact.AttachedFile.Equals(object? obj) -> bool
+override Aw.Sindri.Features.AttachArtifact.AttachedFile.GetHashCode() -> int
+override Aw.Sindri.Features.AttachArtifact.AttachedFile.ToString() -> string!
+override Aw.Sindri.Features.AttachArtifact.AttachedProof.Equals(object? obj) -> bool
+override Aw.Sindri.Features.AttachArtifact.AttachedProof.GetHashCode() -> int
+override Aw.Sindri.Features.AttachArtifact.AttachedProof.ToString() -> string!
 static Aw.Sindri.Features.Boards.RestoreRexWallRequest.operator !=(Aw.Sindri.Features.Boards.RestoreRexWallRequest? left, Aw.Sindri.Features.Boards.RestoreRexWallRequest? right) -> bool
 static Aw.Sindri.Features.Boards.RestoreRexWallRequest.operator ==(Aw.Sindri.Features.Boards.RestoreRexWallRequest? left, Aw.Sindri.Features.Boards.RestoreRexWallRequest? right) -> bool
 static Aw.Sindri.Features.Boards.RestoreRexWallResponse.operator !=(Aw.Sindri.Features.Boards.RestoreRexWallResponse? left, Aw.Sindri.Features.Boards.RestoreRexWallResponse? right) -> bool
 static Aw.Sindri.Features.Boards.RestoreRexWallResponse.operator ==(Aw.Sindri.Features.Boards.RestoreRexWallResponse? left, Aw.Sindri.Features.Boards.RestoreRexWallResponse? right) -> bool
+static Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.operator !=(Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest? left, Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest? right) -> bool
+static Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest.operator ==(Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest? left, Aw.Sindri.Features.AttachArtifact.AttachArtifactRequest? right) -> bool
+static Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.operator !=(Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse? left, Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse? right) -> bool
+static Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse.operator ==(Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse? left, Aw.Sindri.Features.AttachArtifact.AttachArtifactResponse? right) -> bool
+static Aw.Sindri.Features.AttachArtifact.AttachedFile.operator !=(Aw.Sindri.Features.AttachArtifact.AttachedFile? left, Aw.Sindri.Features.AttachArtifact.AttachedFile? right) -> bool
+static Aw.Sindri.Features.AttachArtifact.AttachedFile.operator ==(Aw.Sindri.Features.AttachArtifact.AttachedFile? left, Aw.Sindri.Features.AttachArtifact.AttachedFile? right) -> bool
+static Aw.Sindri.Features.AttachArtifact.AttachedProof.operator !=(Aw.Sindri.Features.AttachArtifact.AttachedProof? left, Aw.Sindri.Features.AttachArtifact.AttachedProof? right) -> bool
+static Aw.Sindri.Features.AttachArtifact.AttachedProof.operator ==(Aw.Sindri.Features.AttachArtifact.AttachedProof? left, Aw.Sindri.Features.AttachArtifact.AttachedProof? right) -> bool
 Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest
 Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.<Clone>$() -> Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest!
 Aw.Sindri.Features.RunReviewAction.RunReviewActionRequest.Base.get -> string!

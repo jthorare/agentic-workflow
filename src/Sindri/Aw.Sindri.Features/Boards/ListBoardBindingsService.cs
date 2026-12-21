@@ -28,7 +28,7 @@ internal sealed class ListBoardBindingsService(IViewReader views, ICallerContext
         }
 
         var board = await views.Get<BoardRow>(ViewNames.Boards, boardId.Value, cancellationToken).ConfigureAwait(false);
-        if (board.IsError || board.Value is not { } row)
+        if (board.IsError || board.Value is not { Archived: false } row)
         {
             return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {boardId.Value}");
         }
