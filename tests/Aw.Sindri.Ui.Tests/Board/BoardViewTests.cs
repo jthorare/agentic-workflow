@@ -329,4 +329,65 @@ public sealed class BoardViewTests
         [],
         leftBehind: 0,
         BoardSamples.Github));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Pointer_wheel_over_BoardCardDetailPanel_scrolls_normal_and_alternate_screen_tmux_chat(bool altScreen)
+    {
+        var connector = DetailChatConnector(altScreen);
+        var board = BoardSamples.Board([BoardSamples.Card("crd_chat", "In Progress", "Scrollable agent chat", sessions: 1)], [], leftBehind: 0, BoardSamples.Github);
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardViewTests).Assembly).Dispatch(async () =>
+        {
+            _server.SeedBoards(board);
+            using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), connector);
+            await hub.Refresh(_url, Token);
+            var panel = new BoardCardDetailPanel { DataContext = hub };
+            var window = new Window { Content = panel, Width = 520, Height = 720 };
+            try
+            {
+                window.Show();
+                hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single());
+                await Task.Delay(50, Token);
+                Settle(window);
+
+                var origin = panel.ChatTerminal.TranslatePoint(new Point(panel.ChatTerminal.Bounds.Width / 2, panel.ChatTerminal.Bounds.Height / 2), window)
+                    ?? throw new InvalidOperationException("ChatTerminal is not laid out");
+                window.MouseWheel(origin, new Vector(0, 1));
+                window.MouseWheel(origin, new Vector(0, -1));
+                Settle(window);
+                AssertDetailWheelMessages(connector.Sent, altScreen);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, Token);
+    }
+
+    private static FakeTerminalConnector DetailChatConnector(bool altScreen)
+    {
+        const string ready = """{"t":"ready","v":1,"host":{"socket":"s","session":"x","pane":"%0"}}""";
+        var frame = altScreen
+            ? """{"t":"frame","seq":1,"rows":["alt 1","alt 2","alt 3","alt 4","alt 5"],"cursor":{"x":0,"y":0},"w":80,"h":5,"alt":1,"inMode":0,"dead":0,"back":0,"hist":0}"""
+            : """{"t":"frame","seq":1,"rows":["row 1","row 2","row 3","row 4","row 5"],"cursor":{"x":0,"y":0},"w":80,"h":5,"alt":0,"inMode":0,"dead":0,"back":0,"hist":40}""";
+        return new FakeTerminalConnector { Script = [ready, frame], StaysOpen = true };
+    }
+
+    private static void AssertDetailWheelMessages(IReadOnlyList<string> sent, bool altScreen)
+    {
+        if (altScreen)
+        {
+            Assert.Contains(sent, static m => m.Contains("\"t\":\"wheel\"", StringComparison.Ordinal) && m.Contains("\"delta\":3", StringComparison.Ordinal));
+            Assert.Contains(sent, static m => m.Contains("\"t\":\"wheel\"", StringComparison.Ordinal) && m.Contains("\"delta\":-3", StringComparison.Ordinal));
+        }
+        else
+        {
+            Assert.Contains(sent, static m => string.Equals(m, """{"t":"scroll","back":3}""", StringComparison.Ordinal));
+            Assert.Contains(sent, static m => string.Equals(m, """{"t":"scroll","back":0}""", StringComparison.Ordinal));
+        }
+    }
 }
