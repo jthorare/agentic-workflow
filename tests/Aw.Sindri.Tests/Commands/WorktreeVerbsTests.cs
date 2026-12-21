@@ -60,6 +60,34 @@ public sealed class WorktreeVerbsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Create_with_reuse_clean_posts_the_flag_and_without_it_posts_false()
+    {
+        var with = new ScriptedApi((HttpStatusCode.OK, _created));
+        var without = new ScriptedApi((HttpStatusCode.OK, _created));
+
+        var exit = await Run(with, "create", "feat/x", "--reuse-clean");
+        _ = await Run(without, "create", "feat/x");
+
+        Assert.True(exit == 0, _error.ToString());
+        Assert.True(Body(with).GetProperty("reuseClean").GetBoolean());
+        Assert.False(Body(without).GetProperty("reuseClean").GetBoolean());
+        Assert.Contains("[--reuse-clean]", WorktreeVerbs.Usage, StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("list")]
+    [InlineData("remove", "wt_0123456789ab")]
+    public async Task Reuse_clean_on_another_verb_is_the_usage_error(params string[] args)
+    {
+        var api = new ScriptedApi((HttpStatusCode.OK, _created));
+
+        var exit = await Run(api, [.. args, "--reuse-clean"]);
+
+        Assert.Equal(2, exit);
+        Assert.Empty(api.Calls);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Create_without_base_posts_no_base()
     {
         var api = new ScriptedApi((HttpStatusCode.OK, _created));

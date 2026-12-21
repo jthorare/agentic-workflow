@@ -26678,6 +26678,7 @@ Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Remove(string! path, System.Threading.
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Remove(string! path, bool allowUnpushed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Root(string! repoRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Strategy(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
+Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Reuse(string! path, string! branch, string! baseCommit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 const Aw.Sindri.Core.Profile.WorktreeSettings.Clove = "clove" -> string!
 const Aw.Sindri.Core.Profile.WorktreeSettings.GitWorktree = "git_worktree" -> string!
 override Aw.Sindri.Core.Profile.WorktreeSettings.Equals(object? obj) -> bool
@@ -26721,6 +26722,7 @@ Aw.Sindri.Core.Worktrees.IWorktreeInspector.HeadCommit(string! path, System.Thre
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.StatusSummary(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.Unpushed(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.Untracked(string! repoRoot, System.Collections.Generic.IReadOnlySet<string!>! tracked, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.UntrackedWorktree!>!>
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.CurrentBranch(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry.Add(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry.Known(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.ManagedWorktree!>?>
