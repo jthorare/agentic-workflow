@@ -1,4 +1,4 @@
-Sandbox 9fb6415c3b7a (pass-through) for a Step
+Sandbox a6a75fa9c5b3 (pass-through) for a Step
 Launch: LCH-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 Files, bottom to top (a later line wins):
@@ -15,6 +15,7 @@ Files, bottom to top (a later line wins):
   read-only /home/owner/.local/bin  (tools, and the sindri and judge wrappers)
   writable  /home/owner/.nuget/packages  (a restore writes new packages; shared with the owner's builds)
   writable  /home/owner/.npm/_cacache  (the npm cache; shared with the owner's builds)
+  read-only /home/owner/.cache/ms-playwright  (Playwright browsers for ui-evidence)
   read-only /home/owner/.claude  (the agent home, from the owner-copy login source)
   writable  /home/owner/.claude-run  (the agent home, from the owner-copy login source)
   writable  /home/owner/.claude-run/projects/-work-web--claude-worktrees-sindri-x-1  (this worktree's transcripts, in the owner's agent home)
@@ -48,6 +49,7 @@ Files, bottom to top (a later line wins):
   read-only /home/owner/.agentic-workflow/bin-r1b  (the heavy wrapper)
   read-only /home/owner/.agentic-workflow/bin/cs/20261025T101500-ab12cd3  (the installed C# sindri and judge)
   read-only /home/owner/.agentic-workflow/bin/cs/current  (the wrappers exec into 'current': resolved to the stamp at plan time)
+  read-only /home/owner/.agentic-workflow/cache/bin  (pinned host binaries (temporal, tla2tools, vale))
   empty     /home/owner/.agentic-workflow/sindri-app  (Sindri's real home is empty here: only the entries below exist)
   empty     /home/owner/.agentic-workflow/sindri-app-sessions  (other launches' session homes are absent)
   writable  /home/owner/.agentic-workflow/sindri-app/launches  (the session home's launches link resolves here; session-id-report and the turn-ended marker write to it)
