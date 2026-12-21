@@ -19,8 +19,8 @@ public sealed class ServicesOneCountTests
 
         await system.Show(A.Status(profile: Invalid));
 
-        Assert.Equal(("24 scheduled", 24, true), (system.Vm.ServicesScheduled, system.Vm.ServiceCard.Count, system.Vm.HasServices));
-        Assert.Equal(Labels.ServicesProfileWontLoadKeepsLast, system.Vm.ServicesNote);   // the fixture's 24 rows hold profile services
+        Assert.Equal(("25 scheduled", 25, true), (system.Vm.ServicesScheduled, system.Vm.ServiceCard.Count, system.Vm.HasServices));
+        Assert.Equal(Labels.ServicesProfileWontLoadKeepsLast, system.Vm.ServicesNote);   // the fixture's 25 rows hold profile services
     }
 
     [Fact]

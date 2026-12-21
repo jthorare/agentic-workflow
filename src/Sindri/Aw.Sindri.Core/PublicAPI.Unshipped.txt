@@ -30590,7 +30590,7 @@ Aw.Sindri.Core.Triage.TriageState.Open = 0 -> Aw.Sindri.Core.Triage.TriageState
 Aw.Sindri.Core.Triage.TriageState.Settled = 2 -> Aw.Sindri.Core.Triage.TriageState
 const Aw.Sindri.Core.Events.EventTypes.TriageReopened = "triage.reopened" -> string!
 const Aw.Sindri.Core.Views.ViewNames.InboxTriage = "inbox-triage" -> string!
-const Aw.Sindri.Core.Views.ViewSchema.Version = 49 -> int
+const Aw.Sindri.Core.Views.ViewSchema.Version = 50 -> int
 override Aw.Sindri.Core.Events.TriageReopened.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.TriageReopened.GetHashCode() -> int
 override Aw.Sindri.Core.Events.TriageReopened.ToString() -> string!
