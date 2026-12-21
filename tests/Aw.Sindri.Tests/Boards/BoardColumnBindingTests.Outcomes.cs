@@ -250,15 +250,46 @@ public sealed partial class BoardColumnBindingTests
         var unknown = WorkflowRunId.From("bug-to-pr@1:3");
         pass.Started(byHand, """{"kind":"manual"}""");
         pass.Started(bound, """{"kind":"board_binding","bindingId":"bnd_0123456789abcdef","bindingRevision":1}""");
+        var rerunBound = WorkflowRunId.From("bug-to-pr@1:5");
+        var rerunManual = WorkflowRunId.From("bug-to-pr@1:6");
+        pass.Started(rerunBound, """{"kind":"rerun","original":{"kind":"board_binding","bindingId":"bnd_0123456789abcdef","bindingRevision":1}}""");
+        pass.Started(rerunManual, """{"kind":"rerun","original":{"kind":"manual"}}""");
         var cut = WorkflowRunId.From("bug-to-pr@1:4");
         pass.Started(cut, """{"kind":"man""");
 
         pass.Ended(byHand, succeeded: true);
         pass.Ended(bound, succeeded: true);
+        pass.Ended(rerunBound, succeeded: true);
+        pass.Ended(rerunManual, succeeded: true);
         pass.Ended(cut, succeeded: true);
         pass.Ended(unknown, succeeded: true);   // its start was not read: looked up, never guessed
 
-        Assert.Equal([bound, unknown, cut], pass.Pending.OrderBy(static r => r.Value, StringComparer.Ordinal));
+        Assert.Equal([bound, unknown, cut, rerunBound], pass.Pending.OrderBy(static r => r.Value, StringComparer.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_rerun_of_a_board_bound_run_still_moves_the_card_on_success()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        var started = (await rig.Runs.Get(run, Token)).Value;
+        var original = JsonNode.Parse(started.Trigger)!.AsObject();
+        var rerunTrigger = new JsonObject
+        {
+            ["kind"] = WorkflowRunNumbers.Rerun,
+            ["of"] = run.Value,
+            ["fromNode"] = "autoplan",
+            ["by"] = "human:cli",
+            ["original"] = original,
+        };
+        var rerun = WorkflowRunId.From("bug-to-pr@1:88");
+        _ = (await rig.Runs.Insert(started with { Id = rerun, Trigger = rerunTrigger.ToJsonString() }, Token)).Value;
+        await End(rig, rerun, WorkflowRunStatus.Succeeded);
+
+        Assert.True((await rig.Outcomes.Settle(rerun, Token)).Value);
+        await rig.CatchUp();
+
+        var shown = (await rig.Harness.Detail(card.Id)).Card;
+        Assert.Equal("In Review", shown.Column);
     }
 
     [Fact, Trait("Lane", "unit")]
