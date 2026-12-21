@@ -7,7 +7,6 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Billing;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
-using Aw.Sindri.Infrastructure.Telemetry;
 
 namespace Aw.Sindri.Host.Proxy;
 
@@ -15,13 +14,13 @@ namespace Aw.Sindri.Host.Proxy;
 /// Dedicated loopback LLM proxy for claude-code (anthropic) and codex (openai).
 /// Authenticates via per-launch path token (<see cref="ILaunchFiles.Verify"/>), refuses Origin,
 /// strips inbound auth/host/Sindri headers, injects upstream credentials, enforces stream/body caps,
-/// and records token usage to <see cref="TelemetryDatabase"/>.
+/// and records token usage to <see cref="IProxyCallWriter"/>.
 /// </summary>
 [SuppressMessage("Meziantou.Analyzer", "MA0182:Internal type is apparently never used", Justification = "Wired in subsequent proxy registration PR.")]
 internal sealed partial class LlmProxyService(
     ILaunchFiles launchFiles,
     IQuotaLedgerStore quotaStore,
-    TelemetryDatabase telemetryDb,
+    IProxyCallWriter proxyCallWriter,
     HttpMessageInvoker upstreamInvoker,
     Func<string, string, CancellationToken, Task<string?>> secretReader,
     ILogger<LlmProxyService> logger)
@@ -94,7 +93,14 @@ internal sealed partial class LlmProxyService(
             return false;
         }
 
-        var verifyResult = launchFiles.Verify(LaunchId.From(launchId), new LaunchSecret(launchToken));
+        if (!LaunchId.TryFrom(launchId, out var parsedLaunchId))
+        {
+            LogAuthRefused(logger, launchId);
+            await WriteErrorAsync(context, StatusCodes.Status403Forbidden, SindriErrors.AuthLaunchSecret.Code, "Invalid launch token").ConfigureAwait(false);
+            return false;
+        }
+
+        var verifyResult = launchFiles.Verify(parsedLaunchId, new LaunchSecret(launchToken));
         if (verifyResult.IsError)
         {
             LogAuthRefused(logger, launchId);
@@ -190,7 +196,7 @@ internal sealed partial class LlmProxyService(
             ? reqIds.FirstOrDefault() ?? Guid.NewGuid().ToString("N")
             : Guid.NewGuid().ToString("N");
 
-        await telemetryDb.EnqueueProxyCallAsync(
+        await proxyCallWriter.EnqueueProxyCallAsync(
             new ProxyCallRecord(requestId, launchId, provider, "unknown", 0, 0, 0, 0, 0, currentReservation?.Id.Value, ErrorSummary: null, DateTimeOffset.UtcNow),
             CancellationToken.None).ConfigureAwait(false);
 

@@ -1,6 +1,8 @@
+using Aw.Sindri.Core.Billing;
+
 namespace Aw.Sindri.Infrastructure.Telemetry;
 
-public sealed partial class TelemetryDatabase
+internal sealed partial class TelemetryDatabase
 {
     private async Task RunWriterLoopAsync(CancellationToken cancellationToken)
     {

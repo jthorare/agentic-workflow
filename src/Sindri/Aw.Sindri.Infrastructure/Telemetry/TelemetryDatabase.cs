@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Threading.Channels;
 using Aw.Kernel;
@@ -12,7 +13,8 @@ namespace Aw.Sindri.Infrastructure.Telemetry;
 /// and implements <see cref="IQuotaLedgerStore"/> with <see cref="SemaphoreSlim"/> async gating,
 /// BEGIN IMMEDIATE settlement, UTC day-boundary reset, and single-writer <see cref="Channel{T}"/> batching.
 /// </summary>
-public sealed partial class TelemetryDatabase : IQuotaLedgerStore, IAsyncDisposable
+[SuppressMessage("Meziantou.Analyzer", "MA0182:Internal type is apparently never used", Justification = "Wired in subsequent proxy registration PR.")]
+internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallWriter, IAsyncDisposable
 {
     /// <summary>Current schema version for telemetry.db.</summary>
     public const int CurrentVersion = 1;
@@ -111,7 +113,7 @@ public sealed partial class TelemetryDatabase : IQuotaLedgerStore, IAsyncDisposa
                 return Unit.Value;
             }
         }
-        catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or ArgumentException)
         {
             return SindriErrors.QuotaUnknown.With($"telemetry.db unavailable: {ex.Message}");
         }

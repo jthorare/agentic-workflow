@@ -14,6 +14,8 @@ namespace Aw.Sindri.Tests.Proxy;
 
 public sealed class LlmProxyServiceTests
 {
+    private const string ValidLaunchId = "LCH-00000000000000000000000000000001";
+
     [Fact]
     [Trait("Lane", "unit")]
     public async Task HandleAsync_RefusesOriginHeader_With403SndApi008()
@@ -24,11 +26,11 @@ public sealed class LlmProxyServiceTests
 
         var ctx = new DefaultHttpContext();
         ctx.Request.Method = "POST";
-        ctx.Request.Path = "/sindri/proxy/l1/tok/anthropic/v1/messages";
+        ctx.Request.Path = $"/sindri/proxy/{ValidLaunchId}/tok/anthropic/v1/messages";
         ctx.Request.Headers.Origin = "https://evil.example";
         ctx.Response.Body = new MemoryStream();
 
-        await service.HandleAsync(ctx, "l1", "tok", "anthropic", "v1/messages");
+        await service.HandleAsync(ctx, ValidLaunchId, "tok", "anthropic", "v1/messages");
 
         Assert.Equal(StatusCodes.Status403Forbidden, ctx.Response.StatusCode);
         ctx.Response.Body.Position = 0;
@@ -46,10 +48,10 @@ public sealed class LlmProxyServiceTests
 
         var ctx = new DefaultHttpContext();
         ctx.Request.Method = "POST";
-        ctx.Request.Path = "/sindri/proxy/l1/bad/anthropic/v1/messages";
+        ctx.Request.Path = $"/sindri/proxy/{ValidLaunchId}/bad/anthropic/v1/messages";
         ctx.Response.Body = new MemoryStream();
 
-        await service.HandleAsync(ctx, "l1", "bad", "anthropic", "v1/messages");
+        await service.HandleAsync(ctx, ValidLaunchId, "bad", "anthropic", "v1/messages");
 
         Assert.Equal(StatusCodes.Status403Forbidden, ctx.Response.StatusCode);
         ctx.Response.Body.Position = 0;
@@ -80,7 +82,7 @@ public sealed class LlmProxyServiceTests
         var service = CreateService(db, new StubLaunchFiles(valid: true), handler);
         var ctx = new DefaultHttpContext();
         ctx.Request.Method = "POST";
-        ctx.Request.Path = "/sindri/proxy/l1/tok/anthropic/v1/messages";
+        ctx.Request.Path = $"/sindri/proxy/{ValidLaunchId}/tok/anthropic/v1/messages";
         ctx.Request.ContentType = "application/json";
         ctx.Request.Headers.Authorization = "Bearer attacker";
         ctx.Request.Headers["x-api-key"] = "attacker-key";
@@ -88,7 +90,7 @@ public sealed class LlmProxyServiceTests
         ctx.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("{\"model\":\"claude-sonnet-4-6\"}"));
         ctx.Response.Body = new MemoryStream();
 
-        await service.HandleAsync(ctx, "l1", "tok", "anthropic", "v1/messages");
+        await service.HandleAsync(ctx, ValidLaunchId, "tok", "anthropic", "v1/messages");
 
         Assert.Equal(StatusCodes.Status200OK, ctx.Response.StatusCode);
         Assert.NotNull(captured);

@@ -7,7 +7,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Aw.Sindri.Infrastructure.Telemetry;
 
-public sealed partial class TelemetryDatabase
+internal sealed partial class TelemetryDatabase
 {
     /// <inheritdoc/>
     public async Task<Result<QuotaReservation>> ReserveAsync(
