@@ -24,7 +24,7 @@ internal static class SandboxGhReadEndpoint
             var secretHeader = http.Headers[SindriHeaders.LaunchSecret].ToString();
             if (string.IsNullOrWhiteSpace(launchHeader) || string.IsNullOrWhiteSpace(secretHeader))
             {
-                return Aw.Kernel.Results.Failure<SandboxGhReadResponse>(SindriErrors.AuthRefused.With("sandbox gh-read requires X-Sindri-Launch and X-Sindri-Launch-Secret")).ToHttpResult();
+                return Kernel.Results.Failure<SandboxGhReadResponse>(SindriErrors.AuthRefused.With("sandbox gh-read requires X-Sindri-Launch and X-Sindri-Launch-Secret")).ToHttpResult();
             }
 
             var launch = LaunchRoute.Launch(launchHeader);
