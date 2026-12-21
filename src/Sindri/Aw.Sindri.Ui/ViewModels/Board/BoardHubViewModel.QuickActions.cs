@@ -76,8 +76,15 @@ internal sealed partial class BoardHubViewModel
             return new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri is not connected");
         }
 
+        var resolved = await ResolveStoredCardAsync(url, card, excludeColumn: null, cancellationToken).ConfigureAwait(true);
+        if (resolved.IsError)
+        {
+            return resolved.Error;
+        }
+
+        var target = resolved.Value;
         var payload = new BoardCardWorkflowPayload(
-            card.Id,
+            target.CardId,
             card.Title,
             card.HasIssue ? card.IssueKey : null,
             card.PrimaryPr.Length > 0 ? card.PrimaryPr : null);
@@ -85,7 +92,14 @@ internal sealed partial class BoardHubViewModel
         var started = await _api.StartWorkflowRun(url, workflowSlug, payloadJson, cancellationToken).ConfigureAwait(true);
         if (started.IsSuccess)
         {
-            ScheduleFollowUpRefresh(url);
+            if (target.Promoted)
+            {
+                await RefreshAfterCardWriteAsync(url, target, followUp: true, cancellationToken).ConfigureAwait(true);
+            }
+            else
+            {
+                ScheduleFollowUpRefresh(url);
+            }
         }
 
         return started;

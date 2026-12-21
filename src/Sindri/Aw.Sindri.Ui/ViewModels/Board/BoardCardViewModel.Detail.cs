@@ -172,7 +172,7 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    /// <summary>Moves this card to another column; PR-only cards are pinned and ignored. Guarded against double-clicks.</summary>
+    /// <summary>Moves this card to another column (auto-promoting PR-only cards); live-session cards are pinned and ignored. Guarded against double-clicks.</summary>
     /// <param name="targetColumn">The target column name.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that ends when the move finishes.</returns>
