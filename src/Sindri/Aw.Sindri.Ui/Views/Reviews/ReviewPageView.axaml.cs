@@ -21,6 +21,7 @@ internal sealed partial class ReviewPageView : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDown);
+        HookCitations();
         DataContextChanged += (_, _) =>
         {
             if (Page is { } page)
@@ -49,6 +50,7 @@ internal sealed partial class ReviewPageView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _width?.Dispose();
+        StopActionRun();
         base.OnDetachedFromVisualTree(e);
     }
 

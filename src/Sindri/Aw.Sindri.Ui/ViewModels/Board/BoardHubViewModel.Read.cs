@@ -244,6 +244,17 @@ internal sealed partial class BoardHubViewModel
         return focused.IsError ? focused.Error : null;
     }
 
+    private async Task<Error?> FocusRexSession(string session, CancellationToken cancellationToken)
+    {
+        if (_url is not { } url)
+        {
+            return null;
+        }
+
+        var focused = await _api.FocusRexSession(url, session, cancellationToken).ConfigureAwait(true);
+        return focused.IsError ? focused.Error : null;
+    }
+
     private void CancelFollowUpRefresh()
     {
         _followUpCts?.Cancel();

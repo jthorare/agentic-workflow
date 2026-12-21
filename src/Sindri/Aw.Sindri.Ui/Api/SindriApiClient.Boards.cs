@@ -17,7 +17,11 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken) =>
-        Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken, new CallOptions(Content: AwJson.Serialize(new FocusRexBody(block), Json)));
+        Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken, new CallOptions(Content: AwJson.Serialize(new FocusRexBody(Block: block), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<FocusRexResult>> FocusRexSession(Uri api, string session, CancellationToken cancellationToken) =>
+        Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken, new CallOptions(Content: AwJson.Serialize(new FocusRexBody(Session: session), Json)));
 
     /// <inheritdoc />
     public Task<Result<MateStatusView>> GetMate(Uri api, CancellationToken cancellationToken) =>

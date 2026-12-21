@@ -126,7 +126,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
         var created = await host.Http.Ask(Post("/sindri/boards", """{"name":"Mate Board"}""", JobHost.Human(host)));
         Assert.Equal(HttpStatusCode.OK, created.Status);
         var root = JsonDocument.Parse(created.Body).RootElement;
-        var boardId = root.GetProperty("board").GetProperty("id").GetString()!;
+        var boardId = root.GetProperty("board").GetProperty("id").GetString();
         var seq = root.GetProperty("accepted").GetProperty("sequence").GetInt64();
         _ = await views.WaitFor(seq, TimeSpan.FromSeconds(5), ct);
 
