@@ -21,17 +21,64 @@
                   AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailCloseName}" />
         </Grid>
 
-        <!-- Workflow Run Status Chip -->
-        <StackPanel Spacing="4" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasLatestRun}">
-          <Border Classes="status-chip"
-                  Classes.running="{Binding IsRunChipRunning}"
-                  Classes.waiting="{Binding IsRunChipWaiting}"
-                  Classes.error="{Binding IsRunChipFailed}"
-                  Classes.ok="{Binding IsRunChipSucceeded}"
-                  HorizontalAlignment="Left"
-                  ToolTip.Tip="{Binding LatestRunTooltip}">
-            <TextBlock Text="{Binding LatestRunText}" TextTrimming="CharacterEllipsis" />
+        <!-- Workflow Run Status Chip, One-Click Run Link, and Compact Step Progress Strip -->
+        <StackPanel Spacing="6" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasLatestRun}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Border x:Name="DetailRunChip" Classes="status-chip"
+                    Classes.running="{Binding IsRunChipRunning}"
+                    Classes.waiting="{Binding IsRunChipWaiting}"
+                    Classes.attention="{Binding IsRunChipStale}"
+                    Classes.error="{Binding IsRunChipFailed}"
+                    Classes.ok="{Binding IsRunChipSucceeded}"
+                    HorizontalAlignment="Left"
+                    ToolTip.Tip="{Binding LatestRunTooltip}">
+              <TextBlock Text="{Binding LatestRunText}" TextTrimming="CharacterEllipsis" />
+            </Border>
+            <Button x:Name="DetailOpenWorkflowRunButton" Grid.Column="1" Classes="accent-link"
+                    Content="{Binding OpenWorkflowRunText}" Click="OnOpenWorkflowRun"
+                    IsEnabled="{Binding CanOpenWorkflowRun}" Padding="4,2" VerticalAlignment="Center"
+                    ToolTip.Tip="{Binding OpenWorkflowRunTip}"
+                    AutomationProperties.Name="{Binding OpenWorkflowRunName}" />
+          </Grid>
+
+          <!-- Compact Step Progress Strip (completed / active / pending nodes with durations) -->
+          <Border x:Name="DetailRunProgressStrip" Classes="board-run-progress" IsVisible="{Binding HasRunSteps}">
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock x:Name="DetailRunProgressHeader" Classes="eyebrow subtle" Text="{Binding RunProgressHeader}" VerticalAlignment="Center" />
+                <TextBlock x:Name="DetailRunActivityText" Grid.Column="1" Classes="caption mono board-run-activity"
+                           Classes.stale="{Binding IsRunActivityStale}"
+                           Text="{Binding RunActivityText}" IsVisible="{Binding HasRunActivity}" VerticalAlignment="Center" />
+              </Grid>
+              <ItemsControl x:Name="DetailRunSteps" ItemsSource="{Binding RunSteps}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="board:BoardRunStepViewModel">
+                    <Border Classes="board-run-step"
+                            Classes.ok="{Binding IsSucceeded}"
+                            Classes.running="{Binding IsRunning}"
+                            Classes.waiting="{Binding IsWaiting}"
+                            Classes.attention="{Binding IsStale}"
+                            Classes.error="{Binding IsFailed}"
+                            Classes.pending="{Binding IsPending}"
+                            ToolTip.Tip="{Binding Tooltip}"
+                            AutomationProperties.Name="{Binding AccessibleName}"
+                            AutomationProperties.AccessibilityView="Control"
+                            AutomationProperties.ControlTypeOverride="Text">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Classes="board-run-step-glyph" Text="{Binding Glyph}" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Classes="board-run-step-label" Text="{Binding Label}" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Classes="board-run-step-dur mono" Text="{Binding DurationText}" IsVisible="{Binding HasDuration}" AutomationProperties.AccessibilityView="Raw" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
           </Border>
+
           <SelectableTextBlock Classes="caption error" Text="{Binding LatestRunError}" IsVisible="{Binding HasLatestRunError}" TextWrapping="Wrap" />
         </StackPanel>
 

@@ -117,6 +117,7 @@ internal sealed partial class BoardCardViewModel
 
         Name = BuildName();
         RaiseComputed();
+        RefreshRunProgress();
         RefreshQuickAction();
     }
 

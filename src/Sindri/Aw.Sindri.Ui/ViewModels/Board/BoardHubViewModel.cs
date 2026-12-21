@@ -17,6 +17,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     private readonly ISindriApi _api;
     private readonly Preferences _preferences;
     private readonly ITerminalConnector? _connector;
+    private readonly TimeProvider _clock;
     private readonly BoardCardPorts _ports;
     private readonly Dictionary<(int Kind, string Id), BoardCardViewModel> _cards = [];
     private Uri? _url;
@@ -33,9 +34,10 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     /// <param name="preferences">The app's local preferences: the rollback flag and the switcher's pick.</param>
     /// <param name="launcher">Opens a PR's link; none opens nothing.</param>
     /// <param name="connector">Opens a live terminal stream for inline Peek; none shows an honest unavailable status.</param>
-    internal BoardHubViewModel(ISindriApi api, Preferences preferences, ILauncher? launcher = null, ITerminalConnector? connector = null)
+    /// <param name="clock">Clock for live workflow run elapsed times and heartbeat staleness; defaults to <see cref="TimeProvider.System"/>.</param>
+    internal BoardHubViewModel(ISindriApi api, Preferences preferences, ILauncher? launcher = null, ITerminalConnector? connector = null, TimeProvider? clock = null)
     {
-        (_api, _preferences, _connector) = (api, preferences, connector);
+        (_api, _preferences, _connector, _clock) = (api, preferences, connector, clock ?? TimeProvider.System);
         LinkLaunch = new LinkLaunch(launcher ?? NullLauncher.Instance);
         _ports = new BoardCardPorts(
             FocusRex,
@@ -46,7 +48,9 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
             SelectCard,
             OpenPeek,
             RunCardWorkflowAsync,
-            FocusRexSession);
+            FocusRexSession,
+            RequestOpenWorkflowRun,
+            _clock);
         WirePeekTerminal();
         WireDetailTerminal();
     }

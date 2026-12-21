@@ -6869,6 +6869,7 @@ Aw.Sindri.Core.Launches.LaunchLiveness
 Aw.Sindri.Core.Launches.LaunchLiveness.Beat(Aw.Sindri.Core.Launch.LaunchId launch, System.DateTimeOffset at) -> void
 Aw.Sindri.Core.Launches.LaunchLiveness.End(Aw.Sindri.Core.Launch.LaunchId launch) -> void
 Aw.Sindri.Core.Launches.LaunchLiveness.IsReported(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+Aw.Sindri.Core.Launches.LaunchLiveness.LastBeat(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launches.LaunchLiveness.LaunchLiveness() -> void
 Aw.Sindri.Core.Launches.LaunchLiveness.MarkReported(Aw.Sindri.Core.Launch.LaunchId launch) -> void
 Aw.Sindri.Core.Launches.LaunchLiveness.Silent(System.DateTimeOffset now, System.TimeSpan silence) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.LaunchId>!
@@ -30775,6 +30776,28 @@ static Aw.Sindri.Core.Graph.Blocks.CommandGateRun.operator !=(Aw.Sindri.Core.Gra
 static Aw.Sindri.Core.Graph.Blocks.CommandGateRun.operator ==(Aw.Sindri.Core.Graph.Blocks.CommandGateRun? left, Aw.Sindri.Core.Graph.Blocks.CommandGateRun? right) -> bool
 static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.GateBlocks(Aw.Sindri.Core.Graph.Blocks.ICommandGatePort! commands, System.TimeProvider! clock) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
 static Aw.Sindri.Core.Graph.Blocks.GraphFence.CommandGate(Aw.Sindri.Core.Graph.Blocks.ICommandGatePort! live) -> Aw.Sindri.Core.Graph.Blocks.ICommandGatePort!
+Aw.Sindri.Core.Boards.BoardCardRunStep
+Aw.Sindri.Core.Boards.BoardCardRunStep.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardRunStep!
+Aw.Sindri.Core.Boards.BoardCardRunStep.BoardCardRunStep(Aw.Sindri.Core.Graph.Ids.NodeId Id, string! Title, string! Status, System.DateTimeOffset? StartedAt = null, System.DateTimeOffset? EndedAt = null, double? Seconds = null) -> void
+Aw.Sindri.Core.Boards.BoardCardRunStep.Deconstruct(out Aw.Sindri.Core.Graph.Ids.NodeId Id, out string! Title, out string! Status, out System.DateTimeOffset? StartedAt, out System.DateTimeOffset? EndedAt, out double? Seconds) -> void
+Aw.Sindri.Core.Boards.BoardCardRunStep.EndedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.BoardCardRunStep.EndedAt.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunStep.Equals(Aw.Sindri.Core.Boards.BoardCardRunStep? other) -> bool
+Aw.Sindri.Core.Boards.BoardCardRunStep.Id.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Boards.BoardCardRunStep.Id.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunStep.Seconds.get -> double?
+Aw.Sindri.Core.Boards.BoardCardRunStep.Seconds.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunStep.StartedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.BoardCardRunStep.StartedAt.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunStep.Status.get -> string!
+Aw.Sindri.Core.Boards.BoardCardRunStep.Status.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunStep.Title.get -> string!
+Aw.Sindri.Core.Boards.BoardCardRunStep.Title.init -> void
+override Aw.Sindri.Core.Boards.BoardCardRunStep.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardRunStep.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardRunStep.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardRunStep.operator !=(Aw.Sindri.Core.Boards.BoardCardRunStep? left, Aw.Sindri.Core.Boards.BoardCardRunStep? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardRunStep.operator ==(Aw.Sindri.Core.Boards.BoardCardRunStep? left, Aw.Sindri.Core.Boards.BoardCardRunStep? right) -> bool
 Aw.Sindri.Core.Boards.BoardCardRunSummary
 Aw.Sindri.Core.Boards.BoardCardRunSummary.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardRunSummary!
 Aw.Sindri.Core.Boards.BoardCardRunSummary.BoardCardRunSummary(Aw.Sindri.Core.Graph.Ids.WorkflowRunId RunId, string! Workflow, string! Status, string? Error = null, System.DateTimeOffset StartedAt = default(System.DateTimeOffset), System.DateTimeOffset? EndedAt = null) -> void
@@ -30794,6 +30817,22 @@ Aw.Sindri.Core.Boards.BoardCardRunSummary.WaitingQuestion.get -> string?
 Aw.Sindri.Core.Boards.BoardCardRunSummary.WaitingQuestion.init -> void
 Aw.Sindri.Core.Boards.BoardCardRunSummary.LaunchSession.get -> string?
 Aw.Sindri.Core.Boards.BoardCardRunSummary.LaunchSession.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.CurrentStepId.get -> Aw.Sindri.Core.Graph.Ids.NodeId?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.CurrentStepId.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.CurrentStepTitle.get -> string?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.CurrentStepTitle.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.CurrentStepStartedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.CurrentStepStartedAt.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.CompletedSteps.get -> int?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.CompletedSteps.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.TotalSteps.get -> int?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.TotalSteps.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.LastActivityAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.LastActivityAt.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.StaleAfterSeconds.get -> int?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.StaleAfterSeconds.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Steps.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardRunStep!>?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Steps.init -> void
 Aw.Sindri.Core.Boards.BoardCardRunSummary.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId RunId, out string! Workflow, out string! Status, out string? Error, out System.DateTimeOffset StartedAt, out System.DateTimeOffset? EndedAt) -> void
 Aw.Sindri.Core.Boards.BoardCardRunSummary.Equals(Aw.Sindri.Core.Boards.BoardCardRunSummary? other) -> bool
 override Aw.Sindri.Core.Boards.BoardCardRunSummary.Equals(object? obj) -> bool

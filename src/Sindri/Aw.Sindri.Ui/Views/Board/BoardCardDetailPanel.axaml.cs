@@ -99,6 +99,8 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     private void OnPeek(object? sender, RoutedEventArgs e) => CurrentCard?.Peek();
 
+    private void OnOpenWorkflowRun(object? sender, RoutedEventArgs e) => CurrentCard?.OpenWorkflowRun();
+
     private void OnQuickActionMenu(object? sender, RoutedEventArgs e)
     {
         if (sender is Button button && CurrentCard is { IsDraggable: true } card)

@@ -14,6 +14,7 @@ using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
 using Aw.Sindri.Ui.Views.Board;
 using Aw.Sindri.Ui.Views.Terminal;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
@@ -27,6 +28,7 @@ public sealed class BoardViewTests
     private static readonly BoardCardView _withoutPr = BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", sessions: 1, rexBlocks: ["blk_40"]);
 
     private readonly FakeSindriApi _server = new();
+    private readonly FakeTimeProvider _clock = new(BoardSamples.Noon);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -34,7 +36,7 @@ public sealed class BoardViewTests
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardViewTests).Assembly).Dispatch(async () =>
         {
             _server.SeedBoards(boards);
-            var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+            var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: _clock);
             await hub.Refresh(_url, Token);
             var window = new Window { Content = new BoardView { DataContext = hub }, Width = width, Height = 800 };
             try
