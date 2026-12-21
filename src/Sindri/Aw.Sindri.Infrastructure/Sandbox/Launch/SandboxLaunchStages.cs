@@ -63,6 +63,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             SkillTrialDirectory = request.Skill?.TrialSkillsDirectory,
             SkillPushes = SkillPushes(request),
             GithubPushApproved = request.GithubPushApproved,
+            AllowedPushBranch = request.PrHeadBranch,
         };
         return WithTask(built, request.Task);
     }
@@ -83,6 +84,11 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         if (StepEnvironment.PrBranchOf(request) is { } branch)
         {
             env[PrReference.BranchVariable] = branch;
+        }
+
+        if (request.PrHeadBranch is { } prHead && PrReference.IsAllowedPushTarget(prHead))
+        {
+            env[PrReference.HeadBranchVariable] = prHead;
         }
 
         return env;
@@ -117,7 +123,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         if (request.Agent.Value == "antigravity" && login.Source == ModelLoginSource.OwnerCopy && request.Step is not null)
         {
             var target = new McpTarget(repo.Value, inputs.SindriPort(), request.Instance?.Value, request.Run?.Value);
-            if (!StageAntigravityConfig(login, target, request, inputs.Host().Home))
+            if (!AntigravityLoginStaging.Stage(login, target, request, inputs.Host().Home))
             {
                 logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
                 return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Antigravity launch settings");
@@ -125,34 +131,6 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         }
 
         return null;
-    }
-
-    private static bool StageAntigravityConfig(PreparedLogin login, McpTarget target, LaunchRequest request, string ownerHome)
-    {
-        try
-        {
-            var config = login.Handle.Value + "/config";
-            OwnerOnly.EnsureDirectory(config);
-            OwnerOnly.WriteAtomically(config + "/mcp_config.json", McpLaunchConfig.Render(target, request.Launch));
-            var cliDir = login.Handle.Value + "/antigravity-cli";
-            OwnerOnly.EnsureDirectory(cliDir);
-            var cliSettings = cliDir + "/settings.json";
-            if (!File.Exists(cliSettings))
-            {
-                OwnerOnly.WriteAtomically(cliSettings, "{}\n"u8.ToArray());
-            }
-
-            if (request.Step?.Policy?.TurnMarkers == true || request.Skill is not null)
-            {
-                OwnerOnly.WriteAtomically(config + "/hooks.json", AntigravityTurnHooks.Render());
-            }
-
-            return request.Skill is not { } skill || AntigravitySkillStaging.Stage(config, skill, ownerHome);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 
     // A skill launch's two checks (requires.yaml, and the agent home's SKILL.md against the loaded one) read the agent home this launch uses: a separate login's own folder, else the owner's.

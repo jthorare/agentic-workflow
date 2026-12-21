@@ -7,6 +7,7 @@ namespace Aw.Sindri.Core.Sandbox.Plan;
 internal static class PlanMounts
 {
     private const long MaskBytes = 1024 * 1024;
+    private static readonly string[] _toolkitSubdirs = ["skills", "config", "schemas", "scripts", "docs"];
 
     private static readonly PlanMount[] _homeDefaults =
     [
@@ -51,6 +52,8 @@ internal static class PlanMounts
     private static void AddHomeAllow(List<PlanMount> m, PlanContext c)
     {
         m.AddRange(_homeDefaults.Select(d => d with { Path = $"{c.Home}/{d.Path}", Optional = true }));
+        var playwright = c.Request.Host.IsMacOs ? "Library/Caches/ms-playwright" : ".cache/ms-playwright";
+        m.Add(new PlanMount($"{c.Home}/{playwright}", PlanMountKind.ReadOnly, Reason: "Playwright browsers for ui-evidence", Optional: true));
         IEnumerable<HomeAllowEntry> declared = [.. c.Request.Settings?.Fs?.HomeAllow ?? [], .. c.Repo.HomeAllow ?? []];
         m.AddRange(declared.Select(e => new PlanMount($"{c.Home}/{e.Path}", e.Mode == MountMode.ReadWrite ? PlanMountKind.ReadWrite : PlanMountKind.ReadOnly, Reason: "allowed by the profile", Optional: true)));
         m.AddRange((c.Repo.CachePaths ?? []).Select(p => new PlanMount($"{c.Home}/{p}", PlanMountKind.ReadWrite, Reason: "a cache path this repo declares", Optional: true)));
@@ -142,6 +145,10 @@ internal static class PlanMounts
             m.Add(new PlanMount(c.StateDir + "/bin/cs/current", PlanMountKind.ReadOnly, c.Request.Host.CsBinDir, Reason: "the wrappers exec into 'current': resolved to the stamp at plan time"));
         }
 
+        // why: pinned host tool binaries (temporal, temporal-test-server, tla2tools, vale) live under $AW_STATE_DIR/cache/bin;
+        // mounting them read-only lets local fixture/dev-server runs (ui-evidence, sindri-prove.sh) start Temporal without exposing other cache dirs.
+        m.Add(new PlanMount(c.StateDir + "/cache/bin", PlanMountKind.ReadOnly, Reason: "pinned host binaries (temporal, tla2tools, vale)", Optional: true) { ResolveRealPath = true });
+
         var dotnet = c.Request.Host.Environment.TryGetValue("DOTNET_ROOT", out var root) ? root : string.Empty;
         if (dotnet.Length > 0 && !string.Equals(dotnet, c.Home + "/.dotnet", StringComparison.Ordinal))
         {
@@ -193,6 +200,14 @@ internal static class PlanMounts
     // A skill block's AW_DIR is the repo's folder of skill results and plans, and bugfix-state keeps its own folder for the same repo beside the others (S-0 item 7); both are made, never skipped.
     private static void AddSkillState(List<PlanMount> m, PlanContext c)
     {
+        if (c.ToolkitFolder is { } toolkit)
+        {
+            foreach (var sub in _toolkitSubdirs)
+            {
+                Beneath(m, new PlanMount($"{toolkit}/{sub}", PlanMountKind.ReadOnly, Reason: "the toolkit checkout ($AW_TOOLKIT), read-only for skill scripts and preambles", Optional: true) { ResolveRealPath = true });
+            }
+        }
+
         if (c.Request.SkillTrialDirectory is { } trial)
         {
             Beneath(m, new PlanMount(trial.TrimEnd('/'), PlanMountKind.ReadOnly, Reason: "the trial's --skills folder"));   // why: the home is an empty tmpfs, so a folder under it is invisible until it is mounted

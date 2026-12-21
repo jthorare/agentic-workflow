@@ -11,7 +11,7 @@ public static class HostGroups
     private const string Repo = "repo";
 
     private static readonly string[] _packageHosts = ["api.nuget.org", "*.nuget.org", "registry.npmjs.org"];
-    private static readonly string[] _githubHosts = ["github.com", "api.github.com"];
+    private static readonly string[] _githubHosts = ["github.com", "api.github.com", "*.actions.githubusercontent.com", "objects.githubusercontent.com"];
 
     /// <summary>Resolves the groups of one launch: built-in, the profile's, the repo's, a graph node's, minus what the Step removes.</summary>
     /// <param name="input">What the groups depend on.</param>
@@ -99,7 +99,7 @@ public static class HostGroups
     private static string[] ModelHosts(string target) => target switch
     {
         "claude-code" => ["api.anthropic.com"],
-        "antigravity" => ["daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com", "jetski-webchannel.googleapis.com", "www.googleapis.com", "aicode.googleapis.com"],
+        "antigravity" => ["daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com", "jetski-webchannel.googleapis.com", "www.googleapis.com", "aicode.googleapis.com", "oauth2.googleapis.com"],
         "codex" => ["api.openai.com", "chatgpt.com"],
         _ => [],
     };

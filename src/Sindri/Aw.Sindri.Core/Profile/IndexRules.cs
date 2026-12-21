@@ -41,7 +41,7 @@ internal static class IndexRules
             ?? Range($"{path}.maxTotalMB", index.MaxTotalMB, MaxMegabytes)
             ?? Range($"{path}.graph.maxMB", index.Graph?.MaxMB, MaxGraphMegabytes)
             ?? Embeddings($"{path}.embeddings", index.Embeddings)
-            ?? Globs($"{path}.utilityGlobs", index.UtilityGlobs)
+            ?? ProfileGlobRules.Globs($"{path}.utilityGlobs", index.UtilityGlobs)
             ?? Concepts($"{path}.concepts", index.Concepts, inherited, top);
     }
 
@@ -75,7 +75,7 @@ internal static class IndexRules
     }
 
     private static Error? Pin(string at, ConceptSettings pin, HashSet<string> known) =>
-        Name($"{at}.name", pin.Name) ?? Summary($"{at}.summary", pin.Summary) ?? Reserved($"{at}.id", pin.Id) ?? Features($"{at}.features", pin.Features) ?? Globs($"{at}.paths", pin.Paths)
+        Name($"{at}.name", pin.Name) ?? Summary($"{at}.summary", pin.Summary) ?? Reserved($"{at}.id", pin.Id) ?? Features($"{at}.features", pin.Features) ?? ProfileGlobRules.Globs($"{at}.paths", pin.Paths)
         ?? DependsOn($"{at}.dependsOn", pin.DependsOn, known) ?? Owns($"{at}.owns", pin.Owns) ?? AliasRules.Aliases($"{at}.aliases", pin.Aliases);
 
     private static Error? DependsOn(string path, IReadOnlyList<string>? ids, HashSet<string> known)
@@ -169,20 +169,6 @@ internal static class IndexRules
 
     private static Error? Range(string path, int? value, int max) =>
         value is < 1 || value > max ? Invalid(path, string.Create(CultureInfo.InvariantCulture, $"must be 1 to {max}")) : null;
-
-    private static Error? Globs(string path, IReadOnlyList<string>? globs)
-    {
-        for (var i = 0; i < (globs?.Count ?? 0); i++)
-        {
-            // why: the loop bound is zero when globs is null
-            if (ProfileRules.GlobProblem(globs![i]) is { } problem)
-            {
-                return Invalid(string.Create(CultureInfo.InvariantCulture, $"{path}[{i}]"), problem);
-            }
-        }
-
-        return null;
-    }
 
     private static Error? Embeddings(string path, EmbeddingSettings? embeddings)
     {

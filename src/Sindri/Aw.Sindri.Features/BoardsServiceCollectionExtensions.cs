@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Scheduling;
+using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.BindAgent;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Commands;
@@ -30,6 +31,9 @@ internal static class BoardsServiceCollectionExtensions
         return services
             .AddScoped<IOpenPrHeads, ContextOpenPrIndex>().AddScoped<WorktreeEvents>().AddScoped<BoardWorktreeWatch>()   // issue 5328: the 'worktree.*' events the sweep reads its worktrees from
             .AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
+            .AddScoped<IValidator<Mate.GetMateRequest>, AcceptAllValidator<Mate.GetMateRequest>>().AddQuery<Mate.GetMateRequest, Mate.MateStatus, Mate.GetMateService>()
+            .AddScoped<IValidator<Mate.RestartMateRequest>, AcceptAllValidator<Mate.RestartMateRequest>>().AddCommand<Mate.RestartMateRequest, Mate.MateStatus, Mate.RestartMateService>()
+            .AddScoped<IValidator<GetBoardPrRadarRequest>, AcceptAllValidator<GetBoardPrRadarRequest>>().AddQuery<GetBoardPrRadarRequest, GetBoardPrRadarResponse, GetBoardPrRadarService>()
             .AddScoped<IValidator<FocusRexSessionRequest>, FocusRexSessionValidator>().AddCommand<FocusRexSessionRequest, FocusRexSessionResponse, FocusRexSessionService>()
             .AddScoped<RexBlockSessions>().AddScoped<BindAgentCardResolver>().AddScoped<BindAgentPeers>().AddScoped<IValidator<BindAgentRequest>, BindAgentValidator>().AddCommand<BindAgentRequest, BindAgentResponse, BindAgentService>()
             .AddSingleton<DefaultBoardsSeen>().AddScoped<BoardRepos>().AddScoped<BoardWriter>().AddScoped<DefaultBoards>().AddScoped<IValidator<CreateBoardRequest>, AcceptAllValidator<CreateBoardRequest>>().AddCommand<CreateBoardRequest, CreateBoardResponse, CreateBoardService>()
@@ -40,26 +44,35 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<ReopenBoardCardRequest>, AcceptAllValidator<ReopenBoardCardRequest>>().AddUngatedCommand<ReopenBoardCardRequest, BoardCardResponse, ReopenBoardCardService>()
             .AddSingleton<ICardAutomationGate, CardAutomationGate>()   // the per-card lock (REQ-9): one for the process, so every start, move and hands-off write meets on it
             .AddScoped<ICardRuns, CardRunsPort>().AddScoped<BoardCardRunStop>().AddScoped<BoardHandsOffSweep>()
+            .AddScoped<IClosedIssueIndex, ContextClosedIssueIndex>().AddScoped<BoardClosedIssueSweep>().AddScoped<BoardPrSweepWatches>()
             .AddScoped<IValidator<SetBoardCardHandsOffRequest>, AcceptAllValidator<SetBoardCardHandsOffRequest>>().AddUngatedCommand<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse, SetBoardCardHandsOffService>()   // waits on per-card ICardAutomationGate.Owner (which LinearStateMover holds across Linear HTTPS writes); ungated so it never starves CommandGateLock
-            .AddScoped<BoardBindings>().AddScoped<BoardBindingDispatcher>().AddScoped<IBoardBindingDispatcher>(static sp => sp.GetRequiredService<BoardBindingDispatcher>())   // column-to-workflow bindings (issue 5248)
+            .AddScoped<BoardBindings>().AddScoped<IBoardBindingSync>(static sp => sp.GetRequiredService<BoardBindings>()).AddScoped<BoardBindingDispatcher>().AddSingleton<BoardRunPass>().AddScoped<BoardRunOutcomes>().AddScoped<IBoardBindingDispatcher>(static sp => sp.GetRequiredService<BoardBindingDispatcher>()).AddSingleton<IBoardRunOutcomes>(static sp => new ScopedBoardRunOutcomes((run, ct) => SettleRunScoped(sp, run, ct), ct => SettleEndedScoped(sp, ct)))   // column-to-workflow bindings (#5248) and Auto-move (#5567)
             .AddScoped<IValidator<ListBoardBindingsRequest>, AcceptAllValidator<ListBoardBindingsRequest>>().AddQuery<ListBoardBindingsRequest, ListBoardBindingsResponse, ListBoardBindingsService>()
             .AddScoped<IValidator<SaveBoardBindingRequest>, AcceptAllValidator<SaveBoardBindingRequest>>().AddCommand<SaveBoardBindingRequest, BoardBindingResponse, SaveBoardBindingService>()
             .AddScoped<IValidator<SetBoardBindingStateRequest>, AcceptAllValidator<SetBoardBindingStateRequest>>().AddCommand<SetBoardBindingStateRequest, BoardBindingResponse, SetBoardBindingStateService>()
-            .AddScoped<IValidator<SetBoardSettingsRequest>, AcceptAllValidator<SetBoardSettingsRequest>>().AddCommand<SetBoardSettingsRequest, BoardSettingsResponse, SetBoardSettingsService>()
+            .AddScoped<IValidator<SetBoardSettingsRequest>, AcceptAllValidator<SetBoardSettingsRequest>>().AddCommand<SetBoardSettingsRequest, BoardSettingsResponse, SetBoardSettingsService>().AddScoped<IValidator<ArchiveBoardRequest>, AcceptAllValidator<ArchiveBoardRequest>>().AddCommand<ArchiveBoardRequest, ArchiveBoardResponse, ArchiveBoardService>()
             .AddScoped<IValidator<MoveBoardCardRequest>, AcceptAllValidator<MoveBoardCardRequest>>().AddUngatedCommand<MoveBoardCardRequest, BoardCardResponse, MoveBoardCardService>()
             .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
-            .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardWriter>()
-            .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort(
-                (board, ct) => CreateBoardScoped(sp, board, ct),
-                (card, ct) => UpsertCardScoped(sp, card, ct)))
+            .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardCardLinker>().AddScoped<WorkflowBoardWriter>()
+            .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort((b, ct) => CreateBoardScoped(sp, b, ct), (c, ct) => UpsertCardScoped(sp, c, ct), (l, ct) => LinkCardScoped(sp, l, ct)))
             .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleLookup>().AddScoped<BoardSettleWorktrees>().AddScoped<BoardSettler>()
             .AddSingleton<IBoardSettlePort>(static sp => new ScopedBoardSettlePort((run, card, ct) => SettleScoped(sp, run, card, ct), (run, pr, ct) => SettleByPrScoped(sp, run, pr, ct)))   // 'board_settle' (REQ-10)
             .AddScoped<LinearStateMover>().AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))   // 'linear_move_state' (REQ-9, REQ-10)
             .AddScoped<BoardLinearProjectSync>()
+            .AddScoped<ITriageBoardIntake, TriageBoardIntake>()
             .AddScoped<IValidator<SyncBoardLinearRequest>, AcceptAllValidator<SyncBoardLinearRequest>>().AddUngatedCommand<SyncBoardLinearRequest, SyncBoardLinearResponse, SyncBoardLinearService>()
             .AddScoped<IScheduledService, BoardLinearSyncService>().AddSingleton(BoardLinearSyncService.BuiltIn)   // 'board-linear-sync' (issue 5524): pulls Linear issues onto project-backed boards every 2m
-            .AddScoped<IScheduledService, BoardPrSweepService>().AddSingleton(BoardPrSweepService.BuiltIn);   // 'board-pr-sweep' (D14): a closed PR's bound worktrees turn reclaimable
+            .AddCollisionRadarAndSweep();
     }
+
+    /// <summary>The worktree services that run after the Linear sync: the collision radar (#5511 PR 4) and then the PR sweep. They stay in this order because the services list shows them in registration order.</summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The same collection.</returns>
+    private static IServiceCollection AddCollisionRadarAndSweep(this IServiceCollection services) =>
+        services
+            .AddSingleton<WorktreeChangeCache>().AddScoped<WorktreeScanner>().AddScoped<WorktreeCollisionRadar>().AddSingleton<ITerraformClaims, TerraformClaims>()   // #5511 PR 4: the radar's memory is one per process; a launch reads it through the port
+            .AddScoped<IScheduledService, WorktreeCollisionRadarService>().AddSingleton(WorktreeCollisionRadarService.BuiltIn)   // 'worktree-collision-radar': collision.detected every 30s
+            .AddScoped<IScheduledService, BoardPrSweepService>().AddSingleton(BoardPrSweepService.BuiltIn);   // 'board-pr-sweep' (D14): a closed PR's bound worktrees turn reclaimable
 
     private static async ValueTask<Result<BoardMade>> CreateBoardScoped(IServiceProvider provider, BoardToCreate board, CancellationToken cancellationToken)
     {
@@ -76,6 +89,15 @@ internal static class BoardsServiceCollectionExtensions
         await using (scope.ConfigureAwait(false))
         {
             return await scope.ServiceProvider.GetRequiredService<WorkflowBoardWriter>().UpsertCard(card, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async ValueTask<Result<BoardCardLinkedResult>> LinkCardScoped(IServiceProvider provider, BoardCardToLink link, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<WorkflowBoardWriter>().LinkCard(link, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -103,6 +125,24 @@ internal static class BoardsServiceCollectionExtensions
         await using (scope.ConfigureAwait(false))
         {
             return await scope.ServiceProvider.GetRequiredService<LinearStateMover>().Move(move, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async ValueTask<Result<bool>> SettleRunScoped(IServiceProvider provider, WorkflowRunId run, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<BoardRunOutcomes>().Settle(run, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async ValueTask<Result<int>> SettleEndedScoped(IServiceProvider provider, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<BoardRunOutcomes>().SettleEnded(cancellationToken).ConfigureAwait(false);
         }
     }
 }

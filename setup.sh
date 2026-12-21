@@ -7,6 +7,7 @@
 #   ./setup.sh [--providers ...] --with-sindri   # accepted, does nothing (the C# Sindri itself is always installed)
 #   ./setup.sh [--providers ...] --no-onyx       # accepted, does nothing (setup no longer runs Onyx)
 #   ./setup.sh [--providers ...] --with-meta     # also install the /meta harness: aw-meta CLI, hooks, launcher and the meta skill (opt-in)
+#   ./setup.sh [--providers ...] --with-scope-gate  # also install the brief-scope gate on Agent dispatches (opt-in: 97.6% of its verdicts were rubber-stamps)
 #   ./setup.sh [--providers ...] --no-fleet      # skip the aw:fleet session-state hook (default-on for claude, codex, cursor and antigravity; --with-fleet is accepted and does nothing)
 #   ./setup.sh [--providers ...] --no-tldraw     # skip the tldraw offline app (the canvas agents draw diagrams on)
 #   ./setup.sh [--providers ...] --no-clove      # skip installing clove (copy-on-write git worktrees)
@@ -50,7 +51,7 @@ CLAUDE_DIR="$HOME/.claude"
 ALL_PROVIDERS="claude codex cursor antigravity"
 
 usage() {
-  sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,42p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # System packages are installed when missing (config/lib/sys-pkg.sh: Homebrew on macOS, sudo + the distro's package
@@ -163,6 +164,7 @@ WITH_SINDRI=0
 WITH_META=0
 WITH_FLEET=1
 WITH_MODS=0
+WITH_SCOPE_GATE=0
 WITH_TLDRAW=1
 WITH_CLOVE=1
 WITH_TMUX=0
@@ -182,6 +184,7 @@ while [ $# -gt 0 ]; do
     --with-fleet) WITH_FLEET=1; shift ;;
     --no-fleet) WITH_FLEET=0; shift ;;
     --with-mods) WITH_MODS=1; shift ;;
+    --with-scope-gate) WITH_SCOPE_GATE=1; shift ;;
     --no-tldraw) WITH_TLDRAW=0; shift ;;
     --no-clove) WITH_CLOVE=0; shift ;;
     --with-tmux) WITH_TMUX=1; shift ;;
@@ -199,7 +202,8 @@ while [ $# -gt 0 ]; do
     *) echo "unknown option: $1"; echo ""; usage; exit 1 ;;
   esac
 done
-export AW_DRY_RUN TOOLKIT_DIR AW_PRUNE_PLUGINS
+AW_WITH_SCOPE_GATE="$WITH_SCOPE_GATE"
+export AW_DRY_RUN TOOLKIT_DIR AW_PRUNE_PLUGINS AW_WITH_SCOPE_GATE
 
 # shellcheck source=providers/lib.sh
 source "$SCRIPT_DIR/providers/lib.sh"

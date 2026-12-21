@@ -209,8 +209,9 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         BoardCardChange.Primary => $"primary PR {Opt(string.Empty, PrimaryTarget(line.Target))}{Opt(line.Target is null ? "taken away, was " : ", replaced ", line.Replaced)}",
         BoardCardChange.LinkConflict => $"link refused: {line.Target} is held by the card {line.HeldBy?.Value}",
         BoardCardChange.Reopened => $"reopened in {line.Column}: {line.Reason}",
-        BoardCardChange.Moved => $"moved to {line.Column}",
+        BoardCardChange.Moved => $"moved to {line.Column}{Opt(" by ", line.From)}",
         BoardCardChange.HandsOff => "hands-off " + line.HandsOff,
+        BoardCardChange.AutoMove => line.Reason ?? string.Empty,
         _ => throw new ArgumentOutOfRangeException(nameof(line), line.Change, "not a card change"),
     };
 

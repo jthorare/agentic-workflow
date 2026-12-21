@@ -20,6 +20,7 @@ internal static class PlanEnvironment
             Var("LANG", FromHost("LANG", "C.UTF-8")),
             Var("TERM", FromHost("TERM", "xterm-256color")),
             Var("TMPDIR", "/tmp"),
+            Var("TMPPREFIX", "/tmp/zsh"),
             Var("USER", FromHost("USER", "owner")),
             Var("SHELL", FromHost("SHELL", "/bin/sh")),
             Var("DOTNET_ROOT", FromHost("DOTNET_ROOT", c.Home + "/.dotnet")),
@@ -102,6 +103,11 @@ internal static class PlanEnvironment
         if (c.ProfileFolder is not null)
         {
             yield return Var("AW_SINDRI_PROFILE", r.Host.ProfilePath);
+        }
+
+        if (c.ToolkitFolder is { } toolkit)
+        {
+            yield return Var("AW_TOOLKIT", toolkit);
         }
 
         if (r.SlotHeld)

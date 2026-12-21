@@ -21,8 +21,9 @@ internal static class LaunchWorktree
     /// <param name="worktrees">The launch's worktrees.</param>
     /// <param name="request">The launch.</param>
     /// <param name="cancellationToken">Cancels the git or clove calls.</param>
+    /// <param name="prStartRef">Optional fetched PR head commit or ref to start a fresh PR-scoped worktree at instead of the default branch.</param>
     /// <returns>Null when the worktree is there; SND-LAUNCH-004 naming the path when it could not be made.</returns>
-    internal static async ValueTask<Error?> Ensure(ILaunchWorktrees worktrees, LaunchRequest request, CancellationToken cancellationToken)
+    internal static async ValueTask<Error?> Ensure(ILaunchWorktrees worktrees, LaunchRequest request, CancellationToken cancellationToken, string? prStartRef = null)
     {
         if (request.Worktree is not { } worktree || Directory.Exists(worktree))
         {
@@ -36,7 +37,7 @@ internal static class LaunchWorktree
             if (request.Node is { } node || request.Attended)
             {
                 var branch = request.Node is { } n ? n.WorkBranch : AttendedOpen.Branch(request.Launch);
-                var made = await Branched(worktrees, request, branch, worktree, cancellationToken).ConfigureAwait(false);
+                var made = await Branched(worktrees, request, (branch, worktree, prStartRef), cancellationToken).ConfigureAwait(false);
                 if (made is null)
                 {
                     return null;
@@ -44,7 +45,7 @@ internal static class LaunchWorktree
 
                 why = made.Message;
             }
-            else if (await Detached(request, worktree, cancellationToken).ConfigureAwait(false))
+            else if (await Detached(request, worktree, prStartRef, cancellationToken).ConfigureAwait(false))
             {
                 return null;
             }
@@ -59,25 +60,29 @@ internal static class LaunchWorktree
         return SindriErrors.LaunchRepoMissing.With($"the Step's worktree could not be created at {worktree}{(why is null ? string.Empty : ": " + why)}");
     }
 
-    // A skill trial (or any Step without a node) gets a detached checkout: a trial starts from the repo's default branch, not whatever HEAD is.
-    private static async ValueTask<bool> Detached(LaunchRequest request, string worktree, CancellationToken cancellationToken)
+    // A skill trial (or any Step without a node) gets a detached checkout: a trial starts from the repo's default branch, a PR-scoped Step from the fetched PR head, else HEAD.
+    private static async ValueTask<bool> Detached(LaunchRequest request, string worktree, string? prStartRef, CancellationToken cancellationToken)
     {
-        string[] start = IsTrial(request) && await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false) is { } trunk ? [trunk] : [];
+        string[] start = !string.IsNullOrEmpty(prStartRef) && !IsTrial(request) ? [prStartRef]
+            : IsTrial(request) && await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false) is { } trunk ? [trunk]
+            : [];
         return await ViewerProcess.Output("git", ["-C", request.RepoPath, "worktree", "add", "--detach", worktree, .. start], _gitBudget, cancellationToken).ConfigureAwait(false) is not null;
     }
 
-    // A graph node's worktree starts on its own new branch from the repo's default branch (HEAD when there is none), an attended open's from HEAD; a branch an earlier launch of the same node run
+    // A graph node's worktree starts on its own new branch from the fetched PR head (for PR-scoped skills) else the repo's default branch (HEAD when there is none), an attended open's from HEAD; a branch an earlier launch of the same node run
     // made is checked out again at its own tip, so a relaunch after a swept worktree keeps its commits.
-    private static async ValueTask<Error?> Branched(ILaunchWorktrees worktrees, LaunchRequest request, string branch, string worktree, CancellationToken cancellationToken)
+    private static async ValueTask<Error?> Branched(ILaunchWorktrees worktrees, LaunchRequest request, (string Branch, string Worktree, string? PrStartRef) target, CancellationToken cancellationToken)
     {
-        var existing = await worktrees.BaseOf(request.RepoPath, "refs/heads/" + branch, cancellationToken).ConfigureAwait(false);
-        var start = existing.IsSuccess ? existing : await worktrees.BaseOf(request.RepoPath, request.Node is not null && await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false) is { } trunk ? trunk : "HEAD", cancellationToken).ConfigureAwait(false);
+        var existing = await worktrees.BaseOf(request.RepoPath, "refs/heads/" + target.Branch, cancellationToken).ConfigureAwait(false);
+        var start = existing.IsSuccess ? existing
+            : !string.IsNullOrEmpty(target.PrStartRef) ? await worktrees.BaseOf(request.RepoPath, target.PrStartRef, cancellationToken).ConfigureAwait(false)
+            : await worktrees.BaseOf(request.RepoPath, request.Node is not null && await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false) is { } trunk ? trunk : "HEAD", cancellationToken).ConfigureAwait(false);
         if (start.IsError)
         {
             return start.Error;
         }
 
-        var made = await worktrees.Ensure(new WorktreeRequest(request.RepoPath, start.Value, branch, worktree), cancellationToken).ConfigureAwait(false);
+        var made = await worktrees.Ensure(new WorktreeRequest(request.RepoPath, start.Value, target.Branch, target.Worktree), cancellationToken).ConfigureAwait(false);
         return made.IsError ? made.Error : null;
     }
 

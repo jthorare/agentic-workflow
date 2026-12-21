@@ -123,7 +123,8 @@
                 </StackPanel>
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Button Classes="accent" Content="{Binding StartText}" IsEnabled="{Binding CanAct}" Click="OnStartBugToPr" AutomationProperties.Name="{Binding StartName}" />
+                <Button Classes="accent" Content="{Binding SendToBoardText}" IsEnabled="{Binding CanAct}" Click="OnSendToBoard" AutomationProperties.Name="{Binding SendToBoardName}" />
+                <Button Content="{Binding StartText}" IsEnabled="{Binding CanAct}" Click="OnStartBugToPr" AutomationProperties.Name="{Binding StartName}" />
                 <Button Content="{Binding AcceptText}" IsEnabled="{Binding CanAct}" Click="OnAccept" AutomationProperties.Name="{Binding AcceptName}" />
                 <Button Content="{Binding SnoozeText}" IsEnabled="{Binding CanAct}" Click="OnSnooze" AutomationProperties.Name="{Binding SnoozeName}" />
                 <Button Content="{Binding DuplicateText}" IsEnabled="{Binding CanAct}" Click="OnDuplicate" AutomationProperties.Name="{Binding DuplicateName}" />
