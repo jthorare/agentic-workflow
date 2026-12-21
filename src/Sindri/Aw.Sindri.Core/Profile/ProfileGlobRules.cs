@@ -26,6 +26,20 @@ internal static class ProfileGlobRules
             ?? RoleLists.Check(profile);
     }
 
+    /// <summary>The first bad glob of a list, named as "path[i]"; null when the list is null or clean.</summary>
+    internal static Error? Globs(string path, IReadOnlyList<string>? globs)
+    {
+        for (var i = 0; i < (globs?.Count ?? 0); i++)
+        {
+            if (GlobProblem(globs![i]) is { } problem)   // why: the loop bound is zero when globs is null
+            {
+                return Invalid(string.Create(CultureInfo.InvariantCulture, $"{path}[{i}]"), problem);
+            }
+        }
+
+        return null;
+    }
+
     internal static string? GlobProblem(string glob) => true switch
     {
         _ when string.IsNullOrWhiteSpace(glob) => "must be a non-empty glob",

@@ -104,7 +104,7 @@ internal sealed class BoardBindingDispatcher(
     private async ValueTask<Result<string?>> OutcomeDestination(BoardCardRow freshCard, BoardBindingId binding, CancellationToken ct)
     {
         var board = await store.Views.Get<BoardRow>(ViewNames.Boards, freshCard.Board.Value, ct).ConfigureAwait(false);
-        if (board.IsError || board.Value is not { AutoMove: true })
+        if (board.IsError || board.Value is not { AutoMove: true, Archived: false })
         {
             return board.IsError ? board.Error : Results.Success<string?>(value: null);
         }
@@ -130,7 +130,7 @@ internal sealed class BoardBindingDispatcher(
         }
 
         var board = await store.Views.Get<BoardRow>(ViewNames.Boards, freshCard.Board.Value, ct).ConfigureAwait(false);
-        if (board.IsError || board.Value is null)
+        if (board.IsError || board.Value is not { Archived: false })
         {
             return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {freshCard.Board.Value}");
         }

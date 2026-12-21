@@ -134,4 +134,12 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The updated board row or an error.</returns>
     public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/archive: archives (hides from active views and stops automation) or restores a board.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="archived">True to archive; false to restore.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated board row or an error.</returns>
+    public Task<Result<ArchiveBoardResult>> ArchiveBoard(Uri api, string board, bool archived, CancellationToken cancellationToken);
 }

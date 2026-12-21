@@ -528,6 +528,42 @@ internal sealed partial class FakeSindriApi
         }
     }
 
+    public Task<Result<ArchiveBoardResult>> ArchiveBoard(Uri api, string board, bool archived, CancellationToken cancellationToken)
+    {
+        var call = $"board-archive {board}|{(archived ? "archive" : "restore")}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<ArchiveBoardResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        if (BoardWriteError is { } refused)
+        {
+            return Held<ArchiveBoardResult>(call, refused);
+        }
+
+        lock (_gate)
+        {
+            var idx = _boards.FindIndex(b => string.Equals(b.Board.Id, board, StringComparison.Ordinal));
+            if (idx < 0)
+            {
+                return Held<ArchiveBoardResult>(call, new Error("SND-BOARD-404", ErrorKind.NotFound, "no such board"));
+            }
+
+            var row = _boards[idx].Board;
+            if (archived)
+            {
+                _boards.RemoveAt(idx);
+            }
+
+            return Held<ArchiveBoardResult>(call, new ArchiveBoardResult(row, Sequence: 1));
+        }
+    }
+
     private async Task<Result<T>> Held<T>(string call, Result<T> answer)
     {
         Task? until;
