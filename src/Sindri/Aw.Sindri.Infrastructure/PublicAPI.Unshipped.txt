@@ -8,3 +8,54 @@ Aw.Sindri.Infrastructure.Sandbox.Launch.PlatformSandboxServiceCollectionExtensio
 static Aw.Sindri.Infrastructure.Sandbox.Launch.PlatformSandboxServiceCollectionExtensions.AddSindriPlatformSandbox(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<string!, string?>! environment) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 Aw.Sindri.Infrastructure.Registration.SindriClientServiceCollectionExtensions
 static Aw.Sindri.Infrastructure.Registration.SindriClientServiceCollectionExtensions.AddSindriClientInfrastructure(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<string!, string?>! environment) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.<Clone>$() -> Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord!
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.CacheReadTokens.get -> long
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.CacheReadTokens.init -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.CacheWriteTokens.get -> long
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.CacheWriteTokens.init -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.CostMicroUsd.get -> long
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.CostMicroUsd.init -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.CreatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.CreatedAt.init -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.Deconstruct(out string! RequestId, out string! LaunchId, out string! Provider, out string! Model, out long InputTokens, out long OutputTokens, out long CacheReadTokens, out long CacheWriteTokens, out long CostMicroUsd, out string? ReservationId, out string? ErrorSummary, out System.DateTimeOffset CreatedAt) -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.Equals(Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord? other) -> bool
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.ErrorSummary.get -> string?
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.ErrorSummary.init -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.InputTokens.get -> long
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.InputTokens.init -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.LaunchId.get -> string!
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.LaunchId.init -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.Model.get -> string!
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.Model.init -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.OutputTokens.get -> long
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.OutputTokens.init -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.Provider.get -> string!
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.Provider.init -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.ProxyCallRecord(string! RequestId, string! LaunchId, string! Provider, string! Model, long InputTokens, long OutputTokens, long CacheReadTokens, long CacheWriteTokens, long CostMicroUsd, string? ReservationId, string? ErrorSummary, System.DateTimeOffset CreatedAt) -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.RequestId.get -> string!
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.RequestId.init -> void
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.ReservationId.get -> string?
+Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.ReservationId.init -> void
+Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase
+Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.AbortedAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, long actualMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.EnqueueProxyCallAsync(Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord! record, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.FlushProxyCallsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.HeartbeatAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.InitializeAsync(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Aw.Kernel.Result<Aw.Kernel.Unit>!>!
+Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.ReconcileOnStartupAsync(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.ReserveAsync(string! run, long worstMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Aw.Kernel.Result<Aw.Sindri.Core.Billing.QuotaReservation!>!>!
+Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.SettleAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, long actualMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.TelemetryDatabase(string! dbPath, decimal dailyCapUsd, System.TimeSpan? leaseTtl = null) -> void
+const Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.CurrentVersion = 1 -> int
+const Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.DefaultLeaseTtlSeconds = 90 -> int
+const Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.DefaultRetentionDays = 30 -> int
+const Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.MaxErrorSummaryLength = 256 -> int
+override Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.Equals(object? obj) -> bool
+override Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.GetHashCode() -> int
+override Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.ToString() -> string!
+static Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.operator !=(Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord? left, Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord? right) -> bool
+static Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord.operator ==(Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord? left, Aw.Sindri.Infrastructure.Telemetry.ProxyCallRecord? right) -> bool
+static Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.FromMicroUsd(long microUsd) -> decimal
+static Aw.Sindri.Infrastructure.Telemetry.TelemetryDatabase.ToMicroUsd(decimal usd) -> long

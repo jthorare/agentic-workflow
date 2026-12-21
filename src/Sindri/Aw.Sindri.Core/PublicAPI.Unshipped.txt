@@ -31285,3 +31285,9 @@ Aw.Sindri.Core.Boards.BoardIssueRef.Repo.init -> void
 override Aw.Sindri.Core.Boards.BoardIssueRef.ToString() -> string!
 static Aw.Sindri.Core.Boards.BoardIssueRef.operator !=(Aw.Sindri.Core.Boards.BoardIssueRef? left, Aw.Sindri.Core.Boards.BoardIssueRef? right) -> bool
 static Aw.Sindri.Core.Boards.BoardIssueRef.operator ==(Aw.Sindri.Core.Boards.BoardIssueRef? left, Aw.Sindri.Core.Boards.BoardIssueRef? right) -> bool
+Aw.Sindri.Core.Billing.IQuotaLedgerStore
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.AbortedAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, long actualMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.HeartbeatAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.ReconcileOnStartupAsync(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.ReserveAsync(string! run, long worstMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Aw.Kernel.Result<Aw.Sindri.Core.Billing.QuotaReservation!>!>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.SettleAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, long actualMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!

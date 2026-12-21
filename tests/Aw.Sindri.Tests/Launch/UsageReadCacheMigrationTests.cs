@@ -1,5 +1,5 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Infrastructure.Launch.Usage;
-using Xunit;
 
 namespace Aw.Sindri.Tests.Launch;
 
@@ -9,7 +9,7 @@ public sealed class UsageReadCacheMigrationTests
     [Trait("Lane", "integration")]
     public void Load_QuarantinesCorruptDb_InsteadOfDeleting()
     {
-        var dir = Path.Combine(Path.GetTempPath(), $"usage-cache-{Guid.NewGuid():N}");
+        var dir = Path.Combine(Path.GetTempPath(), $"usage-cache-{RealTime.NewGuid():N}");
         Directory.CreateDirectory(dir);
         var dbPath = Path.Combine(dir, "codex.db");
         File.WriteAllText(dbPath, "not-a-sqlite-db");
