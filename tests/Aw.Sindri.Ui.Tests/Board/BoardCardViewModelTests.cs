@@ -7,7 +7,7 @@ using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
-/// <summary>A board card (boards spec D14): a PR-only card is pinned, its title is cleaned, its link opens only when https, and its actions are Open in Rex and the Open PR popover.</summary>
+/// <summary>A board card (boards spec D14): a PR-only card is draggable and auto-promotes on move, live-session cards stay pinned, titles are cleaned, links open only when https, and actions are Open in Rex and the Open PR popover.</summary>
 [Lane(TestLane.Unit)]
 public sealed class BoardCardViewModelTests
 {
@@ -32,13 +32,13 @@ public sealed class BoardCardViewModelTests
         });
 
     [Fact]
-    public void A_PR_only_card_is_not_draggable_and_says_so()
+    public void A_PR_only_card_is_draggable_and_keeps_its_PR_only_chip()
     {
         var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42)), Ports);
 
-        Assert.Equal((true, false, "acme/app#42", "In Review"), (card.IsPrOnly, card.IsDraggable, card.Id, card.Column));
+        Assert.Equal((true, false, true, true, "acme/app#42", "In Review"), (card.IsPrOnly, card.IsPinned, card.IsDraggable, card.ShowMoveMenu, card.Id, card.Column));
         Assert.Equal(Labels.BoardPrOnly, card.Chips[0].Text);
-        Assert.Equal("GitHub's PR state pins this card to its column. It can't be moved.", card.PinnedTip);
+        Assert.Equal(string.Empty, card.PinnedTip);
     }
 
     [Fact]
@@ -343,7 +343,7 @@ public sealed class BoardCardViewModelTests
 
         await card.OpenInRex(Token);
 
-        Assert.Equal((true, true, false, label, active, waiting, tmux), (card.IsSessionOnly, card.IsPinned, card.IsDraggable, card.ProviderLabel, card.IsActive, card.IsWaiting, card.CanPeek));
+        Assert.Equal((true, true, false, label, active, waiting, tmux, Labels.BoardSessionPinnedTip), (card.IsSessionOnly, card.IsPinned, card.IsDraggable, card.ProviderLabel, card.IsActive, card.IsWaiting, card.CanPeek, card.PinnedTip));
         Assert.Equal(("FRN-8943", "frn-8943-cap", true, realBlock), (card.IssueKey, card.BranchText, card.CanOpenInRex, card.RexBlock));
         Assert.Equal([badge, label], card.Chips.Select(static c => c.Text), StringComparer.Ordinal);
         Assert.Equal([realBlock], _focused);

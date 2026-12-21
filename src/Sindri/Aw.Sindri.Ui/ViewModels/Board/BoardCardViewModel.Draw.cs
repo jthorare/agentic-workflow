@@ -208,8 +208,8 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The Move menu accessible name.</summary>
     public string MoveToName => Labels.BoardMoveToName;
 
-    /// <summary>Why a PR-only or live-session card can't be moved.</summary>
-    public string PinnedTip => IsSessionOnly ? Labels.BoardSessionPinnedTip : Labels.BoardPinnedTip;
+    /// <summary>Why a live-session card can't be moved; empty for draggable cards.</summary>
+    public string PinnedTip => IsSessionOnly ? Labels.BoardSessionPinnedTip : string.Empty;
 #pragma warning restore CA1822, MA0041
 
     private List<BoardChip> BuildChips()

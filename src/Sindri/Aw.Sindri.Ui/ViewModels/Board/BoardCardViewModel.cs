@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Api.Boards;
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
 /// <summary>
-/// One card on the board (boards spec PR 4 + Ph4b Clawban UI parity): a stored card or an open PR no card holds (a PR-only card, pinned to its column).
+/// One card on the board (boards spec PR 4 + Ph4b Clawban UI parity): a stored card, an open PR no card holds (a PR-only card that auto-promotes on move/action), or a pinned live session.
 /// Renders inline KEY + Title, priority/label/due chips, 4-stage lifecycle rail (Todo · Agent · PR · Merged), live status line, state glow border, and
 /// working Clawban actions (Start, Review, Open in Rex, Peek, Move) plus right-drawer detail fields.
 /// </summary>
@@ -81,10 +81,10 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True for a live agent session no stored card or PR holds.</summary>
     public bool IsSessionOnly { get; }
 
-    /// <summary>True when the card is synthesized read-side (PR-only or session-only) and pinned to its column.</summary>
-    public bool IsPinned => IsPrOnly || IsSessionOnly;
+    /// <summary>True when the card is a read-side live session pinned to its column.</summary>
+    public bool IsPinned => IsSessionOnly;
 
-    /// <summary>False for a PR-only or live-session card: read-side state decides its column.</summary>
+    /// <summary>False for a live-session card: read-side session state decides its column. PR-only cards can be dragged or advanced and auto-promote into stored cards.</summary>
     public bool IsDraggable => !IsPinned;
 
     /// <summary>Display label of the live session's provider (e.g. "Claude Code", "Antigravity"), or empty.</summary>
@@ -96,7 +96,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>Key discriminator for the hub's card cache.</summary>
     internal int CardKind => IsPrOnly ? 1 : IsSessionOnly ? 2 : 0;
 
-    /// <summary>True when the Move menu can move this stored card.</summary>
+    /// <summary>True when the Move menu can move this card.</summary>
     public bool ShowMoveMenu => IsDraggable;
 
     /// <summary>True when the owner took the card out of automation.</summary>
