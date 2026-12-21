@@ -30459,7 +30459,9 @@ static Aw.Sindri.Core.Boards.BoardSessionOnlyCard.operator ==(Aw.Sindri.Core.Boa
 Aw.Sindri.Core.Boards.ComposedBoard.SessionOnly.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardSessionOnlyCard!>?
 Aw.Sindri.Core.Boards.ComposedBoard.SessionOnly.init -> void
 Aw.Sindri.Core.Boards.BoardLinearColumnMap
-Aw.Sindri.Core.Boards.BoardRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Id, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out string? Repo, out System.DateTimeOffset CreatedAt, out bool AutoMove, out string? ProjectKey) -> void
+Aw.Sindri.Core.Boards.BoardRow.Archived.get -> bool
+Aw.Sindri.Core.Boards.BoardRow.Archived.init -> void
+Aw.Sindri.Core.Boards.BoardRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Id, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out string? Repo, out System.DateTimeOffset CreatedAt, out bool AutoMove, out string? ProjectKey, out bool Archived) -> void
 Aw.Sindri.Core.Boards.BoardRow.ProjectKey.get -> string?
 Aw.Sindri.Core.Boards.BoardRow.ProjectKey.init -> void
 const Aw.Sindri.Core.Boards.DefaultBoard.LinearProjectPrefix = "linear:project/" -> string!
@@ -30473,7 +30475,22 @@ Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Deconstruct(out string! Name, out stri
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.ProjectKey.get -> string?
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.ProjectKey.init -> void
 static Aw.Sindri.Core.Boards.DefaultBoard.TryLinearProjectKey(string? key, out string! suffix) -> bool
-Aw.Sindri.Core.Boards.BoardRow.BoardRow(Aw.Sindri.Core.Ids.BoardId Id, string! Name, System.Collections.Generic.IReadOnlyList<string!>! Columns, string? Repo, System.DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null) -> void
+Aw.Sindri.Core.Boards.BoardRow.BoardRow(Aw.Sindri.Core.Ids.BoardId Id, string! Name, System.Collections.Generic.IReadOnlyList<string!>! Columns, string? Repo, System.DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null, bool Archived = false) -> void
+Aw.Sindri.Core.Events.BoardArchived
+Aw.Sindri.Core.Events.BoardArchived.<Clone>$() -> Aw.Sindri.Core.Events.BoardArchived!
+Aw.Sindri.Core.Events.BoardArchived.Archived.get -> bool
+Aw.Sindri.Core.Events.BoardArchived.Archived.init -> void
+Aw.Sindri.Core.Events.BoardArchived.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Events.BoardArchived.Board.init -> void
+Aw.Sindri.Core.Events.BoardArchived.BoardArchived(Aw.Sindri.Core.Ids.BoardId Board, bool Archived = true) -> void
+Aw.Sindri.Core.Events.BoardArchived.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out bool Archived) -> void
+Aw.Sindri.Core.Events.BoardArchived.Equals(Aw.Sindri.Core.Events.BoardArchived? other) -> bool
+const Aw.Sindri.Core.Events.EventTypes.BoardArchived = "board.archived" -> string!
+override Aw.Sindri.Core.Events.BoardArchived.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardArchived.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardArchived.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardArchived.operator !=(Aw.Sindri.Core.Events.BoardArchived? left, Aw.Sindri.Core.Events.BoardArchived? right) -> bool
+static Aw.Sindri.Core.Events.BoardArchived.operator ==(Aw.Sindri.Core.Events.BoardArchived? left, Aw.Sindri.Core.Events.BoardArchived? right) -> bool
 static Aw.Sindri.Core.Boards.BoardLinearColumnMap.Map(string? stateType, System.Collections.Generic.IReadOnlyList<string!>! columns, bool alreadyOnBoard) -> string?
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.BoardToCreate(string! Name, string? Repo = null, string? ProjectKey = null) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardMade.BoardMade(Aw.Sindri.Core.Ids.BoardId BoardId, string! Name, string? Repo, string? ProjectKey = null) -> void

@@ -1355,6 +1355,33 @@
     }
   },
   {
+    "name": "board_archive",
+    "description": "Archive (hide from active views and stop stage workflows and Linear sync) or restore a Sindri board. Archiving a default repo board prevents it from being recreated automatically.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "True (default) archives the board; false restores it"
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "connection_list",
     "description": "Every connection: its name, kind, preset, status and whether a secret is stored. Never a token.",
     "inputSchema": {

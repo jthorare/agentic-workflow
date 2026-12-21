@@ -1,6 +1,13 @@
 {
   "types": [
     {
+      "type": "board.archived",
+      "keyShape": "board.archived:<board>:<archived>:<atTicks>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.binding.saved",
       "keyShape": "board.binding.saved:<binding>:r<revision>",
       "invalidates": [

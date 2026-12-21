@@ -63,6 +63,9 @@ public static partial class EventTypes
     /// <summary>A board's settings changed (such as `auto_move`; issue 5248).</summary>
     public const string BoardSettingsUpdated = "board.settings.updated";
 
+    /// <summary>A board was archived or restored.</summary>
+    public const string BoardArchived = "board.archived";
+
     /// <summary>A column-to-workflow binding was created or updated on a board (issue 5248).</summary>
     public const string BoardBindingSaved = "board.binding.saved";
 

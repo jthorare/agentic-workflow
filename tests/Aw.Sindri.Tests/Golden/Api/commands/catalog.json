@@ -166,6 +166,24 @@
       "confirm": null
     },
     {
+      "action": "ArchiveBoard",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/archive",
+      "cli": "sindri board archive <board> [--restore] [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": true,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "AttachArtifact",
       "class": "desk",
       "allowedCallers": [

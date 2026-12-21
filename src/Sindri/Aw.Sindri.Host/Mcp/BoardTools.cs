@@ -54,6 +54,9 @@ internal static partial class BoardTools
     /// <summary>board_settings_update's name.</summary>
     internal const string SettingsUpdate = "board_settings_update";
 
+    /// <summary>board_archive's name.</summary>
+    internal const string Archive = "board_archive";
+
     private static JsonObject BoardIdProp => ContextTools.Property("string", "The board's id, e.g. brd_0123456789abcdef");
 
     private static JsonObject CardIdProp => ContextTools.Property("string", "The board card's id, e.g. crd_0123456789abcdef");
@@ -251,7 +254,19 @@ internal static partial class BoardTools
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
 
+    private static Tool ArchiveTool { get; } = new()
+    {
+        Name = Archive,
+        Description = "Archive (hide from active views and stop stage workflows and Linear sync) or restore a Sindri board. Archiving a default repo board prevents it from being recreated automatically.",
+        InputSchema = ContextTools.Schema(new JsonObject
+        {
+            ["board"] = BoardIdProp,
+            ["archived"] = ContextTools.Property("boolean", "True (default) archives the board; false restores it"),
+        }, required: ["board"]),
+        Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = true, IdempotentHint = true, OpenWorldHint = false },
+    };
+
     /// <summary>Every board_* tool in registration order.</summary>
     internal static IReadOnlyList<Tool> All { get; } =
-        [ListTool, GetTool, PrRadarTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardLinkTool, CardMoveTool, CardReopenTool, CardHandsOffTool, BindingsListTool, BindingSaveTool, BindingSetStateTool, SettingsUpdateTool];
+        [ListTool, GetTool, PrRadarTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardLinkTool, CardMoveTool, CardReopenTool, CardHandsOffTool, BindingsListTool, BindingSaveTool, BindingSetStateTool, SettingsUpdateTool, ArchiveTool];
 }

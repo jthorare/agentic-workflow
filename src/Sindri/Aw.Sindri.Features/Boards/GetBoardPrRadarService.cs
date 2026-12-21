@@ -59,7 +59,7 @@ internal sealed class GetBoardPrRadarService(IViewReader views, OpenPrBoardCompo
             return rows.Error;
         }
 
-        var boards = rows.Value.OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
+        var boards = rows.Value.Where(static b => !b.Archived).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
         if (asked is null)
         {
             return boards;
