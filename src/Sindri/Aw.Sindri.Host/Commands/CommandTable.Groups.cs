@@ -74,6 +74,7 @@ internal static partial class CommandTable
         ["session", "links", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
         ["session", "bind", .. var rest] => await new BindAgentVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
         ["session", "focus-rex", .. var rest] => await new RexFocusVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
+        ["gateway", .. var rest] => await new GatewayTokenVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
         ["board", "list" or "show" or "create" or "archive" or "delete" or "sync" or "card" or "wall", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
         _ => await UnknownVerb(args, output).ConfigureAwait(false),
     };

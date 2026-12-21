@@ -121,6 +121,10 @@ public sealed class DiffCoversHashedKeysCheckTests
     public void Every_change_to_an_mcp_key_changes_the_diff() =>
         AssertDiffSees("mcp.surface", _approved with { Mcp = new McpProfileSettings(Surface: McpProfileSettings.Compact) });
 
+    [Fact]
+    public void Every_change_to_a_harness_key_changes_the_diff() =>
+        AssertDiffSees("harness.gateway.enabled", _approved with { Harness = new HarnessProfileSettings(new GatewayProfileSettings(Enabled: true)) });
+
     private static void AssertDiffSees(string key, SindriProfile live)
     {
         Assert.True(Hash(live) != Hash(_approved), $"{key}: the premise is that the hash changes");
