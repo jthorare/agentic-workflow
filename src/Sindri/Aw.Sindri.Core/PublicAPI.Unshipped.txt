@@ -30525,10 +30525,8 @@ Aw.Sindri.Core.Profile.McpProfileSettings.Equals(Aw.Sindri.Core.Profile.McpProfi
 Aw.Sindri.Core.Profile.McpProfileSettings.McpProfileSettings(string? Surface = null) -> void
 Aw.Sindri.Core.Profile.McpProfileSettings.Surface.get -> string?
 Aw.Sindri.Core.Profile.McpProfileSettings.Surface.init -> void
-Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees, out Aw.Sindri.Core.Profile.BoardSettings? Boards, out Aw.Sindri.Core.Profile.DigestSettings? Digest, out Aw.Sindri.Core.Profile.McpProfileSettings? Mcp) -> void
 Aw.Sindri.Core.Profile.SindriProfile.Mcp.get -> Aw.Sindri.Core.Profile.McpProfileSettings?
 Aw.Sindri.Core.Profile.SindriProfile.Mcp.init -> void
-Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees = null, Aw.Sindri.Core.Profile.BoardSettings? Boards = null, Aw.Sindri.Core.Profile.DigestSettings? Digest = null, Aw.Sindri.Core.Profile.McpProfileSettings? Mcp = null) -> void
 const Aw.Sindri.Core.Profile.McpProfileSettings.Compact = "compact" -> string!
 const Aw.Sindri.Core.Profile.McpProfileSettings.DefaultSurface = "full" -> string!
 const Aw.Sindri.Core.Profile.McpProfileSettings.Full = "full" -> string!
@@ -30907,6 +30905,69 @@ const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.HandsOff = "hands-off" -> strin
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.ChainStopped = "chain-stopped" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.AlreadyThere = "already-there" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.CardGone = "card-gone" -> string!
+Aw.Sindri.Core.Events.GatewayTokenMinted
+Aw.Sindri.Core.Events.GatewayTokenMinted.<Clone>$() -> Aw.Sindri.Core.Events.GatewayTokenMinted!
+Aw.Sindri.Core.Events.GatewayTokenMinted.Code.get -> string!
+Aw.Sindri.Core.Events.GatewayTokenMinted.Code.init -> void
+Aw.Sindri.Core.Events.GatewayTokenMinted.Deconstruct(out string! Target, out string! Code) -> void
+Aw.Sindri.Core.Events.GatewayTokenMinted.Equals(Aw.Sindri.Core.Events.GatewayTokenMinted? other) -> bool
+Aw.Sindri.Core.Events.GatewayTokenMinted.GatewayTokenMinted(string! Target, string! Code) -> void
+Aw.Sindri.Core.Events.GatewayTokenMinted.Target.get -> string!
+Aw.Sindri.Core.Events.GatewayTokenMinted.Target.init -> void
+Aw.Sindri.Core.Gateway.GatewayGrant
+Aw.Sindri.Core.Gateway.GatewayGrant.<Clone>$() -> Aw.Sindri.Core.Gateway.GatewayGrant!
+Aw.Sindri.Core.Gateway.GatewayGrant.Deconstruct(out string! Token, out System.DateTimeOffset ExpiresAt) -> void
+Aw.Sindri.Core.Gateway.GatewayGrant.Equals(Aw.Sindri.Core.Gateway.GatewayGrant? other) -> bool
+Aw.Sindri.Core.Gateway.GatewayGrant.ExpiresAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Gateway.GatewayGrant.ExpiresAt.init -> void
+Aw.Sindri.Core.Gateway.GatewayGrant.GatewayGrant(string! Token, System.DateTimeOffset ExpiresAt) -> void
+Aw.Sindri.Core.Gateway.GatewayGrant.Token.get -> string!
+Aw.Sindri.Core.Gateway.GatewayGrant.Token.init -> void
+Aw.Sindri.Core.Gateway.IGatewayTokens
+Aw.Sindri.Core.Gateway.IGatewayTokens.Mint(Aw.Sindri.Core.Ids.RepoName repo, System.TimeSpan lifetime) -> Aw.Sindri.Core.Gateway.GatewayGrant!
+Aw.Sindri.Core.Gateway.IGatewayTokens.Resolve(string? presented) -> Aw.Sindri.Core.Ids.RepoName?
+Aw.Sindri.Core.Profile.GatewayProfileSettings
+Aw.Sindri.Core.Profile.GatewayProfileSettings.<Clone>$() -> Aw.Sindri.Core.Profile.GatewayProfileSettings!
+Aw.Sindri.Core.Profile.GatewayProfileSettings.Deconstruct(out bool? Enabled) -> void
+Aw.Sindri.Core.Profile.GatewayProfileSettings.Enabled.get -> bool?
+Aw.Sindri.Core.Profile.GatewayProfileSettings.Enabled.init -> void
+Aw.Sindri.Core.Profile.GatewayProfileSettings.Equals(Aw.Sindri.Core.Profile.GatewayProfileSettings? other) -> bool
+Aw.Sindri.Core.Profile.GatewayProfileSettings.GatewayProfileSettings(bool? Enabled = null) -> void
+Aw.Sindri.Core.Profile.HarnessProfileSettings
+Aw.Sindri.Core.Profile.HarnessProfileSettings.<Clone>$() -> Aw.Sindri.Core.Profile.HarnessProfileSettings!
+Aw.Sindri.Core.Profile.HarnessProfileSettings.Deconstruct(out Aw.Sindri.Core.Profile.GatewayProfileSettings? Gateway) -> void
+Aw.Sindri.Core.Profile.HarnessProfileSettings.Equals(Aw.Sindri.Core.Profile.HarnessProfileSettings? other) -> bool
+Aw.Sindri.Core.Profile.HarnessProfileSettings.Gateway.get -> Aw.Sindri.Core.Profile.GatewayProfileSettings?
+Aw.Sindri.Core.Profile.HarnessProfileSettings.Gateway.init -> void
+Aw.Sindri.Core.Profile.HarnessProfileSettings.HarnessProfileSettings(Aw.Sindri.Core.Profile.GatewayProfileSettings? Gateway = null) -> void
+Aw.Sindri.Core.Profile.SindriProfile.Harness.get -> Aw.Sindri.Core.Profile.HarnessProfileSettings?
+Aw.Sindri.Core.Profile.SindriProfile.Harness.init -> void
+const Aw.Sindri.Core.Events.EventTypes.GatewayTokenMinted = "gateway.token.minted" -> string!
+override Aw.Sindri.Core.Events.GatewayTokenMinted.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.GatewayTokenMinted.GetHashCode() -> int
+override Aw.Sindri.Core.Events.GatewayTokenMinted.ToString() -> string!
+override Aw.Sindri.Core.Gateway.GatewayGrant.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Gateway.GatewayGrant.GetHashCode() -> int
+override Aw.Sindri.Core.Gateway.GatewayGrant.ToString() -> string!
+override Aw.Sindri.Core.Profile.GatewayProfileSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.GatewayProfileSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.GatewayProfileSettings.ToString() -> string!
+override Aw.Sindri.Core.Profile.HarnessProfileSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.HarnessProfileSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.HarnessProfileSettings.ToString() -> string!
+static Aw.Sindri.Core.Events.GatewayTokenMinted.operator !=(Aw.Sindri.Core.Events.GatewayTokenMinted? left, Aw.Sindri.Core.Events.GatewayTokenMinted? right) -> bool
+static Aw.Sindri.Core.Events.GatewayTokenMinted.operator ==(Aw.Sindri.Core.Events.GatewayTokenMinted? left, Aw.Sindri.Core.Events.GatewayTokenMinted? right) -> bool
+static Aw.Sindri.Core.Gateway.GatewayGrant.operator !=(Aw.Sindri.Core.Gateway.GatewayGrant? left, Aw.Sindri.Core.Gateway.GatewayGrant? right) -> bool
+static Aw.Sindri.Core.Gateway.GatewayGrant.operator ==(Aw.Sindri.Core.Gateway.GatewayGrant? left, Aw.Sindri.Core.Gateway.GatewayGrant? right) -> bool
+static Aw.Sindri.Core.Profile.GatewayProfileSettings.operator !=(Aw.Sindri.Core.Profile.GatewayProfileSettings? left, Aw.Sindri.Core.Profile.GatewayProfileSettings? right) -> bool
+static Aw.Sindri.Core.Profile.GatewayProfileSettings.operator ==(Aw.Sindri.Core.Profile.GatewayProfileSettings? left, Aw.Sindri.Core.Profile.GatewayProfileSettings? right) -> bool
+static Aw.Sindri.Core.Profile.HarnessProfileSettings.GatewayEnabled(Aw.Sindri.Core.Profile.HarnessProfileSettings? settings) -> bool
+static Aw.Sindri.Core.Profile.HarnessProfileSettings.operator !=(Aw.Sindri.Core.Profile.HarnessProfileSettings? left, Aw.Sindri.Core.Profile.HarnessProfileSettings? right) -> bool
+static Aw.Sindri.Core.Profile.HarnessProfileSettings.operator ==(Aw.Sindri.Core.Profile.HarnessProfileSettings? left, Aw.Sindri.Core.Profile.HarnessProfileSettings? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.GatewayNoRepo -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GatewayOff -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GatewayUnauthorized -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GatewayRepoMismatch -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Billing.QuotaLedger
 Aw.Sindri.Core.Billing.QuotaLedger.DailyCapUsd.get -> decimal
 Aw.Sindri.Core.Billing.QuotaLedger.Expire(System.DateTimeOffset now) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Billing.QuotaReservation!>!
@@ -31123,6 +31184,8 @@ const Aw.Sindri.Core.Reviews.ReviewDecision.Approved = "approved" -> string!
 const Aw.Sindri.Core.Reviews.ReviewDecision.Changes = "changes" -> string!
 const Aw.Sindri.Core.ProofFiles.ArtifactSanitizer.MaxBytes = 5242880 -> int
 static Aw.Sindri.Core.Reviews.ReviewListBuilder.DecisionOf(Aw.Sindri.Core.Reviews.ReviewPull! pull) -> string?
+Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees, out Aw.Sindri.Core.Profile.BoardSettings? Boards, out Aw.Sindri.Core.Profile.DigestSettings? Digest, out Aw.Sindri.Core.Profile.McpProfileSettings? Mcp, out Aw.Sindri.Core.Profile.HarnessProfileSettings? Harness) -> void
+Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees = null, Aw.Sindri.Core.Profile.BoardSettings? Boards = null, Aw.Sindri.Core.Profile.DigestSettings? Digest = null, Aw.Sindri.Core.Profile.McpProfileSettings? Mcp = null, Aw.Sindri.Core.Profile.HarnessProfileSettings? Harness = null) -> void
 static Aw.Sindri.Core.ProofFiles.ArtifactSanitizer.Sanitize(string! name, System.ReadOnlySpan<byte> content, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Kernel.Result<Aw.Sindri.Core.ProofFiles.SanitizedArtifact!>!
 static Aw.Sindri.Core.ProofFiles.SanitizedArtifact.operator !=(Aw.Sindri.Core.ProofFiles.SanitizedArtifact? left, Aw.Sindri.Core.ProofFiles.SanitizedArtifact? right) -> bool
 static Aw.Sindri.Core.ProofFiles.SanitizedArtifact.operator ==(Aw.Sindri.Core.ProofFiles.SanitizedArtifact? left, Aw.Sindri.Core.ProofFiles.SanitizedArtifact? right) -> bool

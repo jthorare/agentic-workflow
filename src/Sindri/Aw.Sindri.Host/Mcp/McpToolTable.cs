@@ -91,6 +91,11 @@ internal static class McpToolTable
                 $"'{call.Name}' is not on the Mate orchestrator tool policy (fix: ask the owner, or run from a dedicated admin session)")));
         }
 
+        if (GatewayEndpoint.RepoMismatch(services, call.Arguments) is { } mismatch)
+        {
+            return ValueTask.FromResult(mismatch);
+        }
+
         if (_tools.All(t => t.Name != call.Name) && ToolkitTools.IsToolkitTool(call.Name))
         {
             return ToolkitTools.Call(services, call.Name, call.Arguments, cancellationToken);

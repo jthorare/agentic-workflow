@@ -11,6 +11,6 @@ namespace Aw.Sindri.Host;
 internal static class Pipeline
 {
     internal static WebApplication Configure(WebApplication app)
-        => app.UseLoopbackGuard().UseApiVersionHeader().UseApiProblems().UseMateLaunchAuth().UseMcpCaller().UseCallerContext().UseReadYourWrites()
-            .UseCommandOriginRefusal().UseValueObjectValidation().MapSindriEndpoints().MapSindriMcp();
+        => app.UseLoopbackGuard().UseApiVersionHeader().UseApiProblems().UseMateLaunchAuth().UseMcpCaller().UseGatewayCaller().UseCallerContext().UseReadYourWrites()
+            .UseCommandOriginRefusal().UseValueObjectValidation().MapSindriEndpoints().MapSindriMcp().MapGatewayMcp();
 }

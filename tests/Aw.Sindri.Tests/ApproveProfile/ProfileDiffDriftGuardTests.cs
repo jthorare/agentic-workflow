@@ -13,7 +13,7 @@ public sealed class ProfileDiffDriftGuardTests
 {
     private static readonly (Type Type, string[] Properties)[] _pinned =
     [
-        (typeof(SindriProfile), ["SchemaVersion", "User", "Tenant", "Repos", "Services", "Api", "Workflow", "Context", "Index", "Launch", "Agents", "Setup", "Sandbox", "Review", "Todo", "Worktrees", "Boards", "Digest", "Mcp"]),
+        (typeof(SindriProfile), ["SchemaVersion", "User", "Tenant", "Repos", "Services", "Api", "Workflow", "Context", "Index", "Launch", "Agents", "Setup", "Sandbox", "Review", "Todo", "Worktrees", "Boards", "Digest", "Mcp", "Harness"]),
         (typeof(RepoEntry), ["Name", "Path", "Index", "Workflow"]),
         (typeof(RepoWorkflowSettings), ["Judge"]),
         (typeof(IndexSettings), ["DenyPaths", "UtilityGlobs", "MaxFileKB", "MaxTotalMB", "Embeddings", "Graph", "Roles", "Concepts", "Ignore", "Demote", "Pages"]),
@@ -46,6 +46,8 @@ public sealed class ProfileDiffDriftGuardTests
         (typeof(BoardBabysitterSettings), ["AllowedReviewers"]),
         (typeof(BoardPrSyncSettings), ["Filter", "Authors", "StaleHours", "Stale"]),
         (typeof(BoardTriageSettings), ["Enabled", "Connection", "Assignee", "BugLabel", "AllowedStates", "AllowedStateTypes", "WorkflowSlug", "DefaultRepo", "TeamRepos", "Board", "IsEnabled", "EffectiveWorkflowSlug"]),
+        (typeof(HarnessProfileSettings), ["Gateway"]),
+        (typeof(GatewayProfileSettings), ["Enabled"]),
         (typeof(DigestSettings), ["Enabled", "Timezone", "At", "QuietHours", "Quiet"]),
         (typeof(McpProfileSettings), ["Surface"]),
         (typeof(PrReviewProject), ["Project", "Repos", "Settings"]),

@@ -33,6 +33,7 @@ namespace Aw.Sindri.Core.Profile;
 /// <param name="Boards">The top-level 'boards:' block (boards spec, D14): the open-PR radar's filter and stale threshold. Left out of the canonical JSON when absent, so a profile without it keeps its hash.</param>
 /// <param name="Digest">The top-level 'digest:' block (issue 5255): the daily digest and the notes that stay quiet. Left out of the canonical JSON when absent, so a profile without it keeps its hash.</param>
 /// <param name="Mcp">The top-level 'mcp:' block (Executor MCP layer, PR 2): which tools /sindri/mcp lists. Left out of the canonical JSON when absent, so a profile without it keeps its hash.</param>
+/// <param name="Harness">The top-level 'harness:' block: agent-harness runtime settings, today the tokenized gateway endpoint. Left out of the canonical JSON when absent, so a profile without it keeps its hash.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SindriProfile(
     int SchemaVersion,
@@ -53,7 +54,8 @@ public sealed record SindriProfile(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorktreeSettings? Worktrees = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoardSettings? Boards = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DigestSettings? Digest = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] McpProfileSettings? Mcp = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] McpProfileSettings? Mcp = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HarnessProfileSettings? Harness = null)
 {
     /// <summary>The tenant key until team mode.</summary>
     public const string DefaultTenant = "local";

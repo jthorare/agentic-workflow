@@ -186,5 +186,6 @@ public static class EventCatalog
         new(EventTypes.BoardBindingStateSet, Public: true, typeof(BoardEventPublic), "board.binding.state:<binding>:r<revision>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardBindingDispatched, Public: false, PublicPayload: null, "board.binding.dispatch:<binding>:r<revision>:<card>:v<version>:<event>:<column>"),
         new(EventTypes.BoardBindingSettled, Public: false, PublicPayload: null, "board.binding.settled:<run id>"),
+        new(EventTypes.GatewayTokenMinted, Public: false, PublicPayload: null, "gateway.token.minted:<commandId>"),
     ];
 }
