@@ -23,14 +23,20 @@ internal static class SeatbeltPlan
         };
     }
 
-    /// <summary>The rule for a Seatbelt plan: a link sits inside the run area or the launch's own session home (where control.json is linked) and never on its own target, because the run-area preparer replaces whatever is at a link's path.</summary>
+    /// <summary>The rule for a Seatbelt plan: a link sits inside the run area, the launch's own session home (where control.json is linked), or this launch's staged OwnerCopy login directory, and never on its own target, because the run-area preparer replaces whatever is at a link's path.</summary>
     /// <param name="plan">The rewritten plan.</param>
     /// <param name="runArea">The launch's run area.</param>
     /// <param name="sessionHome">The launch's session home.</param>
+    /// <param name="stagedLogin">This launch's staged OwnerCopy login directory, or null when no per-launch staged login directory is used.</param>
     /// <returns>SND-LAUNCH-016 when a link breaks the rule, else null.</returns>
-    internal static Error? Check(SandboxPlan plan, string runArea, string sessionHome)
+    internal static Error? Check(SandboxPlan plan, string runArea, string sessionHome, string? stagedLogin = null)
     {
-        var bad = plan.Mounts.FirstOrDefault(m => m.Kind == PlanMountKind.Link && (string.Equals(m.Path, m.Source, StringComparison.Ordinal) || !(Under(m.Path, runArea) || Under(m.Path, sessionHome))));
+        var bad = plan.Mounts.FirstOrDefault(m =>
+            m.Kind == PlanMountKind.Link
+            && (string.Equals(m.Path, m.Source, StringComparison.Ordinal)
+                || !(Under(m.Path, runArea)
+                    || Under(m.Path, sessionHome)
+                    || (stagedLogin is { Length: > 0 } && Under(m.Path, stagedLogin)))));
         return bad is null ? null : SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsDeny, $"the link '{bad.Path}' would replace a path outside the run area and the session home or point at itself");
     }
 

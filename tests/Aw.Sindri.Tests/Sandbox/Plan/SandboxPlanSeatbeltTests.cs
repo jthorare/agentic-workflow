@@ -341,4 +341,46 @@ public sealed class SandboxPlanSeatbeltTests
         Assert.True(IndexOf(plan, StagedLogin, PlanMountKind.ReadWrite) > IndexOf(plan, Req.SindriHome, PlanMountKind.Deny));
         Assert.Null(SeatbeltPlan.Check(plan, Req.RunArea, _session));
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_codex_owner_copy_login_links_owner_entries_into_the_staged_login_directory_and_passes_seatbelt_check()
+    {
+        var launch = Req.WriteScope.Launch;
+        var stagedLogin = $"{Req.SindriHome}/launches/{launch.Value}/login";
+        const string CodexHome = Req.Home + "/.codex";
+        const string CodexRun = Req.Home + "/.codex-run";
+        var login = new Core.Sandbox.Credentials.PreparedLogin(
+            ModelLoginSource.OwnerCopy,
+            [
+                new Core.Sandbox.Credentials.LoginMount(CodexHome, CodexHome, MountMode.ReadOnly),
+                new Core.Sandbox.Credentials.LoginMount(stagedLogin, CodexRun, MountMode.ReadWrite),
+                new Core.Sandbox.Credentials.LoginMount(CodexHome + "/.DS_Store", CodexRun + "/.DS_Store", MountMode.ReadOnly),
+                new Core.Sandbox.Credentials.LoginMount(CodexHome + "/config.toml", CodexRun + "/config.toml", MountMode.ReadOnly),
+            ],
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["CODEX_HOME"] = CodexRun },
+            [CodexRun],
+            new Core.Sandbox.Credentials.LoginHandle(stagedLogin));
+        var plan = Build(Req.WriteScope with { Target = AgentId.From("codex"), Login = login });
+
+        Assert.Equal(stagedLogin, Env(plan, "CODEX_HOME"));
+        var dsStoreLink = Assert.Single(plan.Mounts, m => m.Kind == PlanMountKind.Link && m.Path == stagedLogin + "/.DS_Store");
+        Assert.Equal(CodexHome + "/.DS_Store", dsStoreLink.Source);
+        var configLink = Assert.Single(plan.Mounts, m => m.Kind == PlanMountKind.Link && m.Path == stagedLogin + "/config.toml");
+        Assert.Equal(CodexHome + "/config.toml", configLink.Source);
+        Assert.Null(SeatbeltPlan.Check(plan, Req.RunArea, _session, stagedLogin));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_link_inside_a_foreign_launch_login_directory_is_still_refused()
+    {
+        var stagedLogin = $"{Req.SindriHome}/launches/{Req.WriteScope.Launch.Value}/login";
+        var otherLogin = Req.SindriHome + "/launches/LCH-fedcba9876543210fedcba9876543210/login";
+        var plan = Build(Req.WriteScope);
+        var bad = plan with { Mounts = [.. plan.Mounts, new PlanMount(otherLogin + "/config.toml", PlanMountKind.Link, Req.Home + "/.codex/config.toml")] };
+
+        var error = SeatbeltPlan.Check(bad, Req.RunArea, _session, stagedLogin);
+
+        Assert.NotNull(error);
+        Assert.Equal(SindriErrors.LaunchSelfCheckFailed.Code, error.Code);
+    }
 }
