@@ -92,6 +92,20 @@ public sealed class SandboxCanariesTests
     }
 
     [Fact]
+    public void A_codex_owner_copy_plans_hooks_run_canary_uses_the_state_dirs_hooks()
+    {
+        var plan = SandboxPlannerTests.Build(Req.WriteScope) with { Login = ModelLoginSource.OwnerCopy };
+        var codex = plan with { Environment = [.. plan.Environment.Where(static e => e.Name != "CLAUDE_CONFIG_DIR"), new PlanEnvVar("CODEX_HOME", Req.Home + "/.codex-run", "login")] };
+
+        foreach (var seatbelt in new[] { false, true })
+        {
+            var script = SandboxCanaries.For(codex, seatbelt: seatbelt).Single(c => c.Reason == "hooks-run").Script;
+            Assert.StartsWith("fail() { echo \"$1\"; exit 1; }\nH=\"${AW_STATE_DIR:-$HOME/.agentic-workflow}/hooks\"\n", script, StringComparison.Ordinal);
+            Assert.DoesNotContain("$HOME/.claude/hooks", script, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void A_plan_with_an_agent_home_bound_has_the_hooks_run_canary() =>
         Assert.Contains(SandboxReasons.HooksRun, Reasons(SandboxPlannerTests.Build(Req.WriteScope)), StringComparer.Ordinal);
 
