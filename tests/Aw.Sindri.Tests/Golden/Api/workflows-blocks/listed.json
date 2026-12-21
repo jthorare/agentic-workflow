@@ -420,6 +420,7 @@
             "issueKey": "string?",
             "primaryPr": "string?",
             "column": "string",
+            "links": "array",
             "snapshot": "object"
           },
           "branches": [
@@ -2860,6 +2861,86 @@
               }
             ]
           }
+        },
+        {
+          "type": "board_card_link",
+          "title": "Link board card",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "cardId",
+              "type": "text",
+              "required": true,
+              "caption": "Card ID",
+              "advanced": false
+            },
+            {
+              "name": "kind",
+              "type": "text",
+              "required": true,
+              "caption": "Link kind",
+              "choices": [
+                {
+                  "value": "pr",
+                  "label": "PR"
+                },
+                {
+                  "value": "evidence",
+                  "label": "Evidence"
+                },
+                {
+                  "value": "run",
+                  "label": "Run"
+                },
+                {
+                  "value": "session",
+                  "label": "Session"
+                },
+                {
+                  "value": "branch",
+                  "label": "Branch"
+                }
+              ],
+              "advanced": false
+            },
+            {
+              "name": "reference",
+              "type": "text",
+              "required": true,
+              "caption": "Reference",
+              "advanced": false
+            },
+            {
+              "name": "primary",
+              "type": "boolean",
+              "required": false,
+              "caption": "Primary PR",
+              "advanced": false
+            },
+            {
+              "name": "from",
+              "type": "text",
+              "required": false,
+              "caption": "Provenance label",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "cardId": "string",
+            "version": "number",
+            "primaryPr": "string",
+            "changed": "boolean"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "cardId": "{{card.cardId}}",
+            "kind": "pr",
+            "reference": "{{build.pr}}",
+            "primary": true
+          },
+          "exampleSpec": null
         },
         {
           "type": "linear_move_state",

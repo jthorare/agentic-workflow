@@ -31285,3 +31285,53 @@ Aw.Sindri.Core.Boards.BoardIssueRef.Repo.init -> void
 override Aw.Sindri.Core.Boards.BoardIssueRef.ToString() -> string!
 static Aw.Sindri.Core.Boards.BoardIssueRef.operator !=(Aw.Sindri.Core.Boards.BoardIssueRef? left, Aw.Sindri.Core.Boards.BoardIssueRef? right) -> bool
 static Aw.Sindri.Core.Boards.BoardIssueRef.operator ==(Aw.Sindri.Core.Boards.BoardIssueRef? left, Aw.Sindri.Core.Boards.BoardIssueRef? right) -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.BoardCardLinkBlock(Aw.Sindri.Core.Graph.Blocks.IBoardWritePort! boards) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.Type.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.BoardCardLinkedResult(Aw.Sindri.Core.Ids.BoardCardId CardId, long Version, string? PrimaryPr, bool Changed) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.CardId.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.CardId.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Changed.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Changed.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId CardId, out long Version, out string? PrimaryPr, out bool Changed) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Equals(Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.PrimaryPr.get -> string?
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.PrimaryPr.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Version.get -> long
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Version.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardCardToLink!
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.BoardCardToLink(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Events.BoardCardLinkKind Kind, string! Reference, bool Primary = false, string? From = null) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Card.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Events.BoardCardLinkKind Kind, out string! Reference, out bool Primary, out string? From) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Equals(Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.From.get -> string?
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.From.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Kind.get -> Aw.Sindri.Core.Events.BoardCardLinkKind
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Kind.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Primary.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Primary.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Reference.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Reference.init -> void
+Aw.Sindri.Core.Graph.Blocks.IBoardWritePort.LinkCard(Aw.Sindri.Core.Graph.Blocks.BoardCardToLink! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult!>!>
+override Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.ToString() -> string!
+override Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult? left, Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult? left, Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? left, Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? left, Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? right) -> bool
