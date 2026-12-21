@@ -26,7 +26,7 @@ internal static class AntigravityTurnHooks
             ["aw:sindri-turn-hooks"] = new JsonObject
             {
                 ["Stop"] = new JsonArray(Handler(TurnHookCommands.Printing(TurnHookCommands.Stop, "{}"))),
-                ["PreInvocation"] = new JsonArray(Handler(TurnHookCommands.Printing(TurnHookCommands.Prompt(markers: true), "{}"))),
+                ["PreInvocation"] = new JsonArray(Handler(TurnHookCommands.Printing(TurnHookCommands.PromptAfterTurnEnd, "{}"))),
                 ["PreToolUse"] = new JsonArray(MatcherGroup(TurnHookCommands.Printing(TurnHookCommands.PreTool, """{"decision":"allow"}"""))),
                 ["PostToolUse"] = new JsonArray(MatcherGroup(TurnHookCommands.Printing(TurnHookCommands.PostTool, "{}"))),
             },

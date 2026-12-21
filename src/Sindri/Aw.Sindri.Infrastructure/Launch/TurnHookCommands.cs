@@ -30,6 +30,14 @@ internal static class TurnHookCommands
     /// <returns>The command.</returns>
     internal static string Prompt(bool markers) => Run(markers ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted : "rm -f " + Ended + "; rm -f " + Failed);
 
+    /// <summary>
+    /// Antigravity's PreInvocation fires before every model call in a turn, not only on user prompt submission.
+    /// Touch .prompted only when a previous turn ended (.turn-ended or .turn-failed exists) so mid-turn LLM calls
+    /// after writing result.json never push .prompted past result.json's mtime and strand SkillNodeWatching in Working.
+    /// </summary>
+    internal static string PromptAfterTurnEnd =>
+        Run(MakeDirectory + "if [ -e " + Ended + " -o -e " + Failed + " ]; then touch " + Prompted + "; rm -f " + Ended + " " + Failed + "; fi");
+
     /// <summary>A tool call starts: the turn is running again, and a tool is in flight.</summary>
     internal static string PreTool => Run(MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Tool);
 
