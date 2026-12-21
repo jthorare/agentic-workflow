@@ -22,7 +22,7 @@ public sealed record CallerContext(CallerClass Class, bool Terminal, string Acto
     /// <summary>What every human actor starts with ('human:cli', 'human:ui').</summary>
     internal const string HumanPrefix = "human:";
 
-    /// <summary>True only when Host.Auth verified this request as the Centralized Mate on <c lang="text">/sindri/mate/mcp</c>; never set from a header. Allows cross-repo board/radar/project reads without <c lang="text">X-Sindri-Repo</c> while keeping session fencing and read-only enforcement.</summary>
+    /// <summary>True only when Host.Auth verified this request as the Centralized Mate on <c lang="text">/sindri/mate/mcp</c>; never set from a header. Grants full owner capabilities across repos without <c lang="text">X-Sindri-Repo</c>.</summary>
     public bool IsMate { get; init; }
 
     /// <summary>A caller over HTTP: the actor from the class and the label; the terminal flag is honoured only for a human, and a human never carries a launch.</summary>
