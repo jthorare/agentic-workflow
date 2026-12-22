@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -21,9 +20,8 @@ namespace Aw.Sindri.Features.TestWorkflow;
 /// <param name="runs">The runs; the next test number comes from their test rows.</param>
 /// <param name="starter">Starts the run.</param>
 /// <param name="checker">The activation checks the revision must pass.</param>
-/// <param name="callers">The caller.</param>
 /// <param name="clock">The start time a schedule trigger's fields are read from.</param>
-internal sealed class TestWorkflowService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, IWorkflowChecker checker, ICallerContextAccessor callers, TimeProvider clock) : IService<TestWorkflowRequest, TestWorkflowResponse>
+internal sealed class TestWorkflowService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, IWorkflowChecker checker, TimeProvider clock) : IService<TestWorkflowRequest, TestWorkflowResponse>
 {
     private const int Probes = 3;
 
@@ -60,11 +58,6 @@ internal sealed class TestWorkflowService(IWorkflowStore workflows, IWorkflowRun
 
     private Error? Refusal(TestWorkflowRequest request)
     {
-        if (callers.Current?.Class is CallerClass.Session && (request.WithModel || request.WithAgents))
-        {
-            return SindriErrors.AuthRefused.With("A test with the model or agents spends the owner's usage; a session can run the fenced test only (fix: drop --with-model and --with-agents)");
-        }
-
         if (request.TriggerEvent is not null)
         {
             return SindriErrors.GraphNotBuilt.With("Picking a real event for a test is not built yet (fix: pass the trigger payload instead)");
