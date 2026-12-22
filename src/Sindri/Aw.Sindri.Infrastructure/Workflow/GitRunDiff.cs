@@ -63,7 +63,7 @@ internal sealed class GitRunDiff : IRunDiff
         var others = refs.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(r => !string.Equals(r, branch, StringComparison.Ordinal)).ToArray();
 
         // why: a repo with no other ref has nothing to compare with but where the session started
-        string[] held = others.Length > 0 || startHead is null ? others : [startHead];
+        var held = others.Length > 0 || startHead is null ? others : new[] { startHead };
         var ahead = await GitProcess.Run(worktree, ["rev-list", "--max-count=1", "HEAD", "--not", .. held], cancellationToken).ConfigureAwait(false);
         return ahead.Exit == 0 ? ahead.Output.Trim().Length > 0 : WorkflowErrors.EffectFailed.With($"git rev-list failed in {worktree}: {ahead.Error.Trim()}");
     }

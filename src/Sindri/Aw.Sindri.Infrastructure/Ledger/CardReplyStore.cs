@@ -74,7 +74,9 @@ internal sealed class CardReplyStore(ReplyReservations reservations, SqliteLedge
             return opened.Error;
         }
 
-        ICardReplyAttempt attempt = new Attempt(opened.Value);   // the caller disposes it
+#pragma warning disable CA2000   // why: the caller owns and disposes the attempt
+        ICardReplyAttempt attempt = new Attempt(opened.Value);
+#pragma warning restore CA2000
         return Results.Success(attempt);
     }
 

@@ -163,7 +163,21 @@ internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, 
             },
         };
         using var client = new HttpClient(handler) { MaxResponseContentBufferSize = 16 * 1024 * 1024, Timeout = Timeout.InfiniteTimeSpan };
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("http://127.0.0.1:4312/mcp"))
+        using var request = McpRequest(frame, token);
+        using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        _ = response.EnsureSuccessStatusCode();
+        if (response.Headers.TryGetValues("Mcp-Session-Id", out var sessions))
+        {
+            _sessionId = sessions.FirstOrDefault();
+        }
+
+        var eventStream = string.Equals(response.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase);
+        return (await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false), eventStream);
+    }
+
+    private HttpRequestMessage McpRequest(string frame, string token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, new Uri("http://127.0.0.1:4312/mcp"))
         {
             Content = new StringContent(frame, Encoding.UTF8, "application/json"),
         };
@@ -179,14 +193,6 @@ internal sealed class ExecutorTransport(X509Certificate2 anchor, Stream broker, 
             request.Headers.Add("MCP-Protocol-Version", _protocolVersion);
         }
 
-        using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        _ = response.EnsureSuccessStatusCode();
-        if (response.Headers.TryGetValues("Mcp-Session-Id", out var sessions))
-        {
-            _sessionId = sessions.FirstOrDefault();
-        }
-
-        var eventStream = string.Equals(response.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase);
-        return (await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false), eventStream);
+        return request;
     }
 }

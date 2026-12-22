@@ -4,4 +4,5 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Name">The board's name.</param>
 /// <param name="Repo">The GitHub repo ('owner/name'), or null for a local board.</param>
 /// <param name="ProjectKey">Optional Linear project key ('linear:project/&lt;id&gt;' or 'prj_...') to pull Linear issues from.</param>
+/// <param name="AssignedToMe">True to make a board of the Linear issues assigned to the caller.</param>
 internal sealed record CreateBoardBody(string Name, string? Repo = null, string? ProjectKey = null, bool AssignedToMe = false);

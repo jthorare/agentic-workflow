@@ -50,7 +50,7 @@ internal sealed class SqliteWorkflowTimers(LedgerDatabase database, TimeProvider
     }
 
     public ValueTask<Result<WorkflowTimer?>> Get(WorkflowTimerId id, CancellationToken cancellationToken) =>
-        RecipeSessions.Read(database, LedgerDatabase.ReceiptsAndTimersVersion, null,
+        RecipeSessions.Read(database, LedgerDatabase.ReceiptsAndTimersVersion, empty: null,
             (session, token) => RecipeSessions.First(session, new SqlStatement(ById, c => c.Bind("$id", id.Value)), Row.Instance, token), cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<WorkflowTimer>>> OfRun(WorkflowRunId run, CancellationToken cancellationToken) =>
