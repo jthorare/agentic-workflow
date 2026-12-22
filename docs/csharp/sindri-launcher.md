@@ -347,11 +347,14 @@ when the sandbox is off. `LaunchEnvironment.Scrub` in Core sets these when the l
 | `AW_FORGE_TOKEN`, `AW_REVIEW_GITHUB_TOKEN` (or the `review.credential: env:NAME` variable) | Sindri's own tokens: set to the empty string (the host only adds variables, it can't remove one) |
 | `AW_SINDRI_WORKTREE` | the Step's worktree (the phase worktree, else its working directory) |
 
-`GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and the GitHub CLI's config are left as they are. A push git or the forge rejects keeps the local commit, and the
-session sees git's reason. Every `run_agent` and `run_skill` Step's policy allows `git push`, `gh pr` and `gh issue`, so Claude Code and Antigravity don't stop
-the command themselves. An earlier build installed a `pre-push` hook (marker `# aw-sindri pre-push guard (LN-LCH1)`) that refused every Step push with
-`SND-LAUNCH-023`; the launcher now deletes it before a Step starts and leaves any other hook alone. With `sandbox.mode` on, pushes still follow
-[sindri-sandbox.md](sindri-sandbox.md).
+`GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and the GitHub CLI's config are left as they are. Every `run_agent` and `run_skill` Step's policy allows `git push`,
+`gh pr` and `gh issue`, so Claude Code and Antigravity don't stop the command themselves. A push git or the forge rejects keeps the local commit, and the session sees git's reason.
+
+The launcher writes a `pre-push` hook (marker `# aw-sindri pre-push guard (LN-LCH1)`) into the hooks directory git resolves for the Step's worktree. It acts only where
+`AW_SINDRI_WORKTREE` is set, so your own pushes pass. It refuses a push to `main`, `master` or the remote's default branch, and a push whose commits
+`sindri scrub --pushed` doesn't pass (or when `sindri` isn't on `PATH`). It replaces the earlier hook with the same marker, which refused every Step push with
+`SND-LAUNCH-023`. A repo with its own `pre-push` hook keeps it, and Sindri's two checks don't run there. `git push --no-verify` skips the hook.
+With `sandbox.mode` on, pushes follow [sindri-sandbox.md](sindri-sandbox.md) instead.
 
 Fact files (engine run-dir facts): before an unattended Step starts, the launcher writes each fact the Step declares as an input and has set into its run directory (`$AW_SINDRI_RUN_DIR`) as `<key without "fact:">.json`, scrubbed and shaped as an API fact read (an object or array as itself, anything else one JSON string); an attended open gets none. When the directory is a git worktree the names are added to that worktree's local `info/exclude` (never the repo's `.gitignore`), and a name git tracks refuses the launch with `SND-LAUNCH-029` (the file is never overwritten; our own untracked file from an earlier attempt is rewritten). The launcher also makes `$AW_SINDRI_RUN_DIR/.sindri-out/` and adds `/.sindri-out/` to the same exclude file: the agent writes each output it reports (`--output fact:x=$AW_SINDRI_RUN_DIR/.sindri-out/x`) there, so outputs never show up as untracked work in `git status`, the clean-tree checks or the worktree removal check.
 

@@ -6,16 +6,16 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>The worktree checks before a Step's files are written (the part of <see cref="Launcher"/> that guards, trusts and prepares the worktree).</summary>
 internal sealed partial class Launcher
 {
-    /// <summary>The old guard's removal and the trust mark, then the host-side prepare; the first refusal, else null.</summary>
+    /// <summary>The pre-push guard and the trust mark, then the host-side prepare; the first refusal, else null.</summary>
     private async ValueTask<Error?> GuardAndPrepare(LaunchRequest request, AgentEntry entry, (string WorkDir, bool Created) worktree, CancellationToken cancellationToken) =>
         await Guard(request, entry, worktree.WorkDir, cancellationToken).ConfigureAwait(false) ?? await PrepareWorkspace(request, worktree.WorkDir, worktree.Created, cancellationToken).ConfigureAwait(false);
 
-    /// <summary>A Step's worktree loses an old pre-push guard and, for claude-code, gets its trust mark before anything else is written; an error when the mark is refused.</summary>
+    /// <summary>A Step's worktree gets the pre-push guard (no push to the default branch, secret scan) and, for claude-code, its trust mark before anything else is written; an error when either fails.</summary>
     private async ValueTask<Error?> Guard(LaunchRequest request, AgentEntry entry, string workDir, CancellationToken cancellationToken)
     {
-        if (!request.Attended && request.Step is not null)
+        if (!request.Attended && request.Step is not null && await PrePushGuard.Install(workDir, cancellationToken).ConfigureAwait(false) is { } unwritten)
         {
-            await PrePushGuard.Remove(workDir, cancellationToken).ConfigureAwait(false);
+            return unwritten;
         }
 
         return await Trust(request, entry, workDir, cancellationToken).ConfigureAwait(false);

@@ -1085,6 +1085,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-LAUNCH-019` | A sandbox limit ended the session (`reason`: `memory`, `wall`). Kind **step failure** (`step.failed(limit)`), never auto-retried. Catalogue only: it rides on `session.ended` and `step.failed` and has no HTTP class |
 | `SND-LAUNCH-020` | The cap on concurrent sandboxed sessions is reached (`reason`: `sessions`). Kind **resource wait**: the launch activity retries until the state timeout; an attended open is refused at once (503) |
 | `SND-LAUNCH-021` | The host-side prepare of the repo's packages failed (`reason`: `install-failed`, `lockfile-missing`, `timeout`). Kind **step failure** (503) |
+| `SND-LAUNCH-022` | The `pre-push` guard of a Step's worktree couldn't be written, so the Step isn't launched without it (409) |
 | `SND-SANDBOX-001` | The Allow button can't allow that (`POST /sindri/sandbox/allow`): a blocked tool, a path that is never allowed, a host or path nothing was blocked on in that run, a path outside the home, or a run whose item has no repo. The detail is the owner's sentence. Kind **conflict** (409) |
 | `SND-LAUNCH-025` | The launcher's host is `t3` and T3 Code can't be reached: not running, its `t3` CLI missing, or a tool call failed or answered something Sindri can't read; nothing starts, or a stop records nothing (`docs/csharp/sindri-launcher.md` "The t3 host") |
 | `SND-LAUNCH-026` | The launcher's host is `t3` and no T3 Code project's folder holds the item's repo; nothing starts (fix: `t3 project add <repo>`) |
