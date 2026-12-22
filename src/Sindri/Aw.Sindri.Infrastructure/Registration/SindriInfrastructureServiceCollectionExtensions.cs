@@ -169,6 +169,8 @@ public static class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<SlackRateBudget>().AddSingleton<ISlackClient>(sp => new SlackWebClient(_noRedirect, SlackWebSettings.From(environment, sp.GetRequiredService<SindriSettings>().Home), sp.GetRequiredService<SlackRateBudget>(), sp.GetRequiredService<TimeProvider>()))   // Messages' Slack Web API (spec §5.3): one rate budget, no redirects
             .AddSingleton<IToolkitCalls, SqliteToolkitCalls>()       // toolkit call log (agent-first PR 16): toolkit_call in ledger.db
             .AddSingleton<ToolkitCallLog>()
+            .AddSingleton<Core.Graph.Timers.ICommandReceipts, SqliteCommandReceipts>()   // issue 5555: command_gate receipts and agent timers, in ledger.db
+            .AddSingleton<Core.Graph.Timers.IWorkflowTimers, SqliteWorkflowTimers>()
             .AddSingleton<IGraphSeenStore, SqliteSeenStore>()      // what 'only_new' nodes have passed on (agent-first PR 9): workflow_seen in ledger.db
             .AddSingleton<IGraphHttpPort>(static sp => new GraphHttpClient(GraphHttpHandler.Create(), ct => GraphHttpClient.HostsOf(sp.GetRequiredService<IApprovedProfile>(), ct)))   // the 'http' block's client: only 'workflow.http.hosts'
             .AddSingleton<ICodeCompiler, CodeCompiler>().AddSingleton<ICodeCheck, CodeChecker>()   // the 'code' block's Roslyn compiler (agent-first PR 9c)
