@@ -33,6 +33,9 @@ public static partial class EventTypes
     /// <summary>A card was removed from its board.</summary>
     public const string BoardCardRemoved = "board.card.removed";
 
+    /// <summary>The owner took a card off its board, or put it back; nothing is deleted.</summary>
+    public const string BoardCardArchiveSet = "board.card.archive.set";
+
     /// <summary>A PR bound to a tracked worktree closed or merged: its worktrees become reclaimable for the clean sweep (D14).</summary>
     public const string BoardPrClosed = "board.pr.closed";
 

@@ -42,6 +42,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<UpsertBoardCardRequest>, AcceptAllValidator<UpsertBoardCardRequest>>().AddCommand<UpsertBoardCardRequest, BoardCardResponse, UpsertBoardCardService>()
             .AddScoped<IValidator<LinkBoardCardRequest>, AcceptAllValidator<LinkBoardCardRequest>>().AddUngatedCommand<LinkBoardCardRequest, BoardCardResponse, LinkBoardCardService>()
             .AddScoped<IValidator<ReopenBoardCardRequest>, AcceptAllValidator<ReopenBoardCardRequest>>().AddUngatedCommand<ReopenBoardCardRequest, BoardCardResponse, ReopenBoardCardService>()
+            .AddScoped<IValidator<ArchiveBoardCardRequest>, AcceptAllValidator<ArchiveBoardCardRequest>>().AddUngatedCommand<ArchiveBoardCardRequest, BoardCardResponse, ArchiveBoardCardService>()
             .AddSingleton<ICardAutomationGate, CardAutomationGate>()   // the per-card lock (REQ-9): one for the process, so every start, move and hands-off write meets on it
             .AddScoped<ICardRuns, CardRunsPort>().AddScoped<BoardCardRunStop>().AddScoped<BoardHandsOffSweep>()
             .AddScoped<IClosedIssueIndex, ContextClosedIssueIndex>().AddScoped<BoardClosedIssueSweep>().AddScoped<BoardPrSweepWatches>()

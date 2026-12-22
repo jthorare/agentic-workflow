@@ -66,6 +66,8 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
         return Raced(id);
     }
 
+    public ValueTask<Result<BoardCardWritten>> SetRemoved(BoardCardArchiving archiving, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public async ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken)
     {
         var row = await views.Get<BoardCardRow>(ViewNames.BoardCards, card.Value, cancellationToken).ConfigureAwait(false);

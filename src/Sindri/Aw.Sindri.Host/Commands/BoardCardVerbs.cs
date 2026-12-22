@@ -211,6 +211,8 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         BoardCardChange.Reopened => $"reopened in {line.Column}: {line.Reason}",
         BoardCardChange.Moved => $"moved to {line.Column}{Opt(" by ", line.From)}",
         BoardCardChange.HandsOff => "hands-off " + line.HandsOff,
+        BoardCardChange.Removed => "removed from the board",
+        BoardCardChange.Restored => "restored" + Opt("; ", line.Reason),
         BoardCardChange.AutoMove => line.Reason ?? string.Empty,
         _ => throw new ArgumentOutOfRangeException(nameof(line), line.Change, "not a card change"),
     };

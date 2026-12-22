@@ -6814,3 +6814,19 @@ static Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.operator !=(Aw.Sindri.Fe
 static Aw.Sindri.Features.Boards.GetBoardPrRadarRequest.operator ==(Aw.Sindri.Features.Boards.GetBoardPrRadarRequest? left, Aw.Sindri.Features.Boards.GetBoardPrRadarRequest? right) -> bool
 static Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.operator !=(Aw.Sindri.Features.Boards.GetBoardPrRadarResponse? left, Aw.Sindri.Features.Boards.GetBoardPrRadarResponse? right) -> bool
 static Aw.Sindri.Features.Boards.GetBoardPrRadarResponse.operator ==(Aw.Sindri.Features.Boards.GetBoardPrRadarResponse? left, Aw.Sindri.Features.Boards.GetBoardPrRadarResponse? right) -> bool
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.<Clone>$() -> Aw.Sindri.Features.Boards.ArchiveBoardCardRequest!
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.ArchiveBoardCardRequest(string! Card, bool Archived = true, long? Version = null) -> void
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Archived.get -> bool
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Archived.init -> void
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Card.get -> string!
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Card.init -> void
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Deconstruct(out string! Card, out bool Archived, out long? Version) -> void
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Equals(Aw.Sindri.Features.Boards.ArchiveBoardCardRequest? other) -> bool
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Version.get -> long?
+Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Version.init -> void
+override Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.ToString() -> string!
+static Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.operator !=(Aw.Sindri.Features.Boards.ArchiveBoardCardRequest? left, Aw.Sindri.Features.Boards.ArchiveBoardCardRequest? right) -> bool
+static Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.operator ==(Aw.Sindri.Features.Boards.ArchiveBoardCardRequest? left, Aw.Sindri.Features.Boards.ArchiveBoardCardRequest? right) -> bool

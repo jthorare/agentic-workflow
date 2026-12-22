@@ -31494,3 +31494,47 @@ static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator !=(Aw.Sindri.Core.Boa
 static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator ==(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator !=(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator ==(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardArchiving
+Aw.Sindri.Core.Boards.BoardCardArchiving.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardArchiving!
+Aw.Sindri.Core.Boards.BoardCardArchiving.Archived.get -> bool
+Aw.Sindri.Core.Boards.BoardCardArchiving.Archived.init -> void
+Aw.Sindri.Core.Boards.BoardCardArchiving.BoardCardArchiving(Aw.Sindri.Core.Ids.BoardCardId Card, bool Archived, long? Version = null, string? Hold = null) -> void
+Aw.Sindri.Core.Boards.BoardCardArchiving.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.BoardCardArchiving.Card.init -> void
+Aw.Sindri.Core.Boards.BoardCardArchiving.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out bool Archived, out long? Version, out string? Hold) -> void
+Aw.Sindri.Core.Boards.BoardCardArchiving.Equals(Aw.Sindri.Core.Boards.BoardCardArchiving? other) -> bool
+Aw.Sindri.Core.Boards.BoardCardArchiving.Hold.get -> string?
+Aw.Sindri.Core.Boards.BoardCardArchiving.Hold.init -> void
+Aw.Sindri.Core.Boards.BoardCardArchiving.Version.get -> long?
+Aw.Sindri.Core.Boards.BoardCardArchiving.Version.init -> void
+Aw.Sindri.Core.Boards.BoardCardChange.Removed = 9 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardChange.Restored = 10 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardCardRow.Removed.get -> bool
+Aw.Sindri.Core.Boards.BoardCardRow.Removed.init -> void
+Aw.Sindri.Core.Boards.ComposedBoard.Removed.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardRow!>?
+Aw.Sindri.Core.Boards.ComposedBoard.Removed.init -> void
+Aw.Sindri.Core.Boards.IBoardCards.SetRemoved(Aw.Sindri.Core.Boards.BoardCardArchiving! archiving, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.BoardCardWritten!>!>
+Aw.Sindri.Core.Events.BoardCardArchiveSet
+Aw.Sindri.Core.Events.BoardCardArchiveSet.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardArchiveSet!
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Archived.get -> bool
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Archived.init -> void
+Aw.Sindri.Core.Events.BoardCardArchiveSet.BoardCardArchiveSet(Aw.Sindri.Core.Ids.BoardCardId Card, bool Archived, long Version) -> void
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out bool Archived, out long Version) -> void
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Equals(Aw.Sindri.Core.Events.BoardCardArchiveSet? other) -> bool
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Hold.get -> string?
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Hold.init -> void
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Version.get -> long
+Aw.Sindri.Core.Events.BoardCardArchiveSet.Version.init -> void
+const Aw.Sindri.Core.Events.EventTypes.BoardCardArchiveSet = "board.card.archive.set" -> string!
+override Aw.Sindri.Core.Boards.BoardCardArchiving.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardArchiving.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardArchiving.ToString() -> string!
+override Aw.Sindri.Core.Events.BoardCardArchiveSet.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardArchiveSet.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardArchiveSet.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardArchiving.operator !=(Aw.Sindri.Core.Boards.BoardCardArchiving? left, Aw.Sindri.Core.Boards.BoardCardArchiving? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardArchiving.operator ==(Aw.Sindri.Core.Boards.BoardCardArchiving? left, Aw.Sindri.Core.Boards.BoardCardArchiving? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardArchiveSet.operator !=(Aw.Sindri.Core.Events.BoardCardArchiveSet? left, Aw.Sindri.Core.Events.BoardCardArchiveSet? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardArchiveSet.operator ==(Aw.Sindri.Core.Events.BoardCardArchiveSet? left, Aw.Sindri.Core.Events.BoardCardArchiveSet? right) -> bool
