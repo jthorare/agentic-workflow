@@ -126,6 +126,12 @@ internal static class PrHeadFetch
             return "check that the PR exists on origin";
         }
 
+        // A private repository can look missing when the caller lacks read permission.
+        if (words.Contains("repository not found", StringComparison.OrdinalIgnoreCase))
+        {
+            return "check the repository path, credentials and read permission for origin";
+        }
+
         if (words.Contains("authentication failed", StringComparison.OrdinalIgnoreCase)
             || words.Contains("permission denied", StringComparison.OrdinalIgnoreCase)
             || words.Contains("access denied", StringComparison.OrdinalIgnoreCase)
