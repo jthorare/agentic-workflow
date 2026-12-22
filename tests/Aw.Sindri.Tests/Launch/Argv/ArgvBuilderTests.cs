@@ -66,7 +66,7 @@ public sealed class ArgvBuilderTests
         var resumed = ArgvBuilder.Build(AgentEntries.ClaudeCode, LaunchMode.Resume, Inputs("not-a-uuid"));
         var noId = ArgvBuilder.Build(AgentEntries.Codex, LaunchMode.Resume, Inputs());
 
-        Assert.Equal(["codex", "-C", "/work/repo", ArgvBuilder.Seed(A.FirstItemId)], noId.Value);
+        Assert.Equal(["codex", "-C", "/work/repo", ArgvBuilder.Seed(A.FirstItemId), "--dangerously-bypass-approvals-and-sandbox"], noId.Value);
         // claude's open template needs a usable {sessionId} of its own, and the stored one is not: the open is refused, not guessed
         Assert.Equal("SND-REQ-001", resumed.Error.Code);
     }
