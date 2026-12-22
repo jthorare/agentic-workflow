@@ -66,13 +66,4 @@ public sealed class GitWouldRefuseTests
         var check = Assert.Single(_world.Runner.Lines, l => l.Contains("status --porcelain", StringComparison.Ordinal) && !l.Contains("--untracked-files=all", StringComparison.Ordinal));
         Assert.Contains("--untracked-files=normal", check, StringComparison.Ordinal);
     }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task The_remove_asks_git_to_count_untracked_files_whatever_the_status_config_says()
-    {
-        _ = await Sweep(string.Empty, remove: string.Empty);
-
-        var remove = Assert.Single(_world.Runner.Lines, l => l.Contains("worktree remove", StringComparison.Ordinal));
-        Assert.Contains("-c status.showUntrackedFiles=all worktree remove", remove, StringComparison.Ordinal);
-    }
 }

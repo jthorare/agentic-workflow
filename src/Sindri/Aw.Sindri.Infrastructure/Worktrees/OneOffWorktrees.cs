@@ -94,7 +94,7 @@ internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?
             return string.Empty;
         }
 
-        var status = await GitProcess.Run(path, ["--no-optional-locks", "status", "--short", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
+        var status = await GitProcess.Run(path, ["status", "--short"], cancellationToken).ConfigureAwait(false);
         return status.Exit == 0 ? string.Join('\n', status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(10)) : string.Empty;
     }
 

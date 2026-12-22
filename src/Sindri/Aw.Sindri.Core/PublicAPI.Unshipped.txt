@@ -31517,6 +31517,12 @@ Aw.Sindri.Core.Events.SessionEndReason.Interrupted = 4 -> Aw.Sindri.Core.Events.
 Aw.Sindri.Core.Launches.LaunchLiveness.Interrupting(Aw.Sindri.Core.Launch.LaunchId launch, bool interrupting) -> void
 Aw.Sindri.Core.Launches.LaunchLiveness.IsInterrupting(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
 Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd.Interrupted = 5 -> Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd
+Aw.Sindri.Core.Launch.IContinuationGuard
+Aw.Sindri.Core.Launch.IContinuationGuard.Refusal(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Launch.NodeRunAddress! origin, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Launch.ISessionHost.Presence(Aw.Sindri.Core.Launch.HostRef! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool?>
+Aw.Sindri.Core.Launch.LaunchRequest.Continues.get -> Aw.Sindri.Core.Launch.NodeRunAddress?
+Aw.Sindri.Core.Launch.LaunchRequest.Continues.init -> void
+static readonly Aw.Sindri.Core.SindriErrors.GraphContinueRefused -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Events.BoardPrObserved
 Aw.Sindri.Core.Events.BoardPrObserved.<Clone>$() -> Aw.Sindri.Core.Events.BoardPrObserved!
 Aw.Sindri.Core.Events.BoardPrObserved.BoardPrObserved(string! Repo, int Number, string! Kind, string! Delivery, string! Outcome) -> void

@@ -53,6 +53,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton(sp => new Launcher(Parts(sp, BuiltinHash)))   // no CardStageLaunches until a stage session can take later turns (GH-5741)
             .AddSingleton<ILauncher>(static sp => sp.GetRequiredService<Launcher>())
             .AddSingleton<ILaunchShutdown>(static sp => sp.GetRequiredService<Launcher>())
+            .AddSingleton<IContinuationGuard>(static sp => sp.GetRequiredService<Launcher>())
             .AddSingleton<ILaunchSetup>(sp => new LauncherInit(new LauncherInitParts(sp.GetRequiredService<ReloadingAgentCatalog>(), Detection(sp, environment))
             {
                 BuiltinHash = BuiltinHash,
@@ -100,6 +101,7 @@ internal static partial class LauncherServiceCollectionExtensions
         return new LauncherParts(catalog, HostFor, sp.GetRequiredService<ITerminalViewer>(), sp.GetRequiredService<LauncherOptions>(), sp.GetRequiredService<TimeProvider>())
         {
             OtherHosts = [t3],
+            Processes = sp.GetService<Core.Sessions.IProcessTable>(),
             BuiltinHash = builtinHash,
             Approved = Approved(sp),
             ReviewCredentialVariables = ReviewCredentials(sp),
