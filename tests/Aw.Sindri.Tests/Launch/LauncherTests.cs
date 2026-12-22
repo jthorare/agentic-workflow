@@ -93,7 +93,8 @@ public sealed class LauncherTests : IDisposable
         var ended = await launcher.StopAll(CancellationToken.None);
 
         Assert.Equal(stopFails ? 0 : 1, ended);
-        Assert.Equal(stopFails ? [(true, 1), (false, 1)] : [(true, 1)], marks);
+        (bool, int)[] expected = stopFails ? [(true, 1), (false, 1)] : [(true, 1)];
+        Assert.Equal(expected, marks);
     }
 
     [Fact]
