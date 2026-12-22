@@ -26,9 +26,13 @@ internal static class RunScriptCommand
         }
 
         var host = a.Value("--host");
-        if (BugfixPreflight.Applies && (host = await BugfixPreflight.HostAsync(host, services, cancellationToken).ConfigureAwait(false)) is null)
+        if (BugfixPreflight.Applies)
         {
-            return CommandOutput.Refused;
+            (var ready, host) = await BugfixPreflight.CheckAsync(host, services, cancellationToken).ConfigureAwait(false);
+            if (!ready)
+            {
+                return CommandOutput.Refused;
+            }
         }
 
         var request = new RunScriptRequest(

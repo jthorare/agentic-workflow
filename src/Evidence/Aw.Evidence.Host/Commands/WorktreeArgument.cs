@@ -12,6 +12,12 @@ internal static class WorktreeArgument
 
     internal static string? Resolve(IEvidenceSettings settings)
     {
+        // A Sindri bugfix run names its checkout whether or not the repo has slots; without them that means the main stack.
+        if (settings.Slots is null && BugfixPreflight.Applies)
+        {
+            return null;
+        }
+
         if (Environment.GetEnvironmentVariable(Variable) is { } named && !string.IsNullOrWhiteSpace(named))
         {
             return named;

@@ -146,10 +146,10 @@ diff as part of the red. If you merge the other PR's branch again before the bas
    `locked bugfix-state run-ui --state "$STATE" --check .ui-evidence/<ticket-slug>.json --cwd "$REPO"`
    Evidence = the printed `evidence` path.
 
-**Stack preflight** (web only). A person's run in a repo with no worktree slots runs `ui-evidence doctor` as it is. Under Sindri, and in any repo with worktree slots, the stack is the one this checkout owns, never whatever answers on port 3000. Run every `ui-evidence` call, and every `run-ui`, from `$REPO` with:
+**Stack preflight** (web only). A person's run uses `ui-evidence doctor` as it is: it takes this checkout's slot when it has a slot file, else the main stack. Under Sindri the run also names its checkout, so it never drives another checkout's app. Run every `ui-evidence` call, and every `run-ui`, from `$REPO` with:
 
 ```bash
-export UI_EVIDENCE_WORKTREE="$(git -C "$REPO" rev-parse --show-toplevel)"
+if [ "${AW_RESULT_SKILL:-}" = bugFixOrchestrator ]; then export UI_EVIDENCE_WORKTREE="$(git -C "$REPO" rev-parse --show-toplevel)"; fi
 # The repo's own untracked config stays in the main checkout; a worktree does not get a copy.
 MAIN="$(dirname "$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)")"
 CONFIG="$MAIN/.agentic-workflow/ui-evidence/.ui-evidence.local.env"
@@ -159,7 +159,7 @@ ui-evidence doctor
 
 Never print that file or copy a value out of it.
 
-Each of these is a **missing prerequisite, not a product result**: an unhealthy stack, a slot run whose doctor JSON has no `slot`, or a run refused with `preflight blocked`. Then:
+Each of these is a **missing prerequisite, not a product result**: an unhealthy stack or a run refused with `preflight blocked`. Then:
 
 - Record no run and start no attempt. Do not `advance report --unresolved`. Never try another port or a hosted environment.
 - Stop and give the person the failure lines as printed.
@@ -242,7 +242,7 @@ Every implementer is a **Spawn a subagent** of type `lean-coder`. Its brief cont
 - `Proof command:` the check command under the lock, spelled out in full because the subagent's
   shell has none of the Setup block (and may be zsh): paste the Setup block's `locked` function
   definition, then `locked <check command…>` (UI: the implementer runs ui-evidence against its worktree
-  only to iterate, with `UI_EVIDENCE_WORKTREE` set to that worktree; the recorded run is yours);
+  only to iterate, and under Sindri with `UI_EVIDENCE_WORKTREE` set to that worktree; the recorded run is yours);
 - whether the worktree needs a one-time dependency install (say so explicitly; the agent otherwise
   won't install);
 - the reuse check: before it creates a new file, helper, hook, query, schema or shared constant, it follows part 1 of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/reuse-gate.md` (Sindri `context_query` and `context_neighbors`, then `rg` in `packages/` and the sibling folders) and reports each `reused <symbol>` or `new <symbol>: <why distinct>` line in its final reply, for `resolution.md`;

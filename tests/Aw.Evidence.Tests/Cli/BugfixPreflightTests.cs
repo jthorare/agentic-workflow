@@ -1,4 +1,5 @@
 using Aw.Evidence.Core.Settings;
+using Aw.Evidence.Core.Stack;
 using Aw.Evidence.Features.Doctor;
 using Aw.Evidence.Features.RunScript;
 using Aw.Evidence.Host.Commands;
@@ -30,6 +31,7 @@ public sealed class BugfixPreflightTests : IDisposable
     {
         _services = new ServiceCollection()
             .AddSingleton<IEvidenceSettings>(_settings)
+            .AddSingleton<IStackProbe>(_probe)
             .AddSingleton<IService<DoctorRequest, DoctorResponse>>(new DoctorService(_probe, _settings, _files))
             .AddSingleton<IService<RunScriptRequest, RunScriptResponse>>(_browser)
             .BuildServiceProvider();
@@ -47,8 +49,8 @@ public sealed class BugfixPreflightTests : IDisposable
     [Fact]
     public async Task Bugfix_retries_without_driving_a_browser_until_the_named_stack_is_ready_then_uses_its_host_once()
     {
-        await AssertBlocked("no worktree slots are configured");
         ConfigureReadySlot();
+        await AssertBlocked("does not exist");
         _ = _files.With($"{_tree}/.stack-slot.env", []);
         await AssertBlocked("has no STACK_SLOT");
         _ = _files.With($"{_tree}/.stack-slot.env", TestJson.Utf8("STACK_SLOT=2\n"));
@@ -98,6 +100,30 @@ public sealed class BugfixPreflightTests : IDisposable
 
         Assert.Equal(0, (await Run()).Exit);
         Assert.Null(Assert.Single(_browser.Hosts));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("/")]
+    [InlineData("")]
+    public async Task A_repo_without_slots_runs_on_the_main_stack(string? served)
+    {
+        if (served is not null)
+        {
+            _probe.ListenerDirectories[3000] = served.Length == 0 ? _tree : served;
+        }
+
+        Assert.Equal(0, (await Run()).Exit);
+        Assert.Null(Assert.Single(_browser.Hosts));
+        Assert.Null(WorktreeArgument.Resolve(_settings));
+    }
+
+    [Fact]
+    public async Task A_repo_without_slots_refuses_a_main_stack_served_from_another_checkout()
+    {
+        _probe.ListenerDirectories[3000] = "/another/checkout";
+
+        await AssertBlocked("foreign stack");
     }
 
     private void ConfigureReadySlot()
