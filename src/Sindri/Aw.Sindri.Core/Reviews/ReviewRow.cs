@@ -20,6 +20,7 @@ namespace Aw.Sindri.Core.Reviews;
 /// <param name="Labels">The PR's label names, in the order GitHub lists them; empty when it has none or the record predates them.</param>
 /// <param name="CommentCount">The PR's comments and review comments together; null when unknown.</param>
 /// <param name="Decision">One of <see cref="ReviewDecision"/>: "approved" or "changes" from the reviewers' latest verdicts; null when no reviewer gave one.</param>
+/// <param name="HeadSha">The PR's head commit, so the app can flag a PR whose head moved since the viewer opened it (#5525 R2); null when the record has none.</param>
 public sealed record ReviewRow(
     string Repo,
     int Number,
@@ -39,4 +40,5 @@ public sealed record ReviewRow(
     string Href,
     IReadOnlyList<string> Labels,
     int? CommentCount,
-    string? Decision);
+    string? Decision,
+    string? HeadSha = null);

@@ -217,7 +217,7 @@ internal sealed partial class BoardHubViewModel
 
         PeekCard = null;
         StopPeekSession();
-        PeekTerminal.Close();
+        PeekTerminal.Detach();
         Changed(nameof(PeekStatusText), nameof(HasPeekStatus));
     }
 

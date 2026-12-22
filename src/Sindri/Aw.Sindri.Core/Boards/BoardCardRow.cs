@@ -27,4 +27,8 @@ public sealed record BoardCardRow(
     /// <summary>Whether the card was archived (settled after its PR merged); filtered out of active board views while kept for revert-reopen.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Archived { get; init; }
+
+    /// <summary>Why Auto-move left the card where it is (issue 5567); gone with the card's next move, hands-off change or reopen.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardCardAutoMove? AutoMove { get; init; }
 }

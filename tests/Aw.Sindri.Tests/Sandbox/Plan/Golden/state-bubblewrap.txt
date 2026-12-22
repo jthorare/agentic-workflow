@@ -41,6 +41,9 @@
 --bind-try
 /home/owner/.npm/_cacache
 /home/owner/.npm/_cacache
+--ro-bind-try
+/home/owner/.cache/ms-playwright
+/home/owner/.cache/ms-playwright
 --ro-bind
 /home/owner/.claude
 /home/owner/.claude
@@ -110,6 +113,9 @@
 --ro-bind
 /home/owner/.agentic-workflow/bin/cs/20261025T101500-ab12cd3
 /home/owner/.agentic-workflow/bin/cs/current
+--ro-bind-try
+/home/owner/.agentic-workflow/cache/bin
+/home/owner/.agentic-workflow/cache/bin
 --perms
 0700
 --size
@@ -188,6 +194,9 @@ xterm-256color
 --setenv
 TMPDIR
 /tmp
+--setenv
+TMPPREFIX
+/tmp/zsh
 --setenv
 USER
 owner

@@ -6,6 +6,6 @@ namespace Aw.Sindri.Tests.Views;
 public sealed class ViewSchemaTests
 {
     [Fact, Trait("Lane", "unit")]
-    public void Version_is_48() =>
-        Assert.Equal(48, ViewSchema.Version);   // the inbox-triage view (views.db 0021, Boards PR 7); the board-bindings view and BoardRow.AutoMove (views.db 0020, issue 5248); the launch row carries the last turn end its skill session needed the owner at (#4966); the board-card-history view, and the board-cards row carries its source, open link conflicts and last reopen (views.db 0019, issue 5247)
+    public void Version_is_49() =>
+        Assert.Equal(49, ViewSchema.Version);   // the Home row carries its owner or minion channel (issue 4918 follow-up); the inbox-triage view (views.db 0021, Boards PR 7); the board-bindings view and BoardRow.AutoMove (views.db 0020, issue 5248); the launch row carries the last turn end its skill session needed the owner at (#4966); the board-card-history view, and the board-cards row carries its source, open link conflicts and last reopen (views.db 0019, issue 5247)
 }

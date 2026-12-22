@@ -44,7 +44,7 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
 
         var sessions = links.Value.OrderByDescending(static l => l.At).ThenBy(static l => l.Session.Value, StringComparer.Ordinal).ToList();
         var made = await defaults.Ensure(rows.Value, cancellationToken).ConfigureAwait(false);
-        var boards = rows.Value.Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
+        var boards = rows.Value.Where(static b => !b.Archived).Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
         return request.Board is null
             ? new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions)
             : await One(request.Board, made, new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions), caller, cancellationToken).ConfigureAwait(false);

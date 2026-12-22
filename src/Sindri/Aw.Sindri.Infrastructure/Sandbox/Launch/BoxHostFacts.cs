@@ -22,7 +22,27 @@ internal static class BoxHostFacts
         {
             DirectoryEntries = EntriesOf,
             ProfilePath = ProfilePath(environment, sindriHome),
+            ToolkitDir = ToolkitDir(environment, state),
         };
+    }
+
+    /// <summary>Resolves the toolkit checkout: AW_TOOLKIT, else &lt;stateDir&gt;/toolkit (following symlinks so Seatbelt and Bubblewrap bind the real path).</summary>
+    /// <param name="environment">Reads an environment variable.</param>
+    /// <param name="stateDir">AW_STATE_DIR.</param>
+    /// <returns>The resolved absolute directory when it exists and contains a 'skills' folder, else null.</returns>
+    internal static string? ToolkitDir(Func<string, string?> environment, string stateDir)
+    {
+        var candidate = environment("AW_TOOLKIT") is { Length: > 0 } configured ? configured : Path.Combine(stateDir, "toolkit");
+        try
+        {
+            var info = new DirectoryInfo(Path.GetFullPath(candidate));
+            var target = info.ResolveLinkTarget(returnFinalTarget: true) as DirectoryInfo ?? info;
+            return target.Exists && Directory.Exists(Path.Combine(target.FullName, "skills")) ? target.FullName.TrimEnd('/') : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Gets the live profile file as SettingsFromEnvironment does: AW_SINDRI_PROFILE, else &lt;home&gt;/profile/profile.yaml.</summary>

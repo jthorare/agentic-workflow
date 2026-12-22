@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Sandbox.Credentials;
 
 namespace Aw.Sindri.Core.Sandbox.Plan;
 
@@ -43,7 +44,10 @@ public static class SandboxPlanner
             request.Settings?.Inner ?? SandboxDefaults.Inner,
             PlanEnvironment.Git(c),
             PlanPolicy.Build(c, hooks),
-            hooks);
+            hooks)
+        {
+            AllowedPushBranch = c.Github.EnablesPush() && Launch.PrReference.IsAllowedPushTarget(request.AllowedPushBranch) ? request.AllowedPushBranch : null,
+        };
         var plan = mechanism == SandboxMechanism.Seatbelt ? SeatbeltPlan.Rewrite(linux, c) : linux;
         if (mechanism == SandboxMechanism.Seatbelt && SeatbeltPlan.Check(plan, c.RunArea, c.SessionHome) is { } unsafePlan)
         {

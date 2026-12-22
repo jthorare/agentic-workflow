@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
@@ -261,6 +262,19 @@ public sealed class LauncherTests : IDisposable
         _ = await Make().Launch(request, CancellationToken.None);
 
         Expect.True(_host.Started.Single().Argv.Any(static a => a.EndsWith("This is the build step, block agent.", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_graph_node_launch_omits_the_sindri_item_seed_and_keeps_the_step_seed()
+    {
+        var node = NodeRunAddress.Of(WorkflowRunId.From("stage-todo-design@6:1"), NodeId.From("design_scoped"));
+        var request = A.LaunchRequest().InDirectory(_home).Unattended(Step() with { Brief = "/system-design (the text in $AW_SINDRI_RUN_DIR/brief.json)" }).Build() with { Node = node };
+
+        _ = await Make().Launch(request, CancellationToken.None);
+
+        var argv = _host.Started.Single().Argv;
+        Expect.True(argv.Contains("This is the build step, block agent. /system-design (the text in $AW_SINDRI_RUN_DIR/brief.json)", StringComparer.Ordinal));
+        Expect.True(!argv.Any(static a => a.Contains("sindri_item", StringComparison.Ordinal)));
     }
 
     [Fact]

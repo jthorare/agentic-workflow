@@ -104,6 +104,8 @@ Aw.Sindri.Core.Commands.CallerContext.CorrelationId.get -> Aw.Sindri.Core.Ids.Co
 Aw.Sindri.Core.Commands.CallerContext.CorrelationId.init -> void
 Aw.Sindri.Core.Commands.CallerContext.Deconstruct(out Aw.Sindri.Core.Commands.CallerClass Class, out bool Terminal, out string! Actor, out Aw.Sindri.Core.Ids.CommandId CommandId, out Aw.Sindri.Core.Ids.CorrelationId CorrelationId, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Launch.LaunchId? Launch) -> void
 Aw.Sindri.Core.Commands.CallerContext.Equals(Aw.Sindri.Core.Commands.CallerContext? other) -> bool
+Aw.Sindri.Core.Commands.CallerContext.IsMate.get -> bool
+Aw.Sindri.Core.Commands.CallerContext.IsMate.init -> void
 Aw.Sindri.Core.Commands.CallerContext.Launch.get -> Aw.Sindri.Core.Launch.LaunchId?
 Aw.Sindri.Core.Commands.CallerContext.Launch.init -> void
 Aw.Sindri.Core.Commands.CallerContext.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
@@ -521,7 +523,7 @@ Aw.Sindri.Core.Events.DecisionRecordedPublic.CommandId.get -> Aw.Sindri.Core.Ids
 Aw.Sindri.Core.Events.DecisionRecordedPublic.CommandId.init -> void
 Aw.Sindri.Core.Events.DecisionRecordedPublic.Decision.get -> Aw.Sindri.Core.Ids.DecisionId
 Aw.Sindri.Core.Events.DecisionRecordedPublic.Decision.init -> void
-Aw.Sindri.Core.Events.DecisionRecordedPublic.DecisionRecordedPublic(Aw.Sindri.Core.Ids.CommandId CommandId, Aw.Sindri.Core.Ids.DecisionId Decision, Aw.Sindri.Core.Ids.DecisionOption Choice, string! By, Aw.Sindri.Core.Ids.RepoName? Repo) -> void
+Aw.Sindri.Core.Events.DecisionRecordedPublic.DecisionRecordedPublic(Aw.Sindri.Core.Ids.CommandId CommandId, Aw.Sindri.Core.Ids.DecisionId Decision, Aw.Sindri.Core.Ids.DecisionOption Choice, string! By, Aw.Sindri.Core.Ids.RepoName? Repo = null) -> void
 Aw.Sindri.Core.Events.DecisionRecordedPublic.Deconstruct(out Aw.Sindri.Core.Ids.CommandId CommandId, out Aw.Sindri.Core.Ids.DecisionId Decision, out Aw.Sindri.Core.Ids.DecisionOption Choice, out string! By, out Aw.Sindri.Core.Ids.RepoName? Repo) -> void
 Aw.Sindri.Core.Events.DecisionRecordedPublic.Equals(Aw.Sindri.Core.Events.DecisionRecordedPublic? other) -> bool
 Aw.Sindri.Core.Events.DecisionRecordedPublic.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
@@ -9971,8 +9973,10 @@ static Aw.Sindri.Core.BugFix.ResolutionVerdict.operator !=(Aw.Sindri.Core.BugFix
 static Aw.Sindri.Core.BugFix.ResolutionVerdict.operator ==(Aw.Sindri.Core.BugFix.ResolutionVerdict? left, Aw.Sindri.Core.BugFix.ResolutionVerdict? right) -> bool
 Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.StartedBy.get -> string?
 Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.StartedBy.init -> void
-Aw.Sindri.Core.Profile.DocsSettings.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? Globs, out string? Sync) -> void
-Aw.Sindri.Core.Profile.DocsSettings.DocsSettings(System.Collections.Generic.IReadOnlyList<string!>? Globs = null, string? Sync = null) -> void
+Aw.Sindri.Core.Profile.DocsSettings.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? Globs, out string? Sync, out System.Collections.Generic.IReadOnlyList<string!>? LivingDocs) -> void
+Aw.Sindri.Core.Profile.DocsSettings.DocsSettings(System.Collections.Generic.IReadOnlyList<string!>? Globs = null, string? Sync = null, System.Collections.Generic.IReadOnlyList<string!>? LivingDocs = null) -> void
+Aw.Sindri.Core.Profile.DocsSettings.LivingDocs.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Profile.DocsSettings.LivingDocs.init -> void
 Aw.Sindri.Core.Workflow.Engine.Events.WorkflowEventType.Heavy = 8 -> Aw.Sindri.Core.Workflow.Engine.Events.WorkflowEventType
 const Aw.Sindri.Core.Events.EventTypes.WorkflowHeavy = "workflow.heavy" -> string!
 Aw.Sindri.Core.Checks.CheckResult
@@ -12050,6 +12054,8 @@ Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.SandboxPlan(int PlanVersion, Aw.Sindri.C
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.ToSummary() -> Aw.Sindri.Core.Sandbox.SandboxSummary!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.Worktree.get -> string?
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.Worktree.init -> void
+Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.AllowedPushBranch.get -> string?
+Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.AllowedPushBranch.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.Writable.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlanRenderer
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlanner
@@ -15262,10 +15268,15 @@ Aw.Sindri.Core.Launch.StartedLaunch.PrHead.get -> string?
 Aw.Sindri.Core.Launch.StartedLaunch.PrHead.init -> void
 Aw.Sindri.Core.Launch.PrReference
 const Aw.Sindri.Core.Launch.PrReference.BranchVariable = "AW_SINDRI_PR_REF" -> string!
+const Aw.Sindri.Core.Launch.PrReference.HeadBranchVariable = "AW_SINDRI_PR_BRANCH" -> string!
 const Aw.Sindri.Core.Launch.PrReference.InputKey = "pr" -> string!
 static Aw.Sindri.Core.Launch.StepEnvironment.PrBranchOf(Aw.Sindri.Core.Launch.LaunchRequest! request) -> string?
+static Aw.Sindri.Core.Launch.PrReference.BranchOf(Aw.Sindri.Core.Launch.NodeRunAddress! node) -> string!
 static Aw.Sindri.Core.Launch.PrReference.BranchOf(Aw.Sindri.Core.Launch.WorkflowInstanceId instance, int runNumber) -> string!
+static Aw.Sindri.Core.Launch.PrReference.IsAllowedPushTarget(string? branch, string? baseBranch = null) -> bool
 static Aw.Sindri.Core.Launch.PrReference.Number(string! input) -> Aw.Kernel.Result<int>!
+static Aw.Sindri.Core.Launch.PrReference.OwnerRepoOf(string! pullLink) -> string?
+static Aw.Sindri.Core.Launch.PrReference.PullLink(string! input, string? host = null, string? owner = null, string? name = null) -> string?
 static Aw.Sindri.Core.Launch.PrReference.Refspec(int number, string! branch) -> string!
 static readonly Aw.Sindri.Core.SindriErrors.SkillPrFetchFailed -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Skills.ISkillBlocks
@@ -15932,12 +15943,14 @@ Aw.Sindri.Core.Reviews.ReviewRow.Ci.init -> void
 Aw.Sindri.Core.Reviews.ReviewRow.ClaimsDoc.get -> bool
 Aw.Sindri.Core.Reviews.ReviewRow.ClaimsDoc.init -> void
 Aw.Sindri.Core.Reviews.ReviewRow.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewRow!
-Aw.Sindri.Core.Reviews.ReviewRow.Deconstruct(out string! Repo, out int Number, out string! Title, out string! Author, out bool Draft, out System.DateTimeOffset OpenedAt, out System.DateTimeOffset LastActivity, out Aw.Sindri.Core.Reviews.ReviewWaitingKind? Waiting, out string? WaitingText, out int? NewCommits, out Aw.Sindri.Core.Reviews.ReviewCi Ci, out int? RequiredOpen, out string! RequiredState, out string? RequiredText, out bool ClaimsDoc, out string! Href, out System.Collections.Generic.IReadOnlyList<string!>! Labels, out int? CommentCount, out string? Decision) -> void
+Aw.Sindri.Core.Reviews.ReviewRow.Deconstruct(out string! Repo, out int Number, out string! Title, out string! Author, out bool Draft, out System.DateTimeOffset OpenedAt, out System.DateTimeOffset LastActivity, out Aw.Sindri.Core.Reviews.ReviewWaitingKind? Waiting, out string? WaitingText, out int? NewCommits, out Aw.Sindri.Core.Reviews.ReviewCi Ci, out int? RequiredOpen, out string! RequiredState, out string? RequiredText, out bool ClaimsDoc, out string! Href, out System.Collections.Generic.IReadOnlyList<string!>! Labels, out int? CommentCount, out string? Decision, out string? HeadSha) -> void
 Aw.Sindri.Core.Reviews.ReviewRow.Draft.get -> bool
 Aw.Sindri.Core.Reviews.ReviewRow.Draft.init -> void
 Aw.Sindri.Core.Reviews.ReviewRow.Equals(Aw.Sindri.Core.Reviews.ReviewRow? other) -> bool
 Aw.Sindri.Core.Reviews.ReviewRow.Href.get -> string!
 Aw.Sindri.Core.Reviews.ReviewRow.Href.init -> void
+Aw.Sindri.Core.Reviews.ReviewRow.HeadSha.get -> string?
+Aw.Sindri.Core.Reviews.ReviewRow.HeadSha.init -> void
 Aw.Sindri.Core.Reviews.ReviewRow.Labels.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Reviews.ReviewRow.Labels.init -> void
 Aw.Sindri.Core.Reviews.ReviewRow.CommentCount.get -> int?
@@ -15960,7 +15973,7 @@ Aw.Sindri.Core.Reviews.ReviewRow.RequiredState.get -> string!
 Aw.Sindri.Core.Reviews.ReviewRow.RequiredState.init -> void
 Aw.Sindri.Core.Reviews.ReviewRow.RequiredText.get -> string?
 Aw.Sindri.Core.Reviews.ReviewRow.RequiredText.init -> void
-Aw.Sindri.Core.Reviews.ReviewRow.ReviewRow(string! Repo, int Number, string! Title, string! Author, bool Draft, System.DateTimeOffset OpenedAt, System.DateTimeOffset LastActivity, Aw.Sindri.Core.Reviews.ReviewWaitingKind? Waiting, string? WaitingText, int? NewCommits, Aw.Sindri.Core.Reviews.ReviewCi Ci, int? RequiredOpen, string! RequiredState, string? RequiredText, bool ClaimsDoc, string! Href, System.Collections.Generic.IReadOnlyList<string!>! Labels, int? CommentCount, string? Decision) -> void
+Aw.Sindri.Core.Reviews.ReviewRow.ReviewRow(string! Repo, int Number, string! Title, string! Author, bool Draft, System.DateTimeOffset OpenedAt, System.DateTimeOffset LastActivity, Aw.Sindri.Core.Reviews.ReviewWaitingKind? Waiting, string? WaitingText, int? NewCommits, Aw.Sindri.Core.Reviews.ReviewCi Ci, int? RequiredOpen, string! RequiredState, string? RequiredText, bool ClaimsDoc, string! Href, System.Collections.Generic.IReadOnlyList<string!>! Labels, int? CommentCount, string? Decision, string? HeadSha = null) -> void
 Aw.Sindri.Core.Reviews.ReviewRow.Title.get -> string!
 Aw.Sindri.Core.Reviews.ReviewRow.Title.init -> void
 Aw.Sindri.Core.Reviews.ReviewRow.Waiting.get -> Aw.Sindri.Core.Reviews.ReviewWaitingKind?
@@ -16226,6 +16239,8 @@ Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.DirectoryEntries.get -> System.Func
 Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.DirectoryEntries.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.ProfilePath.get -> string?
 Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.ProfilePath.init -> void
+Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.ToolkitDir.get -> string?
+Aw.Sindri.Core.Sandbox.Plan.SandboxHostFacts.ToolkitDir.init -> void
 Aw.Sindri.Core.Reviews.LibraryBrokenDoc
 Aw.Sindri.Core.Reviews.LibraryBrokenDoc.<Clone>$() -> Aw.Sindri.Core.Reviews.LibraryBrokenDoc!
 Aw.Sindri.Core.Reviews.LibraryBrokenDoc.Deconstruct(out string! Doc, out string! Path, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.LibraryDocError!>! Errors) -> void
@@ -17161,7 +17176,7 @@ Aw.Sindri.Core.Reviews.ReviewPageStored
 Aw.Sindri.Core.Reviews.ReviewPageStored.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewPageStored!
 Aw.Sindri.Core.Reviews.ReviewPageStored.Author.get -> string?
 Aw.Sindri.Core.Reviews.ReviewPageStored.Author.init -> void
-Aw.Sindri.Core.Reviews.ReviewPageStored.Deconstruct(out string? Title, out string? Author, out bool Draft, out string? Url, out System.DateTimeOffset? UpdatedAt, out System.Collections.Generic.IReadOnlyList<string!>! IssueKeys, out Aw.Sindri.Core.Reviews.ReviewPageLibraryFacts! Library) -> void
+Aw.Sindri.Core.Reviews.ReviewPageStored.Deconstruct(out string? Title, out string? Author, out bool Draft, out string? Url, out System.DateTimeOffset? UpdatedAt, out System.Collections.Generic.IReadOnlyList<string!>! IssueKeys, out Aw.Sindri.Core.Reviews.ReviewPageLibraryFacts! Library, out System.Collections.Generic.IReadOnlyList<string!>? LinearTeams) -> void
 Aw.Sindri.Core.Reviews.ReviewPageStored.Draft.get -> bool
 Aw.Sindri.Core.Reviews.ReviewPageStored.Draft.init -> void
 Aw.Sindri.Core.Reviews.ReviewPageStored.Equals(Aw.Sindri.Core.Reviews.ReviewPageStored? other) -> bool
@@ -17169,7 +17184,9 @@ Aw.Sindri.Core.Reviews.ReviewPageStored.IssueKeys.get -> System.Collections.Gene
 Aw.Sindri.Core.Reviews.ReviewPageStored.IssueKeys.init -> void
 Aw.Sindri.Core.Reviews.ReviewPageStored.Library.get -> Aw.Sindri.Core.Reviews.ReviewPageLibraryFacts!
 Aw.Sindri.Core.Reviews.ReviewPageStored.Library.init -> void
-Aw.Sindri.Core.Reviews.ReviewPageStored.ReviewPageStored(string? Title, string? Author, bool Draft, string? Url, System.DateTimeOffset? UpdatedAt, System.Collections.Generic.IReadOnlyList<string!>! IssueKeys, Aw.Sindri.Core.Reviews.ReviewPageLibraryFacts! Library) -> void
+Aw.Sindri.Core.Reviews.ReviewPageStored.LinearTeams.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Reviews.ReviewPageStored.LinearTeams.init -> void
+Aw.Sindri.Core.Reviews.ReviewPageStored.ReviewPageStored(string? Title, string? Author, bool Draft, string? Url, System.DateTimeOffset? UpdatedAt, System.Collections.Generic.IReadOnlyList<string!>! IssueKeys, Aw.Sindri.Core.Reviews.ReviewPageLibraryFacts! Library, System.Collections.Generic.IReadOnlyList<string!>? LinearTeams = null) -> void
 Aw.Sindri.Core.Reviews.ReviewPageStored.Title.get -> string?
 Aw.Sindri.Core.Reviews.ReviewPageStored.Title.init -> void
 Aw.Sindri.Core.Reviews.ReviewPageStored.UpdatedAt.get -> System.DateTimeOffset?
@@ -17510,6 +17527,8 @@ Aw.Sindri.Core.Launch.StepPolicy.Github.get -> Aw.Sindri.Core.Sandbox.GithubCred
 Aw.Sindri.Core.Launch.StepPolicy.Github.init -> void
 Aw.Sindri.Core.Launch.LaunchRequest.GithubPushApproved.get -> bool
 Aw.Sindri.Core.Launch.LaunchRequest.GithubPushApproved.init -> void
+Aw.Sindri.Core.Launch.LaunchRequest.PrHeadBranch.get -> string?
+Aw.Sindri.Core.Launch.LaunchRequest.PrHeadBranch.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.GithubPushApproved.get -> bool
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.GithubPushApproved.init -> void
 Aw.Sindri.Core.Connections.Connection
@@ -21016,6 +21035,8 @@ Aw.Sindri.Core.Launch.LaunchRequest.Task.get -> Aw.Sindri.Core.Launch.AgentTask?
 Aw.Sindri.Core.Launch.AgentTask.AgentTask(string! Brief, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Outputs, System.Collections.Generic.IReadOnlyList<string!>! HostGroups, string? Model = null, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sandbox.Resources.ResourceMount!>? ResourceMounts = null, Aw.Sindri.Core.Sandbox.Resources.ResourceLimitOverride? ResourceLimits = null) -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.AddGroups.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.AddGroups.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.AllowedPushBranch.get -> string?
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.AllowedPushBranch.init -> void
 Aw.Sindri.Core.Sandbox.Plan.GroupsInput.AddGroups.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Sandbox.Plan.GroupsInput.AddGroups.init -> void
 static Aw.Sindri.Core.Graph.Blocks.RunAgentWire.TokenOf(Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Graph.Ids.NodeId node, int itemIndex) -> Aw.Sindri.Core.Launch.RunToken?
@@ -21429,8 +21450,6 @@ static readonly Aw.Sindri.Core.SindriErrors.InboxOfferGone -> Aw.Kernel.ErrorDef
 static readonly Aw.Sindri.Core.SindriErrors.InboxSubmitFailed -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.InboxUnavailable -> Aw.Kernel.ErrorDefinition!
 const Aw.Sindri.Core.Events.EventTypes.ItemHandoff = "item.handoff" -> string!
-Aw.Sindri.Core.Handoff.ItemHandoff.Deconstruct(out Aw.Sindri.Core.Ids.CommandId CommandId, out Aw.Sindri.Core.Ids.ItemId Item, out string! OfferKey, out string! Source, out Aw.Sindri.Core.Ids.RepoName? Repo, out string? Branch, out string? Prompt, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Handoff.HandoffLink!>! Links, out System.Collections.Generic.IReadOnlyList<string!>! Labels) -> void
-Aw.Sindri.Core.Handoff.ItemHandoff.ItemHandoff(Aw.Sindri.Core.Ids.CommandId CommandId, Aw.Sindri.Core.Ids.ItemId Item, string! OfferKey, string! Source, Aw.Sindri.Core.Ids.RepoName? Repo, string? Branch, string? Prompt, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Handoff.HandoffLink!>! Links, System.Collections.Generic.IReadOnlyList<string!>! Labels) -> void
 Aw.Sindri.Core.Handoff.ItemHandoff.OfferKey.get -> string!
 Aw.Sindri.Core.Handoff.ItemHandoff.OfferKey.init -> void
 Aw.Sindri.Core.Handoff.ItemHandoff
@@ -21457,6 +21476,33 @@ override Aw.Sindri.Core.Handoff.ItemHandoff.GetHashCode() -> int
 override Aw.Sindri.Core.Handoff.ItemHandoff.ToString() -> string!
 static Aw.Sindri.Core.Handoff.ItemHandoff.operator !=(Aw.Sindri.Core.Handoff.ItemHandoff? left, Aw.Sindri.Core.Handoff.ItemHandoff? right) -> bool
 static Aw.Sindri.Core.Handoff.ItemHandoff.operator ==(Aw.Sindri.Core.Handoff.ItemHandoff? left, Aw.Sindri.Core.Handoff.ItemHandoff? right) -> bool
+Aw.Sindri.Core.Handoff.ItemHandoff.Brief.get -> Aw.Sindri.Core.Handoff.ColdSwitchBrief?
+Aw.Sindri.Core.Handoff.ItemHandoff.Brief.init -> void
+Aw.Sindri.Core.Handoff.ItemHandoff.Deconstruct(out Aw.Sindri.Core.Ids.CommandId CommandId, out Aw.Sindri.Core.Ids.ItemId Item, out string! OfferKey, out string! Source, out Aw.Sindri.Core.Ids.RepoName? Repo, out string? Branch, out string? Prompt, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Handoff.HandoffLink!>! Links, out System.Collections.Generic.IReadOnlyList<string!>! Labels, out Aw.Sindri.Core.Handoff.ColdSwitchBrief? Brief) -> void
+Aw.Sindri.Core.Handoff.ItemHandoff.ItemHandoff(Aw.Sindri.Core.Ids.CommandId CommandId, Aw.Sindri.Core.Ids.ItemId Item, string! OfferKey, string! Source, Aw.Sindri.Core.Ids.RepoName? Repo, string? Branch, string? Prompt, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Handoff.HandoffLink!>! Links, System.Collections.Generic.IReadOnlyList<string!>! Labels, Aw.Sindri.Core.Handoff.ColdSwitchBrief? Brief = null) -> void
+Aw.Sindri.Core.Handoff.ColdSwitchBrief
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.<Clone>$() -> Aw.Sindri.Core.Handoff.ColdSwitchBrief!
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.Blockers.get -> string!
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.Blockers.init -> void
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.ColdSwitchBrief(string! Goal, string! CurrentState, string! OpenFiles, string! NextAction, string! Blockers) -> void
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.CurrentState.get -> string!
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.CurrentState.init -> void
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.Deconstruct(out string! Goal, out string! CurrentState, out string! OpenFiles, out string! NextAction, out string! Blockers) -> void
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.Equals(Aw.Sindri.Core.Handoff.ColdSwitchBrief? other) -> bool
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.Goal.get -> string!
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.Goal.init -> void
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.NextAction.get -> string!
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.NextAction.init -> void
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.OpenFiles.get -> string!
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.OpenFiles.init -> void
+Aw.Sindri.Core.Handoff.ColdSwitchBrief.Render() -> string!
+const Aw.Sindri.Core.Handoff.ColdSwitchBrief.MaxLine = 300 -> int
+override Aw.Sindri.Core.Handoff.ColdSwitchBrief.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Handoff.ColdSwitchBrief.GetHashCode() -> int
+override Aw.Sindri.Core.Handoff.ColdSwitchBrief.ToString() -> string!
+static Aw.Sindri.Core.Handoff.ColdSwitchBrief.Problem(Aw.Sindri.Core.Handoff.ColdSwitchBrief? brief) -> string?
+static Aw.Sindri.Core.Handoff.ColdSwitchBrief.operator !=(Aw.Sindri.Core.Handoff.ColdSwitchBrief? left, Aw.Sindri.Core.Handoff.ColdSwitchBrief? right) -> bool
+static Aw.Sindri.Core.Handoff.ColdSwitchBrief.operator ==(Aw.Sindri.Core.Handoff.ColdSwitchBrief? left, Aw.Sindri.Core.Handoff.ColdSwitchBrief? right) -> bool
 Aw.Sindri.Core.Items.IItemMaker
 Aw.Sindri.Core.Items.IItemMaker.Create(string! title, Aw.Sindri.Core.Ids.RepoName? repo, string? body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ids.ItemId>!>
 static readonly Aw.Sindri.Core.SindriErrors.HandoffRateLimited -> Aw.Kernel.ErrorDefinition!
@@ -24888,7 +24934,6 @@ static Aw.Sindri.Core.Home.HomeEdge.operator !=(Aw.Sindri.Core.Home.HomeEdge? le
 static Aw.Sindri.Core.Home.HomeEdge.operator ==(Aw.Sindri.Core.Home.HomeEdge? left, Aw.Sindri.Core.Home.HomeEdge? right) -> bool
 Aw.Sindri.Core.Home.HomeRow
 Aw.Sindri.Core.Home.HomeRow.<Clone>$() -> Aw.Sindri.Core.Home.HomeRow!
-Aw.Sindri.Core.Home.HomeRow.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out Aw.Sindri.Core.Home.HomeKind Kind, out Aw.Sindri.Core.Home.HomeGroup Group, out string! Title, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, out string! WaitsOn, out System.DateTimeOffset Since, out Aw.Sindri.Core.Home.HomeRank! Rank, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, out Aw.Sindri.Core.Home.HomeState State, out System.DateTimeOffset? SnoozeUntil, out System.DateTimeOffset? DoneAt, out System.Collections.Generic.IReadOnlyList<string!>! Actions, out Aw.Sindri.Core.Home.HomeSource! Source, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Home.HomeDecision? Decision) -> void
 Aw.Sindri.Core.Home.HomeRow.Equals(Aw.Sindri.Core.Home.HomeRow? other) -> bool
 Aw.Sindri.Core.Home.HomeRow.Id.get -> Aw.Sindri.Core.Ids.HomeRowId
 Aw.Sindri.Core.Home.HomeRow.Id.init -> void
@@ -24924,7 +24969,6 @@ Aw.Sindri.Core.Home.HomeRow.Source.get -> Aw.Sindri.Core.Home.HomeSource!
 Aw.Sindri.Core.Home.HomeRow.Source.init -> void
 Aw.Sindri.Core.Home.HomeRow.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
 Aw.Sindri.Core.Home.HomeRow.Repo.init -> void
-Aw.Sindri.Core.Home.HomeRow.HomeRow(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, Aw.Sindri.Core.Home.HomeKind Kind, Aw.Sindri.Core.Home.HomeGroup Group, string! Title, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, string! WaitsOn, System.DateTimeOffset Since, Aw.Sindri.Core.Home.HomeRank! Rank, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, Aw.Sindri.Core.Home.HomeState State, System.DateTimeOffset? SnoozeUntil, System.DateTimeOffset? DoneAt, System.Collections.Generic.IReadOnlyList<string!>! Actions, Aw.Sindri.Core.Home.HomeSource! Source, Aw.Sindri.Core.Ids.RepoName? Repo = null, Aw.Sindri.Core.Home.HomeDecision? Decision = null) -> void
 override Aw.Sindri.Core.Home.HomeRow.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Home.HomeRow.GetHashCode() -> int
 override Aw.Sindri.Core.Home.HomeRow.ToString() -> string!
@@ -24932,7 +24976,6 @@ static Aw.Sindri.Core.Home.HomeRow.operator !=(Aw.Sindri.Core.Home.HomeRow? left
 static Aw.Sindri.Core.Home.HomeRow.operator ==(Aw.Sindri.Core.Home.HomeRow? left, Aw.Sindri.Core.Home.HomeRow? right) -> bool
 Aw.Sindri.Core.Home.HomeQuery
 Aw.Sindri.Core.Home.HomeQuery.<Clone>$() -> Aw.Sindri.Core.Home.HomeQuery!
-Aw.Sindri.Core.Home.HomeQuery.Deconstruct(out Aw.Sindri.Core.Home.HomeGroup? Group, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeState>! States, out string? After, out int Limit, out Aw.Sindri.Core.Home.HomeScope? Scope, out Aw.Sindri.Core.Home.HomeFilter? Filter) -> void
 Aw.Sindri.Core.Home.HomeQuery.Equals(Aw.Sindri.Core.Home.HomeQuery? other) -> bool
 Aw.Sindri.Core.Home.HomeQuery.Group.get -> Aw.Sindri.Core.Home.HomeGroup?
 Aw.Sindri.Core.Home.HomeQuery.Group.init -> void
@@ -24944,7 +24987,6 @@ Aw.Sindri.Core.Home.HomeQuery.Limit.get -> int
 Aw.Sindri.Core.Home.HomeQuery.Limit.init -> void
 Aw.Sindri.Core.Home.HomeQuery.Scope.get -> Aw.Sindri.Core.Home.HomeScope?
 Aw.Sindri.Core.Home.HomeQuery.Scope.init -> void
-Aw.Sindri.Core.Home.HomeQuery.HomeQuery(Aw.Sindri.Core.Home.HomeGroup? Group, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeState>! States, string? After, int Limit, Aw.Sindri.Core.Home.HomeScope? Scope = null, Aw.Sindri.Core.Home.HomeFilter? Filter = null) -> void
 override Aw.Sindri.Core.Home.HomeQuery.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Home.HomeQuery.GetHashCode() -> int
 override Aw.Sindri.Core.Home.HomeQuery.ToString() -> string!
@@ -24952,7 +24994,6 @@ static Aw.Sindri.Core.Home.HomeQuery.operator !=(Aw.Sindri.Core.Home.HomeQuery? 
 static Aw.Sindri.Core.Home.HomeQuery.operator ==(Aw.Sindri.Core.Home.HomeQuery? left, Aw.Sindri.Core.Home.HomeQuery? right) -> bool
 Aw.Sindri.Core.Home.HomeCounts
 Aw.Sindri.Core.Home.HomeCounts.<Clone>$() -> Aw.Sindri.Core.Home.HomeCounts!
-Aw.Sindri.Core.Home.HomeCounts.Deconstruct(out int NeedsYou, out int Moving, out int Snoozed, out int Done) -> void
 Aw.Sindri.Core.Home.HomeCounts.Equals(Aw.Sindri.Core.Home.HomeCounts? other) -> bool
 Aw.Sindri.Core.Home.HomeCounts.NeedsYou.get -> int
 Aw.Sindri.Core.Home.HomeCounts.NeedsYou.init -> void
@@ -24962,12 +25003,15 @@ Aw.Sindri.Core.Home.HomeCounts.Snoozed.get -> int
 Aw.Sindri.Core.Home.HomeCounts.Snoozed.init -> void
 Aw.Sindri.Core.Home.HomeCounts.Done.get -> int
 Aw.Sindri.Core.Home.HomeCounts.Done.init -> void
-Aw.Sindri.Core.Home.HomeCounts.HomeCounts(int NeedsYou, int Moving, int Snoozed, int Done) -> void
 override Aw.Sindri.Core.Home.HomeCounts.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Home.HomeCounts.GetHashCode() -> int
 override Aw.Sindri.Core.Home.HomeCounts.ToString() -> string!
 static Aw.Sindri.Core.Home.HomeCounts.operator !=(Aw.Sindri.Core.Home.HomeCounts? left, Aw.Sindri.Core.Home.HomeCounts? right) -> bool
 static Aw.Sindri.Core.Home.HomeCounts.operator ==(Aw.Sindri.Core.Home.HomeCounts? left, Aw.Sindri.Core.Home.HomeCounts? right) -> bool
+Aw.Sindri.Core.Home.HomeCounts.Deconstruct(out int NeedsYou, out int Moving, out int Snoozed, out int Done, out int Minion) -> void
+Aw.Sindri.Core.Home.HomeCounts.HomeCounts(int NeedsYou, int Moving, int Snoozed, int Done, int Minion = 0) -> void
+Aw.Sindri.Core.Home.HomeCounts.Minion.get -> int
+Aw.Sindri.Core.Home.HomeCounts.Minion.init -> void
 Aw.Sindri.Core.Home.HomePage
 Aw.Sindri.Core.Home.HomePage.<Clone>$() -> Aw.Sindri.Core.Home.HomePage!
 Aw.Sindri.Core.Home.HomePage.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! Rows, out Aw.Sindri.Core.Home.HomeCounts! Counts, out string? Cursor) -> void
@@ -25253,7 +25297,7 @@ Aw.Sindri.Core.Events.HomeEventPublic.Deconstruct(out Aw.Sindri.Core.Ids.HomeRow
 Aw.Sindri.Core.Events.HomeEventPublic.Equals(Aw.Sindri.Core.Events.HomeEventPublic? other) -> bool
 Aw.Sindri.Core.Events.HomeEventPublic.Id.get -> Aw.Sindri.Core.Ids.HomeRowId?
 Aw.Sindri.Core.Events.HomeEventPublic.Id.init -> void
-Aw.Sindri.Core.Events.HomeEventPublic.HomeEventPublic(Aw.Sindri.Core.Ids.HomeRowId? Id) -> void
+Aw.Sindri.Core.Events.HomeEventPublic.HomeEventPublic(Aw.Sindri.Core.Ids.HomeRowId? Id = null) -> void
 override Aw.Sindri.Core.Events.HomeEventPublic.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.HomeEventPublic.GetHashCode() -> int
 override Aw.Sindri.Core.Events.HomeEventPublic.ToString() -> string!
@@ -26186,7 +26230,7 @@ Aw.Sindri.Core.Events.BoardEventPublic
 Aw.Sindri.Core.Events.BoardEventPublic.<Clone>$() -> Aw.Sindri.Core.Events.BoardEventPublic!
 Aw.Sindri.Core.Events.BoardEventPublic.Board.get -> string?
 Aw.Sindri.Core.Events.BoardEventPublic.Board.init -> void
-Aw.Sindri.Core.Events.BoardEventPublic.BoardEventPublic(string? Board, string? Card) -> void
+Aw.Sindri.Core.Events.BoardEventPublic.BoardEventPublic(string? Board = null, string? Card = null) -> void
 Aw.Sindri.Core.Events.BoardEventPublic.Card.get -> string?
 Aw.Sindri.Core.Events.BoardEventPublic.Card.init -> void
 Aw.Sindri.Core.Events.BoardEventPublic.Deconstruct(out string? Board, out string? Card) -> void
@@ -26475,8 +26519,6 @@ static Aw.Sindri.Core.Profile.BoardPrSyncSettings.operator ==(Aw.Sindri.Core.Pro
 static Aw.Sindri.Core.Profile.BoardSettings.operator !=(Aw.Sindri.Core.Profile.BoardSettings? left, Aw.Sindri.Core.Profile.BoardSettings? right) -> bool
 static Aw.Sindri.Core.Profile.BoardSettings.operator ==(Aw.Sindri.Core.Profile.BoardSettings? left, Aw.Sindri.Core.Profile.BoardSettings? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.BoardNotFound -> Aw.Kernel.ErrorDefinition!
-Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees, out Aw.Sindri.Core.Profile.BoardSettings? Boards, out Aw.Sindri.Core.Profile.DigestSettings? Digest) -> void
-Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees = null, Aw.Sindri.Core.Profile.BoardSettings? Boards = null, Aw.Sindri.Core.Profile.DigestSettings? Digest = null) -> void
 Aw.Sindri.Core.Home.IMetaTeamReader.ReadBoard(string? team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.MetaBoardRead!>
 Aw.Sindri.Core.Home.IMetaTeamReader.ReadPrGate(string? team, int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.MetaPrGate!>
 Aw.Sindri.Core.Home.MetaBoardRead
@@ -26495,6 +26537,9 @@ Aw.Sindri.Core.Home.MetaBoardRead.OwnerQuestions.init -> void
 const Aw.Sindri.Core.Home.MetaBoardRead.MaxAnswered = 100 -> int
 Aw.Sindri.Core.Home.MetaBoardRead.AnsweredQuestions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaOwnerQuestion!>!
 Aw.Sindri.Core.Home.MetaBoardRead.AnsweredQuestions.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.AlertEvents.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaEventRow!>!
+Aw.Sindri.Core.Home.MetaBoardRead.AlertEvents.init -> void
+const Aw.Sindri.Core.Home.MetaBoardRead.MaxAlertEvents = 500 -> int
 Aw.Sindri.Core.Home.MetaBoardRead.Problem.get -> string?
 Aw.Sindri.Core.Home.MetaBoardRead.Problem.init -> void
 Aw.Sindri.Core.Home.MetaBoardRead.Team.get -> string?
@@ -26646,6 +26691,7 @@ Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Remove(string! path, System.Threading.
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Remove(string! path, bool allowUnpushed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Root(string! repoRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Strategy(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
+Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Reuse(string! path, string! branch, string! baseCommit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 const Aw.Sindri.Core.Profile.WorktreeSettings.Clove = "clove" -> string!
 const Aw.Sindri.Core.Profile.WorktreeSettings.GitWorktree = "git_worktree" -> string!
 override Aw.Sindri.Core.Profile.WorktreeSettings.Equals(object? obj) -> bool
@@ -26689,6 +26735,7 @@ Aw.Sindri.Core.Worktrees.IWorktreeInspector.HeadCommit(string! path, System.Thre
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.StatusSummary(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.Unpushed(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.Untracked(string! repoRoot, System.Collections.Generic.IReadOnlySet<string!>! tracked, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.UntrackedWorktree!>!>
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.CurrentBranch(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry.Add(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Worktrees.IWorktreeRegistry.Known(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.ManagedWorktree!>?>
@@ -26800,6 +26847,9 @@ Aw.Sindri.Core.Worktrees.WorktreeView.WorktreeId.init -> void
 override Aw.Sindri.Core.Worktrees.WorktreeView.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Worktrees.WorktreeView.GetHashCode() -> int
 override Aw.Sindri.Core.Worktrees.WorktreeView.ToString() -> string!
+override Aw.Sindri.Core.Worktrees.TerraformClaim.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Worktrees.TerraformClaim.GetHashCode() -> int
+override Aw.Sindri.Core.Worktrees.TerraformClaim.ToString() -> string!
 static Aw.Sindri.Core.Worktrees.WorktreeAccess.MayTouch(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, Aw.Sindri.Core.Commands.CallerContext! caller) -> Aw.Kernel.Error?
 static Aw.Sindri.Core.Worktrees.WorktreeAccess.View(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, Aw.Sindri.Core.Worktrees.WorktreeState! state) -> Aw.Sindri.Core.Worktrees.WorktreeView!
 static Aw.Sindri.Core.Worktrees.WorktreeView.operator !=(Aw.Sindri.Core.Worktrees.WorktreeView? left, Aw.Sindri.Core.Worktrees.WorktreeView? right) -> bool
@@ -26953,6 +27003,21 @@ const Aw.Sindri.Core.Sessions.RexBlockId.MaxLength = 128 -> int
 static Aw.Sindri.Core.Sessions.RexBlockId.IsValid(string? value) -> bool
 Aw.Sindri.Core.Sessions.IRexSessions
 Aw.Sindri.Core.Sessions.IRexSessions.Focus(string! block, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Sindri.Core.Sessions.IRexSessions.OpenTmux(string! label, string! socket, bool socketIsPath, string! tmuxSession, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Sessions.RexOpenedBlock!>!>
+Aw.Sindri.Core.Sessions.RexOpenedBlock
+Aw.Sindri.Core.Sessions.RexOpenedBlock.<Clone>$() -> Aw.Sindri.Core.Sessions.RexOpenedBlock!
+Aw.Sindri.Core.Sessions.RexOpenedBlock.Block.get -> string!
+Aw.Sindri.Core.Sessions.RexOpenedBlock.Block.init -> void
+Aw.Sindri.Core.Sessions.RexOpenedBlock.Deconstruct(out string! Block, out string! Session) -> void
+Aw.Sindri.Core.Sessions.RexOpenedBlock.Equals(Aw.Sindri.Core.Sessions.RexOpenedBlock? other) -> bool
+override Aw.Sindri.Core.Sessions.RexOpenedBlock.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.RexOpenedBlock.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.RexOpenedBlock.ToString() -> string!
+Aw.Sindri.Core.Sessions.RexOpenedBlock.RexOpenedBlock(string! Block, string! Session) -> void
+Aw.Sindri.Core.Sessions.RexOpenedBlock.Session.get -> string!
+Aw.Sindri.Core.Sessions.RexOpenedBlock.Session.init -> void
+static Aw.Sindri.Core.Sessions.RexOpenedBlock.operator !=(Aw.Sindri.Core.Sessions.RexOpenedBlock? left, Aw.Sindri.Core.Sessions.RexOpenedBlock? right) -> bool
+static Aw.Sindri.Core.Sessions.RexOpenedBlock.operator ==(Aw.Sindri.Core.Sessions.RexOpenedBlock? left, Aw.Sindri.Core.Sessions.RexOpenedBlock? right) -> bool
 Aw.Sindri.Core.Events.RexFocusAttempted
 Aw.Sindri.Core.Events.RexFocusAttempted.<Clone>$() -> Aw.Sindri.Core.Events.RexFocusAttempted!
 Aw.Sindri.Core.Events.RexFocusAttempted.Code.get -> string!
@@ -27879,6 +27944,7 @@ static Aw.Sindri.Core.Home.HomeDecisionIdentity.MetaTeam(string! team) -> string
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.MetaTeamOf(string! key) -> string?
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.Same(string! left, string! right) -> bool
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.TryRowId(string! key, out Aw.Sindri.Core.Ids.HomeRowId id) -> bool
+static Aw.Sindri.Core.Home.HomeDecisionIdentity.MetaAlert(string! team, string! alert) -> string!
 Aw.Sindri.Core.Home.HomeSighting
 Aw.Sindri.Core.Home.HomeSighting.<Clone>$() -> Aw.Sindri.Core.Home.HomeSighting!
 Aw.Sindri.Core.Home.HomeSighting.Deconstruct(out string! Key, out Aw.Sindri.Core.Home.HomeSurface! Surface, out Aw.Sindri.Core.Home.HomeRow! Row, out Aw.Sindri.Core.Home.HomeDecisionFacts! Facts, out Aw.Sindri.Core.Home.HomeUrgency Urgency, out string! NextAction, out string? Project, out Aw.Sindri.Core.Ids.HomeRowId? Card, out bool Answered, out Aw.Sindri.Core.Home.HomeCardHint? CardHint) -> void
@@ -27952,12 +28018,20 @@ Aw.Sindri.Core.Home.HomePlan.Reopened.get -> System.Collections.Generic.IReadOnl
 Aw.Sindri.Core.Home.HomePlan.Reopened.init -> void
 Aw.Sindri.Core.Home.HomeRow.Decision.get -> Aw.Sindri.Core.Home.HomeDecision?
 Aw.Sindri.Core.Home.HomeRow.Decision.init -> void
+Aw.Sindri.Core.Home.HomeRow.Channel.get -> Aw.Sindri.Core.Home.HomeChannel
+Aw.Sindri.Core.Home.HomeRow.Channel.init -> void
+Aw.Sindri.Core.Home.HomeRow.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out Aw.Sindri.Core.Home.HomeKind Kind, out Aw.Sindri.Core.Home.HomeGroup Group, out string! Title, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, out string! WaitsOn, out System.DateTimeOffset Since, out Aw.Sindri.Core.Home.HomeRank! Rank, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, out Aw.Sindri.Core.Home.HomeState State, out System.DateTimeOffset? SnoozeUntil, out System.DateTimeOffset? DoneAt, out System.Collections.Generic.IReadOnlyList<string!>! Actions, out Aw.Sindri.Core.Home.HomeSource! Source, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Home.HomeDecision? Decision, out Aw.Sindri.Core.Home.HomeChannel Channel) -> void
+Aw.Sindri.Core.Home.HomeRow.HomeRow(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, Aw.Sindri.Core.Home.HomeKind Kind, Aw.Sindri.Core.Home.HomeGroup Group, string! Title, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, string! WaitsOn, System.DateTimeOffset Since, Aw.Sindri.Core.Home.HomeRank! Rank, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, Aw.Sindri.Core.Home.HomeState State, System.DateTimeOffset? SnoozeUntil, System.DateTimeOffset? DoneAt, System.Collections.Generic.IReadOnlyList<string!>! Actions, Aw.Sindri.Core.Home.HomeSource! Source, Aw.Sindri.Core.Ids.RepoName? Repo = null, Aw.Sindri.Core.Home.HomeDecision? Decision = null, Aw.Sindri.Core.Home.HomeChannel Channel = Aw.Sindri.Core.Home.HomeChannel.Owner) -> void
 Aw.Sindri.Core.Events.HomeRowChanged.Decision.get -> Aw.Sindri.Core.Home.HomeDecision?
 Aw.Sindri.Core.Events.HomeRowChanged.Decision.init -> void
 Aw.Sindri.Core.Events.HomeRowChanged.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
 Aw.Sindri.Core.Events.HomeRowChanged.Repo.init -> void
 Aw.Sindri.Core.Home.HomeQuery.Filter.get -> Aw.Sindri.Core.Home.HomeFilter?
 Aw.Sindri.Core.Home.HomeQuery.Filter.init -> void
+Aw.Sindri.Core.Home.HomeQuery.Channel.get -> Aw.Sindri.Core.Home.HomeChannel?
+Aw.Sindri.Core.Home.HomeQuery.Channel.init -> void
+Aw.Sindri.Core.Home.HomeQuery.Deconstruct(out Aw.Sindri.Core.Home.HomeGroup? Group, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeState>! States, out string? After, out int Limit, out Aw.Sindri.Core.Home.HomeScope? Scope, out Aw.Sindri.Core.Home.HomeFilter? Filter, out Aw.Sindri.Core.Home.HomeChannel? Channel) -> void
+Aw.Sindri.Core.Home.HomeQuery.HomeQuery(Aw.Sindri.Core.Home.HomeGroup? Group, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeState>! States, string? After, int Limit, Aw.Sindri.Core.Home.HomeScope? Scope = null, Aw.Sindri.Core.Home.HomeFilter? Filter = null, Aw.Sindri.Core.Home.HomeChannel? Channel = null) -> void
 Aw.Sindri.Core.Home.HomeFilter
 Aw.Sindri.Core.Home.HomeFilter.<Clone>$() -> Aw.Sindri.Core.Home.HomeFilter!
 Aw.Sindri.Core.Home.HomeFilter.Deconstruct(out string? Project, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Home.HomeUrgency? Urgency) -> void
@@ -28097,7 +28171,6 @@ Aw.Sindri.Core.Reviews.ReviewPull.ProfileRepo.get -> Aw.Sindri.Core.Ids.RepoName
 Aw.Sindri.Core.Reviews.ReviewPull.ProfileRepo.init -> void
 Aw.Sindri.Core.HomeReads.HomeServedRow
 Aw.Sindri.Core.HomeReads.HomeServedRow.<Clone>$() -> Aw.Sindri.Core.HomeReads.HomeServedRow!
-Aw.Sindri.Core.HomeReads.HomeServedRow.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out Aw.Sindri.Core.Home.HomeKind Kind, out Aw.Sindri.Core.Home.HomeGroup Group, out string! Title, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, out string! WaitsOn, out System.DateTimeOffset Since, out Aw.Sindri.Core.Home.HomeRank! Rank, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, out Aw.Sindri.Core.Home.HomeState State, out System.DateTimeOffset? SnoozeUntil, out System.DateTimeOffset? DoneAt, out System.Collections.Generic.IReadOnlyList<string!>! Actions, out Aw.Sindri.Core.Home.HomeSource! Source, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Home.HomeDecision? Decision, out Aw.Sindri.Core.Home.HomeUrgency Urgency) -> void
 Aw.Sindri.Core.HomeReads.HomeServedRow.Equals(Aw.Sindri.Core.HomeReads.HomeServedRow? other) -> bool
 Aw.Sindri.Core.HomeReads.HomeServedRow.Id.get -> Aw.Sindri.Core.Ids.HomeRowId
 Aw.Sindri.Core.HomeReads.HomeServedRow.Id.init -> void
@@ -28133,7 +28206,6 @@ Aw.Sindri.Core.HomeReads.HomeServedRow.Source.get -> Aw.Sindri.Core.Home.HomeSou
 Aw.Sindri.Core.HomeReads.HomeServedRow.Source.init -> void
 Aw.Sindri.Core.HomeReads.HomeServedRow.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
 Aw.Sindri.Core.HomeReads.HomeServedRow.Repo.init -> void
-Aw.Sindri.Core.HomeReads.HomeServedRow.HomeServedRow(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, Aw.Sindri.Core.Home.HomeKind Kind, Aw.Sindri.Core.Home.HomeGroup Group, string! Title, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, string! WaitsOn, System.DateTimeOffset Since, Aw.Sindri.Core.Home.HomeRank! Rank, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, Aw.Sindri.Core.Home.HomeState State, System.DateTimeOffset? SnoozeUntil, System.DateTimeOffset? DoneAt, System.Collections.Generic.IReadOnlyList<string!>! Actions, Aw.Sindri.Core.Home.HomeSource! Source, Aw.Sindri.Core.Ids.RepoName? Repo, Aw.Sindri.Core.Home.HomeDecision? Decision, Aw.Sindri.Core.Home.HomeUrgency Urgency) -> void
 override Aw.Sindri.Core.HomeReads.HomeServedRow.Equals(object? obj) -> bool
 override Aw.Sindri.Core.HomeReads.HomeServedRow.GetHashCode() -> int
 override Aw.Sindri.Core.HomeReads.HomeServedRow.ToString() -> string!
@@ -28144,6 +28216,10 @@ Aw.Sindri.Core.HomeReads.HomeServedRow.Decision.init -> void
 Aw.Sindri.Core.HomeReads.HomeServedRow.Urgency.get -> Aw.Sindri.Core.Home.HomeUrgency
 Aw.Sindri.Core.HomeReads.HomeServedRow.Urgency.init -> void
 static Aw.Sindri.Core.HomeReads.HomeServedRow.Of(Aw.Sindri.Core.Home.HomeRow! row) -> Aw.Sindri.Core.HomeReads.HomeServedRow!
+Aw.Sindri.Core.HomeReads.HomeServedRow.Channel.get -> Aw.Sindri.Core.Home.HomeChannel
+Aw.Sindri.Core.HomeReads.HomeServedRow.Channel.init -> void
+Aw.Sindri.Core.HomeReads.HomeServedRow.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out Aw.Sindri.Core.Home.HomeKind Kind, out Aw.Sindri.Core.Home.HomeGroup Group, out string! Title, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, out string! WaitsOn, out System.DateTimeOffset Since, out Aw.Sindri.Core.Home.HomeRank! Rank, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, out Aw.Sindri.Core.Home.HomeState State, out System.DateTimeOffset? SnoozeUntil, out System.DateTimeOffset? DoneAt, out System.Collections.Generic.IReadOnlyList<string!>! Actions, out Aw.Sindri.Core.Home.HomeSource! Source, out Aw.Sindri.Core.Ids.RepoName? Repo, out Aw.Sindri.Core.Home.HomeDecision? Decision, out Aw.Sindri.Core.Home.HomeUrgency Urgency, out Aw.Sindri.Core.Home.HomeChannel Channel) -> void
+Aw.Sindri.Core.HomeReads.HomeServedRow.HomeServedRow(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, Aw.Sindri.Core.Home.HomeKind Kind, Aw.Sindri.Core.Home.HomeGroup Group, string! Title, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, string! WaitsOn, System.DateTimeOffset Since, Aw.Sindri.Core.Home.HomeRank! Rank, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, Aw.Sindri.Core.Home.HomeState State, System.DateTimeOffset? SnoozeUntil, System.DateTimeOffset? DoneAt, System.Collections.Generic.IReadOnlyList<string!>! Actions, Aw.Sindri.Core.Home.HomeSource! Source, Aw.Sindri.Core.Ids.RepoName? Repo, Aw.Sindri.Core.Home.HomeDecision? Decision, Aw.Sindri.Core.Home.HomeUrgency Urgency, Aw.Sindri.Core.Home.HomeChannel Channel = Aw.Sindri.Core.Home.HomeChannel.Owner) -> void
 Aw.Sindri.Core.Home.HomeSourceState.NotSetUp = 3 -> Aw.Sindri.Core.Home.HomeSourceState
 Aw.Sindri.Core.Home.HomeSourceRead.NotSetUp.get -> bool
 Aw.Sindri.Core.Home.HomeSourceRead.NotSetUp.init -> void
@@ -28508,6 +28584,11 @@ Aw.Sindri.Core.Answers.QuestionDelivery.Deliver(Aw.Sindri.Core.Graph.Runs.GraphA
 const Aw.Sindri.Core.Events.EventTypes.HomeDecisionClarified = "home.decision.clarified" -> string!
 Aw.Sindri.Core.Home.HomePlan.Woke.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSettle!>!
 Aw.Sindri.Core.Home.HomePlan.Woke.init -> void
+Aw.Sindri.Core.Home.HomeChannel
+Aw.Sindri.Core.Home.HomeChannel.Minion = 1 -> Aw.Sindri.Core.Home.HomeChannel
+Aw.Sindri.Core.Home.HomeChannel.Owner = 0 -> Aw.Sindri.Core.Home.HomeChannel
+Aw.Sindri.Core.Home.IMetaOwnerAnswerer
+Aw.Sindri.Core.Home.IMetaOwnerAnswerer.Answer(string! team, int number, string! text, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Boards.BoardCardView.Decisions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.HomeRowId>?
 Aw.Sindri.Core.Boards.BoardCardView.Decisions.init -> void
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Observed.get -> string?
@@ -28582,6 +28663,8 @@ Aw.Sindri.Core.Worktrees.WorktreeMergedHead
 static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.Inspect(Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Worktrees.WorktreeState!>
 static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.IsFullSha(string? sha) -> bool
 static Aw.Sindri.Core.Worktrees.WorktreeMergedHead.Matches(Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, string! path, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+static Aw.Sindri.Core.Worktrees.TerraformClaim.operator !=(Aw.Sindri.Core.Worktrees.TerraformClaim? left, Aw.Sindri.Core.Worktrees.TerraformClaim? right) -> bool
+static Aw.Sindri.Core.Worktrees.TerraformClaim.operator ==(Aw.Sindri.Core.Worktrees.TerraformClaim? left, Aw.Sindri.Core.Worktrees.TerraformClaim? right) -> bool
 Aw.Sindri.Core.Views.ViewsReady
 static Aw.Sindri.Core.Views.ViewsReady.Wait(Aw.Sindri.Core.Views.IProjectorStatus! views, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, string! notDone, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static readonly Aw.Sindri.Core.Views.ViewsReady.Limit -> System.TimeSpan
@@ -28610,6 +28693,20 @@ static Aw.Sindri.Core.Boards.WorktreeTrackingRules.PrFor(Aw.Sindri.Core.Boards.W
 Aw.Sindri.Core.Worktrees.IWorktreeTracking
 Aw.Sindri.Core.Worktrees.IWorktreeTracking.Release(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Worktrees.IWorktreeTracking.Track(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Worktrees.ITerraformClaims
+Aw.Sindri.Core.Worktrees.ITerraformClaims.Conflict(string! worktreePath, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Worktrees.TerraformClaim?>
+Aw.Sindri.Core.Worktrees.IWorktreeChanges
+Aw.Sindri.Core.Worktrees.IWorktreeChanges.Changed(string! path, string! baseCommit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
+Aw.Sindri.Core.Worktrees.IWorktreeChanges.Fingerprint(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Worktrees.TerraformClaim
+Aw.Sindri.Core.Worktrees.TerraformClaim.<Clone>$() -> Aw.Sindri.Core.Worktrees.TerraformClaim!
+Aw.Sindri.Core.Worktrees.TerraformClaim.Deconstruct(out string! Root, out System.Collections.Generic.IReadOnlyList<string!>! Holders) -> void
+Aw.Sindri.Core.Worktrees.TerraformClaim.Equals(Aw.Sindri.Core.Worktrees.TerraformClaim? other) -> bool
+Aw.Sindri.Core.Worktrees.TerraformClaim.Holders.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Worktrees.TerraformClaim.Holders.init -> void
+Aw.Sindri.Core.Worktrees.TerraformClaim.Root.get -> string!
+Aw.Sindri.Core.Worktrees.TerraformClaim.Root.init -> void
+Aw.Sindri.Core.Worktrees.TerraformClaim.TerraformClaim(string! Root, System.Collections.Generic.IReadOnlyList<string!>! Holders) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardMade
 Aw.Sindri.Core.Graph.Blocks.BoardCardMade.BoardId.get -> Aw.Sindri.Core.Ids.BoardId
 Aw.Sindri.Core.Graph.Blocks.BoardCardMade.CardId.get -> Aw.Sindri.Core.Ids.BoardCardId
@@ -29439,12 +29536,10 @@ Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Recorded.get -> Aw.Kernel.Result<bo
 Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Recorded.init -> void
 Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Step.get -> Aw.Sindri.Core.Reviews.Recheck.RecheckStep!
 Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Step.init -> void
-
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Deconstruct(out string! InputDigest, out long RepoId, out int Number, out string! BaseTip, out string? MergeBase, out string! Head, out string? DiffDigest, out int PolicyRevision, out bool Ready, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds, out string! ObservationDigest, out Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence? BotVerdict, out System.DateTimeOffset DecidedAt, out long? Generation) -> void
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Generation.get -> long?
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Generation.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.RecheckSlotUnreadable -> Aw.Kernel.ErrorDefinition!
-
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.ReadinessDecision(string! InputDigest, long RepoId, int Number, string! BaseTip, string? MergeBase, string! Head, string? DiffDigest, int PolicyRevision, bool Ready, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds, string! ObservationDigest, Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence? BotVerdict, System.DateTimeOffset DecidedAt, long? Generation = null) -> void
 Aw.Sindri.Core.Reviews.Recheck.RecheckSlot.Matches(Aw.Sindri.Core.Reviews.Recheck.RecheckSlot! other) -> bool
 Aw.Sindri.Core.Evolve.IProposalStore.Release(Aw.Sindri.Core.Evolve.ProposalId id, string! actor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Evolve.StoredProposal!>!>
@@ -29698,8 +29793,9 @@ Aw.Sindri.Core.Boards.BoardBindingWorkflowState.ActiveRevision.init -> void
 Aw.Sindri.Core.Boards.BoardRow.AutoMove.get -> bool
 Aw.Sindri.Core.Boards.BoardRow.AutoMove.init -> void
 Aw.Sindri.Core.Boards.IBoardBindingDispatcher
-Aw.Sindri.Core.Boards.IBoardBindingDispatcher.ApplyOutcome(Aw.Sindri.Core.Ids.BoardCardId card, Aw.Sindri.Core.Ids.BoardBindingId binding, bool succeeded, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
 Aw.Sindri.Core.Boards.IBoardBindingDispatcher.DispatchTransition(Aw.Sindri.Core.Boards.BoardBindingTransition! transition, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Ids.WorkflowRunId>!>!>
+Aw.Sindri.Core.Boards.IBoardBindingSync
+Aw.Sindri.Core.Boards.IBoardBindingSync.RefreshForWorkflow(Aw.Sindri.Core.Graph.Ids.WorkflowSlug slug, int workflowRevision, string! specHash, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Sindri.Core.Boards.PrBabysitterDecision
 Aw.Sindri.Core.Boards.PrBabysitterDecision.<Clone>$() -> Aw.Sindri.Core.Boards.PrBabysitterDecision!
 Aw.Sindri.Core.Boards.PrBabysitterDecision.Allowed.get -> bool
@@ -30082,9 +30178,13 @@ Aw.Sindri.Core.Sessions.RexWallSyncPlan.TmuxPanes.init -> void
 Aw.Sindri.Core.Sessions.SessionHostRow.RexBlock.get -> string?
 Aw.Sindri.Core.Sessions.SessionHostRow.RexBlock.init -> void
 const Aw.Sindri.Core.Events.EventTypes.RexWallSynced = "rex.wall.synced" -> string!
+const Aw.Sindri.Core.Events.EventTypes.CollisionDetected = "collision.detected" -> string!
 override Aw.Sindri.Core.Events.RexWallSynced.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.RexWallSynced.GetHashCode() -> int
 override Aw.Sindri.Core.Events.RexWallSynced.ToString() -> string!
+override Aw.Sindri.Core.Events.WorktreeCollisionDetected.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.WorktreeCollisionDetected.GetHashCode() -> int
+override Aw.Sindri.Core.Events.WorktreeCollisionDetected.ToString() -> string!
 override Aw.Sindri.Core.Sessions.RexWallPane.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Sessions.RexWallPane.GetHashCode() -> int
 override Aw.Sindri.Core.Sessions.RexWallPane.ToString() -> string!
@@ -30096,6 +30196,8 @@ override Aw.Sindri.Core.Sessions.RexWallSyncPlan.GetHashCode() -> int
 override Aw.Sindri.Core.Sessions.RexWallSyncPlan.ToString() -> string!
 static Aw.Sindri.Core.Events.RexWallSynced.operator !=(Aw.Sindri.Core.Events.RexWallSynced? left, Aw.Sindri.Core.Events.RexWallSynced? right) -> bool
 static Aw.Sindri.Core.Events.RexWallSynced.operator ==(Aw.Sindri.Core.Events.RexWallSynced? left, Aw.Sindri.Core.Events.RexWallSynced? right) -> bool
+static Aw.Sindri.Core.Events.WorktreeCollisionDetected.operator !=(Aw.Sindri.Core.Events.WorktreeCollisionDetected? left, Aw.Sindri.Core.Events.WorktreeCollisionDetected? right) -> bool
+static Aw.Sindri.Core.Events.WorktreeCollisionDetected.operator ==(Aw.Sindri.Core.Events.WorktreeCollisionDetected? left, Aw.Sindri.Core.Events.WorktreeCollisionDetected? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallPane.operator !=(Aw.Sindri.Core.Sessions.RexWallPane? left, Aw.Sindri.Core.Sessions.RexWallPane? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallPane.operator ==(Aw.Sindri.Core.Sessions.RexWallPane? left, Aw.Sindri.Core.Sessions.RexWallPane? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallRatios.HorizontalSplits(int paneCount) -> System.Collections.Generic.IReadOnlyList<int>!
@@ -30106,6 +30208,7 @@ static Aw.Sindri.Core.Sessions.RexWallSyncPlan.operator !=(Aw.Sindri.Core.Sessio
 static Aw.Sindri.Core.Sessions.RexWallSyncPlan.operator ==(Aw.Sindri.Core.Sessions.RexWallSyncPlan? left, Aw.Sindri.Core.Sessions.RexWallSyncPlan? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.AgentTerminalLimitReached -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RexWallPartialSync -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorktreeTerraformRootClaimed -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.Connections.Polling.PrBurstDebounce.DefaultWindow -> System.TimeSpan
 static Aw.Sindri.Core.Sessions.TmuxAttachLine.DefaultArgv(string! session) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Sessions.TmuxAttachLine.NamedArgv(string! server, string! session) -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -30322,8 +30425,10 @@ static Aw.Sindri.Core.Linear.OnCallIntakeRules.IssueDeliveryKey(string! issueRef
 static Aw.Sindri.Core.Linear.OnCallIntakeRules.ResolveRepo(Aw.Sindri.Core.Profile.BoardTriageSettings? settings, string! teamRef, string! teamKey, System.Collections.Generic.IReadOnlyList<string!>! profileRepos) -> string?
 static Aw.Sindri.Core.Profile.BoardTriageSettings.operator !=(Aw.Sindri.Core.Profile.BoardTriageSettings? left, Aw.Sindri.Core.Profile.BoardTriageSettings? right) -> bool
 static Aw.Sindri.Core.Profile.BoardTriageSettings.operator ==(Aw.Sindri.Core.Profile.BoardTriageSettings? left, Aw.Sindri.Core.Profile.BoardTriageSettings? right) -> bool
+static Aw.Sindri.Core.Profile.RepoLivingDocs.For(Aw.Sindri.Core.Profile.SindriProfile! profile) -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Profile.BoardSettings.BoardSettings(Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync = null, Aw.Sindri.Core.Profile.BoardTriageSettings? Triage = null, Aw.Sindri.Core.Profile.BoardBabysitterSettings? Babysitter = null) -> void
 Aw.Sindri.Core.Profile.BoardSettings.Deconstruct(out Aw.Sindri.Core.Profile.BoardPrSyncSettings? PrSync, out Aw.Sindri.Core.Profile.BoardTriageSettings? Triage, out Aw.Sindri.Core.Profile.BoardBabysitterSettings? Babysitter) -> void
+Aw.Sindri.Core.Profile.RepoLivingDocs
 Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser
 static Aw.Sindri.Core.Graph.Runs.GraphConcurrencyParser.Parse(string? mode) -> Aw.Sindri.Core.Graph.Runs.GraphConcurrency
 Aw.Sindri.Core.Graph.Runs.GraphOccurrence
@@ -30364,7 +30469,9 @@ static Aw.Sindri.Core.Boards.BoardSessionOnlyCard.operator ==(Aw.Sindri.Core.Boa
 Aw.Sindri.Core.Boards.ComposedBoard.SessionOnly.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardSessionOnlyCard!>?
 Aw.Sindri.Core.Boards.ComposedBoard.SessionOnly.init -> void
 Aw.Sindri.Core.Boards.BoardLinearColumnMap
-Aw.Sindri.Core.Boards.BoardRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Id, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out string? Repo, out System.DateTimeOffset CreatedAt, out bool AutoMove, out string? ProjectKey) -> void
+Aw.Sindri.Core.Boards.BoardRow.Archived.get -> bool
+Aw.Sindri.Core.Boards.BoardRow.Archived.init -> void
+Aw.Sindri.Core.Boards.BoardRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Id, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out string? Repo, out System.DateTimeOffset CreatedAt, out bool AutoMove, out string? ProjectKey, out bool Archived) -> void
 Aw.Sindri.Core.Boards.BoardRow.ProjectKey.get -> string?
 Aw.Sindri.Core.Boards.BoardRow.ProjectKey.init -> void
 const Aw.Sindri.Core.Boards.DefaultBoard.LinearProjectPrefix = "linear:project/" -> string!
@@ -30378,7 +30485,22 @@ Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Deconstruct(out string! Name, out stri
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.ProjectKey.get -> string?
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.ProjectKey.init -> void
 static Aw.Sindri.Core.Boards.DefaultBoard.TryLinearProjectKey(string? key, out string! suffix) -> bool
-Aw.Sindri.Core.Boards.BoardRow.BoardRow(Aw.Sindri.Core.Ids.BoardId Id, string! Name, System.Collections.Generic.IReadOnlyList<string!>! Columns, string? Repo, System.DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null) -> void
+Aw.Sindri.Core.Boards.BoardRow.BoardRow(Aw.Sindri.Core.Ids.BoardId Id, string! Name, System.Collections.Generic.IReadOnlyList<string!>! Columns, string? Repo, System.DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null, bool Archived = false) -> void
+Aw.Sindri.Core.Events.BoardArchived
+Aw.Sindri.Core.Events.BoardArchived.<Clone>$() -> Aw.Sindri.Core.Events.BoardArchived!
+Aw.Sindri.Core.Events.BoardArchived.Archived.get -> bool
+Aw.Sindri.Core.Events.BoardArchived.Archived.init -> void
+Aw.Sindri.Core.Events.BoardArchived.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Events.BoardArchived.Board.init -> void
+Aw.Sindri.Core.Events.BoardArchived.BoardArchived(Aw.Sindri.Core.Ids.BoardId Board, bool Archived = true) -> void
+Aw.Sindri.Core.Events.BoardArchived.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out bool Archived) -> void
+Aw.Sindri.Core.Events.BoardArchived.Equals(Aw.Sindri.Core.Events.BoardArchived? other) -> bool
+const Aw.Sindri.Core.Events.EventTypes.BoardArchived = "board.archived" -> string!
+override Aw.Sindri.Core.Events.BoardArchived.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardArchived.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardArchived.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardArchived.operator !=(Aw.Sindri.Core.Events.BoardArchived? left, Aw.Sindri.Core.Events.BoardArchived? right) -> bool
+static Aw.Sindri.Core.Events.BoardArchived.operator ==(Aw.Sindri.Core.Events.BoardArchived? left, Aw.Sindri.Core.Events.BoardArchived? right) -> bool
 static Aw.Sindri.Core.Boards.BoardLinearColumnMap.Map(string? stateType, System.Collections.Generic.IReadOnlyList<string!>! columns, bool alreadyOnBoard) -> string?
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.BoardToCreate(string! Name, string? Repo = null, string? ProjectKey = null) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardMade.BoardMade(Aw.Sindri.Core.Ids.BoardId BoardId, string! Name, string? Repo, string? ProjectKey = null) -> void
@@ -30389,7 +30511,42 @@ Aw.Sindri.Core.Boards.BoardCardRow.Archived.get -> bool
 Aw.Sindri.Core.Boards.BoardCardRow.Archived.init -> void
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.get -> bool
 Aw.Sindri.Core.Events.BoardCardMoved.Archived.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.<Clone>$() -> Aw.Sindri.Core.Events.WorktreeCollisionDetected!
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Deconstruct(out string! Repo, out Aw.Sindri.Core.Ids.WorktreeId First, out Aw.Sindri.Core.Ids.WorktreeId Second, out System.Collections.Generic.IReadOnlyList<string!>! Files, out string? TerraformRoot, out Aw.Sindri.Core.Events.CollisionSeverity Severity) -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Equals(Aw.Sindri.Core.Events.WorktreeCollisionDetected? other) -> bool
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Files.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Files.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.First.get -> Aw.Sindri.Core.Ids.WorktreeId
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.First.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Repo.get -> string!
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Repo.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Second.get -> Aw.Sindri.Core.Ids.WorktreeId
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Second.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Severity.get -> Aw.Sindri.Core.Events.CollisionSeverity
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.Severity.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.TerraformRoot.get -> string?
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.TerraformRoot.init -> void
+Aw.Sindri.Core.Events.WorktreeCollisionDetected.WorktreeCollisionDetected(string! Repo, Aw.Sindri.Core.Ids.WorktreeId First, Aw.Sindri.Core.Ids.WorktreeId Second, System.Collections.Generic.IReadOnlyList<string!>! Files, string? TerraformRoot, Aw.Sindri.Core.Events.CollisionSeverity Severity) -> void
 Aw.Sindri.Core.Graph.Blocks.IBoardSettlePort.SettleByPr(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, string! pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardSettled?>!>
+Aw.Sindri.Core.Profile.McpProfileSettings
+Aw.Sindri.Core.Profile.McpProfileSettings.<Clone>$() -> Aw.Sindri.Core.Profile.McpProfileSettings!
+Aw.Sindri.Core.Profile.McpProfileSettings.Deconstruct(out string? Surface) -> void
+Aw.Sindri.Core.Profile.McpProfileSettings.Equals(Aw.Sindri.Core.Profile.McpProfileSettings? other) -> bool
+Aw.Sindri.Core.Profile.McpProfileSettings.McpProfileSettings(string? Surface = null) -> void
+Aw.Sindri.Core.Profile.McpProfileSettings.Surface.get -> string?
+Aw.Sindri.Core.Profile.McpProfileSettings.Surface.init -> void
+Aw.Sindri.Core.Profile.SindriProfile.Mcp.get -> Aw.Sindri.Core.Profile.McpProfileSettings?
+Aw.Sindri.Core.Profile.SindriProfile.Mcp.init -> void
+const Aw.Sindri.Core.Profile.McpProfileSettings.Compact = "compact" -> string!
+const Aw.Sindri.Core.Profile.McpProfileSettings.DefaultSurface = "full" -> string!
+const Aw.Sindri.Core.Profile.McpProfileSettings.Full = "full" -> string!
+override Aw.Sindri.Core.Profile.McpProfileSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.McpProfileSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.McpProfileSettings.ToString() -> string!
+static Aw.Sindri.Core.Profile.McpProfileSettings.IsCompact(Aw.Sindri.Core.Profile.McpProfileSettings? settings) -> bool
+static Aw.Sindri.Core.Profile.McpProfileSettings.operator !=(Aw.Sindri.Core.Profile.McpProfileSettings? left, Aw.Sindri.Core.Profile.McpProfileSettings? right) -> bool
+static Aw.Sindri.Core.Profile.McpProfileSettings.operator ==(Aw.Sindri.Core.Profile.McpProfileSettings? left, Aw.Sindri.Core.Profile.McpProfileSettings? right) -> bool
 Aw.Sindri.Core.Memory.ReservedMemoryNames
 const Aw.Sindri.Core.Memory.ReservedMemoryNames.RouterCorrections = "router-corrections" -> string!
 const Aw.Sindri.Core.Memory.ReservedMemoryNames.StandingInstructions = "standing-instructions" -> string!
@@ -30433,7 +30590,7 @@ Aw.Sindri.Core.Triage.TriageState.Open = 0 -> Aw.Sindri.Core.Triage.TriageState
 Aw.Sindri.Core.Triage.TriageState.Settled = 2 -> Aw.Sindri.Core.Triage.TriageState
 const Aw.Sindri.Core.Events.EventTypes.TriageReopened = "triage.reopened" -> string!
 const Aw.Sindri.Core.Views.ViewNames.InboxTriage = "inbox-triage" -> string!
-const Aw.Sindri.Core.Views.ViewSchema.Version = 48 -> int
+const Aw.Sindri.Core.Views.ViewSchema.Version = 49 -> int
 override Aw.Sindri.Core.Events.TriageReopened.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.TriageReopened.GetHashCode() -> int
 override Aw.Sindri.Core.Events.TriageReopened.ToString() -> string!
@@ -30642,11 +30799,285 @@ Aw.Sindri.Core.Boards.BoardCardRunSummary.Equals(Aw.Sindri.Core.Boards.BoardCard
 override Aw.Sindri.Core.Boards.BoardCardRunSummary.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Boards.BoardCardRunSummary.GetHashCode() -> int
 override Aw.Sindri.Core.Boards.BoardCardRunSummary.ToString() -> string!
+override Aw.Sindri.Core.Boards.WorktreeCollision.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.WorktreeCollision.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.WorktreeCollision.ToString() -> string!
+override Aw.Sindri.Core.Boards.WorktreeChangeSet.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.WorktreeChangeSet.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.WorktreeChangeSet.ToString() -> string!
 static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator !=(Aw.Sindri.Core.Boards.BoardCardRunSummary? left, Aw.Sindri.Core.Boards.BoardCardRunSummary? right) -> bool
 static Aw.Sindri.Core.Boards.BoardCardRunSummary.operator ==(Aw.Sindri.Core.Boards.BoardCardRunSummary? left, Aw.Sindri.Core.Boards.BoardCardRunSummary? right) -> bool
+static Aw.Sindri.Core.Boards.WorktreeCollision.operator !=(Aw.Sindri.Core.Boards.WorktreeCollision? left, Aw.Sindri.Core.Boards.WorktreeCollision? right) -> bool
+static Aw.Sindri.Core.Boards.WorktreeCollision.operator ==(Aw.Sindri.Core.Boards.WorktreeCollision? left, Aw.Sindri.Core.Boards.WorktreeCollision? right) -> bool
+static Aw.Sindri.Core.Boards.WorktreeCollisionRules.Claimants(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.WorktreeChangeSet!>! diffs, System.Collections.Generic.IReadOnlySet<string!>! roots, string! root) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Boards.WorktreeCollisionRules.Detect(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.WorktreeChangeSet!>! diffs, System.Collections.Generic.IReadOnlySet<string!>! roots) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.WorktreeCollision!>!
+static Aw.Sindri.Core.Boards.WorktreeCollisionRules.IsRootMarker(string! path) -> bool
+static Aw.Sindri.Core.Boards.WorktreeCollisionRules.RootsOf(System.Collections.Generic.IEnumerable<string!>! paths) -> System.Collections.Generic.IReadOnlySet<string!>!
+static Aw.Sindri.Core.Boards.WorktreeChangeSet.operator !=(Aw.Sindri.Core.Boards.WorktreeChangeSet? left, Aw.Sindri.Core.Boards.WorktreeChangeSet? right) -> bool
+static Aw.Sindri.Core.Boards.WorktreeChangeSet.operator ==(Aw.Sindri.Core.Boards.WorktreeChangeSet? left, Aw.Sindri.Core.Boards.WorktreeChangeSet? right) -> bool
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.get -> Aw.Sindri.Core.Boards.BoardCardRunSummary?
 Aw.Sindri.Core.Boards.BoardCardView.LatestRun.init -> void
+Aw.Sindri.Core.Events.CollisionSeverity
+Aw.Sindri.Core.Events.CollisionSeverity.Blocking = 1 -> Aw.Sindri.Core.Events.CollisionSeverity
+Aw.Sindri.Core.Events.CollisionSeverity.Warning = 0 -> Aw.Sindri.Core.Events.CollisionSeverity
+Aw.Sindri.Core.Boards.WorktreeCollision
+Aw.Sindri.Core.Boards.WorktreeCollision.<Clone>$() -> Aw.Sindri.Core.Boards.WorktreeCollision!
+Aw.Sindri.Core.Boards.WorktreeCollision.Deconstruct(out string! First, out string! Second, out System.Collections.Generic.IReadOnlyList<string!>! Files, out string? TerraformRoot, out Aw.Sindri.Core.Events.CollisionSeverity Severity) -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.Equals(Aw.Sindri.Core.Boards.WorktreeCollision? other) -> bool
+Aw.Sindri.Core.Boards.WorktreeCollision.Files.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.WorktreeCollision.Files.init -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.First.get -> string!
+Aw.Sindri.Core.Boards.WorktreeCollision.First.init -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.Second.get -> string!
+Aw.Sindri.Core.Boards.WorktreeCollision.Second.init -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.Severity.get -> Aw.Sindri.Core.Events.CollisionSeverity
+Aw.Sindri.Core.Boards.WorktreeCollision.Severity.init -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.TerraformRoot.get -> string?
+Aw.Sindri.Core.Boards.WorktreeCollision.TerraformRoot.init -> void
+Aw.Sindri.Core.Boards.WorktreeCollision.WorktreeCollision(string! First, string! Second, System.Collections.Generic.IReadOnlyList<string!>! Files, string? TerraformRoot, Aw.Sindri.Core.Events.CollisionSeverity Severity) -> void
+Aw.Sindri.Core.Boards.WorktreeCollisionRules
+Aw.Sindri.Core.Boards.WorktreeChangeSet
+Aw.Sindri.Core.Boards.WorktreeChangeSet.<Clone>$() -> Aw.Sindri.Core.Boards.WorktreeChangeSet!
+Aw.Sindri.Core.Boards.WorktreeChangeSet.Deconstruct(out string! Worktree, out System.Collections.Generic.IReadOnlyList<string!>! Files) -> void
+Aw.Sindri.Core.Boards.WorktreeChangeSet.Equals(Aw.Sindri.Core.Boards.WorktreeChangeSet? other) -> bool
+Aw.Sindri.Core.Boards.WorktreeChangeSet.Files.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.WorktreeChangeSet.Files.init -> void
+Aw.Sindri.Core.Boards.WorktreeChangeSet.Worktree.get -> string!
+Aw.Sindri.Core.Boards.WorktreeChangeSet.Worktree.init -> void
+Aw.Sindri.Core.Boards.WorktreeChangeSet.WorktreeChangeSet(string! Worktree, System.Collections.Generic.IReadOnlyList<string!>! Files) -> void
 static Aw.Sindri.Core.Sandbox.Plan.SeatbeltProfile.TraversalAncestors(Aw.Sindri.Core.Sandbox.Plan.SandboxPlan! plan) -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.Sindri.Core.Boards.IBoardRunOutcomes
+Aw.Sindri.Core.Boards.IBoardRunOutcomes.Settle(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+Aw.Sindri.Core.Boards.IBoardRunOutcomes.SettleEnded(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Sindri.Core.Events.BoardBindingSettled
+const Aw.Sindri.Core.Events.EventTypes.BoardBindingSettled = "board.binding.settled" -> string!
+Aw.Sindri.Core.Events.BoardBindingSettled.<Clone>$() -> Aw.Sindri.Core.Events.BoardBindingSettled!
+Aw.Sindri.Core.Events.BoardBindingSettled.BoardBindingSettled(Aw.Sindri.Core.Ids.BoardCardId Card, bool Moved, string! Reason, string? Column = null, Aw.Sindri.Core.Graph.Ids.WorkflowRunId? Run = null, Aw.Sindri.Core.Ids.BoardBindingId? Binding = null) -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out bool Moved, out string! Reason, out string? Column, out Aw.Sindri.Core.Graph.Ids.WorkflowRunId? Run, out Aw.Sindri.Core.Ids.BoardBindingId? Binding) -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Equals(Aw.Sindri.Core.Events.BoardBindingSettled? other) -> bool
+Aw.Sindri.Core.Events.BoardBindingSettled.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardBindingSettled.Card.init -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Moved.get -> bool
+Aw.Sindri.Core.Events.BoardBindingSettled.Moved.init -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Reason.get -> string!
+Aw.Sindri.Core.Events.BoardBindingSettled.Reason.init -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Column.get -> string?
+Aw.Sindri.Core.Events.BoardBindingSettled.Column.init -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId?
+Aw.Sindri.Core.Events.BoardBindingSettled.Run.init -> void
+Aw.Sindri.Core.Events.BoardBindingSettled.Binding.get -> Aw.Sindri.Core.Ids.BoardBindingId?
+Aw.Sindri.Core.Events.BoardBindingSettled.Binding.init -> void
+override Aw.Sindri.Core.Events.BoardBindingSettled.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardBindingSettled.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardBindingSettled.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardBindingSettled.operator !=(Aw.Sindri.Core.Events.BoardBindingSettled? left, Aw.Sindri.Core.Events.BoardBindingSettled? right) -> bool
+static Aw.Sindri.Core.Events.BoardBindingSettled.operator ==(Aw.Sindri.Core.Events.BoardBindingSettled? left, Aw.Sindri.Core.Events.BoardBindingSettled? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardAutoMove
+Aw.Sindri.Core.Boards.BoardCardAutoMove.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardAutoMove!
+Aw.Sindri.Core.Boards.BoardCardAutoMove.BoardCardAutoMove(string! Reason, string! Text, System.DateTimeOffset At, Aw.Sindri.Core.Graph.Ids.WorkflowRunId? Run = null) -> void
+Aw.Sindri.Core.Boards.BoardCardAutoMove.Deconstruct(out string! Reason, out string! Text, out System.DateTimeOffset At, out Aw.Sindri.Core.Graph.Ids.WorkflowRunId? Run) -> void
+Aw.Sindri.Core.Boards.BoardCardAutoMove.Equals(Aw.Sindri.Core.Boards.BoardCardAutoMove? other) -> bool
+Aw.Sindri.Core.Boards.BoardCardAutoMove.Reason.get -> string!
+Aw.Sindri.Core.Boards.BoardCardAutoMove.Reason.init -> void
+Aw.Sindri.Core.Boards.BoardCardAutoMove.Text.get -> string!
+Aw.Sindri.Core.Boards.BoardCardAutoMove.Text.init -> void
+Aw.Sindri.Core.Boards.BoardCardAutoMove.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId?
+Aw.Sindri.Core.Boards.BoardCardAutoMove.Run.init -> void
+Aw.Sindri.Core.Boards.BoardCardAutoMove.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.BoardCardAutoMove.At.init -> void
+override Aw.Sindri.Core.Boards.BoardCardAutoMove.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardAutoMove.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardAutoMove.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardAutoMove.operator !=(Aw.Sindri.Core.Boards.BoardCardAutoMove? left, Aw.Sindri.Core.Boards.BoardCardAutoMove? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardAutoMove.operator ==(Aw.Sindri.Core.Boards.BoardCardAutoMove? left, Aw.Sindri.Core.Boards.BoardCardAutoMove? right) -> bool
+Aw.Sindri.Core.Events.BoardCardMoved.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId?
+Aw.Sindri.Core.Events.BoardCardMoved.Run.init -> void
+Aw.Sindri.Core.Boards.BoardCardMoving.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId?
+Aw.Sindri.Core.Boards.BoardCardMoving.Run.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.AutoMove.get -> Aw.Sindri.Core.Boards.BoardCardAutoMove?
+Aw.Sindri.Core.Boards.BoardCardRow.AutoMove.init -> void
+Aw.Sindri.Core.Boards.BoardCardChange.AutoMove = 8 -> Aw.Sindri.Core.Boards.BoardCardChange
+Aw.Sindri.Core.Boards.BoardAutoChain
+Aw.Sindri.Core.Boards.BoardAutoMoveReasons
+Aw.Sindri.Core.Boards.BoardBindingCircles
+static Aw.Sindri.Core.Boards.BoardAutoChain.IsPerson(string! actor) -> bool
+static Aw.Sindri.Core.Boards.BoardAutoChain.Stops(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardCardHistoryRow!>! history, string! column, bool entered) -> bool
+static Aw.Sindri.Core.Boards.BoardAutoMoveReasons.Text(string! reason, string? column) -> string?
+static Aw.Sindri.Core.Boards.BoardBindingCircles.Find(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardBindingRow!>! bindings, Aw.Sindri.Core.Ids.BoardBindingId self, string! column, string! eventKind, string! destination) -> System.Collections.Generic.IReadOnlyList<string!>?
+static Aw.Sindri.Core.Boards.BoardBindingCircles.Sentences(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardBindingRow!>! bindings) -> System.Collections.Generic.IReadOnlyList<string!>!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.Moved = "moved" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.RunNotSucceeded = "run-not-succeeded" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.AutoMoveOff = "auto-move-off" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.BindingChanged = "binding-changed" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MovedByPerson = "moved-by-person" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MovedMeanwhile = "moved-meanwhile" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MovedByWorkflow = "moved-by-workflow" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.HandsOff = "hands-off" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.ChainStopped = "chain-stopped" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.AlreadyThere = "already-there" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.CardGone = "card-gone" -> string!
+Aw.Sindri.Core.Events.GatewayTokenMinted
+Aw.Sindri.Core.Events.GatewayTokenMinted.<Clone>$() -> Aw.Sindri.Core.Events.GatewayTokenMinted!
+Aw.Sindri.Core.Events.GatewayTokenMinted.Code.get -> string!
+Aw.Sindri.Core.Events.GatewayTokenMinted.Code.init -> void
+Aw.Sindri.Core.Events.GatewayTokenMinted.Deconstruct(out string! Target, out string! Code) -> void
+Aw.Sindri.Core.Events.GatewayTokenMinted.Equals(Aw.Sindri.Core.Events.GatewayTokenMinted? other) -> bool
+Aw.Sindri.Core.Events.GatewayTokenMinted.GatewayTokenMinted(string! Target, string! Code) -> void
+Aw.Sindri.Core.Events.GatewayTokenMinted.Target.get -> string!
+Aw.Sindri.Core.Events.GatewayTokenMinted.Target.init -> void
+Aw.Sindri.Core.Gateway.GatewayGrant
+Aw.Sindri.Core.Gateway.GatewayGrant.<Clone>$() -> Aw.Sindri.Core.Gateway.GatewayGrant!
+Aw.Sindri.Core.Gateway.GatewayGrant.Deconstruct(out string! Token, out System.DateTimeOffset ExpiresAt) -> void
+Aw.Sindri.Core.Gateway.GatewayGrant.Equals(Aw.Sindri.Core.Gateway.GatewayGrant? other) -> bool
+Aw.Sindri.Core.Gateway.GatewayGrant.ExpiresAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Gateway.GatewayGrant.ExpiresAt.init -> void
+Aw.Sindri.Core.Gateway.GatewayGrant.GatewayGrant(string! Token, System.DateTimeOffset ExpiresAt) -> void
+Aw.Sindri.Core.Gateway.GatewayGrant.Token.get -> string!
+Aw.Sindri.Core.Gateway.GatewayGrant.Token.init -> void
+Aw.Sindri.Core.Gateway.IGatewayTokens
+Aw.Sindri.Core.Gateway.IGatewayTokens.Mint(Aw.Sindri.Core.Ids.RepoName repo, System.TimeSpan lifetime) -> Aw.Sindri.Core.Gateway.GatewayGrant!
+Aw.Sindri.Core.Gateway.IGatewayTokens.Resolve(string? presented) -> Aw.Sindri.Core.Ids.RepoName?
+Aw.Sindri.Core.Profile.GatewayProfileSettings
+Aw.Sindri.Core.Profile.GatewayProfileSettings.<Clone>$() -> Aw.Sindri.Core.Profile.GatewayProfileSettings!
+Aw.Sindri.Core.Profile.GatewayProfileSettings.Deconstruct(out bool? Enabled) -> void
+Aw.Sindri.Core.Profile.GatewayProfileSettings.Enabled.get -> bool?
+Aw.Sindri.Core.Profile.GatewayProfileSettings.Enabled.init -> void
+Aw.Sindri.Core.Profile.GatewayProfileSettings.Equals(Aw.Sindri.Core.Profile.GatewayProfileSettings? other) -> bool
+Aw.Sindri.Core.Profile.GatewayProfileSettings.GatewayProfileSettings(bool? Enabled = null) -> void
+Aw.Sindri.Core.Profile.HarnessProfileSettings
+Aw.Sindri.Core.Profile.HarnessProfileSettings.<Clone>$() -> Aw.Sindri.Core.Profile.HarnessProfileSettings!
+Aw.Sindri.Core.Profile.HarnessProfileSettings.Deconstruct(out Aw.Sindri.Core.Profile.GatewayProfileSettings? Gateway) -> void
+Aw.Sindri.Core.Profile.HarnessProfileSettings.Equals(Aw.Sindri.Core.Profile.HarnessProfileSettings? other) -> bool
+Aw.Sindri.Core.Profile.HarnessProfileSettings.Gateway.get -> Aw.Sindri.Core.Profile.GatewayProfileSettings?
+Aw.Sindri.Core.Profile.HarnessProfileSettings.Gateway.init -> void
+Aw.Sindri.Core.Profile.HarnessProfileSettings.HarnessProfileSettings(Aw.Sindri.Core.Profile.GatewayProfileSettings? Gateway = null) -> void
+Aw.Sindri.Core.Profile.SindriProfile.Harness.get -> Aw.Sindri.Core.Profile.HarnessProfileSettings?
+Aw.Sindri.Core.Profile.SindriProfile.Harness.init -> void
+const Aw.Sindri.Core.Events.EventTypes.GatewayTokenMinted = "gateway.token.minted" -> string!
+override Aw.Sindri.Core.Events.GatewayTokenMinted.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.GatewayTokenMinted.GetHashCode() -> int
+override Aw.Sindri.Core.Events.GatewayTokenMinted.ToString() -> string!
+override Aw.Sindri.Core.Gateway.GatewayGrant.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Gateway.GatewayGrant.GetHashCode() -> int
+override Aw.Sindri.Core.Gateway.GatewayGrant.ToString() -> string!
+override Aw.Sindri.Core.Profile.GatewayProfileSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.GatewayProfileSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.GatewayProfileSettings.ToString() -> string!
+override Aw.Sindri.Core.Profile.HarnessProfileSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.HarnessProfileSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.HarnessProfileSettings.ToString() -> string!
+static Aw.Sindri.Core.Events.GatewayTokenMinted.operator !=(Aw.Sindri.Core.Events.GatewayTokenMinted? left, Aw.Sindri.Core.Events.GatewayTokenMinted? right) -> bool
+static Aw.Sindri.Core.Events.GatewayTokenMinted.operator ==(Aw.Sindri.Core.Events.GatewayTokenMinted? left, Aw.Sindri.Core.Events.GatewayTokenMinted? right) -> bool
+static Aw.Sindri.Core.Gateway.GatewayGrant.operator !=(Aw.Sindri.Core.Gateway.GatewayGrant? left, Aw.Sindri.Core.Gateway.GatewayGrant? right) -> bool
+static Aw.Sindri.Core.Gateway.GatewayGrant.operator ==(Aw.Sindri.Core.Gateway.GatewayGrant? left, Aw.Sindri.Core.Gateway.GatewayGrant? right) -> bool
+static Aw.Sindri.Core.Profile.GatewayProfileSettings.operator !=(Aw.Sindri.Core.Profile.GatewayProfileSettings? left, Aw.Sindri.Core.Profile.GatewayProfileSettings? right) -> bool
+static Aw.Sindri.Core.Profile.GatewayProfileSettings.operator ==(Aw.Sindri.Core.Profile.GatewayProfileSettings? left, Aw.Sindri.Core.Profile.GatewayProfileSettings? right) -> bool
+static Aw.Sindri.Core.Profile.HarnessProfileSettings.GatewayEnabled(Aw.Sindri.Core.Profile.HarnessProfileSettings? settings) -> bool
+static Aw.Sindri.Core.Profile.HarnessProfileSettings.operator !=(Aw.Sindri.Core.Profile.HarnessProfileSettings? left, Aw.Sindri.Core.Profile.HarnessProfileSettings? right) -> bool
+static Aw.Sindri.Core.Profile.HarnessProfileSettings.operator ==(Aw.Sindri.Core.Profile.HarnessProfileSettings? left, Aw.Sindri.Core.Profile.HarnessProfileSettings? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.GatewayNoRepo -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GatewayOff -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GatewayUnauthorized -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GatewayRepoMismatch -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Billing.QuotaLedger
+Aw.Sindri.Core.Billing.QuotaLedger.DailyCapUsd.get -> decimal
+Aw.Sindri.Core.Billing.QuotaLedger.Expire(System.DateTimeOffset now) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Billing.QuotaReservation!>!
+Aw.Sindri.Core.Billing.QuotaLedger.HeldUsd.get -> decimal
+Aw.Sindri.Core.Billing.QuotaLedger.QuotaLedger(decimal dailyCapUsd, System.TimeSpan leaseTtl) -> void
+Aw.Sindri.Core.Billing.QuotaLedger.SpentUsd.get -> decimal
+Aw.Sindri.Core.Billing.QuotaReservation
+Aw.Sindri.Core.Billing.QuotaReservation.<Clone>$() -> Aw.Sindri.Core.Billing.QuotaReservation!
+Aw.Sindri.Core.Billing.QuotaReservation.Equals(Aw.Sindri.Core.Billing.QuotaReservation? other) -> bool
+Aw.Sindri.Core.Billing.QuotaReservation.ExpiresAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Billing.QuotaReservation.ExpiresAt.init -> void
+Aw.Sindri.Core.Billing.QuotaReservation.Id.init -> void
+Aw.Sindri.Core.Billing.QuotaReservation.State.get -> Aw.Sindri.Core.Billing.QuotaReservationState
+Aw.Sindri.Core.Billing.QuotaReservation.State.init -> void
+Aw.Sindri.Core.Billing.QuotaReservation.WorstUsd.get -> decimal
+Aw.Sindri.Core.Billing.QuotaReservation.WorstUsd.init -> void
+Aw.Sindri.Core.Billing.QuotaReservationState
+Aw.Sindri.Core.Billing.QuotaReservationState.Aborting = 2 -> Aw.Sindri.Core.Billing.QuotaReservationState
+Aw.Sindri.Core.Billing.QuotaReservationState.Held = 1 -> Aw.Sindri.Core.Billing.QuotaReservationState
+Aw.Sindri.Core.Billing.QuotaStage
+Aw.Sindri.Core.Billing.QuotaStage.CheaperOrSecondary = 2 -> Aw.Sindri.Core.Billing.QuotaStage
+Aw.Sindri.Core.Billing.QuotaStage.ExtraUsage = 3 -> Aw.Sindri.Core.Billing.QuotaStage
+Aw.Sindri.Core.Billing.QuotaStage.IncludedPrimary = 1 -> Aw.Sindri.Core.Billing.QuotaStage
+Aw.Sindri.Core.Billing.QuotaStages
+const Aw.Sindri.Core.Billing.QuotaStages.DefaultSoftCap = 0.8 -> double
+override Aw.Sindri.Core.Billing.QuotaReservation.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Billing.QuotaReservation.GetHashCode() -> int
+override Aw.Sindri.Core.Billing.QuotaReservation.ToString() -> string!
+static Aw.Sindri.Core.Billing.QuotaReservation.operator !=(Aw.Sindri.Core.Billing.QuotaReservation? left, Aw.Sindri.Core.Billing.QuotaReservation? right) -> bool
+static Aw.Sindri.Core.Billing.QuotaReservation.operator ==(Aw.Sindri.Core.Billing.QuotaReservation? left, Aw.Sindri.Core.Billing.QuotaReservation? right) -> bool
+static Aw.Sindri.Core.Billing.QuotaStages.Choose(double? primaryUsed, bool cheaperTierAvailable, (double? Used, bool Present)? secondary, double softCap = 0.8) -> Aw.Kernel.Result<Aw.Sindri.Core.Billing.QuotaStage>!
+static readonly Aw.Sindri.Core.SindriErrors.QuotaCapReached -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.QuotaReservationInvalid -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.QuotaUnknown -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Billing.QuotaLedger.Aborted(Aw.Sindri.Core.Ids.QuotaReservationId id, decimal actualUsd) -> bool
+Aw.Sindri.Core.Billing.QuotaLedger.Heartbeat(Aw.Sindri.Core.Ids.QuotaReservationId id, System.DateTimeOffset now) -> bool
+Aw.Sindri.Core.Billing.QuotaLedger.Reserve(string! run, decimal worstUsd, System.DateTimeOffset now) -> Aw.Kernel.Result<Aw.Sindri.Core.Billing.QuotaReservation!>!
+Aw.Sindri.Core.Billing.QuotaLedger.Settle(Aw.Sindri.Core.Ids.QuotaReservationId id, decimal actualUsd) -> bool
+Aw.Sindri.Core.Billing.QuotaReservation.Deconstruct(out Aw.Sindri.Core.Ids.QuotaReservationId Id, out string! Run, out decimal WorstUsd, out System.DateTimeOffset ExpiresAt, out Aw.Sindri.Core.Billing.QuotaReservationState State) -> void
+Aw.Sindri.Core.Billing.QuotaReservation.Id.get -> Aw.Sindri.Core.Ids.QuotaReservationId
+Aw.Sindri.Core.Billing.QuotaReservation.QuotaReservation(Aw.Sindri.Core.Ids.QuotaReservationId Id, string! Run, decimal WorstUsd, System.DateTimeOffset ExpiresAt, Aw.Sindri.Core.Billing.QuotaReservationState State) -> void
+Aw.Sindri.Core.Billing.QuotaReservation.Run.get -> string!
+Aw.Sindri.Core.Billing.QuotaReservation.Run.init -> void
+Aw.Sindri.Core.Ids.QuotaReservationId
+Aw.Sindri.Core.Ids.QuotaReservationId.Equals(Aw.Sindri.Core.Ids.QuotaReservationId other) -> bool
+Aw.Sindri.Core.Ids.QuotaReservationId.Equals(Aw.Sindri.Core.Ids.QuotaReservationId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Ids.QuotaReservationId>! comparer) -> bool
+Aw.Sindri.Core.Ids.QuotaReservationId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Ids.QuotaReservationId.IsInitialized() -> bool
+Aw.Sindri.Core.Ids.QuotaReservationId.QuotaReservationId() -> void
+Aw.Sindri.Core.Ids.QuotaReservationId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Ids.QuotaReservationId.Value.get -> string!
+override Aw.Sindri.Core.Ids.QuotaReservationId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Ids.QuotaReservationId.GetHashCode() -> int
+override Aw.Sindri.Core.Ids.QuotaReservationId.ToString() -> string!
+static Aw.Sindri.Core.Ids.QuotaReservationId.From(string! value) -> Aw.Sindri.Core.Ids.QuotaReservationId
+static Aw.Sindri.Core.Ids.QuotaReservationId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Ids.QuotaReservationId
+static Aw.Sindri.Core.Ids.QuotaReservationId.TryFrom(string? value, out Aw.Sindri.Core.Ids.QuotaReservationId vo) -> bool
+static Aw.Sindri.Core.Ids.QuotaReservationId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.QuotaReservationId result) -> bool
+static Aw.Sindri.Core.Ids.QuotaReservationId.operator !=(Aw.Sindri.Core.Ids.QuotaReservationId left, Aw.Sindri.Core.Ids.QuotaReservationId right) -> bool
+static Aw.Sindri.Core.Ids.QuotaReservationId.operator ==(Aw.Sindri.Core.Ids.QuotaReservationId left, Aw.Sindri.Core.Ids.QuotaReservationId right) -> bool
+Aw.Sindri.Core.Launch.PromptCacheSwitchGuard
+Aw.Sindri.Core.Launch.RiskFloors
+Aw.Sindri.Core.Launches.CacheReadWeight
+const Aw.Sindri.Core.Launch.PromptCacheSwitchGuard.DefaultMinTokens = 50000 -> long
+const Aw.Sindri.Core.Launch.RiskFloors.IacTerraform = "iac:terraform" -> string!
+const Aw.Sindri.Core.Launch.RiskFloors.ProdDestroy = "prod:destroy" -> string!
+const Aw.Sindri.Core.Launch.RiskFloors.SecurityAuth = "security:auth" -> string!
+const Aw.Sindri.Core.Launches.CacheReadWeight.Factor = 0.10 -> decimal
+static Aw.Sindri.Core.Launch.PromptCacheSwitchGuard.Holds(long cacheReadTokens, int currentOrder, int candidateOrder, long minTokens = 50000) -> bool
+static Aw.Sindri.Core.Launch.RiskFloors.FloorOf(string? brief) -> Aw.Sindri.Core.Launch.ModelTier
+static Aw.Sindri.Core.Launch.RiskFloors.TagsOf(string? brief) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Launches.CacheReadWeight.Weighted(long inputTokens, long outputTokens, long? cacheReadTokens) -> long
+Aw.Sindri.Core.Memory.MemoryContentHash
+Aw.Sindri.Core.Memory.MemoryProjection
+Aw.Sindri.Core.Memory.MemoryProvenance.ContentHash.get -> string?
+Aw.Sindri.Core.Memory.MemoryProvenance.ContentHash.init -> void
+Aw.Sindri.Core.Memory.MemoryProvenance.Provider.get -> string?
+Aw.Sindri.Core.Memory.MemoryProvenance.Provider.init -> void
+Aw.Sindri.Core.Memory.MemoryProvenance.Scope.get -> string?
+Aw.Sindri.Core.Memory.MemoryProvenance.Scope.init -> void
+Aw.Sindri.Core.Memory.MemoryProvenance.SourcePath.get -> string?
+Aw.Sindri.Core.Memory.MemoryProvenance.SourcePath.init -> void
+Aw.Sindri.Core.Memory.MemoryProvenance.TrustLevel.get -> Aw.Sindri.Core.Memory.MemoryTrustLevel?
+Aw.Sindri.Core.Memory.MemoryProvenance.TrustLevel.init -> void
+Aw.Sindri.Core.Memory.MemoryTrustLevel
+Aw.Sindri.Core.Memory.MemoryTrustLevel.AgentWritten = 0 -> Aw.Sindri.Core.Memory.MemoryTrustLevel
+Aw.Sindri.Core.Memory.MemoryTrustLevel.Imported = 1 -> Aw.Sindri.Core.Memory.MemoryTrustLevel
+Aw.Sindri.Core.Memory.MemoryTrustLevel.OwnerAuthored = 2 -> Aw.Sindri.Core.Memory.MemoryTrustLevel
+const Aw.Sindri.Core.Memory.MemoryProjection.End = "<!-- sindri:memory:end -->" -> string!
+const Aw.Sindri.Core.Memory.MemoryProjection.Start = "<!-- sindri:memory:start -->" -> string!
+static Aw.Sindri.Core.Memory.MemoryContentHash.Of(string! text) -> string!
+static Aw.Sindri.Core.Memory.MemoryDedupe.FindExact(Aw.Sindri.Core.Memory.MemoryProvenance! provenance, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Memory.MemoryFact!>! existing) -> Aw.Sindri.Core.Memory.MemoryFact?
+static Aw.Sindri.Core.Memory.MemoryDedupe.FindExact(Aw.Sindri.Core.Memory.MemoryFact! incoming, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Memory.MemoryFact!>! existing) -> Aw.Sindri.Core.Memory.MemoryFact?
+static Aw.Sindri.Core.Memory.MemoryProjection.Apply(string! file, string! block) -> string!
+static Aw.Sindri.Core.Memory.MemoryProjection.Render(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Memory.MemoryFact!>! facts) -> string!
+static Aw.Sindri.Core.Memory.MemoryDedupe.Upgrades(Aw.Sindri.Core.Memory.MemoryFact! existing, Aw.Sindri.Core.Memory.MemoryFact! incoming) -> Aw.Sindri.Core.Memory.MemoryTrustLevel?
+static readonly Aw.Sindri.Core.SindriErrors.GatewayUnreachable -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GatewayBadFrame -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GatewayBadReply -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Boards.IIssueTitleLookup
 Aw.Sindri.Core.Boards.IIssueTitleLookup.Find(string! issueKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.IssueTitleMatch?>
 Aw.Sindri.Core.Boards.IssueTitleMatch
@@ -30733,12 +31164,270 @@ override Aw.Sindri.Core.Sessions.RexWallRestoreFailure.ToString() -> string!
 override Aw.Sindri.Core.Sessions.RexWallRestoreOutcome.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Sessions.RexWallRestoreOutcome.GetHashCode() -> int
 override Aw.Sindri.Core.Sessions.RexWallRestoreOutcome.ToString() -> string!
+override Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Equals(object? obj) -> bool
+override Aw.Sindri.Core.ProofFiles.SanitizedArtifact.GetHashCode() -> int
+override Aw.Sindri.Core.ProofFiles.SanitizedArtifact.ToString() -> string!
 static Aw.Sindri.Core.Sessions.RexWallRestoreFailure.operator !=(Aw.Sindri.Core.Sessions.RexWallRestoreFailure? left, Aw.Sindri.Core.Sessions.RexWallRestoreFailure? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallRestoreFailure.operator ==(Aw.Sindri.Core.Sessions.RexWallRestoreFailure? left, Aw.Sindri.Core.Sessions.RexWallRestoreFailure? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallRestoreOutcome.operator !=(Aw.Sindri.Core.Sessions.RexWallRestoreOutcome? left, Aw.Sindri.Core.Sessions.RexWallRestoreOutcome? right) -> bool
 static Aw.Sindri.Core.Sessions.RexWallRestoreOutcome.operator ==(Aw.Sindri.Core.Sessions.RexWallRestoreOutcome? left, Aw.Sindri.Core.Sessions.RexWallRestoreOutcome? right) -> bool
 static Aw.Sindri.Core.Boards.BoardSessionScope.NormalPr(string! pr) -> string!
 Aw.Sindri.Core.Reviews.ReviewDecision
+Aw.Sindri.Core.ProofFiles.ArtifactKind
+Aw.Sindri.Core.ProofFiles.ArtifactKind.Html = 3 -> Aw.Sindri.Core.ProofFiles.ArtifactKind
+Aw.Sindri.Core.ProofFiles.ArtifactKind.Png = 1 -> Aw.Sindri.Core.ProofFiles.ArtifactKind
+Aw.Sindri.Core.ProofFiles.ArtifactKind.Svg = 2 -> Aw.Sindri.Core.ProofFiles.ArtifactKind
+Aw.Sindri.Core.ProofFiles.ArtifactSanitizer
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.<Clone>$() -> Aw.Sindri.Core.ProofFiles.SanitizedArtifact!
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Content.get -> System.ReadOnlyMemory<byte>
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Content.init -> void
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Deconstruct(out string! Name, out Aw.Sindri.Core.ProofFiles.ArtifactKind Kind, out System.ReadOnlyMemory<byte> Content, out string! Sha256) -> void
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Equals(Aw.Sindri.Core.ProofFiles.SanitizedArtifact? other) -> bool
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Kind.get -> Aw.Sindri.Core.ProofFiles.ArtifactKind
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Kind.init -> void
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Name.get -> string!
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Name.init -> void
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.SanitizedArtifact(string! Name, Aw.Sindri.Core.ProofFiles.ArtifactKind Kind, System.ReadOnlyMemory<byte> Content, string! Sha256) -> void
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Sha256.get -> string!
+Aw.Sindri.Core.ProofFiles.SanitizedArtifact.Sha256.init -> void
 const Aw.Sindri.Core.Reviews.ReviewDecision.Approved = "approved" -> string!
 const Aw.Sindri.Core.Reviews.ReviewDecision.Changes = "changes" -> string!
+const Aw.Sindri.Core.ProofFiles.ArtifactSanitizer.MaxBytes = 5242880 -> int
 static Aw.Sindri.Core.Reviews.ReviewListBuilder.DecisionOf(Aw.Sindri.Core.Reviews.ReviewPull! pull) -> string?
+Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees, out Aw.Sindri.Core.Profile.BoardSettings? Boards, out Aw.Sindri.Core.Profile.DigestSettings? Digest, out Aw.Sindri.Core.Profile.McpProfileSettings? Mcp, out Aw.Sindri.Core.Profile.HarnessProfileSettings? Harness) -> void
+Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees = null, Aw.Sindri.Core.Profile.BoardSettings? Boards = null, Aw.Sindri.Core.Profile.DigestSettings? Digest = null, Aw.Sindri.Core.Profile.McpProfileSettings? Mcp = null, Aw.Sindri.Core.Profile.HarnessProfileSettings? Harness = null) -> void
+static Aw.Sindri.Core.ProofFiles.ArtifactSanitizer.Sanitize(string! name, System.ReadOnlySpan<byte> content, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Kernel.Result<Aw.Sindri.Core.ProofFiles.SanitizedArtifact!>!
+static Aw.Sindri.Core.ProofFiles.SanitizedArtifact.operator !=(Aw.Sindri.Core.ProofFiles.SanitizedArtifact? left, Aw.Sindri.Core.ProofFiles.SanitizedArtifact? right) -> bool
+static Aw.Sindri.Core.ProofFiles.SanitizedArtifact.operator ==(Aw.Sindri.Core.ProofFiles.SanitizedArtifact? left, Aw.Sindri.Core.ProofFiles.SanitizedArtifact? right) -> bool
+Aw.Sindri.Core.Mate.IMateLaunch
+Aw.Sindri.Core.Mate.IMateLaunch.Current.get -> Aw.Sindri.Core.Mate.MateCredentials?
+Aw.Sindri.Core.Mate.IMateLaunch.Forget() -> void
+Aw.Sindri.Core.Mate.IMateLaunch.IsCurrent(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+Aw.Sindri.Core.Mate.IMateLaunch.Mint() -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateCredentials!>!
+Aw.Sindri.Core.Mate.MateCredentials
+Aw.Sindri.Core.Mate.MateCredentials.<Clone>$() -> Aw.Sindri.Core.Mate.MateCredentials!
+Aw.Sindri.Core.Mate.MateCredentials.Deconstruct(out Aw.Sindri.Core.Launch.LaunchId Launch, out Aw.Sindri.Core.Launches.LaunchSecret Secret) -> void
+Aw.Sindri.Core.Mate.MateCredentials.Equals(Aw.Sindri.Core.Mate.MateCredentials? other) -> bool
+Aw.Sindri.Core.Mate.MateCredentials.Launch.get -> Aw.Sindri.Core.Launch.LaunchId
+Aw.Sindri.Core.Mate.MateCredentials.Launch.init -> void
+Aw.Sindri.Core.Mate.MateCredentials.MateCredentials(Aw.Sindri.Core.Launch.LaunchId Launch, Aw.Sindri.Core.Launches.LaunchSecret Secret) -> void
+Aw.Sindri.Core.Mate.MateCredentials.Secret.get -> Aw.Sindri.Core.Launches.LaunchSecret
+Aw.Sindri.Core.Mate.MateCredentials.Secret.init -> void
+Aw.Sindri.Core.Mate.MateSession
+Aw.Sindri.Core.Mate.MateToolPolicy
+const Aw.Sindri.Core.Mate.MateSession.FolderName = "mate" -> string!
+const Aw.Sindri.Core.Mate.MateSession.McpPath = "/sindri/mate/mcp" -> string!
+const Aw.Sindri.Core.Mate.MateSession.Name = "snd-mate" -> string!
+const Aw.Sindri.Core.Mate.MateSession.RexLabel = "sindri-mate" -> string!
+Aw.Sindri.Core.Mate.IMateRexHost
+Aw.Sindri.Core.Mate.IMateRexHost.Find(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateRexBlock?>
+Aw.Sindri.Core.Mate.IMateRexHost.Start(string! workDir, System.Collections.Generic.IReadOnlyList<string!>! argv, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! env, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRexBlock?>!>
+Aw.Sindri.Core.Mate.IMateRexHost.Stop(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Mate.MateRexBlock
+Aw.Sindri.Core.Mate.MateRexBlock.<Clone>$() -> Aw.Sindri.Core.Mate.MateRexBlock!
+Aw.Sindri.Core.Mate.MateRexBlock.Block.get -> string!
+Aw.Sindri.Core.Mate.MateRexBlock.Block.init -> void
+Aw.Sindri.Core.Mate.MateRexBlock.Deconstruct(out string! Session, out string! Block) -> void
+Aw.Sindri.Core.Mate.MateRexBlock.Equals(Aw.Sindri.Core.Mate.MateRexBlock? other) -> bool
+Aw.Sindri.Core.Mate.MateRexBlock.MateRexBlock(string! Session, string! Block) -> void
+Aw.Sindri.Core.Mate.MateRexBlock.Session.get -> string!
+Aw.Sindri.Core.Mate.MateRexBlock.Session.init -> void
+override Aw.Sindri.Core.Mate.MateRexBlock.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateRexBlock.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateRexBlock.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateRexBlock.operator !=(Aw.Sindri.Core.Mate.MateRexBlock? left, Aw.Sindri.Core.Mate.MateRexBlock? right) -> bool
+static Aw.Sindri.Core.Mate.MateRexBlock.operator ==(Aw.Sindri.Core.Mate.MateRexBlock? left, Aw.Sindri.Core.Mate.MateRexBlock? right) -> bool
+override Aw.Sindri.Core.Mate.MateCredentials.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateCredentials.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateCredentials.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateCredentials.operator !=(Aw.Sindri.Core.Mate.MateCredentials? left, Aw.Sindri.Core.Mate.MateCredentials? right) -> bool
+static Aw.Sindri.Core.Mate.MateCredentials.operator ==(Aw.Sindri.Core.Mate.MateCredentials? left, Aw.Sindri.Core.Mate.MateCredentials? right) -> bool
+static Aw.Sindri.Core.Mate.MateToolPolicy.Allowed.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+static Aw.Sindri.Core.Mate.MateToolPolicy.Allows(string! tool) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.MateForwarderDown -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateNotRunning -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateStartFailed -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Mate.IMateForwarder
+Aw.Sindri.Core.Mate.IMateForwarder.EnsureStarted(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Sindri.Core.Mate.IMateForwarder.Port.get -> int?
+Aw.Sindri.Core.Mate.IMateStarter
+Aw.Sindri.Core.Mate.IMateStarter.Start(int forwarderPort, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.HostRef!>!>
+Aw.Sindri.Core.Reviews.LinearIssueLinks
+static Aw.Sindri.Core.Reviews.LinearIssueLinks.Find(string? title, string? body, string? branch, System.Collections.Generic.IReadOnlyCollection<string!>! teams) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Reviews.IReviewActionRunner
+Aw.Sindri.Core.Reviews.IReviewActionRunner.Run(string! script, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Reviews.ReviewActionRun!>
+Aw.Sindri.Core.Reviews.ReviewActionEnd
+Aw.Sindri.Core.Reviews.ReviewActionEnd.Cancelled = 4 -> Aw.Sindri.Core.Reviews.ReviewActionEnd
+Aw.Sindri.Core.Reviews.ReviewActionEnd.Exited = 1 -> Aw.Sindri.Core.Reviews.ReviewActionEnd
+Aw.Sindri.Core.Reviews.ReviewActionEnd.Missing = 2 -> Aw.Sindri.Core.Reviews.ReviewActionEnd
+Aw.Sindri.Core.Reviews.ReviewActionEnd.TimedOut = 3 -> Aw.Sindri.Core.Reviews.ReviewActionEnd
+Aw.Sindri.Core.Reviews.ReviewActionRun
+Aw.Sindri.Core.Reviews.ReviewActionRun.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewActionRun!
+Aw.Sindri.Core.Reviews.ReviewActionRun.Deconstruct(out Aw.Sindri.Core.Reviews.ReviewActionEnd End, out int ExitCode, out string! Output) -> void
+Aw.Sindri.Core.Reviews.ReviewActionRun.End.get -> Aw.Sindri.Core.Reviews.ReviewActionEnd
+Aw.Sindri.Core.Reviews.ReviewActionRun.End.init -> void
+Aw.Sindri.Core.Reviews.ReviewActionRun.Equals(Aw.Sindri.Core.Reviews.ReviewActionRun? other) -> bool
+Aw.Sindri.Core.Reviews.ReviewActionRun.ExitCode.get -> int
+Aw.Sindri.Core.Reviews.ReviewActionRun.ExitCode.init -> void
+Aw.Sindri.Core.Reviews.ReviewActionRun.Output.get -> string!
+Aw.Sindri.Core.Reviews.ReviewActionRun.Output.init -> void
+Aw.Sindri.Core.Reviews.ReviewActionRun.ReviewActionRun(Aw.Sindri.Core.Reviews.ReviewActionEnd End, int ExitCode, string! Output) -> void
+override Aw.Sindri.Core.Reviews.ReviewActionRun.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Reviews.ReviewActionRun.GetHashCode() -> int
+override Aw.Sindri.Core.Reviews.ReviewActionRun.ToString() -> string!
+static Aw.Sindri.Core.Reviews.ReviewActionRun.operator !=(Aw.Sindri.Core.Reviews.ReviewActionRun? left, Aw.Sindri.Core.Reviews.ReviewActionRun? right) -> bool
+static Aw.Sindri.Core.Reviews.ReviewActionRun.operator ==(Aw.Sindri.Core.Reviews.ReviewActionRun? left, Aw.Sindri.Core.Reviews.ReviewActionRun? right) -> bool
+Aw.Sindri.Core.Boards.BoardIssueRef
+Aw.Sindri.Core.Boards.BoardIssueRef.BoardIssueRef(string! Key, string? Repo) -> void
+Aw.Sindri.Core.Boards.BoardIssueRef.Key.get -> string!
+Aw.Sindri.Core.Boards.BoardIssueRef.Repo.get -> string?
+Aw.Sindri.Core.Boards.IClosedIssueIndex
+Aw.Sindri.Core.Boards.IClosedIssueIndex.Closed(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardIssueRef!>! issues, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<string!>!>!>
+Aw.Sindri.Core.Boards.IGitHubIssueStateReader
+Aw.Sindri.Core.Boards.IGitHubIssueStateReader.Closed(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardIssueRef!>! issues, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<string!>!>!>
+Aw.Sindri.Core.Boards.BoardIssueRef.<Clone>$() -> Aw.Sindri.Core.Boards.BoardIssueRef!
+Aw.Sindri.Core.Boards.BoardIssueRef.Deconstruct(out string! Key, out string? Repo) -> void
+Aw.Sindri.Core.Boards.BoardIssueRef.Equals(Aw.Sindri.Core.Boards.BoardIssueRef? other) -> bool
+override Aw.Sindri.Core.Boards.BoardIssueRef.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardIssueRef.GetHashCode() -> int
+Aw.Sindri.Core.Boards.BoardIssueRef.Key.init -> void
+Aw.Sindri.Core.Boards.BoardIssueRef.Repo.init -> void
+override Aw.Sindri.Core.Boards.BoardIssueRef.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardIssueRef.operator !=(Aw.Sindri.Core.Boards.BoardIssueRef? left, Aw.Sindri.Core.Boards.BoardIssueRef? right) -> bool
+static Aw.Sindri.Core.Boards.BoardIssueRef.operator ==(Aw.Sindri.Core.Boards.BoardIssueRef? left, Aw.Sindri.Core.Boards.BoardIssueRef? right) -> bool
+Aw.Sindri.Core.Billing.IQuotaLedgerStore
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.AbortedAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, long actualMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.HeartbeatAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.ReconcileOnStartupAsync(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.ReserveAsync(string! run, long worstMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Aw.Kernel.Result<Aw.Sindri.Core.Billing.QuotaReservation!>!>!
+Aw.Sindri.Core.Billing.IQuotaLedgerStore.SettleAsync(Aw.Sindri.Core.Ids.QuotaReservationId id, long actualMicroUsd, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.BoardCardLinkBlock(Aw.Sindri.Core.Graph.Blocks.IBoardWritePort! boards) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkBlock.Type.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult!
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.BoardCardLinkedResult(Aw.Sindri.Core.Ids.BoardCardId CardId, long Version, string? PrimaryPr, bool Changed) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.CardId.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.CardId.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Changed.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Changed.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId CardId, out long Version, out string? PrimaryPr, out bool Changed) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Equals(Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.PrimaryPr.get -> string?
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.PrimaryPr.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Version.get -> long
+Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Version.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.BoardCardToLink!
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.BoardCardToLink(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Events.BoardCardLinkKind Kind, string! Reference, bool Primary = false, string? From = null) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Card.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Events.BoardCardLinkKind Kind, out string! Reference, out bool Primary, out string? From) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Equals(Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.From.get -> string?
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.From.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Kind.get -> Aw.Sindri.Core.Events.BoardCardLinkKind
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Kind.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Primary.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Primary.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Reference.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Reference.init -> void
+Aw.Sindri.Core.Graph.Blocks.IBoardWritePort.LinkCard(Aw.Sindri.Core.Graph.Blocks.BoardCardToLink! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult!>!>
+override Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.ToString() -> string!
+override Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult? left, Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult? left, Aw.Sindri.Core.Graph.Blocks.BoardCardLinkedResult? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.operator !=(Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? left, Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.BoardCardToLink.operator ==(Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? left, Aw.Sindri.Core.Graph.Blocks.BoardCardToLink? right) -> bool
+Aw.Sindri.Core.Billing.IProxyCallWriter
+Aw.Sindri.Core.Billing.IProxyCallWriter.EnqueueProxyCallAsync(Aw.Sindri.Core.Billing.ProxyCallRecord! record, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Billing.ProxyCallRecord
+Aw.Sindri.Core.Billing.ProxyCallRecord.<Clone>$() -> Aw.Sindri.Core.Billing.ProxyCallRecord!
+Aw.Sindri.Core.Billing.ProxyCallRecord.CacheReadTokens.get -> long
+Aw.Sindri.Core.Billing.ProxyCallRecord.CacheReadTokens.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.CacheWriteTokens.get -> long
+Aw.Sindri.Core.Billing.ProxyCallRecord.CacheWriteTokens.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.CostMicroUsd.get -> long
+Aw.Sindri.Core.Billing.ProxyCallRecord.CostMicroUsd.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.CreatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Billing.ProxyCallRecord.CreatedAt.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.Deconstruct(out string! RequestId, out string! LaunchId, out string! Provider, out string! Model, out long InputTokens, out long OutputTokens, out long CacheReadTokens, out long CacheWriteTokens, out long CostMicroUsd, out string? ReservationId, out string? ErrorSummary, out System.DateTimeOffset CreatedAt) -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.Equals(Aw.Sindri.Core.Billing.ProxyCallRecord? other) -> bool
+Aw.Sindri.Core.Billing.ProxyCallRecord.ErrorSummary.get -> string?
+Aw.Sindri.Core.Billing.ProxyCallRecord.ErrorSummary.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.InputTokens.get -> long
+Aw.Sindri.Core.Billing.ProxyCallRecord.InputTokens.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.LaunchId.get -> string!
+Aw.Sindri.Core.Billing.ProxyCallRecord.LaunchId.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.Model.get -> string!
+Aw.Sindri.Core.Billing.ProxyCallRecord.Model.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.OutputTokens.get -> long
+Aw.Sindri.Core.Billing.ProxyCallRecord.OutputTokens.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.Provider.get -> string!
+Aw.Sindri.Core.Billing.ProxyCallRecord.Provider.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.ProxyCallRecord(string! RequestId, string! LaunchId, string! Provider, string! Model, long InputTokens, long OutputTokens, long CacheReadTokens, long CacheWriteTokens, long CostMicroUsd, string? ReservationId, string? ErrorSummary, System.DateTimeOffset CreatedAt) -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.RequestId.get -> string!
+Aw.Sindri.Core.Billing.ProxyCallRecord.RequestId.init -> void
+Aw.Sindri.Core.Billing.ProxyCallRecord.ReservationId.get -> string?
+Aw.Sindri.Core.Billing.ProxyCallRecord.ReservationId.init -> void
+override Aw.Sindri.Core.Billing.ProxyCallRecord.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Billing.ProxyCallRecord.GetHashCode() -> int
+override Aw.Sindri.Core.Billing.ProxyCallRecord.ToString() -> string!
+static Aw.Sindri.Core.Billing.ProxyCallRecord.operator !=(Aw.Sindri.Core.Billing.ProxyCallRecord? left, Aw.Sindri.Core.Billing.ProxyCallRecord? right) -> bool
+static Aw.Sindri.Core.Billing.ProxyCallRecord.operator ==(Aw.Sindri.Core.Billing.ProxyCallRecord? left, Aw.Sindri.Core.Billing.ProxyCallRecord? right) -> bool
+Aw.Sindri.Core.Boards.ITriageBoardIntake
+Aw.Sindri.Core.Boards.ITriageBoardIntake.AddIssue(Aw.Sindri.Core.Boards.TriageBoardIssue! issue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.TriageBoardCardAdded!>!>
+Aw.Sindri.Core.Boards.TriageBoardCardAdded
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.<Clone>$() -> Aw.Sindri.Core.Boards.TriageBoardCardAdded!
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Board.init -> void
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.BoardName.get -> string!
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.BoardName.init -> void
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Card.init -> void
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Column.get -> string!
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Column.init -> void
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out string! BoardName, out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Column, out Aw.Sindri.Core.Graph.Ids.WorkflowRunId? DispatchedRun) -> void
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.DispatchedRun.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId?
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.DispatchedRun.init -> void
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.Equals(Aw.Sindri.Core.Boards.TriageBoardCardAdded? other) -> bool
+Aw.Sindri.Core.Boards.TriageBoardCardAdded.TriageBoardCardAdded(Aw.Sindri.Core.Ids.BoardId Board, string! BoardName, Aw.Sindri.Core.Ids.BoardCardId Card, string! Column, Aw.Sindri.Core.Graph.Ids.WorkflowRunId? DispatchedRun = null) -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue
+Aw.Sindri.Core.Boards.TriageBoardIssue.<Clone>$() -> Aw.Sindri.Core.Boards.TriageBoardIssue!
+Aw.Sindri.Core.Boards.TriageBoardIssue.Deconstruct(out string! Key, out string! Record, out string! Title, out string? Url, out string? Repo) -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue.Equals(Aw.Sindri.Core.Boards.TriageBoardIssue? other) -> bool
+Aw.Sindri.Core.Boards.TriageBoardIssue.Key.get -> string!
+Aw.Sindri.Core.Boards.TriageBoardIssue.Key.init -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue.Record.get -> string!
+Aw.Sindri.Core.Boards.TriageBoardIssue.Record.init -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue.Repo.get -> string?
+Aw.Sindri.Core.Boards.TriageBoardIssue.Repo.init -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue.Title.get -> string!
+Aw.Sindri.Core.Boards.TriageBoardIssue.Title.init -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue.TriageBoardIssue(string! Key, string! Record, string! Title, string? Url, string? Repo) -> void
+Aw.Sindri.Core.Boards.TriageBoardIssue.Url.get -> string?
+Aw.Sindri.Core.Boards.TriageBoardIssue.Url.init -> void
+const Aw.Sindri.Core.Linear.LinearTriageActionKind.SendToBoard = "send_to_board" -> string!
+override Aw.Sindri.Core.Boards.TriageBoardCardAdded.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.TriageBoardCardAdded.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.TriageBoardCardAdded.ToString() -> string!
+override Aw.Sindri.Core.Boards.TriageBoardIssue.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.TriageBoardIssue.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.TriageBoardIssue.ToString() -> string!
+static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator !=(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
+static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator ==(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
+static Aw.Sindri.Core.Boards.TriageBoardIssue.operator !=(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
+static Aw.Sindri.Core.Boards.TriageBoardIssue.operator ==(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
