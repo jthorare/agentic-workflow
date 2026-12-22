@@ -20,7 +20,7 @@ public sealed class CombinedLedgerTests
         var cancellation = TestContext.Current.CancellationToken;
         if (upgrade)
         {
-            var previous = await runner.Migrate(LedgerDatabase.Migrations.Take(28).ToArray(), cancellation);
+            var previous = await runner.Migrate([.. LedgerDatabase.Migrations.Take(28)], cancellation);
             Assert.True(previous.IsSuccess, previous.IsError ? previous.Error.Message : null);
         }
 
@@ -28,12 +28,11 @@ public sealed class CombinedLedgerTests
         Assert.True(applied.IsSuccess, applied.IsError ? applied.Error.Message : null);
         Assert.Equal("29 reply_reservations,30 card_stage_sessions", LedgerFileTests.Scalar(path,
             "SELECT group_concat(version || ' ' || name, ',' ORDER BY version) FROM schema_version WHERE version IN (29,30)"));
-        Assert.Equal("9", LedgerFileTests.Scalar(path, """
-            SELECT count(*) FROM sqlite_schema
-            WHERE (type = 'table' AND name IN ('card_stage_session','card_stage_turn','reply_reservations'))
-               OR (type = 'index' AND name IN ('card_stage_lease','card_stage_outstanding','events_reply_card_state','events_reply_card_version'))
-               OR (type = 'trigger' AND name IN ('card_stage_limit','card_stage_launch_event'))
-            """));
+        Assert.Equal("9", LedgerFileTests.Scalar(path,
+            "SELECT count(*) FROM sqlite_schema " +
+            "WHERE (type = 'table' AND name IN ('card_stage_session','card_stage_turn','reply_reservations')) " +
+            "OR (type = 'index' AND name IN ('card_stage_lease','card_stage_outstanding','events_reply_card_state','events_reply_card_version')) " +
+            "OR (type = 'trigger' AND name IN ('card_stage_limit','card_stage_launch_event'))"));
 
         const string history = "SELECT json_group_array(json_array(version,name,checksum,applied_at) ORDER BY version) FROM schema_version";
         var before = LedgerFileTests.Scalar(path, history);
