@@ -21,12 +21,29 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     /// <summary>When set, the on or off state can't be written: SetEnabled answers this error and changes nothing.</summary>
     public Error? FailsToWrite { get; set; }
 
+    /// <summary>When set, FindByToken answers this error.</summary>
+    public Error? FailsToFind { get; set; }
+
+    /// <summary>When set, IsLive answers this error.</summary>
+    public Error? FailsToCheck { get; set; }
+
+    /// <summary>When set, State answers this error.</summary>
+    public Error? FailsToReadState { get; set; }
+
+    /// <summary>Runs after each FindByToken: a test changes the store between the gate's first read and its second.</summary>
+    public Action? Found { get; set; }
+
     /// <inheritdoc/>
     public ValueTask<Result<string>> InstallKey(CancellationToken cancellationToken) => ValueTask.FromResult<Result<string>>(Install);
 
     /// <inheritdoc/>
     public ValueTask<Result<RemoteState>> State(CancellationToken cancellationToken)
     {
+        if (FailsToReadState is { } error)
+        {
+            return ValueTask.FromResult<Result<RemoteState>>(error);
+        }
+
         lock (_gate)
         {
             return Done(_state);
@@ -103,15 +120,29 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     /// <inheritdoc/>
     public ValueTask<Result<PairedDevice?>> FindByToken(string tokenHash, CancellationToken cancellationToken)
     {
+        if (FailsToFind is { } error)
+        {
+            return ValueTask.FromResult<Result<PairedDevice?>>(error);
+        }
+
+        PairedDevice? found;
         lock (_gate)
         {
-            return Done(_byHash.GetValueOrDefault(tokenHash));
+            found = _byHash.GetValueOrDefault(tokenHash);
         }
+
+        Found?.Invoke();
+        return Done(found);
     }
 
     /// <inheritdoc/>
     public ValueTask<Result<bool>> IsLive(DeviceId id, CancellationToken cancellationToken)
     {
+        if (FailsToCheck is { } error)
+        {
+            return ValueTask.FromResult<Result<bool>>(error);
+        }
+
         lock (_gate)
         {
             return Done(_byHash.Values.Any(d => d.Id == id && d.LiveAt(clock.GetUtcNow())));
