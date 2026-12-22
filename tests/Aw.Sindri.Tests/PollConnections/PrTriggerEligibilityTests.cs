@@ -1,23 +1,33 @@
+using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Features.PollConnections;
 using Aw.Sindri.Testing.Connections;
+using Aw.Sindri.Tests.Library;
 
 namespace Aw.Sindri.Tests.PollConnections;
 
 [Lane(TestLane.Unit)]
 public sealed class PrTriggerEligibilityTests
 {
-    // Revision 2 of event-pr-review-comment, event-pr-conflict and event-pr-ci-failed.
-    private const string Eligible = "trigger.repo == \"jthorare/agentic-workflow\" and trigger.author == \"jthorare\"";
-    private const string FailedChecks = Eligible + " and trigger.conclusion == \"failure\"";
+    private static string Filter(string slug, string node)
+    {
+        var path = Path.Combine(LibraryValidateTests.RepoRoot(), "tests", "Aw.Sindri.Tests", "PollConnections", "Fixtures", slug + ".ops.json");
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        var edit = Assert.Single(document.RootElement.EnumerateArray());
+        Assert.Equal("set_config", edit.GetProperty("op").GetString());
+        Assert.Equal(node, edit.GetProperty("node").GetString());
+        Assert.Equal("filter", edit.GetProperty("path").GetString());
+        return edit.GetProperty("value").GetString()!;
+    }
 
     [Theory]
-    [InlineData("github.pr.comment", Eligible)]
-    [InlineData("github.pr.conflict", Eligible)]
-    [InlineData("github.pr.checks", FailedChecks)]
-    public void Only_the_configured_repository_and_PR_author_can_start_a_run(string kind, string filter)
+    [InlineData("github.pr.comment", "event-pr-review-comment", "comment")]
+    [InlineData("github.pr.conflict", "event-pr-conflict", "conflict")]
+    [InlineData("github.pr.checks", "event-pr-ci-failed", "checks")]
+    public void Only_the_configured_repository_and_PR_author_can_start_a_run(string kind, string slug, string node)
     {
+        var filter = Filter(slug, node);
         var connection = ConnectionSamples.Name("github", "personal");
         var fields = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -55,6 +65,6 @@ public sealed class PrTriggerEligibilityTests
         };
         var polled = new PolledEvent("github:27570", new EventKind("github.pr.checks"), DateTimeOffset.UnixEpoch, fields);
 
-        Assert.False(TriggerMatch.Wants(FailedChecks, ConnectionSamples.Name("github", "personal"), polled));
+        Assert.False(TriggerMatch.Wants(Filter("event-pr-ci-failed", "checks"), ConnectionSamples.Name("github", "personal"), polled));
     }
 }
