@@ -28,6 +28,7 @@ public sealed class BoardStopReasonViewTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    // why: AW_UI_FRAMES=1 keeps the 220 px card as a PNG, the before and after evidence
     [Theory]
     [InlineData(Lost, "stopped reporting")]
     [InlineData("node 'build' failed: idle: the agent sat idle at its prompt with no finished result", "without a finished result")]
@@ -41,7 +42,7 @@ public sealed class BoardStopReasonViewTests
         Failed(error),
         (window, _) =>
         {
-            var texts = Narrow(window);
+            var texts = Narrow(window, "failed-" + (error ?? "none").Split(':')[0].Replace("node ", "", StringComparison.Ordinal).Split(' ')[0].Trim('\''));
 
             Assert.Contains(texts, t => Says(t, expected) && Wraps(t));
             Assert.Contains(texts, static t => Says(t, "Open run") && Wraps(t));
@@ -56,7 +57,7 @@ public sealed class BoardStopReasonViewTests
         Failed("SND-GRAPH-133 " + string.Join(' ', Enumerable.Repeat("missing-field", 30)) + " END-OF-REASON"),
         (window, hub) =>
         {
-            var texts = Narrow(window);
+            var texts = Narrow(window, "long");
             Assert.All(texts.Where(static t => Says(t, "SND-GRAPH-133") && t.TextWrapping == TextWrapping.Wrap), static t =>
             {
                 Assert.InRange(t.Bounds.Width, 1, 220);
@@ -65,6 +66,7 @@ public sealed class BoardStopReasonViewTests
 
             hub.SelectCard(Vm(hub));
             Settle(window);
+            FrameFile.Save(window, "stop-long-detail");
             var detail = Selectable(window);
             Assert.Contains("END-OF-REASON", detail, StringComparison.Ordinal);
             Assert.Contains("Build proven PR", detail, StringComparison.Ordinal);
@@ -77,7 +79,7 @@ public sealed class BoardStopReasonViewTests
         Board(new BoardCardRunSummaryView("stage-todo-design@1:1", "stage-todo-design", "waiting", WaitingQuestion: "Pick option A or B?")),
         (window, _) =>
         {
-            var texts = Narrow(window);
+            var texts = Narrow(window, "waiting");
 
             Assert.Contains(texts, static t => Says(t, "Pick option A or B?") && Wraps(t));
             Assert.Contains(texts, static t => Says(t, "answer") && Wraps(t));
@@ -151,11 +153,16 @@ public sealed class BoardStopReasonViewTests
 
     private static BoardCardViewModel Vm(BoardHubViewModel hub) => hub.Columns.SelectMany(static c => c.Cards).Single();
 
-    private static TextBlock[] Narrow(Window window)
+    private static TextBlock[] Narrow(Window window, string? frame = null)
     {
         var card = Card(window);
         card.Width = 220;
         Settle(window);
+        if (frame is not null)
+        {
+            FrameFile.Save(window, "stop-" + frame);
+        }
+
         return [.. card.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible)];
     }
 
