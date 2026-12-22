@@ -967,7 +967,7 @@ Two list pages whose rows and actions are what the `connection_*` and `memory_*`
 
 ### Centralized Mate drawer (Boards PR 8)
 
-`Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) opens and closes the Centralized Mate's drawer from any page, also from inside its own terminal. On macOS the chord is also a native menu item (Mate, Centralized Mate), so AppKit hands it to Sindri. The drawer (`MateDrawerViewModel`, `MateDrawer`, layer `MateLayer` in `ShellWindow.axaml`) reads `GET /sindri/mate` when it opens: a running Mate shows one live terminal on `claude-code/snd-mate`, a stopped one shows a status card with **Start the Mate** (`POST /sindri/mate/restart`). Closing the drawer cancels its read and its stream (never `CancellationToken.None`) and leaves the Mate running. While the drawer is open, page keys are off (it counts as a layer) and Esc belongs to the terminal. Tests: `MateDrawerTests`.
+`Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) opens and closes the Centralized Mate's drawer from any page, also from inside its own terminal. On macOS the chord is also a native menu item (Mate, Centralized Mate), so AppKit hands it to Sindri. The drawer (`MateDrawerViewModel`, `MateDrawer`, layer `MateLayer` in `ShellView.axaml`) reads `GET /sindri/mate` when it opens: a running Mate shows one live terminal on `claude-code/snd-mate`, a stopped one shows a status card with **Start the Mate** (`POST /sindri/mate/restart`). Closing the drawer cancels its read and its stream (never `CancellationToken.None`) and leaves the Mate running. While the drawer is open, page keys are off (it counts as a layer) and Esc belongs to the terminal. Tests: `MateDrawerTests`.
 
 ### Reviews: the Files pane and the updated flags (#5525 R2)
 
