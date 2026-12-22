@@ -66,8 +66,6 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
         return Raced(id);
     }
 
-    public ValueTask<Result<BoardCardWritten>> SetRemoved(BoardCardArchiving archiving, CancellationToken cancellationToken) => throw new NotSupportedException();
-
     public async ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken)
     {
         var row = await views.Get<BoardCardRow>(ViewNames.BoardCards, card.Value, cancellationToken).ConfigureAwait(false);
@@ -246,6 +244,9 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
 
     private static Error Stale(BoardCardRow card, long seen) =>
         SindriErrors.CardConflict.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The card {card.Id.Value} is at version {card.Version}, not {seen}. Read it again (sindri board card show {card.Id.Value}) and retry."));
+
+    private static Error OffBoard(BoardCardId card) =>
+        SindriErrors.CardConflict.With($"The card {card.Value} was removed from its board. Restore it first: sindri board card restore {card.Value}");
 
     private static Error Raced(BoardCardId card) => SindriErrors.CardConflict.With($"The card {card.Value} kept changing while this write read it. Retry.");
 }

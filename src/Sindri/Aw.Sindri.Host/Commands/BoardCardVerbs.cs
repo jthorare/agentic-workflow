@@ -9,8 +9,8 @@ using Aw.Sindri.Features.Boards;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri board card add|link|reopen|hands-off|move|show' (issue 5247; hands-off and move: boards spec REQ-9; agent parity Ph3d): clients of POST /sindri/board-cards, /board-cards/link,
-/// /board-cards/reopen, /board-cards/hands-off, /board-cards/move and GET /sindri/board-cards/{card}. 'hands-off --on' exits 1 when a run of the card could not be cancelled. Both the owner
+/// 'sindri board card add|link|reopen|hands-off|move|remove|restore|show' (issue 5247; hands-off and move: boards spec REQ-9; agent parity Ph3d): clients of POST /sindri/board-cards, /board-cards/link,
+/// /board-cards/reopen, /board-cards/hands-off, /board-cards/move, /board-cards/archive and GET /sindri/board-cards/{card}. 'hands-off --on' exits 1 when a run of the card could not be cancelled. Both the owner
 /// and an authenticated agent session may run every card verb (no caller gets SND-AUTH-002); 'show' is fenced when stdout isn't a terminal unless --no-fence. They start the
 /// control plane unless --no-start; inside an agent session they never do. A write prints the card's line; --json prints the answer. Exit 0 ok, 1 not running, 2 refused.
 /// </summary>
@@ -25,6 +25,8 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         + " | board card reopen <card> --reason <text> [--revert-pr <owner/name#n>] [--version <n>] [--json] [--no-start]"
         + " | board card hands-off <card> (--on | --off) [--version <n>] [--json] [--no-start]"
         + " | board card move <card> --column <column> [--version <n>] [--json] [--no-start]"
+        + " | board card remove <card> [--version <n>] [--json] [--no-start]"
+        + " | board card restore <card> [--version <n>] [--json] [--no-start]"
         + " | board card show <card> [--json] [--fence | --no-fence] [--no-start]";
 
     private static readonly (string Flag, BoardCardLinkKind Kind)[] _kinds =
@@ -53,6 +55,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
             "reopen" => await Write("/sindri/board-cards/reopen", new ReopenBoardCardRequest(parsed.Words[0], parsed.Value("--reason") ?? string.Empty, parsed.Value("--revert-pr"), Version(parsed)), parsed, ct).ConfigureAwait(false),
             "hands-off" => await HandsOff(parsed, ct).ConfigureAwait(false),
             "move" => await Write("/sindri/board-cards/move", new MoveBoardCardRequest(parsed.Words[0], parsed.Value("--column") ?? string.Empty, Version(parsed)), parsed, ct).ConfigureAwait(false),
+            "remove" or "restore" => await Write("/sindri/board-cards/archive", new ArchiveBoardCardRequest(parsed.Words[0], string.Equals(verb, "remove", StringComparison.Ordinal), Version(parsed)), parsed, ct).ConfigureAwait(false),
             _ => await Show(parsed, ct).ConfigureAwait(false),
         };
     }
@@ -65,6 +68,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         "reopen" => parsed.Only("--reason", "--revert-pr", "--version", "--json", "--no-start") && parsed.Value("--reason") is not null && VersionOk(parsed),
         "hands-off" => HandsOffShaped(parsed),
         "move" => parsed.Only("--column", "--version", "--json", "--no-start") && parsed.Value("--column") is not null && VersionOk(parsed),
+        "remove" or "restore" => parsed.Only("--version", "--json", "--no-start") && VersionOk(parsed),
         "show" => ShowShaped(parsed),
         _ => false,
     };
@@ -184,7 +188,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     private static StringBuilder Header(BoardCardRow card)
     {
         var text = new StringBuilder().AppendLine(Line(card));
-        _ = text.AppendLine(CultureInfo.InvariantCulture, $"board {card.Board.Value}{(card.HandsOff ? "  hands-off" : string.Empty)}");
+        _ = text.AppendLine(CultureInfo.InvariantCulture, $"board {card.Board.Value}{(card.HandsOff ? "  hands-off" : string.Empty)}{(card.Removed ? "  removed from the board" : string.Empty)}");
         _ = text.AppendLine(card.Source is { } source ? $"source {source.Kind} {source.Identity}{Opt(" (", source.Workspace, ")")}" : "source none (a card recorded before sources)");
         if (card.Reopened is { } reopened)
         {

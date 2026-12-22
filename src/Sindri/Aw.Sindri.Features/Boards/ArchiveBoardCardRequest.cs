@@ -3,7 +3,7 @@ using Aw.Sindri.Core.Commands;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Remove a card from its board, or restore it (POST /sindri/board-cards/archive, 'sindri board card archive'). Nothing is deleted: the Linear issue, pull request, branch,
+/// Remove a card from its board, or restore it (POST /sindri/board-cards/archive, 'sindri board card remove' and 'restore'). Nothing is deleted: the Linear issue, pull request, branch,
 /// worktree, run history and the card's own history stay.
 /// </summary>
 /// <param name="Card">The card's id.</param>

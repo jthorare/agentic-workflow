@@ -104,6 +104,11 @@ internal sealed partial class WorkflowResumeGuards
                 : (BoardCardRow?)null;
         }
 
+        if (card.Removed)
+        {
+            return SindriErrors.GraphResumeCardPaused.With($"card '{card.Id.Value}' ('{card.Title}') was removed from its board; restore it before resuming");
+        }
+
         if (card.HandsOff)
         {
             return SindriErrors.GraphResumeCardPaused.With($"card '{card.Id.Value}' ('{card.Title}') is paused (hands-off); unpause the card before resuming");
