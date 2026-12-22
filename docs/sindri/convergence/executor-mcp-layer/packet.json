@@ -22,10 +22,6 @@
     "pr-dag": {
       "mmd": "diagrams/pr-dag.mmd",
       "svg": "diagrams/pr-dag.svg"
-    },
-    "worktree-resolve": {
-      "mmd": "diagrams/worktree-resolve.mmd",
-      "svg": "diagrams/worktree-resolve.svg"
     }
   },
   "sections": [
@@ -47,9 +43,7 @@
       "id": "design",
       "title": "Compact Sindri Facade, Worktree Resolution &amp; Zero-Restart Gateway",
       "anchor": "#design",
-      "diagrams": [
-        "worktree-resolve"
-      ]
+      "diagrams": []
     },
     {
       "id": "requirements",
@@ -64,12 +58,6 @@
       "diagrams": [
         "pr-dag"
       ]
-    },
-    {
-      "id": "questions",
-      "title": "Questions",
-      "anchor": "#questions",
-      "diagrams": []
     },
     {
       "id": "decisions",

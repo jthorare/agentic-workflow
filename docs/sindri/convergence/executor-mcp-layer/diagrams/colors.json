@@ -17,13 +17,6 @@
     ["list_changed", "violet"],
     ["0 restarts", "green"]
   ],
-  "worktree-resolve": [
-    ["Resolved RepoName", "green"],
-    ["Outside profile", "red"],
-    ["Unique origin", "violet"],
-    ["Resolve MainCheckout", "blue"],
-    ["RepoScope.Longest", "blue"]
-  ],
   "pr-dag": [
     ["PR 1:", "blue"],
     ["PR 2:", "blue"],
