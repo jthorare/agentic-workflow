@@ -184,6 +184,24 @@
       "confirm": null
     },
     {
+      "action": "ArchiveBoardCard",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/archive",
+      "cli": "sindri board card remove|restore <card> [--version <n>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "AttachArtifact",
       "class": "desk",
       "allowedCallers": [
