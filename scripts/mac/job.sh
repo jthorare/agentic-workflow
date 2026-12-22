@@ -30,7 +30,9 @@ mkdir -p "$O/shots" "$O/tests"
 echo "$pr $sha" >"$MACBOX/job"
 step() { echo "$(date +%H:%M) $*" >"$O/step"; ev "#$n ${sha:0:7} $*"; }
 did() { grep -qx "$1" "$O/steps.txt" 2>/dev/null; }
-box_error() { echo "$1" >"$O/box-error.txt"; echo box-error >"$O/verdict"; exit 0; }
+# box_error TEXT [RAW]: TEXT is the box's own words, since status shows it and the Claude session reads status. RAW may hold
+# what the PR's code printed; it stays in a file.
+box_error() { echo "$1" >"$O/box-error.txt"; [ -z "${2:-}" ] || printf '%s\n' "$2" >"$O/box-error.detail"; echo box-error >"$O/verdict"; exit 0; }
 problem() { echo "$1" >>"$O/problems.txt"; }
 aw_dotnet() { boxed dotnet "$@"; }
 # in_src COMMAND...: from the tree, in this shell. In a ( subshell ) the trap above would wait for the command to end.
@@ -78,7 +80,7 @@ walk_app() {
   unset SIMCTL_CHILD_AW_UI_DRIVER SIMCTL_CHILD_AW_UI_DRIVER_DIR
 }
 UI_DRIVER=src/UiDriver/Aw.UiDriver.Cli
-rm -f "$O/box-error.txt" "$O/verdict"
+rm -f "$O/box-error.txt" "$O/box-error.detail" "$O/build.exit" "$O/verdict"
 
 if [ "$(cat "$MACBOX/src.sha" 2>/dev/null)" != "$sha" ] || [ ! -d "$SRC" ]; then
   step "checkout"
@@ -94,14 +96,16 @@ if ! did build; then
   rm -f "$O/problems.txt" "$O/errors.txt"
   if [ ! -f "$SRC/$project" ]; then problem "This commit has no phone app ($project)."
   else
-    missing=$(aw_ios_missing "$SRC" "$project" sim) || box_error "this Mac lacks something a build needs:
-$missing"
+    missing=$(aw_ios_missing "$SRC" "$project" sim) || box_error "this Mac lacks something a build needs; the list is in $O/box-error.detail" "$missing"
     step "build"
     in_src aw_limit $((build_min * 60)) boxed dotnet build "$project" -c Debug "-p:RuntimeIdentifier=$(aw_sim_rid)" >"$O/build.log" 2>&1; rc=$?
     if [ $rc -ne 0 ]; then
       # no network, no disk, no workload, the wrong Xcode, the sandbox: this Mac's problem, never the PR's
       here_only='NU1301|NETSDK1147|requires Xcode|No space left on device|Operation not permitted'
-      if grep -qE "$here_only" "$O/build.log"; then box_error "the build could not run here: $(grep -hE "$here_only" "$O/build.log" | head -n 1)"; fi
+      echo "$rc" >"$O/build.exit"
+      if grep -qE "$here_only" "$O/build.log"; then
+        box_error "the build could not run here ($(grep -ohE "$here_only" "$O/build.log" | head -n 1), exit $rc); see $O/build.log" "$(grep -hE "$here_only" "$O/build.log" | head -n 1)"
+      fi
       if [ $rc = 124 ]; then problem "The build was still running after $build_min minutes."; else aw_build_errors "$O/build.log" 40 | sed "s#$(real "$SRC")/##g; s#$SRC/##g" >"$O/errors.txt"; fi
       echo compile-fail >"$O/verdict"
     fi
