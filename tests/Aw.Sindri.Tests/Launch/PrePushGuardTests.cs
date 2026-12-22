@@ -246,8 +246,16 @@ public sealed class PrePushGuardTests : IDisposable
 
         using var process = Process.Start(start)!;   // why: Start returns a process for a command it found
         var error = process.StandardError.ReadToEndAsync(Token);
-        await process.StandardInput.WriteAsync($"refs/heads/work {new string('1', 40)} {pushed} {new string('0', 40)}\n");
-        process.StandardInput.Close();
+        try
+        {
+            await process.StandardInput.WriteAsync($"refs/heads/work {new string('1', 40)} {pushed} {new string('0', 40)}\n");
+            process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // why: a hook may exit before it reads its stdin, and git doesn't mind either; the exit code decides
+        }
+
         await process.WaitForExitAsync(Token);
         return (process.ExitCode, await error);
     }

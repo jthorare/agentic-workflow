@@ -44,7 +44,7 @@ internal static class WorkflowRunScenarios
         (AnswerSlug, "not-found"), (AnswerSlug, "bad-id"), (AnswerSlug, "already-ended"), (AnswerSlug, "answered"),
         (TakeOverSlug, "taken-over"), (TakeOverSlug, "not-waiting"), (TakeOverSlug, "bad-id"), (TakeOverSlug, "not-found"), (TakeOverSlug, "already-ended"), (TakeOverSlug, "temporal-down"),
         (HandBackSlug, "handed-back"), (HandBackSlug, "not-taken-over"), (HandBackSlug, "not-waiting"),
-        (SeenSlug, "marked"), (SeenSlug, "not-failed"), (SeenSlug, "not-found"), (SeenSlug, "session-refused"),
+        (SeenSlug, "marked"), (SeenSlug, "not-failed"), (SeenSlug, "not-found"), (SeenSlug, "session"),
         (RerunSlug, "bad-id"), (RerunSlug, "not-found"), (RerunSlug, "not-ended"), (RerunSlug, "unknown-step"),
     ];
 
@@ -260,7 +260,7 @@ internal static class WorkflowRunScenarios
                 await EndedRun(host, ct);
                 await ViewScenarios.CatchUp(host, ct);   // marking seen reads the run's notes from the views: they must have reached the head
                 return await Ask(host, Post(SeenRoute(_ended), json: null, human));
-            case "session-refused":
+            case "session":
                 return await Ask(host, Post(SeenRoute(_failed), json: null, ItemScenarios.Session("demo")));
             default:
                 return await Ask(host, Post(SeenRoute(_failed), json: null, human));

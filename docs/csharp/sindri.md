@@ -104,7 +104,8 @@ Other text on this page that says a session is refused `SND-AUTH-002` is out of 
 
 - a card's hands-off flag stops automation on it;
 - version checks refuse a stale write;
-- one agent per step: a Step is completed with its own launch secret, and a workflow Step's session can't manage worktrees;
+- one agent per step: a Step completes with its own launch secret;
+- MCP refuses `worktree_create`, `worktree_list` and `worktree_release` to a workflow Step's session. The HTTP routes and `sindri worktree` have no such check;
 - a session releases only the worktrees it made;
 - Sindri's own services keep their grants, and text shown to a session is still fenced and scrubbed.
 

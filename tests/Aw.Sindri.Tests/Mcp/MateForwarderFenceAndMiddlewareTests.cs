@@ -1,10 +1,12 @@
 using System.Net;
 using System.Text.Json;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.Jobs;
@@ -126,7 +128,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
         var ct = TestContext.Current.CancellationToken;
         await using var host = await JobHost.Start(ct);
         var views = host.App.Services.GetRequiredService<IProjectorStatus>();
-        _ = await views.WaitFor(1, TimeSpan.FromSeconds(5), ct);
+        await CommandsReady(host, views, ct);
 
         var created = await host.Http.Ask(Post("/sindri/boards", """{"name":"Mate Owner Board"}""", JobHost.Human(host)));
         Assert.Equal(HttpStatusCode.OK, created.Status);
@@ -168,7 +170,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
         var ct = TestContext.Current.CancellationToken;
         await using var host = await JobHost.Start(ct);
         var views = host.App.Services.GetRequiredService<IProjectorStatus>();
-        _ = await views.WaitFor(1, TimeSpan.FromSeconds(5), ct);
+        await CommandsReady(host, views, ct);
         var created = await host.Http.Ask(Post("/sindri/boards", """{"name":"Mate Board"}""", JobHost.Human(host)));
         Assert.Equal(HttpStatusCode.OK, created.Status);
         var root = JsonDocument.Parse(created.Body).RootElement;
@@ -188,5 +190,16 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
         var refused = await standardMcp.Call("board_get", $$"""{"board":"{{boardId}}"}""", ct);
         Assert.Equal(true, refused.IsError);
         Assert.Contains("SND-CONTEXT-021", string.Join(' ', refused.Content.OfType<TextContentBlock>().Select(c => c.Text)), StringComparison.Ordinal);
+    }
+
+    // why: a command that reads views answers 503 while they still rebuild after the start (#5771), and a cursor past 1 does not say the rebuild ended
+    private static async Task CommandsReady(GoldenHost host, IProjectorStatus views, CancellationToken ct)
+    {
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var ledger = scope.ServiceProvider.GetRequiredService<ILedgerStore>();
+        while ((await ViewsReady.Wait(views, ledger, "the test waits", ct)).IsError)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, ct);
+        }
     }
 }
