@@ -27,4 +27,15 @@ internal sealed partial class Launcher
 
         return result;
     }
+
+    private async ValueTask<LaunchResult> Dispatch(LaunchRequest request, AgentEntry entry, ISessionHost host, Prepared prepared, CancellationToken cancellationToken)
+    {
+        if (stages is not null && await stages.Check(request, dispatch: true, cancellationToken).ConfigureAwait(false) is { IsError: true } refusedStage)
+        {
+            await Cleanup(request.Launch).ConfigureAwait(false);
+            return Fail(refusedStage.Error);
+        }
+
+        return await Run(request, entry, host, prepared, cancellationToken).ConfigureAwait(false);
+    }
 }
