@@ -117,7 +117,8 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
 
     private async ValueTask<LaunchResult> Start(LaunchRequest request, CancellationToken cancellationToken)
     {
-        request = InWorktree(request);
+        var sandboxEnabled = await SandboxEnabled(request, cancellationToken).ConfigureAwait(false);
+        request = InWorktree(request, sandboxEnabled);
         if (Refusal(request) is { } refused)
         {
             return Fail(refused);
@@ -138,7 +139,7 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
 
         try
         {
-            var prepared = await Prepare(request, entry, cancellationToken).ConfigureAwait(false);
+            var prepared = await Prepare(request, entry, sandboxEnabled, cancellationToken).ConfigureAwait(false);
             if (prepared.IsError)
             {
                 await Cleanup(request.Launch).ConfigureAwait(false);
@@ -156,8 +157,8 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
     }
 
     // why: a sandboxed session the owner opens never writes in the main checkout (sandbox spec 3.9).
-    private LaunchRequest InWorktree(LaunchRequest request) =>
-        request.Attended && parts.Sandbox is not null && request.Worktree is null ? request with { Worktree = AttendedOpen.Worktree(request.RepoPath, request.Launch) } : request;
+    private static LaunchRequest InWorktree(LaunchRequest request, bool sandboxEnabled) =>
+        request.Attended && sandboxEnabled && request.Worktree is null ? request with { Worktree = AttendedOpen.Worktree(request.RepoPath, request.Launch) } : request;
 
     /// <summary>The launch's session when it is already running and this launch's files exist (a relaunch after a restart): answered as started, with nothing rewritten and nothing stopped.</summary>
     private async ValueTask<StartedLaunch?> Running(LaunchRequest request, AgentEntry entry, ISessionHost host, CancellationToken cancellationToken)

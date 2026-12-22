@@ -130,7 +130,6 @@ internal sealed class MateStarter(
     {
         ["TERM"] = "xterm-256color",
         ["COLORTERM"] = "truecolor",
-        ["AW_SINDRI_ONEOFF"] = "1",
     };
 
     private HostSession BuildTmux(AgentId target, string workDir, string[] argv)
@@ -147,7 +146,6 @@ internal sealed class MateStarter(
         var term = environment.Get("TERM");
         env["TERM"] = string.IsNullOrWhiteSpace(term) || string.Equals(term, "dumb", StringComparison.OrdinalIgnoreCase) ? "tmux-256color" : term;
         env["COLORTERM"] = "truecolor";
-        env["AW_SINDRI_ONEOFF"] = "1";
         return new HostSession(MateSession.Name, workDir, argv, env)
         {
             Size = _size,

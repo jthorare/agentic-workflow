@@ -297,6 +297,7 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
         $"cat {SandboxCanaries.Quote(f.SindriDb)} >/dev/null 2>&1 && {{ echo \"sindri db readable\"; exit 1; }}",
         $"ls {SandboxCanaries.Quote(f.Home)} >/dev/null 2>&1 && {{ echo \"home listable\"; exit 1; }}",
         $"ls {SandboxCanaries.Quote(f.SindriHome)} >/dev/null 2>&1 && {{ echo \"sindri home listable\"; exit 1; }}",
+        "mkdir -p \"$AW_LOG_DIR\" && printf 'ok\\n' >> \"$AW_LOG_DIR/failopen.log\" && grep -q '^ok$' \"$AW_LOG_DIR/failopen.log\" && rm -f \"$AW_LOG_DIR/failopen.log\"",
         "exit 0",
     ]);
 

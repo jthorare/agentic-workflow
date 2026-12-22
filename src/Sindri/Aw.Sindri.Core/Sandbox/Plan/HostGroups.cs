@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox.Credentials;
 
 namespace Aw.Sindri.Core.Sandbox.Plan;
@@ -9,6 +10,7 @@ public static class HostGroups
     private const string Packages = "packages";
     private const string Github = "github";
     private const string Repo = "repo";
+    private const string Mcp = "mcp";
 
     private static readonly string[] _packageHosts = ["api.nuget.org", "*.nuget.org", "registry.npmjs.org"];
     private static readonly string[] _githubHosts = ["github.com", "api.github.com", "*.actions.githubusercontent.com", "objects.githubusercontent.com"];
@@ -24,6 +26,20 @@ public static class HostGroups
         if (input.Repo?.Hosts is { Count: > 0 } extra)
         {
             groups.Add(new PlanGroup(Repo, extra));
+        }
+
+        if (input.McpHosts is { Count: > 0 } mcp)
+        {
+            var valid = mcp
+                .Where(static h => SandboxRules.HostProblem(h) is null)
+                .Select(static h => h.ToLowerInvariant())
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .ToList();
+            if (valid.Count > 0)
+            {
+                groups.Add(new PlanGroup(Mcp, valid));
+            }
         }
 
         var omit = input.Omit ?? [];

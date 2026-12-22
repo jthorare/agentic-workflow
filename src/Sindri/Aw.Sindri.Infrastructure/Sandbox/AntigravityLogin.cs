@@ -9,6 +9,8 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 internal static class AntigravityLogin
 {
     private const string TokenFile = "/antigravity-cli/antigravity-oauth-token";
+    private const string McpConfigFile = "/config/mcp_config.json";
+    private const int MaxMcpConfigBytes = 1_048_576;
 
     internal static LoginStatus Probe(string home, TimeProvider clock)
     {
@@ -46,9 +48,35 @@ internal static class AntigravityLogin
         // Google consumer OAuth2 refresh tokens are reusable and do not invalidate the owner's host login.
         OwnerOnly.EnsureDirectory(directory + "/antigravity-cli");
         OwnerOnly.WriteAtomically(directory + TokenFile, System.Text.Encoding.UTF8.GetBytes(login.ToJsonString()));
+        CopyMcpConfig(home, directory);
         var config = home + "/.gemini";
         return new PreparedLogin(ModelLoginSource.OwnerCopy, [new LoginMount(directory, config, MountMode.ReadWrite)],
             new Dictionary<string, string>(StringComparer.Ordinal), [config], new LoginHandle(directory));
+    }
+
+    private static void CopyMcpConfig(string home, string directory)
+    {
+        var source = home + "/.gemini" + McpConfigFile;
+        if (!File.Exists(source))
+        {
+            return;
+        }
+
+        try
+        {
+            var raw = File.ReadAllBytes(source);
+            if (raw.Length is 0 or > MaxMcpConfigBytes || JsonNode.Parse(raw) is not JsonObject)
+            {
+                return;
+            }
+
+            OwnerOnly.EnsureDirectory(directory + "/config");
+            OwnerOnly.WriteAtomically(directory + McpConfigFile, raw);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // Skip unreadable or malformed MCP configs rather than refusing login preparation.
+        }
     }
 
     private static bool HasRefreshToken(JsonObject token) =>

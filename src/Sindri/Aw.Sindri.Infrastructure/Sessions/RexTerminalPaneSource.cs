@@ -134,6 +134,8 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
         // `rex capture` shows the live screen only: there is no history to show, so the offset stays 0.
         public ValueTask<Result<Unit>> Scroll(int back, CancellationToken cancellationToken) => ValueTask.FromResult<Result<Unit>>(Unit.Value);
 
+        public ValueTask<Result<Unit>> Wheel(int delta, int col, int row, CancellationToken cancellationToken) => ValueTask.FromResult<Result<Unit>>(Unit.Value);
+
         public ValueTask DisposeAsync()
         {
             _kick.Dispose();

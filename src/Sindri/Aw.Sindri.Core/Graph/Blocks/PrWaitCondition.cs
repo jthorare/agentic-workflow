@@ -28,9 +28,10 @@ public static class PrWaitCondition
 
     /// <summary>Decides whether the wait is over.</summary>
     /// <param name="pull">The pull request as the forge reports it now.</param>
+    /// <param name="openThreads">How many review threads are open.</param>
     /// <param name="until">One of <see cref="All"/>.</param>
     /// <returns>Whether it is over, and the word that says why ('' while it is not).</returns>
-    public static (bool Met, string Reason) Decide(PullView pull, string until)
+    public static (bool Met, string Reason) Decide(PullView pull, int openThreads, string until)
     {
         ArgumentNullException.ThrowIfNull(pull);
         if (pull.State != PullState.Open)
@@ -44,12 +45,12 @@ public static class PrWaitCondition
         {
             ChecksPass => done ? (true, pull.Checks.State == PullChecksState.Passing ? "checks_passed" : "checks_failed") : (false, string.Empty),   // why: red checks can never turn green on this head, so waiting for green would sit out the whole timeout
             ChecksDone => done ? (true, pull.Checks.State == PullChecksState.Passing ? "checks_passed" : "checks_failed") : (false, string.Empty),
-            Attention => Attending(pull, done),
+            Attention => Attending(pull, openThreads, done),
             _ => (false, string.Empty),   // 'merged' and 'closed' wait on the state alone
         };
     }
 
-    private static (bool Met, string Reason) Attending(PullView pull, bool done)
+    private static (bool Met, string Reason) Attending(PullView pull, int openThreads, bool done)
     {
         if (done && pull.Checks.State == PullChecksState.Failing)
         {
@@ -66,6 +67,6 @@ public static class PrWaitCondition
             return (true, "conflict");
         }
 
-        return pull.UnresolvedThreads > 0 ? (true, "open_threads") : (false, string.Empty);
+        return openThreads > 0 ? (true, "open_threads") : (false, string.Empty);
     }
 }

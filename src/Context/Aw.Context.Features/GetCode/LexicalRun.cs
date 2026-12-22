@@ -1,9 +1,8 @@
-using System.Collections.Concurrent;
 using Aw.Context.Core.Engine;
 
 namespace Aw.Context.Features.GetCode;
 
-/// <summary>One repo at one commit within a pass: what to search, the tracked files that may be searched, and the texts already read.</summary>
+/// <summary>One repo at one commit within a pass: what to search and the tracked files that may be searched.</summary>
 /// <param name="pass">The pass.</param>
 /// <param name="repo">The repo.</param>
 /// <param name="commit">The full commit searched.</param>
@@ -17,6 +16,4 @@ internal sealed class LexicalRun(LexicalPass pass, ContextRepo repo, string comm
     internal string Commit { get; } = commit;
 
     internal IReadOnlyList<string> Tracked { get; } = tracked;
-
-    internal ConcurrentDictionary<string, string?> Texts { get; } = new(StringComparer.Ordinal);
 }

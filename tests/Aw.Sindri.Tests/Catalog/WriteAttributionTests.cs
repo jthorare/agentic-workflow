@@ -62,6 +62,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/messages/conversations/{id}/unread"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
         ["POST /sindri/messages/lists/unread/read"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
         ["POST /sindri/messages/lists/unread/unread"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
+        ["POST /sindri/artifacts/attach"] = "the owner's or a workflow's (control plane hardening PR 6): a launched session gets SND-AUTH-002 and writes no ledger event (AttachArtifactService.cs:37)",
+        ["POST /sindri/mate/restart"] = "starts or replaces the Centralized Mate session and forwarder (RestartMateService.cs): writes no ledger event",
     };
 
     // Write routes that do append events but whose caller is proven another way than a launched session's header; not swept here.
@@ -119,6 +121,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/index/sync"] = NoGoldenReason,
         ["POST /sindri/context/pages"] = NoGoldenReason,
         ["POST /sindri/context/pins"] = NoGoldenReason,
+        ["POST /sindri/boards/{board}/archive"] = NoGoldenReason,
+        ["POST /sindri/gateway/tokens"] = NoGoldenReason,
     };
 
     private const string NoGoldenReason = "no API golden scenario sends it yet (#2434)";

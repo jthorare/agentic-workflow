@@ -26,6 +26,7 @@ internal sealed partial class TerminalView : UserControl
         DataContextChanged += (_, _) => FollowStopAsk();
         Embedded.FitChanged += (_, e) => PaneFitChanged?.Invoke(this, e);
         Embedded.AttentionChanged += (_, e) => PaneAttentionChanged?.Invoke(this, e);
+        Embedded.WheelScrolled += (_, e) => PaneWheelScrolled?.Invoke(this, e);
     }
 
     /// <summary>Raised when the pane gets or loses the keys, shows or hides: the page sends it to the socket, and Serve captures the pane at that rate (boards spec PR 4).</summary>
@@ -46,6 +47,9 @@ internal sealed partial class TerminalView : UserControl
 
     /// <summary>Raised by Shift+PageUp (1) and Shift+PageDown (-1): the page asks Serve for the screen further back or towards live (#3730).</summary>
     internal event EventHandler<TerminalScrollEventArgs>? PaneScrollRequested;
+
+    /// <summary>Raised on mouse wheel or trackpad vertical scroll over the live pane.</summary>
+    internal event EventHandler<TerminalWheelEventArgs>? PaneWheelScrolled;
 
     /// <summary>Raised when the drawing area changes the columns and rows it fits.</summary>
     internal event EventHandler<TerminalSizeEventArgs>? PaneFitChanged;

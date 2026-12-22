@@ -261,6 +261,18 @@ internal sealed class MateDrawerViewModel : ObservableObject
     /// <returns>When the size was sent.</returns>
     internal Task Fit(int cols, int rows) => TerminalSocketOps.Fit(cols, rows, ref _fit, _session);
 
+    /// <summary>Scrolls the Mate terminal by whole screens.</summary>
+    /// <param name="pages">Screens to move: positive back, negative towards live.</param>
+    /// <returns>True when a scroll or key message went out.</returns>
+    internal Task<bool> ScrollPage(int pages) => _session?.ScrollPage(pages, CancellationToken.None) ?? Task.FromResult(false);
+
+    /// <summary>Scrolls the Mate terminal by a mouse wheel or trackpad line delta.</summary>
+    /// <param name="lines">Signed line delta: positive up / back, negative down / towards live.</param>
+    /// <param name="col">1-based column under the pointer, or 0 when unknown.</param>
+    /// <param name="row">1-based row under the pointer, or 0 when unknown.</param>
+    /// <returns>True when a scroll or wheel message went out.</returns>
+    internal Task<bool> ScrollWheel(int lines, int col, int row) => _session?.ScrollWheel(lines, col, row, CancellationToken.None) ?? Task.FromResult(false);
+
     private void StopStream()
     {
         _session = null;
