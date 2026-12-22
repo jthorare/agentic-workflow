@@ -113,7 +113,8 @@ public sealed class ReviewsRefreshLayoutTests : FrameHost
         if (populated)
         {
             Assert.Contains("Add retry budget to the sync worker", texts, StringComparer.Ordinal);
-            Assert.Contains("Cache the repo list between syncs", texts, StringComparer.Ordinal);
+            // R1 (#5584) shows one board at a time: the page opens on Needs My Review, and the Yours PR waits on the My PRs board
+            Assert.DoesNotContain("Cache the repo list between syncs", texts, StringComparer.Ordinal);
         }
         else
         {

@@ -15,4 +15,5 @@ namespace Aw.Sindri.Core.Handoff;
 /// <param name="Prompt">The full prompt, or null.</param>
 /// <param name="Links">Links the sender gave.</param>
 /// <param name="Labels">Labels the sender gave.</param>
-public sealed record ItemHandoff(CommandId CommandId, ItemId Item, string OfferKey, string Source, RepoName? Repo, string? Branch, string? Prompt, IReadOnlyList<HandoffLink> Links, IReadOnlyList<string> Labels);
+/// <param name="Brief">The 5-line cold-switch brief (control-plane hardening PR 2); null on a handoff recorded before it was required.</param>
+public sealed record ItemHandoff(CommandId CommandId, ItemId Item, string OfferKey, string Source, RepoName? Repo, string? Branch, string? Prompt, IReadOnlyList<HandoffLink> Links, IReadOnlyList<string> Labels, ColdSwitchBrief? Brief = null);

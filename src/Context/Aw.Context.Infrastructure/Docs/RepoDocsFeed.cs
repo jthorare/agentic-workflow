@@ -103,12 +103,17 @@ internal sealed partial class RepoDocsFeed(IReadOnlyList<ContextRepo> repos, IRe
 
     private string Fingerprint(List<RepoHead> heads) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-            DesignDocParser.Stamp(scrubbers.Ruleset.Value) + string.Concat(heads.Select(h => $"|{h.Repo.Name.Value}={h.Head}")))));
+            DesignDocParser.Stamp(scrubbers.Ruleset.Value) + string.Concat(heads.Select(h => $"|{h.Repo.Name.Value}={h.Head}{Living(h.Repo)}")))));
+
+    // why: a repo's living globs change what the pass wants without moving its head, so they are part of the fingerprint (the empty list adds nothing, so an old cursor stays good)
+    private static string Living(ContextRepo repo) =>
+        repo.LivingDocs.Count == 0 ? string.Empty : "+" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', repo.LivingDocs.Order(StringComparer.Ordinal)))))[..12];
 
     /// <summary>Diffs the repo's head against the store: documents new, changed or cleaned under another ruleset, and records whose document is gone.</summary>
     private async ValueTask<Result<RepoDocsPlan>> Plan(RepoHead head, CancellationToken cancellationToken)
     {
-        var wanted = head.Tree.Where(e => _globs.Matches(e.Key) && Citable(head.Repo, e.Key)).ToDictionary(StringComparer.Ordinal);
+        var living = head.Repo.LivingDocs.Count == 0 ? null : new Glob(head.Repo.LivingDocs);
+        var wanted = head.Tree.Where(e => (_globs.Matches(e.Key) || living?.Matches(e.Key) == true) && Citable(head.Repo, e.Key)).ToDictionary(StringComparer.Ordinal);
         var stored = await Stored(head.Repo, cancellationToken).ConfigureAwait(false);
         if (stored.IsError)
         {

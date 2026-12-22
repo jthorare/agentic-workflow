@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Tests.ApiGoldens;
@@ -37,10 +38,21 @@ public sealed class BoardCardAttributionTests
         EventTypes.BoardCreated, EventTypes.BoardBindingSaved, EventTypes.BoardBindingStateSet, EventTypes.BoardSettingsUpdated,
     ];
 
+    // why: the host's projector starts with a views rebuild, and a command sent before it ends gets SND-API-010 "views are rebuilding"
+    private static async Task WaitForViewsRebuild(GoldenHost host, CancellationToken ct)
+    {
+        await ViewScenarios.CatchUp(host, ct);
+        var progress = host.App.Services.GetRequiredService<IProjectorStatus>();
+        for (var attempt = 0; attempt < 800 && progress.Current.Rebuilding; attempt++)
+        {
+            await Task.Delay(25, ct);
+        }
+    }
+
     private static async Task<string> PostAndCatchUp(GoldenHost host, string route, string body, CancellationToken ct)
     {
         var answer = await host.Http.Ask(Post(route, body, SessionHeaders));
-        Assert.Equal(HttpStatusCode.OK, answer.Status);
+        Assert.True(answer.Status == HttpStatusCode.OK, answer.Body);
         await ViewScenarios.CatchUp(host, ct);
         return answer.Body;
     }
@@ -51,6 +63,7 @@ public sealed class BoardCardAttributionTests
         var ct = TestContext.Current.CancellationToken;
         await using var host = await JobHost.Start(ct);
         LaunchSecrets.Write(host.App.Services.GetRequiredService<LauncherOptions>().SecretsDirectory, LaunchId.From(Launch), "proof");
+        await WaitForViewsRebuild(host, ct);
 
         var boardJson = await PostAndCatchUp(host, "/sindri/boards", """{"name":"Agent Parity Board"}""", ct);
         var boardId = JsonDocument.Parse(boardJson).RootElement.GetProperty("board").GetProperty("id").GetString();
@@ -75,6 +88,7 @@ public sealed class BoardCardAttributionTests
         var ct = TestContext.Current.CancellationToken;
         await using var host = await JobHost.Start(ct);
         LaunchSecrets.Write(host.App.Services.GetRequiredService<LauncherOptions>().SecretsDirectory, LaunchId.From(Launch), "proof");
+        await WaitForViewsRebuild(host, ct);
 
         var workflows = host.App.Services.GetRequiredService<IWorkflowStore>();
         var wfId = WorkflowId.From("WF-0000000000000000000000000000bd55");

@@ -1,0 +1,254 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Threading.Channels;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Host.Mcp;
+
+namespace Aw.Sindri.Tests.Mcp;
+
+/// <summary>'sindri gateway stdio' (Executor MCP layer, PR 3): forwarding, the reconnect backoff, the call deadline and tools/list_changed.</summary>
+[Lane(TestLane.Unit)]
+public sealed class McpGatewayBridgeTests
+{
+    private static readonly McpGatewayOptions _fast = new(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40), TimeSpan.FromMilliseconds(600), TimeSpan.FromMilliseconds(40), TimeSpan.FromSeconds(2));
+    private static readonly Uri _base = new("http://127.0.0.1:7480/");
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_request_is_forwarded_with_the_repo_header_and_its_reply_is_written_as_one_line()
+    {
+        var server = new FakeSindri { Reply = static _ => Json("""{"jsonrpc":"2.0","id":7,"result":{"tools":[]}}""") };
+        var (output, code) = await RunOnce(server, """{"jsonrpc":"2.0","id":7,"method":"tools/list"}""");
+
+        Assert.Equal(0, code);
+        var reply = JsonNode.Parse(Assert.Single(Lines(output)))!;
+        Assert.Equal(7, (int)reply["id"]!);
+        var seen = Assert.Single(server.Requests);
+        Assert.Equal("alpha", seen.Repo);
+        Assert.Equal("/sindri/mcp", seen.Path);
+    }
+
+    [Fact]
+    public async Task Initialize_advertises_that_the_tool_list_can_change()
+    {
+        var server = new FakeSindri { Reply = static _ => Json("""{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{}}}}""") };
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
+
+        var reply = JsonNode.Parse(Lines(output)[0])!;
+        Assert.True((bool)reply["result"]!["capabilities"]!["tools"]!["listChanged"]!);
+    }
+
+    [Fact]
+    public async Task An_event_stream_reply_is_read_from_its_data_frame()
+    {
+        var server = new FakeSindri { Reply = static _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"ok\":true}}\n\n", Encoding.UTF8, "text/event-stream") } };
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{}}""");
+
+        Assert.True((bool)JsonNode.Parse(Lines(output)[0])!["result"]!["ok"]!);
+    }
+
+    [Fact]
+    public async Task A_down_Sindri_is_retried_and_the_client_hears_list_changed_once_it_is_back()
+    {
+        var calls = 0;
+        var server = new FakeSindri { Reply = _ => Interlocked.Increment(ref calls) <= 3 ? throw new HttpRequestException(HttpRequestError.ConnectionError, "refused") : Json("""{"jsonrpc":"2.0","id":9,"result":{"content":[]}}""") };
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{}}""");
+
+        var lines = Lines(output);
+        Assert.Equal(9, (int)JsonNode.Parse(lines[0])!["id"]!);
+        Assert.Equal("notifications/tools/list_changed", (string)JsonNode.Parse(lines[1])!["method"]!);
+    }
+
+    [Fact]
+    public async Task A_Sindri_that_stays_down_past_the_deadline_gets_the_client_error_32001()
+    {
+        var server = new FakeSindri { Reply = static _ => throw new HttpRequestException(HttpRequestError.ConnectionError, "refused") };
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":"abc","method":"tools/call","params":{}}""");
+
+        var reply = JsonNode.Parse(Assert.Single(Lines(output)))!;
+        Assert.Equal("abc", (string)reply["id"]!);
+        Assert.Equal(-32001, (int)reply["error"]!["code"]!);
+        Assert.Contains("SND-GW-002", (string)reply["error"]!["message"]!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_missing_control_plane_endpoint_counts_as_down()
+    {
+        var server = new FakeSindri { Reply = static _ => Json("{}") };
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", endpoint: false);
+
+        Assert.Equal(-32001, (int)JsonNode.Parse(Assert.Single(Lines(output)))!["error"]!["code"]!);
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task A_line_that_is_not_json_gets_a_parse_error_and_the_bridge_goes_on()
+    {
+        var server = new FakeSindri { Reply = static _ => Json("""{"jsonrpc":"2.0","id":2,"result":{}}""") };
+        var (output, _) = await RunOnce(server, "not json", """{"jsonrpc":"2.0","id":2,"method":"ping"}""");
+
+        var lines = Lines(output);
+        Assert.Equal(-32700, (int)JsonNode.Parse(lines[0])!["error"]!["code"]!);
+        Assert.Equal(2, (int)JsonNode.Parse(lines[1])!["id"]!);
+    }
+
+    [Fact]
+    public async Task A_changed_tool_list_is_announced_after_the_client_initialized()
+    {
+        var tools = "[]";
+        var server = new FakeSindri { Reply = r => Json(r.Method == "initialize" ? """{"jsonrpc":"2.0","id":1,"result":{"capabilities":{}}}""" : """{"jsonrpc":"2.0","id":"x","result":{"tools":""" + tools + "}}") };
+        var input = new ChannelReader();
+        var output = new StringWriter();
+        var bridge = Bridge(server);
+        var run = bridge.Run(input, output, Token);
+
+        input.Send("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
+        await Eventually(() => Lines(output.ToString()).Length >= 1);
+        await Task.Delay(150, Token);   // a few polls with an unchanged list
+        Assert.DoesNotContain("list_changed", output.ToString(), StringComparison.Ordinal);
+        tools = """[{"name":"toolkit_new"}]""";
+        await Eventually(() => output.ToString().Contains("notifications/tools/list_changed", StringComparison.Ordinal));
+
+        input.Complete();
+        Assert.Equal(0, await run);
+        bridge.Dispose();
+    }
+
+    [Fact]
+    public async Task A_method_that_is_not_a_string_is_answered_not_left_hanging()
+    {
+        var server = new FakeSindri { Reply = static _ => Json("{}") };
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":4,"method":5}""");
+
+        var reply = JsonNode.Parse(Assert.Single(Lines(output)))!;
+        Assert.Equal(4, (int)reply["id"]!);
+        Assert.Equal(-32600, (int)reply["error"]!["code"]!);
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task A_body_that_is_not_a_reply_is_an_error_frame_with_the_gateway_code()
+    {
+        var server = new FakeSindri { Reply = static _ => Json("<html>nope</html>") };
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":6,"method":"tools/list"}""");
+
+        var reply = JsonNode.Parse(Assert.Single(Lines(output)))!;
+        Assert.Equal(-32603, (int)reply["error"]!["code"]!);
+        Assert.StartsWith("SND-GW-003", (string)reply["error"]!["message"]!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_tool_call_that_got_a_500_is_not_sent_again_but_a_listing_is()
+    {
+        var calls = 0;
+        var server = new FakeSindri { Reply = _ => Interlocked.Increment(ref calls) <= 1 ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : Json("""{"jsonrpc":"2.0","id":1,"result":{}}""") };
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{}}""");
+
+        Assert.Equal(1, Volatile.Read(ref calls));
+        Assert.Contains("SND-GW-002", output, StringComparison.Ordinal);
+
+        calls = 0;
+        var (listed, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":1,"method":"tools/list"}""");
+
+        Assert.Equal(2, Volatile.Read(ref calls));
+        Assert.DoesNotContain("SND-GW-002", listed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_tool_call_that_runs_longer_than_the_try_cap_is_waited_for()
+    {
+        var options = new McpGatewayOptions(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(50));
+        var server = new FakeSindri { Delay = TimeSpan.FromMilliseconds(250), Reply = static _ => Json("""{"jsonrpc":"2.0","id":5,"result":{"content":[]}}""") };
+        var output = new StringWriter();
+        using var bridge = new McpGatewayBridge(_ => ValueTask.FromResult<Uri?>(_base), server, options, new Dictionary<string, string>(StringComparer.Ordinal), TextWriter.Null);
+
+        _ = await bridge.Run(new StringReader("""{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{}}""" + "\n"), output, Token);
+
+        var reply = JsonNode.Parse(Assert.Single(Lines(output.ToString())))!;
+        Assert.NotNull(reply["result"]);   // not cancelled at the 50 ms try cap and not reported as an outage
+        _ = Assert.Single(server.Requests);
+    }
+
+    [Fact]
+    public async Task An_unexpected_failure_still_answers_a_request_that_has_an_id()
+    {
+        var output = new StringWriter();
+        using var bridge = new McpGatewayBridge(_ => throw new InvalidOperationException("boom"), new FakeSindri(), _fast, new Dictionary<string, string>(StringComparer.Ordinal), TextWriter.Null);
+
+        _ = await bridge.Run(new StringReader("""{"jsonrpc":"2.0","id":11,"method":"tools/list"}""" + "\n"), output, Token);
+
+        var reply = JsonNode.Parse(Assert.Single(Lines(output.ToString())))!;
+        Assert.Equal(11, (int)reply["id"]!);
+        Assert.Equal(-32603, (int)reply["error"]!["code"]!);
+    }
+
+    private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+    private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+    private static McpGatewayBridge Bridge(FakeSindri server, bool endpoint = true) =>
+        new(_ => ValueTask.FromResult(endpoint ? _base : null), server, _fast, new Dictionary<string, string>(StringComparer.Ordinal) { ["X-Sindri-Repo"] = "alpha" }, TextWriter.Null);
+
+    private static async Task<(string Output, int Code)> RunOnce(FakeSindri server, string first, string? second = null, bool endpoint = true)
+    {
+        var output = new StringWriter();
+        var input = new StringReader(second is null ? first + "\n" : first + "\n" + second + "\n");
+        using var bridge = Bridge(server, endpoint);
+        var code = await bridge.Run(input, output, Token);
+        return (output.ToString(), code);
+    }
+
+    private static async Task Eventually(Func<bool> done)
+    {
+        for (var i = 0; i < 200 && !done(); i++)
+        {
+            await Task.Delay(20, Token);
+        }
+
+        Assert.True(done(), "the bridge did not reach the expected output in 4 s");
+    }
+
+    private sealed record Seen(string Path, string? Repo, string Method);
+
+    private sealed class FakeSindri : HttpMessageHandler
+    {
+        private readonly List<Seen> _requests = [];
+
+        public TimeSpan Delay { get; init; }
+
+        public Func<Seen, HttpResponseMessage> Reply { get; init; } = static _ => new HttpResponseMessage(HttpStatusCode.Accepted);
+
+        public IReadOnlyList<Seen> Requests { get { lock (_requests) { return [.. _requests]; } } }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!;   // why: the bridge always sends a JSON body
+            var seen = new Seen(request.RequestUri!.AbsolutePath, request.Headers.TryGetValues("X-Sindri-Repo", out var repo) ? repo.Single() : null, (string)body["method"]!);
+            lock (_requests)
+            {
+                _requests.Add(seen);
+            }
+
+            if (Delay > TimeSpan.Zero)
+            {
+                await Task.Delay(Delay, cancellationToken);   // a slow tool: the try's cancellation ends it
+            }
+
+            return Reply(seen);
+        }
+    }
+
+    private sealed class ChannelReader : TextReader
+    {
+        private readonly Channel<string> _lines = Channel.CreateUnbounded<string>();
+
+        public void Send(string line) => _lines.Writer.TryWrite(line);
+
+        public void Complete() => _lines.Writer.Complete();
+
+        public override async ValueTask<string?> ReadLineAsync(CancellationToken cancellationToken) =>
+            await _lines.Reader.WaitToReadAsync(cancellationToken) ? await _lines.Reader.ReadAsync(cancellationToken) : null;
+    }
+}

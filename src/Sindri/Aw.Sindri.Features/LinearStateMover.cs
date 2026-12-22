@@ -203,10 +203,10 @@ internal sealed class LinearStateMover(
         error.WithExtension(LinearStateMoved.IssueField, LinearChangeFields.Text(key)).WithExtension(LinearStateMoved.SeenField, LinearChangeFields.Text(state));
 
     private static bool WasApplied(Error error) =>
-        error.Extensions?.FirstOrDefault(static m => string.Equals(m.Key, "outcome", StringComparison.Ordinal)).Value is { ValueKind: System.Text.Json.JsonValueKind.String } outcome
+        error.Extensions?.FirstOrDefault(static m => string.Equals(m.Key, "outcome", StringComparison.Ordinal)).Value is { ValueKind: JsonValueKind.String } outcome
         && string.Equals(outcome.GetString(), "applied", StringComparison.Ordinal);
 
-    private static Dictionary<string, System.Text.Json.JsonElement> StateField(string state) => new(StringComparer.Ordinal) { [LinearChangeFields.StateId] = LinearChangeFields.Text(state) };
+    private static Dictionary<string, JsonElement> StateField(string state) => new(StringComparer.Ordinal) { [LinearChangeFields.StateId] = LinearChangeFields.Text(state) };
 
     // why: Linear's names are other people's text
     private static string Clean(string text) => SafeText.Line(SafeText.Escape(text), NameLength);
