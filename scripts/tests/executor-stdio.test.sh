@@ -4,4 +4,4 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 project="$root/src/Executor/Aw.Executor.Host"
 dotnet build "$project" --nologo
-python3 "$root/scripts/tests/fixtures/executor/transport.py" "$project/bin/Debug/net10.0/aw-executor-stdio"
+python3 "$root/scripts/tests/fixtures/executor/transport.py" "$root/artifacts/bin/Aw.Executor.Host/debug/aw-executor-stdio"

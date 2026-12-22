@@ -5,6 +5,7 @@
 #   ./setup.sh [--providers claude,codex,cursor,antigravity] [--dry-run]
 #   ./setup.sh --install-agents [--providers ...] [--dry-run]
 #   ./setup.sh [--providers ...] --with-sindri   # accepted, does nothing (the C# Sindri itself is always installed)
+#   ./setup.sh [--providers ...] --no-executor   # retain direct MCP routes and skip the Executor preview
 #   ./setup.sh [--providers ...] --no-onyx       # accepted, does nothing (setup no longer runs Onyx)
 #   ./setup.sh [--providers ...] --with-meta     # also install the /meta harness: aw-meta CLI, hooks, launcher and the meta skill (opt-in)
 #   ./setup.sh [--providers ...] --with-scope-gate  # also install the brief-scope gate on Agent dispatches (opt-in: 97.6% of its verdicts were rubber-stamps)
@@ -53,7 +54,7 @@ CLAUDE_DIR="$HOME/.claude"
 ALL_PROVIDERS="claude codex cursor antigravity"
 
 usage() {
-  sed -n '2,42p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,43p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # System packages are installed when missing (config/lib/sys-pkg.sh: Homebrew on macOS, sudo + the distro's package
@@ -163,6 +164,7 @@ MODE="install"
 PROVIDERS_ARG=""
 AW_DRY_RUN=0
 WITH_SINDRI=0
+WITH_EXECUTOR=1
 WITH_META=0
 WITH_FLEET=1
 WITH_MODS=0
@@ -183,6 +185,7 @@ while [ $# -gt 0 ]; do
     --with-sindri) WITH_SINDRI=1; echo "--with-sindri: accepted, does nothing (the C# Sindri is always installed)"; shift ;;
     --with-meta) WITH_META=1; AW_PACKS="$AW_PACKS meta"; shift ;;
     --no-onyx) shift ;;
+    --no-executor) WITH_EXECUTOR=0; shift ;;
     --with-fleet) WITH_FLEET=1; shift ;;
     --no-fleet) WITH_FLEET=0; shift ;;
     --with-mods) WITH_MODS=1; shift ;;
@@ -280,6 +283,16 @@ echo "=== Agentic Workflow Setup ==="
 echo "  providers: $PROVIDERS"
 aw_dry && echo "  mode:      DRY RUN — nothing will be written"
 echo ""
+
+# Show the candidate separately from the active catalog. Until the broker and
+# cold-launch checks pass, never replace a working direct route with this entry.
+if aw_dry && [ "$WITH_EXECUTOR" = 1 ]; then
+  _candidate="$(aw_executor_catalog "$AW_STATE_ROOT/bin/cs/current/aw-executor-stdio" "$AW_STATE_ROOT/executor/broker.sock")"
+  for _p in $PROVIDERS; do
+    printf '  [dry-run] %s: candidate %s via stdio (%s), retaining direct routes pending broker verification\n' \
+      "$_p" "$(jq -r '.[0].name' <<< "$_candidate")" "$(jq -r '.[0].command' <<< "$_candidate")"
+  done
+fi
 
 # Prism provisions its startup skill into the shared native-skills directory.
 ( DEPRECATED_SKILLS=(prism-startup prismStatus); aw_remove_deprecated_skills "$HOME/.agents/skills" )
