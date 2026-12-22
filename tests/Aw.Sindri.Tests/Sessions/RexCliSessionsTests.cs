@@ -14,6 +14,9 @@ public sealed class RexCliSessionsTests : IDisposable
         File.WriteAllText(Path.Combine(_bin, "rex"), string.Empty);
     }
 
+    private const string AppClient = """{"clients":[{"client_id":"client:01app","info":{"kind":"app"},"connection_state":"connected"}]}""";
+    private const string NoClients = """{"clients":[]}""";
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private RexCliSessions Rex(string? path = null, Action? activateApp = null) => new(_runner, name => name == "PATH" ? path ?? _bin : null, systemFolders: [], activateApp: activateApp);   // no system folder, so a rex installed on this box can't answer
@@ -23,7 +26,7 @@ public sealed class RexCliSessionsTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task It_probes_version_then_reads_the_top_level_session_id_then_focuses_with_the_validated_ids_after_fixed_flags()
     {
-        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9", "block": { "session_id": "nested" } }""", string.Empty];
+        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9", "block": { "session_id": "nested" } }""", string.Empty, AppClient, string.Empty];
 
         var result = await Rex().Focus("blk_1", Token);
 
@@ -34,6 +37,8 @@ public sealed class RexCliSessionsTests : IDisposable
                 "--autostart=false --timeout 3s version",
                 "--autostart=false --timeout 3s block inspect blk_1 --json",
                 "--autostart=false --timeout 3s focus -s sess-9 blk_1",
+                "--autostart=false --timeout 3s client ls --json",
+                "--autostart=false --timeout 3s -C client:01app do session.select session_id=sess-9",
             ],
             _runner.Calls.Select(static c => string.Join(' ', c.Arguments)),
             StringComparer.Ordinal);
@@ -114,7 +119,7 @@ public sealed class RexCliSessionsTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task The_child_gets_the_safe_path_only()
     {
-        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9" }""", string.Empty];
+        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9" }""", string.Empty, AppClient, string.Empty];
 
         _ = await Rex(path: $"relative/bin:{_bin}").Focus("blk_1", Token);
 
@@ -184,6 +189,45 @@ public sealed class RexCliSessionsTests : IDisposable
 
         Assert.Equal("SND-BOARD-005", result.Error.Code);
         Assert.Empty(_runner.Calls);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_refused_app_action_is_an_error_that_names_remote_control_and_still_raises_rex()
+    {
+        var sessions = """{"sessions":[{"session_id":"session:01old","label":"snd-LCH-1"}]}""";
+        var blocks = """{"blocks":[{"block_id":"block:01old","placement":"placed","window_id":"window:01old"}]}""";
+        _runner.Answers = ["rex 1.0.1", sessions, blocks, string.Empty, AppClient, null, null];
+        var raised = 0;
+
+        var result = await Rex(activateApp: () => raised++).OpenTmux("snd-LCH-1", "sindri-launch", socketIsPath: false, "snd-LCH-1", Token);
+
+        Assert.Equal("SND-BOARD-005", result.Error.Code);
+        Assert.Contains("Remote Control", result.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(1, raised);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_closed_rex_app_is_opened_first_and_then_shows_the_session()
+    {
+        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9" }""", string.Empty, NoClients, NoClients, AppClient, string.Empty];
+        var raised = 0;
+
+        var result = await Rex(activateApp: () => raised++).Focus("blk_1", Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Contains(_runner.Calls, c => string.Join(' ', c.Arguments) == "--autostart=false --timeout 3s -C client:01app do session.select session_id=sess-9");
+        Assert.True(raised >= 1);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task With_no_rex_window_at_all_the_focus_is_an_error_that_says_to_open_rex()
+    {
+        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9" }""", string.Empty, .. Enumerable.Repeat(NoClients, 40)];
+
+        var result = await Rex().Focus("blk_1", Token);
+
+        Assert.Equal("SND-BOARD-005", result.Error.Code);
+        Assert.Contains("no Rex window", result.Error.Message, StringComparison.Ordinal);
     }
 
     private sealed class ScriptedRunner : IToolRunner
