@@ -15,10 +15,13 @@ internal sealed class AgentWait(NodeId node, int itemIndex, string launch)
     public int ItemIndex { get; } = itemIndex;
 
     /// <summary>The launch ('LCH-…').</summary>
-    public string Launch { get; } = launch;
+    public string Launch { get; set; } = launch;
 
     /// <summary>True from a takeover until the handback: the node's clock stops and only the human reports.</summary>
     public bool TakenOver { get; set; }
+
+    /// <summary>What is left of the node's time limit; it stands still while the node is held or parked on a timer.</summary>
+    public TimeSpan Left { get; set; }
 
     /// <summary>The report the workflow was given, or null.</summary>
     public AgentNodeDelivery? Report { get; set; }

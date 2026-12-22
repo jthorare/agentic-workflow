@@ -45,7 +45,14 @@ public static class ArgvBuilder
 
         var values = new PlaceholderValues(entry.Bin, inputs.RepoPath, inputs.SessionName, inputs.SessionName, inputs.Seed, inputs.SessionId, inputs.McpConfigPath);
         var argv = Placeholders.Expand(resume ? entry.Resume! : entry.Open, values); // why: a null Resume returned above
-        return argv.IsError || mode != LaunchMode.Open || inputs.Step is not { } step ? argv : WithForms(argv.Value, entry, step, inputs.PolicyFilePath, inputs.RepoPath);
+        if (argv.IsError || mode == LaunchMode.Attach || inputs.Step is not { } step)
+        {
+            return argv;
+        }
+
+        // why: an unattended resume (issue 5555) keeps the step's policy and model, and gets its one line as the last argument, before the forms, when the resume template takes no '{seed}'
+        IReadOnlyList<string> line = resume && !entry.Resume!.Any(static a => a.Contains("{seed}", StringComparison.Ordinal)) ? [.. argv.Value, inputs.Seed] : argv.Value;
+        return WithForms(line, entry, step, inputs.PolicyFilePath, inputs.RepoPath);
     }
 
     private static Result<IReadOnlyList<string>> WithForms(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, string? policyFilePath, string workDir)
