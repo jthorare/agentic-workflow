@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Worktrees;
 using Aw.Sindri.Ui.ViewModels.Resources;
 
 namespace Aw.Sindri.Ui.ViewModels.Worktrees;
@@ -230,13 +231,18 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
             }
         }
 
-        IsEmpty = Rows.Count == 0 && read.Value.UnreadRepos is not { Count: > 0 };
+        ShowSummary(read.Value);
+    }
+
+    private void ShowSummary(WorktreeList list)
+    {
+        IsEmpty = Rows.Count == 0 && list.UnreadRepos is not { Count: > 0 };
         var untracked = Rows.Count(static r => !r.View.Tracked);
         Head = Labels.WorktreesHead(Rows.Count - untracked, untracked);
-        NotReadText = Labels.WorktreesNotRead(Rows.Count(static r => r.View.NotRead), read.Value.UnreadRepos);
+        NotReadText = Labels.WorktreesNotRead(Rows.Count(static r => r.View.NotRead), list.UnreadRepos);
         EmptyText = IsEmpty ? Labels.WorktreesEmpty : string.Empty;
         DiskText = Rows.Any(static r => r.View.DiskBytes is not null) ? Labels.WorktreesDisk(ByteSize.Format(Rows.Sum(static r => r.View.DiskBytes ?? 0))) : string.Empty;
-        ShowCap(read.Value.Cap);
+        ShowCap(list.Cap);
     }
 
     // Each repo's tracked worktrees whose folder exists (what 'worktree create' counts) against the cap, the fullest first; nothing when the API serves no cap.
