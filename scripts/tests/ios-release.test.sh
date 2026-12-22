@@ -51,7 +51,7 @@ echo "3 41 2.0" >"$F/asc.builds"; node "$T/asc.mjs" "$R/AuthKey.p8" "$F" & ASC=$
 for _ in $(seq 50); do [ -s "$F/asc.port" ] && break; sleep 0.1; done
 AW_ASC_API_BASE="http://127.0.0.1:$(cat "$F/asc.port")"; export AW_ASC_API_BASE
 conf() { sed -i.bak "/^$1=/d" "$R/release.conf"; echo "$1=$2" >>"$R/release.conf"; rm -f "$R/release.conf.bak"; chmod 600 "$R/release.conf"; }
-full_conf() { printf 'REPO=acme/app\nAPPLE_TEAM_ID=fixtureteam\nASC_KEY_ID=fixturekey\nASC_ISSUER_ID=fixture-issuer\nBUNDLE_ID=com.example.fixture\n' >"$R/release.conf"; chmod 600 "$R/release.conf"; }
+full_conf() { printf 'REPO=acme/app\nAPPLE_TEAM_ID=fixtureteam\nASC_KEY_ID=fixturekey\nASC_ISSUER_ID=fixture-issuer\nBUNDLE_ID=com.example.fixture\nITSAppUsesNonExemptEncryption=false\n' >"$R/release.conf"; chmod 600 "$R/release.conf"; }
 full_conf; echo "** EXPORT SUCCEEDED ** Upload succeeded, team fixtureteam key fixturekey fixture-issuer" >"$F/export.out"
 rel() { mac_run "$MAC_BASH" "$ROOT/scripts/ios-release.sh" "$@"; }
 state() { cat "$R/state/$1" 2>/dev/null; }
@@ -71,6 +71,14 @@ done
 fresh; ci "$A" completed failure
 mv "$R" "$T/R"; green "$A"; printf '[url "%s"]\n\tinsteadOf = https://github.com/jthorare/agentic-workflow.git\n' "$G" >>"$H/.gitconfig"; cp "$F/gh/repos_acme_app_commits_${A}_check_runs.json" "$F/gh/repos_jthorare_agentic_workflow_commits_${A}_check_runs.json"
 rel --dry-run; expect "works before any setup, and names what is missing" 0 "release.conf" "AuthKey.p8" "would upload"; rm -rf "$R"; mv "$T/R" "$R"
+
+echo "== Apple's encryption question is the owner's to answer"
+unset_answer() { sed -i.bak '/^ITSApp/d' "$R/release.conf"; rm -f "$R/release.conf.bak"; }
+fresh; green "$A"; unset_answer; rel; expect "not answered: nothing is published" 1 "ITSAppUsesNonExemptEncryption is not set"; none "no answer"
+check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; check_not "no App Store Connect" test -e "$F/asc.calls"; rel --force --build 50; expect "no flag skips it" 1 "is not set"; none "with flags"
+rel --dry-run; expect "a dry run goes on and names it" 0 "would upload" "ITSAppUsesNonExemptEncryption is not set"
+fresh; green "$A"; conf ITSAppUsesNonExemptEncryption maybe; rel; expect "only true or false" 1 "must be true or false"; none "bad answer"
+fresh; green "$A"; echo '<key>ITSAppUsesNonExemptEncryption</key><true/>' >"$F/app-plist"; rel; expect "the project says otherwise: stops" 1 "say different things"; none "two answers"; rm "$F/app-plist"
 
 echo "== only a green commit of main"
 fresh; ci "$A" completed failure; rel; expect "red" 0 "not published: CI is red at $A"; none red
@@ -92,6 +100,7 @@ check "unsigned build with the id and number" called dotnet "-p:EnableCodeSignin
 check_not "the build's environment has no id and no key" grep -qiE "fixtureteam|fixturekey|fixture-issuer|aw-ios-release/Auth|ASC_" "$MAC/env/dotnet"
 check "the key goes to the export only" test "$(grep -rl "AuthKey.p8" "$MAC/calls" "$MAC/env" | xargs -n1 basename | sort -u | tr '\n' ' ')" = "xcodebuild "
 check "the archive holds the app" grep -q "ApplicationPath" "$F/last-archive.txt"
+check "the uploaded app carries the owner's answer" python3 -I -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1],"rb"))["ITSAppUsesNonExemptEncryption"] is False' "$F/last-app.plist"
 check_not "no id in any log" grep -rqE "fixtureteam|fixturekey|fixture-issuer" "$R/logs"; check "but the log is there" grep -rq "Upload succeeded" "$R/logs"
 check_not "no export options left" test -n "$(find "$R/logs" -name ExportOptions.plist)"
 rel; expect "one commit, one build" 0 "already build 42"; check "no second upload" test "$(uploads)" -eq 1

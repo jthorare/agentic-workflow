@@ -44,7 +44,7 @@ S
 case " $* " in
   *" -version "*) echo "Xcode $(cat "$F/xcode")"; echo "Build version 27A1" ;;
   *" -checkFirstLaunchStatus "*) [ ! -f "$F/first-launch" ] ;;
-  *" -exportArchive "*) p=; for a; do [ "$p" = -archivePath ] && plutil -p "$a/Info.plist" >"$F/last-archive.txt" && ls -R "$a/Products/Applications" >>"$F/last-archive.txt"; p=$a; done; cat "$F/export.out" 2>/dev/null; exit "$(cat "$F/export.exit" 2>/dev/null || echo 0)" ;;
+  *" -exportArchive "*) p=; for a; do [ "$p" = -archivePath ] && plutil -p "$a/Info.plist" >"$F/last-archive.txt" && ls -R "$a/Products/Applications" >>"$F/last-archive.txt" && cat "$a"/Products/Applications/*/Info.plist >"$F/last-app.plist"; p=$a; done; cat "$F/export.out" 2>/dev/null; exit "$(cat "$F/export.exit" 2>/dev/null || echo 0)" ;;
 esac
 S
   mac_stub xcrun <<'S'
@@ -65,7 +65,8 @@ a = sys.argv[1:]
 d = plistlib.load(open(a[-1], "rb"))
 if a[0] == "-extract": 
     if a[1] not in d: sys.exit(1)
-    print(d[a[1]])
+    v = d[a[1]]
+    print(str(v).lower() if isinstance(v, bool) else v)   # as plutil's raw format
 elif a[0] == "-p": print(d)
 P
 S
@@ -123,7 +124,9 @@ case "$1" in
     if [ -f "$F/own-bin" ]; then app="$(dirname "$2")/bin/$cfg/net10.0-ios/$rid/Phone.app"
     else app="artifacts/bin/$(basename "$2" .csproj)/$(echo "$cfg" | tr '[:upper:]' '[:lower:]')_$rid/Phone.app"; fi
     mkdir -p "$app"; if [ -f "$F/app-extra" ]; then touch "$app/$(cat "$F/app-extra")"; fi
-    python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver" ;;
+    python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver"
+    # the project's own export compliance answer, when a test gives it one
+    [ ! -f "$F/app-plist" ] || python3 -I -c 'import plistlib,sys; p=sys.argv[1]; d=plistlib.load(open(p,"rb")); d["ITSAppUsesNonExemptEncryption"]=True; plistlib.dump(d, open(p,"wb"))' "$app/Info.plist" ;;
   run) # aw-ui-driver: what it was asked, one line a call; a text in driver-miss is not on the screen
     while [ "$1" != -- ]; do shift; done; shift; echo "$*" >>"$F/driver.calls"
     if [ -f "$F/driver-miss" ]; then case "$*" in *"$(cat "$F/driver-miss")"*) echo "aw-ui-driver: AW-UIDRIVER-002 no element matches" >&2; exit 2 ;; esac; fi ;;
