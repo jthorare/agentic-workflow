@@ -30,7 +30,7 @@ internal sealed class CardReplySender(QuestionDelivery questions, ICardReplyTerm
     }
 
     // the errors that prove the workflow took nothing
-    private static readonly HashSet<string> Refusals = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> _refusals = new(StringComparer.Ordinal)
     {
         SindriErrors.InvalidInput.Code, SindriErrors.GraphNotWaiting.Code, SindriErrors.GraphRunEnded.Code,
         SindriErrors.HomeDecisionClosed.Code, SindriErrors.HomeAskSuperseded.Code, SindriErrors.NotRunning.Code,

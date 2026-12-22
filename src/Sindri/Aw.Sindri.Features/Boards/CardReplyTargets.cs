@@ -133,7 +133,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         }
 
         var canonical = "launch:" + launch.Id.Value;
-        return new CardReplyTarget(TerminalRoute, canonical, Token(TerminalRoute, canonical, 0), launch.Id.Value.ToString()) { Terminal = launch.Id };
+        return new CardReplyTarget(TerminalRoute, canonical, Token(TerminalRoute, canonical, 0), launch.Id.Value) { Terminal = launch.Id };
     }
 
     private static Error Unavailable(string reason) => SindriErrors.InvalidInput.With(reason);
