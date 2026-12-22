@@ -30,6 +30,18 @@ public static partial class EventTypes
     /// <summary>A card was reopened (issue 5247).</summary>
     public const string BoardCardReopened = "board.card.reopened";
 
+    /// <summary>Records board.card.reply.requested.</summary>
+    public const string BoardCardReplyRequested = "board.card.reply.requested";
+
+    /// <summary>Records board.card.replied.</summary>
+    public const string BoardCardReplied = "board.card.replied";
+
+    /// <summary>Records board.card.reply.rejected.</summary>
+    public const string BoardCardReplyRejected = "board.card.reply.rejected";
+
+    /// <summary>Records board.card.reply.reconciled.</summary>
+    public const string BoardCardReplyReconciled = "board.card.reply.reconciled";
+
     /// <summary>A card was removed from its board.</summary>
     public const string BoardCardRemoved = "board.card.removed";
 
@@ -77,4 +89,7 @@ public static partial class EventTypes
 
     /// <summary>The one decision about the card of a run that a board binding started (issue 5567): moved to the outcome column, or left with a reason.</summary>
     public const string BoardBindingSettled = "board.binding.settled";
+
+    /// <summary>A poll saw a merge, review, finished checks or new conflict on a pull request of a repository a card links (issue 5730); only with 'workflow.poll.observeBoardPrs'.</summary>
+    public const string BoardPrObserved = "board.pr.observed";
 }

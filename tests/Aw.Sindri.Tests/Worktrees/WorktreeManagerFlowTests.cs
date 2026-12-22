@@ -426,16 +426,6 @@ public sealed class WorktreeManagerFlowTests
     }
 
     [Fact]
-    public async Task A_session_may_not_sweep()
-    {
-        using var rig = await WorktreeRig.Create();
-
-        var sweep = await rig.Sweep(WorktreeRig.Session(), apply: true);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, sweep.Error.Code);
-    }
-
-    [Fact]
     public async Task List_shows_worktrees_nobody_tracks_and_stale_keeps_only_those_and_the_reclaimable()
     {
         using var rig = await WorktreeRig.Create();

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -12,15 +13,91 @@ internal sealed partial class BoardRunOutcomes
 {
     private async ValueTask<Result<Outcome>> Decide(WorkflowRunId run, BoardRunTrigger started, CancellationToken cancellationToken)
     {
+        var noCode = await EndedWithoutCode(run, new HashSet<string>(StringComparer.Ordinal), cancellationToken).ConfigureAwait(false);
+        if (noCode.IsError)
+        {
+            return noCode.Error;
+        }
+
+        return noCode.Value
+            ? new Outcome(BoardAutoMoveReasons.DoneWithoutCode)
+            : await Move(run, started, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a called workflow's 'done' published nothing either, so its caller's card must not move as if code shipped
+    private async ValueTask<Result<bool>> EndedWithoutCode(WorkflowRunId run, HashSet<string> seen, CancellationToken cancellationToken)
+    {
+        if (!seen.Add(run.Value))
+        {
+            return false;
+        }
+
         var nodes = await runs.NodeRuns(run, cancellationToken).ConfigureAwait(false);
         if (nodes.IsError)
         {
             return nodes.Error;
         }
 
-        return nodes.Value.Any(static n => n.Status == NodeRunStatus.Succeeded && ReportsDone(n.Output))
-            ? new Outcome(BoardAutoMoveReasons.DoneWithoutCode)
-            : await Move(run, started, cancellationToken).ConfigureAwait(false);
+        foreach (var node in nodes.Value.Where(static n => n.Status == NodeRunStatus.Succeeded))
+        {
+            if (ReportsDone(node.Output))
+            {
+                return true;
+            }
+
+            // why: any block may output a 'runId'; one that names no run of ours is not a called workflow
+            if (Text(node.Output, "runId") is not { } id || !WorkflowRunId.TryFrom(id, out var called))
+            {
+                continue;
+            }
+
+            var child = await runs.Get(called, cancellationToken).ConfigureAwait(false);
+            if (child.IsError)
+            {
+                if (string.Equals(child.Error.Code, SindriErrors.GraphRunNotFound.Code, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                return child.Error;
+            }
+
+            // why: 'workflow_result' names a run it only read; a called run names this one as its parent
+            if (!string.Equals(Text(child.Value.Trigger, "parentRun"), run.Value, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var inner = await EndedWithoutCode(child.Value.Id, seen, cancellationToken).ConfigureAwait(false);
+            if (inner.IsError || inner.Value)
+            {
+                return inner;
+            }
+        }
+
+        return false;
+    }
+
+    private static string? Text(string? json, string key)
+    {
+        if (json is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty(key, out var value)
+                && value.ValueKind == JsonValueKind.String
+                    ? value.GetString()
+                    : null;
+        }
+        catch (JsonException)   // boundary: a stored text that is not JSON names nothing
+        {
+            return null;
+        }
     }
 
     private static bool ReportsDone(string? output)

@@ -136,7 +136,7 @@ diff as part of the red. If you merge the other PR's branch again before the bas
 
 **UI bug** (rootCause's repro steps are navigate/click/fill against the web app):
 
-1. `command -v ui-evidence >/dev/null || { echo "run ./setup.sh from the agentic-workflow checkout"; exit 1; }`, then `ui-evidence doctor` — stop and tell the user if the stack is unhealthy.
+1. `command -v ui-evidence >/dev/null || { echo "run ./setup.sh from the agentic-workflow checkout"; exit 1; }`, then `ui-evidence doctor`, run as the **stack preflight** below says. Do nothing else in this phase until it passes.
 2. **Spawn a subagent** of type `qa-runner`. It is read-only and returns a script plan as JSON; there
    is no PR diff, so give it rootCause's repro steps and the route map instead. Every step's
    `expectedState` must come from the ticket's **expected** behaviour, not the current behaviour.
@@ -145,6 +145,28 @@ diff as part of the red. If you merge the other PR's branch again before the bas
    `--app-build` set to `HEAD`) and registers the summary:
    `locked bugfix-state run-ui --state "$STATE" --check .ui-evidence/<ticket-slug>.json --cwd "$REPO"`
    Evidence = the printed `evidence` path.
+
+**Stack preflight** (web only). A person's run uses `ui-evidence doctor` as it is: it takes this checkout's slot when it has a slot file, else the main stack. Under Sindri the run also names its checkout, so it never drives another checkout's app. Run every `ui-evidence` call, and every `run-ui`, from `$REPO` with:
+
+```bash
+if [ "${AW_RESULT_SKILL:-}" = bugFixOrchestrator ]; then export UI_EVIDENCE_WORKTREE="$(git -C "$REPO" rev-parse --show-toplevel)"; fi
+# The repo's own untracked config stays in the main checkout; a worktree does not get a copy.
+MAIN="$(dirname "$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)")"
+CONFIG="$MAIN/.agentic-workflow/ui-evidence/.ui-evidence.local.env"
+if [ -z "${UI_EVIDENCE_CONFIG:-}" ] && [ ! -f "$REPO/.agentic-workflow/ui-evidence/.ui-evidence.local.env" ] && [ -f "$CONFIG" ]; then export UI_EVIDENCE_CONFIG="$CONFIG"; fi
+ui-evidence doctor
+```
+
+Never print that file or copy a value out of it.
+
+Each of these is a **missing prerequisite, not a product result**: an unhealthy stack or a run refused with `preflight blocked`. Then:
+
+- Record no run and start no attempt. Do not `advance report --unresolved`. Never try another port or a hosted environment.
+- Stop and give the person the failure lines as printed.
+- Say what to do about them: set the named setting, claim a stack slot in this checkout, or start this checkout's app.
+- Name the resume point: the current phase, continued by running this skill again with the same ticket (**Resume first**).
+
+On resume, keep the diagnosis, branch and check already made. Run the preflight again before the next run.
 
 **Desktop UI bug** (the repro steps drive a desktop app, per `_shared/platform-detection.md`): the check is the desktop evidence run on the screen that shows the bug, judged against its mockup. Read `$TK/skills/_shared/desktop-evidence.md` for the config; name the affected screen(s) from the repo's screens manifest, which is the check file. Run it on the unfixed code through the helper like a test (`run-test`, the manifest as `--check`, and `ui-evidence desktop-run <manifest> <run-dir> --screens <names>` as the command; use that **exact** command, run directory included, for every later run; `desktop-run` reuses the directory). The result `run-test` registers is the evidence; copy `<run-dir>/summary.json` and each screen's `side-by-side.png` out after every run, since the next run overwrites them. Only a baseline exit of 2 (a screen failed) reproduces the bug: an exit of 1 or 4 (refused, or the app or driver failed) is a broken run, so fix it and run again. If the helper refuses the command, stop and tell the user: never run it outside the helper or write the evidence yourself. A bug the mockups do not show (state, not looks) is a regression test under **Anything else** instead.
 
@@ -220,7 +242,7 @@ Every implementer is a **Spawn a subagent** of type `lean-coder`. Its brief cont
 - `Proof command:` the check command under the lock, spelled out in full because the subagent's
   shell has none of the Setup block (and may be zsh): paste the Setup block's `locked` function
   definition, then `locked <check command…>` (UI: the implementer runs ui-evidence against its worktree
-  only to iterate; the recorded run is yours);
+  only to iterate, and under Sindri with `UI_EVIDENCE_WORKTREE` set to that worktree; the recorded run is yours);
 - whether the worktree needs a one-time dependency install (say so explicitly; the agent otherwise
   won't install);
 - the reuse check: before it creates a new file, helper, hook, query, schema or shared constant, it follows part 1 of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/reuse-gate.md` (Sindri `context_query` and `context_neighbors`, then `rg` in `packages/` and the sibling folders) and reports each `reused <symbol>` or `new <symbol>: <why distinct>` line in its final reply, for `resolution.md`;
@@ -266,7 +288,7 @@ already are. The candidate's branch stays checked out in its worktree, so detach
 1. `git -C "$REPO" checkout --detach <candidate commit>`
 2. Re-run the **same** check:
    - UI: restart the app from `$REPO` with the project's run recipe (`/run` or its dev command), run
-     `ui-evidence doctor`, then
+     Phase 3's **stack preflight**, then
      `locked bugfix-state run-ui --state "$STATE" --check .ui-evidence/<ticket-slug>.json --cwd "$REPO"`.
      Rebuilding the served app from the detached checkout is what makes the recorded `appBuild` true —
      the helper can check the commit label, not what the server is running.
@@ -366,6 +388,7 @@ Only when the Result block's gate printed `AW_RESULT_SKILL=bugFixOrchestrator`; 
 - **No Linear offer.** Skip Phase 6 step 3 and say in `summary` that nothing was posted to Linear.
 - **Questions become `waiting`.** The three asks (no clear expected behaviour in Phase 1, the check passed so the bug is not reproduced in Phase 3, the check script is broken after one repair) go in `waiting` as the output contract describes, in place of AskUserQuestion. The dirty-tree preflight in Phase 3 is not an ask here: the Step's tree is clean, and if it is not, stop as `unresolved` and say why in `summary`.
 - **No ship chain**: the push and PR above are the ship step; skip Phase 6 step 5's chain and step 6.
+- **Blocked stack preflight** (Phase 3 and Phase 5): put it in `waiting` as one line, `<failure>. <what the owner does>; resumes at <phase>`, with `status` `unresolved` and the same line in `summary`. The state keeps its phase.
 - **Stop-and-close** (Phase 2 step 5): the question to the person goes in `waiting`; with nothing to post, end with `status` `unresolved` and say "closed as designed" in `summary`.
 - **Scope-drift stop** (Phase 5 step 0): the question goes in `waiting`.
 

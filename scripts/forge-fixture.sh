@@ -97,7 +97,7 @@ ensure_bin() {
   if [ ! -f "$dll" ] || [ -n "$(find "$ROOT/src/Forge" "$ROOT/src/Aw.Kernel" "$ROOT/src/Aw.Kernel.Telemetry" "$ROOT/src/Redaction/Aw.Redaction" -name '*.cs' -newer "$dll" -print -quit 2>/dev/null)" ]; then
     echo "forge-fixture: building aw-forge-fake into $HOME_DIR/bin" >&2
     mkdir -p "$HOME_DIR/bin"
-    dotnet build "$ROOT/src/Forge/Aw.Forge.Host" -c Release -o "$HOME_DIR/bin" -v q --nologo >&2 || die "dotnet build of aw-forge-fake failed"
+    dotnet build "$ROOT/src/Forge/Aw.Forge.Host" -c Release -o "$HOME_DIR/bin" -v q --nologo --disable-build-servers >&2 || die "dotnet build of aw-forge-fake failed"
   fi
   FORGE_CMD=(dotnet "$dll")
 }

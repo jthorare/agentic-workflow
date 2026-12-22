@@ -146,11 +146,19 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
     {
         await _s.Started(run: "pr-review@1:1", node: "skill");
         Question();
-        _s.Files.Prompt(Launch, _s.Now);
         var watch = new SkillWatch(Launch.Value, ItemId.From("ITM-00000000000000000000000000000001"), "review", SkillFixtures.Review, _directory, _s.Now.AddMinutes(-10));
-        _sessions.End(Launch, SessionEndReason.Exit, exitCode: 0);
+        using var limit = new CancellationTokenSource(_limit, TimeProvider.System);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token, limit.Token);
+        var settled = _s.Now - SkillStepWatching.Settle;
+        _s.Files.EndTurn(Launch, settled.AddSeconds(-2));   // the turn that asked, so a later prompt answers it
+        var watched = Watching().Watch(watch, () => Interlocked.Increment(ref _polls), stop.Token);
+        await TwoMorePolls(stop.Token);
 
-        var ended = await Watching().Watch(watch, static () => { }, Token);
+        _s.Files.StartTurn(Launch);
+        _s.Files.Prompt(Launch, settled.AddSeconds(-1));
+        await TwoMorePolls(stop.Token);
+        _sessions.End(Launch, SessionEndReason.Exit, exitCode: 0);
+        var ended = await watched;
 
         Assert.Null(ended.Question);
     }

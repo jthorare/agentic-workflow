@@ -11,4 +11,7 @@ internal sealed record SkillNodeEnded(AgentSessionState Session, string? Outcome
 {
     /// <summary>The owner question a session that ended with no finished result had asked (redacted); null otherwise.</summary>
     public string? Question { get; init; }
+
+    /// <summary>Redacted result detail for a lost session. Older watch histories have no detail.</summary>
+    public string? LostDetail { get; init; }
 }
