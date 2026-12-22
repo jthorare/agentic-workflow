@@ -222,7 +222,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     [
         new("card.title"), new("card.issueKey"), new("card.primaryPr"), new("card.source.workspace"), new("card.reopened.reason"), new("card.reopened.revertPr"),
         new("card.conflicts[].target"), new("card.conflicts[].from"), new("links[].reference"), new("links[].from"),
-        new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
+        new("replies[].text"), new("replies[].caller"), new("reply.question"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);
 
     /// <summary>GET /sindri/todos for a fenced caller: each todo's text (by its last writer) and the two texts of an open conflict.</summary>
