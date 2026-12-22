@@ -76,4 +76,46 @@ internal static class CodexTurnHooks
             return KernelErrors.Unavailable.With($"the Codex turn hooks could not be written to {path}: {e.Message}");
         }
     }
+
+    /// <summary>
+    /// Merges the turn-marker hooks ('Stop', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse') into an existing
+    /// user-level 'CODEX_HOME/hooks.json' (or creates it if absent). Codex runs hooks from 'CODEX_HOME/hooks.json' even when
+    /// worktree-level '.codex/hooks.json' is skipped, so staging them here ensures '.turn-ended' is written on every turn.
+    /// </summary>
+    internal static bool MergeInto(string hooksPath)
+    {
+        try
+        {
+            var root = File.Exists(hooksPath) && JsonNode.Parse(File.ReadAllBytes(hooksPath)) is JsonObject existing ? existing : [];
+            var hooks = root["hooks"] as JsonObject ?? (JsonObject)(root["hooks"] = new JsonObject());
+            AppendHook(hooks, "Stop", BuildGroup(TurnHookCommands.Stop));
+            AppendHook(hooks, "UserPromptSubmit", BuildGroup(TurnHookCommands.Prompt(markers: true)));
+            AppendHook(hooks, "PreToolUse", BuildGroup(TurnHookCommands.PreTool, ".*"));
+            AppendHook(hooks, "PostToolUse", BuildGroup(TurnHookCommands.PostTool, ".*"));
+            OwnerOnly.WriteAtomically(hooksPath, [.. Encoding.UTF8.GetBytes(root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true })), .. "\n"u8]);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static JsonObject BuildGroup(string command, string? matcher = null)
+    {
+        var group = new JsonObject();
+        if (matcher is not null)
+        {
+            group["matcher"] = matcher;
+        }
+
+        group["hooks"] = new JsonArray(new JsonObject { ["type"] = "command", ["command"] = command });
+        return group;
+    }
+
+    private static void AppendHook(JsonObject hooks, string eventName, JsonNode entry)
+    {
+        var target = hooks[eventName] as JsonArray ?? (JsonArray)(hooks[eventName] = new JsonArray());
+        target.Add(entry);
+    }
 }

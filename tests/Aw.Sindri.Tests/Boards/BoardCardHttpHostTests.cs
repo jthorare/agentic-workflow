@@ -266,6 +266,7 @@ public sealed class BoardCardHttpHostTests
 
     private static async Task<string> CreateBoard(GoldenHost host, string name)
     {
+        await ViewScenarios.CatchUp(host, TestContext.Current.CancellationToken);   // a write that reads views is refused (503, SND-API-010) until the first projector pass ends (#5615)
         var answer = await host.Http.Ask(Post("/sindri/boards", $$"""{"name":"{{name}}"}""", JobHost.Human(host)));
         Assert.Equal(HttpStatusCode.OK, answer.Status);
         await ViewScenarios.CatchUp(host, TestContext.Current.CancellationToken);

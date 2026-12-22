@@ -178,6 +178,7 @@ public sealed partial class HookInventoryTests
         Assert.Equal(StatePathKind.ReadOnly, kinds["context-guard"]);
         Assert.Equal(StatePathKind.ReadWrite, kinds["context-guard/state"]);
         Assert.Equal(StatePathKind.ReadOnly, kinds["bin-r1b"]);
+        Assert.Equal(StatePathKind.ReadOnly, kinds["hooks"]);
         Assert.Equal(StatePathKind.Absent, kinds["meta"]);
         Assert.Equal(StatePathKind.Absent, kinds["bin/aw-meta"]);
         Assert.All(HookInventory.StatePaths, e => Assert.False(string.IsNullOrWhiteSpace(e.UsedBy), e.Path));

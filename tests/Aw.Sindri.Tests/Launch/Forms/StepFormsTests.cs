@@ -40,7 +40,7 @@ public sealed class StepFormsTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Antigravity_allows_turn_markers_and_omits_disable_slash_commands()
+    public void Antigravity_allows_turn_markers_and_stays_interactive_for_skill_steps()
     {
         var entry = Config.LauncherText.Entry(Config.LauncherText.Strict("""{ "schema": 1 }"""), "antigravity");
         var policy = new StepPolicy(["Bash(sindri workflow complete:*)", "mcp__sindri"], StepPermissionMode.Default, "/work/repo", TurnMarkers: true);
@@ -54,8 +54,10 @@ public sealed class StepFormsTests
         Assert.Contains("mcp(sindri/*)", built.Value[2], StringComparison.Ordinal);
         Assert.Contains("\"enableTerminalSandbox\":false", built.Value[2], StringComparison.Ordinal);
         Assert.Contains("\"allowNonWorkspaceAccess\":true", built.Value[2], StringComparison.Ordinal);
+        Assert.Contains("--dangerously-skip-permissions", built.Value, StringComparer.Ordinal);
         Assert.DoesNotContain("--disable-slash-commands", built.Value, StringComparer.Ordinal);
-        Assert.Equal("--print", built.Value[^2]);
+        Assert.DoesNotContain("--print", built.Value, StringComparer.Ordinal);
+        Assert.Equal("--prompt-interactive", built.Value[^2]);
     }
 
     [Fact, Trait("Lane", "unit")]

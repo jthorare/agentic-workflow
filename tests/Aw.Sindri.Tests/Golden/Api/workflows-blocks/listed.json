@@ -420,6 +420,7 @@
             "issueKey": "string?",
             "primaryPr": "string?",
             "column": "string",
+            "links": "array",
             "snapshot": "object"
           },
           "branches": [
@@ -2503,6 +2504,83 @@
       "group": "Outputs",
       "blocks": [
         {
+          "type": "triage_answer",
+          "title": "Answer for the owner",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "key",
+              "type": "text",
+              "required": true,
+              "caption": "Question key",
+              "advanced": false
+            },
+            {
+              "name": "choice",
+              "type": "text",
+              "required": false,
+              "caption": "Choice to answer with",
+              "advanced": false
+            },
+            {
+              "name": "text",
+              "type": "text",
+              "required": false,
+              "caption": "Text to answer with",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "risk": "string",
+            "answer": "string?"
+          },
+          "branches": [
+            "answered",
+            "held"
+          ],
+          "exampleConfig": {
+            "key": "{{trigger.payload.key}}",
+            "choice": "{{decide.choice}}"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Answer a low-risk question",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "answer",
+                "type": "triage_answer",
+                "config": {
+                  "key": "{{trigger.payload.key}}",
+                  "choice": "yes"
+                }
+              },
+              {
+                "id": "tell",
+                "type": "notify",
+                "config": {
+                  "title": "Answered with {{answer.answer}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "answer"
+              },
+              {
+                "from": "answer",
+                "to": "tell",
+                "output": "answered"
+              }
+            ]
+          }
+        },
+        {
           "type": "ask_owner",
           "title": "Ask owner",
           "isTrigger": false,
@@ -2554,6 +2632,13 @@
               "type": "text",
               "required": false,
               "caption": "What that answer costs",
+              "advanced": false
+            },
+            {
+              "name": "action",
+              "type": "text",
+              "required": false,
+              "caption": "What the node does once answered",
               "advanced": false
             },
             {
@@ -2773,6 +2858,112 @@
               {
                 "from": "start",
                 "to": "make"
+              }
+            ]
+          }
+        },
+        {
+          "type": "board_card_link",
+          "title": "Link board card",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "cardId",
+              "type": "text",
+              "required": true,
+              "caption": "Card ID",
+              "advanced": false
+            },
+            {
+              "name": "kind",
+              "type": "text",
+              "required": true,
+              "caption": "Link kind",
+              "choices": [
+                {
+                  "value": "pr",
+                  "label": "PR"
+                },
+                {
+                  "value": "evidence",
+                  "label": "Evidence"
+                },
+                {
+                  "value": "run",
+                  "label": "Run"
+                },
+                {
+                  "value": "session",
+                  "label": "Session"
+                },
+                {
+                  "value": "branch",
+                  "label": "Branch"
+                }
+              ],
+              "advanced": false
+            },
+            {
+              "name": "reference",
+              "type": "text",
+              "required": true,
+              "caption": "Reference",
+              "advanced": false
+            },
+            {
+              "name": "primary",
+              "type": "boolean",
+              "required": false,
+              "caption": "Primary PR",
+              "advanced": false
+            },
+            {
+              "name": "from",
+              "type": "text",
+              "required": false,
+              "caption": "Provenance label",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "cardId": "string",
+            "version": "number",
+            "primaryPr": "string",
+            "changed": "boolean"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "cardId": "{{card.cardId}}",
+            "kind": "pr",
+            "reference": "{{build.pr}}",
+            "primary": true
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Link PR to board card",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "link_pr",
+                "type": "board_card_link",
+                "config": {
+                  "cardId": "{{trigger.payload.cardId}}",
+                  "kind": "pr",
+                  "reference": "{{trigger.payload.pr}}",
+                  "primary": true
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "link_pr"
               }
             ]
           }

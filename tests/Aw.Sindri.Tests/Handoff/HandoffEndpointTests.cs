@@ -17,7 +17,7 @@ namespace Aw.Sindri.Tests.Handoff;
 /// <summary>POST /sindri/handoff (#2258 PR 12): loopback only, the per-start token, and an item with its 'item.handoff'.</summary>
 public sealed class HandoffEndpointTests
 {
-    private const string Body = """{"title":"Fix the login timeout","source":"ci-bot","prompt":"Run the suite twice.","links":[{"label":"Ticket","url":"https://example.test/t/7"}]}""";
+    private const string Body = """{"title":"Fix the login timeout","source":"ci-bot","prompt":"Run the suite twice.","links":[{"label":"Ticket","url":"https://example.test/t/7"}],"brief":{"goal":"Fix the login timeout","currentState":"Repro found","openFiles":"src/Login.cs","nextAction":"Add the retry test","blockers":"none"}}""";
 
     private sealed class FarPeer : IHandoffPeer
     {
@@ -61,6 +61,20 @@ public sealed class HandoffEndpointTests
         var recorded = Assert.Single(scan.Value.Events);
         Assert.Equal(item, recorded.Item);
         Assert.Equal("handoff:ci-bot", recorded.Envelope.Actor);
+    }
+
+    [Fact(Timeout = 120_000), Trait("Lane", "integration")]
+    public async Task A_handoff_without_the_five_line_brief_is_refused_and_records_nothing()
+    {
+        await using var host = await GoldenHost.Start(temporary: true, TestContext.Current.CancellationToken);
+
+        var answer = await host.Http.Ask(Post("/sindri/handoff", """{"title":"Fix the login timeout","source":"ci-bot"}""", Human(host.Token.Value)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, answer.Status);
+        Assert.Equal("SND-CLI-003", answer.Code);
+        var scan = await host.App.Services.GetRequiredService<ILedgerReader>()
+            .Scan(0, 100, new LedgerFilter(TypeFilter.Parse(EventTypes.ItemHandoff).Value, Item: null), TestContext.Current.CancellationToken);
+        Assert.Empty(scan.Value.Events);
     }
 
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]

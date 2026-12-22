@@ -4,15 +4,18 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
-/// <summary>A board card (boards spec D14): a PR-only card is pinned, its title is cleaned, its link opens only when https, and its actions are Open in Rex and the Open PR popover.</summary>
+/// <summary>A board card (boards spec D14): a PR-only card is draggable and auto-promotes on move, live-session cards stay pinned, titles are cleaned, links open only when https, and actions are Open in Rex and the Open PR popover.</summary>
 [Lane(TestLane.Unit)]
 public sealed class BoardCardViewModelTests
 {
     private readonly FakeLauncher _launcher = new();
+    private readonly FakeTimeProvider _clock = new(BoardSamples.Noon);
     private readonly List<string> _focused = [];
+    private readonly List<string> _focusedSessions = [];
     private Error? _rexError;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -23,16 +26,22 @@ public sealed class BoardCardViewModelTests
             _focused.Add(block);
             return Task.FromResult(_rexError);
         },
-        _launcher.OpenUri);
+        _launcher.OpenUri,
+        FocusRexSession: (session, _) =>
+        {
+            _focusedSessions.Add(session);
+            return Task.FromResult(_rexError);
+        },
+        Clock: _clock);
 
     [Fact]
-    public void A_PR_only_card_is_not_draggable_and_says_so()
+    public void A_PR_only_card_is_draggable_and_keeps_its_PR_only_chip()
     {
         var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42)), Ports);
 
-        Assert.Equal((true, false, "acme/app#42", "In Review"), (card.IsPrOnly, card.IsDraggable, card.Id, card.Column));
+        Assert.Equal((true, false, true, true, "acme/app#42", "In Review"), (card.IsPrOnly, card.IsPinned, card.IsDraggable, card.ShowMoveMenu, card.Id, card.Column));
         Assert.Equal(Labels.BoardPrOnly, card.Chips[0].Text);
-        Assert.Equal("GitHub's PR state pins this card to its column. It can't be moved.", card.PinnedTip);
+        Assert.Equal(string.Empty, card.PinnedTip);
     }
 
     [Fact]
@@ -132,9 +141,21 @@ public sealed class BoardCardViewModelTests
     }
 
     [Fact]
-    public void A_stored_card_with_no_Rex_block_keeps_Open_in_Rex_off()
+    public async Task A_stored_card_with_a_live_session_and_no_Rex_block_opens_the_session_in_Rex()
     {
         var card = new BoardCardViewModel(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", sessions: 1), Ports);
+
+        await card.OpenInRex(Token);
+
+        Assert.Equal((true, null), (card.CanOpenInRex, card.RexTip));
+        Assert.Empty(_focused);
+        Assert.Equal(["ses_0"], _focusedSessions);
+    }
+
+    [Fact]
+    public void A_stored_card_with_no_Rex_block_and_no_session_keeps_Open_in_Rex_off()
+    {
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export"), Ports);
 
         Assert.Equal((false, Labels.BoardRexOff), (card.CanOpenInRex, card.RexTip));
     }
@@ -325,7 +346,7 @@ public sealed class BoardCardViewModelTests
 
         await card.OpenInRex(Token);
 
-        Assert.Equal((true, true, false, label, active, waiting, tmux), (card.IsSessionOnly, card.IsPinned, card.IsDraggable, card.ProviderLabel, card.IsActive, card.IsWaiting, card.CanPeek));
+        Assert.Equal((true, true, false, label, active, waiting, tmux, Labels.BoardSessionPinnedTip), (card.IsSessionOnly, card.IsPinned, card.IsDraggable, card.ProviderLabel, card.IsActive, card.IsWaiting, card.CanPeek, card.PinnedTip));
         Assert.Equal(("FRN-8943", "frn-8943-cap", true, realBlock), (card.IssueKey, card.BranchText, card.CanOpenInRex, card.RexBlock));
         Assert.Equal([badge, label], card.Chips.Select(static c => c.Text), StringComparer.Ordinal);
         Assert.Equal([realBlock], _focused);
@@ -372,5 +393,24 @@ public sealed class BoardCardViewModelTests
         var baseBoard = BoardSamples.Board([BoardSamples.Card("crd_1", "To Do", "Spec")], [], leftBehind: 0, BoardSamples.Github);
         var withRun = BoardSamples.Board([BoardSamples.Card("crd_1", "To Do", "Spec") with { LatestRun = new BoardCardRunSummaryView("stage-todo-design@1:1", "stage-todo-design", "running") }], [], leftBehind: 0, BoardSamples.Github);
         Assert.NotEqual(BoardSignature.Of(baseBoard), BoardSignature.Of(withRun), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Why_auto_move_left_the_card_shows_on_it_and_goes_with_the_next_answer_without_it()
+    {
+        const string Why = "Auto-move stopped: this card already went through To Do on its own since a person last moved it. Move it by hand to start again.";
+        var plain = BoardSamples.Card("crd_1", "To Do", "Spec");
+        var stopped = plain with { Card = plain.Card with { AutoMove = new BoardCardAutoMoveView("chain-stopped", Why) } };
+
+        var card = new BoardCardViewModel(stopped, Ports);
+        Assert.Equal((true, Why), (card.HasAutoMoveNote, card.AutoMoveNote));
+        Assert.Contains(Why, card.Name, StringComparison.Ordinal);
+
+        card.Update(plain);
+        Assert.Equal((false, string.Empty), (card.HasAutoMoveNote, card.AutoMoveNote));
+        Assert.NotEqual(
+            BoardSignature.Of(BoardSamples.Board([plain], [], leftBehind: 0, BoardSamples.Github)),
+            BoardSignature.Of(BoardSamples.Board([stopped], [], leftBehind: 0, BoardSamples.Github)),
+            StringComparer.Ordinal);
     }
 }

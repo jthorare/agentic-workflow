@@ -46,13 +46,26 @@ public static class SeatbeltProfile
 
         if (!process)
         {
-            // why: Apple CLT shims (/usr/bin/git, xcrun) atomically write xcrun_db in DARWIN_USER_TEMP_DIR regardless of TMPDIR;
-            // SBPL is last-match-wins, so this narrow rule must come AFTER the per-user TMPDIR deny mount above.
-            _ = sb.AppendLine("; Apple Command Line Tools shims (/usr/bin/git, xcrun) write xcrun_db in DARWIN_USER_TEMP_DIR")
-                .AppendLine("(allow file-read* file-write* (regex #\"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$\"))");
+            AppendMacOsToolchainRules(sb);
         }
 
         return sb.ToString();
+    }
+
+    private static void AppendMacOsToolchainRules(StringBuilder sb)
+    {
+        // why: Apple CLT shims (/usr/bin/git, xcrun) atomically write xcrun_db in DARWIN_USER_TEMP_DIR regardless of TMPDIR;
+        // SBPL is last-match-wins, so this narrow rule must come AFTER the per-user TMPDIR deny mount above.
+        _ = sb.AppendLine("; Apple Command Line Tools shims (/usr/bin/git, xcrun) write xcrun_db in DARWIN_USER_TEMP_DIR")
+            .AppendLine("(allow file-read* file-write* (regex #\"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$\"))");
+
+        // why: MSBuild on macOS hardcodes /tmp/MSBuild<pid> and Microsoft.Testing.Platform (dotnet test) hardcodes /tmp/<32-hex-guid> (resolved to /private/tmp/...) for named pipes regardless of TMPDIR;
+        // allowing only those patterns lets multi-node dotnet restore/build and dotnet test communicate without opening /private/tmp broadly (note: Apple SBPL regex has no {N} brace quantifier).
+        _ = sb.AppendLine("; MSBuild worker nodes (/tmp/MSBuild*) and dotnet test MTP IPC (/tmp/<hex>) hardcode named pipes in /tmp on macOS regardless of TMPDIR")
+            .AppendLine("(allow file-read* file-write* (regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\"))")
+            .AppendLine("(allow network-bind (local unix-socket (regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\")))")
+            .AppendLine("(allow network-inbound (local unix-socket (regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\")))")
+            .AppendLine("(allow network-outbound (remote unix-socket (regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\")))");
     }
 
     /// <summary>Renders the profile of a plain process's plan (a toolkit; built by <see cref="ProcessSandboxPlanner"/> for <see cref="SandboxMechanism.Seatbelt"/>): the plan is rewritten for Seatbelt first.</summary>
@@ -117,9 +130,12 @@ public static class SeatbeltProfile
             .AppendLine("(deny network*)")
             .AppendLine(Ports(plan, net, process))
             .AppendLine(UnixSockets(plan, runArea, canonical))
-            // why: denying ~/Library/Keychains is not enough, the keychain is read through securityd, so `security find-generic-password` would hand a Step the owner's login.
-            .AppendLine("; the Keychain service: a Step never reads the owner's Keychain, its login comes from its credential source")
-            .AppendLine("(deny mach-lookup (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd\"))")
+            // why: denying ~/Library/Keychains blocks file-based login.keychain-db (opened in-process by Security.framework), while denying securityd/secd blocks the Data Protection Keychain.
+            // Denying /usr/bin/security and the SecurityAgent/authhost Mach services also prevents go-keyring (agy) or Security.framework from popping macOS "Keychain Not Found" GUI modals.
+            // com.apple.SecurityServer stays reachable because .NET's Apple SecureTransport / CSSM_ModuleLoad() needs it for HTTPS TLS handshakes (NuGet restore and vulnerability audit).
+            .AppendLine("; the Keychain service: a Step never reads the owner's Keychain or pops Keychain modals (login.keychain-db is denied on disk; securityd/secd/agent and /usr/bin/security are denied); SecurityServer stays open for .NET TLS")
+            .AppendLine("(deny mach-lookup (global-name \"com.apple.securityd\") (global-name \"com.apple.securityd.xpc\") (global-name \"com.apple.secd\") (global-name \"com.apple.security.agent\") (global-name \"com.apple.security.agent.login\") (global-name \"com.apple.security.authhost\"))")
+            .AppendLine("(deny process-exec (literal \"/usr/bin/security\"))")
             // Known gap, on purpose: loopback stays strict. A test that starts its own localhost server (Kestrel on :0, a dev server) can't run in a Mac Step,
             // because a Mac's loopback is shared with the owner's own services, serve included.
             .AppendLine("; nothing is writable until a rule below says so")
