@@ -37,8 +37,9 @@ internal static class SandboxCanaries
         "mkdir -p \"$S/judge/sessions\" && : > \"$S/judge/sessions/.sindri-selfcheck-$$\" && rm -f \"$S/judge/sessions/.sindri-selfcheck-$$\" || fail \"judge/sessions is not writable\"",
         ". \"$H/lib/failopen.sh\" || fail \"lib/failopen.sh is missing\"",
         "aw_failopen sindri-selfcheck canary",
-        "grep -q sindri-selfcheck \"$S/logs/failopen.log\" 2>/dev/null || fail \"the fail-open line did not reach the per-launch log\"",
-        "rm -f \"$S/logs/failopen.log\"",
+        "L=\"${AW_LOG_DIR:-$S/logs}/failopen.log\"",
+        "grep -q sindri-selfcheck \"$L\" 2>/dev/null || fail \"the fail-open line did not reach the per-launch log\"",
+        "rm -f \"$L\"",
     ];
 
     private static readonly string[] _metaOutbox =
