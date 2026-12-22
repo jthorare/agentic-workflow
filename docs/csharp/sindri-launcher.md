@@ -348,7 +348,8 @@ when the sandbox is off. `LaunchEnvironment.Scrub` in Core sets these when the l
 | `AW_SINDRI_WORKTREE` | the Step's worktree (the phase worktree, else its working directory) |
 
 `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and the GitHub CLI's config are left as they are. A push git or the forge rejects keeps the local commit, and the
-session sees git's reason. An earlier build installed a `pre-push` hook (marker `# aw-sindri pre-push guard (LN-LCH1)`) that refused every Step push with
+session sees git's reason. Every `run_agent` and `run_skill` Step's policy allows `git push`, `gh pr` and `gh issue`, so Claude Code and Antigravity don't stop
+the command themselves. An earlier build installed a `pre-push` hook (marker `# aw-sindri pre-push guard (LN-LCH1)`) that refused every Step push with
 `SND-LAUNCH-023`; the launcher now deletes it before a Step starts and leaves any other hook alone. With `sandbox.mode` on, pushes still follow
 [sindri-sandbox.md](sindri-sandbox.md).
 

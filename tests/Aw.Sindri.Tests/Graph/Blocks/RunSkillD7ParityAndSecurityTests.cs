@@ -110,9 +110,9 @@ public sealed class RunSkillD7ParityAndSecurityTests
         Assert.Contains("Bash(git push:*)", approved.Step.Policy.AllowedTools, StringComparer.Ordinal);
         Assert.Contains("Bash(gh pr:*)", approved.Step.Policy.AllowedTools, StringComparer.Ordinal);
         Assert.Contains("Bash(gh issue:*)", approved.Step.Policy.AllowedTools, StringComparer.Ordinal);
-        Assert.DoesNotContain("Bash(git push:*)", unapproved.Step.Policy.AllowedTools, StringComparer.Ordinal);
+        Assert.Contains("Bash(git push:*)", unapproved.Step.Policy.AllowedTools, StringComparer.Ordinal);
         Assert.Empty(review.Task!.HostGroups);   // why: a block that never pushes gets no GitHub host even when asked
-        Assert.DoesNotContain("Bash(git push:*)", review.Step!.Policy!.AllowedTools, StringComparer.Ordinal);
+        Assert.Contains("Bash(git push:*)", review.Step!.Policy!.AllowedTools, StringComparer.Ordinal);
     }
 
     [Fact]
