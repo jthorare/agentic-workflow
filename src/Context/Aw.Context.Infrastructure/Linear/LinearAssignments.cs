@@ -16,7 +16,7 @@ internal sealed class LinearAssignments(LinearSources linear) : ILinearAssignmen
     private const int PageSize = 50;
     private const int MaxPages = 100;
     private const int MaxRows = 5000;
-    private static readonly TimeSpan TotalDeadline = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _totalDeadline = TimeSpan.FromSeconds(30);
     private static readonly string[] _closed = ["completed", "canceled", "duplicate"];
 
     /// <inheritdoc />
@@ -24,7 +24,7 @@ internal sealed class LinearAssignments(LinearSources linear) : ILinearAssignmen
     {
         ArgumentNullException.ThrowIfNull(settings);
         using var total = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        total.CancelAfter(TotalDeadline);
+        total.CancelAfter(_totalDeadline);
         try
         {
             return await ReadAll(linear.CreateClient(settings), total.Token).ConfigureAwait(false);
@@ -39,75 +39,106 @@ internal sealed class LinearAssignments(LinearSources linear) : ILinearAssignmen
 
     private async ValueTask<Result<LinearAssignmentSet>> ReadAll(LinearClient client, CancellationToken cancellationToken)
     {
-        var issues = new Dictionary<string, LinearAssignedNode>(StringComparer.Ordinal);
-        var cursors = new HashSet<string>(StringComparer.Ordinal);
-        (string Workspace, string Viewer, string Key)? who = null;
-        string? after = null;
-        var rows = 0;
-        for (var page = 0; page < MaxPages; page++)
+        var scan = new Scan();
+        for (var page = 0; page < MaxPages && !scan.Done; page++)
         {
-            var read = await client.Query<LinearAssignedData>("AssignedIssues", Variables(after), linear.Deadline(), cancellationToken).ConfigureAwait(false);
+            var read = await client.Query<LinearAssignedData>("AssignedIssues", Variables(scan.After), linear.Deadline(), cancellationToken).ConfigureAwait(false);
             if (read.IsError)
             {
                 return read.Error;
             }
 
-            var (organization, viewer) = read.Value;
+            if (scan.Take(read.Value) is { } why)
+            {
+                return Incomplete(why);
+            }
+        }
+
+        return scan.Done ? scan.Set() : Incomplete("more than 100 pages");
+    }
+
+    // what the pages read so far hold; Take says why the read can't be trusted, or null
+    private sealed class Scan
+    {
+        private readonly Dictionary<string, LinearAssignedNode> _issues = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _cursors = new(StringComparer.Ordinal);
+        private (string Workspace, string Viewer, string Key)? _who;
+        private int _rows;
+
+        internal string? After { get; private set; }
+
+        internal bool Done { get; private set; }
+
+        internal string? Take(LinearAssignedData data)
+        {
+            var (organization, viewer) = data;
+            var now = (organization.Id, viewer.Id, organization.UrlKey);
             if (!ExternalId.TryFrom(organization.Id, out _) || !ExternalId.TryFrom(viewer.Id, out _))
             {
-                return Incomplete("the account has no usable id");
+                return "the account has no usable id";
             }
 
-            var now = (organization.Id, viewer.Id, organization.UrlKey);
-            if (who is { } first && first != now)
+            if (_who is { } first && first != now)
             {
-                return Incomplete("the signed-in account changed between pages");
+                return "the signed-in account changed between pages";
             }
 
-            who = now;
-            rows += viewer.AssignedIssues.Nodes.Count;
-            if (rows > MaxRows)
+            _who = now;
+            _rows += viewer.AssignedIssues.Nodes.Count;
+            if (_rows > MaxRows)
             {
-                return Incomplete("more than 5000 issues");
+                return "more than 5000 issues";
             }
 
             foreach (var node in viewer.AssignedIssues.Nodes)
             {
-                if (!Guid.TryParse(node.Id, out _) || !ExternalId.TryFrom(node.Id, out _) || node.State?.Type is null)
+                if (!Guid.TryParse(node.Id, out _) || node.State?.Type is null)
                 {
-                    return Incomplete("an issue has no usable id or state");
+                    return "an issue has no usable id or state";
                 }
 
-                if (!issues.TryGetValue(node.Id, out var held) || node.UpdatedAt > held.UpdatedAt)
+                if (!_issues.TryGetValue(node.Id, out var held) || node.UpdatedAt > held.UpdatedAt)
                 {
-                    issues[node.Id] = node;
+                    _issues[node.Id] = node;
                 }
             }
 
-            var info = viewer.AssignedIssues.PageInfo;
-            if (!info.HasNextPage)
-            {
-                return Set(who.Value, issues.Values);
-            }
-
-            if (info.EndCursor is not { Length: > 0 } next || !cursors.Add(next))
-            {
-                return Incomplete("Linear repeated or omitted a page cursor");
-            }
-
-            after = next;
+            return Next(viewer.AssignedIssues.PageInfo);
         }
 
-        return Incomplete("more than 100 pages");
-    }
+        internal LinearAssignmentSet Set()
+        {
+            var issues = new List<LinearAssignedIssue>(_issues.Count);
+            foreach (var node in _issues.Values)
+            {
+                if (node.State is { Type: { } type } state && !_closed.Contains(type, StringComparer.OrdinalIgnoreCase))
+                {
+                    issues.Add(new LinearAssignedIssue(ExternalId.From(node.Id), string.IsNullOrWhiteSpace(node.Identifier) ? node.Id : node.Identifier, node.Title ?? string.Empty, state.Name, type));
+                }
+            }
 
-    private static LinearAssignmentSet Set((string Workspace, string Viewer, string Key) who, IEnumerable<LinearAssignedNode> nodes) => new(
-        ExternalId.From(who.Workspace),
-        ExternalId.From(who.Viewer),
-        who.Key,
-        [.. nodes
-            .Where(static n => !_closed.Contains(n.State!.Type, StringComparer.OrdinalIgnoreCase))
-            .Select(static n => new LinearAssignedIssue(ExternalId.From(n.Id), string.IsNullOrWhiteSpace(n.Identifier) ? n.Id : n.Identifier, n.Title ?? string.Empty, n.State!.Name, n.State.Type!))]);
+            // why: Set is only called once a page was taken, so the account is known
+            var who = _who!.Value;
+            return new LinearAssignmentSet(ExternalId.From(who.Workspace), ExternalId.From(who.Viewer), who.Key, issues);
+        }
+
+        private string? Next(LinearPageInfo info)
+        {
+            if (!info.HasNextPage)
+            {
+                Done = true;
+                return null;
+            }
+
+            if (info.EndCursor is not { Length: > 0 } next || !_cursors.Add(next))
+            {
+                return "Linear repeated or omitted a page cursor";
+            }
+
+            After = next;
+            return null;
+        }
+    }
 
     private static JsonObject Variables(string? after)
     {

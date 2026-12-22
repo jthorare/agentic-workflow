@@ -105,18 +105,12 @@ Aw.Sindri.Core.Billing.QuotaStages
 Aw.Sindri.Core.Boards.BoardAssignee
 Aw.Sindri.Core.Boards.BoardAssignee.<Clone>$() -> Aw.Sindri.Core.Boards.BoardAssignee!
 Aw.Sindri.Core.Boards.BoardAssignee.BoardAssignee(string! Workspace, string! Viewer, string! WorkspaceKey) -> void
-Aw.Sindri.Core.Boards.BoardAssignee.BoardAssignee(string! WorkspaceId, string! ViewerId, string! WorkspaceKey) -> void
 Aw.Sindri.Core.Boards.BoardAssignee.Deconstruct(out string! Workspace, out string! Viewer, out string! WorkspaceKey) -> void
-Aw.Sindri.Core.Boards.BoardAssignee.Deconstruct(out string! WorkspaceId, out string! ViewerId, out string! WorkspaceKey) -> void
 Aw.Sindri.Core.Boards.BoardAssignee.Equals(Aw.Sindri.Core.Boards.BoardAssignee? other) -> bool
 Aw.Sindri.Core.Boards.BoardAssignee.Viewer.get -> string!
 Aw.Sindri.Core.Boards.BoardAssignee.Viewer.init -> void
-Aw.Sindri.Core.Boards.BoardAssignee.ViewerId.get -> string!
-Aw.Sindri.Core.Boards.BoardAssignee.ViewerId.init -> void
 Aw.Sindri.Core.Boards.BoardAssignee.Workspace.get -> string!
 Aw.Sindri.Core.Boards.BoardAssignee.Workspace.init -> void
-Aw.Sindri.Core.Boards.BoardAssignee.WorkspaceId.get -> string!
-Aw.Sindri.Core.Boards.BoardAssignee.WorkspaceId.init -> void
 Aw.Sindri.Core.Boards.BoardAssignee.WorkspaceKey.get -> string!
 Aw.Sindri.Core.Boards.BoardAssignee.WorkspaceKey.init -> void
 Aw.Sindri.Core.Boards.BoardAutoChain
@@ -481,11 +475,9 @@ Aw.Sindri.Core.Boards.BoardCardUpsert
 Aw.Sindri.Core.Boards.BoardCardUpsert.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardUpsert!
 Aw.Sindri.Core.Boards.BoardCardUpsert.Board.get -> Aw.Sindri.Core.Ids.BoardId
 Aw.Sindri.Core.Boards.BoardCardUpsert.Board.init -> void
-Aw.Sindri.Core.Boards.BoardCardUpsert.BoardCardUpsert(Aw.Sindri.Core.Ids.BoardId Board, Aw.Sindri.Core.Events.BoardCardSource! Source, string! Title, string? IssueKey = null, string? Column = null, string? PrimaryPr = null) -> void
 Aw.Sindri.Core.Boards.BoardCardUpsert.BoardCardUpsert(Aw.Sindri.Core.Ids.BoardId Board, Aw.Sindri.Core.Events.BoardCardSource! Source, string! Title, string? IssueKey = null, string? Column = null, string? PrimaryPr = null, bool Synced = false) -> void
 Aw.Sindri.Core.Boards.BoardCardUpsert.Column.get -> string?
 Aw.Sindri.Core.Boards.BoardCardUpsert.Column.init -> void
-Aw.Sindri.Core.Boards.BoardCardUpsert.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out Aw.Sindri.Core.Events.BoardCardSource! Source, out string! Title, out string? IssueKey, out string? Column, out string? PrimaryPr) -> void
 Aw.Sindri.Core.Boards.BoardCardUpsert.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out Aw.Sindri.Core.Events.BoardCardSource! Source, out string! Title, out string? IssueKey, out string? Column, out string? PrimaryPr, out bool Synced) -> void
 Aw.Sindri.Core.Boards.BoardCardUpsert.Equals(Aw.Sindri.Core.Boards.BoardCardUpsert? other) -> bool
 Aw.Sindri.Core.Boards.BoardCardUpsert.IssueKey.get -> string?
@@ -600,13 +592,11 @@ Aw.Sindri.Core.Boards.BoardRow.Assignee.get -> Aw.Sindri.Core.Boards.BoardAssign
 Aw.Sindri.Core.Boards.BoardRow.Assignee.init -> void
 Aw.Sindri.Core.Boards.BoardRow.AutoMove.get -> bool
 Aw.Sindri.Core.Boards.BoardRow.AutoMove.init -> void
-Aw.Sindri.Core.Boards.BoardRow.BoardRow(Aw.Sindri.Core.Ids.BoardId Id, string! Name, System.Collections.Generic.IReadOnlyList<string!>! Columns, string? Repo, System.DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null, bool Archived = false) -> void
 Aw.Sindri.Core.Boards.BoardRow.BoardRow(Aw.Sindri.Core.Ids.BoardId Id, string! Name, System.Collections.Generic.IReadOnlyList<string!>! Columns, string? Repo, System.DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null, bool Archived = false, Aw.Sindri.Core.Boards.BoardAssignee? Assignee = null, System.Collections.Generic.IReadOnlyList<string!>? Members = null, int Snapshot = 0, System.DateTimeOffset? SyncedAt = null) -> void
 Aw.Sindri.Core.Boards.BoardRow.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Boards.BoardRow.Columns.init -> void
 Aw.Sindri.Core.Boards.BoardRow.CreatedAt.get -> System.DateTimeOffset
 Aw.Sindri.Core.Boards.BoardRow.CreatedAt.init -> void
-Aw.Sindri.Core.Boards.BoardRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Id, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out string? Repo, out System.DateTimeOffset CreatedAt, out bool AutoMove, out string? ProjectKey, out bool Archived) -> void
 Aw.Sindri.Core.Boards.BoardRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Id, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out string? Repo, out System.DateTimeOffset CreatedAt, out bool AutoMove, out string? ProjectKey, out bool Archived, out Aw.Sindri.Core.Boards.BoardAssignee? Assignee, out System.Collections.Generic.IReadOnlyList<string!>? Members, out int Snapshot, out System.DateTimeOffset? SyncedAt) -> void
 Aw.Sindri.Core.Boards.BoardRow.Equals(Aw.Sindri.Core.Boards.BoardRow? other) -> bool
 Aw.Sindri.Core.Boards.BoardRow.Id.get -> Aw.Sindri.Core.Ids.BoardId
@@ -2594,11 +2584,9 @@ Aw.Sindri.Core.Events.BoardCreated.Assignee.get -> Aw.Sindri.Core.Boards.BoardAs
 Aw.Sindri.Core.Events.BoardCreated.Assignee.init -> void
 Aw.Sindri.Core.Events.BoardCreated.Board.get -> Aw.Sindri.Core.Ids.BoardId
 Aw.Sindri.Core.Events.BoardCreated.Board.init -> void
-Aw.Sindri.Core.Events.BoardCreated.BoardCreated(Aw.Sindri.Core.Ids.BoardId Board, string! Name, System.Collections.Generic.IReadOnlyList<string!>! Columns, string? Repo, string? ProjectKey = null) -> void
 Aw.Sindri.Core.Events.BoardCreated.BoardCreated(Aw.Sindri.Core.Ids.BoardId Board, string! Name, System.Collections.Generic.IReadOnlyList<string!>! Columns, string? Repo, string? ProjectKey = null, Aw.Sindri.Core.Boards.BoardAssignee? Assignee = null) -> void
 Aw.Sindri.Core.Events.BoardCreated.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Events.BoardCreated.Columns.init -> void
-Aw.Sindri.Core.Events.BoardCreated.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out string? Repo, out string? ProjectKey) -> void
 Aw.Sindri.Core.Events.BoardCreated.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out string? Repo, out string? ProjectKey, out Aw.Sindri.Core.Boards.BoardAssignee? Assignee) -> void
 Aw.Sindri.Core.Events.BoardCreated.Equals(Aw.Sindri.Core.Events.BoardCreated? other) -> bool
 Aw.Sindri.Core.Events.BoardCreated.Name.get -> string!
