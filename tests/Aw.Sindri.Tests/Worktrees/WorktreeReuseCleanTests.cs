@@ -409,7 +409,7 @@ public sealed class WorktreeReuseCleanTests
             await go.Task;
         };
         var removing = rig.Remove(caller, tree.WorktreeId!.Value.Value).AsTask();
-        await reached.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
         return (removing, go);
     }
 }
