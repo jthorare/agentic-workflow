@@ -62,8 +62,9 @@ box-wide heavy-job lock (at most two heavy jobs on the box, `AW_HEAVY_SLOTS`).
 a shell tool call lasts: start it in the background and wait for it to finish. Its notes (`locked: still queued …`)
 need no action. Never start a second copy (it exits 73), never delete or move a lock, and never point
 `AW_QA_STACK_LOCK` or `AW_HEAVY_JOB_LOCK` somewhere else. A line that ends `the command did not run` reports no
-verdict on the check. Exit 75 is the wait deadline: stop and report the run as blocked on the lock. Exit 129, 130
-or 143 is a cancel. Every other exit status is the command's own.
+verdict on the check. Exit 73 means this copy did not run because the same command is already queued. Exit 75 is
+the wait deadline: stop and report the run as blocked on the lock. Exit 129, 130 or 143 is a cancel. Every other
+exit status is the command's own.
 
 **What needs the stack.** A run needs the QA stack when it installs dependencies. It also needs it when it starts
 or talks to the app's servers, a browser, the shared database or cache, or their ports. So every `ui-evidence` run,

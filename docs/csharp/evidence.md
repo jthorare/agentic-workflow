@@ -570,6 +570,7 @@ The adapter (`DirectoryLocks`) is the same lock the shell tools take, so the two
 | Owner | `<slot>/pid`: the holder's pid alone, the file `config/lib/locks.sh` reads; and `<slot>/owner`: `<pid> <UTC time> ui-evidence`, the file the `heavy` wrapper writes too |
 | Release | delete our `pid` and `owner`, then `rmdir` the slot we hold; a directory something else wrote into, or whose `owner` line names another process (ours was removed by hand and another holder took the slot), is left alone |
 | `AW_HEAVY_LOCK_HELD=1` | set by the `heavy` wrapper: the parent already holds a heavy-job slot, so that lease is a no-op (it takes no second slot) |
+| `AW_QA_STACK_LOCK_HELD=1` | set by `/bugFixOrchestrator`'s `locked.sh` for `ui-evidence` and `bugfix-state run-ui`: the parent already holds the QA-stack lock, so that lease is a no-op |
 | Stale locks | a waiter that finds a taken slot reads its holder (`pid`, else the first word of `owner`) and frees it when that process is gone, on both sides: the holder file is moved aside first (one waiter wins) and the slot is freed only if it still holds the dead line. A slot with no holder file yet (a holder between its `mkdir` and its pid write), or one naming a live or unreadable pid, is left alone |
 
 The `heavy` wrapper is the owner's machine script (`~/.agentic-workflow/bin-r1b/heavy`, outside this repo); its slot
@@ -631,7 +632,7 @@ These are read by Infrastructure's `EnvironmentEvidenceSettings` and lock settin
 | `UI_EVIDENCE_DB_CONTAINER`, `UI_EVIDENCE_DB_USER` | `doctor`, `provenance`: the Docker container running the local Postgres and its user (default `postgres`). No container: `doctor` skips the database and `provenance` is `unknown`. In a worktree slot both use `UI_EVIDENCE_SLOT_DATABASE` (`provenance` passes it to psql as `-d`; a slot with no `UI_EVIDENCE_SLOT_DATABASE` makes `provenance` `unknown`, "no slot database configured", and it never queries the main database) |
 | `UI_EVIDENCE_SEED_TABLE` | `provenance`: the `[schema.]table` whose `email` column is read (a plain identifier only, since it is spliced into the SQL; anything else counts as unset). Unset: `unknown` |
 | `UI_EVIDENCE_SEED_EMAIL_PATTERN` | `provenance`: the seed marker; one row matching it makes the database `seeded`, whatever the other rows' emails are (default `seed-admin-%@example.com`, so a database without that row stays `unknown`). `UI_EVIDENCE_SEED_DOMAINS` is retired and ignored |
-| `AW_QA_STACK_LOCK`, `AW_HEAVY_JOB_LOCK`, `AW_HEAVY_SLOTS`, `AW_HEAVY_LOCK_HELD`, `AW_STATE_DIR` | the lock adapter |
+| `AW_QA_STACK_LOCK`, `AW_HEAVY_JOB_LOCK`, `AW_HEAVY_SLOTS`, `AW_HEAVY_LOCK_HELD`, `AW_QA_STACK_LOCK_HELD`, `AW_STATE_DIR` | the lock adapter |
 | the script's `headers.*.env` and `passEnv`, the targets file's `cli.passEnv` | `api-run`: values by the name the script or file gives, never recorded |
 | a database entry's `passwordEnv` | `db-run`: the Postgres password by the name the entry gives, never recorded and scrubbed by value |
 | the manifest's `login.emailEnv` / `login.passwordEnv` | `parity` sign-in |

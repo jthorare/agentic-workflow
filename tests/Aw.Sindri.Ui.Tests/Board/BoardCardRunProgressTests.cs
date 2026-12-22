@@ -74,6 +74,19 @@ public sealed class BoardCardRunProgressTests
     }
 
     [Fact]
+    public void A_run_queued_for_a_lock_says_so_and_is_neither_quiet_nor_waiting_on_you()
+    {
+        var t0 = BoardSamples.Noon;
+        var ports = new BoardCardPorts(static (_, _) => Task.FromResult<Error?>(null), static (_, _) => Task.FromResult(false), Clock: new FakeTimeProvider(t0.AddMinutes(19)));
+        var queued = RunningSample(t0) with { LockWait = new BoardCardLockWaitView("qa-stack", t0.AddMinutes(7)), LastActivityAt = t0 };
+
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_queued", "In Progress", "Queued") with { LatestRun = queued }, ports);
+
+        Assert.Equal((true, false, false, "⏳ Queued for the QA stack · 12m · bugfix"), (card.IsRunChipRunning, card.IsRunChipStale, card.IsRunChipWaiting, card.LatestRunText));
+        Assert.Contains("Queued for the QA stack 12m", card.LatestRunTooltip, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Waiting_and_completed_runs_and_board_signature_reflect_step_progress()
     {
         var t0 = BoardSamples.Noon;
@@ -96,12 +109,6 @@ public sealed class BoardCardRunProgressTests
             },
             ports);
         Assert.Equal((true, false, false, "⏳ Needs you · interview · 5m"), (waitingCard.IsRunChipWaiting, waitingCard.IsRunChipStale, waitingCard.IsRunChipRunning, waitingCard.LatestRunText));
-
-        // Queued for a lock: still running, not quiet, not "Needs you"; the chip says what it waits for and how long.
-        var queuedSummary = running with { LockWait = new BoardCardLockWaitView("qa-stack", t0.AddMinutes(7)), LastActivityAt = t0 };
-        var queuedCard = new BoardCardViewModel(BoardSamples.Card("crd_queued", "In Progress", "Queued") with { LatestRun = queuedSummary }, ports);
-        Assert.Equal((true, false, false, "⏳ Queued for the QA stack · 12m · bugfix"), (queuedCard.IsRunChipRunning, queuedCard.IsRunChipStale, queuedCard.IsRunChipWaiting, queuedCard.LatestRunText));
-        Assert.Contains("Queued for the QA stack 12m", queuedCard.LatestRunTooltip, StringComparison.Ordinal);
 
         var doneSummary = new BoardCardRunSummaryView(
             "stage-build@2:7", "stage-build", "succeeded", Error: null, StartedAt: t0, EndedAt: t0.AddMinutes(6), CompletedSteps: 3, TotalSteps: 3,

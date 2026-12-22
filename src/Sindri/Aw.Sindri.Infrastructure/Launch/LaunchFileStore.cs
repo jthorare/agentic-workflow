@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -52,29 +51,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
     public bool TakenOver(LaunchId launch) => MarkAt(LaunchFiles.TakenOverName(launch)) is not null;
 
     public void MarkTakenOver(LaunchId launch, bool taken) => Mark(LaunchFiles.TakenOverName(launch), taken);
-
-    // why: the session writes this file, so only the two lock names and a plain epoch are read; anything else is no wait.
-    public LaunchLockWait? LockWait(LaunchId launch)
-    {
-        var path = Path.Combine(options.LaunchesDirectory, LaunchFiles.LockWaitName(launch));
-        try
-        {
-            var file = new FileInfo(path);
-            if (!file.Exists || file.LinkTarget is not null || file.Length is 0 or > 64)
-            {
-                return null;
-            }
-
-            return File.ReadAllText(path).Trim().Split(' ') is [var since, ("qa-stack" or "heavy-job") and var held]
-                && long.TryParse(since, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) && seconds is > 0 and < 100_000_000_000
-                ? new LaunchLockWait(held, DateTimeOffset.FromUnixTimeSeconds(seconds), new DateTimeOffset(file.LastWriteTimeUtc))
-                : null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
 
     public bool OwnerWaiting(LaunchId launch) => MarkAt(LaunchFiles.OwnerWaitingName(launch)) is not null;
 

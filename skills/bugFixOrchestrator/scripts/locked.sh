@@ -2,11 +2,14 @@
 # locked.sh <command...>: run one test, ui-evidence or install run under the QA-stack lock (one holder) and one slot of the
 # box-wide heavy-job lock (AW_HEAVY_SLOTS, default 2). A busy lock is queueing, not a result: the run waits.
 #
+# ui-evidence and `bugfix-state run-ui` take both locks inside ui-evidence, so they run with AW_QA_STACK_LOCK_HELD=1 and
+# AW_HEAVY_LOCK_HELD=1: the binary then uses the locks this shell holds instead of waiting for them.
+#
 # While it waits it prints a note every AW_QA_WAIT_NOTE_SECONDS (60) and, inside a Sindri launch, keeps
 # $AW_SINDRI_HOME/launches/<launch>.lock-wait ('<since epoch seconds> <qa-stack|heavy-job>') fresh for the board card.
 #
 # Exit codes. Only the command's own status means the command ran:
-#   73   the same command from the same directory is already queued or running; nothing was started
+#   73   the same command from the same directory is already queued or running; this one did not run
 #   75   no lock within AW_QA_WAIT_SECONDS (5400); the command did not run
 #   129 / 130 / 143   cancelled (HUP / INT / TERM) while queued; the command did not run
 #   else the command's own exit status
@@ -83,7 +86,7 @@ trap 'cancelled 130' INT
 trap 'cancelled 143' TERM
 
 if ! _lock_take "$same" && ! { _lock_reclaim_dead "$same" && _lock_take "$same"; }; then
-  echo "locked: this command is already queued or running from $PWD (pid $(cat "$same/pid" 2>/dev/null)); wait for that run, nothing was started" >&2
+  echo "locked: this command is already queued or running from $PWD (pid $(cat "$same/pid" 2>/dev/null)); wait for that run, the command did not run" >&2
   exit 73
 fi
 
@@ -103,6 +106,10 @@ fi
 rm -f "$slot_out"
 stop_ticker
 [ -z "$phase" ] || echo "locked: acquired after $(($(date +%s) - started))s; running the command" >&2
+
+case "${1##*/} ${2:-}" in
+  "ui-evidence "* | "bugfix-state run-ui") export AW_QA_STACK_LOCK_HELD=1 AW_HEAVY_LOCK_HELD=1 ;;
+esac
 
 # The command gets the shell's default signal handling back.
 trap - HUP INT TERM

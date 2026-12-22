@@ -69,6 +69,15 @@ check "a cancelled wait exits 143 and says the check did not run (rc=$rc)" '[ "$
 check "a cancel leaves the holder's lock, no wait file and no queue entry" '[ "$(cat "$QA/pid")" = "$holder" ] && [ ! -e "$WAIT" ] && [ -z "$(ls "$AW_STATE_DIR/locks/qa-wait")" ] && [ "$(runs)" = 0 ]'
 drop "$QA"
 
+# The commands that lock for themselves are told the locks are held; any other command is not.
+printf '#!/bin/sh\necho "${AW_QA_STACK_LOCK_HELD:-0}${AW_HEAVY_LOCK_HELD:-0}" > "%s/held"\n' "$T" > "$T/fake/bugfix-state"
+cp "$T/fake/bugfix-state" "$T/fake/ui-evidence"; chmod +x "$T/fake/bugfix-state" "$T/fake/ui-evidence"
+unset AW_QA_STACK_LOCK_HELD AW_HEAVY_LOCK_HELD
+for c in "bugfix-state run-ui:11" "ui-evidence run:11" "bugfix-state run-test:00"; do
+  read -r bin verb <<< "${c%:*}"; locked "$T/fake/$bin" "$verb"
+  check "'${c%:*}' sees held=${c#*:}" '[ "$(cat "$T/held")" = "${c#*:}" ]'
+done
+
 rm -f "$T/runs"; hold "$HEAVY"
 locked sh -c "echo ran >> '$T/runs'" 2>"$T/err" &
 waiter=$!
