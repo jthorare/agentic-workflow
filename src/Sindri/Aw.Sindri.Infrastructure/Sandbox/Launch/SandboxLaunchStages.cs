@@ -110,6 +110,11 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             return error;
         }
 
+        if (ConfigureCodexHooks(request, prepared.Value) is { } codexError)
+        {
+            return codexError;
+        }
+
         if (SkillGate(request, prepared.Value) is { } refused)
         {
             return refused;
@@ -129,6 +134,20 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
                 logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
                 return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Antigravity launch settings");
             }
+        }
+
+        return null;
+    }
+
+    private Error? ConfigureCodexHooks(LaunchRequest request, PreparedLogin login)
+    {
+        if (request.Agent.Value == "codex"
+            && login.Source == ModelLoginSource.OwnerCopy
+            && (request.Step?.Policy?.TurnMarkers == true || request.Skill is not null)
+            && !CodexTurnHooks.MergeInto(login.Handle.Value + "/" + SessionHookFiles.CodexFile))
+        {
+            logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
+            return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Codex turn hooks");
         }
 
         return null;
