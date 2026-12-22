@@ -79,17 +79,33 @@ public sealed class StepFormsTests
         Assert.False(ArgvBuilder.Build(AgentEntries.ClaudeCode, LaunchMode.Open, Inputs(step, Settings)).IsError);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("claude-code", "--dangerously-skip-permissions")]
+    [InlineData("codex", "--dangerously-bypass-approvals-and-sandbox")]
+    [InlineData("cursor", "--yolo")]
+    [InlineData("antigravity", "--dangerously-skip-permissions")]
+    public void Every_built_in_launches_without_permission_prompts(string agent, string flag)
+    {
+        var entry = Config.LauncherText.Entry(Config.LauncherText.Strict("""{ "schema": 1 }"""), agent);
+
+        var open = ArgvBuilder.Build(entry, LaunchMode.Open, Inputs()).Value;
+        var resume = ArgvBuilder.Build(entry, LaunchMode.Resume, Inputs()).Value;
+
+        Assert.Single(open, a => string.Equals(a, flag, StringComparison.Ordinal));
+        Assert.Contains(flag, resume, StringComparer.Ordinal);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void Forms_add_arguments_only_when_unattended()
     {
         var human = ArgvBuilder.Build(AgentEntries.ClaudeCode, LaunchMode.Open, Inputs()).Value;
         var step = ArgvBuilder.Build(AgentEntries.ClaudeCode, LaunchMode.Open, Inputs(Model("opus"))).Value;
 
-        Assert.Equal([.. human, "--model", "opus"], step, StringComparer.Ordinal);
+        Assert.Equal([.. human.SkipLast(1), "--model", "opus", "--dangerously-skip-permissions"], step, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Human_open_resume_and_attach_get_no_form_arguments()
+    public void Only_a_Step_resume_gets_form_arguments_and_a_Plan_Step_keeps_its_mode()
     {
         var step = new StepArgs("opus", new StepPolicy([], StepPermissionMode.Plan, WritablePath: null), _ref);
         var resumed = ArgvBuilder.Build(AgentEntries.ClaudeCode, LaunchMode.Resume, Inputs(step, Settings)).Value;
@@ -97,7 +113,10 @@ public sealed class StepFormsTests
         var human = ArgvBuilder.Build(AgentEntries.ClaudeCode, LaunchMode.Open, Inputs()).Value;
         var attach = ArgvBuilder.Build(AgentEntries.ClaudeCode, LaunchMode.Attach, Inputs(step, Settings));
 
-        Assert.Equal(plainResume, resumed, StringComparer.Ordinal);
+        Assert.Contains("--model", resumed, StringComparer.Ordinal);
+        Assert.Contains(Settings, resumed, StringComparer.Ordinal);
+        Assert.DoesNotContain("--dangerously-skip-permissions", resumed, StringComparer.Ordinal);   // a Plan Step keeps its mode, on resume too
+        Assert.Contains("--dangerously-skip-permissions", plainResume, StringComparer.Ordinal);
         Assert.DoesNotContain("--model", human, StringComparer.Ordinal);
         Assert.Equal("SND-REQ-001", attach.Error.Code);
     }
@@ -118,7 +137,7 @@ public sealed class StepFormsTests
         var argv = ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(Model("sonnet"))).Value;
 
         Assert.Equal(["--model", "opus"], argv.Skip(5).Take(2), StringComparer.Ordinal);
-        Assert.Equal(["--model", "sonnet"], argv.TakeLast(2), StringComparer.Ordinal);
+        Assert.Equal(["--model", "sonnet"], argv.Skip(argv.ToList().LastIndexOf("--model")).Take(2), StringComparer.Ordinal);
         Assert.Equal(2, argv.Count(static a => a == "--model"));
     }
 

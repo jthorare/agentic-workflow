@@ -1,12 +1,10 @@
-using Aw.Sindri.Core.Launch;
-
-namespace Aw.Sindri.Infrastructure.Launch;
+namespace Aw.Sindri.Core.Launch;
 
 /// <summary>
 /// One turn at a time per launch id: two calls for the same launch never run together. A gate lives while anyone holds it or waits on it and is
 /// removed when the last of them leaves, so it neither leaks nor disappears under a waiter.
 /// </summary>
-internal sealed class LaunchGates
+public sealed class LaunchGates
 {
     private readonly Dictionary<LaunchId, Gate> _gates = [];
     private readonly Lock _lock = new();
@@ -15,7 +13,7 @@ internal sealed class LaunchGates
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>The turn.</returns>
-    internal async ValueTask<IDisposable> Turn(LaunchId launch, CancellationToken cancellationToken)
+    public async ValueTask<IDisposable> Turn(LaunchId launch, CancellationToken cancellationToken)
     {
         var gate = Enter(launch);
         try
@@ -57,7 +55,7 @@ internal sealed class LaunchGates
         {
             if (--gate.Users == 0)
             {
-                _ = _gates.Remove(launch);   // idle: nobody holds it or waits on it, so removing it can't let two launches of one id run
+                _ = _gates.Remove(launch);   // the last holder or waiter left
                 gate.Turn.Dispose();
             }
         }

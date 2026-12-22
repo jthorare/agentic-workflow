@@ -165,7 +165,12 @@ public static class EventCatalog
         new(EventTypes.BoardCardMoved, Public: true, typeof(BoardEventPublic), "board.card:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardPrBound, Public: true, typeof(BoardEventPublic), "board.card:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardFlagsSet, Public: true, typeof(BoardEventPublic), "board.card:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardReplyRequested, Public: true, typeof(BoardEventPublic), "board.card.reply.requested:<card>:<replyId>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardReplied, Public: true, typeof(BoardEventPublic), "board.card.replied:<card>:<replyId>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardReplyRejected, Public: true, typeof(BoardEventPublic), "board.card.reply.rejected:<card>:<replyId>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardReplyReconciled, Public: true, typeof(BoardEventPublic), "board.card.reply.reconciled:<card>:<replyId>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardRemoved, Public: true, typeof(BoardEventPublic), "board.card.removed:<card>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardArchiveSet, Public: true, typeof(BoardEventPublic), "board.card:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardUpdated, Public: true, typeof(BoardEventPublic), "board.card.updated:<card>:<textHash>:<afterSeq>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardLinked, Public: true, typeof(BoardEventPublic), "board.card.linked:<card>:<kind>:<refHash>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardLinkConflicted, Public: true, typeof(BoardEventPublic), "board.card.link.conflicted:<card>:<kind>:<refHash>:<heldBy>") { Invalidates = [ApiViews.Boards] },
@@ -186,6 +191,7 @@ public static class EventCatalog
         new(EventTypes.BoardBindingStateSet, Public: true, typeof(BoardEventPublic), "board.binding.state:<binding>:r<revision>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardBindingDispatched, Public: false, PublicPayload: null, "board.binding.dispatch:<binding>:r<revision>:<card>:v<version>:<event>:<column>"),
         new(EventTypes.BoardBindingSettled, Public: false, PublicPayload: null, "board.binding.settled:<run id>"),
+        new(EventTypes.BoardPrObserved, Public: false, PublicPayload: null, "board.pr.observed:<kind>:<owner/name>#<number>:<delivery>"),
         new(EventTypes.GatewayTokenMinted, Public: false, PublicPayload: null, "gateway.token.minted:<commandId>"),
     ];
 }

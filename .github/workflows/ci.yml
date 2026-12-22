@@ -220,6 +220,13 @@ jobs:
         run: |
           scripts/binaries-lock.sh fetch temporal
           scripts/binaries-lock.sh fetch temporal-test-server
+      - name: Install zsh for the ssh link script tests
+        if: steps.sln.outputs.run == 'true'
+        # tests/Aw.RemoteLink.Tests/Scripts run the commands the phone sends under sh, dash, bash, zsh (a Mac's login
+        # shell) and busybox sh. ubuntu runners ship without zsh, and with CI set a missing shell fails, not skips.
+        run: |
+          command -v zsh || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
+          zsh --version
       - name: dotnet test
         if: steps.sln.outputs.run == 'true'
         env:

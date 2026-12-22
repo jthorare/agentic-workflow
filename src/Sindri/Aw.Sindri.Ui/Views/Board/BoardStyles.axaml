@@ -358,6 +358,11 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Violet}" />
   </Style>
 
+  <!-- why: a failed run's chip names its step; wrapping it keeps a long name from being cut at 220 px -->
+  <Style Selector="Border.board-run-chip.error > TextBlock">
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
   <Style Selector="StackPanel.board-chip">
     <Setter Property="Margin" Value="0,0,6,4" />
   </Style>

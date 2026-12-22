@@ -58,9 +58,68 @@ public sealed class PrHeadFetchTests : IAsyncLifetime
         Assert.Matches("^sindri/.+/1/pr$", fetched.Value.Branch);
     }
 
+    private Task ConfigureApiOrigin() => ServeAs(_work, _origin, "api");
+
+    // Keep the real SSH repository identity but serve its refs locally, without any network access.
+    private static async Task ServeAs(TempGitRepo work, TempGitRepo origin, string name)
+    {
+        _ = await work.Git("config", "protocol.https.allow", "never");
+        _ = await work.Git("config", "ssh.variant", "ssh");
+        _ = await work.Git("config", "core.sshCommand", "sh -c 'git upload-pack \"$0\"' '" + origin.Path.Replace("'", "'\\''", StringComparison.Ordinal) + "'");
+        _ = await work.Git("remote", "set-url", "origin", "ssh://git@GitHub.com/acme/" + name + ".git");
+    }
+
+    [Theory]
+    [InlineData("api", "web")]
+    [InlineData("web", "api")]
+    public async Task Two_repositories_with_the_same_PR_number_each_fetch_only_their_own(string repo, string other)
+    {
+        using var origin = await TempGitRepo.Create();
+        _ = await origin.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "the " + repo + " change");
+        var sha = await origin.Git("rev-parse", "HEAD");
+        _ = await origin.Git("update-ref", "refs/pull/27569/head", sha);
+        // The other repository's origin carries the same number at a different commit.
+        _ = await _origin.Git("update-ref", "refs/pull/27569/head", _prSha);
+        await ServeAs(_work, origin, repo);
+
+        var wrong = await PrHeadFetch.For(Request("https://github.com/acme/" + other + "/pull/27569"), Token);
+
+        Assert.True(wrong.IsError);
+        Assert.Contains("acme/" + other, wrong.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(await _work.Git("for-each-ref", "refs/heads/sindri"));
+
+        var own = await PrHeadFetch.For(Request("https://github.com/acme/" + repo + "/pull/27569"), Token);
+
+        Assert.Equal(sha, own.Value!.Head);
+        Assert.NotEqual(_prSha, own.Value.Head);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/acme/web/pull/7")]
+    [InlineData("another/api#7")]
+    public async Task A_different_repositorys_PR_cannot_fetch_the_same_number_from_origin(string input)
+    {
+        await ConfigureApiOrigin();
+
+        var fetched = await PrHeadFetch.For(Request(input), Token);
+
+        Assert.True(fetched.IsError);
+        Assert.Empty(await _work.Git("for-each-ref", "refs/heads/sindri"));
+    }
+
+    [Fact]
+    public async Task A_qualified_PR_requires_an_identifiable_origin()
+    {
+        var fetched = await PrHeadFetch.For(Request("acme/api#7"), Token);
+
+        Assert.True(fetched.IsError);
+        Assert.Empty(await _work.Git("for-each-ref", "refs/heads/sindri"));
+    }
+
     [Fact]
     public async Task A_PR_link_is_fetched_like_its_number()
     {
+        await ConfigureApiOrigin();
         var fetched = await PrHeadFetch.For(Request("https://github.com/acme/api/pull/7"), Token);
 
         Assert.Equal(_prSha, fetched.Value!.Head);
@@ -95,6 +154,7 @@ public sealed class PrHeadFetchTests : IAsyncLifetime
     [Fact]
     public async Task A_graph_run_skill_node_fetches_the_PR_head_resolves_unique_branch_and_starts_worktree_at_PR_commit()
     {
+        await ConfigureApiOrigin();
         var node = NodeRunAddress.Of(WorkflowRunId.Of(WorkflowSlug.From("champion"), 3, 1), NodeId.From("champion"));
         var worktree = Path.Combine(_work.Path, ".claude", "worktrees", "wf-champion-pr7");
         var siblingWorktree = Path.Combine(_work.Path, ".claude", "worktrees", "other-pr7");

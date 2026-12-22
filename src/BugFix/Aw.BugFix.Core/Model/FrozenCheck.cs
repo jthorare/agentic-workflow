@@ -59,6 +59,6 @@ public sealed record FrozenCheck(CheckKind Kind, string Path, string Sha256, IRe
             .ToList();
         return differ.Count == 0
             ? record
-            : BugFixErrors.RunRefused.With($"the test command ran with a different {string.Join(", ", differ)} than the baseline; run it with the baseline's values (state.json check.environment has their digests)");
+            : BugFixErrors.RunRefused.With($"the test command ran with a different {string.Join(", ", differ)} than the baseline; run it with the baseline's values (state.json check.environment has their digests), or, when they are gone, use recover");
     }
 }

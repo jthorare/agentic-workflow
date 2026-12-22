@@ -13,8 +13,11 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class CardRunProgressReader(
     LaunchLiveness? liveness = null,
     IWorkflowRunStore? workflowRuns = null,
-    IWorkflowStore? workflows = null)
+    IWorkflowStore? workflows = null,
+    TimeProvider? clock = null)
 {
+    internal DateTimeOffset Now => (clock ?? TimeProvider.System).GetUtcNow();
+
     internal LaunchLiveness? Liveness { get; } = liveness;
 
     internal async ValueTask<CardRunStepLookup> Load(IEnumerable<WorkflowRunRow> runs, CancellationToken cancellationToken)

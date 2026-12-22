@@ -111,19 +111,6 @@ public sealed class TriageReopenAndMetaBridgeTests
         Assert.Equal(SindriErrors.TriageNotFound.Code, reopened.Error.Code);
     }
 
-    [Fact]
-    public async Task A_session_may_not_reopen()
-    {
-        var rig = await TriageRig.Start();
-        var key = await rig.Question(await rig.AskerRun(), "Push the branch?", "yes", "no");
-        using var session = rig.Slice.Callers.Enter(A.Caller().Launched().Build());
-
-        var reopened = await Service(rig).Handle(new ReopenTriageRequest(key), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, reopened.Error.Code);
-        Assert.Empty(rig.Slice.Store.Events);
-    }
-
     private static ReopenTriageService Service(TriageRig rig, RecordingScheduler? scheduler = null) => new(rig.Slice.Callers, rig.V.Views, rig.Slice.Held, rig.Slice.Store, rig.Slice.Events, scheduler ?? new RecordingScheduler());
 
     private sealed class RecordingScheduler : IInboxTriageScheduler

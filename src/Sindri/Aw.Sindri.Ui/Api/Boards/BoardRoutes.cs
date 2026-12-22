@@ -15,6 +15,9 @@ internal static class BoardRoutes
     /// <summary>POST /sindri/board-cards/hands-off: toggle a card's hands-off flag.</summary>
     internal const string CardHandsOff = "/sindri/board-cards/hands-off";
 
+    /// <summary>POST /sindri/board-cards/archive: remove a card from its board, or restore it.</summary>
+    internal const string CardArchive = "/sindri/board-cards/archive";
+
     /// <summary>POST /sindri/rex/focus: Open in Rex.</summary>
     internal const string RexFocus = "/sindri/rex/focus";
 
@@ -23,6 +26,10 @@ internal static class BoardRoutes
 
     /// <summary>POST /sindri/mate/restart: starts the Centralized Mate or replaces the one that runs.</summary>
     internal const string MateRestart = "/sindri/mate/restart";
+
+    internal static string CardDetail(string card) => $"{Cards}/{Uri.EscapeDataString(card)}";
+
+    internal static string CardReply(string card) => $"{Root}/cards/{Uri.EscapeDataString(card)}/reply";
 
     internal static string One(string board) => $"{Root}/{Uri.EscapeDataString(board)}";
 
