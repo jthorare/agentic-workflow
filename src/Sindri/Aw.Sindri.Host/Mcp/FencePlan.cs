@@ -71,6 +71,9 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>GET /sindri/projects/linear for a session: each row's Linear name and lead's name.</summary>
     internal static FencePlan LinearProjects { get; } = new("sindri:project", [new("projects[].name"), new("projects[].lead")]);
 
+    /// <summary>GET /sindri/linear/connection for a session: each team's Linear name (the key is Linear's short code and stays plain, as the profile writes it).</summary>
+    internal static FencePlan LinearTeams { get; } = new("linear:team", [new("teams[].name")]);
+
     /// <summary>GET /sindri/reviews for a session: each PR's forge-sourced title and author, and each unreadable library folder with its reason.</summary>
     internal static FencePlan Reviews { get; } = new("sindri:review",
     [
