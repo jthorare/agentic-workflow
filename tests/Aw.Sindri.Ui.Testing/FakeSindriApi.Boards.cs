@@ -323,6 +323,17 @@ internal sealed partial class FakeSindriApi
         return (list, removed);
     }
 
+    internal CardReplyDetailView CardReplies { get; set; } = new();
+
+    public Task<Result<CardReplyDetailView>> GetCardReplies(Uri api, string card, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<CardReplyDetailView>>(CardReplies);
+
+    public Task<Result<CardReplyResult>> ReplyToCard(Uri api, string card, CardReplyBody body, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "delivered"));
+
+    public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "released"));
+
     public Task<Result<BoardCardChangedResult>> MoveBoardCard(Uri api, string card, string column, long? version, CancellationToken cancellationToken)
     {
         var call = $"move-card {card}|{column}";

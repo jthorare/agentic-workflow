@@ -159,6 +159,7 @@ internal sealed partial class BoardHubViewModel
         SelectedCard = card;
         SelectedCard?.IsSelected = true;
         SyncDetailChat(card);
+        _ = LoadReplies(CancellationToken.None);
     }
 
     /// <summary>Closes the right Card Detail Panel and stops any active side-rail chat stream.</summary>
