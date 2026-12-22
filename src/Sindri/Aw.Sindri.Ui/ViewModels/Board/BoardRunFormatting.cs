@@ -134,7 +134,7 @@ internal static class BoardRunFormatting
     internal static string BuildTooltip(BoardCardRunSummaryView run, DateTimeOffset now, bool active, bool waiting, bool stale)
     {
         var wf = WorkflowName(run);
-        var err = BoardText.Clean(run.Error);
+        var err = string.Equals(run.Status, "failed", StringComparison.OrdinalIgnoreCase) ? ShortRunError(run.Error) : string.Empty;
         var status = stale ? "stale" : BoardText.Clean(run.Status);
         var parts = new List<string>(5)
         {
@@ -166,13 +166,19 @@ internal static class BoardRunFormatting
 
     internal static string ShortRunError(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw))
+        // Only surface a Sindri diagnostic. Exception dumps and agent output belong in the run.
+        var firstLine = raw?.Split(['\r', '\n'], 2, StringSplitOptions.TrimEntries)[0];
+        var clean = BoardText.Clean(firstLine);
+        if (!clean.StartsWith("SND-", StringComparison.Ordinal)
+            || clean.Contains("token", StringComparison.OrdinalIgnoreCase)
+            || clean.Contains("password", StringComparison.OrdinalIgnoreCase)
+            || clean.Contains("secret", StringComparison.OrdinalIgnoreCase)
+            || clean.Contains("Bearer ", StringComparison.OrdinalIgnoreCase)
+            || clean.Contains('=', StringComparison.Ordinal))
         {
-            return string.Empty;
+            return "Reason unavailable";
         }
 
-        var firstLine = raw.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? string.Empty;
-        var clean = BoardText.Clean(firstLine);
         return clean.Length > 80 ? clean[..79] + "…" : clean;
     }
 

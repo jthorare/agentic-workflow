@@ -10,7 +10,7 @@ internal sealed partial class BoardCardViewModel
     [
         nameof(HasActiveRun), nameof(IsRunChipRunning), nameof(IsRunChipStale), nameof(IsRunChipWaiting),
         nameof(LatestRunId), nameof(CanOpenWorkflowRun), nameof(OpenWorkflowRunTip), nameof(OpenWorkflowRunName),
-        nameof(LatestRunText), nameof(LatestRunTooltip),
+        nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
         nameof(HasRunSteps), nameof(RunProgressHeader),
         nameof(RunActivityText), nameof(HasRunActivity), nameof(IsRunActivityStale),
     ];
@@ -82,17 +82,20 @@ internal sealed partial class BoardCardViewModel
     public string OpenWorkflowRunName => CanOpenWorkflowRun ? $"Open workflow run {LatestRunId}" : "Open workflow run";
 
     /// <summary>Compact inline workflow run status text (e.g. "⚡ Running bugfix · 14m · active 8s ago" or "⚠ Running bugfix · 14m · quiet 4m").</summary>
-    public string LatestRunText => BuildLatestRunText();
+    public string LatestRunText => IsRunFailed ? $"{RunChipLabel}: {LatestRunError}" : RunChipLabel;
+
+    /// <summary>Compact label. The failure reason wraps separately so a long step cannot hide it.</summary>
+    public string RunChipLabel => BuildLatestRunText();
 
     /// <summary>Full tooltip for the inline workflow run chip, including step progress, heartbeat age, and failure error when present.</summary>
     public string? LatestRunTooltip => _latestRun is { } run
         ? BoardRunFormatting.BuildTooltip(run, RunClockNow, HasActiveRun, IsRunWaiting, IsRunChipStale)
         : null;
 
-    /// <summary>Full cleaned failure error of the latest workflow run, or empty when none.</summary>
-    public string LatestRunError => _latestRun is { Error: { Length: > 0 } err } ? BoardText.Clean(err) : string.Empty;
+    /// <summary>A short diagnostic or an explicit fallback, only while the run is failed.</summary>
+    public string LatestRunError => IsRunFailed ? BoardRunFormatting.ShortRunError(_latestRun?.Error) : string.Empty;
 
-    /// <summary>True when the latest workflow run recorded an error message.</summary>
+    /// <summary>True when the latest workflow run needs a failure explanation.</summary>
     public bool HasLatestRunError => LatestRunError.Length > 0;
 
     /// <summary>Ordered workflow steps (completed, active, pending) rendered in the Card Detail Panel progress strip.</summary>
@@ -228,8 +231,7 @@ internal sealed partial class BoardCardViewModel
         {
             var step = BoardRunFormatting.ActiveStepLabel(run);
             var target = step.Length > 0 ? step : wf;
-            var err = BoardRunFormatting.ShortRunError(run.Error);
-            return err.Length > 0 ? $"✕ Failed {target}: {err}" : $"✕ Failed {target}";
+            return $"✕ Failed {target}";
         }
 
         if (IsRunSucceeded)
