@@ -23,6 +23,8 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     private readonly ConcurrentQueue<string> _order = new();
     private readonly TaskCompletionSource<SkillNodeEnded> _skillEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentQueue<SkillWatch> _skillWatches = new();
+    private readonly ConcurrentQueue<PrPublication> _checks = new();
+    private volatile PrPublicationState _head = new("0123abc", Holds: false);
     private int _asked;
     private volatile NodeSessionAsk? _ask;
 
@@ -83,6 +85,40 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
     /// <summary>A 'run_skill' test run's stand-in output and its branches, answered instead of a launch (#4915); null launches a session.</summary>
     public (string Output, IReadOnlyList<string> Taken)? SkillStandIn { get; init; }
+
+    /// <summary>The PR a 'run_skill' launch says its fix has to reach; null as for every skill but address-review.</summary>
+    public PrPublication? Publication { get; init; }
+
+    /// <summary>The commit the close reads from the worktree; the launch starts at '0123abc'.</summary>
+    public string Commit { get; init; } = "def4567";
+
+    /// <summary>The PR head on origin, and whether it holds the fix; a test moves it.</summary>
+    public PrPublicationState Head
+    {
+        get => _head;
+        set => _head = value;
+    }
+
+    /// <summary>The publication checks asked for.</summary>
+    public IReadOnlyList<PrPublication> Checks => [.. _checks];
+
+    public Task<PrPublicationState> CheckPublication(PrPublication publication, CancellationToken cancellationToken)
+    {
+        _checks.Enqueue(publication);
+        return Task.FromResult(_head);
+    }
+
+    public async Task<PrPublicationState> AwaitPublication(PrPublication publication, Action heartbeat, CancellationToken cancellationToken)
+    {
+        while (!_head.Holds)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            heartbeat();
+            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken).ConfigureAwait(false);
+        }
+
+        return _head;
+    }
 
     /// <summary>The skill watches the workflow started (#4915).</summary>
     public IReadOnlyList<SkillWatch> SkillWatches => [.. _skillWatches];
@@ -146,7 +182,7 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     {
         _closes.Enqueue(run);
         _order.Enqueue("close");
-        return Task.FromResult(new AgentNodeClosed(Tokens: 100, EmptyDiff: false, Commit: "def4567", AgentSession: "agent-session-1"));
+        return Task.FromResult(new AgentNodeClosed(Tokens: 100, EmptyDiff: false, Commit: Commit, AgentSession: "agent-session-1"));
     }
 
     public async Task<NodeSessionAsk?> WatchAsking(AgentNodeAskWatch watch, Action heartbeat, CancellationToken cancellationToken)
@@ -184,7 +220,7 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
         var watch = started.Launched.Failure is null && !started.Launched.Waiting
             ? new SkillWatch(NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex).Launch().Value, ItemId.From("ITM-" + new string('c', 32)), "review", SkillFixtures.Review, "/home/nodes/run", DateTimeOffset.UnixEpoch)
             : null;
-        return new SkillNodeLaunched(started, watch);
+        return new SkillNodeLaunched(started, watch, Publication: watch is null ? null : Publication);
     }
 
     public async Task<SkillNodeEnded> WatchSkill(SkillWatch watch, Action heartbeat, CancellationToken cancellationToken)

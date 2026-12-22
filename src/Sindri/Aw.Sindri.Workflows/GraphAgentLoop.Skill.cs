@@ -169,7 +169,22 @@ internal sealed partial class GraphAgentLoop
         }
 
         var closed = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, started.Started.Launched.Worktree, started.Started.Launched.StartHead, Measure: true)), _agentRead).ConfigureAwait(true);
-        await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
+        return await Conclude(started, (ending, outcome), closed, address, events).ConfigureAwait(true);
+    }
+
+    // The node's outcome once the session is closed: an address-review node first waits for its fix to reach the PR.
+    private async Task<GraphBlockOutcome> Conclude(SkillNodeLaunched started, (AgentNodeEnding Ending, string? Outcome) ended, AgentNodeClosed closed, NodeRunAddress address, NodeAgentRecorder events)
+    {
+        var (ending, outcome) = ended;
+        var unpublished = started.Publication is { } publication && ending.Failure is null && outcome is not null
+            ? await Published(publication, started.Started.Launched, closed, address, events).ConfigureAwait(true)
+            : null;
+        await events.Record(NodeAgentRecorder.EndState(ending.Failure ?? unpublished)).ConfigureAwait(true);
+        if (unpublished is not null)
+        {
+            return Failed(started.Started.Input, unpublished, Succeeded(started.Started.Input, ending.Outputs, address, closed).Output) with { Tokens = closed.Tokens };
+        }
+
         if (ending.Failure is not null || outcome is null)
         {
             return Failed(started.Started.Input, ending.Failure ?? "the skill ended with no outcome", ending.FailureOutput) with { Tokens = closed.Tokens };

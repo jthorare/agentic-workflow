@@ -63,6 +63,22 @@ internal sealed class AgentNodeActivities(IAgentNodeRuntime runtime)
     [Activity("LaunchSkillNode")]
     public Task<SkillNodeLaunched> LaunchSkillAsync(AgentNodeRef node) => runtime.LaunchSkill(node, ActivityExecutionContext.Current.CancellationToken);
 
+    /// <summary>Reads once whether the PR head holds an address-review fix.</summary>
+    /// <param name="publication">The fix looked for.</param>
+    /// <returns>The head and whether it holds the fix.</returns>
+    [Activity("CheckPublication")]
+    public Task<PrPublicationState> CheckPublicationAsync(PrPublication publication) => runtime.CheckPublication(publication, ActivityExecutionContext.Current.CancellationToken);
+
+    /// <summary>Waits until the PR head holds an address-review fix, heartbeating. It only reads, so a retry after a restart is safe.</summary>
+    /// <param name="publication">The fix looked for.</param>
+    /// <returns>The head that holds it.</returns>
+    [Activity("AwaitPublication")]
+    public Task<PrPublicationState> AwaitPublicationAsync(PrPublication publication)
+    {
+        var context = ActivityExecutionContext.Current;
+        return runtime.AwaitPublication(publication, () => context.Heartbeat(), context.CancellationToken);
+    }
+
     /// <summary>Waits for a 'run_skill' session's finished result or its end, heartbeating. Idempotent: a retry watches the same session and reads the same file.</summary>
     /// <param name="watch">The skill launch.</param>
     /// <returns>How it ended.</returns>

@@ -101,8 +101,17 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         var watch = launched.Failure is null && !launched.Waiting
             ? new SkillWatch(address.Launch().Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt)
             : null;
-        return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut), watch);
+        return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut), watch, Publication: PublicationOf(read.Run, prepared, placed.Value.Target.RepoPath));
     }
+
+    // The one skill whose success claims a change to the PR (a test run changes none).
+    private static PrPublication? PublicationOf(WorkflowRun run, Prepared prepared, string repoPath) =>
+        string.Equals(prepared.Loaded.Manifest.Name, "address-review", StringComparison.Ordinal)
+        && !string.Equals(run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal)
+        && prepared.Text.TryGetValue(PrReference.InputKey, out var pr)
+        && PrReference.Number(pr) is { IsError: false } number
+            ? new PrPublication(repoPath, number.Value)
+            : null;
 
     private async ValueTask<LaunchRequest> WithPrHeadBranch(LaunchRequest request, string repoPath, IReadOnlyDictionary<string, string> inputs, CancellationToken cancellationToken) =>
         PrResolver is not null && await PrResolver.ResolveHeadBranch(repoPath, inputs, cancellationToken).ConfigureAwait(false) is { } branch

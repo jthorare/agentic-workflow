@@ -99,6 +99,16 @@ skill that also wrote an unmapped `status` is still a waiting row.
 
 A workflow graph runs a skill block with a [`run_skill`](../workflows/blocks/run_skill.md) node (#4915): the same seed, input files, turn markers and result read as a recipe's skill Step, with outcome edges. `sindri wf validate --skills <dir>` checks its nodes against a skills folder. See `docs/csharp/sindri-graph.md` "The `run_skill` block".
 
+### An address-review node waits for its fix to reach the PR
+
+A finished session is not a push. After a live `address-review` session succeeds, the node reads `refs/pull/N/head` on
+the checkout's origin, the ref the next review fetches. It is done only when that head is the fix commit or descends from
+it, so no node after it (a review, a gate, an ask) reads the unfixed head. A push that is late, refused or failed, and
+somebody else's push, all leave the node waiting: its state is `waiting-on-you` and the text names the commit, the work
+branch, the PR and the head it saw. Push that branch to the PR's branch, or cancel the run. The wait has no timeout, reads
+every 15 s and survives a restart. A session that made no commit while the PR head is unchanged fails the node with
+`no change`, so the same head is not reviewed twice.
+
 ## Where the bug chain runs
 
 - **Branches.** The sandbox only lets a Step write `refs/heads/sindri/<instance>/<run>/`. `bugFixOrchestrator` names its fix
