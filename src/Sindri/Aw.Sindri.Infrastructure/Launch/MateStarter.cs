@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launch.Argv;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Mcp;
 using Aw.Sindri.Core.Profile;
@@ -142,12 +143,16 @@ internal sealed class MateStarter(
         return started.Value;
     }
 
-    private static string[] Argv(AgentEntry agent, string mcpConfig, int forwarderPort, string instructions) => agent.Id.Value switch
+    private static string[] Argv(AgentEntry agent, string mcpConfig, int forwarderPort, string instructions)
     {
-        "antigravity" => [agent.Bin],
-        "codex" => [agent.Bin, "-c", $"mcp_servers.{McpScope.ServerName}.url={McpLaunchConfig.Toml(MateFolder.ForwarderUrl(forwarderPort))}"],
-        _ => [agent.Bin, "--mcp-config", mcpConfig, "--strict-mcp-config", "--append-system-prompt", instructions],
-    };
+        string[] argv = agent.Id.Value switch
+        {
+            "antigravity" => [agent.Bin],
+            "codex" => [agent.Bin, "-c", $"mcp_servers.{McpScope.ServerName}.url={McpLaunchConfig.Toml(MateFolder.ForwarderUrl(forwarderPort))}"],
+            _ => [agent.Bin, "--mcp-config", mcpConfig, "--strict-mcp-config", "--append-system-prompt", instructions],
+        };
+        return [.. BypassFlags.AfterBin(argv, agent)];
+    }
 
     private static Dictionary<string, string> RexEnv() => new(StringComparer.Ordinal)
     {

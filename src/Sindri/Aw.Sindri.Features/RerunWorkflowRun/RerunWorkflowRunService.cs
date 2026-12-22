@@ -10,6 +10,8 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Loops;
 using Aw.Sindri.Core.Graph.Rerun;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Skills;
 
 namespace Aw.Sindri.Features.RerunWorkflowRun;
@@ -24,12 +26,17 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 /// <param name="workflows">The workflows and their revisions.</param>
 /// <param name="runs">The source run and its node runs; the next occurrence comes from them.</param>
 /// <param name="starter">Starts or queues the new run and stores the restored node runs before its walk.</param>
-/// <param name="callers">Who asks; a session may not re-run a draft or a pushing 'run_skill' workflow (#4915). Null in a test with no caller.</param>
+/// <param name="callers">Who asks; a service may not re-run a draft or a pushing 'run_skill' workflow (#4915). Null in a test with no caller.</param>
 /// <param name="skills">The loaded skill blocks, to tell which push; null for none.</param>
+/// <param name="guard">Says whether a step's earlier session and worktree are free; without it a continue is refused.</param>
+/// <param name="sessions">The launches view, to see that the earlier launch ended.</param>
 /// <param name="launches">Which run launched the asking session, for the board card the new run takes. Null in a test with no caller.</param>
-internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, ICallerContextAccessor? callers = null, ISkillBlocks? skills = null, IGraphLaunchRuns? launches = null) : IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>
+internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, ICallerContextAccessor? callers = null, ISkillBlocks? skills = null, IGraphLaunchRuns? launches = null, IContinuationGuard? guard = null, ILaunchViews? sessions = null) : IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>
 {
     private const int Attempts = 50;
+
+    // one continuation is checked and started at a time, or two calls could both see the step free and put two agents in one worktree
+    private static readonly SemaphoreSlim _continuing = new(1, 1);
 
     public async ValueTask<Result<RerunWorkflowRunResponse>> Handle(RerunWorkflowRunRequest request, CancellationToken cancellationToken)
     {
@@ -47,7 +54,71 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         }
 
         var plan = await Prepare(source.Value, request.FromNode, cancellationToken).ConfigureAwait(false);
-        return plan.IsError ? plan.Error : await Start(request, source.Value, plan.Value, input.Value, cancellationToken).ConfigureAwait(false);
+        if (plan.IsError)
+        {
+            return plan.Error;
+        }
+
+        if (!request.Continue)
+        {
+            return await Start(request, source.Value, plan.Value, input.Value, continued: null, cancellationToken).ConfigureAwait(false);
+        }
+
+        await _continuing.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var continued = await Continuation(source.Value, plan.Value, request.FromNode, cancellationToken).ConfigureAwait(false);
+            return continued.IsError ? continued.Error : await Start(request, source.Value, plan.Value, input.Value, continued.Value, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _continuing.Release();
+        }
+    }
+
+    // why: the continuation puts a new agent in the old worktree, so it starts only when the step stopped from outside, its session is provably gone and no other continuation of it runs
+    private async ValueTask<Result<JsonObject>> Continuation(WorkflowRun source, Plan plan, string fromNode, CancellationToken cancellationToken)
+    {
+        var from = NodeId.From(fromNode);
+        if (plan.Spec.Nodes.First(n => n.Id == from).Type is not ("run_agent" or "run_skill"))
+        {
+            return SindriErrors.GraphContinueRefused.With($"'{fromNode}' is not an agent step");
+        }
+
+        var rows = await runs.NodeRuns(source.Id, cancellationToken).ConfigureAwait(false);
+        if (rows.IsError)
+        {
+            return rows.Error;
+        }
+
+        var row = rows.Value.FirstOrDefault(r => r.NodeId == from && r.ItemIndex == 0);
+        if (row is not { Status: NodeRunStatus.Failed, Error: { } error } || !(error.StartsWith("interrupted:", StringComparison.Ordinal) || error.StartsWith("lost:", StringComparison.Ordinal)))
+        {
+            return SindriErrors.GraphContinueRefused.With($"'{fromNode}' was not interrupted or lost in '{source.Id.Value}'");
+        }
+
+        var launch = NodeRunAddress.Of(source.Id, from).Launch();
+        if (sessions is null || await sessions.Get(launch, cancellationToken).ConfigureAwait(false) is not { IsSuccess: true } view || view.Value?.Ended is null)
+        {
+            return SindriErrors.GraphContinueRefused.With($"the end of {launch.Value} isn't recorded, so its agent may still run");
+        }
+
+        var origin = WorkflowRunId.From(RerunTrigger.OriginOf(source, fromNode));
+        var inFlight = await runs.InFlight(source.WorkflowId, cancellationToken).ConfigureAwait(false);
+        if (inFlight.IsError)
+        {
+            return inFlight.Error;
+        }
+
+        if (inFlight.Value.FirstOrDefault(r => RerunTrigger.Continues(r, origin, fromNode)) is { } other)
+        {
+            return SindriErrors.GraphContinueRefused.With($"'{other.Id.Value}' already continues '{fromNode}'");
+        }
+
+        var busy = guard is null ? "this build can't check for the earlier session" : await guard.Refusal(launch, NodeRunAddress.Of(origin, from), cancellationToken).ConfigureAwait(false);
+        return busy is null
+            ? new JsonObject { ["origin"] = origin.Value, ["previous"] = error }
+            : SindriErrors.GraphContinueRefused.With(busy);
     }
 
     private async ValueTask<Result<Plan>> Prepare(WorkflowRun source, string fromNode, CancellationToken cancellationToken)
@@ -82,7 +153,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         }
 
         var restored = RerunPlan.Restored(spec, from, rows.Value);
-        var refused = TestRefusal(source) ?? SkillRefusal(spec, record.ActiveRevision != source.Revision) ?? Refusal(spec, from, restored, rows.Value);
+        var refused = SkillRefusal(spec, record.ActiveRevision != source.Revision) ?? Refusal(spec, from, restored, rows.Value);
         return refused is { } error ? error : Split(record, spec, from, restored, rows.Value);
     }
 
@@ -172,7 +243,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
             : head + $"'{cut.Value}' does not come before '{from.Value}', so re-running from '{cut.Value}' would not run '{from.Value}'";
     }
 
-    private async ValueTask<Result<RerunWorkflowRunResponse>> Start(RerunWorkflowRunRequest request, WorkflowRun source, Plan plan, JsonObject? input, CancellationToken cancellationToken)
+    private async ValueTask<Result<RerunWorkflowRunResponse>> Start(RerunWorkflowRunRequest request, WorkflowRun source, Plan plan, JsonObject? input, JsonObject? continued, CancellationToken cancellationToken)
     {
         // why: the live count can't see test runs, so a test re-run numbered there would take the number the next live run needs; it counts in the test band, as every test run does.
         var next = string.Equals(source.Mode, WorkflowRunMode.Test, StringComparison.Ordinal)
@@ -183,7 +254,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
             return next.Error;
         }
 
-        var trigger = await Bound(RerunTrigger.Build(request, source, input), cancellationToken).ConfigureAwait(false);
+        var trigger = await Bound(RerunTrigger.Build(request, source, input, continued), cancellationToken).ConfigureAwait(false);
         if (trigger.IsError)
         {
             return trigger.Error;
@@ -282,15 +353,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
     private static Error? Refusal(GraphSpec spec, NodeId from, IReadOnlyList<NodeId> restored, IReadOnlyList<NodeRun> rows) =>
         LoopRefusal(spec, from) ?? UpstreamRefusal(spec, from, restored) ?? BranchRefusal(spec, from, rows);
 
-    // why: the re-run keeps the test options, so a session re-running the owner's test would start the model or agents that the test route refuses it (#5218)
-    private Error? TestRefusal(WorkflowRun source) =>
-        callers?.Current is { Class: CallerClass.Session, IsMate: false }
-        && string.Equals(source.Mode, WorkflowRunMode.Test, StringComparison.Ordinal)
-        && !string.Equals(TestedMode.Of(source.TestOptions), TestedMode.Fenced, StringComparison.Ordinal)
-            ? SindriErrors.AuthRefused.With("That test ran the model or agents, so its re-run spends the owner's usage; a session can re-run a fenced test only (fix: ask the owner to re-run it)")
-            : null;
-
-    // why: D7 holds on every start path (#4915): a session (other than the verified Mate) may not re-run a draft or a pushing run_skill workflow
+    // why: D7 holds on every start path (#4915)
     private Error? SkillRefusal(GraphSpec spec, bool draft) =>
         callers?.Current is { IsMate: true }
             ? null

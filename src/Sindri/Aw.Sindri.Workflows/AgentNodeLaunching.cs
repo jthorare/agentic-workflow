@@ -65,6 +65,8 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         }
 
         var request = BuildRequest(read, node, address, parsed.Value, placed.Value);
+        var continued = ContinuedStep.Of(row.Trigger, node.Node, node.ItemIndex);
+        request = continued?.Apply(request) ?? request;
         if (await TerraformClaimed(request, cancellationToken).ConfigureAwait(false) is { } claimed)
         {
             return Failed(input, claimed);
@@ -72,7 +74,7 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
 
         // why: idempotent; the workflow's database and disk folders and its declared sandbox size reach the session's plan (#2532), made after the ended check so a retry never fails on them
         var launched = await starting.Start(request, ct => _resources.Ensure(row.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
-        return new AgentNodeLaunched(launched, input.Text, parsed.Value.Timeout, InputCut: input.Cut);
+        return new AgentNodeLaunched(launched, input.Text, parsed.Value.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch };
     }
 
     // SND-WT-011: fails open, like every part of the radar: no port, no data for the folder or a failed read lets the launch go on

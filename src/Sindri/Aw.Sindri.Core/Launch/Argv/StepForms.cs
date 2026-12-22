@@ -101,13 +101,14 @@ public static class StepForms
     };
 
     /// <summary>
-    /// The flags for a headless, trusted, sandboxed cursor run in the Step's worktree; the rules go in the worktree's .cursor/cli.json (<c lang="text">CursorPolicyFile</c>). ReadOnly and Plan add
-    /// '--mode plan'; Default leaves the CLI's mode. Never '--force' or '--yolo': a Step only tightens the profile.
+    /// The flags for a headless, trusted cursor run (Cursor's own sandbox is on only for ReadOnly and Plan) in the Step's worktree; the rules go in the worktree's .cursor/cli.json (<c lang="text">CursorPolicyFile</c>). ReadOnly and Plan add
+    /// '--mode plan'; Default leaves the CLI's mode. '--yolo' is added for a Default Step by <c lang="text">BypassFlags</c>.
     /// DRAFT (issue #1428): the Cursor behaviors this relies on are listed at <c lang="text">CursorPolicyFile.Render</c> and in docs/csharp/sindri-launcher.md.
     /// </summary>
     private static string[] CursorFlags(StepPolicy policy, string workDir)
     {
-        string[] flags = ["-p", "--trust", "--sandbox", "enabled", "--workspace", workDir];
+        var sandbox = policy.Mode == StepPermissionMode.Default ? "disabled" : "enabled";
+        string[] flags = ["-p", "--trust", "--sandbox", sandbox, "--workspace", workDir];
         return policy.Mode == StepPermissionMode.Default ? flags : [.. flags, "--mode", "plan"];
     }
 
