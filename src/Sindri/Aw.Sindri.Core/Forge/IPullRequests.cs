@@ -11,7 +11,7 @@ namespace Aw.Sindri.Core.Forge;
 /// </summary>
 public interface IPullRequests
 {
-    /// <summary>Reads a pull request: its state, its head, its checks and what asks for attention.</summary>
+    /// <summary>Reads a pull request: its state, its head, its checks, its review decision and whether it merges. It does not read the review threads; <see cref="Threads"/> does.</summary>
     /// <param name="link">The pull request's link, as 'fact:pr' holds it.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The pull request, or the error.</returns>
