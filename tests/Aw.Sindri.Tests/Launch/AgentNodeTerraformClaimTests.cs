@@ -58,7 +58,27 @@ public sealed class AgentNodeTerraformClaimTests
         _ = Assert.Single(launcher.Requests);
     }
 
-    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims)
+    [Fact]
+    public async Task A_continuation_stops_the_first_session_and_starts_codex_in_the_same_worktree_and_branch()
+    {
+        var (first, started) = await Launch(claims: null);
+        var (launcher, continued) = await Launch(claims: null, pivot: true);
+
+        Assert.Null(started.Launched.Failure);
+        Assert.Null(continued.Launched.Failure);
+        var before = Assert.Single(first.Requests);
+        var after = Assert.Single(launcher.Requests);
+        Assert.Equal(before.Launch, Assert.Single(launcher.Stops));
+        Assert.NotEqual(before.Launch, after.Launch);
+        Assert.Equal(before.Worktree, after.Worktree);
+        Assert.Equal(before.Node, after.Node);
+        Assert.Equal("codex", after.Agent.Value);
+        Assert.Null(after.Step!.Model);
+        Assert.Contains("stopped on its usage limit", after.Task!.Brief, StringComparison.Ordinal);
+        Assert.EndsWith(before.Task!.Brief, after.Task.Brief, StringComparison.Ordinal);
+    }
+
+    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims, bool pivot = false)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -82,9 +102,10 @@ public sealed class AgentNodeTerraformClaimTests
                 new AgentLaunchWaiting(launcher, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)), recorder),
                 recorder, new FakeRunDiff(), new AgentLaunchEnded(new NoLaunches(), new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), slice.Store)),
             provisioner: null,
-            claims);
+            claims,
+            launcher);
 
-        return (launcher, await launching.Launch(new AgentNodeRef(runId, agent.Id, ItemIndex: 0), Token));
+        return (launcher, await launching.Launch(new AgentNodeRef(runId, agent.Id, ItemIndex: 0, pivot), Token));
     }
 
     private sealed class Approved(LoadedProfile profile) : IApprovedProfile

@@ -23,6 +23,8 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     private readonly ConcurrentQueue<string> _order = new();
     private readonly TaskCompletionSource<SkillNodeEnded> _skillEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentQueue<SkillWatch> _skillWatches = new();
+    private readonly TaskCompletionSource<AgentSessionState> _continuationEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _continuationWatching = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _asked;
     private volatile NodeSessionAsk? _ask;
 
@@ -37,6 +39,16 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
     /// <summary>How long one ask call runs with nothing new before it hands back (#3151); the real default is 10 minutes.</summary>
     public TimeSpan AskCap { get; init; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Why the continuation on another agent fails to launch, or null for one that starts.</summary>
+    public AgentLaunchFailure? ContinuationFailure { get; init; }
+
+    /// <summary>Completes when the continuation's watch has started.</summary>
+    public Task ContinuationWatching => _continuationWatching.Task;
+
+    /// <summary>Ends the continuation's session as the watch reports it.</summary>
+    /// <param name="state">How it ended.</param>
+    public void EndContinuation(AgentSessionState state) => _continuationEnded.TrySetResult(state);
 
     /// <summary>Makes the session wait on a permission prompt for <paramref name="tool"/>, or stop waiting (null) (#3151).</summary>
     /// <param name="tool">The tool, or null for no ask.</param>
@@ -120,6 +132,14 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
         }
 
         _order.Enqueue("launch-returned");
+        if (node.Pivot)
+        {
+            var continued = ContinuationFailure is { } refused
+                ? new AgentLaunched(Worktree: null, StartHead: null, refused)
+                : new AgentLaunched("/work/web/.claude/worktrees/wf-test", "4567abc", Failure: null, Agent: "codex", RunDirectory: "/home/nodes/next");
+            return new AgentNodeLaunched(continued, Input, Timeout, AskEvery, AskCap);
+        }
+
         var launched = Failure is { } failure
             ? new AgentLaunched(Worktree: null, StartHead: null, failure)
             : new AgentLaunched("/work/web/.claude/worktrees/wf-test", "0123abc", Failure: null, Agent: "claude-code", RunDirectory: "/home/nodes/run");
@@ -128,16 +148,18 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
     public async Task<AgentSessionState> Watch(LaunchId launch, Action heartbeat, CancellationToken cancellationToken)
     {
-        _ = _watching.TrySetResult();
-        while (!_ended.Task.IsCompleted)
+        var continuation = _launches.Any(n => n.Pivot && NodeRunAddress.Of(n.Run, n.Node, n.ItemIndex).PivotLaunch() == launch);
+        var ended = continuation ? _continuationEnded : _ended;
+        _ = (continuation ? _continuationWatching : _watching).TrySetResult();
+        while (!ended.Task.IsCompleted)
         {
             // why: a cancelled Task.Delay completes at once and WhenAny doesn't throw, so without this a cancelled watch spins on heartbeat() for ever
             cancellationToken.ThrowIfCancellationRequested();
             heartbeat();
-            _ = await Task.WhenAny(_ended.Task, Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken)).ConfigureAwait(false);
+            _ = await Task.WhenAny(ended.Task, Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken)).ConfigureAwait(false);
         }
 
-        return await _ended.Task.ConfigureAwait(false);
+        return await ended.Task.ConfigureAwait(false);
     }
 
     public Task<AgentNodeRecovered> Recover(AgentNodeRecover recover, CancellationToken cancellationToken) => Task.FromResult(Recovered);

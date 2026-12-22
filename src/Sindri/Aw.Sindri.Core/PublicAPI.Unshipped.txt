@@ -31598,3 +31598,7 @@ static Aw.Sindri.Core.Boards.BoardRunOrigin.Of(string? trigger) -> System.Text.J
 Aw.Sindri.Core.Connections.ConnectionEvents.PrObserved(Aw.Sindri.Core.Events.BoardPrObserved! observed, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Connections.Polling.IEventPoller.Repos(Aw.Sindri.Core.Connections.Connection! connection, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>
 static readonly Aw.Sindri.Core.SindriErrors.MateScanFailed -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd.UsageLimit = 6 -> Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd
+Aw.Sindri.Core.Launches.ILaunchFiles.TurnLimitAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
+const Aw.Sindri.Core.Launch.LaunchFiles.TurnLimitMark = "limit" -> string!
+Aw.Sindri.Core.Launch.NodeRunAddress.PivotLaunch() -> Aw.Sindri.Core.Launch.LaunchId

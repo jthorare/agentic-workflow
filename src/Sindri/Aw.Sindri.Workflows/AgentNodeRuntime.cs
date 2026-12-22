@@ -32,7 +32,8 @@ internal sealed class AgentNodeRuntime(AgentNodeLaunching launching, AgentSessio
             return recovered;
         }
 
-        var launch = NodeRunAddress.Of(recover.Node.Run, recover.Node.Node, recover.Node.ItemIndex).Launch();
+        var address = NodeRunAddress.Of(recover.Node.Run, recover.Node.Node, recover.Node.ItemIndex);
+        var launch = recover.Node.Pivot ? address.PivotLaunch() : address.Launch();
         return recovered with { Denials = DenialSummary.Line(await files.Denials.List(launch, cancellationToken).ConfigureAwait(false)) };
     }
 

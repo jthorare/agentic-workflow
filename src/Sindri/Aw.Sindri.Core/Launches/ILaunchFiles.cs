@@ -25,6 +25,11 @@ public interface ILaunchFiles
     /// <returns>When the turn failed, or null.</returns>
     public DateTimeOffset? TurnFailedAt(LaunchId launch);
 
+    /// <summary>When the launch's session last stopped on a usage or billing limit (the StopFailure hook's file says 'limit'); a new prompt deletes it.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>When the turn stopped on the limit, or null.</returns>
+    public DateTimeOffset? TurnLimitAt(LaunchId launch) => null;
+
     /// <summary>When the launch's session last started a turn from a prompt (a skill launch's UserPromptSubmit hook touches the file). Null for a launch that has none, which is every launch but a skill block's.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>When it was touched, or null.</returns>

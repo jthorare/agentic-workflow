@@ -44,6 +44,19 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
 
     public DateTimeOffset? TurnFailedAt(LaunchId launch) => MarkAt(LaunchFiles.TurnFailedName(launch));
 
+    public DateTimeOffset? TurnLimitAt(LaunchId launch)
+    {
+        var name = LaunchFiles.TurnFailedName(launch);
+        try
+        {
+            return MarkAt(name) is { } at && File.ReadAllText(Path.Combine(options.LaunchesDirectory, name)).StartsWith(LaunchFiles.TurnLimitMark, StringComparison.Ordinal) ? at : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     public DateTimeOffset? PromptedAt(LaunchId launch) => MarkAt(LaunchFiles.PromptedName(launch));
 
     public bool ToolRunning(LaunchId launch) => MarkAt(LaunchFiles.ToolRunningName(launch)) is not null;
