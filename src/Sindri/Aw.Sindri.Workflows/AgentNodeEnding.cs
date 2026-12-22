@@ -6,4 +6,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="OnUsageLimit">True when the session stopped on its usage limit and left no outputs: the node may continue on another agent.</param>
 /// <param name="Left">With <paramref name="OnUsageLimit"/>, what was left of the node's timeout.</param>
 /// <param name="FailureOutput">What the agent produced before the node failed, as the JSON the failed node run stores (its last refused report, its declared output files); null when it left nothing.</param>
-internal sealed record AgentNodeEnding(string? Outputs, string? Failure, string? FailureOutput = null, bool OnUsageLimit = false, TimeSpan Left = default);
+internal sealed record AgentNodeEnding(string? Outputs, string? Failure, string? FailureOutput = null, bool OnUsageLimit = false, TimeSpan Left = default)
+{
+    /// <summary>The session ended with a timer pending (issue 5555): the node stays open.</summary>
+    public bool Park { get; init; }
+}

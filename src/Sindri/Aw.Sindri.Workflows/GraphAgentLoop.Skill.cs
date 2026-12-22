@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
@@ -42,7 +43,7 @@ internal sealed partial class GraphAgentLoop
     {
         var reference = new AgentNodeRef(_run, node.Id, itemIndex);
         var address = NodeRunAddress.Of(_run, node.Id, itemIndex);
-        var launch = address.Launch().Value;
+        var launch = new StrongBox<string>(address.Launch().Value);
         var events = Recorder(address);
         try
         {
@@ -71,7 +72,7 @@ internal sealed partial class GraphAgentLoop
         }
         catch (Exception e) when (TemporalException.IsCanceledException(e))
         {
-            _ = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(launch, Worktree: null, StartHead: null, Measure: false)), _detached).ConfigureAwait(true);
+            _ = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(launch.Value, Worktree: null, StartHead: null, Measure: false)), _detached).ConfigureAwait(true);
             await events.RecordCancelled().ConfigureAwait(true);
             throw;
         }
@@ -170,17 +171,23 @@ internal sealed partial class GraphAgentLoop
 
         var closed = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, started.Started.Launched.Worktree, started.Started.Launched.StartHead, Measure: true)), _agentRead).ConfigureAwait(true);
         await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
-        return FinishSkill(started.Started.Input, ending, outcome, address, closed);
+        return FinishSkill(started.Started.Input, ending, outcome, address, closed, skill.Block.Pushes, started.Started.Branch);
     }
 
-    internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed)
+    internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed, bool pushes = false, string? branch = null)
     {
         if (ending.Failure is not null || outcome is null)
         {
-            return Failed(input, ending.Failure ?? "the skill ended with no outcome", ending.FailureOutput) with { Tokens = closed.Tokens };
+            var failure = ending.Failure ?? "the skill ended with no outcome";
+            if (pushes)
+            {
+                failure += $"; any commits stay on local branch {branch ?? address.WorkBranch}, and if git rejected a push its reason is in the session's output";
+            }
+
+            return Failed(input, failure, ending.FailureOutput) with { Tokens = closed.Tokens };
         }
 
-        var succeeded = Succeeded(input, ending.Outputs, address, closed);
+        var succeeded = Succeeded(input, ending.Outputs, branch ?? address.WorkBranch, closed);
         return SkillOutcome(succeeded, outcome, ending.Outputs) with { Tokens = closed.Tokens };
     }
 

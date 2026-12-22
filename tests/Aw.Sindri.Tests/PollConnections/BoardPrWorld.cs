@@ -87,6 +87,9 @@ internal sealed class BoardPrWorld
             .Select(e => _factory.Payload<BoardPrObserved>(e).Value),
     ];
 
+    public async Task Disconnect() =>
+        _ = await Poll.Connections.Store.Upsert(ConnectionSamples.Oauth(Name, ConnectionStatus.NeedsSignIn), Cancel);
+
     public async Task<PollCursor?> Cursor(EventKind kind) =>
         (await Poll.Cursors.List(Cancel)).Value.SingleOrDefault(c => c.Connection == Name && c.Kind == kind);
 

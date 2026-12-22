@@ -78,7 +78,17 @@ public sealed class AgentNodeTerraformClaimTests
         Assert.EndsWith(before.Task!.Brief, after.Task.Brief, StringComparison.Ordinal);
     }
 
-    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims, bool pivot = false)
+    [Fact]
+    public async Task A_continuation_stops_the_session_that_hit_the_limit()
+    {
+        var followUp = LaunchId.From("LCH-" + new string('b', 32));
+
+        var (launcher, _) = await Launch(claims: null, pivot: true, after: followUp);
+
+        Assert.Equal(followUp, Assert.Single(launcher.Stops));
+    }
+
+    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims, bool pivot = false, LaunchId? after = null)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -105,7 +115,7 @@ public sealed class AgentNodeTerraformClaimTests
             claims,
             launcher);
 
-        return (launcher, await launching.Launch(new AgentNodeRef(runId, agent.Id, ItemIndex: 0, pivot), Token));
+        return (launcher, await launching.Launch(new AgentNodeRef(runId, agent.Id, ItemIndex: 0, pivot, after?.Value), Token));
     }
 
     private sealed class Approved(LoadedProfile profile) : IApprovedProfile

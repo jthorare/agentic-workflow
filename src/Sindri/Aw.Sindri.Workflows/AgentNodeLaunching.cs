@@ -66,7 +66,7 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         var run = parsed.Value;
         if (node.Pivot)
         {
-            if (await StopFirst(address, cancellationToken).ConfigureAwait(false) is { } running)
+            if (await StopFirst(node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false) is { } running)
             {
                 return Failed(input, running);
             }
@@ -81,6 +81,8 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         }
 
         var request = BuildRequest(read, node, address, run, placed.Value);
+        var continued = ContinuedStep.Of(row.Trigger, node.Node, node.ItemIndex);
+        request = continued?.Apply(request) ?? request;
         if (await TerraformClaimed(request, cancellationToken).ConfigureAwait(false) is { } claimed)
         {
             return Failed(input, claimed);
@@ -88,18 +90,49 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
 
         // why: idempotent; the workflow's database and disk folders and its declared sandbox size reach the session's plan (#2532), made after the ended check so a retry never fails on them
         var launched = await starting.Start(request, ct => _resources.Ensure(row.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
-        return new AgentNodeLaunched(launched, input.Text, parsed.Value.Timeout, InputCut: input.Cut);
+        return new AgentNodeLaunched(launched, input.Text, parsed.Value.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch };
+    }
+
+    /// <summary>Starts an ended node's agent again with its saved context (issue 5555): the same worktree, policy and model as its launch, under the follow-up launch id.</summary>
+    /// <param name="node">The node run.</param>
+    /// <param name="launch">The follow-up launch id.</param>
+    /// <param name="session">The ended session to resume.</param>
+    /// <param name="line">What the agent is told.</param>
+    /// <param name="cancellationToken">Cancels the launch.</param>
+    /// <returns>The launch's outcome.</returns>
+    public async Task<AgentLaunched> Resume(AgentNodeRef node, LaunchId launch, SessionId session, string line, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        var read = await reading.Read(node, cancellationToken).ConfigureAwait(false);
+        var parsed = RunAgentConfig.Parse(read.Config);
+        var run = parsed.IsError || !node.Pivot ? parsed : parsed.Value with { Agent = PivotAgent };   // why: a timer resume of the continuation resumes the continuation's agent
+        var placed = run.IsError ? run.Error : await Place(run.Value, read.Run, cancellationToken).ConfigureAwait(false);
+        if (placed.IsError)
+        {
+            return new AgentLaunched(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, placed.Error.Code, placed.Error.Message));
+        }
+
+        var request = BuildRequest(read, node, NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex), run.Value, placed.Value);
+        request = request with
+        {
+            Launch = launch,
+            Mode = LaunchMode.Resume,
+            Resume = session,
+            Step = request.Step is { } step ? step with { Brief = line } : null,
+            Task = request.Task is { } task ? task with { Brief = line } : null,
+        };
+        return await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
     }
 
     // why: one agent per step. The close already stopped the first session, but it only logs a failed stop; this asks again and starts nothing unless every host confirms it.
-    private async ValueTask<Error?> StopFirst(NodeRunAddress address, CancellationToken cancellationToken)
+    private async ValueTask<Error?> StopFirst(LaunchId first, CancellationToken cancellationToken)
     {
         if (launcher is null)
         {
             return SindriErrors.LaunchAgentMissing.With("this build can't confirm the first session is stopped, so no second one starts");
         }
 
-        var stopped = await launcher.Stop(address.Launch(), cancellationToken).ConfigureAwait(false);
+        var stopped = await launcher.Stop(first, cancellationToken).ConfigureAwait(false);
         return stopped.IsError ? stopped.Error : null;
     }
 

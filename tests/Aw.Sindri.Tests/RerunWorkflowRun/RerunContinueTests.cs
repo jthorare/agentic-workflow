@@ -1,0 +1,150 @@
+using System.Text.Json.Nodes;
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Features.RerunWorkflowRun;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Workflow;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Tests.RerunWorkflowRun;
+
+/// <summary>'continue' on re-run from here: only an interrupted or lost agent step whose session is gone, once.</summary>
+[Lane(TestLane.Unit)]
+public sealed class RerunContinueTests
+{
+    private static readonly WorkflowId _id = WorkflowId.From("WF-00000000000000000000000000000001");
+    private static readonly WorkflowSlug _slug = WorkflowSlug.From("nightly-check");
+    private static readonly WorkflowRunId _source = WorkflowRunId.Of(_slug, 1, 1);
+
+    private readonly FakeTimeProvider _clock = new();
+    private readonly InMemoryWorkflowStore _workflows;
+    private readonly InMemoryWorkflowRunStore _runs;
+    private readonly Starter _starter;
+    private readonly Guard _guard = new();
+
+    public RerunContinueTests()
+    {
+        _workflows = new InMemoryWorkflowStore(_clock);
+        _runs = new InMemoryWorkflowRunStore(_clock);
+        _starter = new Starter(_runs, _clock);
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private ValueTask<Result<RerunWorkflowRunResponse>> Continue(IContinuationGuard? guard) =>
+        new RerunWorkflowRunService(_workflows, _runs, _starter, guard: guard, sessions: new EndedLaunches())
+            .Handle(new RerunWorkflowRunRequest(_source, "b", Input: null, "session:s1", Continue: true), Token);
+
+    [Fact]
+    public async Task An_interrupted_step_starts_a_run_that_names_the_earlier_branch_and_question()
+    {
+        await EndedRun("interrupted: Sindri stopped. Answer the saved question: Which base branch?");
+
+        var result = await Continue(_guard);
+
+        Assert.True(result.IsSuccess);
+        var saved = JsonNode.Parse(Assert.Single(_starter.Requests).Trigger)!["continue"]!;
+        Assert.Equal(_source.Value, saved["origin"]!.ToString());
+        Assert.Contains("Which base branch?", saved["previous"]!.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_session_that_may_still_run_is_refused()
+    {
+        await EndedRun("lost: stopped heartbeating");
+        _guard.Reason = "the earlier session is still running";
+
+        var result = await Continue(_guard);
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, result.Error.Code);
+        Assert.Contains("still running", result.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_starter.Requests);
+    }
+
+    [Fact]
+    public async Task Without_a_way_to_check_the_session_it_is_refused()
+    {
+        await EndedRun("lost: stopped heartbeating");
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, (await Continue(guard: null)).Error.Code);
+    }
+
+    [Fact]
+    public async Task A_step_that_failed_another_way_is_refused()
+    {
+        await EndedRun("exit: the agent exited without a finished result");
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, (await Continue(_guard)).Error.Code);
+    }
+
+    [Fact]
+    public async Task A_step_a_run_already_continues_is_refused()
+    {
+        await EndedRun("interrupted: Sindri stopped");
+        Assert.True((await Continue(_guard)).IsSuccess);
+
+        var second = await Continue(_guard);
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, second.Error.Code);
+        _ = Assert.Single(_starter.Requests);
+    }
+
+    private static NodeId N(string id) => NodeId.From(id);
+
+    private async Task EndedRun(string error)
+    {
+        var spec = new GraphSpec(Version: 1, Name: "Nightly check", Description: null, Concurrency: null, Resources: null,
+            Nodes: [new GraphNode(N("t"), "manual", Title: null, []), new GraphNode(N("b"), "run_agent", Title: null, [])],
+            Edges: [new GraphEdge(N("t"), Output: null, N("b"))]);
+        _ = (await _workflows.Create(_id, _slug, spec, "owner", Token)).Value;
+        _ = (await _workflows.Activate(_id, 1, Token)).Value;
+        _ = (await _runs.Insert(new WorkflowRun(_source, _id, 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Failed, Outputs: null, Error: null, ItemId: null, _clock.GetUtcNow(), _clock.GetUtcNow()), Token)).Value;
+        _ = (await _runs.RecordNodeRun(new NodeRun(_source, N("t"), 0, NodeRunStatus.Succeeded, Input: null, "{}", Truncated: false, Error: null, Usage: null), Token)).Value;
+        _ = (await _runs.RecordNodeRun(new NodeRun(_source, N("b"), 0, NodeRunStatus.Failed, Input: null, Output: null, Truncated: false, error, Usage: null), Token)).Value;
+    }
+
+    private sealed class Guard : IContinuationGuard
+    {
+        public string? Reason { get; set; }
+
+        public ValueTask<string?> Refusal(LaunchId launch, NodeRunAddress origin, CancellationToken cancellationToken) => ValueTask.FromResult(Reason);
+    }
+
+    private sealed class Starter(InMemoryWorkflowRunStore runs, TimeProvider clock) : IGraphRunStarter
+    {
+        public List<GraphStartRequest> Requests { get; } = [];
+
+        public async ValueTask<Result<GraphStart>> Start(GraphStartRequest request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            var id = WorkflowRunId.Of(request.Slug, request.Revision, request.Occurrence);
+            var run = new WorkflowRun(id, request.Workflow, request.Revision, request.Trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, clock.GetUtcNow(), EndedAt: null);
+            _ = (await runs.Insert(run, cancellationToken)).Value;
+            return new GraphStart(GraphStartKind.Started, id);
+        }
+    }
+
+    private sealed class EndedLaunches : ILaunchViews
+    {
+        public ValueTask<Result<LaunchRow?>> Get(LaunchId launch, CancellationToken cancellationToken)
+        {
+            var row = new LaunchRow(launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "engine", LaunchState.Started, DateTimeOffset.UnixEpoch, OutcomeAt: null,
+                Code: null, Message: null, Stage: null, SessionId: null, ReportedSessionId: null, TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null,
+                new LaunchEnd(Core.Events.SessionEndReason.Interrupted, ExitCode: null, DateTimeOffset.UnixEpoch), new LaunchStep(), Sequence: 1);
+            return ValueTask.FromResult(Results.Success<LaunchRow?>(row));
+        }
+
+        public ValueTask<Result<IReadOnlyList<LaunchRow>>> ForItem(ItemId item, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<LaunchRow>>> ForRepo(RepoName repo, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<LaunchRow>>> Since(DateTimeOffset since, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+}
