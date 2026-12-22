@@ -58,13 +58,17 @@ public sealed class RunSkillBlock(ISkillBlocks skills) : IGraphBlock
         return Text(config["skill"]) is { } id ? skills.Loaded.FirstOrDefault(b => string.Equals(b.Manifest.Name, id, StringComparison.Ordinal)) : null;
     }
 
+    /// <summary>The outcome of an address-review node that made no commit: it leaves only by this, so what reviews on its default edge does not read the same head again.</summary>
+    public const string NoChangeOutcome = "noChange";
+
     /// <summary>The outcome names a skill block can end with: the values of its 'outcomes' map and its success outcome, each once.</summary>
     /// <param name="block">The block's manifest entry.</param>
     /// <returns>The names.</returns>
     public static IReadOnlyList<string> Outcomes(SkillBlockManifest block)
     {
         ArgumentNullException.ThrowIfNull(block);
-        return [.. new[] { block.Outcomes.Success }.Concat(block.Outcomes.Map.Values).Distinct(StringComparer.Ordinal)];
+        string[] unchanged = string.Equals(block.Name, "address-review", StringComparison.Ordinal) ? [NoChangeOutcome] : [];
+        return [.. new[] { block.Outcomes.Success }.Concat(block.Outcomes.Map.Values).Concat(unchanged).Distinct(StringComparer.Ordinal)];
     }
 
     /// <inheritdoc />

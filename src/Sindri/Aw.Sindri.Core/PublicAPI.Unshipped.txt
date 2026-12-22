@@ -31580,6 +31580,22 @@ Aw.Sindri.Core.Launches.LaunchLockWait.Since.get -> System.DateTimeOffset
 Aw.Sindri.Core.Launches.LaunchLockWait.Since.init -> void
 Aw.Sindri.Core.Launches.LaunchLockWait.Beat.get -> System.DateTimeOffset
 Aw.Sindri.Core.Launches.LaunchLockWait.Beat.init -> void
+Aw.Sindri.Core.Launch.IPrHead
+Aw.Sindri.Core.Launch.IPrHead.Read(string! repoPath, int number, string! commit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.PrHeadState!>!>
+Aw.Sindri.Core.Launch.PrHeadState
+Aw.Sindri.Core.Launch.PrHeadState.Head.get -> string!
+Aw.Sindri.Core.Launch.PrHeadState.Head.init -> void
+Aw.Sindri.Core.Launch.PrHeadState.Holds.get -> bool
+Aw.Sindri.Core.Launch.PrHeadState.Holds.init -> void
+Aw.Sindri.Core.Launch.PrHeadState.PrHeadState(string! Head, bool Holds) -> void
+override Aw.Sindri.Core.Launch.PrHeadState.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Launch.PrHeadState.GetHashCode() -> int
+override Aw.Sindri.Core.Launch.PrHeadState.ToString() -> string!
+static Aw.Sindri.Core.Launch.PrHeadState.operator !=(Aw.Sindri.Core.Launch.PrHeadState? left, Aw.Sindri.Core.Launch.PrHeadState? right) -> bool
+static Aw.Sindri.Core.Launch.PrHeadState.operator ==(Aw.Sindri.Core.Launch.PrHeadState? left, Aw.Sindri.Core.Launch.PrHeadState? right) -> bool
+Aw.Sindri.Core.Launch.PrHeadState.Equals(Aw.Sindri.Core.Launch.PrHeadState? other) -> bool
+Aw.Sindri.Core.Launch.PrHeadState.<Clone>$() -> Aw.Sindri.Core.Launch.PrHeadState!
+Aw.Sindri.Core.Launch.PrHeadState.Deconstruct(out string! Head, out bool Holds) -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.InferencePort.get -> int?
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.InferencePort.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferenceHost.get -> string?
@@ -31863,3 +31879,4 @@ Aw.Sindri.Core.Mate.IMateCursorStore.Save(Aw.Sindri.Core.Mate.MateProgress! prog
 static readonly Aw.Sindri.Core.SindriErrors.MateWatchBusy -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.MateCursorRefused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.MateProgressInvalid -> Aw.Kernel.ErrorDefinition!
+const Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.NoChangeOutcome = "noChange" -> string!
