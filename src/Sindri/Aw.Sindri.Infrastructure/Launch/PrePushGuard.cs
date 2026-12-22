@@ -30,7 +30,7 @@ internal static class PrePushGuard
     private static readonly string _script =
         "#!/bin/sh\n"
         + Marker + "\n"
-        + $"[ -n \"${{{LaunchEnvironment.Worktree}:-}}\" ] || {{ cat >/dev/null; exit 0; }}\n"   // why: read the refs git sends first, so the writer never meets a closed pipe
+        + $"[ -n \"${{{LaunchEnvironment.Worktree}:-}}\" ] || exit 0\n"
         + "default=$(git symbolic-ref -q \"refs/remotes/$1/HEAD\" 2>/dev/null)\n"
         + "default=${default#\"refs/remotes/$1/\"}\n"
         + "refused() { echo \"git push refused, nothing was pushed: $1\" >&2; exit 1; }\n"
