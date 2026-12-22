@@ -1,3 +1,4 @@
+using Aw.Sindri.Core;
 using Aw.Kernel.Services;
 using Aw.Sindri.Features.Mate;
 
@@ -9,11 +10,36 @@ namespace Aw.Sindri.Host.Endpoints;
 /// </summary>
 internal static class MateEndpoints
 {
+    private const double MaxWaitSeconds = 30 * 24 * 60 * 60;
+
     internal static RouteGroupBuilder MapMateRead(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/mate", static async (IService<GetMateRequest, MateStatus> service, CancellationToken ct) =>
             (await service.Handle(new GetMateRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapGet("/mate/events", Events);
         return group;
+    }
+
+    // one long wait (issue 5730): the client's disconnect and the control plane's stop both end it, and ending it acknowledges nothing
+    private static async Task<IResult> Events(IService<WatchMateRequest, MateBatch> service, IHostApplicationLifetime lifetime, HttpContext context,
+        long? after, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "for")] double? seconds)
+    {
+        if (seconds is <= 0 or > MaxWaitSeconds)
+        {
+            return HttpResults.Problem(SindriErrors.InvalidInput.With("'for' is a number of seconds above 0"));
+        }
+
+        context.Response.Headers.CacheControl = "no-store";
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime.ApplicationStopping);
+        try
+        {
+            var request = new WatchMateRequest(after, seconds is { } wait ? TimeSpan.FromSeconds(wait) : null);
+            return (await service.Handle(request, either.Token).ConfigureAwait(false)).ToHttpResult();
+        }
+        catch (OperationCanceledException) when (lifetime.ApplicationStopping.IsCancellationRequested)
+        {
+            return HttpResults.Problem(SindriErrors.NotRunning.With("Sindri is stopping; watch again when it is back"));
+        }
     }
 
     internal static RouteGroupBuilder MapMateWrites(this RouteGroupBuilder group)

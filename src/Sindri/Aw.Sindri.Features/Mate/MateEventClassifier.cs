@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 using Aw.Kernel;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ledger;
@@ -15,31 +14,14 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="indexes">The scratch store of one scan.</param>
 internal sealed class MateEventClassifier(ILedgerReader ledger, EventFactory events, IMateScanIndexFactory indexes)
 {
-    private const int PageSize = 128;
-
-    private static readonly FrozenDictionary<string, Func<MateScanFold, Error?>> _folds = new Dictionary<string, Func<MateScanFold, Error?>>(StringComparer.Ordinal)
+    /// <summary>Starts a scan that the caller moves forward and disposes.</summary>
+    /// <param name="after">The cursor.</param>
+    /// <returns>The scan, or why its store could not be made.</returns>
+    internal Result<MateScan> Open(long after)
     {
-        [EventTypes.WorkflowRunStarted] = MateWorkFolds.RunStarted,
-        [EventTypes.WorkflowRunFinished] = MateWorkFolds.RunFinished,
-        [EventTypes.WorkflowRunCancelled] = MateWorkFolds.RunCancelled,
-        [EventTypes.LaunchStarted] = MateWorkFolds.LaunchStarted,
-        [EventTypes.LaunchOwnerWaiting] = MateWorkFolds.OwnerWaiting,
-        [EventTypes.BoardCardAdded] = MateCardFolds.Added,
-        [EventTypes.BoardCardPrBound] = MateCardFolds.PrBound,
-        [EventTypes.BoardCardLinked] = MateCardFolds.Linked,
-        [EventTypes.BoardCardRemoved] = MateCardFolds.Removed,
-        [EventTypes.BoardCardLinkConflicted] = MateCardFolds.Conflicted,
-        [EventTypes.BoardCardMoved] = MateCardFolds.Moved,
-        [EventTypes.BoardBindingSettled] = MateCardFolds.Settled,
-        [EventTypes.BoardPrObserved] = MateCardFolds.Observed,
-        [EventTypes.RequestFiled] = MatePendingFolds.Filed,
-        [EventTypes.DecisionRecorded] = MatePendingFolds.Decided,
-        [EventTypes.ItemStateChanged] = MatePendingFolds.ItemChanged,
-        [EventTypes.WorkflowQuestion] = MatePendingFolds.Asked,
-        [EventTypes.WorkflowAnswered] = MatePendingFolds.Answered,
-        [EventTypes.WorkflowNodeFinished] = MatePendingFolds.NodeFinished,
-        [EventTypes.WorkflowNodeFailed] = MatePendingFolds.NodeFailed,
-    }.ToFrozenDictionary(StringComparer.Ordinal);
+        var opened = indexes.Open();
+        return opened.IsError ? opened.Error : new MateScan(opened.Value, ledger, events, after);
+    }
 
     /// <summary>Scans up to <paramref name="cutoff"/> and keeps what the events after <paramref name="after"/> open.</summary>
     /// <param name="after">The cursor.</param>
@@ -58,7 +40,8 @@ internal sealed class MateEventClassifier(ILedgerReader ledger, EventFactory eve
         var scanned = false;
         try
         {
-            var failed = await Scan(index, after, cutoff, cancellationToken).ConfigureAwait(false);
+            var scan = new MateScan(index, ledger, events, after);   // why: not disposed here, the index is the caller's
+            var failed = await scan.Advance(cutoff, cancellationToken).ConfigureAwait(false);
             scanned = failed is null;
             return failed is null ? Results.Success(index) : failed;
         }
@@ -69,40 +52,5 @@ internal sealed class MateEventClassifier(ILedgerReader ledger, EventFactory eve
                 index.Dispose();
             }
         }
-    }
-
-    private async ValueTask<Error?> Scan(IMateScanIndex index, long after, long cutoff, CancellationToken cancellationToken)
-    {
-        var position = 0L;
-        while (position < cutoff)
-        {
-            var page = await ledger.ReadAfter(position, PageSize, cancellationToken).ConfigureAwait(false);
-            if (page.IsError)
-            {
-                return page.Error;
-            }
-
-            if (page.Value.Count == 0)
-            {
-                break;
-            }
-
-            foreach (var recorded in page.Value.TakeWhile(e => e.Sequence <= cutoff))
-            {
-                if (_folds.TryGetValue(recorded.Envelope.Type, out var fold) && fold(new MateScanFold(recorded, index, events, recorded.Sequence > after)) is { } unreadable)
-                {
-                    return unreadable;
-                }
-            }
-
-            if (index.Failure is { } full)
-            {
-                return full;
-            }
-
-            position = page.Value[^1].Sequence;
-        }
-
-        return null;
     }
 }

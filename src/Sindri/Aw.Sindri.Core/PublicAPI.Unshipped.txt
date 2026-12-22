@@ -31586,3 +31586,27 @@ static Aw.Sindri.Core.Boards.BoardRunOrigin.Of(string? trigger) -> System.Text.J
 Aw.Sindri.Core.Connections.ConnectionEvents.PrObserved(Aw.Sindri.Core.Events.BoardPrObserved! observed, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Connections.Polling.IEventPoller.Repos(Aw.Sindri.Core.Connections.Connection! connection, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>
 static readonly Aw.Sindri.Core.SindriErrors.MateScanFailed -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Mate.MateProgress
+Aw.Sindri.Core.Mate.MateProgress.<Clone>$() -> Aw.Sindri.Core.Mate.MateProgress!
+Aw.Sindri.Core.Mate.MateProgress.MateProgress(long Ack, long? Offered = null, long? Cutoff = null) -> void
+Aw.Sindri.Core.Mate.MateProgress.Ack.get -> long
+Aw.Sindri.Core.Mate.MateProgress.Ack.init -> void
+Aw.Sindri.Core.Mate.MateProgress.Offered.get -> long?
+Aw.Sindri.Core.Mate.MateProgress.Offered.init -> void
+Aw.Sindri.Core.Mate.MateProgress.Cutoff.get -> long?
+Aw.Sindri.Core.Mate.MateProgress.Cutoff.init -> void
+Aw.Sindri.Core.Mate.MateProgress.Deconstruct(out long Ack, out long? Offered, out long? Cutoff) -> void
+Aw.Sindri.Core.Mate.MateProgress.Holds(long head) -> bool
+Aw.Sindri.Core.Mate.MateProgress.Acknowledge() -> Aw.Sindri.Core.Mate.MateProgress!
+Aw.Sindri.Core.Mate.MateProgress.Equals(Aw.Sindri.Core.Mate.MateProgress? other) -> bool
+override Aw.Sindri.Core.Mate.MateProgress.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateProgress.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateProgress.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateProgress.operator !=(Aw.Sindri.Core.Mate.MateProgress? left, Aw.Sindri.Core.Mate.MateProgress? right) -> bool
+static Aw.Sindri.Core.Mate.MateProgress.operator ==(Aw.Sindri.Core.Mate.MateProgress? left, Aw.Sindri.Core.Mate.MateProgress? right) -> bool
+Aw.Sindri.Core.Mate.IMateCursorStore
+Aw.Sindri.Core.Mate.IMateCursorStore.Load() -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateProgress?>!
+Aw.Sindri.Core.Mate.IMateCursorStore.Save(Aw.Sindri.Core.Mate.MateProgress! progress) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+static readonly Aw.Sindri.Core.SindriErrors.MateWatchBusy -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateCursorRefused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateProgressInvalid -> Aw.Kernel.ErrorDefinition!
