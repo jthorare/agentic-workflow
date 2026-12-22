@@ -44,10 +44,8 @@ public sealed class WorktreeVerbsTests : IDisposable
     private static string? Text(JsonElement body, string name) => body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     [Fact, Trait("Lane", "unit")]
-    public void A_timed_out_repo_is_reported_even_when_there_are_no_rows()
-    {
+    public void A_timed_out_repo_is_reported_even_when_there_are_no_rows() =>
         Assert.Equal("Git timed out listing untracked worktrees in demo, other.\n", WorktreeVerbs.Lines(new ListWorktreesResponse([], UnreadRepos: ["demo", "other"])));
-    }
 
     [Fact, Trait("Lane", "unit")]
     public void A_tree_the_list_could_not_read_is_printed_as_not_read_in_time_and_never_as_reclaimable()
