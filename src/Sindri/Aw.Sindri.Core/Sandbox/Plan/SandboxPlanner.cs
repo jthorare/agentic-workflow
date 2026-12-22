@@ -75,7 +75,16 @@ public static class SandboxPlanner
         var (mode, until) = request.Learn is { } learn
             ? LearnWindow.Decide(profileMode, learn.History, learn.Now)
             : (profileMode ?? SandboxDefaults.Network, null);
-        return new PlanNetwork(mode, c.Groups, request.Net.SindriPort, request.Net.ProxyPort, request.Net.NetDir, until);
+        var upstream = request.InferencePort is null ? null : HostGroups.InferenceHost(request.Target.Value);
+        var groups = upstream is null ? c.Groups : [.. c.Groups.Select(group => group with
+        {
+            Hosts = [.. group.Hosts.Where(host => !string.Equals(host, upstream, StringComparison.OrdinalIgnoreCase))],
+        })];
+        return new PlanNetwork(mode, groups, request.Net.SindriPort, request.Net.ProxyPort, request.Net.NetDir, until)
+        {
+            InferencePort = request.InferencePort,
+            InferenceHost = upstream,
+        };
     }
 
     private static void RequireConsistentKind(SandboxRequest request)

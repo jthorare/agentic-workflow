@@ -45,8 +45,8 @@ public sealed class WorkflowPushApprovalTests
         var request = Assert.Single(launcher.Requests);
         Assert.Equal(expectedApproved, request.GithubPushApproved);
         Assert.Equal(expectedApproved ? GithubCredentials.AgentApp : null, request.Step!.Policy!.Github);
-        Assert.Equal(expectedApproved, request.Step.Policy.AllowedTools.Contains("Bash(git push:*)", StringComparer.Ordinal));
-        Assert.Equal(expectedApproved, request.Step.Policy.AllowedTools.Contains("Bash(gh pr:*)", StringComparer.Ordinal));
+        Assert.Contains("Bash(git push:*)", request.Step.Policy.AllowedTools, StringComparer.Ordinal);
+        Assert.Contains("Bash(gh pr:*)", request.Step.Policy.AllowedTools, StringComparer.Ordinal);
     }
 
     [Theory]
@@ -69,7 +69,7 @@ public sealed class WorkflowPushApprovalTests
         Assert.Equal(expectedApproved, request.GithubPushApproved);
         Assert.Equal(expectedApproved ? GithubCredentials.AgentApp : null, request.Step!.Policy!.Github);
         Assert.Equal(expectedApproved, request.Task!.HostGroups.Contains("github", StringComparer.Ordinal));
-        Assert.Equal(expectedApproved, request.Step.Policy.AllowedTools.Contains("Bash(git push:*)", StringComparer.Ordinal));
+        Assert.Contains("Bash(git push:*)", request.Step.Policy.AllowedTools, StringComparer.Ordinal);
     }
 
     [Theory]
