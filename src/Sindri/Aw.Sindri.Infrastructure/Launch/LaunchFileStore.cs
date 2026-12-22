@@ -57,6 +57,49 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         }
     }
 
+    public bool IsOpen(LaunchId launch) => File.Exists(LaunchSecrets.PathFor(options.SecretsDirectory, launch));
+
+    public bool RequestSwitch(LaunchId launch)
+    {
+        if (!IsOpen(launch))
+        {
+            return false;
+        }
+
+        OwnerOnly.EnsureDirectory(options.LaunchesDirectory);
+        OwnerOnly.WriteAtomically(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SwitchSuffix), "switch"u8.ToArray());
+        return true;
+    }
+
+    public bool SwitchRequested(LaunchId launch) => MarkAt(launch.Value + LaunchFiles.SwitchSuffix) is not null;
+
+    public void NoteSession(LaunchId launch, string agent, string worktree)
+    {
+        var path = Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SessionNoteSuffix);
+        if (File.Exists(path))
+        {
+            return;
+        }
+
+        OwnerOnly.EnsureDirectory(options.LaunchesDirectory);
+        OwnerOnly.WriteAtomically(path, System.Text.Encoding.UTF8.GetBytes(agent + "\n" + worktree));
+    }
+
+    public LaunchSessionNote? SessionNote(LaunchId launch)
+    {
+        var name = launch.Value + LaunchFiles.SessionNoteSuffix;
+        try
+        {
+            return MarkAt(name) is { } at && File.ReadAllText(Path.Combine(options.LaunchesDirectory, name)).Split('\n', 2) is [var agent, var worktree]
+                ? new LaunchSessionNote(agent, worktree, at)
+                : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     public DateTimeOffset? PromptedAt(LaunchId launch) => MarkAt(LaunchFiles.PromptedName(launch));
 
     public bool ToolRunning(LaunchId launch) => MarkAt(LaunchFiles.ToolRunningName(launch)) is not null;
@@ -272,6 +315,8 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TurnFailedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.ToolRunningName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.NudgedName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SwitchSuffix));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SessionNoteSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.PromptedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TakenOverName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.OwnerWaitingName(launch)));
@@ -288,6 +333,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         }
     }
 
-    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|tool-running|nudged|prompted)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|tool-running|nudged|prompted|switch|session-note)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PerLaunch { get; }
 }

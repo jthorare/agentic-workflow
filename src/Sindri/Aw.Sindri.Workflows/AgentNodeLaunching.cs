@@ -30,8 +30,10 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="launcher">Confirms the first session is stopped before a continuation starts; with none, no continuation starts.</param>
 internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStore workflows, IApprovedProfile approved, AgentLaunchStart starting, IResourceProvisioner? provisioner = null, ITerraformClaims? claims = null, ILauncher? launcher = null)
 {
-    /// <summary>The agent that continues a node run whose agent ran out of usage. Only Claude Code reports a usage limit today, so it is never the one that stopped.</summary>
-    internal const string PivotAgent = "codex";
+    /// <summary>The agent that continues a node run another agent started: Codex after Claude Code, else Claude Code.</summary>
+    /// <param name="from">The agent that ran first.</param>
+    /// <returns>The other agent's id.</returns>
+    internal static string PivotAgent(string? from) => string.Equals(from, "claude-code", StringComparison.Ordinal) ? "codex" : "claude-code";
 
     private readonly GraphResourceEnsurer _resources = new(provisioner, workflows);
 
@@ -71,7 +73,7 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
                 return Failed(input, running);
             }
 
-            run = run with { Agent = PivotAgent };   // why: the model is picked again for this agent; the first agent's model and account never carry over
+            run = run with { Agent = PivotAgent(node.From) };   // why: the model is picked again for this agent; the first agent's model and account never carry over
         }
 
         var placed = await Place(run, row, cancellationToken).ConfigureAwait(false);
@@ -92,7 +94,7 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
     }
 
     // why: one agent per step. The close already stopped the first session, but it only logs a failed stop; this asks again and starts nothing unless every host confirms it.
-    private async ValueTask<Error?> StopFirst(NodeRunAddress address, CancellationToken cancellationToken)
+    internal async ValueTask<Error?> StopFirst(NodeRunAddress address, CancellationToken cancellationToken)
     {
         if (launcher is null)
         {
@@ -122,7 +124,7 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         var brief = RunAgentBrief.Render(address, token, task);
         if (node.Pivot)
         {
-            brief = UsageLimitHandoff(node).Render() + "\n\n" + brief;
+            brief = Handoff(node).Render() + "\n\n" + brief;
         }
 
         var pushApproved = parsed.AllowPush && placed.RepoAllowsPush && !string.Equals(read.Run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal);
@@ -137,10 +139,10 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
     }
 
     // The five lines a session needs to pick the work up cold. The work itself is in the worktree both sessions use, so the lines point there instead of copying it.
-    private static ColdSwitchBrief UsageLimitHandoff(AgentNodeRef node) => new(
+    internal static ColdSwitchBrief Handoff(AgentNodeRef node) => new(
         $"Finish the task of node '{node.Node.Value}' below. Another agent started it.",
-        "The first agent stopped on its usage limit mid-task. Its commits and uncommitted edits are in this worktree.",
-        "Run 'git status' and 'git diff' here before anything else.",
+        "The first agent was stopped mid-task (usage limit or a switch). Its commits and uncommitted edits are in this worktree.",
+        "Run 'git status' and 'git diff' here first. Check which pushes, PRs and comments already exist.",
         "Continue from what is there. Do not redo, revert or discard it.",
         "none");
 

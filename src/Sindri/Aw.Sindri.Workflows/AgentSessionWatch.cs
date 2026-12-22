@@ -1,6 +1,5 @@
 using Aw.Redaction;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Temporalio.Exceptions;
 
@@ -13,8 +12,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="sessions">The session's state.</param>
 /// <param name="options">The poll interval.</param>
 /// <param name="refusals">Why a session was ended for a refused report.</param>
-/// <param name="files">The launch's marker files: a session stopped on a usage limit stays open, so only its marker says so. Null skips the check.</param>
-internal sealed class AgentSessionWatch(IAgentSessions sessions, AgentRuntimeOptions options, ReportRefusals refusals, ILaunchFiles? files = null)
+/// <param name="signals">A session out of usage, or asked to switch, stays open, so only this says so. Null skips the check.</param>
+internal sealed class AgentSessionWatch(IAgentSessions sessions, AgentRuntimeOptions options, ReportRefusals refusals, AgentSwitchSignals? signals = null)
 {
     /// <summary>Waits for the launch's session to end (an exit, or no heartbeat for 120 s) or to stop on a usage limit.</summary>
     /// <param name="id">The launch.</param>
@@ -41,10 +40,9 @@ internal sealed class AgentSessionWatch(IAgentSessions sessions, AgentRuntimeOpt
                 return refusals.Take(id) is { } refusal ? found with { Detail = Redactor.Default.Scrub(refusal).Text, Refused = true } : found;   // a blocked scrub yields its placeholder, never the input
             }
 
-            // why: a person who holds the session decides what happens next; the engine must not close it under them
-            if (files is not null && files.TurnLimitAt(id) is not null && !files.TakenOver(id))
+            if (signals is not null && await signals.Check(id, cancellationToken).ConfigureAwait(false) is { } why)
             {
-                return new AgentSessionState(AgentSessionEnd.UsageLimit);
+                return new AgentSessionState(why);
             }
 
             first = false;

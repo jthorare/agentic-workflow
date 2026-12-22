@@ -12426,10 +12426,10 @@ Aw.Sindri.Core.Profile.RecipeStateRef.Recipe.init -> void
 Aw.Sindri.Core.Profile.RecipeStateRef.RecipeStateRef(string! Recipe, string! State) -> void
 Aw.Sindri.Core.Profile.RecipeStateRef.State.get -> string!
 Aw.Sindri.Core.Profile.RecipeStateRef.State.init -> void
-Aw.Sindri.Core.Profile.WorkflowAgentSettings.Deconstruct(out Aw.Sindri.Core.Launch.AgentId? Target, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.AgentModels!>? Models, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Pin, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Cap, out string? Pick) -> void
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.Deconstruct(out Aw.Sindri.Core.Launch.AgentId? Target, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.AgentModels!>? Models, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Pin, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Cap, out string? Pick, out string? SwitchOnLimit) -> void
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.Models.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.AgentModels!>?
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.Models.init -> void
-Aw.Sindri.Core.Profile.WorkflowAgentSettings.WorkflowAgentSettings(Aw.Sindri.Core.Launch.AgentId? Target = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.AgentModels!>? Models = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Pin = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Cap = null, string? Pick = null) -> void
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.WorkflowAgentSettings(Aw.Sindri.Core.Launch.AgentId? Target = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.AgentModels!>? Models = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Pin = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Cap = null, string? Pick = null, string? SwitchOnLimit = null) -> void
 override Aw.Sindri.Core.Profile.AgentModels.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Profile.AgentModels.GetHashCode() -> int
 override Aw.Sindri.Core.Profile.AgentModels.ToString() -> string!
@@ -31602,3 +31602,23 @@ Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd.UsageLimit = 6 -> Aw.Sind
 Aw.Sindri.Core.Launches.ILaunchFiles.TurnLimitAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 const Aw.Sindri.Core.Launch.LaunchFiles.TurnLimitMark = "limit" -> string!
 Aw.Sindri.Core.Launch.NodeRunAddress.PivotLaunch() -> Aw.Sindri.Core.Launch.LaunchId
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd.SwitchRequested = 7 -> Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd
+const Aw.Sindri.Core.Launch.LaunchFiles.SwitchSuffix = ".switch" -> string!
+const Aw.Sindri.Core.Launch.LaunchFiles.SessionNoteSuffix = ".session-note" -> string!
+Aw.Sindri.Core.Launches.ICodexLimits
+Aw.Sindri.Core.Launches.ICodexLimits.Stopped(string! worktree, System.DateTimeOffset since) -> bool
+Aw.Sindri.Core.Launches.ILaunchFiles.RequestSwitch(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+Aw.Sindri.Core.Launches.ILaunchFiles.SwitchRequested(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+Aw.Sindri.Core.Launches.ILaunchFiles.IsOpen(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+Aw.Sindri.Core.Launches.ILaunchFiles.NoteSession(Aw.Sindri.Core.Launch.LaunchId launch, string! agent, string! worktree) -> void
+Aw.Sindri.Core.Launches.ILaunchFiles.SessionNote(Aw.Sindri.Core.Launch.LaunchId launch) -> Aw.Sindri.Core.Launches.LaunchSessionNote?
+Aw.Sindri.Core.Launches.LaunchSessionNote
+Aw.Sindri.Core.Launches.LaunchSessionNote.LaunchSessionNote(string! Agent, string! Worktree, System.DateTimeOffset Since) -> void
+Aw.Sindri.Core.Launches.LaunchSessionNote.Agent.get -> string!
+Aw.Sindri.Core.Launches.LaunchSessionNote.Agent.init -> void
+Aw.Sindri.Core.Launches.LaunchSessionNote.Worktree.get -> string!
+Aw.Sindri.Core.Launches.LaunchSessionNote.Worktree.init -> void
+Aw.Sindri.Core.Launches.LaunchSessionNote.Since.get -> System.DateTimeOffset
+Aw.Sindri.Core.Launches.LaunchSessionNote.Since.init -> void
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.SwitchOnLimit.get -> string?
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.SwitchOnLimit.init -> void

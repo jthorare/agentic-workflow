@@ -157,15 +157,15 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         var (ending, closed) = await WatchSession(wait, started, reference, events).ConfigureAwait(true);
         var spent = 0;
 
-        // why: only Claude Code reports a usage limit, and there is one continuation per node run. Patched is read only for an ending an older history can't hold.
-        if (ending.OnUsageLimit && !wait.TakenOver && ending.Left > TimeSpan.Zero && string.Equals(started.Launched.Agent, "claude-code", StringComparison.Ordinal) && Workflow.Patched("multi-sub-turn-1"))
+        // why: one continuation per node run. Patched is read only for an ending an older history can't hold.
+        if (MayContinue(wait, ending, reference) && Workflow.Patched("multi-sub-turn-1"))
         {
             spent = closed.Tokens;
             await Announce(wait: null).ConfigureAwait(true);   // a report has no session to come from until the next one is up
-            reference = reference with { Pivot = true };
+            reference = reference with { Pivot = true, From = started.Launched.Agent };
             launch.Value = address.PivotLaunch().Value;
             events.Launched(address.PivotLaunch(), address.WorkBranch);
-            const string stopped = "usage limit: claude-code stopped on its usage limit and the continuation did not start";
+            var stopped = $"switch: {reference.From} was stopped and the continuation did not start";
             try
             {
                 started = await Launch(reference, events).ConfigureAwait(true);
@@ -196,6 +196,8 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
 
         return Succeeded(started.Input, ending.Outputs, address, closed) with { Tokens = tokens };
     }
+
+    private static bool MayContinue(AgentWait wait, AgentNodeEnding ending, AgentNodeRef reference) => ending.Continuable && !reference.Pivot && !wait.TakenOver && ending.Left > TimeSpan.Zero;
 
     // Waits on one session and closes it. startHead is the node's start when an earlier session already worked in the worktree, so the diff signal covers both.
     private async Task<(AgentNodeEnding Ending, AgentNodeClosed Closed)> WatchSession(AgentWait wait, AgentNodeLaunched started, AgentNodeRef reference, NodeAgentRecorder events, string? startHead = null)
@@ -280,7 +282,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             if (watch.IsCompleted)
             {
                 var ended = await Ended(watch, session.Reference, session.Launched).ConfigureAwait(true);
-                return ended.OnUsageLimit ? ended with { Left = remaining } : ended;
+                return ended.Continuable ? ended with { Left = remaining } : ended;
             }
 
             if (!met)
@@ -329,6 +331,6 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             return new AgentNodeEnding(recovered.Outputs, Failure: null);
         }
 
-        return new AgentNodeEnding(Outputs: null, NoReport(state, recovered), FailureOutputOf(refusedReport: null, recovered.Files), OnUsageLimit: state.EndedAs == AgentSessionEnd.UsageLimit);
+        return new AgentNodeEnding(Outputs: null, NoReport(state, recovered), FailureOutputOf(refusedReport: null, recovered.Files), Continuable: state.EndedAs is AgentSessionEnd.UsageLimit or AgentSessionEnd.SwitchRequested);
     }
 }
