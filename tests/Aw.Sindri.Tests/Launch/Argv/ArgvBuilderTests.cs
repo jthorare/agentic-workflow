@@ -45,6 +45,14 @@ public sealed class ArgvBuilderTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void The_bypass_switch_of_a_one_off_argv_goes_right_after_the_executable()
+    {
+        var argv = BypassFlags.AfterBin(["claude", "--", "-fix it"], AgentEntries.ClaudeCode);
+
+        Assert.Equal(["claude", "--dangerously-skip-permissions", "--", "-fix it"], argv, StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void Seed_is_the_fixed_template_plus_ids()
     {
         Assert.Equal(

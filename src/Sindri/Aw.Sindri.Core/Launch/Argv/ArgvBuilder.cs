@@ -17,7 +17,7 @@ public static class ArgvBuilder
     /// <param name="mode">Open or Resume (Attach starts no process and is refused).</param>
     /// <param name="inputs">The expansion inputs.</param>
     /// <returns>
-    /// The arguments; an unattended Open (a Step) ends with the model and policy form arguments (SND-LAUNCH-013 when the entry's form can't express them, and nothing starts). SND-LAUNCH-006 for Resume on an entry without a resume template; SND-LAUNCH-015 when the entry's pattern times out on the session id (a Resume with a timed-out id is refused, not opened fresh); SND-REQ-001 for a relative repo path, Attach, or a session id the
+    /// The arguments, with the agent's permission-bypass switch unless the Step is Plan or ReadOnly (<see cref="BypassFlags"/>); an unattended Open (a Step) ends with the model and policy form arguments (SND-LAUNCH-013 when the entry's form can't express them, and nothing starts). SND-LAUNCH-006 for Resume on an entry without a resume template; SND-LAUNCH-015 when the entry's pattern times out on the session id (a Resume with a timed-out id is refused, not opened fresh); SND-REQ-001 for a relative repo path, Attach, or a session id the
     /// entry's pattern rejects where the template needs it. A Resume with no usable session id falls back to the open argv.
     /// </returns>
     public static Result<IReadOnlyList<string>> Build(AgentEntry entry, LaunchMode mode, ArgvInputs inputs) => Build(entry, mode, inputs, SessionIdRules.DefaultTimeout);

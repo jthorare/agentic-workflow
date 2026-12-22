@@ -107,6 +107,10 @@ policy form, once (`BypassFlags`):
 | `cursor-config` | `--yolo` |
 | `agy-print` | `--dangerously-skip-permissions` |
 
+One-off sessions (`StartSession`) and the Mate build their own argv and add the same switch after the executable (`BypassFlags.AfterBin`).
+A Default Step's settings file also sets `skipDangerousModePermissionPrompt`. T3 threads are not covered: T3 refuses full access to the session
+Sindri mints (see "T3" below), and `t3_thread_launch` takes no permission mode from Sindri.
+
 A Step whose workflow asks for Plan or ReadOnly gets no switch and keeps its mode. An entry whose policy form is `none` gets none. Claude Code
 refuses the mode when a settings file it reads sets `permissions.disableBypassPermissionsMode: "disable"`; Sindri never edits the owner's or a
 repo's settings to change that.
