@@ -172,7 +172,13 @@ internal sealed partial class GraphAgentLoop
         await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
         if (ending.Failure is not null || outcome is null)
         {
-            return Failed(started.Started.Input, ending.Failure ?? "the skill ended with no outcome", ending.FailureOutput) with { Tokens = closed.Tokens };
+            var failure = ending.Failure ?? "the skill ended with no outcome";
+            if (skill.Block.Pushes)
+            {
+                failure += $"; any commits stay on local branch {address.WorkBranch}, and if git rejected a push its reason is in the session's output";
+            }
+
+            return Failed(started.Started.Input, failure, ending.FailureOutput) with { Tokens = closed.Tokens };
         }
 
         var succeeded = Succeeded(started.Started.Input, ending.Outputs, address, closed);

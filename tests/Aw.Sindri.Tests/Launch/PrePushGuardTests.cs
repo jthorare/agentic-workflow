@@ -1,16 +1,17 @@
-using System.Diagnostics;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Launch;
 
-/// <summary>The refusing pre-push hook, against a real temp repo (LN-LCH1).</summary>
+/// <summary>A Step's push goes through: the pre-push guard an earlier Sindri installed is removed, and a push git rejects keeps the commit, against real temp repos.</summary>
 [Lane(TestLane.Integration)]
 public sealed class PrePushGuardTests : IDisposable
 {
+    // The hook as the earlier build wrote it.
+    private const string OldGuard = "#!/bin/sh\n# aw-sindri pre-push guard (LN-LCH1)\nif [ -n \"${AW_SINDRI_WORKTREE:-x}\" ]; then\n  echo \"SND-LAUNCH-023: agent Steps can't push; Sindri pushes\" >&2\n  exit 1\nfi\n";
+
     private readonly List<TempGitRepo> _repos = [];
 
     public void Dispose()
@@ -22,186 +23,73 @@ public sealed class PrePushGuardTests : IDisposable
     }
 
     [Fact]
-    public async Task A_missing_hook_is_installed_and_refuses_a_push_where_the_worktree_variable_is_set()
+    public async Task The_old_guard_refuses_a_push_until_a_launch_removes_it_from_a_linked_worktrees_shared_hooks()
     {
         var repo = await Repo();
+        var remote = await Remote(repo);
+        var worktree = Path.Combine(repo.Path, ".claude", "worktrees", "step-1");
+        _ = await repo.Git("worktree", "add", "--detach", worktree);
+        var hook = await WriteHook(HookPath(repo), OldGuard);
+        var (refused, _, error) = await repo.Run("push", "origin", "HEAD:refs/heads/work");
+        Assert.NotEqual(0, refused);
+        Assert.Contains("SND-LAUNCH-023", error, StringComparison.Ordinal);
 
-        var error = await PrePushGuard.Install(repo.Path, Token);
+        await PrePushGuard.Remove(worktree, Token);
 
-        Assert.Null(error);
-        var hook = HookPath(repo);
-        var (Exit, Error) = await RunHook(hook, worktree: "/work/wt");
-        Assert.Equal(1, Exit);
-        Assert.Contains(SindriErrors.LaunchPushRefused.Code, Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(hook));
+        await TempGitRepo.GitIn(worktree, "push", "origin", "HEAD:refs/heads/work");
+        Assert.Equal(await repo.Git("rev-parse", "HEAD"), await TempGitRepo.GitOut(remote, "rev-parse", "refs/heads/work"));
     }
 
     [Fact]
-    public async Task The_hook_lets_the_owner_push_where_no_worktree_variable_is_set()
+    public async Task A_hook_that_is_not_Sindris_is_left_alone()
     {
         var repo = await Repo();
-        _ = await PrePushGuard.Install(repo.Path, Token);
+        var hook = await WriteHook(HookPath(repo), "#!/bin/sh\necho mine\n");
 
-        Assert.Equal(0, (await RunHook(HookPath(repo), worktree: null)).Exit);
-    }
+        await PrePushGuard.Remove(repo.Path, Token);
 
-    [Fact]
-    public async Task Our_own_hook_is_installed_again_without_error()
-    {
-        var repo = await Repo();
-        _ = await PrePushGuard.Install(repo.Path, Token);
-
-        Assert.Null(await PrePushGuard.Install(repo.Path, Token));
-    }
-
-    [Fact]
-    public async Task A_foreign_hook_is_never_overwritten_and_refuses_the_launch()
-    {
-        var repo = await Repo();
-        var hook = HookPath(repo);
-        _ = Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
-        await File.WriteAllTextAsync(hook, "#!/bin/sh\necho mine\n", Token);
-
-        var error = await PrePushGuard.Install(repo.Path, Token);
-
-        Assert.Equal(SindriErrors.LaunchPrePushForeign.Code, error?.Code);
         Assert.Equal("#!/bin/sh\necho mine\n", await File.ReadAllTextAsync(hook, Token));
     }
 
     [Fact]
-    public async Task A_linked_worktree_gets_the_hook_in_the_shared_hooks_directory()
+    public async Task A_rejected_push_keeps_the_local_commit_and_shows_gits_reason()
     {
         var repo = await Repo();
-        var worktree = Path.Combine(repo.Path, ".claude", "worktrees", "step-1");
-        _ = await repo.Git("worktree", "add", "--detach", worktree);
+        var remote = await Remote(repo);
+        _ = await WriteHook(Path.Combine(remote, "hooks", "pre-receive"), "#!/bin/sh\necho 'branch is protected' >&2\nexit 1\n");
+        var head = await repo.Git("rev-parse", "HEAD");
+        await PrePushGuard.Remove(repo.Path, Token);
 
-        var error = await PrePushGuard.Install(worktree, Token);
+        var (exit, _, error) = await repo.Run("push", "origin", "HEAD:refs/heads/work");
 
-        Assert.Null(error);
-        Assert.True(File.Exists(HookPath(repo)));
+        Assert.NotEqual(0, exit);
+        Assert.Contains("branch is protected", error, StringComparison.Ordinal);
+        Assert.Equal(head, await repo.Git("rev-parse", "HEAD"));
     }
-
-    [Fact]
-    public async Task A_directory_that_is_not_a_repo_is_left_alone()
-    {
-        using var temp = new TempHome();
-
-        Assert.Null(await PrePushGuard.Install(temp.Path, Token));
-    }
-
-    [Fact]
-    public async Task An_empty_foreign_hook_is_refused_with_SND_LAUNCH_022_and_never_overwritten()
-    {
-        var repo = await Repo();
-        var hook = HookPath(repo);
-        _ = Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
-        await File.WriteAllTextAsync(hook, string.Empty, Token);
-
-        var error = await PrePushGuard.Install(repo.Path, Token);
-
-        Assert.Equal(SindriErrors.LaunchPrePushForeign.Code, error?.Code);
-        Assert.Equal(string.Empty, await File.ReadAllTextAsync(hook, Token));
-    }
-
-    [Fact]
-    public async Task Concurrent_installs_across_many_tasks_never_fail_with_SND_LAUNCH_022_or_leave_temp_files()
-    {
-        var repo = await Repo();
-        var worktreeA = Path.Combine(repo.Path, ".claude", "worktrees", "step-a");
-        var worktreeB = Path.Combine(repo.Path, ".claude", "worktrees", "step-b");
-        _ = await repo.Git("worktree", "add", "--detach", worktreeA);
-        _ = await repo.Git("worktree", "add", "--detach", worktreeB);
-        string[] targets = [repo.Path, worktreeA, worktreeB];
-
-        var results = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => PrePushGuard.Install(targets[i % targets.Length], Token).AsTask()));
-
-        Assert.All(results, Assert.Null);
-        var hook = HookPath(repo);
-        Assert.True(File.Exists(hook));
-        Assert.Equal(1, (await RunHook(hook, worktree: "/work/wt")).Exit);
-        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(hook)!, ".pre-push.*.tmp"));
-    }
-
-    [Fact]
-    public async Task Concurrent_readers_never_observe_an_empty_or_partial_hook_during_repeated_atomic_reinstalls()
-    {
-        using var temp = new TempHome();
-        var hooksDir = Path.Combine(temp.Path, "hooks");
-        _ = Directory.CreateDirectory(hooksDir);
-        var hook = Path.Combine(hooksDir, "pre-push");
-        Assert.Null(await PrePushGuard.InstallAt(hooksDir, Token));
-
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        var sawPartial = 0;
-        var readers = Enumerable.Range(0, 4).Select(_ => WatchHook(hook, () => Interlocked.Increment(ref sawPartial), stop.Token)).ToArray();
-
-        // Force repeated atomic rewrites by writing an older marker-bearing hook before each batch of parallel installs.
-        for (var round = 0; round < 15; round++)
-        {
-            var oldTemp = Path.Combine(hooksDir, ".seed-" + round.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".tmp");
-            await File.WriteAllTextAsync(oldTemp, "#!/bin/sh\n# aw-sindri pre-push guard (LN-LCH1)\nexit 0\n", Token);
-            File.Move(oldTemp, hook, overwrite: true);
-
-            var batch = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => PrePushGuard.InstallAt(hooksDir, Token).AsTask()));
-            Assert.All(batch, Assert.Null);
-        }
-
-        await stop.CancelAsync();
-        await Task.WhenAll(readers);
-
-        Assert.Equal(0, Volatile.Read(ref sawPartial));
-        Assert.Empty(Directory.GetFiles(hooksDir, ".pre-push.*.tmp"));
-    }
-
-    [Fact]
-    public async Task A_worktree_relative_hooks_path_is_git_excluded_so_git_status_stays_clean()
-    {
-        var repo = await Repo();
-        _ = await repo.Git("config", "core.hooksPath", ".husky/_");
-
-        var error = await PrePushGuard.Install(repo.Path, Token);
-
-        Assert.Null(error);
-        Assert.True(File.Exists(Path.Combine(repo.Path, ".husky", "_", "pre-push")));
-        var status = await repo.Git("status", "--porcelain");
-        Assert.Equal(string.Empty, status.Trim());
-    }
-
-    private static Task WatchHook(string hook, Action onPartial, CancellationToken ct) => Task.Run(async () =>
-    {
-        try
-        {
-            while (!ct.IsCancellationRequested)
-            {
-                var content = await File.ReadAllTextAsync(hook, ct);
-                if (!content.Contains("# aw-sindri pre-push guard (LN-LCH1)", StringComparison.Ordinal))
-                {
-                    onPartial();
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // expected when readers stop
-        }
-    }, Token);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static string HookPath(TempGitRepo repo) => Path.Combine(repo.Path, ".git", "hooks", "pre-push");
 
-    private static async Task<(int Exit, string Error)> RunHook(string hook, string? worktree)
+    private static async Task<string> WriteHook(string path, string script)
     {
-        var start = new ProcessStartInfo("sh", [hook]) { UseShellExecute = false, RedirectStandardError = true };
-        _ = start.Environment.Remove("AW_SINDRI_WORKTREE");
-        if (worktree is not null)
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, script, Token);
+        if (!OperatingSystem.IsWindows())
         {
-            start.Environment["AW_SINDRI_WORKTREE"] = worktree;
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
-        using var process = Process.Start(start)!;   // why: Start returns a process for a command it found
-        var error = process.StandardError.ReadToEndAsync(Token);
-        await process.WaitForExitAsync(Token);
-        return (process.ExitCode, await error);
+        return path;
+    }
+
+    private async Task<string> Remote(TempGitRepo repo)
+    {
+        var remote = Path.Combine(repo.Path, ".git", "test-remote.git");
+        _ = await repo.Git("init", "--bare", remote);
+        _ = await repo.Git("remote", "add", "origin", remote);
+        return remote;
     }
 
     private async Task<TempGitRepo> Repo()
