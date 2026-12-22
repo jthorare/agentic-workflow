@@ -169,8 +169,32 @@ internal sealed partial class GraphAgentLoop
         }
 
         var closed = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, started.Started.Launched.Worktree, started.Started.Launched.StartHead, Measure: true)), _agentRead).ConfigureAwait(true);
-        await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
-        return FinishSkill(started.Started.Input, ending, outcome, address, closed, skill.Block.Pushes, started.Started.Branch);
+        return await Conclude(started, (ending, outcome), closed, address, events).ConfigureAwait(true);
+    }
+
+    // The node's outcome once the session is closed: an address-review node first waits for its fix to reach the PR.
+    private async Task<GraphBlockOutcome> Conclude(SkillNodeLaunched started, (AgentNodeEnding Ending, string? Outcome) ended, AgentNodeClosed closed, NodeRunAddress address, NodeAgentRecorder events)
+    {
+        var (ending, outcome) = ended;
+        var work = started.Started.Branch ?? address.WorkBranch;
+        var published = started.Publication is { } publication && ending.Failure is null && outcome is not null
+            ? await Published(publication, started.Started.Launched, closed, work, events).ConfigureAwait(true)
+            : new PublicationEnd();
+        await events.Record(NodeAgentRecorder.EndState(ending.Failure ?? published.Failure)).ConfigureAwait(true);
+        return Leave(started, ended, published, closed, address);
+    }
+
+    private static GraphBlockOutcome Leave(SkillNodeLaunched started, (AgentNodeEnding Ending, string? Outcome) ended, PublicationEnd published, AgentNodeClosed closed, NodeRunAddress address)
+    {
+        var (ending, outcome) = ended;
+        var input = started.Started.Input;
+        if (published.Failure is { } unpublished)
+        {
+            return Failed(input, unpublished, Succeeded(input, ending.Outputs, started.Started.Branch ?? address.WorkBranch, closed).Output) with { Tokens = closed.Tokens };
+        }
+
+        var done = FinishSkill(input, ending, published.Branch ?? outcome, address, closed, started.Watch?.Block.Pushes ?? false, started.Started.Branch);
+        return published.Branch is { } only ? done with { Taken = [only] } : done;
     }
 
     internal static GraphBlockOutcome FinishSkill(string? input, AgentNodeEnding ending, string? outcome, NodeRunAddress address, AgentNodeClosed closed, bool pushes = false, string? branch = null)
