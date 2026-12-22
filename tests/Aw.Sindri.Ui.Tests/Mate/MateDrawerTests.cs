@@ -70,7 +70,7 @@ public sealed class MateDrawerTests : IDisposable
     [Fact]
     public async Task A_refused_start_shows_the_refusal_and_the_mate_stays_stopped()
     {
-        _server.RestartMateError = new Kernel.Error("SND-MATE-002", Kernel.ErrorKind.Unavailable, "The Centralized Mate could not be started");
+        _server.RestartMateError = new Error("SND-MATE-002", ErrorKind.Unavailable, "The Centralized Mate could not be started");
         var drawer = Drawer();
         drawer.Open();
         await Eventually(() => !drawer.IsBusy && drawer.StatusText.Length > 0);
