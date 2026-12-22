@@ -44,6 +44,24 @@ public sealed class RestartProcessTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Restart_from_the_verified_mate_is_allowed_while_a_regular_launched_session_stays_refused()
+    {
+        using (_slice.Callers.Enter(A.Caller().Mate().Build()))
+        {
+            var fromMate = await new RestartProcessService(_slice.Callers, new FixedOpenRuns(), _stop, new FixedBuildStamps()).Handle(new RestartProcessRequest(), Token);
+            Assert.Equal(new RestartProcessResponse(4242, 7, 12), fromMate.Value);
+        }
+
+        using (_slice.Callers.Enter(A.Caller().Session().Build() with { IsMate = true }))
+        {
+            var fromIsMate = await new RestartProcessService(_slice.Callers, new FixedOpenRuns(), _stop, new FixedBuildStamps()).Handle(new RestartProcessRequest(), Token);
+            Assert.Equal(new RestartProcessResponse(4242, 7, 12), fromIsMate.Value);
+        }
+
+        Assert.Equal(2, _stop.Calls);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Restart_with_nothing_open_stops_serve_and_answers_the_old_pid()
     {
         using var entered = _slice.Callers.Enter(A.Caller().Human().Build());

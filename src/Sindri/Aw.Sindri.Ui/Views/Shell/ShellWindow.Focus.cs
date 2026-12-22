@@ -79,6 +79,7 @@ internal sealed partial class ShellWindow
         ListenWorkflows(shell, on);
         ListenLinear(shell, on);
         ListenBoard(shell, on);
+        ListenMate(shell, on);
         if (on)
         {
             shell.Queue.FocusRequested += OnFocusRow;

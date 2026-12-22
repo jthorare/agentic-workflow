@@ -10,4 +10,5 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="AutoMove">Whether bound workflows may automatically move cards to their outcome destination (issue 5248); false by default so existing boards stay unchanged.</param>
 /// <param name="ProjectKey">Optional Linear project key ('linear:project/&lt;id&gt;') whose issues sync onto this board (issue 5524); null for manual boards.</param>
-public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Columns, string? Repo, DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null);
+/// <param name="Archived">Whether the board has been archived (hidden from active views and background automation; keeps default repo boards from being recreated).</param>
+public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Columns, string? Repo, DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null, bool Archived = false);

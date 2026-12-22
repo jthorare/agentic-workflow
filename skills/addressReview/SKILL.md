@@ -23,13 +23,13 @@ The orchestrator keeps only state, routing and the report in its own context (`s
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
-## Under Sindri (`AW_RESULT_SKILL=addressReview`)
+## Under Sindri (`AW_RESULT_SKILL=addressReview` or `AW_SANDBOX=1`)
 
-Only when the Result block's gate printed `AW_RESULT_SKILL=addressReview`. The Step's worktree starts detached and the branch the fix Step pushed may be checked out elsewhere, so:
+When running in a Sindri sandbox (`AW_SINDRI_WORKTREE` or `AW_SANDBOX=1`, whether as a standalone `address-review` Step or a subagent of `prChampion`):
 
-- **Work detached at the PR branch tip.** In Step 6, replace `gh pr checkout {number}` with `git checkout --detach $AW_SINDRI_BRANCH` (the branch the previous Step pushed; branches are shared across worktrees, so no fetch is needed).
-- **Push the tip, not a branch.** In Step 8: `git push origin HEAD:refs/heads/$AW_SINDRI_BRANCH`.
-- **Questions become `waiting`** (for example, a finding that needs a product decision), never AskUserQuestion.
+- **Stay in `$AW_SINDRI_WORKTREE`.** Never run `gh pr checkout {N}` and never `cd` into another worktree from `git worktree list` (sibling worktrees are outside the sandbox and fail with `Operation not permitted`). Sindri starts `$AW_SINDRI_WORKTREE` at the PR's head commit on its own local branch (`$AW_SINDRI_BRANCH`). If the remote PR branch moved, sync in place with `git fetch --no-tags --refmap="" origin "<headRefName>" && git merge --ff-only FETCH_HEAD` (never plain `git fetch origin <branch>`, which writes to read-only `refs/remotes`).
+- **Push to the PR's head branch explicitly.** In Step 8: `git push origin "HEAD:refs/heads/${AW_SINDRI_PR_BRANCH:-<headRefName>}"` (or `HEAD:refs/heads/$AW_SINDRI_BRANCH` if neither is known).
+- **Questions become `waiting`** when `AW_RESULT_SKILL=addressReview` (for example, a finding that needs a product decision), never AskUserQuestion.
 
 ## Git mode
 
@@ -275,6 +275,7 @@ Then **Dispatch in parallel** one implementer per group (per `_shared/parallel-d
 - `{evidence_dir}`: `$AW_DIR/reviews/{N}-evidence`.
 - `{number}` and `{branch}`.
 - `{dirty_files}`: the dirty files of a put-back group, or `none`.
+- The reuse check: before an implementer creates a new file, helper, hook, query, schema or shared constant, it follows part 1 of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/reuse-gate.md` (Sindri `context_query` and `context_neighbors`, then `rg` in `packages/` and the sibling folders), and calls what the repo already has. It adds a `reuse` list to its result file, one line per new thing: `reused <symbol> at <path:line>` or `new <symbol>: <why distinct>`. A fix that edits existing lines needs no lookup.
 
 Implementers edit files only. They don't commit, push or call `gh`. With no subagent capability, do each group's work yourself in order, following the implementer prompt.
 
@@ -330,7 +331,7 @@ A `fail` verdict keeps the items of the groups it names open. When you can't tie
 
 ## Step 8: Push once
 
-Only after a `pass`: `git push origin {branch}`. Implementers never push, so there is one push and no race.
+Only after a `pass`, and before the push, run the duplicate gate: part 2 of `$SHARED_DIR/reuse-gate.md` (`sindri index duplicates --repo . --base <PR base ref> --head HEAD --json`, through `/review`'s `dup-index.sh`). Skip it in `readonly` (print it under `Would run:`) and for a run whose fixes only edited existing lines and added no new symbol. Use the PR's base ref as `BASE`, not a fixed `origin/main`. Collapse each blocking or issue logic duplicate your fixes added into the existing helper, commit that, and run the Step 7 verify again on it before the push; or record an `intentional` disposition with its reason in the report. An `unavailable` answer is written down, never a pass. Then `git push origin {branch}`. Implementers never push, so there is one push and no race.
 
 Then read the head to save. Step 10 writes it on each gate item it closes, and `/review` compares with it to see if the code changed after the close. Run this after the push, whether it landed, was rejected or did not run:
 ```bash

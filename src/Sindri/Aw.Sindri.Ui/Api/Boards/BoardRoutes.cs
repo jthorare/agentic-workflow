@@ -18,9 +18,17 @@ internal static class BoardRoutes
     /// <summary>POST /sindri/rex/focus: Open in Rex.</summary>
     internal const string RexFocus = "/sindri/rex/focus";
 
+    /// <summary>GET /sindri/mate: where the Centralized Mate stands.</summary>
+    internal const string Mate = "/sindri/mate";
+
+    /// <summary>POST /sindri/mate/restart: starts the Centralized Mate or replaces the one that runs.</summary>
+    internal const string MateRestart = "/sindri/mate/restart";
+
     internal static string One(string board) => $"{Root}/{Uri.EscapeDataString(board)}";
 
     internal static string Wall(string board) => $"{One(board)}/wall";
+
+    internal static string WallRestore(string board) => $"{One(board)}/wall/restore";
 
     internal static string SyncLinear(string board) => $"{One(board)}/sync-linear";
 
@@ -29,4 +37,6 @@ internal static class BoardRoutes
     internal static string BindingState(string board, string binding) => $"{Bindings(board)}/{Uri.EscapeDataString(binding)}/state";
 
     internal static string Settings(string board) => $"{One(board)}/settings";
+
+    internal static string Archive(string board) => $"{One(board)}/archive";
 }

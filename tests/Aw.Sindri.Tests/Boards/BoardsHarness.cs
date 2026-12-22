@@ -78,6 +78,8 @@ internal sealed class BoardsHarness
 
     internal IDisposable Human() => Slice.Callers.Enter(A.Caller().Human().Build());
 
+    internal IDisposable Mate() => Slice.Callers.Enter(A.Caller().Mate().Build());
+
     internal IDisposable Session() => Slice.Callers.Enter(A.Caller().Session().Build());
 
     private sealed class NoSummaries : IReviewSummaries

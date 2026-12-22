@@ -6,7 +6,7 @@ export const QUERY = `query {
   search(query: "is:pr is:open author:@me archived:false sort:updated-desc", type: ISSUE, first: 100) {
     nodes {
       ... on PullRequest {
-        number title url isDraft mergeable headRefName headRefOid reviewDecision
+        id number title url isDraft mergeable headRefName headRefOid reviewDecision
         repository { nameWithOwner }
         autoMergeRequest { enabledAt }
         mergeQueueEntry { position }
@@ -17,7 +17,7 @@ export const QUERY = `query {
             ... on StatusContext { context state }
           } }
         } } } }
-        reviewThreads(first: 100) { nodes { isResolved } }
+        reviewThreads(first: 100) { pageInfo { hasNextPage endCursor } nodes { isResolved } }
         latestReviews(first: 30) { nodes { state author { __typename login } commit { oid } } }
         reviewRequests(first: 20) { nodes { requestedReviewer {
           __typename ... on User { login } ... on Team { name } ... on Bot { login }
@@ -26,6 +26,18 @@ export const QUERY = `query {
     }
   }
 }`
+
+// The review threads of one PR after `$after`: the search above reads the first 100 of each PR, this reads the rest.
+export const THREADS_QUERY = `query($id: ID!, $after: String) {
+  node(id: $id) {
+    ... on PullRequest {
+      reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { isResolved } }
+    }
+  }
+}`
+
+// The most pages read per PR: 30 pages of 100 is 3000 threads. A PR past that keeps its "+".
+export const MAX_THREAD_PAGES = 30
 
 type Bot = { name: string; reviewLogin?: string; checkRun?: string }
 
@@ -67,7 +79,10 @@ type Context =
   | { __typename: 'CheckRun'; name: string; status: string; conclusion: string | null }
   | { __typename: 'StatusContext'; context: string; state: string }
 
+type ThreadPage = { pageInfo?: { hasNextPage: boolean; endCursor: string | null }; nodes: { isResolved: boolean }[] }
+
 type Pr = {
+  id?: string
   number: number
   title: string
   url: string
@@ -80,12 +95,54 @@ type Pr = {
   autoMergeRequest: unknown
   mergeQueueEntry: { position: number } | null
   commits: { nodes: { commit: { statusCheckRollup: { contexts: { nodes: Context[] } } | null } }[] }
-  reviewThreads: { nodes: { isResolved: boolean }[] }
+  reviewThreads: ThreadPage
   latestReviews: {
     nodes: { state: string; author: { __typename: string; login: string } | null; commit: { oid: string } | null }[]
   }
   reviewRequests: {
     nodes: { requestedReviewer: { __typename: string; login?: string; name?: string } | null }[]
+  }
+}
+
+function prNodes(json: unknown): Pr[] {
+  return ((json as { data?: { search?: { nodes?: Pr[] } } }).data?.search?.nodes ?? []).filter(
+    n => n && typeof n.number === 'number',
+  )
+}
+
+// Reads the thread pages past the first for every PR that has more, and adds them to `json` in place.
+// `readPage(id, after)` returns the parsed answer of THREADS_QUERY, or null when the call failed.
+// A PR whose later pages can't all be read keeps hasNextPage true, and its row then shows the count with a "+":
+// a failed page, a missing or repeated cursor (it would loop forever), or more than MAX_THREAD_PAGES pages.
+export async function readAllThreads(
+  json: unknown,
+  readPage: (id: string, after: string) => Promise<unknown>,
+): Promise<void> {
+  for (const pr of prNodes(json)) {
+    const first = pr.reviewThreads.pageInfo
+    if (!first?.hasNextPage || typeof pr.id !== 'string') continue
+    const seen = new Set<string>()
+    const more: { isResolved: boolean }[] = []
+    let cursor = first.endCursor
+    let isComplete = false
+    for (let page = 2; page <= MAX_THREAD_PAGES; page++) {
+      if (typeof cursor !== 'string' || cursor === '' || seen.has(cursor)) break
+      seen.add(cursor)
+      const answer = (await readPage(pr.id, cursor)) as {
+        errors?: unknown
+        data?: { node?: { reviewThreads?: ThreadPage } | null }
+      } | null
+      const threads = answer?.data?.node?.reviewThreads
+      if (!answer || answer.errors || !threads || !Array.isArray(threads.nodes) || !threads.pageInfo) break
+      more.push(...threads.nodes)
+      if (!threads.pageInfo.hasNextPage) {
+        isComplete = true
+        break
+      }
+      cursor = threads.pageInfo.endCursor
+    }
+    // All or nothing: a partly read tail would make the count look exact.
+    if (isComplete) pr.reviewThreads = { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [...pr.reviewThreads.nodes, ...more] }
   }
 }
 
@@ -149,6 +206,7 @@ function nextOf(
   ci: PrRow['ci'],
   bots: PrRow['bots'],
   threads: number,
+  hasMoreThreads: boolean,
   people: Person[],
 ): { next: string; nextTone: Tone } {
   if (pr.isDraft) return { next: 'draft', nextTone: 'subtle' }
@@ -160,6 +218,8 @@ function nextOf(
   if (ci.state === 'running') return { next: 'waiting on CI', nextTone: 'subtle' }
   const missing = (bots ?? []).filter(b => !b.isOnHead)
   if (missing.length > 0) return { next: `${missing.map(b => b.name).join(', ')} not on HEAD yet`, nextTone: 'subtle' }
+  // "+": some thread pages were not read, so the count is a floor.
+  if (hasMoreThreads) return { next: `reply to threads (${threads}+ open, not all read)`, nextTone: 'warning' }
   if (threads > 0) return { next: `reply to ${threads} thread${threads === 1 ? '' : 's'}`, nextTone: 'warning' }
   const isArmed = pr.autoMergeRequest != null
   const needsApproval = pr.reviewDecision === 'REVIEW_REQUIRED'
@@ -174,9 +234,7 @@ export function toRows(
   now: number,
   cfg: ModConfig,
 ): { rows: PrRow[]; memory: ThreadMemory } {
-  const nodes = ((json as { data?: { search?: { nodes?: Pr[] } } }).data?.search?.nodes ?? []).filter(
-    n => n && typeof n.number === 'number',
-  )
+  const nodes = prNodes(json)
   const nextMemory: ThreadMemory = {}
   const rows = nodes.map(pr => {
     const repo = pr.repository.nameWithOwner
@@ -194,9 +252,12 @@ export function toRows(
         }))
       : null
     const threads = pr.reviewThreads.nodes.filter(t => !t.isResolved).length
+    const hasMoreThreads = pr.reviewThreads.pageInfo?.hasNextPage === true
     const before = memory[key]
-    const raisedAt = before && threads > before.count ? now : (before?.raisedAt ?? 0)
-    nextMemory[key] = { count: threads, raisedAt }
+    const raisedAt = !hasMoreThreads && before && threads > before.count ? now : (before?.raisedAt ?? 0)
+    // A part read counts only the pages it got. Storing that would make the next full read look like new threads.
+    if (!hasMoreThreads) nextMemory[key] = { count: threads, raisedAt }
+    else if (before) nextMemory[key] = before
     const people = peopleOf(pr)
     return {
       key,
@@ -208,9 +269,10 @@ export function toRows(
       ci,
       bots,
       threads,
+      hasMoreThreads,
       isNewThread: threads > 0 && now - raisedAt < NEW_THREAD_MS,
       people,
-      ...nextOf(pr, ci, bots, threads, people),
+      ...nextOf(pr, ci, bots, threads, hasMoreThreads, people),
     }
   })
   return { rows, memory: nextMemory }

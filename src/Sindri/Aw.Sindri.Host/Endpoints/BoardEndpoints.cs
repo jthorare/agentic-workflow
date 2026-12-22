@@ -48,6 +48,8 @@ internal static class BoardEndpoints
         });
         _ = group.MapPost("/boards/{board}/wall", static async (string board, SyncRexWallBody? body, IService<SyncRexWallRequest, SyncRexWallResponse> service, CancellationToken ct)
             => (await service.Handle(new SyncRexWallRequest(board, body?.Rebuild ?? false), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/boards/{board}/wall/restore", static async (string board, IService<RestoreRexWallRequest, RestoreRexWallResponse> service, CancellationToken ct)
+            => (await service.Handle(new RestoreRexWallRequest(board), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/boards/{board}/sync-linear", static async Task<IResult> (string board, string? fence, IService<SyncBoardLinearRequest, SyncBoardLinearResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var synced = await service.Handle(new SyncBoardLinearRequest(board), ct).ConfigureAwait(false);
@@ -88,6 +90,21 @@ internal static class BoardEndpoints
             var written = await service.Handle(new SetBoardSettingsRequest(board, body.AutoMove), ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BoardSettings(written.Value) : written.ToHttpResult();
         });
+        return MapBoardArchiveWrites(group);
+    }
+
+    private static RouteGroupBuilder MapBoardArchiveWrites(RouteGroupBuilder group)
+    {
+        _ = group.MapPost("/boards/{board}/archive", static async Task<IResult> (string board, ArchiveBoardBody? body, string? fence, IService<ArchiveBoardRequest, ArchiveBoardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(new ArchiveBoardRequest(board, body?.Archived ?? true), ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.BoardArchived(written.Value) : written.ToHttpResult();
+        });
+        _ = group.MapDelete("/boards/{board}", static async Task<IResult> (string board, string? fence, IService<ArchiveBoardRequest, ArchiveBoardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(new ArchiveBoardRequest(board, Archived: true), ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.BoardArchived(written.Value) : written.ToHttpResult();
+        });
         return group;
     }
 
@@ -126,6 +143,8 @@ internal static class BoardEndpoints
     internal sealed record SetBoardBindingStateBody(bool Paused = false, bool Disabled = false);
 
     internal sealed record SetBoardSettingsBody(bool AutoMove);
+
+    internal sealed record ArchiveBoardBody(bool Archived = true);
 
     // Called from the route lambdas, with ToHttpResult, so Endpoints never names the host namespace's HttpResults from a method of its own (ARCH-CYCLE-001).
     private static bool Fenced(ICallerContextAccessor callers, string? fence) => callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence);

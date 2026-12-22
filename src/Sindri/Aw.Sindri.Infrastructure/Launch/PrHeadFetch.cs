@@ -38,9 +38,59 @@ internal static class PrHeadFetch
         }
 
         var head = await GitProcess.Run(request.RepoPath, ["rev-parse", "--verify", "refs/heads/" + branch], cancellationToken).ConfigureAwait(false);
-        return head.Exit == 0 && head.Output.Length > 0
-            ? new FetchedPr(branch, head.Output)
-            : SindriErrors.SkillPrFetchFailed.With($"git fetched the PR but {branch} can't be read: {Words(head)}");
+        if (head.Exit != 0 || head.Output.Length == 0)
+        {
+            return SindriErrors.SkillPrFetchFailed.With($"git fetched the PR but {branch} can't be read: {Words(head)}");
+        }
+
+        var headBranch = PrReference.IsAllowedPushTarget(request.PrHeadBranch)
+            ? request.PrHeadBranch
+            : await UniqueRemoteBranchAt(request.RepoPath, head.Output, cancellationToken).ConfigureAwait(false);
+        return new FetchedPr(branch, head.Output, headBranch);
+    }
+
+    // Fallback when IPullRequests did not supply the PR's head branch: match the fetched PR head SHA against origin's heads,
+    // returning a branch only when exactly one non-protected branch points at that commit (never guessing on ambiguity).
+    private static async ValueTask<string?> UniqueRemoteBranchAt(string repoPath, string sha, CancellationToken cancellationToken)
+    {
+        var listed = await GitProcess.Run(repoPath, ["ls-remote", "--heads", "origin"], cancellationToken).ConfigureAwait(false);
+        if (listed.Exit != 0 || listed.Output.Length == 0)
+        {
+            return null;
+        }
+
+        const string Prefix = "refs/heads/";
+        string? match = null;
+        foreach (var raw in listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var tab = raw.IndexOf('\t', StringComparison.Ordinal);
+            if (tab <= 0)
+            {
+                continue;
+            }
+
+            var refSha = raw[..tab].Trim();
+            var refName = raw[(tab + 1)..].Trim();
+            if (!string.Equals(refSha, sha, StringComparison.OrdinalIgnoreCase) || !refName.StartsWith(Prefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var candidate = refName[Prefix.Length..];
+            if (!PrReference.IsAllowedPushTarget(candidate))
+            {
+                continue;
+            }
+
+            if (match is not null)
+            {
+                return null;
+            }
+
+            match = candidate;
+        }
+
+        return match;
     }
 
     private static string Words(GitRun run) =>

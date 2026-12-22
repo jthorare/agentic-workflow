@@ -69,7 +69,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         var options = new TemporalWorkerOptions(_taskQueue) { LoggerFactory = _log }
             .AddWorkflow<GraphWorkflow>()
             .AddWorkflow<GraphIterationWorkflow>()
-            .AddAllActivities(new GraphRunActivities(RunFaults, Workflows, starter, mirror, new GraphRunItemRepair(ItemRepair, NullLogger<GraphRunItemRepair>.Instance), Budgets, FrozenBudgets))
+            .AddAllActivities(new GraphRunActivities(RunFaults, Workflows, starter, mirror, new GraphRunAftermath(new GraphRunItemRepair(ItemRepair, NullLogger<GraphRunItemRepair>.Instance), new GraphRunBoardOutcome(BoardOutcomes, NullLogger<GraphRunBoardOutcome>.Instance)), Budgets, FrozenBudgets))
             .AddAllActivities(new GraphBlockActivities(registry, Runs, Workflows));
         if (agents is not null)
         {
@@ -83,7 +83,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
 
     // why: a rig given its own blocks brings its own 'prompt'; the bare rig runs one over Model so the budget tests can count tokens (#3805)
     private GraphBlockRegistry Registry(GraphWorkflowCaller caller, FakeTimeProvider clock, ForEachLimits? forEachLimits, IReadOnlyList<IGraphBlock>? moreBlocks) =>
-        new([new ManualBlock(), new ConditionBlock(), new ForEachBlock(forEachLimits is { } limits ? new FixedForEachLimits(limits) : new DefaultForEachLimits()), new CollectBlock(), new OnlyNewBlock(GraphFence.Seen(Seen)), new RunWorkflowBlock(caller), new WorkflowCallTrigger(), new WaitBlock(clock), new AskOwnerBlock(GraphFence.Question(Questions), clock), new NotifyBlock(GraphFence.Notify(Ports)), new CreateItemBlock(GraphFence.CreateItem(Ports)), .. Blocks.All(), .. moreBlocks ?? [new PromptBlock(Model)]]);
+        new([new ManualBlock(), new ConditionBlock(), new ForEachBlock(forEachLimits is { } limits ? new FixedForEachLimits(limits) : new DefaultForEachLimits()), new CollectBlock(), new OnlyNewBlock(GraphFence.Seen(Seen)), new RunWorkflowBlock(caller), new WorkflowCallTrigger(), new WaitBlock(clock), new ScheduleOnceBlock(clock), new AskOwnerBlock(GraphFence.Question(Questions), clock), new NotifyBlock(GraphFence.Notify(Ports)), new CreateItemBlock(GraphFence.CreateItem(Ports)), .. Blocks.All(), .. moreBlocks ?? [new PromptBlock(Model)]]);
 
     public InMemoryWorkflowRunStore Runs { get; }
 
@@ -92,6 +92,9 @@ internal sealed partial class GraphRig : IAsyncDisposable
 
     /// <summary>The run-item repair the activities call when a run ends; it records the runs it was asked about (issue 2588).</summary>
     public SpyRunItemRepair ItemRepair { get; } = new();
+
+    /// <summary>Auto-move's settle step the activities call when a run succeeds; it records the runs it was asked about (issue 5567).</summary>
+    public SpyBoardRunOutcomes BoardOutcomes { get; } = new();
 
     public InMemoryWorkflowStore Workflows { get; }
 

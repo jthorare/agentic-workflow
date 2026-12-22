@@ -18,7 +18,10 @@ public static class LinearTriageActionKind
     /// <summary>Snooze the issue out of the triage queue until a future timestamp.</summary>
     public const string Snooze = "snooze";
 
-    /// <summary>Checks whether <paramref name="action"/> is one of the five supported triage actions.</summary>
+    /// <summary>Add the issue as a card on the dedicated Triage board so column-bound workflows can run on it.</summary>
+    public const string SendToBoard = "send_to_board";
+
+    /// <summary>Checks whether <paramref name="action"/> is one of the supported triage actions.</summary>
     /// <param name="action">The action wire name.</param>
     /// <returns>True when supported.</returns>
     public static bool IsKnown(string? action) =>
@@ -26,5 +29,6 @@ public static class LinearTriageActionKind
         || string.Equals(action, AcceptAndStart, StringComparison.Ordinal)
         || string.Equals(action, Decline, StringComparison.Ordinal)
         || string.Equals(action, Duplicate, StringComparison.Ordinal)
-        || string.Equals(action, Snooze, StringComparison.Ordinal);
+        || string.Equals(action, Snooze, StringComparison.Ordinal)
+        || string.Equals(action, SendToBoard, StringComparison.Ordinal);
 }

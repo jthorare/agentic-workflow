@@ -16,6 +16,7 @@
     <Style Selector="Border.diff-card.last"><Setter Property="BorderThickness" Value="1,0,1,1" /><Setter Property="CornerRadius" Value="0,0,6,6" /><Setter Property="Margin" Value="0,0,0,8" /></Style>
     <Style Selector="Border.diff-card.first.last"><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="6" /></Style>
     <Style Selector="Button.diff-group.open"><Setter Property="Margin" Value="0,0,0,4" /></Style>
+    <Style Selector="Button.flat"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="4,2" /></Style>
     <Style Selector="Border.panel-row:focus-within, Border.panel-row:focus"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
   </UserControl.Styles>
   <StackPanel x:Name="ReviewPageRoot" Spacing="{StaticResource Size.PanelGap}">
@@ -181,68 +182,130 @@
           </WrapPanel>
           <TextBlock x:Name="ReviewDiffText" Classes="caption muted" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock x:Name="ReviewDiffCapped" Classes="caption subtle" Text="{Binding CappedText}" TextWrapping="Wrap" IsVisible="{Binding CappedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <!-- The diff as one flat list of rows (#2776): group headers, file headers, hunk headers and lines. The panel builds only the rows in the page's
-               viewport (it reads the effective viewport of the page's ScrollViewer), so a 5,000-line PR builds a screenful. A file's card is drawn row by row:
-               the file row opens it (top edge), every row draws its sides, the file's last row closes it (bottom edge and the 8 px gap). -->
-          <ItemsControl x:Name="ReviewDiffRows" ItemsSource="{Binding Rows}" Focusable="True" IsTabStop="False" FocusAdorner="{x:Null}" ContainerPrepared="OnDiffRowPrepared" ContainerClearing="OnDiffRowClearing">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <VirtualizingStackPanel />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.DataTemplates>
-              <DataTemplate DataType="rvm:ReviewDiffGroupRow" x:DataType="rvm:ReviewDiffGroupRow">
-                <Button x:Name="ReviewDiffGroupHeader" DataContext="{Binding Group}" x:DataType="rvm:ReviewDiffGroupViewModel" Classes="diff-group" Classes.open="{Binding IsOpen}"
-                        Tag="{Binding Name}" Click="OnToggleGroup" GotFocus="OnGroupHeaderFocused" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding AutomationName}">
-                  <TextBlock Classes="eyebrow subtle" Text="{Binding Name}" />
-                </Button>
-              </DataTemplate>
-              <DataTemplate DataType="rvm:ReviewDiffFileRow" x:DataType="rvm:ReviewDiffFileRow">
-                <Border Classes="diff-card first" Classes.last="{Binding IsLast}">
-                  <StackPanel DataContext="{Binding File}" x:DataType="rvm:ReviewDiffFileViewModel">
-                    <Grid ColumnDefinitions="*,Auto,Auto" Margin="8,4">
-                      <TextBlock x:Name="ReviewDiffFile" Classes="caption mono" Focusable="True" Tag="{Binding Path}" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding Status}" Margin="8,0" />
-                      <TextBlock Grid.Column="2" Classes="caption subtle" Text="{Binding Stat}" />
+          <TextBlock x:Name="ReviewDiffAutoFolded" Classes="caption subtle" Text="{Binding AutoFoldedText}" TextWrapping="Wrap" IsVisible="{Binding HasAutoFolded}" />
+          <!-- The Files pane (#5525 R2): the folder tree on the left, with Viewed boxes that mark a file or every file of a folder, and the one scrolling diff beside it. -->
+          <Grid x:Name="ReviewFiles" ColumnDefinitions="Auto,*" ColumnSpacing="12" SizeChanged="OnFilesSizeChanged">
+            <Border x:Name="ReviewTreeHost" Width="240">
+            <ScrollViewer x:Name="ReviewTreeScroll" MaxHeight="520" VerticalAlignment="Top" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding Tree.HasRows}">
+              <ItemsControl x:Name="ReviewTree" ItemsSource="{Binding Tree.Rows}" AutomationProperties.Name="{x:Static rvm:ReviewFileTreeViewModel.TreeName}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="rvm:ReviewTreeRowViewModel">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                      <Border Width="{Binding IndentWidth}" />
+                      <Button x:Name="ReviewTreeRow" Grid.Column="1" Classes="flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnTreeRow" AutomationProperties.Name="{Binding AutomationName}">
+                        <StackPanel Orientation="Horizontal" Spacing="4" AutomationProperties.AccessibilityView="Raw">
+                          <TextBlock Classes="caption subtle" Text="{Binding FoldGlyph}" IsVisible="{Binding IsFolder}" />
+                          <TextBlock Classes="caption mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </Button>
+                      <TextBlock Grid.Column="2" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding ViewedCount}" />
+                      <CheckBox x:Name="ReviewTreeViewed" Grid.Column="3" MinWidth="0" Padding="0" IsChecked="{Binding IsViewed, Mode=TwoWay}" AutomationProperties.Name="{Binding ViewedName}" />
                     </Grid>
-                    <Grid ColumnDefinitions="*,Auto,Auto" Margin="8,2" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                      <TextBlock Classes="caption" Text="{Binding Note}" TextWrapping="Wrap" VerticalAlignment="Top" />
-                      <Button x:Name="ReviewDiffShow" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Top" Click="OnShowFile" IsVisible="{Binding HasShow}" Content="{Binding ShowText}" AutomationProperties.Name="{Binding ShowName}" />
-                      <Button x:Name="ReviewDiffOpenFile" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Top" Click="OnOpenFile" IsVisible="{Binding HasOpenOnGitHub}" Content="{Binding OpenText}" AutomationProperties.Name="{Binding OpenName}" />
-                    </Grid>
-                  </StackPanel>
-                </Border>
-              </DataTemplate>
-              <DataTemplate DataType="rvm:ReviewDiffHunkRow" x:DataType="rvm:ReviewDiffHunkRow">
-                <Border Classes="diff-card" Classes.last="{Binding IsLast}">
-                  <TextBlock x:Name="ReviewDiffHunk" DataContext="{Binding Hunk}" x:DataType="rvm:ReviewDiffHunkViewModel" Classes="caption mono subtle" Text="{Binding Header}" Margin="8,2" AutomationProperties.Name="{Binding AutomationName}" />
-                </Border>
-              </DataTemplate>
-              <DataTemplate DataType="rvm:ReviewDiffLineRow" x:DataType="rvm:ReviewDiffLineRow">
-                <Border Classes="diff-card" Classes.last="{Binding IsLast}">
-                  <Border x:Name="ReviewDiffLine" DataContext="{Binding Line}" x:DataType="rvm:ReviewDiffLineViewModel" Classes="diff-line" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}" Tag="{Binding Key}" Focusable="True" BorderThickness="1" Padding="8,0"
-                          GotFocus="OnLineFocused" AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
-                    <Grid ColumnDefinitions="40,40,16,*" AutomationProperties.AccessibilityView="Raw">
-                      <TextBlock Classes="caption mono subtle" VerticalAlignment="Top" Text="{Binding OldNumber}" />
-                      <TextBlock Grid.Column="1" Classes="caption mono subtle" VerticalAlignment="Top" Text="{Binding NewNumber}" />
-                      <TextBlock Grid.Column="2" Classes="caption mono" VerticalAlignment="Top" Text="{Binding Sign}" />
-                      <TextBlock Grid.Column="3" Classes="caption mono" Text="{Binding Text}" TextWrapping="Wrap" />
-                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            </Border>
+            <!-- The diff as one flat list of rows (#2776): group headers, file headers, hunk headers and lines. The panel builds only the rows in the page's
+                 viewport (it reads the effective viewport of the page's ScrollViewer), so a 5,000-line PR builds a screenful. A file's card is drawn row by row:
+                 the file row opens it (top edge), every row draws its sides, the file's last row closes it (bottom edge and the 8 px gap). -->
+            <ItemsControl x:Name="ReviewDiffRows" Grid.Column="1" ItemsSource="{Binding Rows}" Focusable="True" IsTabStop="False" FocusAdorner="{x:Null}" ContainerPrepared="OnDiffRowPrepared" ContainerClearing="OnDiffRowClearing">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.DataTemplates>
+                <DataTemplate DataType="rvm:ReviewDiffGroupRow" x:DataType="rvm:ReviewDiffGroupRow">
+                  <Button x:Name="ReviewDiffGroupHeader" DataContext="{Binding Group}" x:DataType="rvm:ReviewDiffGroupViewModel" Classes="diff-group" Classes.open="{Binding IsOpen}"
+                          Tag="{Binding Name}" Click="OnToggleGroup" GotFocus="OnGroupHeaderFocused" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding AutomationName}">
+                    <TextBlock Classes="eyebrow subtle" Text="{Binding Name}" />
+                  </Button>
+                </DataTemplate>
+                <DataTemplate DataType="rvm:ReviewDiffFileRow" x:DataType="rvm:ReviewDiffFileRow">
+                  <Border Classes="diff-card first" Classes.last="{Binding IsLast}">
+                    <StackPanel DataContext="{Binding File}" x:DataType="rvm:ReviewDiffFileViewModel">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="4,2,8,2">
+                          <Button x:Name="ReviewDiffFold" Classes="flat" Click="OnToggleFile" AutomationProperties.Name="{Binding FoldName}"><TextBlock Classes="caption subtle" Text="{Binding FoldGlyph}" /></Button>
+                          <TextBlock x:Name="ReviewDiffFile" Grid.Column="1" Classes="caption mono" VerticalAlignment="Center" Focusable="True" Tag="{Binding Path}" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="2" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding Status}" Margin="8,0" />
+                          <TextBlock Grid.Column="3" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding Stat}" Margin="0,0,8,0" />
+                          <CheckBox x:Name="ReviewDiffViewed" Grid.Column="4" MinWidth="0" Padding="4,0,0,0" Content="{Binding ViewedText}" IsChecked="{Binding IsViewed, Mode=TwoWay}" AutomationProperties.Name="{Binding ViewedName}" />
+                        </Grid>
+                      <Grid ColumnDefinitions="*,Auto,Auto" Margin="8,2" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <TextBlock Classes="caption" Text="{Binding Note}" TextWrapping="Wrap" VerticalAlignment="Top" />
+                        <Button x:Name="ReviewDiffShow" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Top" Click="OnShowFile" IsVisible="{Binding HasShow}" Content="{Binding ShowText}" AutomationProperties.Name="{Binding ShowName}" />
+                        <Button x:Name="ReviewDiffOpenFile" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Top" Click="OnOpenFile" IsVisible="{Binding HasOpenOnGitHub}" Content="{Binding OpenText}" AutomationProperties.Name="{Binding OpenName}" />
+                      </Grid>
+                    </StackPanel>
                   </Border>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.DataTemplates>
-          </ItemsControl>
+                </DataTemplate>
+                <DataTemplate DataType="rvm:ReviewDiffHunkRow" x:DataType="rvm:ReviewDiffHunkRow">
+                  <Border Classes="diff-card" Classes.last="{Binding IsLast}">
+                    <TextBlock x:Name="ReviewDiffHunk" DataContext="{Binding Hunk}" x:DataType="rvm:ReviewDiffHunkViewModel" Classes="caption mono subtle" Text="{Binding Header}" Margin="8,2" AutomationProperties.Name="{Binding AutomationName}" />
+                  </Border>
+                </DataTemplate>
+                <DataTemplate DataType="rvm:ReviewDiffLineRow" x:DataType="rvm:ReviewDiffLineRow">
+                  <Border Classes="diff-card" Classes.last="{Binding IsLast}">
+                    <Border x:Name="ReviewDiffLine" DataContext="{Binding Line}" x:DataType="rvm:ReviewDiffLineViewModel" Classes="diff-line" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}" Tag="{Binding Key}" Focusable="True" BorderThickness="1" Padding="8,0"
+                            GotFocus="OnLineFocused" AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+                      <Grid ColumnDefinitions="40,40,16,*" AutomationProperties.AccessibilityView="Raw">
+                        <TextBlock Classes="caption mono subtle" VerticalAlignment="Top" Text="{Binding OldNumber}" />
+                        <TextBlock Grid.Column="1" Classes="caption mono subtle" VerticalAlignment="Top" Text="{Binding NewNumber}" />
+                        <TextBlock Grid.Column="2" Classes="caption mono" VerticalAlignment="Top" Text="{Binding Sign}" />
+                        <TextBlock Grid.Column="3" Classes="caption mono" Text="{Binding Text}" TextWrapping="Wrap" />
+                      </Grid>
+                    </Border>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.DataTemplates>
+            </ItemsControl>
+          </Grid>
         </StackPanel>
       </Grid>
 
       <Border BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="0,8">
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-          <TextBlock x:Name="ReviewActionNote" Classes="caption subtle" TextWrapping="Wrap" Text="{Binding ActionNote}" />
-          <TextBlock x:Name="ReviewOwnPr" Grid.Column="1" Classes="caption" Margin="8,0" Text="{Binding OwnPrText}" IsVisible="{Binding OwnPrText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <Button x:Name="ReviewRequestChanges" Grid.Column="2" Margin="4,0" Click="OnOpenReviewBox" IsEnabled="{Binding RequestChangesEnabled}" Content="Request changes on GitHub ↗" AutomationProperties.Name="Request changes on GitHub" />
-          <Button x:Name="ReviewApprove" Grid.Column="3" Click="OnOpenReviewBox" IsEnabled="{Binding ApproveEnabled}" Content="Approve on GitHub ↗" AutomationProperties.Name="Approve on GitHub" />
-        </Grid>
+        <StackPanel Spacing="{StaticResource Space.XS}">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+            <TextBlock x:Name="ReviewActionNote" Classes="caption subtle" TextWrapping="Wrap" Text="{Binding ActionNote}" />
+            <TextBlock x:Name="ReviewOwnPr" Grid.Column="1" Classes="caption" Margin="8,0" Text="{Binding OwnPrText}" IsVisible="{Binding OwnPrText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ItemsControl Grid.Column="2" ItemsSource="{Binding Actions.Buttons}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="rvm:ReviewActionButtonViewModel">
+                  <Button x:Name="ReviewCustomAction" Click="OnRunAction" IsEnabled="{Binding !$parent[ItemsControl].((rvm:ReviewPageViewModel)DataContext).Actions.IsRunning}" Content="{Binding Label}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AutomationName}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="ReviewRequestChanges" Grid.Column="3" Margin="4,0" Click="OnOpenReviewBox" IsEnabled="{Binding RequestChangesEnabled}" Content="Request changes on GitHub ↗" AutomationProperties.Name="Request changes on GitHub" />
+            <Button x:Name="ReviewApprove" Grid.Column="4" Click="OnOpenReviewBox" IsEnabled="{Binding ApproveEnabled}" Content="Approve on GitHub ↗" AutomationProperties.Name="Approve on GitHub" />
+          </Grid>
+          <TextBlock x:Name="ReviewActionRunning" Classes="caption muted" Text="Running…" IsVisible="{Binding Actions.IsRunning}" />
+          <TextBlock x:Name="ReviewActionOutcome" Classes="caption" TextWrapping="Wrap" Text="{Binding Actions.Outcome}" IsVisible="{Binding Actions.Outcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock x:Name="ReviewActionOutput" Classes="caption mono subtle" TextWrapping="Wrap" Text="{Binding Actions.Output}" IsVisible="{Binding Actions.Output, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <Button x:Name="ReviewActionEdit" Classes="flat" HorizontalAlignment="Left" Click="OnToggleActionEdit" Content="Edit buttons" AutomationProperties.Name="Edit custom buttons" />
+          <StackPanel IsVisible="{Binding Actions.IsEditing}" Spacing="4">
+            <ItemsControl ItemsSource="{Binding Actions.Buttons}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="rvm:ReviewActionButtonViewModel">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="caption mono" VerticalAlignment="Center" Text="{Binding Label}" />
+                    <Button x:Name="ReviewActionRemove" Grid.Column="1" Classes="flat" Click="OnRemoveAction" Content="Remove" AutomationProperties.Name="Remove button" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="140,*,Auto,Auto" ColumnSpacing="4">
+              <TextBox x:Name="ReviewActionLabel" Text="{Binding Actions.NewLabel, Mode=TwoWay}" PlaceholderText="Button label" AutomationProperties.Name="New button label" />
+              <TextBox x:Name="ReviewActionCommand" Grid.Column="1" Text="{Binding Actions.NewCommand, Mode=TwoWay}" PlaceholderText="Shell command or workflow slug. Use {url} {number} {repo} {head} {base}" AutomationProperties.Name="New button command" />
+              <CheckBox x:Name="ReviewActionIsWorkflow" Grid.Column="2" Content="Workflow" IsChecked="{Binding Actions.NewIsWorkflow, Mode=TwoWay}" />
+              <Button x:Name="ReviewActionAdd" Grid.Column="3" Click="OnAddAction" Content="Add" AutomationProperties.Name="Add button" />
+            </Grid>
+          </StackPanel>
+        </StackPanel>
       </Border>
     </StackPanel>
   </StackPanel>

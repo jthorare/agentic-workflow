@@ -120,7 +120,7 @@ internal sealed partial class BoardHubViewModel
                 return;
             }
 
-            var added = await _api.AddBoardCard(url, boardId, title, column.Key, cancellationToken).ConfigureAwait(true);
+            var added = await _api.AddBoardCard(url, new AddBoardCardBody(boardId, title, column.Key), cancellationToken).ConfigureAwait(true);
             if (added.IsError)
             {
                 if (added.Error.IsNotFound())
@@ -153,81 +153,6 @@ internal sealed partial class BoardHubViewModel
         RecomputeStripMetrics();
     }
 
-    private async Task<Error?> MoveCardAsync(BoardCardViewModel card, string targetColumn, CancellationToken cancellationToken)
-    {
-        if (!card.IsDraggable)
-        {
-            return null;
-        }
-
-        if (_url is not { } url)
-        {
-            ApplyLocalMove(card, targetColumn);
-            return null;
-        }
-
-        var moved = await _api.MoveBoardCard(url, card.Id, targetColumn, card.Version > 0 ? card.Version : null, cancellationToken).ConfigureAwait(true);
-        if (moved.IsError)
-        {
-            if (moved.Error.IsNotFound())
-            {
-                ApplyLocalMove(card, targetColumn);
-                return null;
-            }
-
-            return moved.Error;
-        }
-
-        ApplyLocalMove(card, targetColumn, moved.Value.Card?.Version);
-        await Refresh(url, cancellationToken).ConfigureAwait(true);
-        return null;
-    }
-
-    private void ApplyLocalMove(BoardCardViewModel card, string targetColumn, long? version = null)
-    {
-        card.ApplyColumn(targetColumn, version);
-        var all = Columns.SelectMany(static c => c.All).ToList();
-        foreach (var col in Columns)
-        {
-            col.Show(all.Where(c => string.Equals(c.Column, col.Key, StringComparison.OrdinalIgnoreCase)), IsRadarOn, FilterQuery);
-        }
-
-        RecomputeStripMetrics();
-    }
-
-    private async Task<Error?> SetCardHandsOffAsync(BoardCardViewModel card, bool on, CancellationToken cancellationToken)
-    {
-        if (!card.IsDraggable)
-        {
-            return null;
-        }
-
-        if (_url is not { } url)
-        {
-            card.ApplyHandsOff(on);
-            RecomputeStripMetrics();
-            return null;
-        }
-
-        var changed = await _api.SetBoardCardHandsOff(url, card.Id, on, card.Version > 0 ? card.Version : null, cancellationToken).ConfigureAwait(true);
-        if (changed.IsError)
-        {
-            if (changed.Error.IsNotFound())
-            {
-                card.ApplyHandsOff(on);
-                RecomputeStripMetrics();
-                return null;
-            }
-
-            return changed.Error;
-        }
-
-        card.ApplyHandsOff(on, changed.Value.Card?.Version);
-        RecomputeStripMetrics();
-        await Refresh(url, cancellationToken).ConfigureAwait(true);
-        return null;
-    }
-
     private async Task<Error?> StartCardAsync(BoardCardViewModel card, CancellationToken cancellationToken)
     {
         if (_url is not { } url)
@@ -252,10 +177,9 @@ internal sealed partial class BoardHubViewModel
             }
 
             card.FinishStarting();
-            var progress = Columns.FirstOrDefault(static c => c.IsInProgress);
-            if (progress is not null && !string.Equals(card.Column, progress.Key, StringComparison.OrdinalIgnoreCase))
+            if (NextColumnKey(card.Column) is { } nextColumn)
             {
-                return await MoveCardAsync(card, progress.Key, cancellationToken).ConfigureAwait(true);
+                return await MoveCardAsync(card, nextColumn, cancellationToken).ConfigureAwait(true);
             }
 
             return null;
@@ -279,6 +203,7 @@ internal sealed partial class BoardHubViewModel
     {
         var all = Columns.SelectMany(static c => c.All).ToList();
         RunningCount = all.Count(static c => c.IsActive && !c.IsDoneColumn);
+        HasActiveWorkflowRun = all.Exists(static c => c.HasActiveRun);
         NeedsYouCount = all.Count(static c => !c.IsDoneColumn && (c.IsWaiting || c.IsFailed || c.IsLeftBehind));
         OpenCount = all.Count(static c => !c.IsDoneColumn);
         OpenPrCount = all.Count(static c => c.HasPr && !c.IsDoneColumn);

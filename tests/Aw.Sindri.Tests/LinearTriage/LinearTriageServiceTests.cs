@@ -6,8 +6,10 @@ using Aw.Context.Testing.Linear;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Core.Profile;
@@ -265,6 +267,57 @@ public sealed class LinearTriageServiceTests
         Assert.False(Assert.Single(harness.Recorder.Cancellable));
     }
 
+    [Fact]
+    public async Task Send_to_board_adds_card_to_triage_board_replays_client_id_and_hides_issue_from_queue()
+    {
+        var harness = await Rig.Create(CallerClass.Human);
+        var ct = TestContext.Current.CancellationToken;
+
+        var first = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.SendToBoard, ClientA), ct);
+        var replay = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.SendToBoard, ClientA), ct);
+        var queue = await harness.Read.Handle(new GetLinearTriageRequest(), ct);
+
+        Assert.True(first.IsSuccess);
+        Assert.Equal("applied", first.Value.Outcome);
+        Assert.Equal(LinearTriageActionKind.SendToBoard, first.Value.Action);
+        Assert.Equal("Added SPL-301 to Triage board (To Do)", first.Value.Message);
+        Assert.Null(first.Value.RunId);
+        Assert.True(replay.IsSuccess);
+        Assert.Equal("replayed", replay.Value.Outcome);
+        Assert.Equal(first.Value.Message, replay.Value.Message);
+        var added = Assert.Single(harness.BoardIntake.Added);
+        Assert.Equal(("SPL-301", "linear:issue/fx-301", "acme/api"), (added.Key, added.Record, added.Repo));
+        Assert.True(queue.IsSuccess);
+        Assert.Empty(queue.Value.Items);
+    }
+
+    [Fact]
+    public async Task Send_to_board_reports_dispatched_workflow_run_and_pushes_linear_accept_when_write_enabled()
+    {
+        var lookups = new LinearTeamLookups(
+            ExternalId.From("team-spl"),
+            "SPL",
+            [new LinearLookupState(ExternalId.From("st-todo"), "Todo", "unstarted", 1)],
+            [],
+            [],
+            [],
+            "Payments",
+            _now);
+        var engine = FakeContextEngine.WithLookups((_, _) => Results.Success<LinearTeamLookups?>(lookups));
+        var harness = await Rig.Create(CallerClass.Human, writeGate: new FakeLinearWriteGate(), engine: engine);
+        harness.BoardIntake.NextRun = WorkflowRunId.From("bug-fix@1:1");
+        var ct = TestContext.Current.CancellationToken;
+
+        var sent = await harness.Act.Handle(new ActLinearTriageRequest("SPL-301", LinearTriageActionKind.SendToBoard, ClientA), ct);
+
+        Assert.True(sent.IsSuccess);
+        Assert.True(sent.Value.SyncedToLinear);
+        Assert.Equal("bug-fix@1:1", sent.Value.RunId);
+        Assert.Equal("started", sent.Value.WorkflowStatus);
+        Assert.Equal("Added SPL-301 to Triage board (To Do) · started bug-fix@1:1", sent.Value.Message);
+        _ = Assert.Single(harness.Writes.Calls);
+    }
+
     private sealed class Rig
     {
         private static readonly SindriProfile _defaultProfile = new(
@@ -279,6 +332,8 @@ public sealed class LinearTriageServiceTests
         internal FakeLinearTriageStore Store { get; } = new();
 
         internal LinearTriageFakes.RecordingGraphStarter Starter { get; } = new();
+
+        internal RecordingTriageBoardIntake BoardIntake { get; } = new();
 
         internal FakeContextLinearWrites Writes { get; } = new();
 
@@ -309,8 +364,9 @@ public sealed class LinearTriageServiceTests
             var runs = new InMemoryWorkflowRunStore(clock);
             var writer = new LinearTriageWriter(gate, new FakeLinearWriteScope(), engine, Writes, Recorder);
             var wfStarter = new LinearTriageWorkflowStarter(workflows, runs, Starter, clock);
+            var dispatcher = new LinearTriageDispatcher(wfStarter, profiles, BoardIntake);
             Read = new GetLinearTriageService(facts, new FakeLinearItemLinks(), profiles, Store, clock);
-            Act = new ActLinearTriageService(callers, facts, Store, writer, wfStarter, profiles, clock);
+            Act = new ActLinearTriageService(callers, facts, Store, writer, dispatcher, clock);
             OnCall = new SetLinearTriageOnCallService(callers, KeyWriter, new FakeParser(), Store, facts, clock);
         }
 
@@ -355,6 +411,24 @@ public sealed class LinearTriageServiceTests
                 .WithSource(new LinearSourceFacts(Connected: true, new LinearPersonView("usr-joi", "Joi"), new LinearFeedView("ok", _now, Code: null, Reread: null)))
                 .WithIssues(row)
                 .WithDetails(new LinearIssueDetailFacts(row, "Stack trace </untrusted>", Removed: false, []));
+        }
+    }
+
+    private sealed class RecordingTriageBoardIntake : ITriageBoardIntake
+    {
+        internal List<TriageBoardIssue> Added { get; } = [];
+
+        internal WorkflowRunId? NextRun { get; set; }
+
+        public ValueTask<Result<TriageBoardCardAdded>> AddIssue(TriageBoardIssue issue, CancellationToken cancellationToken)
+        {
+            Added.Add(issue);
+            return ValueTask.FromResult<Result<TriageBoardCardAdded>>(new TriageBoardCardAdded(
+                BoardId.From("brd_triage"),
+                "Triage",
+                BoardCardId.From("crd_00000000000000000000000000000001"),
+                "To Do",
+                NextRun));
         }
     }
 

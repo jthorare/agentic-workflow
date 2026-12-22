@@ -11,7 +11,7 @@ using Aw.Sindri.Infrastructure.Workflow;
 namespace Aw.Sindri.Infrastructure.Worktrees;
 
 /// <summary>
-/// The worktree of a one-off session (agents spec §15.4). The folder comes from the toolkit's 'skills/_shared/worktree-path.sh' (one root per repo), the base is the repo's HEAD, and the checkout is made by
+/// The worktree of a one-off session (agents spec §15.4). The folder comes from the toolkit's 'skills/_shared/worktree-path.sh' (one root per repo), the base is the repo's remote default branch (the local copy of origin/HEAD, no fetch, so as fresh as the last fetch; then origin/main, origin/master, local main, master, and only then HEAD: a main checkout parked on someone's feature branch or a stale commit must not seed a new session, #5511 PR 3), and the checkout is made by
 /// <see cref="IWorktrees"/>, which never forces. A name whose folder or branch exists gets '-2', '-3'. Makes in one repo run one at a time (#3472): the lock is keyed by the repo's git common dir,
 /// which git gives as a real path, so two starts with the same name at once, through a symlink, or from a linked worktree of the same repo, can't both pass the name check and share one checkout.
 /// 'rev-parse --path-format=absolute' needs git 2.31 or later.
@@ -21,6 +21,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?> environment) : IOneOffWorktrees
 {
     private const int Attempts = 20;
+    private static readonly string[] _baseRefs = ["refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master"];
     private static readonly TimeSpan _scriptBudget = TimeSpan.FromSeconds(10);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _repoLocks = new(StringComparer.Ordinal);
 
@@ -37,12 +38,27 @@ internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await MakeLocked(repoPath, lines[1], name, cancellationToken).ConfigureAwait(false);
+            return await MakeLocked(repoPath, await BaseFor(repoPath, lines[1], cancellationToken).ConfigureAwait(false), name, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _ = gate.Release();
         }
+    }
+
+    // why: the repo's HEAD is whatever the main checkout happens to sit on (a feature branch, a stale commit); a one-off session starts from the remote default, with HEAD only as the last resort
+    private static async ValueTask<string> BaseFor(string repoPath, string head, CancellationToken cancellationToken)
+    {
+        foreach (var candidate in _baseRefs)
+        {
+            var found = await GitProcess.Run(repoPath, ["rev-parse", "--verify", "--quiet", candidate + "^{commit}"], cancellationToken).ConfigureAwait(false);
+            if (found.Exit == 0 && found.Output.Trim() is { Length: > 0 } sha)
+            {
+                return sha;
+            }
+        }
+
+        return head;
     }
 
     private async ValueTask<Result<OneOffWorktree>> MakeLocked(string repoPath, string head, string name, CancellationToken cancellationToken)
