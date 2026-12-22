@@ -30,7 +30,7 @@ internal static class BoardsServiceCollectionExtensions
         services.TryAddSingleton<ICommandGate, CommandGateAccess>();
         return services
             .AddScoped<IOpenPrHeads, ContextOpenPrIndex>().AddScoped<WorktreeEvents>().AddScoped<BoardWorktreeWatch>()   // issue 5328: the 'worktree.*' events the sweep reads its worktrees from
-            .AddScoped<CardRunProgressReader>().AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
+            .AddScoped<CardRunProgressReader>().AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<SetBoardAssigneeRequest>, AcceptAllValidator<SetBoardAssigneeRequest>>().AddCommand<SetBoardAssigneeRequest, SyncBoardLinearResponse, SetBoardAssigneeService>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
             .AddScoped<IValidator<Mate.GetMateRequest>, AcceptAllValidator<Mate.GetMateRequest>>().AddQuery<Mate.GetMateRequest, Mate.MateStatus, Mate.GetMateService>()
             .AddScoped<Mate.MateEventClassifier>()   // issue 5730: what the Mate watch wakes on
             .AddSingleton<Mate.MateWatchGate>().AddScoped<Mate.MateLiveWait>().AddScoped<IService<Mate.WatchMateRequest, Mate.MateBatch>, Mate.WatchMateService>()

@@ -15,4 +15,5 @@ internal sealed record ComposedBoardView(
     int LeftBehind,
     BoardSourceView? Github = null,
     IReadOnlyList<BoardSessionOnlyCardView>? SessionOnly = null,
+    IReadOnlyList<BoardCardRowView>? Saved = null,
     IReadOnlyList<BoardCardRowView>? Removed = null);

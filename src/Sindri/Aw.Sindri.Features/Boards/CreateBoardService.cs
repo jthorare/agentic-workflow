@@ -65,7 +65,19 @@ internal sealed class CreateBoardService(
             return check.Error;
         }
 
-        var created = new BoardCreated(BoardId.From("brd_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)), name, DefaultBoard.Columns, repo.Value, project.Value);
+        BoardAssignee? assignee = null;
+        if (request.AssignedToMe)
+        {
+            var bound = await Assignee(name, project.Value, cancellationToken).ConfigureAwait(false);
+            if (bound.IsError)
+            {
+                return bound.Error;
+            }
+
+            assignee = bound.Value;
+        }
+
+        var created = new BoardCreated(BoardId.From("brd_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)), name, DefaultBoard.Columns, repo.Value, project.Value, assignee);
         var recorded = await writer.Record(created, cancellationToken).ConfigureAwait(false);
         if (recorded.IsError)
         {
@@ -74,6 +86,23 @@ internal sealed class CreateBoardService(
 
         var seq = await InitialSyncSequence(recorded.Value.Board, recorded.Value.Sequence, cancellationToken).ConfigureAwait(false);
         return new CreateBoardResponse(new CommandAccepted(caller.CommandId, seq), recorded.Value.Board);
+    }
+
+    private async ValueTask<Result<BoardAssignee>> Assignee(string name, string? project, CancellationToken cancellationToken)
+    {
+        if (project is not null)
+        {
+            return SindriErrors.InvalidInput.With("a board follows a Linear project or your assignments, not both");
+        }
+
+        if (string.Equals(name, TriageBoardIntake.BoardName, StringComparison.OrdinalIgnoreCase))
+        {
+            return SindriErrors.InvalidInput.With("Triage receives intake; pick another name for the Assigned to me board");
+        }
+
+        return linearSync is null
+            ? SindriErrors.InvalidInput.With("Linear isn't connected")
+            : await linearSync.Connected(cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<Unit>> EnsureNameFree(string? repo, string name, CancellationToken cancellationToken)
@@ -92,7 +121,7 @@ internal sealed class CreateBoardService(
     // Best-effort initial sync: a Linear hiccup or unconnected source never fails board creation itself.
     private async ValueTask<long> InitialSyncSequence(BoardRow board, long createdSequence, CancellationToken cancellationToken)
     {
-        if (board.ProjectKey is null || linearSync is null)
+        if ((board.ProjectKey is null && board.Assignee is null) || linearSync is null)
         {
             return createdSequence;
         }

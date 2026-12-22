@@ -21,7 +21,7 @@ internal sealed class TriageBoardIntake(
     IBoardBindingDispatcher dispatcher,
     IProjectorStatus progress) : ITriageBoardIntake
 {
-    private const string BoardName = "Triage";
+    internal const string BoardName = "Triage";
     private const string PreferredColumn = "To Do";
     private const string FallbackColumn = "Backlog";
     private const string LinkSource = "linear:triage";

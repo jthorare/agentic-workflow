@@ -852,6 +852,30 @@ The `worktree-collision-radar` service runs every 30 seconds. It reads no model 
 
 A `run_agent` launch fails with `SND-WT-011` when its worktree changes a Terraform root that another active worktree of the repo changes too. The check reads the radar's last scan and starts no git call. It lets the launch go when the radar has no scan for that folder. A shared code file never blocks. Pause the radar with `sindri services pause worktree-collision-radar`.
 
+## Assigned to me boards
+
+A board can follow the open Linear issues assigned to the person whose key the profile holds, from every team and
+project. It binds the workspace id and user id, never the display name.
+
+| What | CLI | API | MCP |
+|---|---|---|---|
+| Make one | `sindri board create <name> --assigned-to-me` | `POST /sindri/boards` with `"assignedToMe": true` | `board_create` with `assignedToMe: true` |
+| Connect a manual board | `sindri board assign <board>` | `POST /sindri/boards/{board}/assignee` | none |
+| Refresh | `sindri board sync <board>` | `POST /sindri/boards/{board}/sync-linear` | `board_sync_linear` |
+
+In the app, choose **Assigned to me** in Add board, or **Follow my Linear assignments** in a board's settings.
+The `board-linear-sync` service refreshes these boards every two minutes.
+
+- The board shows only the cards of the last completed read. It shows no PR-only and no session-only cards.
+- Triage and backlog issues go to Backlog, unstarted to To Do, started to In Progress, and a started state whose
+  name has "review" to In Review. Completed, canceled and duplicate issues aren't on the board.
+- An issue that is unassigned or closed leaves the board. Its card, links and history are kept, and the same card
+  returns with the issue. Board settings lists kept cards under **Saved cards**.
+- A failed or partial read changes nothing. The read stops at 100 pages, 5,000 issues or 30 seconds.
+- The owner and any agent session can make, connect, read and sync such a board.
+- A card can't be added by hand. Triage and project boards can't be connected.
+- Sindri only reads from Linear.
+
 ## Board cards (`sindri board card`)
 
 One piece of work is one card. Its id comes from the board and the work (the Linear issue's id, or `--local-key` for work with no ticket), so the same work sent twice is one card. `IBoardCards` is the only writer: the verbs, MCP `board_*` tools, workflows (`board_create`, `board_card_upsert`) and the PR sweep all write through it. Both the owner and an authenticated agent session may run every board and card verb (no caller gets `SND-AUTH-002`); every ledger event carries the real caller (`human:*`, `session:*`, or `service:workflow`). Background automation (workflow runs, PR sweep, revert watch) still obeys `hands_off` (`SND-BOARD-003`).

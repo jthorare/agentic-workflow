@@ -55,6 +55,11 @@ internal static class BoardEndpoints
             var synced = await service.Handle(new SyncBoardLinearRequest(board), ct).ConfigureAwait(false);
             return !synced.IsError && Fenced(callers, fence) ? fencing.LinearSynced(synced.Value) : synced.ToHttpResult();
         });
+        _ = group.MapPost("/boards/{board}/assignee", static async Task<IResult> (string board, string? fence, IService<SetBoardAssigneeRequest, SyncBoardLinearResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var synced = await service.Handle(new SetBoardAssigneeRequest(board), ct).ConfigureAwait(false);
+            return !synced.IsError && Fenced(callers, fence) ? fencing.LinearSynced(synced.Value) : synced.ToHttpResult();
+        });
         return MapCardWrites(group);
     }
 

@@ -23,7 +23,7 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
             return null;
         }
 
-        var activeBoards = boardsResult.Value.Where(static b => !b.Archived).ToList();
+        var activeBoards = boardsResult.Value.Where(static b => !b.Archived && b.Assignee is null).ToList();
         if (activeBoards.Count == 0)
         {
             return null;

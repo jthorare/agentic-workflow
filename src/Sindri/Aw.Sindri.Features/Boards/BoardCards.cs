@@ -127,6 +127,11 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return card.Error;
         }
 
+        if (card.Value is null && board.Value.Assignee is not null && !upsert.Synced)
+        {
+            return SindriErrors.InvalidInput.With("this board only holds your assigned Linear issues; add this card to a manual board");
+        }
+
         var step = new UpsertStep(upsert, id, board.Value, grant);
         var prLines = await CheckOptionalPrimaryPr(step, card.Value, cancellationToken).ConfigureAwait(false);
         if (prLines.IsError)

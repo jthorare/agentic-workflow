@@ -94,6 +94,7 @@ internal static partial class BoardTools
             ["name"] = ContextTools.Property("string", "Board name, 1 to 80 characters on one line"),
             ["repo"] = ContextTools.Property("string", "Optional profile repo name or owner/name whose open PRs this board reads"),
             ["projectKey"] = ContextTools.Property("string", "Optional Linear project key ('linear:project/<id>') or attached project id ('prj_...') to pull Linear issues from"),
+            ["assignedToMe"] = ContextTools.Property("boolean", "True makes a board of the connected Linear user's open assigned issues across projects; not with projectKey"),
         }, required: ["name"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },
     };

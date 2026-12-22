@@ -69,11 +69,18 @@ internal partial interface ISindriApi
     /// <returns>The created board or an error.</returns>
     public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken);
 
-    /// <summary>POST /sindri/boards/{board}/sync-linear: pulls issues from the board's linked Linear project.</summary>
-    /// <param name="api">The base URL.</param>
+    /// <summary>POST /sindri/boards/{board}/assignee: the owner connects a manual board to their Linear assignments and syncs it.</summary>
+    /// <param name="api">The control plane.</param>
     /// <param name="board">The board id.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>Sync counts or an error.</returns>
+    /// <returns>The counts, the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<SyncBoardLinearResult>> AssignBoard(Uri api, string board, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/boards/{board}/sync-linear: pulls issues from the board's linked Linear project.</summary>
+    /// <param name="api">The control plane.</param>
+    /// <param name="board">The board id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The counts, the API's refusal, or SND-UI-002/003.</returns>
     public Task<Result<SyncBoardLinearResult>> SyncBoardLinear(Uri api, string board, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/board-cards: adds or upserts a card on a board.</summary>
