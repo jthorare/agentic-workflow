@@ -229,12 +229,7 @@ public sealed class PrePushGuardTests : IDisposable
     private static async Task<(int Exit, string Error)> RunHook(string hook, string? worktree, string pushed, int scanExit)
     {
         using var bin = new TempHome();
-        var stub = Path.Combine(bin.Path, "sindri");
-        await File.WriteAllTextAsync(stub, "#!/bin/sh\nexit " + scanExit.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n", Token);
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(stub, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
+        _ = ExecutableScript.Write(Path.Combine(bin.Path, "sindri"), "exit " + scanExit.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n");
 
         var start = new ProcessStartInfo("sh", [hook, "origin", "url"]) { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardError = true };
         _ = start.Environment.Remove("AW_SINDRI_WORKTREE");
