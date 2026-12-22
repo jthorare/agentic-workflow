@@ -13,7 +13,7 @@ public sealed class PrFetchDiagnosticsTests
     [InlineData("git@github.com: Permission denied (publickey).", "check credentials")]
     [InlineData("fatal: The requested URL returned error: 403", "check credentials")]
     [InlineData("fatal: unable to access origin: Connection timed out", "whether origin is reachable")]
-    [InlineData("remote: Repository not found.", "whether origin is reachable")]
+    [InlineData("remote: Repository not found.", "check the repository path, credentials and read permission")]
     public void A_fetch_failure_distinguishes_missing_refs_from_access_errors_and_uncertain_causes(string error, string advice)
     {
         var message = PrHeadFetch.FetchFailure(7, new GitRun(128, string.Empty, error));
