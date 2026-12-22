@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.StopProcess;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Server;
@@ -163,6 +164,45 @@ public sealed class StopProcessTests
             .Handle(new StopProcessRequest(StopReason.Stop), Token);
 
         Assert.Equal(successors, (await tokens.Read(Token)).Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task StopProcess_ends_the_launched_sessions_after_the_worker_and_while_the_lease_is_held()
+    {
+        _ = await _h.HoldLease();
+        var workerStopped = false;
+        _runtime.Track(Task.CompletedTask, () => workerStopped = true);
+        var launches = new ObservedShutdown(() => (workerStopped, _h.Held.Current is not null, _h.Shutdown.Requested));
+
+        _ = await new StopProcessService(_h.Held, _h.Store, _h.Store, _h.Events, _h.Shutdown, Records(new InMemoryEndpointFile()), _runtime, launches)
+            .Handle(new StopProcessRequest(StopReason.Stop), Token);
+
+        Assert.Equal((true, true, false), launches.Seen);   // why: without the lease the end can't be recorded, and the session reads as live until the sweep calls it lost
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task StopProcess_still_releases_the_lease_and_shuts_down_when_ending_the_sessions_throws()
+    {
+        _ = await _h.HoldLease();
+        var launches = new ObservedShutdown(static () => throw new IOException("the disk is full (fixture)"));
+
+        var stopped = await new StopProcessService(_h.Held, _h.Store, _h.Store, _h.Events, _h.Shutdown, Records(new InMemoryEndpointFile()), _runtime, launches)
+            .Handle(new StopProcessRequest(StopReason.Stop), Token);
+
+        Assert.True(stopped.IsSuccess);
+        Assert.True((await _h.Store.Read(Token)).Value!.Released);
+        Assert.True(_h.Shutdown.Requested);
+    }
+
+    private sealed class ObservedShutdown(Func<(bool, bool, bool)> observe) : ILaunchShutdown
+    {
+        public (bool, bool, bool)? Seen { get; private set; }
+
+        public ValueTask<int> StopAll(CancellationToken cancellationToken)
+        {
+            Seen = observe();
+            return ValueTask.FromResult(0);
+        }
     }
 
     [Fact, Trait("Lane", "unit")]
