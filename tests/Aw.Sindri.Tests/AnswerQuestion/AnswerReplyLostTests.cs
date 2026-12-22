@@ -17,6 +17,7 @@ namespace Aw.Sindri.Tests.AnswerQuestion;
 [Lane(TestLane.Unit)]
 public sealed class AnswerReplyLostTests
 {
+    private const string Batch = "morning-check@1:1/each/0";
     private static readonly NodeId _ask = NodeId.From("ask");
 
     private readonly FakeTimeProvider _clock = new();
@@ -64,6 +65,39 @@ public sealed class AnswerReplyLostTests
         var again = await _delivery.Deliver(answer, expected: null, Token);
 
         Assert.Equal((true, true), (first.IsSuccess, again.IsSuccess));
+        _ = Assert.Single(_h.Store.Events, IsAnswered);
+    }
+
+    [Theory]
+    [InlineData(WorkflowRunStatus.Running)]
+    [InlineData(WorkflowRunStatus.Succeeded)]
+    public async Task The_same_answer_to_a_loop_item_sent_again_is_done_and_recorded_once(WorkflowRunStatus status)
+    {
+        var answer = Yes(await AskedRun(status, item: 2)) with { Item = 2 };
+        _answerer.Held = answer with { BatchWorkflow = Batch };
+
+        _answerer.Fail = status == WorkflowRunStatus.Running ? null : SindriErrors.GraphNotWaiting.With("'ask' is not waiting for an answer");
+        var first = await _delivery.Deliver(answer, expected: null, Token);
+        _answerer.Fail = SindriErrors.GraphNotWaiting.With("'ask' is not waiting for an answer");
+        var again = await _delivery.Deliver(answer, expected: null, Token);
+
+        Assert.True(first.IsSuccess, first.IsError ? first.Error.Message : null);
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        _ = Assert.Single(_h.Store.Events, IsAnswered);
+    }
+
+    [Fact]
+    public async Task Another_answer_to_a_loop_item_after_it_was_recorded_is_refused_naming_what_the_run_took()
+    {
+        var answer = Yes(await AskedRun(item: 2)) with { Item = 2 };
+        _ = await _delivery.Deliver(answer, expected: null, Token);
+        _answerer.Fail = SindriErrors.GraphNotWaiting.With("'ask' is not waiting for an answer");
+        _answerer.Held = answer;
+
+        var refused = await _delivery.Deliver(answer with { Choice = "no" }, expected: null, Token);
+
+        Assert.Equal(SindriErrors.GraphNotWaiting.Code, refused.Error.Code);
+        Assert.Contains("already answered with 'yes' by human:app", refused.Error.Message, StringComparison.Ordinal);
         _ = Assert.Single(_h.Store.Events, IsAnswered);
     }
 
@@ -162,13 +196,13 @@ public sealed class AnswerReplyLostTests
     }
 
     // A run whose node asked its question: the run row and the ledger's 'workflow.question'.
-    private async Task<WorkflowRunId> AskedRun(WorkflowRunStatus status = WorkflowRunStatus.Running)
+    private async Task<WorkflowRunId> AskedRun(WorkflowRunStatus status = WorkflowRunStatus.Running, int? item = null)
     {
         var grant = await _h.HoldLease();
         var id = WorkflowRunId.Of(WorkflowSlug.From("morning-check"), 1, 1);
         _ = (await _runs.Insert(new WorkflowRun(id, WorkflowId.From("WF-00000000000000000000000000000001"), 1, "{\"kind\":\"manual\"}", status, Outputs: null, Error: null, ItemId: null, _clock.GetUtcNow(), EndedAt: null), Token)).Value;
-        var question = new WorkflowQuestionPayload(id, _ask, "Ship?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow");
-        _ = (await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, question, $"workflow.question:{id.Value}:ask"), grant, Token)).Value;
+        var question = new WorkflowQuestionPayload(id, _ask, "Ship?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow") { Item = item, BatchWorkflow = item is null ? null : Batch };
+        _ = (await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, question, QuestionAsks.Key(EventTypes.WorkflowQuestion, id, _ask, item)), grant, Token)).Value;
         return id;
     }
 }
