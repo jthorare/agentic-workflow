@@ -124,7 +124,7 @@ internal sealed partial class PollConnectionsService(
         }
 
         foreach (var cursor in saved.Where(c => c.Value is not null && !watched.Contains((c.Connection, c.Kind.Key))
-            && (groups.Unobserved is null || !BoardPrObservations.Observes(c.Kind))))   // why: a failed observation step knows no observation group, so their cursors keep their place
+            && !(BoardPrObservations.Observes(c.Kind) && (groups.Unobserved is not null || groups.Away?.Contains(c.Connection) == true))))   // why: a failed step or a disconnected connection has no observation group for now, so the cursor keeps its place
         {
             var written = await cursors.Save(cursor with { Value = null, UpdatedAt = now }, cancellationToken).ConfigureAwait(false);
             if (written.IsError)

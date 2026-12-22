@@ -7,6 +7,11 @@
     <Project Path="src/Executor/Aw.Executor.Host/Aw.Executor.Host.csproj" />
     <Project Path="src/Redaction/Aw.Redaction/Aw.Redaction.csproj" />
   </Folder>
+  <Folder Name="/src/RemoteLink/">
+    <Project Path="src/RemoteLink/Aw.RemoteLink.Core/Aw.RemoteLink.Core.csproj" />
+    <Project Path="src/RemoteLink/Aw.RemoteLink.Features/Aw.RemoteLink.Features.csproj" />
+    <Project Path="src/RemoteLink/Aw.RemoteLink.Infrastructure/Aw.RemoteLink.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Transcripts/">
     <Project Path="src/Transcripts/Aw.Transcripts.Core/Aw.Transcripts.Core.csproj" />
     <Project Path="src/Transcripts/Aw.Transcripts.Features/Aw.Transcripts.Features.csproj" />
@@ -139,5 +144,7 @@
     <Project Path="tests/Aw.Sindri.Toolkit.Tests/Aw.Sindri.Toolkit.Tests.csproj" />
     <Project Path="tests/Aw.Transcripts.Tests/Aw.Transcripts.Tests.csproj" />
     <Project Path="tests/Aw.Transcripts.Testing/Aw.Transcripts.Testing.csproj" />
+    <Project Path="tests/Aw.RemoteLink.Tests/Aw.RemoteLink.Tests.csproj" />
+    <Project Path="tests/Aw.RemoteLink.Testing/Aw.RemoteLink.Testing.csproj" />
   </Folder>
 </Solution>

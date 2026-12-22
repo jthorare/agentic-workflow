@@ -52,7 +52,7 @@ public sealed class CardRunProgressTests
         _h.Progress,
         new FixedCallerContextAccessor(A.Caller().Human().Build()),
         _launchFiles,
-        new CardRunProgressReader(_liveness, _runStore, _workflowStore));
+        new CardRunProgressReader(_liveness, _runStore, _workflowStore, _h.Slice.Clock));
 
     private async Task SeedBoardAndWorkflow(BoardCardId cardId)
     {
@@ -157,6 +157,28 @@ public sealed class CardRunProgressTests
         await _h.Fold(EventTypes.LaunchOwnerWaiting, new LaunchOwnerWaiting(A.FirstLaunchId, A.FirstItemId, "question", "Pick option A or B?", "/tmp/result.json"));
         var waitingRun = Assert.Single((await Service().Handle(new GetBoardsRequest(_board.Value), Token)).Value.Board!.Cards).LatestRun!;
         Assert.Equal(("waiting", "Pick option A or B?", "waiting"), (waitingRun.Status, waitingRun.WaitingQuestion, waitingRun.Steps![0].Status));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_queued_test_run_shows_the_lock_it_waits_for_while_its_wait_file_is_fresh()
+    {
+        var cardId = BoardCardId.From("crd-queued-1");
+        await SeedBoardAndWorkflow(cardId);
+        var runId = WorkflowRunId.From("stage-build@1:5");
+        const string trigger = """{"kind":"board_binding","payload":{"cardId":"crd-queued-1"}}""";
+        var t0 = _h.Slice.Clock.GetUtcNow();
+        _ = await _runStore.Insert(new WorkflowRun(runId, _wfId, Revision: 1, trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, t0, EndedAt: null), Token);
+        _ = await RecordStep(runId, "bugfix", NodeRunStatus.Running, t0);
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runId, _wfId, Revision: 1, trigger, "owner", WorkflowRunMode.Live));
+        await FoldLaunch(A.FirstLaunchId, runId, "bugfix");
+        async Task<BoardCardRunSummary> Card() => Assert.Single((await Service().Handle(new GetBoardsRequest(_board.Value), Token)).Value.Board!.Cards).LatestRun!;
+
+        _launchFiles.LockWaits[A.FirstLaunchId] = new LaunchLockWait("qa-stack", t0, _h.Slice.Clock.GetUtcNow());
+        var queued = await Card();
+        Assert.Equal(("running", new BoardCardLockWait("qa-stack", t0)), (queued.Status, queued.LockWait));
+
+        _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));   // nobody rewrote the file: the waiter is gone
+        Assert.Null((await Card()).LockWait);
     }
 
     [Fact, Trait("Lane", "unit")]

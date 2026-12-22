@@ -177,6 +177,25 @@ public sealed class MateStarterTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_profile_that_observes_pull_requests_starts_the_mate_watching()
+    {
+        var profiles = new InMemoryProfiles
+        {
+            Live = new LoadedProfile(
+                new SindriProfile(1, "owner", Workflow: new WorkflowSettings(Poll: new PollSettings(ObserveBoardPrs: true))),
+                ProfileHash.From(new string('a', 64)),
+                "/tmp/profile.yaml"),
+        };
+
+        var started = await Starter(profiles).Start(4111, TestContext.Current.CancellationToken);
+
+        Assert.False(started.IsError);
+        var argv = Assert.Single(_host.Started).Argv;
+        Assert.Contains("sindri mate watch --until-event --json", argv[5], StringComparison.Ordinal);
+        Assert.Equal("Start the Sindri event watch now, as your instructions describe.", argv[^1]);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void Mate_tool_policy_allows_full_owner_tools_and_rejects_blank_names()
     {
         string[] expectedAllowed =

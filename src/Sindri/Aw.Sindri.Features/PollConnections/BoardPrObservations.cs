@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Microsoft.Extensions.Logging;
 
@@ -49,12 +50,12 @@ internal sealed partial class BoardPrObservations(IViewReader views, IConnection
     // why: a provider word goes into the ledger only as a short code
     private static string Code(string? word) => word is { Length: > 0 and <= 32 } && word.All(static c => char.IsAsciiLetterLower(c) || c == '_') ? word : Other;
 
-    internal async ValueTask<Result<IReadOnlyList<PollGroup>>> Merge(IReadOnlyList<PollGroup> groups, CancellationToken cancellationToken)
+    internal async ValueTask<Result<CollectedGroups>> Merge(IReadOnlyList<PollGroup> groups, CancellationToken cancellationToken)
     {
         var linked = await Linked(cancellationToken).ConfigureAwait(false);
         if (linked.IsError || linked.Value.Count == 0)
         {
-            return linked.IsError ? linked.Error : Results.Success(groups);
+            return linked.IsError ? linked.Error : new CollectedGroups(groups);
         }
 
         var covered = await Covered(linked.Value, cancellationToken).ConfigureAwait(false);
@@ -64,7 +65,7 @@ internal sealed partial class BoardPrObservations(IViewReader views, IConnection
         }
 
         var merged = groups.ToDictionary(static g => (g.Connection, g.Kind.Key));
-        foreach (var (connection, repos) in covered.Value)
+        foreach (var (connection, repos) in covered.Value.Groups)
         {
             foreach (var kind in _kinds)
             {
@@ -74,7 +75,9 @@ internal sealed partial class BoardPrObservations(IViewReader views, IConnection
             }
         }
 
-        return Results.Success<IReadOnlyList<PollGroup>>([.. merged.OrderBy(static p => p.Key.Connection.ToString(), StringComparer.Ordinal).ThenBy(static p => p.Key.Key, StringComparer.Ordinal).Select(static p => p.Value)]);
+        return new CollectedGroups(
+            [.. merged.OrderBy(static p => p.Key.Connection.ToString(), StringComparer.Ordinal).ThenBy(static p => p.Key.Key, StringComparer.Ordinal).Select(static p => p.Value)],
+            Away: covered.Value.Away);
     }
 
     // every repository a card's primary PR or PR link names
@@ -107,7 +110,7 @@ internal sealed partial class BoardPrObservations(IViewReader views, IConnection
         return repos;
     }
 
-    private async ValueTask<Result<List<(ConnectionName Connection, IReadOnlySet<string> Repos)>>> Covered(HashSet<string> linked, CancellationToken cancellationToken)
+    private async ValueTask<Result<(List<(ConnectionName Connection, IReadOnlySet<string> Repos)> Groups, IReadOnlySet<ConnectionName> Away)>> Covered(HashSet<string> linked, CancellationToken cancellationToken)
     {
         var listed = await connections.List(cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
@@ -138,7 +141,9 @@ internal sealed partial class BoardPrObservations(IViewReader views, IConnection
             LogUncovered(logger, left.Count, string.Join(", ", left.Order(StringComparer.Ordinal)));
         }
 
-        return covered;
+        var away = listed.Value.Where(static c => c.Status != ConnectionStatus.Connected && string.Equals(c.Preset, Preset, StringComparison.Ordinal))
+            .Select(static c => c.Name).ToHashSet();
+        return (covered, away);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No connected GitHub connection reads {Count} linked repository(ies): {Repos}. Their pull request changes are not observed")]
