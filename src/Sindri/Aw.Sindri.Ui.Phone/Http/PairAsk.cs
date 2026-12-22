@@ -1,4 +1,4 @@
-namespace Aw.RemoteLink.Infrastructure.Http;
+namespace Aw.Sindri.Ui.Phone.Http;
 
 /// <summary>The body of 'POST /app/pair'.</summary>
 /// <param name="Code">The pair code.</param>

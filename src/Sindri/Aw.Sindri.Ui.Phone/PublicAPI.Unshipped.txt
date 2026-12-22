@@ -1,4 +1,10 @@
 #nullable enable
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Check(int localPort, Aw.RemoteLink.Core.DeviceCredential! credential, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.CheckAnswer!>
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Dispose() -> void
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.ForwardedHttp(System.TimeProvider! clock) -> void
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Pair(int localPort, Aw.RemoteLink.Core.PairCode! code, string! deviceName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.RemoteLink.Core.PairedDevice!>!>
+Aw.Sindri.Ui.Phone.Http.ForwardedHttp.Reached(int localPort, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.RemoteLink.Core.ReachedAnswer!>
 Aw.Sindri.Ui.Phone.Platform.IAppLock
 Aw.Sindri.Ui.Phone.Platform.IAppLock.IsAvailable.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IAppLock.Name.get -> string!

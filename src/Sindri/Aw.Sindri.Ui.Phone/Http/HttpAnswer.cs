@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace Aw.RemoteLink.Infrastructure.Http;
+namespace Aw.Sindri.Ui.Phone.Http;
 
 /// <summary>What came back: the status and the body, which is empty when it was over the size limit.</summary>
 /// <param name="Status">The status code.</param>

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Aw.RemoteLink.Infrastructure.Http;
+namespace Aw.Sindri.Ui.Phone.Http;
 
 /// <summary>The JSON context of the calls through the forward; used only through 'AwJson.CreateOptions'.</summary>
 [JsonSerializable(typeof(ReadyWire))]

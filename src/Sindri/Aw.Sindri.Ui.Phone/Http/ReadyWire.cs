@@ -1,4 +1,4 @@
-namespace Aw.RemoteLink.Infrastructure.Http;
+namespace Aw.Sindri.Ui.Phone.Http;
 
 /// <summary>The answer of 'GET /app/ready'.</summary>
 /// <param name="Service">What answers: 'sindri-remote'.</param>

@@ -1,4 +1,4 @@
-namespace Aw.RemoteLink.Infrastructure.Http;
+namespace Aw.Sindri.Ui.Phone.Http;
 
 /// <summary>The answer of 'POST /app/pair'.</summary>
 /// <param name="DeviceId">The device id.</param>

@@ -6,12 +6,14 @@ using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.RemoteLink.Core;
 
-namespace Aw.RemoteLink.Infrastructure.Http;
+namespace Aw.Sindri.Ui.Phone.Http;
 
 /// <summary>
 /// The three calls through the forward. It goes only to 127.0.0.1: no proxy, no redirect and no cookie, so a secret can't go on to an address an answer names.
 /// </summary>
-internal sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
+#pragma warning disable CA1515 // Public for the head that composes the link; the link library's tests also compile this file into their test program.
+public sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
+#pragma warning restore CA1515
 {
     private const string Service = "sindri-remote";
     private const string MarkerHeader = "X-Sindri-Remote";
@@ -22,6 +24,7 @@ internal sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
     private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(ForwardedJsonContext.Default);
     private readonly HttpClient _http = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false }) { Timeout = Timeout.InfiniteTimeSpan };
 
+    /// <inheritdoc />
     // A server error says nothing about who answers, so it reads as no answer: calling it another program would end the link for good.
     public async ValueTask<ReachedAnswer> Reached(int localPort, CancellationToken cancellationToken)
     {
@@ -37,6 +40,7 @@ internal sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
             : ReachedAnswer.NotSindri;
     }
 
+    /// <inheritdoc />
     public async ValueTask<Result<PairedDevice>> Pair(int localPort, PairCode code, string deviceName, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(code);
@@ -60,6 +64,7 @@ internal sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
             : RemoteLinkErrors.AnswerUnreadable.With("the pair answer has no device or no credential");
     }
 
+    /// <inheritdoc />
     public async ValueTask<CheckAnswer> Check(int localPort, DeviceCredential credential, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(credential);
@@ -78,6 +83,7 @@ internal sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
         };
     }
 
+    /// <inheritdoc />
     public void Dispose() => _http.Dispose();
 
     private static HttpRequestMessage Ask(HttpMethod method, int localPort, string path) =>
@@ -96,7 +102,9 @@ internal sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
             using var answer = await _http.SendAsync(ask, HttpCompletionOption.ResponseHeadersRead, ends.Token).ConfigureAwait(false);
             return new HttpAnswer(answer.StatusCode, await Body(answer, ends.Token).ConfigureAwait(false));
         }
+#pragma warning disable CA1031 // Any failure of the call is "no answer"; only the caller's own cancellation is thrown on.
         catch (Exception)
+#pragma warning restore CA1031
         {
             cancellationToken.ThrowIfCancellationRequested();
             return null;
