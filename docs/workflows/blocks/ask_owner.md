@@ -13,6 +13,7 @@ Asks a question and waits for the answer. The question is a row on the Needs-you
 | `observed` | text, optional | What was seen and led to the question. |
 | `recommended` | text, optional | The answer you recommend. With choices it must be one of them. It is shown, never picked for the owner. |
 | `tradeoff` | text, optional | What the recommended answer costs. |
+| `action` | text, optional | The verb the node takes once answered, such as `comment` or `push`. The inbox triage answers only harmless verbs (`comment`, `label`, `note`, `record`, `report`, `read`, `review`, `answer`, `triage`, `retry`, `rerun`, `continue`, `skip`) and holds every other one for you. |
 | `proof` | list of text, optional | Links and references that back the question up. |
 
 ## Outputs

@@ -17,8 +17,10 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     private readonly ISindriApi _api;
     private readonly Preferences _preferences;
     private readonly ITerminalConnector? _connector;
+    private readonly TimeProvider _clock;
     private readonly BoardCardPorts _ports;
     private readonly Dictionary<(int Kind, string Id), BoardCardViewModel> _cards = [];
+    private IReadOnlyList<string> _boardColumns = [];
     private Uri? _url;
     private string? _board;   // the board picked, or the first one
     private string? _drawn;   // the board whose cards are drawn
@@ -33,9 +35,10 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     /// <param name="preferences">The app's local preferences: the rollback flag and the switcher's pick.</param>
     /// <param name="launcher">Opens a PR's link; none opens nothing.</param>
     /// <param name="connector">Opens a live terminal stream for inline Peek; none shows an honest unavailable status.</param>
-    internal BoardHubViewModel(ISindriApi api, Preferences preferences, ILauncher? launcher = null, ITerminalConnector? connector = null)
+    /// <param name="clock">Clock for live workflow run elapsed times and heartbeat staleness; defaults to <see cref="TimeProvider.System"/>.</param>
+    internal BoardHubViewModel(ISindriApi api, Preferences preferences, ILauncher? launcher = null, ITerminalConnector? connector = null, TimeProvider? clock = null)
     {
-        (_api, _preferences, _connector) = (api, preferences, connector);
+        (_api, _preferences, _connector, _clock) = (api, preferences, connector, clock ?? TimeProvider.System);
         LinkLaunch = new LinkLaunch(launcher ?? NullLauncher.Instance);
         _ports = new BoardCardPorts(
             FocusRex,
@@ -45,8 +48,12 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
             SetCardHandsOffAsync,
             SelectCard,
             OpenPeek,
-            RunCardWorkflowAsync);
+            RunCardWorkflowAsync,
+            FocusRexSession,
+            RequestOpenWorkflowRun,
+            _clock);
         WirePeekTerminal();
+        WireDetailTerminal();
     }
 
     /// <summary>Opens a card's PR link and keeps the system's answer; <see cref="LinkLaunch.FailedText"/> is the line the board shows after a refusal.</summary>
@@ -249,6 +256,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
         _peekSessionEnds?.Cancel();
         _peekSessionEnds?.Dispose();
         _peekSessionEnds = null;
+        StopDetailSession();
     }
 
     private void CancelShown()

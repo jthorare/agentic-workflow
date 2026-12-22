@@ -99,10 +99,18 @@
           <TextBlock Classes="caption quiet" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
 
+        <!-- Worktrees git did not answer for in time: their rows say so, and this line counts them once and offers the read again. -->
+        <WrapPanel x:Name="WorktreesNotRead" Margin="16,8" ItemSpacing="12" LineSpacing="8" IsVisible="{Binding HasNotRead}">
+          <Border VerticalAlignment="Center" AutomationProperties.Name="{Binding NotReadText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock x:Name="WorktreesNotReadText" Classes="caption" Text="{Binding NotReadText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Button x:Name="WorktreesReadAgain" Content="{Binding RetryText}" Click="OnRetry" AutomationProperties.Name="{Binding RetryText}" />
+        </WrapPanel>
+
         <ItemsControl x:Name="WorktreeRows" ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="wt:WorktreeRowViewModel">
-              <Border x:Name="WorktreeFrame" Classes="worktree-row" Focusable="True" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+              <Border x:Name="WorktreeFrame" Classes="worktree-row" Focusable="True" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding DirtyTip}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
                 <StackPanel Spacing="8">
                   <DockPanel LastChildFill="True">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding ShowActions}">
@@ -114,7 +122,7 @@
                     <StackPanel Spacing="4">
                       <WrapPanel ItemSpacing="8" LineSpacing="4">
                         <TextBlock x:Name="WorktreeTitle" Classes="body-strong" Text="{Binding TitleText}" VerticalAlignment="Center" />
-                        <Border x:Name="WorktreeDirtyBadge" Classes="badge" IsVisible="{Binding IsDirty}" VerticalAlignment="Center">
+                        <Border x:Name="WorktreeDirtyBadge" Classes="badge" IsVisible="{Binding IsDirty}" VerticalAlignment="Center" ToolTip.Tip="{Binding DirtyTip}">
                           <TextBlock Classes="caption" Text="{Binding DirtyText}" />
                         </Border>
                         <Border x:Name="WorktreeMissingBadge" Classes="badge" IsVisible="{Binding IsMissing}" VerticalAlignment="Center">

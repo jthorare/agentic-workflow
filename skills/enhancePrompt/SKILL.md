@@ -38,15 +38,15 @@ echo "prompt-file: $AW_DIR/prompts/$(date +%Y%m%d-%H%M%S).md"
 2. The request, word for word: `<the user's request>`.
 3. The working directory, and `PROMPT_FILE=<the path from step 1>`.
 
-Read only its answer: `verdict`, `artifact` and five lines (docs, goal, constraints, out of scope, done when). Never
-open the docs yourself. Open the prompt file only to answer a question the five lines leave open, and then only the
-lines you need. A host with no subagent tool runs the same brief in this session.
+Read only its answer: `verdict`, `artifact`, `docs` and the six contract lines. The contract lines are goal, scope,
+precedent, constraints, verify and done when. Never open the docs yourself. Open the prompt file only to answer a question those
+lines leave open, and then only the lines you need. A host with no subagent tool runs the same brief in this session.
 
 When the answer says `no project docs found`, say so to the user and offer to enhance from the conversation alone.
 
 ### 3. Weigh a peer-agent dialogue
 
-Decide from the five lines whether a peer agent on another provider would help (Codex when you are Claude Code or
+Decide from the contract lines whether a peer agent on another provider would help (Codex when you are Claude Code or
 Cursor; Claude Code when you are Codex). The user carries the prompt to that session; this skill doesn't send it.
 Recommend it **only** when one of these holds:
 
@@ -83,14 +83,20 @@ Print this block, built from the subagent's answer, then the prompt file's path:
 
 **Docs:** read <N>, skipped <M> (each one, with why, in the prompt file); or: no project docs found
 
-**Full task:**
+**Turn-0 contract:**
 - **Goal:** <goal line>
+- **Scope:** <scope line: in, then out>
+- **Precedent:** <precedent line: at least one existing file:line to copy>
 - **Constraints:** <constraints line>
-- **Out of scope:** <out of scope line>
+- **Verify:** <verify line: at least one command that runs>
 - **Done when:** <done when line>
 
 prompt-file: <absolute path>
 ```
+
+These six lines are the Turn-0 contract (`docs/conventions/prompting-playbook.md` in the toolkit). A `Precedent` line
+without a `file:line`, or a `Verify` line without a command, is a gap: say which one is missing under the block. With no
+project docs, `Precedent` says `none found` and `Verify` names the check the person must supply.
 
 Add the peer-agent section after it when step 3 wrote one.
 

@@ -66,25 +66,50 @@ internal static class TmuxLaunchScript
         _ = script.Append("rm -rf -- ").Append(Quote(dir)).Append('\n');
         if (session.CleanEnvironment)
         {
-            // 'env -i' drops everything the tmux server handed down; TERM is the pane's own, so the agent still finds a terminal type
-            _ = script.Append("exec env -i \"TERM=$TERM\" ");
-            foreach (var (key, value) in session.Env)
-            {
-                _ = script.Append(Quote(key + "=" + value)).Append(' ');
-            }
-
-            _ = script.AppendJoin(' ', session.Argv.Select(Quote)).Append("\n}\n");
+            AppendClean(script, session);
             return script.ToString();
+        }
+
+        AppendInherited(script, session);
+        return script.ToString();
+    }
+
+    private static void AppendClean(StringBuilder script, HostSession session)
+    {
+        _ = script.Append("exec env -i \"TERM=${TERM:-tmux-256color}\" ");
+        if (!session.Env.ContainsKey("COLORTERM"))
+        {
+            _ = script.Append("'COLORTERM=truecolor' ");
         }
 
         foreach (var (key, value) in session.Env)
         {
-            _ = script.Append("export ").Append(key).Append('=').Append(Quote(value)).Append('\n');
+            _ = script.Append(Quote(key + "=" + SafeValue(key, value))).Append(' ');
+        }
+
+        _ = script.AppendJoin(' ', session.Argv.Select(Quote)).Append("\n}\n");
+    }
+
+    private static void AppendInherited(StringBuilder script, HostSession session)
+    {
+        _ = script.Append("if [ -z \"${TERM:-}\" ] || [ \"$TERM\" = dumb ]; then export TERM=tmux-256color; fi\n");
+        if (!session.Env.ContainsKey("COLORTERM"))
+        {
+            _ = script.Append("export COLORTERM=truecolor\n");
+        }
+
+        foreach (var (key, value) in session.Env)
+        {
+            _ = script.Append("export ").Append(key).Append('=').Append(Quote(SafeValue(key, value))).Append('\n');
         }
 
         _ = script.Append("exec ").AppendJoin(' ', session.Argv.Select(Quote)).Append("\n}\n");
-        return script.ToString();
     }
+
+    private static string SafeValue(string key, string value) =>
+        string.Equals(key, "TERM", StringComparison.Ordinal) && (string.IsNullOrWhiteSpace(value) || string.Equals(value, "dumb", StringComparison.OrdinalIgnoreCase))
+            ? "tmux-256color"
+            : value;
 
     /// <summary>Removes <paramref name="dir"/>; an IO error is ignored (best effort).</summary>
     /// <param name="dir">The directory.</param>

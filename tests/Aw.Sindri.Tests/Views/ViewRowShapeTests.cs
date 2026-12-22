@@ -9,6 +9,7 @@ using Aw.Sindri.Core.ModelHistory;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Projects;
 using Aw.Sindri.Core.Todos;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Tests.Views;
@@ -20,15 +21,15 @@ namespace Aw.Sindri.Tests.Views;
 /// </summary>
 public sealed class ViewRowShapeTests
 {
-    private const int PinnedVersion = 47;
-    private const string PinnedShape = "2e069249e6a38f2d553c6cbcbd8be769d707cfcc28a2357919403080d19683ed";
+    private const int PinnedVersion = 50;
+    private const string PinnedShape = "af4fe24af965e392a4d0f5ed7ed6e07381fded60cb6d03d3fd14198e813ea155";
 
     private static readonly Type[] _rows =
     [
         typeof(ServiceRow), typeof(ProfileRow), typeof(ItemRow), typeof(AliasRow), typeof(TimelineRow), typeof(RequestRow),
         typeof(HumanDecisionRow), typeof(NeedsYouRowRecord), typeof(JobRow), typeof(LaunchRow), typeof(CodeIndexRow),
         typeof(ModelHistoryRow), typeof(RunScope), typeof(RunModel), typeof(StateOrder), typeof(ProjectAttachedRow), typeof(ProjectHiddenRow), typeof(WorkflowRunRow), typeof(ItemLinkRow), typeof(TodoRow), typeof(HomeRow), typeof(HomeEdge),
-        typeof(BoardRow), typeof(BoardCardRow), typeof(SessionLinkRow), typeof(WorktreeRow), typeof(BoardCardHistoryRow), typeof(BoardBindingRow),
+        typeof(BoardRow), typeof(BoardCardRow), typeof(SessionLinkRow), typeof(WorktreeRow), typeof(BoardCardHistoryRow), typeof(BoardBindingRow), typeof(InboxTriageRow),
     ];
 
     [Fact, Trait("Lane", "unit")]

@@ -38,14 +38,14 @@ internal sealed class WaitForPullRequestService(IPullRequests pulls, TimeProvide
         var started = clock.GetTimestamp();
         while (true)
         {
-            var read = await pulls.Get(link, cancellationToken).ConfigureAwait(false);
+            var read = await PrWaitReport.Read(pulls, link, until, cancellationToken).ConfigureAwait(false);
             if (read.IsError)
             {
                 return read.Error;
             }
 
             var elapsed = clock.GetElapsedTime(started);
-            var report = PrWaitReport.Of(read.Value, until);
+            var report = read.Value;
             if (report.Met || elapsed + interval > timeout)
             {
                 return Answer(report, timedOut: !report.Met, elapsed);

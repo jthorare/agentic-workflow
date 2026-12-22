@@ -2,13 +2,13 @@ using Aw.Sindri.Core.Events;
 
 namespace Aw.Sindri.Tests.Catalog;
 
-/// <summary>The twelve board, session-link and worktree event types (boards spec, views.db 0018) and the four card events of issue 5247 in the event catalog: public with ids only, each invalidating the boards view.</summary>
+/// <summary>The board, session-link and worktree event types (boards spec, views.db 0018) and the four card events of issue 5247 in the event catalog: public with ids only, each invalidating the boards view.</summary>
 public sealed class BoardEventCatalogTests
 {
     private static readonly string[] _types =
     [
         "board.created", "board.card.added", "board.card.moved", "board.card.pr.bound", "board.card.flags.set", "board.card.removed", "board.pr.closed",
-        "session.linked", "session.unlinked", "worktree.tracked", "worktree.pr.bound", "worktree.released",
+        "session.linked", "session.unlinked", "worktree.tracked", "worktree.pr.bound", "worktree.released", "collision.detected",
         "board.card.updated", "board.card.linked", "board.card.link.conflicted", "board.card.reopened",
     ];
 
@@ -16,7 +16,7 @@ public sealed class BoardEventCatalogTests
     // board.card.reopened carries the revert key for automated reopens (#5247) and the shared version key for manual reopens
     private static readonly string[] _versioned = ["board.card.moved", "board.card.pr.bound", "board.card.flags.set"];
 
-    /// <summary>The sixteen type names.</summary>
+    /// <summary>The seventeen type names.</summary>
     public static TheoryData<string> Types => [.. _types];
 
     [Theory, Trait("Lane", "unit")]

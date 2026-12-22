@@ -62,6 +62,34 @@ public sealed class OneOffWorktreesTests : IDisposable
         Assert.NotEqual(made[0].Value.Branch, made[1].Value.Branch, StringComparer.Ordinal);
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_main_checkout_on_a_feature_branch_still_starts_the_session_at_the_remote_default()
+    {
+        var (sut, repo) = await Rig();
+        var baseSha = await _repo!.Git("rev-parse", "HEAD");
+        _ = await _repo.Git("update-ref", "refs/remotes/origin/main", baseSha);
+        _ = await _repo.Git("checkout", "-q", "-b", "someone-elses-feature");
+        _ = await _repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "feature work");
+
+        var made = await sut.Make(repo, "fix-login", Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.ToString() : null);
+        Assert.Equal(baseSha, await TempGitRepo.GitOut(made.Value.Path, "rev-parse", "HEAD"), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task With_no_remote_default_the_session_starts_at_the_local_main()
+    {
+        var (sut, repo) = await Rig();
+        var mainSha = await _repo!.Git("rev-parse", "HEAD");
+        _ = await _repo.Git("checkout", "-q", "-b", "side");
+        _ = await _repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "side work");
+
+        var made = await sut.Make(repo, "fix-login", Token);
+
+        Assert.Equal(mainSha, await TempGitRepo.GitOut(made.Value.Path, "rev-parse", "HEAD"), StringComparer.Ordinal);
+    }
+
     private async Task<(OneOffWorktrees Sut, string Repo)> Rig()
     {
         _repo = await TempGitRepo.Create();

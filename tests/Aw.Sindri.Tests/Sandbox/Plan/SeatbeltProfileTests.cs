@@ -80,6 +80,7 @@ public sealed class SeatbeltProfileTests
         Assert.Equal("(allow default)", lines[1], StringComparer.Ordinal);
         Assert.True(Array.IndexOf(lines, "(deny network*)") < Array.IndexOf(lines, "(deny file-write* (subpath \"/\"))"));
         Assert.Contains("(allow file-write* (literal \"/dev/null\"))", lines, StringComparer.Ordinal);
+        Assert.Contains("(allow file-write* (literal \"/dev/ptmx\"))", lines, StringComparer.Ordinal);
         Assert.Contains("(allow file-write* (regex #\"^/dev/ttys[0-9]+$\"))", lines, StringComparer.Ordinal);
     }
 
@@ -187,14 +188,14 @@ public sealed class SeatbeltProfileTests
 
         var lines = Lines(Render(plan, p => p.Replace("/home/owner", "/c", StringComparison.Ordinal)));
 
-        foreach (var area in new[] { "(subpath \"/c/.agentic-workflow/sindri-app/workflow/areas/run-1\")", "(subpath \"" + SandboxPaths.SeatbeltTemp(plan.Launch) + "\")" })
+        foreach (var area in new[] { "(subpath \"/c/.agentic-workflow/sindri-app/workflow/areas/run-1\")", "(subpath \"" + SandboxPaths.SeatbeltTemp(plan.Launch) + "\")", "(regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\")" })
         {
             Assert.Contains($"(allow network-bind (local unix-socket {area}))", lines, StringComparer.Ordinal);
             Assert.Contains($"(allow network-inbound (local unix-socket {area}))", lines, StringComparer.Ordinal);
             Assert.Contains($"(allow network-outbound (remote unix-socket {area}))", lines, StringComparer.Ordinal);
         }
 
-        Assert.Equal(6, lines.Count(l => l.Contains("unix-socket", StringComparison.Ordinal) && !l.StartsWith(';')));
+        Assert.Equal(9, lines.Count(l => l.Contains("unix-socket", StringComparison.Ordinal) && !l.StartsWith(';')));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -318,5 +319,40 @@ public sealed class SeatbeltProfileTests
         Assert.False(claudePlan.Network.AllowLoopback);
         Assert.DoesNotContain(claudeLines, l => l.Contains("localhost:*", StringComparison.Ordinal));
         Assert.DoesNotContain(processLines, l => l.Contains("localhost:*", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Keychain_daemons_security_cli_and_ui_agents_stay_denied_while_security_server_is_left_open_for_dotnet_tls()
+    {
+        var lines = Lines(Render(Plan(MacShaped()), runArea: "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1"));
+
+        Assert.Contains("(deny mach-lookup (global-name \"com.apple.securityd\") (global-name \"com.apple.securityd.xpc\") (global-name \"com.apple.secd\") (global-name \"com.apple.security.agent\") (global-name \"com.apple.security.agent.login\") (global-name \"com.apple.security.authhost\"))", lines, StringComparer.Ordinal);
+        Assert.Contains("(deny process-exec (literal \"/usr/bin/security\"))", lines, StringComparer.Ordinal);
+        Assert.Contains("(deny file-read* file-write* (subpath \"/Users/owner/Library/Keychains\"))", lines, StringComparer.Ordinal);
+        Assert.DoesNotContain(lines, l => l.Contains("com.apple.SecurityServer", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Nested_dotnet_playwright_and_cache_bin_mounts_grant_literal_metadata_on_their_parents()
+    {
+        var lines = Lines(Render(Plan(MacShaped()), runArea: "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1"));
+
+        Assert.Contains("(allow file-read* file-write* (subpath \"/Users/owner/.nuget/packages\"))", lines, StringComparer.Ordinal);
+        Assert.Contains("(allow file-read-metadata (literal \"/Users/owner/.nuget\"))", lines, StringComparer.Ordinal);
+        Assert.Contains("(allow file-read* (subpath \"/Users/owner/Library/Caches/ms-playwright\"))", lines, StringComparer.Ordinal);
+        Assert.Contains("(allow file-read-metadata (literal \"/Users/owner/Library/Caches\"))", lines, StringComparer.Ordinal);
+        Assert.Contains("(allow file-read-metadata (literal \"/Users/owner/Library\"))", lines, StringComparer.Ordinal);
+        Assert.Contains("(allow file-read* (subpath \"/Users/owner/.agentic-workflow/cache/bin\"))", lines, StringComparer.Ordinal);
+        Assert.Contains("(allow file-read-metadata (literal \"/Users/owner/.agentic-workflow/cache\"))", lines, StringComparer.Ordinal);
+        Assert.DoesNotContain(lines, l => l.StartsWith("(allow file-read-data", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Process_profiles_do_not_open_msbuild_or_mtp_tmp_pipes()
+    {
+        var lines = Lines(SeatbeltProfile.RenderProcess(ProcessPlan(new PlanGroup("github", ["api.github.com"])), Req.RunArea));
+
+        Assert.DoesNotContain(lines, l => l.Contains("MSBuild", StringComparison.Ordinal));
+        Assert.Equal(6, lines.Count(l => l.Contains("unix-socket", StringComparison.Ordinal) && !l.StartsWith(';')));
     }
 }
