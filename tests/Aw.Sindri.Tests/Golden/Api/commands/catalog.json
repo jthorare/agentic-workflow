@@ -184,6 +184,24 @@
       "confirm": null
     },
     {
+      "action": "ArchiveBoardCard",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/archive",
+      "cli": "sindri board card remove|restore <card> [--version <n>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "AttachArtifact",
       "class": "desk",
       "allowedCallers": [
@@ -1993,6 +2011,24 @@
       "confirm": null
     },
     {
+      "action": "ArmWorkflowTimer",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workflow-runs/{run}/timers",
+      "cli": "sindri wf timer <run> --note <text> --key <key> [--in <delay>] [--at <time>] [--node <node>] [--item <index>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RerunWorkflowRun",
       "class": "desk",
       "allowedCallers": [
@@ -2547,6 +2583,24 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetBoardAssignee",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/assignee",
+      "cli": "sindri board assign <board> [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

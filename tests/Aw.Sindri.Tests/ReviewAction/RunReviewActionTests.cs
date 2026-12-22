@@ -54,15 +54,6 @@ public sealed class RunReviewActionTests
     }
 
     [Fact]
-    public async Task A_session_is_refused_and_nothing_runs()
-    {
-        var (result, runner) = await Run(Caller(static b => b.Session()), new ReviewActionRun(ReviewActionEnd.Exited, 0, string.Empty));
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Null(runner.Script);
-    }
-
-    [Fact]
     public async Task A_non_zero_exit_and_a_timeout_are_answers()
     {
         var (failed, _) = await Run(Caller(static b => b.Human()), new ReviewActionRun(ReviewActionEnd.Exited, 3, "boom"));

@@ -45,8 +45,8 @@ public sealed class WorkflowPushApprovalTests
         var request = Assert.Single(launcher.Requests);
         Assert.Equal(expectedApproved, request.GithubPushApproved);
         Assert.Equal(expectedApproved ? GithubCredentials.AgentApp : null, request.Step!.Policy!.Github);
-        Assert.Equal(expectedApproved, request.Step.Policy.AllowedTools.Contains("Bash(git push:*)", StringComparer.Ordinal));
-        Assert.Equal(expectedApproved, request.Step.Policy.AllowedTools.Contains("Bash(gh pr:*)", StringComparer.Ordinal));
+        Assert.Contains("Bash(git push:*)", request.Step.Policy.AllowedTools, StringComparer.Ordinal);
+        Assert.Contains("Bash(gh pr:*)", request.Step.Policy.AllowedTools, StringComparer.Ordinal);
     }
 
     [Theory]
@@ -69,7 +69,7 @@ public sealed class WorkflowPushApprovalTests
         Assert.Equal(expectedApproved, request.GithubPushApproved);
         Assert.Equal(expectedApproved ? GithubCredentials.AgentApp : null, request.Step!.Policy!.Github);
         Assert.Equal(expectedApproved, request.Task!.HostGroups.Contains("github", StringComparer.Ordinal));
-        Assert.Equal(expectedApproved, request.Step.Policy.AllowedTools.Contains("Bash(git push:*)", StringComparer.Ordinal));
+        Assert.Contains("Bash(git push:*)", request.Step.Policy.AllowedTools, StringComparer.Ordinal);
     }
 
     [Theory]
@@ -111,6 +111,33 @@ public sealed class WorkflowPushApprovalTests
 
         var request = Assert.Single(launcher.Requests);
         Assert.Equal(expectedBranch, request.PrHeadBranch);
+    }
+
+    [Theory]
+    [InlineData("address-review", true, WorkflowRunMode.Live, 5750)]
+    [InlineData("address-review", false, WorkflowRunMode.Live, null)]
+    [InlineData("address-review", true, WorkflowRunMode.Test, null)]
+    [InlineData("review", true, WorkflowRunMode.Live, null)]
+    public async Task SkillNodeLaunching_asks_for_publication_only_of_an_address_review_that_may_push(string skill, bool allowPush, string mode, int? expected)
+    {
+        var config = new JsonObject { ["skill"] = skill, ["repo"] = "web", ["timeout"] = "1h", ["inputs"] = new JsonObject { ["pr"] = "5750" } };
+        var (_, launching, _, runId, nodeId) = await Setup(new GraphNode(NodeId.From("skill"), "run_skill", Title: null, config, OnFailure: null), allowPush, mode);
+
+        var launched = await launching.Launch(new AgentNodeRef(runId, nodeId, ItemIndex: 0), Token);
+
+        Assert.Equal(expected is { } number ? new PrPublication("/work/web", number) : null, launched.Publication);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/acme/api/pull/5714")]
+    [InlineData("acme/api#5714")]
+    public async Task A_PR_for_another_checkout_never_reaches_the_forge(string pr)
+    {
+        var pulls = new StubPullRequests(view: null);
+        var resolver = new SkillPrResolver(pulls, new StubForgeRepos(new PullRepo("github.com", "acme", "web")));
+        var inputs = new Dictionary<string, string>(StringComparer.Ordinal) { [PrReference.InputKey] = pr };
+
+        Assert.Null(await resolver.ResolveHeadBranch("web", inputs, Token));
     }
 
     private static async Task<FakeLauncher> LaunchAgent(JsonObject nodeConfig, bool? repoAllowPush, string mode)
@@ -158,7 +185,8 @@ public sealed class WorkflowPushApprovalTests
             recorder, new FakeRunDiff(), new AgentLaunchEnded(new NoLaunches(), new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), slice.Store));
         var agentLaunching = new AgentNodeLaunching(reading, workflows, new Approved(new LoadedProfile(profile, ProfileHashing.Of("profile"u8), "/home/profile.yaml")), starting);
         var prChampion = SkillFixtures.Review with { Name = "pr-champion", Pushes = true };
-        var skillLaunching = new SkillNodeLaunching(reading, agentLaunching, workflows, new SkillBlocksStub(SkillFixtures.BugFixOrchestrator, SkillFixtures.Review, prChampion), new GraphModelPortAdapter(new FakeModelPort()), starting) { PrResolver = prResolver };
+        var addressReview = SkillFixtures.Review with { Name = "address-review", Pushes = true };
+        var skillLaunching = new SkillNodeLaunching(reading, agentLaunching, workflows, new SkillBlocksStub(SkillFixtures.BugFixOrchestrator, SkillFixtures.Review, prChampion, addressReview), new GraphModelPortAdapter(new FakeModelPort()), starting) { PrResolver = prResolver };
         return (agentLaunching, skillLaunching, launcher, runId, node.Id);
     }
 
@@ -183,9 +211,9 @@ public sealed class WorkflowPushApprovalTests
         public ValueTask<Result<PullRepo>> OfWorkspace(string workspace, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(repo));
     }
 
-    private sealed class StubPullRequests(PullView view) : IPullRequests
+    private sealed class StubPullRequests(PullView? view) : IPullRequests
     {
-        public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(view));
+        public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(view ?? throw new InvalidOperationException("Unexpected forge lookup for " + link)));
 
         public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken) => throw new NotSupportedException();
 

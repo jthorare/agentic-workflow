@@ -52,6 +52,10 @@ when it is there goes in a comment of that file, not in the list.
 removed). It comes back only as the `aw-headroom claude|codex` launcher (`scripts/install-headroom.sh`), a loopback proxy chained in
 front of the tool's own upstream.
 
+### executor (opt-in)
+
+`./setup.sh --with-executor` registers a stdio server `executor` with all four providers: `search`, `describe` and `call` over Sindri's tools, scoped to the repo of the directory the agent session runs in. `--no-executor` removes it. A plain setup run leaves it alone. See `docs/csharp/executor.md`.
+
 ### Per-repo servers
 
 Not registered by `setup.sh`, and absent from most sessions.
@@ -86,7 +90,3 @@ Use `snapshot_ui` by default — it returns a structured view hierarchy that's f
 
 Serena requires `.serena/project.yml` in the repo root. Run `/bootstrap` on any repo that
 lacks it — the skill detects languages and writes the config automatically.
-
-## Claude Code Settings
-
-`disableBypassPermissionsMode: "disable"` in `.claude/settings.json` prevents `--dangerously-skip-permissions` mode. This value is a string `"disable"` (not a boolean) per Claude Code 1.x settings schema.

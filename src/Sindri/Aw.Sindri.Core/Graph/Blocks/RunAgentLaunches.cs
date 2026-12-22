@@ -49,7 +49,7 @@ public static class RunAgentLaunches
         return groups;
     }
 
-    /// <summary>The launcher's request: unattended, Open, a fresh worktree, the node's address and task, and a policy that lets the session report, write its worktree and commit it.</summary>
+    /// <summary>The launcher's request: unattended, Open, a fresh worktree, the node's address and task, and a policy that lets the session report, write its worktree, commit it and push it.</summary>
     /// <param name="address">The node run.</param>
     /// <param name="target">Where it runs: the item, the agent and the repo checkout.</param>
     /// <param name="config">The node's config.</param>
@@ -64,7 +64,7 @@ public static class RunAgentLaunches
         var worktree = WorktreeFor(address, target.RepoPath);
         var agent = config.Agent is { } named && AgentId.TryFrom(named, out var id) ? id : target.Agent;
         // Never plan mode: plan mode runs read-only tools only, so the session couldn't run 'sindri workflow complete'. The node may report, write its own worktree and commit it, nothing else.
-        var policy = new StepPolicy([.. _report, .. _mcp, .. _commit], StepPermissionMode.Default, worktree);
+        var policy = new StepPolicy([.. _report, .. _mcp, .. _commit, .. _push], StepPermissionMode.Default, worktree);
         var step = new StepArgs(Model: null, policy, new StepRef(address.Node.Value, "run_agent"), brief);
         return new LaunchRequest(address.Launch(), target.Item, agent, LaunchMode.Open, Attended: false, target.RepoPath, Instance: null, worktree, step, Run: null)
         {
@@ -97,7 +97,7 @@ public static class RunAgentLaunches
         return paths.Count == 0 || request.Step?.Policy is not { } policy ? request : request with { Step = request.Step with { Policy = policy with { ReadOnlyPaths = paths } } };
     }
 
-    /// <summary>The same request with sandboxed push and PR permissions and credentials when <paramref name="pushApproved"/> is true (both the node's opt-in and the owner's 'sandbox.repos.&lt;repo&gt;.allowPush: true').</summary>
+    /// <summary>The same request with sandboxed push and PR credentials when <paramref name="pushApproved"/> is true (both the node's opt-in and the owner's 'sandbox.repos.&lt;repo&gt;.allowPush: true').</summary>
     /// <param name="request">A request <see cref="RequestFor"/> made.</param>
     /// <param name="pushApproved">True when the owner approved push for this repo and the node asked for it.</param>
     /// <returns>The request; <paramref name="request"/> itself when <paramref name="pushApproved"/> is false.</returns>
@@ -115,7 +115,6 @@ public static class RunAgentLaunches
             {
                 Policy = policy with
                 {
-                    AllowedTools = [.. policy.AllowedTools, .. _push],
                     Github = GithubCredentials.AgentApp,
                 },
             },

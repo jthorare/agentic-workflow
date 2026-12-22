@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Aw.Sindri.Core.Graph.Ids;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -5,8 +6,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <summary>The 'run_agent' node a run waits on (PR 7): which one, who holds it and what was reported. The workflow's updates change it and its loop reads it.</summary>
 /// <param name="node">The node.</param>
 /// <param name="itemIndex">The item's position, 0 for a node that runs once.</param>
-/// <param name="launch">The launch ('LCH-…').</param>
-internal sealed class AgentWait(NodeId node, int itemIndex, string launch)
+/// <param name="launch">Holds the current launch ('LCH-…'): the one box the node's cancel reads, so a follow-up or a continuation is stopped.</param>
+internal sealed class AgentWait(NodeId node, int itemIndex, StrongBox<string> launch)
 {
     /// <summary>The node.</summary>
     public NodeId Node { get; } = node;
@@ -15,10 +16,17 @@ internal sealed class AgentWait(NodeId node, int itemIndex, string launch)
     public int ItemIndex { get; } = itemIndex;
 
     /// <summary>The launch ('LCH-…').</summary>
-    public string Launch { get; } = launch;
+    public string Launch
+    {
+        get => launch.Value!;
+        set => launch.Value = value;
+    }
 
     /// <summary>True from a takeover until the handback: the node's clock stops and only the human reports.</summary>
     public bool TakenOver { get; set; }
+
+    /// <summary>What is left of the node's time limit; it stands still while the node is held or parked on a timer.</summary>
+    public TimeSpan Left { get; set; }
 
     /// <summary>The report the workflow was given, or null.</summary>
     public AgentNodeDelivery? Report { get; set; }

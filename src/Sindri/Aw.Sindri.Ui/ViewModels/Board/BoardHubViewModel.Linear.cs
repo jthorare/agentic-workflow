@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.Projects;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -12,7 +13,7 @@ internal sealed partial class BoardHubViewModel
     private bool _projectsLoaded;
 
     /// <summary>Options in the "+ Add board" Linear project picker ("None (manual board)" first, then Linear projects).</summary>
-    public ObservableCollection<BoardProjectChoice> ProjectChoices { get; } = [BoardProjectChoice.None];
+    public ObservableCollection<BoardProjectChoice> ProjectChoices { get; } = [BoardProjectChoice.None, BoardProjectChoice.Mine];
 
     /// <summary>Selected Linear project in the "+ Add board" form; picking one auto-fills a blank board name.</summary>
     public BoardProjectChoice? SelectedNewBoardProject
@@ -111,7 +112,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         _projectsLoaded = true;
-        List<BoardProjectChoice> ordered = [BoardProjectChoice.None, .. choices.OrderBy(static c => c.Name, StringComparer.OrdinalIgnoreCase)];
+        List<BoardProjectChoice> ordered = [BoardProjectChoice.None, BoardProjectChoice.Mine, .. choices.OrderBy(static c => c.Name, StringComparer.OrdinalIgnoreCase)];
         Patch.To(ProjectChoices, ordered);
         if (SelectedNewBoardProject is null || !ProjectChoices.Contains(SelectedNewBoardProject))
         {
@@ -149,6 +150,61 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
+    /// <summary>True on a manual board other than Triage: it can be set to follow the owner's Linear assignments.</summary>
+    public bool CanFollowAssignments
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+
+    /// <summary>The cards an assigned-to-me board keeps that aren't current assignments, one line each.</summary>
+    public ObservableCollection<string> SavedCards { get; } = [];
+
+    /// <summary>True when the board keeps cards it doesn't show.</summary>
+    public bool HasSavedCards => SavedCards.Count > 0;
+
+#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
+    /// <summary>The opt-in button's words.</summary>
+    public string FollowAssignmentsText => Labels.BoardFollowAssignments;
+
+    /// <summary>What the opt-in does.</summary>
+    public string FollowAssignmentsHelp => Labels.BoardFollowAssignmentsHelp;
+
+    /// <summary>The saved cards' title.</summary>
+    public string SavedCardsTitle => Labels.BoardSavedCards;
+#pragma warning restore CA1822, MA0041
+
+    /// <summary>POST /sindri/boards/{board}/assignee: connects the board to the owner's assignments and refreshes it.</summary>
+    internal async Task FollowAssignments(CancellationToken cancellationToken)
+    {
+        if (IsSyncingLinear || !CanFollowAssignments || _board is not { } boardId || _url is not { } url)
+        {
+            return;
+        }
+
+        IsSyncingLinear = true;
+        SyncStatusText = string.Empty;
+        try
+        {
+            var synced = await _api.AssignBoard(url, boardId, cancellationToken).ConfigureAwait(true);
+            SyncStatusText = synced.IsError
+                ? Labels.BoardActionFailed("follow your assignments", synced.Error)
+                : Labels.BoardSyncedLinear(synced.Value.Total, BoardProjectChoice.Mine.Name);
+            await Refresh(url, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsSyncingLinear = false;
+        }
+    }
+
+    private void ShowAssignment(ComposedBoardView composed)
+    {
+        CanFollowAssignments = composed.Board is { Assignee: null, ProjectKey: null } && !string.Equals(composed.Board.Name, "Triage", StringComparison.OrdinalIgnoreCase);
+        Patch.To(SavedCards, [.. (composed.Saved ?? []).Select(static c => BoardText.Clean(c.IssueKey is null ? c.Title : c.IssueKey + " · " + c.Title))]);
+        OnChanged(nameof(HasSavedCards));
+    }
+
     /// <summary>Selects a newly created board (e.g. from the Projects page) and refreshes it immediately.</summary>
     internal Task OpenCreatedBoard(string boardId, CancellationToken cancellationToken)
     {
@@ -183,6 +239,9 @@ internal sealed partial class BoardHubViewModel
     {
         ActiveProjectKey = string.Empty;
         SyncStatusText = string.Empty;
+        CanFollowAssignments = false;
+        SavedCards.Clear();
+        OnChanged(nameof(HasSavedCards));
         Changed(nameof(ActiveProjectKey), nameof(HasProjectLink), nameof(ProjectPillText));
     }
 
@@ -222,7 +281,8 @@ internal sealed partial class BoardHubViewModel
     }
 
     private string ProjectDisplayName() =>
-        _projectNames.TryGetValue(ActiveProjectKey, out var name) ? name : ShortProjectKey(ActiveProjectKey);
+        string.Equals(ActiveProjectKey, BoardProjectChoice.AssignedKey, StringComparison.Ordinal) ? BoardProjectChoice.Mine.Name
+        : _projectNames.TryGetValue(ActiveProjectKey, out var name) ? name : ShortProjectKey(ActiveProjectKey);
 
     private static string FormatChoiceLabel(string name, string key) => $"{name} ({ShortProjectKey(key)})";
 

@@ -530,6 +530,9 @@
           "xunit.v3.runner.common": "[4.0.2]"
         }
       },
+      "aw-executor-stdio": {
+        "type": "Project"
+      },
       "aw-forge-fake": {
         "type": "Project",
         "dependencies": {
@@ -822,6 +825,30 @@
       },
       "aw.redaction": {
         "type": "Project"
+      },
+      "aw.remotelink.core": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
+          "Vogen": "[8.0.7, 8.0.7]"
+        }
+      },
+      "aw.remotelink.features": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.RemoteLink.Core": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
+      "aw.remotelink.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.RemoteLink.Core": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
       },
       "aw.sindri.core": {
         "type": "Project",

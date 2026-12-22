@@ -127,6 +127,11 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return card.Error;
         }
 
+        if (card.Value is null && board.Value.Assignee is not null && !upsert.Synced)
+        {
+            return SindriErrors.InvalidInput.With("this board only holds your assigned Linear issues; add this card to a manual board");
+        }
+
         var step = new UpsertStep(upsert, id, board.Value, grant);
         var prLines = await CheckOptionalPrimaryPr(step, card.Value, cancellationToken).ConfigureAwait(false);
         if (prLines.IsError)
@@ -244,6 +249,9 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
 
     private static Error Stale(BoardCardRow card, long seen) =>
         SindriErrors.CardConflict.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The card {card.Id.Value} is at version {card.Version}, not {seen}. Read it again (sindri board card show {card.Id.Value}) and retry."));
+
+    private static Error OffBoard(BoardCardId card) =>
+        SindriErrors.CardConflict.With($"The card {card.Value} was removed from its board. Restore it first: sindri board card restore {card.Value}");
 
     private static Error Raced(BoardCardId card) => SindriErrors.CardConflict.With($"The card {card.Value} kept changing while this write read it. Retry.");
 }

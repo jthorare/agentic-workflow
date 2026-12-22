@@ -35,6 +35,7 @@ internal static class Packages
         "Aw.BugFix.Features",
         "Aw.BugFix.Infrastructure",
         "Aw.BugFix.Host",
+        "Aw.Executor.Host",
         "Aw.Sindri.Core",
         "Aw.Sindri.Features",
         "Aw.Sindri.Infrastructure",
@@ -64,6 +65,9 @@ internal static class Packages
         "Aw.Transcripts.Core",
         "Aw.Transcripts.Features",
         "Aw.Transcripts.Infrastructure",
+        "Aw.RemoteLink.Core",
+        "Aw.RemoteLink.Features",
+        "Aw.RemoteLink.Infrastructure",
     ];
 
     /// <summary>
