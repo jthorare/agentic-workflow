@@ -77,6 +77,8 @@ A job runs the code of the PR. These things hold it back:
 
 **What this does not stop.** A job is still the same macOS user as you. The profile covers the build and the tests. It does not cover the app: the simulator starts the app itself, outside the profile, and the app can read what you can read. Seatbelt is also a tool Apple calls deprecated. So the real protection is the list above: run only code of people you trust.
 
+A job can also still write most of your home folder. That includes your shell profile, `~/.gitconfig`, `~/.dotnet` and the NuGet cache. Later runs use these, and so does the TestFlight release, which holds the signing key. So on one account, a bad job can reach the key later.
+
 **Better: a separate macOS account.** Make a second, standard account for the box, with its own `gh` login that can only write issues of this repo. Keep the signing key in your own account, in a folder with mode 700. Then a job can't read the key, whatever it runs. The box needs that account to stay logged in (switch users, don't log out).
 
 ## Off by default

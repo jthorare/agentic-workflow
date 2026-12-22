@@ -92,7 +92,7 @@ make_room() {
 # ---- what a job runs in ----
 real() { (cd "$1" 2>/dev/null && pwd -P) || echo "$1"; }
 # write_profile FILE: the Seatbelt profile of a job. Everything is allowed but: reading or writing the folders that hold keys
-# and logins, and writing what the box itself runs from. Seatbelt compares resolved paths.
+# and logins, and writing what the box and its Claude session run from. Seatbelt compares resolved paths.
 write_profile() {
   local d h; h=$(real "$HOME")
   mkdir -p "$MACBOX/denied"; echo "a job must not read this" >"$MACBOX/denied/probe"
@@ -104,7 +104,7 @@ write_profile() {
       case "$d" in "" | *[\"\\]*) continue ;; esac
       echo "(deny file-read* file-write* (subpath \"$d\"))"
     done
-    for d in "$(real "$MACBOX")/bin" "$(real "$MACBOX")/repo.git" "$(real "$MACBOX")/done" "$(real "$MACBOX")/baseline" "$h/Library/LaunchAgents"; do
+    for d in "$(real "$MACBOX")/bin" "$(real "$MACBOX")/repo.git" "$(real "$MACBOX")/done" "$(real "$MACBOX")/baseline" "$(real "$MACBOX")/agent" "$h/Library/LaunchAgents"; do
       echo "(deny file-write* (subpath \"$d\"))"
     done
     echo "(deny file-write* (literal \"$(real "$MACBOX")/config\"))"

@@ -97,7 +97,7 @@ box once; check "a closed request does not run again" test "$(grep -c '^build ' 
 echo "== what a job can reach"
 check_not "no key folder, token or ssh agent in its environment" grep -qiE "aw-ios-release|AW_IOS_RELEASE_HOME|TOKEN|SSH_AUTH|ASC_" "$MAC/env/dotnet"
 for d in .aw-ios-release .ssh .config/gh; do check "Seatbelt denies ~/$d" grep -qF "(deny file-read* file-write* (subpath \"$H/$d\"))" "$F/last-profile"; done
-for d in "$B/bin" "$B/repo.git" "$H/Library/LaunchAgents"; do check "and writes to $(basename "$d")" grep -qF "(deny file-write* (subpath \"$d\"))" "$F/last-profile"; done
+for d in "$B/bin" "$B/repo.git" "$B/agent" "$H/Library/LaunchAgents"; do check "and writes to $(basename "$d")" grep -qF "(deny file-write* (subpath \"$d\"))" "$F/last-profile"; done
 fresh; issue 1 "[validate] #7 $SHA" owner; OLD=${GH_TOKEN:-}; export GH_TOKEN=fixture-value SSH_AUTH_SOCK=/x; box once; unset SSH_AUTH_SOCK GH_TOKEN; [ -z "$OLD" ] || export GH_TOKEN=$OLD
 check_not "a token of the daemon's shell is not passed on" grep -qE "fixture-value|SSH_AUTH" "$MAC/env/dotnet"
 fresh; issue 1 "[validate] #7 $SHA" owner; touch "$F/sandbox-open"; box once; check_not "Seatbelt that stops nothing: no build" built
