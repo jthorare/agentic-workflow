@@ -25,9 +25,14 @@ internal static class LaunchWorktree
     /// <returns>Null when the worktree is there; SND-LAUNCH-004 naming the path when it could not be made.</returns>
     internal static async ValueTask<Error?> Ensure(ILaunchWorktrees worktrees, LaunchRequest request, CancellationToken cancellationToken, string? prStartRef = null)
     {
-        if (request.Worktree is not { } worktree || Directory.Exists(worktree))
+        if (request.Worktree is not { } worktree)
         {
             return null;
+        }
+
+        if (Directory.Exists(worktree))
+        {
+            return request.Continues is { } saved ? await OnBranch(worktree, saved.WorkBranch, cancellationToken).ConfigureAwait(false) : null;
         }
 
         string? why = null;
@@ -58,6 +63,15 @@ internal static class LaunchWorktree
 
         await Discard(request.RepoPath, worktree).ConfigureAwait(false);
         return SindriErrors.LaunchRepoMissing.With($"the Step's worktree could not be created at {worktree}{(why is null ? string.Empty : ": " + why)}");
+    }
+
+    // why: a continued step is told its work is on the saved branch; a worktree someone switched since would have it commit and push somewhere else
+    private static async ValueTask<Error?> OnBranch(string worktree, string branch, CancellationToken cancellationToken)
+    {
+        var current = (await ViewerProcess.Output("git", ["-C", worktree, "branch", "--show-current"], _gitBudget, cancellationToken).ConfigureAwait(false))?.Trim();
+        return string.Equals(current, branch, StringComparison.Ordinal)
+            ? null
+            : SindriErrors.LaunchRepoMissing.With($"the worktree {worktree} is not on the saved branch {branch}, so the step can't be continued in it (fix: check that branch out there, or re-run the step without continue)");
     }
 
     // A skill trial (or any Step without a node) gets a detached checkout: a trial starts from the repo's default branch, a PR-scoped Step from the fetched PR head, else HEAD.

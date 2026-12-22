@@ -57,6 +57,17 @@ public sealed class ContinuedStepTests : IDisposable
     }
 
     [Fact]
+    public async Task A_worktree_that_was_switched_to_another_branch_is_refused()
+    {
+        var (repo, first) = await Interrupted();
+        _ = await repo.Git("-C", first, "switch", "-c", "something-else");
+
+        var error = await Ensure(Continued(repo.Path));
+
+        Assert.Equal(SindriErrors.LaunchRepoMissing.Code, error?.Code);
+    }
+
+    [Fact]
     public async Task A_missing_branch_is_refused_and_never_starts_from_the_default_branch()
     {
         var repo = await Repo();

@@ -39,13 +39,20 @@ internal static class ServeCommand
             return 2;
         }
 
+        string? proxyRefusal = null;
         var app = LoopbackBinding.Build([], environment, clock, services =>
         {
-            _ = services.AddSindriServe();
+            proxyRefusal = Composition.RegisterProxy(services.AddSindriServe(), environment);
             configure?.Invoke(services);   // tests only: Program passes nothing
         });
         await using (app.ConfigureAwait(false))
         {
+            if (proxyRefusal is not null)
+            {
+                await error.WriteLineAsync(proxyRefusal).ConfigureAwait(false);
+                return 2;
+            }
+
             _ = Pipeline.Configure(app);
             var port = app.Services.GetRequiredService<ServePort>();
             _ = await port.Listen(environment(LoopbackBinding.PortVariable), CancellationToken.None).ConfigureAwait(false);

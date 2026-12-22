@@ -81,7 +81,7 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
     {
         ArgumentException.ThrowIfNullOrEmpty(dbPath);
         _dbPath = dbPath;
-        _dailyCapMicroUsd = ToMicroUsd(dailyCapUsd);
+        _dailyCapMicroUsd = ProxyCallRecord.ToMicroUsd(dailyCapUsd);
         _leaseTtl = leaseTtl ?? TimeSpan.FromSeconds(DefaultLeaseTtlSeconds);
         _writerTask = Task.Run(() => RunWriterLoopAsync(_disposeCts.Token), _disposeCts.Token);
     }
@@ -160,10 +160,6 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
         _disposeCts.Dispose();
         _gate.Dispose();
     }
-
-    /// <summary>Converts USD to micro-USD (1e-6 USD).</summary>
-    public static long ToMicroUsd(decimal usd) =>
-        decimal.ToInt64(decimal.Round(usd * 1_000_000m, 0, MidpointRounding.AwayFromZero));
 
     /// <summary>Converts micro-USD (1e-6 USD) to USD.</summary>
     public static decimal FromMicroUsd(long microUsd) => microUsd / 1_000_000m;
