@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.ViewModels.Rows;
 namespace Aw.Sindri.Ui.ViewModels.Home;
 
 /// <summary>A Home row as the row list draws it (home spec §7.1 "Row"): a plain map of the API's row. A fresh read makes a new object with the same <see cref="Key"/>.</summary>
-internal sealed partial class HomeRowItem : IRowItem
+internal sealed class HomeRowItem : IRowItem
 {
     /// <summary>The fact column keys, in the order the row shows them.</summary>
     internal const string Why = "why";
@@ -103,12 +103,10 @@ internal sealed partial class HomeRowItem : IRowItem
     }
 
     // #3120, ENG-412, r-0412: the ids the row shows in mono before its title.
-    [GeneratedRegex(@"^(#\d+|[A-Z][A-Z0-9]*-\d+|r-\d+)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex DisplayId { get; }
+    private static Regex DisplayId { get; } = new(@"^(#\d+|[A-Z][A-Z0-9]*-\d+|r-\d+)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
     // "blocks N" (#3733 frames, spec §7.1): the why cell says it only when the row blocks 2 or more; under that it says the kind's reason word.
-    [GeneratedRegex(@"^blocks (?<n>\d+)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex BlocksCount { get; }
+    private static Regex BlocksCount { get; } = new(@"^blocks (?<n>\d+)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
     // A decision's sub-line: what the owner does next, then its project when a source knows one.
     private static string? NextStep(HomeDecisionView? decision) =>
