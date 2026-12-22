@@ -38,7 +38,7 @@ internal static class SandboxServiceCollectionExtensions
     internal static IServiceCollection AddRecordLimitHit(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddScoped<IValidator<RecordLimitHitRequest>, AcceptAllValidator<RecordLimitHitRequest>>().AddIssue<RecordLimitHitRequest, RecordLimitHitResponse, RecordLimitHitService>();
+        return services.AddScoped<IValidator<RecordLimitHitRequest>, AcceptAllValidator<RecordLimitHitRequest>>().AddSessionIssue<RecordLimitHitRequest, RecordLimitHitResponse, RecordLimitHitService>();
     }
 
     /// <summary>Adds EndLearnMode, the desk command behind 'sindri sandbox learn off'.</summary>
