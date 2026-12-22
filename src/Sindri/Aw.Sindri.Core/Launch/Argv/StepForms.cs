@@ -107,7 +107,8 @@ public static class StepForms
     /// </summary>
     private static string[] CursorFlags(StepPolicy policy, string workDir)
     {
-        string[] flags = ["-p", "--trust", "--sandbox", "enabled", "--workspace", workDir];
+        var sandbox = policy.Mode == StepPermissionMode.Default ? "disabled" : "enabled";
+        string[] flags = ["-p", "--trust", "--sandbox", sandbox, "--workspace", workDir];
         return policy.Mode == StepPermissionMode.Default ? flags : [.. flags, "--mode", "plan"];
     }
 

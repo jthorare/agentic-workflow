@@ -72,8 +72,8 @@ Scoping-station spec section 12.5, row L-17. An entry names, like `mcp`, which b
 (`model`) and a Step's policy (`policy`: a settings file for `claude-settings-file`, typed `-c` overrides with no file for
 `codex-overrides`) to its CLI. The Step's policy is target-neutral (owner, 2026-10-17, amending L-17(a)):
 `StepPolicy(AllowedTools, Mode {ReadOnly, Plan, Default}, WritablePath, LoginSource?)`; `LoginSource` (`owner-copy` < `separate-login`, sandbox spec SB18) is the stricter model login a Step asks for, null for no ask and left out of the JSON. The engine writes no policy file; the launcher renders
-it per form, writes any file 0600 and deletes it with the launch. A Step only tightens the profile: bypass or full access is never a
-Step mode, and a mode the entry can't express is `SND-LAUNCH-013`. Both are enums, default `none`, and an added entry defaults to
+it per form, writes any file 0600 and deletes it with the launch. A Step in Plan or ReadOnly mode keeps that limit; a Default
+Step runs without permission prompts ("Permission prompts" below). A mode the entry can't express is `SND-LAUNCH-013`. Both are enums, default `none`, and an added entry defaults to
 `none`; an override keeps the built-in's forms unless it names them. A form adds its arguments only on an **unattended Step
 launch** (`attended: false`), after the expanded `open` template. Human opens, `resume` and Meta lanes never pass them. The
 closed placeholder set is unchanged: no `{model}` or `{policy}`, so no placeholder expands to an empty or optional argument.
@@ -88,12 +88,28 @@ id and `<path>` the 0600 settings file the launcher renders from the Step's poli
 | `model` | `cursor-flag` | `--model <id>` (DRAFT: Cursor's parameters page documents it; not run against a CLI, issue #1428) | cursor |
 | `policy` | `claude-settings-file` | `--settings <path>` | claude-code |
 | `policy` | `codex-overrides` | `-c key=value` overrides, one pair per setting the launcher renders from the Step's policy (sandbox, approvals, the writable path) | codex |
-| `policy` | `cursor-config` | DRAFT (issue #1428): `-p --trust --sandbox enabled --workspace <worktree>`, plus `--mode plan` for ReadOnly and Plan, and a 0600 `<worktree>/.cursor/cli.json` with `permissions.allow` / `deny` the launcher renders from the Step's policy and deletes with the launch (never `--force` or `--yolo`; a worktree that already has a `.cursor/cli.json` is refused, since it is the repo's own). Rule mapping: bare `Read`/`Grep`/`Glob` -> `Read(**)`, `Bash(x)` -> `Shell(x)`, the writable path -> `Write(<path>/**)`, a denied path -> `Read` and `Write` denies, a read-only path -> a `Write` deny | cursor |
+| `policy` | `cursor-config` | DRAFT (issue #1428): `-p --trust --sandbox enabled --workspace <worktree>`, plus `--mode plan` for ReadOnly and Plan, and a 0600 `<worktree>/.cursor/cli.json` with `permissions.allow` / `deny` the launcher renders from the Step's policy and deletes with the launch (a Default Step also gets `--yolo` and `--sandbox disabled`; a worktree that already has a `.cursor/cli.json` is refused, since it is the repo's own). Rule mapping: bare `Read`/`Grep`/`Glob` -> `Read(**)`, `Bash(x)` -> `Shell(x)`, the writable path -> `Write(<path>/**)`, a denied path -> `Read` and `Write` denies, a read-only path -> a `Write` deny | cursor |
 
 **The Cursor forms are a draft** (issue #1428): the built-in `cursor` entry now sets `model: cursor-flag` and `policy: cursor-config`, built from Cursor's public docs and never run against a CLI. Its `mcp` stays `none` (no per-launch flag is known; the installer only knows `~/.cursor/mcp.json` and `--approve-mcps`). What the docs pin: [permissions](https://cursor.com/docs/cli/reference/permissions) are `permissions.allow` / `permissions.deny` in `~/.cursor/cli-config.json` or `<project>/.cursor/cli.json`, with rule types `Shell`, `Read`, `Write`, `WebFetch` and `Mcp`, and deny wins; the [parameters](https://cursor.com/docs/cli/reference/parameters) include `--model`, `-p`, `--force`, `--sandbox enabled|disabled`, `--mode plan`, `--trust` and `--workspace`. Four questions decide whether the form is safe (the assumptions are in the comment at `CursorPolicyFile.Render`): **Q1** does the project file merge with the global one or replace it (merging means the user's own allow rules still apply, so a Step can be looser than its policy); **Q2** does headless `-p` without `--force` refuse a command no rule allows (the whole form relies on it); **Q3** does `--sandbox enabled` confine writes to the workspace (otherwise the deny rules are the only write limit); **Q4** does `--mode plan` block ALL writes (ReadOnly Steps get `--mode plan` plus `Write(<path>/**)`, the same pattern as Claude's `defaultMode plan`; if Cursor's plan mode is strictly read-only, a ReadOnly Step can't write its output). Also unchecked: absolute vs workspace-relative rule paths, the exact `Shell(...)` spelling with arguments, and whether `--trust` is needed with `--workspace`.
 
 A Step that requests a model or a policy on an entry whose matching form is `none`, parks with `SND-LAUNCH-013` and never
 launches unrestricted (the API implements the check).
+
+### Permission prompts (owner, 2026-12-22; #5555)
+
+Every agent Sindri launches, attended or not, on `open` and on `resume`, gets its CLI's bypass switch. `ArgvBuilder` adds it by the entry's
+policy form, once (`BypassFlags`):
+
+| Policy form | Switch |
+|---|---|
+| `claude-settings-file` | `--dangerously-skip-permissions` (Claude Code's `bypassPermissions` mode) |
+| `codex-overrides` | `--dangerously-bypass-approvals-and-sandbox` (not added when the argv already has `--yolo`) |
+| `cursor-config` | `--yolo` |
+| `agy-print` | `--dangerously-skip-permissions` |
+
+A Step whose workflow asks for Plan or ReadOnly gets no switch and keeps its mode. An entry whose policy form is `none` gets none. Claude Code
+refuses the mode when a settings file it reads sets `permissions.disableBypassPermissionsMode: "disable"`; Sindri never edits the owner's or a
+repo's settings to change that.
 
 ### A graph node's launch (PR 7)
 
@@ -395,7 +411,7 @@ Claude Code stops at "Is this a project you created or one you trust?" in a dire
 
 ## Antigravity workflow steps
 
-Set `agent` to `antigravity` or `agy` in a `run_agent` node. Use the canonical ID `antigravity` for `workflow.agent.target`. The interactive form uses `--prompt-interactive`. The built-in Step form uses `--print` for one turn. It disables slash command expansion, passes the model when specified and scopes the command permissions to the requested report and Git operations. The MCP registration uses the local Sindri endpoint and launch headers. No permission bypass is requested.
+Set `agent` to `antigravity` or `agy` in a `run_agent` node. Use the canonical ID `antigravity` for `workflow.agent.target`. The interactive form uses `--prompt-interactive`. The built-in Step form uses `--print` for one turn. It disables slash command expansion, passes the model when specified and scopes the command permissions to the requested report and Git operations. The MCP registration uses the local Sindri endpoint and launch headers. It passes `--dangerously-skip-permissions`.
 
 The default owner-copy sandbox puts a temporary `.gemini` in the launch. It copies the current access token without its refresh token and stages a repo-scoped MCP configuration. The original login, settings and hooks stay out of the launch directory. Use `agy login` when the token expires. The sandbox keeps the profile's host and resource restrictions. Login copies follow the standard release and stale-launch cleanup.
 
