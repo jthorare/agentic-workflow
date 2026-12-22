@@ -1,127 +1,75 @@
-commit 5a5854a0e797a89ddf7353f5a23f464e83c649ec
-Author: jthorare <joi.thorarensen@vitalize.care>
-Date:   Tue Dec 22 13:24:34 2026 -0800
+-- Reconcile the pre-0029 launches before the first provider start. Board projections are disposable.
+CREATE TABLE card_stage_session (
+    card_id TEXT NOT NULL,
+    stage_id TEXT NOT NULL,
+    generation INTEGER NOT NULL DEFAULT 1 CHECK (generation > 0),
+    state TEXT NOT NULL DEFAULT 'reconciling'
+        CHECK (state IN ('reconciling','starting','live','stopping','ended','paused')),
+    launch_id TEXT UNIQUE,
+    provider TEXT,
+    provider_session TEXT,
+    worktree TEXT,
+    grants_hash TEXT,
+    reason TEXT,
+    PRIMARY KEY (card_id, stage_id)
+);
 
-    wip: takeover snapshot of feat/snd-ledger-reply-and-stage
+CREATE TABLE card_stage_turn (
+    seq INTEGER PRIMARY KEY,
+    card_id TEXT NOT NULL,
+    stage_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    move_seq INTEGER NOT NULL CHECK (move_seq > 0),
+    run_id TEXT,
+    node_id TEXT,
+    item_index INTEGER,
+    attempt INTEGER,
+    payload TEXT NOT NULL,
+    generation INTEGER CHECK (generation > 0),
+    state TEXT NOT NULL DEFAULT 'pending'
+        CHECK (state IN ('pending','dispatched','confirmed','uncertain')),
+    outcome TEXT CHECK (outcome IN ('completed','cancelled','refused','failed')),
+    CHECK (state = 'pending' OR generation IS NOT NULL),
+    CHECK (outcome IS NULL OR state IN ('pending','confirmed')),
+    CHECK ((node_id IS NULL AND item_index IS NULL AND attempt IS NULL)
+        OR (run_id IS NOT NULL AND node_id IS NOT NULL AND item_index IS NOT NULL AND attempt IS NOT NULL)),
+    FOREIGN KEY (card_id, stage_id) REFERENCES card_stage_session (card_id, stage_id),
+    UNIQUE (card_id, stage_id, message_id),
+    UNIQUE (run_id, node_id, item_index, attempt)
+);
 
-diff --git a/tests/Aw.Sindri.Tests/Launch/CardStageLaunchTests.cs b/tests/Aw.Sindri.Tests/Launch/CardStageLaunchTests.cs
-index f8b5bfb0ef..043f526b1f 100644
---- a/tests/Aw.Sindri.Tests/Launch/CardStageLaunchTests.cs
-+++ b/tests/Aw.Sindri.Tests/Launch/CardStageLaunchTests.cs
-@@ -49,6 +49,36 @@ public sealed class CardStageLaunchTests
-         await CheckOwners(home.Path, connection, host, new Launcher(parts, stages), stages);
-     }
- 
-+    // Why the product launcher gets no CardStageLaunches yet: nothing sends a later turn to the stage's session, so a second
-+    // agent node of one bound run waits on a slot that never frees, even after the first agent exited. The follow-up that
-+    // delivers turns changes this expectation and wires the check in.
-+    [Fact]
-+    public async Task A_second_agent_node_of_a_bound_run_has_no_way_in_yet()
-+    {
-+        using var home = new TempHome();
-+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
-+        var settings = new SindriSettings(home.Path, Path.Combine(home.Path, "profile.yaml"));
-+        using var database = new LedgerDatabase(settings, clock);
-+        var cancellation = TestContext.Current.CancellationToken;
-+        Assert.True((await database.Writable(cancellation)).IsSuccess);
-+        using var connection = new SqliteConnection($"Data Source={settings.LedgerPath};Pooling=False");
-+        connection.Open();
-+        Seed(connection);
-+        var parts = new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), static _ => new FakeSessionHost(), new FakeTerminalViewer(), new LauncherOptions(home.Path), clock)
-+        {
-+            ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
-+        };
-+        var launcher = new Launcher(parts, new CardStageLaunches(database));
-+        var first = Request(home.Path, "flow@1:2");
-+        _ = Assert.IsType<StartedLaunch>(await launcher.Launch(first, cancellation));
-+        CheckLifecycleStarted(connection, first);
-+        Append(connection, "ended", "session.ended", "json_object('launchId',$launch,'reason','exit')", first);
-+
-+        var second = await launcher.Launch(Request(home.Path, "flow@1:2", node: "review"), cancellation);
-+
-+        Assert.Equal("SND-LAUNCH-020", Assert.IsType<FailedLaunch>(second).Error.Code);
-+    }
-+
-     private static ValueTask<AgentSettings?> MoveDuringApproval(SqliteConnection connection)
-     {
-         Move(connection, 3, "In Progress");
-@@ -83,24 +113,37 @@ public sealed class CardStageLaunchTests
-         command.CommandText = "SELECT stage_id FROM card_stage_session WHERE launch_id=$launch";
-         _ = command.Parameters.AddWithValue("$launch", exit.Launch.Value);
-         Assert.Equal("In Progress", command.ExecuteScalar());
--        command.CommandText = "INSERT INTO events(id,type,schema_version,occurred_at,actor,tenant,ring,correlation_id,epoch,idempotency_key,payload_json) " +
--            "VALUES ('started','launch.started',1,'2026-11-01T08:00:00.0000000Z','service:host','local',0,'launch',1,'launch.outcome:'||$launch," +
--            "json_object('launchId',$launch,'sessionId','provider-1'))";
--        _ = command.ExecuteNonQuery();
-+        CheckLifecycleStarted(connection, exit);
-+    }
-+
-+    private static void CheckLifecycleStarted(SqliteConnection connection, LaunchRequest launch)
-+    {
-+        Append(connection, "started", "launch.started", "json_object('launchId',$launch,'sessionId','provider-1')", launch);
-+        using var command = connection.CreateCommand();
-         command.CommandText = "SELECT state || '/' || provider_session FROM card_stage_session WHERE launch_id=$launch";
-+        _ = command.Parameters.AddWithValue("$launch", launch.Launch.Value);
-         Assert.Equal("live/provider-1", command.ExecuteScalar());
-     }
- 
-+    private static void Append(SqliteConnection connection, string id, string type, string payload, LaunchRequest launch)
-+    {
-+        using var command = connection.CreateCommand();
-+        command.CommandText = "INSERT INTO events(id,type,schema_version,occurred_at,actor,tenant,ring,correlation_id,epoch,idempotency_key,payload_json) " +
-+            $"VALUES ('{id}','{type}',1,'2026-11-01T08:00:00.0000000Z','service:host','local',0,'launch',1,'{id}:'||$launch,{payload})";
-+        _ = command.Parameters.AddWithValue("$launch", launch.Launch.Value);
-+        _ = command.ExecuteNonQuery();
-+    }
-+
-     private static async Task Refused(Launcher launcher, LaunchRequest request)
-     {
-         var refused = Assert.IsType<FailedLaunch>(await launcher.Launch(request, TestContext.Current.CancellationToken));
-         Assert.Equal("SND-CARD-409", refused.Error.Code);
-     }
- 
--    private static LaunchRequest Request(string home, string run)
-+    private static LaunchRequest Request(string home, string run, string node = "build")
-     {
--        var node = NodeRunAddress.Of(WorkflowRunId.From(run), NodeId.From("build"));
--        return A.LaunchRequest().WithLaunch(node.Launch()).InDirectory(home).Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build() with { Node = node };
-+        var address = NodeRunAddress.Of(WorkflowRunId.From(run), NodeId.From(node));
-+        return A.LaunchRequest().WithLaunch(address.Launch()).InDirectory(home).Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build() with { Node = address };
-     }
- 
-     private static void Seed(SqliteConnection connection)
-diff --git a/tests/Aw.Sindri.Tests/Launch/CardStageWiringTests.cs b/tests/Aw.Sindri.Tests/Launch/CardStageWiringTests.cs
-new file mode 100644
-index 0000000000..7196785109
---- /dev/null
-+++ b/tests/Aw.Sindri.Tests/Launch/CardStageWiringTests.cs
-@@ -0,0 +1,29 @@
-+using Aw.Sindri.Core.Graph.Ids;
-+using Aw.Sindri.Core.Launch;
-+using Aw.Sindri.Host;
-+using Aw.Sindri.Testing;
-+using Aw.Sindri.Tests.Ledger;
-+using Microsoft.Extensions.DependencyInjection;
-+using Microsoft.Extensions.Time.Testing;
-+
-+namespace Aw.Sindri.Tests.Launch;
-+
-+/// <summary>Stage ownership stays off in the product launcher until something delivers later turns to the stage's session.</summary>
-+public sealed class CardStageWiringTests
-+{
-+    [Fact, Trait("Lane", "integration")]
-+    public async Task The_product_launcher_claims_no_card_stage_yet()
-+    {
-+        using var home = new TempHome();
-+        await using var provider = Composition.Compose(new ServiceCollection(), name => name == "AW_STATE_DIR" ? home.Path : null, new FakeTimeProvider())
-+            .BuildServiceProvider();
-+        var launcher = provider.GetRequiredService<ILauncher>();
-+        var node = NodeRunAddress.Of(WorkflowRunId.From("flow@1:1"), NodeId.From("build"));
-+        var request = A.LaunchRequest().WithLaunch(node.Launch()).InDirectory(home.Path).Build() with { Agent = AgentId.From("no-such-agent"), Node = node };
-+
-+        var result = await launcher.Launch(request, TestContext.Current.CancellationToken);
-+
-+        // The stage check runs first and refuses a node whose run it can't find (SND-CARD-409); without it the launch fails on the agent.
-+        Assert.False(string.Equals("SND-CARD-409", Assert.IsType<FailedLaunch>(result).Error.Code, StringComparison.Ordinal));
-+    }
-+}
+-- An uncertain delivery holds the lease until reconciled, even across generations.
+CREATE UNIQUE INDEX card_stage_lease ON card_stage_turn(card_id, stage_id)
+    WHERE state IN ('dispatched','uncertain');
+CREATE INDEX card_stage_outstanding ON card_stage_turn(card_id, stage_id, seq)
+    WHERE state <> 'confirmed' AND outcome IS NULL;
+
+-- The caller checks message identity before inserting. Count encoded bytes, including non-ASCII text.
+CREATE TRIGGER card_stage_limit BEFORE INSERT ON card_stage_turn
+WHEN NEW.state <> 'confirmed' AND NEW.outcome IS NULL
+BEGIN
+    SELECT RAISE(ABORT, 'card stage queue full')
+    FROM (SELECT count(*) AS turns, coalesce(sum(length(CAST(payload AS BLOB))),0) AS bytes
+          FROM card_stage_turn
+          WHERE card_id = NEW.card_id AND stage_id = NEW.stage_id
+            AND state <> 'confirmed' AND outcome IS NULL)
+    WHERE turns >= 32 OR bytes + length(CAST(NEW.payload AS BLOB)) > 1048576;
+END;
+
+-- Tie callbacks to the unique launch still owning this generation. A lost heartbeat proves no exit.
+CREATE TRIGGER card_stage_launch_event AFTER INSERT ON events
+WHEN NEW.type IN ('launch.started','launch.session-reported','launch.failed','session.ended')
+    AND json_valid(NEW.payload_json)
+BEGIN
+    UPDATE card_stage_session
+    SET state = CASE
+            WHEN NEW.type = 'session.ended' AND json_extract(NEW.payload_json,'$.reason') IN ('exit','limit') THEN 'ended'
+            WHEN NEW.type = 'session.ended' THEN 'paused'
+            WHEN NEW.type = 'launch.failed' AND state = 'starting' THEN 'ended'
+            WHEN NEW.type = 'launch.started' AND state = 'starting' THEN 'live'
+            ELSE state END,
+        provider_session = CASE WHEN NEW.type IN ('launch.started','launch.session-reported')
+            THEN coalesce(json_extract(NEW.payload_json,'$.sessionId'), provider_session)
+            ELSE provider_session END
+    WHERE launch_id = json_extract(NEW.payload_json,'$.launchId');
+END;
