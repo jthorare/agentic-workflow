@@ -42,26 +42,30 @@ internal sealed class WatchMateService(ILedgerReader ledger, MateEventClassifier
         }
 
         var progress = loaded.Value;
-        if (request.After is { } after && after != progress.Ack)
+        if (request.After is { } older && older < progress.Ack)
         {
-            if (after < progress.Ack)
-            {
-                return await History(after, progress.Ack, cancellationToken).ConfigureAwait(false);
-            }
-
-            if (after != progress.Offered)
-            {
-                return SindriErrors.MateCursorRefused.With("'after' is neither an older cursor nor the one offered; resume without it");
-            }
-
-            progress = progress.Acknowledge();
-            if (cursors.Save(progress) is { IsError: true } unsaved)
-            {
-                return unsaved.Error;
-            }
+            return await History(older, progress.Ack, cancellationToken).ConfigureAwait(false);
         }
 
-        return await Deliver(progress, request.For, cancellationToken).ConfigureAwait(false);
+        var acknowledged = Acknowledge(progress, request.After);
+        return acknowledged.IsError ? acknowledged.Error : await Deliver(acknowledged.Value, request.For, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Result<MateProgress> Acknowledge(MateProgress progress, long? after)
+    {
+        if (after is null || after == progress.Ack)
+        {
+            return progress;
+        }
+
+        if (after != progress.Offered)
+        {
+            return SindriErrors.MateCursorRefused.With("'after' is neither an older cursor nor the one offered; resume without it");
+        }
+
+        var next = progress.Acknowledge();
+        var saved = cursors.Save(next);
+        return saved.IsError ? saved.Error : next;
     }
 
     // the first watch of a home starts at the head: what happened before it is not news

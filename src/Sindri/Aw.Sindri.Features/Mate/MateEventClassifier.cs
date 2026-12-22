@@ -40,7 +40,9 @@ internal sealed class MateEventClassifier(ILedgerReader ledger, EventFactory eve
         var scanned = false;
         try
         {
-            var scan = new MateScan(index, ledger, events, after);   // why: not disposed here, the index is the caller's
+#pragma warning disable CA2000 // why: disposing the scan disposes the index, which is the caller's
+            var scan = new MateScan(index, ledger, events, after);
+#pragma warning restore CA2000
             var failed = await scan.Advance(cutoff, cancellationToken).ConfigureAwait(false);
             scanned = failed is null;
             return failed is null ? Results.Success(index) : failed;

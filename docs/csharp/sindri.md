@@ -1196,6 +1196,16 @@ The Mate is one persistent, repo-less coordinator agent. It reads boards, the PR
 5. `sindri mate status [--json]` (`GET /sindri/mate`) reads the session and the forwarder port and starts nothing. The terminal route `GET /sindri/sessions/claude-code/snd-mate/terminal` streams the session.
 6. The forwarder port and the secret live in memory: after a control plane restart, run `sindri mate restart`.
 
+### Watching for events (issue 5730)
+
+`sindri mate watch --until-event [--after CURSOR] [--for DURATION] [--json]` (`GET /sindri/mate/events?after=&for=`) waits for one batch, prints it with its cursor and exits. Nothing is read while nothing is appended to the ledger; events within 500 ms of the first are one batch. What wakes it: a card's run ending or waiting for the owner, card moves, blocked moves, link conflicts and primary PR changes, every pending decision and workflow question, and merged, reviewed, checked or conflicting PRs that a card links (the PR ones need `workflow.poll.observeBoardPrs: true`).
+
+- Passing the printed cursor as `--after` on the next watch acknowledges the batch. Without it the same batch is delivered again. An older cursor reads history and moves nothing (`historyAfter` is the next page).
+- The first watch of a home starts at the ledger's head. Progress is in `<home>/mate/cursor.json`; a damaged file is never reset (`SND-MATE-007`).
+- One watch at a time per home (`SND-MATE-005`). Any caller may watch, and may act on what it sees with any Sindri command: an event grants and removes nothing.
+- Exit codes: 0 a batch or history, 1 `--for` passed (silent), 2 usage or a refused cursor, 3 a watch already runs, 4 disconnected or Sindri not running, 5 the progress or scan store can't be used. `--for` takes `30s`, `5m` or `2h`.
+- With `workflow.poll.observeBoardPrs: true`, `sindri mate restart` gives the Mate the watch instructions and a first task that starts it. Not yet proven on real providers: that each of Claude Code, Codex and Antigravity resumes on the command's exit without polling.
+
 `board_pr_radar` (MCP, read-only) lists the open PRs on the boards with CI and conflict state, oldest first; `FencePlan.BoardPrRadar` puts each PR title, author, ref and board name inside the untrusted fence.
 
 Limit: the Mate session is a plain tmux session with a cleaned environment and no tools. It is not inside the Step sandbox, because the sandbox plan needs a repo and git paths and the Mate has none.

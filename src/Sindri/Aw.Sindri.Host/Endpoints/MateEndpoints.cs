@@ -1,5 +1,5 @@
-using Aw.Sindri.Core;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core;
 using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Endpoints;
