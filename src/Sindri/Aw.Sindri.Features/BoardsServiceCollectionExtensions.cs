@@ -76,7 +76,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<BoardLinearCardWriter>().AddScoped<BoardLinearIssueSource>().AddScoped<BoardLinearAssignedSync>().AddScoped<BoardLinearProjectSync>()
             .AddScoped<ITriageBoardIntake, TriageBoardIntake>()
             .AddScoped<IValidator<SyncBoardLinearRequest>, AcceptAllValidator<SyncBoardLinearRequest>>().AddUngatedCommand<SyncBoardLinearRequest, SyncBoardLinearResponse, SyncBoardLinearService>()
-            .AddScoped<IScheduledService, BoardLinearSyncService>().AddSingleton(BoardLinearSyncService.BuiltIn)   // 'board-linear-sync' (issue 5524): pulls Linear issues onto project-backed boards every 2m;
+            .AddScoped<IScheduledService, BoardLinearSyncService>().AddSingleton(BoardLinearSyncService.BuiltIn);   // 'board-linear-sync' (issue 5524): pulls Linear issues onto project-backed boards every 2m
 
     /// <summary>The worktree services that run after the Linear sync: the collision radar (#5511 PR 4) and then the PR sweep. They stay in this order because the services list shows them in registration order.</summary>
     /// <param name="services">The service collection.</param>
