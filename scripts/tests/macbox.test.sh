@@ -97,7 +97,8 @@ box once; check "a closed request does not run again" test "$(grep -c '^build ' 
 echo "== what a job can reach"
 check_not "no key folder, token or ssh agent in its environment" grep -qiE "aw-ios-release|AW_IOS_RELEASE_HOME|TOKEN|SSH_AUTH|ASC_" "$MAC/env/dotnet"
 for d in .aw-ios-release .ssh .config/gh; do check "Seatbelt denies ~/$d" grep -qF "(deny file-read* file-write* (subpath \"$H/$d\"))" "$F/last-profile"; done
-for d in "$B/bin" "$B/repo.git" "$B/agent" "$H/Library/LaunchAgents"; do check "and writes to $(basename "$d")" grep -qF "(deny file-write* (subpath \"$d\"))" "$F/last-profile"; done
+for d in "$B" "$H/Library/LaunchAgents"; do check "and writes to $(basename "$d")" grep -qF "(deny file-write* (subpath \"$d\"))" "$F/last-profile"; done
+check "inside its folder a job writes only the copy of the files and its test results" test "$(sed -n 's/^(allow file-write\* (subpath "\(.*\)"))$/\1/p' "$F/last-profile" | tr '\n' ' ')" = "$B/src $B/runs/$SHA/tests "
 fresh; issue 1 "[validate] #7 $SHA" owner; OLD=${GH_TOKEN:-}; export GH_TOKEN=fixture-value SSH_AUTH_SOCK=/x; box once; unset SSH_AUTH_SOCK GH_TOKEN; [ -z "$OLD" ] || export GH_TOKEN=$OLD
 check_not "a token of the daemon's shell is not passed on" grep -qE "fixture-value|SSH_AUTH" "$MAC/env/dotnet"
 fresh; issue 1 "[validate] #7 $SHA" owner; touch "$F/sandbox-open"; box once; check_not "Seatbelt that stops nothing: no build" built
@@ -146,6 +147,8 @@ check "the driver is on for the walk only" grep -q "SIMCTL_CHILD_AW_UI_DRIVER=1"
 walk "screen 1-computers" "click Add computer" "shot add-computer"; echo "Add computer" >"$F/driver-miss"; box once; rm "$F/driver-miss"
 check "a step that fails fails it" test "$(labels 1)" = "CLOSED for:mac mac:fail"; OUT=$(cat "$F/gh/posted/1"); expect "the report names the step" 0 "Walk, line 2" "click Add computer" "no element matches"; check "with a picture of that moment" test -s "$B/runs/$SHA/shots/walk-stopped.png"
 walk 'screen $(touch '"$T"'/walked)' "shot ../../x"; box once; check_not "a walk file is data: nothing in it runs" test -e "$T/walked"; OUT=$(cat "$F/gh/posted/1"); expect "a name that is no name is refused" 0 "Walk, line 1"
+walk "screen 1-computers" "shot computers"; printf 'screen 1-computers\nshot swapped\n' >"$F/rewrite-walk"; box once; rm "$F/rewrite-walk"
+check "the walk's steps come from the commit, not from a file the build rewrote" test -s "$B/runs/$SHA/shots/walk-computers.png" -a ! -e "$B/runs/$SHA/shots/walk-swapped.png"
 conf WALK 0
 
 echo "== resume"
