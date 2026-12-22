@@ -70,6 +70,7 @@ internal static partial class LauncherServiceCollectionExtensions
 
     /// <summary>The Centralized Mate's one launch: its secret's hash goes in the launch secrets folder, where the launch files check it (Boards PR 8).</summary>
     private static IServiceCollection AddMateLaunch(IServiceCollection services) => services
+        .AddSingleton<Core.Mate.IMateScanIndexFactory>(static sp => new Aw.Sindri.Infrastructure.Mate.SqliteMateScanIndexFactory(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "scan")))   // the watch's scan scratch files (issue 5730)
         .AddSingleton<IMateLaunch>(static sp => new MateLaunchRegistry(sp.GetRequiredService<LauncherOptions>()))
         .AddSingleton<IMateStarter>(static sp => new MateStarter(new MateFolder(sp.GetRequiredService<ISindriHome>()), sp.GetRequiredService<IMateLaunch>(), sp.GetRequiredService<IAgentCatalog>(), sp.GetRequiredService<Core.Connections.IEnvironmentReader>(), sp.GetRequiredService<ISessionHost>(), sp.GetRequiredService<IMateRexHost>(), sp.GetRequiredService<IProfileSource>()));
 
