@@ -16,23 +16,20 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>Checks the persisted binding, never the prompt or the current projection. Provider I/O follows commit.</summary>
 internal sealed class CardStageLaunches(LedgerDatabase database)
 {
-    private const string Moves = """
-        SELECT seq, type, json_extract(payload_json,'$.column') FROM events
-        WHERE type IN ($added,$moved,$reopened,$removed) AND json_extract(payload_json,'$.card') = $card
-        ORDER BY seq DESC LIMIT 2
-        """;
+    private const string Moves =
+            "SELECT seq, type, json_extract(payload_json,'$.column') FROM events " +
+            "WHERE type IN ($added,$moved,$reopened,$removed) AND json_extract(payload_json,'$.card') = $card " +
+            "ORDER BY seq DESC LIMIT 2 ";
 
-    private const string Reserve = """
-        INSERT INTO card_stage_session(card_id,stage_id,state,launch_id,provider,worktree)
-        VALUES ($card,$stage,'starting',$launch,$agent,$worktree)
-        ON CONFLICT(card_id,stage_id) DO UPDATE SET
-            generation=generation+1, launch_id=excluded.launch_id, state='starting', worktree=excluded.worktree
-        WHERE provider=excluded.provider AND provider_session IS NULL AND launch_id<>excluded.launch_id
-          AND EXISTS (SELECT 1 FROM events WHERE idempotency_key=$end || ':' || card_stage_session.launch_id
-                      AND type=$end AND json_extract(payload_json,'$.reason') IN ('exit','limit'))
-          AND NOT EXISTS (SELECT 1 FROM card_stage_turn WHERE card_id=$card AND stage_id=$stage
-                          AND state IN ('dispatched','uncertain'))
-        """;
+    private const string Reserve =
+            "INSERT INTO card_stage_session(card_id,stage_id,state,launch_id,provider,worktree) " +
+            "VALUES ($card,$stage,'starting',$launch,$agent,$worktree) " +
+            "ON CONFLICT(card_id,stage_id) DO UPDATE SET " +
+            "generation=generation+1, launch_id=excluded.launch_id, state='starting', worktree=excluded.worktree " +
+            "WHERE provider=excluded.provider AND provider_session IS NULL AND launch_id<>excluded.launch_id " +
+            "AND state='ended' " +
+            "AND NOT EXISTS (SELECT 1 FROM card_stage_turn WHERE card_id=$card AND stage_id=$stage " +
+            "AND state IN ('dispatched','uncertain')) ";
 
     // No event argument here: chat can never opt into the workflow-only exit exception.
     internal ValueTask<Result<string>> ChatStage(BoardCardId card, string stage, long moveSequence, CancellationToken cancellationToken) =>
@@ -57,37 +54,55 @@ internal sealed class CardStageLaunches(LedgerDatabase database)
                     return run.IsError ? run.Error : SindriErrors.CardConflict.With("The workflow run no longer exists.");
                 }
 
-                var trigger = JsonNode.Parse(run.Value.Trigger) as JsonObject;
-                if (trigger?["kind"]?.ToString() == WorkflowRunNumbers.Rerun)
-                {
-                    trigger = trigger["original"] as JsonObject;
-                }
-
-                if (trigger?["kind"]?.ToString() != "board_binding")
-                {
-                    return Unit.Value;
-                }
-
-                if (CardBoundRun.CardOf(run.Value.Trigger) is not { } card || trigger["cardId"]?.ToString() != card.Value
-                    || trigger["moveSeq"] is not JsonValue value || !value.TryGetValue<long>(out var sequence))
-                {
-                    return Stale();
-                }
-
-                var moves = await ReadMoves(session, card.Value, ct).ConfigureAwait(false);
-                if (moves.IsError)
-                {
-                    return moves.Error;
-                }
-
-                var stage = Owner(moves.Value, sequence, trigger["destination"]?.ToString(), trigger["event"]?.ToString());
-                if (stage is null || !string.Equals(stage, trigger["column"]?.ToString(), StringComparison.OrdinalIgnoreCase))
-                {
-                    return Stale();
-                }
-
-                return dispatch ? await Claim(session, request, card.Value, stage, ct).ConfigureAwait(false) : Unit.Value;
+                return await CheckRun(session, request, run.Value, dispatch, ct).ConfigureAwait(false);
             }, cancellationToken);
+
+    private static JsonObject? Origin(string trigger)
+    {
+        var parsed = JsonNode.Parse(trigger) as JsonObject;
+        return parsed?["kind"]?.ToString() == WorkflowRunNumbers.Rerun ? parsed["original"] as JsonObject : parsed;
+    }
+
+    private static ValueTask<Result<Unit>> CheckRun(ISqliteSession session, LaunchRequest request, WorkflowRun run, bool dispatch, CancellationToken ct)
+    {
+        var trigger = Origin(run.Trigger);
+        if (trigger?["kind"]?.ToString() != "board_binding")
+        {
+            return ValueTask.FromResult(Results.Success(Unit.Value));
+        }
+
+        if (CardBoundRun.CardOf(run.Trigger) is not { } card || trigger["cardId"]?.ToString() != card.Value
+            || trigger["moveSeq"] is not JsonValue value || !value.TryGetValue<long>(out var sequence))
+        {
+            return ValueTask.FromResult<Result<Unit>>(Stale());
+        }
+
+        var binding = Binding.From(card, sequence, trigger);
+        return CheckBinding(session, request, binding, dispatch, ct);
+    }
+
+    private sealed record Binding(string Card, long Sequence, string? Stage, string? Destination, string? Action)
+    {
+        internal static Binding From(BoardCardId card, long sequence, JsonObject trigger) =>
+            new(card.Value, sequence, trigger["column"]?.ToString(), trigger["destination"]?.ToString(), trigger["event"]?.ToString());
+    }
+
+    private static async ValueTask<Result<Unit>> CheckBinding(ISqliteSession session, LaunchRequest request, Binding binding, bool dispatch, CancellationToken ct)
+    {
+        var moves = await ReadMoves(session, binding.Card, ct).ConfigureAwait(false);
+        if (moves.IsError)
+        {
+            return moves.Error;
+        }
+
+        var stage = Owner(moves.Value, binding.Sequence, binding.Destination, binding.Action);
+        if (stage is null || !string.Equals(stage, binding.Stage, StringComparison.OrdinalIgnoreCase))
+        {
+            return Stale();
+        }
+
+        return dispatch ? await Claim(session, request, binding.Card, stage, ct).ConfigureAwait(false) : Unit.Value;
+    }
 
     private static Error Stale() => SindriErrors.CardConflict.With("The binding no longer matches the latest card move. Refresh the card.");
 
@@ -117,8 +132,7 @@ internal sealed class CardStageLaunches(LedgerDatabase database)
     private static async ValueTask<Result<Unit>> Claim(ISqliteSession session, LaunchRequest request, string card, string stage, CancellationToken ct)
     {
         var written = await RecipeSessions.Execute(session, new SqlStatement(Reserve, c => c.Bind("$card", card).Bind("$stage", stage)
-            .Bind("$launch", request.Launch.Value).Bind("$agent", request.Agent.Value).Bind("$worktree", request.Worktree)
-            .Bind("$end", EventTypes.SessionEnded)), ct).ConfigureAwait(false);
+            .Bind("$launch", request.Launch.Value).Bind("$agent", request.Agent.Value).Bind("$worktree", request.Worktree)), ct).ConfigureAwait(false);
         if (written.IsError)
         {
             return written.Error;

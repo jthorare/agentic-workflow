@@ -127,13 +127,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
                 return Fail(prepared.Error);
             }
 
-            if (stages is not null && await stages.Check(request, dispatch: true, cancellationToken).ConfigureAwait(false) is { IsError: true } refusedStage)
-            {
-                await Cleanup(request.Launch).ConfigureAwait(false);
-                return Fail(refusedStage.Error);
-            }
-
-            return await Run(request, entry, host, prepared.Value, cancellationToken).ConfigureAwait(false);
+            return await Dispatch(request, entry, host, prepared.Value, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

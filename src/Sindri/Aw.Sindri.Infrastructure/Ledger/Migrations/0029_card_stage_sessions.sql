@@ -55,3 +55,21 @@ BEGIN
             AND state <> 'confirmed' AND outcome IS NULL)
     WHERE turns >= 32 OR bytes + length(CAST(NEW.payload AS BLOB)) > 1048576;
 END;
+
+-- Tie callbacks to the unique launch still owning this generation. A lost heartbeat proves no exit.
+CREATE TRIGGER card_stage_launch_event AFTER INSERT ON events
+WHEN NEW.type IN ('launch.started','launch.session-reported','launch.failed','session.ended')
+    AND json_valid(NEW.payload_json)
+BEGIN
+    UPDATE card_stage_session
+    SET state = CASE
+            WHEN NEW.type = 'session.ended' AND json_extract(NEW.payload_json,'$.reason') IN ('exit','limit') THEN 'ended'
+            WHEN NEW.type = 'session.ended' THEN 'paused'
+            WHEN NEW.type = 'launch.failed' AND state = 'starting' THEN 'ended'
+            WHEN NEW.type = 'launch.started' AND state = 'starting' THEN 'live'
+            ELSE state END,
+        provider_session = CASE WHEN NEW.type IN ('launch.started','launch.session-reported')
+            THEN coalesce(json_extract(NEW.payload_json,'$.sessionId'), provider_session)
+            ELSE provider_session END
+    WHERE launch_id = json_extract(NEW.payload_json,'$.launchId');
+END;
