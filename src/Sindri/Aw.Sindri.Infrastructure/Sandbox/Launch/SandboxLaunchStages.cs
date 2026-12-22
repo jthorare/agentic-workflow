@@ -49,14 +49,14 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         var common = await inputs.GitCommonDir(request.RepoPath, cancellationToken).ConfigureAwait(false);
         var run = RunDirectory(request);
         var skill = await SkillEnvironment(request, run, cancellationToken).ConfigureAwait(false);
+        var host = inputs.Host();
         var built = new SandboxRequest(
             request.Launch, request.Item, request.Agent, repo, request.Instance,
             new SandboxPaths(request.RepoPath, common, request.Worktree, run, inputs.RunAreaFor(request.Launch)) { Facts = SandboxFactProbe.Probe(request.RepoPath, common, request.Worktree, await WorktreeRoot(request.RepoPath, cancellationToken).ConfigureAwait(false)) },
-            RunNamespace(request),
-            request.Step?.Policy, request.Attended,
+            RunNamespace(request), request.Step?.Policy, request.Attended,
             request.StepTimeout, LongMax: request.Skill is null ? LongMax(loaded) : null, SlotHeld: false,   // why: a skill launch skips the longMax cap, its state timeout is the only bound (RCP-SKILL-001); the heavy-slot fact is not on the launch request
             new SandboxNetFacts(inputs.NetDirFor(request.Launch), inputs.SindriPort(), inputs.ProxyPort()),
-            inputs.Host(), settings, prepared.Value)
+            host, settings, prepared.Value)
         {
             Learn = new LearnContext(history, clock.GetUtcNow()),
             SkillEnvironment = skill,
@@ -64,6 +64,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             SkillPushes = SkillPushes(request),
             GithubPushApproved = request.GithubPushApproved,
             AllowedPushBranch = request.PrHeadBranch,
+            McpHosts = HostMcpConfigReader.Read(request.Agent, prepared.Value, host, request.RepoPath),
         };
         return WithTask(built, request.Task);
     }
@@ -109,6 +110,11 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             return error;
         }
 
+        if (ConfigureCodexHooks(request, prepared.Value) is { } codexError)
+        {
+            return codexError;
+        }
+
         if (SkillGate(request, prepared.Value) is { } refused)
         {
             return refused;
@@ -128,6 +134,20 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
                 logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
                 return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Antigravity launch settings");
             }
+        }
+
+        return null;
+    }
+
+    private Error? ConfigureCodexHooks(LaunchRequest request, PreparedLogin login)
+    {
+        if (request.Agent.Value == "codex"
+            && login.Source == ModelLoginSource.OwnerCopy
+            && (request.Step?.Policy?.TurnMarkers == true || request.Skill is not null)
+            && !CodexTurnHooks.MergeInto(login.Handle.Value + "/" + SessionHookFiles.CodexFile))
+        {
+            logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
+            return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Codex turn hooks");
         }
 
         return null;
@@ -197,7 +217,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             return Done(new PolicyFiles([], from, to));
         }
 
-        return Done(form == PolicyForm.CodexOverrides ? new PolicyFiles(SandboxPolicyFiles.CodexOverrides(policy)) : PolicyFiles.None);
+        return Done(form == PolicyForm.CodexOverrides ? new PolicyFiles(SandboxPolicyFiles.CodexOverrides(policy, plan.Mechanism)) : PolicyFiles.None);
     }
 
     /// <inheritdoc/>

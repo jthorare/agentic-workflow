@@ -148,6 +148,12 @@ internal sealed partial class BoardHubViewModel
             ? session.ScrollPage(pages, CancellationToken.None)
             : Task.FromResult(false);
 
+    /// <summary>Scrolls the live side-rail agent chat pane by a mouse wheel or trackpad line delta.</summary>
+    internal Task<bool> ScrollDetailWheel(int lines, int col, int row) =>
+        _detailSession is { } session
+            ? session.ScrollWheel(lines, col, row, CancellationToken.None)
+            : Task.FromResult(false);
+
     /// <summary>Resizes the live side-rail agent chat pane to fit the rendered side-rail width and height.</summary>
     internal Task<bool> FitDetailPane(int cols, int rows) =>
         TerminalSocketOps.Fit(cols, rows, ref _detailFit, _detailSession);

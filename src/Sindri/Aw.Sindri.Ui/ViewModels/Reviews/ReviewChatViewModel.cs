@@ -219,6 +219,13 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     /// <returns>When it was sent.</returns>
     internal Task Attend(TerminalAttention attention) => _socket?.Attend(attention, CancellationToken.None) ?? Task.CompletedTask;
 
+    /// <summary>Scrolls the review chat terminal by a mouse wheel or trackpad line delta.</summary>
+    /// <param name="lines">Signed line delta: positive up / back, negative down / towards live.</param>
+    /// <param name="col">1-based column under the pointer, or 0 when unknown.</param>
+    /// <param name="row">1-based row under the pointer, or 0 when unknown.</param>
+    /// <returns>True when a scroll or wheel message went out.</returns>
+    internal Task<bool> ScrollWheel(int lines, int col, int row) => _socket?.ScrollWheel(lines, col, row, CancellationToken.None) ?? Task.FromResult(false);
+
     private string Key => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{_repo}#{_number}");
 
     private static string? ProfileRepo(SetupView setup, string name) =>

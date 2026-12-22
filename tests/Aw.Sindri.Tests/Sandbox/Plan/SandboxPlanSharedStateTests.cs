@@ -25,6 +25,8 @@ public sealed class SandboxPlanSharedStateTests
         }
 
         Assert.True(plan.Mounts.Single(m => m.Path == $"{Req.StateDir}/bin-r1b").Optional);
+        Assert.True(plan.Mounts.Single(m => m.Path == $"{Req.StateDir}/hooks").Optional);
+        Assert.Equal(PlanMountKind.ReadOnly, plan.Mounts.Single(m => m.Path == $"{Req.StateDir}/hooks").Kind);
         Assert.True(plan.Mounts.Single(m => m.Path == $"{Req.Home}/.cargo").Optional);
     }
 

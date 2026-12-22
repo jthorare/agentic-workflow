@@ -87,6 +87,7 @@ internal sealed partial class BoardHubViewModel
     private void Clear()
     {
         (_drawn, _shown) = (null, null);
+        _boardColumns = [];
         RepoPillText = string.Empty;
         ClearActiveProjectKey();
         CloseDetail();
@@ -98,6 +99,7 @@ internal sealed partial class BoardHubViewModel
         Buckets.Clear();
         SidebarAgents.Clear();
         LeftBehind = 0;
+        HasActiveWorkflowRun = false;
         (HasBoard, BoardName, CardsText, PrOnlyText, ShowsConnect, SourceText) = (false, string.Empty, string.Empty, string.Empty, false, string.Empty);
         Changed(
             nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale),
@@ -119,6 +121,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         (_drawn, _shown) = (composed.Board.Id, signature);
+        _boardColumns = composed.Board.Columns ?? [];
         BoardAutoMove = composed.Board.AutoMove;
         RepoPillText = BoardText.Clean(composed.Board.Repo);
         SetActiveProjectKey(composed.Board.ProjectKey);

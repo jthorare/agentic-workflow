@@ -246,9 +246,12 @@ internal sealed partial class FakeSindriApi
         return Held<SyncBoardLinearResult>(call, SyncLinearResult ?? new SyncBoardLinearResult(board, projectKey, Added: 2, Updated: 0, Skipped: 0, Total: 2));
     }
 
-    public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, string board, string title, string? column, CancellationToken cancellationToken)
+    public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, AddBoardCardBody body, CancellationToken cancellationToken)
     {
-        var call = $"add-card {board}|{column ?? string.Empty}|{title}";
+        ArgumentNullException.ThrowIfNull(body);
+        var call = string.IsNullOrWhiteSpace(body.PrimaryPr)
+            ? $"add-card {body.Board}|{body.Column ?? string.Empty}|{body.Title}"
+            : $"add-card {body.Board}|{body.Column ?? string.Empty}|{body.Title}|{body.PrimaryPr}";
         lock (_gate)
         {
             _boardCalls.Add(call);
@@ -266,20 +269,58 @@ internal sealed partial class FakeSindriApi
 
         lock (_gate)
         {
-            var index = _boards.FindIndex(b => string.Equals(b.Board.Id, board, StringComparison.Ordinal));
-            if (index < 0)
-            {
-                return Held<BoardCardChangedResult>(call, new Error("SND-BOARD-404", ErrorKind.NotFound, "no such board"));
-            }
-
-            var current = _boards[index];
-            var targetCol = column ?? (current.Board.Columns is { Count: > 0 } cols ? cols[0] : "Backlog");
-            var id = string.Create(CultureInfo.InvariantCulture, $"crd_new_{++_createdCards}");
-            var row = new BoardCardRowView(id, targetCol, title, Version: 1);
-            var cards = (current.Cards ?? []).Append(new BoardCardView(row)).ToList();
-            _boards[index] = current with { Cards = cards };
-            return Held<BoardCardChangedResult>(call, new BoardCardChangedResult(row));
+            return Held(call, UpsertFakeCard(body));
         }
+    }
+
+    private Result<BoardCardChangedResult> UpsertFakeCard(AddBoardCardBody body)
+    {
+        var index = _boards.FindIndex(b => string.Equals(b.Board.Id, body.Board, StringComparison.Ordinal));
+        if (index < 0)
+        {
+            return new Error("SND-BOARD-404", ErrorKind.NotFound, "no such board");
+        }
+
+        var current = _boards[index];
+        var cards = (current.Cards ?? []).ToList();
+        if (FindCardByPrimaryPr(cards, body.PrimaryPr) is { } existing)
+        {
+            return new BoardCardChangedResult(existing.Card);
+        }
+
+        var targetCol = body.Column ?? (current.Board.Columns is { Count: > 0 } cols ? cols[0] : "Backlog");
+        var id = string.Create(CultureInfo.InvariantCulture, $"crd_new_{++_createdCards}");
+        var (prOnlyList, promotedPrOnly) = TakePrOnlyCard(current.PrOnly, body.PrimaryPr);
+        var row = new BoardCardRowView(id, targetCol, body.Title, PrimaryPr: body.PrimaryPr, Version: string.IsNullOrWhiteSpace(body.PrimaryPr) ? 1L : 2L);
+        cards.Add(promotedPrOnly is not null
+            ? new BoardCardView(row, promotedPrOnly.Pr, promotedPrOnly.Worktrees, promotedPrOnly.Sessions, promotedPrOnly.RexBlocks)
+            : new BoardCardView(row));
+        _boards[index] = current with { Cards = cards, PrOnly = prOnlyList };
+        return new BoardCardChangedResult(row);
+    }
+
+    private static BoardCardView? FindCardByPrimaryPr(List<BoardCardView> cards, string? primaryPr) =>
+        string.IsNullOrWhiteSpace(primaryPr)
+            ? null
+            : cards.FirstOrDefault(c => string.Equals(c.Card.PrimaryPr, primaryPr, StringComparison.OrdinalIgnoreCase));
+
+    private static (List<BoardPrOnlyCardView> Remaining, BoardPrOnlyCardView? Removed) TakePrOnlyCard(IReadOnlyList<BoardPrOnlyCardView>? source, string? primaryPr)
+    {
+        var list = (source ?? []).ToList();
+        if (string.IsNullOrWhiteSpace(primaryPr))
+        {
+            return (list, null);
+        }
+
+        var idx = list.FindIndex(p => string.Equals(p.Pr.Pr, primaryPr, StringComparison.OrdinalIgnoreCase));
+        if (idx < 0)
+        {
+            return (list, null);
+        }
+
+        var removed = list[idx];
+        list.RemoveAt(idx);
+        return (list, removed);
     }
 
     public Task<Result<BoardCardChangedResult>> MoveBoardCard(Uri api, string card, string column, long? version, CancellationToken cancellationToken)

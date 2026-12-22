@@ -11,11 +11,11 @@ using Aw.Sindri.Testing.Launch;
 namespace Aw.Sindri.Tests.Mate;
 
 /// <summary>
-/// Multi-harness Mate launching and expanded tool policy: MateStarter reads the live profile's
+/// Multi-harness Mate launching and full-owner tool policy: MateStarter reads the live profile's
 /// <c lang="text">workflow.agent.target</c> (<c lang="text">antigravity</c>, <c lang="text">codex</c>, or
 /// <c lang="text">claude-code</c> by default), stages the harness's MCP and workspace instructions files without
-/// leaking secrets, and <see cref="MateToolPolicy"/> exposes cross-board orchestration tools while keeping
-/// connection, toolkit, and destructive resource tools off-limits.
+/// leaking secrets, leaves <c lang="text">AW_SINDRI_ONEOFF</c> unset so the Mate acts with full owner CLI auth,
+/// and <see cref="MateToolPolicy"/> exposes every Sindri MCP tool.
 /// </summary>
 public sealed class MateStarterTests : IDisposable
 {
@@ -64,7 +64,7 @@ public sealed class MateStarterTests : IDisposable
         Assert.Equal("/Users/owner", session.Env["HOME"]);
         Assert.Equal("/usr/local/bin:/usr/bin", session.Env["PATH"]);
         Assert.Equal("test-key", session.Env["GEMINI_API_KEY"]);
-        Assert.Equal("1", session.Env["AW_SINDRI_ONEOFF"]);
+        Assert.False(session.Env.ContainsKey("AW_SINDRI_ONEOFF"));
         Assert.Equal("truecolor", session.Env["COLORTERM"]);
 
         var mateDir = Path.Combine(_home, "mate");
@@ -84,7 +84,7 @@ public sealed class MateStarterTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Antigravity_target_in_rex_launches_agy_with_truecolor_and_oneoff_env()
+    public async Task Antigravity_target_in_rex_launches_agy_with_truecolor_and_full_owner_env()
     {
         var ct = TestContext.Current.CancellationToken;
         var rex = new CapturingRexHost();
@@ -98,7 +98,7 @@ public sealed class MateStarterTests : IDisposable
         Assert.Equal(["agy"], rex.LastArgv);
         Assert.Equal("xterm-256color", rex.LastEnv?["TERM"]);
         Assert.Equal("truecolor", rex.LastEnv?["COLORTERM"]);
-        Assert.Equal("1", rex.LastEnv?["AW_SINDRI_ONEOFF"]);
+        Assert.False(rex.LastEnv!.ContainsKey("AW_SINDRI_ONEOFF"));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -177,25 +177,23 @@ public sealed class MateStarterTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Mate_tool_policy_allows_orchestration_additions_and_blocks_admin_tools()
+    public void Mate_tool_policy_allows_full_owner_tools_and_rejects_blank_names()
     {
         string[] expectedAllowed =
         [
             "context_query", "context_node", "context_neighbors",
-            "workflow_replace", "workflow_activate", "workflow_validate",
-            "worktree_create", "worktree_list", "worktree_release",
-            "pr_wait",
-        ];
-        string[] expectedBlocked =
-        [
+            "workflow_replace", "workflow_activate", "workflow_validate", "workflow_run", "workflow_rerun", "workflow_delete",
+            "worktree_create", "worktree_list", "worktree_release", "pr_wait",
             "connection_list", "connection_get", "connection_add", "connection_signin", "connection_test", "connection_remove",
             "toolkit_list", "toolkit_create", "toolkit_build", "toolkit_start", "toolkit_stop", "toolkit_pause", "toolkit_resume", "toolkit_calls",
+            "toolkit__custom__run",
             "resources_list", "resources_purge",
-            "workflow_delete",
+            "agents_start", "agents_worktree_remove",
         ];
 
         Assert.All(expectedAllowed, tool => Assert.True(MateToolPolicy.Allows(tool), tool + " should be allowed"));
-        Assert.All(expectedBlocked, tool => Assert.False(MateToolPolicy.Allows(tool), tool + " should be blocked"));
+        Assert.False(MateToolPolicy.Allows(string.Empty));
+        Assert.False(MateToolPolicy.Allows("   "));
     }
 
     private sealed class CapturingRexHost : IMateRexHost

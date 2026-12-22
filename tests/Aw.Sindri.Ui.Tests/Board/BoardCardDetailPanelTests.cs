@@ -184,13 +184,10 @@ public sealed class BoardCardDetailPanelTests
     }
 
     [Fact]
-    public async Task PR_only_cards_cannot_be_moved_and_Escape_closes_Peek_before_Detail()
+    public async Task Moving_a_PR_only_card_promotes_it_into_a_stored_card_and_Escape_closes_Peek_before_Detail()
     {
         var hub = await Shown();
         var prOnly = hub.Columns[3].Cards.Single(static c => c.IsPrOnly);
-
-        await prOnly.MoveTo("Done", Token);
-        Assert.Equal("In Review", prOnly.Column);   // pinned PR-only card never moves
 
         hub.SelectCard(prOnly);
         hub.OpenPeek(prOnly);
@@ -199,6 +196,15 @@ public sealed class BoardCardDetailPanelTests
 
         Assert.True(hub.HandleEscape());
         Assert.Equal((true, false), (hub.HasSelectedCard, hub.HasPeek));
+
+        // Moving the selected PR-only card promotes it to a stored card linked to the PR and keeps the detail panel open on it
+        await prOnly.MoveTo("Done", Token);
+        Assert.Contains("add-card brd_trailhead|In Review|Search filters|acme/app#34", _server.BoardCallLog, StringComparer.Ordinal);
+        Assert.Contains("move-card crd_new_1|Done", _server.BoardCallLog, StringComparer.Ordinal);
+        var promoted = Assert.Single(hub.Columns[4].Cards, static c => string.Equals(c.PrimaryPr, "acme/app#34", StringComparison.Ordinal));
+        Assert.False(promoted.IsPrOnly);
+        Assert.Same(promoted, hub.SelectedCard);
+        Assert.DoesNotContain(hub.Columns.SelectMany(static c => c.All), static c => c.IsPrOnly);
 
         Assert.True(hub.HandleEscape());
         Assert.Equal((false, false), (hub.HasSelectedCard, hub.HasPeek));

@@ -71,6 +71,13 @@ internal sealed partial class AgentsPageViewModel
     /// <returns>True when a scroll message went out.</returns>
     internal Task<bool> ScrollPane(int pages) => _session?.ScrollPage(pages, CancellationToken.None) ?? Task.FromResult(false);
 
+    /// <summary>Mouse wheel or trackpad scroll over the pane: scrolls history or forwards wheel events to an alternate-screen TUI.</summary>
+    /// <param name="lines">Signed line delta: positive up / back, negative down / towards live.</param>
+    /// <param name="col">1-based column under the pointer, or 0 when unknown.</param>
+    /// <param name="row">1-based row under the pointer, or 0 when unknown.</param>
+    /// <returns>True when a scroll or wheel message went out.</returns>
+    internal Task<bool> ScrollPaneWheel(int lines, int col, int row) => _session?.ScrollWheel(lines, col, row, CancellationToken.None) ?? Task.FromResult(false);
+
     /// <summary>The pane fitted a new size (columns by rows): the open socket gets it as a `size` message, and a later socket opens with it (#3860).</summary>
     /// <param name="cols">Columns.</param>
     /// <param name="rows">Rows.</param>

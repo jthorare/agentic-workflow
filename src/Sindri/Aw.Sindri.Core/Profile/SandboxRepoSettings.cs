@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Aw.Sindri.Core.Sandbox;
 
 namespace Aw.Sindri.Core.Profile;
 
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Core.Profile;
 /// <param name="Login">This repo's login source override.</param>
 /// <param name="Prepare">The host-side prepare (§3.8).</param>
 /// <param name="AllowPush">Whether the owner approves sandboxed workflow runs on this repo to push to their run branch and open PRs (default false).</param>
+/// <param name="Mode">Per-repo sandbox confinement mode override ('enforce' or 'off').</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SandboxRepoSettings(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<HomeAllowEntry>? HomeAllow = null,
@@ -18,4 +20,5 @@ public sealed record SandboxRepoSettings(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? CachePaths = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SandboxRepoLogin? Login = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SandboxPrepare? Prepare = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowPush = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowPush = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SandboxMode? Mode = null);

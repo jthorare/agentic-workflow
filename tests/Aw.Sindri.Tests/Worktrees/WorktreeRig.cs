@@ -52,6 +52,12 @@ internal sealed class WorktreeRig : IDisposable
 
     internal GitWorktreeInspector Inspector { get; } = new();
 
+    /// <summary>The inspector the list reads through when a test puts one in front of <see cref="Inspector"/> (issue 5497: a git that never answers); null for the real one.</summary>
+    internal IWorktreeInspector? ListInspector { get; set; }
+
+    /// <summary>The list's time limit a tree and how many it reads at a time.</summary>
+    internal WorktreeReadLimits Limits { get; set; } = WorktreeReadLimits.Default;
+
     /// <summary>The worktrees the manager tracks.</summary>
     internal IWorktreeRegistry Registry => _registry;
 
@@ -92,18 +98,19 @@ internal sealed class WorktreeRig : IDisposable
     internal static CallerContext Session(string launch = Launch1, string repo = "demo") => new CallerContextBuilder().Launched(launch).InRepo(repo).Build();
 
     /// <summary>Quota checks folder existence, so empty directories suffice for the seeded records.</summary>
-    internal async Task SeedTrackedWorktrees(int count)
+    internal async Task SeedTrackedWorktrees(int count, string repo = "demo")
     {
+        var root = repo == "demo" ? Repo : Other;
         var token = TestContext.Current.CancellationToken;
-        var baseCommit = await Repo.Git("rev-parse", "HEAD");
+        var baseCommit = await root.Git("rev-parse", "HEAD");
         var strategy = await _worktrees.Strategy(token);
         var owner = Human().Actor;
         for (var i = 1; i <= count; i++)
         {
-            var branch = "feat/seed-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var branch = (repo == "demo" ? "feat/seed-" : "feat/" + repo + "-") + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var path = Path.Combine(Root, WorktreeNames.Slug(branch));
             _ = Directory.CreateDirectory(path);
-            var row = new ManagedWorktree(CreateWorktreeService.IdOf(path), "demo", Repo.Path, branch, path, owner, baseCommit, strategy, DateTimeOffset.UnixEpoch.AddSeconds(i));
+            var row = new ManagedWorktree(CreateWorktreeService.IdOf(path), repo, root.Path, branch, path, owner, baseCommit, strategy, DateTimeOffset.UnixEpoch.AddSeconds(i));
             _ = (await _registry.Add(row, token)).Value;
         }
     }
@@ -130,7 +137,7 @@ internal sealed class WorktreeRig : IDisposable
     }
 
     internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
-        new ListWorktreesService(Access(caller), _registry, Inspector, SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path)), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
+        new ListWorktreesService(Access(caller), _registry, new WorktreeReads(ListInspector ?? Inspector, Limits, TimeProvider.System, NullLogger<WorktreeReads>.Instance), SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path)), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
         new RemoveWorktreeService(Access(caller), _registry, Removal).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);

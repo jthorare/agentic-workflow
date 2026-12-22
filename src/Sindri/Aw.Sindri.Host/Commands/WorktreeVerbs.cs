@@ -84,7 +84,7 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
     /// <param name="w">The worktree.</param>
     /// <returns>The line, without its end.</returns>
     internal static string One(WorktreeView w) =>
-        $"{w.WorktreeId?.Value ?? "(untracked)"}  {w.Repo}  {w.Branch}  {w.Path}{(w.Missing ? "  missing" : w.Reclaimable ? "  reclaimable" : w.Dirty ? "  dirty" : string.Empty)}{Extras(w)}";
+        $"{w.WorktreeId?.Value ?? "(untracked)"}  {w.Repo}  {w.Branch}  {w.Path}{(w.Missing ? "  missing" : w.NotRead ? "  not read in time" : w.Reclaimable ? "  reclaimable" : w.Dirty ? "  dirty" : string.Empty)}{Extras(w)}";
 
     // what the list knows beyond git (issue 5042), each only when it is known: the folder's size, the PR's state and the live session
     private static string Extras(WorktreeView w) =>
@@ -92,8 +92,23 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
         + (w.PrState is { Length: > 0 } pr ? "  PR " + pr : string.Empty)
         + (w.Session is { Length: > 0 } session ? "  session " + session : string.Empty);
 
-    private static string Lines(ListWorktreesResponse list) =>
-        list.Worktrees.Count == 0 ? "no worktrees\n" : string.Concat(list.Worktrees.Select(static w => One(w) + "\n"));
+    internal static string Lines(ListWorktreesResponse list)
+    {
+        var rows = string.Concat(list.Worktrees.Select(static w => One(w) + "\n")) + Unread(list.Worktrees.Count(static w => w.NotRead));
+        if (list.UnreadRepos is { Count: > 0 } repos)
+        {
+            return rows + "Git timed out listing untracked worktrees in " + string.Join(", ", repos) + ".\n";
+        }
+
+        return rows.Length == 0 ? "no worktrees\n" : rows;
+    }
+
+    private static string Unread(int count) => count switch
+    {
+        0 => string.Empty,
+        1 => "1 worktree was not read in time: git did not answer, so nobody knows if it can go\n",
+        _ => string.Create(CultureInfo.InvariantCulture, $"{count} worktrees were not read in time: git did not answer, so nobody knows if they can go\n"),
+    };
 
     private static string Sweep(SweepWorktreesResponse sweep)
     {

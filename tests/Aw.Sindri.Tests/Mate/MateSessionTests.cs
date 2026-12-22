@@ -54,7 +54,7 @@ public sealed class MateSessionTests : IDisposable
         Assert.Equal("/Users/x", session.Env["HOME"]);
         Assert.Equal("tmux-256color", session.Env["TERM"]);
         Assert.Equal("truecolor", session.Env["COLORTERM"]);
-        Assert.Equal("1", session.Env["AW_SINDRI_ONEOFF"]);
+        Assert.False(session.Env.ContainsKey("AW_SINDRI_ONEOFF"));
         Assert.False(session.Env.ContainsKey("GH_TOKEN"));
         Assert.False(session.Env.ContainsKey("AW_SINDRI_TOKEN"));
         var argv = session.Argv.ToList();

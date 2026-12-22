@@ -9,7 +9,6 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Secrets;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Sandbox;
 
@@ -23,7 +22,8 @@ internal sealed class SandboxGhReadRunner(
     ISecretPointers secrets,
     IConnectionStore connections,
     IConnectionSecrets connectionSecrets,
-    ITextScrubber scrubber) : IService<SandboxGhReadRequest, SandboxGhReadResponse>
+    ITextScrubber scrubber,
+    Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, ProcessStartInfo> startProcess) : IService<SandboxGhReadRequest, SandboxGhReadResponse>
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
     private const int MaxOutputChars = 2 * 1024 * 1024;
@@ -143,31 +143,23 @@ internal sealed class SandboxGhReadRunner(
         return new SandboxGhReadResponse(process.ExitCode, stdout, stderr);
     }
 
-    private static ProcessStartInfo BuildStartInfo(string gh, IReadOnlyList<string> args, string? workingDirectory, string? token)
+    private ProcessStartInfo BuildStartInfo(string gh, IReadOnlyList<string> args, string? workingDirectory, string? token)
     {
-        var start = new ProcessStartInfo(gh)
+        var extra = new Dictionary<string, string?>(StringComparer.Ordinal) { ["GH_PROMPT_DISABLED"] = "1" };
+        if (!string.IsNullOrEmpty(token))
         {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            RedirectStandardInput = true,
-            UseShellExecute = false,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-        };
+            extra["GH_TOKEN"] = token;
+        }
+
+        var start = startProcess(gh, args, extra);
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        start.RedirectStandardInput = true;
+        start.StandardOutputEncoding = Encoding.UTF8;
+        start.StandardErrorEncoding = Encoding.UTF8;
         if (!string.IsNullOrWhiteSpace(workingDirectory) && Directory.Exists(workingDirectory))
         {
             start.WorkingDirectory = workingDirectory;
-        }
-
-        foreach (var arg in args)
-        {
-            start.ArgumentList.Add(arg);
-        }
-
-        start.Environment["GH_PROMPT_DISABLED"] = "1";
-        if (!string.IsNullOrEmpty(token))
-        {
-            start.Environment["GH_TOKEN"] = token;
         }
 
         return start;

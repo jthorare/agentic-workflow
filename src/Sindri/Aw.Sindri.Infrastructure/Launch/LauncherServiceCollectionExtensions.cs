@@ -17,7 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>Registers the launcher and its parts (API P10a, U7): the tmux and T3 hosts, the configured viewer, the launcher and the box-local setup.</summary>
-internal static class LauncherServiceCollectionExtensions
+internal static partial class LauncherServiceCollectionExtensions
 {
     internal static IServiceCollection AddSindriLauncher(this IServiceCollection services, Func<string, string?> environment, SindriSettings settings)
     {
@@ -109,19 +109,9 @@ internal static class LauncherServiceCollectionExtensions
             Worktrees = sp.GetRequiredService<Core.Worktrees.ILaunchWorktrees>(),
             Prepare = sp.GetService<IWorkspacePrepare>(),   // null when nothing registers the host-side prepare: a Step starts with whatever its worktree holds
             Sandbox = sp.GetService<ISandboxLaunch>(),   // null only in a test host; the product always registers a sandbox step (bubblewrap, Seatbelt or the refusing one)
+            SandboxModeFor = SandboxModeFor(sp),
             IsLive = LaunchIsLive(sp),
-            EndLive = async (launch, cancellationToken) =>
-            {
-                var scope = sp.CreateAsyncScope();
-                try
-                {
-                    await scope.ServiceProvider.GetRequiredService<LaunchStopEnd>().EndIfLive(launch, cancellationToken).ConfigureAwait(false);
-                }
-                finally
-                {
-                    await scope.DisposeAsync().ConfigureAwait(false);
-                }
-            },
+            EndLive = LaunchEndLive(sp),
             Usage = name => sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>().GetValueOrDefault(name),
         };
     }

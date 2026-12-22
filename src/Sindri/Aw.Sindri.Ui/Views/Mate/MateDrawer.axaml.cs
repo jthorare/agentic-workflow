@@ -24,6 +24,7 @@ internal sealed partial class MateDrawer : UserControl
         _tick.Tick += (_, _) => Vm?.Tick();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         MateTerminal.FitChanged += (_, e) => _ = Vm?.Fit(e.Columns, e.Rows);
+        MateTerminal.WheelScrolled += (_, e) => _ = Vm?.ScrollWheel(e.Lines, e.Column, e.Row);
         DataContextChanged += OnDataContextChanged;
         AttachedToVisualTree += (_, _) => _tick.Start();
         DetachedFromVisualTree += (_, _) => _tick.Stop();
@@ -57,6 +58,18 @@ internal sealed partial class MateDrawer : UserControl
 
         var name = TerminalKeyNames.From(e.Key, e.KeyModifiers);
         e.Handled = true;
+        if (string.Equals(name, "Shift+PageUp", StringComparison.Ordinal))
+        {
+            _ = vm.ScrollPage(1);
+            return;
+        }
+
+        if (string.Equals(name, "Shift+PageDown", StringComparison.Ordinal))
+        {
+            _ = vm.ScrollPage(-1);
+            return;
+        }
+
         _ = TerminalKeyNames.IsPaste(name) ? Paste(vm) : vm.SendKey(name, e.KeySymbol);
     }
 

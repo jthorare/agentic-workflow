@@ -95,7 +95,6 @@ public sealed class WorkflowPushApprovalTests
             "abc123",
             Mergeable: true,
             ReviewDecision: null,
-            UnresolvedThreads: 0,
             new PullChecks(PullChecksState.Failing, "abc123", ["ci"], Passed: 0, Pending: 0),
             [],
             baseRef,
