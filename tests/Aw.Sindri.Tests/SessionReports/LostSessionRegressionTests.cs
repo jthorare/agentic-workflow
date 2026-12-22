@@ -26,8 +26,9 @@ public sealed class LostSessionRegressionTests
     [Fact(Timeout = 30_000)]
     public async Task A_proven_heartbeat_survives_a_busy_command_gate_while_a_silent_launch_expires()
     {
-        await using var host = await GoldenHost.Start(temporary: true, Token, ItemScenarios.ProfileYaml);
-        var launch = await StartLaunch(host, Token);
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml);
+        var launch = await StartLaunch(host, ct);
         var silent = LaunchId.From("LCH-00000000000000000000000000000002");
         var gate = host.App.Services.GetRequiredService<CommandGateLock>();
         var clock = Assert.IsType<FakeTimeProvider>(host.App.Services.GetRequiredService<TimeProvider>());
@@ -36,7 +37,7 @@ public sealed class LostSessionRegressionTests
         liveness.Beat(launch, start);
         liveness.Beat(silent, start);
         clock.Advance(TimeSpan.FromSeconds(29));
-        Assert.True(await gate.Enter(clock, Token));
+        Assert.True(await gate.Enter(clock, ct));
         try
         {
             clock.Advance(TimeSpan.FromSeconds(1));
@@ -44,7 +45,7 @@ public sealed class LostSessionRegressionTests
             // Drive the gate's five-second deadline even if the loopback request reaches it after the first tick.
             while (!beat.IsCompleted)
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, Token);
+                await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, ct);
                 clock.Advance(CommandGateLock.Limit);
             }
 
@@ -72,7 +73,7 @@ public sealed class LostSessionRegressionTests
     [Fact]
     public async Task A_missing_result_does_not_complete_the_skill()
     {
-        var ended = await Lost(null);
+        var ended = await Lost(json: null);
 
         Assert.Null(ended.Outcome);
         Assert.Null(ended.Outputs);
