@@ -25,6 +25,7 @@ namespace Aw.Sindri.Features.PollConnections;
 /// <param name="approved">The approved profile, which holds the poll keys.</param>
 /// <param name="clock">The time.</param>
 /// <param name="logger">Where a failed group is logged.</param>
+/// <param name="observations">Adds the groups that observe linked repositories (issue 5730); null polls for triggers only.</param>
 internal sealed partial class PollConnectionsService(
     PollGroupSource source, GroupReader reader, IPollCursors cursors, PollWake wake, IApprovedProfile approved, TimeProvider clock, ILogger<PollConnectionsService>? logger = null, BoardPrObservations? observations = null)
     : IScheduledService
@@ -43,7 +44,8 @@ internal sealed partial class PollConnectionsService(
     {
         ArgumentNullException.ThrowIfNull(run);
         var catchUp = wake.TryTake();
-        var groups = await source.Collect(cancellationToken).ConfigureAwait(false);
+        var settings = await Settings(cancellationToken).ConfigureAwait(false);
+        var groups = await Groups(settings, cancellationToken).ConfigureAwait(false);
         if (groups.IsError)
         {
             RequestAgain(catchUp);
@@ -65,7 +67,6 @@ internal sealed partial class PollConnectionsService(
             return totals.ToResult();
         }
 
-        var settings = await Settings(cancellationToken).ConfigureAwait(false);
         var byKey = list.Value.ToDictionary(static c => (c.Connection, c.Kind.Key));
         foreach (var group in groups.Value)
         {
@@ -78,6 +79,15 @@ internal sealed partial class PollConnectionsService(
         }
 
         return totals.ToResult();
+    }
+
+    // the triggers' groups, and the groups that observe linked repositories when the profile turns that on
+    private async ValueTask<Result<IReadOnlyList<PollGroup>>> Groups(PollSettings? settings, CancellationToken cancellationToken)
+    {
+        var collected = await source.Collect(cancellationToken).ConfigureAwait(false);
+        return collected.IsError || observations is null || settings?.ObserveBoardPrs != true
+            ? collected
+            : await observations.Merge(collected.Value, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask TickOnCall(Totals totals, bool catchUp, LeaseGrant grant, CancellationToken cancellationToken)
