@@ -5,6 +5,10 @@ ASC_KEY_ID=
 ASC_ISSUER_ID=
 BUNDLE_ID=
 
+# Your answer to Apple's export compliance question: true or false. The release writes it into the app. Nothing is published
+# while it is empty. docs/ios/testflight.md says what the question is.
+ITSAppUsesNonExemptEncryption=
+
 # The repo, and the GitHub checks that must be green on a commit before it is published ("|" between names).
 REPO=jthorare/agentic-workflow
 REQUIRED_CHECKS=CI result

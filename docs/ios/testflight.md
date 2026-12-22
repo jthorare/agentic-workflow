@@ -37,8 +37,9 @@ chmod 600 ~/.aw-ios-release/*
 | `ASC_ISSUER_ID` | The id of your account for keys | Above the Team Keys table |
 | `BUNDLE_ID` | The app's bundle id from step 2 | Identifiers |
 
-8. Publish once by hand: `bash scripts/ios-release.sh`.
-9. Install the hourly run: `bash scripts/ios-release-agent.sh install`.
+8. Answer Apple's export compliance question yourself. Set `ITSAppUsesNonExemptEncryption` in `release.conf` to `true` or `false`.
+9. Publish once by hand: `bash scripts/ios-release.sh`.
+10. Install the hourly run: `bash scripts/ios-release-agent.sh install`.
 
 `AuthKey.p8` is the one real secret here. Anyone who has it can upload apps as your team. Never put it or `release.conf` in a repo, an issue or a chat. If it leaks, revoke it under Team Keys.
 
@@ -75,7 +76,11 @@ The agent always runs main's copy of the release script, so a change to it needs
 - **The app has the UI driver in it**: the release stops and says so. The driver is a debug tool that presses buttons in the app, so the project may refer to it in Debug builds only.
 - **The app gets entitlements** (push messages, for example): the release stops and says so. Signing an unsigned app at the upload would drop them.
 
-Apple asks about encryption before a build reaches testers. The app uses ssh, so the answer is yours to give: in App Store Connect, or once for good with `ITSAppUsesNonExemptEncryption` in the app's `Info.plist`.
+## The encryption question
+
+Apple asks whether the app uses encryption that is not exempt from US export rules. The app uses ssh, and the answer is a legal statement about your app, so only you give it. Apple's page "Complying with Encryption Export Regulations" says what counts as exempt.
+
+Set `ITSAppUsesNonExemptEncryption` in `release.conf`: `false` for no or only exempt encryption, `true` otherwise. While it is empty, nothing is built or uploaded, and no flag skips this. The release writes your answer into the app's `Info.plist`. If the project's own `Info.plist` gives a different answer, the release stops.
 
 ## Not proven yet
 

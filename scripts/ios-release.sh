@@ -59,6 +59,13 @@ aw_private "$HOME_DIR" || failed "others can read $HOME_DIR: chmod 700 $HOME_DIR
 for f in "$CONF" "$KEY"; do
   if [ ! -s "$f" ]; then gaps="$gaps $f is missing (docs/ios/testflight.md)."; elif ! aw_private "$f"; then failed "others can read $f: chmod 600 $f"; fi
 done
+# Apple's export compliance question is the owner's to answer. No default, and only release.conf counts: it is outside the repo.
+encryption=$(aw_conf "$CONF" ITSAppUsesNonExemptEncryption)
+case "$encryption" in
+  true | false) ;;
+  "") gaps="$gaps ITSAppUsesNonExemptEncryption is not set in $CONF: answer Apple's encryption question first (docs/ios/testflight.md)." ;;
+  *) failed "ITSAppUsesNonExemptEncryption in $CONF must be true or false" ;;
+esac
 [ -z "$gaps" ] || [ -n "$dry" ] || failed "${gaps# }"
 setting() { # setting KEY PATTERN DEFAULT FILL: the value, checked; FILL stands in for a missing one in a dry run
   local v; v=$(aw_conf "$CONF" "$1" "$3")
@@ -199,6 +206,9 @@ app=$(aw_built_app "$SRC" "$project" Release ios-arm64)
 [ "$(aw_plist_value "$app/Info.plist" CFBundleVersion)" = "$build" ] || failed "the built app is not build $build: is CFBundleVersion fixed in its Info.plist?"
 # the UI driver lets another program press buttons in the app: a debug tool that no released app may hold
 [ -z "$(find "$app" -iname '*UiDriver*' -print 2>/dev/null | head -n 1)" ] || failed "the built app has the UI driver in it, a debug tool: the project must refer to Aw.UiDriver in Debug only"
+answer=$(aw_plist_value "$app/Info.plist" ITSAppUsesNonExemptEncryption) || answer=""
+[ -z "$answer" ] || [ -z "$encryption" ] || [ "$answer" = "$encryption" ] \
+  || failed "the app's Info.plist and release.conf say different things for ITSAppUsesNonExemptEncryption ($answer, $encryption)"
 if [ -n "$dry" ]; then
   echo "would upload $(basename "$app") $(aw_plist_value "$app/Info.plist" CFBundleShortVersionString) (build $build) to TestFlight."
   echo "Not done in a dry run: ask App Store Connect for the number, sign, upload, write down the commit."
@@ -210,11 +220,17 @@ fi
 archive=$SRC/Phone.xcarchive; mkdir -p "$archive/Products/Applications" "$archive/dSYMs"
 for d in "$(dirname "$app")"/*.dSYM; do [ ! -d "$d" ] || mv "$d" "$archive/dSYMs/"; done
 mv "$app" "$archive/Products/Applications/" || failed "could not write the archive"
-python3 -I - "$archive" "$(basename "$app")" <<'PY' || failed "could not write the archive"
+python3 -I - "$archive" "$(basename "$app")" "$encryption" <<'PY' || failed "could not write the archive"
 import datetime, plistlib, sys
-archive, app = sys.argv[1:]
+archive, app, encryption = sys.argv[1:]
 with open("%s/Products/Applications/%s/Info.plist" % (archive, app), "rb") as f:
+    head = f.read(8)
+    f.seek(0)
     info = plistlib.load(f)
+# the owner's answer goes into the app, which is not signed yet
+info["ITSAppUsesNonExemptEncryption"] = encryption == "true"
+with open("%s/Products/Applications/%s/Info.plist" % (archive, app), "wb") as f:
+    plistlib.dump(info, f, fmt=plistlib.FMT_BINARY if head == b"bplist00" else plistlib.FMT_XML)
 props = {k: info[k] for k in ("CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion")}
 props.update(ApplicationPath="Applications/" + app, Architectures=["arm64"], SigningIdentity="")
 with open(archive + "/Info.plist", "wb") as f:
