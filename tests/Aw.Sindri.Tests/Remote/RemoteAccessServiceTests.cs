@@ -32,6 +32,8 @@ public sealed class RemoteAccessServiceTests
 
     private static FixedCallerContextAccessor Session => new(A.Caller().Session().Build());
 
+    private static FixedCallerContextAccessor Mate => new(A.Caller().Build() with { IsMate = true });
+
     private static FixedCallerContextAccessor Device(DeviceId? id = null) => new(CallerContext.Remote(id ?? DeviceId.From("dev_" + new string('7', 32)), new SequentialIdGenerator()));
 
     private RemoteSwitch Switch => new(_store, _listener, _connections);
@@ -241,22 +243,51 @@ public sealed class RemoteAccessServiceTests
     }
 
     [Fact]
-    public async Task A_session_and_a_paired_device_are_refused_every_owner_step_and_nothing_changes()
+    public async Task A_paired_device_is_refused_every_owner_step_and_nothing_changes()
     {
         var phone = await Pair("phone");
         using var open = _connections.Register(phone.DeviceId);
+        var device = Device(phone.DeviceId);
 
-        foreach (var caller in (FixedCallerContextAccessor[])[Session, Device(phone.DeviceId)])
-        {
-            Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOnService(Switch, Reader, caller).Handle(new TurnRemoteOnRequest(), Cancel)).Error.Code);
-            Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOffService(Switch, Reader, caller).Handle(new TurnRemoteOffRequest(), Cancel)).Error.Code);
-            Assert.Equal(SindriErrors.AuthRefused.Code, (await new MintPairCodeService(_store, _entropy, _listener, caller).Handle(new MintPairCodeRequest(), Cancel)).Error.Code);
-            Assert.Equal(SindriErrors.AuthRefused.Code, (await new RevokeDeviceService(_store, _connections, caller).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).Error.Code);
-        }
+        Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOnService(Switch, Reader, device).Handle(new TurnRemoteOnRequest(), Cancel)).Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOffService(Switch, Reader, device).Handle(new TurnRemoteOffRequest(), Cancel)).Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, (await new MintPairCodeService(_store, _entropy, _listener, device).Handle(new MintPairCodeRequest(), Cancel)).Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, (await new RevokeDeviceService(_store, _connections, device).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).Error.Code);
 
         Assert.False(_listener.Listening);
         Assert.False(open.Token.IsCancellationRequested);
         Assert.True((await _store.IsLive(phone.DeviceId, Cancel)).Value);
+    }
+
+    [Fact]
+    public async Task A_session_and_the_mate_cannot_turn_remote_access_on()
+    {
+        foreach (var caller in (FixedCallerContextAccessor[])[Session, Mate])
+        {
+            Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOnService(Switch, Reader, caller).Handle(new TurnRemoteOnRequest(), Cancel)).Error.Code);
+        }
+
+        Assert.False(_listener.Listening);
+    }
+
+    [Fact]
+    public async Task A_session_and_the_mate_cannot_mint_a_pair_code()
+    {
+        foreach (var caller in (FixedCallerContextAccessor[])[Session, Mate])
+        {
+            Assert.Equal(SindriErrors.AuthRefused.Code, (await new MintPairCodeService(_store, _entropy, _listener, caller).Handle(new MintPairCodeRequest(), Cancel)).Error.Code);
+        }
+    }
+
+    [Fact]
+    public async Task A_session_may_revoke_a_device_and_turn_remote_access_off()
+    {
+        var phone = await Pair("phone");
+
+        Assert.True((await new RevokeDeviceService(_store, _connections, Session).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).IsSuccess);
+        Assert.True((await new TurnRemoteOffService(Switch, Reader, Session).Handle(new TurnRemoteOffRequest(), Cancel)).IsSuccess);
+
+        Assert.False((await _store.IsLive(phone.DeviceId, Cancel)).Value);
     }
 
     [Fact]

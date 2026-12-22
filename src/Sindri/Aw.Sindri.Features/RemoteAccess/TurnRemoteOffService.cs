@@ -14,7 +14,7 @@ internal sealed class TurnRemoteOffService(RemoteSwitch access, RemoteStatusRead
     public async ValueTask<Result<RemoteStatusResponse>> Handle(TurnRemoteOffRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.RefusalUnlessKeyboard(callers, "Turning remote access off") is { } refused)
+        if (OwnerCaller.Refusal(callers, "Turning remote access off") is { } refused)
         {
             return refused;
         }

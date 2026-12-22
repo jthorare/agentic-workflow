@@ -52,7 +52,7 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 
 Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. A session Sindri launched may read it.
 
-`ssh <host> sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`. It needs no terminal. It is the owner's command: the caller is a person's ssh login. An agent session gets `SND-AUTH-002` for `pair`, `revoke`, `on` and `off`, the Mate too, though sessions may run other commands. This stops a session that calls as itself. It is no barrier against an agent that runs outside the sandbox (`sandbox.mode: off`, or one you start in your own terminal): it reads the same token file as you, so Sindri counts it as you.
+`ssh <host> sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`. It needs no terminal. It is the owner's command: the caller is a person's ssh login. An agent session gets `SND-AUTH-002` for `pair` and `on`, the Mate too, because they open this computer to another device. It may run `off` and `revoke`, which only close it. This stops a session that calls as itself. It is no barrier against an agent that runs outside the sandbox (`sandbox.mode: off`, or one you start in your own terminal): it reads the same token file as you, so Sindri counts it as you.
 
 `GET /app/ready` on the remote port needs no credential. It answers `{"service":"sindri-remote","installId":"<id>"}` and nothing else. A client compares that id with the one from `status --json`, so it knows the tunnel reached the right host before it sends a credential.
 

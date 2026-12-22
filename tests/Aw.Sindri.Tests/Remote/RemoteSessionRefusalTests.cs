@@ -6,32 +6,42 @@ using Aw.Sindri.Tests.Callers;
 namespace Aw.Sindri.Tests.Remote;
 
 /// <summary>
-/// Who may connect to this machine is the owner's alone (REQ-13, issue 5561). An agent session on Sindri's own port is refused every call that changes it, though it may run other commands and
-/// read the status, and so is a session Sindri launched that claims to be the human and sends the human's token. A refused call changes nothing.
+/// What opens this machine to another device is the owner's alone (REQ-13, issue 5561): an agent session on Sindri's own port can't turn remote access on or mint a pair code, and neither can a
+/// session Sindri launched that claims to be the human and sends the human's token. What only closes it (off, revoke) and reading the status are open to a session, as other commands are.
 /// </summary>
 [Lane(TestLane.Integration)]
 public sealed class RemoteSessionRefusalTests(RemoteHost host) : IClassFixture<RemoteHost>
 {
-    [Fact]
-    public async Task A_session_and_a_launched_session_with_the_humans_token_may_not_change_who_connects()
+    [Theory]
+    [InlineData("/sindri/remote/on", false)]
+    [InlineData("/sindri/remote/on", true)]
+    [InlineData("/sindri/remote/pair-codes", false)]
+    [InlineData("/sindri/remote/pair-codes", true)]
+    public async Task A_session_is_refused_what_opens_this_machine(string path, bool claimsToBeTheHuman)
+    {
+        Assert.Equal(HttpStatusCode.OK, (await host.On()).Status);
+
+        var answer = await host.Owner.Ask(CallerRequests.Post(path, json: null, Session(claimsToBeTheHuman)));
+
+        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (answer.Status, answer.Code));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_session_may_revoke_a_device_and_turn_remote_access_off(bool claimsToBeTheHuman)
     {
         Assert.Equal(HttpStatusCode.OK, (await host.On()).Status);
         var (id, credential) = await host.Device();
-        (string Name, string Value)[] session = [(SindriHeaders.Caller, "session"), (SindriHeaders.Repo, "aw")];
-        (string Name, string Value)[] launched = [.. CallerRequests.Human(host.Token.Value), (SindriHeaders.LaunchSecret, "proof")];
-        string[] writes = ["/sindri/remote/off", "/sindri/remote/on", "/sindri/remote/pair-codes", $"/sindri/remote/devices/{id.Value}/revoke"];
+        var session = Session(claimsToBeTheHuman);
+        Assert.Equal(HttpStatusCode.OK, (await host.Owner.Ask(CallerRequests.Get("/sindri/remote", session))).Status);
 
-        var answers = new List<(string Call, Answer Answer)>();
-        foreach (var caller in ((string Name, string Value)[][])[session, launched])
-        {
-            Assert.Equal(HttpStatusCode.OK, (await host.Owner.Ask(CallerRequests.Get("/sindri/remote", caller))).Status);
-            foreach (var path in writes)
-            {
-                answers.Add((path, await host.Owner.Ask(CallerRequests.Post(path, json: null, caller))));
-            }
-        }
-
-        Assert.All(answers, static a => Assert.Equal((a.Call, HttpStatusCode.Forbidden, "SND-AUTH-002"), (a.Call, a.Answer.Status, a.Answer.Code)));
-        Assert.Equal(HttpStatusCode.OK, (await host.Remote.Ask(CallerRequests.Get("/sindri/status", RemoteHost.Bearer(credential)))).Status);   // still on, still paired
+        Assert.Equal(HttpStatusCode.OK, (await host.Owner.Ask(CallerRequests.Post($"/sindri/remote/devices/{id.Value}/revoke", json: null, session))).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await host.Remote.Ask(CallerRequests.Get("/sindri/status", RemoteHost.Bearer(credential)))).Status);
+        Assert.Equal(HttpStatusCode.OK, (await host.Owner.Ask(CallerRequests.Post("/sindri/remote/off", json: null, session))).Status);
     }
+
+    private (string Name, string Value)[] Session(bool claimsToBeTheHuman) => claimsToBeTheHuman
+        ? [.. CallerRequests.Human(host.Token.Value), (SindriHeaders.LaunchSecret, "proof")]
+        : [(SindriHeaders.Caller, "session"), (SindriHeaders.Repo, "aw")];
 }
