@@ -5,6 +5,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -18,13 +19,15 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="output">Where the verbs write.</param>
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console.</param>
-internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
+internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null, Func<TextReader>? stdin = null)
 {
     internal const string Usage = "board card add <board> --title <text> [--linear-issue <id>] [--key <issueKey>] [--workspace <name>] [--local-key <key>] [--column <column>] [--json] [--no-start]"
         + " | board card link <card> (--pr <owner/name#n> | --run <id> | --session <id> | --branch <owner/name:branch> | --evidence <ref>) [--primary] [--from <text>] [--version <n>] [--json] [--no-start]"
         + " | board card reopen <card> --reason <text> [--revert-pr <owner/name#n>] [--version <n>] [--json] [--no-start]"
         + " | board card hands-off <card> (--on | --off) [--version <n>] [--json] [--no-start]"
         + " | board card move <card> --column <column> [--version <n>] [--json] [--no-start]"
+        + " | board card reply <card> (--text <text> | --stdin) [--reply-id <uuid>] [--json] [--no-start]"
+        + " | board card reply <card> --release <uuid> [--json] [--no-start]"
         + " | board card show <card> [--json] [--fence | --no-fence] [--no-start]";
 
     private static readonly (string Flag, BoardCardLinkKind Kind)[] _kinds =
@@ -53,6 +56,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
             "reopen" => await Write("/sindri/board-cards/reopen", new ReopenBoardCardRequest(parsed.Words[0], parsed.Value("--reason") ?? string.Empty, parsed.Value("--revert-pr"), Version(parsed)), parsed, ct).ConfigureAwait(false),
             "hands-off" => await HandsOff(parsed, ct).ConfigureAwait(false),
             "move" => await Write("/sindri/board-cards/move", new MoveBoardCardRequest(parsed.Words[0], parsed.Value("--column") ?? string.Empty, Version(parsed)), parsed, ct).ConfigureAwait(false),
+            "reply" => await Reply(parsed, ct).ConfigureAwait(false),
             _ => await Show(parsed, ct).ConfigureAwait(false),
         };
     }
@@ -65,6 +69,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         "reopen" => parsed.Only("--reason", "--revert-pr", "--version", "--json", "--no-start") && parsed.Value("--reason") is not null && VersionOk(parsed),
         "hands-off" => HandsOffShaped(parsed),
         "move" => parsed.Only("--column", "--version", "--json", "--no-start") && parsed.Value("--column") is not null && VersionOk(parsed),
+        "reply" => ReplyShaped(parsed),
         "show" => ShowShaped(parsed),
         _ => false,
     };
@@ -75,6 +80,10 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
 
     private static bool HandsOffShaped(BoardCardArgs parsed) =>
         parsed.Only("--on", "--off", "--version", "--json", "--no-start") && parsed.Has("--on") != parsed.Has("--off") && VersionOk(parsed);
+
+    private static bool ReplyShaped(BoardCardArgs parsed) => parsed.Value("--release") is not null
+        ? parsed.Only("--release", "--json", "--no-start")
+        : parsed.Only("--text", "--stdin", "--reply-id", "--json", "--no-start") && (parsed.Value("--text") is not null) != parsed.Has("--stdin");
 
     private static bool ShowShaped(BoardCardArgs parsed) =>
         parsed.Only("--json", "--no-start", "--fence", "--no-fence") && !(parsed.Has("--fence") && parsed.Has("--no-fence"));
@@ -145,6 +154,48 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         return text.ToString();
     }
 
+    // the card is read first for its version and target; a send is never retried here, and repeating --reply-id never sends twice
+    private async Task<int> Reply(BoardCardArgs parsed, CancellationToken ct)
+    {
+        var card = "/sindri/boards/cards/" + Uri.EscapeDataString(parsed.Words[0]) + "/reply";
+        if (parsed.Value("--release") is { } outstanding)
+        {
+            var released = await client.Post<BoardEndpoints.ReleaseCardReplyBody, ReplyToCardResponse>(card + "/release", new BoardEndpoints.ReleaseCardReplyBody(outstanding), ct).ConfigureAwait(false);
+            return released.IsError
+                ? await output.Error(released.Error).ConfigureAwait(false)
+                : await Sent(released.Value.Body, released.Value.Value, parsed).ConfigureAwait(false);
+        }
+
+        var text = parsed.Value("--text") ?? (await (stdin?.Invoke() ?? Console.In).ReadToEndAsync(ct).ConfigureAwait(false)).TrimEnd('\r', '\n');
+        var read = await client.GetView<GetBoardCardResponse>("/sindri/board-cards/" + Uri.EscapeDataString(parsed.Words[0]), ct).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return await output.Error(read.Error).ConfigureAwait(false);
+        }
+
+        var detail = read.Value.Value;
+        var id = parsed.Value("--reply-id") ?? Guid.NewGuid().ToString("D");
+
+        // a replay of a recorded id answers from the record, so it needs no live target
+        var target = detail.Reply?.Target ?? "replay";
+        if (parsed.Value("--reply-id") is null && detail.Reply is not { Availability: "ready" })
+        {
+            return await output.Error(SindriErrors.InvalidInput.With($"nothing was sent: {detail.Reply?.Reason ?? "no destination"}{Opt(" (outstanding reply ", detail.Reply?.PendingReplyId, ")")}")).ConfigureAwait(false);
+        }
+
+        var sent = await client.Post<BoardEndpoints.ReplyToCardBody, ReplyToCardResponse>(card, new BoardEndpoints.ReplyToCardBody(id, text, detail.Card.Version, target), ct).ConfigureAwait(false);
+        return sent.IsError ? await output.Error(sent.Error).ConfigureAwait(false) : await Sent(sent.Value.Body, sent.Value.Value, parsed).ConfigureAwait(false);
+    }
+
+    // exit 3: the delivery could not be proven
+    private async Task<int> Sent(string body, ReplyToCardResponse sent, BoardCardArgs parsed)
+    {
+        var code = string.Equals(sent.Outcome, "uncertain", StringComparison.Ordinal) ? 3 : 0;
+        return parsed.Has("--json")
+            ? await output.Raw(body, code).ConfigureAwait(false)
+            : await output.Text($"{sent.Outcome} {sent.ReplyId}\n", code).ConfigureAwait(false);
+    }
+
     private async Task<int> Show(BoardCardArgs parsed, CancellationToken ct)
     {
         var fenced = parsed.Has("--fence") || (!parsed.Has("--no-fence") && !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected));
@@ -175,6 +226,12 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         foreach (var line in read.History)
         {
             _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {line.At:u}  {Words(line)}  by {line.Actor}");
+        }
+
+        _ = text.AppendLine(CultureInfo.InvariantCulture, $"replies ({read.Replies.Count}){(read.Reply is { } state ? "  next: " + state.Availability + Opt(" via ", state.Route) + Opt("  ", state.Reason) + Opt("  outstanding ", state.PendingReplyId) : string.Empty)}");
+        foreach (var reply in read.Replies.Reverse())
+        {
+            _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {reply.At:u}  {reply.Caller}: {reply.Text}");
         }
 
         return text.ToString().TrimEnd();

@@ -34,6 +34,8 @@ internal static class BoardRows
         Card("ReopenBoardCard", typeof(ReopenBoardCardRequest), "/sindri/board-cards/reopen", "sindri board card reopen <card> --reason <text> [--revert-pr <pr>] [--version <n>]"),
         Card("SetBoardCardHandsOff", typeof(SetBoardCardHandsOffRequest), "/sindri/board-cards/hands-off", "sindri board card hands-off <card> [--on] [--off] [--version <n>]"),
         Card("MoveBoardCard", typeof(MoveBoardCardRequest), "/sindri/board-cards/move", "sindri board card move <card> --column <column> [--version <n>]"),
+        Card("ReplyToCard", typeof(ReplyToCardRequest), "/sindri/boards/cards/{card}/reply", "sindri board card reply <card> [--text <text>] [--reply-id <uuid>] [--json]"),
+        Card("ReleaseCardReply", typeof(ReleaseCardReplyRequest), "/sindri/boards/cards/{card}/reply/release", "sindri board card reply <card> --release <uuid> [--json]"),
         new(ActionId.From("FocusRexSession"), typeof(FocusRexSessionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/rex/focus", ShellRows.Form("sindri session focus-rex <block> [--json] [--no-start]"), "ready"),
