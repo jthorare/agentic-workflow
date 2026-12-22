@@ -152,6 +152,20 @@ public sealed class PrePushGuardTests : IDisposable
         Assert.Empty(Directory.GetFiles(hooksDir, ".pre-push.*.tmp"));
     }
 
+    [Fact]
+    public async Task A_worktree_relative_hooks_path_is_git_excluded_so_git_status_stays_clean()
+    {
+        var repo = await Repo();
+        _ = await repo.Git("config", "core.hooksPath", ".husky/_");
+
+        var error = await PrePushGuard.Install(repo.Path, Token);
+
+        Assert.Null(error);
+        Assert.True(File.Exists(Path.Combine(repo.Path, ".husky", "_", "pre-push")));
+        var status = await repo.Git("status", "--porcelain");
+        Assert.Equal(string.Empty, status.Trim());
+    }
+
     private static Task WatchHook(string hook, Action onPartial, CancellationToken ct) => Task.Run(async () =>
     {
         try

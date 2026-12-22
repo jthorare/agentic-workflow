@@ -2,13 +2,13 @@ import { atom, read, update } from 'claude-code'
 import type { ElementTable, EngineInterface, Register } from 'claude-code'
 
 import type { Person, PrRow, Snapshot } from '../types'
-import { QUERY, readConfig, toRows } from './rows'
+import { QUERY, THREADS_QUERY, readAllThreads, readConfig, toRows } from './rows'
 import type { ModConfig, ThreadMemory } from './rows'
 
 const PANE = 'my-prs'
 const POLL_MS = 60_000
 const EMPTY: Snapshot = { rows: [], updatedAt: null, error: null }
-const snapshot = atom({ plugin: 'my-prs', key: 'snapshot' } as const, EMPTY, { shape: 'snapshot-2' })
+const snapshot = atom({ plugin: 'my-prs', key: 'snapshot' } as const, EMPTY, { shape: 'snapshot-3' })
 
 const MARKS: Record<Person['mark'], string> = { approved: '✓', changes: '✗', requested: '?' }
 
@@ -39,7 +39,7 @@ function rowLines(ui: Pick<ElementTable, 'Text'>, row: PrRow, indent: string) {
         {ciText(row.ci)}
       </Text>
       {row.bots !== null && `   bots ${row.bots.map(b => (b.isOnHead ? '✓' : '✗')).join('')}`}
-      {`   threads ${row.threads}`}
+      {`   threads ${row.threads}${row.hasMoreThreads ? '+' : ''}`}
       {row.isNewThread && <Text color="warning"> •</Text>}
     </Text>,
     <Text wrap="truncate-end" dimColor={row.people.length === 0}>
@@ -91,6 +91,19 @@ function poll($: EngineInterface, cfg: ModConfig): Promise<void> {
   return inFlight
 }
 
+// One later page of a PR's review threads; null when gh fails, and the row then shows its count with a "+".
+async function threadPage($: EngineInterface, id: string, after: string): Promise<unknown> {
+  try {
+    const res = await $.process.run(
+      ['gh', 'api', 'graphql', '-f', `query=${THREADS_QUERY}`, '-f', `id=${id}`, '-f', `after=${after}`],
+      { timeoutMs: 30_000 },
+    )
+    return res.exitCode === 0 ? (JSON.parse(res.stdout) as unknown) : null
+  } catch {
+    return null
+  }
+}
+
 async function fetchRows($: EngineInterface, cfg: ModConfig): Promise<void> {
   try {
     const res = await $.process.run(['gh', 'api', 'graphql', '-f', `query=${QUERY}`], { timeoutMs: 30_000 })
@@ -100,6 +113,7 @@ async function fetchRows($: EngineInterface, cfg: ModConfig): Promise<void> {
       return
     }
     const json: unknown = JSON.parse(res.stdout)
+    await readAllThreads(json, (id, after) => threadPage($, id, after))
     const repos = new Set(
       ((json as { data?: { search?: { nodes?: { repository?: { nameWithOwner: string } }[] } } }).data?.search
         ?.nodes ?? [])
