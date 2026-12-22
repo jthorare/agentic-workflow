@@ -50,11 +50,24 @@ installed() {
 
 json_command() { [ -s "$1" ] && jq -r '.mcpServers.executor | if . == null then "" else (.command // .url // "?") end' "$1" 2>/dev/null || true; }
 
+# 'codex mcp get' exits 1 both for a missing entry and for a failure, so a failed get counts as "none" only when the list
+# reads fine and has no 'executor' in it. Anything else is UNKNOWN, which is never overwritten or removed.
+codex_registered() {
+  command -v codex >/dev/null 2>&1 || return 0
+  local out
+  if out="$(codex mcp get executor --json 2>/dev/null)"; then
+    printf '%s' "$out" | jq -er '.transport.command // .transport.url // "?"' 2>/dev/null || echo "$UNKNOWN"
+  elif ! { out="$(codex mcp list --json 2>/dev/null)" && printf '%s' "$out" | jq -e 'all(.[]; .name != "executor")' >/dev/null 2>&1; }; then
+    echo "$UNKNOWN"
+  fi
+}
+UNKNOWN="unknown"
+
 # The command of the provider's 'executor' entry; empty when it has none.
 registered() {
   case "$1" in
     claude) json_command "$claude_json" ;;
-    codex) command -v codex >/dev/null 2>&1 && codex mcp get executor --json 2>/dev/null | jq -r '.transport.command // .transport.url // "?"' || true ;;
+    codex) codex_registered ;;
     cursor) json_command "$CURSOR_DIR/mcp.json" ;;
     antigravity) json_command "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json" ;;
   esac
@@ -75,7 +88,7 @@ add() {
 drop_json() {
   local tmp
   tmp="$(mktemp)"
-  if jq 'del(.mcpServers.executor)' "$1" > "$tmp"; then cat "$tmp" > "$1"; rm -f "$tmp"; else rm -f "$tmp"; return 1; fi
+  if jq 'del(.mcpServers.executor)' "$1" > "$tmp" && aw_replace_json "$1" "$tmp"; then rm -f "$tmp"; else rm -f "$tmp"; return 1; fi
 }
 
 remove() {
@@ -91,7 +104,11 @@ if [ "$uninstall" = 1 ]; then
   failed=0
   for p in $providers; do
     installed "$p" || continue
-    ours "$(registered "$p")" || continue
+    current="$(registered "$p")"
+    if [ "$current" = "$UNKNOWN" ]; then
+      echo "  WARN: executor: could not read $p's 'executor' entry, left as it is"; failed=1; continue
+    fi
+    ours "$current" || continue
     if aw_dry; then echo "  [dry-run] would remove 'executor' from $p"
     elif remove "$p"; then echo "  executor: removed from $p"
     else echo "  WARN: executor: could not remove it from $p"; failed=1
@@ -100,7 +117,8 @@ if [ "$uninstall" = 1 ]; then
   # A provider that was not asked for, or failed, may still use the listener: the marker goes only when none does.
   left=""
   for p in claude codex cursor antigravity; do
-    if ours "$(registered "$p")"; then left="$left $p"; fi
+    current="$(registered "$p")"
+    if ours "$current" || { [ "$current" = "$UNKNOWN" ] && installed "$p"; }; then left="$left $p"; fi
   done
   if aw_dry; then
     echo "  [dry-run] would remove $marker once no provider is registered"
@@ -123,6 +141,11 @@ for p in $providers; do
   if ! installed "$p"; then echo "  executor: $p is not installed, skipped"; continue; fi
   current="$(registered "$p")"
   if [ "$current" = "$worker" ]; then echo "  executor: already registered with $p"; continue; fi
+  if [ "$current" = "$UNKNOWN" ]; then
+    echo "  WARN: executor: could not read $p's 'executor' entry, not overwriting it"
+    failed=1
+    break
+  fi
   if [ -n "$current" ] && ! ours "$current"; then echo "  executor: $p already has its own 'executor' server, left as it is"; continue; fi
   if aw_dry; then echo "  [dry-run] would register 'executor' with $p ($worker $channel)"; continue; fi
   # An entry of ours that names an older worker path is replaced.
