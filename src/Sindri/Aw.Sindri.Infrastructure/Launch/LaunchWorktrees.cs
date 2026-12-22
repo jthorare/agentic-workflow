@@ -31,6 +31,34 @@ internal sealed class LaunchWorktrees(IWorktrees git, IWorktrees clove, Func<Can
     public async ValueTask<Result<WorktreeCheckout>> Ensure(WorktreeRequest request, CancellationToken cancellationToken) =>
         await (await Pick(cancellationToken).ConfigureAwait(false)).Create(request, cancellationToken).ConfigureAwait(false);
 
+    public async ValueTask<Result<Unit>> Reuse(string path, string branch, string baseCommit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(branch);
+        ArgumentNullException.ThrowIfNull(baseCommit);
+        if (!Path.IsPathRooted(path) || branch.Length == 0 || branch.StartsWith('-') || !WorktreeMergedHead.IsFullSha(baseCommit))
+        {
+            return SindriErrors.WorktreeInvalid.With("a reused worktree needs an absolute path, a branch that does not start with '-' and a full 40-hex base");
+        }
+
+        if (WorktreeSettings.UsesClove(await settings(cancellationToken).ConfigureAwait(false)))
+        {
+            return SindriErrors.WorktreeInvalid.With("a clove clone is not re-pointed to another branch");
+        }
+
+        var tip = await GitProcess.Run(path, ["rev-parse", "--verify", "--quiet", "refs/heads/" + branch + "^{commit}"], cancellationToken, hardened: true).ConfigureAwait(false);
+        string[] switchTo = tip.Exit != 0 ? ["switch", "--no-guess", "-c", branch, baseCommit] : string.Equals(tip.Output, baseCommit, StringComparison.Ordinal) ? ["switch", "--no-guess", branch] : [];
+        if (switchTo.Length == 0)
+        {
+            return SindriErrors.WorktreeConflict.With($"{branch} already exists at {tip.Output}, not at {baseCommit}; it is not reset");
+        }
+
+        var run = await GitProcess.Run(path, switchTo, cancellationToken, hardened: true).ConfigureAwait(false);
+        return run.Exit == 0
+            ? Results.Ok()
+            : SindriErrors.WorktreeGitFailed.With($"git switch to {branch} failed in {path}: {run.Error.Trim()}");
+    }
+
     public async ValueTask<Result<string>> BaseOf(string repoRoot, string reference, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(repoRoot);

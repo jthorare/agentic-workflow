@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.BindAgent;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.FocusRexSession;
+using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Catalog;
 
@@ -25,6 +26,9 @@ internal static class BoardRows
         Card("SaveBoardBinding", typeof(SaveBoardBindingRequest), "/sindri/boards/{board}/bindings", "sindri board binding save <board> --column <column> --event <event> --workflow <slug> [--outcome <column>]"),
         Card("SetBoardBindingState", typeof(SetBoardBindingStateRequest), "/sindri/boards/{board}/bindings/{binding}/state", "sindri board binding state <board> <binding> [--paused] [--disabled]"),
         Card("SetBoardSettings", typeof(SetBoardSettingsRequest), "/sindri/boards/{board}/settings", "sindri board settings <board> --auto-move <enabled>"),
+        new(ActionId.From("ArchiveBoard"), typeof(ArchiveBoardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: true, Shortcut: null,
+            "POST", "/sindri/boards/{board}/archive", ShellRows.Form("sindri board archive <board> [--restore] [--json] [--no-start]"), "ready", SessionOk: true),
         Card("UpsertBoardCard", typeof(UpsertBoardCardRequest), "/sindri/board-cards", "sindri board card add <board> --title <text> [--linear-issue <id>] [--key <issueKey>] [--workspace <name>] [--local-key <key>] [--column <column>]"),
         Card("LinkBoardCard", typeof(LinkBoardCardRequest), "/sindri/board-cards/link", "sindri board card link <card> [--pr <pr>] [--run <id>] [--session <id>] [--branch <branch>] [--evidence <ref>] [--primary] [--from <text>] [--version <n>]"),
         Card("ReopenBoardCard", typeof(ReopenBoardCardRequest), "/sindri/board-cards/reopen", "sindri board card reopen <card> --reason <text> [--revert-pr <pr>] [--version <n>]"),
@@ -36,9 +40,15 @@ internal static class BoardRows
         new(ActionId.From("BindAgent"), typeof(BindAgentRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/agents/bind", ShellRows.Form("sindri session bind [--issue <key>] [--pr <pr>] [--card <id>] [--rex-block <id>] [--json] [--no-start]"), "ready", SessionOk: true),
+        new(ActionId.From("RestartMate"), typeof(RestartMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/mate/restart", ShellRows.Form("sindri mate restart [--json] [--no-start]"), "ready", SessionOk: true),
         new(ActionId.From("SyncRexWall"), typeof(SyncRexWallRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/wall", ShellRows.Form("sindri board wall <board> [--rebuild] [--json] [--no-start]"), "ready"),
+        new(ActionId.From("RestoreRexWall"), typeof(RestoreRexWallRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/boards/{board}/wall/restore", ShellRows.Form("sindri board wall <board> --restore [--json] [--no-start]"), "ready"),
     ];
 
     // the card writes: desk class with SessionOk so authenticated agent sessions have full parity with the owner; each reads the card through the views

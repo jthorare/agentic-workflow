@@ -235,6 +235,29 @@ public sealed class TerminalSocketSessionTests
     }
 
     [Fact]
+    public async Task A_wheel_message_reaches_the_pane_and_invalid_deltas_are_dropped()
+    {
+        var source = FakeTerminalPaneSource.FromFixture();
+        source.History = [.. Enumerable.Range(1, 50).Select(n => $"history {n.ToString(CultureInfo.InvariantCulture)}")];
+        var (session, _, _) = Build(source);
+        var channel = new FakeTerminalChannel(
+            Hello(),
+            """{"t":"wheel"}""",
+            """{"t":"wheel","delta":0}""",
+            """{"t":"wheel","delta":1.5}""",
+            """{"t":"wheel","delta":3,"col":12,"row":8}""");
+
+        var run = session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), channel, Cancel).AsTask();
+        await channel.WaitForSent(3, Cancel);
+        channel.End();
+        await run;
+
+        Assert.Equal(["wheel:3@12,8"], source.Sent);
+        using var frame = JsonDocument.Parse(channel.Sent[2]);
+        Assert.Equal(3, frame.RootElement.GetProperty("back").GetInt32());
+    }
+
+    [Fact]
     public async Task An_unknown_message_type_is_ignored_and_the_socket_stays_open()
     {
         var (session, source, _) = Build();

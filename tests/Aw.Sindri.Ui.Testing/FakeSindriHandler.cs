@@ -289,7 +289,7 @@ internal sealed partial class FakeSindriHandler(FakeSindriApi server) : HttpMess
         switch (parts)
         {
             case []:
-                var query = new SessionQuery(Query(uri, "provider"), Query(uri, "state"), Query(uri, "repo"), Flag(uri, "inWorkflow"));
+                var query = new SessionQuery(Query(uri, "provider"), Query(uri, "state"), Query(uri, "repo"), Flag(uri, "inWorkflow"), Query(uri, "board"));
                 _ = await server.Sessions(uri, query, cancellationToken);
                 return Answer(server.SessionListAnswer());
             case [var provider, var id]:

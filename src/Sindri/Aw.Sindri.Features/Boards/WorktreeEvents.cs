@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -59,6 +61,19 @@ internal sealed class WorktreeEvents(ILedgerStore ledger, EventFactory events)
     {
         ArgumentNullException.ThrowIfNull(row);
         return Append(events.Entry(EventTypes.WorktreeReleased, new WorktreeReleased(row.Id), $"{EventTypes.WorktreeReleased}:{row.Id.Value}:{Ticks(row.CreatedAt)}"), grant, cancellationToken);
+    }
+
+    /// <summary>Records 'collision.detected'. Keyed by the pair, the sorted files with the Terraform root, and the severity, so a tick that finds the same overlap again writes nothing.</summary>
+    /// <param name="collision">What the rules found, with the repo and the two worktree ids.</param>
+    /// <param name="grant">The lease.</param>
+    /// <param name="cancellationToken">Cancels the append.</param>
+    /// <returns>Whether it was new, or the append's error.</returns>
+    public ValueTask<Result<bool>> Collided(WorktreeCollisionDetected collision, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(collision);
+        var set = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', [collision.TerraformRoot ?? "-", .. collision.Files.Order(StringComparer.Ordinal)])))).ToLowerInvariant()[..16];
+        var key = $"{EventTypes.CollisionDetected}:{collision.First.Value}:{collision.Second.Value}:{set}:{collision.Severity.ToString().ToLowerInvariant()}";
+        return Append(events.Entry(EventTypes.CollisionDetected, collision with { Files = [.. collision.Files.Order(StringComparer.Ordinal)] }, key), grant, cancellationToken);
     }
 
     private async ValueTask<Result<bool>> Append(LedgerEntry entry, LeaseGrant grant, CancellationToken cancellationToken)

@@ -68,6 +68,7 @@ internal sealed partial class ShellView
         ListenWorkflows(shell, on);
         ListenLinear(shell, on);
         ListenBoard(shell, on);
+        ListenMate(shell, on);
         if (on)
         {
             shell.Queue.FocusRequested += OnFocusRow;

@@ -8,4 +8,5 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="PrimaryPr">The PR it is bound to ('owner/name#42'), or null.</param>
 /// <param name="HandsOff">Whether the owner took the card out of automation.</param>
 /// <param name="Version">The card's optimistic concurrency version.</param>
-internal sealed record BoardCardRowView(string Id, string Column, string Title, string? IssueKey = null, string? PrimaryPr = null, bool HandsOff = false, long Version = 0);
+/// <param name="AutoMove">Why Auto-move left the card where it is, or null.</param>
+internal sealed record BoardCardRowView(string Id, string Column, string Title, string? IssueKey = null, string? PrimaryPr = null, bool HandsOff = false, long Version = 0, BoardCardAutoMoveView? AutoMove = null);

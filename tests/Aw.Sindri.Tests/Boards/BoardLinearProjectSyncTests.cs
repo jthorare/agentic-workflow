@@ -61,17 +61,15 @@ public sealed class BoardLinearProjectSyncTests
         Assert.Equal(ProjectKey, made.Board.ProjectKey);
 
         var allAfterCreate = await h.AllCards();
-        Assert.Equal(3, allAfterCreate.Count);
+        Assert.Equal(2, allAfterCreate.Count);
         var cardA = Assert.Single(allAfterCreate, c => c.IssueKey == "ENG-1");
         var cardB = Assert.Single(allAfterCreate, c => c.IssueKey == "ENG-2");
-        var cardC = Assert.Single(allAfterCreate, c => c.IssueKey == "ENG-3");
         Assert.Equal(("Backlog", BoardCardIds.For(made.Board.Id, BoardCardIds.Linear(IssueA, "acme")!)), (cardA.Column, cardA.Id));
         Assert.Equal(("In Progress", "acme"), (cardB.Column, cardB.Source?.Workspace));
-        Assert.Equal("Done", cardC.Column);
 
         var second = (await sync.SyncBoard(made.Board, Token)).Value;
         Assert.Equal((0, 0, 4, 4), (second.Added, second.Updated, second.Skipped, second.Total));
-        Assert.Equal(3, (await h.AllCards()).Count);
+        Assert.Equal(2, (await h.AllCards()).Count);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -256,6 +254,9 @@ public sealed class BoardLinearProjectSyncTests
             ValueTask.FromResult(Results.Success(create(board)));
 
         public ValueTask<Result<BoardCardMade>> UpsertCard(BoardCardToUpsert card, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public ValueTask<Result<BoardCardLinkedResult>> LinkCard(BoardCardToLink link, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 }

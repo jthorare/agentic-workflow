@@ -11,7 +11,8 @@ internal sealed partial class ShellView
     // keypress isn't spent on what the user can't see and the sheet is back when Sindri is.
     private bool Escape()
     {
-        if (Shell is not { } shell)
+        // Esc belongs to the Mate's terminal while its drawer is open; the drawer closes with its key or its button
+        if (Shell is not { } shell || shell.Mate.IsOpen)
         {
             return false;
         }

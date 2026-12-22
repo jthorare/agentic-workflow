@@ -1,9 +1,10 @@
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
 /// <summary>The diff, the page's right pane (review page spec §6.2, §6.3): its state and words, the file count and the folded or open groups.</summary>
-internal sealed class ReviewDiffViewModel : ObservableObject
+internal sealed partial class ReviewDiffViewModel : ObservableObject
 {
     private readonly ReviewDiffRowList _rows = [];
+    private bool _bulk;
 
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>"Files changed".</summary>
@@ -28,6 +29,23 @@ internal sealed class ReviewDiffViewModel : ObservableObject
     /// <summary>The groups, in order.</summary>
     public IReadOnlyList<ReviewDiffGroupViewModel> Groups { get; private set => Set(ref field, value); } = [];
 
+    /// <summary>The folder tree beside the diff (#5525 R2).</summary>
+    public ReviewFileTreeViewModel Tree { get; } = new();
+
+    /// <summary>"12 of 200 files start folded to keep this diff light. Open one to read it."; empty when the budget folded none.</summary>
+    public string AutoFoldedText { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>True when the big-diff budget folded files at the start.</summary>
+    public bool HasAutoFolded => AutoFoldedText.Length > 0;
+
+    /// <summary>The Viewed marks changed: the page keeps them for this PR.</summary>
+    internal event EventHandler? ViewedChanged;
+
+    /// <summary>The files marked Viewed, with the stamp of the diff each was marked on.</summary>
+    /// <returns>Path to stamp.</returns>
+    internal Dictionary<string, string> ViewedStamps() =>
+        Groups.SelectMany(static g => g.Files).Where(static f => f.IsViewed).ToDictionary(static f => f.Path, static f => f.Fingerprint, StringComparer.Ordinal);
+
     /// <summary>
     /// The diff as one flat list in reading order (#2776): group headers, then the open groups' file headers, hunk headers and lines. The view draws it in a
     /// virtualizing panel, so only the rows in view are built; it is built again when a group folds or opens and when a deleted file's contents show.
@@ -44,15 +62,20 @@ internal sealed class ReviewDiffViewModel : ObservableObject
     internal void ShowLoading()
     {
         (State, Text, CountText, CappedText, Groups) = (ReviewPanelState.Loading, Labels.ReviewDiffReading, string.Empty, string.Empty, []);
+        AutoFoldedText = string.Empty;
+        OnChanged(nameof(HasAutoFolded));
+        Tree.Clear();
         _rows.ResetTo([]);
         (FocusedFile, FocusedHunk, FocusedLine) = (null, null, null);
     }
 
     /// <summary>Shows the served diff.</summary>
     /// <param name="diff">The diff.</param>
-    internal void Show(Api.Reviews.ReviewDiffView diff)
+    /// <param name="viewed">The files the viewer marked Viewed for this PR, with the stamp each was marked on; null for none. A file whose diff has another stamp now is not Viewed.</param>
+    internal void Show(Api.Reviews.ReviewDiffView diff, IReadOnlyDictionary<string, string>? viewed = null)
     {
         var groups = diff.Groups.Select(g => new ReviewDiffGroupViewModel(g)).ToList();
+        var autoFolded = StartFolds(groups, viewed);
         var state = diff.State switch
         {
             "empty" => ReviewPanelState.Empty,
@@ -69,6 +92,11 @@ internal sealed class ReviewDiffViewModel : ObservableObject
         }
 
         (State, Text, Groups) = (state, diff.Text ?? string.Empty, groups);
+        AutoFoldedText = autoFolded > 0 ? Labels.ReviewAutoFolded(autoFolded, groups.Sum(static g => g.FileCount)) : string.Empty;
+        OnChanged(nameof(HasAutoFolded));
+        Tree.FolderViewed -= OnFolderViewed;
+        Tree.FolderViewed += OnFolderViewed;
+        Tree.Show(groups.SelectMany(static g => g.Files).GroupBy(static f => f.Path, StringComparer.Ordinal).ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal));
         _rows.ResetTo(ReviewDiffRows.Of(groups));
         (FocusedFile, FocusedHunk, FocusedLine) = (null, null, null);
         (CountText, CappedText) = (state == ReviewPanelState.Ready ? Labels.ReviewFiles(diff.FileCount) : string.Empty, diff.CappedText ?? string.Empty);
@@ -98,14 +126,15 @@ internal sealed class ReviewDiffViewModel : ObservableObject
 
         var at = FocusedFile is null ? -1 : files.ToList().IndexOf(FocusedFile);
         var file = files[Math.Clamp(at < 0 ? 0 : at + delta, 0, files.Count - 1)];
-        Focus(file, file.Hunks is [var first, ..] ? first : null);
+        // a folded file has no hunk rows: focus lands on its header
+        Focus(file, !file.IsFolded && file.Hunks is [var first, ..] ? first : null);
     }
 
     /// <summary>n and p: the next or previous hunk across the open files, stopping at both ends; its first line gets focus.</summary>
     /// <param name="delta">1 or -1.</param>
     internal void MoveHunk(int delta)
     {
-        var hunks = VisibleFiles.SelectMany(f => f.Hunks.Select(h => (File: f, Hunk: h))).ToList();
+        var hunks = VisibleFiles.Where(static f => !f.IsFolded).SelectMany(f => f.Hunks.Select(h => (File: f, Hunk: h))).ToList();
         if (hunks.Count == 0)
         {
             return;
@@ -177,12 +206,33 @@ internal sealed class ReviewDiffViewModel : ObservableObject
         }
     }
 
-    // Show on a deleted file swaps its hunks in: the flat list gets its lines.
+    // Show on a deleted file swaps its hunks in, and a fold or an unfold takes its lines out or puts them back: the flat list changes under that file's header only.
     private void OnFileChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (sender is not ReviewDiffFileViewModel file || !string.Equals(e.PropertyName, nameof(ReviewDiffFileViewModel.Hunks), StringComparison.Ordinal))
+        if (sender is not ReviewDiffFileViewModel file || _bulk)
         {
             return;
+        }
+
+        switch (e.PropertyName)
+        {
+            case nameof(ReviewDiffFileViewModel.IsViewed):
+                Tree.Refresh();
+                ViewedChanged?.Invoke(this, EventArgs.Empty);
+                break;
+            case nameof(ReviewDiffFileViewModel.Hunks) or nameof(ReviewDiffFileViewModel.IsFolded):
+                Redraw(file);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void Redraw(ReviewDiffFileViewModel file)
+    {
+        if (file.IsFolded && ReferenceEquals(FocusedFile, file))
+        {
+            (FocusedHunk, FocusedLine) = (null, null);
         }
 
         var at = IndexOf(r => r is ReviewDiffFileRow row && ReferenceEquals(row.File, file), 0);

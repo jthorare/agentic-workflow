@@ -17,9 +17,9 @@ internal static partial class TraitFileParser
 
     private const int MaxNameLength = 80;
 
-    private static readonly string[] _known = ["version", "name", "subject", "requirement", "applicability", "purpose", "guidance", "context", "paths", "severity", "trigger"];
+    private static readonly string[] _known = ["version", "name", "subject", "requirement", "applicability", "purpose", "guidance", "context", "paths", "severity", "trigger", "covered_by_linter"];
     private static readonly string[] _required = ["subject", "requirement", "purpose"];
-    private static readonly string[] _optional = ["applicability", "guidance", "context", "trigger"];
+    private static readonly string[] _optional = ["applicability", "guidance", "context", "trigger", "covered_by_linter"];
     private static readonly string[] _severities = ["block", "warn"];
 
     [GeneratedRegex("^(?!trait-)[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
@@ -49,7 +49,7 @@ internal static partial class TraitFileParser
         }
 
         var severity = string.Equals(Text(map, "severity"), "block", StringComparison.Ordinal) ? TraitSeverity.Block : TraitSeverity.Warn;
-        return (new Trait(name, Text(map, "subject") ?? "", Text(map, "requirement") ?? "", Text(map, "purpose") ?? "", severity, file, Text(map, "applicability"), Text(map, "guidance"), Text(map, "context"), Paths(map)) { Trigger = Text(map, "trigger") }, null);
+        return (new Trait(name, Text(map, "subject") ?? "", Text(map, "requirement") ?? "", Text(map, "purpose") ?? "", severity, file, Text(map, "applicability"), Text(map, "guidance"), Text(map, "context"), Paths(map)) { Trigger = Text(map, "trigger"), CoveredByLinter = Text(map, "covered_by_linter") }, null);
     }
 
     private static YamlMappingNode? Mapping(string source)
