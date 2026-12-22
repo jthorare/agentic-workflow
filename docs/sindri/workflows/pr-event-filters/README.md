@@ -1,0 +1,23 @@
+# PR event filters
+
+Each JSON file contains the operations applied with Sindri's `workflow_apply_ops` to revision 1. Sindri validated each resulting revision and activated revision 2. Reading back all three workflows confirmed the active filters. The regression tests read these same files offline.
+
+| Workflow | Trigger node | Revision 2 |
+| --- | --- | --- |
+| event-pr-review-comment | comment | Validated and active |
+| event-pr-conflict | conflict | Validated and active |
+| event-pr-ci-failed | checks | Validated and active |
+
+Each workflow keeps its existing checkout mapping to `agentic-workflow`. The filters admit PRs by `jthorare` in `jthorare/agentic-workflow` before placement. The checks trigger also requires a failure.
+
+## Equivalent CLI commands
+
+Use these commands only for a copy still at revision 1. Run them from this directory, setting `slug` to the workflow name from the table. Check validation before activation.
+
+```sh
+slug=event-pr-review-comment
+sindri wf edit "$slug" --base 1 --ops-file "$slug.ops.json" &&
+  sindri wf validate --slug "$slug" --revision 2 &&
+  sindri wf activate "$slug" --revision 2 &&
+  sindri wf show "$slug" --json
+```
