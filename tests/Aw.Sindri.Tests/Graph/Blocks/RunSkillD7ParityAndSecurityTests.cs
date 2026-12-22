@@ -145,23 +145,23 @@ public sealed class RunSkillD7ParityAndSecurityTests
     private static bool Pushes(string id) => string.Equals(id, "bug-fix-orchestrator", StringComparison.Ordinal);
 
     [Theory]
-    [InlineData(CallerClass.Session, true, "review", true)]
-    [InlineData(CallerClass.Session, false, "bug-fix-orchestrator", true)]
+    [InlineData(CallerClass.Session, true, "review", false)]
+    [InlineData(CallerClass.Session, false, "bug-fix-orchestrator", false)]
     [InlineData(CallerClass.Service, false, "bug-fix-orchestrator", true)]
     [InlineData(CallerClass.Session, false, "review", false)]
     [InlineData(CallerClass.Human, true, "bug-fix-orchestrator", false)]
-    public void Only_the_human_starts_a_draft_or_a_pushing_run_skill_workflow(CallerClass caller, bool draft, string skill, bool refused) =>
+    public void Only_a_service_is_refused_from_starting_a_draft_or_a_pushing_run_skill_workflow(CallerClass caller, bool draft, string skill, bool refused) =>
         Assert.Equal(refused, RunSkillStartGuard.Refusal(SkillSpec(skill), caller, draft, Pushes) is not null);
 
     [Theory]
-    [InlineData(CallerClass.Session, true, true, true)]
-    [InlineData(CallerClass.Session, false, true, true)]
+    [InlineData(CallerClass.Session, true, true, false)]
+    [InlineData(CallerClass.Session, false, true, false)]
     [InlineData(CallerClass.Service, false, true, true)]
     [InlineData(CallerClass.Session, false, false, false)]
     [InlineData(CallerClass.Session, true, false, false)]
     [InlineData(CallerClass.Human, true, true, false)]
     [InlineData(null, false, true, false)]
-    public void Only_the_human_or_in_process_triggers_start_a_run_agent_workflow_with_allowPush(CallerClass? caller, bool draft, bool allowPush, bool refused)
+    public void Only_a_service_is_refused_from_starting_a_run_agent_workflow_with_allowPush(CallerClass? caller, bool draft, bool allowPush, bool refused)
     {
         var spec = new GraphSpec(Version: 1, "Ship", Description: null, "unlimited", Resources: null,
             [

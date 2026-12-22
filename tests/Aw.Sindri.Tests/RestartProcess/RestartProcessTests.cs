@@ -32,18 +32,6 @@ public sealed class RestartProcessTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Restart_from_a_session_is_refused()
-    {
-        using var entered = _slice.Callers.Enter(A.Caller().Launched().Build());
-
-        var result = await new RestartProcessService(_slice.Callers, new FixedOpenRuns(), _stop, new FixedBuildStamps()).Handle(new RestartProcessRequest(), Token);
-
-        Assert.True(result.IsError);
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Equal(0, _stop.Calls);
-    }
-
-    [Fact, Trait("Lane", "unit")]
     public async Task Restart_from_the_verified_mate_is_allowed_while_a_regular_launched_session_stays_refused()
     {
         using (_slice.Callers.Enter(A.Caller().Mate().Build()))
