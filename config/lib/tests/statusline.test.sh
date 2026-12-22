@@ -250,6 +250,11 @@ reset_out="$(jq -n '{session_id:"sess-reset", model:{display_name:"M"}, workspac
   | TZ=UTC LC_ALL=C AW_STATUSLINE_TTY= PATH="$TMP/bin:$STRICT_PATH" bash "$SCRIPT")"
 assert_contains "$reset_out" "40% 10pm" "5h reset time shows as a 12-hour clock"
 assert_contains "$reset_out" "20% Tue" "7d reset time shows as a weekday"
+# why: this render found no cache, so it started a refresh that outlives it. If the refresh is still writing when the EXIT
+# trap deletes $TMP, the delete fails and the folder stays behind (#5600).
+deadline=$(( $(now) + 20 ))
+while [ "$(now)" -lt "$deadline" ] && { [ ! -f "$CACHE" ] || [ -d "$CACHE.lock" ]; }; do sleep 0.1; done
+[ -f "$CACHE" ] && [ ! -d "$CACHE.lock" ] && ok "the last background refresh ended before the cleanup" || bad "the last background refresh is still running after 20s"
 
 echo ""
 echo "statusline: $PASS passed, $FAIL failed"

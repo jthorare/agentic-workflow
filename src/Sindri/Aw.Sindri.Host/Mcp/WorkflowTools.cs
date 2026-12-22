@@ -160,6 +160,7 @@ internal static partial class WorkflowTools
             ["run"] = ContextTools.Property("string", "The ended run to start from, '<slug>@<revision>:<occurrence>'"),
             ["from"] = ContextTools.Property("string", "The node id of the step to run first again"),
             ["input"] = ContextTools.Property("object", "A JSON object that replaces the step's stored input (the engine does not read it yet)"),
+            ["continue"] = ContextTools.Property("boolean", "Finish an interrupted or lost agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"),
         }, required: ["run", "from"]),
         Annotations = Write(),
     };

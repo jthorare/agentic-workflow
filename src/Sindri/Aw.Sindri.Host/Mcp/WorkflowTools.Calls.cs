@@ -200,17 +200,18 @@ internal static partial class WorkflowTools
 
     private static async ValueTask<CallToolResult> CallRerun(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var run = McpArguments.Only(Rerun, arguments, ["run", "from", "input"]) is { } refused
+        var run = McpArguments.Only(Rerun, arguments, ["run", "from", "input", "continue"]) is { } refused
             ? refused
             : McpArguments.RequiredString(Rerun, arguments, "run", "morning-check@3:12").Bind(WorkflowReadEndpoints.Run);
         var from = McpArguments.RequiredString(Rerun, arguments, "from", "send-digest");
         var input = Json(Rerun, arguments, "input", JsonValueKind.Object);
-        if (run.IsError || from.IsError || input.IsError)
+        var keep = McpArguments.OptionalBool(Rerun, arguments, "continue");
+        if (run.IsError || from.IsError || input.IsError || keep.IsError)
         {
-            return McpResults.Failure(services, run.IsError ? run.Error : from.IsError ? from.Error : input.Error);
+            return McpResults.Failure(services, run.IsError ? run.Error : from.IsError ? from.Error : input.IsError ? input.Error : keep.Error);
         }
 
-        var answer = await services.GetRequiredService<IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>>().Handle(new RerunWorkflowRunRequest(run.Value, from.Value, input.Value, By(services)), ct).ConfigureAwait(false);
+        var answer = await services.GetRequiredService<IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>>().Handle(new RerunWorkflowRunRequest(run.Value, from.Value, input.Value, By(services), keep.Value ?? false), ct).ConfigureAwait(false);
         return McpResults.From(services, answer, static started => $"{started.Status} {started.Run.Value} from {started.Source.Value}");
     }
 

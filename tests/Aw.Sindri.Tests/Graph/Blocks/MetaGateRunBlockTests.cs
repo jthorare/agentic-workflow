@@ -176,14 +176,14 @@ public sealed class MetaGateRunBlockTests
         [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("gate"))]);
 
     [Theory]
-    [InlineData(CallerClass.Session, true, "merge", true)]
+    [InlineData(CallerClass.Session, true, "merge", false)]
     [InlineData(CallerClass.Service, true, "merge", true)]
-    [InlineData(CallerClass.Session, true, "{{x.action}}", true)]
+    [InlineData(CallerClass.Session, true, "{{x.action}}", false)]
     [InlineData(CallerClass.Human, true, "merge", false)]
     [InlineData(CallerClass.Session, false, "merge", false)]
     [InlineData(CallerClass.Session, true, "gate", false)]
     [InlineData(CallerClass.Session, true, "check", false)]
-    public void Only_the_human_starts_a_draft_revision_that_merges(CallerClass caller, bool draft, string action, bool refused) =>
+    public void Only_a_service_is_refused_from_starting_a_draft_revision_that_merges(CallerClass caller, bool draft, string action, bool refused) =>
         Assert.Equal(refused, RunSkillStartGuard.Refusal(Spec(action), caller, draft, static _ => false) is not null);
 
     [Fact]

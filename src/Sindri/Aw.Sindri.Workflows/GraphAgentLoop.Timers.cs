@@ -78,6 +78,15 @@ internal sealed partial class GraphAgentLoop
 
             if (resumed.Launched.Launched.Failure is not { } failure)
             {
+                if (wait.TakenOver)
+                {
+                    await Hold(wait, held: true).ConfigureAwait(true);   // why: the takeover landed during the resume, so the idle sweep must leave the new launch alone
+                    if (!wait.TakenOver)
+                    {
+                        await Hold(wait, held: false).ConfigureAwait(true);
+                    }
+                }
+
                 return new Parked(Ending: null, resumed);
             }
 

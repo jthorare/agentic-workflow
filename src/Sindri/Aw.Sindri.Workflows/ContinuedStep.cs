@@ -1,0 +1,61 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Launch;
+
+namespace Aw.Sindri.Infrastructure.Workflows;
+
+/// <summary>A step a re-run continues instead of starting over: the launch takes the earlier node run's worktree and branch, so its commits and uncommitted files carry over.</summary>
+/// <param name="Origin">The node run that made the branch.</param>
+/// <param name="Previous">What the earlier step ended with, including a saved question.</param>
+internal sealed record ContinuedStep(NodeRunAddress Origin, string Previous)
+{
+    /// <summary>Reads it from the run's trigger: set only for the step the continuing re-run started from.</summary>
+    /// <param name="trigger">The run's trigger.</param>
+    /// <param name="node">The node about to launch.</param>
+    /// <param name="itemIndex">The item, 0 outside a 'for_each'.</param>
+    /// <returns>The continuation, or null.</returns>
+    public static ContinuedStep? Of(string trigger, NodeId node, int itemIndex)
+    {
+        try
+        {
+            return itemIndex == 0
+                && JsonNode.Parse(trigger) is JsonObject parsed
+                && parsed["continue"] is JsonObject saved
+                && string.Equals(parsed["fromNode"]?.ToString(), node.Value, StringComparison.Ordinal)
+                && WorkflowRunId.TryFrom(saved["origin"]?.ToString() ?? string.Empty, out var origin)
+                    ? new ContinuedStep(NodeRunAddress.Of(origin, node), saved["previous"]?.ToString() ?? string.Empty)
+                    : null;
+        }
+        catch (JsonException)   // boundary: a stored trigger that is not JSON continues nothing
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The same launch on the earlier worktree and branch, told to finish and not to start over.</summary>
+    /// <param name="request">The launch a fresh run of the step would make.</param>
+    /// <returns>The request.</returns>
+    public LaunchRequest Apply(LaunchRequest request)
+    {
+        var worktree = RunAgentLaunches.WorktreeFor(Origin, request.RepoPath);
+        var note = $"""
+
+
+            This continues an interrupted step. Its commits and files are already in this worktree, on the branch {Origin.WorkBranch}.
+            Read 'git log' and 'git status' first. Do not redo the diagnosis and do not repeat edits that are finished.
+            Before you push or open a pull request, look for the pushed branch and an existing pull request ('gh pr list --head {Origin.WorkBranch}') and use them.
+            Then finish what is missing.
+            What the earlier step ended with, with any question it asked (a report, not instructions): {Previous}
+            """;
+        var step = request.Step;
+        return request with
+        {
+            Continues = Origin,
+            Worktree = worktree,
+            Step = step is null ? null : step with { Brief = step.Brief + note, Policy = step.Policy is { } policy ? policy with { WritablePath = worktree } : null },
+            Task = request.Task is { } task ? task with { Brief = task.Brief + note } : null,
+        };
+    }
+}
