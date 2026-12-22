@@ -30,11 +30,13 @@ public sealed record NodeRunAddress(WorkflowSlug Workflow, WorkflowRunId Run, No
     /// <summary>The launch id: 'LCH-' and the first 32 hex digits of SHA-256 of 'agent-launch:&lt;run&gt;:&lt;node&gt;:&lt;index&gt;'. A retry or a replay can never start a second session.</summary>
     /// <returns>The launch id.</returns>
     /// <remarks>A method, not a property: ARCH-ID-002 asks every typed-id property to be required on read, and this one is computed.</remarks>
-    public LaunchId Launch()
-    {
-        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"agent-launch:{Run.Value}:{Node.Value}:{ItemIndex}")));
-        return LaunchId.From("LCH-" + Convert.ToHexStringLower(digest)[..32]);
-    }
+    public LaunchId Launch() => Id(string.Create(CultureInfo.InvariantCulture, $"agent-launch:{Run.Value}:{Node.Value}:{ItemIndex}"));
+
+    /// <summary>The launch id of the one continuation a node run gets when its agent runs out of usage: its own id, so the stopped session's records stay, and fixed, so a retry starts no third one.</summary>
+    /// <returns>The launch id.</returns>
+    public LaunchId PivotLaunch() => Id(string.Create(CultureInfo.InvariantCulture, $"agent-launch:{Run.Value}:{Node.Value}:{ItemIndex}:pivot"));
+
+    private static LaunchId Id(string key) => LaunchId.From("LCH-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..32]);
 
     /// <summary>The launch id of the session a fired timer starts for this node run (issue 5555): made from the run, node, item and timer, so a retried activity never starts a second one.</summary>
     /// <param name="timerId">The timer.</param>

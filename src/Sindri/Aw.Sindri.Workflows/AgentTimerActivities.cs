@@ -82,9 +82,12 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
             throw new ApplicationFailureException($"the launch '{previousLaunch}' has no saved session id yet");
         }
 
-        var launched = previous?.ResumableId is { } session
-            ? await ResumeUnlessHandsOff(node, found.Run, launch, session, Line(found), cancel).ConfigureAwait(false)
-            : NotStarted(SindriErrors.LaunchNoSession.Code, "the ended session left no saved context to resume, and a blank agent is never started");
+        // why: the close only logs a failed stop, so nothing is resumed beside a session that may still be running in the worktree
+        var launched = await launching.StopFirst(LaunchId.From(previousLaunch), cancel).ConfigureAwait(false) is { } running
+            ? NotStarted(running.Code, running.Message)
+            : previous?.ResumableId is { } session
+                ? await ResumeUnlessHandsOff(node, found.Run, launch, session, Line(found), cancel).ConfigureAwait(false)
+                : NotStarted(SindriErrors.LaunchNoSession.Code, "the ended session left no saved context to resume, and a blank agent is never started");
         if (launched.Failure is { } failure)
         {
             _ = GraphFailures.Value(await timers.SetState(timer, WorkflowTimer.Failed, failure.Text, cancel).ConfigureAwait(false));
