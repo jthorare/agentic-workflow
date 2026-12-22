@@ -31531,3 +31531,4 @@ Aw.Sindri.Core.Skills.SkillResultDecision.Report.init -> void
 Aw.Sindri.Core.Skills.SkillReport.SkillReport(string! Kind, string! Summary, string? Question = null, string? NextAction = null, string? Branch = null, string? Commit = null) -> void
 Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.ReportVersion.get -> int?
 Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.ReportVersion.init -> void
+static Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.IsReportVersion(System.Text.Json.Nodes.JsonNode! node) -> bool
