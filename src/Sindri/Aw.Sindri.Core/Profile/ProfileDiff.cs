@@ -52,7 +52,7 @@ public static partial class ProfileDiff
             values[key] = value;
         }
 
-        foreach (var (key, value) in SandboxDiff.Keys(p.Sandbox).Concat(PrReviewDiff.Keys(p.Review)).Concat(TodoDiff.Keys(p.Todo)).Concat(WorktreeDiff.Keys(p.Worktrees)).Concat(BoardsDiff.Keys(p.Boards)).Concat(DigestDiff.Keys(p.Digest)))
+        foreach (var (key, value) in SandboxDiff.Keys(p.Sandbox).Concat(PrReviewDiff.Keys(p.Review)).Concat(TodoDiff.Keys(p.Todo)).Concat(WorktreeDiff.Keys(p.Worktrees)).Concat(BoardsDiff.Keys(p.Boards)).Concat(DigestDiff.Keys(p.Digest)).Concat(McpDiff.Keys(p.Mcp)).Concat(HarnessDiff.Keys(p.Harness)))
         {
             values[key] = value;
         }
@@ -215,6 +215,7 @@ public static partial class ProfileDiff
     [
         ("workflow.steps.longMax", workflow?.Steps?.LongMax),
         ("workflow.docs.globs", Joined(workflow?.Docs?.Globs)),
+        ("workflow.docs.livingDocs", Joined(workflow?.Docs?.LivingDocs)),
         ("workflow.scoping.historyWindow", workflow?.Scoping?.HistoryWindow is { } window ? $"since={window.Since}, before={window.Before}" : null),
     ];
 

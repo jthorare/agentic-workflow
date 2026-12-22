@@ -84,7 +84,7 @@ internal sealed class CreateBoardService(
             return boards.Error;
         }
 
-        return boards.Value.Any(b => DefaultBoard.Reads(b, repo) && string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase))
+        return boards.Value.Any(b => !b.Archived && DefaultBoard.Reads(b, repo) && string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase))
             ? SindriErrors.BoardNameTaken.With($"A board named '{name}' already exists for {repo ?? "every repo"} (sindri board list shows them). Pick another name.")
             : Unit.Value;
     }

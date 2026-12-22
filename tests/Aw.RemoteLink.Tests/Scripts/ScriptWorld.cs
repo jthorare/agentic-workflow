@@ -59,11 +59,19 @@ internal sealed class ScriptWorld : IDisposable
 
     internal string AuthorizedKeys => Path.Combine(Ssh, "authorized_keys");
 
-    /// <summary>Skips the test when the shell is not installed or the OS is Windows; otherwise returns a world for it.</summary>
+    /// <summary>
+    /// Returns a world for the shell. Skips on Windows, and when the shell is not installed on a developer's box; on CI
+    /// (CI=true) a missing shell fails, so these tests can't go green by not running.
+    /// </summary>
     internal static ScriptWorld For(string shell, string homeName = "home")
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "the scripts run under a POSIX shell");
-        Assert.SkipWhen(Find(shell) is null, $"{shell} is not installed");
+        if (Find(shell) is null)
+        {
+            Assert.False(string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.Ordinal), $"{shell} is not installed; CI must install it");
+            Assert.Skip($"{shell} is not installed");
+        }
+
         return new ScriptWorld(homeName);
     }
 

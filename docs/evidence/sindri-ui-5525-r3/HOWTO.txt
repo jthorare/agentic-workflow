@@ -1,0 +1,25 @@
+Reproduce the #5525 R3 screenshots (macOS). Build first: dotnet build src/Sindri/Aw.Sindri.Host, src/Sindri/Aw.Sindri.Ui.Desktop, src/UiDriver/Aw.UiDriver.Cli.
+
+1. Scratch home, fake agent (a bash loop that echoes each line it is sent), launcher pointing claude-code at it:
+   R3=${TMPDIR%/}/aw-r3; mkdir -p $R3/home/ui-fixture-no-sessions $R3/bin
+   printf '#!/bin/bash\necho "fake-agent ready; args: $*"\nwhile IFS= read -r l; do echo "FAKE-AGENT reply> I got: $l"; done\n' > $R3/bin/fake-agent.sh; chmod +x $R3/bin/fake-agent.sh
+   echo '{"schema":1,"agents":{"claude-code":{"override":true,"bin":"'$R3'/bin/fake-agent.sh"}}}' > $R3/home/ui-fixture-no-sessions/launcher.json
+   export AW_SINDRI_HOME=$R3/home SINDRI=$PWD/artifacts/bin/Aw.Sindri.Host/debug/sindri FIX=$PWD/scripts/sindri-ui-fixture.sh
+2. Fixtures: $FIX up; $FIX context up; $FIX reviews up; $FIX boards up
+   (the chat's Start needs a local repo named "api": git init $R3/repos/api, commit once, scripts/sindri-prove.sh human repo add $R3/repos/api)
+3. A second fake agent on another board (the Ask target):
+   scripts/sindri-prove.sh curl POST /sindri/sessions '{"repo":"api","agent":"claude-code","prompt":"you are the Chores agent","worktree":false,"actId":"r3mate0001"}'
+   then link it to card fx-chore-1 of board "Chores" with a session.linked ledger row (card fx-chore-1, session sindri-r3mate0001), as the fixture's boards_event does.
+3b. (the repo "api" must be re-added with repo add after reviews up rewrites the profile)
+4. App: AW_UI_DRIVER=1 AW_UI_DRIVER_DIR=$R3/drv artifacts/bin/Aw.Sindri.Ui.Desktop/debug/sindri-ui
+   artifacts/bin/Aw.Sindri.Ui.Desktop/debug/sindri-ui sindri://reviews/acme/api/1   (hands the deep link to the running app)
+   d() { artifacts/bin/Aw.UiDriver.Cli/debug/aw-ui-driver --dir $R3/drv "$@"; }; d window --width 1500 --height 950
+5. Chat: d click --name "Start review chat"
+6. Citations: real Cmd+click (a CGEvent mouse click with the command flag, small Swift helper kept in $TMPDIR) on a diff line, the PR title and the file header; read the input with d props --name "Review chat input".
+7. Ask: d click --name "Ask another board's agent"; d click --name "Agent to ask"; d click --node-id <second ComboBoxItem>; d type --name Question --value "..."; d click --name Ask --type Button
+8. Custom button: d window --height 1150; d scroll --dy 800 --name "Edit custom buttons"; d click --name "Edit custom buttons"; d type --name "New button label" --value "Echo PR" --replace; d type --name "New button command" --value 'echo {number} {head} {repo}' --replace; d click --name "Add button"; d click --text "Echo PR" --type Button
+9. Screenshots: d screenshot --out <file>.png
+10. Teardown: kill the sindri-ui you launched; tmux -L sindri-launch kill-session -t <your two sindri-... sessions>; $FIX down
+
+Resize and reset (needs the splitter fix, commit 45443751e8): real mouse drag with a small Swift CGEvent helper from the splitter (window x 1120..1128, y mid) 400 px left; reviewsChat.width in <home>/ui/preferences.json goes 380 -> 720 (the max). A real double-click on the splitter sets it back to 380.
+Custom button with a real click: bring the app frontmost first (osascript set frontmost), move the pointer onto "Echo PR", then click; the outcome line "Echo PR: done" shows within a few seconds.
