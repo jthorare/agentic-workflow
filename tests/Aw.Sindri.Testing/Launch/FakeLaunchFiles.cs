@@ -19,9 +19,16 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly HashSet<LaunchId> _tools = [];
     private readonly HashSet<LaunchId> _held = [];
     private readonly HashSet<LaunchId> _waiting = [];
+    private readonly Dictionary<LaunchId, LaunchLockWait> _lockWaits = [];
     private readonly List<LaunchId> _forgotten = [];
     private readonly List<LaunchId> _swept = [];
     private readonly HashSet<LaunchId> _homes = [];
+
+    /// <summary>The lock waits, by launch.</summary>
+    public IDictionary<LaunchId, LaunchLockWait> LockWaits => _lockWaits;
+
+    /// <inheritdoc/>
+    public LaunchLockWait? LockWait(LaunchId launch) => _lockWaits.GetValueOrDefault(launch);
 
     /// <summary>The launches whose files were deleted, in order.</summary>
     public IReadOnlyList<LaunchId> Forgotten => _forgotten;

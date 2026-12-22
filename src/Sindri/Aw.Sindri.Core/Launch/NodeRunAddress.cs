@@ -36,6 +36,15 @@ public sealed record NodeRunAddress(WorkflowSlug Workflow, WorkflowRunId Run, No
         return LaunchId.From("LCH-" + Convert.ToHexStringLower(digest)[..32]);
     }
 
+    /// <summary>The launch id of the session a fired timer starts for this node run (issue 5555): made from the run, node, item and timer, so a retried activity never starts a second one.</summary>
+    /// <param name="timerId">The timer.</param>
+    /// <returns>The launch id.</returns>
+    public LaunchId FollowUp(string timerId)
+    {
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"agent-timer:{Run.Value}:{Node.Value}:{ItemIndex}:{timerId}")));
+        return LaunchId.From("LCH-" + Convert.ToHexStringLower(digest)[..32]);
+    }
+
     /// <summary>The run's short name inside a branch: '&lt;revision&gt;-&lt;occurrence&gt;-&lt;node&gt;', and '-&lt;index&gt;' after it for an item of a 'for_each'. No ':' and no '@'.</summary>
     public string ShortRun
     {

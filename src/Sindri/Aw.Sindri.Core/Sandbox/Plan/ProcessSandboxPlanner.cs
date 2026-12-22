@@ -14,7 +14,7 @@ public static class ProcessSandboxPlanner
     /// <summary>Builds the plan for one process.</summary>
     /// <param name="mechanism">The mechanism of the calling adapter.</param>
     /// <param name="request">The process.</param>
-    /// <returns>The plan, or SND-LAUNCH-015 when the command or a resource path is not absolute, a read-only path is also a resource, or a read-only path is /tmp.</returns>
+    /// <returns>The plan, or SND-LAUNCH-015 when the command or a resource path is not absolute, a read-only path is also a resource, a read-only path is /tmp, or a home's real path can't be found.</returns>
     public static Result<SandboxPlan> Build(SandboxMechanism mechanism, ProcessSandboxRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -30,6 +30,12 @@ public static class ProcessSandboxPlanner
         }
 
         var limits = LimitsResolver.Resolve(new LimitsInput(Limits: null, AttendedSettings: null, Attended: true, StepTimeout: null, LongMax: null, RamBytes: request.Host.TotalMemoryBytes, Cores: request.Host.CpuCores, Override: request.Limits));   // a toolkit is long-lived: no wall limit
+        var mounts = LinkedPaths.Close(Mounts(request, limits, mechanism), request.Host);
+        if (mounts.IsError)
+        {
+            return mounts.Error;
+        }
+
         var plan = new SandboxPlan(
             PlanVersion,
             mechanism,
@@ -39,7 +45,7 @@ public static class ProcessSandboxPlanner
             Worktree: null,
             RunNamespace: string.Empty,
             RunDirectory: "/tmp",   // the cwd inside: the run area itself is not mounted, its private /tmp is
-            Mounts(request, limits, mechanism),
+            mounts.Value,
             new PlanNetwork(NetworkMode.Enforce, request.HostGroups, request.Net.SindriPort, request.Net.ProxyPort, request.Net.NetDir),
             Environment(request),
             limits,

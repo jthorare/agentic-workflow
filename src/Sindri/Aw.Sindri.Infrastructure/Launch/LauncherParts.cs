@@ -37,6 +37,9 @@ internal sealed record LauncherParts(IAgentCatalog Catalog, Func<bool, ISessionH
     /// <summary>The MCP endpoint and repo name for a session working in a repo path, or null when there is none to give (nothing is passed then).</summary>
     public Func<string, CancellationToken, ValueTask<McpTarget?>> McpFor { get; init; } = static (_, _) => ValueTask.FromResult<McpTarget?>(null);
 
+    /// <summary>The current processes, to tell whether one still works in a step's worktree; null when this build can't read them.</summary>
+    public Core.Sessions.IProcessTable? Processes { get; init; }
+
     /// <summary>Marks a launch whose session Sindri's own stop is ending, so its end is recorded as interrupted; false takes the mark back.</summary>
     public Action<LaunchId, bool> Interrupting { get; init; } = static (_, _) => { };
 

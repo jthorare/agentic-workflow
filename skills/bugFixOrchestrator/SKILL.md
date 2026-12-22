@@ -35,18 +35,11 @@ Re-run this block at the top of every shell call (shell state does not persist):
 command -v bugfix-state >/dev/null || { echo "run ./setup.sh from the agentic-workflow checkout"; exit 1; }
 TK="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}"
 SHARED_DIR="$TK/skills/_shared"
+bash "$SHARED_DIR/require-scripts.sh" "$TK/skills/bugFixOrchestrator" scripts/locked.sh || exit 3
 source "$SHARED_DIR/repo-slug.sh"   # sets REPO_SLUG
-# locks.sh is bash-only (it breaks when sourced from zsh, the macOS default), so run it via bash. `locked` holds the
-# QA-stack lock (one holder) and one slot of the box-wide heavy-job lock, and frees both however the command exits:
-locked() {
-  bash -c 'source "$0"
-    s="${AW_STATE_DIR:-$HOME/.agentic-workflow}"; sl="${AW_QA_STACK_LOCK:-$s/locks/qa-stack.lock}"; hl="${AW_HEAVY_JOB_LOCK:-$s/locks/heavy-job.lock}"
-    mkdir -p "$(dirname "$sl")" "$(dirname "$hl")"
-    acquire_lock "$sl" 120 || { echo "could not acquire qa-stack.lock within 120s" >&2; exit 1; }
-    hs="$(acquire_any_lock "$hl" "${AW_HEAVY_SLOTS:-2}" 120)" || { release_lock "$sl"; echo "could not acquire a heavy-job.lock slot within 120s" >&2; exit 1; }
-    trap '"'"'release_lock "$hs"; release_lock "$sl"'"'"' EXIT
-    "$@"' "$TK/config/lib/locks.sh" "$@"
-}
+# locked.sh holds the QA-stack lock (one holder) and one slot of the box-wide heavy-job lock, waits while either is
+# busy, and frees both however the command exits:
+locked() { bash "$TK/skills/bugFixOrchestrator/scripts/locked.sh" "$@"; }
 REPO="$(git rev-parse --show-toplevel)"
 STATE="${AW_STATE_DIR:-$HOME/.agentic-workflow}/bugfix/$REPO_SLUG/<ticket-slug>"   # <ticket-slug>: Linear id lowercased (eng-123) or a short kebab summary
 mkdir -p "$STATE"
@@ -64,6 +57,20 @@ an interrupted evaluation: check `git -C "$REPO" status -sb`, and detach at the 
 **One locked run at a time:** every test run, `ui-evidence` run, or dependency install goes through
 `locked <command…>` — never two at once. `locked` holds the QA-stack lock (one holder) and a slot of the
 box-wide heavy-job lock (at most two heavy jobs on the box, `AW_HEAVY_SLOTS`).
+
+**A busy lock means queued, not passed or failed.** `locked` waits up to `AW_QA_WAIT_SECONDS` (5400), longer than
+a shell tool call lasts: start it in the background and wait for it to finish. Its notes (`locked: still queued …`)
+need no action. Never start a second copy (it exits 73), never delete or move a lock, and never point
+`AW_QA_STACK_LOCK` or `AW_HEAVY_JOB_LOCK` somewhere else. A line that ends `the command did not run` reports no
+verdict on the check. Exit 73 means this copy did not run because the same command is already queued. Exit 75 is
+the wait deadline: stop and report the run as blocked on the lock. Exit 129, 130 or 143 is a cancel. Every other
+exit status is the command's own.
+
+**What needs the stack.** A run needs the QA stack when it installs dependencies. It also needs it when it starts
+or talks to the app's servers, a browser, the shared database or cache, or their ports. So every `ui-evidence` run,
+`run-ui` and integration or end-to-end test needs it. An isolated unit test (no server, browser, database or fixed port) does not. It
+still goes through `locked`, which takes both locks: this rule records what a concurrency change could rely on
+and changes nothing by itself.
 
 **Keep logs out of this session.** This skill follows `$SHARED_DIR/thin-orchestrator.md`. From a test run or a `ui-evidence` run, read only the printed `evidence` path and the pass or fail line. Never paste the full output into the reply or into a brief. When a question needs more, read only the lines it needs (`rg -n`, `sed -n`). Phase 2's investigation and Phase 6's ship run in subagents (below).
 
@@ -240,8 +247,8 @@ Every implementer is a **Spawn a subagent** of type `lean-coder`. Its brief cont
 - `Acceptance criteria:` the check passes, the check file is untouched, the fix is committed on the
   worktree's branch, the working tree is clean;
 - `Proof command:` the check command under the lock, spelled out in full because the subagent's
-  shell has none of the Setup block (and may be zsh): paste the Setup block's `locked` function
-  definition, then `locked <check command…>` (UI: the implementer runs ui-evidence against its worktree
+  shell has none of the Setup block (and may be zsh): paste the Setup block's `TK=` line and `locked`
+  function definition, then `locked <check command…>` (UI: the implementer runs ui-evidence against its worktree
   only to iterate, and under Sindri with `UI_EVIDENCE_WORKTREE` set to that worktree; the recorded run is yours);
 - whether the worktree needs a one-time dependency install (say so explicitly; the agent otherwise
   won't install);
@@ -430,5 +437,7 @@ plus `status` (`resolved | partial | unresolved`, the judge's recorded decision)
   "summary": "Fixed average() dividing by len+1; the regression test fails before and passes after, judge resolved."
 }
 ```
+
+Under `AW_RESULT_SKILL`, a run that ends with no pull request adds `report` (`kind`: `done`, `waiting`, `blocked` or `ready_local`; `summary`; see [`report`](../_shared/output-contract.md#report-ending-without-a-pull-request)). Never invent a `pr`.
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

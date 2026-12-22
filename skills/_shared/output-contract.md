@@ -69,6 +69,23 @@ When `AW_RESULT_SKILL` equals the skill's own name, and only then (the five lens
 
 When `AW_RESULT_SKILL` is unset or names another skill, nothing changes. Any reader of a result (an eval grader, a skill reading another's file) treats one that carries `waiting` as not finished.
 
+### `report`: ending without a pull request
+
+A step whose `run_skill` node sets `reportVersion: 1` also reads a `report` object. Older graphs ignore it. Write it only under `AW_RESULT_SKILL`, and only when the run ends with no pull request:
+
+| `report.kind` | Use it when | Also required | What Sindri does |
+|---|---|---|---|
+| `done` | the work is finished and needs no code (expected behavior, already handled) | | finishes the step, runs nothing after it, leaves the card for the owner |
+| `waiting` | the owner has to decide something | `question` | asks the owner |
+| `blocked` | something outside the run has to change first | `nextAction` | asks the owner |
+| `ready_local` | a change is committed locally and not published | `branch`, `commit` (full sha) | asks the owner |
+
+`report.summary` is always required, and each text field is at most 1 KiB. Leave `pr` and `prs` empty: a result with both a pull request and a report is refused. `done` names no `branch` or `commit` and lists no `failedChecks` or `remainingWork`.
+
+```json
+{"skill":"bugFixOrchestrator","artifacts":["/abs/resolution.md"],"summary":"Expected behavior. Follow-up filed.","status":"unresolved","report":{"kind":"done","summary":"Expected behavior. Follow-up filed."}}
+```
+
 ## The reply
 
 Under `AW_RESULT=1`, the reply carries the same JSON as one fenced block tagged `aw-result`:
