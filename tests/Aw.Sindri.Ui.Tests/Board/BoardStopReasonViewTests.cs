@@ -36,6 +36,7 @@ public sealed class BoardStopReasonViewTests
     [InlineData(NoPr, "link the PR before entering Drafts")]
     [InlineData("InvalidOperationException: raw agent chatter", "Reason unavailable")]
     [InlineData(null, "Reason unavailable")]
+    [InlineData("SND-LAUNCH-016: refused token raw agent chatter", "Reason unavailable")]
     public Task Narrow_failed_card_wraps_the_engines_reason_and_the_next_step(string? error, string expected) => OnBoard(
         Failed(error),
         (window, _) =>
@@ -45,6 +46,8 @@ public sealed class BoardStopReasonViewTests
             Assert.Contains(texts, t => Says(t, expected) && Wraps(t));
             Assert.Contains(texts, static t => Says(t, "Open run") && Wraps(t));
             Assert.DoesNotContain(texts, static t => Says(t, "raw agent chatter"));
+            var chip = Card(window).GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("board-run-chip"));
+            Assert.DoesNotContain("raw agent chatter", ToolTip.GetTip(chip) as string, StringComparison.Ordinal);
             return Task.CompletedTask;
         });
 
