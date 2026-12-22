@@ -21,6 +21,9 @@ die() { echo "error: $*" >&2; exit 1; }
 
 load_config() {
   local dev
+  # the box's own git reads no config of yours: a job can write it. The job itself gets an environment of its own (boxed).
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1
+  key_dir=$(aw_key_folder) || key_dir=""   # once, here: what runs refuses to start without it (need_key_folder)
   [ -f "$CONF" ] || die "$CONF is missing: bash scripts/mac/macbox.sh install"
   aw_private "$CONF" || die "others can read or write $CONF, and it decides whose code runs here: chmod 600 $CONF"
   repo=$(aw_conf "$CONF" REPO jthorare/agentic-workflow)
@@ -36,12 +39,15 @@ load_config() {
 }
 num() { local v; v=$(aw_conf "$CONF" "$1" "$2"); case "$v" in *[!0-9]*) die "$1 in $CONF is not a whole number" ;; esac; echo "$v"; }
 
-git_() { git -c credential.helper= "$@"; }   # the repo is public: no login is used, or left where a job could find it
+need_key_folder() {
+  [ -n "$key_dir" ] || die "AW_IOS_RELEASE_HOME is ${AW_IOS_RELEASE_HOME:-unset}, which is no folder this box can deny to a job. Fix it, then start again."
+}
+# the repo is public: git_ (common.sh) uses no login, and leaves none where a job could find it
 fetch_main() {
   [ -d "$CLONE" ] || git_ clone -q --bare "https://github.com/$repo.git" "$CLONE" 2>/dev/null || return 1
   git_ -C "$CLONE" fetch -q origin "+refs/heads/main:refs/heads/main" 2>/dev/null
 }
-main_sha() { git -C "$CLONE" rev-parse -q --verify 'refs/heads/main^{commit}' 2>/dev/null; }
+main_sha() { git_ -C "$CLONE" rev-parse -q --verify 'refs/heads/main^{commit}' 2>/dev/null; }
 
 # parse_title TITLE: "<pr> <sha>" for exactly "[validate] #<pr> <40-character sha>", "main" for exactly "[validate] main"
 parse_title() {
@@ -91,26 +97,32 @@ make_room() {
 
 # ---- what a job runs in ----
 real() { (cd "$1" 2>/dev/null && pwd -P) || echo "$1"; }
-# write_profile FILE [RESULTS]: the Seatbelt profile of a job. Everything is allowed but: reading or writing the folders that
-# hold keys and logins, writing launchd agents, and writing in the box's own folder, where only the tree of the job and RESULTS
-# (its test results) stay open. What the box reads back without a sandbox (its scripts, this profile, the report it posts, the
-# Claude session's settings) is then out of a job's reach. A later rule wins. Seatbelt compares resolved paths.
+# write_profile FILE [RESULTS]: the Seatbelt profile of a job. Everything is allowed but: the folders and the services that
+# hold keys and logins; writing what starts programs later (launchd agents, your git config); connecting to tmux; and writing
+# in the box's own folder, where only the tree of the job and RESULTS (its test results) stay open. So what the box reads
+# back without a sandbox (its scripts, this profile, the report it posts, the Claude session's settings) is out of a job's
+# reach. A later rule wins. Seatbelt compares resolved paths, so a denied link is named twice: as it is and where it leads.
+# RESULTS is named under the box's folder and never resolved: a job can put a link there.
 write_profile() {
   local d h m; h=$(real "$HOME")
+  [ -n "$key_dir" ] || return 1
   mkdir -p "$MACBOX/denied"; echo "a job must not read this" >"$MACBOX/denied/probe"; m=$(real "$MACBOX")
   {
     echo "(version 1)"; echo "(allow default)"
     echo "(deny file-write* (subpath \"$m\"))"
     echo "(allow file-write* (subpath \"$m/src\"))"
-    [ -z "${2:-}" ] || echo "(allow file-write* (subpath \"$(real "$2")\"))"
-    echo "(deny file-write* (subpath \"$h/Library/LaunchAgents\"))"
-    { printf '%s\n' "$m/denied" "$h/.aw-ios-release" "$h/.ssh" "$h/.config/gh" "$h/.gnupg" "$h/.aws" "$h/.claude" "$h/.codex"
-      [ -z "${AW_IOS_RELEASE_HOME:-}" ] || real "$AW_IOS_RELEASE_HOME"
-      aw_conf "$CONF" DENY_READ | tr ',' '\n' | sed -e 's/^ *//' -e 's/ *$//' -e "s#^~/#$h/#"; } | sort -u | while IFS= read -r d; do
+    [ -z "${2:-}" ] || echo "(allow file-write* (subpath \"$m/${2#"$MACBOX"/}\"))"
+    for d in "$h/Library/LaunchAgents" "$h/.gitconfig" "$h/.config/git"; do echo "(deny file-write* (subpath \"$d\"))"; done
+    aw_sb_no_keychain
+    for d in "$m/agent" "/private/tmp/tmux-$(id -u)"; do echo "(deny network-outbound (remote unix-socket (subpath \"$d\")))"; done
+    echo "(deny file-read* file-write* (literal \"$h/.claude.json\"))"
+    { printf '%s\n' "$m/denied" "$key_dir" "$h/.aw-ios-release" "$h/.ssh" "$h/.config/gh" "$h/.gnupg" "$h/.aws" "$h/.claude" "$h/.codex" "$h/Library/Keychains"
+      aw_conf "$CONF" DENY_READ | tr ',' '\n' | sed -e 's/^ *//' -e 's/ *$//' -e "s#^~/#$h/#"; } | while IFS= read -r d; do
       case "$d" in "" | *[\"\\]*) continue ;; esac
-      echo "(deny file-read* file-write* (subpath \"$d\"))"
-    done
+      printf '%s\n' "$d"; aw_real "$d"
+    done | sort -u | while IFS= read -r d; do echo "(deny file-read* file-write* (subpath \"$d\"))"; done
   } >"$1"
+  grep -qF "(deny file-read* file-write* (subpath \"$key_dir\"))" "$1"
 }
 # boxed COMMAND...: run it with a small, named environment (no token, no ssh agent, nothing that names the key folder), under
 # Seatbelt. No build server may outlive the job.

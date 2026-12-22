@@ -46,6 +46,8 @@ def table(folder, rows=100):
 def scrub(text):
     rules = [(re.escape(os.path.expanduser("~")) + r"[^\s)\"'`|]*", "<local>"),
              (r"(?:/Users/|/home/|/private/(?:tmp|var)/|/var/folders/)[^\s)\"'`|]*", "<local>"),
+             (r"\b(?:gh[pousr]_|github_pat_|sk-)[A-Za-z0-9_-]{20,}", "<token>"),
+             (r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", "<key>"),
              (r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+", "<email>"),
              (r"\b[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\b", "<id>"),
              (r"\b[0-9A-F]{8}-[0-9A-F]{16}\b", "<id>"),
