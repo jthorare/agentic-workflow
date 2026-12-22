@@ -41,6 +41,8 @@
 #   ~/.agentic-workflow/toolkit    → this repo (skills read _shared via it)
 #   ~/.agentic-workflow/providers  → "<name> <skills-dir>" per installed provider
 set -euo pipefail
+# No setup child should inherit an Executor bearer, including path and package probes.
+unset AW_EXECUTOR_TOKEN
 trap '[ -z "${AW_META_NOTE_FILE:-}" ] || rm -f "$AW_META_NOTE_FILE" 2>/dev/null; exit 130' INT
 trap '[ -z "${AW_META_NOTE_FILE:-}" ] || rm -f "$AW_META_NOTE_FILE" 2>/dev/null; exit 143' TERM
 
