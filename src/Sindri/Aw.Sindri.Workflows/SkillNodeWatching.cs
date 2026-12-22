@@ -47,7 +47,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             if (!state.Value.IsLive)
             {
                 var ended = first ? state.Value with { FoundEnded = true } : state.Value;
-                return Ended(ended, FinalResult(watch, resultFile, prompted), watch.Block);
+                return Ended(ended, FinalResult(watch, resultFile, handled, prompted), watch.Block);
             }
 
             first = false;
@@ -69,10 +69,11 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     private DateTimeOffset? LastPrompt(LaunchId launch, DateTimeOffset? seen) => files.PromptedAt(launch) ?? seen;
 
     // Re-read even a previously handled question, but never accept an answer superseded by a prompt.
-    private static SkillResultDecision FinalResult(SkillWatch watch, string resultFile, DateTimeOffset? prompted)
+    private static SkillResultDecision FinalResult(SkillWatch watch, string resultFile, DateTimeOffset? handled, DateTimeOffset? prompted)
     {
         var file = SkillResultFiles.Read(resultFile);
-        return SkillResultReader.Decide(Input(watch, file, lastHandled: null, lastPrompt: file is null ? null : prompted));
+        var prompt = handled is null || file is null ? null : prompted;   // why: as at a turn end, with none handled yet a prompt says nothing about the file
+        return SkillResultReader.Decide(Input(watch, file, lastHandled: null, prompt));
     }
 
     // One settled turn end: a finished result or a block-author bug ends the watch; a question or no result records 'launch.owner-waiting' once (redacted) and marks the launch waiting.

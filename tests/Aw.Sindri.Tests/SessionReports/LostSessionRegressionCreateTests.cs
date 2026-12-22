@@ -1,5 +1,6 @@
 using System.Net;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Tests.ApiGoldens;
@@ -54,6 +55,9 @@ public sealed class LostSessionRegressionCreateTests
             Assert.Equal(HttpStatusCode.OK, answer.Status);
             Assert.Equal(host.Now(), liveness.LastBeat(launch));
         }
+
+        var hit = await host.Http.Ask(Post($"/sindri/launches/{launch.Value}/limit-hit", """{"kind":"pids","peak":2048}""", Wrap(Proof)));
+        Assert.Equal(HttpStatusCode.OK, hit.Status);
     }
 
     private static async Task QueuedCreatesRefused(FakeTimeProvider clock, Task<Answer>[] creates, CancellationToken cancellationToken)
