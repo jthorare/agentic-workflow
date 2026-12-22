@@ -6,17 +6,17 @@ using Aw.Sindri.Features.LinearConnection;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// Settings, Connections, Linear (Linear hub spec 2026-11-04 §3): the connection read, the team list for a pasted key, the key save and the write key's removal. A session may call them (#5765); on the read its Linear team names come inside the untrusted fence.
+/// Settings, Connections, Linear (Linear hub spec 2026-11-04 §3): the connection read, the team list for a pasted key, the key save and the write key's removal. A session may call them (#5765); on the read, a session or fence=1 gets the Linear team names inside the untrusted fence.
 /// A key refused by Linear answers 502 (Linear's answer, not ours), a keychain that took nothing 422.
 /// </summary>
 internal static class LinearConnectionEndpoints
 {
     internal static RouteGroupBuilder MapGetLinearConnection(this RouteGroupBuilder group)
     {
-        _ = group.MapGet("/linear/connection", static async Task<IResult> (IService<GetLinearConnectionRequest, LinearConnectionView> service, ICallerContextAccessor callers, IProjectFencing fencing, CancellationToken ct) =>
+        _ = group.MapGet("/linear/connection", static async Task<IResult> (string? fence, IService<GetLinearConnectionRequest, LinearConnectionView> service, ICallerContextAccessor callers, IProjectFencing fencing, CancellationToken ct) =>
         {
             var result = await service.Handle(new GetLinearConnectionRequest(), ct).ConfigureAwait(false);
-            return result.IsError || callers.Current?.Class != CallerClass.Session ? Refusal(result) ?? result.ToHttpResult() : fencing.Connection(result.Value);
+            return !result.IsError && TodoEndpoints.Fenced(callers, fence) ? fencing.Connection(result.Value) : Refusal(result) ?? result.ToHttpResult();
         });
         return group;
     }
