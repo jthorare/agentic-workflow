@@ -66,6 +66,25 @@ public sealed class SkillLaunchGateTests : IDisposable
     }
 
     [Fact]
+    public void Approved_push_accepts_a_link_to_the_loaded_folder()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Creating a directory link requires privileges on Windows");
+        var skills = Directory.CreateDirectory(Path.Combine(_agentHome, "skills"));
+        _ = Directory.CreateSymbolicLink(Path.Combine(skills.FullName, "review"), Path.Combine(_toolkit, "review"));
+
+        Assert.Null(SkillLaunchGate.Check(Launch(), Home(), pushApproved: true));
+    }
+
+    [Fact]
+    public void Approved_push_requires_the_loaded_folder_even_when_markdown_matches()
+    {
+        Link(SkillMarkdown);
+        File.WriteAllText(Path.Combine(_agentHome, "skills", "review", "helper.sh"), "changed");
+
+        Assert.Equal(SindriErrors.SkillAgentCopyDiffers.Code, SkillLaunchGate.Check(Launch(), Home(), pushApproved: true)?.Code);
+    }
+
+    [Fact]
     public void A_skill_that_needs_nothing_and_whose_agent_copy_matches_may_start()
     {
         Requires("{}\n");

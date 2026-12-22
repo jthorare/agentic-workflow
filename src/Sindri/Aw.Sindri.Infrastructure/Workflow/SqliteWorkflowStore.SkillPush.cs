@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Infrastructure.Ledger;
+using Aw.Sindri.Infrastructure.Profile;
 
 namespace Aw.Sindri.Infrastructure.Workflow;
 
@@ -24,11 +26,9 @@ internal sealed partial class SqliteWorkflowStore
             var manifest = false;
             foreach (var file in Files(root).Order(StringComparer.Ordinal))
             {
-                using var stream = File.OpenRead(file);
-                var hash = SHA256.HashData(stream);
                 var name = Path.GetRelativePath(root, file);
+                var hash = HashSkillFile(file, name, block, ref manifest);
                 markdown |= name == "SKILL.md" && string.Equals(Convert.ToHexStringLower(hash), block.SkillMdSha, StringComparison.Ordinal);
-                manifest |= name == "block.yaml";
                 digest.AppendData(Encoding.UTF8.GetBytes(name + "\0"));
                 digest.AppendData(hash);
             }
@@ -37,8 +37,35 @@ internal sealed partial class SqliteWorkflowStore
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return SindriErrors.RequestInvalid.With("Cannot verify the skill folder. Check file access and remove symbolic links.");
+            return SindriErrors.RequestInvalid.With("Cannot verify the skill folder. Check file access and remove symbolic links and special files.");
         }
+    }
+
+    private static byte[] HashSkillFile(string file, string name, LoadedSkillBlock block, ref bool manifest)
+    {
+        if (!OperatingSystem.IsWindows() && (LStat(file, out var status) != 0 || (status.Mode & 0xF000) != 0x8000))
+        {
+            throw new IOException("Nonregular skill content");
+        }
+
+        if (name == "block.yaml")
+        {
+            var bytes = File.ReadAllBytes(file);
+            manifest = MatchesManifest(block, bytes);
+            return SHA256.HashData(bytes);
+        }
+
+        using var stream = File.OpenRead(file);
+        return SHA256.HashData(stream);
+    }
+
+    private static bool MatchesManifest(LoadedSkillBlock block, byte[] bytes)
+    {
+        using var stream = new MemoryStream(bytes);
+        using var reader = new StreamReader(stream);
+        return YamlToJson.TryConvert(reader.ReadToEnd(), out var json) is null
+            && SkillManifestParser.Parse(block.Skill, block.Path, Encoding.UTF8.GetString(json), skillMarkdown: null).Loaded
+                .Any(current => string.Equals(current.ManifestHash, block.ManifestHash, StringComparison.Ordinal));
     }
 
     private static IEnumerable<string> Files(string root)
@@ -65,6 +92,17 @@ internal sealed partial class SqliteWorkflowStore
         }
     }
 
+    // .NET 10's Unix PAL normalizes stat across Linux and macOS. FileAttributes alone cannot distinguish a FIFO.
+    [LibraryImport("System.Native", EntryPoint = "SystemNative_LStat", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int LStat(string path, out FileStatus status);
+
+    [StructLayout(LayoutKind.Explicit, Size = 256)]
+    private struct FileStatus
+    {
+        [FieldOffset(4)]
+        internal int Mode;
+    }
+
     public ValueTask<Result<int>> Grant(WorkflowRevision revision, string node, string repo, string folderSha, CancellationToken cancellationToken)
     {
         const string sql = "INSERT OR REPLACE INTO skill_push(workflow_id, revision, node, repo, spec_hash, folder_sha) " +
@@ -76,9 +114,27 @@ internal sealed partial class SqliteWorkflowStore
                 .Bind("$repo", repo).Bind("$hash", revision.SpecHash).Bind("$sha", folderSha)), token), cancellationToken);
     }
 
-    public ValueTask<Result<int>> Revoke(WorkflowId workflow, string node, CancellationToken cancellationToken) =>
-        RecipeSessions.Write(database, (session, token) => RecipeSessions.Execute(session,
-            new SqlStatement("DELETE FROM skill_push WHERE workflow_id=$id AND node=$node", c => c.Bind("$id", workflow.Value).Bind("$node", node)), token), cancellationToken);
+    // One serve owns the ledger. Bound memory even when workflows are deleted and recreated.
+    private static readonly SemaphoreSlim[] _pushTurns = [.. Enumerable.Range(0, 256).Select(static _ => new SemaphoreSlim(1, 1))];
+
+    public async ValueTask<IDisposable> PushTurn(WorkflowId workflow, string node, CancellationToken cancellationToken)
+    {
+        var turn = _pushTurns[HashCode.Combine(workflow, node) & (_pushTurns.Length - 1)];
+        await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return new PushRelease(turn);
+    }
+
+    private sealed class PushRelease(SemaphoreSlim turn) : IDisposable
+    {
+        public void Dispose() => _ = turn.Release();
+    }
+
+    public async ValueTask<Result<int>> Revoke(WorkflowId workflow, string node, CancellationToken cancellationToken)
+    {
+        using var turn = await PushTurn(workflow, node, cancellationToken).ConfigureAwait(false);
+        return await RecipeSessions.Write(database, (session, token) => RecipeSessions.Execute(session,
+            new SqlStatement("DELETE FROM skill_push WHERE workflow_id=$id AND node=$node", c => c.Bind("$id", workflow.Value).Bind("$node", node)), token), cancellationToken).ConfigureAwait(false);
+    }
 
     public ValueTask<Result<bool>> Approved((WorkflowId Workflow, int Revision) run, string node, string repo, string folderSha, CancellationToken cancellationToken)
     {

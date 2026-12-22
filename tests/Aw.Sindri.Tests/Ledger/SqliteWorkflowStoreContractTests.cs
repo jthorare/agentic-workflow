@@ -1,15 +1,16 @@
 using System.Text.Json.Nodes;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Ledger;
+using Aw.Sindri.Infrastructure.Skills;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Skills;
 using Aw.Sindri.Testing.Workflow;
-using Aw.Sindri.Tests.Graph.Blocks;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Ledger;
@@ -82,7 +83,15 @@ public sealed class SqliteWorkflowStoreContractTests : WorkflowStoreContract, ID
         Assert.False((await store.Approved((id, 1), "fix", "web", "sha", ct)).Value);
         Assert.False((await store.Approved((id, 2), "fix", "web", "sha", ct)).Value);
         _ = (await workflows.Activate(id, 1, ct)).Value;
-        Assert.Equal(1, (await store.Revoke(id, "fix", ct)).Value);
+        Task<Result<int>> revoking;
+        using (await store.PushTurn(id, "fix", ct))
+        {
+            revoking = ((ISkillPushStore)workflows).Revoke(id, "fix", ct).AsTask();
+            Assert.False(revoking.IsCompleted);
+            Assert.True((await store.Approved((id, 1), "fix", "web", "sha", ct)).Value);
+        }
+
+        Assert.Equal(1, (await revoking).Value);
         Assert.False((await store.Approved((id, 1), "fix", "web", "sha", ct)).Value);
     }
 
@@ -91,22 +100,43 @@ public sealed class SqliteWorkflowStoreContractTests : WorkflowStoreContract, ID
     public void Skill_push_detects_nested_script_changes()
     {
         var store = (ISkillPushStore)Create();
-        var folder = Path.Combine(_home.Path, "skill");
+        var folder = Path.Combine(_home.Path, "review");
         _ = Directory.CreateDirectory(Path.Combine(folder, "scripts"));
         var path = Path.Combine(folder, "block.yaml");
-        File.WriteAllText(path, "block");
+        var original = File.ReadAllText(Path.Combine(SkillFixtures.Folder, "review", "block.yaml"));
+        File.WriteAllText(path, original.Replace("pushes: false", "pushes: true", StringComparison.Ordinal));
         var markdown = Path.Combine(folder, "SKILL.md");
-        File.WriteAllText(markdown, "initial");
-        var block = new SkillBlocksStub(SkillFixtures.BugFixOrchestrator).Loaded[0] with
-        {
-            Path = path,
-            SkillMdSha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(markdown))),
-        };
+        File.Copy(Path.Combine(SkillFixtures.Folder, "review", "SKILL.md"), markdown);
+        var block = Assert.Single(SkillManifestLoader.Load(_home.Path).Loaded);
         var before = store.FolderSha(block).Value;
         File.WriteAllText(Path.Combine(folder, "scripts", "test.sh"), "changed");
         Assert.NotEqual(before, store.FolderSha(block).Value, StringComparer.Ordinal);
+        File.WriteAllText(path, original);
+        Assert.True(store.FolderSha(block).IsError);
+        File.WriteAllText(path, original.Replace("pushes: false", "pushes: true", StringComparison.Ordinal));
         File.WriteAllText(markdown, "changed");
         Assert.True(store.FolderSha(block).IsError);
+    }
+
+    [Fact]
+    public async Task Skill_push_rejects_a_fifo_without_waiting_for_a_writer()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "mkfifo is not available");
+        var store = (ISkillPushStore)Create();
+        var folder = Directory.CreateDirectory(Path.Combine(_home.Path, "review")).FullName;
+        foreach (var file in new[] { "block.yaml", "SKILL.md" })
+        {
+            File.Copy(Path.Combine(SkillFixtures.Folder, "review", file), Path.Combine(folder, file));
+        }
+
+        var block = Assert.Single(SkillManifestLoader.Load(_home.Path).Loaded);
+        var ct = TestContext.Current.CancellationToken;
+        using var pipe = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mkfifo", [Path.Combine(folder, "pipe")]) { UseShellExecute = false })
+            ?? throw new InvalidOperationException("mkfifo did not start");
+        await pipe.WaitForExitAsync(ct);
+        Assert.Equal(0, pipe.ExitCode);
+        var result = await Task.Run(() => store.FolderSha(block), ct).WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Assert.True(result.IsError);
     }
 
     private static GraphSpec Spec(string name) =>

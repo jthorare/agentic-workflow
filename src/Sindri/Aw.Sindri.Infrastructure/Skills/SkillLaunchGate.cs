@@ -10,14 +10,20 @@ internal static class SkillLaunchGate
     /// <summary>Checks the launch.</summary>
     /// <param name="skill">The skill launch; one that carries no manifest path is built by hand (a test) and passes.</param>
     /// <param name="home">The agent home the launch uses.</param>
+    /// <param name="pushApproved">An approved workflow must run the exact folder covered by the grant.</param>
     /// <returns>The first error, or null when the launch may start.</returns>
-    internal static Error? Check(SkillLaunch skill, IAgentHome home)
+    internal static Error? Check(SkillLaunch skill, IAgentHome home, bool pushApproved = false)
     {
         ArgumentNullException.ThrowIfNull(skill);
         ArgumentNullException.ThrowIfNull(home);
         if (skill.ManifestPath is not { } manifest)
         {
             return null;
+        }
+
+        if (pushApproved && !SameFolder(manifest, home.Folder, skill.Skill))
+        {
+            return SindriErrors.SkillAgentCopyDiffers.With($"{skill.Skill}: link the agent home's skill folder to the approved folder containing {manifest}.");
         }
 
         var requires = Requires(skill.Skill, Path.Combine(Path.GetDirectoryName(manifest) ?? string.Empty, "requires.yaml"));
@@ -34,6 +40,10 @@ internal static class SkillLaunchGate
 
         return SkillLaunchChecks.AgentCopy(skill.Skill, Path.Combine(Path.GetDirectoryName(manifest) ?? string.Empty, "SKILL.md"), sha, home);
     }
+
+    private static bool SameFolder(string manifest, string home, string skill) =>
+        Path.GetDirectoryName(manifest) is { } folder && RealPath.Of(folder) is { } loaded
+        && string.Equals(loaded, RealPath.Of(Path.Combine(home, "skills", skill)), StringComparison.Ordinal);
 
     // A skill with no requires.yaml requires nothing; one that can't be read fails the launch with the reason (the repo's own gate keeps the files well formed).
     private static (SkillRequires Value, Error? Error) Requires(string skill, string path)

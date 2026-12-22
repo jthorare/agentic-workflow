@@ -92,7 +92,16 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
 
         var target = placed.Value.Target.Agent.Value.StartsWith("codex", StringComparison.Ordinal) ? SkillTarget.Codex : SkillTarget.ClaudeCode;
         var launch = prepared.Loaded.LaunchWith(target, prepared.Text) with { FileOnly = prepared.FileOnly };
-        var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved: await PushApproved(read.Run, address.Node, prepared, placed.Value.Target.RepoPath, cancellationToken).ConfigureAwait(false));
+        var store = PushStore(read.Run, prepared);
+        // Start mints the credential during sandbox admission. Revoke must wait until that attempt ends.
+        using var turn = store is null ? null : await store.PushTurn(read.Run.WorkflowId, address.Node.Value, cancellationToken).ConfigureAwait(false);
+        var approval = await PushApproved(store, (read.Run, address.Node), prepared, placed.Value.Target.RepoPath, cancellationToken).ConfigureAwait(false);
+        if (approval.IsError)
+        {
+            return Failed(input, approval.Error);
+        }
+
+        var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved: approval.Value);
         var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
         var watch = launched.Failure is null && !launched.Waiting
             ? new SkillWatch(address.Launch().Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt)
@@ -102,21 +111,20 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
 
     private sealed record Prepared(RunSkillConfig Config, LoadedSkillBlock Loaded, Dictionary<string, string> Text, HashSet<string> FileOnly);
 
-    private async ValueTask<bool> PushApproved(WorkflowRun run, NodeId node, Prepared prepared, string path, CancellationToken cancellationToken)
+    private ISkillPushStore? PushStore(WorkflowRun run, Prepared prepared) =>
+        prepared.Loaded.Manifest.Pushes && run.Mode == WorkflowRunMode.Live ? workflows as ISkillPushStore : null;
+
+    private static ValueTask<Result<bool>> PushApproved(ISkillPushStore? store, (WorkflowRun Run, NodeId Node) target, Prepared prepared, string path, CancellationToken cancellationToken)
     {
-        if (!prepared.Loaded.Manifest.Pushes || run.Mode != WorkflowRunMode.Live || workflows is not ISkillPushStore store)
+        if (store is null)
         {
-            return false;
+            return ValueTask.FromResult(Results.Success(value: false));
         }
 
         var sha = store.FolderSha(prepared.Loaded);
-        if (sha.IsError)
-        {
-            return false;
-        }
-
-        var granted = await store.Approved((run.WorkflowId, run.Revision), node.Value, prepared.Config.Repo + "\n" + path, sha.Value, cancellationToken).ConfigureAwait(false);
-        return !granted.IsError && granted.Value;
+        return sha.IsError
+            ? ValueTask.FromResult<Result<bool>>(sha.Error)
+            : store.Approved((target.Run.WorkflowId, target.Run.Revision), target.Node.Value, prepared.Config.Repo + "\n" + path, sha.Value, cancellationToken);
     }
 
     // A test run starts an agent only when asked ('--with-agents'); otherwise the node says what it would have run and hands on a placeholder per output, so the walk goes on as on the success outcome.

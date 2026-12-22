@@ -150,7 +150,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         }
 
         var host = inputs.Host();
-        return SkillLaunchGate.Check(skill, new FileAgentHome(AgentHomeFolder(login, skill.Target, host.Home), skill.Target, host.Home, host.Environment.GetValueOrDefault("PATH", string.Empty)));
+        return SkillLaunchGate.Check(skill, new FileAgentHome(AgentHomeFolder(login, skill.Target, host.Home), skill.Target, host.Home, host.Environment.GetValueOrDefault("PATH", string.Empty)), request.GithubPushApproved);
     }
 
     /// <summary>The agent home a skill launch's checks read on the host: a separate login's own folder, else the owner's '~/.claude' or '~/.codex'.</summary>
