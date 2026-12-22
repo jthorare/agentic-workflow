@@ -45,14 +45,30 @@ public static class ArgvBuilder
 
         var values = new PlaceholderValues(entry.Bin, inputs.RepoPath, inputs.SessionName, inputs.SessionName, inputs.Seed, inputs.SessionId, inputs.McpConfigPath);
         var argv = Placeholders.Expand(resume ? entry.Resume! : entry.Open, values); // why: a null Resume returned above
-        if (argv.IsError || mode == LaunchMode.Attach || inputs.Step is not { } step)
+        if (argv.IsError || mode == LaunchMode.Attach)
         {
             return argv;
         }
 
+        if (inputs.Step is not { } step)
+        {
+            return Results.Success(BypassFlags.Apply(argv.Value, entry, step: null));
+        }
+
         // why: an unattended resume (issue 5555) keeps the step's policy and model, and gets its one line as the last argument, before the forms, when the resume template takes no '{seed}'
-        IReadOnlyList<string> line = resume && !entry.Resume!.Any(static a => a.Contains("{seed}", StringComparison.Ordinal)) ? [.. argv.Value, inputs.Seed] : argv.Value;
-        return WithForms(line, entry, step, inputs.PolicyFilePath, inputs.RepoPath);
+        var needsLine = resume && !entry.Resume!.Any(static a => a.Contains("{seed}", StringComparison.Ordinal));
+        var formed = needsLine && entry.PolicyForm == PolicyForm.Antigravity
+            ? AntigravityResume(argv.Value, entry, step, inputs)
+            : WithForms(needsLine ? [.. argv.Value, inputs.Seed] : argv.Value, entry, step, inputs.PolicyFilePath, inputs.RepoPath);
+        return formed.IsError ? formed.Error : Results.Success(BypassFlags.Apply(formed.Value, entry, step));
+    }
+
+    // why: agy takes a prompt only behind its prompt flag, and WithForms knows only the open template
+    private static Result<IReadOnlyList<string>> AntigravityResume(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, ArgvInputs inputs)
+    {
+        var forms = StepForms.Arguments(entry, step, inputs.PolicyFilePath, inputs.RepoPath);
+        var promptFlag = step.Policy is { TurnMarkers: true } ? "--prompt-interactive" : "--print";
+        return forms.IsError ? forms.Error : Results.Success<IReadOnlyList<string>>([argv[0], .. forms.Value, .. argv.Skip(1), promptFlag, inputs.Seed]);
     }
 
     private static Result<IReadOnlyList<string>> WithForms(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, string? policyFilePath, string workDir)
