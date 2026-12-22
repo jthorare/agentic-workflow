@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
-using System.Net.Http.Headers;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Billing;
 using Aw.Sindri.Core.Launch;

@@ -142,8 +142,7 @@ internal sealed partial class LlmProxyService
         {
             using var document = JsonDocument.Parse(body, new JsonDocumentOptions { AllowDuplicateProperties = false });
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("model", out var model) ||
-                model.ValueKind != JsonValueKind.String || Budgets.PriceOf(model.GetString()!) is not { } price || root.TryGetProperty("n", out _))
+            if (RequestPrice(root) is not { } price || root.TryGetProperty("n", out _))
             {
                 return null;
             }
@@ -165,6 +164,10 @@ internal sealed partial class LlmProxyService
             return null;
         }
     }
+
+    private static ModelPrice? RequestPrice(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object && root.TryGetProperty("model", out var model) &&
+        model.ValueKind == JsonValueKind.String && model.GetString() is { } name ? Budgets.PriceOf(name) : null;
 
     private static int? TextInputBound(JsonElement root, int bytes)
     {
