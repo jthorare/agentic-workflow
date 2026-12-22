@@ -20,7 +20,7 @@ internal sealed class RemoveSessionWorktreeService(IStartedSessions book, IOneOf
     public async ValueTask<Result<RemovedWorktree>> Handle(RemoveSessionWorktreeRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is not { Class: CallerClass.Human })
+        if (callers.Current is not { Class: CallerClass.Human or CallerClass.Session })
         {
             return SindriErrors.AuthRefused.With("removing a worktree is for the person: use the app or 'sindri agents worktree remove' in a terminal");
         }

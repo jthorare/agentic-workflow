@@ -357,23 +357,24 @@ response carries it as `viewer` beside `attach`, with the launch's own viewer re
 
 `outcome` is `failed` with a `reason` when nothing opened: `code` `no-viewer` when no viewer on the box can open a window, `SND-LAUNCH-001` when the viewer was tried and failed, `SND-LAUNCH-009` on a timeout. (`skipped` is only a background launch's.) Both fields are absent when the instance has no live session, and on a repeat of a takeover that had already applied.
 
-## What a launched Step can't do
+## A launched Step's environment and pushes
 
-A Sindri-launched agent Step (an unattended launch; line spec LN-LCH1) can't hold a forge credential or push. Sindri pushes. Three things enforce it,
-all built in one place when the launch is prepared:
+A Sindri-launched agent Step (an unattended launch; line spec LN-LCH1) pushes with the owner's own GitHub login: no approval and no profile `allowPush` is needed
+when the sandbox is off. `LaunchEnvironment.Scrub` in Core sets these when the launch is prepared:
 
 | Change | What it is for |
 |--------|----------------|
-| `GH_TOKEN`, `GITHUB_TOKEN` | the GitHub CLI's and API's tokens: set to the empty string (the host only adds variables, it can't remove one) |
-| `GH_ENTERPRISE_TOKEN` | the same for a GitHub Enterprise host |
-| `AW_FORGE_TOKEN` | the forge port's default credential variable (`AW_FORGE_CREDENTIAL` defaults to `env:AW_FORGE_TOKEN`) |
-| `GH_CONFIG_DIR` | an empty directory `launch/<launch>.gh` under the Sindri home, so `gh` finds no stored login; deleted with the launch |
-| `AW_SINDRI_WORKTREE` | the Step's worktree (the phase worktree, else its working directory); the pre-push hook refuses wherever it is set |
+| `AW_FORGE_TOKEN`, `AW_REVIEW_GITHUB_TOKEN` (or the `review.credential: env:NAME` variable) | Sindri's own tokens: set to the empty string (the host only adds variables, it can't remove one) |
+| `AW_SINDRI_WORKTREE` | the Step's worktree (the phase worktree, else its working directory) |
 
-The scrub is the pure `LaunchEnvironment.Scrub` in Core. The **pre-push hook** is written to the hooks directory git resolves for the Step's working directory
-(`git rev-parse --git-path hooks`, so `core.hooksPath` and a linked worktree's shared directory are respected). It prints `SND-LAUNCH-023: agent Steps can't push; Sindri pushes`
-and exits 1 where `AW_SINDRI_WORKTREE` is set, and exits 0 otherwise, so the owner's pushes from the same repo pass. It is installed only when missing or ours (marker line
-`# aw-sindri pre-push guard (LN-LCH1)`); a `pre-push` hook that isn't ours refuses the launch with `SND-LAUNCH-022` and is never changed. An attended open gets none of this.
+`GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and the GitHub CLI's config are left as they are. Every `run_agent` and `run_skill` Step's policy allows `git push`,
+`gh pr` and `gh issue`, so Claude Code and Antigravity don't stop the command themselves. A push git or the forge rejects keeps the local commit, and the session sees git's reason.
+
+The launcher writes a `pre-push` hook (marker `# aw-sindri pre-push guard (LN-LCH1)`) into the hooks directory git resolves for the Step's worktree. It acts only where
+`AW_SINDRI_WORKTREE` is set, so your own pushes pass. It refuses a push to `main`, `master` or the remote's default branch, and a push whose commits
+`sindri scrub --pushed` doesn't pass (or when `sindri` isn't on `PATH`). It replaces the earlier hook with the same marker, which refused every Step push with
+`SND-LAUNCH-023`. A repo with its own `pre-push` hook keeps it, and Sindri's two checks don't run there. `git push --no-verify` skips the hook.
+With `sandbox.mode` on, pushes follow [sindri-sandbox.md](sindri-sandbox.md) instead.
 
 Fact files (engine run-dir facts): before an unattended Step starts, the launcher writes each fact the Step declares as an input and has set into its run directory (`$AW_SINDRI_RUN_DIR`) as `<key without "fact:">.json`, scrubbed and shaped as an API fact read (an object or array as itself, anything else one JSON string); an attended open gets none. When the directory is a git worktree the names are added to that worktree's local `info/exclude` (never the repo's `.gitignore`), and a name git tracks refuses the launch with `SND-LAUNCH-029` (the file is never overwritten; our own untracked file from an earlier attempt is rewritten). The launcher also makes `$AW_SINDRI_RUN_DIR/.sindri-out/` and adds `/.sindri-out/` to the same exclude file: the agent writes each output it reports (`--output fact:x=$AW_SINDRI_RUN_DIR/.sindri-out/x`) there, so outputs never show up as untracked work in `git status`, the clean-tree checks or the worktree removal check.
 
@@ -407,7 +408,7 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
 
 `Launcher.Stop` kills the tmux session (one already gone counts as stopped), and only then records `session.ended` with reason `exit` (exit code null) through `LaunchStopEnd`, so the launch stops being live at once and the 120 s silence sweep never marks it `lost`. It records nothing when the host stop failed (the agent may still run: its heartbeat or the sweep decides), when the launch's row isn't live (never started, failed, or already ended), or when the sweep ended it first.
 
-When `sindri serve` stops, it ends every session it launched on its own tmux socket (`ILaunchShutdown.StopAll`, bounded to 20 s), each through the same `Stop`, so none outlives the process that supervises it. A host it can't ask (a terminal window) is left to the heartbeat sweep.
+When `sindri serve` stops, it stops the Temporal worker and, while it still holds the lease, ends every session it launched on its own tmux socket (`ILaunchShutdown.StopAll`, bounded to 20 s), each through the same `Stop`, so none outlives the process that supervises it. These ends are recorded with reason `interrupted`, not `exit`, and a graph step whose session ended that way fails as interrupted with its branch and saved question. A host it can't ask (a terminal window) is left to the heartbeat sweep.
 
 ## Claude Code's trust prompt
 

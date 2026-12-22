@@ -37,7 +37,7 @@ internal sealed class AttachArtifactService(ICallerContextAccessor callers, IPul
     public async ValueTask<Result<AttachArtifactResponse>> Handle(AttachArtifactRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Service))
+        if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Session or CallerClass.Service))
         {
             return SindriErrors.AuthRefused.With("Attaching a proof is the owner's or a workflow's to do; a session can't (fix: ask the owner to run 'sindri artifact attach')");
         }
