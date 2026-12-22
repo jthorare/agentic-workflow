@@ -46,7 +46,7 @@ internal sealed class BoardPrWorld
         _ = await world.Poll.Connections.Store.Upsert(ConnectionSamples.Oauth(Name), Cancel);
         await world.Poll.Connections.Hold();
         var added = new BoardCardAdded(BoardCardId.From("crd_" + new string('1', 32)), BoardId.From("brd_" + new string('1', 32)), "Todo", "work", IssueKey: null, "acme/web#7");
-        _ = (await world.Poll.Connections.Ledger.Append(world._factory.Entry(EventTypes.BoardCardAdded, added, "board.card.added:1"), world.Poll.Connections.Held.Current!, Cancel)).Value;
+        _ = (await world.Poll.Connections.Ledger.Append(world._factory.Entry(EventTypes.BoardCardAdded, added, "board.card.added:1"), world.Poll.Connections.Held.Current!, Cancel)).Value;   // why: Hold() above set it
         _ = await world.Views.Open(1, Cancel);
         var page = (await world.Poll.Connections.Ledger.ReadAfter(0, 10, Cancel)).Value;
         _ = (await world.Views.Apply(page, [new BoardCardsProjection(world._factory)], KnownInstants.Epoch, Cancel)).Value;

@@ -11,6 +11,8 @@ namespace Aw.Sindri.Features.Mate;
 /// <summary>Runs and their agents: only a card's work wakes the Mate. A run's lookups go when it ends.</summary>
 internal static class MateWorkFolds
 {
+    private static readonly string[] _waitReasons = ["question", "noResult", "unreadable", "skillUpdated"];
+
     internal static Error? RunStarted(MateScanFold fold) => fold.With<WorkflowRunStartedPayload>(static (p, f) =>
     {
         if (BoardRunOrigin.Card(p.Trigger) is { } card)
@@ -40,7 +42,7 @@ internal static class MateWorkFolds
     {
         if (f.Index.Get(MateScanSlot.Launch, p.Launch.Value) is { } run && f.Index.Get(MateScanSlot.Run, run) is { } card)
         {
-            var code = p.Reason is "question" or "noResult" or "unreadable" or "skillUpdated" ? p.Reason : "other";
+            var code = _waitReasons.Contains(p.Reason, StringComparer.Ordinal) ? p.Reason : "other";
             f.Offer(MateEventKind.OwnerWaiting, BoardCardId.From(card), p.Launch.Value, code);
         }
     });

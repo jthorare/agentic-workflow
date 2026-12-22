@@ -1,4 +1,3 @@
-using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;

@@ -10,6 +10,9 @@ namespace Aw.Sindri.Features.Mate;
 /// <summary>Cards and their links as they stood when each event arrived, and the board events that wake the Mate.</summary>
 internal static class MateCardFolds
 {
+    // the reasons with no text of their own that are still known words
+    private static readonly string[] _quietReasons = [BoardAutoMoveReasons.AutoMoveOff, BoardAutoMoveReasons.CardGone, BoardAutoMoveReasons.AlreadyThere];
+
     // why: a card holds every pull request it was added with, bound to or linked to, a replaced one too, as its history shows (BoardCardHistoryRow.IsHold)
     internal static Error? Added(MateScanFold fold) => fold.With<BoardCardAdded>(static (p, f) =>
     {
@@ -64,7 +67,7 @@ internal static class MateCardFolds
         if (!p.Moved)
         {
             var known = BoardAutoMoveReasons.Text(p.Reason, p.Column) is not null
-                || p.Reason is BoardAutoMoveReasons.AutoMoveOff or BoardAutoMoveReasons.CardGone or BoardAutoMoveReasons.AlreadyThere;
+                || _quietReasons.Contains(p.Reason, StringComparer.Ordinal);
             f.Offer(MateEventKind.MoveBlocked, p.Card, p.Run?.Value, known ? p.Reason : "other");
         }
     });
@@ -89,7 +92,7 @@ internal static class MateCardFolds
         };
         if (kind is not { } known)
         {
-            return SindriErrors.MateScanFailed.With($"the record at {fold.Recorded.Sequence} names an unknown pull request change");
+            return SindriErrors.MateScanFailed.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the record at {fold.Recorded.Sequence} names an unknown pull request change"));
         }
 
         var pr = BoardPr.Format(p.Repo, p.Number);

@@ -15,13 +15,12 @@ internal sealed class SqliteMateScanIndex : IMateScanIndex
 {
     private const int PageBytes = 4096;
 
-    private const string Schema = """
-        CREATE TABLE lookup (slot INTEGER NOT NULL, k TEXT NOT NULL, v TEXT NOT NULL, UNIQUE (slot, k));
-        CREATE INDEX lookup_value ON lookup (slot, v);
-        CREATE TABLE found (seq INTEGER PRIMARY KEY, kind INTEGER NOT NULL, card TEXT, subject TEXT, code TEXT, closed_by TEXT, closed_with TEXT);
-        CREATE INDEX found_by ON found (closed_by) WHERE closed_by IS NOT NULL;
-        CREATE INDEX found_with ON found (closed_with) WHERE closed_with IS NOT NULL;
-        """;
+    private const string Schema =
+        "CREATE TABLE lookup (slot INTEGER NOT NULL, k TEXT NOT NULL, v TEXT NOT NULL, UNIQUE (slot, k));" +
+        "CREATE INDEX lookup_value ON lookup (slot, v);" +
+        "CREATE TABLE found (seq INTEGER PRIMARY KEY, kind INTEGER NOT NULL, card TEXT, subject TEXT, code TEXT, closed_by TEXT, closed_with TEXT);" +
+        "CREATE INDEX found_by ON found (closed_by) WHERE closed_by IS NOT NULL;" +
+        "CREATE INDEX found_with ON found (closed_with) WHERE closed_with IS NOT NULL;";
 
     private const string SetSql = "INSERT INTO lookup (slot, k, v) VALUES ($slot, $k, $v) ON CONFLICT (slot, k) DO UPDATE SET v = excluded.v";
     private const string GetSql = "SELECT v FROM lookup WHERE slot = $slot AND k = $k";

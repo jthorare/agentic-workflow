@@ -95,7 +95,7 @@ internal sealed partial class BoardPrObservations(IViewReader views, IConnection
         var repos = new HashSet<string>(StringComparer.Ordinal);
         // why: IsHold is true only for a line with a target, so Target is not null here
         var links = history.Value.Where(static l => l.IsHold() && string.Equals(BoardCardTarget.Kind(l.Target!), "pr", StringComparison.Ordinal))
-            .Select(static l => BoardCardTarget.Reference(l.Target!));
+            .Select(static l => BoardCardTarget.Reference(l.Target!));   // why: IsHold is true only for a line with a target
         foreach (var pr in cards.Value.Select(static c => c.PrimaryPr).Concat(links))
         {
             if (BoardPr.TryParse(pr, out var repo, out _))
@@ -120,13 +120,16 @@ internal sealed partial class BoardPrObservations(IViewReader views, IConnection
         var poller = pollers.FirstOrDefault(static p => string.Equals(p.Preset, Preset, StringComparison.Ordinal));
         var usable = listed.Value.Where(static c => c.Status == ConnectionStatus.Connected && string.Equals(c.Preset, Preset, StringComparison.Ordinal))
             .OrderBy(static c => c.Name.ToString(), StringComparer.Ordinal);
-        foreach (var connection in poller is null ? [] : usable)
+        if (poller is not null)
         {
-            var read = await poller!.Repos(connection, cancellationToken).ConfigureAwait(false);   // why: the loop is empty without a poller
-            var mine = read.Select(static r => r.ToLowerInvariant()).Where(left.Remove).ToHashSet(StringComparer.Ordinal);
-            if (mine.Count > 0)
+            foreach (var connection in usable)
             {
-                covered.Add((connection.Name, mine));
+                var read = await poller.Repos(connection, cancellationToken).ConfigureAwait(false);
+                var mine = read.Select(static r => r.ToLowerInvariant()).Where(left.Remove).ToHashSet(StringComparer.Ordinal);
+                if (mine.Count > 0)
+                {
+                    covered.Add((connection.Name, mine));
+                }
             }
         }
 

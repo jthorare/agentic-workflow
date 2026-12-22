@@ -1,6 +1,5 @@
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Tests.Mate;
