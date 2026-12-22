@@ -281,7 +281,7 @@ Aw.Sindri.Core.Control.TemporalFacts.Version.init -> void
 Aw.Sindri.Core.Control.TemporalRuntime
 Aw.Sindri.Core.Control.TemporalRuntime.Stop(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Control.TemporalRuntime.TemporalRuntime(Aw.Sindri.Core.Control.ITemporalServer! server, System.TimeProvider! clock) -> void
-Aw.Sindri.Core.Control.TemporalRuntime.Track(System.Threading.Tasks.Task! worker) -> void
+Aw.Sindri.Core.Control.TemporalRuntime.Track(System.Threading.Tasks.Task! worker, System.Action? stop = null) -> void
 Aw.Sindri.Core.Control.TemporalRuntime.WaitForWorker(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Decisions.DecisionKind
 Aw.Sindri.Core.Decisions.DecisionKind.AcceptRequest = 0 -> Aw.Sindri.Core.Decisions.DecisionKind
@@ -13099,7 +13099,7 @@ Aw.Sindri.Core.Sandbox.ISessionCap
 Aw.Sindri.Core.Sandbox.ISessionCap.Start<T>(int cap, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<Aw.Kernel.Result<T>!>!>! start, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Aw.Kernel.Result<T>!>!
 Aw.Sindri.Core.Locks.IHeavyLockSweep
 Aw.Sindri.Core.Locks.IHeavyLockSweep.Sweep(string! locksDir) -> int
-Aw.Sindri.Core.Launches.LaunchSessionEvents.LimitHit(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Events.LimitHitKind kind, long peak, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Launches.LaunchSessionEvents.LimitHit(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Launches.LaunchSecret secret, Aw.Sindri.Core.Events.LimitHitKind kind, long peak, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Launch.AgentTargetWarning
 const Aw.Sindri.Core.Launch.AgentTargetWarning.Name = "agent:target" -> string!
 static Aw.Sindri.Core.Launch.AgentTargetWarning.For(Aw.Sindri.Core.Launch.AgentId? target, Aw.Sindri.Core.Launch.IAgentCatalog! catalog) -> string?
@@ -31496,6 +31496,17 @@ static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator !=(Aw.Sindri.Core.Boa
 static Aw.Sindri.Core.Boards.TriageBoardCardAdded.operator ==(Aw.Sindri.Core.Boards.TriageBoardCardAdded? left, Aw.Sindri.Core.Boards.TriageBoardCardAdded? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator !=(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator ==(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
+Aw.Sindri.Core.Launch.LaunchGates
+Aw.Sindri.Core.Launch.LaunchGates.LaunchGates() -> void
+Aw.Sindri.Core.Launch.LaunchGates.Turn(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.IDisposable!>
+Aw.Sindri.Core.Launches.LaunchSessionEvents.EndIfSilent(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Launches.LaunchSessionEvents.Beat(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Launches.LaunchSecret secret, Aw.Sindri.Core.Ids.SessionId? reported, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Launches.LaunchSessionEvents.Exit(Aw.Sindri.Core.Events.SessionEnded! ended, Aw.Sindri.Core.Launches.LaunchSecret secret, Aw.Sindri.Core.Ids.SessionId? reported, Aw.Sindri.Core.Launches.ISessionUsageSampler! sampler, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Control.TemporalRuntime.StopWorker() -> void
+Aw.Sindri.Core.Events.SessionEndReason.Interrupted = 4 -> Aw.Sindri.Core.Events.SessionEndReason
+Aw.Sindri.Core.Launches.LaunchLiveness.Interrupting(Aw.Sindri.Core.Launch.LaunchId launch, bool interrupting) -> void
+Aw.Sindri.Core.Launches.LaunchLiveness.IsInterrupting(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd.Interrupted = 5 -> Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd
 Aw.Sindri.Core.Events.BoardPrObserved
 Aw.Sindri.Core.Events.BoardPrObserved.<Clone>$() -> Aw.Sindri.Core.Events.BoardPrObserved!
 Aw.Sindri.Core.Events.BoardPrObserved.BoardPrObserved(string! Repo, int Number, string! Kind, string! Delivery, string! Outcome) -> void
