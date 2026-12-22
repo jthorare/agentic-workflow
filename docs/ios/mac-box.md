@@ -75,6 +75,8 @@ The session works on one thing at a time: a paused box, then a red run, then an 
 
 **It can't run away.** Three wake-ups without progress, 12 in all or 4 hours of work on one item, and the item waits for you. It comes back when you run `agent start`, when its issue is edited or when its run has another result. The counts stay with the item, also after a restart of the Mac. The box wakes the session 60 times a day at most. `AGENT_WAKES_PER_DAY` changes that.
 
+**A build's text is marked.** This repo is public, so a log or a test name can be written to steer this session. `next` and `status` use the box's own words. `macbox.sh agent show` gives a summary and the paths, and puts raw lines inside `<untrusted>`. The session's file tool can't read the logs and reports of runs. The mark is an instruction to a model, not a wall.
+
 **It asks like any other session.** The harness passes no flag that skips permission questions and allows nothing by itself. Its hooks are in a settings file that only this session gets. Your own `~/.claude/settings.json` stays as it is, so what you allow there holds here too.
 
 `macbox.sh status` shows what the session does and what needs you. `macbox.sh agent stop` ends it. The item stays on disk, and `agent start` goes on with it.
