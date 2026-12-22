@@ -2071,6 +2071,7 @@ Aw.Sindri.Core.Views.IViewReader.GetSnapshot<TRow>(string! view, string! key, Sy
 Aw.Sindri.Core.Views.IViewReader.List<TRow>(string! view, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<TRow!>!>!>
 Aw.Sindri.Core.Views.IViewReader.Mark(string! view, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Views.IViewReader.Range<TRow>(string! view, string! afterKey, string? beforeKey, int max, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<TRow!>!>!>
+Aw.Sindri.Core.Views.IViewReader.RangeDescending<TRow>(string! view, string! afterKey, string? beforeKey, int max, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<TRow!>!>!>
 Aw.Sindri.Core.Views.IViewReader.State(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Views.ProjectorState?>!>
 Aw.Sindri.Core.Views.IViewReader.Where<TRow>(string! view, Aw.Sindri.Core.Views.ViewColumn column, string! value, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<TRow!>!>!>
 Aw.Sindri.Core.Views.ViewRowSnapshot<TRow>
@@ -30617,7 +30618,7 @@ Aw.Sindri.Core.Triage.TriageState.Open = 0 -> Aw.Sindri.Core.Triage.TriageState
 Aw.Sindri.Core.Triage.TriageState.Settled = 2 -> Aw.Sindri.Core.Triage.TriageState
 const Aw.Sindri.Core.Events.EventTypes.TriageReopened = "triage.reopened" -> string!
 const Aw.Sindri.Core.Views.ViewNames.InboxTriage = "inbox-triage" -> string!
-const Aw.Sindri.Core.Views.ViewSchema.Version = 50 -> int
+const Aw.Sindri.Core.Views.ViewSchema.Version = 51 -> int
 override Aw.Sindri.Core.Events.TriageReopened.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.TriageReopened.GetHashCode() -> int
 override Aw.Sindri.Core.Events.TriageReopened.ToString() -> string!
@@ -31560,6 +31561,12 @@ Aw.Sindri.Core.Events.SessionEndReason.Interrupted = 4 -> Aw.Sindri.Core.Events.
 Aw.Sindri.Core.Launches.LaunchLiveness.Interrupting(Aw.Sindri.Core.Launch.LaunchId launch, bool interrupting) -> void
 Aw.Sindri.Core.Launches.LaunchLiveness.IsInterrupting(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
 Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd.Interrupted = 5 -> Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd
+Aw.Sindri.Core.Launch.IContinuationGuard
+Aw.Sindri.Core.Launch.IContinuationGuard.Refusal(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Launch.NodeRunAddress! origin, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Launch.ISessionHost.Presence(Aw.Sindri.Core.Launch.HostRef! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool?>
+Aw.Sindri.Core.Launch.LaunchRequest.Continues.get -> Aw.Sindri.Core.Launch.NodeRunAddress?
+Aw.Sindri.Core.Launch.LaunchRequest.Continues.init -> void
+static readonly Aw.Sindri.Core.SindriErrors.GraphContinueRefused -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Events.BoardPrObserved
 Aw.Sindri.Core.Events.BoardPrObserved.<Clone>$() -> Aw.Sindri.Core.Events.BoardPrObserved!
 Aw.Sindri.Core.Events.BoardPrObserved.BoardPrObserved(string! Repo, int Number, string! Kind, string! Delivery, string! Outcome) -> void
@@ -31641,3 +31648,157 @@ Aw.Sindri.Core.Connections.Polling.IEventPoller.Repos(Aw.Sindri.Core.Connections
 static readonly Aw.Sindri.Core.SindriErrors.MateScanFailed -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Launch.Argv.BypassFlags
 static Aw.Sindri.Core.Launch.Argv.BypassFlags.AfterBin(System.Collections.Generic.IReadOnlyList<string!>! argv, Aw.Sindri.Core.Launch.AgentEntry! entry) -> System.Collections.Generic.IReadOnlyList<string!>!
+const Aw.Sindri.Core.Events.EventTypes.BoardCardReplyRequested = "board.card.reply.requested" -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRequested.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardReplyRequested!
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Equals(Aw.Sindri.Core.Events.BoardCardReplyRequested? other) -> bool
+override Aw.Sindri.Core.Events.BoardCardReplyRequested.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardReplyRequested.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardReplyRequested.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardReplyRequested.operator !=(Aw.Sindri.Core.Events.BoardCardReplyRequested? left, Aw.Sindri.Core.Events.BoardCardReplyRequested? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardReplyRequested.operator ==(Aw.Sindri.Core.Events.BoardCardReplyRequested? left, Aw.Sindri.Core.Events.BoardCardReplyRequested? right) -> bool
+Aw.Sindri.Core.Events.BoardCardReplyRequested
+Aw.Sindri.Core.Events.BoardCardReplyRequested.BoardCardReplyRequested(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Caller, string! Launch, string! Route, string! Target, string! Fingerprint, long ExpectedVersion, string! ExpectedTarget) -> void
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Caller, out string! Launch, out string! Route, out string! Target, out string! Fingerprint, out long ExpectedVersion, out string! ExpectedTarget) -> void
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRequested.ReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId
+Aw.Sindri.Core.Events.BoardCardReplyRequested.ReplyId.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Caller.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Caller.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Launch.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Launch.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Route.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Route.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Target.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Target.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Fingerprint.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRequested.Fingerprint.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRequested.ExpectedVersion.get -> long
+Aw.Sindri.Core.Events.BoardCardReplyRequested.ExpectedVersion.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRequested.ExpectedTarget.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRequested.ExpectedTarget.init -> void
+const Aw.Sindri.Core.Events.EventTypes.BoardCardReplied = "board.card.replied" -> string!
+Aw.Sindri.Core.Events.BoardCardReplied.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardReplied!
+Aw.Sindri.Core.Events.BoardCardReplied.Equals(Aw.Sindri.Core.Events.BoardCardReplied? other) -> bool
+override Aw.Sindri.Core.Events.BoardCardReplied.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardReplied.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardReplied.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardReplied.operator !=(Aw.Sindri.Core.Events.BoardCardReplied? left, Aw.Sindri.Core.Events.BoardCardReplied? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardReplied.operator ==(Aw.Sindri.Core.Events.BoardCardReplied? left, Aw.Sindri.Core.Events.BoardCardReplied? right) -> bool
+Aw.Sindri.Core.Events.BoardCardReplied
+Aw.Sindri.Core.Events.BoardCardReplied.BoardCardReplied(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Caller, string! Launch, string! Route, string! Target, long RequestSequence, string! Text) -> void
+Aw.Sindri.Core.Events.BoardCardReplied.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Caller, out string! Launch, out string! Route, out string! Target, out long RequestSequence, out string! Text) -> void
+Aw.Sindri.Core.Events.BoardCardReplied.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardReplied.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardReplied.ReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId
+Aw.Sindri.Core.Events.BoardCardReplied.ReplyId.init -> void
+Aw.Sindri.Core.Events.BoardCardReplied.Caller.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplied.Caller.init -> void
+Aw.Sindri.Core.Events.BoardCardReplied.Launch.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplied.Launch.init -> void
+Aw.Sindri.Core.Events.BoardCardReplied.Route.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplied.Route.init -> void
+Aw.Sindri.Core.Events.BoardCardReplied.Target.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplied.Target.init -> void
+Aw.Sindri.Core.Events.BoardCardReplied.RequestSequence.get -> long
+Aw.Sindri.Core.Events.BoardCardReplied.RequestSequence.init -> void
+Aw.Sindri.Core.Events.BoardCardReplied.Text.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplied.Text.init -> void
+const Aw.Sindri.Core.Events.EventTypes.BoardCardReplyRejected = "board.card.reply.rejected" -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRejected.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardReplyRejected!
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Equals(Aw.Sindri.Core.Events.BoardCardReplyRejected? other) -> bool
+override Aw.Sindri.Core.Events.BoardCardReplyRejected.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardReplyRejected.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardReplyRejected.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardReplyRejected.operator !=(Aw.Sindri.Core.Events.BoardCardReplyRejected? left, Aw.Sindri.Core.Events.BoardCardReplyRejected? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardReplyRejected.operator ==(Aw.Sindri.Core.Events.BoardCardReplyRejected? left, Aw.Sindri.Core.Events.BoardCardReplyRejected? right) -> bool
+Aw.Sindri.Core.Events.BoardCardReplyRejected
+Aw.Sindri.Core.Events.BoardCardReplyRejected.BoardCardReplyRejected(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Caller, string! Launch, string! Route, string! Target, long RequestSequence, string! Code) -> void
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Caller, out string! Launch, out string! Route, out string! Target, out long RequestSequence, out string! Code) -> void
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRejected.ReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId
+Aw.Sindri.Core.Events.BoardCardReplyRejected.ReplyId.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Caller.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Caller.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Launch.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Launch.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Route.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Route.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Target.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Target.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRejected.RequestSequence.get -> long
+Aw.Sindri.Core.Events.BoardCardReplyRejected.RequestSequence.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Code.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyRejected.Code.init -> void
+const Aw.Sindri.Core.Events.EventTypes.BoardCardReplyReconciled = "board.card.reply.reconciled" -> string!
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardReplyReconciled!
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.Equals(Aw.Sindri.Core.Events.BoardCardReplyReconciled? other) -> bool
+override Aw.Sindri.Core.Events.BoardCardReplyReconciled.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardReplyReconciled.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardReplyReconciled.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardReplyReconciled.operator !=(Aw.Sindri.Core.Events.BoardCardReplyReconciled? left, Aw.Sindri.Core.Events.BoardCardReplyReconciled? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardReplyReconciled.operator ==(Aw.Sindri.Core.Events.BoardCardReplyReconciled? left, Aw.Sindri.Core.Events.BoardCardReplyReconciled? right) -> bool
+Aw.Sindri.Core.Events.BoardCardReplyReconciled
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.BoardCardReplyReconciled(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Caller, string! Launch, string! Route, string! Target, long RequestSequence) -> void
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Caller, out string! Launch, out string! Route, out string! Target, out long RequestSequence) -> void
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.ReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.ReplyId.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.Caller.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.Caller.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.Launch.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.Launch.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.Route.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.Route.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.Target.get -> string!
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.Target.init -> void
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.RequestSequence.get -> long
+Aw.Sindri.Core.Events.BoardCardReplyReconciled.RequestSequence.init -> void
+Aw.Sindri.Core.Boards.BoardCardReplyRow.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardReplyRow!
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Equals(Aw.Sindri.Core.Boards.BoardCardReplyRow? other) -> bool
+override Aw.Sindri.Core.Boards.BoardCardReplyRow.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardReplyRow.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardReplyRow.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardReplyRow.operator !=(Aw.Sindri.Core.Boards.BoardCardReplyRow? left, Aw.Sindri.Core.Boards.BoardCardReplyRow? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardReplyRow.operator ==(Aw.Sindri.Core.Boards.BoardCardReplyRow? left, Aw.Sindri.Core.Boards.BoardCardReplyRow? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardReplyRow
+Aw.Sindri.Core.Boards.BoardCardReplyRow.BoardCardReplyRow(Aw.Sindri.Core.Ids.BoardCardId Card, Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Caller, string! Launch, string! Route, string! Target, long Sequence, System.DateTimeOffset At, string! Text) -> void
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Caller, out string! Launch, out string! Route, out string! Target, out long Sequence, out System.DateTimeOffset At, out string! Text) -> void
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Card.init -> void
+Aw.Sindri.Core.Boards.BoardCardReplyRow.ReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId
+Aw.Sindri.Core.Boards.BoardCardReplyRow.ReplyId.init -> void
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Caller.get -> string!
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Caller.init -> void
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Launch.get -> string!
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Launch.init -> void
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Route.get -> string!
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Route.init -> void
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Target.get -> string!
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Target.init -> void
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Sequence.get -> long
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Sequence.init -> void
+Aw.Sindri.Core.Boards.BoardCardReplyRow.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.BoardCardReplyRow.At.init -> void
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Text.get -> string!
+Aw.Sindri.Core.Boards.BoardCardReplyRow.Text.init -> void
+const Aw.Sindri.Core.Views.ViewNames.BoardCardReplies = "board-card-replies" -> string!
+Aw.Sindri.Core.Ids.BoardReplyId
+Aw.Sindri.Core.Ids.BoardReplyId.BoardReplyId() -> void
+Aw.Sindri.Core.Ids.BoardReplyId.Equals(Aw.Sindri.Core.Ids.BoardReplyId other) -> bool
+Aw.Sindri.Core.Ids.BoardReplyId.Equals(Aw.Sindri.Core.Ids.BoardReplyId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Ids.BoardReplyId>! comparer) -> bool
+Aw.Sindri.Core.Ids.BoardReplyId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Ids.BoardReplyId.IsInitialized() -> bool
+Aw.Sindri.Core.Ids.BoardReplyId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Ids.BoardReplyId.Value.get -> string!
+override Aw.Sindri.Core.Ids.BoardReplyId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Ids.BoardReplyId.GetHashCode() -> int
+override Aw.Sindri.Core.Ids.BoardReplyId.ToString() -> string!
+static Aw.Sindri.Core.Ids.BoardReplyId.From(string! value) -> Aw.Sindri.Core.Ids.BoardReplyId
+static Aw.Sindri.Core.Ids.BoardReplyId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Ids.BoardReplyId
+static Aw.Sindri.Core.Ids.BoardReplyId.TryFrom(string? value, out Aw.Sindri.Core.Ids.BoardReplyId vo) -> bool
+static Aw.Sindri.Core.Ids.BoardReplyId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.BoardReplyId result) -> bool
+static Aw.Sindri.Core.Ids.BoardReplyId.operator !=(Aw.Sindri.Core.Ids.BoardReplyId left, Aw.Sindri.Core.Ids.BoardReplyId right) -> bool
+static Aw.Sindri.Core.Ids.BoardReplyId.operator ==(Aw.Sindri.Core.Ids.BoardReplyId left, Aw.Sindri.Core.Ids.BoardReplyId right) -> bool

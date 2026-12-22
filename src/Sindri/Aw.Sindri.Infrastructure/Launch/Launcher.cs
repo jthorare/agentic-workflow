@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
 using HostKind = Aw.Sindri.Core.Launch.HostKind;
@@ -13,32 +14,13 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// 4 s, then the viewer window), refuses what SL8 and the config gate refuse, and is idempotent per launch id: a second Launch
 /// returns the first one's <see cref="StartedLaunch"/>.
 /// </summary>
-internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunchShutdown
+internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? stages = null) : ILauncher, ILaunchShutdown, IContinuationGuard
 {
     private static readonly TimeSpan _viewerGrace = TimeSpan.FromSeconds(1);
     private static readonly System.Text.Json.JsonSerializerOptions _captureJson = AwJson.CreateOptions(LauncherJsonContext.Default);
     private readonly ConcurrentDictionary<LaunchId, StartedLaunch> _started = new();
     private readonly ConcurrentDictionary<LaunchId, (string Repo, string Worktree)> _trialTrees = new();   // a skill trial's own worktrees, removed with the launch
     private readonly LaunchGates _gates = new();
-
-    /// <inheritdoc/>
-    public async ValueTask<LaunchResult> Launch(LaunchRequest request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        using var turn = await _gates.Turn(request.Launch, cancellationToken).ConfigureAwait(false);
-        if (_started.TryGetValue(request.Launch, out var existing))
-        {
-            return existing;
-        }
-
-        var result = await Start(request, cancellationToken).ConfigureAwait(false);
-        if (result is StartedLaunch started)
-        {
-            _started[request.Launch] = started;
-        }
-
-        return result;
-    }
 
     /// <inheritdoc/>
     public async ValueTask<Result<Unit>> Stop(LaunchId launch, CancellationToken cancellationToken)
@@ -90,6 +72,26 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
         }
 
         return stopped;
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask<string?> Refusal(LaunchId launch, NodeRunAddress origin, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(origin);
+        var present = await parts.HostFor(false).Presence(new HostRef(HostKind.Tmux, SessionName(launch)), cancellationToken).ConfigureAwait(false);
+        if (present != false)
+        {
+            return present is null ? "the session host can't say whether the earlier session is gone" : "the earlier session is still running";
+        }
+
+        if (parts.Processes is not { } processes || processes.Read(cancellationToken) is not { IsSuccess: true } table)
+        {
+            return "the process table can't be read, so an agent may still work in the step's worktree";
+        }
+
+        var worktree = RunAgentLaunches.WorktreeFor(origin, string.Empty);   // "/.claude/worktrees/wf-<slug>-<run>", whatever the repo's path
+        var worker = table.Value.FirstOrDefault(p => processes.Cwd(p.Pid) is { } cwd && (cwd.EndsWith(worktree, StringComparison.Ordinal) || cwd.Contains(worktree + "/", StringComparison.Ordinal)));
+        return worker is null ? null : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"process {worker.Pid} ({worker.Comm}) still works in the step's worktree");
     }
 
     /// <inheritdoc/>
@@ -152,7 +154,7 @@ internal sealed partial class Launcher(LauncherParts parts) : ILauncher, ILaunch
                 return Fail(prepared.Error);
             }
 
-            return await Run(request, entry, host, prepared.Value, cancellationToken).ConfigureAwait(false);
+            return await Dispatch(request, entry, host, prepared.Value, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

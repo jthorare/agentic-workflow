@@ -23,7 +23,7 @@ internal static class WorkflowRunRows
             "POST", "/sindri/workflow-runs/{run}/cancel", ShellRows.Form("sindri wf cancel <run>"), "ready", SessionOk: true),
         new(ActionId.From("RerunWorkflowRun"), typeof(RerunWorkflowRunRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/workflow-runs/{run}/rerun", ShellRows.Form("sindri wf rerun <run> --from <node> [--input <json>]"), "ready", SessionOk: true),
+            "POST", "/sindri/workflow-runs/{run}/rerun", ShellRows.Form("sindri wf rerun <run> --from <node> [--input <json>] [--continue]"), "ready", SessionOk: true),
         new(ActionId.From("MarkWorkflowRunSeen"), typeof(MarkWorkflowRunSeenRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/workflow-runs/{run}/seen", ShellRows.Form("sindri wf seen <run>"), "ready"),
