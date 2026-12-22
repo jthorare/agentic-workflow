@@ -13,6 +13,9 @@ public sealed class LaunchLiveness
     private readonly HashSet<LaunchId> _reported = [];
     private DateTimeOffset? _sweptAt;
 
+    // Shared by the scoped session handlers. Separate from the launcher's gate: Stop itself ends a session.
+    internal LaunchGates Sessions { get; } = new();
+
     /// <summary>Records a heartbeat (or starts the clock for a launch the launcher just started).</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="at">When.</param>
