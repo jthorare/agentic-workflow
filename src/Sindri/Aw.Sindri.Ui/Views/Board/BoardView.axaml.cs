@@ -23,6 +23,7 @@ internal sealed partial class BoardView : UserControl
             Hub?.PeekTerminal.Tick();
             Hub?.DetailTerminal.Tick();
         };
+        WireRunProgressTimer();
         DataContextChanged += OnBoardDataContextChanged;
         DetachedFromVisualTree += (_, _) => _peekTick.Stop();
         SizeChanged += OnViewportSizeChanged;
@@ -32,6 +33,7 @@ internal sealed partial class BoardView : UserControl
         AddHandler(PointerMovedEvent, OnBoardPointerMoved);
         AddHandler(PointerReleasedEvent, OnBoardPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerCaptureLostEvent, OnBoardPointerCaptureLost);
+        BoardPeekTerminal.WheelScrolled += (_, e) => _ = Hub?.ScrollPeekWheel(e.Lines, e.Column, e.Row);
     }
 
     private void OnBoardDataContextChanged(object? sender, EventArgs e)

@@ -13,4 +13,7 @@ public sealed record ProfileRepoEntry(string Name, string Path, IReadOnlyList<st
 
     /// <summary>The pages the profile's 'index.pages' names (its own and this repo's), or null for none.</summary>
     public IReadOnlyList<PagePin>? Pages { get; init; }
+
+    /// <summary>The globs of the profile's 'workflow.docs.livingDocs': git-tracked files that join the repo-docs pass beside the doc globs, or null for none.</summary>
+    public IReadOnlyList<string>? LivingDocs { get; init; }
 }

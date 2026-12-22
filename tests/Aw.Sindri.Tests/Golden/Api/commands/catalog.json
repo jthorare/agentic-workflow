@@ -166,6 +166,42 @@
       "confirm": null
     },
     {
+      "action": "ArchiveBoard",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/archive",
+      "cli": "sindri board archive <board> [--restore] [--json] [--no-start]",
+      "ui": "ready",
+      "destructive": true,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "AttachArtifact",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/artifacts/attach",
+      "cli": "sindri artifact attach --pr <pr> <file>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "AttachProject",
       "class": "desk",
       "allowedCallers": [
@@ -572,7 +608,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/handoff",
-      "cli": "sindri handoff send <title> [--source <name>] [--repo <repo>] [--branch <b>] [--prompt <text>] [--link <url>] [--label <l>]",
+      "cli": "sindri handoff send <title> [--source <name>] [--repo <repo>] [--branch <b>] [--prompt <text>] --goal <t> --current-state <t> --open-files <t> --next-action <t> --blockers <t> [--link <url>] [--label <l>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
@@ -700,7 +736,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/worktrees",
-      "cli": "sindri worktree create <branch> [--base <ref>] [--repo <r>] [--issue <key>]",
+      "cli": "sindri worktree create <branch> [--base <ref>] [--reuse-clean] [--repo <r>] [--issue <key>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
@@ -1239,6 +1275,24 @@
       "route": "/sindri/workflow-runs/{run}/seen",
       "cli": "sindri wf seen <run>",
       "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "MintGatewayToken",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/gateway/tokens",
+      "cli": "sindri gateway token [--json] [--no-start]",
+      "ui": "cli-only:agent-harness-token",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,
@@ -1885,6 +1939,24 @@
       "confirm": null
     },
     {
+      "action": "ReopenTriage",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/triage/{key}/reopen",
+      "cli": "sindri triage reopen <key>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ReplaceConnectionKey",
       "class": "desk",
       "allowedCallers": [
@@ -1932,6 +2004,24 @@
       "method": "POST",
       "route": "/sindri/workflow-runs/{run}/rerun",
       "cli": "sindri wf rerun <run> --from <node> [--input <json>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "RestartMate",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/mate/restart",
+      "cli": "sindri mate restart [--json] [--no-start]",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
@@ -2290,6 +2380,24 @@
       "route": null,
       "cli": "sindri doctor",
       "ui": "cli-only:local",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "RunReviewAction",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/reviews/{owner}/{repo}/{number}/action",
+      "cli": "sindri review action <pr> <command>",
+      "ui": "ready",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,

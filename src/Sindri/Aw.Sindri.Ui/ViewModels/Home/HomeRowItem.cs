@@ -68,6 +68,9 @@ internal sealed class HomeRowItem : IRowItem
     /// <inheritdoc />
     public IReadOnlyList<RowAction> Actions => [];
 
+    /// <summary>True for a row of the minion queue: routine agent coordination that waits on no one but agents.</summary>
+    internal bool IsMinion => string.Equals(Row.Channel, "minion", StringComparison.Ordinal);
+
     /// <summary>The urgencies, most urgent first.</summary>
     internal static IReadOnlyList<string> Urgencies { get; } = ["blocking", "waiting", "later"];
 

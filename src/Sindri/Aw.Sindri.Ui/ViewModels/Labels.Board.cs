@@ -42,9 +42,6 @@ internal static partial class Labels
     /// <summary>The tag on a card that is an open PR and nothing else.</summary>
     internal const string BoardPrOnly = "PR only";
 
-    /// <summary>Why a PR-only card can't be moved.</summary>
-    internal const string BoardPinnedTip = "GitHub's PR state pins this card to its column. It can't be moved.";
-
     /// <summary>Why a live-session card can't be moved.</summary>
     internal const string BoardSessionPinnedTip = "This card comes from a live agent session. It can't be moved.";
 
