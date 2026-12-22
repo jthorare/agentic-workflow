@@ -202,7 +202,7 @@ public sealed class LlmProxyServiceTests
 
     [Theory, Trait("Lane", "integration")]
     [InlineData("invalid", 0, 400)]
-    [InlineData("application/json", 10 * 1024 * 1024 + 1, 413)]
+    [InlineData("application/json", 10_485_761, 413)]
     [InlineData("application/json", 50_000, 429)]
     [InlineData("application/json", 1, 429, 10_000)]
     public async Task Rejected_upload_leaves_the_entire_budget_available(string contentType, int size, int status, int output = 20)
@@ -216,7 +216,7 @@ public sealed class LlmProxyServiceTests
         context.Request.Method = "POST";
         context.Request.ContentType = contentType;
         var text = new string('a', size);
-        context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes($$"""{"model":"claude-sonnet-4","max_tokens":{{output}},"messages":[{"role":"user","content":"{{text}}"}]}"""));
+        context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(string.Create(System.Globalization.CultureInfo.InvariantCulture, $$"""{"model":"claude-sonnet-4","max_tokens":{{output}},"messages":[{"role":"user","content":"{{text}}"}]}""")));
         await service.HandleAsync(context, ValidLaunchId, "tok", "anthropic", "v1/messages");
         Assert.Equal(status, context.Response.StatusCode);
         Assert.True((await db.ReserveAsync("next", 100_000, RealTime.NowOffset, ct)).IsSuccess);

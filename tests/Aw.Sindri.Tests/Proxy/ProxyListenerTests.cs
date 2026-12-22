@@ -31,9 +31,8 @@ public sealed class ProxyListenerTests
         var probe = await started.Task;
         try
         {
-            var port = probe.Options.ProxyPort("anthropic");
-            Assert.NotNull(port);
-            var uri = new Uri($"http://127.0.0.1:{port}/sindri/proxy/LCH-00000000000000000000000000000001/bad/anthropic/v1/messages");
+            var port = Assert.NotNull(probe.Options.ProxyPort("anthropic"));
+            var uri = new Uri(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}/sindri/proxy/LCH-00000000000000000000000000000001/bad/anthropic/v1/messages"));
             using var client = new HttpClient();
             using var get = await client.GetAsync(uri, ct);
             Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
@@ -50,12 +49,12 @@ public sealed class ProxyListenerTests
 
     private sealed class Probe(LauncherOptions options, IHostApplicationLifetime lifetime, TaskCompletionSource<Probe> started) : IHostedService
     {
-        internal LauncherOptions Options => options;
-        internal IHostApplicationLifetime Lifetime => lifetime;
+        internal LauncherOptions Options { get; } = options;
+        internal IHostApplicationLifetime Lifetime { get; } = lifetime;
 
         public Task StartAsync(CancellationToken cancellationToken)
         {
-            _ = lifetime.ApplicationStarted.Register(() => started.SetResult(this));
+            _ = Lifetime.ApplicationStarted.Register(() => started.SetResult(this));
             return Task.CompletedTask;
         }
 
