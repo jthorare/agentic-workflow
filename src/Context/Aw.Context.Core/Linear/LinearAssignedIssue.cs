@@ -1,3 +1,5 @@
+using Aw.Context.Core.Sources;
+
 namespace Aw.Context.Core.Linear;
 
 /// <summary>One open issue assigned to the key's user.</summary>
@@ -6,4 +8,4 @@ namespace Aw.Context.Core.Linear;
 /// <param name="Title">The current title.</param>
 /// <param name="StateName">The workflow state's name.</param>
 /// <param name="StateType">The workflow state's type word (triage, backlog, unstarted, started).</param>
-public sealed record LinearAssignedIssue(string Id, string Identifier, string Title, string? StateName, string StateType);
+public sealed record LinearAssignedIssue(ExternalId Id, string Identifier, string Title, string? StateName, string StateType);

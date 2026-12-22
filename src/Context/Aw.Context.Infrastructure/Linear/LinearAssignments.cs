@@ -53,6 +53,11 @@ internal sealed class LinearAssignments(LinearSources linear) : ILinearAssignmen
             }
 
             var (organization, viewer) = read.Value;
+            if (!ExternalId.TryFrom(organization.Id, out _) || !ExternalId.TryFrom(viewer.Id, out _))
+            {
+                return Incomplete("the account has no usable id");
+            }
+
             var now = (organization.Id, viewer.Id, organization.UrlKey);
             if (who is { } first && first != now)
             {
@@ -68,7 +73,7 @@ internal sealed class LinearAssignments(LinearSources linear) : ILinearAssignmen
 
             foreach (var node in viewer.AssignedIssues.Nodes)
             {
-                if (!Guid.TryParse(node.Id, out _) || node.State?.Type is null)
+                if (!Guid.TryParse(node.Id, out _) || !ExternalId.TryFrom(node.Id, out _) || node.State?.Type is null)
                 {
                     return Incomplete("an issue has no usable id or state");
                 }
@@ -97,12 +102,12 @@ internal sealed class LinearAssignments(LinearSources linear) : ILinearAssignmen
     }
 
     private static LinearAssignmentSet Set((string Workspace, string Viewer, string Key) who, IEnumerable<LinearAssignedNode> nodes) => new(
-        who.Workspace,
-        who.Viewer,
+        ExternalId.From(who.Workspace),
+        ExternalId.From(who.Viewer),
         who.Key,
         [.. nodes
             .Where(static n => !_closed.Contains(n.State!.Type, StringComparer.OrdinalIgnoreCase))
-            .Select(static n => new LinearAssignedIssue(n.Id, string.IsNullOrWhiteSpace(n.Identifier) ? n.Id : n.Identifier, n.Title ?? string.Empty, n.State!.Name, n.State.Type!))]);
+            .Select(static n => new LinearAssignedIssue(ExternalId.From(n.Id), string.IsNullOrWhiteSpace(n.Identifier) ? n.Id : n.Identifier, n.Title ?? string.Empty, n.State!.Name, n.State.Type!))]);
 
     private static JsonObject Variables(string? after)
     {

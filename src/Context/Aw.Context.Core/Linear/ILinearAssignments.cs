@@ -10,5 +10,5 @@ public interface ILinearAssignments
     /// <param name="settings">The checked 'context.sources.linear' settings.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>Who the key belongs to and their open issues, or the error.</returns>
-    ValueTask<Result<LinearAssignmentSet>> Open(LinearSettings settings, CancellationToken cancellationToken);
+    public ValueTask<Result<LinearAssignmentSet>> Open(LinearSettings settings, CancellationToken cancellationToken);
 }

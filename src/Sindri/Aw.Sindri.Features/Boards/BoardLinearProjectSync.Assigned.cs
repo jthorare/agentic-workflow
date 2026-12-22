@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Aw.Context.Core.Engine;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Sources;
 using Aw.Kernel;
@@ -28,7 +29,7 @@ internal sealed partial class BoardLinearProjectSync
     internal async ValueTask<Result<BoardAssignee>> Connected(CancellationToken cancellationToken)
     {
         var read = await ReadAssigned(cancellationToken).ConfigureAwait(false);
-        return read.IsError ? read.Error : new BoardAssignee(read.Value.WorkspaceId, read.Value.ViewerId, read.Value.WorkspaceKey);
+        return read.IsError ? read.Error : new BoardAssignee(read.Value.Workspace.Value, read.Value.Viewer.Value, read.Value.WorkspaceKey);
     }
 
     private async ValueTask<Result<LinearAssignmentSet>> ReadAssigned(CancellationToken cancellationToken)
@@ -39,7 +40,13 @@ internal sealed partial class BoardLinearProjectSync
             return approved.Error;
         }
 
-        return assignments is null || approved.Value?.Profile.Context?.Linear is not { } settings
+        var parsed = SettingsReader.Read(approved.Value?.Profile.Context);
+        if (parsed.IsError)
+        {
+            return parsed.Error;
+        }
+
+        return assignments is null || parsed.Value.Linear is not { } settings
             ? SindriErrors.InvalidInput.With("Linear isn't connected in the profile (context.sources.linear)")
             : await assignments.Open(settings, cancellationToken).ConfigureAwait(false);
     }
@@ -73,7 +80,7 @@ internal sealed partial class BoardLinearProjectSync
             return read.Error;
         }
 
-        if (!string.Equals(read.Value.WorkspaceId, assignee.WorkspaceId, StringComparison.Ordinal) || !string.Equals(read.Value.ViewerId, assignee.ViewerId, StringComparison.Ordinal))
+        if (!string.Equals(read.Value.Workspace.Value, assignee.Workspace, StringComparison.Ordinal) || !string.Equals(read.Value.Viewer.Value, assignee.Viewer, StringComparison.Ordinal))
         {
             return SindriErrors.InvalidInput.With("the connected Linear account isn't the one this board follows; reconnect that account, then sync again. The board is unchanged");
         }
@@ -102,7 +109,7 @@ internal sealed partial class BoardLinearProjectSync
         var counts = new Counts();
         foreach (var issue in issues)
         {
-            if (BoardCardIds.Linear(issue.Id, target.Workspace) is not { } source
+            if (BoardCardIds.Linear(issue.Id.Value, target.Workspace) is not { } source
                 || BoardLinearColumnMap.MapOpen(issue.StateName, issue.StateType, target.Board.Columns) is not { } column)
             {
                 return SindriErrors.InvalidInput.With($"Linear issue {SafeText.Line(SafeText.Escape(issue.Identifier), 40)} has no usable id or the board has no column; the board is unchanged");
@@ -110,7 +117,7 @@ internal sealed partial class BoardLinearProjectSync
 
             var derived = BoardCardIds.For(target.Board.Id, source);
             var card = byIssue.TryGetValue(source.Identity, out var held) ? held.Find(c => c.Id == derived) ?? held[0] : null;
-            var outcome = await SyncAssignedIssue(card, derived, Wanted(target.Board.Id, source, issue.Title, issue.Identifier, issue.Id, column) with { Synced = true }, column, cancellationToken).ConfigureAwait(false);
+            var outcome = await SyncAssignedIssue(card, derived, Wanted(target.Board.Id, source, issue.Title, issue.Identifier, issue.Id.Value, column) with { Synced = true }, column, cancellationToken).ConfigureAwait(false);
             if (outcome.IsError)
             {
                 return outcome.Error;
