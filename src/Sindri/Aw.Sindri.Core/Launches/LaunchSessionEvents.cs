@@ -27,6 +27,19 @@ public sealed class LaunchSessionEvents(ILaunchFiles files, LaunchLiveness liven
     /// <summary>How long the end of a session waits for the token totals before it ends without them.</summary>
     public static TimeSpan FinalTokensBudget { get; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>Checks the heartbeat's proof and records it in one turn with respect to session closure.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="secret">The wrapper's proof.</param>
+    /// <param name="reported">The agent's session id, if known.</param>
+    /// <param name="cancellationToken">Cancels the wait or append.</param>
+    /// <returns>Success or why the proof or report failed.</returns>
+    public async ValueTask<Result<Unit>> Beat(LaunchId launch, LaunchSecret secret, SessionId? reported, CancellationToken cancellationToken)
+    {
+        using var turn = await liveness.Sessions.Turn(launch, cancellationToken).ConfigureAwait(false);
+        var proven = Verify(launch, secret);
+        return proven.IsError ? proven : await Beat(launch, reported, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Checks a call's secret against the launch's stored hash.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="secret">The secret the call carried.</param>
@@ -97,6 +110,48 @@ public sealed class LaunchSessionEvents(ILaunchFiles files, LaunchLiveness liven
         return Unit.Value;
     }
 
+    /// <summary>Records the wrapper's last report and exit together, before a sweep or late heartbeat can intervene.</summary>
+    /// <param name="ended">The exit or limit reached.</param>
+    /// <param name="secret">The wrapper's proof.</param>
+    /// <param name="reported">The agent's session id, if known.</param>
+    /// <param name="sampler">The last usage sample.</param>
+    /// <param name="cancellationToken">Cancels the wait or append.</param>
+    /// <returns>Success or why the report or exit failed.</returns>
+    public async ValueTask<Result<Unit>> Exit(SessionEnded ended, LaunchSecret secret, SessionId? reported, ISessionUsageSampler sampler, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ended);
+        ArgumentNullException.ThrowIfNull(sampler);
+        using var turn = await liveness.Sessions.Turn(ended.Launch, cancellationToken).ConfigureAwait(false);
+        var proven = Verify(ended.Launch, secret);
+        if (proven.IsError)
+        {
+            return proven.Error;
+        }
+
+        var report = await Report(ended.Launch, reported, cancellationToken).ConfigureAwait(false);
+        if (report.IsError && !IsPatternTimeout(report.Error))
+        {
+            return report.Error;
+        }
+
+        await FinalSample(sampler, ended.Launch, cancellationToken).ConfigureAwait(false);
+        var result = await AppendInTurn(ended, cancellationToken).ConfigureAwait(false);
+        return result.IsError ? result : report;   // a pattern timeout still ends the session
+    }
+
+    /// <summary>One last usage sample for every exit, a kill included, so the heaviest minute is not lost; a sample that fails never stops the end from being recorded.</summary>
+    private static async ValueTask FinalSample(ISessionUsageSampler sampler, LaunchId launch, CancellationToken cancellationToken)
+    {
+        try
+        {
+            _ = await sampler.Flush(launch, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // why: the usage is a measurement, the end is a fact; the next ledger read shows the last tick's sample instead
+        }
+    }
+
     /// <summary>Appends 'session.ended', then deletes the launch's files and forgets its clock.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="reason">Exit, lost or limit.</param>
@@ -152,7 +207,24 @@ public sealed class LaunchSessionEvents(ILaunchFiles files, LaunchLiveness liven
         return appended.IsError ? appended.Error : Unit.Value;
     }
 
+    /// <summary>Closes a sweep candidate only if no heartbeat refreshed it while the sweep processed other launches.</summary>
+    /// <param name="launch">The candidate.</param>
+    /// <param name="cancellationToken">Cancels the wait or append.</param>
+    /// <returns>True if this sweep closed the launch.</returns>
+    public async ValueTask<bool> EndIfSilent(LaunchId launch, CancellationToken cancellationToken)
+    {
+        using var turn = await liveness.Sessions.Turn(launch, cancellationToken).ConfigureAwait(false);
+        return liveness.LastBeat(launch) is { } last && clock.GetUtcNow() - last >= LaunchRules.LostAfter
+            && (await AppendInTurn(new SessionEnded(launch, SessionEndReason.Lost, ExitCode: null), cancellationToken).ConfigureAwait(false)).IsSuccess;
+    }
+
     private async ValueTask<Result<Unit>> Append(SessionEnded ended, CancellationToken cancellationToken)
+    {
+        using var turn = await liveness.Sessions.Turn(ended.Launch, cancellationToken).ConfigureAwait(false);
+        return await AppendInTurn(ended, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<Unit>> AppendInTurn(SessionEnded ended, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant)
         {
