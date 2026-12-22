@@ -29,7 +29,7 @@ internal sealed partial class GraphAgentLoop
         : state.EndedAs == AgentSessionEnd.Limit ? $"limit: the sandbox killed the session ({state.Limit?.Detail})"
         : null;
 
-    private static AgentNodeEnding TimedOut(TimeSpan timeout) =>
+    internal static AgentNodeEnding TimedOut(TimeSpan timeout) =>
         new(Outputs: null, string.Create(CultureInfo.InvariantCulture, $"timeout: the node ran past its limit of {timeout.TotalSeconds:0} s (time a person held it does not count)"));
 
     // The watch ends by its own cancel or by the session's end; either way its outcome was read already or is not wanted, so a cancelled or failed watch is not an error here.
