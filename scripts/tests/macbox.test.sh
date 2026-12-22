@@ -108,7 +108,7 @@ mkdir -p "$T/real-ssh" "$T/keys"; ln -s "$T/real-ssh" "$H/.ssh"; ln -s "$T/keys"
 fresh; issue 1 "[validate] #7 $SHA" owner; AW_IOS_RELEASE_HOME=$T/keys-link box once
 for d in "$H/.ssh" "$T/real-ssh" "$T/keys"; do check "denied by the path and by where it leads: $(basename "$d")" grep -qF "(deny file-read* file-write* (subpath \"$d\"))" "$F/last-profile"; done
 rm "$H/.ssh" "$T/keys-link"
-check "~/.claude.json, which can start programs, is denied" grep -qF "(deny file-read* file-write* (literal \"$H/.claude.json\"))" "$F/last-profile"
+check "claude.json in the home folder, which can start programs, is denied" grep -qF "(deny file-read* file-write* (literal \"$H/.claude.json\"))" "$F/last-profile"
 for d in "$B/agent" "/private/tmp/tmux-$(id -u)"; do check "no connect to the tmux socket in $(basename "$d")" grep -qF "(deny network-outbound (remote unix-socket (subpath \"$d\")))" "$F/last-profile"; done
 fresh; issue 1 "[validate] #7 $SHA" owner; mkdir -p "$B/runs/$SHA"; ln -s "$B/bin" "$B/runs/$SHA/tests"; box once
 check "a results folder that became a link is made a folder again" test -d "$B/runs/$SHA/tests" -a ! -L "$B/runs/$SHA/tests"
