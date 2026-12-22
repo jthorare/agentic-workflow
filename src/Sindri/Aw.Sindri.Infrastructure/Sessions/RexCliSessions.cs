@@ -15,8 +15,11 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// <param name="environment">Reads an environment variable (PATH).</param>
 /// <param name="systemFolders">The folders after the inherited PATH; null: <see cref="RexCli.SystemFolders"/> (a test passes none).</param>
 /// <param name="activateApp">Optional hook to bring the Rex desktop app to the foreground (defaults to `open -a Rex` on macOS).</param>
-internal sealed class RexCliSessions(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null, Action? activateApp = null) : IRexSessions
+internal sealed partial class RexCliSessions(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null, Action? activateApp = null) : IRexSessions
 {
+    private const int AppStartAttempts = 20;
+    private static readonly TimeSpan _appStartPoll = TimeSpan.FromMilliseconds(250);
+
     private readonly RexCli _cli = new(runner, environment, systemFolders);
 
     public ValueTask<Result<string>> Focus(string block, CancellationToken cancellationToken)
@@ -68,14 +71,9 @@ internal sealed class RexCliSessions(IToolRunner runner, Func<string, string?> e
             return Unavailable("Rex could not focus that block");
         }
 
-        // Best-effort: switch the Rex desktop client to the block's session/window and raise Rex so Open in Rex jumps there immediately.
-        if (facts.Owner is { Length: > 0 } owner)
-        {
-            _ = _cli.Call(rex, RexArgv.SelectSession(owner, facts.Session, facts.Window), standardInput: null, cancellationToken);
-            RaiseApp(cancellationToken);
-        }
-
-        return facts.Session;
+        // why: `rex focus` only moves the server's focus; the person sees nothing until an app window is told to show the session (issue 5769).
+        var shown = Show(rex, new ShowTarget(facts.Owner, facts.Session, facts.Window, NewWindow: false), cancellationToken);
+        return shown.IsError ? shown.Error : facts.Session;
     }
 
     private sealed record TmuxOpenTarget(string Label, string Socket, bool SocketIsPath, string TmuxSession);
@@ -94,8 +92,8 @@ internal sealed class RexCliSessions(IToolRunner runner, Func<string, string?> e
                 return Unavailable("Rex could not focus that session");
             }
 
-            SelectOnAppClient(rex, existing.Session, existing.Window, cancellationToken);
-            return new RexOpenedBlock(existing.Block, existing.Session);
+            var reshown = Show(rex, new ShowTarget(Owner: null, existing.Session, existing.Window, NewWindow: true), cancellationToken);
+            return reshown.IsError ? reshown.Error : new RexOpenedBlock(existing.Block, existing.Session);
         }
 
         var attach = target.SocketIsPath ? TmuxAttachLine.Argv(target.Socket, target.TmuxSession) : TmuxAttachLine.NamedArgv(target.Socket, target.TmuxSession);
@@ -106,8 +104,8 @@ internal sealed class RexCliSessions(IToolRunner runner, Func<string, string?> e
         }
 
         _ = _cli.Call(rex, RexArgv.Focus(opened.Session, opened.Block), standardInput: null, cancellationToken);
-        SelectOnAppClient(rex, opened.Session, opened.Window, cancellationToken);
-        return new RexOpenedBlock(opened.Block, opened.Session);
+        var shown = Show(rex, new ShowTarget(Owner: null, opened.Session, opened.Window, NewWindow: true), cancellationToken);
+        return shown.IsError ? shown.Error : new RexOpenedBlock(opened.Block, opened.Session);
     }
 
     private (string Session, string Block, string? Window)? FindExistingPlaced(RexBinary rex, string label, CancellationToken cancellationToken)
@@ -158,28 +156,68 @@ internal sealed class RexCliSessions(IToolRunner runner, Func<string, string?> e
         return null;
     }
 
-    private void SelectOnAppClient(RexBinary rex, string session, string? window, CancellationToken cancellationToken)
+    private sealed record ShowTarget(string? Owner, string Session, string? Window, bool NewWindow);
+
+    // Shows the session in the Rex app and brings the app to the front. Rex runs an app action from the CLI only with Remote Control on, so a refusal is said, not swallowed.
+    private Result<Unit> Show(RexBinary rex, ShowTarget target, CancellationToken cancellationToken)
+    {
+        if ((target.Owner ?? AwaitAppClient(rex, cancellationToken)) is not { } client)
+        {
+            return Unavailable("the session is in Rex, but no Rex window is connected to show it (fix: open Rex and press Open in Rex again)");
+        }
+
+        if (target.NewWindow)
+        {
+            _ = _cli.Call(rex, RexArgv.NewWindow(client), standardInput: null, cancellationToken);
+        }
+
+        var selected = _cli.Call(rex, RexArgv.SelectSession(client, target.Session, target.Window), standardInput: null, cancellationToken);
+        _ = RaiseApp(cancellationToken);
+        return selected is null
+            ? Unavailable("the session is in Rex, but Rex refused to show it (fix: turn on Remote Control in Rex Settings > General)")
+            : Unit.Value;
+    }
+
+    // A closed Rex.app is opened and given a few seconds to connect.
+    private string? AwaitAppClient(RexBinary rex, CancellationToken cancellationToken)
     {
         if (FindAppClient(rex, cancellationToken) is { } client)
         {
-            _ = _cli.Call(rex, RexArgv.NewWindow(client), standardInput: null, cancellationToken);
-            _ = _cli.Call(rex, RexArgv.SelectSession(client, session, window), standardInput: null, cancellationToken);
-            RaiseApp(cancellationToken);
+            return client;
         }
+
+        if (!RaiseApp(cancellationToken))
+        {
+            return null;
+        }
+
+        for (var attempt = 0; attempt < AppStartAttempts && !cancellationToken.WaitHandle.WaitOne(_appStartPoll); attempt++)
+        {
+            if (FindAppClient(rex, cancellationToken) is { } started)
+            {
+                return started;
+            }
+        }
+
+        return null;
     }
 
-    private void RaiseApp(CancellationToken cancellationToken)
+    // False when this box has no way to open the app.
+    private bool RaiseApp(CancellationToken cancellationToken)
     {
         if (activateApp is not null)
         {
             activateApp();
-            return;
+            return true;
         }
 
         if (systemFolders is null && OperatingSystem.IsMacOS() && File.Exists("/usr/bin/open"))
         {
             _ = runner.Run("/usr/bin/open", ["-a", "Rex"], TimeSpan.FromSeconds(3), options: null, cancellationToken);
+            return true;
         }
+
+        return false;
     }
 
     private string? FindAppClient(RexBinary rex, CancellationToken cancellationToken)
@@ -220,78 +258,6 @@ internal sealed class RexCliSessions(IToolRunner runner, Func<string, string?> e
         return null;
     }
 
-    private static (string Session, string Block, string? Window)? ParseCreated(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return null;
-        }
-
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            if (ValidId(Str(root, "session_id")) is not { } sid || !TryArray(root, "initial_windows", out var windows) || windows.GetArrayLength() == 0)
-            {
-                return null;
-            }
-
-            var firstWindow = windows[0];
-            var wid = ValidId(Str(firstWindow, "window_id"));
-            if (!TryArray(firstWindow, "block_ids", out var blocks) || blocks.GetArrayLength() == 0)
-            {
-                return null;
-            }
-
-            var bid = blocks[0].ValueKind == JsonValueKind.String ? ValidId(blocks[0].GetString()) : null;
-            return bid is not null ? (sid, bid, wid) : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private static (string Session, string Block, string? Window)? ParsePlacedBlock(string sessionId, string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return null;
-        }
-
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            if (!TryArray(doc.RootElement, "blocks", out var blocks))
-            {
-                return null;
-            }
-
-            foreach (var item in blocks.EnumerateArray())
-            {
-                if (string.Equals(Str(item, "placement"), "placed", StringComparison.Ordinal) && ValidId(Str(item, "block_id")) is { } bid)
-                {
-                    return (sessionId, bid, ValidId(Str(item, "window_id")));
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            // ignore malformed rex block ls output
-        }
-
-        return null;
-    }
-
     private static bool ValidSocket(string socket, bool socketIsPath) =>
         socket is { Length: > 0 } && (socketIsPath ? socket.StartsWith('/') && !socket.Split('/').Contains("..", StringComparer.Ordinal) : RexBlockId.IsValid(socket));
-
-    private static bool TryArray(JsonElement obj, string name, out JsonElement array) =>
-        obj.TryGetProperty(name, out array) && array.ValueKind == JsonValueKind.Array;
-
-    private static string? Str(JsonElement obj, string name) =>
-        obj.TryGetProperty(name, out var val) && val.ValueKind == JsonValueKind.String ? val.GetString() : null;
-
-    private static string? ValidId(string? value) =>
-        value is { Length: > 0 } && RexBlockId.IsValid(value) ? value : null;
 }

@@ -156,6 +156,9 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string BoardFailed(Error error) => "Couldn't read the board just now. " + InstanceRefused(error);
 
+    /// <summary>Open in Rex with no Sindri to ask.</summary>
+    internal const string SindriNotRunningForRex = "Couldn't open it in Rex: Sindri is not running.";
+
     /// <summary>Open in Rex that failed: the reason follows.</summary>
     /// <param name="error">The failure.</param>
     /// <returns>The words.</returns>

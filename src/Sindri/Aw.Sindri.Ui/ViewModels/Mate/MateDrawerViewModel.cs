@@ -84,7 +84,8 @@ internal sealed class MateDrawerViewModel : ObservableObject
             return;
         }
 
-        _ = await _api.FocusRex(url, _rexBlock, CancellationToken.None).ConfigureAwait(true);
+        var focused = await _api.FocusRex(url, _rexBlock, CancellationToken.None).ConfigureAwait(true);
+        StatusText = focused.IsError ? Labels.BoardRexFailed(focused.Error) : string.Empty;
     }
 
     /// <summary>Opens the drawer and reads the Mate's state.</summary>

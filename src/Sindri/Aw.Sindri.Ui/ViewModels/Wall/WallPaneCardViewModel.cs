@@ -16,8 +16,8 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     private const int DefaultRows = 28;
 
     private readonly ITerminalConnector? _connector;
-    private readonly Func<string, CancellationToken, Task<bool>> _focusRex;
-    private readonly Func<string, CancellationToken, Task<bool>>? _focusRexSession;
+    private readonly Func<string, CancellationToken, Task<string?>> _focusRex;
+    private readonly Func<string, CancellationToken, Task<string?>>? _focusRexSession;
     private TerminalSession? _socket;
     private CancellationTokenSource? _socketEnds;
     private (int Cols, int Rows)? _fit;
@@ -30,8 +30,8 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         TimeProvider clock,
         bool isMac,
         ITerminalConnector? connector,
-        Func<string, CancellationToken, Task<bool>> focusRex,
-        Func<string, CancellationToken, Task<bool>>? focusRexSession = null)
+        Func<string, CancellationToken, Task<string?>> focusRex,
+        Func<string, CancellationToken, Task<string?>>? focusRexSession = null)
     {
         ArgumentNullException.ThrowIfNull(row);
         (_connector, _focusRex, _focusRexSession) = (connector, focusRex, focusRexSession);

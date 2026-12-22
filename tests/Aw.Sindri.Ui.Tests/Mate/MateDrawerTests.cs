@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
@@ -194,5 +195,19 @@ public sealed class MateDrawerTests : IDisposable
         Assert.True(drawer.CanOpenInRex);
         await drawer.OpenInRex();
         Assert.Contains("focus block:01a2951f-49fe-79e7-84b0-b9300f3a87e0", _server.BoardCallLog, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_refused_open_in_rex_says_why_on_the_mate_drawer()
+    {
+        _server.MateStatus = new MateStatusView("running", "snd-mate", 4242, "rex", "rex focus", "block:01a2951f-49fe-79e7-84b0-b9300f3a87e0");
+        _server.FocusRexError = new Error("SND-BOARD-005", ErrorKind.Unavailable, "turn on Remote Control");
+        var drawer = Drawer();
+
+        drawer.Open();
+        await Eventually(() => drawer.IsRunning);
+        await drawer.OpenInRex();
+
+        Assert.Contains("turn on Remote Control", drawer.StatusText, StringComparison.Ordinal);
     }
 }

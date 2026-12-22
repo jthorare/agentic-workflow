@@ -54,23 +54,23 @@ internal sealed partial class WallPaneCardViewModel
     /// <summary>Asks Rex to focus this pane's Rex block, or open its tmux session in Rex.</summary>
     internal async Task<bool> OpenInRex(CancellationToken cancellationToken)
     {
-        bool ok;
+        string? failed;
         if (RexBlock is { Length: > 0 } block)
         {
-            ok = await _focusRex(block, cancellationToken).ConfigureAwait(true);
+            failed = await _focusRex(block, cancellationToken).ConfigureAwait(true);
         }
         else if (IsTmuxBacked)
         {
-            ok = await (_focusRexSession ?? _focusRex)(SessionRef, cancellationToken).ConfigureAwait(true);
+            failed = await (_focusRexSession ?? _focusRex)(SessionRef, cancellationToken).ConfigureAwait(true);
         }
         else
         {
             return false;
         }
 
-        RexNote = ok ? string.Empty : "Rex unavailable (SND-BOARD-005); use embedded pane.";
+        RexNote = failed ?? string.Empty;
         OnChanged(nameof(HasRexNote));
-        return ok;
+        return failed is null;
     }
 
     private void StartPump(ITerminalConnector connector, Uri apiUrl)

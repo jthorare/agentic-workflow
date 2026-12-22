@@ -169,25 +169,26 @@ internal sealed partial class LiveWallViewModel
         }
     }
 
-    private async Task<bool> FocusRexBlock(string block, CancellationToken cancellationToken)
+    // Null when Rex showed it, else what to tell the owner.
+    private async Task<string?> FocusRexBlock(string block, CancellationToken cancellationToken)
     {
         if (_apiUrl is not { } url)
         {
-            return false;
+            return Labels.SindriNotRunningForRex;
         }
 
         var result = await _api.FocusRex(url, block, cancellationToken).ConfigureAwait(true);
-        return !result.IsError;
+        return result.IsError ? Labels.BoardRexFailed(result.Error) : null;
     }
 
-    private async Task<bool> FocusRexSession(string session, CancellationToken cancellationToken)
+    private async Task<string?> FocusRexSession(string session, CancellationToken cancellationToken)
     {
         if (_apiUrl is not { } url)
         {
-            return false;
+            return Labels.SindriNotRunningForRex;
         }
 
         var result = await _api.FocusRexSession(url, session, cancellationToken).ConfigureAwait(true);
-        return !result.IsError;
+        return result.IsError ? Labels.BoardRexFailed(result.Error) : null;
     }
 }
