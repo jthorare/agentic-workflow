@@ -101,6 +101,7 @@ A job runs the code of the PR. These things hold it back:
 - The box's own `git` reads no config of yours. A job that changes your `~/.gitconfig` can't send the box's fetch somewhere else.
 - Its environment has no token, no ssh agent and nothing that names the folder of the signing key.
 - A Seatbelt profile denies it the signing folder, `~/.ssh`, the login of `gh`, your keychain, `~/.claude.json` and the folders in `DENY_READ`. It also denies writing your git config and launchd agents, and connecting to tmux. The box tries the profile on a test file before each job and runs nothing if the read works. It also runs nothing if Xcode or .NET can't work under the profile. `SANDBOX=0` in the config turns the profile off; `status` then shows a warning every time.
+- It can't push. A push needs a login, and the job gets none: no token, no `~/.ssh`, no ssh agent, no keychain, and no `~/.git-credentials` or `~/.netrc`. A login you keep elsewhere is not covered: name its folder in `DENY_READ`.
 - It uses its own simulator, `aw-macbox`, erased before each job.
 
 If you moved the signing folder with `AW_IOS_RELEASE_HOME`, set the same variable when you run `macbox.sh start`. The box puts it in its launchd agent, and refuses to start when it names no folder.
