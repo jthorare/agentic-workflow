@@ -61,9 +61,10 @@ public sealed class PrHeadFetchTests : IAsyncLifetime
     private async Task ConfigureApiOrigin()
     {
         // Keep the real SSH repository identity but serve its refs locally, without any network access.
+        _ = await _work.Git("config", "protocol.https.allow", "never");
         _ = await _work.Git("config", "ssh.variant", "ssh");
         _ = await _work.Git("config", "core.sshCommand", "sh -c 'git upload-pack \"$0\"' '" + _origin.Path.Replace("'", "'\\''", StringComparison.Ordinal) + "'");
-        _ = await _work.Git("remote", "set-url", "origin", "git@github.com:acme/api.git");
+        _ = await _work.Git("remote", "set-url", "origin", "ssh://git@GitHub.com/acme/api.git");
     }
 
     [Theory]
