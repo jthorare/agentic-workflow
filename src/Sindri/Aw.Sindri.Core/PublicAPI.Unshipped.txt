@@ -32057,3 +32057,4 @@ Aw.Sindri.Core.Mate.IMateCursorStore.Save(Aw.Sindri.Core.Mate.MateProgress! prog
 static readonly Aw.Sindri.Core.SindriErrors.MateWatchBusy -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.MateCursorRefused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.MateProgressInvalid -> Aw.Kernel.ErrorDefinition!
+static Aw.Sindri.Core.Commands.OwnerCaller.RefusalUnlessKeyboard(Aw.Sindri.Core.Commands.ICallerContextAccessor! callers, string! what) -> Aw.Kernel.Error?

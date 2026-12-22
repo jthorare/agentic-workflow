@@ -17,7 +17,7 @@ internal sealed class RevokeDeviceService(IPairedDeviceStore store, RemoteConnec
     public async ValueTask<Result<RevokeDeviceResponse>> Handle(RevokeDeviceRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "Revoking a device") is { } refused)
+        if (OwnerCaller.RefusalUnlessKeyboard(callers, "Revoking a device") is { } refused)
         {
             return refused;
         }

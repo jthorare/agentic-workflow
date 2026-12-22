@@ -9,7 +9,7 @@ namespace Aw.Sindri.Features.AnswerQuestion;
 
 /// <summary>
 /// Answers a question by run and node ('sindri answer', the workflow_answer tool). Any caller may answer a low-risk question, and the answer carries the caller's actor. A high-risk question (a push, merge,
-/// deploy, delete or extra usage, or an unknown verb the asking node declared; <see cref="TriageRules"/>) is the owner's, at the keyboard or on a paired device (<see cref="OwnerApproval"/>): a session or service gets 'SND-TRIAGE-001' before anything is stored, so the question stays open. A question whose
+/// deploy, delete or extra usage, or an unknown verb the asking node declared; <see cref="TriageRules"/>) is for the owner, at the keyboard or on a paired device, or for an agent session (<see cref="OwnerApproval"/>): a service or a caller with no device gets 'SND-TRIAGE-001' before anything is stored, so the question stays open. A question whose
 /// risk the views can't confirm counts as high, so a gap in the views never opens a door. <see cref="QuestionDelivery"/> then checks, delivers and records the answer.
 /// </summary>
 /// <param name="answers">Checks the caller, then delivers the answer.</param>

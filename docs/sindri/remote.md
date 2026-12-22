@@ -50,9 +50,9 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 | `wrongCodesRefused` | How many wrong pair codes the port turned away past its limit since Sindri started. The field is left out when there are none. |
 | `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`. |
 
-Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. A session Sindri launched gets `SND-AUTH-002`.
+Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. A session Sindri launched may read it.
 
-`ssh <host> sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`. It needs no terminal. It is the owner's command: the caller is a person's ssh login, and a session Sindri launched gets `SND-AUTH-002`. An agent you start in your own terminal reads the same token file as you, so Sindri counts it as you, as it does for every owner command.
+`ssh <host> sindri remote pair --json` prints `{"code", "expiresAt", "tunnel", "url"}`. It needs no terminal. It is the owner's command: the caller is a person's ssh login. An agent session gets `SND-AUTH-002` for `pair`, `revoke`, `on` and `off`, the Mate too, though sessions may run other commands. This stops a session that calls as itself. It is no barrier against an agent that runs outside the sandbox (`sandbox.mode: off`, or one you start in your own terminal): it reads the same token file as you, so Sindri counts it as you.
 
 `GET /app/ready` on the remote port needs no credential. It answers `{"service":"sindri-remote","installId":"<id>"}` and nothing else. A client compares that id with the one from `status --json`, so it knows the tunnel reached the right host before it sends a credential.
 
@@ -161,7 +161,7 @@ Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes
 
 ### High-risk questions
 
-A workflow can ask before it pushes, merges, deploys, deletes or spends extra usage. Your yes counts at the keyboard and on a paired device. A session Sindri launched can't answer such a question, and neither can a caller that isn't paired. The refusal comes before the answer is stored, so the question stays open.
+A workflow can ask before it pushes, merges, deploys, deletes or spends extra usage. Your yes counts at the keyboard and on a paired device. An agent session can answer such a question too, as it can run every command. A caller on the remote port that isn't paired can't, and neither can one of Sindri's services. The refusal comes before the answer is stored, so the question stays open.
 
 - Each question row of `GET /sindri/needs-you` carries `highRisk`. A risk Sindri doesn't know yet reads as `true`. A phone can ask for Face ID before it sends such an answer. Sindri can't prove that the phone did.
 - The run's record names the device: `approved from <device name>`.
@@ -170,7 +170,7 @@ A workflow can ask before it pushes, merges, deploys, deletes or spends extra us
 
 **What a stolen phone can do until you revoke it.** It can do everything in this section: approve a push, a merge, a deploy or a delete that a workflow asks about, and type into a session's terminal. Face ID on the phone is the phone's own lock, not Sindri's. So revoke a lost phone first: `sindri remote revoke <device>`.
 
-To let only the keyboard approve, change `PairedDevicesCount` in `src/Sindri/Aw.Sindri.Core/Commands/OwnerApproval.cs`. Both routes that answer a question read it, and so does the step that runs the command.
+To stop a paired device from approving, change `PairedDevicesCount` in `src/Sindri/Aw.Sindri.Core/Commands/OwnerApproval.cs`. Both routes that answer a question read it, and so does the step that runs the command.
 
 **A paired device can type into a session's terminal.** That is a shell on the host, as the host's user. Treat a paired device like an ssh key for this machine: pair only devices you own, and revoke one you lose.
 

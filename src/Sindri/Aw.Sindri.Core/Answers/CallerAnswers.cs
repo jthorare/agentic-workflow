@@ -15,7 +15,7 @@ namespace Aw.Sindri.Core.Answers;
 /// <param name="views">Reads the triage row, which holds the question's risk.</param>
 public sealed class CallerAnswers(QuestionDelivery delivery, ICallerContextAccessor callers, IViewReader views)
 {
-    /// <summary>Delivers the answer, or refuses a high-risk one ('SND-TRIAGE-001') before anything is stored when the caller doesn't count as the owner.</summary>
+    /// <summary>Delivers the answer, or refuses a high-risk one ('SND-TRIAGE-001') before anything is stored when the caller may not approve.</summary>
     /// <param name="answer">The answer.</param>
     /// <param name="expected">The ledger sequence the question was asked at, or null for whichever is open.</param>
     /// <param name="cancellationToken">Stops the delivery.</param>
@@ -31,7 +31,7 @@ public sealed class CallerAnswers(QuestionDelivery delivery, ICallerContextAcces
         return await delivery.Deliver(answer, expected, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>For a caller that isn't the owner: null when the stored triage row says low risk, else 'SND-TRIAGE-001' (or the read's error).</summary>
+    /// <summary>For a caller that may not approve: null when the stored triage row says low risk, else 'SND-TRIAGE-001' (or the read's error).</summary>
     private async ValueTask<Error?> HighRisk(GraphAnswer answer, CancellationToken cancellationToken)
     {
         var row = await views.Get<InboxTriageRow>(ViewNames.InboxTriage, TriageRules.KeyOf(answer.Run, answer.Node, answer.Item), cancellationToken).ConfigureAwait(false);

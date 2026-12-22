@@ -6,14 +6,14 @@ using Aw.Sindri.Tests.Callers;
 namespace Aw.Sindri.Tests.Remote;
 
 /// <summary>
-/// Who may connect to this machine is the owner's alone (REQ-13, issue 5561). An agent session on Sindri's own port is refused every remote access call, and so is a session Sindri
-/// launched that claims to be the human and sends the human's token. A refused call changes nothing.
+/// Who may connect to this machine is the owner's alone (REQ-13, issue 5561). An agent session on Sindri's own port is refused every call that changes it, though it may run other commands and
+/// read the status, and so is a session Sindri launched that claims to be the human and sends the human's token. A refused call changes nothing.
 /// </summary>
 [Lane(TestLane.Integration)]
 public sealed class RemoteSessionRefusalTests(RemoteHost host) : IClassFixture<RemoteHost>
 {
     [Fact]
-    public async Task A_session_and_a_launched_session_with_the_humans_token_are_refused_every_remote_access_call()
+    public async Task A_session_and_a_launched_session_with_the_humans_token_may_not_change_who_connects()
     {
         Assert.Equal(HttpStatusCode.OK, (await host.On()).Status);
         var (id, credential) = await host.Device();
@@ -24,7 +24,7 @@ public sealed class RemoteSessionRefusalTests(RemoteHost host) : IClassFixture<R
         var answers = new List<(string Call, Answer Answer)>();
         foreach (var caller in ((string Name, string Value)[][])[session, launched])
         {
-            answers.Add(("GET /sindri/remote", await host.Owner.Ask(CallerRequests.Get("/sindri/remote", caller))));
+            Assert.Equal(HttpStatusCode.OK, (await host.Owner.Ask(CallerRequests.Get("/sindri/remote", caller))).Status);
             foreach (var path in writes)
             {
                 answers.Add((path, await host.Owner.Ask(CallerRequests.Post(path, json: null, caller))));

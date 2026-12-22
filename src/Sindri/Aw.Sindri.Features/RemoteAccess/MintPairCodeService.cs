@@ -16,7 +16,7 @@ internal sealed class MintPairCodeService(IPairedDeviceStore store, IRemoteEntro
     public async ValueTask<Result<MintPairCodeResponse>> Handle(MintPairCodeRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "Minting a pair code") is { } refused)
+        if (OwnerCaller.RefusalUnlessKeyboard(callers, "Minting a pair code") is { } refused)
         {
             return refused;
         }
