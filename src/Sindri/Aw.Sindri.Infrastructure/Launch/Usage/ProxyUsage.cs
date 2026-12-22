@@ -1,10 +1,12 @@
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Infrastructure.Launch.Usage;
 
 /// <summary>Only the current SSE line (or single JSON document) is buffered. Counts are cumulative snapshots.</summary>
+[SuppressMessage("Meziantou.Analyzer", "MA0182:Internal type is apparently never used", Justification = "Host Composition.RegisterProxy constructs the reader via InternalsVisibleTo for each response.")]
 internal sealed class ProxyUsage(bool events) : IProxyUsage
 {
     private readonly ArrayBufferWriter<byte> _pending = new();
