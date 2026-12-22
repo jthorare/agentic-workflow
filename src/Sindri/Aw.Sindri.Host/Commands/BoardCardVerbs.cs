@@ -188,11 +188,14 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         }
 
         var sent = await client.Post<BoardEndpoints.ReplyToCardBody, ReplyToCardResponse>(card, new BoardEndpoints.ReplyToCardBody(id, text, detail.Card.Version, target), ct).ConfigureAwait(false);
-        return sent.IsError ? await output.Error(sent.Error).ConfigureAwait(false) : await Sent(sent.Value.Body, sent.Value.Value, parsed).ConfigureAwait(false);
+        // why: a failed request may still have arrived, and only the same id is never sent twice
+        return sent.IsError
+            ? await output.Error(sent.Error with { Message = $"{sent.Error.Message} (to try again without sending it twice, add --reply-id {id})" }).ConfigureAwait(false)
+            : await Sent(sent.Value.Body, sent.Value.Value, parsed).ConfigureAwait(false);
     }
 
     // exit 3: the delivery could not be proven
-    private async Task<int> Sent(string body, ReplyToCardResponse sent, BoardCardArgs parsed)
+    private async Task<int> Sent(ReadOnlyMemory<byte> body, ReplyToCardResponse sent, BoardCardArgs parsed)
     {
         var code = string.Equals(sent.Outcome, "uncertain", StringComparison.Ordinal) ? 3 : 0;
         return parsed.Has("--json")

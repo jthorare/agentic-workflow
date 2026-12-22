@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;

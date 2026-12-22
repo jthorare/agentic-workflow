@@ -10,7 +10,7 @@ internal static class RecoverCommand
     internal const string Name = "recover";
 
     internal static readonly CommandSpec Spec = new(
-        "recover --state <new-dir> --from <old-dir> --candidate <id> --baseline-cwd <checkout> [--cwd <checkout>]", ["state", "from", "candidate", "baseline-cwd"], ["cwd"]);
+        "recover --state <new-dir> --from <old-dir> --candidate <id> --baseline-cwd <checkout> [--cwd <checkout>]", ["state", "from", "candidate", "baseline-cwd"], ["cwd"], []);
 
     internal static async Task<int> Run(CommandLine line, IServiceProvider services, JsonSerializerOptions json) =>
         CandidateId.TryFrom(line["candidate"]!, out var id) // why: a required option.

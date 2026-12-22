@@ -296,7 +296,7 @@ internal static partial class Labels
     internal const string BoardRestoreCard = "Restore";
 
     /// <summary>The header toggle of the removed cards.</summary>
-    internal static string BoardRemovedCount(int count) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Removed ({count})");
+    internal static string BoardRemovedCount(int count) => string.Create(CultureInfo.InvariantCulture, $"Removed ({count})");
 
     /// <summary>One removed card.</summary>
     internal static string BoardRemovedLine(string title, string column) => $"{title} (from {column})";
