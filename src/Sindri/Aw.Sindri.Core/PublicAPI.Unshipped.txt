@@ -31492,5 +31492,7 @@ static Aw.Sindri.Core.Boards.TriageBoardIssue.operator !=(Aw.Sindri.Core.Boards.
 static Aw.Sindri.Core.Boards.TriageBoardIssue.operator ==(Aw.Sindri.Core.Boards.TriageBoardIssue? left, Aw.Sindri.Core.Boards.TriageBoardIssue? right) -> bool
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.InferencePort.get -> int?
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.InferencePort.init -> void
+Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferenceHost.get -> string?
+Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferenceHost.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferencePort.get -> int?
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.InferencePort.init -> void

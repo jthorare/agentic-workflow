@@ -114,7 +114,8 @@ internal sealed class EgressService(IEgressResolver resolver, IEgressDialer dial
     {
         var log = new EgressLog(Path.Combine(runDirectory, "egress.log"));
         log.Flush();
-        return (log, new EgressProxy(new EgressPolicy(network.Groups, resolver, network.Mode, network.LearnUntil, time), dialer, log, caps) { Denials = denials });
+        var policy = new EgressPolicy(network.Groups, resolver, network.Mode, network.LearnUntil, time) { InferenceHost = network.InferenceHost };
+        return (log, new EgressProxy(policy, dialer, log, caps) { Denials = denials });
     }
 
     private static void WriteWarning(string message) =>

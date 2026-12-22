@@ -23,6 +23,19 @@ public sealed class SandboxPlannerTests
     private static int IndexOf(SandboxPlan plan, string path, PlanMountKind kind) =>
         plan.Mounts.ToList().FindLastIndex(m => string.Equals(m.Path, path, StringComparison.Ordinal) && m.Kind == kind);
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("claude-code", "api.anthropic.com")]
+    [InlineData("codex", "api.openai.com")]
+    public void Metered_launch_removes_direct_provider_access(string target, string host)
+    {
+        var request = Req.ReadOnly with { Target = AgentId.From(target) };
+        var metered = Build(request with { InferencePort = 34211 }).Network;
+
+        Assert.Equal(host, metered.InferenceHost, StringComparer.Ordinal);
+        Assert.Null(HostGroups.Allowing(metered.Groups, host));
+        Assert.NotNull(HostGroups.Allowing(Build(request).Network.Groups, host));
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void Inference_port_adds_only_the_launchers_base_url_placeholder()
     {

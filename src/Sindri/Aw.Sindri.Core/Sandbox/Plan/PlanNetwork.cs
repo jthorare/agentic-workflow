@@ -21,6 +21,10 @@ public sealed record PlanNetwork(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? InferencePort { get; init; }
 
+    /// <summary>The upstream that only the metered listener may reach, even during network learning.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? InferenceHost { get; init; }
+
     /// <summary>True when macOS Seatbelt opens localhost TCP bind/inbound/outbound for an agent's embedded loopback server (Antigravity binds 127.0.0.1:0); external egress stays locked to the proxy.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AllowLoopback { get; init; }
