@@ -45,7 +45,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             if (!state.Value.IsLive)
             {
                 var ended = first ? state.Value with { FoundEnded = true } : state.Value;
-                return Ended(ended, SkillResultReader.Decide(Input(watch, SkillResultFiles.Read(resultFile), lastHandled: null, lastPrompt: null)), watch.Block);
+                return Ended(ended, FinalResult(watch, id, resultFile), watch.Block);
             }
 
             first = false;
@@ -61,6 +61,14 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
 
             _ = await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // Re-read even a previously handled question, but never accept an answer superseded by a prompt.
+    private SkillResultDecision FinalResult(SkillWatch watch, LaunchId id, string resultFile)
+    {
+        var file = SkillResultFiles.Read(resultFile);
+        var input = Input(watch, file, lastHandled: null, lastPrompt: file is null ? null : files.PromptedAt(id));
+        return SkillResultReader.Decide(input);
     }
 
     // One settled turn end: a finished result or a block-author bug ends the watch; a question or no result records 'launch.owner-waiting' once (redacted) and marks the launch waiting.
@@ -108,7 +116,10 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
 
         if (decision is not { Kind: SkillResultKind.Complete, Outcome: { } outcome })
         {
-            return new SkillNodeEnded(session, Outcome: null, Outputs: null, Failure: null);
+            return new SkillNodeEnded(session, Outcome: null, Outputs: null, Failure: null)
+            {
+                LostDetail = session.EndedAs == AgentSessionEnd.Lost ? LostDetail(decision) : null,
+            };
         }
 
         var outputs = new JsonObject();
@@ -120,6 +131,14 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
 
         return new SkillNodeEnded(session, outcome, outputs.ToJsonString(), Failure: null);
     }
+
+    private static string LostDetail(SkillResultDecision decision) => decision switch
+    {
+        { Reason: SkillWaitReason.Question, Text: { } text } => $"Answer the saved question: {Redactor.Default.Scrub(text).Text}",
+        { Reason: SkillWaitReason.Unreadable } => $"Invalid result ({decision.Error?.Code}): {Redactor.Default.Scrub(decision.Detail ?? string.Empty).Text}",
+        { Kind: SkillResultKind.Working } => "The result predates the latest prompt",
+        _ => "No current result file was available",
+    };
 
     private static SkillResultInput Input(SkillWatch watch, SkillResultFile? file, DateTimeOffset? lastHandled, DateTimeOffset? lastPrompt) =>
         new(file, watch.Skill, watch.Block, watch.Started, lastHandled, static path => File.Exists(path) || Directory.Exists(path)) { LastPrompt = lastPrompt };
