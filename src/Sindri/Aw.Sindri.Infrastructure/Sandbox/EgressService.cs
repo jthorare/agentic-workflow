@@ -34,8 +34,14 @@ internal sealed class EgressService(IEgressResolver resolver, IEgressDialer dial
             return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.NetForward, "the socket directory path is too long");
         }
 
+        return StartListeners(network, caps, denials, time, socat);
+    }
+
+    private Result<RunningEgress> StartListeners(PlanNetwork network, EgressCaps caps, DenialCounter? denials, TimeProvider? time, string socat)
+    {
         EgressListener? proxyListener = null;
         EgressListener? sindriListener = null;
+        EgressListener? inference = null;
         var started = false;
         try
         {
@@ -43,12 +49,16 @@ internal sealed class EgressService(IEgressResolver resolver, IEgressDialer dial
             _ = Directory.CreateDirectory(runDirectory);
             var (log, proxy) = Prepare(network, caps, denials, time);
             var forward = new EgressForward(network.SindriPort);
-#pragma warning disable CA2000 // ownership passes to RunningEgress, which disposes both
+#pragma warning disable CA2000 // ownership passes to RunningEgress, which disposes all listeners
             proxyListener = EgressListener.Start(Path.Combine(network.NetDir, EgressSocketDirectory.ProxySocket), proxy.Handle);
             sindriListener = EgressListener.Start(Path.Combine(network.NetDir, EgressSocketDirectory.SindriSocket), forward.Handle);
+            if (network.InferencePort is { } port)
+            {
+                inference = EgressListener.Start(Path.Combine(network.NetDir, "llm.sock"), new EgressForward(port).Handle);
+            }
 #pragma warning restore CA2000
             started = true;
-            return new RunningEgress(socat, network.NetDir, log, proxyListener, sindriListener, warn ?? WriteWarning) { Denials = denials };
+            return new RunningEgress(socat, network.NetDir, log, proxyListener, sindriListener, warn ?? WriteWarning) { Denials = denials, Inference = inference };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SocketException)
         {
@@ -58,7 +68,7 @@ internal sealed class EgressService(IEgressResolver resolver, IEgressDialer dial
         {
             if (!started)
             {
-                Undo(network.NetDir, proxyListener, sindriListener);
+                Undo(network.NetDir, proxyListener, sindriListener, inference);
             }
         }
     }

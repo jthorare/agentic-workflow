@@ -2,12 +2,18 @@ using System.Net;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Host.Proxy;
+using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Infrastructure.Telemetry;
+using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Tests.Sandbox.Egress;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Tests.Proxy;
@@ -15,6 +21,23 @@ namespace Aw.Sindri.Tests.Proxy;
 public sealed class LlmProxyServiceTests
 {
     private const string ValidLaunchId = "LCH-00000000000000000000000000000001";
+
+    [Fact, Trait("Lane", "unit")]
+    public void Json_and_fragmented_events_have_identical_usage()
+    {
+        var json = """{"model":"gpt-5","usage":{"input_tokens":18,"input_tokens_details":{"cached_tokens":8},"output_tokens":2}}""";
+        var single = new ProxyUsage(events: false);
+        single.Feed(Encoding.UTF8.GetBytes(json));
+        var streamed = new ProxyUsage(events: true);
+        var bytes = Encoding.UTF8.GetBytes($"event: response.completed\r\ndata: {json}\r\n\r\ndata: [DONE]");
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            streamed.Feed(bytes.AsSpan(i, 1));
+        }
+
+        Assert.Equal(new ModelTokens("gpt-5", 10, 8, 0, 2), single.Finish());
+        Assert.Equal(single.Finish(), streamed.Finish());
+    }
 
     [Fact]
     [Trait("Lane", "unit")]
@@ -103,10 +126,78 @@ public sealed class LlmProxyServiceTests
         Assert.Equal("real-secret", captured.Headers.GetValues("x-api-key").Single());
     }
 
+    [Theory]
+    [Trait("Lane", "integration")]
+    [InlineData("anthropic", "v1/messages", 78)]
+    [InlineData("openai", "v1/responses", 34)]
+    public async Task Stream_cost_matches_the_settled_reservation(string provider, string path, long cost)
+    {
+        using var temp = new TempDirectory();
+        var file = Path.Combine(temp.Path, "telemetry.db");
+        var cancellation = TestContext.Current.CancellationToken;
+        await using var db = new TelemetryDatabase(file, 10m);
+        Assert.True((await db.InitializeAsync(DateTimeOffset.UnixEpoch, cancellation)).IsSuccess);
+        var anthropic = string.Equals(provider, "anthropic", StringComparison.Ordinal);
+        var body = anthropic
+            ? "data: {\"message\":{\"model\":\"claude-sonnet-4\",\"usage\":{\"input_tokens\":10,\"cache_read_input_tokens\":10,\"cache_creation_input_tokens\":4}}}\n\ndata: {\"usage\":{\"output_tokens\":1}}\n\ndata: {\"usage\":{\"output_tokens\":2}}\n\n"
+            : "data: {\"response\":{\"model\":\"gpt-5\",\"usage\":{\"input_tokens\":18,\"input_tokens_details\":{\"cached_tokens\":8},\"output_tokens\":2}}}\n\n";
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "text/event-stream") });
+        var service = CreateService(db, new StubLaunchFiles(valid: true), handler);
+        var ctx = new DefaultHttpContext();
+        ctx.Request.Method = "POST";
+        ctx.Request.Body = new MemoryStream("{}"u8.ToArray());
+        ctx.Response.Body = new MemoryStream();
+        ctx.Request.Path = $"/sindri/proxy/{ValidLaunchId}/tok/{provider}/{path}";
+        await ProxyListener.Dispatch(ctx, service, ready: true);
+        ctx.Response.Body.Position = 0;
+        Assert.Equal(body, await new StreamReader(ctx.Response.Body).ReadToEndAsync(cancellation));
+
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={file};Pooling=false");
+        await connection.OpenAsync(cancellation);
+        await using var query = connection.CreateCommand();
+        query.CommandText = "SELECT input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_micro_usd, actual_micro_usd FROM proxy_calls p JOIN quota_reservations q ON q.id=p.reservation_id WHERE q.state=2";
+        await using var row = await query.ExecuteReaderAsync(cancellation);
+        Assert.True(await row.ReadAsync(cancellation));
+        Assert.Equal(10, row.GetInt64(0));
+        Assert.Equal(2, row.GetInt64(1));
+        Assert.Equal(anthropic ? 10 : 8, row.GetInt64(2));
+        Assert.Equal(anthropic ? 4 : 0, row.GetInt64(3));
+        Assert.Equal(cost, row.GetInt64(4));
+        Assert.Equal(cost, row.GetInt64(5));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Registered_listener_refuses_a_provider_that_the_launch_did_not_receive()
+    {
+        using var temp = new TempDirectory();
+        var services = new ServiceCollection();
+        var launches = new LaunchSecretRegistry();
+        launches.Put(LaunchId.From(ValidLaunchId), new Dictionary<string, string>(StringComparer.Ordinal) { ["OPENAI_BASE_URL"] = "assigned" });
+        var credentials = new FakeConnectionSecrets();
+        var pointer = credentials.Store(ConnectionName.Parse("anthropic:work").Value, new TokenSet("fixture", RefreshToken: null, ExpiresAt: null)).Value;
+        _ = services.AddLogging().AddSingleton(new LauncherOptions(temp.Path)).AddSingleton<ILaunchSecrets>(launches)
+            .AddSingleton<ILaunchFiles>(new StubLaunchFiles(valid: true)).AddSingleton<IConnectionSecrets>(credentials);
+        ProxyListener.Register(services, name => name switch
+        {
+            "AW_SINDRI_PROXY_ANTHROPIC" => pointer.ToString(),
+            "AW_SINDRI_PROXY_DAILY_USD" => "10",
+            _ => null,
+        });
+        await using var host = services.BuildServiceProvider();
+        Assert.Contains(host.GetServices<IHostedService>(), service => service is ProxyListener);
+        var db = host.GetRequiredService<TelemetryDatabase>();
+        Assert.True((await db.InitializeAsync(DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken)).IsSuccess);
+        var ctx = new DefaultHttpContext();
+        ctx.Request.Method = "POST";
+        ctx.Request.Path = $"/sindri/proxy/{ValidLaunchId}/tok/anthropic/v1/messages";
+        ctx.Response.Body = new MemoryStream();
+        await ProxyListener.Dispatch(ctx, host.GetRequiredService<LlmProxyService>(), ready: true);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, ctx.Response.StatusCode);
+    }
+
     private static LlmProxyService CreateService(TelemetryDatabase db, ILaunchFiles launchFiles, HttpMessageHandler handler) =>
         new(
             launchFiles,
-            db,
             db,
             new HttpMessageInvoker(handler),
             static (_, _, _) => Task.FromResult<string?>("real-secret"),

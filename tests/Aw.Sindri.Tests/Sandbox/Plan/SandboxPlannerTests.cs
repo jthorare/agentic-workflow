@@ -24,6 +24,17 @@ public sealed class SandboxPlannerTests
         plan.Mounts.ToList().FindLastIndex(m => string.Equals(m.Path, path, StringComparison.Ordinal) && m.Kind == kind);
 
     [Fact, Trait("Lane", "unit")]
+    public void Inference_port_adds_only_the_launchers_base_url_placeholder()
+    {
+        var plan = Build(Req.ReadOnly with { InferencePort = 34211 });
+        Assert.Equal(34211, plan.Network.InferencePort);
+        Assert.Null(Assert.Single(plan.Environment, entry => entry.Name == "ANTHROPIC_BASE_URL").Value);
+        Assert.DoesNotContain(plan.Environment, entry => entry.Name == "OPENAI_BASE_URL");
+        Assert.Contains("localhost:34211", SeatbeltProfile.Render(plan, Req.RunDirectory), StringComparison.Ordinal);
+        Assert.Null(Build(Req.ReadOnly).Network.InferencePort);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void ReadOnly_makes_only_the_run_directory_writable()
     {
         var plan = Build(Req.ReadOnly);

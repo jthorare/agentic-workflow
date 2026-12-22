@@ -1,12 +1,12 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Metrics;
 using System.Net.Http.Headers;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Billing;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Infrastructure.Telemetry;
 
 namespace Aw.Sindri.Host.Proxy;
 
@@ -14,13 +14,11 @@ namespace Aw.Sindri.Host.Proxy;
 /// Dedicated loopback LLM proxy for claude-code (anthropic) and codex (openai).
 /// Authenticates via per-launch path token (<see cref="ILaunchFiles.Verify"/>), refuses Origin,
 /// strips inbound auth/host/Sindri headers, injects upstream credentials, enforces stream/body caps,
-/// and records token usage to <see cref="IProxyCallWriter"/>.
+/// and records token usage alongside settlement.
 /// </summary>
-[SuppressMessage("Meziantou.Analyzer", "MA0182:Internal type is apparently never used", Justification = "Wired in subsequent proxy registration PR.")]
 internal sealed partial class LlmProxyService(
     ILaunchFiles launchFiles,
-    IQuotaLedgerStore quotaStore,
-    IProxyCallWriter proxyCallWriter,
+    TelemetryDatabase quotaStore,
     HttpMessageInvoker upstreamInvoker,
     Func<string, string, CancellationToken, Task<string?>> secretReader,
     ILogger<LlmProxyService> logger)
@@ -82,7 +80,7 @@ internal sealed partial class LlmProxyService(
     {
         if (context.Request.Headers.ContainsKey("Origin"))
         {
-            LogOriginRefused(logger, context.Request.Method, context.Request.Path);
+            LogOriginRefused(logger, context.Request.Method);
             await WriteErrorAsync(context, StatusCodes.Status403Forbidden, SindriErrors.OriginRefused.Code, "Origin header refused on proxy").ConfigureAwait(false);
             return false;
         }
@@ -124,82 +122,113 @@ internal sealed partial class LlmProxyService(
         Uri upstreamBase,
         string normalizedPath)
     {
-        QuotaReservation? reservation = null;
+        var credential = await secretReader(launchId, provider, context.RequestAborted).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(credential))
+        {
+            await WriteErrorAsync(context, StatusCodes.Status503ServiceUnavailable, SindriErrors.QuotaUnknown.Code, "Upstream credential unavailable").ConfigureAwait(false);
+            return;
+        }
+
+        var result = await quotaStore.ReserveAsync(launchId, 100_000, DateTimeOffset.UtcNow, context.RequestAborted).ConfigureAwait(false);
+        if (result.IsError)
+        {
+            var status = result.Error.Code == SindriErrors.QuotaUnknown.Code ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status429TooManyRequests;
+            await WriteErrorAsync(context, status, result.Error.Code, "Quota reservation refused").ConfigureAwait(false);
+            return;
+        }
+
+        await ForwardReserved(context, launchId, new UpstreamTarget(upstreamBase, normalizedPath, credential, provider), result.Value).ConfigureAwait(false);
+    }
+
+    private async Task ForwardReserved(HttpContext context, string launchId, UpstreamTarget target, QuotaReservation reservation)
+    {
+        using var stream = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+        stream.CancelAfter(TimeSpan.FromMinutes(15));
+        await ForwardWithHeartbeat(context, launchId, target, reservation, stream).ConfigureAwait(false);
+    }
+
+    private async Task ForwardWithHeartbeat(HttpContext context, string launchId, UpstreamTarget target, QuotaReservation reservation, CancellationTokenSource stream)
+    {
+        var renewal = Renew(reservation, stream);
         try
         {
-            var reserveResult = await quotaStore.ReserveAsync(launchId, 100_000, DateTimeOffset.UtcNow, context.RequestAborted).ConfigureAwait(false);
-            if (reserveResult.IsError)
+            var call = await SendAndStreamAsync(context, launchId, target, reservation, stream.Token).ConfigureAwait(false);
+            if (!await quotaStore.SettleCallAsync(reservation.Id, call, CancellationToken.None).ConfigureAwait(false))
             {
-                var status = reserveResult.Error.Code == SindriErrors.QuotaUnknown.Code
-                    ? StatusCodes.Status503ServiceUnavailable
-                    : StatusCodes.Status429TooManyRequests;
-                await WriteErrorAsync(context, status, reserveResult.Error.Code, reserveResult.Error.Message).ConfigureAwait(false);
-                return;
+                context.Abort();
             }
-
-            reservation = reserveResult.Value;
-
-            var secret = await secretReader(launchId, provider, context.RequestAborted).ConfigureAwait(false);
-            if (string.IsNullOrEmpty(secret))
-            {
-                await WriteErrorAsync(context, StatusCodes.Status503ServiceUnavailable, SindriErrors.QuotaUnknown.Code, "Upstream credential unavailable").ConfigureAwait(false);
-                return;
-            }
-
-            reservation = await SendAndStreamAsync(context, launchId, provider, new UpstreamTarget(upstreamBase, normalizedPath, secret), reservation).ConfigureAwait(false);
-            if (reservation is not null)
-            {
-                _ = await quotaStore.SettleAsync(reservation.Id, 0, DateTimeOffset.UtcNow, CancellationToken.None).ConfigureAwait(false);
-                reservation = null;
-            }
+        }
+        catch (Exception exception) when (exception is IOException or OperationCanceledException or HttpRequestException or InvalidDataException)
+        {
+            var interrupted = new ProxyCallRecord(Guid.NewGuid().ToString("N"), launchId, target.Provider, "unknown", 0, 0, 0, 0,
+                TelemetryDatabase.ToMicroUsd(reservation.WorstUsd), reservation.Id.Value, "Stream interrupted", DateTimeOffset.UtcNow);
+            _ = await quotaStore.SettleCallAsync(reservation.Id, interrupted, CancellationToken.None).ConfigureAwait(false);
+            context.Abort();
         }
         finally
         {
-            if (reservation is not null)
-            {
-                _ = await quotaStore.AbortedAsync(reservation.Id, 0, DateTimeOffset.UtcNow, CancellationToken.None).ConfigureAwait(false);
-            }
+            await stream.CancelAsync().ConfigureAwait(false);
+            await renewal.ConfigureAwait(false);
         }
     }
 
-    private readonly record struct UpstreamTarget(Uri BaseUri, string NormalizedPath, string Secret);
+    private async Task Renew(QuotaReservation reservation, CancellationTokenSource stream)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stream.Token).ConfigureAwait(false))
+            {
+                if (!await quotaStore.HeartbeatAsync(reservation.Id, DateTimeOffset.UtcNow, stream.Token).ConfigureAwait(false))
+                {
+                    await stream.CancelAsync().ConfigureAwait(false);
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stream.IsCancellationRequested)
+        {
+            // The request ended or reached its deadline.
+        }
+    }
 
-    private async Task<QuotaReservation?> SendAndStreamAsync(
+    private readonly record struct UpstreamTarget(Uri BaseUri, string NormalizedPath, string Secret, string Provider);
+
+    private async Task<ProxyCallRecord> SendAndStreamAsync(
         HttpContext context,
         string launchId,
-        string provider,
         UpstreamTarget target,
-        QuotaReservation reservation)
+        QuotaReservation reservation,
+        CancellationToken cancellationToken)
     {
-        if (context.Request.Body is null)
-        {
-            return reservation;
-        }
-
         using var ms = new MemoryStream();
-        await CopyBoundedAsync(context.Request.Body, ms, MaxRequestBodyBytes, context.RequestAborted).ConfigureAwait(false);
+        await CopyBoundedAsync(context.Request.Body, ms, MaxRequestBodyBytes, cancellationToken).ConfigureAwait(false);
         ms.Position = 0;
 
         using var upstreamReq = new HttpRequestMessage(new HttpMethod(context.Request.Method), new Uri(target.BaseUri, target.NormalizedPath));
-        CopySafeHeaders(context.Request, upstreamReq, provider, target.Secret);
+        CopySafeHeaders(context.Request, upstreamReq, target.Provider, target.Secret);
         upstreamReq.Content = new StreamContent(ms);
         if (!string.IsNullOrEmpty(context.Request.ContentType))
         {
             upstreamReq.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(context.Request.ContentType);
         }
 
-        using var upstreamResp = await upstreamInvoker.SendAsync(upstreamReq, context.RequestAborted).ConfigureAwait(false);
+        using var upstreamResp = await upstreamInvoker.SendAsync(upstreamReq, cancellationToken).ConfigureAwait(false);
         CopyResponseHeaders(context, upstreamResp);
 
-        var currentReservation = await StreamResponseBodyAsync(context, upstreamResp, reservation).ConfigureAwait(false);
-        var requestId = upstreamResp.Headers.TryGetValues("request-id", out var reqIds)
-            ? reqIds.FirstOrDefault() ?? Guid.NewGuid().ToString("N")
-            : Guid.NewGuid().ToString("N");
+        var usage = await StreamResponseBodyAsync(context, upstreamResp, cancellationToken).ConfigureAwait(false);
+        var requestId = upstreamResp.Headers.TryGetValues("request-id", out var ids) || upstreamResp.Headers.TryGetValues("x-request-id", out ids)
+            ? ids.FirstOrDefault() : null;
+        return Measure(requestId ?? Guid.NewGuid().ToString("N"), launchId, target.Provider, reservation, (usage, upstreamResp.IsSuccessStatusCode));
+    }
 
-        await proxyCallWriter.EnqueueProxyCallAsync(
-            new ProxyCallRecord(requestId, launchId, provider, "unknown", 0, 0, 0, 0, 0, currentReservation?.Id.Value, ErrorSummary: null, DateTimeOffset.UtcNow),
-            CancellationToken.None).ConfigureAwait(false);
-
-        return currentReservation;
+    private static ProxyCallRecord Measure(string requestId, string launchId, string provider, QuotaReservation reservation, (ModelTokens? Usage, bool Success) response)
+    {
+        var usage = response.Usage ?? new ModelTokens("unknown", 0, 0, 0, 0);
+        var spend = Budgets.Spend([usage]);
+        var measured = spend.Basis == SpendBasis.PriceTable;
+        var cost = measured ? spend.Usd : response.Success ? reservation.WorstUsd : 0m;
+        return new ProxyCallRecord(requestId, launchId, provider, usage.Model, usage.Input, usage.Output, usage.CacheRead, usage.CacheWrite,
+            TelemetryDatabase.ToMicroUsd(cost), reservation.Id.Value, measured ? null : "Usage or price unavailable", DateTimeOffset.UtcNow);
     }
 }

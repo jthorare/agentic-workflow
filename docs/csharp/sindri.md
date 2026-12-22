@@ -152,6 +152,28 @@ only a live file that doesn't load, and `profile.modelPick` (`on` or `off`) come
 `<home>/approved` folder is removed once at the first start, after one ledger note, and `profile.approved` events already in the
 ledger stay as history (the projector reads and ignores them).
 
+## Metering sandboxed inference calls
+
+To opt in, set the following variables on the process that starts `sindri serve` and restart it.
+Leave both provider pointers unset to retain the existing launch behavior.
+
+| Variable | Value |
+|---|---|
+| `AW_SINDRI_PROXY_ANTHROPIC` | A Sindri connection secret pointer for Claude Code, such as `keychain:sindri-connection/anthropic.work` |
+| `AW_SINDRI_PROXY_OPENAI` | A Sindri connection secret pointer for Codex |
+| `AW_SINDRI_PROXY_DAILY_USD` | The shared daily budget in USD, required when either pointer is set |
+
+Use a pointer to a stored Sindri token set. Never put a raw upstream key in these variables.
+For configured providers, the sandbox supplies the launch-specific base URL through the same channel as the launch secret.
+The host binds a separate loopback listener on a free port. It accepts POST requests to the provider's inference path only.
+An invalid launch proof returns 403. An unreadable credential or unavailable database returns 503.
+
+The proxy reserves 100,000 micro-USD per request. It renews the lease every minute and writes usage and settlement together in
+`telemetry.db`. It uses the local `Budgets` price table. OpenAI input excludes its cached portion before pricing.
+An interrupted call or a successful response without a usable price or usage report counts against the budget at the reservation
+amount. The `error_summary` column identifies these estimates. This measures requests that reach the proxy. It does not query
+the provider's remaining subscription balance.
+
 ## Host lease
 
 One control plane per host (design spec §9.1, factory addendum §17.22 D2). The lease is one row in `ledger.db`: holder

@@ -41,7 +41,7 @@ internal static class ServeCommand
 
         var app = LoopbackBinding.Build([], environment, clock, services =>
         {
-            _ = services.AddSindriServe();
+            Proxy.ProxyListener.Register(services.AddSindriServe(), environment);
             configure?.Invoke(services);   // tests only: Program passes nothing
         });
         await using (app.ConfigureAwait(false))

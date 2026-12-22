@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using Aw.Sindri.Core.Billing;
+using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Host.Proxy;
 
@@ -45,19 +45,22 @@ internal sealed partial class LlmProxyService
         _ = context.Response.Headers.Remove("transfer-encoding");
     }
 
-    private async Task<QuotaReservation?> StreamResponseBodyAsync(
+    private static async Task<ModelTokens?> StreamResponseBodyAsync(
         HttpContext context,
         HttpResponseMessage upstreamResp,
-        QuotaReservation reservation)
+        CancellationToken cancellationToken)
     {
-        var respStream = await upstreamResp.Content.ReadAsStreamAsync(context.RequestAborted).ConfigureAwait(false);
+        var respStream = await upstreamResp.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         await using (respStream.ConfigureAwait(false))
         {
+            using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var usage = new ProxyUsage(string.Equals(upstreamResp.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase));
             var buffer = new byte[16 * 1024];
             long totalBytes = 0;
             while (true)
             {
-                var read = await respStream.ReadAsync(buffer, context.RequestAborted).ConfigureAwait(false);
+                idle.CancelAfter(TimeSpan.FromSeconds(120));
+                var read = await respStream.ReadAsync(buffer, idle.Token).ConfigureAwait(false);
                 if (read == 0)
                 {
                     break;
@@ -66,20 +69,14 @@ internal sealed partial class LlmProxyService
                 totalBytes += read;
                 if (totalBytes > MaxResponseStreamBytes)
                 {
-                    break;
+                    throw new InvalidDataException("Response exceeds stream limit.");
                 }
 
-                var alive = await quotaStore.HeartbeatAsync(reservation.Id, DateTimeOffset.UtcNow, context.RequestAborted).ConfigureAwait(false);
-                if (!alive)
-                {
-                    _ = await quotaStore.AbortedAsync(reservation.Id, 0, DateTimeOffset.UtcNow, CancellationToken.None).ConfigureAwait(false);
-                    return null;
-                }
-
-                await context.Response.Body.WriteAsync(buffer.AsMemory(0, read), context.RequestAborted).ConfigureAwait(false);
+                usage.Feed(buffer.AsSpan(0, read));
+                await context.Response.Body.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
             }
 
-            return reservation;
+            return usage.Finish();
         }
     }
 
@@ -87,15 +84,11 @@ internal sealed partial class LlmProxyService
     {
         foreach (var header in source.Headers)
         {
-            if (string.Equals(header.Key, "Authorization", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(header.Key, "x-api-key", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(header.Key, "Host", StringComparison.OrdinalIgnoreCase) ||
-                header.Key.StartsWith("X-Sindri-", StringComparison.OrdinalIgnoreCase))
+            if (header.Key.Equals("Accept", StringComparison.OrdinalIgnoreCase) || header.Key.StartsWith("anthropic-", StringComparison.OrdinalIgnoreCase) ||
+                header.Key.Equals("OpenAI-Beta", StringComparison.OrdinalIgnoreCase))
             {
-                continue;
+                _ = target.Headers.TryAddWithoutValidation(header.Key, [.. header.Value]);
             }
-
-            _ = target.Headers.TryAddWithoutValidation(header.Key, [.. header.Value]);
         }
 
         if (string.Equals(provider, "anthropic", StringComparison.OrdinalIgnoreCase))
@@ -149,8 +142,8 @@ internal sealed partial class LlmProxyService
         await context.Response.WriteAsync(Encoding.UTF8.GetString(buffer.WrittenSpan), context.RequestAborted).ConfigureAwait(false);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "SND-API-008 {Method} {Path} refused: Origin header on proxy")]
-    private static partial void LogOriginRefused(ILogger logger, string method, PathString path);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "SND-API-008 {Method} refused: Origin header on proxy")]
+    private static partial void LogOriginRefused(ILogger logger, string method);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "SND-AUTH-003 proxy refused for launch '{LaunchId}'")]
     private static partial void LogAuthRefused(ILogger logger, string launchId);
