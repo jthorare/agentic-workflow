@@ -76,7 +76,6 @@ internal sealed partial class TmuxTerminalPaneSource
                 return SindriErrors.AgentPaneGone.With("tmux refused the call");
             }
 
-            _ = _kick.Release();   // capture right away instead of waiting for the next tick
             return Unit.Value;
         }
 
