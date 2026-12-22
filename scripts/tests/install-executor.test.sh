@@ -29,8 +29,9 @@ cat > "$work/bin/codex" <<'STUB'
 f="$CODEX_HOME/executor"
 case "$2" in
   add) [ -z "${FAIL_CODEX:-}" ] || exit 1; shift 4; printf '%s' "$1" > "$f" ;;
-  get) [ -f "$f" ] || exit 1; jq -n --arg c "$(cat "$f")" '{transport: {command: $c}}' ;;
+  get) [ -z "${BROKEN_CODEX:-}" ] && [ -f "$f" ] || exit 1; jq -n --arg c "$(cat "$f")" '{transport: {command: $c}}' ;;
   remove) rm -f "$f" ;;
+  list) [ -z "${BROKEN_CODEX:-}" ] || exit 1; if [ -f "$f" ]; then echo '[{"name":"executor"}]'; else echo '[]'; fi ;;
 esac
 STUB
 chmod +x "$work/bin/claude" "$work/bin/codex"
@@ -59,4 +60,24 @@ rc=0
 FAIL_CODEX=1 run || rc=$?
 [ "$rc" = 1 ]
 [ ! -e "$marker" ] && [ -z "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" ]
-echo "PASS: executor on, off, user entry kept, rollback"
+# A codex that cannot be read is never overwritten or removed.
+printf mine > "$CODEX_HOME/executor"
+rc=0
+BROKEN_CODEX=1 run || rc=$?
+[ "$rc" = 1 ] && [ "$(cat "$CODEX_HOME/executor")" = mine ]
+[ ! -e "$marker" ] && [ -z "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" ]
+rc=0
+BROKEN_CODEX=1 run --uninstall || rc=$?
+[ "$rc" = 1 ] && [ "$(cat "$CODEX_HOME/executor")" = mine ]
+rm -f "$CODEX_HOME/executor"
+
+# A config whose mcpServers is not an object is left byte for byte, on register and on removal.
+bad='{"mcpServers":"mine","other":1}'
+echo "$bad" > "$CURSOR_DIR/mcp.json"
+echo "$bad" > "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json"
+run --providers cursor || true
+run --providers antigravity || true
+run --providers cursor,antigravity --uninstall || true
+[ "$(cat "$CURSOR_DIR/mcp.json")" = "$bad" ]
+[ "$(cat "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json")" = "$bad" ]
+echo "PASS: executor on, off, user entry kept, rollback, unreadable entry and bad config left alone"

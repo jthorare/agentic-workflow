@@ -26,6 +26,23 @@
 AW_STATE_ROOT="${AW_STATE_DIR:-${AW_STATE_ROOT:-$HOME/.agentic-workflow}}"
 export AW_STATE_DIR="$AW_STATE_ROOT"   # so the install scripts setup.sh runs see the same root
 
+# Replace a user's JSON config with a candidate, only when the candidate parses as one object. The candidate is copied next
+# to the real file (a symlink is followed, so a dotfiles link stays one) and moved over it, so a failure leaves the old file.
+# Usage: aw_replace_json <config> <candidate>. Returns 1 and leaves the config alone otherwise.
+aw_replace_json() {
+  local file="$1" next="$2" link staged
+  jq -es 'length == 1 and (.[0] | type == "object")' "$next" >/dev/null 2>&1 || return 1
+  while [ -L "$file" ]; do
+    link="$(readlink "$file")" || return 1
+    case "$link" in /*) file="$link" ;; *) file="$(dirname "$file")/$link" ;; esac
+  done
+  staged="$file.aw-tmp.$$"
+  if [ -e "$file" ]; then cp -p "$file" "$staged" || return 1; fi
+  if cat "$next" > "$staged" && mv "$staged" "$file"; then return 0; fi
+  rm -f "$staged"
+  return 1
+}
+
 aw_dry() { [ "${AW_DRY_RUN:-0}" = "1" ]; }
 
 # Run a command, or print it in dry-run mode.
