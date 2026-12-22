@@ -23,9 +23,9 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
     // The Claude Code list is the write set of spike item 2, minus the two login files (rename-written, so they live in the copy directory); a test compares it with the spike.
     private static readonly string[] _claudeScratch = ["projects", "sessions", "session-env", "shell-snapshots", "file-history", "todos", "history.jsonl", "backups", "cache", "state", "mcp-needs-auth-cache.json", ".last-update-result.json", ".last-cleanup"];
 
-    // Codex writes many runtime files/dirs (SQLite DBs, locks, app-server-control, mcp-oauth-locks, session_index.jsonl, *_usage.json, models_cache.json, version.json, etc.)
+    // Codex writes many runtime files/dirs (SQLite DBs, locks, installation_id, app-server-control, mcp-oauth-locks, session_index.jsonl, *_usage.json, models_cache.json, version.json, etc.)
     // inside CODEX_HOME. Allowlist only static config entries read-only so new Codex runtime files never fail sandboxed runs with EPERM/EROFS.
-    private static readonly string[] _codexReadOnlyConfig = ["config.toml", "AGENTS.md", "agents", "hooks", "rules", "skills", "packages", "plugins", ".hook-trust", "installation_id"];
+    private static readonly string[] _codexReadOnlyConfig = ["config.toml", "AGENTS.md", "agents", "hooks", "rules", "skills", "packages", "plugins", ".hook-trust"];
 
     private readonly OwnerCopyOptions _options;
     private readonly TimeProvider _clock;
