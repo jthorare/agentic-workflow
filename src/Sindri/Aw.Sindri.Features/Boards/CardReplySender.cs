@@ -26,7 +26,7 @@ internal sealed class CardReplySender(QuestionDelivery questions, ICardReplyTerm
             return (CardReplySend.Sent, null);
         }
 
-        return Refusals.Contains(delivered.Error.Code) ? (CardReplySend.Refused, delivered.Error) : (CardReplySend.Unknown, delivered.Error);
+        return _refusals.Contains(delivered.Error.Code) ? (CardReplySend.Refused, delivered.Error) : (CardReplySend.Unknown, delivered.Error);
     }
 
     // the errors that prove the workflow took nothing
