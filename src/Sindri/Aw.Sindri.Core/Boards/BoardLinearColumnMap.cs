@@ -29,8 +29,7 @@ public static class BoardLinearColumnMap
 
         return (stateType?.Trim().ToLowerInvariant()) switch
         {
-            "canceled" => alreadyOnBoard ? Find(columns, Done) ?? columns[^1] : null,
-            "completed" => Find(columns, Done) ?? columns[^1],
+            "canceled" or "completed" or "duplicate" => alreadyOnBoard ? Find(columns, Done) ?? columns[^1] : null,
             "started" => Find(columns, InProgress) ?? columns[0],
             "triage" or "backlog" or "unstarted" => Find(columns, Backlog) ?? Find(columns, ToDo) ?? columns[0],
             _ => columns[0],

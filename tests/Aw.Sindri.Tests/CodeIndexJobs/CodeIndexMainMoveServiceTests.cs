@@ -1,3 +1,4 @@
+using Aw.CodeIndex.Core;
 using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Services;
@@ -111,15 +112,73 @@ public sealed class CodeIndexMainMoveServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_repo_off_its_default_branch_that_has_an_index_starts_nothing_until_the_checkout_is_back_on_the_default_branch_gh3181()
+    public async Task A_repo_off_its_default_branch_whose_index_is_behind_the_default_tip_rebuilds_at_the_tip_gh5614()
     {
         _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
-        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.New);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.New);
 
-        var result = await Run();
+        _ = await Run();
+
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_repo_off_its_default_branch_whose_index_is_at_the_default_tip_starts_nothing_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.Old);
+
+        _ = await Run();
 
         Assert.Empty(_start.Requests);
-        Assert.Contains("demo", result.Value.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_changed_structure_stamp_rebuilds_that_repo_at_the_default_tip_off_the_default_branch_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.Old);
+
+        _ = await Run();
+
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.Old.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_repo_with_an_unchanged_stamp_is_not_rebuilt_when_another_repos_stamp_changed_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithIndex(CodeIndexJobsRig.Other, CodeIndexJobsRig.Old)
+            .WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true).With(CodeIndexJobsRig.Other, CodeIndexJobsRig.Old, onDefaultBranch: true);
+
+        _ = await Run();
+
+        Assert.Equal(["demo"], [.. _start.Requests.Select(static r => r.Repo)], StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_second_tick_after_the_stamp_rebuild_starts_nothing_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.Old);
+        _ = await Run();
+        _start.Requests.Clear();
+        _ = _rig.Index.WithStructureStamps(CodeIndexJobsRig.Demo, "fake-2:bbbb", "fake-2:bbbb");   // the rebuild wrote the new stamp
+
+        _ = await Run();
+
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_checkout_on_main_behind_the_default_tip_with_the_index_at_the_tip_starts_nothing_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true, defaultTip: CodeIndexJobsRig.New);
+
+        _ = await Run();
+
+        Assert.Empty(_start.Requests);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -172,6 +231,45 @@ public sealed class CodeIndexMainMoveServiceTests
         var alarm = await Run();
 
         Assert.Equal(SindriErrors.ServiceFailed.Code, alarm.Error.Code);
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_stamp_read_is_no_news_and_starts_nothing_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _rig.Index.StructureStampsError = CodeIndexErrors.IndexNotBuilt.With("unreadable");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true);
+
+        var result = await Run();
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task One_repos_unreadable_stamp_does_not_hide_another_repos_change_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithIndex(CodeIndexJobsRig.Other, CodeIndexJobsRig.Old)
+            .WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb").WithUnreadableStamp(CodeIndexJobsRig.Other);
+        _rig.Index.StructureStampsError = CodeIndexErrors.IndexNotBuilt.With("unreadable");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true).With(CodeIndexJobsRig.Other, CodeIndexJobsRig.Old, onDefaultBranch: true);
+
+        _ = await Run();
+
+        Assert.Equal(["demo"], [.. _start.Requests.Select(static r => r.Repo)], StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stamp_triggered_rebuild_still_backs_off_after_a_failed_build_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true);
+        _rig.Job("demo", JobState.Failed, _minute);
+
+        var result = await Run();
+
+        Assert.True(result.IsSuccess);
         Assert.Empty(_start.Requests);
     }
 

@@ -40,6 +40,12 @@ public interface ICodeIndex
     /// <returns>One entry per repo in scope; a missing or damaged index has a null commit.</returns>
     public ValueTask<Result<IReadOnlyList<RecordedHead>>> Heads(CodeIndexScope scope, CancellationToken cancellationToken);
 
+    /// <summary>Whether each index was built under other indexing rules than the current build would use: the stored structure stamp against the one a build would write now. Stored state and the registered parsers only: no git, no build.</summary>
+    /// <param name="scope">The caller's repos.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>One entry per repo in scope; a missing or damaged index is not changed (it has no recorded head, so it rebuilds anyway). The facade answers SND-CODEIDX-013 when it has no parsers registered.</returns>
+    public ValueTask<Result<IReadOnlyList<StructureStampCheck>>> StructureStamps(CodeIndexScope scope, CancellationToken cancellationToken);
+
     /// <summary>Which unavailable layers can be built now: the same lock and tool check the build does, no work.</summary>
     /// <param name="scope">The caller's repos.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

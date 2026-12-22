@@ -18,7 +18,12 @@ internal sealed partial class BoardView : UserControl
     public BoardView()
     {
         InitializeComponent();
-        _peekTick.Tick += (_, _) => Hub?.PeekTerminal.Tick();
+        _peekTick.Tick += (_, _) =>
+        {
+            Hub?.PeekTerminal.Tick();
+            Hub?.DetailTerminal.Tick();
+        };
+        WireRunProgressTimer();
         DataContextChanged += OnBoardDataContextChanged;
         DetachedFromVisualTree += (_, _) => _peekTick.Stop();
         SizeChanged += OnViewportSizeChanged;
@@ -28,6 +33,7 @@ internal sealed partial class BoardView : UserControl
         AddHandler(PointerMovedEvent, OnBoardPointerMoved);
         AddHandler(PointerReleasedEvent, OnBoardPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerCaptureLostEvent, OnBoardPointerCaptureLost);
+        BoardPeekTerminal.WheelScrolled += (_, e) => _ = Hub?.ScrollPeekWheel(e.Lines, e.Column, e.Row);
     }
 
     private void OnBoardDataContextChanged(object? sender, EventArgs e)
@@ -35,6 +41,7 @@ internal sealed partial class BoardView : UserControl
         if (_wiredHub is not null)
         {
             _wiredHub.DrawPeekFrame = null;
+            _wiredHub.DrawDetailFrame = null;
             _wiredHub.PropertyChanged -= OnHubPropertyChanged;
         }
 
@@ -42,8 +49,9 @@ internal sealed partial class BoardView : UserControl
         if (_wiredHub is not null)
         {
             _wiredHub.DrawPeekFrame = grid => BoardPeekTerminal.PaneDrawing.Draw(grid);
+            _wiredHub.DrawDetailFrame = grid => BoardCardDetail.ChatTerminal.PaneDrawing.Draw(grid);
             _wiredHub.PropertyChanged += OnHubPropertyChanged;
-            _peekTick.IsEnabled = _wiredHub.HasPeek;
+            _peekTick.IsEnabled = _wiredHub.HasPeek || _wiredHub.HasDetailChat;
         }
         else
         {
@@ -53,9 +61,10 @@ internal sealed partial class BoardView : UserControl
 
     private void OnHubPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.HasPeek), StringComparison.Ordinal))
+        if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.HasPeek), StringComparison.Ordinal)
+            || string.Equals(e.PropertyName, nameof(BoardHubViewModel.HasDetailChat), StringComparison.Ordinal))
         {
-            _peekTick.IsEnabled = Hub?.HasPeek == true;
+            _peekTick.IsEnabled = Hub?.HasPeek == true || Hub?.HasDetailChat == true;
         }
     }
 
@@ -213,6 +222,14 @@ internal sealed partial class BoardView : UserControl
         if (Hub is { } hub)
         {
             _ = await hub.MakeRexWallAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnRestoreRexWall(object? sender, RoutedEventArgs e)
+    {
+        if (Hub is { } hub)
+        {
+            _ = await hub.RestoreRexWallAsync(CancellationToken.None).ConfigureAwait(true);
         }
     }
 

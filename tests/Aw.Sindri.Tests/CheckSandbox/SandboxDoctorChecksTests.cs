@@ -146,6 +146,54 @@ public sealed class SandboxDoctorChecksTests
         Assert.DoesNotContain(rows, r => string.Equals(r.Name, "sandbox:attended", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task Global_sandbox_mode_off_warns_without_running_blockers_or_attended_row()
+    {
+        var rows = await Run(
+            new Report(Blocker(new(SindriErrors.LaunchSandboxUnavailable, SandboxReasons.NoUserManager))),
+            settings: new SandboxSettings(Mode: SandboxMode.Off));
+
+        var row = Assert.Single(rows, IsProbeRow);
+        Assert.Equal(("sandbox", CheckState.Warn), (row.Name, row.State));
+        Assert.Contains("sandbox.mode: off", row.Detail, StringComparison.Ordinal);
+        Assert.Null(row.Fix);
+        Assert.DoesNotContain(rows, r => string.Equals(r.Name, "sandbox:attended", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Per_repo_sandbox_mode_off_keeps_probe_and_warns_on_mode_row()
+    {
+        var settings = new SandboxSettings(Repos: new Dictionary<string, SandboxRepoSettings>(StringComparer.Ordinal)
+        {
+            ["web"] = new(Mode: SandboxMode.Off),
+            ["api"] = new(Mode: SandboxMode.Enforce),
+        });
+
+        var rows = await Run(new Report(), settings: settings);
+
+        Assert.Equal(CheckState.Ok, Row(rows, "sandbox").State);
+        var mode = Row(rows, "sandbox:mode");
+        Assert.Equal(CheckState.Warn, mode.State);
+        Assert.Contains("web", mode.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("api", mode.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Global_sandbox_mode_off_with_enforced_repo_override_runs_probe_and_reports_override()
+    {
+        var settings = new SandboxSettings(
+            Mode: SandboxMode.Off,
+            Repos: new Dictionary<string, SandboxRepoSettings>(StringComparer.Ordinal) { ["secure"] = new(Mode: SandboxMode.Enforce) });
+
+        var rows = await Run(new Report(), settings: settings);
+
+        Assert.Equal(CheckState.Ok, Row(rows, "sandbox").State);
+        var mode = Row(rows, "sandbox:mode");
+        Assert.Equal(CheckState.Warn, mode.State);
+        Assert.Contains("sandbox.mode: off", mode.Detail, StringComparison.Ordinal);
+        Assert.Contains("secure", mode.Detail, StringComparison.Ordinal);
+    }
+
     private sealed class Machine(long ram) : ISandboxMachine
     {
         public long RamBytes => ram;

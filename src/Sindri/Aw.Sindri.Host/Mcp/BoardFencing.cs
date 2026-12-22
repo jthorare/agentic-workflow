@@ -25,4 +25,6 @@ internal sealed class BoardFencing(JsonSerializerOptions json) : IBoardFencing
     public IResult BindingWritten(BoardBindingResponse binding) => McpFencing.JsonResult(binding, json, FencePlan.BoardBinding);
 
     public IResult BoardSettings(BoardSettingsResponse settings) => McpFencing.JsonResult(settings, json, FencePlan.BoardCreated);
+
+    public IResult BoardArchived(ArchiveBoardResponse archived) => McpFencing.JsonResult(archived, json, FencePlan.BoardCreated);
 }

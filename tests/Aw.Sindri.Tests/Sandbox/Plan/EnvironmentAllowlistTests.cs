@@ -39,7 +39,7 @@ public sealed class EnvironmentAllowlistTests
         Assert.All(EnvironmentAllowlist.Names, n => Assert.False(string.IsNullOrWhiteSpace(n.Value), n.Key));
         Assert.DoesNotContain("AW_HEAVY_LOCK_HELD", EnvironmentAllowlist.Names.Keys, StringComparer.Ordinal);
         Assert.DoesNotContain("NVM_DIR", EnvironmentAllowlist.Names.Keys, StringComparer.Ordinal);   // rev 7: node was the TS judge's
-        foreach (var name in new[] { "PATH", "HOME", "LANG", "TERM", "TMPDIR", "USER", "SHELL", "DOTNET_ROOT", "DOTNET_CLI_HOME", "NUGET_PACKAGES", "GH_CONFIG_DIR", "npm_config_ignore_scripts", "GIT_CONFIG_GLOBAL", "AW_SANDBOX", "AW_SANDBOX_PLAN", "AW_SINDRI_LAUNCH_SECRET", "HTTPS_PROXY", "NO_PROXY", "DOTNET_PROCESSOR_COUNT", "MSBUILDDISABLENODEREUSE", "DOTNET_CLI_USE_MSBUILD_SERVER" })
+        foreach (var name in new[] { "PATH", "HOME", "LANG", "TERM", "TMPDIR", "TMPPREFIX", "USER", "SHELL", "DOTNET_ROOT", "DOTNET_CLI_HOME", "NUGET_PACKAGES", "GH_CONFIG_DIR", "npm_config_ignore_scripts", "GIT_CONFIG_GLOBAL", "AW_SANDBOX", "AW_SANDBOX_PLAN", "AW_SINDRI_PR_BRANCH", "AW_SINDRI_LAUNCH_SECRET", "HTTPS_PROXY", "NO_PROXY", "DOTNET_PROCESSOR_COUNT", "MSBUILDDISABLENODEREUSE", "DOTNET_CLI_USE_MSBUILD_SERVER" })
         {
             Assert.Contains(name, EnvironmentAllowlist.Names.Keys, StringComparer.Ordinal);
         }

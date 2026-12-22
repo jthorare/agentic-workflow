@@ -13,13 +13,13 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
 /// <param name="registry">The tracked worktrees.</param>
-/// <param name="inspector">The disk and git reads.</param>
+/// <param name="reads">The disk and git reads, each within the list's time limit.</param>
 /// <param name="sizes">The measured folder sizes; a read never walks a folder.</param>
 /// <param name="pulls">The PR state of each worktree's branch, from stored records.</param>
 /// <param name="folders">The folders' real paths and the live session in each.</param>
 /// <param name="logger">Where a PR read that threw is logged.</param>
 internal sealed partial class ListWorktreesService(
-    WorktreeAccess access, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeSizes sizes, IWorktreePulls pulls, WorktreeFolders folders, ILogger<ListWorktreesService> logger)
+    WorktreeAccess access, IWorktreeRegistry registry, WorktreeReads reads, IWorktreeSizes sizes, IWorktreePulls pulls, WorktreeFolders folders, ILogger<ListWorktreesService> logger)
     : IService<ListWorktreesRequest, ListWorktreesResponse>
 {
     public async ValueTask<Result<ListWorktreesResponse>> Handle(ListWorktreesRequest request, CancellationToken cancellationToken)
@@ -38,8 +38,8 @@ internal sealed partial class ListWorktreesService(
             return failed.Error;
         }
 
-        var views = await Collect(repo?.Value, request.Stale, cancellationToken).ConfigureAwait(false);
-        return new ListWorktreesResponse(await Filled(views, cancellationToken).ConfigureAwait(false), WorktreeNames.PerRepoCap);
+        var (views, unreadRepos) = await Collect(repo?.Value, request.Stale, cancellationToken).ConfigureAwait(false);
+        return new ListWorktreesResponse(await Filled(views, cancellationToken).ConfigureAwait(false), WorktreeNames.PerRepoCap, unreadRepos);
     }
 
     // the three fields the registry and git don't know: each from its own source, null when the source has nothing
@@ -73,34 +73,39 @@ internal sealed partial class ListWorktreesService(
     [LoggerMessage(Level = LogLevel.Warning, Message = "The worktree list has no PR states: the read threw {Type}: {Detail}")]
     private static partial void LogNoPrStates(ILogger logger, string type, string detail);
 
-    private async ValueTask<List<WorktreeView>> Collect((string Name, string Root)? repo, bool stale, CancellationToken cancellationToken)
+    private async ValueTask<(List<WorktreeView> Views, IReadOnlyList<string>? UnreadRepos)> Collect((string Name, string Root)? repo, bool stale, CancellationToken cancellationToken)
     {
         var tracked = (await registry.List(cancellationToken).ConfigureAwait(false)).Where(w => repo is not { } one || string.Equals(w.Repo, one.Name, StringComparison.Ordinal)).ToList();
         var mergedHeads = await ReadPullMap(ct => pulls.MergedHeads(tracked, ct), cancellationToken).ConfigureAwait(false);
-        var views = new List<WorktreeView>();
-        foreach (var worktree in tracked)
-        {
-            var state = await WorktreeMergedHead.Inspect(inspector, worktree, mergedHeads.GetValueOrDefault(worktree.Ref), cancellationToken).ConfigureAwait(false);
-            views.Add(WorktreeAccess.View(worktree, state));
-        }
-
         List<(string Name, string Root)> roots = repo is { } named ? [named] : [.. tracked.Select(static w => (Name: w.Repo, Root: w.RepoRoot)).Distinct()];
-        views.AddRange(await Orphans(roots, tracked, cancellationToken).ConfigureAwait(false));
-        return stale ? [.. views.Where(static v => v.Reclaimable || v.Missing || !v.Tracked)] : views;
+        var untracked = Orphans(roots, tracked, cancellationToken).AsTask();   // why beside the states: both share the list's limit, and neither may use it up before the other starts
+        var states = await reads.States(tracked, mergedHeads, cancellationToken).ConfigureAwait(false);
+        var (orphans, unreadRepos) = await untracked.ConfigureAwait(false);
+        var views = tracked.Select((worktree, i) => WorktreeAccess.View(worktree, states[i])).ToList();
+        views.AddRange(orphans);
+        return (stale ? [.. views.Where(static v => v.Reclaimable || v.Missing || v.NotRead || !v.Tracked)] : views, unreadRepos);
     }
 
-    private async ValueTask<List<WorktreeView>> Orphans(List<(string Name, string Root)> roots, List<ManagedWorktree> tracked, CancellationToken cancellationToken)
+    private async ValueTask<(List<WorktreeView> Views, IReadOnlyList<string>? UnreadRepos)> Orphans(List<(string Name, string Root)> roots, List<ManagedWorktree> tracked, CancellationToken cancellationToken)
     {
         var paths = folders.Tracked(tracked);
         var views = new List<WorktreeView>();
-        foreach (var (name, root) in roots)
+        var unread = new HashSet<string>(StringComparer.Ordinal);
+        var found = await Task.WhenAll(roots.Select(r => reads.Untracked(r.Root, paths, cancellationToken).AsTask())).ConfigureAwait(false);
+        foreach (var ((name, _), orphans) in roots.Zip(found))
         {
-            foreach (var orphan in await inspector.Untracked(root, paths, cancellationToken).ConfigureAwait(false))
+            if (orphans is null)
+            {
+                _ = unread.Add(name);
+                continue;
+            }
+
+            foreach (var orphan in orphans)
             {
                 views.Add(new WorktreeView(WorktreeId: null, orphan.Path, name, orphan.Branch, string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty));
             }
         }
 
-        return views;
+        return (views, unread.Count == 0 ? null : [.. unread.Order(StringComparer.Ordinal)]);
     }
 }

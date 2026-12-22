@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
 
 namespace Aw.Sindri.Infrastructure.Launch;
@@ -31,14 +32,22 @@ internal static class SandboxPolicyFiles
         };
     }
 
-    /// <summary>The '-c' overrides a sandboxed Codex Step adds: it never asks (nobody is there), and a Step that writes its worktree loses the network.</summary>
+    /// <summary>
+    /// The '-c' overrides a sandboxed Codex Step adds: it never asks (nobody is there), a Step that writes its worktree loses the network,
+    /// and under macOS Seatbelt Codex's inner sandbox is turned off because macOS rejects nested sandbox-exec with exit 71 while Sindri's outer Seatbelt profile already confines the process.
+    /// </summary>
     /// <param name="policy">The Step's policy.</param>
+    /// <param name="mechanism">The outer sandbox mechanism confining the Step.</param>
     /// <returns>The arguments, to go after <c lang="text">StepForms.Arguments</c>.</returns>
-    internal static IReadOnlyList<string> CodexOverrides(StepPolicy policy)
+    internal static IReadOnlyList<string> CodexOverrides(StepPolicy policy, SandboxMechanism mechanism = SandboxMechanism.Bubblewrap)
     {
         ArgumentNullException.ThrowIfNull(policy);
         List<string> args = ["-c", "approval_policy=\"never\""];
-        if (policy is { Mode: StepPermissionMode.ReadOnly, WritablePath: not null })
+        if (mechanism == SandboxMechanism.Seatbelt)
+        {
+            args.AddRange(["-c", "sandbox_mode=\"danger-full-access\""]);
+        }
+        else if (policy is { Mode: StepPermissionMode.ReadOnly, WritablePath: not null })
         {
             args.AddRange(["-c", "sandbox_workspace_write.network_access=false"]);
         }

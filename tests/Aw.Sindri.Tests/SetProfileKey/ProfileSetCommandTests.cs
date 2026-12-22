@@ -15,6 +15,7 @@ public sealed class ProfileSetCommandTests : IDisposable
     private readonly TextWriter _consoleOut = Console.Out;
     private readonly TextWriter _consoleError = Console.Error;
     private string? _launch;
+    private string? _oneOff;
     private bool _token = true;
 
     public ProfileSetCommandTests()
@@ -40,7 +41,7 @@ public sealed class ProfileSetCommandTests : IDisposable
         File.WriteAllText(Path.Combine(_home.Path, "auth", "human.token"), "a-human-token\n");
     }
 
-    private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, "AW_SINDRI_LAUNCH" => _launch, _ => null };
+    private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, "AW_SINDRI_LAUNCH" => _launch, "AW_SINDRI_ONEOFF" => _oneOff, _ => null };
 
     private Task<int> Run(params string[] args)
     {
@@ -103,6 +104,24 @@ public sealed class ProfileSetCommandTests : IDisposable
         Assert.Equal(2, code);
         Assert.Contains("SND-AUTH-002", _error.ToString(), StringComparison.Ordinal);
         Assert.Equal(Profile, await File.ReadAllTextAsync(ProfilePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_one_off_session_is_refused_SND_AUTH_002_while_a_mate_environment_without_oneoff_sets_the_key()
+    {
+        _oneOff = "1";
+
+        var refused = await Run("profile", "set", "context.models.labeling.pick", "jev");
+
+        Assert.Equal(2, refused);
+        Assert.Contains("SND-AUTH-002", _error.ToString(), StringComparison.Ordinal);
+        Assert.Equal(Profile, await File.ReadAllTextAsync(ProfilePath, TestContext.Current.CancellationToken));
+
+        _oneOff = null;
+        var allowed = await Run("profile", "set", "context.models.labeling.pick", "jev");
+
+        Assert.Equal(0, allowed);
+        Assert.Equal(Profile.Replace("pick: off", "pick: jev", StringComparison.Ordinal), await File.ReadAllTextAsync(ProfilePath, TestContext.Current.CancellationToken));
     }
 
     [Fact, Trait("Lane", "integration")]

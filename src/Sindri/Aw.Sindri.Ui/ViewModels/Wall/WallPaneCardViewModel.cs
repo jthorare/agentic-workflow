@@ -17,6 +17,7 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
 
     private readonly ITerminalConnector? _connector;
     private readonly Func<string, CancellationToken, Task<bool>> _focusRex;
+    private readonly Func<string, CancellationToken, Task<bool>>? _focusRexSession;
     private TerminalSession? _socket;
     private CancellationTokenSource? _socketEnds;
     private (int Cols, int Rows)? _fit;
@@ -29,10 +30,11 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         TimeProvider clock,
         bool isMac,
         ITerminalConnector? connector,
-        Func<string, CancellationToken, Task<bool>> focusRex)
+        Func<string, CancellationToken, Task<bool>> focusRex,
+        Func<string, CancellationToken, Task<bool>>? focusRexSession = null)
     {
         ArgumentNullException.ThrowIfNull(row);
-        (_connector, _focusRex) = (connector, focusRex);
+        (_connector, _focusRex, _focusRexSession) = (connector, focusRex, focusRexSession);
         SessionRef = row.Ref;
         Provider = row.Provider;
         Id = row.Id;
@@ -120,8 +122,8 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     /// <summary>Validated Rex block id when running in Rex, or null.</summary>
     public string? RexBlock { get; private set => Set(ref field, value); }
 
-    /// <summary>True when `Open in Rex` is available for this pane.</summary>
-    public bool CanOpenInRex => !string.IsNullOrWhiteSpace(RexBlock);
+    /// <summary>True when `Open in Rex` is available for this pane (either a native Rex block or a tmux-backed session).</summary>
+    public bool CanOpenInRex => !string.IsNullOrWhiteSpace(RexBlock) || IsTmuxBacked;
 
     /// <summary>True when the pane can stream live output via tmux or Rex.</summary>
     public bool CanStream { get; private set; }
@@ -221,8 +223,9 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         SessionState = row.State;
         IsTmuxBacked = !string.IsNullOrWhiteSpace(row.Host.Pane);
         RexBlock = row.Host.RexBlock;
-        CanStream = IsTmuxBacked || CanOpenInRex;
-        SourceBadge = CanOpenInRex && !IsTmuxBacked ? "Rex" : IsTmuxBacked && CanOpenInRex ? "Rex · tmux" : "tmux";
+        var hasRex = !string.IsNullOrWhiteSpace(RexBlock);
+        CanStream = IsTmuxBacked || hasRex;
+        SourceBadge = hasRex && !IsTmuxBacked ? "Rex" : IsTmuxBacked && hasRex ? "Rex · tmux" : "tmux";
         ProviderBadge = FormatProvider(row.Provider, row.ProviderLabel);
         Title = ComputeTitle(row);
         Changed(nameof(Repo), nameof(HasRepo), nameof(RepoBadge), nameof(IsWaiting), nameof(CanOpenInRex), nameof(StateLabel), nameof(AccessibleGroupName));

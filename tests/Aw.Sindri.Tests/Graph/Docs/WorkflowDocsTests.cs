@@ -5,10 +5,13 @@ using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Docs;
 using Aw.Sindri.Core.Graph.Expressions;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Schedule;
 using Aw.Sindri.Core.Graph.Validation;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Infrastructure.WorkflowDocs;
 using Aw.Sindri.Testing.Boards;
+using Aw.Sindri.Testing.Forge;
 using Aw.Sindri.Testing.Skills;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Graph.Blocks;
@@ -28,6 +31,7 @@ public sealed class WorkflowDocsTests
         more: [.. GraphBlockRegistry.FlowBlocks(new FlowFakes.MemorySeenStore(), new FlowFakes.RecordingItemPort(), new FlowFakes.ScriptedCallPort(), new FlowFakes.ScriptedHttpPort()),
             .. GraphBlockRegistry.ParkingBlocks(new BlockFakes.RecordingQuestionPort(), new FakeTimeProvider()),
             .. GraphBlockRegistry.ResultBlocks(new FlowFakes.ScriptedResultPort()),
+            .. GraphBlockRegistry.PrWaitBlocks(new FakePullRequests(["github.com"])),
             .. GraphBlockRegistry.MemoryBlocks(new BlockFakes.RecordingMemoryPort()),
             new BoardCardBlock(views: null!, ledger: null!, progress: null!),
             .. GraphBlockRegistry.BoardWriteBlocks(new FakeBoardWritePort()),
@@ -35,10 +39,12 @@ public sealed class WorkflowDocsTests
             .. GraphBlockRegistry.CodeBlocks(new FlowFakes.ScriptedCodePort()),
             .. GraphBlockRegistry.TranscriptBlocks(new FakeGraphTranscripts([]), new FakeTimeProvider()),
             .. GraphBlockRegistry.BoardSettleBlocks(new FakeBoardSettlePort()),
+            .. GraphBlockRegistry.TriageBlocks(new NoTriagePort()),
             .. GraphBlockRegistry.SkillBlocks(new FakeSkillCatalog([])),
             .. GraphBlockRegistry.LinearStateBlocks(new FakeLinearStatePort()),
             .. GraphBlockRegistry.RunSkillBlocks(new SkillBlocksStub(SkillFixtures.Review)),   // as the host composes it, with the page example's 'review' block loaded
-            .. GraphBlockRegistry.MetaGateBlocks(FakeMetaGatePort.NoTeam("no team in the docs test"))]);
+            .. GraphBlockRegistry.MetaGateBlocks(FakeMetaGatePort.NoTeam("no team in the docs test")),
+            .. GraphBlockRegistry.GateBlocks(new FakeCommandGatePort(), new FakeTimeProvider())]);
 
     // why: the docs only need 'call_tool' registered; no example reaches a connection, so every call is refused
     private sealed class NoConnections : IConnectionToolPort
@@ -186,5 +192,12 @@ public sealed class WorkflowDocsTests
         Assert.Equal(["{\"a\":1}", "{\"b\":2}"], page.JsonExamples());
         Assert.Equal("x", page.BlockType);
         Assert.Null(new WorkflowDocPage("spec", "Spec", "# Spec").BlockType);
+    }
+
+    /// <summary>A triage port that holds every question: the docs test only validates the page's example, it never runs it.</summary>
+    private sealed class NoTriagePort : ITriageAnswerPort
+    {
+        public ValueTask<Result<TriageAnswered>> Answer(WorkflowRunId run, TriageAnswerAsk answer, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<TriageAnswered>>(new TriageAnswered(TriageOutcome.Held, TriageRisk.High, Answer: null));
     }
 }

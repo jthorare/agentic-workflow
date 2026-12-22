@@ -12,7 +12,7 @@ public sealed class SindriToolsListTests(PlainMcpHost plain) : IClassFixture<Pla
     [
         "context_query", "context_sources", "context_lenses", "context_concepts", "context_pages", "context_node", "context_neighbors",
         "sindri_status", "sindri_queue", "sindri_item", "sindri_item_timeline", "sindri_pending_decisions", "sindri_job", "sindri_projects", "sindri_request", "sindri_handoff", "sindri_todos", "sindri_todo",
-        "board_list", "board_get", "board_create", "board_sync_linear", "board_card_get", "board_card_upsert", "board_card_link", "board_card_move", "board_card_reopen", "board_card_hands_off", "board_bindings_list", "board_binding_save", "board_binding_set_state", "board_settings_update",
+        "board_list", "board_get", "board_pr_radar", "board_create", "board_sync_linear", "board_card_get", "board_card_upsert", "board_card_link", "board_card_move", "board_card_reopen", "board_card_hands_off", "board_bindings_list", "board_binding_save", "board_binding_set_state", "board_settings_update", "board_archive",
         "connection_list", "connection_get", "connection_add", "connection_signin", "connection_test", "connection_remove",
         "memory_list", "memory_create", "memory_search", "memory_write", "memory_forget",
         "workflow_list", "workflow_get", "workflow_runs", "workflow_run_get",
@@ -20,7 +20,7 @@ public sealed class SindriToolsListTests(PlainMcpHost plain) : IClassFixture<Pla
         "workflow_answer",
         "agent_bind",
         "resources_list", "resources_purge",
-        "worktree_create", "worktree_list", "worktree_release",
+        "worktree_create", "worktree_list", "worktree_release", "pr_wait",
         "agents_start", "agents_worktree_remove",
         "toolkit_list", "toolkit_create", "toolkit_build", "toolkit_start", "toolkit_stop", "toolkit_pause", "toolkit_resume", "toolkit_calls",
     ];
