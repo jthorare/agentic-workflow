@@ -18,8 +18,9 @@ jobs:
   build:
     name: .NET build (main)
     runs-on: ubuntu-24.04
-    # Run 50571446809: restore and build took 6 min.
-    timeout-minutes: 15
+    # Run 51189034313, attempt 1: the build step alone took 9.8 min, before checkout and restore. The rest is room for a
+    # cold cache, so a slow day is not a false red.
+    timeout-minutes: 25
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       AVALONIA_TELEMETRY_OPTOUT: "1"
