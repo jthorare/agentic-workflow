@@ -76,6 +76,11 @@ internal sealed class BoardsHarness
 
     private BoardWriter Writer() => new(Slice.Store, Slice.Held, Slice.Events);
 
+    /// <summary>The board as a read composes it.</summary>
+    internal async Task<ComposedBoard> Compose(BoardRow board) =>
+        (await new OpenPrBoardComposer(Views.Views, _facts, new NoSummaries(), Slice.Profiles, Slice.Clock, new FakeFleetStates(), new InMemorySessionSnapshot())
+            .Compose(board, TestContext.Current.CancellationToken)).Value!;
+
     internal IDisposable Human() => Slice.Callers.Enter(A.Caller().Human().Build());
 
     internal IDisposable Mate() => Slice.Callers.Enter(A.Caller().Mate().Build());

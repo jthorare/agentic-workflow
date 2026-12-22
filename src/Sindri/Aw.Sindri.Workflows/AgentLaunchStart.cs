@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Resources;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 
@@ -11,8 +12,9 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="recorder">Records 'launch.started' and 'launch.failed'.</param>
 /// <param name="diff">Reads the start commit.</param>
 /// <param name="ended">Answers for a launch whose session already ended, so a retry starts no second agent.</param>
+/// <param name="files">Notes a node launch's agent and worktree for the watches.</param>
 /// <param name="picker">Picks the model for graph node launches when 'workflow.agent.pick' is on; null skips model picking.</param>
-internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchRecorder recorder, IRunDiff diff, AgentLaunchEnded ended, ModelPicker? picker = null)
+internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchRecorder recorder, IRunDiff diff, AgentLaunchEnded ended, ModelPicker? picker = null, ILaunchFiles? files = null)
 {
     /// <summary>Launches the session.</summary>
     /// <param name="request">The launch.</param>
@@ -66,6 +68,11 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
         {
             case StartedLaunch started:
                 await recorder.Started(request, started, cancellationToken).ConfigureAwait(false);
+                if (request.Node is not null)
+                {
+                    files?.NoteSession(request.Launch, request.Agent.Value, request.Worktree!);
+                }
+
                 var head = await diff.Head(request.Worktree!, cancellationToken).ConfigureAwait(false);   // why: RequestFor always names the worktree
                 return new AgentLaunched(request.Worktree, head.IsError ? null : head.Value, Failure: null, Model: request.Step?.Model, Agent: request.Agent.Value, RunDirectory: started.RunDirectory);   // a worktree with no HEAD leaves the diff signal unmeasured
             case FailedLaunch failed:

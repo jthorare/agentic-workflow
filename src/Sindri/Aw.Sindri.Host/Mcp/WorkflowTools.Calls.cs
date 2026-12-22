@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.ActivateWorkflow;
 using Aw.Sindri.Features.ApplyWorkflowOps;
+using Aw.Sindri.Features.ArmWorkflowTimer;
 using Aw.Sindri.Features.CancelWorkflowRun;
 using Aw.Sindri.Features.CreateWorkflow;
 using Aw.Sindri.Features.DeleteWorkflow;
@@ -46,6 +47,7 @@ internal static partial class WorkflowTools
         Test => CallTest(services, arguments, ct),
         Rerun => CallRerun(services, arguments, ct),
         Cancel => CallCancel(services, arguments, ct),
+        ScheduleOnce => CallScheduleOnce(services, arguments, ct),
         Docs => CallDocs(services, arguments, ct),
         Blocks => CallBlocks(services, arguments, ct),
         _ => throw new UnreachableException($"WorkflowTools has no handler for '{tool}'"),
@@ -198,17 +200,18 @@ internal static partial class WorkflowTools
 
     private static async ValueTask<CallToolResult> CallRerun(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var run = McpArguments.Only(Rerun, arguments, ["run", "from", "input"]) is { } refused
+        var run = McpArguments.Only(Rerun, arguments, ["run", "from", "input", "continue"]) is { } refused
             ? refused
             : McpArguments.RequiredString(Rerun, arguments, "run", "morning-check@3:12").Bind(WorkflowReadEndpoints.Run);
         var from = McpArguments.RequiredString(Rerun, arguments, "from", "send-digest");
         var input = Json(Rerun, arguments, "input", JsonValueKind.Object);
-        if (run.IsError || from.IsError || input.IsError)
+        var keep = McpArguments.OptionalBool(Rerun, arguments, "continue");
+        if (run.IsError || from.IsError || input.IsError || keep.IsError)
         {
-            return McpResults.Failure(services, run.IsError ? run.Error : from.IsError ? from.Error : input.Error);
+            return McpResults.Failure(services, run.IsError ? run.Error : from.IsError ? from.Error : input.IsError ? input.Error : keep.Error);
         }
 
-        var answer = await services.GetRequiredService<IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>>().Handle(new RerunWorkflowRunRequest(run.Value, from.Value, input.Value, By(services)), ct).ConfigureAwait(false);
+        var answer = await services.GetRequiredService<IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>>().Handle(new RerunWorkflowRunRequest(run.Value, from.Value, input.Value, By(services), keep.Value ?? false), ct).ConfigureAwait(false);
         return McpResults.From(services, answer, static started => $"{started.Status} {started.Run.Value} from {started.Source.Value}");
     }
 
@@ -224,6 +227,28 @@ internal static partial class WorkflowTools
 
         var answer = await services.GetRequiredService<IService<CancelWorkflowRunRequest, CancelWorkflowRunResponse>>().Handle(new CancelWorkflowRunRequest(run.Value, By(services)), ct).ConfigureAwait(false);
         return McpResults.From(services, answer, static cancelled => cancelled.Run.Value + " cancel requested");
+    }
+
+    private static async ValueTask<CallToolResult> CallScheduleOnce(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var run = McpArguments.Only(ScheduleOnce, arguments, ["run", "note", "key", "delay", "at", "node", "item"]) is { } refused
+            ? refused
+            : McpArguments.RequiredString(ScheduleOnce, arguments, "run", "morning-check@3:12").Bind(WorkflowReadEndpoints.Run);
+        var note = McpArguments.RequiredString(ScheduleOnce, arguments, "note", "check CI");
+        var key = McpArguments.RequiredString(ScheduleOnce, arguments, "key", "check-ci-1");
+        var delay = McpArguments.OptionalString(ScheduleOnce, arguments, "delay");
+        var at = McpArguments.OptionalString(ScheduleOnce, arguments, "at");
+        var node = McpArguments.OptionalString(ScheduleOnce, arguments, "node");
+        if (run.IsError || note.IsError || key.IsError || delay.IsError || at.IsError || node.IsError)
+        {
+            return McpResults.Failure(services, run.IsError ? run.Error : note.IsError ? note.Error : key.IsError ? key.Error : delay.IsError ? delay.Error : at.IsError ? at.Error : node.Error);
+        }
+
+        int? item = arguments is not null && arguments.TryGetValue("item", out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) ? number : null;
+        var caller = services.GetRequiredService<ICallerContextAccessor>().Current?.Launch;
+        var request = new ArmWorkflowTimerRequest(run.Value, node.Value, item, delay.Value, at.Value, note.Value, key.Value, By(services), caller);
+        var answer = await services.GetRequiredService<IService<ArmWorkflowTimerRequest, ArmWorkflowTimerResponse>>().Handle(request, ct).ConfigureAwait(false);
+        return McpResults.From(services, answer, static armed => string.Create(CultureInfo.InvariantCulture, $"{armed.TimerId} {armed.State} {armed.FireAt:O}"));
     }
 
     private static async ValueTask<CallToolResult> CallDocs(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)

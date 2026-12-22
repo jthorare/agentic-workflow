@@ -380,7 +380,7 @@ public sealed class BoardCardViewModelTests
             Ports);
         Assert.Equal((true, true, true, "✕ Failed stage-in-progress-build: SND-LAUNCH-016: fs-deny: getcwd failed"), (failed.HasLatestRun, failed.IsRunChipFailed, failed.IsFailed, failed.LatestRunText));
         Assert.Contains("SND-LAUNCH-016: fs-deny: getcwd failed", failed.LatestRunTooltip, StringComparison.Ordinal);
-        Assert.True(failed.HasLatestRunError);
+        Assert.True(failed.HasStopReason);
 
         var succeeded = new BoardCardViewModel(
             BoardSamples.Card("crd_1", "In Progress", "Build") with

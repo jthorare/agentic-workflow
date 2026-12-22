@@ -23,8 +23,10 @@ else
   pr=${REQUEST% *}; sha=${REQUEST#* }
   git_ -C "$CLONE" fetch -q origin "+refs/pull/$pr/head:refs/macbox/pr" 2>/dev/null || { ev "waiting: could not fetch PR $pr"; exit 4; }
 fi
-git -C "$CLONE" cat-file -e "$sha^{commit}" 2>/dev/null || { ev "refused: #$n: commit $sha is not in PR $pr"; exit 3; }
-O=$MACBOX/runs/$sha; mkdir -p "$O/shots" "$O/tests"
+git_ -C "$CLONE" cat-file -e "$sha^{commit}" 2>/dev/null || { ev "refused: #$n: commit $sha is not in PR $pr"; exit 3; }
+O=$MACBOX/runs/$sha
+[ ! -L "$O/tests" ] || rm -f "$O/tests"   # a job may write there, so it may have left a link
+mkdir -p "$O/shots" "$O/tests"
 echo "$pr $sha" >"$MACBOX/job"
 step() { echo "$(date +%H:%M) $*" >"$O/step"; ev "#$n ${sha:0:7} $*"; }
 did() { grep -qx "$1" "$O/steps.txt" 2>/dev/null; }
@@ -42,12 +44,14 @@ open_app() {
 }
 # drive VERB FLAGS...: one call of the commit's own aw-ui-driver (docs/csharp/ui-driver.md), in the sandbox
 drive() { in_src aw_limit 90 boxed dotnet run --no-build --project "$UI_DRIVER" -- --dir "$drv" --timeout-ms 60000 "$@"; }
+# quoted TEXT LENGTH: text of the PR's code, for a code span of the public report: it can't end the span or mention anyone
+quoted() { printf '%s' "$1" | tr -d '`\r' | sed 's/@/@ /g' | cut -c1-"$2"; }
 # walk_app: the steps of the commit's scripts/mac/walk.txt, in order, until one fails. The file is data: only the verbs below exist, and
 # a text is one argument of the driver. It is read from git, not from the tree: the build may have rewritten the tree, and a line
 # that is no step ends up in the public report.
 walk_app() {
   local f=$O/walk.txt line=0 verb arg why drv
-  git -C "$CLONE" show "$sha:scripts/mac/walk.txt" >"$f" 2>/dev/null || { problem "WALK is on and this commit has no scripts/mac/walk.txt."; return; }
+  git_ -C "$CLONE" show "$sha:scripts/mac/walk.txt" >"$f" 2>/dev/null || { problem "WALK is on and this commit has no scripts/mac/walk.txt."; return; }
   step "walk"
   in_src aw_limit 600 boxed dotnet build "$UI_DRIVER" >"$O/walk.log" 2>&1 || { problem "Walk: $UI_DRIVER did not build."; return; }
   drv=$(xcrun simctl get_app_container "$u" "$id" data 2>/dev/null); [ -n "$drv" ] || { problem "Walk: the app has no data folder."; return; }
@@ -68,7 +72,7 @@ walk_app() {
       [ "$verb" != screen ] || [ ! -s "$O/walk.err" ] || why=$(tail -n 1 "$O/walk.err")
       [ -n "$why" ] || continue
     fi
-    problem "Walk, line $line ($(printf '%s' "$verb $arg" | cut -c1-80)): ${why:-it failed}"
+    problem "Walk, line $line, \`$(quoted "$verb $arg" 80)\`: \`$(quoted "${why:-it failed}" 200)\`"
     xcrun simctl io "$u" screenshot "$O/shots/walk-stopped.png" >/dev/null 2>&1; break
   done 3<"$f"
   unset SIMCTL_CHILD_AW_UI_DRIVER SIMCTL_CHILD_AW_UI_DRIVER_DIR
@@ -79,7 +83,7 @@ rm -f "$O/box-error.txt" "$O/verdict"
 if [ "$(cat "$MACBOX/src.sha" 2>/dev/null)" != "$sha" ] || [ ! -d "$SRC" ]; then
   step "checkout"
   rm -rf "$SRC" "$MACBOX/src.sha"; mkdir -p "$SRC"
-  git -C "$CLONE" archive --format=tar "$sha" | tar -xf - -C "$SRC" || box_error "could not write the tree of $sha"
+  git_ -C "$CLONE" archive --format=tar "$sha" | tar -xf - -C "$SRC" || box_error "could not write the tree of $sha"
   echo "$sha" >"$MACBOX/src.sha"
 fi
 sandbox_holds "$O/tests" || box_error "Seatbelt does not stop a job from reading a denied folder (sandbox-exec). Nothing ran."

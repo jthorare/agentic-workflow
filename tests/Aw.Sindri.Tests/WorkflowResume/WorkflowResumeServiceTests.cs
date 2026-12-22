@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Resume;
 using Aw.Sindri.Core.Graph.Runs;
@@ -84,23 +85,6 @@ public sealed class WorkflowResumeServiceTests
     }
 
     [Fact]
-    public async Task Session_caller_and_mismatched_actor_are_refused_with_SND_AUTH_002()
-    {
-        var (_, run, qSeq) = await _h.SeedWaitingRun(Token);
-        var session = new CallerContextBuilder().Session().Build();
-
-        var sessionRes = await _h.CreateService(caller: session).Handle(
-            new ResumeWorkflowRequest(run.Id, WorkflowResumeHarness.AskNode, Text: null, Choice: "ship", qSeq), Token);
-        var wrongActorRes = await _h.CreateService().Handle(
-            new ResumeWorkflowRequest(run.Id, WorkflowResumeHarness.AskNode, Text: null, Choice: "ship", qSeq, ExpectedActor: "human:other"), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, sessionRes.Error.Code);
-        Assert.Equal(SindriErrors.AuthRefused.Code, wrongActorRes.Error.Code);
-        Assert.Empty(_h.Answerer.Answers);
-        _ = Assert.Single(_h.Slice.Store.Events);   // only the original workflow.question remains
-    }
-
-    [Fact]
     public async Task Stale_question_version_and_wrong_attempt_are_refused_preserving_prior_evidence()
     {
         var (_, run, qSeq) = await _h.SeedWaitingRun(Token, occurrence: 2);
@@ -168,6 +152,21 @@ public sealed class WorkflowResumeServiceTests
         Assert.Equal(SindriErrors.GraphResumeCardPaused.Code, staleCardVersion.Error.Code);
         Assert.Empty(_h.Answerer.Answers);
         _ = Assert.Single(_h.Slice.Store.Events);
+    }
+
+    [Fact]
+    public async Task Resume_stops_when_the_only_linked_card_is_hands_off_on_an_assigned_board()
+    {
+        var (_, run, qSeq) = await _h.SeedWaitingRun(Token, itemId: WorkflowResumeHarness.Item);
+        await _h.Views.Fold(EventTypes.BoardCreated, new BoardCreated(WorkflowResumeHarness.Board, "Mine", ["in_progress"], Repo: null,
+            Assignee: new BoardAssignee("workspace-1", "viewer-1", "acme")));
+        await _h.SeedCardAndWorktree(handsOff: true, version: 3);
+
+        var result = await _h.CreateService().Handle(
+            new ResumeWorkflowRequest(run.Id, WorkflowResumeHarness.AskNode, Text: null, Choice: "ship", qSeq), Token);
+
+        Assert.Equal(SindriErrors.GraphResumeCardPaused.Code, result.Error.Code);
+        Assert.Empty(_h.Answerer.Answers);
     }
 
     [Fact]

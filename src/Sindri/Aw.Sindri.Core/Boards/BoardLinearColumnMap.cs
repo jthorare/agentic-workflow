@@ -36,6 +36,23 @@ public static class BoardLinearColumnMap
         };
     }
 
+    /// <summary>The column of an open issue on an assigned-to-me board: a started state named like a review goes to In Review, an unstarted one to To Do.</summary>
+    /// <param name="stateName">The state's name, or null.</param>
+    /// <param name="stateType">The state's type word.</param>
+    /// <param name="columns">The board's columns, left to right.</param>
+    /// <returns>The column, or null when the board has none.</returns>
+    public static string? MapOpen(string? stateName, string? stateType, IReadOnlyList<string> columns)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        var review = stateName?.Contains("review", StringComparison.OrdinalIgnoreCase) == true;
+        return stateType?.Trim().ToLowerInvariant() switch
+        {
+            "started" when review && Find(columns, BoardPrOnlyCard.InReview) is { } inReview => inReview,
+            "unstarted" when Find(columns, ToDo) is { } toDo => toDo,
+            _ => Map(stateType, columns, alreadyOnBoard: true),
+        };
+    }
+
     private static string? Find(IReadOnlyList<string> columns, string wanted)
     {
         foreach (var column in columns)

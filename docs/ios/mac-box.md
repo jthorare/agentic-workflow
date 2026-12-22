@@ -98,17 +98,18 @@ A job runs the code of the PR. These things hold it back:
 
 - It gets a fresh copy of the files without `.git`, so it can't change what the box fetches or runs.
 - In `~/.aw-macbox` it can write only that copy and its test results. It can't change the box's scripts, its sandbox profile, its report or the Claude session's settings.
+- The box's own `git` reads no config of yours. A job that changes your `~/.gitconfig` can't send the box's fetch somewhere else.
 - Its environment has no token, no ssh agent and nothing that names the folder of the signing key.
-- A Seatbelt profile denies it the key folder `~/.aw-ios-release`, `~/.ssh`, the login of `gh` and the folders in `DENY_READ`. The box tries the profile on a test file before each job and runs nothing if the read works. It also runs nothing if Xcode or .NET can't work under the profile. `SANDBOX=0` in the config turns the profile off; `status` then shows a warning every time.
+- A Seatbelt profile denies it the signing folder, `~/.ssh`, the login of `gh`, your keychain, `~/.claude.json` and the folders in `DENY_READ`. It also denies writing your git config and launchd agents, and connecting to tmux. The box tries the profile on a test file before each job and runs nothing if the read works. It also runs nothing if Xcode or .NET can't work under the profile. `SANDBOX=0` in the config turns the profile off; `status` then shows a warning every time.
 - It uses its own simulator, `aw-macbox`, erased before each job.
 
-**What this does not stop.** A job is still the same macOS user as you. The profile covers the build and the tests. It does not cover the app: the simulator starts the app itself, outside the profile, and the app can read what you can read. Seatbelt is also a tool Apple calls deprecated. So the real protection is the list above: run only code of people you trust.
+If you moved the signing folder with `AW_IOS_RELEASE_HOME`, set the same variable when you run `macbox.sh start`. The box puts it in its launchd agent, and refuses to start when it names no folder.
 
-A job can also still write most of your home folder, and other folders your user owns, such as Homebrew's. That includes your shell profile, `~/.gitconfig`, `~/.dotnet` and the NuGet cache. Later runs use these, and so does the TestFlight release, which holds the signing key. So on one account, a bad job can reach the key later.
+**What this does not stop.** The profile limits accidents. It is no barrier against hostile code. It allows everything it does not name, so a job can ask macOS services to start a process for it, and a process can outlive its job. The app runs outside the profile: the simulator starts it, and it can read what you can read. A job can also write most of your home folder, and other folders your user owns, such as Homebrew's. That includes your shell profile, `~/.dotnet` and the NuGet cache. Later runs use these. Seatbelt is also a tool Apple calls deprecated. So the real protection is the list in "Who can start a job": run only code of people you trust.
 
-The profile also leaves the network open, and it does not close the login keychain. `gh` keeps its token there by default on a Mac.
+The test suite checks the profile's text. Only a Mac can show that Seatbelt keeps each rule, the keychain and tmux rules first of all.
 
-**Better: a separate macOS account.** Make a second, standard account for the box, with its own `gh` login that can only write issues of this repo. Keep the signing key in your own account, in a folder with mode 700. Then a job can't read the key, whatever it runs. The box needs that account to stay logged in (switch users, don't log out).
+**Use a separate macOS account.** It is the recommended setup: [first-run.md](first-run.md) has the steps.
 
 ## Off by default
 
