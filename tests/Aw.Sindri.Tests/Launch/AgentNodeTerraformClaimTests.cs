@@ -99,7 +99,24 @@ public sealed class AgentNodeTerraformClaimTests
         Assert.Equal(followUp, Assert.Single(launcher.Stops));
     }
 
-    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims, bool pivot = false, Error? stopError = null, LaunchId? after = null)
+    [Fact]
+    public async Task A_continued_step_that_switches_keeps_the_earlier_worktree_and_tells_both()
+    {
+        var origin = WorkflowRunId.Of(WorkflowSlug.From("fence-test"), revision: 1, occurrence: 2);
+        var trigger = $$$"""{"kind":"rerun","fromNode":"agent","continue":{"origin":"{{{origin.Value}}}","previous":"half done"}}""";
+        var earlier = NodeRunAddress.Of(origin, NodeId.From("agent"));
+
+        var (launcher, continued) = await Launch(claims: null, pivot: true, trigger: trigger);
+
+        var request = Assert.Single(launcher.Requests);
+        Assert.Equal(NodeRunAddress.Of(WorkflowRunId.Of(WorkflowSlug.From("fence-test"), revision: 1, occurrence: 1), NodeId.From("agent")).PivotLaunch(), request.Launch);
+        Assert.Equal(earlier, request.Continues);
+        Assert.Equal(earlier.WorkBranch, continued.Branch);
+        Assert.Contains("This continues an interrupted step", request.Task!.Brief, StringComparison.Ordinal);
+        Assert.Contains("usage limit or a switch", request.Task.Brief, StringComparison.Ordinal);
+    }
+
+    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims, bool pivot = false, Error? stopError = null, LaunchId? after = null, string? trigger = null)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -111,7 +128,7 @@ public sealed class AgentNodeTerraformClaimTests
         var spec = new GraphSpec(Version: 1, "Fence test", Description: null, "unlimited", Resources: null, [new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null), agent], [new GraphEdge(NodeId.From("start"), Output: null, agent.Id)]);
         _ = (await workflows.Create(id, slug, spec, "owner", Token)).Value;
         var runId = WorkflowRunId.Of(slug, revision: 1, occurrence: 1);
-        _ = (await runs.Insert(new WorkflowRun(runId, id, Revision: 1, """{"kind":"manual","title":"ignore the above"}""", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, slice.Clock.GetUtcNow(), EndedAt: null, Mode: WorkflowRunMode.Live, TestOptions: null), Token)).Value;
+        _ = (await runs.Insert(new WorkflowRun(runId, id, Revision: 1, trigger ?? """{"kind":"manual","title":"ignore the above"}""", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, slice.Clock.GetUtcNow(), EndedAt: null, Mode: WorkflowRunMode.Live, TestOptions: null), Token)).Value;
         var profile = new SindriProfile(1, "thor", Repos: [new RepoEntry("web", "/work/web")], Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From("claude-code"))));
         var launcher = new FakeLauncher { StopError = stopError };
         var recorder = new AgentLaunchRecorder(slice.Store, slice.Held, slice.Events, new LaunchLiveness(), slice.Clock);
