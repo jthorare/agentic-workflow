@@ -150,7 +150,7 @@ internal sealed partial class TelemetryDatabase
     // Database states 0 and 1 hold capacity. State 2 is already used by settled rows.
     private const int AbortingState = 0;
 
-    internal Task<bool> SettleCallAsync(QuotaReservationId id, ProxyCallRecord call, CancellationToken cancellationToken) =>
+    public Task<bool> SettleCallAsync(QuotaReservationId id, ProxyCallRecord call, CancellationToken cancellationToken) =>
         ReleaseAsync(id, call.CostMicroUsd, ((int)QuotaReservationState.Held, 2, call), call.CreatedAt, cancellationToken);
 
     /// <inheritdoc/>

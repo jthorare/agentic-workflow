@@ -1,12 +1,15 @@
 using System.Net;
 using System.Text;
 using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Host;
 using Aw.Sindri.Host.Proxy;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Launch.Usage;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Infrastructure.Telemetry;
 using Aw.Sindri.Testing.Connections;
@@ -114,7 +117,7 @@ public sealed class LlmProxyServiceTests
         ctx.Request.Headers.Authorization = "Bearer attacker";
         ctx.Request.Headers["x-api-key"] = "attacker-key";
         ctx.Request.Headers["X-Sindri-Launch"] = "spoof";
-        ctx.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("{\"model\":\"claude-sonnet-4-6\"}"));
+        ctx.Request.Body = new MemoryStream("""{"model":"claude-sonnet-4-6","max_tokens":20}"""u8.ToArray());
         ctx.Response.Body = new MemoryStream();
 
         await service.HandleAsync(ctx, ValidLaunchId, "tok", "anthropic", "v1/messages");
@@ -145,7 +148,9 @@ public sealed class LlmProxyServiceTests
         var service = CreateService(db, new StubLaunchFiles(valid: true), handler);
         var ctx = new DefaultHttpContext();
         ctx.Request.Method = "POST";
-        ctx.Request.Body = new MemoryStream("{}"u8.ToArray());
+        ctx.Request.Body = new MemoryStream(anthropic
+            ? """{"model":"claude-sonnet-4","max_tokens":20}"""u8.ToArray()
+            : """{"model":"gpt-5","max_output_tokens":20}"""u8.ToArray());
         ctx.Response.Body = new MemoryStream();
         ctx.Request.Path = $"/sindri/proxy/{ValidLaunchId}/tok/{provider}/{path}";
         await ProxyListener.Dispatch(ctx, service, ready: true);
@@ -177,7 +182,7 @@ public sealed class LlmProxyServiceTests
         var pointer = credentials.Store(ConnectionName.Parse("anthropic:work").Value, new TokenSet("fixture", RefreshToken: null, ExpiresAt: null)).Value;
         _ = services.AddLogging().AddSingleton(new LauncherOptions(temp.Path)).AddSingleton<ILaunchSecrets>(launches)
             .AddSingleton<ILaunchFiles>(new StubLaunchFiles(valid: true)).AddSingleton<IConnectionSecrets>(credentials);
-        ProxyListener.Register(services, name => name switch
+        Composition.RegisterProxy(services, name => name switch
         {
             "AW_SINDRI_PROXY_ANTHROPIC" => pointer.ToString(),
             "AW_SINDRI_PROXY_DAILY_USD" => "10",
@@ -195,13 +200,36 @@ public sealed class LlmProxyServiceTests
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, ctx.Response.StatusCode);
     }
 
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("invalid", 0, 400)]
+    [InlineData("application/json", 10 * 1024 * 1024 + 1, 413)]
+    [InlineData("application/json", 50_000, 429)]
+    [InlineData("application/json", 1, 429, 10_000)]
+    public async Task Rejected_upload_leaves_the_entire_budget_available(string contentType, int size, int status, int output = 20)
+    {
+        using var temp = new TempDirectory();
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new TelemetryDatabase(Path.Combine(temp.Path, "telemetry.db"), 0.10m);
+        Assert.True((await db.InitializeAsync(DateTimeOffset.UnixEpoch, ct)).IsSuccess);
+        var service = CreateService(db, new StubLaunchFiles(valid: true), new StubHandler(_ => throw new InvalidOperationException("Unexpected send")));
+        var context = new DefaultHttpContext();
+        context.Request.Method = "POST";
+        context.Request.ContentType = contentType;
+        var text = new string('a', size);
+        context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes($$"""{"model":"claude-sonnet-4","max_tokens":{{output}},"messages":[{"role":"user","content":"{{text}}"}]}"""));
+        await service.HandleAsync(context, ValidLaunchId, "tok", "anthropic", "v1/messages");
+        Assert.Equal(status, context.Response.StatusCode);
+        Assert.True((await db.ReserveAsync("next", 100_000, RealTime.NowOffset, ct)).IsSuccess);
+    }
+
     private static LlmProxyService CreateService(TelemetryDatabase db, ILaunchFiles launchFiles, HttpMessageHandler handler) =>
         new(
             launchFiles,
             db,
             new HttpMessageInvoker(handler),
             static (_, _, _) => Task.FromResult<string?>("real-secret"),
-            NullLogger<LlmProxyService>.Instance);
+            NullLogger<LlmProxyService>.Instance,
+            static events => new ProxyUsage(events));
 
     private sealed class StubLaunchFiles(bool valid) : ILaunchFiles
     {

@@ -19,4 +19,9 @@ public sealed record ProxyCallRecord(
     long CostMicroUsd,
     string? ReservationId,
     string? ErrorSummary,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    /// <summary>Converts USD to micro-USD (1e-6 USD).</summary>
+    public static long ToMicroUsd(decimal usd) =>
+        decimal.ToInt64(decimal.Round(usd * 1_000_000m, 0, MidpointRounding.AwayFromZero));
+}

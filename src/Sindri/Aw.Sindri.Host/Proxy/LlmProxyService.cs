@@ -6,7 +6,6 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Billing;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
-using Aw.Sindri.Infrastructure.Telemetry;
 
 namespace Aw.Sindri.Host.Proxy;
 
@@ -18,10 +17,11 @@ namespace Aw.Sindri.Host.Proxy;
 /// </summary>
 internal sealed partial class LlmProxyService(
     ILaunchFiles launchFiles,
-    TelemetryDatabase quotaStore,
+    IQuotaLedgerStore quotaStore,
     HttpMessageInvoker upstreamInvoker,
     Func<string, string, CancellationToken, Task<string?>> secretReader,
-    ILogger<LlmProxyService> logger)
+    ILogger<LlmProxyService> logger,
+    Func<bool, IProxyUsage> usageFactory)
 {
     public const long MaxRequestBodyBytes = 10L * 1024 * 1024;
     public const long MaxResponseStreamBytes = 64L * 1024 * 1024;
@@ -129,7 +129,16 @@ internal sealed partial class LlmProxyService(
             return;
         }
 
-        var result = await quotaStore.ReserveAsync(launchId, 100_000, DateTimeOffset.UtcNow, context.RequestAborted).ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(upstreamBase, normalizedPath));
+        CopySafeHeaders(context.Request, request, provider, credential);
+        using var body = new MemoryStream();
+        var worst = await PrepareRequestAsync(context, request, provider, body).ConfigureAwait(false);
+        if (worst is null)
+        {
+            return;
+        }
+
+        var result = await quotaStore.ReserveAsync(launchId, worst.Value, DateTimeOffset.UtcNow, context.RequestAborted).ConfigureAwait(false);
         if (result.IsError)
         {
             var status = result.Error.Code == SindriErrors.QuotaUnknown.Code ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status429TooManyRequests;
@@ -137,7 +146,7 @@ internal sealed partial class LlmProxyService(
             return;
         }
 
-        await ForwardReserved(context, launchId, new UpstreamTarget(upstreamBase, normalizedPath, credential, provider), result.Value).ConfigureAwait(false);
+        await ForwardReserved(context, launchId, new UpstreamTarget(request, provider), result.Value).ConfigureAwait(false);
     }
 
     private async Task ForwardReserved(HttpContext context, string launchId, UpstreamTarget target, QuotaReservation reservation)
@@ -161,7 +170,7 @@ internal sealed partial class LlmProxyService(
         catch (Exception exception) when (exception is IOException or OperationCanceledException or HttpRequestException or InvalidDataException)
         {
             var interrupted = new ProxyCallRecord(Guid.NewGuid().ToString("N"), launchId, target.Provider, "unknown", 0, 0, 0, 0,
-                TelemetryDatabase.ToMicroUsd(reservation.WorstUsd), reservation.Id.Value, "Stream interrupted", DateTimeOffset.UtcNow);
+                ProxyCallRecord.ToMicroUsd(reservation.WorstUsd), reservation.Id.Value, "Stream interrupted", DateTimeOffset.UtcNow);
             _ = await quotaStore.SettleCallAsync(reservation.Id, interrupted, CancellationToken.None).ConfigureAwait(false);
             context.Abort();
         }
@@ -192,7 +201,7 @@ internal sealed partial class LlmProxyService(
         }
     }
 
-    private readonly record struct UpstreamTarget(Uri BaseUri, string NormalizedPath, string Secret, string Provider);
+    private readonly record struct UpstreamTarget(HttpRequestMessage Request, string Provider);
 
     private async Task<ProxyCallRecord> SendAndStreamAsync(
         HttpContext context,
@@ -201,19 +210,7 @@ internal sealed partial class LlmProxyService(
         QuotaReservation reservation,
         CancellationToken cancellationToken)
     {
-        using var ms = new MemoryStream();
-        await CopyBoundedAsync(context.Request.Body, ms, MaxRequestBodyBytes, cancellationToken).ConfigureAwait(false);
-        ms.Position = 0;
-
-        using var upstreamReq = new HttpRequestMessage(new HttpMethod(context.Request.Method), new Uri(target.BaseUri, target.NormalizedPath));
-        CopySafeHeaders(context.Request, upstreamReq, target.Provider, target.Secret);
-        upstreamReq.Content = new StreamContent(ms);
-        if (!string.IsNullOrEmpty(context.Request.ContentType))
-        {
-            upstreamReq.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(context.Request.ContentType);
-        }
-
-        using var upstreamResp = await upstreamInvoker.SendAsync(upstreamReq, cancellationToken).ConfigureAwait(false);
+        using var upstreamResp = await upstreamInvoker.SendAsync(target.Request, cancellationToken).ConfigureAwait(false);
         CopyResponseHeaders(context, upstreamResp);
 
         var usage = await StreamResponseBodyAsync(context, upstreamResp, cancellationToken).ConfigureAwait(false);
@@ -229,6 +226,6 @@ internal sealed partial class LlmProxyService(
         var measured = spend.Basis == SpendBasis.PriceTable;
         var cost = measured ? spend.Usd : response.Success ? reservation.WorstUsd : 0m;
         return new ProxyCallRecord(requestId, launchId, provider, usage.Model, usage.Input, usage.Output, usage.CacheRead, usage.CacheWrite,
-            TelemetryDatabase.ToMicroUsd(cost), reservation.Id.Value, measured ? null : "Usage or price unavailable", DateTimeOffset.UtcNow);
+            ProxyCallRecord.ToMicroUsd(cost), reservation.Id.Value, measured ? null : "Usage or price unavailable", DateTimeOffset.UtcNow);
     }
 }

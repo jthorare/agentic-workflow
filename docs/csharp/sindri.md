@@ -168,7 +168,14 @@ For configured providers, the sandbox supplies the launch-specific base URL thro
 The host binds a separate loopback listener on a free port. It accepts POST requests to the provider's inference path only.
 An invalid launch proof returns 403. An unreadable credential or unavailable database returns 503.
 
-The proxy reserves 100,000 micro-USD per request. It renews the lease every minute and writes usage and settlement together in
+Before forwarding a request, the proxy reserves enough for input at the highest input or cache rate and output at the model's output rate.
+For plain text it counts one token per request byte, plus 1,024 tokens for framing and 32 per message.
+For media, tools, references and other expanded inputs it budgets 1,048,576 input tokens.
+It uses Anthropic's `max_tokens` or OpenAI's `max_output_tokens` for output, budgeting 1,048,576 tokens when omitted.
+These bounds assume supported models stay within that context size. A missing price or invalid limit returns 400.
+A request that cannot fit the remaining daily budget returns 429 without contacting the provider.
+
+The proxy renews the lease every minute and writes usage and settlement together in
 `telemetry.db`. It uses the local `Budgets` price table. OpenAI input excludes its cached portion before pricing.
 An interrupted call or a successful response without a usable price or usage report counts against the budget at the reservation
 amount. The `error_summary` column identifies these estimates. This measures requests that reach the proxy. It does not query
