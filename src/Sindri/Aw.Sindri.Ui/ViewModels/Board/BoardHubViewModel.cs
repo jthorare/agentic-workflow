@@ -20,6 +20,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     private readonly TimeProvider _clock;
     private readonly BoardCardPorts _ports;
     private readonly Dictionary<(int Kind, string Id), BoardCardViewModel> _cards = [];
+    private IReadOnlyList<string> _boardColumns = [];
     private Uri? _url;
     private string? _board;   // the board picked, or the first one
     private string? _drawn;   // the board whose cards are drawn

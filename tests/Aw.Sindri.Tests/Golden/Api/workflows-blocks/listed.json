@@ -2940,7 +2940,33 @@
             "reference": "{{build.pr}}",
             "primary": true
           },
-          "exampleSpec": null
+          "exampleSpec": {
+            "version": 1,
+            "name": "Link PR to board card",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "link_pr",
+                "type": "board_card_link",
+                "config": {
+                  "cardId": "{{trigger.payload.cardId}}",
+                  "kind": "pr",
+                  "reference": "{{trigger.payload.pr}}",
+                  "primary": true
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "link_pr"
+              }
+            ]
+          }
         },
         {
           "type": "linear_move_state",

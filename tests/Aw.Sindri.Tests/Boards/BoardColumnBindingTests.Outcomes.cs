@@ -395,6 +395,34 @@ public sealed partial class BoardColumnBindingTests
         Assert.Equal(("In Progress", BoardAutoMoveReasons.ChainStopped), (stopped.Column, stopped.AutoMove?.Reason));   // the move itself stands
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Mate_moving_a_chain_stopped_card_back_into_a_bound_column_resets_the_chain_and_dispatches_while_regular_session_hits_chain_stopped()
+    {
+        var (rig, card, _) = await AutoMoveRig();
+
+        // A regular session looping the card back into In Progress hits chain-stopped.
+        await Move(rig, card.Id, "To Do", rig.Harness.Boards.Session);
+        await Move(rig, card.Id, "In Progress", rig.Harness.Boards.Session);
+        await Move(rig, card.Id, "To Do", rig.Harness.Boards.Session);
+        await Move(rig, card.Id, "In Progress", rig.Harness.Boards.Session);
+        Assert.Equal(2, rig.Starter.Started.Count);
+        Assert.Equal(BoardAutoMoveReasons.ChainStopped, (await rig.Harness.Detail(card.Id)).Card.AutoMove?.Reason);
+
+        // Centralized Mate moving the card out and back into In Progress resets the chain, clears chain-stopped, and dispatches.
+        await Move(rig, card.Id, "To Do", rig.Harness.Boards.Mate);
+        await Move(rig, card.Id, "In Progress", rig.Harness.Boards.Mate);
+        Assert.Equal(3, rig.Starter.Started.Count);
+        Assert.Null((await rig.Harness.Detail(card.Id)).Card.AutoMove);
+
+        // Regular sessions remain protected by chain-stopped after Mate's retrigger.
+        await Move(rig, card.Id, "To Do", rig.Harness.Boards.Session);
+        await Move(rig, card.Id, "In Progress", rig.Harness.Boards.Session);
+        await Move(rig, card.Id, "To Do", rig.Harness.Boards.Session);
+        await Move(rig, card.Id, "In Progress", rig.Harness.Boards.Session);
+        Assert.Equal(4, rig.Starter.Started.Count);
+        Assert.Equal(BoardAutoMoveReasons.ChainStopped, (await rig.Harness.Detail(card.Id)).Card.AutoMove?.Reason);
+    }
+
     // A binding like 'model' written straight to the ledger, past the checks of a save.
     private static async Task SaveUnchecked(Rig rig, BoardBindingRow model, string id, string column, string destination, string eventKind = BoardBindingRules.EventEnter)
     {

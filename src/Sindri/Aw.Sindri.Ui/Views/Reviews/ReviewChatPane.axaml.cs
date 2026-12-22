@@ -22,6 +22,7 @@ internal sealed partial class ReviewChatPane : UserControl
         AttachedToVisualTree += (_, _) => Rewire();
         ReviewChatTerminal.FitChanged += (_, e) => _ = Chat?.Fit(e.Columns, e.Rows);
         ReviewChatTerminal.AttentionChanged += (_, e) => _ = Chat?.Attend(e.Attention);
+        ReviewChatTerminal.WheelScrolled += (_, e) => _ = Chat?.ScrollWheel(e.Lines, e.Column, e.Row);
         _tick.Tick += (_, _) => Chat?.Terminal.Tick();
     }
 

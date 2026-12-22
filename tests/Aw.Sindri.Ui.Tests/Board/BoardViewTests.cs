@@ -149,8 +149,20 @@ public sealed class BoardViewTests
         return Task.CompletedTask;
     }, BoardSamples.Typical);
 
+    private static Border ColumnBorder(Window window, Func<BoardColumnViewModel, bool> match) =>
+        window.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("board-column") && b.DataContext is BoardColumnViewModel col && match(col));
+
+    private static async Task DropCardAsync(Window window, Border column, string cardId)
+    {
+        using var transfer = new DataTransfer();
+        transfer.Add(DataTransferItem.CreateText("aw.sindri.board.card:" + cardId));
+        column.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, transfer, column, default, KeyModifiers.None));
+        await Task.Delay(50, Token);
+        Settle(window);
+    }
+
     [Fact]
-    public Task DetailStatusPicker_reverts_when_MoveTo_fails_and_column_drop_moves_only_stored_cards() => OnBoard(async (window, hub) =>
+    public Task DetailStatusPicker_reverts_when_MoveTo_fails_and_column_drop_moves_stored_and_PR_only_cards_but_not_session_cards() => OnBoard(async (window, hub) =>
     {
         var stored = hub.Columns[0].Cards.Single(static c => c.IsDraggable);
         hub.SelectCard(stored);
@@ -161,42 +173,45 @@ public sealed class BoardViewTests
         picker.SelectedItem = "Done";
         await Task.Delay(50, Token);
         Settle(window);
-
         Assert.Equal(stored.Column, picker.SelectedItem as string);
         Assert.Contains("SND-CARD-409", stored.NoteText, StringComparison.Ordinal);
 
-        // Clear error and drop the stored card onto the Done column via real DragDrop.DropEvent
         _server.BoardWriteError = null;
-        var doneColumn = window.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("board-column") && b.DataContext is BoardColumnViewModel col && col.IsDone);
-        using var storedTransfer = new DataTransfer();
-        storedTransfer.Add(DataTransferItem.CreateText("aw.sindri.board.card:" + stored.Id));
-        doneColumn.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, storedTransfer, doneColumn, default, KeyModifiers.None));
-        await Task.Delay(50, Token);
-        Settle(window);
+        var doneColumn = ColumnBorder(window, static c => c.IsDone);
+        await DropCardAsync(window, doneColumn, stored.Id);
         Assert.Equal("Done", stored.Column);
 
-        // Dropping a PR-only card leaves it pinned in its original column
         var prOnly = hub.Columns.SelectMany(static c => c.Cards).First(static c => c.IsPrOnly);
-        var originalColumn = prOnly.Column;
-        using var prTransfer = new DataTransfer();
-        prTransfer.Add(DataTransferItem.CreateText("aw.sindri.board.card:" + prOnly.Id));
-        doneColumn.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, prTransfer, doneColumn, default, KeyModifiers.None));
-        await Task.Delay(50, Token);
-        Settle(window);
-        Assert.Equal(originalColumn, prOnly.Column);
-    }, BoardSamples.Typical);
+        var prRef = prOnly.PrimaryPr;
+        await DropCardAsync(window, doneColumn, prOnly.Id);
+        var promoted = Assert.Single(hub.Columns.Single(static c => c.IsDone).Cards, c => string.Equals(c.PrimaryPr, prRef, StringComparison.Ordinal));
+        Assert.False(promoted.IsPrOnly);
+
+        var sessionOnly = hub.Columns.SelectMany(static c => c.Cards).Single(static c => c.IsSessionOnly);
+        await DropCardAsync(window, doneColumn, sessionOnly.Id);
+        Assert.Equal("In Progress", sessionOnly.Column);
+    }, BoardSamples.Typical with
+    {
+        SessionOnly = [new BoardSessionOnlyCardView("sess:claude-code/s1", "In Progress", "Pinned live session", IssueKey: null, "claude-code", "running", ["claude-code/s1"])],
+    });
 
     [Fact]
-    public Task Quick_action_split_pill_renders_on_stored_cards_and_detail_panel_and_hides_on_PR_only_cards() => OnBoard(async (window, hub) =>
+    public Task Quick_action_split_pill_renders_on_stored_and_PR_only_cards_and_hides_on_session_only_cards() => OnBoard(async (window, hub) =>
     {
         var stored = Card(window, "crd_1");
         Assert.Contains(Actions(stored), b => string.Equals(AutomationProperties.GetName(b), "Move to In Review →", StringComparison.Ordinal));
         Assert.Contains(Actions(stored), b => string.Equals(AutomationProperties.GetName(b), Labels.BoardQuickActionMenuName, StringComparison.Ordinal));
 
         var prOnly = Card(window, "acme/app#42");
-        Assert.DoesNotContain(Actions(prOnly), b => string.Equals(AutomationProperties.GetName(b), Labels.BoardQuickActionMenuName, StringComparison.Ordinal));
+        Assert.Contains(Actions(prOnly), b => string.Equals(AutomationProperties.GetName(b), "Advance → Done", StringComparison.Ordinal));
+        Assert.Contains(Actions(prOnly), b => string.Equals(AutomationProperties.GetName(b), Labels.BoardQuickActionMenuName, StringComparison.Ordinal));
+        Assert.Contains(Actions(prOnly), b => string.Equals(AutomationProperties.GetName(b), Labels.BoardMoveToName, StringComparison.Ordinal));
 
-        var cardVm = hub.Columns[1].Cards.Single(static c => c.IsDraggable);
+        var sessionOnly = Card(window, "sess:claude-code/s1");
+        Assert.DoesNotContain(Actions(sessionOnly), b => string.Equals(AutomationProperties.GetName(b), Labels.BoardQuickActionMenuName, StringComparison.Ordinal));
+        Assert.DoesNotContain(Actions(sessionOnly), b => string.Equals(AutomationProperties.GetName(b), Labels.BoardMoveToName, StringComparison.Ordinal));
+
+        var cardVm = hub.Columns[1].Cards.Single(static c => string.Equals(c.Id, "crd_1", StringComparison.Ordinal));
         hub.SelectCard(cardVm);
         Settle(window);
 
@@ -209,7 +224,46 @@ public sealed class BoardViewTests
         Settle(window);
         Assert.False(detailPrimary.IsEffectivelyEnabled);
         Assert.True(detailMenu.IsEffectivelyEnabled);
-    }, BoardSamples.Typical);
+    }, BoardSamples.Typical with
+    {
+        SessionOnly = [new BoardSessionOnlyCardView("sess:claude-code/s1", "In Progress", "Pinned live session", IssueKey: null, "claude-code", "running", ["claude-code/s1"])],
+    });
+
+    [Fact]
+    public Task Dragging_and_advancing_stored_and_PR_only_cards_from_Drafts_to_In_Review_and_In_Review_to_Done_works_in_the_board_view() => OnBoard(async (window, hub) =>
+    {
+        Assert.True(Action(Card(window, "acme/app#27481"), "Advance → In Review").IsEffectivelyEnabled);
+        Assert.True(Action(Card(window, "crd_draft"), "Advance → In Review").IsEffectivelyEnabled);
+        Assert.True(Action(Card(window, "crd_review"), "Advance → Done").IsEffectivelyEnabled);
+
+        await DropCardAsync(window, ColumnBorder(window, static c => c.IsReview), "acme/app#27481");
+        var promoted = Assert.Single(hub.Columns.Single(static c => c.IsReview).Cards, static c => string.Equals(c.PrimaryPr, "acme/app#27481", StringComparison.Ordinal));
+        Assert.False(promoted.IsPrOnly);
+        Assert.DoesNotContain(hub.Columns.Single(static c => c.IsDrafts).Cards, static c => c.IsPrOnly);
+
+        var storedDraftVm = hub.Columns.Single(static c => c.IsDrafts).Cards.Single(static c => string.Equals(c.Id, "crd_draft", StringComparison.Ordinal));
+        await storedDraftVm.RunPrimaryQuickActionAsync(Token);
+        Settle(window);
+        Assert.Equal("In Review", storedDraftVm.Column);
+
+        Assert.Equal("Advance → Done", promoted.PrimaryQuickActionLabel);
+        await promoted.RunPrimaryQuickActionAsync(Token);
+        Settle(window);
+        Assert.Equal("Done", promoted.Column);
+
+        await DropCardAsync(window, ColumnBorder(window, static c => c.IsDone), "crd_review");
+        Assert.Contains(hub.Columns.Single(static c => c.IsDone).Cards, static c => string.Equals(c.Id, "crd_review", StringComparison.Ordinal));
+    }, new ComposedBoardView(
+        new BoardRowView("brd_6", "Web App", ["Backlog", "To Do", "In Progress", "Drafts", "In Review", "Done"], "acme/app"),
+        [
+            BoardSamples.Card("crd_draft", "Drafts", "Stored draft card", BoardSamples.Pr(101, "Stored draft card", draft: true)),
+            BoardSamples.Card("crd_review", "In Review", "Stored review card", BoardSamples.Pr(102, "Stored review card")),
+        ],
+        [
+            BoardSamples.PrOnly(BoardSamples.Pr(27481, "Unified multi-subscription turn execution", draft: true)),
+        ],
+        LeftBehind: 0,
+        BoardSamples.Github));
 
     [Fact]
     public Task Inline_workflow_run_status_chip_renders_on_board_cards_for_running_and_failed_runs() => OnBoard((window, _) =>
@@ -331,4 +385,65 @@ public sealed class BoardViewTests
         [],
         leftBehind: 0,
         BoardSamples.Github));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Pointer_wheel_over_BoardCardDetailPanel_scrolls_normal_and_alternate_screen_tmux_chat(bool altScreen)
+    {
+        var connector = DetailChatConnector(altScreen);
+        var board = BoardSamples.Board([BoardSamples.Card("crd_chat", "In Progress", "Scrollable agent chat", sessions: 1)], [], leftBehind: 0, BoardSamples.Github);
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardViewTests).Assembly).Dispatch(async () =>
+        {
+            _server.SeedBoards(board);
+            using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), connector);
+            await hub.Refresh(_url, Token);
+            var panel = new BoardCardDetailPanel { DataContext = hub };
+            var window = new Window { Content = panel, Width = 520, Height = 720 };
+            try
+            {
+                window.Show();
+                hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single());
+                await Task.Delay(50, Token);
+                Settle(window);
+
+                var origin = panel.ChatTerminal.TranslatePoint(new Point(panel.ChatTerminal.Bounds.Width / 2, panel.ChatTerminal.Bounds.Height / 2), window)
+                    ?? throw new InvalidOperationException("ChatTerminal is not laid out");
+                window.MouseWheel(origin, new Vector(0, 1));
+                window.MouseWheel(origin, new Vector(0, -1));
+                Settle(window);
+                AssertDetailWheelMessages(connector.Sent, altScreen);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, Token);
+    }
+
+    private static FakeTerminalConnector DetailChatConnector(bool altScreen)
+    {
+        const string ready = """{"t":"ready","v":1,"host":{"socket":"s","session":"x","pane":"%0"}}""";
+        var frame = altScreen
+            ? """{"t":"frame","seq":1,"rows":["alt 1","alt 2","alt 3","alt 4","alt 5"],"cursor":{"x":0,"y":0},"w":80,"h":5,"alt":1,"inMode":0,"dead":0,"back":0,"hist":0}"""
+            : """{"t":"frame","seq":1,"rows":["row 1","row 2","row 3","row 4","row 5"],"cursor":{"x":0,"y":0},"w":80,"h":5,"alt":0,"inMode":0,"dead":0,"back":0,"hist":40}""";
+        return new FakeTerminalConnector { Script = [ready, frame], StaysOpen = true };
+    }
+
+    private static void AssertDetailWheelMessages(IReadOnlyList<string> sent, bool altScreen)
+    {
+        if (altScreen)
+        {
+            Assert.Contains(sent, static m => m.Contains("\"t\":\"wheel\"", StringComparison.Ordinal) && m.Contains("\"delta\":3", StringComparison.Ordinal));
+            Assert.Contains(sent, static m => m.Contains("\"t\":\"wheel\"", StringComparison.Ordinal) && m.Contains("\"delta\":-3", StringComparison.Ordinal));
+        }
+        else
+        {
+            Assert.Contains(sent, static m => string.Equals(m, """{"t":"scroll","back":3}""", StringComparison.Ordinal));
+            Assert.Contains(sent, static m => string.Equals(m, """{"t":"scroll","back":0}""", StringComparison.Ordinal));
+        }
+    }
 }

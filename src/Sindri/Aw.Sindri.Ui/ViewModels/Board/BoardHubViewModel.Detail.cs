@@ -11,6 +11,7 @@ internal sealed partial class BoardHubViewModel
     private const int PeekDefaultRows = 24;
 
     private CancellationTokenSource? _peekSessionEnds;
+    private TerminalSession? _peekSession;
 
     /// <summary>Draws a live terminal frame into the inline Peek pane when wired by the view.</summary>
     internal Action<TerminalGrid>? DrawPeekFrame { get; set; }
@@ -234,6 +235,12 @@ internal sealed partial class BoardHubViewModel
         PeekTerminal.PropertyChanged += (_, _) => Changed(nameof(PeekStatusText), nameof(HasPeekStatus));
     }
 
+    /// <summary>Scrolls the inline Peek terminal pane by a mouse wheel or trackpad line delta.</summary>
+    internal Task<bool> ScrollPeekWheel(int lines, int col, int row) =>
+        _peekSession is { } session
+            ? session.ScrollWheel(lines, col, row, CancellationToken.None)
+            : Task.FromResult(false);
+
     private void StartPeekSession(BoardCardViewModel card)
     {
         StopPeekSession();
@@ -249,23 +256,21 @@ internal sealed partial class BoardHubViewModel
 #pragma warning restore CA2000
         _peekSessionEnds = ends;
         var session = new TerminalSession(_connector, PeekTerminal, grid => DrawPeekFrame?.Invoke(grid));
-        _ = PumpPeekSession(session, new TerminalOpen(api, provider, sessionId, PeekDefaultCols, PeekDefaultRows), ends.Token);
+        _peekSession = session;
+        _ = TerminalSocketOps.Pump(session, new TerminalOpen(api, provider, sessionId, PeekDefaultCols, PeekDefaultRows), ends.Token, () => ClearPeekSession(session));
     }
 
-    private static async Task PumpPeekSession(TerminalSession session, TerminalOpen open, CancellationToken token)
+    private void ClearPeekSession(TerminalSession session)
     {
-        try
+        if (ReferenceEquals(_peekSession, session))
         {
-            await session.Run(open, token).ConfigureAwait(true);
-        }
-        catch (Exception e) when (e is IOException or InvalidOperationException or System.Net.WebSockets.WebSocketException or HttpRequestException)
-        {
-            // socket errors are surfaced by TerminalViewViewModel state
+            _peekSession = null;
         }
     }
 
     private void StopPeekSession()
     {
+        _peekSession = null;
         _peekSessionEnds?.Cancel();
         _peekSessionEnds?.Dispose();
         _peekSessionEnds = null;

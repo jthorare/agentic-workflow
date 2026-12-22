@@ -15,13 +15,11 @@ using static Aw.Sindri.Tests.Callers.CallerRequests;
 namespace Aw.Sindri.Tests.Mcp;
 
 /// <summary>
-/// The Mate's trust boundary (Boards PR 8): /sindri/mate/mcp opens only for the Mate launch's secret, and the check runs before the MCP caller middleware and before any tool lookup. A caller that
-/// does not hold the secret never reaches MCP, and the Mate that does can list and call reads only.
+/// The Mate's trust boundary (Boards PR 8, GH-MATE-FULL-AUTH): /sindri/mate/mcp opens only for the Mate launch's secret, and the check runs before the MCP caller middleware and before any tool lookup. A caller that
+/// does not hold the secret never reaches MCP; the verified Mate gets the full owner tool surface and owner caller authority, while standard /sindri/mcp and non-Mate launches stay restricted.
 /// </summary>
 public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : IClassFixture<PlainMcpHost>
 {
-    private static readonly string[] _disallowedTools = ["connection_add", "connection_remove", "resources_purge", "workflow_delete", "toolkit_create", "toolkit__nothing__run"];
-
     private MateCredentials Mint() => plain.Host.App.Services.GetRequiredService<IMateLaunch>().Mint().Value;
 
     [Fact, Trait("Lane", "integration")]
@@ -81,7 +79,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
-    public async Task The_mate_lists_its_dedicated_orchestrator_tools()
+    public async Task The_mate_lists_the_full_owner_tool_surface()
     {
         var mate = Mint();
         var ct = TestContext.Current.CancellationToken;
@@ -90,36 +88,78 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
         var listed = (await mcp.Client.ListToolsAsync(cancellationToken: ct)).ToList();
 
         Assert.NotEmpty(listed);
-        Assert.All(listed, t => Assert.True(MateToolPolicy.Allows(t.Name), t.Name + " is not on the Mate list"));
+        Assert.All(listed, t => Assert.True(MateToolPolicy.Allows(t.Name), t.Name + " is not allowed by MateToolPolicy"));
         Assert.Contains(listed, t => t.Name == "board_create");
         Assert.Contains(listed, t => t.Name == "board_card_move");
         Assert.Contains(listed, t => t.Name == "context_query");
         Assert.Contains(listed, t => t.Name == "workflow_run");
+        Assert.Contains(listed, t => t.Name == "workflow_rerun");
         Assert.Contains(listed, t => t.Name == "workflow_replace");
+        Assert.Contains(listed, t => t.Name == "workflow_delete");
         Assert.Contains(listed, t => t.Name == "worktree_create");
         Assert.Contains(listed, t => t.Name == "pr_wait");
         Assert.Contains(listed, t => t.Name == "agents_start");
-        Assert.DoesNotContain(listed, t => t.Name == "connection_add");
-        Assert.DoesNotContain(listed, t => t.Name == "toolkit_create");
-        Assert.DoesNotContain(listed, t => t.Name == "resources_purge");
-        Assert.Equal(MateToolPolicy.Allowed.Order(StringComparer.Ordinal), listed.Select(static t => t.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);   // every name on the list is a real tool
+        Assert.Contains(listed, t => t.Name == "connection_add");
+        Assert.Contains(listed, t => t.Name == "toolkit_create");
+        Assert.Contains(listed, t => t.Name == "resources_purge");
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
-    public async Task The_mate_cannot_call_disallowed_admin_or_toolkit_tools_and_nothing_is_dispatched()
+    public async Task The_mate_can_call_owner_and_admin_tools_without_SND_AUTH_002()
     {
         var mate = Mint();
         var ct = TestContext.Current.CancellationToken;
 
         await using var mcp = await McpSession.OpenAt(plain.Host, MateSession.McpPath, repo: null, ct, (SindriHeaders.Launch, mate.Launch.Value), (SindriHeaders.LaunchSecret, mate.Secret.Value));
-        var refused = new List<CallToolResult>();
-        foreach (var tool in _disallowedTools)
+        foreach (var tool in new[] { "connection_list", "resources_list", "toolkit_list" })
         {
-            refused.Add(await mcp.Call(tool, "{}", ct));
+            var result = await mcp.Call(tool, "{}", ct);
+            var text = string.Join(' ', result.Content.OfType<TextContentBlock>().Select(c => c.Text));
+            Assert.True(result.IsError is not true, $"{tool} failed: {text}");
+            Assert.DoesNotContain("SND-AUTH-002", text, StringComparison.Ordinal);
         }
+    }
 
-        Assert.All(refused, r => Assert.True(r.IsError));
-        Assert.All(refused, r => Assert.Contains("SND-AUTH-002", string.Join(' ', r.Content.OfType<TextContentBlock>().Select(c => c.Text)), StringComparison.Ordinal));
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task The_mate_card_move_records_human_mate_actor_while_a_non_mate_launched_session_stays_restricted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await JobHost.Start(ct);
+        var views = host.App.Services.GetRequiredService<IProjectorStatus>();
+        _ = await views.WaitFor(1, TimeSpan.FromSeconds(5), ct);
+
+        var created = await host.Http.Ask(Post("/sindri/boards", """{"name":"Mate Owner Board"}""", JobHost.Human(host)));
+        Assert.Equal(HttpStatusCode.OK, created.Status);
+        var boardId = JsonDocument.Parse(created.Body).RootElement.GetProperty("board").GetProperty("id").GetString()!;
+        var createdSeq = JsonDocument.Parse(created.Body).RootElement.GetProperty("accepted").GetProperty("sequence").GetInt64();
+        _ = await views.WaitFor(createdSeq, TimeSpan.FromSeconds(5), ct);
+
+        var mate = host.App.Services.GetRequiredService<IMateLaunch>().Mint().Value;
+        await using var mateMcp = await McpSession.OpenAt(host, MateSession.McpPath, repo: null, ct, (SindriHeaders.Launch, mate.Launch.Value), (SindriHeaders.LaunchSecret, mate.Secret.Value));
+        var added = await mateMcp.Call("board_card_upsert", $$"""{"board":"{{boardId}}","title":"Retrigger card","column":"To Do"}""", ct);
+        Assert.True(added.IsError is not true, string.Join(' ', added.Content.OfType<TextContentBlock>().Select(c => c.Text)));
+        var cardId = added.StructuredContent!.Value.GetProperty("card").GetProperty("id").GetString()!;
+        var move = await mateMcp.Call("board_card_move", $$"""{"card":"{{cardId}}","column":"In Progress"}""", ct);
+        Assert.True(move.IsError is not true, string.Join(' ', move.Content.OfType<TextContentBlock>().Select(c => c.Text)));
+        var moveSeq = move.StructuredContent!.Value.GetProperty("accepted").GetProperty("sequence").GetInt64();
+        _ = await views.WaitFor(moveSeq, TimeSpan.FromSeconds(5), ct);
+
+        var detail = await mateMcp.Call("board_card_get", $$"""{"card":"{{cardId}}"}""", ct);
+        Assert.True(detail.IsError is not true);
+        var actors = detail.StructuredContent!.Value.GetProperty("history").EnumerateArray().Select(static h => h.GetProperty("actor").GetString()).ToList();
+        Assert.Contains("human:mate", actors, StringComparer.Ordinal);
+
+        // Mate passes the owner-only gate on agents_start (never SND-AUTH-002).
+        var mateStart = await mateMcp.Call("agents_start", """{"repo":"alpha","agent":"claude-code","actId":"k3j9x0a1"}""", ct);
+        Assert.DoesNotContain("SND-AUTH-002", string.Join(' ', mateStart.Content.OfType<TextContentBlock>().Select(c => c.Text)), StringComparison.Ordinal);
+
+        // An ordinary non-Mate Step launch on /sindri/mcp still gets SND-AUTH-002 on owner-only tools such as agents_start.
+        var stepLaunch = LaunchId.From("LCH-00000000000000000000000000000b02");
+        LaunchSecrets.Write(host.App.Services.GetRequiredService<LauncherOptions>().SecretsDirectory, stepLaunch, "step-secret");
+        await using var stepMcp = await McpSession.OpenAt(host, "/sindri/mcp", repo: "alpha", ct, (SindriHeaders.Launch, stepLaunch.Value));
+        var refused = await stepMcp.Call("agents_start", """{"repo":"alpha","agent":"claude-code","actId":"k3j9x0a2"}""", ct);
+        Assert.Equal(true, refused.IsError);
+        Assert.Contains("SND-AUTH-002", string.Join(' ', refused.Content.OfType<TextContentBlock>().Select(c => c.Text)), StringComparison.Ordinal);
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]

@@ -626,6 +626,63 @@ public sealed class SandboxLaunchStagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Antigravity_staging_preserves_owner_mcp_servers_merges_sindri_and_allowlists_http_mcp_hosts()
+    {
+        var ownerHome = Path.Combine(_temp.Path, "owner-mcp");
+        var sindriHome = Path.Combine(_temp.Path, "sindri-mcp");
+        SeedAntigravityLogin(ownerHome);
+        var configDir = Directory.CreateDirectory(Path.Combine(ownerHome, ".gemini", "config"));
+        const string OwnerMcp = """{"mcpServers":{"vitalize":{"serverUrl":"https://skippy.vitalize-perview.com/mcp"},"linear":{"url":"https://mcp.linear.app/mcp"},"posthog":{"httpUrl":"https://mcp.posthog.com/mcp"},"serena":{"command":"uvx","args":["serena"]},"sindri":{"url":"http://127.0.0.1:9999/old"}}}""";
+        await File.WriteAllTextAsync(Path.Combine(configDir.FullName, "mcp_config.json"), OwnerMcp, Token);
+        _inputs.HostOverride = SandboxRequests.Host with { Home = ownerHome, SindriHome = sindriHome };
+        var source = new OwnerCopyCredentialSource(new OwnerCopyOptions(ownerHome, sindriHome), _clock);
+        var request = PlannedStep() with
+        {
+            Agent = AgentId.From("antigravity"),
+            Step = PlannedStep().Step! with { Policy = new StepPolicy([], StepPermissionMode.ReadOnly, WritablePath: null, TurnMarkers: false) },
+        };
+
+        var built = await Make(source).Request(request, chosenSession: null, CancellationToken.None);
+
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : null);
+        using var mcpDoc = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(built.Value.Login!.Handle.Value, "config", "mcp_config.json"), Token));
+        var servers = mcpDoc.RootElement.GetProperty("mcpServers");
+        Assert.Equal("https://skippy.vitalize-perview.com/mcp", servers.GetProperty("vitalize").GetProperty("serverUrl").GetString());
+        Assert.Equal("https://mcp.linear.app/mcp", servers.GetProperty("linear").GetProperty("url").GetString());
+        Assert.Equal("https://mcp.posthog.com/mcp", servers.GetProperty("posthog").GetProperty("httpUrl").GetString());
+        Assert.Equal("uvx", servers.GetProperty("serena").GetProperty("command").GetString());
+        Assert.Equal("http://127.0.0.1:7480/sindri/mcp", servers.GetProperty("sindri").GetProperty("url").GetString());
+
+        var plan = SandboxPlanner.Build(SandboxMechanism.Seatbelt, built.Value).Value;
+        var mcpGroup = Assert.Single(plan.Network.Groups, g => string.Equals(g.Name, "mcp", StringComparison.Ordinal));
+        Assert.Equal(["mcp.linear.app", "mcp.posthog.com", "skippy.vitalize-perview.com"], mcpGroup.Hosts);
+    }
+
+    [Fact]
+    public async Task Claude_and_codex_host_mcp_configs_populate_sandbox_mcp_host_group()
+    {
+        var ownerHome = Path.Combine(_temp.Path, "owner-cc-codex");
+        var sindriHome = Path.Combine(_temp.Path, "sindri-cc-codex");
+        _ = Directory.CreateDirectory(ownerHome);
+        const string ClaudeJson = """{"mcpServers":{"linear":{"type":"http","url":"https://mcp.linear.app/mcp"}},"projects":{"/work/web":{"mcpServers":{"buildkite":{"type":"http","url":"https://api.buildkite.com/mcp"}}},"/work/other":{"mcpServers":{"other":{"type":"http","url":"https://ignored.other.example/mcp"}}}}}""";
+        await File.WriteAllTextAsync(Path.Combine(ownerHome, ".claude.json"), ClaudeJson, Token);
+        var codexDir = Directory.CreateDirectory(Path.Combine(ownerHome, ".codex"));
+        var codexToml = string.Join('\n', "[mcp_servers.vitalize]", "url = \"https://skippy.vitalize-perview.com/mcp\"", "[mcp_servers.local]", "url = \"http://127.0.0.1:7410/sindri/mcp\"");
+        await File.WriteAllTextAsync(Path.Combine(codexDir.FullName, "config.toml"), codexToml, Token);
+        _inputs.HostOverride = SandboxRequests.Host with { Home = ownerHome, SindriHome = sindriHome };
+
+        var claudeLogin = new FakeModelCredentialSource(ModelLoginSource.OwnerCopy).With(AgentId.From("claude-code"), LoginState.Ready);
+        var claudeReq = (await Make(claudeLogin).Request(PlannedStep(), chosenSession: null, CancellationToken.None)).Value;
+        var claudePlan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, claudeReq).Value;
+        Assert.Equal(["api.buildkite.com", "mcp.linear.app"], Assert.Single(claudePlan.Network.Groups, g => g.Name == "mcp").Hosts);
+
+        var codexLogin = new FakeModelCredentialSource(ModelLoginSource.OwnerCopy).With(AgentId.From("codex"), LoginState.Ready);
+        var codexReq = (await Make(codexLogin).Request(PlannedStep() with { Agent = AgentId.From("codex") }, chosenSession: null, CancellationToken.None)).Value;
+        var codexPlan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, codexReq).Value;
+        Assert.Equal(["skippy.vitalize-perview.com"], Assert.Single(codexPlan.Network.Groups, g => g.Name == "mcp").Hosts);
+    }
+
+    [Fact]
     public void Extra_arguments_go_right_after_the_program_and_before_the_prompt()
     {
         var files = new PolicyFiles(["-c", "approval_policy=\"never\""]);
@@ -683,9 +740,9 @@ public sealed class SandboxLaunchStagesTests : IDisposable
 
         public ValueTask<string> GitCommonDir(string repoPath, CancellationToken cancellationToken) => ValueTask.FromResult(repoPath + "/.git");
 
-        public string RunAreaFor(LaunchId launch) => SandboxRequests.SindriHome + "/launch/areas/" + launch.Value;
+        public string RunAreaFor(LaunchId launch) => Host().SindriHome + "/launch/areas/" + launch.Value;
 
-        public string? RunDirectoryFor(LaunchRequest request) => SandboxRequests.SindriHome + "/workflow/runs/WFI-1/build/" + request.Launch.Value;
+        public string? RunDirectoryFor(LaunchRequest request) => Host().SindriHome + "/workflow/runs/WFI-1/build/" + request.Launch.Value;
 
         public string NetDirFor(LaunchId launch) => "/net/" + launch.Value;
 

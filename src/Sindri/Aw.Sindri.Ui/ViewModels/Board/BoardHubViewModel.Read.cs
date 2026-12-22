@@ -87,6 +87,7 @@ internal sealed partial class BoardHubViewModel
     private void Clear()
     {
         (_drawn, _shown) = (null, null);
+        _boardColumns = [];
         RepoPillText = string.Empty;
         ClearActiveProjectKey();
         CloseDetail();
@@ -120,6 +121,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         (_drawn, _shown) = (composed.Board.Id, signature);
+        _boardColumns = composed.Board.Columns ?? [];
         BoardAutoMove = composed.Board.AutoMove;
         RepoPillText = BoardText.Clean(composed.Board.Repo);
         SetActiveProjectKey(composed.Board.ProjectKey);

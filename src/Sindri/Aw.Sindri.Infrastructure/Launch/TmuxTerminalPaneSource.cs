@@ -34,11 +34,12 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 #pragma warning restore CA2000
         try
         {
-            if (await stream.Facts(cancellationToken).ConfigureAwait(false) is null)
+            if (await stream.Facts(cancellationToken).ConfigureAwait(false) is not { } initial)
             {
                 return SindriErrors.AgentPaneGone.With("tmux or the session is gone");
             }
 
+            stream.Seed(initial);
             var opened = stream;
             stream = null;   // the caller owns it now
             return opened;
@@ -59,12 +60,18 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         private int _back;   // rows above the live screen the view shows; 0 is live
         private int _hist;   // the history size of the last capture, 0 on the alternate screen
         private bool _alt;
+        private int _width;
+        private int _height;
+        private bool _dead;
+        private bool _mouseAny;
+        private bool _mouseSgr;
         private int _seenBack;   // the offset of the last capture's rows: a view still there was not scrolled since
         private List<string>? _seen;   // the last capture's rows, which a full history finds again by content (the pump only)
         private long _seq;   // per stream, not per enumeration: a reader that comes back gets the next number, so frames always count up
         private int _attention = (int)PaneAttention.Focused;   // set by the receive loop, read by the pump after each capture
         private int _server;   // the pid of the tmux server that answered first; 0 until then
         private bool _gone;   // set when a later answer came from another server
+        private bool _resized;
 
         public bool ReadOnly => false;
 
@@ -210,32 +217,20 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                 return Unit.Value;
             }
 
-            return await Typed(
+            var resized = await Typed(
                 ["resize-window", "-t", target.Session, "-x", newSize.Cols.ToString(CultureInfo.InvariantCulture), "-y", newSize.Rows.ToString(CultureInfo.InvariantCulture)],
-                stdin: null,
-                cancellationToken).ConfigureAwait(false);
+                stdin: null, cancellationToken).ConfigureAwait(false);
+            if (resized.IsSuccess) { Volatile.Write(ref _resized, true); }
+            return resized;
         }
 
-        public ValueTask<Result<Unit>> Scroll(int back, CancellationToken cancellationToken)
-        {
-            lock (_view)
-            {
-                _back = _alt ? 0 : Math.Clamp(back, 0, _hist);   // clamped to the history of the last capture; the next capture clamps again
-            }
-
-            _ = _kick.Release();   // capture right away, like a key
-            return ValueTask.FromResult<Result<Unit>>(Unit.Value);
-        }
-
-        /// <summary>A key, text or paste that went through returns the view to the live screen.</summary>
+        /// <summary>A key, text or paste that went through returns the view to the live screen and wakes capture.</summary>
         private Result<Unit> Live(Result<Unit> sent)
         {
             if (sent.IsSuccess)
             {
-                lock (_view)
-                {
-                    _back = 0;
-                }
+                lock (_view) { _back = 0; }
+                _ = _kick.Release();
             }
 
             return sent;
@@ -251,6 +246,11 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             lock (_view)
             {
                 _alt = facts.Alt;
+                _width = facts.Width;
+                _height = facts.Height;
+                _dead = facts.Dead;
+                _mouseAny = facts.MouseAny;
+                _mouseSgr = facts.MouseSgr;
                 var hist = facts.Alt ? 0 : facts.Hist;
                 var anchored = _back > 0 && _back == _seenBack;   // not scrolled since the last capture, so its rows are where the view was
                 if (facts.Alt)
@@ -283,17 +283,13 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             }
         }
 
-        public ValueTask DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
+            if (Volatile.Read(ref _resized) && !target.Foreign)
+            {
+                _ = await Call(["set-option", "-w", "-t", target.Session, "window-size", "latest"], stdin: null, CancellationToken.None).ConfigureAwait(false);
+            }
             _kick.Dispose();
-            return ValueTask.CompletedTask;   // detaching is dropping the polling: nothing was attached, nothing is stopped
         }
     }
-
-    private sealed record PaneFacts(int CursorX, int CursorY, int Width, int Height, bool InMode, bool Alt, bool Dead, int Hist, int Limit)
-    {
-        public string Signature => string.Create(CultureInfo.InvariantCulture, $"|{CursorX},{CursorY},{Width},{Height},{InMode},{Alt},{Dead}");
-    }
-
-    private readonly record struct TmuxOutput(int ExitCode, string Output);
 }
